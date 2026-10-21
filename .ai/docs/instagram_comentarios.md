@@ -157,6 +157,91 @@ generaba un token que nunca podía leer comentarios. Ahora enumera los 6 con par
 qué sirve cada uno, avisa del `(#200)` y agrega el paso de reautorizar al cambiar
 permisos. La guía de Instagram ya estaba completa.
 
+## Mejoras inspiradas en OpenReply (2026-10-21)
+
+Se tomaron cuatro ideas de [OpenReply](https://github.com/diwenne/openreply) (MIT,
+"ManyChat open source" para Instagram). Todo vive en `whatsapp/funciones_comentarios.py`
+y aplica igual a Instagram y Facebook.
+
+| Mejora | Cómo funciona | Dónde |
+|---|---|---|
+| **Respaldo cuando el webhook no avisa** | Meta no manda webhook de una parte de los comentarios (colapsados, cuentas nuevas o sin seguidores, filtrados). `reconciliar_comentarios_sesion(sesion, canal)` revisa las últimas 10 publicaciones (o la `media_id` fija de cada regla) y pasa por el motor los comentarios de las últimas 24h que no están en BD, no son de la propia cuenta y que la cuenta no respondió en el hilo. Tope de 30 acciones por sesión y corrida (rate limit de Graph, error 368). Lo que ya llegó por webhook se saltea por `comment_id` único. `payload_json.origen = 'reconciliador'`. | `cron_jobs/reconciliar_comentarios.py`, cada 10 min |
+| **DM de apertura con botón** | Si la regla tiene `mensaje_apertura` + `boton_apertura` (+ `mensaje_dm`), la private reply es un *button template* con postback `regla:<regla_id>:<comentario_id>`. Al tocarlo, Meta manda `messaging[].postback` al webhook → `procesar_postback_regla` envía el `mensaje_dm` como DM normal (la ventana de 24h ya está abierta). Claim atómico sobre `ComentarioSocial.dm_entregado_en` contra reentregas y doble toque; si el envío falla se libera el claim. Si Meta rechaza el button template, cae al DM directo (Meta permite **una sola** private reply por comentario). | `meta/instagram.py::enviar_dm_boton_desde_comentario`, `meta_social_webhook_view._procesar_post_social` |
+| **Disparo por DM y respuestas a historias** | Con `disparar_por_dm`, la misma keyword escrita por DM o como respuesta a una historia (Instagram las entrega como DM con `reply_to.story`) recibe el `mensaje_dm`. Hook en `procesar_mensaje.py` justo después de growth links: `procesar_reglas_dm(contacto, texto)` corta el pipeline con modo `regla_comentario_dm`. Solo reglas **con** keywords (una sin keywords se comería todos los DMs). Una vez cada 24h por contacto y regla (`cache.add`); si repite la palabra, contesta el agente. En DM se ignora `media_id`. | `funciones_comentarios.procesar_reglas_dm` |
+| **Respuestas públicas que rotan** | `respuestas_publicas_extra` (una por línea) + `respuesta_publica`: `elegir_respuesta_publica` elige una al azar. Repetir siempre el mismo texto hace que Meta marque la cuenta como spam. | `ReglaComentario.lista_respuestas_publicas()` |
+
+Las reglas base de precio, agendar, comprar e información traen 2 variantes cada una (`'variantes'` en `reglas_comentarios_base.py`). Como la carga saltea por nombre, las reglas base ya creadas no las reciben: se agregan a mano desde el formulario. No se activa `disparar_por_dm` en las reglas base: keywords sueltas como `vale` o `hay` atraparían DMs comunes ("vale, gracias").
+
+**Personalización:** `{usuario}` en respuesta pública, apertura y DM se reemplaza por el
+@username / nombre del autor (`personalizar()`); sin nombre se quita limpio (`¡Hola {usuario}!` → `¡Hola!`).
+
+**Validaciones** (`view_reglas_comentarios._validar`): apertura y botón van juntos; con apertura
+el `mensaje_dm` es obligatorio; apertura ≤ 640 chars y botón ≤ 20 (límites de Meta);
+`disparar_por_dm` exige keywords.
+
+**Campos nuevos — requieren `makemigrations whatsapp` + `migrate`:**
+`ReglaComentario.respuestas_publicas_extra`, `mensaje_apertura`, `boton_apertura`,
+`disparar_por_dm`; `ComentarioSocial.dm_entregado_en`.
+
+**Requisito Meta para el botón:** el campo `messaging_postbacks` debe estar suscrito
+(Instagram ya lo tiene: `comments,messages,messaging_postbacks`; la página de Facebook también).
+
+### Segunda tanda: IA, exigir seguir, seguimiento y links (2026-10-21)
+
+**Orden del motor** (`procesar_reglas_comentario`):
+1. Reglas **con palabras clave**, en orden: gana la primera que coincide (`via_regla='palabra'`).
+2. Si ninguna coincidió → **IA** entre las reglas con `intencion`
+   (`agents_ai/ai_actions/comentarios_social.clasificar_comentario`, `via_regla='ia'`).
+   Corre justo antes de la primera regla «para todos», así esa sigue siendo el último recurso.
+3. Regla **sin keywords ni intención** = para todos (`via_regla='todos'`, ej. «Cortesía»).
+   Ojo: una regla con intención y sin keywords ahora es **solo-IA**, ya no «para todos».
+
+`ComentarioSocial.regla` + `via_regla` guardan qué regla se aplicó y cómo; la tabla de reglas
+muestra usos, DMs, clics, % de clics y cuántas eligió la IA.
+
+| Mejora | Cómo funciona |
+|---|---|
+| **Clasificación por IA** | Un LLM recibe el comentario y la lista `id: intención` y devuelve `{"regla_id", "confianza"}`; por debajo de 0.6 = ninguna. Temperatura 0, 60 tokens de salida, caché de 1h por (sesión, reglas, texto) — en un post viral "info" se paga una sola vez. Key: la del agente IA de la sesión (`es_default` primero) → `resolver_key_default(perfil)` → global. Sin key = sin IA, el motor sigue igual. Consumo en `ConsumoTokenIA` con `origen='comentario'`. Corre dentro del webhook (1–3 s). Las 8 reglas base traen `intencion` (Cortesía no: es el «para todos»). |
+| **Exigir seguir** (solo Instagram) | `exigir_seguir` fuerza el DM con botón (si faltan los textos usa `TEXTO_APERTURA_SEGUIR`/`BOTON_SEGUIR`). Al tocar el botón, `procesar_postback_regla` llama `InstagramService.sigue_a_la_cuenta` (`GET /{igsid}?fields=is_user_follow_business`): `False` → reenvía el pedido con el mismo botón (`mensaje_no_sigue` o `TEXTO_NO_SIGUE`, dedupe 20 s contra reentregas); `True` o `None` → entrega (falla abierto, como OpenReply). Facebook no expone el dato: `MessengerService.sigue_a_la_cuenta` devuelve `None` y la UI no muestra la opción. |
+| **Seguimiento** | `mensaje_seguimiento` + `minutos_seguimiento` (1 a 1380). Se programa en `ComentarioSocial.seguimiento_en` al entregar el DM tras el botón y guarda `destinatario_dm` (el IGSID/PSID del postback; en Facebook difiere del ID del comentario). `cron_jobs/enviar_seguimientos_comentarios.py` (cada 5 min) → `enviar_seguimientos_pendientes()`: claim vaciando `seguimiento_en`, cancela si la persona escribió desde la entrega (`MensajeWhatsApp` con `remitente=<id>@s.whatsapp.net`) o si pasaron más de 23h. **Solo con DM con botón:** sin interacción Meta no permite un segundo mensaje (solo una private reply por comentario). |
+| **Links rastreados** | Hasta 2 `EnlaceRastreado` por regla (texto ≤ 20, URL http/https). El Mensaje DM sale como button template con botones `web_url` a `/r/<codigo>/?c=<comentario>` (o `?k=<contacto>` en el disparo por DM). `view_enlaces_rastreados.enlaceRastreadoRedirectView` (pública, sin login) crea `ClicEnlaceRastreado`, suma `clics` y redirige. No cuenta robots de vista previa (`facebookexternalhit`, `facebot`, etc.). Con links, el Mensaje DM admite hasta 640 chars. Si Meta rechaza la plantilla, los links van en el texto. Editar la URL conserva código y clics. |
+
+**Orden de la private reply** (`_enviar_dm_regla`, una sola por comentario): DM con botón
+(apertura / exigir seguir) → DM con botones de link → DM de texto con links. Cada rechazo de Meta cae
+al siguiente.
+
+**Migraciones (ambas tandas):** `ReglaComentario.intencion`,
+`exigir_seguir`, `mensaje_no_sigue`, `mensaje_seguimiento`, `minutos_seguimiento`;
+`ComentarioSocial.regla`, `via_regla`, `destinatario_dm`, `seguimiento_en`, `seguimiento_enviado_en`;
+modelos nuevos `EnlaceRastreado` y `ClicEnlaceRastreado` (`makemigrations whatsapp`); choice
+`comentario` en `ConsumoTokenIA.origen` (`makemigrations crm`).
+Generadas y aplicadas en el servidor el 2026-10-21 (`whatsapp.0071`, `crm.0067`). Como
+`migrations/` está en `.gitignore`, en otro entorno hay que generarlas de nuevo.
+
+### Tour guiado (2026-10-21)
+
+Motor genérico `static/js/whatsapp/tour_guiado.js` sobre intro.js 2.9.3 (ya vendorizado en
+`static/assets/plugins/intro.js/`) + estilos `static/css/whatsapp/tour_guiado.css`. Las
+definiciones viven en el objeto `TOURS` del mismo archivo; cada paso apunta a un selector
+y los pasos cuyo elemento no está visible se saltean solos (ej. canales desactivados).
+
+- Un botón con `data-tour-iniciar="<tour>"` lo abre a mano.
+- Con `data-tour-auto="<tour>"` se abre solo la primera vez que el botón está visible
+  (al cargar la página o tras cualquier clic → sirve también para modales). Se recuerda en
+  `localStorage` (`tour_visto_<tour>`); sin storage, no se auto-abre.
+
+| Tour | Pantalla |
+|---|---|
+| `tablero_canales` / `tablero_redes` | Tablero de canales y sidebar "¿Cuál elijo?" del modal Nueva conexión (qué necesita cada red) |
+| `cuentas_instagram` / `conectar_instagram` | `/instagram/sesiones/` y su modal de conexión, campo por campo |
+| `cuentas_facebook` / `conectar_facebook` | `/facebook/sesiones/` y su modal |
+| `reglas_comentarios` / `regla_form` | Listado de reglas y modal de la regla (botón "Guíame"): intención IA, exigir seguir, links y seguimiento incluidos |
+
+Para sumar un tour: agregar la entrada en `TOURS`, marcar los elementos con `data-tour="…"`
+(o usar ids existentes), poner el botón e incluir `introjs.min.css`, `tour_guiado.css`,
+`intro.min.js` y `tour_guiado.js` en el template. El modal Bootstrap de reglas usa
+`data-bs-focus="false"` para que el focus trap no le robe el foco a los botones del tour.
+
 ## El orden de las reglas base es lógica, no cosmética
 
 `procesar_reglas_comentario` aplica **la primera regla que matchea**, así que el
@@ -214,7 +299,8 @@ después.
   y `view_publicaciones_social` lo pasa al partial `_comentarios_post.html`
   (rama `{% elif error_sync %}`) de ambos canales. Antes, un token sin permisos
   dejaba el modal vacío con el mismo copy que "no hay comentarios".
-- El DM privado saliente no se persiste como `MensajeWhatsApp` (no existe conversación aún); la conversación nace cuando el autor responde.
+- El DM privado saliente no se persiste como `MensajeWhatsApp` (no existe conversación aún); la conversación nace cuando el autor responde. Lo mismo para el DM que sale al tocar el botón de apertura.
+- El respaldo (`reconciliar_comentarios.py`) solo ve lo que devuelve Graph: los comentarios que Instagram oculta con "Palabras ocultas" / filtro de spam pueden no aparecer nunca.
 - `ConfigInstagram` se crea manualmente (admin) — no hay UI de conexión IG todavía.
 
 ## Apps por canal (construido 2026-07-08)

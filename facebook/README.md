@@ -98,3 +98,10 @@ template `templates/docs/conexion_instagram_tiktok.html`). Lo que hay que saber 
   Se resuelve con `app_secrets_extra` (ver `meta/README.md`), no reconectando la página.
 - El botón **Diagnóstico** (`whatsapp/diagnostico_social.py` → `_diag_meta`) inspecciona los scopes
   reales con `debug_token` y da una línea por capacidad, con enlace a la pantalla de Meta donde se activa.
+
+## Tour guiado (2026-10-21)
+
+`cuentas/listado.html` tiene el botón "Ver tour" (tour `cuentas_facebook`) y, dentro del modal de
+conexión, "Guíame paso a paso" (tour `conectar_facebook`): token → detectar → guardar → Diagnóstico.
+Ambos se abren solos la primera vez. Motor y definiciones en `static/js/whatsapp/tour_guiado.js`;
+detalle en `.ai/docs/instagram_comentarios.md` § "Tour guiado".

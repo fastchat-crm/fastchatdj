@@ -11,7 +11,9 @@ Se cargan desde el botón «Cargar reglas base» de `/instagram/reglas-comentari
 `crear_reglas_base(sesion, canal, request)`.
 
 **El orden importa.** `procesar_reglas_comentario` aplica la PRIMERA regla que
-matchea, y una regla sin keywords matchea todo. Por eso la de cortesía va
+matchea, y una regla sin keywords ni intención matchea todo. Cada regla trae una
+`intencion`: si ninguna keyword coincide, la IA elige por intención antes de
+caer en la de cortesía. Por eso la de cortesía va
 siempre última (orden 90): si estuviera primera, taparía a las demás y ningún
 comentario llegaría nunca a la regla de precio.
 """
@@ -29,9 +31,12 @@ REGLAS_BASE = [
     {
         'orden': 10,
         'nombre': 'Pregunta por precio',
+        'intencion': 'Pregunta cuánto cuesta, el precio, una cotización o la lista de precios',
         'keywords': 'precio, precios, cuanto, cuánto, cuanto cuesta, cuánto cuesta, '
                     'costo, valor, vale, cotizar, cotización, cotizacion, tarifa',
         'respuesta_publica': '¡Hola! Te paso los precios por mensaje privado 📩',
+        'variantes': '¡Listo! Revisá tus mensajes, ahí van los precios 💬\n'
+                     'Te escribimos por DM con todos los precios ✨',
         'mensaje_dm': '¡Hola! Vi tu comentario sobre precios 👋\n\n'
                       'Contame qué te interesa y te paso el detalle al toque.',
         'etiqueta': 'Interesado',
@@ -42,9 +47,12 @@ REGLAS_BASE = [
         # la llevaría. Lo específico siempre antes que lo genérico.
         'orden': 20,
         'nombre': 'Quiere agendar',
+        'intencion': 'Quiere reservar, agendar una cita o un turno, o pregunta por horarios disponibles para atenderse',
         'keywords': 'cita, turno, agendar, agenda, reservar, reserva, '
                     'sacar turno, cupo, disponibilidad de horario',
         'respuesta_publica': '¡Perfecto! Te escribo por privado para coordinar 📅',
+        'variantes': '¡Dale! Te mandamos un mensaje para agendar 🗓️\n'
+                     'Revisá tu DM, coordinamos por ahí 📩',
         'mensaje_dm': '¡Hola! Vamos a coordinar tu turno 📅\n\n'
                       '¿Qué día y horario te queda cómodo?',
         'etiqueta': 'Agenda',
@@ -52,11 +60,14 @@ REGLAS_BASE = [
     {
         'orden': 30,
         'nombre': 'Quiere comprar',
+        'intencion': 'Quiere comprar, pedir o encargar el producto o servicio, o pregunta cómo comprarlo',
         # Sin el `quiero` suelto: es demasiado genérico y se comía "quiero
         # turno", "quiero info", "quiero saber el precio".
         'keywords': 'lo quiero, quiero comprar, comprar, me interesa, lo llevo, '
                     'adquirir, como compro, cómo compro, donde compro, dónde compro',
         'respuesta_publica': '¡Genial! Te escribo por privado para ayudarte 🙌',
+        'variantes': '¡Buenísimo! Te escribimos por DM 💬\n'
+                     'Te mandamos un mensaje para ayudarte con tu compra 🛍️',
         'mensaje_dm': '¡Hola! Vi que te interesa 🙌\n\n'
                       '¿Querés que te ayude a concretarlo? Contame qué necesitás.',
         'etiqueta': 'Interesado',
@@ -64,9 +75,12 @@ REGLAS_BASE = [
     {
         'orden': 40,
         'nombre': 'Pide información',
+        'intencion': 'Pide más información o detalles en general sobre lo que se ofrece',
         'keywords': 'info, informacion, información, mas info, más info, detalles, '
                     'me pasas, me pasás, datos',
         'respuesta_publica': '¡Claro! Te mando la info por privado 📩',
+        'variantes': '¡Hecho! Mirá tus mensajes 😉\n'
+                     'Te enviamos todos los detalles por DM ✨',
         'mensaje_dm': '¡Hola! Acá va la info que pediste 👇\n\n'
                       'Decime qué te gustaría saber y te cuento todo.',
         'etiqueta': None,
@@ -74,6 +88,7 @@ REGLAS_BASE = [
     {
         'orden': 50,
         'nombre': 'Consulta disponibilidad',
+        'intencion': 'Pregunta si hay stock, si el producto está disponible o en qué tallas, colores o modelos lo hay',
         'keywords': 'disponible, disponibilidad, stock, hay, quedan, tienen, '
                     'tenes, tenés, queda',
         'respuesta_publica': 'Te confirmo disponibilidad por privado 📩',
@@ -84,6 +99,7 @@ REGLAS_BASE = [
     {
         'orden': 60,
         'nombre': 'Pregunta por envíos',
+        'intencion': 'Pregunta si hacen envíos o delivery, a dónde llegan, cuánto cuesta o cuánto tarda el envío',
         'keywords': 'envio, envío, envios, envíos, envian, envían, delivery, '
                     'domicilio, mandan, despacho',
         'respuesta_publica': 'Sí, hacemos envíos. Te doy los detalles por privado 📦',
@@ -94,6 +110,7 @@ REGLAS_BASE = [
     {
         'orden': 70,
         'nombre': 'Ubicación y horarios',
+        'intencion': 'Pregunta dónde están ubicados, la dirección o en qué horario atienden',
         'keywords': 'donde, dónde, ubicacion, ubicación, direccion, dirección, '
                     'horario, horarios, abren, atienden, sucursal',
         'respuesta_publica': 'Te paso ubicación y horarios por privado 📍',
@@ -105,6 +122,7 @@ REGLAS_BASE = [
     {
         'orden': 80,
         'nombre': 'Reclamo o problema',
+        'intencion': 'Se queja, reclama, reporta un problema con un pedido, un producto o la atención',
         # Sin respuesta pública a propósito: un reclamo contestado en el hilo
         # queda expuesto para todos y suele escalar. Se atiende en privado.
         'keywords': 'problema, reclamo, no funciona, no llego, no llegó, ayuda, '
@@ -181,6 +199,8 @@ def crear_reglas_base(sesion, canal, request=None):
             nombre=base['nombre'],
             keywords=base['keywords'],
             respuesta_publica=base['respuesta_publica'],
+            respuestas_publicas_extra=base.get('variantes', ''),
+            intencion=base.get('intencion', ''),
             mensaje_dm=base['mensaje_dm'],
             etiqueta=etiqueta,
             orden=base['orden'],

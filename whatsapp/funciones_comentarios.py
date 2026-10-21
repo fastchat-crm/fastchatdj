@@ -5,19 +5,30 @@ Usados por `view_comentarios.py` (acciones del usuario) y por
 Incluye el motor de reglas comentario→DM (`procesar_reglas_comentario`).
 """
 import logging
+import random
+import re
 import unicodedata
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import F
 from django.utils import timezone
 
 from meta.instagram import InstagramService, MessengerService
 
 from .diagnostico_social import _causa_graph
-from .models import ComentarioSocial, Contacto, ReglaComentario
+from .models import ComentarioSocial, Contacto, MensajeWhatsApp, ReglaComentario
 
 logger = logging.getLogger(__name__)
+
+PREFIJO_POSTBACK = 'regla:'
+VENTANA_REPETICION_DM = 24 * 3600
+MAX_MINUTOS_SEGUIMIENTO = 23 * 60
+
+TEXTO_APERTURA_SEGUIR = '¡Hola {usuario}! 👋 Para enviarte la info, síguenos y toca el botón.'
+BOTON_SEGUIR = 'Ya los sigo'
+TEXTO_NO_SIGUE = 'Todavía no vemos que nos sigas 🙈 Síguenos y vuelve a tocar el botón.'
 
 
 def _fecha_convencion_proyecto(valor):
@@ -192,57 +203,469 @@ def _normalizar(texto):
     return texto.lower()
 
 
-def procesar_reglas_comentario(comentario):
-    """Motor comentario→DM: evalúa las reglas activas de la sesión y ejecuta
-    la primera que matchea. Devuelve la regla aplicada o None.
+def _keywords_coinciden(regla, texto_normalizado):
+    keywords = regla.lista_keywords()
+    return bool(keywords) and any(_normalizar(k) in texto_normalizado for k in keywords)
 
-    Match: la publicación coincide (si la regla la fija) y el texto contiene
-    alguna keyword (comparación sin tildes ni mayúsculas); regla sin keywords
-    matchea todo comentario.
-    """
-    reglas = (ReglaComentario.objects
-              .filter(sesion=comentario.sesion, canal=comentario.canal,
-                      activa=True, status=True)
-              .select_related('etiqueta')
-              .order_by('orden', 'id'))
-    texto = _normalizar(comentario.texto)
-    for regla in reglas:
-        if regla.media_id and regla.media_id != comentario.media_id:
-            continue
-        keywords = regla.lista_keywords()
-        if keywords and not any(_normalizar(k) in texto for k in keywords):
-            continue
 
-        if regla.respuesta_publica:
-            try:
-                responder_comentario(comentario, regla.respuesta_publica, None)
-            except Exception:
-                logger.exception('Respuesta pública automática falló (regla %s)', regla.id)
+def _es_para_todos(regla):
+    """Sin keywords ni intención = aplica a todo comentario (ej. «Cortesía»).
+    Con intención y sin keywords la regla es solo-IA, no para todos."""
+    return not regla.lista_keywords() and not (regla.intencion or '').strip()
 
-        if regla.mensaje_dm and not comentario.dm_enviado:
-            try:
-                enviar_dm_comentario(comentario, regla.mensaje_dm, None)
-            except Exception:
-                logger.exception('DM automático falló (regla %s)', regla.id)
 
-        if regla.etiqueta_id and comentario.autor_external_id:
-            try:
-                contacto = Contacto.objects.filter(
-                    sesion=comentario.sesion,
-                    external_id=comentario.autor_external_id,
-                    status=True,
-                ).first()
-                if contacto:
-                    contacto.etiquetas.add(regla.etiqueta_id)
-            except Exception:
-                logger.exception('Etiqueta automática falló (regla %s)', regla.id)
+def personalizar(texto, nombre):
+    """Reemplaza `{usuario}` por el nombre/@username del autor. Sin nombre
+    conocido se quita el placeholder para no mandar llaves literales."""
+    texto = (texto or '').replace('{usuario}', (nombre or '').strip())
+    texto = re.sub(r'[ \t]{2,}', ' ', texto)
+    return re.sub(r' ([,!?.])', r'\1', texto).strip()
 
-        ReglaComentario.objects.filter(pk=regla.pk).update(
-            usos=F('usos') + 1, ultimo_uso=timezone.now(),
-        )
-        logger.info('Regla de comentario %s aplicada a %s', regla.id, comentario.comment_id)
-        return regla
+
+def elegir_respuesta_publica(regla, comentario):
+    """Una de las respuestas públicas de la regla al azar. Rotar evita que Meta
+    marque la cuenta como spam por contestar siempre el mismo texto."""
+    opciones = regla.lista_respuestas_publicas()
+    if not opciones:
+        return ''
+    return personalizar(random.choice(opciones), comentario.autor_username)
+
+
+def payload_boton_regla(regla, comentario):
+    return f'{PREFIJO_POSTBACK}{regla.id}:{comentario.id}'
+
+
+def _textos_apertura(regla):
+    """`(texto, botón)` del primer DM con botón, o None si la regla no lo usa.
+    Exigir seguir siempre usa botón (con textos por defecto si no se cargaron)."""
+    if regla.exigir_seguir and regla.canal == 'instagram' and regla.mensaje_dm:
+        return (regla.mensaje_apertura or TEXTO_APERTURA_SEGUIR,
+                regla.boton_apertura or BOTON_SEGUIR)
+    if regla.usa_apertura():
+        return regla.mensaje_apertura, regla.boton_apertura
     return None
+
+
+def url_rastreada(enlace, comentario=None, contacto=None):
+    """URL pública que cuenta el clic (`/r/<codigo>/`) y redirige al destino."""
+    url = f'{settings.URL_GENERAL}/r/{enlace.codigo}/'
+    if comentario is not None:
+        return f'{url}?c={comentario.pk}'
+    if contacto is not None:
+        return f'{url}?k={contacto.pk}'
+    return url
+
+
+def _botones_link(regla, comentario=None, contacto=None):
+    return [
+        {'tipo': 'url', 'titulo': e.titulo, 'url': url_rastreada(e, comentario, contacto)}
+        for e in regla.enlaces_activos()
+    ]
+
+
+def _texto_con_links(texto, botones):
+    """Fallback cuando Meta rechaza la plantilla de botones: los links van en el texto."""
+    if not botones:
+        return texto
+    return texto + '\n\n' + '\n'.join(f"{b['titulo']}: {b['url']}" for b in botones)
+
+
+def _entregar_mensaje_dm(service, sesion, destinatario, texto, botones):
+    """DM normal (ventana de 24h abierta): con botones de link si la regla los
+    tiene; si la plantilla falla, manda los links dentro del texto."""
+    if botones:
+        res = service.enviar_botones(sesion.session_id, destinatario, texto, botones)
+        if res.get('success'):
+            return res
+        logger.warning('DM con botones de link rechazado: %s — se envía con links en el texto',
+                       res.get('error'))
+    return service.send_text_message(sesion.session_id, destinatario, _texto_con_links(texto, botones))
+
+
+def _aplicar_etiqueta(regla, sesion, external_id):
+    if not (regla.etiqueta_id and external_id):
+        return
+    try:
+        contacto = Contacto.objects.filter(
+            sesion=sesion, external_id=external_id, status=True,
+        ).first()
+        if contacto:
+            contacto.etiquetas.add(regla.etiqueta_id)
+    except Exception:
+        logger.exception('Etiqueta automática falló (regla %s)', regla.id)
+
+
+def _contar_uso(regla):
+    ReglaComentario.objects.filter(pk=regla.pk).update(
+        usos=F('usos') + 1, ultimo_uso=timezone.now(),
+    )
+
+
+def _marcar_dm_enviado(comentario, res):
+    comentario.dm_enviado = True
+    comentario.save()
+    _vincular_conversacion(comentario, res.get('recipient_id'))
+
+
+def _enviar_dm_regla(comentario, regla):
+    """Private reply de la regla (Meta permite UNA por comentario).
+
+    Orden: DM con botón (apertura o exigir seguir) → DM con botones de link →
+    DM de texto. Cada paso que Meta rechaza cae al siguiente para no perder el
+    lead; si cae el de exigir seguir, se entrega sin exigirlo (falla abierto).
+    """
+    nombre = comentario.autor_username
+    texto_dm = personalizar(regla.mensaje_dm, nombre)
+    service = service_por_canal(comentario.canal)
+    if service is None:
+        return _error_canal_no_soportado(comentario.canal)
+    sid, cid = comentario.sesion.session_id, comentario.comment_id
+
+    apertura = _textos_apertura(regla)
+    if apertura:
+        texto, boton = apertura
+        res = service.enviar_dm_boton_desde_comentario(
+            sid, cid, personalizar(texto, nombre), boton, payload_boton_regla(regla, comentario),
+        )
+        if res.get('success'):
+            _marcar_dm_enviado(comentario, res)
+            return res
+        logger.warning('DM con botón rechazado (regla %s): %s — se envía el DM directo',
+                       regla.id, res.get('error'))
+
+    botones = _botones_link(regla, comentario=comentario)
+    if botones:
+        res = service.enviar_botones_desde_comentario(sid, cid, texto_dm, botones)
+        if res.get('success'):
+            _marcar_dm_enviado(comentario, res)
+            return res
+        logger.warning('DM con links rechazado (regla %s): %s — van en el texto',
+                       regla.id, res.get('error'))
+    return enviar_dm_comentario(comentario, _texto_con_links(texto_dm, botones), None)
+
+
+def _clasificar_ia(comentario, reglas, texto_normalizado):
+    candidatas = [r for r in reglas if (r.intencion or '').strip()]
+    if not candidatas:
+        return None
+    try:
+        from agents_ai.ai_actions.comentarios_social import clasificar_comentario
+        regla, confianza = clasificar_comentario(
+            comentario.texto, candidatas, comentario.sesion, comentario.canal,
+            texto_normalizado=texto_normalizado,
+        )
+    except Exception:
+        logger.exception('Clasificación IA falló para %s', comentario.comment_id)
+        return None
+    if regla:
+        logger.info('IA eligió la regla %s para %s (confianza %.2f)',
+                    regla.id, comentario.comment_id, confianza)
+    return regla
+
+
+def _aplicar_regla(comentario, regla, via):
+    comentario.regla = regla
+    comentario.via_regla = via
+    ComentarioSocial.objects.filter(pk=comentario.pk).update(regla=regla, via_regla=via)
+
+    respuesta = elegir_respuesta_publica(regla, comentario)
+    if respuesta:
+        try:
+            responder_comentario(comentario, respuesta, None)
+        except Exception:
+            logger.exception('Respuesta pública automática falló (regla %s)', regla.id)
+
+    if regla.mensaje_dm and not comentario.dm_enviado:
+        try:
+            _enviar_dm_regla(comentario, regla)
+        except Exception:
+            logger.exception('DM automático falló (regla %s)', regla.id)
+
+    _aplicar_etiqueta(regla, comentario.sesion, comentario.autor_external_id)
+    _contar_uso(regla)
+    logger.info('Regla de comentario %s aplicada a %s (%s)', regla.id, comentario.comment_id, via)
+    return regla
+
+
+def procesar_reglas_comentario(comentario):
+    """Motor comentario→DM. Devuelve la regla aplicada o None.
+
+    1. Reglas con palabras clave, en orden: gana la primera que coincide
+       (sin tildes ni mayúsculas).
+    2. Si ninguna coincidió, la IA elige entre las reglas con `intencion`
+       (`agents_ai.ai_actions.comentarios_social`). Corre antes de la primera
+       regla «para todos» para que esa siga siendo el último recurso.
+    3. Regla sin keywords ni intención = para todos los comentarios.
+
+    `media_id` en la regla la acota a una publicación.
+    """
+    reglas = [
+        r for r in (ReglaComentario.objects
+                    .filter(sesion=comentario.sesion, canal=comentario.canal,
+                            activa=True, status=True)
+                    .select_related('etiqueta')
+                    .prefetch_related('enlaces')
+                    .order_by('orden', 'id'))
+        if not r.media_id or r.media_id == comentario.media_id
+    ]
+    texto = _normalizar(comentario.texto)
+    ia_evaluada = False
+    for regla in reglas:
+        if _keywords_coinciden(regla, texto):
+            return _aplicar_regla(comentario, regla, 'palabra')
+        if not _es_para_todos(regla):
+            continue
+        if not ia_evaluada:
+            ia_evaluada = True
+            elegida = _clasificar_ia(comentario, reglas, texto)
+            if elegida:
+                return _aplicar_regla(comentario, elegida, 'ia')
+        return _aplicar_regla(comentario, regla, 'todos')
+    if not ia_evaluada:
+        elegida = _clasificar_ia(comentario, reglas, texto)
+        if elegida:
+            return _aplicar_regla(comentario, elegida, 'ia')
+    return None
+
+
+def procesar_postback_regla(sesion, evento_messaging):
+    """Toque del botón del DM de apertura → entrega el Mensaje DM final.
+
+    Con «exigir seguir» (Instagram) primero pregunta a Meta si la persona sigue
+    la cuenta: si no, le vuelve a pedir que siga con el mismo botón; si Meta no
+    lo informa, entrega igual (falla abierto, un seguidor nunca queda trabado).
+    Tras entregar, programa el mensaje de seguimiento si la regla lo tiene.
+
+    Devuelve True si el postback era de una regla (atendido aunque no se haya
+    enviado nada), False si es otro postback. El claim sobre `dm_entregado_en`
+    evita el doble envío por reentregas o doble toque.
+    """
+    payload = ((evento_messaging.get('postback') or {}).get('payload') or '')
+    if not payload.startswith(PREFIJO_POSTBACK):
+        return False
+    sender_id = str((evento_messaging.get('sender') or {}).get('id') or '')
+    try:
+        regla_id, comentario_id = (int(x) for x in payload[len(PREFIJO_POSTBACK):].split(':', 1))
+    except (TypeError, ValueError):
+        logger.warning('Postback de regla mal formado: %r', payload)
+        return True
+    regla = (ReglaComentario.objects.filter(pk=regla_id, sesion=sesion, status=True)
+             .prefetch_related('enlaces').first())
+    comentario = ComentarioSocial.objects.filter(
+        pk=comentario_id, sesion=sesion, status=True,
+    ).select_related('sesion').first()
+    if not (sender_id and regla and comentario and regla.mensaje_dm) or comentario.dm_entregado_en:
+        return True
+    service = service_por_canal(comentario.canal)
+    if service is None:
+        return True
+    nombre = comentario.autor_username
+
+    if regla.exigir_seguir and comentario.canal == 'instagram':
+        estado = service.sigue_a_la_cuenta(sesion.session_id, sender_id)
+        if estado.get('sigue') is False:
+            if cache.add(f'regla_pedir_seguir_{comentario.pk}', 1, 20):
+                service.enviar_botones(sesion.session_id, sender_id,
+                                       personalizar(regla.mensaje_no_sigue or TEXTO_NO_SIGUE, nombre),
+                                       [{'tipo': 'postback', 'titulo': regla.boton_apertura or BOTON_SEGUIR,
+                                         'payload': payload}])
+            return True
+
+    entregado_en = timezone.now()
+    reclamado = ComentarioSocial.objects.filter(
+        pk=comentario.pk, dm_entregado_en__isnull=True,
+    ).update(dm_entregado_en=entregado_en)
+    if not reclamado:
+        return True
+    res = _entregar_mensaje_dm(service, sesion, sender_id,
+                               personalizar(regla.mensaje_dm, nombre),
+                               _botones_link(regla, comentario=comentario))
+    if not res.get('success'):
+        ComentarioSocial.objects.filter(pk=comentario.pk).update(dm_entregado_en=None)
+        logger.warning('Entrega del DM tras el botón falló (regla %s): %s', regla.id, res.get('error'))
+        return True
+    campos = {'destinatario_dm': sender_id}
+    if (regla.mensaje_seguimiento or '').strip():
+        minutos = min(max(1, regla.minutos_seguimiento or 0), MAX_MINUTOS_SEGUIMIENTO)
+        campos['seguimiento_en'] = entregado_en + timedelta(minutes=minutos)
+    ComentarioSocial.objects.filter(pk=comentario.pk).update(**campos)
+    return True
+
+
+def _respondio_desde(comentario):
+    """¿La persona escribió por DM después de recibir el mensaje?"""
+    return MensajeWhatsApp.objects.filter(
+        conversacion__contacto__sesion=comentario.sesion,
+        remitente=f'{comentario.destinatario_dm}@s.whatsapp.net',
+        fecha__gte=comentario.dm_entregado_en,
+    ).exists()
+
+
+def enviar_seguimientos_pendientes(limite=100):
+    """Manda los mensajes de seguimiento vencidos (cron
+    `enviar_seguimientos_comentarios.py`). Se cancela si la persona ya escribió
+    (la atiende el agente) o si pasaron más de 23h desde la entrega (Meta cierra
+    la ventana de 24h). Claim atómico vaciando `seguimiento_en`.
+
+    Devuelve `(enviados, cancelados, fallidos)`.
+    """
+    ahora = timezone.now()
+    pendientes = (ComentarioSocial.objects
+                  .filter(status=True, seguimiento_en__lte=ahora,
+                          seguimiento_enviado_en__isnull=True,
+                          sesion__status=True, sesion__activo=True)
+                  .exclude(destinatario_dm='')
+                  .select_related('regla', 'sesion')
+                  .order_by('seguimiento_en')[:limite])
+    enviados = cancelados = fallidos = 0
+    for c in pendientes:
+        reclamado = ComentarioSocial.objects.filter(
+            pk=c.pk, seguimiento_en=c.seguimiento_en,
+        ).update(seguimiento_en=None)
+        if not reclamado:
+            continue
+        regla = c.regla
+        if (not regla or not regla.status or not regla.activa
+                or not (regla.mensaje_seguimiento or '').strip()
+                or not c.dm_entregado_en
+                or ahora - c.dm_entregado_en > timedelta(hours=23)
+                or _respondio_desde(c)):
+            cancelados += 1
+            continue
+        service = service_por_canal(c.canal)
+        if service is None:
+            cancelados += 1
+            continue
+        res = service.send_text_message(
+            c.sesion.session_id, c.destinatario_dm,
+            personalizar(regla.mensaje_seguimiento, c.autor_username),
+        )
+        if res.get('success'):
+            ComentarioSocial.objects.filter(pk=c.pk).update(seguimiento_enviado_en=timezone.now())
+            enviados += 1
+        else:
+            logger.warning('Seguimiento del comentario %s falló: %s', c.pk, res.get('error'))
+            fallidos += 1
+    return enviados, cancelados, fallidos
+
+
+CANAL_REGLA_POR_CANAL_CONTACTO = {
+    'instagram': 'instagram',
+    'messenger': 'facebook',
+}
+
+
+def procesar_reglas_dm(contacto, texto):
+    """Disparo por DM: misma keyword, pero escrita por mensaje directo o como
+    respuesta a una historia (Instagram entrega esas respuestas como DM).
+
+    Solo evalúa reglas con `disparar_por_dm` y con keywords (una regla sin
+    keywords se comería todos los DMs y el agente no respondería nunca). Cada
+    regla dispara una vez cada 24h por contacto: si la persona repite la
+    palabra, ya contesta el agente. Envía el Mensaje DM (con botones de link si
+    la regla los tiene) y devuelve True si lo mandó.
+    """
+    canal = CANAL_REGLA_POR_CANAL_CONTACTO.get(contacto.canal or '')
+    if not canal or not texto:
+        return False
+    reglas = (ReglaComentario.objects
+              .filter(sesion=contacto.sesion, canal=canal, activa=True,
+                      status=True, disparar_por_dm=True)
+              .exclude(keywords='')
+              .prefetch_related('enlaces')
+              .order_by('orden', 'id'))
+    texto_n = _normalizar(texto)
+    for regla in reglas:
+        if not _keywords_coinciden(regla, texto_n):
+            continue
+        if not cache.add(f'regla_dm_{regla.id}_{contacto.id}', 1, VENTANA_REPETICION_DM):
+            return False
+        _aplicar_etiqueta(regla, contacto.sesion, contacto.external_id)
+        _contar_uso(regla)
+        logger.info('Regla %s disparada por DM del contacto %s', regla.id, contacto.id)
+        service = service_por_canal(canal)
+        if not regla.mensaje_dm or service is None:
+            return False
+        res = _entregar_mensaje_dm(service, contacto.sesion, contacto.from_number,
+                                   personalizar(regla.mensaje_dm, contacto.contacto_nombre),
+                                   _botones_link(regla, contacto=contacto))
+        return bool(res.get('success'))
+    return False
+
+
+def _id_cuenta_propia(sesion, canal):
+    if canal == 'facebook':
+        return str(getattr(getattr(sesion, 'config_messenger', None), 'page_id', '') or '')
+    return str(getattr(getattr(sesion, 'config_instagram', None), 'ig_user_id', '') or '')
+
+
+def _fecha_api(texto_fecha):
+    if not texto_fecha:
+        return None
+    try:
+        return datetime.strptime(texto_fecha, '%Y-%m-%dT%H:%M:%S%z')
+    except (ValueError, TypeError):
+        return None
+
+
+def reconciliar_comentarios_sesion(sesion, canal, horas=24, max_publicaciones=10, max_acciones=30):
+    """Red de seguridad del webhook: Meta no avisa de una parte de los
+    comentarios (colapsados, cuentas nuevas o sin seguidores, filtrados). Revisa
+    las publicaciones recientes y pasa por el motor de reglas los comentarios
+    que no están en BD, son de las últimas `horas`, no son de la propia cuenta
+    y la cuenta todavía no respondió en el hilo.
+
+    Topes por corrida (publicaciones y acciones) para no gatillar el rate limit
+    de Graph (error 368). Devuelve `(procesados, error)`.
+    """
+    service = service_por_canal(canal)
+    if service is None:
+        return 0, f'Canal {canal} sin soporte.'
+    reglas = ReglaComentario.objects.filter(sesion=sesion, canal=canal, activa=True, status=True)
+    media_ids = [m for m in reglas.exclude(media_id='').values_list('media_id', flat=True).distinct()]
+    if reglas.filter(media_id='').exists():
+        res = service.listar_publicaciones(sesion.session_id, limite=max_publicaciones)
+        if not res.get('success'):
+            return 0, str(res.get('error'))[:300]
+        for p in res.get('publicaciones') or []:
+            if p.get('id') and p['id'] not in media_ids:
+                media_ids.append(p['id'])
+    propio = _id_cuenta_propia(sesion, canal)
+    limite = datetime.now(dt_timezone.utc) - timedelta(hours=horas)
+    procesados = 0
+    for media_id in media_ids:
+        res = service.listar_comentarios_publicacion(sesion.session_id, media_id)
+        if not res.get('success'):
+            return procesados, str(res.get('error'))[:300]
+        comentarios = res.get('comentarios') or []
+        respondidos = {c.get('parent_id') for c in comentarios
+                       if propio and c.get('autor_id') == propio and c.get('parent_id')}
+        ids = [c.get('id') for c in comentarios if c.get('id')]
+        existentes = set(ComentarioSocial.objects.filter(
+            comment_id__in=ids).values_list('comment_id', flat=True))
+        for c in comentarios:
+            cid = c.get('id')
+            if not cid or cid in existentes or cid in respondidos:
+                continue
+            if propio and c.get('autor_id') == propio:
+                continue
+            fecha = _fecha_api(c.get('fecha'))
+            if fecha is None or fecha < limite:
+                continue
+            if procesados >= max_acciones:
+                return procesados, ''
+            creado = _persistir_comentario(sesion, canal, cid, {
+                'parent_id': c.get('parent_id') or '',
+                'media_id': str(media_id),
+                'autor_external_id': c.get('autor_id') or '',
+                'autor_username': c.get('autor_nombre') or '',
+                'texto': c.get('texto') or '',
+                'fecha_comentario': _fecha_convencion_proyecto(fecha),
+                'payload_json': {'origen': 'reconciliador', **c},
+            }, correr_reglas=True)
+            if creado:
+                procesados += 1
+    return procesados, ''
 
 
 def responder_comentario(comentario, texto, usuario):

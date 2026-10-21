@@ -958,6 +958,11 @@ procesar_mensaje.process_incoming_message()
    │  etiqueta/secuencia y, si hay respuesta fija, corta el pipeline
    │  (modo growth_link). Corre después de la cancelación de secuencias
    │  para que el mismo mensaje no cancele lo que el enlace inscribe
+   ├─ reglas de comentarios por DM (solo instagram/messenger): keyword por
+   │  DM o respuesta a historia → funciones_comentarios.procesar_reglas_dm
+   │  manda el Mensaje DM de la regla (con botones de link rastreados si
+   │  los tiene) y corta el pipeline (modo
+   │  regla_comentario_dm). 1 vez/24h por contacto y regla
    ├─ respuesta a recordatorio de turno: "confirmar"/"cancelar" con turno
    │  recordado vigente → agenda/respuestas_recordatorio.py resuelve sin LLM
    │  y corta el pipeline (modo respuesta_recordatorio)

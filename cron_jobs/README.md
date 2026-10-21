@@ -23,6 +23,8 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `enviar_mensaje_reconexion.py` | Da un empujón al cliente que dejó de responder antes de que venza la ventana 24h | Leads tibios mueren; recuperarlos costará plantilla paga | Cada 15 min |
 | `enviar_mensaje_despedida.py` | Cierra ordenadamente conversaciones expiradas o muertas (dispara resumen + sentimiento) | Bandejas infladas de zombies y sin resúmenes IA | Cada 10 min |
 | `reabrir_pospuestas.py` | Devuelve a la bandeja las conversaciones pospuestas (snooze) cuando llega su hora | Lo pospuesto nunca reaparece; el cliente queda esperando | Cada 5 min |
+| `reconciliar_comentarios.py` | Respaldo del webhook de Instagram/Facebook: responde y manda el DM de las reglas a los comentarios de las últimas 24h de los que Meta no avisó | Una parte de los comentarios (colapsados, cuentas nuevas, filtrados) nunca recibe respuesta ni DM | Cada 10 min |
+| `enviar_seguimientos_comentarios.py` | Manda el mensaje de seguimiento de las reglas de comentarios a quien tocó el botón y no volvió a escribir | El seguimiento configurado en la regla nunca sale | Cada 5 min |
 | `reconectar_sesiones.py` | Levanta sesiones Baileys caídas sin intervención manual | Una caída de red deja el número mudo hasta que alguien lo note | Cada 5 min |
 | `resumir_pendientes.py` | Reintenta el resumen + sentimiento de las conversaciones cerradas que quedaron sin él. Primer eslabón de la cadena de aprendizaje | Sin resumen no hay sentimiento, sin sentimiento `aprender_conversaciones` descarta la conversación y `aprender_weaviate` no tiene qué indexar: el agente nunca aprende de lo que ya conversó | 1 vez/día 3:00am |
 | `aprender_weaviate.py` | Indexa en el RAG de Weaviate los resúmenes de las conversaciones cerradas, para que el agente recupere casos reales y no solo lo que se cargó a mano | El conocimiento del agente se congela el día que lo entrenaron | 1 vez/día 3:30am |
@@ -48,7 +50,9 @@ no necesitan el servidor corriendo, solo el virtualenv y la BD accesibles.
 */5 * * * *  cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/ejecutar_secuencias.py
 */5 * * * *  cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/reabrir_pospuestas.py
 */5 * * * *  cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/reconectar_sesiones.py
+*/5 * * * *  cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/enviar_seguimientos_comentarios.py
 */10 * * * * cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/enviar_mensaje_despedida.py
+*/10 * * * * cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/reconciliar_comentarios.py
 */15 * * * * cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/enviar_recordatorios_turnos.py
 */15 * * * * cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/enviar_mensaje_reconexion.py
 0 3 * * *    cd /ruta/fastchatdj && /ruta/venv/bin/python cron_jobs/aprender_conversaciones.py
@@ -225,6 +229,45 @@ marca `estado_atencion='abierta'`.
 **Frecuencia:** cada 5 minutos (`*/5 * * * *`).
 
 **Si no corre:** las conversaciones pospuestas nunca reaparecen y el cliente queda esperando respuesta.
+
+## reconciliar_comentarios.py
+
+**Objetivo:** red de seguridad del webhook de comentarios. Meta no avisa de todos los
+comentarios (los colapsados en "ver más", los de cuentas nuevas o sin seguidores, los
+filtrados) y esos nunca recibían la respuesta ni el DM de las reglas.
+
+**Qué hace:** por cada sesión Instagram/Facebook con reglas activas, revisa las últimas
+10 publicaciones (o la publicación fija de cada regla) y pasa por el motor de reglas los
+comentarios de las últimas 24h que no están en BD, no son de la propia cuenta y que la
+cuenta todavía no respondió. La lógica vive en
+`whatsapp/funciones_comentarios.reconciliar_comentarios_sesion`.
+
+**Topes:** 30 acciones por sesión y corrida, y corta la sesión al primer error de Graph
+(Instagram limita fuerte la API de comentarios, error 368). Es idempotente: lo que ya
+llegó por webhook se saltea por `comment_id` único.
+
+**Frecuencia:** cada 10 minutos (`*/10 * * * *`). Instalado en el crontab de root el
+2026-10-21.
+
+**Si no corre:** todo sigue funcionando por webhook, pero se pierden los comentarios de
+los que Meta no avisa.
+
+## enviar_seguimientos_comentarios.py
+
+**Objetivo:** enviar el mensaje de seguimiento de las reglas de comentarios
+(`ReglaComentario.mensaje_seguimiento`) N minutos después de que la persona tocó el
+botón del DM de apertura y recibió el Mensaje DM.
+
+**Condiciones:** `ComentarioSocial.seguimiento_en` vencido, sesión activa, regla activa
+con seguimiento. Se **cancela** si la persona escribió desde la entrega (la atiende el
+agente) o si pasaron más de 23h (Meta cierra la ventana de 24h). Claim atómico vaciando
+`seguimiento_en`: correr dos veces no duplica. Lógica en
+`whatsapp/funciones_comentarios.enviar_seguimientos_pendientes` (lote de 100).
+
+**Frecuencia:** cada 5 minutos (`*/5 * * * *`). Instalado en el crontab de root el
+2026-10-21.
+
+**Si no corre:** el resto de la regla funciona; solo el seguimiento no sale.
 
 ## reconectar_sesiones.py
 

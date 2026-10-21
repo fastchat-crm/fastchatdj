@@ -66,3 +66,10 @@ template `templates/docs/conexion_instagram_tiktok.html`). Lo que hay que saber 
   los scopes reales del token con `debug_token` y devuelve una línea por capacidad. Distingue
   "Conexión correcta" de "Conecta, pero hay N función(es) bloqueada(s)" — este último es el estado que
   antes pasaba desapercibido.
+
+## Tour guiado (2026-10-21)
+
+`cuentas/listado.html` tiene el botón "Ver tour" (tour `cuentas_instagram`) y, dentro del modal de
+conexión, "Guíame paso a paso" (tour `conectar_instagram`): token → detectar → guardar → Diagnóstico.
+Ambos se abren solos la primera vez. Motor y definiciones en `static/js/whatsapp/tour_guiado.js`;
+detalle en `.ai/docs/instagram_comentarios.md` § "Tour guiado".

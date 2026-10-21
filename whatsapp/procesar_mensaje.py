@@ -746,6 +746,22 @@ def process_incoming_message(session, event_data, channel_layer):
                 return JsonResponse({'status': 'ok', 'modo': 'growth_link'})
 
         # ────────────────────────────────────────────────────────────
+        # Reglas de comentarios disparadas por DM (Instagram/Messenger):
+        # la keyword escrita por DM o como respuesta a una historia recibe
+        # el Mensaje DM de la regla. Una vez cada 24h por contacto y regla;
+        # si repite la palabra, contesta el flujo normal (IA/asesor).
+        # ────────────────────────────────────────────────────────────
+        if message_type == 'texto' and message_text and contacto.canal in ('instagram', 'messenger'):
+            try:
+                from .funciones_comentarios import procesar_reglas_dm
+                _regla_dm_enviada = procesar_reglas_dm(contacto, message_text)
+            except Exception as _ex_regla_dm:
+                logger.exception("Regla de comentario por DM falló (continúa flujo normal): %s", _ex_regla_dm)
+                _regla_dm_enviada = False
+            if _regla_dm_enviada:
+                return JsonResponse({'status': 'ok', 'modo': 'regla_comentario_dm'})
+
+        # ────────────────────────────────────────────────────────────
         # Respuesta a recordatorio de turno (confirmar/cancelar).
         # Captura determinista SIN tokens LLM: el recordatorio del cron
         # promete estas palabras y deben funcionar con cualquier modo_bot.

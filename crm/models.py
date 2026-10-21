@@ -1235,6 +1235,7 @@ class ConsumoTokenIA(models.Model):
             ('plantilla',   'Generacion de plantilla'),
             ('herramienta', 'Generacion de herramienta'),
             ('imagen',      'Analisis de imagen'),
+            ('comentario',  'Clasificacion de comentario social'),
             ('otro',        'Otro'),
         ],
     )

@@ -1,0 +1,92 @@
+.introjs-tooltip.tour-guiado {
+    min-width: 280px;
+    max-width: 360px;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .22);
+    font-size: .92rem;
+    line-height: 1.45;
+}
+
+.tour-guiado .tour-titulo {
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 6px;
+    color: #0f172a;
+}
+
+.tour-guiado .tour-texto {
+    color: #334155;
+}
+
+.tour-guiado .tour-texto code {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.tour-guiado .introjs-tooltipbuttons {
+    border-top: 0;
+    padding-top: 10px;
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+}
+
+.tour-guiado .introjs-button {
+    border-radius: 8px;
+    text-shadow: none;
+    font-weight: 600;
+    padding: 6px 12px;
+}
+
+.tour-guiado .introjs-nextbutton,
+.tour-guiado .introjs-donebutton {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #fff;
+}
+
+.tour-guiado .introjs-skipbutton {
+    margin-right: auto;
+    color: #64748b;
+}
+
+.tour-guiado .introjs-progress {
+    height: 4px;
+    margin-top: 12px;
+    background: #e2e8f0;
+}
+
+.tour-guiado .introjs-progressbar {
+    background: #4f46e5;
+}
+
+.introjs-helperLayer {
+    border-radius: 10px;
+}
+
+.tour-btn {
+    white-space: nowrap;
+}
+
+.conex-tour-redes {
+    margin-top: auto;
+    width: 100%;
+    border: 1px dashed #c7d2fe;
+    background: #f5f7ff;
+    color: #4338ca;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.conex-tour-redes:hover {
+    background: #eef2ff;
+}
+
+.pane-tour {
+    margin-left: 12px;
+}

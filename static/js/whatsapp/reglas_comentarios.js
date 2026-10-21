@@ -3,6 +3,14 @@
     const modal = new bootstrap.Modal(modalEl);
     const form = document.getElementById('formRegla');
     const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+    const chkSeguir = form.querySelector('#chkReglaSeguir');
+
+    function refrescarSeguir() {
+        if (!chkSeguir) return;
+        chkSeguir.closest('.regla-sub').classList.toggle('activo', chkSeguir.checked);
+    }
+
+    if (chkSeguir) chkSeguir.addEventListener('change', refrescarSeguir);
 
     document.querySelectorAll('.btn-edit').forEach(btn => btn.addEventListener('click', () => {
         form.reset();
@@ -13,6 +21,22 @@
         form.media_id.value = btn.dataset.media;
         form.respuesta_publica.value = btn.dataset.publica;
         form.mensaje_dm.value = btn.dataset.dm;
+        form.respuestas_publicas_extra.value = btn.dataset.variantes || '';
+        form.mensaje_apertura.value = btn.dataset.apertura || '';
+        form.boton_apertura.value = btn.dataset.boton || '';
+        form.querySelector('#chkReglaPorDm').checked = btn.dataset.pordm === '1';
+        form.intencion.value = btn.dataset.intencion || '';
+        form.mensaje_seguimiento.value = btn.dataset.seguimiento || '';
+        form.minutos_seguimiento.value = btn.dataset.minutos || 60;
+        [1, 2].forEach(n => {
+            form['link' + n + '_titulo'].value = btn.dataset['link' + n + 'Titulo'] || '';
+            form['link' + n + '_url'].value = btn.dataset['link' + n + 'Url'] || '';
+        });
+        if (chkSeguir) {
+            chkSeguir.checked = btn.dataset.seguir === '1';
+            form.mensaje_no_sigue.value = btn.dataset.nosigue || '';
+        }
+        refrescarSeguir();
         form.etiqueta_id.value = btn.dataset.etiqueta;
         form.sesion_id.value = btn.dataset.sesion;
         form.sesion_id.disabled = true;
@@ -29,6 +53,7 @@
         form.pk.value = '';
         form.sesion_id.disabled = false;
         form.querySelector('#chkReglaActiva').checked = true;
+        refrescarSeguir();
         modalEl.querySelector('.modal-title').textContent = 'Nueva regla';
     });
 

@@ -5,6 +5,8 @@
     <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.2">
     <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
     <link rel="stylesheet" href="/static/css/whatsapp/tablero_canales.css?v1.1">
+    <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
+    <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -25,6 +27,10 @@
                     <input type="text" id="conex-search-input" placeholder="Buscar por nombre o número..."
                            value="{{ criterio }}">
                 </div>
+                <button type="button" class="conex-btn conex-btn-light tour-btn"
+                        data-tour-iniciar="tablero_canales" data-tour-auto="tablero_canales">
+                    <i class="fa fa-route me-1"></i> Ver tour
+                </button>
                 <button type="button" class="conex-btn conex-btn-primary" id="btn-abrir-modal">
                     <i class="fa fa-plus me-1"></i> Nueva conexión
                 </button>
@@ -144,6 +150,10 @@
                             TikTok
                         </button>
                     {% endif %}
+                    <button type="button" class="conex-tour-redes tour-btn"
+                            data-tour-iniciar="tablero_redes" data-tour-auto="tablero_redes">
+                        <i class="fa fa-route me-1"></i> ¿Cuál elijo?
+                    </button>
                 </aside>
                 {# Paneles a la derecha — JS muestra uno a la vez #}
                 <section class="conex-panel">
@@ -843,4 +853,6 @@
 {% endblock %}
 {% block jscript %}
     <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
+    <script src="/static/js/whatsapp/tour_guiado.js?v1.1"></script>
 {% endblock %}

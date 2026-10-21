@@ -41,6 +41,7 @@ from .common_meta import validar_firma_hmac as _validar_hmac_shared
 from .funciones_comentarios import (
     guardar_comentario_facebook,
     guardar_comentario_instagram,
+    procesar_postback_regla,
 )
 from django.core.cache import cache
 
@@ -283,6 +284,8 @@ def _procesar_post_social(request, ConfigCls, canal):
         try:
             with transaction.atomic():
                 for m in entry.get('messaging') or []:
+                    if m.get('postback') and procesar_postback_regla(sesion, m):
+                        continue
                     for evento_interno in _social_a_eventos_internos(m, canal, own_ids):
                         _enriquecer_perfil_social(config, sesion, evento_interno, canal)
                         process_incoming_message(sesion, evento_interno, channel_layer)

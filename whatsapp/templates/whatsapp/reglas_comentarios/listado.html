@@ -1,9 +1,15 @@
 {% extends 'base.html' %}
 
+{% block head %}
+    <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
+    <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/reglas_comentarios.css?v1.1">
+{% endblock %}
+
 {% block content %}
     <div class="container-fluid p-0">
 
-        <div class="alert alert-info d-flex align-items-center gap-3 mb-3">
+        <div class="alert alert-info d-flex align-items-center gap-3 mb-3" data-tour="reglas-intro">
             <i class="fa fa-comment-dots fa-2x"></i>
             <div>
                 <strong>¿Qué es una regla de comentarios?</strong><br>
@@ -16,6 +22,10 @@
                     (usa el campo orden para priorizar).
                 </small>
             </div>
+            <button type="button" class="btn btn-sm btn-outline-primary ms-auto text-nowrap tour-btn"
+                    data-tour-iniciar="reglas_comentarios" data-tour-auto="reglas_comentarios">
+                <i class="fa fa-route me-1"></i> Ver tour
+            </button>
         </div>
 
         <div class="card mb-3">
@@ -60,7 +70,7 @@
             </div>
             <div class="d-flex gap-2">
             {% if sesiones %}
-                <div class="dropdown">
+                <div class="dropdown" data-tour="reglas-base">
                     <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
                         <i class="fa fa-wand-magic-sparkles me-1"></i> Cargar reglas base
                     </button>
@@ -77,13 +87,13 @@
                     </ul>
                 </div>
             {% endif %}
-            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalRegla">
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalRegla" data-tour="reglas-nueva">
                 <i class="fa fa-plus"></i> Nueva regla
             </button>
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-tour="reglas-tabla">
             <div class="card-body">
                 <table class="table table-striped align-middle">
                     <thead>
@@ -92,7 +102,7 @@
                         <th>Nombre</th>
                         <th>Palabras clave</th>
                         <th>Acciones al coincidir</th>
-                        <th>Usos</th>
+                        <th>Resultados</th>
                         <th>Estado</th>
                         <th style="width:160px">Acciones</th>
                     </tr>
@@ -108,16 +118,31 @@
                             <td>
                                 {% if r.keywords %}
                                     <small>{{ r.keywords }}</small>
-                                {% else %}
+                                {% elif not r.intencion %}
                                     <small class="text-muted">Todos los comentarios</small>
+                                {% endif %}
+                                {% if r.intencion %}
+                                    <div class="regla-intencion" title="La IA usa esta descripción cuando ninguna palabra coincide">
+                                        <i class="fa fa-wand-magic-sparkles"></i> {{ r.intencion|truncatechars:70 }}
+                                    </div>
                                 {% endif %}
                             </td>
                             <td>
-                                {% if r.respuesta_publica %}<span class="badge bg-success"><i class="fa fa-comment"></i> Público</span>{% endif %}
+                                {% if r.respuesta_publica or r.respuestas_publicas_extra %}<span class="badge bg-success"><i class="fa fa-comment"></i> Público</span>{% endif %}
+                                {% if r.respuestas_publicas_extra %}<span class="badge bg-light text-dark border" title="Rota entre varias respuestas"><i class="fa fa-shuffle"></i> Variantes</span>{% endif %}
+                                {% if r.mensaje_apertura %}<span class="badge bg-info text-dark" title="Primero un DM con botón"><i class="fa fa-hand-pointer"></i> Botón</span>{% endif %}
                                 {% if r.mensaje_dm %}<span class="badge bg-primary"><i class="fa fa-paper-plane"></i> DM</span>{% endif %}
+                                {% if r.disparar_por_dm %}<span class="badge bg-dark" title="También por DM y respuestas a historias"><i class="fa fa-inbox"></i> DM e historias</span>{% endif %}
+                                {% if r.exigir_seguir %}<span class="badge bg-warning text-dark" title="Entrega el DM solo a seguidores"><i class="fa fa-user-check"></i> Exige seguir</span>{% endif %}
+                                {% if r.enlaces_activos %}<span class="badge bg-secondary" title="Botones con link rastreados"><i class="fa fa-link"></i> {{ r.enlaces_activos|length }} link{{ r.enlaces_activos|length|pluralize }}</span>{% endif %}
+                                {% if r.mensaje_seguimiento %}<span class="badge bg-light text-dark border" title="Mensaje de seguimiento a los {{ r.minutos_seguimiento }} min"><i class="fa fa-clock"></i> Seguimiento</span>{% endif %}
                                 {% if r.etiqueta %}<span class="badge" style="background:{{ r.etiqueta.color }}">{{ r.etiqueta.nombre }}</span>{% endif %}
                             </td>
-                            <td>{{ r.usos }}</td>
+                            <td class="regla-resultados">
+                                <div><b>{{ r.usos }}</b> uso{{ r.usos|pluralize }}</div>
+                                <small class="text-muted">{{ r.total_dms }} DM · {{ r.total_clics }} clic{{ r.total_clics|pluralize }}{% if r.total_dms and r.enlaces_activos %} · {% widthratio r.total_clics r.total_dms 100 %}%{% endif %}</small>
+                                {% if r.total_ia %}<div><small class="text-primary"><i class="fa fa-wand-magic-sparkles"></i> {{ r.total_ia }} por IA</small></div>{% endif %}
+                            </td>
                             <td>
                                 {% if r.activa %}
                                     <span class="badge bg-success">Activa</span>
@@ -130,6 +155,13 @@
                                         data-id="{{ r.id }}" data-nombre="{{ r.nombre }}"
                                         data-keywords="{{ r.keywords }}" data-media="{{ r.media_id }}"
                                         data-publica="{{ r.respuesta_publica }}" data-dm="{{ r.mensaje_dm }}"
+                                        data-variantes="{{ r.respuestas_publicas_extra }}"
+                                        data-apertura="{{ r.mensaje_apertura }}" data-boton="{{ r.boton_apertura }}"
+                                        data-pordm="{{ r.disparar_por_dm|yesno:'1,0' }}"
+                                        data-intencion="{{ r.intencion }}"
+                                        data-seguir="{{ r.exigir_seguir|yesno:'1,0' }}" data-nosigue="{{ r.mensaje_no_sigue }}"
+                                        data-seguimiento="{{ r.mensaje_seguimiento }}" data-minutos="{{ r.minutos_seguimiento }}"
+                                        {% with en=r.enlaces_activos %}{% for e in en %}data-link{{ e.orden }}-titulo="{{ e.titulo }}" data-link{{ e.orden }}-url="{{ e.url_destino }}" {% endfor %}{% endwith %}
                                         data-etiqueta="{{ r.etiqueta_id|default:'' }}"
                                         data-sesion="{{ r.sesion_id }}" data-orden="{{ r.orden }}"
                                         data-activa="{{ r.activa|yesno:'1,0' }}">
@@ -159,18 +191,22 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalRegla" tabindex="-1">
+    <div class="modal fade" id="modalRegla" tabindex="-1" data-bs-focus="false">
         <div class="modal-dialog modal-lg">
             <form class="modal-content" id="formRegla">
                 {% csrf_token %}
                 <div class="modal-header">
                     <h5 class="modal-title">Nueva regla</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn btn-sm btn-outline-primary ms-auto me-2 tour-btn"
+                            data-tour-iniciar="regla_form" data-tour-auto="regla_form">
+                        <i class="fa fa-route me-1"></i> Guíame
+                    </button>
+                    <button type="button" class="btn-close ms-0" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="action" value="add">
                     <input type="hidden" name="pk" value="">
-                    <div class="row g-3 mb-3">
+                    <div class="row g-3 mb-3" data-tour="regla-nombre">
                         <div class="col-md-5">
                             <label class="form-label">Nombre *</label>
                             <input type="text" name="nombre" class="form-control" required maxlength="120"
@@ -189,30 +225,119 @@
                             <input type="number" name="orden" class="form-control" min="1" value="1">
                         </div>
                     </div>
-                    <div class="row g-3 mb-3">
+                    <div class="row g-3 mb-3" data-tour="regla-keywords">
                         <div class="col-md-7">
                             <label class="form-label">Palabras clave</label>
                             <input type="text" name="keywords" class="form-control"
                                    placeholder="precio, info, quiero, cuánto cuesta">
-                            <small class="text-muted">Separadas por coma, sin importar tildes ni mayúsculas. Vacío = todos los comentarios.</small>
+                            <small class="text-muted">Separadas por coma, sin importar tildes ni mayúsculas. Vacío y sin intención = todos los comentarios.</small>
                         </div>
                         <div class="col-md-5">
                             <label class="form-label">Solo esta publicación</label>
                             <input type="text" name="media_id" class="form-control" placeholder="ID de la publicación (opcional)">
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Respuesta pública</label>
-                        <textarea name="respuesta_publica" class="form-control" rows="2"
-                                  placeholder="Opcional. Ej: ¡Te escribimos por DM! 📩"></textarea>
+                    <div class="mb-3" data-tour="regla-intencion">
+                        <label class="form-label"><i class="fa fa-wand-magic-sparkles text-primary me-1"></i> Intención <small class="text-muted">(la IA entiende lo que quisieron decir)</small></label>
+                        <input type="text" name="intencion" class="form-control" maxlength="300"
+                               placeholder="Ej: Pregunta cuánto cuesta o pide la lista de precios">
+                        <small class="text-muted">Opcional. Si ninguna palabra clave coincide, la IA lee el comentario y elige la regla por intención (ej. "¿en cuánto sale?" sin decir "precio"). Usa la API key del agente de la cuenta.</small>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Mensaje DM (private reply)</label>
-                        <textarea name="mensaje_dm" class="form-control" rows="2"
-                                  placeholder="Opcional. Ej: ¡Hola! Vimos tu comentario, aquí va la info que pediste…"></textarea>
-                        <small class="text-muted">El DM abre una conversación en tu bandeja cuando el autor responde.</small>
+                    <div class="regla-seccion" data-tour="regla-publica">
+                        <div class="regla-seccion-titulo"><span class="regla-paso">1</span> Respuesta pública <small class="text-muted">(la ven todos)</small></div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Respuesta principal</label>
+                                <textarea name="respuesta_publica" class="form-control" rows="3"
+                                          placeholder="Opcional. Ej: ¡Listo {usuario}! Te escribimos por DM 📩"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Variantes <small class="text-muted">(una por línea)</small></label>
+                                <textarea name="respuestas_publicas_extra" class="form-control" rows="3"
+                                          placeholder="¡Te enviamos la info por mensaje! ✨&#10;Revisa tus DMs 😉&#10;¡Hecho! Mira tu bandeja de mensajes"></textarea>
+                            </div>
+                        </div>
+                        <small class="text-muted">Se elige una al azar. Repetir siempre el mismo texto hace que Meta marque la cuenta como spam.</small>
                     </div>
-                    <div class="row g-3 mb-3">
+                    <div class="regla-seccion" data-tour="regla-apertura">
+                        <div class="regla-seccion-titulo"><span class="regla-paso">2</span> DM con botón <small class="text-muted">(opcional, recomendado)</small></div>
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label">Mensaje de apertura</label>
+                                <textarea name="mensaje_apertura" class="form-control" rows="2" maxlength="640"
+                                          placeholder="Ej: ¡Hola {usuario}! 👋 ¿Te envío los precios por aquí?"></textarea>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Texto del botón</label>
+                                <input type="text" name="boton_apertura" class="form-control" maxlength="20"
+                                       placeholder="Ej: Sí, envíamelos">
+                                <small class="text-muted">Máx. 20 caracteres.</small>
+                            </div>
+                        </div>
+                        <small class="text-muted">Al tocar el botón se envía el Mensaje DM. Llega mejor y la persona entra a tu bandeja.</small>
+                        {% if canal == 'instagram' %}
+                            <div class="regla-sub" data-tour="regla-seguir">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="exigir_seguir" id="chkReglaSeguir">
+                                    <label class="form-check-label" for="chkReglaSeguir">
+                                        <i class="fa fa-user-check me-1"></i> Entregar solo a quien siga la cuenta
+                                    </label>
+                                </div>
+                                <div class="regla-seguir-campos mt-2">
+                                    <label class="form-label">Mensaje si todavía no sigue</label>
+                                    <textarea name="mensaje_no_sigue" class="form-control" rows="2"
+                                              placeholder="Todavía no vemos que nos sigas 🙈 Síguenos y vuelve a tocar el botón."></textarea>
+                                    <small class="text-muted">Si dejas vacíos el mensaje de apertura o el botón, usamos un texto que pide seguir. Si Instagram no informa si sigue, se entrega igual.</small>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="regla-seccion" data-tour="regla-dm">
+                        <div class="regla-seccion-titulo"><span class="regla-paso">3</span> Mensaje DM <small class="text-muted">(privado)</small></div>
+                        <textarea name="mensaje_dm" class="form-control" rows="3"
+                                  placeholder="Opcional. Ej: ¡Hola {usuario}! Aquí va la info que pediste…"></textarea>
+                        <small class="text-muted">Usa <code>{usuario}</code> para saludar por su nombre. Cuando la persona responde, la conversación aparece en tu bandeja y la atiende el agente.</small>
+                        <div class="row g-2 mt-1" data-tour="regla-links">
+                            <div class="col-12">
+                                <label class="form-label mb-0"><i class="fa fa-link me-1"></i> Botones con link <small class="text-muted">(opcional, hasta 2 · contamos los clics)</small></label>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="link1_titulo" class="form-control" maxlength="20" placeholder="Ej: Ver catálogo">
+                            </div>
+                            <div class="col-md-8">
+                                <input type="url" name="link1_url" class="form-control" placeholder="https://tutienda.com/catalogo">
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="link2_titulo" class="form-control" maxlength="20" placeholder="Ej: Comprar ahora">
+                            </div>
+                            <div class="col-md-8">
+                                <input type="url" name="link2_url" class="form-control" placeholder="https://tutienda.com/pagar">
+                            </div>
+                        </div>
+                        <div class="form-check form-switch mt-2" data-tour="regla-pordm">
+                            <input class="form-check-input" type="checkbox" name="disparar_por_dm" id="chkReglaPorDm">
+                            <label class="form-check-label" for="chkReglaPorDm">
+                                También cuando escriban la palabra por DM o respondan una historia
+                            </label>
+                        </div>
+                    </div>
+                    <div class="regla-seccion" data-tour="regla-seguimiento">
+                        <div class="regla-seccion-titulo"><span class="regla-paso">4</span> Seguimiento <small class="text-muted">(opcional, requiere el DM con botón)</small></div>
+                        <div class="row g-3">
+                            <div class="col-md-9">
+                                <textarea name="mensaje_seguimiento" class="form-control" rows="2"
+                                          placeholder="Ej: ¿Pudiste ver la info, {usuario}? Si tienes dudas, escríbeme aquí 😊"></textarea>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group">
+                                    <input type="number" name="minutos_seguimiento" class="form-control" min="1" max="1380" value="60">
+                                    <span class="input-group-text">min</span>
+                                </div>
+                            </div>
+                        </div>
+                        <small class="text-muted">Sale si la persona no te escribió después de recibir el DM. Si ya escribió, no se envía: la atiende el agente.</small>
+                    </div>
+                    <div class="row g-3 mb-3" data-tour="regla-etiqueta">
                         <div class="col-md-6">
                             <label class="form-label">Etiqueta a aplicar</label>
                             <select name="etiqueta_id" class="form-select">
@@ -230,7 +355,7 @@
                         </div>
                     </div>
                     <div class="alert alert-warning mb-0">
-                        <small>La regla necesita al menos una acción (respuesta pública, DM o etiqueta). El DM usa la ventana de 7 días de Meta para private replies.</small>
+                        <small>La regla necesita al menos una acción (respuesta pública, DM o etiqueta). El DM usa la ventana de 7 días de Meta para private replies; el seguimiento, la de 24h que se abre al tocar el botón.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -243,5 +368,7 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/reglas_comentarios.js?v1.1"></script>
+    <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
+    <script src="/static/js/whatsapp/tour_guiado.js?v1.1"></script>
+    <script src="/static/js/whatsapp/reglas_comentarios.js?v1.3"></script>
 {% endblock %}

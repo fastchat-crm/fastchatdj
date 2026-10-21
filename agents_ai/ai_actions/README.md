@@ -15,4 +15,5 @@ consumo en `ConsumoTokenIA`.
 | `campanas_wa.py` | Genera campañas multi-canal (texto + segmentación sugerida). | view_campanas |
 | `horarios_wa.py` | Convierte horarios en lenguaje natural ("lunes a viernes de 9 a 6") en registros de horario. | view_horarios |
 | `pipeline_wa.py` | Genera el Kanban de ventas (etapas del pipeline) desde una descripción. | view_pipeline |
+| `comentarios_social.py` | `clasificar_comentario(texto, reglas, sesion, canal)` → `(regla, confianza)`: elige la regla de comentarios por intención cuando ninguna palabra clave coincide. No es una acción de UI: la llama el motor `whatsapp/funciones_comentarios.py` en segundo plano (webhook/cron), con la key del agente IA de la sesión. Temperatura 0, 60 tokens, umbral 0.6, caché 1h. Consumo con `origen='comentario'`. Prompt `comentarios_social`. | motor de reglas de comentarios |
 | `dpchatbots_crm.py` | Genera flujos completos del chatbot tradicional (nodos + conexiones). | departamentos chatbot |

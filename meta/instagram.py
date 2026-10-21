@@ -234,6 +234,71 @@ class InstagramService(ServicioCanalBase):
         res['recipient_id'] = data.get('recipient_id')
         return res
 
+    @staticmethod
+    def _boton_graph(boton):
+        """Normaliza un botón al shape de Graph. `boton` es
+        {'tipo': 'postback'|'url', 'titulo', 'payload'|'url'}."""
+        titulo = (boton.get('titulo') or '')[:20]
+        if boton.get('tipo') == 'url':
+            return {'type': 'web_url', 'title': titulo, 'url': boton.get('url')}
+        return {'type': 'postback', 'title': titulo, 'payload': boton.get('payload')}
+
+    def _enviar_plantilla_botones(self, session_id, recipient, texto, botones):
+        """Button template (máx. 3 botones, texto ≤ 640 chars, título ≤ 20).
+        `recipient` es {'comment_id': …} para private reply o {'id': …} para DM."""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'error': self._ERROR_CONFIG}
+        payload = {
+            'recipient': recipient,
+            'message': {
+                'attachment': {
+                    'type': 'template',
+                    'payload': {
+                        'template_type': 'button',
+                        'text': (texto or '')[:640],
+                        'buttons': [self._boton_graph(b) for b in botones[:3]],
+                    },
+                },
+            },
+        }
+        if 'id' in recipient:
+            payload['messaging_type'] = 'RESPONSE'
+        res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload)
+        data = res.pop('data')
+        res['message_id'] = data.get('message_id')
+        res['recipient_id'] = data.get('recipient_id')
+        return res
+
+    def enviar_botones_desde_comentario(self, session_id, comment_id, texto, botones):
+        """Private reply con botones (postback y/o link)."""
+        return self._enviar_plantilla_botones(session_id, {'comment_id': comment_id}, texto, botones)
+
+    def enviar_botones(self, session_id, to, texto, botones):
+        """DM con botones a un IGSID/PSID (requiere la ventana de 24h abierta)."""
+        recipient_id = to.split('@')[0] if '@' in (to or '') else to
+        return self._enviar_plantilla_botones(session_id, {'id': recipient_id}, texto, botones)
+
+    def enviar_dm_boton_desde_comentario(self, session_id, comment_id, texto, boton, payload_boton):
+        """Private reply con un único botón postback (mensaje de apertura)."""
+        return self.enviar_botones_desde_comentario(session_id, comment_id, texto, [
+            {'tipo': 'postback', 'titulo': boton, 'payload': payload_boton},
+        ])
+
+    def sigue_a_la_cuenta(self, session_id, user_id):
+        """¿El usuario (IGSID) sigue a la cuenta? GET /{igsid}?fields=is_user_follow_business.
+        `sigue` es True/False, o None si Meta no lo informa (hay que fallar abierto)."""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'sigue': None, 'error': self._ERROR_CONFIG}
+        res = self._graph_request('get', str(user_id), config, params={
+            'fields': 'is_user_follow_business',
+        })
+        data = res.pop('data')
+        valor = data.get('is_user_follow_business') if res['success'] else None
+        res['sigue'] = valor if isinstance(valor, bool) else None
+        return res
+
     def send_presence_update(self, session_id, to, presence='composing'):
         return {'success': True, 'skipped': 'instagram_presence_no_soportado'}
 
@@ -378,6 +443,10 @@ class MessengerService(InstagramService):
                 })
         res['publicaciones'] = publicaciones
         return res
+
+    def sigue_a_la_cuenta(self, session_id, user_id):  # type: ignore[override]
+        """Las páginas de Facebook no exponen si el usuario las sigue."""
+        return {'success': True, 'sigue': None, 'error': None}
 
     def responder_comentario(self, session_id, comment_id, texto):
         """Respuesta pública en el feed de página: POST /{comment_id}/comments."""

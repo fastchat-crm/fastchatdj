@@ -32,6 +32,7 @@ from django.conf.urls.static import static
 from core.consultas import consultas
 from seguridad.view_notificaciones import notificacionesView
 from whatsapp.urls import whatsapp_urls
+from whatsapp.view_enlaces_rastreados import enlaceRastreadoRedirectView
 from instagram.urls import instagram_urls
 from facebook.urls import facebook_urls
 from tiktok.urls import tiktok_urls
@@ -158,6 +159,7 @@ urlpatterns = [
     path('chat-widget/embed.js', embed_js_view, name='chat_widget_js'),
     path('chat-widget/api/mensaje/', widget_mensaje_view, name='chat_widget_mensaje'),
     path('chat/<str:embed_key>/', pagina_chat_view, name='chat_widget_pagina'),
+    path('r/<slug:codigo>/', enlaceRastreadoRedirectView, name='enlace_rastreado'),
     path('voz/', include('voz.urls')),
     path('cotizador/', include('cotizador.urls')),
 ]

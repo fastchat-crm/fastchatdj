@@ -1,0 +1,51 @@
+.regla-seccion {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: #fbfcfe;
+}
+
+.regla-seccion-titulo {
+    font-weight: 600;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.regla-paso {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #4f46e5;
+    color: #fff;
+    font-size: .75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.regla-sub {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.regla-seguir-campos {
+    display: none;
+}
+
+.regla-sub.activo .regla-seguir-campos {
+    display: block;
+}
+
+.regla-intencion {
+    font-size: .78rem;
+    color: #4338ca;
+    margin-top: 2px;
+}
+
+.regla-resultados {
+    white-space: nowrap;
+}

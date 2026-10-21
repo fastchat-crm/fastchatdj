@@ -2925,6 +2925,12 @@ ESTADOS_COMENTARIO = (
     ('oculto', 'Oculto'),
 )
 
+VIAS_REGLA = (
+    ('palabra', 'Palabra clave'),
+    ('ia', 'Intención (IA)'),
+    ('todos', 'Todos los comentarios'),
+)
+
 
 class ComentarioSocial(ModeloBase):
     """Comentario recibido en una publicación de un canal social. Inbox de
@@ -2956,6 +2962,22 @@ class ComentarioSocial(ModeloBase):
     )
     respondido_en = models.DateTimeField('Respondido en', null=True, blank=True)
     dm_enviado = models.BooleanField('DM enviado', default=False)
+    # Con mensaje de apertura (botón), el DM final sale recién cuando el autor
+    # toca el botón. Este sello es el claim anti-doble-envío de ese postback.
+    dm_entregado_en = models.DateTimeField('DM final entregado en', null=True, blank=True)
+    regla = models.ForeignKey(
+        'ReglaComentario', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='comentarios', verbose_name='Regla aplicada',
+    )
+    via_regla = models.CharField(
+        'Cómo coincidió', max_length=10, choices=VIAS_REGLA, blank=True, default='',
+    )
+    destinatario_dm = models.CharField(
+        'ID de mensajería del autor', max_length=120, blank=True, default='',
+        help_text='IGSID / PSID que llega al tocar el botón. En Facebook difiere del ID del comentario.',
+    )
+    seguimiento_en = models.DateTimeField('Seguimiento programado para', null=True, blank=True, db_index=True)
+    seguimiento_enviado_en = models.DateTimeField('Seguimiento enviado en', null=True, blank=True)
     conversacion = models.ForeignKey(
         ConversacionWhatsApp, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='comentarios_origen', verbose_name='Conversación generada'
@@ -3004,10 +3026,47 @@ class ReglaComentario(ModeloBase):
         'Respuesta pública', blank=True, default='',
         help_text='Se responde el comentario a la vista de todos. Vacío = no responder público.',
     )
+    respuestas_publicas_extra = models.TextField(
+        'Variantes de respuesta pública', blank=True, default='',
+        help_text='Una por línea. Se elige una al azar junto con la principal: '
+                  'repetir siempre el mismo texto hace que Meta lo marque como spam.',
+    )
     mensaje_dm = models.TextField(
         'Mensaje DM (private reply)', blank=True, default='',
         help_text='Se envía por DM al autor del comentario. Vacío = no enviar DM.',
     )
+    mensaje_apertura = models.TextField(
+        'Mensaje de apertura', blank=True, default='',
+        help_text='Opcional. Primero se envía este DM con un botón; el Mensaje DM '
+                  'sale cuando la persona toca el botón (se entrega mejor y abre la ventana de 24h).',
+    )
+    boton_apertura = models.CharField(
+        'Texto del botón', max_length=20, blank=True, default='',
+        help_text='Máximo 20 caracteres (límite de Meta). Ej: Enviar info',
+    )
+    disparar_por_dm = models.BooleanField(
+        'También por DM y respuestas a historias', default=False,
+        help_text='Si alguien escribe la palabra clave por DM o responde una historia, '
+                  'recibe el Mensaje DM. Requiere palabras clave.',
+    )
+    intencion = models.TextField(
+        'Intención (IA)', blank=True, default='',
+        help_text='Describe en palabras qué quiere decir el comentario (ej: pregunta cuánto cuesta). '
+                  'Si ninguna palabra clave coincide, la IA elige la regla por intención.',
+    )
+    exigir_seguir = models.BooleanField(
+        'Exigir que sigan la cuenta', default=False,
+        help_text='Solo Instagram. El mensaje DM se entrega cuando la persona sigue la cuenta y toca el botón.',
+    )
+    mensaje_no_sigue = models.TextField(
+        'Mensaje si todavía no sigue', blank=True, default='',
+    )
+    mensaje_seguimiento = models.TextField(
+        'Mensaje de seguimiento', blank=True, default='',
+        help_text='Se envía unos minutos después de entregar el DM si la persona no escribió. '
+                  'Requiere DM con botón (Meta solo permite escribir después de una interacción).',
+    )
+    minutos_seguimiento = models.PositiveIntegerField('Minutos hasta el seguimiento', default=60)
     etiqueta = models.ForeignKey(
         EtiquetaContacto, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='reglas_comentario', verbose_name='Etiqueta a aplicar',
@@ -3028,6 +3087,64 @@ class ReglaComentario(ModeloBase):
 
     def lista_keywords(self):
         return [k.strip().lower() for k in (self.keywords or '').split(',') if k.strip()]
+
+    def lista_respuestas_publicas(self):
+        extras = [l.strip() for l in (self.respuestas_publicas_extra or '').splitlines() if l.strip()]
+        principal = (self.respuesta_publica or '').strip()
+        return ([principal] if principal else []) + extras
+
+    def usa_apertura(self):
+        return bool(self.mensaje_apertura and self.boton_apertura and self.mensaje_dm)
+
+    def enlaces_activos(self):
+        return [e for e in self.enlaces.all() if e.status][:2]
+
+
+class EnlaceRastreado(ModeloBase):
+    """Botón con link del Mensaje DM de una regla. El botón apunta a
+    `/r/<codigo>/` (`view_enlaces_rastreados`), que cuenta el clic y redirige
+    a `url_destino`. Máximo 2 por regla (Meta admite 3 botones por plantilla)."""
+    regla = models.ForeignKey(
+        ReglaComentario, on_delete=models.CASCADE,
+        related_name='enlaces', verbose_name='Regla',
+    )
+    codigo = models.SlugField('Código', max_length=16, unique=True)
+    titulo = models.CharField('Texto del botón', max_length=20)
+    url_destino = models.URLField('URL de destino', max_length=500)
+    orden = models.PositiveSmallIntegerField('Orden', default=1)
+    clics = models.PositiveIntegerField('Clics', default=0)
+    ultimo_clic = models.DateTimeField('Último clic', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Enlace rastreado'
+        verbose_name_plural = 'Enlaces rastreados'
+        ordering = ['regla', 'orden', 'id']
+
+    def __str__(self):
+        return f'{self.titulo} → {self.url_destino}'
+
+
+class ClicEnlaceRastreado(models.Model):
+    """Un clic en un enlace rastreado. `comentario`/`contacto` identifican a
+    quién se le mandó el botón, para contar clics únicos por persona."""
+    enlace = models.ForeignKey(
+        EnlaceRastreado, on_delete=models.CASCADE,
+        related_name='registro_clics', verbose_name='Enlace',
+    )
+    comentario = models.ForeignKey(
+        ComentarioSocial, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='clics_enlaces', verbose_name='Comentario',
+    )
+    contacto = models.ForeignKey(
+        Contacto, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='clics_enlaces', verbose_name='Contacto',
+    )
+    fecha = models.DateTimeField('Fecha', auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'Clic en enlace rastreado'
+        verbose_name_plural = 'Clics en enlaces rastreados'
+        ordering = ['-fecha']
 
 
 class EnlaceCrecimiento(ModeloBase):

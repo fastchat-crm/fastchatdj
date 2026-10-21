@@ -2,6 +2,8 @@
 {% block head %}
     <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.3">
     <link rel="stylesheet" href="/static/css/instagram/cuentas_listado.css?v1.3">
+    <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
+    <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -21,6 +23,10 @@
                     <input type="text" name="criterio" placeholder="Buscar por nombre o @username..."
                            value="{{ criterio|default:'' }}">
                 </form>
+                <button type="button" class="conex-btn conex-btn-light tour-btn"
+                        data-tour-iniciar="cuentas_instagram" data-tour-auto="cuentas_instagram">
+                    <i class="fa fa-route me-1"></i> Ver tour
+                </button>
                 <button type="button" class="conex-btn conex-btn-primary" id="btn-abrir-modal">
                     <i class="fa fa-plus me-1"></i> Nueva conexión
                 </button>
@@ -211,6 +217,10 @@
                         <a href="/seguridad/documentacion/?pagina=conectar-instagram-tiktok" class="pane-link">
                             <i class="fa fa-book-open me-1"></i> Aprende cómo conectar
                         </a>
+                        <button type="button" class="btn btn-sm btn-outline-primary pane-tour tour-btn"
+                                data-tour-iniciar="conectar_instagram" data-tour-auto="conectar_instagram">
+                            <i class="fa fa-route me-1"></i> Guíame paso a paso
+                        </button>
                         <details class="guia-inline">
                             <summary><i class="fa fa-circle-question"></i> ¿Cómo obtengo las credenciales? Pasos detallados</summary>
                             <div class="guia-steps">
@@ -327,6 +337,8 @@
 {% endblock %}
 
 {% block jscript %}
+    <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
+    <script src="/static/js/whatsapp/tour_guiado.js?v1.1"></script>
     <script>
         (function () {
             const backdrop = document.getElementById('conex-modal');

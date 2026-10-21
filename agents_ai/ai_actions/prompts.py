@@ -467,6 +467,27 @@ PROMPTS = {
         "\n"
         "Responde SOLO el JSON.\n"
     ),
+
+    # ─────────────────────────────────────────────────────────────────────
+    # Comentarios sociales — clasificar la intención de un comentario contra
+    # las reglas de la cuenta (fallback cuando ninguna palabra clave coincide).
+    # Placeholders: {canal}, {reglas}, {comentario}
+    # ─────────────────────────────────────────────────────────────────────
+    'comentarios_social': (
+        "Clasificas comentarios de publicaciones de {canal} de un negocio. Cada regla describe "
+        "una intencion. Elige la UNICA regla cuya intencion coincide claramente con el comentario, "
+        "o ninguna si no coincide con claridad (saludos sueltos, emojis, spam, menciones a amigos, "
+        "temas distintos).\n"
+        "\n"
+        "Reglas (id: intencion):\n"
+        "{reglas}\n"
+        "\n"
+        "Comentario:\n"
+        "\"\"\"{comentario}\"\"\"\n"
+        "\n"
+        "Devuelve SOLO este JSON, sin texto extra:\n"
+        '{{"regla_id": <id entero o null>, "confianza": <numero 0 a 1>}}\n'
+    ),
 }
 
 
