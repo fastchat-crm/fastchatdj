@@ -4,7 +4,7 @@ Re-exportamos los símbolos públicos para no romper imports legacy:
 
     from whatsapp.common_meta import get_meta_app_credentials, validar_firma_hmac
 
-Para código nuevo preferí importar directo del paquete:
+Para código nuevo prefiere importar directo del paquete:
 
     from meta import get_meta_app_credentials, validar_firma_hmac
     # o más específico:

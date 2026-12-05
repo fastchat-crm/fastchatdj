@@ -156,7 +156,7 @@
                     Si la URL externa está caída, fastchat reintenta con espera creciente
                     (1&nbsp;min → 2 → 4… hasta un tope de 6&nbsp;h) y, tras 8 fallos seguidos,
                     <strong>desactiva</strong> el webhook para no afectar al sistema. Un envío exitoso
-                    reinicia el contador. Cada intento queda registrado. Si definís un <code>secret</code>,
+                    reinicia el contador. Cada intento queda registrado. Si defines un <code>secret</code>,
                     el cuerpo va firmado con HMAC en el header <code>X-FC-Signature</code>.
                 </p>
                 <div class="alert alert-warning small">

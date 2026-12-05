@@ -1,0 +1,43 @@
+<section class="card pub-barra mb-3" aria-label="Filtros de contactos">
+    <div class="card-body">
+        <div class="pub-barra-fila">
+            {% if barra.redes %}
+            <nav class="pub-redes" aria-label="Redes">
+                {% for red in barra.redes %}
+                <a href="{{ red.url }}" class="pub-red{% if red.activa %} active{% endif %}"{% if red.activa %} aria-current="page"{% endif %}><i class="{{ red.icono }} cu-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre }}</span>{% if red.total is not None %}<span class="pub-segmento-total">{{ red.total }}</span>{% endif %}</a>
+                {% endfor %}
+            </nav>
+            {% else %}
+            <p class="pub-red-unica mb-0"><i class="{{ barra.icono_unica }} cu-icono-{{ barra.red_unica }}" aria-hidden="true"></i>Contactos de {{ barra.nombre_unica }}</p>
+            {% endif %}
+            <div class="pub-barra-acciones">
+                <div class="dropdown">
+                    <button type="button" class="btn pub-boton-sec pub-boton dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-user-gear me-2" aria-hidden="true"></i>Administrar contactos</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% for red in barra.por_red %}
+                        <li><a class="dropdown-item pub-opcion" href="{{ red.url }}"><i class="{{ red.icono }} cu-icono-{{ red.clave }} me-2" aria-hidden="true"></i>En {{ red.nombre }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <form method="get" action="{{ barra.url_actual }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-6 col-xl-5">
+                <label class="form-label" for="cu-criterio">Buscar</label>
+                <input type="search" id="cu-criterio" name="criterio" value="{{ barra.criterio }}" maxlength="80" class="form-control pub-campo" placeholder="Nombre o número">
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label" for="cu-cuenta">Cuenta</label>
+                <select id="cu-cuenta" name="cuenta" class="form-select pub-campo">
+                    <option value="">Todas las cuentas</option>
+                    {% for cuenta in barra.cuentas %}
+                    <option value="{{ cuenta.id }}"{% if cuenta.activa %} selected{% endif %}>{{ cuenta.texto }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-xl-3">
+                <button type="submit" class="btn pub-boton-sec pub-boton w-100"><i class="fa fa-filter me-2" aria-hidden="true"></i>Filtrar</button>
+            </div>
+        </form>
+    </div>
+</section>

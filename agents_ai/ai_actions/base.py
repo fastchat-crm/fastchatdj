@@ -15,6 +15,7 @@ import logging
 import re
 
 from agents_ai.providers import get_provider
+from agents_ai.providers.capacidades import exigir_modelo_de_chat
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,11 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 class IAActionError(Exception):
     """Error en una accion IA cuyo mensaje es seguro de mostrar al usuario."""
+
+
+class IAProveedorError(IAActionError):
+    """El proveedor del LLM rechazo o no respondio la llamada. La excepcion original queda en `__cause__` para que
+    `crm.errores_ia.clasificar` lea su codigo HTTP; el mensaje lleva la clave tapada."""
 
 
 # ============================================================================
@@ -38,7 +44,8 @@ def validar_apikey(apikey_obj) -> str:
     clave = (getattr(apikey_obj, 'descripcion', '') or '').strip()
     if not clave:
         raise IAActionError("La API Key IA no tiene clave configurada.")
-    return clave
+    from core.crypto import exigir_descifrada
+    return exigir_descifrada(clave)
 
 
 # ============================================================================
@@ -60,6 +67,7 @@ def build_llm(apikey_obj, *, force_json: bool = True, max_tokens: int = 16000,
     clave = validar_apikey(apikey_obj)
     provider = get_provider(apikey_obj.proveedor)
     modelo = (getattr(apikey_obj, 'modelo', '') or '').strip() or provider.default_model()
+    exigir_modelo_de_chat(modelo)
     base_url = (getattr(apikey_obj, 'base_url', '') or '').strip() or None
 
     if force_json:
@@ -222,7 +230,7 @@ def _reparar_json_llm(texto: str) -> str:
 # Registro de consumo de tokens
 # ============================================================================
 def log_consumo(ai_message, *, apikey_obj, modelo: str, origen: str,
-                agente=None, conversacion=None, prompt_preview: str = '') -> int:
+                agente=None, conversacion=None, prompt_preview: str = '', perfil=None) -> int:
     """Registra `ConsumoTokenIA` y dispara `verificar_alerta_consumo`.
 
     Nunca relanza errores: si algo falla (DB, alerta, extract_tokens), solo
@@ -245,6 +253,7 @@ def log_consumo(ai_message, *, apikey_obj, modelo: str, origen: str,
             apikey=apikey_obj,
             agente=agente,
             conversacion=conversacion,
+            perfil=perfil,
             tokens_entrada=tokens_in,
             tokens_salida=tokens_out,
             tokens_total=total,
@@ -269,7 +278,7 @@ def log_consumo(ai_message, *, apikey_obj, modelo: str, origen: str,
 def invocar_json(prompt: str, *, apikey_obj, origen: str,
                  agente=None, conversacion=None,
                  max_tokens: int = 16000, temperature: float = 0.3,
-                 prompt_preview: str = '') -> tuple[dict, int, str]:
+                 prompt_preview: str = '', perfil=None) -> tuple[dict, int, str]:
     """Pipeline completo para acciones IA que esperan JSON estructurado.
 
     Pasos:
@@ -291,14 +300,16 @@ def invocar_json(prompt: str, *, apikey_obj, origen: str,
     try:
         msg = llm.invoke(prompt)
     except Exception as ex:
-        raise IAActionError(f"Error invocando LLM ({provider.name}): {ex}")
+        from crm.errores_ia import texto_seguro
+        detalle = texto_seguro(ex, getattr(apikey_obj, 'descripcion', ''), largo=500)
+        raise IAProveedorError(f"Error invocando LLM ({provider.name}): {detalle}") from ex
 
     contenido = getattr(msg, 'content', None) or str(msg)
 
     tokens = log_consumo(
         msg, apikey_obj=apikey_obj, modelo=modelo,
         origen=origen, agente=agente, conversacion=conversacion,
-        prompt_preview=prompt_preview or str(prompt)[:300],
+        prompt_preview=prompt_preview or str(prompt)[:300], perfil=perfil,
     )
 
     data = parse_json_response(contenido)

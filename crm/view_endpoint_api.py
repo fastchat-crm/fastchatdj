@@ -68,7 +68,13 @@ def _fusionar_duplicados(request):
             continue
         canon = grupo[0]
         for dup in grupo[1:]:
-            dup.nodos.filter(status=True).update(endpoint=canon)
+            from .borrador_flujo import marcar_cambio_en_vivo
+            from .models import OpcionDepartamentoChatBot
+            afectados = OpcionDepartamentoChatBot.todos.filter(endpoint=dup, status=True)
+            deptos = set(afectados.values_list('departamento_id', flat=True))
+            afectados.update(endpoint=canon)
+            for depto_id in deptos:
+                marcar_cambio_en_vivo(depto_id)
             dup.status = False
             dup.save(request)
             ep_dups += 1

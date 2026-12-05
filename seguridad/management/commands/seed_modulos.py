@@ -2,9 +2,22 @@
 
 Comportamiento (RESET destructivo):
   1. Elimina con `.delete()` TODOS los `GroupModulo`, `ModuloGrupo` y `Modulo`.
-  2. Crea desde cero los `Modulo` y `ModuloGrupo` definidos en `SECCIONES`.
+  2. Crea desde cero los `Modulo` y `ModuloGrupo` definidos en `SECCIONES`, mas
+     los `Modulo` de `FUERA_DEL_MENU` (con permiso, sin seccion).
   3. Crea (o reutiliza) el grupo `Administrador` y le asigna TODOS los modulos
      via `GroupModulo`.
+
+Las secciones son las del menú por tipo (Mensajes, Contenido, Contactos y ventas,
+Campañas, Conexiones, Asistente IA, Ajustes) y Plataforma, con las mismas reglas
+de `seguridad/etapas.py` y el orden de entradas de la estructura aprobada (lo
+verifican `seguridad/tests.py` y `seguridad/test_menu_por_tipo.py`). Mensajes
+lleva las conversaciones de la bandeja única (`/conversaciones/`), Contenido la vista
+unificada `/publicaciones/` con sus comentarios (`/comentarios/`), Reels, Videos,
+Historias y el Planificador (`/publicaciones/planificador/`), Contactos y ventas
+`/contactos/` y Plataforma las cuatro entradas de Configurar IA
+(`etapas.ENTRADAS_CONFIGURAR_IA`); las bandejas, las publicaciones y los contactos por red de antes
+van en `FUERA_DEL_MENU`: conservan permiso y URL, pero no salen en el menú.
+Ver .ai/docs/perfiles.md.
 
 ADVERTENCIA: los demas roles pierden sus URLs asignadas; hay que
 re-asignarlas desde /seguridad/arbol-de-grupos-url/.
@@ -20,171 +33,179 @@ from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from seguridad.etapas import (AJUSTES, ASISTENTE_IA, CAMPANAS, CONEXIONES, CONTACTOS_Y_VENTAS, CONTENIDO,
+                              ENTRADA_EQUIPO_MARCA, ENTRADA_EQUIPOS_ADMIN, ENTRADA_PLANIFICADOR, ENTRADAS_CONFIGURAR_IA, ENTRADAS_CONTENIDO, ICONOS,
+                              MENSAJES)
 from seguridad.models import Modulo, ModuloGrupo, GroupModulo
+from seguridad.perfiles import GRUPO_ADMINISTRACION, SECCION_ADMINISTRATIVA
 
 
-ADMIN_GROUP_NAME = 'Administrador'
+ADMIN_GROUP_NAME = GRUPO_ADMINISTRACION
 
 
 SECCIONES = [
     {
-        'nombre':    'WhatsApp',
-        'icono':     'fab fa-whatsapp',
+        'nombre':    MENSAJES,
+        'icono':     ICONOS[MENSAJES],
         'prioridad': 10,
         'modulos': [
-            ('/whatsapp/centro/',                    'Centro del canal',          5),
-            ('/whatsapp/sesiones/',                  'Sesiones',                 10),
-            ('/whatsapp/conversaciones/',            'Conversaciones',           20),
-            ('/whatsapp/conversaciones-finalizadas/','Conversaciones cerradas',  30),
-            ('/whatsapp/conversaciones-pendiente-reconexion/', 'Pendientes de reconexión', 40),
-            ('/whatsapp/contacto/',                  'Contactos',                50),
-            ('/whatsapp/etiquetas/',                 'Etiquetas',                60),
-            ('/whatsapp/pipeline/',                  'Pipeline de ventas',       70),
-            ('/whatsapp/plantillas/',                'Plantillas Meta',          80),
-            ('/whatsapp/campanas/',                  'Campañas masivas',         90),
-            ('/whatsapp/horarios/',                  'Horarios de atención',    100),
+            ('/conversaciones/',              'Conversaciones',                   0),
+            ('/instagram/reglas-comentarios/', 'Reglas de comentarios Instagram', 2),
+            ('/facebook/reglas-comentarios/',  'Reglas de comentarios Facebook',  3),
+            ('/whatsapp/analytics/',          'Analytics',                        4),
+            ('/whatsapp/supervision/',        'Supervisión',                      5),
         ],
     },
     {
-        'nombre':    'Instagram',
-        'icono':     'fab fa-instagram',
+        'nombre':    CONTENIDO,
+        'icono':     ICONOS[CONTENIDO],
         'prioridad': 20,
         'modulos': [
-            ('/instagram/centro/',              'Centro del canal',       5),
-            ('/instagram/sesiones/',            'Sesiones',              10),
-            ('/instagram/conversaciones/',      'Conversaciones',        20),
-            ('/instagram/comentarios/',         'Comentarios',           30),
-            ('/instagram/reglas-comentarios/',  'Reglas de comentarios', 35),
-            ('/instagram/publicaciones/',       'Publicaciones',         40),
+            ('/publicaciones/',   'Publicaciones',   0),
+            ('/comentarios/',     'Comentarios',     1),
+            *ENTRADAS_CONTENIDO,
+            ENTRADA_PLANIFICADOR,
         ],
     },
     {
-        'nombre':    'Facebook',
-        'icono':     'fab fa-facebook',
-        'prioridad': 25,
-        'modulos': [
-            ('/facebook/centro/',              'Centro del canal',       5),
-            ('/facebook/sesiones/',            'Sesiones',              10),
-            ('/facebook/conversaciones/',      'Conversaciones',        20),
-            ('/facebook/comentarios/',         'Comentarios',           30),
-            ('/facebook/reglas-comentarios/',  'Reglas de comentarios', 35),
-            ('/facebook/publicaciones/',       'Publicaciones',         40),
-        ],
-    },
-    {
-        'nombre':    'TikTok',
-        'icono':     'fab fa-tiktok',
+        'nombre':    CONTACTOS_Y_VENTAS,
+        'icono':     ICONOS[CONTACTOS_Y_VENTAS],
         'prioridad': 30,
         'modulos': [
-            ('/tiktok/centro/',         'Centro del canal', 5),
-            ('/tiktok/sesiones/',       'Sesiones',       10),
-            ('/tiktok/conversaciones/', 'Conversaciones', 20),
-            ('/tiktok/comentarios/',    'Comentarios',    30),
+            ('/contactos/',           'Contactos',               0),
+            ('/crm/cliente/',         'Clientes',                1),
+            ('/crm/pipeline/',        'Pipeline de ventas',      2),
+            ('/agenda/citas/',        'Citas',                   3),
+            ('/whatsapp/segmentos/',  'Segmentos',               4),
+            ('/whatsapp/etiquetas/',  'Etiquetas',               5),
         ],
     },
     {
-        'nombre':    'CRM',
-        'icono':     'fa fa-address-book',
+        'nombre':    CAMPANAS,
+        'icono':     ICONOS[CAMPANAS],
         'prioridad': 40,
         'modulos': [
-            ('/crm/cliente/',             'Clientes',            10),
-            ('/crm/perfil_empresa/',      'Perfil de empresa',   20),
-            ('/crm/industria/',           'Industria',           30),
-            ('/crm/actividad_economica/', 'Actividad económica', 40),
+            ('/whatsapp/campanas/',            'Campañas masivas',                 0),
+            ('/whatsapp/secuencias/',          'Secuencias',                       1),
+            ('/whatsapp/enlaces/',             'Enlaces de captación',             2),
+            ('/whatsapp/plantillas/',          'Plantillas Meta',                  3),
         ],
     },
     {
-        'nombre':    'Inteligencia Artificial',
-        'icono':     'fa fa-robot',
+        'nombre':    CONEXIONES,
+        'icono':     ICONOS[CONEXIONES],
         'prioridad': 50,
         'modulos': [
-            ('/crm/entrenamiento/',        'Entrenamiento IA',      10),
-            ('/crm/entrenamiento/wizard/', 'Crear agente (rápido)', 20),
-            ('/crm/endpoints_api/',        'Endpoints API',         30),
-            ('/whatsapp/trazas/',          'Trazas IA',             40),
+            ('/whatsapp/sesiones/',   'Cuentas · WhatsApp',     0),
+            ('/instagram/sesiones/',  'Cuentas · Instagram',    1),
+            ('/facebook/sesiones/',   'Cuentas · Facebook',     1),
+            ('/tiktok/sesiones/',     'Cuentas · TikTok',       1),
+            ('/youtube/sesiones/',    'Cuentas · YouTube',      1),
+            ('/linkedin/sesiones/',   'Cuentas · LinkedIn',     1),
+            ('/whatsapp/centro/',     'Guía de WhatsApp',       2),
+            ('/instagram/centro/',    'Guía de Instagram',      3),
+            ('/facebook/centro/',     'Guía de Facebook',       4),
+            ('/tiktok/centro/',       'Guía de TikTok',         5),
+            ('/crm/centro/',          'Guía del CRM e IA',      6),
+            ('/whatsapp/horarios/',   'Horarios de atención',   6),
         ],
     },
     {
-        'nombre':    'Departamentos',
-        'icono':     'fa fa-sitemap',
+        'nombre':    ASISTENTE_IA,
+        'icono':     ICONOS[ASISTENTE_IA],
         'prioridad': 60,
         'modulos': [
-            ('/crm/departamentos_chatbots/', 'Flujos chatbot', 10),
+            ('/crm/entrenamiento/',           'Agentes de IA',          1),
+            ('/crm/entrenamiento/wizard/',    'Crear agente (rápido)',  2),
+            ('/crm/rag/',                     'Conocimiento',           3),
+            ('/crm/departamentos_chatbots/',  'Flujos de chatbot',       4),
+            ('/automatizacion/',              'Automatizaciones',       5),
+            ENTRADA_EQUIPO_MARCA,
         ],
     },
     {
-        'nombre':    'Analítica',
-        'icono':     'fa fa-chart-line',
+        'nombre':    AJUSTES,
+        'icono':     ICONOS[AJUSTES],
         'prioridad': 70,
         'modulos': [
-            ('/whatsapp/analytics/',   'Analytics',   10),
-            ('/whatsapp/supervision/', 'Supervisión', 20),
+            ('/crm/perfil_empresa/',    'Perfil de empresa',        0),
+            ('/agenda/configuracion/',  'Configuración de agenda',  1),
+            ('/objetos/',               'Objetos personalizados',   2),
         ],
     },
     {
-        'nombre':    'Agenda',
-        'icono':     'fa fa-calendar-days',
+        'nombre':    SECCION_ADMINISTRATIVA,
+        'icono':     ICONOS[SECCION_ADMINISTRATIVA],
         'prioridad': 80,
         'modulos': [
-            ('/agenda/citas/',         'Citas',                   10),
-            ('/agenda/configuracion/', 'Configuración de agenda', 20),
+            ('/autenticacion/usuario/',           'Administrativos',             0),
+            ('/seguridad/configuracion/',         'Configuración del sitio',     0),
+            ('/seguridad/credencial-meta/',       'Credenciales Meta App',       0),
+            ('/seguridad/resumen-plataforma/',    'Resumen de la plataforma',    0),
+            ('/seguridad/conexiones/',            'Conexiones de la plataforma', 0),
+            ('/crm/centro-ia/',                   'Centro de IA',                1),
+            *ENTRADAS_CONFIGURAR_IA,
+            ENTRADA_EQUIPOS_ADMIN,
+            ('/area-geografica/pais/',            'País',                        0),
+            ('/seguridad/modulogrupo/',           'Secciones del sidebar',       0),
+            ('/autenticacion/personas/',          'Clientes de la plataforma',   1),
+            ('/seguridad/modulo/urls/',           'Mantenimiento URLs',          1),
+            ('/area-geografica/provincia/',       'Provincia',                   1),
+            ('/whatsapp/tarifas/',                'Tarifas Meta',                1),
+            ('/seguridad/terminosycondiciones/',  'Términos y condiciones',      1),
+            ('/seguridad/administracion-mails/',  'Administración de correos',   2),
+            ('/area-geografica/ciudad/',          'Ciudad',                      2),
+            ('/seguridad/empresas/',              'Empresas',                    2),
+            ('/seguridad/arbol-de-url/',          'Árbol de URLs',               2),
+            ('/crm/endpoints_api/',               'Endpoints API',               3),
+            ('/seguridad/webpush-broadcast/',     'Push broadcast',              3),
+            ('/seguridad/grupo/',                 'Roles de usuario',            3),
+            ('/seguridad/documentacion/',         'Documentación',               4),
+            ('/crm/industria/',                   'Industria',                   4),
+            ('/whatsapp/trazas/',                 'Trazas IA',                   4),
+            ('/seguridad/arbol-de-grupos-url/',   'Árbol de grupos',             4),
+            ('/crm/actividad_economica/',         'Actividad económica',         5),
+            ('/seguridad/auditoria/',             'Auditoría',                   5),
+            ('/tiktok/monitoreo/',                'Monitoreo TikTok',            5),
+            ('/seguridad/databasebackup/',        'Backup BD',                   6),
+            ('/facebook/monitoreo/',              'Monitoreo Facebook',          8),
+            ('/instagram/monitoreo/',             'Monitoreo Instagram',        10),
+            ('/whatsapp/monitoreo/',              'Monitoreo WhatsApp',         13),
         ],
     },
-    {
-        'nombre':    'Meta',
-        'icono':     'fab fa-meta',
-        'prioridad': 90,
-        'modulos': [
-            ('/seguridad/credencial-meta/', 'Credenciales Meta App', 10),
-            ('/whatsapp/tarifas/',          'Tarifas Meta',          20),
-        ],
-    },
-    {
-        'nombre':    'Administración de usuarios',
-        'icono':     'fa fa-users-gear',
-        'prioridad': 100,
-        'modulos': [
-            ('/autenticacion/usuario/',  'Administrativos',  10),
-            ('/autenticacion/personas/', 'Clientes',         20),
-            ('/seguridad/empresas/',     'Empresas',         30),
-            ('/seguridad/grupo/',        'Roles de usuario', 40),
-        ],
-    },
-    {
-        'nombre':    'Áreas geográficas',
-        'icono':     'fa fa-globe',
-        'prioridad': 110,
-        'modulos': [
-            ('/area-geografica/pais/',      'País',      10),
-            ('/area-geografica/provincia/', 'Provincia', 20),
-            ('/area-geografica/ciudad/',    'Ciudad',    30),
-        ],
-    },
-    {
-        'nombre':    'Configuración del sistema',
-        'icono':     'fa fa-sliders',
-        'prioridad': 120,
-        'modulos': [
-            ('/seguridad/configuracion/',        'Configuración del sitio',   10),
-            ('/seguridad/terminosycondiciones/', 'Términos y condiciones',    20),
-            ('/seguridad/administracion-mails/', 'Administración de correos', 30),
-            ('/seguridad/webpush-broadcast/',    'Push broadcast',            40),
-            ('/seguridad/documentacion/',        'Documentación',             50),
-        ],
-    },
-    {
-        'nombre':    'Mantenimientos',
-        'icono':     'fa fa-gears',
-        'prioridad': 130,
-        'modulos': [
-            ('/seguridad/modulogrupo/',         'Secciones del sidebar', 10),
-            ('/seguridad/modulo/urls/',         'Mantenimiento URLs',    20),
-            ('/seguridad/arbol-de-url/',        'Árbol de URLs',         30),
-            ('/seguridad/arbol-de-grupos-url/', 'Árbol de grupos',       40),
-            ('/seguridad/auditoria/',           'Auditoría',             50),
-            ('/seguridad/databasebackup/',      'Backup BD',             60),
-        ],
-    },
+]
+
+# Modulo con permiso que no va en ninguna sección del menú: las bandejas, las publicaciones y los contactos por
+# red de antes. Las reemplazan /conversaciones/ y /comentarios/ (bandeja única, Mensajes), /publicaciones/
+# (Contenido) y /contactos/ (Contactos y ventas), pero sus URL siguen vivas (marcadores, notificaciones, enlaces de
+# cada tarjeta) y `secure_module` las protege por prefijo, así que conservan su Modulo y su permiso. Mismas listas
+# que `ANTERIORES` de `scripts/unificar_menu_bandeja.py`, `scripts/unificar_menu_publicaciones.py` y
+# `scripts/unificar_menu_contactos.py`.
+FUERA_DEL_MENU = [
+            ('/whatsapp/conversaciones/',                       'Conversaciones · WhatsApp',                      6),
+            ('/instagram/conversaciones/',                      'Conversaciones · Instagram',                     3),
+            ('/facebook/conversaciones/',                       'Conversaciones Facebook',                        3),
+            ('/tiktok/conversaciones/',                         'Conversaciones · TikTok',                        3),
+            ('/whatsapp/conversaciones-finalizadas/',           'Conversaciones cerradas',                       11),
+            ('/instagram/conversaciones-finalizadas/',          'Conversaciones finalizadas Instagram',           4),
+            ('/facebook/conversaciones-finalizadas/',           'Conversaciones finalizadas Facebook',            4),
+            ('/tiktok/conversaciones-finalizadas/',             'Conversaciones finalizadas TikTok',              4),
+            ('/whatsapp/conversaciones-pendiente-reconexion/',  'Pendientes de reconexión',                      12),
+            ('/instagram/conversaciones-pendiente-reconexion/', 'Conversaciones pendiente reconexión Instagram',  6),
+            ('/whatsapp/conversaciones-caducadas/',             'Conversaciones caducadas',                       5),
+            ('/instagram/comentarios/',                         'Comentarios · Instagram',                        7),
+            ('/facebook/comentarios/',                          'Comentarios Facebook',                           5),
+            ('/tiktok/comentarios/',                            'Comentarios · TikTok',                           7),
+            ('/instagram/publicaciones/',                       'Publicaciones Instagram',                        9),
+            ('/facebook/publicaciones/',                        'Publicaciones Facebook',                         9),
+            ('/youtube/comentarios/',                           'Comentarios · YouTube',                          7),
+            ('/linkedin/comentarios/',                          'Comentarios · LinkedIn',                         7),
+            ('/youtube/publicaciones/',                         'Publicaciones · YouTube',                        9),
+            ('/linkedin/publicaciones/',                        'Publicaciones · LinkedIn',                       9),
+            ('/whatsapp/contacto/',                             'Contactos',                                     14),
+            ('/facebook/contactos/',                            'Contactos Facebook',                             6),
+            ('/instagram/contactos/',                           'Contactos Instagram',                            8),
+            ('/tiktok/contactos/',                              'Contactos TikTok',                               6),
 ]
 
 
@@ -199,7 +220,7 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         dry = opts['dry_run']
 
-        total_urls = sum(len(s['modulos']) for s in SECCIONES)
+        total_urls = sum(len(s['modulos']) for s in SECCIONES) + len(FUERA_DEL_MENU)
         self.stdout.write(self.style.MIGRATE_HEADING(
             f'Sembrando {len(SECCIONES)} secciones / {total_urls} URLs [DELETE total]...'
         ))
@@ -221,6 +242,9 @@ class Command(BaseCommand):
             self.stdout.write(f"  [{s['prioridad']:>3}] {s['nombre']} ({s['icono']})")
             for url, nombre, orden in s['modulos']:
                 self.stdout.write(f"      {orden:>3}. {nombre:<28} {url}")
+        self.stdout.write('  Fuera del menú (con permiso, sin sección):')
+        for url, nombre, orden in FUERA_DEL_MENU:
+            self.stdout.write(f"      {orden:>3}. {nombre:<28} {url}")
 
     def _borrar_todo(self):
         """Delete real de todo el catalogo del sidebar y sus asignaciones."""
@@ -238,6 +262,8 @@ class Command(BaseCommand):
         for sec in SECCIONES:
             for url, nombre, orden in sec['modulos']:
                 out[url] = Modulo.objects.create(url=url, nombre=nombre, orden=orden)
+        for url, nombre, orden in FUERA_DEL_MENU:
+            out[url] = Modulo.objects.create(url=url, nombre=nombre, orden=orden)
         self.stdout.write(f'  Modulos creados: {len(out)}.')
         return out
 

@@ -10,6 +10,7 @@ Para agregar un proveedor nuevo:
   2. Agregar el `(id, 'NOMBRE')` correspondiente a `crm.models.PROVEEDOR_CHOICES`
   3. Registrarlo en `PROVIDERS` y `PROVEEDOR_ID_TO_NAME` en `providers/__init__.py`
 """
+import functools
 from abc import ABC, abstractmethod
 
 # Presupuestos de red compartidos por todos los providers. Sin timeout explícito
@@ -22,10 +23,74 @@ EMBEDDINGS_TIMEOUT_SEGUNDOS = 30
 EMBEDDINGS_MAX_RETRIES = 1
 
 
+def _con_guardia_de_chat(get_llm):
+    """Envuelve el `get_llm` de un provider: si el modelo es de imágenes lanza `ModeloDeImagenEnChat` antes de
+    construir el cliente, sin llamar al proveedor."""
+    @functools.wraps(get_llm)
+    def con_guardia(self, *args, **kwargs):
+        from .capacidades import exigir_modelo_de_chat
+        exigir_modelo_de_chat(kwargs['model_name'] if 'model_name' in kwargs else (args[1] if len(args) > 1 else None))
+        return get_llm(self, *args, **kwargs)
+    return con_guardia
+
+
+def _ollama_local_del_administrador(base_url) -> bool:
+    """La única excepción al control de destino: una clave de OLLAMA LOCAL (proveedor 8) con esa base_url creada por
+    un Administrador de la plataforma."""
+    from crm.models import ApiKeyIA
+    from seguridad.perfiles import es_administrador_plataforma
+    claves = ApiKeyIA.objects.filter(proveedor=8, base_url=base_url, status=True).select_related('usuario_creacion')
+    return any(es_administrador_plataforma(c.usuario_creacion) for c in claves if c.usuario_creacion_id)
+
+
+def validar_base_url_en_uso(proveedor, base_url):
+    """Se llama en CADA construcción del cliente (get_llm y get_embeddings), no solo al guardar: si el DNS de la
+    base_url cambió después de guardarla y ahora resuelve a una dirección interna, se corta aquí. Lanza
+    `core.red_segura.DestinoBloqueado` (un ValueError). Limitación: valida pero no fija la IP dentro del SDK del
+    proveedor (langchain/openai/google crean su propio cliente HTTP)."""
+    if not base_url:
+        return
+    if getattr(proveedor, 'name', '') == 'ollama_local' and _ollama_local_del_administrador(base_url):
+        return
+    from core.red_segura import resolver_destino_seguro
+    resolver_destino_seguro(base_url, permitir_sin_resolver=True)
+
+
+def _con_base_url_segura(metodo, posicion):
+    @functools.wraps(metodo)
+    def envoltura(self, *args, **kwargs):
+        base_url = kwargs.get('base_url', args[posicion - 1] if len(args) >= posicion else None)
+        validar_base_url_en_uso(self, base_url)
+        return metodo(self, *args, **kwargs)
+    return envoltura
+
+
+def _con_clave_descifrada(metodo):
+    """Envuelve `get_llm` y `get_embeddings`: si la clave sigue cifrada (no se descifró) lanza `ClaveNoDescifrada` sin
+    construir el cliente ni llamar al proveedor."""
+    @functools.wraps(metodo)
+    def con_guardia(self, *args, **kwargs):
+        from core.crypto import exigir_descifrada
+        exigir_descifrada(kwargs['apikey'] if 'apikey' in kwargs else (args[0] if args else None))
+        return metodo(self, *args, **kwargs)
+    return con_guardia
+
+
 class BaseProvider(ABC):
     """Interfaz que cada proveedor de LLM debe implementar."""
 
     name: str = ""  # identificador interno: 'gemini', 'openai', 'claude', etc.
+
+    def __init_subclass__(cls, **kwargs):
+        """Todo `get_llm` concreto pasa por la guardia de chat (`capacidades.exigir_modelo_de_chat`). Los pocos sitios
+        que construyen el cliente a mano la llaman también (ver `capacidades.exigir_modelo_de_chat`)."""
+        super().__init_subclass__(**kwargs)
+        propio = cls.__dict__.get('get_llm')
+        if propio is not None and not getattr(propio, '__isabstractmethod__', False):
+            cls.get_llm = _con_base_url_segura(_con_clave_descifrada(_con_guardia_de_chat(propio)), 5)
+        embeddings = cls.__dict__.get('get_embeddings')
+        if embeddings is not None and not getattr(embeddings, '__isabstractmethod__', False):
+            cls.get_embeddings = _con_base_url_segura(_con_clave_descifrada(embeddings), 2)
 
     @abstractmethod
     def default_model(self) -> str:

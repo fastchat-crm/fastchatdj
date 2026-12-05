@@ -30,15 +30,23 @@ import logging
 import time
 
 from django.conf import settings
-from django.core.cache import cache
+from . import estado_compartido
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+
+from .auth_node import exigir_clave_node
 
 logger = logging.getLogger(__name__)
 
 HEARTBEAT_TTL_SEG = 180  # 3x el intervalo esperado (60s)
 HEARTBEAT_GLOBAL_KEY = 'node_heartbeat_global'
+# Último latido recibido, con TTL de 24 h: el global expira a los 180 s y ya no
+# distingue "Node se calló" de "Node nunca mandó latidos". El cron de
+# reconexión solo avisa a los superusuarios si hubo latido dentro de esa
+# ventana (alertas_sesion.revisar_heartbeat_node).
+HEARTBEAT_ULTIMO_KEY = 'node_heartbeat_ultimo'
+HEARTBEAT_ULTIMO_TTL_SEG = 24 * 3600
 
 
 def _key_sesion(session_id: str) -> str:
@@ -50,8 +58,8 @@ def node_esta_vivo(session_id: str = None) -> bool:
     esa sesion; si no, chequea el ping global del proceso Node."""
     try:
         if session_id:
-            return bool(cache.get(_key_sesion(session_id)))
-        return bool(cache.get(HEARTBEAT_GLOBAL_KEY))
+            return bool(estado_compartido.get(_key_sesion(session_id)))
+        return bool(estado_compartido.get(HEARTBEAT_GLOBAL_KEY))
     except Exception:
         return True  # ante fallo del cache, no bloqueamos
 
@@ -59,7 +67,7 @@ def node_esta_vivo(session_id: str = None) -> bool:
 def estado_heartbeat_sesion(session_id: str) -> dict | None:
     """Devuelve el ultimo payload registrado para la sesion, o None."""
     try:
-        return cache.get(_key_sesion(session_id))
+        return estado_compartido.get(_key_sesion(session_id))
     except Exception:
         return None
 
@@ -67,9 +75,9 @@ def estado_heartbeat_sesion(session_id: str) -> dict | None:
 @csrf_exempt
 @require_POST
 def heartbeat_receiver(request):
-    api_key = request.headers.get('X-API-Key') or request.META.get('HTTP_X_API_KEY')
-    if not api_key or api_key != settings.NODE_SECRET_KEY:
-        return JsonResponse({'error': 'unauthorized'}, status=401)
+    rechazo = exigir_clave_node(request, 'heartbeat')
+    if rechazo:
+        return rechazo
 
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
@@ -81,11 +89,19 @@ def heartbeat_receiver(request):
 
     now = int(time.time())
     ts = payload.get('ts') or now
+    # El Node actual manda {"node": <hostname>, "sesiones": <cantidad>, "ts": <iso>}
+    # sin lista de sesiones: `node` cuenta como host y la lista es opcional.
+    host = payload.get('host') or payload.get('node')
 
-    cache.set(
+    estado_compartido.set(
         HEARTBEAT_GLOBAL_KEY,
-        {'ts': ts, 'received_at': now, 'host': payload.get('host')},
+        {'ts': ts, 'received_at': now, 'host': host, 'sesiones': payload.get('sesiones')},
         timeout=HEARTBEAT_TTL_SEG,
+    )
+    estado_compartido.set(
+        HEARTBEAT_ULTIMO_KEY,
+        {'received_at': now, 'host': host},
+        timeout=HEARTBEAT_ULTIMO_TTL_SEG,
     )
 
     sessions = payload.get('sessions') or []
@@ -100,7 +116,7 @@ def heartbeat_receiver(request):
         if not sid:
             continue
         try:
-            cache.set(
+            estado_compartido.set(
                 _key_sesion(sid),
                 {
                     'ts': ts,

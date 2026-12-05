@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
+    <link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>
     <link rel="stylesheet" href="/static/iconos_selector.css">
     <style>
         .jstree-anchor {
@@ -239,7 +240,7 @@
     <script src="/static/assets/plugins/jstree/dist/jstree.min.js"></script>
     <script src="/static/validaciones/funciones.js?v=2.2"></script>
     <script src="/static/js/urlsymodulos/urlsymodulos.js"></script>
-    <script src="/static/js/icons/all-icons-translated.json"></script>
+    <script src="/static/js/icons/all-icons-translated.json?v1.1"></script>
     <script>
         $(document).ready(function () {
             // Inicializar Select2
@@ -307,7 +308,7 @@
             let iconoSeleccionado = '';
 
             // Cargar los íconos desde el JSON
-            fetch('/static/js/icons/all-icons-translated.json')
+            fetch('/static/js/icons/all-icons-translated.json?v1.1')
                 .then(res => res.json())
                 .then(data => {
                     const tipos = ['iconoir', 'icofont', 'lineawesome', 'fontawesome'];

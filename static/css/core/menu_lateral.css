@@ -1,0 +1,36 @@
+:root {
+    --fc-menu-activo: var(--fc-btn-primario, #2563eb);
+    --fc-menu-activo-fondo: #eff6ff;
+}
+
+[data-bs-theme=dark] {
+    --fc-menu-activo: #60a5fa;
+    --fc-menu-activo-fondo: #212c41;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:after,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] i,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] span {
+    color: var(--fc-menu-activo);
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active .menu-icon {
+    color: inherit;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover::before {
+    border-color: var(--fc-menu-activo) !important;
+    background-color: var(--fc-menu-activo) !important;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] {
+    background-color: var(--fc-menu-activo-fondo);
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
+    border-color: var(--fc-menu-activo);
+    background-color: var(--fc-menu-activo);
+}

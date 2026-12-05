@@ -493,6 +493,17 @@
 
 
 
+.optout-badge {
+    font-size: .72rem;
+    font-weight: 600;
+    padding: .2rem .5rem;
+    line-height: 1.1;
+    background: #fbe0e0;
+    color: #b91c1c;
+    border: 1px solid #f5b5b5;
+    cursor: default;
+}
+
 .ci-badges .meta-countdown {
     font-size: .62rem;
     font-weight: 600;

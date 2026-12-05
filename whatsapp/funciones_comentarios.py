@@ -11,14 +11,15 @@ import unicodedata
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
-from django.core.cache import cache
 from django.db.models import F
 from django.utils import timezone
 
+from meta.errores_token import es_error_token, marcar_reconexion, reactivar_si_responde, texto_error_token
 from meta.instagram import InstagramService, MessengerService
 
+from . import estado_compartido
 from .diagnostico_social import _causa_graph
-from .models import ComentarioSocial, Contacto, MensajeWhatsApp, ReglaComentario
+from .models import ComentarioSocial, ConversacionWhatsApp, Contacto, HistoriaSocial, MensajeWhatsApp, ReglaComentario
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,18 @@ MAX_MINUTOS_SEGUIMIENTO = 23 * 60
 TEXTO_APERTURA_SEGUIR = '¡Hola {usuario}! 👋 Para enviarte la info, síguenos y toca el botón.'
 BOTON_SEGUIR = 'Ya los sigo'
 TEXTO_NO_SIGUE = 'Todavía no vemos que nos sigas 🙈 Síguenos y vuelve a tocar el botón.'
+TEXTO_APERTURA_TARJETA = '¡Hola {usuario}! 👋 Toca el botón para ver lo que pediste.'
+BOTON_TARJETA = 'Ver ahora'
+CLAVE_TARJETA_DIRECTA = 'tarjeta_directa_{sesion_id}'
+VIGENCIA_TARJETA_SI = 24 * 3600
+VIGENCIA_TARJETA_NO = 6 * 3600
+VENTANA_MENCION = 24 * 3600
+LETRAS_MINIMAS_RESPUESTA = 3
+PALABRAS_TRIVIALES = frozenset({
+    'ok', 'okay', 'oka', 'oki', 'okey', 'vale', 'hola', 'holi', 'holaa', 'lol', 'xd', 'xdd', 'jaja', 'jeje', 'jiji',
+    'haha', 'si', 'no', 'gracias', 'thanks', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'uff', 'wow',
+    'wao', 'mmm', 'hmm', 'ah', 'eh', 'oh', 'ay', 'ya', 'bien', 'genial', 'bueno',
+})
 
 
 def _fecha_convencion_proyecto(valor):
@@ -161,12 +174,16 @@ def sincronizar_comentarios_publicacion(sesion, canal, media_id):
         res = service.listar_comentarios_publicacion(sesion.session_id, media_id)
     except Exception:
         logger.exception('Sync de comentarios falló (%s, media %s)', canal, media_id)
-        return 0, 'No se pudo contactar la API de Meta. Reintentá en unos minutos.'
+        return 0, 'No se pudo contactar la API de Meta. Reintenta en unos minutos.'
     if not res.get('success'):
         error_crudo = res.get('error')
         logger.warning('Sync de comentarios %s media %s: %s', canal, media_id, error_crudo)
+        if es_error_token(error_crudo):
+            marcar_reconexion(sesion, error_crudo)
+            return 0, texto_error_token(error_crudo)
         causa, solucion = _causa_graph(error_crudo)
         return 0, f'{causa}. {solucion}'
+    reactivar_si_responde(sesion)
     if canal == 'facebook':
         propio = str(getattr(getattr(sesion, 'config_messenger', None), 'page_id', '') or '')
     else:
@@ -270,6 +287,62 @@ def _texto_con_links(texto, botones):
     return texto + '\n\n' + '\n'.join(f"{b['titulo']}: {b['url']}" for b in botones)
 
 
+def url_imagen_tarjeta(regla):
+    """Dirección pública https de la imagen de la tarjeta, calculada al enviar (nunca se guarda absoluta)."""
+    if not regla.tarjeta_imagen:
+        return ''
+    try:
+        ruta = regla.tarjeta_imagen.url
+    except ValueError:
+        return ''
+    return ruta if ruta.startswith('http') else f"{str(settings.URL_GENERAL).rstrip('/')}{ruta}"
+
+
+def _datos_tarjeta(regla, nombre):
+    return (personalizar(regla.tarjeta_titulo, nombre)[:80], personalizar(regla.tarjeta_subtitulo, nombre)[:80],
+            url_imagen_tarjeta(regla))
+
+
+def _tarjeta_directa_permitida(sesion):
+    return estado_compartido.get(CLAVE_TARJETA_DIRECTA.format(sesion_id=sesion.pk)) != 'no'
+
+
+def _recordar_tarjeta_directa(sesion, funciona):
+    estado_compartido.set(CLAVE_TARJETA_DIRECTA.format(sesion_id=sesion.pk), 'si' if funciona else 'no',
+                          VIGENCIA_TARJETA_SI if funciona else VIGENCIA_TARJETA_NO)
+
+
+def _enviar_tarjeta_directa(service, comentario, regla, nombre):
+    """Intento 1 de la tarjeta: como private reply. Si Meta la rechaza con un error de Graph, se recuerda unas horas
+    para esa cuenta y las siguientes reglas van directo al camino con botón de apertura. Un fallo de red no cuenta."""
+    titulo, subtitulo, imagen = _datos_tarjeta(regla, nombre)
+    res = service.enviar_tarjeta_desde_comentario(
+        comentario.sesion.session_id, comentario.comment_id, titulo, subtitulo, imagen,
+        _botones_link(regla, comentario=comentario),
+    )
+    if res.get('success'):
+        _recordar_tarjeta_directa(comentario.sesion, True)
+        return res
+    if isinstance(res.get('error'), dict):
+        _recordar_tarjeta_directa(comentario.sesion, False)
+    logger.warning('Tarjeta como respuesta privada rechazada (regla %s): %s — se usa el botón de apertura',
+                   regla.id, res.get('error'))
+    return None
+
+
+def _entregar_regla(service, regla, sesion, destinatario, nombre, comentario=None, contacto=None):
+    """Mensaje final de la regla con la ventana de 24h abierta: tarjeta si la hay (y si Meta la rechaza, botones o
+    texto con links) o el DM de siempre."""
+    botones = _botones_link(regla, comentario=comentario, contacto=contacto)
+    if regla.tiene_tarjeta():
+        titulo, subtitulo, imagen = _datos_tarjeta(regla, nombre)
+        res = service.enviar_tarjeta(sesion.session_id, destinatario, titulo, subtitulo, imagen, botones)
+        if res.get('success'):
+            return res
+        logger.warning('Tarjeta rechazada (regla %s): %s — se envía el mensaje con botones', regla.id, res.get('error'))
+    return _entregar_mensaje_dm(service, sesion, destinatario, personalizar(regla.mensaje_dm, nombre), botones)
+
+
 def _entregar_mensaje_dm(service, sesion, destinatario, texto, botones):
     """DM normal (ventana de 24h abierta): con botones de link si la regla los
     tiene; si la plantilla falla, manda los links dentro del texto."""
@@ -322,6 +395,14 @@ def _enviar_dm_regla(comentario, regla):
     sid, cid = comentario.sesion.session_id, comentario.comment_id
 
     apertura = _textos_apertura(regla)
+    if regla.tiene_tarjeta():
+        if not apertura and _tarjeta_directa_permitida(comentario.sesion):
+            res = _enviar_tarjeta_directa(service, comentario, regla, nombre)
+            if res:
+                _marcar_dm_enviado(comentario, res)
+                return res
+        if not apertura:
+            apertura = (TEXTO_APERTURA_TARJETA, BOTON_TARJETA)
     if apertura:
         texto, boton = apertura
         res = service.enviar_dm_boton_desde_comentario(
@@ -464,7 +545,7 @@ def procesar_postback_regla(sesion, evento_messaging):
     if regla.exigir_seguir and comentario.canal == 'instagram':
         estado = service.sigue_a_la_cuenta(sesion.session_id, sender_id)
         if estado.get('sigue') is False:
-            if cache.add(f'regla_pedir_seguir_{comentario.pk}', 1, 20):
+            if estado_compartido.add(f'regla_pedir_seguir_{comentario.pk}', 1, 20):
                 service.enviar_botones(sesion.session_id, sender_id,
                                        personalizar(regla.mensaje_no_sigue or TEXTO_NO_SIGUE, nombre),
                                        [{'tipo': 'postback', 'titulo': regla.boton_apertura or BOTON_SEGUIR,
@@ -477,9 +558,7 @@ def procesar_postback_regla(sesion, evento_messaging):
     ).update(dm_entregado_en=entregado_en)
     if not reclamado:
         return True
-    res = _entregar_mensaje_dm(service, sesion, sender_id,
-                               personalizar(regla.mensaje_dm, nombre),
-                               _botones_link(regla, comentario=comentario))
+    res = _entregar_regla(service, regla, sesion, sender_id, nombre, comentario=comentario)
     if not res.get('success'):
         ComentarioSocial.objects.filter(pk=comentario.pk).update(dm_entregado_en=None)
         logger.warning('Entrega del DM tras el botón falló (regla %s): %s', regla.id, res.get('error'))
@@ -555,15 +634,44 @@ CANAL_REGLA_POR_CANAL_CONTACTO = {
 }
 
 
-def procesar_reglas_dm(contacto, texto):
-    """Disparo por DM: misma keyword, pero escrita por mensaje directo o como
-    respuesta a una historia (Instagram entrega esas respuestas como DM).
+def es_texto_trivial(texto):
+    """Respuestas que no piden nada: solo emojis o signos, menos de 3 letras, risas (jaja, jeje, jajaja), saludos o
+    muletillas sueltas (ok, gracias, hola). Las usa el modo «cualquier respuesta a esta historia»."""
+    normal = re.sub(r'\s+', ' ', _normalizar(texto)).strip()
+    letras = re.sub(r'[^a-z]', '', normal)
+    if len(letras) < LETRAS_MINIMAS_RESPUESTA:
+        return True
+    if normal in PALABRAS_TRIVIALES or letras in PALABRAS_TRIVIALES:
+        return True
+    if re.fullmatch(r'(?:[jh][aeiou]){2,}[jh]?|(.)\1{2,}|(?:xd)+', letras):
+        return True
+    return False
 
-    Solo evalúa reglas con `disparar_por_dm` y con keywords (una regla sin
-    keywords se comería todos los DMs y el agente no respondería nunca). Cada
-    regla dispara una vez cada 24h por contacto: si la persona repite la
-    palabra, ya contesta el agente. Envía el Mensaje DM (con botones de link si
-    la regla los tiene) y devuelve True si lo mandó.
+
+def _ids_de_historias(sesion):
+    return set(HistoriaSocial.objects.filter(sesion=sesion, status=True).values_list('id_externo', flat=True))
+
+
+def _conversacion_atendida(contacto):
+    """¿Ya la atiende un asesor? Entonces una respuesta a una historia no debe disparar un mensaje automático."""
+    return ConversacionWhatsApp.objects.filter(
+        contacto=contacto, status=True, conversacion_finalizada=False, asignado_a__isnull=False,
+    ).exists()
+
+
+def procesar_reglas_dm(contacto, texto, story_id=''):
+    """Disparo por DM: misma keyword, pero escrita por mensaje directo o como
+    respuesta a una historia (Instagram entrega esas respuestas como DM, con el
+    id de la historia en `reply_to.story`: `story_id`).
+
+    Evalúa reglas con `disparar_por_dm`. Una regla normal necesita palabras clave
+    (sin ellas se comería todos los DMs). Una regla ligada a una historia (su
+    `media_id` es una `HistoriaSocial` de la cuenta) solo responde a esa historia:
+    con palabras clave como las demás y, sin palabras, a cualquier respuesta que
+    pida algo: nunca a emojis, risas o saludos sueltos (`es_texto_trivial`) ni si
+    ya la atiende un asesor. Cada regla dispara una vez cada 24h por contacto: si
+    la persona repite, ya contesta el agente. Envía el Mensaje DM (con tarjeta o
+    botones de link si la regla los tiene) y devuelve True si lo mandó.
     """
     canal = CANAL_REGLA_POR_CANAL_CONTACTO.get(contacto.canal or '')
     if not canal or not texto:
@@ -571,14 +679,23 @@ def procesar_reglas_dm(contacto, texto):
     reglas = (ReglaComentario.objects
               .filter(sesion=contacto.sesion, canal=canal, activa=True,
                       status=True, disparar_por_dm=True)
-              .exclude(keywords='')
               .prefetch_related('enlaces')
               .order_by('orden', 'id'))
+    historias = _ids_de_historias(contacto.sesion) if canal == 'instagram' else set()
     texto_n = _normalizar(texto)
+    story_id = str(story_id or '')
     for regla in reglas:
-        if not _keywords_coinciden(regla, texto_n):
+        if regla.media_id and regla.media_id in historias:
+            if regla.media_id != story_id:
+                continue
+            if regla.lista_keywords():
+                if not _keywords_coinciden(regla, texto_n):
+                    continue
+            elif es_texto_trivial(texto) or _conversacion_atendida(contacto):
+                continue
+        elif not _keywords_coinciden(regla, texto_n):
             continue
-        if not cache.add(f'regla_dm_{regla.id}_{contacto.id}', 1, VENTANA_REPETICION_DM):
+        if not estado_compartido.add(f'regla_dm_{regla.id}_{contacto.id}', 1, VENTANA_REPETICION_DM):
             return False
         _aplicar_etiqueta(regla, contacto.sesion, contacto.external_id)
         _contar_uso(regla)
@@ -586,11 +703,45 @@ def procesar_reglas_dm(contacto, texto):
         service = service_por_canal(canal)
         if not regla.mensaje_dm or service is None:
             return False
-        res = _entregar_mensaje_dm(service, contacto.sesion, contacto.from_number,
-                                   personalizar(regla.mensaje_dm, contacto.contacto_nombre),
-                                   _botones_link(regla, contacto=contacto))
+        res = _entregar_regla(service, regla, contacto.sesion, contacto.from_number,
+                              contacto.contacto_nombre, contacto=contacto)
         return bool(res.get('success'))
     return False
+
+
+def procesar_reglas_mencion(contacto):
+    """Alguien mencionó la cuenta en su historia (Instagram): la primera regla activa con
+    `disparar_por_mencion` le manda su Mensaje DM, una vez al día por persona y regla.
+
+    No confirmado con Meta si la mención abre la ventana de 24h para responder: si Graph rechaza el envío,
+    queda en el log y la conversación sigue su camino normal. Devuelve True si lo mandó.
+    """
+    if contacto.canal != 'instagram':
+        return False
+    propio = _id_cuenta_propia(contacto.sesion, 'instagram')
+    if propio and str(contacto.external_id or '') == propio:
+        return False
+    regla = (ReglaComentario.objects
+             .filter(sesion=contacto.sesion, canal='instagram', activa=True, status=True, disparar_por_mencion=True)
+             .exclude(mensaje_dm='')
+             .prefetch_related('enlaces')
+             .order_by('orden', 'id')
+             .first())
+    if regla is None:
+        return False
+    if not estado_compartido.add(f'regla_mencion_{regla.id}_{contacto.id}', 1, VENTANA_MENCION):
+        return False
+    service = service_por_canal('instagram')
+    if service is None:
+        return False
+    _aplicar_etiqueta(regla, contacto.sesion, contacto.external_id)
+    _contar_uso(regla)
+    logger.info('Regla %s disparada por mención en historia del contacto %s', regla.id, contacto.id)
+    res = _entregar_regla(service, regla, contacto.sesion, contacto.from_number,
+                          contacto.contacto_nombre, contacto=contacto)
+    if not res.get('success'):
+        logger.warning('Respuesta a mención en historia rechazada (regla %s): %s', regla.id, res.get('error'))
+    return bool(res.get('success'))
 
 
 def _id_cuenta_propia(sesion, canal):
@@ -734,3 +885,8 @@ def _vincular_conversacion(comentario, recipient_id):
     if conversacion:
         comentario.conversacion = conversacion
         comentario.save()
+        try:
+            from .origen_campana import desde_comentario
+            desde_comentario(comentario, contacto, conversacion)
+        except Exception:
+            logger.exception("No se pudo registrar el origen de campaña del comentario %s", comentario.pk)

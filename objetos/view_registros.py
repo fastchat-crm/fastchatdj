@@ -25,7 +25,7 @@ from .view_objetos import objetos_visibles
 def _objeto_por_slug(request, slug):
     objeto = objetos_visibles(request).filter(slug=slug).first()
     if not objeto:
-        raise Http404('El objeto no existe o no tenés acceso.')
+        raise Http404('El objeto no existe o no tienes acceso.')
     return objeto
 
 
@@ -132,7 +132,7 @@ def _guardar(request, objeto, editar=False):
     if errores:
         return JsonResponse({
             'error': True,
-            'message': 'Revisá los campos marcados.',
+            'message': 'Revisa los campos marcados.',
             'form': [errores],
         })
 

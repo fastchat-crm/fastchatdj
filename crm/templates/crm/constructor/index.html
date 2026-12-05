@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/crm/constructor.css?v1.0">
+    <script src="/static/js/crm/constructor.js?v1.0" defer></script>
+{% endblock %}
+
+{% block content %}
+    <div class="cons">
+        {% if sin_perfil %}
+            <div class="card"><div class="card-body cons-vacio">
+                <span class="cons-vacio-icono" aria-hidden="true"><i class="fa fa-store"></i></span>
+                <strong>Tu marca aún no tiene perfil de empresa</strong>
+                <span class="cons-tenue">Pide al dueño de la cuenta que lo complete en Perfil de empresa y vuelve aquí.</span>
+            </div></div>
+        {% else %}
+            <div class="cons-barra">
+                <p class="cons-tenue mb-0">Cuéntanos de tu negocio y te preparamos un borrador de tu pipeline, tus etiquetas y tus respuestas rápidas. Nada se aplica hasta que tú lo aceptes, y todo se puede deshacer.</p>
+                {% if cupo %}<span class="cons-chip"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>{{ cupo.texto }}</span>{% endif %}
+            </div>
+
+            {% if not puede_cambiar %}
+                <div class="cons-aviso" role="status"><i class="fa fa-lock" aria-hidden="true"></i><span>Solo el dueño de la cuenta o un supervisor puede preparar, aplicar o deshacer. Tú puedes ver el borrador y el historial.</span></div>
+            {% endif %}
+
+            <ul class="nav nav-tabs cons-pestanas" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link{% if pestana == 'negocio' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#cons-negocio" type="button" role="tab" aria-controls="cons-negocio" aria-selected="{% if pestana == 'negocio' %}true{% else %}false{% endif %}"><i class="fa fa-store" aria-hidden="true"></i>Tu negocio</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link{% if pestana == 'revision' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#cons-revision" type="button" role="tab" aria-controls="cons-revision" aria-selected="{% if pestana == 'revision' %}true{% else %}false{% endif %}"><i class="fa fa-list-check" aria-hidden="true"></i>Revisión{% if revision %}<span class="cons-insignia">Borrador</span>{% endif %}</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link{% if pestana == 'historial' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#cons-historial" type="button" role="tab" aria-controls="cons-historial" aria-selected="{% if pestana == 'historial' %}true{% else %}false{% endif %}"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>Historial</button></li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade{% if pestana == 'negocio' %} show active{% endif %}" id="cons-negocio" role="tabpanel">
+                    {% include 'crm/constructor/_negocio.html' %}
+                </div>
+                <div class="tab-pane fade{% if pestana == 'revision' %} show active{% endif %}" id="cons-revision" role="tabpanel">
+                    {% include 'crm/constructor/_revision.html' %}
+                </div>
+                <div class="tab-pane fade{% if pestana == 'historial' %} show active{% endif %}" id="cons-historial" role="tabpanel">
+                    {% include 'crm/constructor/_historial.html' %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

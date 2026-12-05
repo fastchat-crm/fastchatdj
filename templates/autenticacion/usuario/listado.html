@@ -200,19 +200,15 @@
                                                 </a>
                                             </li>
                                         {% endif %}
-                                        {% if request.user.is_superuser %}
-                                            <li>
-                                                <a class="dropdown-item"
-                                                   href="/seguridad/cambiar-sesion/?pk={{ l.pk }}&path=/">
-                                                    <i class="fas fa-sign-in-alt me-2 text-secondary"></i> Ver
-                                                    como {{ l.get_full_name }}
-                                                </a>
-                                            </li>
-                                        {% endif %}
                                     </ul>
                                 </div>
                             </div>
                         </div>
+                        {% if request.user.is_superuser and l.is_active and l.pk != request.user.pk %}
+                            <div class="text-end mt-2">
+                                <form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ l.pk }}"><input type="hidden" name="path" value="{{ request.path }}"><button type="submit" class="btn btn-light btn-sm"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i>Entrar como</button></form>
+                            </div>
+                        {% endif %}
 
                         <div class="d-flex flex-wrap gap-1 mt-2">
                             {% if l.is_active %}
@@ -349,7 +345,7 @@
                         <label class="form-label">Nueva Clave:</label>
                         <div class="input-group">
                             <input type="password" name="password" class="form-control password" required>
-                            <button type="button" class="btn btn-outline-secondary togglePassword">
+                            <button type="button" class="btn btn-light togglePassword">
                                 <i class="fas fa-eye"></i>
                             </button>
                         </div>

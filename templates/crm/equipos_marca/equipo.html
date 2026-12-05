@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.6">
+{% endblock %}
+
+{% block content %}
+    <div class="em">
+        <div class="em-barra">
+            <div class="em-etiquetas">
+                {% if base.predeterminada %}<span class="em-etiqueta em-etiqueta-azul"><i class="fa fa-star" aria-hidden="true"></i>Predeterminada</span>{% endif %}
+                {% if base.estado == 'publicada' %}<span class="em-etiqueta em-etiqueta-verde">Publicada</span>{% else %}<span class="em-etiqueta em-etiqueta-gris">Borrador</span>{% endif %}
+                <span class="em-etiqueta em-etiqueta-gris">v{{ base.version }}</span>
+                <span class="em-etiqueta em-etiqueta-gris"><i class="fa fa-store" aria-hidden="true"></i>{{ base.cantidad_marcas }} marca{{ base.cantidad_marcas|pluralize }} usando esta base</span>
+            </div>
+            <div class="em-acciones">
+                <a href="/crm/equipos-marca/" class="btn btn-light"><i class="fa fa-arrow-left" aria-hidden="true"></i>Bases</a>
+                <a href="/crm/equipos-marca/?exportar={{ base.pk }}" class="btn btn-light"><i class="fa fa-file-export" aria-hidden="true"></i>Exportar</a>
+                <form method="post" action="/crm/equipos-marca/equipo/" data-confirmar="¿Publicar la versión {{ base.version|add:1 }}? Las marcas verán el aviso de base nueva.">
+                    {% csrf_token %}<input type="hidden" name="action" value="publicar"><input type="hidden" name="equipo" value="{{ base.pk }}"><input type="hidden" name="pestana" value="{{ pestana }}">
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-cloud-arrow-up" aria-hidden="true"></i>Publicar versión</button>
+                </form>
+            </div>
+        </div>
+
+        {% if sin_claves %}
+            <div class="em-aviso" role="status"><i class="fa fa-key" aria-hidden="true"></i><span>No hay claves de IA de la plataforma. Regístralas en el Centro de IA para poder elegirlas en cada especialista.</span></div>
+        {% endif %}
+
+        <ul class="nav nav-tabs em-pestanas" role="tablist">
+            <li class="nav-item"><button class="nav-link{% if pestana == 'expertos' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#pe-expertos" type="button" role="tab" data-pestana="expertos"><i class="fa fa-user-group" aria-hidden="true"></i>Especialistas</button></li>
+            <li class="nav-item"><button class="nav-link{% if pestana == 'identidad' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#pe-identidad" type="button" role="tab" data-pestana="identidad"><i class="fa fa-fingerprint" aria-hidden="true"></i>Identidad de la base</button></li>
+            <li class="nav-item"><button class="nav-link{% if pestana == 'marcas' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#pe-marcas" type="button" role="tab" data-pestana="marcas"><i class="fa fa-store" aria-hidden="true"></i>Marcas ({{ base.cantidad_marcas }})</button></li>
+            <li class="nav-item"><button class="nav-link{% if pestana == 'historial' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#pe-historial" type="button" role="tab" data-pestana="historial"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>Historial</button></li>
+        </ul>
+
+        <div class="tab-content em-contenido-principal">
+            <div class="tab-pane fade{% if pestana == 'expertos' %} show active{% endif %}" id="pe-expertos" role="tabpanel">
+                {% if not expertos %}
+                    <div class="card"><div class="card-body em-vacio"><strong>Esta base aún no tiene especialistas</strong><span class="em-tenue">Impórtalos desde un archivo o crea una base copiando otra.</span></div></div>
+                {% else %}
+                <div class="row g-3">
+                    <div class="col-12 col-lg-3">
+                        <div class="nav em-lista-expertos" role="tablist" aria-orientation="vertical">
+                            {% for e in expertos %}
+                                <button class="em-experto-item{% if e.rol == activo %} active{% endif %}" data-bs-toggle="pill" data-bs-target="#ex-{{ e.rol }}" type="button" role="tab" data-experto="{{ e.rol }}">
+                                    <span class="em-avatar em-avatar-chico" aria-hidden="true"><i class="{{ e.icono }}"></i></span>
+                                    <span class="em-experto-texto"><strong>{{ e.nombre }}</strong><small>{{ e.cargo }}</small></span>
+                                </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-9">
+                        <div class="tab-content">
+                            {% for e in expertos %}{% include 'crm/equipos_marca/_experto_panel.html' %}{% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade{% if pestana == 'identidad' %} show active{% endif %}" id="pe-identidad" role="tabpanel">
+                <div class="card"><div class="card-body">
+                    <form method="post" action="/crm/equipos-marca/equipo/" class="row g-3">
+                        {% csrf_token %}<input type="hidden" name="action" value="guardar_identidad"><input type="hidden" name="equipo" value="{{ base.pk }}"><input type="hidden" name="pestana" value="identidad">
+                        <div class="col-12 col-md-6"><label class="form-label" for="id-nombre">Nombre de la base</label><input id="id-nombre" name="nombre" class="form-control" value="{{ base.nombre }}" maxlength="150" required></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="id-estado">Estado</label>
+                            <select id="id-estado" name="estado" class="form-select">{% for clave, texto in estados %}<option value="{{ clave }}"{% if clave == base.estado %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+                        <div class="col-12"><label class="form-label" for="id-desc">Descripción</label><textarea id="id-desc" name="descripcion" class="form-control" rows="2" maxlength="{{ limite_texto }}">{{ base.descripcion }}</textarea></div>
+                        <div class="col-12"><label class="form-label" for="id-instr">Identidad y reglas de la base</label>
+                            <textarea id="id-instr" name="instrucciones" class="form-control" rows="5" maxlength="{{ limite_instrucciones }}">{{ base.instrucciones }}</textarea>
+                            <div class="form-text">Se suma al mensaje de cada especialista de todas las marcas que usan esta base. Hasta {{ limite_instrucciones }} caracteres.</div></div>
+                        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="id-pred" name="predeterminada" value="1"{% if base.predeterminada %} checked{% endif %}><label class="form-check-label" for="id-pred">Predeterminada: las marcas nuevas la reciben al crear su equipo</label></div></div>
+                        <div class="col-12"><button type="submit" class="btn btn-primary">Guardar identidad</button></div>
+                    </form>
+                </div></div>
+            </div>
+
+            <div class="tab-pane fade{% if pestana == 'marcas' %} show active{% endif %}" id="pe-marcas" role="tabpanel">
+                <div class="card"><div class="card-body em-sin-relleno">
+                    {% if marcas %}
+                    <div class="table-responsive">
+                        <table class="table em-tabla mb-0">
+                            <thead><tr><th>Marca</th><th>Versión que vio</th><th>Estado</th><th class="text-end">Ajustes propios</th><th class="text-end">Tokens del mes</th></tr></thead>
+                            <tbody>
+                                {% for m in marcas %}
+                                    <tr><td><strong>{{ m.nombre }}</strong></td><td>v{{ m.version }}</td>
+                                        <td>{% if m.al_dia %}<span class="em-etiqueta em-etiqueta-verde">Al día</span>{% else %}<span class="em-etiqueta em-etiqueta-ambar">Base nueva disponible</span>{% endif %}</td>
+                                        <td class="text-end">{{ m.ajustes }}</td><td class="text-end">{{ m.tokens_mes }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="em-tenue em-pie-tabla mb-0">Solo ves cantidades y estado. Para ver lo que escribió una marca, entra como esa marca.</p>
+                    {% else %}
+                    <div class="em-vacio"><strong>Ninguna marca usa esta base todavía</strong><span class="em-tenue">Las marcas reciben la base predeterminada cuando guardan su voz o sus ajustes por primera vez.</span></div>
+                    {% endif %}
+                </div></div>
+            </div>
+
+            <div class="tab-pane fade{% if pestana == 'historial' %} show active{% endif %}" id="pe-historial" role="tabpanel">
+                <div class="card"><div class="card-body em-sin-relleno">
+                    {% if revisiones %}
+                    <ul class="em-historial">
+                        {% for r in revisiones %}
+                            <li><div><strong>{{ r.nota|default:"Cambio" }}</strong><small class="em-tenue">{{ r.fecha_registro|date:"j M Y · H:i" }} · {{ r.usuario_creacion.get_full_name|default:r.usuario_creacion.username|default:"Sistema" }} · estaba en v{{ r.snapshot.version }}</small></div>
+                                <form method="post" action="/crm/equipos-marca/equipo/" data-confirmar="¿Volver la base a como estaba antes de este cambio? Se guarda un punto nuevo para poder deshacerlo.">
+                                    {% csrf_token %}<input type="hidden" name="action" value="restaurar"><input type="hidden" name="equipo" value="{{ base.pk }}"><input type="hidden" name="revision" value="{{ r.pk }}"><input type="hidden" name="pestana" value="historial">
+                                    <button type="submit" class="btn btn-light btn-sm"><i class="fa fa-rotate-left" aria-hidden="true"></i>Volver a antes</button>
+                                </form></li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="em-vacio"><strong>Todavía no hay cambios guardados</strong><span class="em-tenue">Cada cambio que guardes en la base quedará aquí para poder deshacerlo (los últimos 15).</span></div>
+                    {% endif %}
+                </div></div>
+            </div>
+        </div>
+        <datalist id="em-modelos">{% for valor, texto in modelos %}<option value="{{ valor }}">{{ texto }}</option>{% endfor %}</datalist>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
+{% endblock %}

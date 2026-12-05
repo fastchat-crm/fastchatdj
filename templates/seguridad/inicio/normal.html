@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block head %}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap">
+    <link rel="stylesheet" href="/static/css/seguridad/inicio_v2.css?v1.0">
+    <script src="/static/js/seguridad/inicio_v2.js?v1.0"></script>
+{% endblock %}
+
+{% block content %}
+    <div class="iv">
+        {% if aviso_perfil %}
+            <div class="iv-aviso" role="status">
+                <i class="fa fa-circle-info" aria-hidden="true"></i>
+                <p><strong>{{ aviso_perfil }}</strong> es una pantalla de la administración de la plataforma y tu usuario no la tiene habilitada. Te trajimos a tu inicio.</p>
+            </div>
+        {% endif %}
+
+        {% if inicio.urgentes %}
+            {% include 'seguridad/inicio/_urgente.html' %}
+        {% endif %}
+
+        {% include 'seguridad/inicio/_portada.html' %}
+
+        {% if inicio.guia.total and not inicio.guia.completa %}
+            {% include 'seguridad/inicio/_guia.html' %}
+            {% include 'seguridad/inicio/_redes.html' %}
+            {% include 'seguridad/inicio/_etapas.html' %}
+        {% else %}
+            {% include 'seguridad/inicio/_etapas.html' %}
+            {% include 'seguridad/inicio/_redes.html' %}
+            {% if inicio.guia.total %}
+                {% include 'seguridad/inicio/_guia.html' %}
+            {% endif %}
+        {% endif %}
+    </div>
+{% endblock %}

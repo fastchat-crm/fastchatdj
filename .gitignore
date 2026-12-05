@@ -30,3 +30,5 @@ venv
 *.bak_cotizador*
 # Datos del cliente del cotizador (se importan desde Excel; no versionar binarios/datos)
 cotizador/data/
+# Logs de la aplicación (handler rotativo en settings.LOGGING)
+logs/

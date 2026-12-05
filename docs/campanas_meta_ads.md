@@ -156,7 +156,10 @@ campañas.
 **Checklist para que funcione:**
 - Debe existir un `PixelMeta` configurado: `pixel_id` + `access_token` (scope
   `ads_management`) + (opcional) `test_event_code`.
-- Sin fila `PixelMeta`, no se reporta nada.
+- El píxel tiene que ser propio: elegido en la sesión, ligado a ella
+  (`PixelMeta.sesion`) o ligado o elegido en otra sesión del mismo dueño (no si el
+  dueño es superusuario). Sin píxel propio no se reporta nada y queda un aviso en
+  el log; nunca se usa el píxel de otra empresa (`docs/SEGURIDAD.md` §2.20).
 - Cada evento se registra en `EventoCAPI` (auditoría: status, respuesta, error).
 
 ---

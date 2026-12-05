@@ -73,3 +73,18 @@ template `templates/docs/conexion_instagram_tiktok.html`). Lo que hay que saber 
 conexión, "Guíame paso a paso" (tour `conectar_instagram`): token → detectar → guardar → Diagnóstico.
 Ambos se abren solos la primera vez. Motor y definiciones en `static/js/whatsapp/tour_guiado.js`;
 detalle en `.ai/docs/instagram_comentarios.md` § "Tour guiado".
+
+## Seguridad: reconexión de cuentas de otro usuario (2026-11-26)
+
+`funciones_cuentas.guardar_cuenta` solo reactiva una sesión borrada (soft-delete) con el mismo id externo si era del mismo usuario o quien reconecta es superusuario; si no, responde "Esta cuenta estuvo conectada antes por otro usuario. Pide al administrador de la plataforma que la libere." y lo registra con `log()`. Evita que los contactos y conversaciones del dueño anterior pasen a otro tenant (`docs/SEGURIDAD.md` §2.14).
+
+## Token vencido: aviso claro y "Volver a conectar" (2026-12-02)
+
+`templates/instagram/publicaciones/listado.html` ya no pinta el error crudo de Graph: muestra la frase de
+`meta/errores_token.py` con "(código 190/464)" y, si Meta respondió 190, el botón azul "Volver a conectar"; la cuenta
+queda en `desconectado` y el selector lo dice. `templates/instagram/cuentas/listado.html` muestra "Volver a conectar" en el
+estado y el botón en la tarjeta de las cuentas de Instagram en `desconectado`. Detalle y decisión sobre el estado en
+`.ai/docs/instagram_comentarios.md` § Errores de token de Meta.
+Desde v2, cuando Graph vuelve a aceptar el mismo token (459 o 464 resueltos en facebook.com), la grilla o el modal de
+comentarios devuelven la cuenta a `conectado` (`errores_token.reactivar_si_responde`), y con la cuenta activa y en
+`desconectado` el interruptor de la tarjeta dice "Activa, sin conexión".

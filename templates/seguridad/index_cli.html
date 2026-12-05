@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/inicio.css?v1.4">
+{% endblock %}
+
+{% block content %}
+    <div class="ini">
+        <header class="ini-cabecera d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h2 class="ini-saludo">Hola, {{ request.user.first_name|default:request.user.username }}</h2>
+                <p class="ini-sub">Tu trabajo de hoy, de la planificación al seguimiento.</p>
+            </div>
+            {% include 'seguridad/_cambio_perfil.html' %}
+        </header>
+
+        {% if aviso_perfil %}
+            <div class="ini-aviso" role="status">
+                <i class="fa fa-circle-info" aria-hidden="true"></i>
+                <p><strong>{{ aviso_perfil }}</strong> es una pantalla de la administración de la plataforma y tu usuario no la tiene habilitada. Te trajimos a tu inicio.</p>
+            </div>
+        {% endif %}
+
+        {% if servicios.atencion %}
+            <a class="ini-alerta" href="#ini-estado-servicios">
+                <i class="fa fa-plug-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ servicios.atencion }} servicio{{ servicios.atencion|pluralize }} de tu equipo necesita{{ servicios.atencion|pluralize:"n" }} atención.</span>
+                <span class="ini-alerta-accion">Ver el estado</span>
+            </a>
+        {% endif %}
+
+        {% if etapas %}
+            <div class="row g-3 g-xl-4">
+                {% for etapa in etapas %}
+                    <div class="col-12{% if etapas|length == 3 %} col-xl-4{% elif etapas|length == 2 %} col-xl-6{% endif %}">
+                        <section class="ini-bloque ini-etapa" aria-labelledby="ini-etapa-{{ etapa.clave }}">
+                            <div class="ini-etapa-cabecera">
+                                <h3 class="ini-bloque-titulo" id="ini-etapa-{{ etapa.clave }}">{{ etapa.nombre }}</h3>
+                                <p class="ini-etapa-desc">{{ etapa.descripcion }}</p>
+                            </div>
+
+                            {% if etapa.clave == 'seguimiento' %}
+                                <div class="row g-2">
+                                    <div class="{% if etapas|length == 3 %}col-6{% elif pendientes.por_vencer is None %}col-6 col-md-4{% else %}col-6 col-md-3{% endif %}">
+                                        <div class="ini-cifra">
+                                            <span class="ini-cifra-valor">{{ pendientes.abiertas|intcomma }}</span>
+                                            <span class="ini-cifra-etiqueta">Conversaciones abiertas</span>
+                                        </div>
+                                    </div>
+                                    <div class="{% if etapas|length == 3 %}col-6{% elif pendientes.por_vencer is None %}col-6 col-md-4{% else %}col-6 col-md-3{% endif %}">
+                                        <div class="ini-cifra">
+                                            <span class="ini-cifra-valor">{{ pendientes.sin_asignar|intcomma }}</span>
+                                            <span class="ini-cifra-etiqueta">Sin asignar</span>
+                                        </div>
+                                    </div>
+                                    <div class="{% if etapas|length == 3 %}col-6{% elif pendientes.por_vencer is None %}col-6 col-md-4{% else %}col-6 col-md-3{% endif %}">
+                                        <div class="ini-cifra">
+                                            <span class="ini-cifra-valor">{{ pendientes.tuyas|intcomma }}</span>
+                                            <span class="ini-cifra-etiqueta">Asignadas a ti</span>
+                                        </div>
+                                    </div>
+                                    {% if pendientes.por_vencer is not None %}
+                                        <div class="{% if etapas|length == 3 %}col-6{% elif pendientes.por_vencer is None %}col-6 col-md-4{% else %}col-6 col-md-3{% endif %}">
+                                            {% if pendientes.por_vencer and pendientes.url_por_vencer %}
+                                                <a class="ini-cifra ini-cifra-aviso" href="{{ pendientes.url_por_vencer }}">
+                                                    <span class="ini-cifra-valor">{{ pendientes.por_vencer|intcomma }}</span>
+                                                    <span class="ini-cifra-etiqueta">Por vencer la ventana de 24 h</span>
+                                                </a>
+                                            {% else %}
+                                                <div class="ini-cifra">
+                                                    <span class="ini-cifra-valor">{{ pendientes.por_vencer|intcomma }}</span>
+                                                    <span class="ini-cifra-etiqueta">Por vencer la ventana de 24 h</span>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                {% if pendientes.por_canal %}
+                                    <ul class="ini-bandejas">
+                                        {% for bandeja in pendientes.por_canal %}
+                                            <li>
+                                                {% if bandeja.url %}
+                                                    <a class="ini-bandeja" href="{{ bandeja.url }}">
+                                                        <span class="ini-icono" aria-hidden="true"><i class="{{ bandeja.icono }}"></i></span>
+                                                        <span class="ini-bandeja-texto">
+                                                            <span class="ini-bandeja-nombre">Bandeja de {{ bandeja.nombre }}</span>
+                                                            <span class="ini-bandeja-detalle">{{ bandeja.abiertas|intcomma }} abierta{{ bandeja.abiertas|pluralize }} · {{ bandeja.sin_asignar|intcomma }} sin asignar</span>
+                                                        </span>
+                                                        <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                                                    </a>
+                                                {% else %}
+                                                    <div class="ini-bandeja">
+                                                        <span class="ini-icono" aria-hidden="true"><i class="{{ bandeja.icono }}"></i></span>
+                                                        <span class="ini-bandeja-texto">
+                                                            <span class="ini-bandeja-nombre">Bandeja de {{ bandeja.nombre }}</span>
+                                                            <span class="ini-bandeja-detalle">{{ bandeja.abiertas|intcomma }} abierta{{ bandeja.abiertas|pluralize }} · {{ bandeja.sin_asignar|intcomma }} sin asignar</span>
+                                                        </span>
+                                                    </div>
+                                                {% endif %}
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <p class="ini-vacio ini-vacio-separado">No hay conversaciones abiertas en tus canales. Cuando entre un mensaje nuevo lo verás aquí.</p>
+                                {% endif %}
+                            {% else %}
+                                {% if etapa.items %}
+                                    <dl class="ini-etapa-items">
+                                        {% for item in etapa.items %}
+                                            <div class="ini-etapa-item">
+                                                <dt>{{ item.etiqueta }}</dt>
+                                                <dd class="ini-etapa-valor"><span class="ini-estado ini-estado-{{ item.tono }}">{{ item.valor }}</span></dd>
+                                                {% if item.detalle %}<dd class="ini-etapa-detalle">{{ item.detalle }}</dd>{% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </dl>
+                                {% else %}
+                                    <p class="ini-vacio">Nada pendiente en esta etapa.</p>
+                                {% endif %}
+                            {% endif %}
+
+                            <div class="ini-etapa-acciones">
+                                <a class="btn btn-primary ini-btn" href="{{ etapa.accion.url }}">{{ etapa.accion.texto }}</a>
+                                {% if etapa.enlaces %}
+                                    <ul class="ini-etapa-enlaces">
+                                        {% for enlace in etapa.enlaces %}
+                                            <li>
+                                                <a href="{{ enlace.url }}"><span>{{ enlace.texto }}</span><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% endif %}
+                            </div>
+                        </section>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <section class="ini-bloque">
+                <p class="ini-vacio">Tu usuario todavía no tiene pantallas asignadas. Pide al administrador de tu equipo que te dé acceso.</p>
+            </section>
+        {% endif %}
+
+        <section class="ini-bloque ini-servicios-bloque" id="ini-estado-servicios" aria-labelledby="ini-titulo-servicios">
+            <div class="ini-bloque-cabecera">
+                <h3 class="ini-bloque-titulo" id="ini-titulo-servicios">Estado de tus servicios</h3>
+            </div>
+            <ul class="ini-servicios">
+                {% for canal in servicios.canales %}
+                    <li class="ini-canal">
+                        <div class="ini-canal-cabecera">
+                            <span class="ini-icono" aria-hidden="true"><i class="{{ canal.icono }}"></i></span>
+                            <div class="ini-canal-titulo">
+                                <span class="ini-canal-nombre">{{ canal.nombre }}</span>
+                                <span class="ini-canal-resumen">
+                                    {% if canal.filas %}{{ canal.conectadas }} de {{ canal.filas|length }} conectada{{ canal.filas|length|pluralize }}{% else %}Sin cuentas conectadas{% endif %}
+                                </span>
+                            </div>
+                            {% if not canal.filas and canal.url_conectar %}
+                                <a class="btn btn-primary ini-btn" href="{{ canal.url_conectar }}">Conectar {{ canal.nombre }}</a>
+                            {% endif %}
+                        </div>
+                        {% if canal.filas %}
+                            <ul class="ini-sesiones">
+                                {% for fila in canal.filas %}
+                                    <li class="ini-sesion">
+                                        <div class="ini-sesion-datos">
+                                            <span class="ini-sesion-nombre">{{ fila.nombre }}</span>
+                                            {% if fila.detalle %}<span class="ini-sesion-detalle">{{ fila.detalle }}</span>{% endif %}
+                                            {% if fila.ultima_conexion %}<span class="ini-sesion-detalle">Última conexión hace {{ fila.ultima_conexion|timesince }}</span>{% endif %}
+                                            {% if fila.calidad_baja %}<span class="ini-sesion-detalle">Meta marca la calidad del número como baja</span>{% endif %}
+                                        </div>
+                                        <span class="ini-estado ini-estado-{{ fila.tono }}">
+                                            <i class="fa {% if fila.tono == 'ok' %}fa-circle-check{% elif fila.tono == 'error' %}fa-circle-xmark{% else %}fa-circle-exclamation{% endif %}" aria-hidden="true"></i>{{ fila.estado_texto }}
+                                        </span>
+                                        {% if fila.accion_url %}
+                                            <a class="btn btn-primary ini-btn" href="{{ fila.accion_url }}">{{ fila.accion_texto }}</a>
+                                        {% elif fila.avisar_responsable %}
+                                            <span class="ini-sesion-nota">Avisa al responsable del canal</span>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </li>
+                {% empty %}
+                    <li class="ini-canal">
+                        <p class="ini-vacio">Tu equipo todavía no tiene canales conectados. Cuando el responsable conecte WhatsApp, Instagram, Facebook o TikTok verás aquí su estado.</p>
+                    </li>
+                {% endfor %}
+                {% if servicios.ia.total or servicios.ia.url %}
+                    <li class="ini-canal">
+                        <div class="ini-canal-cabecera">
+                            <span class="ini-icono" aria-hidden="true"><i class="fa fa-robot"></i></span>
+                            <div class="ini-canal-titulo">
+                                <span class="ini-canal-nombre">Asistente de IA</span>
+                                <span class="ini-canal-resumen">
+                                    {% if not servicios.ia.total %}Responderá cuando conectes un canal{% elif servicios.ia.con_ia %}Responde en {{ servicios.ia.con_ia }} de {{ servicios.ia.total }} canal{{ servicios.ia.total|pluralize:"es" }}{% else %}Ningún canal responde con IA{% endif %}
+                                </span>
+                            </div>
+                            {% if servicios.ia.con_ia %}
+                                <span class="ini-estado ini-estado-ok"><i class="fa fa-circle-check" aria-hidden="true"></i>Activo</span>
+                            {% else %}
+                                <span class="ini-estado ini-estado-neutro"><i class="fa fa-circle-pause" aria-hidden="true"></i>Apagado</span>
+                            {% endif %}
+                            {% if servicios.ia.url %}
+                                <a class="btn btn-primary ini-btn" href="{{ servicios.ia.url }}">{% if servicios.ia.con_ia %}Revisar asistente{% else %}Configurar asistente{% endif %}</a>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endif %}
+                {% if servicios.pasarela %}
+                    <li class="ini-canal">
+                        <div class="ini-canal-cabecera">
+                            <span class="ini-icono" aria-hidden="true"><i class="fa fa-qrcode"></i></span>
+                            <div class="ini-canal-titulo">
+                                <span class="ini-canal-nombre">Conexión de WhatsApp por QR</span>
+                                <span class="ini-canal-resumen">
+                                    {% if servicios.pasarela.en_uso %}Tus canales por QR dependen de este servicio{% else %}La usas al conectar WhatsApp con un código QR{% endif %}
+                                </span>
+                            </div>
+                            {% if servicios.pasarela.viva %}
+                                <span class="ini-estado ini-estado-ok"><i class="fa fa-circle-check" aria-hidden="true"></i>En línea</span>
+                            {% elif servicios.pasarela.en_uso %}
+                                <span class="ini-estado ini-estado-error"><i class="fa fa-circle-xmark" aria-hidden="true"></i>Sin señal</span>
+                            {% else %}
+                                <span class="ini-estado ini-estado-aviso"><i class="fa fa-circle-exclamation" aria-hidden="true"></i>No disponible por ahora</span>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endif %}
+            </ul>
+        </section>
+    </div>
+{% endblock %}

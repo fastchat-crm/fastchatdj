@@ -143,9 +143,9 @@ class EmailThread(threading.Thread):
 def send_html_mail(subject, html_template, datos, recipient_list, recipient_list_cc, adjuntosrender=None, adjuntossave=None, coneccion=None):
     """Renderiza `html_template` con `datos` y lo envía en segundo plano.
 
-    `coneccion` es opcional: si mandás varios correos seguidos, creala una vez
+    `coneccion` es opcional: si mandas varios correos seguidos, creala una vez
     con `conectar_cuenta()` y pasala en todas las llamadas para reusar la misma
-    sesión SMTP. Si no la pasás, cada correo abre y cierra la suya.
+    sesión SMTP. Si no la pasas, cada correo abre y cierra la suya.
     """
     motivo = _configuracion_incompleta()
     if motivo:

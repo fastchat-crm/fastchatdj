@@ -1,0 +1,6 @@
+<span class="cs-estado cs-{{ c.sem.color }}">
+    <span class="cs-punto" aria-hidden="true"></span>
+    <span class="visually-hidden">Semáforo {{ c.sem.color }}:</span>
+    <span class="cs-color-texto">{{ c.fila.estado }}</span>
+</span>
+{% if c.fila.motivo %}<small class="cs-frase d-block">{{ c.fila.motivo }}</small>{% endif %}

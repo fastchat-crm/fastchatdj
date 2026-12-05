@@ -139,8 +139,8 @@
 
         <div class="table-responsive">
             <ol class="breadcrumb float-xl-right" style="font-weight: bold;white-space: nowrap;">
-                {% for rt in ruta_lista %}
-                    <li class="breadcrumb-item"><a href="{{ rt.0 }}">{{ rt.1 }}</a></li>
+                {% for m in migas %}
+                    <li class="breadcrumb-item">{% if m.url and not forloop.last %}<a href="{{ m.url }}">{{ m.texto }}</a>{% else %}{{ m.texto }}{% endif %}</li>
                 {% endfor %}
                 {% if not request.path == '/panel/' %}
                     <li href="javascript:void(0)" class="breadcrumb-item active">

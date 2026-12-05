@@ -122,6 +122,7 @@
                                 <label class="form-label">Descripción</label>
                                 <textarea name="descripcion" id="col-descripcion" rows="2" class="form-control"></textarea>
                             </div>
+                            {% if perfil_activo == 'administrativo' %}
                             <div class="col-12">
                                 <label class="form-label">API Key para embeddings</label>
                                 <select name="apikey_id" id="col-apikey" class="form-select">
@@ -131,6 +132,7 @@
                                     {% endfor %}
                                 </select>
                             </div>
+                            {% endif %}
                         </div>
                     </div>
                     <div class="modal-footer">

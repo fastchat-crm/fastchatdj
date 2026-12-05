@@ -1,3 +1,4 @@
+import contextlib
 import json
 import sys
 from datetime import date
@@ -36,13 +37,217 @@ from .funciones_departamento_chatbot import (
     _build_meta_payload,
     _exportar_flujo_completo,
 )
+from .permisos_departamento import departamentos_visibles, acceso_denegado_departamento
+from seguridad.redireccion import url_interna
 from .models import Industria, ActividadEconomica, DepartamentoChatBot, OpcionDepartamentoChatBot, \
-    EndpointApiChatbot, EstadoFlujoChatbot, ConexionNodoChatbot
+    EndpointApiChatbot, EstadoFlujoChatbot, ConexionNodoChatbot, con_borradores, _incluir_borradores_flujo
+from . import borrador_flujo
 from django.contrib import messages
+
+MENSAJE_SIN_ACCESO_DEPTO = 'No tienes acceso a este departamento.'
+
+
+def _depto_visible(request, valor):
+    try:
+        pk = int(valor or 0)
+    except (TypeError, ValueError):
+        return None
+    return departamentos_visibles(request.user).filter(pk=pk, status=True).first()
+
+
+def _impacto_activo(depto, activar):
+    from whatsapp.models import SesionWhatsApp
+    cuentas = list(
+        SesionWhatsApp.objects.filter(status=True)
+        .filter(Q(departamentos=depto) | Q(departamento_default=depto))
+        .distinct().order_by('nombre').values_list('nombre', flat=True)
+    )
+    en_curso = EstadoFlujoChatbot.objects.filter(
+        status=True, departamento=depto, finalizado=False, en_handoff=False, nodo_actual__isnull=False,
+    ).count()
+    return {
+        'activar': bool(activar),
+        'cuentas': [c or 'Cuenta sin nombre' for c in cuentas],
+        'en_curso': en_curso,
+    }
+
+
+def _accion_impacto_activo(request):
+    depto = _depto_visible(request, request.GET.get('id'))
+    if not depto:
+        return JsonResponse({'result': False, 'message': 'Departamento no encontrado.'}, status=404)
+    activar = request.GET.get('activo') == '1'
+    return JsonResponse({'result': True, **_impacto_activo(depto, activar)})
+
+
+def _accion_cambiar_activo(request):
+    depto = _depto_visible(request, request.POST.get('id'))
+    if not depto:
+        return JsonResponse({'error': True, 'message': 'Departamento no encontrado.'}, status=404)
+    activar = request.POST.get('activo') == '1'
+    if depto.activo_tradicional != activar:
+        depto.activo_tradicional = activar
+        depto.save(request=request, update_fields=['activo_tradicional'])
+        estado = 'Activó' if activar else 'Desactivó'
+        log(f"{estado} el flujo del departamento {depto}", request, "change", obj=depto.id)
+    return JsonResponse({'error': False, 'activo': depto.activo_tradicional})
+
+
+def _respuesta_sin_acceso_depto(request):
+    es_ajax = request.method == 'POST' or request.headers.get('x-requested-with') == 'XMLHttpRequest'
+    if es_ajax:
+        return JsonResponse(
+            {'error': True, 'result': False, 'message': MENSAJE_SIN_ACCESO_DEPTO},
+            status=403,
+        )
+    messages.error(request, MENSAJE_SIN_ACCESO_DEPTO)
+    return redirect(request.path)
+
+
+ACCIONES_CON_BORRADOR = frozenset({
+    'editor', 'editar_opcion', 'ficha_opcion', 'guardar_opcion', 'eliminar_opcion', 'mover_opcion',
+    'probar_http', 'probar_funcion', 'funciones_disponibles',
+    'crear_borrador', 'resumen_borrador', 'publicar_borrador', 'descartar_borrador', 'probar_borrador',
+})
+
+
+def _real_y_copia(request, valor):
+    depto = _depto_visible(request, valor)
+    if not depto:
+        return None, None
+    real = DepartamentoChatBot.objects.filter(pk=depto.borrador_de_id, status=True).first() if depto.borrador_de_id else depto
+    if not real or not real.status:
+        return None, None
+    return real, borrador_flujo.borrador_de(real)
+
+
+def _accion_crear_borrador(request):
+    real, copia = _real_y_copia(request, request.POST.get('id'))
+    if not real:
+        return JsonResponse({'error': True, 'message': 'Departamento no encontrado.'}, status=404)
+    if not copia:
+        copia = borrador_flujo.crear_borrador(real, request)
+        log(f"Abrió un borrador del flujo del departamento {real}", request, "add", obj=real.id)
+    return JsonResponse({'error': False, 'borrador_id': copia.id})
+
+
+def _accion_resumen_borrador(request):
+    real, copia = _real_y_copia(request, request.GET.get('id'))
+    if not copia:
+        return JsonResponse({'result': False, 'message': 'Este departamento no tiene un borrador abierto.'}, status=404)
+    return JsonResponse({'result': True, **borrador_flujo.resumen_cambios(copia)})
+
+
+def _accion_publicar_borrador(request):
+    real, copia = _real_y_copia(request, request.POST.get('id'))
+    if not real:
+        return JsonResponse({'error': True, 'message': 'Departamento no encontrado.'}, status=404)
+    if not copia:
+        return JsonResponse({'error': True, 'conflicto': True,
+                             'message': 'Este borrador ya se publicó o se descartó en otra pestaña o por otra persona. '
+                                        'Recarga el editor para ver el flujo actual.'}, status=409)
+    try:
+        resumen = borrador_flujo.publicar(copia, request)
+    except borrador_flujo.ConflictoBorrador as ex:
+        return JsonResponse({'error': True, 'conflicto': True, 'message': str(ex)}, status=409)
+    log(f"Publicó el borrador del flujo del departamento {real} (v{resumen['version_publicada'] + 1})",
+        request, "change", obj=real.id)
+    return JsonResponse({'error': False, 'resumen': resumen})
+
+
+def _accion_descartar_borrador(request):
+    real, copia = _real_y_copia(request, request.POST.get('id'))
+    if not copia:
+        return JsonResponse({'error': True, 'message': 'Este departamento no tiene un borrador abierto.'}, status=404)
+    borrador_flujo.descartar(copia)
+    log(f"Descartó el borrador del flujo del departamento {real}", request, "del", obj=real.id)
+    return JsonResponse({'error': False})
+
+
+def _cuenta_para_probar(request, real):
+    from whatsapp.models import SesionWhatsApp
+    from .permisos_departamento import _sesiones_del_usuario
+    cuentas = SesionWhatsApp.objects.filter(status=True)
+    if not request.user.is_superuser:
+        cuentas = cuentas.filter(pk__in=_sesiones_del_usuario(request.user))
+    vinculada = cuentas.filter(Q(departamentos=real) | Q(departamento_default=real)).order_by('id').first()
+    if vinculada or not real.usuario_creacion_id:
+        return vinculada
+    return cuentas.filter(usuario_id=real.usuario_creacion_id).order_by('id').first()
+
+
+def _accion_probar_borrador(request):
+    from .motor_simulado import ejecutar_turno_prueba
+    real, copia = _real_y_copia(request, request.POST.get('id'))
+    if not real:
+        return JsonResponse({'error': True, 'message': 'Departamento no encontrado.'}, status=404)
+    clave = f'probar_editor_{real.id}'
+    if request.POST.get('reiniciar') == '1':
+        request.session.pop(clave, None)
+        return JsonResponse({'error': False})
+    cuenta = _cuenta_para_probar(request, real)
+    if not cuenta:
+        return JsonResponse({'error': True, 'message': 'Necesitas al menos una cuenta conectada para probar el bot.'})
+    texto = (request.POST.get('mensaje') or '').strip()[:1000]
+    if not texto:
+        return JsonResponse({'error': True, 'message': 'Escribe un mensaje antes de enviar.'})
+    guardado = request.session.get(clave) or {}
+    repetir = request.POST.get('repetir') == '1'
+    previo = guardado.get('previo') if repetir else guardado.get('estado')
+    http_reales = set()
+    if repetir:
+        try:
+            http_reales = {int(request.POST.get('http_real') or 0)} - {0}
+        except (TypeError, ValueError):
+            http_reales = set()
+        http_reales &= set(guardado.get('ofrecidos') or [])
+    resultado = ejecutar_turno_prueba(
+        cuenta, request.user, texto, previo, departamento=copia or real,
+        horario=request.POST.get('horario') or None, http_reales=http_reales,
+    )
+    request.session[clave] = {
+        'estado': resultado.get('estado') or {}, 'previo': previo or {},
+        'ofrecidos': [h['nodo_id'] for h in resultado.get('http_pendientes') or []],
+    }
+    return JsonResponse({
+        'error': False,
+        'cuenta': cuenta.nombre or cuenta.numero or '',
+        'borrador': bool(copia),
+        'respuestas': resultado.get('respuestas') or [],
+        'enviados': resultado.get('enviados') or [],
+        'handoff': resultado.get('handoff', False),
+        'finalizado': resultado.get('finalizado', False),
+        'error_motor': resultado.get('error_motor', ''),
+        'nodo_actual': resultado.get('nodo_actual'),
+        'ruta': resultado.get('ruta') or [],
+        'http_pendientes': resultado.get('http_pendientes') or [],
+        'timeline': [{'label': t.get('label', ''), 'ok': bool(t.get('ok'))} for t in resultado.get('timeline') or []],
+    })
+
 
 @login_required
 @secure_module
 def departamentoChatbotsView(request):
+    return _vista_departamentos(request)
+
+
+def _con_borradores_si(action):
+    """Las copias de borrador solo son visibles dentro del handler de las acciones del editor (y de su control de
+    acceso), no en el resto de la vista (addData, listado)."""
+    return con_borradores() if action in ACCIONES_CON_BORRADOR else contextlib.nullcontext()
+
+
+def _acceso_denegado(request, action):
+    with _con_borradores_si(action):
+        return acceso_denegado_departamento(request, action)
+
+
+def _en_borrador(funcion, request):
+    with con_borradores():
+        return funcion(request)
+
+
+def _vista_departamentos(request):
     data = {'titulo': 'Departamentos & Chatbots',
             'descripcion': 'Gestión de departamentos, preguntas y respuestas rapidas para el chatbot',
             'modulo': 'CRM',
@@ -55,11 +260,13 @@ def departamentoChatbotsView(request):
     if request.method == 'POST':
         res_json = []
         action = request.POST['action']
+        if _acceso_denegado(request, action):
+            return _respuesta_sin_acceso_depto(request)
         try:
             with transaction.atomic():
                 # Cuando el form vino del render full-page, redirige al listado
                 # despues de guardar; si vino del modal, sigue con reload.
-                redirect_to = (request.POST.get('redirect_to') or '').strip()
+                redirect_to = url_interna(request, request.POST.get('redirect_to'), por_defecto='')
                 ok_response = (
                     {'error': False, 'to': redirect_to}
                     if redirect_to else
@@ -93,6 +300,7 @@ def departamentoChatbotsView(request):
                             ids_eliminados = set(ids_existentes) - set(ids_actualizados)
                             if ids_eliminados:
                                 OpcionDepartamentoChatBot.objects.filter(id__in=ids_eliminados).update(status=False)
+                                borrador_flujo.marcar_cambio_en_vivo(filtro.id)
 
                             log(f"Editó un departamento {form.instance}", request, "change", obj=form.instance.id)
                             res_json.append(ok_response)
@@ -110,6 +318,7 @@ def departamentoChatbotsView(request):
                     with transaction.atomic():
                         filtro.status = False
                         filtro.save(request)
+                        DepartamentoChatBot.todos.filter(borrador_de=filtro).delete()
                         # Nodos del flujo del depto.
                         OpcionDepartamentoChatBot.objects.filter(
                             status=True, departamento=filtro
@@ -179,13 +388,14 @@ def departamentoChatbotsView(request):
                     # sistema); si no, la del PerfilNegocioIA del usuario.
                     confi = _Conf.get_instancia()
                     apikey_obj = None
-                    if confi and getattr(confi, 'ia_features_activas', False) and confi.token_ia_id:
-                        apikey_obj = confi.token_ia
+                    from agents_ai.providers.capacidades import solo_chat, token_sistema_chat
+                    if getattr(confi, 'ia_features_activas', False):
+                        apikey_obj = token_sistema_chat(confi)
                     if not apikey_obj:
                         perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
                         if perfil:
                             from crm.models import ApiKeyIA
-                            apikey_obj = ApiKeyIA.objects.filter(perfil=perfil, status=True).first()
+                            apikey_obj = solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).first()
                     if not apikey_obj:
                         return JsonResponse({
                             'error': True,
@@ -240,15 +450,25 @@ def departamentoChatbotsView(request):
                 elif action == 'guardar_meta':
                     return _guardar_meta(request)
                 elif action == 'guardar_opcion':
-                    return _guardar_opcion(request)
+                    return _en_borrador(_guardar_opcion, request)
                 elif action == 'eliminar_opcion':
-                    return _eliminar_opcion(request)
+                    return _en_borrador(_eliminar_opcion, request)
                 elif action == 'mover_opcion':
-                    return _mover_opcion(request)
+                    return _en_borrador(_mover_opcion, request)
                 elif action == 'probar_http':
-                    return _probar_http(request)
+                    return _en_borrador(_probar_http, request)
                 elif action == 'probar_funcion':
-                    return _probar_funcion(request)
+                    return _en_borrador(_probar_funcion, request)
+                elif action == 'cambiar_activo':
+                    return _accion_cambiar_activo(request)
+                elif action == 'crear_borrador':
+                    return _en_borrador(_accion_crear_borrador, request)
+                elif action == 'publicar_borrador':
+                    return _en_borrador(_accion_publicar_borrador, request)
+                elif action == 'descartar_borrador':
+                    return _en_borrador(_accion_descartar_borrador, request)
+                elif action == 'probar_borrador':
+                    return _en_borrador(_accion_probar_borrador, request)
         except ValueError as ex:
             res_json.append({'error': True, "message": str(ex)})
         except FormError as ex:
@@ -262,6 +482,8 @@ def departamentoChatbotsView(request):
         addData(request, data)
         if 'action' in request.GET:
             data["action"] = action = request.GET['action']
+            if _acceso_denegado(request, action):
+                return _respuesta_sin_acceso_depto(request)
             # full=1 → render full page (extends base.html); modo legacy = JSON modal.
             full_page = request.GET.get('full') == '1'
 
@@ -358,14 +580,30 @@ def departamentoChatbotsView(request):
 
             elif action == 'editor':
                 # Editor visual de flujo (canvas Drawflow), full-page.
+                marca_borradores = _incluir_borradores_flujo.set(True)
                 try:
-                    pk = int(request.GET['id'])
-                    filtro = model.objects.get(pk=pk)
+                    real, copia = _real_y_copia(request, request.GET.get('id'))
+                    if not real:
+                        return redirect(request.path)
+                    filtro = copia or real
+                    canvas = _serializar_para_canvas(filtro)
+                    marcas = borrador_flujo.marcas_por_nodo(copia) if copia else {}
+                    for nodo in canvas.get('nodos', []):
+                        nodo['cambio'] = marcas.get(nodo['id'], '')
+                    canvas['borrador'] = {
+                        'activo': bool(copia),
+                        'cambios': len(marcas),
+                        'guardado': copia.fecha_modificacion.strftime('%H:%M') if copia and copia.fecha_modificacion else '',
+                    }
                     data["filtro"] = filtro
-                    data["canvas_data"] = _serializar_para_canvas(filtro)
+                    data["depto_real"] = real
+                    data["borrador"] = canvas['borrador']
+                    data["canvas_data"] = canvas
                     return render(request, 'crm/departamento_chatbots/editor_canvas.html', data)
                 except Exception as ex:
                     return JsonResponse({'result': False, 'message': str(ex)})
+                finally:
+                    _incluir_borradores_flujo.reset(marca_borradores)
 
             elif action == 'diagrama':
                 # Vista legacy de solo-lectura: redirige al nuevo editor visual.
@@ -386,6 +624,12 @@ def departamentoChatbotsView(request):
                     return render(request, 'crm/departamento_chatbots/preview.html', data)
                 except Exception as ex:
                     return JsonResponse({'result': False, 'message': str(ex)})
+
+            elif action == 'impacto_activo':
+                return _accion_impacto_activo(request)
+
+            elif action == 'resumen_borrador':
+                return _en_borrador(_accion_resumen_borrador, request)
 
             elif action == 'funciones_disponibles':
                 # Devuelve la lista de funciones registradas con su metadata.
@@ -450,6 +694,7 @@ def departamentoChatbotsView(request):
 
             elif action == 'editar_opcion':
                 # Devuelve HTML del form de un nodo (modal en form_pagina).
+                marca_borradores = _incluir_borradores_flujo.set(True)
                 try:
                     op_id = int(request.GET.get('id') or 0)
                     parent_id = int(request.GET.get('parent_id') or 0)
@@ -546,16 +791,32 @@ def departamentoChatbotsView(request):
                             'funcion_body_json_str': '',
                             'funcion_extraer_json_str': '',
                         })
+                    from .funciones_departamento_chatbot import opciones_cola
+                    depto_form = (contexto['opcion'].departamento if contexto.get('opcion')
+                                  else DepartamentoChatBot.objects.filter(pk=contexto.get('departamento_id') or 0).first())
+                    if depto_form:
+                        cola_asesores, cola_departamentos = opciones_cola(depto_form)
+                        cfg_cola = (contexto['opcion'].config or {}) if contexto.get('opcion') else {}
+                        contexto.update({
+                            'cola_asesores': cola_asesores,
+                            'cola_departamentos': cola_departamentos,
+                            'cola_destino': cfg_cola.get('destino') or 'cuenta',
+                            'cola_asesores_elegidos': [int(a) for a in (cfg_cola.get('asesores') or []) if str(a).isdigit()],
+                            'cola_departamento_elegido': cfg_cola.get('departamento_id') or 0,
+                        })
                     template = get_template('crm/departamento_chatbots/_form_opcion.html')
                     return JsonResponse({'result': True, 'data': template.render(contexto)})
                 except Exception as ex:
                     return JsonResponse({'result': False, 'message': str(ex)})
+                finally:
+                    _incluir_borradores_flujo.reset(marca_borradores)
 
             elif action == 'ficha_opcion':
                 # Devuelve la ficha read-only de un nodo: TODOS los campos
                 # registrados (modelo + config dinámico + endpoint + conexiones
                 # entrantes/salientes + auditoría). El front la muestra en
                 # un modal aparte del modal de edición.
+                marca_borradores = _incluir_borradores_flujo.set(True)
                 try:
                     op_id = int(request.GET.get('id') or 0)
                     opcion = (
@@ -598,6 +859,8 @@ def departamentoChatbotsView(request):
                     return JsonResponse({'result': True, 'data': template.render(contexto)})
                 except Exception as ex:
                     return JsonResponse({'result': False, 'message': str(ex)})
+                finally:
+                    _incluir_borradores_flujo.reset(marca_borradores)
 
             elif action == 'ver':
                 pk = int(request.GET['id'])
@@ -618,7 +881,7 @@ def departamentoChatbotsView(request):
         # sola query con annotate; los conditional Count filtran status=True
         # para no contar soft-deleted.
         from django.db.models import Count
-        listado = model.objects.filter(filtros).select_related('grupo_agenda').annotate(
+        listado = departamentos_visibles(request.user).filter(filtros).select_related('grupo_agenda').annotate(
             count_nodos=Count(
                 'opciondepartamentochatbot',
                 filter=Q(opciondepartamentochatbot__status=True),
@@ -669,10 +932,11 @@ def departamentoChatbotsView(request):
         # Configuracion tiene token_ia cargado Y el switch ia_features_activas=True.
         from seguridad.models import Configuracion
         _confi = Configuracion.get_instancia()
+        from agents_ai.providers.capacidades import token_sistema_chat
         data["ia_disponible"] = bool(
             _confi and _confi.pk
             and getattr(_confi, 'ia_features_activas', False)
-            and getattr(_confi, 'token_ia_id', None)
+            and token_sistema_chat(_confi)
         )
 
         # API Keys del usuario para el modal "Generar Agente IA desde depto".
@@ -680,8 +944,9 @@ def departamentoChatbotsView(request):
         from .models import ApiKeyIA, PerfilNegocioIA
         _perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
         if _perfil:
+            from agents_ai.providers.capacidades import solo_chat
             data["apikeys_ia"] = list(
-                ApiKeyIA.objects.filter(perfil=_perfil, status=True)
+                solo_chat(ApiKeyIA.objects.filter(perfil=_perfil, status=True))
                 .order_by('alias').values('id', 'alias', 'proveedor', 'modelo')
             )
             data["tiene_perfil_ia"] = True

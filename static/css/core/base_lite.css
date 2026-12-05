@@ -1,0 +1,48 @@
+html, body {
+    height: 100%;
+}
+
+body.base-lite-page {
+    margin: 0;
+    padding: 0;
+    background-color: var(--fc-superficie-alterna);
+}
+
+.base-lite-wrap {
+    min-height: 100vh;
+    padding: .75rem 1rem;
+}
+
+@media (max-width: 576px) {
+    .base-lite-wrap {
+        padding: .5rem .5rem;
+    }
+}
+
+body.base-lite-page .modal {
+    overflow-y: auto;
+}
+
+body.base-lite-page .modal-dialog {
+    max-height: calc(100vh - 1rem);
+    margin-top: .5rem;
+    margin-bottom: .5rem;
+}
+
+body.base-lite-page .modal-dialog-centered {
+    min-height: calc(100% - 1rem);
+}
+
+body.base-lite-page .modal-content {
+    max-height: calc(100vh - 1rem);
+    overflow: hidden;
+}
+
+body.base-lite-page .modal-body {
+    overflow-y: auto;
+    max-height: calc(100vh - 8rem);
+}
+
+body.base-lite-page .modal-dialog-scrollable .modal-body {
+    max-height: none;
+}

@@ -30,7 +30,7 @@
                                 <i class="fa fa-file-excel"></i>
                             </a>
                             <a href="?solo_duplicados=1{% if sesion_id %}&sesion={{ sesion_id|encrypt_id }}{% endif %}{% if criterio %}&criterio={{ criterio }}{% endif %}"
-                               class="btn btn-outline-danger filter-dup-btn {% if solo_duplicados %}active{% endif %}"
+                               class="btn btn-danger filter-dup-btn {% if solo_duplicados %}active{% endif %}"
                                title="Mostrar solo contactos con el mismo número en varias sesiones">
                                 <i class="fas fa-copy me-1"></i>
                                 Duplicados
@@ -165,6 +165,12 @@
                         </p>
                         <p class="cont-numero">{{ l.contacto_numero }}</p>
                         <span class="cont-pill is-{{ l.get_estado_color }}">{{ l.get_estado_display }}</span>
+                        {% if l.opt_out %}
+                            <span class="cont-pill is-danger"
+                                  title="Pidió no recibir marketing{% if l.fecha_opt_out %} — {{ l.fecha_opt_out|date:'d/m/Y' }}{% endif %}{% if l.motivo_opt_out %} ({{ l.motivo_opt_out }}){% endif %}">
+                                <i class="fa fa-ban"></i> Sin marketing
+                            </span>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -215,7 +221,7 @@
             <div class="cont-empty">
                 <i class="fas fa-address-book"></i>
                 <h5>No hay contactos para mostrar</h5>
-                <p class="mb-0">Probá ajustar los filtros o creá uno nuevo.</p>
+                <p class="mb-0">Prueba ajustar los filtros o crea uno nuevo.</p>
             </div>
         {% endfor %}
     </div>

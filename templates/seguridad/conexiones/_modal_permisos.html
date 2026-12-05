@@ -1,0 +1,81 @@
+<div class="modal-header py-2">
+    <h5 class="modal-title" id="cx-modal-permisos-titulo"><i class="fa fa-key me-2" aria-hidden="true"></i>Resultado de la prueba de permisos</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+</div>
+<div class="modal-body py-3">
+    {% if pm.fecha %}<p class="small text-muted mb-2">Prueba del {{ pm.fecha|date:"d/m/Y" }} a las {{ pm.fecha|date:"H:i" }}</p>{% endif %}
+    {% if pm.app_motivo and pm.app_motivo != pm.motivo %}
+        <div class="cx-funciona cx-funciona-no mb-3" role="alert">
+            <p class="cx-funciona-texto mb-1">No se pudo leer el estado de los permisos en la app</p>
+            <p class="cx-funciona-falta mb-0">{{ pm.app_motivo }}</p>
+        </div>
+    {% endif %}
+    {% if pm.motivo %}
+        <div class="cx-funciona cx-funciona-no mb-3" role="alert">
+            <p class="cx-funciona-texto mb-1">No se pudo completar la prueba</p>
+            <p class="cx-funciona-falta mb-0">{{ pm.motivo }}</p>
+        </div>
+    {% else %}
+        {% with n=pm.por_revisar|length %}
+            <div class="cx-funciona cx-funciona-{% if pm.app_motivo %}sin_comprobar{% elif n %}no{% else %}si{% endif %} mb-3" role="status">
+                {% if not pm.app_motivo %}
+                    <p class="cx-funciona-texto mb-1">{% if n %}Queda{{ n|pluralize:"n" }} {{ n }} permiso{{ n|pluralize }} por resolver{% else %}Todos los permisos necesarios están listos{% endif %}</p>
+                {% endif %}
+                <ul class="cx-funciona-falta mb-0 ps-3">
+                    {% if not pm.app_motivo %}
+                        <li>Aprobados por Meta para la app: <b>{{ pm.aprobados_app }} de {{ pm.requeridos }}</b> permisos necesarios</li>
+                        <li>Sin aprobar: <b>{{ pm.sin_aprobar_app }}</b></li>
+                    {% endif %}
+                    <li>Cuentas probadas: <b>{{ pm.cuentas|length }}</b>
+                        {% if pm.cuentas %}
+                            <ul class="ps-3 mb-0">
+                                {% for cuenta in pm.cuentas %}
+                                    <li><b>{{ cuenta.nombre }}</b> ({{ cuenta.tipo_texto }}{% if not cuenta.propia %}, de un cliente{% endif %}){% if cuenta.motivo %}: {{ cuenta.motivo }}{% endif %}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </li>
+                </ul>
+            </div>
+        {% endwith %}
+    {% endif %}
+    {% if pm.por_revisar and not pm.app_motivo %}
+        <h6 class="fw-semibold mb-1">Permisos pendientes y qué hacer</h6>
+        <ul class="list-group list-group-flush cx-permisos">
+            {% for permiso in pm.por_revisar %}
+                <li class="list-group-item px-0 bg-transparent">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <code class="cx-permiso-nombre">{{ permiso.nombre }}</code>
+                        {% if permiso.en_app %}<span class="cx-chip cx-chip-app-{{ permiso.en_app }}">{{ permiso.en_app_texto }}</span>{% endif %}
+                    </div>
+                    <p class="small mb-1 mt-1">{{ permiso.uso }}</p>
+                    <ul class="small mb-0 ps-3">
+                        {% if permiso.pedir_acceso %}
+                            <li>Pide el Acceso avanzado en App Review &gt; Permissions and Features. Cuando Meta lo apruebe, reconecta las cuentas.</li>
+                        {% endif %}
+                        {% for estado in permiso.reconectar_falta %}
+                            <li>Meta ya lo aprobó, pero {{ estado.cuenta }} no lo tiene: <a href="{{ estado.reconectar }}">reconecta la cuenta</a> y acepta el permiso.</li>
+                        {% endfor %}
+                        {% for estado in permiso.rechazado %}
+                            <li>{{ estado.cuenta }} no lo aceptó al conectar: <a href="{{ estado.reconectar }}">reconecta la cuenta</a> y acéptalo.</li>
+                        {% endfor %}
+                        {% for estado in permiso.estados %}
+                            {% if estado.estado == 'sin_comprobar' %}
+                                <li>No se pudo comprobar en {{ estado.cuenta }}: revisa su aviso, <a href="{{ estado.reconectar }}">reconecta la cuenta</a> si hace falta y vuelve a probar.</li>
+                            {% endif %}
+                        {% endfor %}
+                        {% if not permiso.estados %}
+                            <li>Ninguna cuenta conectada lo usa todavía: conecta una cuenta que lo use y vuelve a probar.</li>
+                        {% endif %}
+                    </ul>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>
+<div class="modal-footer py-2 cx-modal-pie">
+    <button type="button" class="btn btn-secondary" data-cx-ver-permisos>Ver detalle</button>
+    {% if pm.consola %}
+        <a class="btn btn-primary" href="{{ pm.consola.url }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Abrir App Review en Meta<span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+    {% endif %}
+</div>

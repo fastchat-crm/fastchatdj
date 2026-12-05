@@ -1,88 +1,25 @@
-{% extends 'public/base_riz.html' %}
-{% load static %}
-{% block head %}
-    <link href="/static/assets_riz/css/bootstrap.css" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/icons.css" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/app.css" rel="stylesheet" type="text/css"/>
-{% endblock %}
-
-{% block content %}
-<div class="container-xxl">
-    <div class="row vh-100 d-flex justify-content-center">
-        <div class="col-12 align-self-center">
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-lg-4 mx-auto">
-                        <div class="card">
-                            <div class="card-body p-0 bg-black auth-header-box rounded-top">
-                                <div class="text-center px-2 py-3">
-                                    <a href="/" class="logo logo-admin">
-                                        {% if confi and confi.logo_sistema %}
-                                            <img src="{{ confi.logo_sistema.url }}" width="150" alt="logo"
-                                                 class="auth-logo">
-                                        {% endif %}
-                                    </a>
-                                    <h4 class="mt-3 mb-1 fw-semibold text-white fs-18">¿Olvidaste tu nombre de usuario? </h4>
-                                    <p class="text-muted fw-medium mb-0">Ingrese su dirección de correo electrónico para obtener su nombre de usuario.</p>
-                                </div>
-                            </div>
-                            <div class="card-body pt-0">
-                                <form class="my-4" action="/restorepassword/" method="post" id="frm-restaurar">
-                                    {% csrf_token %}
-                                    <div class="form-group mb-2">
-                                        <label class="form-label" for="recoverEmail">Correo Electrónico</label>
-                                        <input type="email" class="form-control" id="recoverEmail" name="email"
-                                               placeholder="Ingresa tu correo electrónico" required>
-                                    </div>
-                                    <div class="form-group mb-0 row">
-                                        <div class="col-12">
-                                            <div class="d-grid mt-3">
-                                                <button class="btn btn-primary" type="submit">Recuperar nombre de usuario <i class="fas fa-sign-in-alt ms-1"></i></button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </form>
-                                <div class="text-center mb-2">
-                                    <p class="text-muted">¿Recuerdas tu contraseña? <a href="/login/" class="text-primary ms-2">Inicia sesión aquí</a></p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+{% extends 'public/seguridad/base_auth.html' %}
+{% block title %}Recupera tu usuario · MensajerIA{% endblock %}
+{% block au_title %}Recupera tu <em>usuario</em>{% endblock %}
+{% block au_sub %}Escribe el correo de tu cuenta y te enviaremos tu nombre de usuario.{% endblock %}
+{% block auth_body %}
+    <form class="acceso-form" action="{{ request.path }}" method="post" id="frm-restaurar" data-acceso="simple" data-exito="/" data-exito-texto="Listo. Si el correo está registrado, te llegará tu usuario en unos minutos."
+          data-error-correo="No pudimos enviar tu usuario a ese correo. Revisa que esté bien escrito o pide ayuda al administrador de tu equipo."
+          data-error-generico="No pudimos enviar tu usuario. Inténtalo de nuevo en unos minutos.">
+        {% csrf_token %}
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="recoverEmail">Correo electrónico</label>
+            <input class="acceso-control" type="email" id="recoverEmail" name="email" autocomplete="email"
+                   autocapitalize="none" spellcheck="false" required autofocus
+                   data-requerido="Escribe el correo de tu cuenta."
+                   data-formato="Escribe un correo válido, como nombre@empresa.com.">
         </div>
-    </div>
-</div>
+        <button class="acceso-enviar" type="submit" data-cargando="Enviando…">
+            <span class="acceso-giro" aria-hidden="true"></span>
+            <span data-enviar-texto>Enviar mi usuario</span>
+        </button>
+    </form>
 {% endblock %}
-{% block jscript %}
-<script src="/static/js/sysend.js"></script>
-<script src="/static/js/infoClient.js"></script>
-<script>
-    $('#frm-restaurar').on('submit', function (e) {
-        e.preventDefault();
-        var frmData = new FormData($(this)[0]);
-        $.ajax({
-            url: '{{ request.path }}',
-            data: frmData,
-            method: 'POST',
-            dataType: 'json',
-            cache: false,
-            contentType: false,
-            processData: false,
-            beforeSend: function () {
-                pantallaespera();
-            }
-        }).done(function (data) {
-            setTimeout($.unblockUI, 1);
-            if (data.resp === true) {
-                location = "/";
-            } else {
-                mensajeDanger(data.error);
-            }
-        }).fail(function () {
-            setTimeout($.unblockUI, 1);
-            mensajeDanger('Error de conexión.');
-        });
-    });
-</script>
+{% block au_links %}
+    <a href="/login/">Volver a iniciar sesión</a>
 {% endblock %}

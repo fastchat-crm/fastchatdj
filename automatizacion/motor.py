@@ -15,6 +15,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from django.utils.html import escape
 
 from .models import (
     ACCION_AGREGAR_ETIQUETA,
@@ -186,7 +187,7 @@ def _accion_enviar_email(accion, contexto):
     # (ej. "{{cliente.email}}" cuando el evento lo trae).
     destino = _interpolar(p.get('destinatario') or '', contexto).strip()
     if not destino:
-        return False, 'No hay destinatario para el correo. Indicá uno en la acción.'
+        return False, 'No hay destinatario para el correo. Indica uno en la acción.'
 
     from core.email_config import send_html_mail
     asunto = _interpolar(p.get('asunto') or 'Notificación', contexto)
@@ -238,7 +239,8 @@ def _accion_webhook(accion, contexto):
     if not url.startswith(('http://', 'https://')):
         return False, 'La URL del webhook no es válida.'
     try:
-        r = requests.post(url, json=contexto, timeout=15)
+        from core.red_segura import peticion_segura
+        r = peticion_segura('POST', url, json=contexto, timeout=15)
         if r.status_code >= 400:
             return False, f'El webhook respondió {r.status_code}.'
         return True, f'Webhook llamado ({r.status_code}).'
@@ -260,7 +262,7 @@ def _accion_notificar(accion, contexto):
         Notificacion.objects.create(
             destinatario=destino,
             titulo=(p.get('titulo') or 'Automatización')[:300],
-            cuerpo=mensaje[:4000],
+            cuerpo=escape(mensaje[:4000]),
             url=(p.get('url') or '')[:300] or None,
         )
         return True, f'Notificación enviada a {destino}.'

@@ -1,0 +1,151 @@
+.puntaje-inicio {
+    margin-bottom: 16px;
+}
+
+.puntaje-inicio .pp-section-title {
+    gap: 8px;
+}
+
+.puntaje-cifra {
+    margin: 10px 0 6px;
+    font-size: 1rem;
+    color: #4b5563;
+}
+
+.puntaje-cifra b {
+    font-size: 2rem;
+    line-height: 1;
+    color: #111827;
+    margin-right: 4px;
+}
+
+.puntaje-progreso {
+    display: block;
+    width: 100%;
+    height: 8px;
+    border: 0;
+    border-radius: 4px;
+    background-color: #e5e7eb;
+    overflow: hidden;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.puntaje-progreso::-webkit-progress-bar {
+    background-color: #e5e7eb;
+    border-radius: 4px;
+}
+
+.puntaje-progreso::-webkit-progress-value {
+    background-color: var(--fc-btn-primario, #2563eb);
+    border-radius: 4px;
+}
+
+.puntaje-progreso::-moz-progress-bar {
+    background-color: var(--fc-btn-primario, #2563eb);
+    border-radius: 4px;
+}
+
+.puntaje-progreso-total {
+    height: 10px;
+    border-radius: 5px;
+}
+
+.puntaje-frase {
+    margin: 10px 0 0;
+    font-size: .875rem;
+    color: #4b5563;
+}
+
+.puntaje-subtitulo {
+    margin: 0 0 8px;
+    font-size: .875rem;
+    font-weight: 700;
+    color: #374151;
+}
+
+.puntaje-subtitulo-partes {
+    margin-top: 16px;
+}
+
+.puntaje-paso {
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f9fafb;
+}
+
+.puntaje-paso-numero {
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: .8rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--fc-btn-primario, #2563eb) 12%, transparent);
+    color: var(--fc-btn-primario, #2563eb);
+}
+
+.puntaje-paso-cuerpo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    flex: 1;
+}
+
+.puntaje-paso-titulo {
+    margin: 2px 0 2px;
+    font-size: .9rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.puntaje-paso-detalle {
+    margin: 0;
+    font-size: .8rem;
+    color: #4b5563;
+}
+
+.puntaje-paso-boton {
+    margin-top: auto;
+}
+
+.puntaje-paso-cuerpo > p:last-of-type {
+    margin-bottom: 10px;
+}
+
+.puntaje-parte {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: .8rem;
+}
+
+.puntaje-parte-nombre {
+    color: #374151;
+    font-weight: 500;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.puntaje-parte-nombre i {
+    color: var(--fc-btn-primario, #2563eb);
+    margin-right: 4px;
+}
+
+.puntaje-parte-puntos {
+    color: #6b7280;
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .puntaje-paso-boton {
+        width: 100%;
+    }
+}

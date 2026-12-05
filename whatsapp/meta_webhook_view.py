@@ -20,21 +20,24 @@ renderizamos una pagina HTML informativa — util para el dev que prueba la URL.
 
 URL: /whatsapp/meta_webhook/
 """
+import ipaddress
 import json
 import logging
 
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
 from channels.layers import get_channel_layer
 
 from meta.webhook import validar_firma_hmac
 
+from . import estado_compartido
 from .models import ConfigMeta, EventoMetaRecibido, MetaWebhookHit, SesionWhatsApp
 from .procesar_mensaje import process_incoming_message
-from .trazas import registrar as _traza
+from .trazas import registrar as _traza, notificar_superusers_error
 
 
 def _log_hit(request, status_code: int, nota: str = ''):
@@ -46,11 +49,17 @@ def _log_hit(request, status_code: int, nota: str = ''):
             body_preview = body.decode('utf-8', errors='replace')[:600]
         except Exception:
             body_preview = repr(body[:300])
-        ip = (
-            request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-            or request.META.get('REMOTE_ADDR', '')
-            or ''
-        )
+        # Solo una IP válida (normalizada): el primer X-Forwarded-For lo pone
+        # quien llama y antes se guardaba tal cual y se pintaba en el visor
+        # (XSS almacenado sin login). docs/SEGURIDAD.md §2.15.
+        ip = ''
+        for candidata in (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip(),
+                          (request.META.get('REMOTE_ADDR') or '').strip()):
+            try:
+                ip = str(ipaddress.ip_address(candidata[:64]))
+                break
+            except ValueError:
+                continue
         sig = (
             request.META.get('HTTP_X_HUB_SIGNATURE_256')
             or request.headers.get('X-Hub-Signature-256', '')
@@ -160,7 +169,13 @@ def _render_info(request, estado='landing', status_code=200, mensaje_error=None)
     """Pagina informativa para cuando alguien accede al webhook sin ser Meta.
     Muestra metricas agregadas (nunca tokens/access_tokens) y ayuda al dev.
     """
+    # A visitantes anónimos, página neutra: métricas, si hay App Secret y los
+    # últimos eventos con error solo para superusuarios. docs/SEGURIDAD.md §2.15.
+    detalles = bool(getattr(request, 'user', None) and request.user.is_authenticated
+                    and request.user.is_superuser)
     try:
+        if not detalles:
+            raise LookupError('sin detalles para visitantes')
         from .common_meta import get_meta_app_secret
         total_configs    = ConfigMeta.objects.count()
         verificados      = ConfigMeta.objects.exclude(webhook_verificado_en__isnull=True).count()
@@ -173,13 +188,15 @@ def _render_info(request, estado='landing', status_code=200, mensaje_error=None)
             .values('id', 'tipo_evento', 'procesado', 'firma_valida', 'fecha_registro', 'error_procesamiento')[:5]
         )
     except Exception as e:
-        logger.exception("Error construyendo landing meta_webhook: %s", e)
+        if detalles:
+            logger.exception("Error construyendo landing meta_webhook: %s", e)
         total_configs = verificados = with_app_secret = 0
         eventos_total = eventos_procesados = eventos_con_error = 0
         ultimos_eventos = []
 
     contexto = {
         'estado':             estado,
+        'detalles':           detalles,
         'mensaje_error':      mensaje_error,
         'total_configs':      total_configs,
         'verificados':        verificados,
@@ -212,6 +229,15 @@ def _procesar_evento(request):
     signature = request.headers.get('X-Hub-Signature-256', '') or request.META.get('HTTP_X_HUB_SIGNATURE_256', '')
     phone_number_id = _extraer_phone_number_id(payload)
     config = ConfigMeta.objects.filter(phone_number_id=phone_number_id).first() if phone_number_id else None
+
+    # Los eventos a nivel WABA (calidad de número, estado de cuenta, calidad de
+    # plantilla) no traen phone_number_id en value.metadata. En ese caso Meta pone
+    # el WABA ID en entry[].id — resolvemos la ConfigMeta por ahí para no cortar en
+    # unknown_phone.
+    if not config:
+        waba_id = _extraer_waba_id(payload)
+        if waba_id:
+            config = ConfigMeta.objects.filter(waba_id=waba_id).first()
 
     from meta.credenciales import get_meta_app_secrets
     firma_valida = _validar_firma_hmac(raw_body, signature, get_meta_app_secrets())
@@ -283,6 +309,18 @@ def _extraer_phone_number_id(payload: dict) -> str | None:
     return None
 
 
+def _extraer_waba_id(payload: dict) -> str | None:
+    """El WABA ID viaja en entry[].id para los eventos a nivel cuenta (calidad de
+    número, account_update, calidad de plantilla, etc.)."""
+    try:
+        for entry in payload.get('entry') or []:
+            if entry.get('id'):
+                return entry['id']
+    except Exception:
+        pass
+    return None
+
+
 def _extraer_tipo_evento(payload: dict) -> str:
     try:
         entries = payload.get('entry') or []
@@ -320,6 +358,24 @@ def _enrutar_payload(payload: dict, config: ConfigMeta, evento: EventoMetaRecibi
 
             elif field == 'message_template_status_update':
                 _procesar_cambio_plantilla(value, config)
+
+            elif field == 'message_template_quality_update':
+                _procesar_calidad_plantilla(value, config)
+
+            elif field == 'phone_number_quality_update':
+                _procesar_calidad_numero(value, config)
+
+            elif field == 'account_update':
+                _procesar_account_update(value, config)
+
+            elif field == 'account_alerts':
+                _procesar_account_alert(value, config)
+
+            elif field == 'smb_message_echoes':
+                _procesar_eco_smb(value, sesion)
+
+            elif field == 'user_preferences':
+                _procesar_preferencias_usuario(value, sesion)
 
             else:
                 logger.info("Meta webhook field no manejado: %s", field)
@@ -711,3 +767,310 @@ def _procesar_cambio_plantilla(value: dict, config: ConfigMeta):
         'estado_meta', 'fecha_aprobacion', 'motivo_rechazo', 'ultima_sincronizacion'
     ])
     logger.info("Plantilla %s (%s) → %s", nombre, idioma, plantilla.estado_meta)
+
+
+# ---------------------------------------------------------------------------
+# Calidad de plantilla (message_template_quality_update)
+# ---------------------------------------------------------------------------
+
+def _procesar_calidad_plantilla(value: dict, config: ConfigMeta):
+    """Meta reporta el puntaje de calidad de una plantilla (GREEN/YELLOW/RED)."""
+    from .models import PlantillaWhatsApp
+
+    nombre = value.get('message_template_name')
+    idioma = value.get('message_template_language') or 'es'
+    nuevo = (value.get('new_quality_score') or value.get('quality_score') or '').upper()
+    if not nombre or not nuevo:
+        return
+
+    validos = {'GREEN', 'YELLOW', 'RED', 'UNKNOWN'}
+    if nuevo not in validos:
+        return
+
+    plantilla = PlantillaWhatsApp.objects.filter(
+        config_meta=config, nombre=nombre, idioma=idioma
+    ).first()
+    if not plantilla:
+        logger.info("Meta: calidad para plantilla desconocida %s (%s)", nombre, idioma)
+        return
+
+    plantilla.quality_score = nuevo
+    plantilla.ultima_sincronizacion = timezone.now()
+    plantilla.save(update_fields=['quality_score', 'ultima_sincronizacion'])
+    logger.info("Calidad plantilla %s (%s) → %s", nombre, idioma, nuevo)
+
+    if nuevo == 'RED':
+        notificar_superusers_error(
+            titulo='Calidad de plantilla en rojo',
+            cuerpo=escape(f'La plantilla "{nombre}" ({idioma}) bajó a calidad RED en Meta. '
+                          f'Meta puede pausarla si sigue así.'),
+            url='/whatsapp/plantillas/',
+            cache_key=f'meta_calidad_plantilla_{plantilla.id}',
+            cooldown_segundos=3600,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Calidad del número (phone_number_quality_update)
+# ---------------------------------------------------------------------------
+
+def _refinar_config_por_numero(config: ConfigMeta, display_phone_number):
+    """Si la ConfigMeta se resolvió por WABA y la WABA tiene varios números,
+    afinamos al número exacto del evento comparando solo dígitos."""
+    if not display_phone_number:
+        return config
+    solo_digitos = ''.join(ch for ch in str(display_phone_number) if ch.isdigit())
+    if not solo_digitos:
+        return config
+    hermanas = ConfigMeta.objects.filter(waba_id=config.waba_id)
+    for cm in hermanas:
+        cm_digitos = ''.join(ch for ch in (cm.display_phone_number or '') if ch.isdigit())
+        if cm_digitos and cm_digitos == solo_digitos:
+            return cm
+    return config
+
+
+def _procesar_calidad_numero(value: dict, config: ConfigMeta):
+    """Actualiza quality_rating / messaging_limit_tier del número según el evento."""
+    config = _refinar_config_por_numero(config, value.get('display_phone_number'))
+
+    evento = (value.get('event') or '').upper()
+    limite = (value.get('current_limit') or '').upper()
+
+    quality_por_evento = {
+        'FLAGGED':   'RED',
+        'DOWNGRADE': 'YELLOW',
+        'UPGRADE':   'GREEN',
+        'UNFLAGGED': 'GREEN',
+    }
+    calidad = (value.get('new_quality_score') or value.get('quality_score') or '').upper()
+    if not calidad:
+        calidad = quality_por_evento.get(evento, '')
+
+    campos = []
+    if calidad in {'GREEN', 'YELLOW', 'RED', 'UNKNOWN'}:
+        config.quality_rating = calidad
+        campos.append('quality_rating')
+    tiers_validos = {'TIER_50', 'TIER_250', 'TIER_1K', 'TIER_10K', 'TIER_100K', 'TIER_UNLIMITED'}
+    if limite in tiers_validos:
+        config.messaging_limit_tier = limite
+        campos.append('messaging_limit_tier')
+
+    if not campos:
+        return
+
+    config.quality_actualizada_en = timezone.now()
+    campos.append('quality_actualizada_en')
+    config.save(update_fields=campos)
+    logger.info("Calidad número %s → %s / %s", config.phone_number_id, calidad or '-', limite or '-')
+
+    if config.quality_rating == 'RED' or evento == 'FLAGGED':
+        notificar_superusers_error(
+            titulo='Calidad del número en rojo',
+            cuerpo=escape(f'El número {config.display_phone_number or config.phone_number_id} bajó a calidad '
+                          f'RED en Meta. Revisa el contenido enviado para evitar restricciones.'),
+            url='/whatsapp/sesiones/',
+            cache_key=f'meta_calidad_numero_{config.phone_number_id}',
+            cooldown_segundos=3600,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Estado de la cuenta (account_update)
+# ---------------------------------------------------------------------------
+
+def _procesar_account_update(value: dict, config: ConfigMeta):
+    """Normaliza el estado de la WABA (restricción / baneo / verificación)."""
+    evento = (value.get('event') or '').upper()
+    ban_state = ((value.get('ban_info') or {}).get('waba_ban_state') or '').upper()
+    restriction_info = value.get('restriction_info') or []
+
+    if ban_state == 'DISABLE' or evento == 'DISABLED_UPDATE':
+        estado = 'DISABLED'
+    elif ban_state == 'SCHEDULE_FOR_DISABLE' or evento == 'ACCOUNT_RESTRICTION' or restriction_info:
+        estado = 'RESTRICTED'
+    elif evento == 'ACCOUNT_VIOLATION':
+        estado = 'FLAGGED'
+    elif ban_state == 'REINSTATE' or evento in {'VERIFIED_ACCOUNT', 'ACCOUNT_UPDATE'}:
+        estado = 'ACTIVE'
+    else:
+        estado = config.account_status
+
+    detalle = value.get('violation_info') or value.get('decision') or restriction_info or evento
+    config.account_status = estado
+    config.account_status_detalle = str(detalle)[:1000] if detalle else config.account_status_detalle
+    config.save(update_fields=['account_status', 'account_status_detalle'])
+    logger.info("Estado cuenta WABA %s → %s (%s)", config.waba_id, estado, evento or '-')
+
+    if estado != 'ACTIVE':
+        notificar_superusers_error(
+            titulo='Cambio de estado en cuenta de WhatsApp',
+            cuerpo=escape(f'La cuenta del número {config.display_phone_number or config.phone_number_id} '
+                          f'pasó a estado "{config.get_account_status_display()}" en Meta. '
+                          f'Detalle: {config.account_status_detalle or evento}'),
+            url='/whatsapp/sesiones/',
+            cache_key=f'meta_account_{config.waba_id}',
+            cooldown_segundos=1800,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Alertas de cuenta (account_alerts)
+# ---------------------------------------------------------------------------
+
+def _procesar_account_alert(value: dict, config: ConfigMeta):
+    """Meta envía alertas operativas de la WABA. Notificamos a superusuarios."""
+    severidad = (value.get('alert_severity') or '').upper()
+    tipo = value.get('alert_type') or 'alerta'
+    descripcion = value.get('alert_description') or value.get('alert_status') or 'Sin detalle'
+
+    if severidad in {'CRITICAL', 'WARNING'}:
+        config.account_status_detalle = str(descripcion)[:1000]
+        config.save(update_fields=['account_status_detalle'])
+
+    notificar_superusers_error(
+        titulo=f'Alerta de Meta ({severidad or "info"})',
+        cuerpo=escape(f'Número {config.display_phone_number or config.phone_number_id} — {tipo}: {descripcion}'),
+        url='/whatsapp/sesiones/',
+        cache_key=f'meta_alert_{config.waba_id}_{tipo}',
+        cooldown_segundos=1800,
+    )
+    logger.info("Account alert WABA %s: %s (%s)", config.waba_id, tipo, severidad or '-')
+
+
+# ---------------------------------------------------------------------------
+# Ecos de mensajes salientes (smb_message_echoes) — coexistencia
+# ---------------------------------------------------------------------------
+
+def _normalizar_numero_wa(numero) -> str:
+    """Normaliza un número al formato interno `593xxxx@s.whatsapp.net`."""
+    n = str(numero or '').strip().lstrip('+')
+    if not n:
+        return ''
+    return n if '@' in n else f'{n}@s.whatsapp.net'
+
+
+def _procesar_eco_smb(value: dict, sesion: SesionWhatsApp):
+    """Meta reenvía (eco) los mensajes que el negocio envía desde la app de
+    WhatsApp Business en modo coexistencia, para que la integración API los
+    guarde en el historial. Persistimos un mensaje SALIENTE e idempotente."""
+    from datetime import datetime, timezone as dt_timezone
+    from django.db import transaction
+    from asgiref.sync import async_to_sync
+    from .models import Contacto, ConversacionWhatsApp, MensajeWhatsApp
+
+    tipo_map = {
+        'text': 'texto', 'image': 'imagen', 'video': 'video', 'audio': 'audio',
+        'document': 'documento', 'sticker': 'sticker', 'location': 'ubicacion',
+        'contacts': 'contacto',
+    }
+    channel_layer = get_channel_layer()
+
+    for eco in value.get('message_echoes') or []:
+        mid = eco.get('id')
+        destino = _normalizar_numero_wa(eco.get('to'))
+        if not mid or not destino:
+            continue
+
+        # Mismo candado que procesar_mensaje (Redis, compartido entre procesos).
+        if not estado_compartido.add(f'msg_dedup_{sesion.id}_{mid}', 1, 60):
+            continue
+        try:
+            if MensajeWhatsApp.objects.filter(
+                mensaje_id_externo=mid, conversacion__contacto__sesion=sesion
+            ).exists():
+                continue
+
+            tipo_eco = (eco.get('type') or 'text').lower()
+            tipo = tipo_map.get(tipo_eco, 'texto')
+            cuerpo = ''
+            if tipo_eco == 'text':
+                cuerpo = (eco.get('text') or {}).get('body') or ''
+            else:
+                media = eco.get(tipo_eco) or {}
+                cuerpo = media.get('caption') or f'[{tipo}]'
+
+            try:
+                fecha = datetime.fromtimestamp(int(eco.get('timestamp')), tz=dt_timezone.utc)
+            except Exception:
+                fecha = timezone.now()
+
+            contacto, _ = Contacto.objects.get_or_create(sesion=sesion, from_number=destino)
+            conversacion, _ = ConversacionWhatsApp.obtener_o_crear_activa(contacto)
+            try:
+                conversacion.save(update_fields=['order'])
+            except Exception:
+                pass
+
+            mensaje = MensajeWhatsApp.objects.create(
+                conversacion=conversacion,
+                remitente=sesion.numero or '',
+                mensaje=cuerpo,
+                tipo=tipo,
+                fecha=fecha,
+                leido=True,
+                es_automatico=False,
+                ia_generado=False,
+                estado_envio='enviado',
+                mensaje_id_externo=mid,
+            )
+            logger.info("Eco SMB persistido: conv=%s mid=%s tipo=%s", conversacion.id, mid, tipo)
+
+            def _difundir(conv_id=conversacion.id, msg=mensaje):
+                try:
+                    async_to_sync(channel_layer.group_send)(f'chat_{conv_id}', {
+                        'type': 'whatsapp_message', 'event': 'new_message',
+                        'conversation_id': conv_id, 'message_id': msg.id,
+                        'message_type': msg.tipo, 'message_text': msg.mensaje,
+                        'timestamp': msg.fecha.isoformat() if msg.fecha else '',
+                    })
+                    async_to_sync(channel_layer.group_send)(f'whatsapp_sessionroom_{sesion.id}', {
+                        'type': 'whatsapp_event', 'event': 'new_message',
+                        'conversation_id': conv_id, 'from_me': True,
+                        'timestamp': msg.fecha.isoformat() if msg.fecha else '',
+                    })
+                except Exception:
+                    logger.exception("Broadcast eco SMB falló")
+
+            transaction.on_commit(_difundir)
+        except Exception:
+            # Falló: se suelta el candado para que un reintento pueda guardar el eco.
+            estado_compartido.delete(f'msg_dedup_{sesion.id}_{mid}')
+            raise
+
+
+# ---------------------------------------------------------------------------
+# Preferencias del usuario (user_preferences) — opt-out de marketing
+# ---------------------------------------------------------------------------
+
+def _procesar_preferencias_usuario(value: dict, sesion: SesionWhatsApp):
+    """Meta notifica cuando un usuario acepta/rechaza mensajes de marketing.
+    'stop' → opt-out; 'resume' → opt-in. Reusa whatsapp/opt_out.py."""
+    from .models import Contacto
+    from .opt_out import marcar_opt_out, marcar_opt_in
+
+    for pref in value.get('user_preferences') or []:
+        categoria = (pref.get('category') or 'marketing_messages').lower()
+        if categoria not in ('marketing_messages', 'marketing'):
+            continue
+
+        wa_id = pref.get('wa_id')
+        preferencia = (pref.get('value') or '').lower()
+        if not wa_id or preferencia not in ('stop', 'resume'):
+            continue
+
+        from_number = _normalizar_numero_wa(wa_id)
+        contacto = (
+            Contacto.objects.filter(sesion=sesion, from_number=from_number).first()
+            or Contacto.objects.filter(sesion=sesion, external_id=str(wa_id)).first()
+        )
+        if not contacto:
+            logger.info("user_preferences: contacto desconocido wa_id=%s sesion=%s", wa_id, sesion.id)
+            continue
+
+        if preferencia == 'stop':
+            marcar_opt_out(contacto, motivo='meta_marketing')
+            logger.info("Opt-out marketing (Meta) contacto=%s", contacto.id)
+        else:
+            marcar_opt_in(contacto)
+            logger.info("Opt-in marketing (Meta) contacto=%s", contacto.id)

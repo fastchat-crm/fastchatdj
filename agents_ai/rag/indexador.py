@@ -66,7 +66,8 @@ def _texto_de_enlace(detalle) -> str:
     headers = {}
     if detalle.requiere_token and detalle.token_autorizacion:
         headers['Authorization'] = f'Bearer {detalle.token_autorizacion}'
-    resp = requests.get(detalle.enlace, headers=headers, timeout=30)
+    from core.red_segura import peticion_segura
+    resp = peticion_segura('GET', detalle.enlace, headers=headers, timeout=30)
     resp.raise_for_status()
 
     tipo_dato = detalle.tipo_dato_enlace

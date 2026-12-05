@@ -1,0 +1,7 @@
+<div class="cfg-testimonios" data-cfg-testimonios data-max="{{ landing.max_testimonios }}">
+    {% for testimonio in landing.testimonios %}
+        {% include 'seguridad/configuracion/_testimonio.html' with fila=forloop.counter %}
+    {% endfor %}
+</div>
+<p class="cfg-vacio"{% if landing.testimonios %} hidden{% endif %} data-cfg-testimonios-vacio>Todavía no hay testimonios. El landing no muestra esta sección hasta que publiques al menos uno con nombre y texto.</p>
+<p class="invalid-feedback" data-error-para="testimonios"></p>

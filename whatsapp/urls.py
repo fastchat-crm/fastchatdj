@@ -3,6 +3,9 @@ from django.urls import re_path, path
 from .view_conversaciones_finalizadas import conversacionesFinalizadasView
 from .view_conversaciones_pendiente_reconexion import conversacionesPendienteReconexionView
 from .view_sesiones import sesionesView, mensajes_rapidos_view
+from .view_ficha_contacto import ficha_contacto_view, historial_contacto_view
+from .view_notas_actividades import (notas_view, actividad_crear_view, actividad_hecha_view, alta_pipeline_view,
+                                     conversaciones_para_oportunidad_view)
 from .view_sesion_activa import set_sesion_activa
 from .meta_oauth_view import meta_oauth_start, meta_oauth_callback
 from .meta_manual_view import (
@@ -161,6 +164,13 @@ urlpatterns = [
     path('sesiones/<int:sesion_id>/registrar-numero/', meta_registrar_numero, name='whatsapp_meta_registrar_numero'),
     path('sesiones/<int:sesion_id>/request-code/', meta_request_code, name='whatsapp_meta_request_code'),
     path('sesiones/<int:sesion_id>/verify-code/', meta_verify_code, name='whatsapp_meta_verify_code'),
+    path('ficha-contacto/<int:conversacion_id>/', ficha_contacto_view, name='whatsapp_ficha_contacto'),
+    path('historial-contacto/<int:conversacion_id>/', historial_contacto_view, name='whatsapp_historial_contacto'),
+    path('notas/<int:conversacion_id>/', notas_view, name='whatsapp_notas'),
+    path('actividades/<int:card_id>/crear/', actividad_crear_view, name='whatsapp_actividad_crear'),
+    path('actividades/<int:actividad_id>/hecha/', actividad_hecha_view, name='whatsapp_actividad_hecha'),
+    path('pipeline/alta/<int:conversacion_id>/', alta_pipeline_view, name='whatsapp_pipeline_alta'),
+    path('pipeline/conversaciones/', conversaciones_para_oportunidad_view, name='whatsapp_pipeline_conversaciones'),
     path('sesiones/<int:sesion_id>/diagnostico/', meta_diagnostico, name='whatsapp_meta_diagnostico'),
     path('sesiones/<int:sesion_id>/suscribir-waba/', meta_suscribir_waba_action, name='whatsapp_meta_suscribir_waba'),
     path('sesiones/<int:sesion_id>/corregir-waba/', meta_corregir_waba_action, name='whatsapp_meta_corregir_waba'),

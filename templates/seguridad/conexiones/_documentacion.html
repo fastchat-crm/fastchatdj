@@ -1,0 +1,13 @@
+{% if doc.doc_url %}
+    <div class="cx-doc{% if discreto %} cx-doc-discreto{% endif %}">
+        <a class="cx-doc-enlace" href="{{ doc.doc_url }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-book-open me-1" aria-hidden="true"></i>{{ rotulo|default:"Cómo obtenerlo (documentación oficial)" }}{% if doc.doc_general %}: página general{% endif %}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+        {% if doc.pasos %}
+            <details class="cx-pasos">
+                <summary>Paso a paso</summary>
+                <ol class="cx-pasos-lista">
+                    {% for paso in doc.pasos %}<li>{{ paso }}</li>{% endfor %}
+                </ol>
+            </details>
+        {% endif %}
+    </div>
+{% endif %}

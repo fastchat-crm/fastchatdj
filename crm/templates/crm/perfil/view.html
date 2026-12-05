@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
+    <link rel="stylesheet" href="/static/css/crm/tema_organizacion.css?v1.1">
     <style>
         .row [class*='col-'] {
             background-clip: content-box;
@@ -10,7 +11,7 @@
 
 {% block content %}
 
-    <ul class="nav nav-tabs mb-3" role="tablist">
+    <ul class="nav nav-tabs mb-3 perfil-pestanas" role="tablist">
         <li class="nav-item">
             <a class="nav-link fw-medium active" data-bs-toggle="tab" href="#perfil" role="tab"
                aria-selected="true">Perfil</a>
@@ -23,6 +24,12 @@
             <a class="nav-link fw-medium" data-bs-toggle="tab" href="#preguntas" role="tab"
                aria-selected="false">Respuestas personalizadas</a>
         </li>
+        {% if tema %}
+            <li class="nav-item">
+                <a class="nav-link fw-medium" data-bs-toggle="tab" href="#colores" role="tab"
+                   aria-selected="false">Colores</a>
+            </li>
+        {% endif %}
     </ul>
     <div class="tab-content">
         <div class="tab-pane active" id="perfil" role="tabpanel">
@@ -291,6 +298,11 @@
                 </div>
             </div>
         </div>
+        {% if tema %}
+            <div class="tab-pane" id="colores" role="tabpanel">
+                {% include 'crm/perfil/tema.html' %}
+            </div>
+        {% endif %}
     </div>
 
     <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="modalDetalleLabel" aria-hidden="true">
@@ -314,6 +326,7 @@
     {{ form.media }}
     {% include 'base_formulario_modal.html' %}
     <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/crm/tema_organizacion.js?v1.1"></script>
     <script>
         function formModal(id, text, action) {
             pantallaespera();
@@ -367,7 +380,7 @@
             document.querySelectorAll('.nav-tabs > .nav-item > .nav-link').forEach(tab => {
                 tab.addEventListener('shown.bs.tab', function (e) {
                     const href = e.target.getAttribute('href');
-                    if (['#perfil', '#mantenimientos', '#preguntas', '#agentes', '#apikeys'].includes(href)) {
+                    if (['#perfil', '#mantenimientos', '#preguntas', '#colores', '#agentes', '#apikeys'].includes(href)) {
                         localStorage.setItem('mainTab', href);
                     } else if (['#productos', '#servicios',].includes(href)) {
                         localStorage.setItem('subTab', href);

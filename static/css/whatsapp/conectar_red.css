@@ -1,0 +1,214 @@
+.conex-elegir {
+    flex: 1;
+    padding: 1.25rem 1.5rem;
+    overflow-y: auto;
+}
+
+.conex-elegir-intro {
+    font-size: .95rem;
+    color: var(--bs-body-color);
+}
+
+.conex-elegir-leyenda {
+    font-size: .8rem;
+    color: var(--fc-texto-tenue, #646c87);
+}
+
+.conex-elegir-tour {
+    min-height: 44px;
+}
+
+.conex-red {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+    height: 100%;
+    padding: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    background: var(--bs-body-bg);
+    transition: border-color .15s ease-out, box-shadow .15s ease-out;
+}
+
+.conex-red:not(.conex-red-inactiva):hover {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 1px var(--bs-primary);
+}
+
+.conex-red:focus-within {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 .2rem var(--bs-focus-ring-color, rgba(var(--bs-primary-rgb), .25));
+}
+
+.conex-red-inactiva {
+    background: var(--bs-tertiary-bg);
+}
+
+.conex-red-cabecera {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.conex-red-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .5rem;
+    min-width: 0;
+}
+
+.conex-red-nombre {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+}
+
+.conex-red-icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 1.3rem;
+    color: #fff;
+}
+
+.conex-red-icono-whatsapp {
+    background: #128c7e;
+}
+
+.conex-red-icono-facebook {
+    background: #1877f2;
+}
+
+.conex-red-icono-instagram {
+    background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+}
+
+.conex-red-icono-tiktok {
+    background: #000;
+}
+
+.conex-red-icono-linkedin {
+    background: #0a66c2;
+}
+
+.conex-red-icono-youtube {
+    background: #ff0000;
+}
+
+.conex-red-resumen,
+.conex-red-nota,
+.conex-red-aviso {
+    margin: 0;
+    font-size: .85rem;
+    line-height: 1.45;
+}
+
+.conex-red-resumen {
+    color: var(--bs-body-color);
+}
+
+.conex-red-nota,
+.conex-red-aviso {
+    color: var(--fc-texto-suave, #4f566e);
+}
+
+.conex-red-aviso {
+    font-weight: 500;
+}
+
+.conex-red-capacidades {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin: 0;
+}
+
+.conex-red-capacidad {
+    display: inline-flex;
+    align-items: center;
+    padding: .2rem .55rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 500;
+    color: var(--bs-emphasis-color);
+    background: var(--bs-body-bg);
+}
+
+.conex-red-capacidad-pronto {
+    border-style: dashed;
+    color: var(--fc-texto-tenue, #646c87);
+    background: transparent;
+}
+
+.conex-red-boton {
+    align-self: flex-start;
+    margin-top: auto;
+    font-weight: 500;
+}
+
+.conex-red-boton:focus-visible {
+    outline: 2px solid var(--bs-emphasis-color);
+    outline-offset: 2px;
+}
+
+.conex-red-configurar {
+    --bs-btn-bg: var(--bs-border-color);
+    --bs-btn-border-color: var(--bs-border-color);
+    --bs-btn-hover-bg: var(--bs-border-color);
+    --bs-btn-hover-border-color: var(--bs-border-color);
+    align-self: flex-start;
+    margin-top: auto;
+    font-weight: 500;
+}
+
+.conex-red-configurar:hover {
+    filter: brightness(.95);
+}
+
+.conex-modal .conex-volver-redes {
+    --bs-btn-color: var(--bs-emphasis-color);
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-active-color: var(--bs-emphasis-color);
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+
+.conex-modal .conex-volver-redes:hover,
+.conex-modal .conex-volver-redes:focus-visible {
+    text-decoration: underline;
+}
+
+@media (max-width: 820px) {
+    .conex-modal-backdrop {
+        padding: 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .conex-elegir {
+        padding: 1rem;
+    }
+
+    .conex-elegir-tour,
+    .conex-red-boton,
+    .conex-red-configurar {
+        width: 100%;
+        min-height: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .conex-red {
+        transition: none;
+    }
+}

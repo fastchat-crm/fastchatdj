@@ -1,0 +1,24 @@
+<p class="small mb-2">Esto es lo que va a pasar si aceptas. Hasta entonces no cambia nada.</p>
+<table class="table table-sm small align-middle mb-3">
+    <tbody>
+        <tr><th scope="row">Clave de origen</th><td>{{ resumen.origen.etiqueta }}</td></tr>
+        {% if resumen.existente %}
+            <tr><th scope="row">Ya existe</th><td>{{ resumen.existente.etiqueta }}. No se crea otra: se usa esa.</td></tr>
+        {% else %}
+            <tr><th scope="row">Se crea</th><td>Un registro nuevo, «{{ resumen.alias }}», con el modelo <strong>{{ resumen.modelo }}</strong></td></tr>
+        {% endif %}
+        <tr><th scope="row">Sirve para</th><td><strong>{{ resumen.funcion }}</strong></td></tr>
+        {% if resumen.costo %}
+            <tr><th scope="row">Costo aproximado</th><td>≈ {{ resumen.costo.segundo }} USD por segundo de video: un clip de {{ resumen.costo.duracion }} s cuesta unos {{ resumen.costo.clip }} USD.</td></tr>
+        {% endif %}
+        {% if not resumen.existente %}
+            <tr><th scope="row">La clave</th><td>La misma de origen{% if resumen.ultimos %} (termina en …{{ resumen.ultimos }}){% endif %}. Se copia en el servidor y no se muestra ni se vuelve a pegar.</td></tr>
+            <tr><th scope="row">Ajustes</th><td>Mismo proveedor, global de la plataforma y {% if resumen.base_url %}la misma Base URL{% else %}la Base URL del proveedor{% endif %}. Sin tope ni respaldo: los puedes poner al editarla.</td></tr>
+        {% endif %}
+        <tr><th scope="row">Predeterminada</th><td>{% if resumen.usar %}Sí, para {{ resumen.funcion|lower }}: ver abajo.{% else %}No: queda lista para elegirla cuando quieras.{% endif %}</td></tr>
+    </tbody>
+</table>
+{% if resumen.defecto %}
+    <p class="small fw-semibold mb-1">Y como predeterminada</p>
+    {% include 'crm/centro_ia/_simulacion_clave.html' with resumen=resumen.defecto sin_intro=True %}
+{% endif %}

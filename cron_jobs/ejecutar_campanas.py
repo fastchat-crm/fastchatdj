@@ -10,7 +10,7 @@ Se diseña para correr cada minuto. En cada tick:
 Los envíos se registran individualmente en EnvioCampana para trazabilidad.
 """
 import os, sys
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.core.wsgi import get_wsgi_application
 
@@ -23,8 +23,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.funciones import logCron
+from whatsapp import alertas_sesion
 from whatsapp.models import Campana, EnvioCampana, Contacto, MensajeWhatsAppProgramado
 from whatsapp.services import get_whatsapp_service
+from whatsapp.funcionesWhatsappConversacion import registrar_envio_plantilla_masiva
 
 
 _TIER_A_LIMITE = {
@@ -68,7 +70,14 @@ def _construir_audiencia(campana: Campana):
     """Calcula el queryset de contactos objetivo según filtros de la campaña.
 
     Excluye contactos dados de baja (opt-out) y números inválidos en WhatsApp.
+    Por QR (Baileys) solo entran los contactos que ya nos escribieron.
     """
+    if campana.sesion.proveedor == 'baileys':
+        return alertas_sesion.solo_contactos_que_escribieron(_audiencia_filtrada(campana))
+    return _audiencia_filtrada(campana)
+
+
+def _audiencia_filtrada(campana: Campana):
     if campana.segmento_id and campana.segmento and campana.segmento.status:
         from whatsapp.funciones_segmentos import queryset_segmento
         return queryset_segmento(campana.segmento, sesion=campana.sesion)
@@ -113,8 +122,57 @@ def _render_mensaje(campana: Campana, contacto: Contacto) -> str:
     )
 
 
+# Rechazos del anti-ban de Node que frenan la campaña entera: el envío vuelve a
+# 'pendiente'. Los temporales se reanudan solos al día siguiente; 'baneado' no.
+_CODIGOS_DETIENEN = alertas_sesion.CODIGOS_TEMPORALES | {'baneado'}
+
+
+def _pausar_por_codigo(campana: Campana, codigo: str, mensaje: str):
+    """El anti-ban de Node frenó la campaña: pausa con motivo visible en el listado."""
+    sesion = campana.sesion
+    if codigo == 'sin_conexion':
+        alertas_sesion.pausar_campana(campana, f'Pausada: {alertas_sesion.MOTIVO_SIN_CONEXION}', al_reconectar=True)
+        logCron('Campañas', f'Campaña {campana.id} pausada: la sesión está sin conexión.', True)
+        return
+    mensaje = (mensaje or codigo or '').strip().rstrip('.')
+    if codigo == 'baneado':
+        alertas_sesion.pausar_envios_sesion(sesion, 'baneado', mensaje, timezone.now() + timedelta(days=7))
+        alertas_sesion.pausar_campana(campana, f'Pausada: {alertas_sesion.TEXTOS_ALERTA["baneo"]}')
+    else:
+        hasta = alertas_sesion.proximo_reinicio_diario()
+        if codigo in alertas_sesion.CODIGOS_PAUSAN_SESION:
+            alertas_sesion.pausar_envios_sesion(sesion, codigo, mensaje, hasta)
+        alertas_sesion.pausar_campana(
+            campana,
+            f'Pausada por protección anti-bloqueo: {mensaje}. '
+            f'Se reanuda sola el {alertas_sesion.formatear_local(hasta)}.',
+            hasta,
+        )
+    logCron('Campañas', f'Campaña {campana.id} pausada por el anti-ban ({codigo}): {mensaje}', True)
+
+
 def _despachar_campana(campana: Campana):
     ahora = timezone.now()
+    es_baileys = campana.sesion.proveedor == 'baileys'
+    if es_baileys:
+        # Pausa de la sesión (cuota del día, restricción, baneo, QR): no se
+        # toca Node. Las temporales se reanudan solas cuando vence la pausa.
+        pausa = alertas_sesion.envios_pausados(campana.sesion)
+        if pausa:
+            codigo_pausa = pausa.get('codigo') or ''
+            reanudar = None
+            if codigo_pausa not in alertas_sesion.CODIGOS_PAUSA_DURA:
+                reanudar = alertas_sesion.parsear_fecha_node(pausa.get('hasta'))
+            motivo = f'Pausada: {(pausa.get("mensaje") or codigo_pausa).strip().rstrip(".")}.'
+            if reanudar:
+                motivo += f' Se reanuda sola el {alertas_sesion.formatear_local(reanudar)}.'
+            alertas_sesion.pausar_campana(campana, motivo, reanudar)
+            logCron('Campañas', f'Campaña {campana.id} pausada: la sesión tiene los envíos pausados ({codigo_pausa}).', True)
+            return 0
+        if alertas_sesion.sesion_sin_conexion(campana.sesion):
+            # Caída (transitoria o no): pausa visible y vuelve sola al reconectar.
+            alertas_sesion.pausar_campana(campana, f'Pausada: {alertas_sesion.MOTIVO_SIN_CONEXION}', al_reconectar=True)
+            return 0
     # Respetar ventana horaria si está configurada
     if campana.ventana_inicio and campana.ventana_fin:
         hora = ahora.time()
@@ -158,6 +216,8 @@ def _despachar_campana(campana: Campana):
 
     service = get_whatsapp_service(campana.sesion)
     enviados_now = 0
+    detener = None
+    cola_llena = False
     for envio in pendientes:
         if envio.contacto.opt_out or envio.contacto.whatsapp_invalido:
             envio.estado = 'fallido'
@@ -195,6 +255,64 @@ def _despachar_campana(campana: Campana):
                 ])
                 enviados_now += 1
                 campana.total_enviados = (campana.total_enviados or 0) + 1
+                if campana.tipo == 'plantilla' and campana.plantilla:
+                    registrar_envio_plantilla_masiva(
+                        campana.sesion, campana.plantilla, destino, origen='campana',
+                    )
+            elif es_baileys and res.get('codigo') == 'tope_por_contacto':
+                # Es de ese contacto, no de la campaña: se salta solo este envío.
+                envio.estado = 'saltado'
+                envio.error = f'Saltado: {res.get("error") or "tope de mensajes para este contacto"}'[:2000]
+                envio.save(update_fields=['estado', 'error'])
+            elif (es_baileys and res.get('codigo') in ('texto_repetido', 'lista_sucia')
+                  and envio.intentos >= alertas_sesion.MAX_RECHAZOS_ENVIO):
+                # Rechazado por su contenido día tras día: se salta para no ciclar.
+                envio.estado = 'saltado'
+                envio.error = f'Saltado tras {envio.intentos} rechazos: {res.get("error") or res.get("codigo")}'[:2000]
+                envio.save(update_fields=['estado', 'error'])
+            elif es_baileys and not res.get('codigo') and alertas_sesion.sesion_sin_conexion(campana.sesion):
+                # Error sin código con la sesión caída: no es culpa del contacto.
+                envio.estado = 'pendiente'
+                envio.intentos = max(0, (envio.intentos or 1) - 1)
+                envio.save(update_fields=['estado', 'intentos'])
+                detener = ('sin_conexion', alertas_sesion.MOTIVO_SIN_CONEXION)
+                break
+            elif es_baileys and res.get('codigo') in _CODIGOS_DETIENEN:
+                # No es culpa del contacto: el envío vuelve a la cola y se corta la ronda.
+                envio.estado = 'pendiente'
+                envio.error = str(res.get('error') or res.get('codigo'))[:2000]
+                envio.save(update_fields=['estado', 'error'])
+                detener = (res.get('codigo'), str(res.get('error') or ''))
+                break
+            elif es_baileys and res.get('codigo') == 'cola_llena':
+                # Cola de envío de Node llena: vuelve a la cola sin contar el
+                # intento y se corta la ronda; la campaña sigue 'enviando'.
+                envio.estado = 'pendiente'
+                envio.intentos = max(0, (envio.intentos or 1) - 1)
+                envio.save(update_fields=['estado', 'intentos'])
+                cola_llena = True
+                break
+            elif res.get('codigo') == 'envio_incierto':
+                # Pudo haber salido (timeout en Node o en Django): nunca vuelve
+                # a 'pendiente' para no duplicar el mensaje. Queda 'saltado'
+                # con el detalle "Entrega no confirmada" visible en el detalle.
+                detalle = str(res.get('error') or '').strip()
+                if not detalle.startswith('Entrega no confirmada'):
+                    detalle = f'Entrega no confirmada. {detalle}'.strip()
+                envio.estado = 'saltado'
+                envio.error = detalle[:2000]
+                envio.fecha_envio = timezone.now()
+                envio.save(update_fields=['estado', 'error', 'fecha_envio'])
+            elif es_baileys and res.get('codigo') == 'numero_inexistente':
+                envio.estado = 'fallido'
+                envio.error = str(res.get('error') or 'El número no tiene WhatsApp.')[:2000]
+                envio.save(update_fields=['estado', 'error'])
+                campana.total_fallidos = (campana.total_fallidos or 0) + 1
+                try:
+                    from whatsapp.opt_out import marcar_numero_invalido
+                    marcar_numero_invalido(envio.contacto)
+                except Exception:
+                    pass
             else:
                 envio.estado = 'fallido'
                 err_txt = str(res.get('error') or 'desconocido')
@@ -217,6 +335,13 @@ def _despachar_campana(campana: Campana):
 
     campana.save(update_fields=['total_enviados', 'total_fallidos'])
 
+    if detener or cola_llena:
+        # Los envíos reservados que no llegaron a intentarse vuelven a la cola.
+        EnvioCampana.objects.filter(id__in=ids_claim, estado='enviando').update(estado='pendiente')
+        if detener:
+            _pausar_por_codigo(campana, *detener)
+        return enviados_now
+
     # Marcar completada si ya no quedan pendientes
     restantes = EnvioCampana.objects.filter(
         campana=campana, estado__in=('pendiente', 'enviando'), status=True
@@ -232,6 +357,15 @@ def _despachar_campana(campana: Campana):
 def main():
     ahora = timezone.now()
 
+    # 0. Reanudar las campañas que el anti-ban pausó con fecha de vuelta
+    # (cuota del día, restricción…). Las pausadas a mano no tienen marca.
+    for campana in Campana.objects.filter(status=True, estado='pausada', sesion__activo=True):
+        if alertas_sesion.reanudacion_vencida(campana):
+            campana.estado = 'enviando'
+            campana.error_detalle = ''
+            campana.save(update_fields=['estado', 'error_detalle'])
+            logCron('Campañas', f'Reanudada {campana.id} "{campana.nombre}" tras la pausa automática.', True)
+
     # 1. Arrancar campañas que ya tocaba correr
     # Sesión pausada (activo=False): no arrancamos campañas para no consumir
     # API mientras el cliente tiene el servicio suspendido.
@@ -243,10 +377,25 @@ def main():
         Q(programada_para__isnull=True) | Q(programada_para__lte=ahora),
     )
     for campana in por_arrancar:
+        if campana.sesion.proveedor == 'baileys':
+            # Reglas de fastchat para QR: {nombre}, número vinculado ≥7 días,
+            # solo contactos que escribieron y audiencia ≤ contactos nuevos de hoy.
+            if alertas_sesion.envios_pausados(campana.sesion):
+                continue
+            ok, motivo = alertas_sesion.validar_campana_baileys(campana, _construir_audiencia(campana).count())
+            if not ok:
+                if motivo == alertas_sesion.MOTIVO_SIN_RESPUESTA:
+                    continue
+                campana.estado = 'borrador'
+                campana.error_detalle = f'No se pudo iniciar: {motivo}'
+                campana.save(update_fields=['estado', 'error_detalle'])
+                logCron('Campañas', f'Campaña {campana.id} no arrancó por las reglas de QR: {motivo}', False)
+                continue
         with transaction.atomic():
             campana.estado = 'enviando'
             campana.fecha_inicio_real = ahora
-            campana.save(update_fields=['estado', 'fecha_inicio_real'])
+            campana.error_detalle = ''
+            campana.save(update_fields=['estado', 'fecha_inicio_real', 'error_detalle'])
             creados = _materializar_envios(campana)
             logCron('Campañas', f'Arrancada {campana.id} "{campana.nombre}" con {creados} envíos.', True)
 

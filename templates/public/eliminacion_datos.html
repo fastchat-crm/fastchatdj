@@ -1,0 +1,56 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load i18n idioma %}
+
+{% block title %}{{ titulo|traducir }} · MensajerIA{% endblock %}
+
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=titulo|add:' · MensajerIA' meta_descripcion='Cómo pedir que MensajerIA elimine tus datos, en qué plazo y qué se conserva por obligación legal.' %}{% endblock %}
+
+{% block head %}{% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}{% endblock %}
+
+{% block content %}
+
+{% firstof confi.email 'hllerenaa1h@gmail.com' as correo %}
+<section class="legal">
+    <div class="container-xl">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                {% if request.selector_idioma %}<div class="fc-idioma-legal">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
+                <h1 class="legal-title">{{ titulo|traducir }}</h1>
+                <p class="legal-updated">{% trans "Puedes pedir que eliminemos tus datos en cualquier momento. Es gratis." %}</p>
+                <div class="legal-card">
+                    <h2>{% trans "Cómo pedirla" %}</h2>
+                    <ol>
+                        <li>{% blocktrans trimmed %}<strong>Por correo.</strong> Escribe a <a href="mailto:{{ correo }}?subject=Eliminaci%C3%B3n%20de%20datos">{{ correo }}</a> con el asunto «Eliminación de datos». Incluye tu nombre y un dato que nos permita encontrar tu información: tu número de WhatsApp, tu usuario de Instagram, el nombre de tu página de Facebook o el correo de tu cuenta de MensajerIA. Si hace falta, te pediremos confirmar que eres el titular antes de borrar.{% endblocktrans %}</li>
+                        <li>{% trans "<strong>Desde Facebook.</strong> Entra en Configuración y privacidad &gt; Configuración &gt; Apps y sitios web, elige MensajerIA y pulsa Eliminar. Meta nos avisa, registramos la solicitud y te entrega un código para consultar su estado." %}</li>
+                        <li>{% trans "<strong>Desde Instagram.</strong> Entra en Configuración &gt; Apps y sitios web, elige MensajerIA en las apps activas y pulsa Eliminar." %}</li>
+                    </ol>
+                    <p>{% trans "Si eres contacto de una empresa que usa MensajerIA (por ejemplo, le escribiste por WhatsApp), esa empresa decide sobre tus datos. Puedes pedirle la eliminación a ella o escribirnos y le haremos llegar tu pedido." %}</p>
+
+                    <h2>{% trans "Plazo" %}</h2>
+                    <p>{% trans "Confirmamos que recibimos tu pedido y te respondemos en un término de diez (10) días. Los datos se eliminan dentro de los quince (15) días siguientes a la solicitud, como fija la Ley Orgánica de Protección de Datos Personales (artículos 15 y 62). Te avisamos por el mismo medio cuando termine." %}</p>
+
+                    <h2>{% trans "Qué se elimina" %}</h2>
+                    <ul>
+                        <li>{% trans "Tus mensajes, comentarios y archivos guardados en MensajerIA." %}</li>
+                        <li>{% trans "Tu ficha de contacto y los datos del CRM asociados: etiquetas, notas, etapas y ventas." %}</li>
+                        <li>{% trans "Si eres empresa cliente: las cuentas conectadas y sus tokens de acceso, las publicaciones, las plantillas de WhatsApp, las campañas y las métricas guardadas." %}</li>
+                        <li>{% trans "Tu cuenta de acceso a MensajerIA, si la tienes." %}</li>
+                    </ul>
+
+                    <h2>{% trans "Qué se conserva" %}</h2>
+                    <ul>
+                        <li>{% trans "Los datos que una ley nos obliga a guardar, como la facturación, solo por el tiempo que esa ley exige." %}</li>
+                        <li>{% trans "Un registro de que recibimos y atendimos tu pedido, con su fecha, sin el contenido de tus datos." %}</li>
+                        <li>{% trans "Las copias de seguridad, hasta que se renuevan en [PLAZO DE RESPALDOS]." %}</li>
+                    </ul>
+                    <p>{% trans "Lo que ya se publicó o se envió por una red (por ejemplo, un mensaje que ya llegó al teléfono de otra persona o una publicación en tu página) queda en esa red. Para borrarlo allí usa las opciones de la propia red." %}</p>
+
+                    <h2>{% trans "Más información" %}</h2>
+                    <p>{% trans 'Lee la <a href="/privacidad/">política de privacidad</a> para conocer qué datos tratamos, para qué y tus derechos.' %}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

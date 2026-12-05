@@ -1,0 +1,12 @@
+<a class="pl-chip cs-{{ p.color }}{% if p.activa %} pl-activa{% endif %}" href="?{{ qs_nav }}&amp;pestana=plan&amp;pieza={{ p.id }}"{% if p.activa %} aria-current="true"{% endif %}>
+    <span class="pl-chip-linea">
+        <span class="cs-punto" aria-hidden="true"></span>
+        <span class="pl-chip-hora">{{ p.hora }}</span>
+        {% for red in p.redes %}<i class="fab fa-{{ red }} pl-red-{{ red }}" aria-hidden="true"></i>{% endfor %}
+        {% if p.tipo == 'historia' %}<i class="fa fa-mobile-screen pl-chip-tipo" aria-hidden="true"></i>{% elif p.tipo == 'carrusel' %}<i class="fa fa-clone pl-chip-tipo" aria-hidden="true"></i>{% elif p.tipo == 'reel' %}<i class="fa fa-film pl-chip-tipo" aria-hidden="true"></i>{% endif %}
+    </span>
+    {% if miniatura and p.imagen %}<img class="pl-chip-miniatura" src="{{ p.imagen }}" alt="" loading="lazy" width="540" height="675">{% endif %}
+    <span class="pl-chip-titulo">{{ p.titulo }}</span>
+    {% if p.motivo_corto %}<span class="pl-chip-motivo"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ p.motivo_corto }}</span>{% endif %}
+    <span class="visually-hidden">{{ p.tipo_nombre }}. Estado: {{ p.estado_nombre }}. Redes: {{ p.redes|join:", " }}.</span>
+</a>

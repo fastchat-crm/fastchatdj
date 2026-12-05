@@ -62,7 +62,7 @@ def validar_credenciales(app_id: str, app_secret: str, business_id: str,
             checks.append(_check('App ID + Secret', False, err, 'error'))
             return checks
     except Exception as ex:
-        checks.append(_check('App ID + Secret', False, f'Error de red: {ex}', 'error'))
+        checks.append(_check('App ID + Secret', False, f'Error de red ({type(ex).__name__}).', 'error'))
         return checks
 
     # 2) System User Token
@@ -89,7 +89,7 @@ def validar_credenciales(app_id: str, app_secret: str, business_id: str,
             else:
                 checks.append(_check('System User Token', False, f'debug_token HTTP {d.status_code}', 'error'))
         except Exception as ex:
-            checks.append(_check('System User Token', False, f'Error: {ex}', 'error'))
+            checks.append(_check('System User Token', False, f'Error de red ({type(ex).__name__}).', 'error'))
     else:
         checks.append(_check('System User Token', False, 'No configurado.', 'warning'))
 
@@ -133,7 +133,7 @@ def validar_credenciales(app_id: str, app_secret: str, business_id: str,
                         err = br.text[:120]
                     checks.append(_check('Business Manager ID', False, err, 'error'))
             except Exception as ex:
-                checks.append(_check('Business Manager ID', False, f'Error: {ex}', 'error'))
+                checks.append(_check('Business Manager ID', False, f'Error de red ({type(ex).__name__}).', 'error'))
         else:
             checks.append(_check('Business Manager ID', False,
                                  'No verificable sin un System User Token válido.', 'warning'))
@@ -161,7 +161,7 @@ def validar_credenciales(app_id: str, app_secret: str, business_id: str,
                 checks.append(_check('WABAs accesibles', False,
                                      f'HTTP {w.status_code}', 'warning'))
         except Exception as ex:
-            checks.append(_check('WABAs accesibles', False, f'Error: {ex}', 'warning'))
+            checks.append(_check('WABAs accesibles', False, f'Error de red ({type(ex).__name__}).', 'warning'))
 
     # 7) Embedded Signup Config ID
     if config_id:
@@ -194,7 +194,7 @@ def validar_credenciales(app_id: str, app_secret: str, business_id: str,
                     except Exception:
                         last_err = cr.text[:100]
             except Exception as ex:
-                last_err = str(ex)
+                last_err = f'Error de red ({type(ex).__name__})'
         if config_match:
             detalle = f'Configuration: {config_match_name} (ID {config_id})' if config_match_name else f'ID {config_id} válido'
             checks.append(_check('Embedded Signup Config ID', True, detalle))

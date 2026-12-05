@@ -18,7 +18,7 @@ $(function () {
         var nombre = fawIcons[i].paraBuscar.split("-").join(' ').trim().titleCase();
         if (icono === idIcono.val()) {
             buscarIcono.html(`Ícono seleccionado: <i style="font-size: 20px;" class="${icono}"></i> ${nombre}`);
-            buscarIcono.removeClass('btn-light').addClass('btn-success');
+            buscarIcono.removeClass('btn-light btn-primary').addClass('btn-success');
         }
         iconsContainer.append(`
             <label data-paraBuscar="${nombre}" onclick="agregarIcono('${icono}', '${nombre}')" onmouseenter="icMouseEnter(this)" onmouseleave="icMouseLeave(this)" style="cursor: pointer;" for="radioIcons_${i}" class="col-xs-4 col-md-4 col-lg-2 flex justify-content-center text-center mt-2 text-secondary classIconos">
@@ -59,6 +59,6 @@ function icMouseLeave(ctr) {
 function agregarIcono(valor, nombre) {
     idIcono.val(valor);
     buscarIcono.html(`Ícono seleccionado:   <i style="font-size: 20px;" class="${valor}"></i> ${nombre}`);
-    buscarIcono.removeClass('btn-light').addClass('btn-success');
+    buscarIcono.removeClass('btn-light btn-primary').addClass('btn-success');
     modalIcons.modal("hide");
 }

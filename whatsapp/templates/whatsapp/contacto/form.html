@@ -21,6 +21,7 @@
     {% endif %}
 {% endblock %}
 {% block extra_input %}
+    {% if origen %}{% include 'whatsapp/contacto/_origen_campana.html' %}{% endif %}
     {% if campos_personalizados %}
         <div class="col-12 mt-2">
             <hr>

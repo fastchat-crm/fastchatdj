@@ -1,20 +1,28 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q, Max
-from django.shortcuts import render
+from django.db.models import Count, Q
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from autenticacion.models import PerfilPersona
 from core.funciones import addData, secure_module
+from crm.constructor.puntaje import puntaje_del_inicio
 from public.models import VisitaEntorno
+from seguridad.bienvenida import URL_BIENVENIDA, ir_a_bienvenida, pasos_disponibles
+from seguridad.guia_inicio import guia_del_inicio
 from seguridad.models import *
+from seguridad.redes_inicio import (
+    canales_de_la_fila, cuentas_del_inicio, mis_redes_del_inicio, preparar_inicio, tarjeta_conectar_red, tarjeta_sin_redes,
+)
 from seguridad.templatetags.templatefunctions import encrypt
 from whatsapp.funcionesWhatsappConversacion import conversaciones_por_caducar_por_sesion
 from whatsapp.models import (
     SesionWhatsApp, Contacto, ConversacionWhatsApp, MensajeWhatsApp,
     PlantillaWhatsApp,
 )
+
+DIAS_CORTOS = ('Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom')
 
 
 @login_required
@@ -31,6 +39,10 @@ def index(request):
 
     if request.method == 'POST':
         return render(request, 'seguridad/index.html', data)
+
+    # Bienvenida de primer ingreso (seguridad/bienvenida.py): el dueño que todavía no la vio va a ella.
+    if ir_a_bienvenida(persona, data.get('modulos_permitidos_id')):
+        return redirect(URL_BIENVENIDA)
 
     # Resumen de sesiones por canal — visible para todos los perfiles: cada
     # tarjeta lleva a las conversaciones/sesiones de su app e indica cuántas
@@ -50,13 +62,20 @@ def index(request):
         ('facebook', 'Facebook', ('messenger',), '/facebook/conversaciones/', '/facebook/sesiones/'),
         ('instagram', 'Instagram', ('instagram',), '/instagram/conversaciones/', '/instagram/sesiones/'),
         ('tiktok', 'TikTok', ('tiktok',), '/tiktok/conversaciones/', '/tiktok/sesiones/'),
+        ('youtube', 'YouTube', ('youtube',), '/publicaciones/youtube/', '/youtube/sesiones/'),
+        ('linkedin', 'LinkedIn', ('linkedin',), '/publicaciones/linkedin/', '/linkedin/sesiones/'),
     ]
+    # Tarjetas de red al estilo de Odoo: solo las redes donde el equipo tiene cuentas
+    # (`etapas.redes_visibles`, dentro de `preparar_inicio`) y, al final, "Conectar otra red" si el
+    # usuario puede abrir esa pantalla (seguridad/redes_inicio.py). Si la lectura falla, salen las
+    # cuatro de siempre.
+    inicio = preparar_inicio(persona, data)
     canales_resumen = []
-    for key, label, provs, url_conv, url_ses in canales_def:
+    for key, label, provs, url_conv, url_ses in canales_de_la_fila(canales_def, inicio):
         qs_c = sesiones_qs.filter(proveedor__in=provs)
         agg_c = qs_c.aggregate(
             total=Count('id'),
-            conectadas=Count('id', filter=Q(estado='conectado')),
+            conectadas=Count('id', filter=Q(estado='conectado', activo=True)),
             desconectadas=Count('id', filter=Q(estado='desconectado')),
             errores=Count('id', filter=Q(estado='error')),
             pausadas=Count('id', filter=Q(activo=False)),
@@ -73,6 +92,12 @@ def index(request):
             'url_sesiones': url_ses,
         })
     data['canales_resumen'] = canales_resumen
+    data['conectar_red'] = tarjeta_conectar_red(inicio, data.get('confi'))
+    # "Mis cuentas": cada cuenta del equipo con su estado y su botón para entrar o reconectar, solo
+    # hacia pantallas que el usuario puede abrir (seguridad/redes_inicio.py). Si la lectura falla, el
+    # inicio sale sin ellas.
+    data['cuentas'] = cuentas_del_inicio(inicio, data.get('confi'))
+    data['mis_redes'] = mis_redes_del_inicio(data['cuentas'], inicio)
 
     # Alerta por sesión: conversaciones a punto de salirse de la ventana de 24h
     # de Meta. Se calcula antes del corte por perfil porque el asesor —que no
@@ -88,6 +113,18 @@ def index(request):
         return render(request, 'seguridad/index.html', data)
 
     data['PERFIL_EXISTE'] = True
+    # Guía "Pon en marcha tu espacio": pasos con su estado real en el equipo, solo los que el
+    # usuario puede abrir (seguridad/guia_inicio.py). Si falla, el inicio sale sin ella.
+    data['guia'] = guia_del_inicio(inicio, data.get('confi'))
+    data['url_bienvenida'] = (URL_BIENVENIDA if data['guia'] and inicio and pasos_disponibles(persona, inicio['permitidas'])
+                              else '')
+    # Puntaje de configuración (Constructor con IA, lote C0): 0 a 100 y hasta tres próximos pasos hacia pantallas que
+    # el usuario puede abrir, solo con datos de su cliente (crm/constructor/puntaje.py); no repite el "Siguiente" de la
+    # guía. Si falla, el inicio sale sin él.
+    data['puntaje'] = puntaje_del_inicio(inicio, data['guia'])
+    # Tarjeta "Aún no has enlazado ninguna red" (sale si "Mis cuentas" no se ve): las redes activas y el
+    # botón "Conectar redes" solo si el usuario puede abrir esa pantalla (seguridad/redes_inicio.py).
+    data['sin_redes'] = tarjeta_sin_redes(inicio, data.get('confi'))
     # Bienvenida de primer ingreso: se muestra UNA sola vez y se marca vista.
     # Reemplaza al viejo modal "Conoce tu asistente" que salía en cada login
     # hasta configurar un agente IA.
@@ -104,57 +141,11 @@ def index(request):
 
     stats_sesiones = sesiones_qs.aggregate(
         total=Count('id'),
-        conectadas=Count('id', filter=Q(estado='conectado')),
+        conectadas=Count('id', filter=Q(estado='conectado', activo=True)),
         pendientes=Count('id', filter=Q(estado='pendiente')),
         desconectadas=Count('id', filter=Q(estado='desconectado')),
         errores=Count('id', filter=Q(estado='error')),
         pausadas=Count('id', filter=Q(activo=False)),
-    )
-
-    sesiones_activas = list(
-        sesiones_qs.filter(estado='conectado')
-        .annotate(
-            contactos_n=Count(
-                'contacto',
-                filter=Q(contacto__status=True),
-                distinct=True,
-            ),
-            convs_abiertas=Count(
-                'contacto__conversaciones',
-                filter=Q(
-                    contacto__conversaciones__status=True,
-                    contacto__conversaciones__conversacion_finalizada=False,
-                    contacto__conversaciones__estado_conversacion=0,
-                    contacto__conversaciones__fecha_hora_expira__gte=ahora,
-                ),
-                distinct=True,
-            ),
-            ultima_conv=Max(
-                'contacto__conversaciones__fecha_registro',
-                filter=Q(contacto__conversaciones__status=True),
-            ),
-        )
-        .order_by('-ultima_conexion', '-fecha_registro')[:8]
-    )
-
-    if sesiones_activas:
-        ids_activas = [s.id for s in sesiones_activas]
-        msgs_24h_por_sesion = dict(
-            MensajeWhatsApp.objects
-            .filter(
-                conversacion__contacto__sesion_id__in=ids_activas,
-                fecha__gte=hace_24h,
-            )
-            .values_list('conversacion__contacto__sesion_id')
-            .annotate(c=Count('id'))
-            .values_list('conversacion__contacto__sesion_id', 'c')
-        )
-        for s in sesiones_activas:
-            s.msgs_24h = msgs_24h_por_sesion.get(s.id, 0)
-
-    sesiones_atencion = list(
-        sesiones_qs.filter(estado__in=['desconectado', 'error', 'pendiente'])
-        .order_by('estado', '-fecha_modificacion')[:6]
     )
 
     contactos_total = Contacto.objects.filter(
@@ -218,7 +209,7 @@ def index(request):
             conversacion__contacto__sesion__in=sesiones_qs,
             fecha__gte=dia_ini, fecha__lt=dia_fin,
         ).count()
-        serie_7d.append({'label': dia_ini.strftime('%a'), 'valor': n})
+        serie_7d.append({'label': DIAS_CORTOS[dia_ini.weekday()], 'valor': n})
     pico_serie = max((d['valor'] for d in serie_7d), default=0) or 1
     for d in serie_7d:
         d['pct'] = int(100 * d['valor'] / pico_serie)
@@ -254,8 +245,6 @@ def index(request):
 
     data.update({
         'stats_sesiones':       stats_sesiones,
-        'sesiones_activas':     sesiones_activas,
-        'sesiones_atencion':    sesiones_atencion,
         'sesiones_desconectados': sesiones_qs.filter(estado='desconectado'),
         'contactos_total':      contactos_total,
         'convs_abiertas_total': convs_abiertas_total,
@@ -267,6 +256,18 @@ def index(request):
         'plantillas_stats':     plantillas_stats,
         'calidad_alertas':      calidad_alertas,
         'tiene_sesiones':       stats_sesiones.get('total', 0) > 0,
+        'publicaciones_atender': _publicaciones_atender(request.user),
     })
 
     return render(request, 'seguridad/index.html', data)
+
+
+def _publicaciones_atender(usuario):
+    """Publicaciones planificadas con error o vencidas para el aviso del Panel (`view_planificador.para_atender`). Si
+    algo falla, el Panel sale sin el aviso."""
+    from whatsapp import bandeja
+    from whatsapp.view_planificador import para_atender
+    try:
+        return para_atender(usuario, bandeja.rutas_del_usuario(usuario))
+    except Exception:
+        return None

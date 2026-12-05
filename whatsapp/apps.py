@@ -7,3 +7,5 @@ class WhatsappConfig(AppConfig):
 
     def ready(self):
         from . import signals  # noqa: F401
+        from .cuentas_oauth import instalar_filtro_sin_secretos
+        instalar_filtro_sin_secretos()

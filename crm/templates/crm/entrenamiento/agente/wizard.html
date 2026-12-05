@@ -9,7 +9,7 @@
 <div class="container py-3">
     <div class="wizard-header">
         <h4 class="mb-1"><i class="fas fa-magic me-2 text-primary"></i>Crear agente IA — modo rápido</h4>
-        <p class="text-muted small mb-0">3 pasos · 1 minuto · podés afinar todo después</p>
+        <p class="text-muted small mb-0">3 pasos · 1 minuto · puedes afinar todo después</p>
     </div>
 
     {# Stepper #}
@@ -34,15 +34,15 @@
 
         {# ── Paso 1 ─────────────────────────────────────────────────── #}
         <div class="wizard-pane is-active" data-pane="1">
-            <h5 class="wp-title">Decile cómo querés que escriba</h5>
-            <p class="wp-help">Cada opción configura un nombre, tono y estilo. Después podés cambiar todo.</p>
+            <h5 class="wp-title">Decile cómo quieres que escriba</h5>
+            <p class="wp-help">Cada opción configura un nombre, tono y estilo. Después puedes cambiar todo.</p>
 
             <div class="row g-2 mb-3">
                 <div class="col-12">
                     <label class="form-label small fw-semibold">Nombre del agente</label>
                     <input type="text" class="form-control" name="nombre" id="wizNombre"
                            placeholder="Ej: Asistente de Ventas, Soporte Pizzería..." maxlength="120" required>
-                    <div class="form-text small">Sólo lo verás vos en el panel. El nombre que ve el cliente lo define el preset.</div>
+                    <div class="form-text small">Sólo lo verás tú en el panel. El nombre que ve el cliente lo define el preset.</div>
                 </div>
             </div>
 
@@ -70,8 +70,8 @@
         <div class="wizard-pane" data-pane="2">
             <h5 class="wp-title">Contale qué hace tu negocio</h5>
             <p class="wp-help">
-                Pegá lo que el agente necesita saber: productos, servicios, precios, horarios, FAQ, políticas.
-                Texto libre — se va directo al prompt. Después podés sumar PDFs, links y más.
+                Pega lo que el agente necesita saber: productos, servicios, precios, horarios, FAQ, políticas.
+                Texto libre — se va directo al prompt. Después puedes sumar PDFs, links y más.
             </p>
 
             <textarea class="form-control" name="contexto_negocio" id="wizContexto" rows="10"
@@ -81,7 +81,7 @@ Pizza muzzarella $5500, napolitana $6200, fugazzeta $5800.
 Delivery: Caballito y Almagro, $400 envío. Tiempo estimado 35 min.
 Aceptamos efectivo, MP y transferencia."></textarea>
             <div class="form-text small mt-1">
-                Tip: si tenés mucho material (PDFs, Excel, catálogo), sumalo después en
+                Tip: si tienes mucho material (PDFs, Excel, catálogo), sumalo después en
                 la pestaña <em>Conocimiento</em>. Acá basta con lo esencial.
             </div>
 
@@ -93,13 +93,13 @@ Aceptamos efectivo, MP y transferencia."></textarea>
 
         {# ── Paso 3 ─────────────────────────────────────────────────── #}
         <div class="wizard-pane" data-pane="3">
-            <h5 class="wp-title">Conectá una API Key</h5>
-            <p class="wp-help">El agente usa Gemini u OpenAI para responder. Si todavía no tenés una, agregala desde el panel principal.</p>
+            <h5 class="wp-title">Conecta una API Key</h5>
+            <p class="wp-help">El agente usa Gemini u OpenAI para responder. Si todavía no tienes una, agregala desde el panel principal.</p>
 
             <label class="form-label small fw-semibold">API Key</label>
             {% if apikeys %}
                 <select class="form-select" name="apikey_id" id="wizApikey" required>
-                    <option value="">Seleccioná una API Key</option>
+                    <option value="">Selecciona una API Key</option>
                     {% for k in apikeys %}
                         <option value="{{ k.id }}">{{ k.alias|default:"(sin alias)" }} (proveedor #{{ k.proveedor }})</option>
                     {% endfor %}
@@ -107,9 +107,9 @@ Aceptamos efectivo, MP y transferencia."></textarea>
             {% else %}
                 <div class="alert alert-warning small mb-2">
                     <i class="fas fa-exclamation-triangle me-1"></i>
-                    No tenés ninguna API Key todavía.
+                    No tienes ninguna API Key todavía.
                     <a href="/crm/entrenamiento/?accion=addapi" class="alert-link">Crear una ahora</a>
-                    y volvé a este wizard.
+                    y vuelve a este wizard.
                 </div>
             {% endif %}
 

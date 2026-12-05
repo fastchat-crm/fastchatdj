@@ -13,9 +13,11 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from core.funciones import addData, secure_module, log, leer_sesion_id
+from meta.urls import build_graph_url
 from .models import (
     SesionWhatsApp, HorarioAtencion, ExcepcionHorario, DIAS_SEMANA,
 )
+from .permisos_sesion import sesion_propia
 
 
 def _extraer_json_seguro(texto: str):
@@ -101,7 +103,7 @@ def horariosView(request):
         try:
             with transaction.atomic():
                 if action == 'add_horario':
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     HorarioAtencion.objects.create(
                         sesion=sesion,
                         dia_semana=int(request.POST['dia_semana']),
@@ -117,7 +119,7 @@ def horariosView(request):
                     return JsonResponse({'error': False})
 
                 if action == 'add_excepcion':
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     ExcepcionHorario.objects.update_or_create(
                         sesion=sesion,
                         fecha=request.POST['fecha'],
@@ -136,7 +138,7 @@ def horariosView(request):
                     return JsonResponse({'error': False})
 
                 if action == 'guardar_mensaje_fuera_horario':
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     sesion.mensaje_fuera_horario = request.POST.get('mensaje', '')
                     sesion.zona_horaria = request.POST.get('zona_horaria') or sesion.zona_horaria
                     sesion.save(update_fields=['mensaje_fuera_horario', 'zona_horaria'])
@@ -144,9 +146,9 @@ def horariosView(request):
 
                 if action == 'duplicar':
                     from core.funciones import decrypt_sesion_id
-                    origen = SesionWhatsApp.objects.get(pk=int(request.POST['origen_id']))
+                    origen = sesion_propia(request, int(request.POST['origen_id']), obligatoria=True)
                     destino_pk = decrypt_sesion_id(request.POST['destino_id'])
-                    destino = SesionWhatsApp.objects.get(pk=destino_pk)
+                    destino = sesion_propia(request, destino_pk, obligatoria=True)
                     if origen.pk == destino.pk:
                         return JsonResponse({'error': True, 'message': 'Origen y destino son la misma sesión.'})
                     HorarioAtencion.objects.filter(sesion=destino).delete()
@@ -175,16 +177,15 @@ def horariosView(request):
                     """Lee el whatsapp_business_profile actual desde Graph API
                     para que la UI lo muestre antes de proponer cambios."""
                     import requests
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     if not sesion.es_meta:
                         return JsonResponse({'error': True, 'message': 'Solo aplica a sesiones Meta.'})
                     cfg = getattr(sesion, 'config_meta', None)
                     if not cfg or not cfg.phone_number_id or not cfg.access_token:
                         return JsonResponse({'error': True, 'message': 'La sesión Meta no tiene config_meta completo.'})
 
-                    api_version = 'v21.0'
                     fields = 'about,description,address,email,vertical,websites,profile_picture_url,messaging_product'
-                    url = f'https://graph.facebook.com/{api_version}/{cfg.phone_number_id}/whatsapp_business_profile?fields={fields}'
+                    url = build_graph_url(f'/{cfg.phone_number_id}/whatsapp_business_profile') + f'?fields={fields}'
                     try:
                         resp = requests.get(url, headers={'Authorization': f'Bearer {cfg.access_token}'}, timeout=15)
                         data = resp.json() if resp.status_code == 200 else {}
@@ -235,7 +236,7 @@ def horariosView(request):
                     a Graph API. NO pisa lo que no se mandó (Meta hace patch).
                     """
                     import requests
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     if not sesion.es_meta:
                         return JsonResponse({'error': True, 'message': 'Solo aplica a sesiones Meta.'})
                     cfg = getattr(sesion, 'config_meta', None)
@@ -255,8 +256,7 @@ def horariosView(request):
                     if len(payload) == 1:  # solo messaging_product
                         return JsonResponse({'error': True, 'message': 'No hay nada para actualizar.'})
 
-                    api_version = 'v21.0'
-                    url = f'https://graph.facebook.com/{api_version}/{cfg.phone_number_id}/whatsapp_business_profile'
+                    url = build_graph_url(f'/{cfg.phone_number_id}/whatsapp_business_profile')
                     headers = {
                         'Authorization': f'Bearer {cfg.access_token}',
                         'Content-Type': 'application/json',
@@ -297,12 +297,12 @@ def horariosView(request):
                     if meta_status == 500 and _code == 1:
                         hint = (
                             ' Hint: tu Access Token probablemente no tiene el scope '
-                            '"whatsapp_business_management". Regenerá desde Business Settings → '
-                            'System Users con los 3 permisos y volvé a probar.'
+                            '"whatsapp_business_management". Regenera desde Business Settings → '
+                            'System Users con los 3 permisos y vuelve a probar.'
                         )
                     elif meta_status == 400 and _subc == 2388072:
                         hint = (
-                            ' Hint: Meta rechaza el formato. Evitá emojis, negritas, '
+                            ' Hint: Meta rechaza el formato. Evita emojis, negritas, '
                             'saltos de linea o URLs en about (máx 139 chars).'
                         )
                     elif meta_status == 401:
@@ -327,11 +327,12 @@ def horariosView(request):
                     from agents_ai.ai_actions import IAActionError
                     from agents_ai.ai_actions import horarios_wa
                     from crm.models import ApiKeyIA, PerfilNegocioIA
-                    sesion = SesionWhatsApp.objects.get(pk=int(request.POST['sesion_id']))
+                    sesion = sesion_propia(request, int(request.POST['sesion_id']), obligatoria=True)
                     perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
-                    apikey = ApiKeyIA.objects.filter(
+                    from agents_ai.providers.capacidades import solo_chat
+                    apikey = solo_chat(ApiKeyIA.objects.filter(
                         perfil=perfil, estado=True, status=True,
-                    ).first() if perfil else None
+                    )).first() if perfil else None
                     if not apikey or not (apikey.descripcion or '').strip():
                         return JsonResponse({'error': True, 'message': 'No tienes una API Key IA activa. Configúrala en Entrenamiento > API Keys.'})
 

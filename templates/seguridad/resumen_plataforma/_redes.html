@@ -1,0 +1,34 @@
+{% load humanize %}
+<section class="pp-section" aria-labelledby="rp-titulo-redes">
+    <div class="pp-section-head">
+        <h3 class="pp-section-title" id="rp-titulo-redes"><i class="fa fa-globe" aria-hidden="true"></i>Totales por red</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle rp-tabla">
+            <thead>
+                <tr>
+                    <th scope="col">Red</th>
+                    <th scope="col" class="text-end">Cuentas</th>
+                    <th scope="col" class="text-end">Conectadas</th>
+                    <th scope="col" class="text-end">Pausadas</th>
+                    <th scope="col" class="text-end">Caídas</th>
+                    <th scope="col" class="text-end">Mensajes en 30 días</th>
+                    <th scope="col" class="text-end">Conversaciones abiertas</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for red in por_red %}
+                    <tr>
+                        <td class="fw-medium text-nowrap"><i class="{{ red.icono }} me-2" aria-hidden="true"></i>{{ red.nombre }}</td>
+                        <td class="text-end">{{ red.cuentas }}</td>
+                        <td class="text-end">{{ red.conectada }}</td>
+                        <td class="text-end">{{ red.pausada }}</td>
+                        <td class="text-end{% if red.caida %} rp-malo{% endif %}">{{ red.caida }}</td>
+                        <td class="text-end">{{ red.mensajes_30d|intcomma }}</td>
+                        <td class="text-end">{{ red.abiertas|intcomma }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import time
 
@@ -15,14 +16,20 @@ from django.utils.timezone import activate
 
 from autenticacion.models import Usuario
 from core.correos_background import enviar_correo_html
-from core.funciones import addData
+from core.funciones import addData, get_client_ip
 from fastchatdj import settings
 from fastchatdj.settings import LOGIN_URL
 from seguridad.models import Configuracion
+from whatsapp import estado_compartido
 
 activate(settings.TIME_ZONE)
 
 logger = logging.getLogger(__name__)
+
+# 5 intentos cada 15 min por IP y por usuario, contados en Redis (estado_compartido) para
+# que valgan entre procesos: la caché de Django es por proceso.
+MAX_INTENTOS = 5
+VENTANA_SEG = 15 * 60
 
 
 def generarclave():
@@ -34,6 +41,16 @@ def generarclave():
     from random import choice
     valores = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
     return ''.join(choice(valores) for _ in range(8))
+
+
+def _supera_limite(request, usuario):
+    """Cuenta primero la IP de `get_client_ip` (la que agrega nginx; el primer valor de
+    X-Forwarded-For lo inventa el cliente) y, si ya pasó el límite, no toca el contador del
+    usuario: una IP bloqueada no agota el cupo de cuentas ajenas. El usuario va como hash."""
+    if estado_compartido.incr(f'recuperar_ip_{get_client_ip(request)}', VENTANA_SEG) > MAX_INTENTOS:
+        return True
+    huella = hashlib.sha256(usuario.lower().encode('utf-8')).hexdigest()
+    return estado_compartido.incr(f'recuperar_usuario_{huella}', VENTANA_SEG) > MAX_INTENTOS
 
 
 def _usuario_por_uid(uidb64):
@@ -59,17 +76,7 @@ def recuperar(request):
                           'un correo con un enlace para restablecer tu contraseña. '
                           'Revisa tu bandeja de entrada.')
 
-        # Rate-limit: máximo 5 intentos cada 15 min por IP y por usuario.
-        from django.core.cache import cache
-        ip = (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-              or request.META.get('REMOTE_ADDR', 'anon'))
-        bloqueado = False
-        for clave in (f'recuperar_ip_{ip}', f'recuperar_user_{usuario.lower()}'):
-            intentos = cache.get(clave, 0)
-            if intentos >= 5:
-                bloqueado = True
-            cache.set(clave, intentos + 1, 15 * 60)
-        if bloqueado:
+        if _supera_limite(request, usuario):
             messages.success(request, aviso_generico)
             return redirect(LOGIN_URL)
 
@@ -82,9 +89,10 @@ def recuperar(request):
             if us and us.is_active and email_ingresado and us.email == email_ingresado:
                 uid = urlsafe_base64_encode(force_bytes(us.pk))
                 token = default_token_generator.make_token(us)
-                reset_url = request.build_absolute_uri(
-                    reverse('auth_reset_confirmar', kwargs={'uidb64': uid, 'token': token})
-                )
+                # Dirección base configurada, no la del pedido: con build_absolute_uri un
+                # Host falso dejaba el enlace (con el token) apuntando a otro dominio.
+                reset_url = settings.BASE_URL_PRODUCCION.rstrip('/') + reverse(
+                    'auth_reset_confirmar', kwargs={'uidb64': uid, 'token': token})
                 datos = {
                     'sucursal': confi.nombre_empresa if confi else '',
                     'usuario': str(us.username),

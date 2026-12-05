@@ -1,0 +1,101 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 13:28-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Accede más rápido desde tu dispositivo"
+msgstr "Get faster access from your device"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Acceso rápido desde tu dispositivo."
+msgstr "Quick access from your device."
+
+#: pwa/templates/pwa/push_optin.html
+msgid "Activar"
+msgstr "Turn on"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Agregalo a tu pantalla de inicio en 3 pasos."
+msgstr "Add it to your home screen in 3 steps."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Cerrar"
+msgstr "Close"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Confirma tocando <strong>Agregar</strong>."
+msgstr "Confirm by tapping <strong>Add</strong>."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Confirma tocando <strong>Instalar</strong>."
+msgstr "Confirm by tapping <strong>Install</strong>."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Cómo instalar"
+msgstr "How to install"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Elige <strong>Agregar a la pantalla de inicio</strong>."
+msgstr "Choose <strong>Add to Home Screen</strong>."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "En la barra de direcciones, toca el ícono <strong>Instalar</strong>"
+msgstr "In the address bar, tap the <strong>Install</strong> icon"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Instala"
+msgstr "Install"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Instalar"
+msgstr "Install"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Instalar en iPhone"
+msgstr "Install on iPhone"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Instalar la app"
+msgstr "Install the app"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "O abre el menú <strong>⋮</strong> del navegador y elige <strong>Instalar aplicación</strong>."
+msgstr "Or open the browser menu <strong>⋮</strong> and choose <strong>Install app</strong>."
+
+#: pwa/templates/pwa/push_optin.html
+msgid "Recibe avisos de mensajes nuevos y novedades en este dispositivo."
+msgstr "Get alerts about new messages and updates on this device."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "Toca el botón <strong>Compartir</strong>"
+msgstr "Tap the <strong>Share</strong> button"
+
+#: pwa/templates/pwa/install_bar.html
+msgid "en la barra de Safari."
+msgstr "in the Safari toolbar."
+
+#: pwa/templates/pwa/install_bar.html
+msgid "la app"
+msgstr "the app"
+
+#: pwa/templates/pwa/push_optin.html
+msgid "¿Activar notificaciones?"
+msgstr "Turn on notifications?"
+

@@ -1,14 +1,16 @@
 """Reprocesa eventos webhook Meta que quedaron sin procesar.
 
-Caso de uso principal: eventos rechazados por `firma_hmac_invalida` cuando el
-App Secret estaba mal configurado o la validación tenía un bug (como la copia
-local de `_validar_firma_hmac` que no aceptaba la lista de
-`get_meta_app_secrets`). El payload completo quedó guardado en
-`EventoMetaRecibido`, así que los mensajes se pueden recuperar enrutándolos
+Caso de uso: eventos con firma válida que fallaron al procesarse (el payload
+completo quedó guardado en `EventoMetaRecibido`); se recuperan enrutándolos
 por el mismo pipeline del webhook (`_enrutar_payload`).
 
+NUNCA reprocesa eventos rechazados por firma HMAC inválida (`firma_valida=False`
+o `error_procesamiento='firma_hmac_invalida'`), ni pidiéndolos con
+`--evento-id`: el body crudo ya no existe, la firma no se puede volver a
+comprobar y cualquiera pudo haberlos enviado. docs/SEGURIDAD.md §2.15.
+
 Uso:
-    python manage.py reprocesar_eventos_meta                # firma_hmac_invalida últimos 7 días
+    python manage.py reprocesar_eventos_meta                # con error de procesamiento, últimos 7 días
     python manage.py reprocesar_eventos_meta --dias 30      # ampliar rango
     python manage.py reprocesar_eventos_meta --evento-id 8478
     python manage.py reprocesar_eventos_meta --todos-los-errores
@@ -23,6 +25,7 @@ Notas:
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 from django.utils import timezone
 
 from whatsapp.models import ConfigMeta, EventoMetaRecibido
@@ -37,7 +40,7 @@ class Command(BaseCommand):
         parser.add_argument('--evento-id', type=int, default=None,
                             help='Reprocesar un solo evento por id (ignora --dias y filtros de error).')
         parser.add_argument('--todos-los-errores', action='store_true',
-                            help='Incluir todo evento no procesado, no solo firma_hmac_invalida.')
+                            help='Incluir todo evento no procesado (con firma válida), no solo los que tienen error.')
         parser.add_argument('--dry-run', action='store_true',
                             help='Listar lo que se reprocesaría sin ejecutar nada.')
 
@@ -50,8 +53,16 @@ class Command(BaseCommand):
             desde = timezone.now() - timedelta(days=opts['dias'])
             qs = EventoMetaRecibido.objects.filter(procesado=False, recibido_en__gte=desde)
             if not opts['todos_los_errores']:
-                qs = qs.filter(error_procesamiento='firma_hmac_invalida')
-        qs = qs.order_by('recibido_en', 'id')
+                qs = qs.exclude(error_procesamiento__isnull=True).exclude(error_procesamiento='')
+
+        firma_mala = Q(firma_valida=False) | Q(error_procesamiento='firma_hmac_invalida')
+        rechazados = qs.filter(firma_mala).count()
+        if rechazados:
+            self.stdout.write(self.style.ERROR(
+                f'{rechazados} evento(s) con firma HMAC inválida NO se reprocesan: la firma no se puede '
+                f'volver a comprobar y no hay garantía de que vengan de Meta.'
+            ))
+        qs = qs.exclude(firma_mala).order_by('recibido_en', 'id')
 
         total = qs.count()
         if not total:

@@ -1,0 +1,43 @@
+{% load humanize %}
+<section class="pp-section" aria-labelledby="rp-titulo-usuarios">
+    <div class="pp-section-head">
+        <h3 class="pp-section-title" id="rp-titulo-usuarios"><i class="fa fa-users" aria-hidden="true"></i>Dueños de cuentas <span class="pp-section-count">{{ por_usuario|length }}</span></h3>
+    </div>
+    {% if usuarios_mas %}
+        <div class="alert alert-info small" role="status">Se muestran los {{ limite }} más activos; hay {{ usuarios_mas }} más.</div>
+    {% endif %}
+    {% if por_usuario %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle rp-tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Perfil</th>
+                        <th scope="col" class="text-end">Cuentas</th>
+                        <th scope="col" class="text-end">Mensajes en 30 días</th>
+                        <th scope="col" class="text-end">Conversaciones</th>
+                        <th scope="col">Último ingreso</th>
+                        {% if puede_suplantar %}<th scope="col"><span class="visually-hidden">Acciones</span></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in por_usuario %}
+                        <tr>
+                            <td><span class="fw-medium">{{ fila.nombre }}</span><div class="rp-tenue">{{ fila.usuario }}</div></td>
+                            <td><span class="badge {% if fila.perfil == 'administrativo' %}bg-primary{% else %}bg-secondary{% endif %}">{{ fila.perfil_texto }}</span></td>
+                            <td class="text-end">{{ fila.cuentas }}</td>
+                            <td class="text-end">{{ fila.mensajes_30d|intcomma }}</td>
+                            <td class="text-end">{{ fila.abiertas|intcomma }}</td>
+                            <td class="text-nowrap">{% if fila.ultimo_ingreso %}{{ fila.ultimo_ingreso|date:"d/m/Y H:i" }}{% else %}Nunca{% endif %}</td>
+                            {% if puede_suplantar %}
+                                <td class="text-end"><form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ fila.id }}"><input type="hidden" name="path" value="{{ ruta }}"><button type="submit" class="btn btn-light btn-sm text-nowrap"><i class="fa fa-right-to-bracket me-1" aria-hidden="true"></i>Entrar como</button></form></td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="rp-vacio">Todavía no hay usuarios con cuentas.</p>
+    {% endif %}
+</section>

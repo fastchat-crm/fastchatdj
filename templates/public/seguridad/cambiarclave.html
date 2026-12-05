@@ -1,65 +1,33 @@
-{% extends 'public/base.html' %}
-{% block link %}{% endblock %}
-{% block content %}
-
-    <div class="d-flex flex-column align-items-center position-relative mt-100" style="margin-top: 125px; padding: 25px">
-        <div class="mt-auto" style="max-width: 700px">
-            <h1 class="pt-3 pb-2 pb-lg-3"><i class="fa fa-key"></i> Cambiar Contraseña</h1>
-            <p class="pb-2">Por motivos de seguridad, es necesario que cree una nueva contraseña que servirá como clave
-                actual para la plataforma.
-            </p>
-            <div class="card border-black">
-                <form method="post" class="card-body" id="frm-restaurar" style="padding: 22px 25px !important;">{% csrf_token %}
-                    <div class="mb-4">
-                        <div class="position-relative"><i
-                                class="ai-key fs-lg position-absolute top-50 start-0 translate-middle-y text-black opacity-80 ms-3"></i>
-                            <input class="form-control form-control-lg ps-5 input-record" type="password"
-                                   placeholder="Contraseña" name="passNew" id="passNew" required>
-                        </div>
-                    </div>
-                    <center>
-                        <button type="submit" class="btn btn-success transition-3d-hover">
-                            <i class="fa fa-check-circle"></i>&nbsp; Cambiar Contraseña
-                        </button>
-                    </center>
-                </form>
+{% extends 'public/seguridad/base_auth.html' %}
+{% block title %}Cambia tu contraseña · MensajerIA{% endblock %}
+{% block au_title %}Cambia tu <em>contraseña</em>{% endblock %}
+{% block au_sub %}Por seguridad, crea una contraseña nueva para la cuenta <b>{{ request.user.username }}</b>. Desde ahora la usarás para iniciar sesión.{% endblock %}
+{% block auth_body %}
+    <form class="acceso-form" action="{{ request.path }}" method="post" id="frm-restaurar" data-acceso="simple" data-exito="/login/" data-exito-texto="Listo. Tu contraseña quedó cambiada."
+          data-error-generico="No pudimos guardar tu contraseña. Inténtalo de nuevo.">
+        {% csrf_token %}
+        <input type="text" autocomplete="username" value="{{ request.user.username }}" hidden readonly>
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="passNew">Contraseña nueva</label>
+            <div class="acceso-clave">
+                <input class="acceso-control" type="password" id="passNew" name="passNew" autocomplete="new-password"
+                       required autofocus aria-describedby="ayuda-clave" data-requerido="Escribe tu contraseña nueva.">
+                <button type="button" class="acceso-ojo" aria-controls="passNew" aria-pressed="false"
+                        aria-label="Mostrar contraseña" data-ver-clave>
+                    <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
+                </button>
             </div>
-            <div class="mt-4">
-            </div>
+            <p class="acceso-ayuda" id="ayuda-clave">Te recomendamos 8 caracteres o más, con letras y números.</p>
         </div>
-    </div>
-
+        <button class="acceso-enviar" type="submit" data-cargando="Cambiando contraseña…">
+            <span class="acceso-giro" aria-hidden="true"></span>
+            <span data-enviar-texto>Cambiar contraseña</span>
+        </button>
+    </form>
 {% endblock %}
-{% block jscript %}
-    <script>
-        $('#frm-restaurar').on({
-            submit: function (e) {
-                e.preventDefault();
-                var frmData = new FormData($(this)[0]);
-                $.ajax({
-                    url: '{{ request.path }}',
-                    data: frmData,
-                    method: 'POST',
-                    dataType: 'json',
-                    cache: false,
-                    contentType: false,
-                    processData: false,
-                    beforeSend: function () {
-                        pantallaespera()
-                    }
-                }).done(function (data) {
-                    setTimeout($.unblockUI, 1);
-                    if (data.resp === true) {
-                        location = "/login/";
-                        return false;
-                    } else {
-                        mensajeDanger(data.error);
-                    }
-                }).fail(function () {
-                    setTimeout($.unblockUI, 1);
-                    mensajeDanger('Error de conexión.')
-                });
-            }
-        });
-    </script>
+{% block au_links %}
+    {% if sesion_anterior %}
+        <a href="/seguridad/regresar-sesion/?path={{ request.path|urlencode }}">Volver a mi sesión</a>
+    {% endif %}
+    <a href="/logout/">Cerrar sesión</a>
 {% endblock %}

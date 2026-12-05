@@ -429,7 +429,7 @@ def agenda_listar_mis_citas(conversacion, variables, config, endpoint=None) -> d
     citas = list(qs)
     total = len(citas)
     if total == 0:
-        texto = '📅 No tenés *citas agendadas* a futuro.'
+        texto = '📅 No tienes *citas agendadas* a futuro.'
     else:
         lineas = ['📅 *Tus próximas citas:*']
         for t in citas:
@@ -534,7 +534,7 @@ def agenda_registrar_turno(conversacion, variables, config, endpoint=None) -> di
     )
     if nuevo.overlaps_existing():
         return {'etiqueta': 'error', 'body': {}, 'status': 409,
-                'error': 'El slot fue tomado mientras confirmabas. Probá otra hora.'}
+                'error': 'El slot fue tomado mientras confirmabas. Prueba otra hora.'}
     try:
         nuevo.save()
     except Exception as e:

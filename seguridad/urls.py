@@ -5,6 +5,8 @@ from .view_arbol_modulogrupo import arbol_modulo_grupo
 from .view_auditoria import auditoria
 from .view_configuracion import configuracion
 from .view_configuracion_terminos import confiTerminos
+from .view_conexiones import conexiones_view
+from .view_resumen_plataforma import resumen_plataforma_view
 from .view_credencial_meta import credencial_meta
 from .view_databasebackup import databaseBackupView
 from .view_empresa import empresaView
@@ -13,6 +15,7 @@ from .view_grupourls import grupoUrlsView
 from .view_modulo import modulo
 from .view_modulogrupo import modulo_grupo
 from .view_modulos_sistema import modulossistemaView
+from .view_perfil_activo import cambiarPerfilActivoView
 from .docs.documentacion import documentacionView
 from .view_mailing import mailingView
 from .view_webpush_broadcast import webpush_broadcast
@@ -27,6 +30,16 @@ seguridad_urls = (
         "nombre": "Credenciales Meta App",
         "url": 'credencial-meta/',
         "vista": credencial_meta,
+    },
+    {
+        "nombre": "Conexiones de la plataforma",
+        "url": 'conexiones/',
+        "vista": conexiones_view,
+    },
+    {
+        "nombre": "Resumen de la plataforma",
+        "url": 'resumen-plataforma/',
+        "vista": resumen_plataforma_view,
     },
     {
         "nombre": "Terminos y Condiciones",
@@ -94,6 +107,7 @@ urlpatterns = [
     path('grupo/urls/<int:pk>/<slug:slug_name>/', grupoUrlsView),
     path('cambiar-sesion/', cambiarSesionView),
     path('regresar-sesion/', regresarSesionView),
+    path('perfil-activo/', cambiarPerfilActivoView),
 ]
 
 for u in seguridad_urls:

@@ -90,6 +90,10 @@ function abrirModalAsignarPipeline() {
     inst.show();
 }
 
+function colorEtapaPipeline(color) {
+    return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#6c757d';
+}
+
 function apActualizarEtapas(pipelineId) {
     var $sel = $('#ap-pipeline option[value="' + pipelineId + '"]');
     var etapas = [];
@@ -102,7 +106,7 @@ function apActualizarEtapas(pipelineId) {
     }
     $et.append('<option value="">— Selecciona etapa —</option>');
     etapas.forEach(function(e) {
-        $et.append('<option value="' + e.id + '" data-color="' + e.color + '">' + e.nombre + '</option>');
+        $et.append($('<option>').val(e.id).attr('data-color', colorEtapaPipeline(e.color)).text(e.nombre));
     });
     $et.prop('disabled', false);
 }

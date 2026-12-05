@@ -1,0 +1,8 @@
+[Unit]
+Description=FastChatDj socket
+
+[Socket]
+ListenStream=/run/sockets/fastchatdj.sock
+
+[Install]
+WantedBy=sockets.target

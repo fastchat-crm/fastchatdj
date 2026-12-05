@@ -1,0 +1,22 @@
+<div class="cuenta-inicio border rounded h-100">
+    <div class="card-avatar">
+        <span class="avatar-fallback {{ cuenta.red_avatar }}"><i class="{{ cuenta.red_icono }}" aria-hidden="true"></i></span>
+        <span class="avatar-status status-{{ cuenta.estado_punto }}" aria-hidden="true"></span>
+    </div>
+    <div class="cuenta-inicio-cuerpo">
+        <div class="cuenta-inicio-linea">
+            <span class="cuenta-inicio-nombre">{{ cuenta.nombre }}</span>
+            {% if cuenta.boton %}
+                <a href="{{ cuenta.boton.url }}" class="btn btn-sm {{ cuenta.boton.clase }}" aria-label="{{ cuenta.boton.texto }}: {{ cuenta.nombre }}">{{ cuenta.boton.texto }}</a>
+            {% endif %}
+        </div>
+        <div class="cuenta-inicio-detalle">
+            <span class="estado-badge {{ cuenta.estado_clase }}"><span class="dot"></span> {{ cuenta.estado_texto }}</span>
+            {% if not agrupada or cuenta.red == 'whatsapp' %}<span class="canal-badge {{ cuenta.red_clase }}">{{ cuenta.red_texto }}</span>{% endif %}
+            {% if cuenta.detalle %}<span>{{ cuenta.detalle }}</span>{% endif %}
+        </div>
+        {% if cuenta.nota %}
+            <p class="cuenta-inicio-nota">{{ cuenta.nota }}</p>
+        {% endif %}
+    </div>
+</div>

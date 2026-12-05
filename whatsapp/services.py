@@ -1,6 +1,7 @@
 # whatsapp/services.py
 import requests
 import json
+from urllib.parse import quote
 import base64
 import os
 
@@ -12,11 +13,23 @@ from django.conf import settings
 
 from core.decoradores import sync_to_async_function
 from core.funciones_adicionales import get_image_as_base64
+from . import estado_compartido
 from .models import SesionWhatsApp, WhatsAppWebhook, Contacto, MensajeWhatsApp
 from .servicio_canal_base import ServicioCanalBase
 
 
+def clave_transcripcion(mensaje_id):
+    """Candado anti doble clic de "Transcribir" (estado_compartido, 5 min). Lo toma la
+    vista de conversaciones y lo suelta transcribe_audio si la transcripción falla."""
+    return f'transcribiendo_{mensaje_id}'
+
+
 class WhatsAppService(ServicioCanalBase):
+    ENTREGA_NO_CONFIRMADA = (
+        'Entrega no confirmada: el servicio de WhatsApp no respondió a tiempo y el mensaje pudo '
+        'haber salido. No se reenvía automáticamente.'
+    )
+
     def __init__(self):
         self.base_url = settings.WHATSAPP_API_URL
         self.headers = {
@@ -59,12 +72,16 @@ class WhatsAppService(ServicioCanalBase):
             'bloqueado_por_antiban': antiban,
         }
 
-    def create_session(self, session, webhook_url):
+    def create_session(self, session, webhook_url, relink=False):
         """
         Crea una nueva sesión de WhatsApp en el servidor Node.js
 
         Args:
             session: Objeto SesionWhatsApp
+            relink: True solo cuando una persona pulsa Reconectar/Escanear QR
+                sobre una sesión existente. Se conserva el mismo session_id para
+                que Node no reinicie el calentamiento anti-ban; el cron de
+                reconexión nunca lo manda.
 
         Returns:
             dict: Respuesta del servidor
@@ -83,7 +100,13 @@ class WhatsAppService(ServicioCanalBase):
             {'url': webhook_url, 'type': 'contact_update'},
             {'url': webhook_url, 'type': 'message_deleted'},
             {'url': webhook_url, 'type': 'message_edited'},
-            {'url': webhook_url, 'type': 'contacts_list'}
+            {'url': webhook_url, 'type': 'contacts_list'},
+            {'url': webhook_url, 'type': 'banned'},
+            {'url': webhook_url, 'type': 'envio_bloqueado'},
+            {'url': webhook_url, 'type': 'rate_limited'},
+            {'url': webhook_url, 'type': 'restringido'},
+            {'url': webhook_url, 'type': 'qr_expired'},
+            {'url': webhook_url, 'type': 'message_status'},
         ]
 
         # Datos para la solicitud
@@ -91,12 +114,15 @@ class WhatsAppService(ServicioCanalBase):
             'sessionId': session.session_id,
             'webhooks': webhooks
         }
+        if relink:
+            data['relink'] = True
 
         try:
             response = requests.post(
                 f"{self.base_url}/session",
                 headers=self.headers,
-                json=data
+                json=data,
+                timeout=30,
             )
 
             if response.status_code == 201:
@@ -121,12 +147,9 @@ class WhatsAppService(ServicioCanalBase):
                     'success': True,
                     'qr_code': result.get('qrCode')
                 }
-            else:
-                error_msg = f"Error al crear sesión: {response.status_code} - {response.text}"
-                return {
-                    'success': False,
-                    'error': error_msg
-                }
+            # Node responde 400 {"error", "codigo"}; con codigo='baneado' (sesión
+            # baneada sin relink) el texto de Node se muestra tal cual al usuario.
+            return self._error_del_gateway(response, f'Error al crear sesión: {response.status_code}')
         except Exception as e:
             error_msg = f"Error de conexión: {str(e)}"
             return {
@@ -141,10 +164,12 @@ class WhatsAppService(ServicioCanalBase):
         }
 
         try:
+            # Node lee ?sessionId&to (req.query): antes iba como cuerpo JSON de un GET.
             response = requests.get(
                 f"{self.base_url}/getUserImage",
                 headers=self.headers,
-                json=data
+                params=data,
+                timeout=15,
             )
 
             if response.status_code == 200:
@@ -154,25 +179,36 @@ class WhatsAppService(ServicioCanalBase):
         except Exception as e:
             return ''
 
-    def get_antiban_estado(self, session_id):
-        """Cuota del día, calentamiento y consumo de una sesión Baileys.
+    def antiban_estado(self, session_id):
+        """Cuota del día, calentamiento y consumo de una sesión Baileys (GET /antiban/<id>).
 
         Solo aplica al gateway no oficial: las sesiones Meta no pasan por el
         anti-ban. Devuelve `{'success': True, 'antiban': {...}}` o
         `{'success': False, 'error': ...}` — nunca lanza, porque se llama al
         pintar el tablero y un gateway caído no puede tumbar la pantalla.
+
+        `antiban` trae diasVinculada, enCalentamiento, cuotaDiaria, enviadosHoy,
+        restantesHoy, cuotaContactosFrios, contactosFrios,
+        contactosFriosRestantes, bloqueo (None o {codigo, mensaje, hasta}) y
+        reinicioCuota. Se acepta el resumen suelto o envuelto en `antiban`/`resumen`.
         """
         try:
             response = requests.get(
-                f"{self.base_url}/antiban/{session_id}",
+                f"{self.base_url}/antiban/{quote(str(session_id), safe='')}",
                 headers=self.headers,
-                timeout=8,
+                timeout=15,
             )
             if response.status_code == 200:
-                return {'success': True, 'antiban': response.json().get('antiban') or {}}
+                cuerpo = response.json()
+                if not isinstance(cuerpo, dict):
+                    cuerpo = {}
+                resumen = cuerpo.get('antiban') or cuerpo.get('resumen') or cuerpo
+                return {'success': True, 'antiban': resumen if isinstance(resumen, dict) else {}}
             return self._error_del_gateway(response, 'No se pudo leer el estado anti-baneo')
         except Exception as e:
             return {'success': False, 'error': f'No se pudo contactar al servicio: {e}'}
+
+    get_antiban_estado = antiban_estado
 
     def verificar_numero(self, session_id, numero):
         """¿El número tiene cuenta de WhatsApp?
@@ -242,6 +278,8 @@ class WhatsAppService(ServicioCanalBase):
             message.save()
         except Exception as ex:
             print(ex)
+            # Falló: se suelta el candado para poder volver a pulsar "Transcribir" ya.
+            estado_compartido.delete(clave_transcripcion(message.id))
         finally:
             voiced_wav and os.path.exists(voiced_wav) and os.remove(voiced_wav)
             wav_file and os.path.exists(wav_file) and os.remove(wav_file)
@@ -309,10 +347,12 @@ class WhatsAppService(ServicioCanalBase):
         }
 
         try:
+            # 120 s: Node encola los envíos (anti-ban) y responde cuando sale el mensaje.
             response = requests.post(
                 f"{self.base_url}/message/text",
                 headers=self.headers,
-                json=data
+                json=data,
+                timeout=120,
             )
 
             if response.status_code == 200:
@@ -321,52 +361,54 @@ class WhatsAppService(ServicioCanalBase):
                     'message_id': response.json().get('messageId')
                 }
             return self._error_del_gateway(response, 'Error al enviar mensaje')
+        except requests.exceptions.ReadTimeout:
+            # Node recibió el pedido pero no contestó: el mensaje pudo haber
+            # salido. Mismo trato que el codigo 'envio_incierto' de Node: no se reenvía solo.
+            return {'success': False, 'codigo': 'envio_incierto', 'error': self.ENTREGA_NO_CONFIRMADA}
         except Exception as e:
             return {
                 'success': False,
                 'error': f"Error de conexión: {str(e)}"
             }
 
-    def edit_message(self, session_id, to, message_id, new_text):
-        """Edita un mensaje ya enviado (solo Baileys). POST /message/edit.
+    MENSAJES_EDICION = {
+        'no_soportado': 'Este mensaje no se puede editar ni eliminar (solo texto propio).',
+        'fuera_de_ventana': 'WhatsApp solo permite editar un mensaje durante los primeros 15 minutos.',
+        'mensaje_no_encontrado': 'WhatsApp ya no tiene ese mensaje; no se puede modificar.',
+        'envio_incierto': 'WhatsApp no confirmó el cambio a tiempo; revisa el chat en el teléfono antes de repetirlo.',
+        'cola_llena': 'Hay muchos envíos en cola; intenta de nuevo en unos segundos.',
+        'rate_limit': 'Demasiadas acciones seguidas; espera un momento y vuelve a intentarlo.',
+        'baneado': 'WhatsApp bloqueó este número: no se pueden editar ni eliminar mensajes.',
+        'restringido': 'WhatsApp restringió temporalmente este número: espera a que termine la restricción.',
+    }
 
-        Manda las claves en camelCase y snake_case para tolerar ambas
-        convenciones del microservicio Node.
-        """
-        data = {
-            'sessionId': session_id, 'session_id': session_id,
-            'to': to,
-            'messageId': message_id, 'message_id': message_id,
-            'newText': new_text, 'new_text': new_text, 'text': new_text,
-        }
+    def _accion_mensaje(self, ruta, data, prefijo):
+        """POST /message/edit|delete; traduce el `codigo` de Node a un mensaje claro."""
         try:
-            response = requests.post(
-                f"{self.base_url}/message/edit", headers=self.headers, json=data
-            )
+            response = requests.post(f"{self.base_url}{ruta}", headers=self.headers, json=data, timeout=30)
             if response.status_code == 200:
                 return {'success': True}
-            return {'success': False,
-                    'error': f"Error al editar: {response.status_code} - {response.text}"}
+            resultado = self._error_del_gateway(response, prefijo)
+            if resultado.get('codigo') in self.MENSAJES_EDICION:
+                resultado['error'] = self.MENSAJES_EDICION[resultado['codigo']]
+            return resultado
+        except requests.exceptions.ReadTimeout:
+            return {'success': False, 'codigo': 'envio_incierto', 'error': self.MENSAJES_EDICION['envio_incierto']}
         except Exception as e:
             return {'success': False, 'error': f"Error de conexión: {str(e)}"}
+
+    def edit_message(self, session_id, to, message_id, new_text):
+        """Edita un mensaje propio de texto (solo Baileys, 15 min). POST /message/edit."""
+        return self._accion_mensaje(
+            '/message/edit', {'sessionId': session_id, 'to': to, 'messageId': message_id, 'text': new_text},
+            'Error al editar',
+        )
 
     def delete_message(self, session_id, to, message_id):
-        """Elimina (revoke) un mensaje ya enviado (solo Baileys). POST /message/delete."""
-        data = {
-            'sessionId': session_id, 'session_id': session_id,
-            'to': to,
-            'messageId': message_id, 'message_id': message_id,
-        }
-        try:
-            response = requests.post(
-                f"{self.base_url}/message/delete", headers=self.headers, json=data
-            )
-            if response.status_code == 200:
-                return {'success': True}
-            return {'success': False,
-                    'error': f"Error al eliminar: {response.status_code} - {response.text}"}
-        except Exception as e:
-            return {'success': False, 'error': f"Error de conexión: {str(e)}"}
+        """Elimina para todos un mensaje propio (solo Baileys). POST /message/delete."""
+        return self._accion_mensaje(
+            '/message/delete', {'sessionId': session_id, 'to': to, 'messageId': message_id}, 'Error al eliminar',
+        )
 
     def send_presence_update(self, session_id, to):
         """
@@ -389,7 +431,8 @@ class WhatsAppService(ServicioCanalBase):
             response = requests.post(
                 f"{self.base_url}/message/sendPresenceUpdate",
                 headers=self.headers,
-                json=data
+                json=data,
+                timeout=15,
             )
 
             if response.status_code == 200:
@@ -424,7 +467,8 @@ class WhatsAppService(ServicioCanalBase):
             response = requests.post(
                 f"{self.base_url}/message/quitPresenceUpdate",
                 headers=self.headers,
-                json=data
+                json=data,
+                timeout=15,
             )
 
             if response.status_code == 200:
@@ -613,10 +657,12 @@ class WhatsAppService(ServicioCanalBase):
         }
 
         try:
+            # 120 s: igual que el texto, Node encola el envío antes de responder.
             response = requests.post(
                 f"{self.base_url}/message/media",
                 headers=self.headers,
-                json=data
+                json=data,
+                timeout=120,
             )
 
             if response.status_code == 200:
@@ -625,6 +671,8 @@ class WhatsAppService(ServicioCanalBase):
                     'message_id': response.json().get('messageId')
                 }
             return self._error_del_gateway(response, 'Error al enviar archivo')
+        except requests.exceptions.ReadTimeout:
+            return {'success': False, 'codigo': 'envio_incierto', 'error': self.ENTREGA_NO_CONFIRMADA}
         except Exception as e:
             return {
                 'success': False,
@@ -641,7 +689,7 @@ class WhatsAppService(ServicioCanalBase):
             response = requests.get(
                 f"{self.base_url}/session/{session_id}",
                 headers=self.headers,
-                timeout=10,
+                timeout=15,
             )
             if response.status_code == 200:
                 data = response.json()
@@ -671,9 +719,12 @@ class WhatsAppService(ServicioCanalBase):
             dict: Respuesta del servidor
         """
         try:
+            # quote(..., safe=''): el id va como un solo segmento de la URL,
+            # nunca como '../' (Node además rechaza ids fuera de [A-Za-z0-9_-]).
             response = requests.delete(
-                f"{self.base_url}/session/{session_id}",
-                headers=self.headers
+                f"{self.base_url}/session/{quote(str(session_id), safe='')}",
+                headers=self.headers,
+                timeout=15,
             )
 
             if response.status_code == 200:

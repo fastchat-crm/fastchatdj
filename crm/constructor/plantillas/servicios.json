@@ -1,0 +1,114 @@
+{
+ "rubro": "servicios",
+ "nombre": "Servicios",
+ "ventas": {
+  "nombre": "Clientes potenciales",
+  "descripcion": "Desde el primer contacto hasta el servicio contratado.",
+  "etapas": [
+   {
+    "nombre": "Nuevo contacto",
+    "color": "#6c757d",
+    "probabilidad_cierre": 10,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Necesidad entendida",
+    "color": "#0d6efd",
+    "probabilidad_cierre": 30,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Propuesta enviada",
+    "color": "#fd7e14",
+    "probabilidad_cierre": 50,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Negociación",
+    "color": "#6f42c1",
+    "probabilidad_cierre": 70,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Ganado",
+    "color": "#198754",
+    "probabilidad_cierre": 100,
+    "es_ganado": true,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Perdido",
+    "color": "#dc3545",
+    "probabilidad_cierre": 0,
+    "es_ganado": false,
+    "es_perdido": true
+   }
+  ]
+ },
+ "etiquetas": [
+  {
+   "nombre": "Cliente activo",
+   "color": "#198754",
+   "descripcion": "Tiene un servicio en curso."
+  },
+  {
+   "nombre": "Propuesta enviada",
+   "color": "#0d6efd",
+   "descripcion": "Recibió una propuesta."
+  },
+  {
+   "nombre": "Seguimiento",
+   "color": "#fd7e14",
+   "descripcion": "Hay que volver a escribirle."
+  },
+  {
+   "nombre": "Referido",
+   "color": "#6f42c1",
+   "descripcion": "Llegó por recomendación."
+  }
+ ],
+ "respuestas": [
+  {
+   "titulo": "Saludo",
+   "cuerpo": "¡Hola! Gracias por escribirnos. Cuéntanos qué necesitas y te ayudamos."
+  },
+  {
+   "titulo": "Cotización",
+   "cuerpo": "Para enviarte una cotización necesito saber [datos necesarios]. El valor parte desde [precio]."
+  },
+  {
+   "titulo": "Agendar reunión",
+   "cuerpo": "¿Te queda bien una llamada corta el [día] a las [hora]?"
+  },
+  {
+   "titulo": "Cómo trabajamos",
+   "cuerpo": "Primero entendemos lo que necesitas, luego te enviamos una propuesta y, si la apruebas, empezamos en [plazo]."
+  },
+  {
+   "titulo": "Formas de pago",
+   "cuerpo": "Aceptamos [formas de pago]. Trabajamos con [condiciones de pago]."
+  },
+  {
+   "titulo": "Seguimiento",
+   "cuerpo": "Hola, te escribo para saber si pudiste revisar la propuesta. ¿Tienes alguna duda?"
+  }
+ ],
+ "bot": {
+  "bienvenida": "¡Hola! Gracias por escribirnos. ¿En qué te podemos ayudar?",
+  "faq": [
+   {
+    "pregunta": "¿En qué zonas trabajan?",
+    "respuesta": "Trabajamos en [zonas] y también en línea."
+   }
+  ]
+ },
+ "voz": {
+  "tono": "Profesional y cercano",
+  "palabras_si": "te ayudamos, propuesta, a tu medida",
+  "palabras_no": "garantizado, el mejor, sin riesgo"
+ }
+}

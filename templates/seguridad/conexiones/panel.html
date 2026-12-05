@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/conexiones.css?v2.1">
+    <link rel="stylesheet" href="/static/css/seguridad/ayudas.css?v1.1">
+    <link rel="stylesheet" href="/static/css/seguridad/estado_meta.css?v1.1">
+{% endblock %}
+
+{% block content %}
+    <div id="cx" data-url="{{ ruta }}">
+        {% if fallo_lectura %}
+            <div class="alert alert-danger" role="alert">
+                <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i><b>No se pudo leer el estado de las conexiones.</b>
+                Nada se perdió. Vuelve a cargar la pantalla; si sigue igual, revisa el registro de errores del servidor.
+                <div class="mt-2">
+                    <a class="btn btn-danger btn-sm" href="{{ ruta }}"><i class="fa fa-sync-alt me-1" aria-hidden="true"></i>Volver a cargar</a>
+                </div>
+            </div>
+        {% else %}
+            {% if not base_publica %}
+                <div class="alert alert-warning small" role="alert">
+                    <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>El sitio no tiene configurada una dirección pública con https, así que no se pueden armar las URLs para las consolas. Pide a quien administra el servidor que revise el dominio del sitio en su configuración.
+                </div>
+            {% endif %}
+
+            {% include 'seguridad/conexiones/_version_meta.html' %}
+
+            <div class="cx-desplazable" id="cx-pestanas">
+                {% include 'seguridad/conexiones/_pestanas.html' %}
+            </div>
+
+            <div class="tab-content" id="cx-contenido">
+                {% for red in redes %}
+                    <div class="tab-pane fade{% if red.clave == activa %} show active{% endif %}" id="cx-panel-{{ red.clave }}"
+                         role="tabpanel" aria-labelledby="cx-pestana-{{ red.clave }}" tabindex="0">
+                        {% include 'seguridad/conexiones/_red.html' %}
+                    </div>
+                    {% if forloop.first and baileys %}
+                        <div class="tab-pane fade{% if activa == baileys.clave %} show active{% endif %}" id="cx-panel-{{ baileys.clave }}"
+                             role="tabpanel" aria-labelledby="cx-pestana-{{ baileys.clave }}" tabindex="0">
+                            {% include 'seguridad/conexiones/_baileys.html' %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+                <div class="tab-pane fade{% if activa == 'guia' %} show active{% endif %}" id="cx-panel-guia"
+                     role="tabpanel" aria-labelledby="cx-pestana-guia" tabindex="0">
+                    {% include 'seguridad/conexiones/_guia_general.html' %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="visually-hidden" id="cx-anuncio" role="status" aria-live="polite"></div>
+
+        <div class="modal fade" id="cx-modal-permisos" tabindex="-1" aria-labelledby="cx-modal-permisos-titulo" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/seguridad/conexiones.js?v2.0"></script>
+    <script src="/static/js/seguridad/ayudas.js?v1.1"></script>
+{% endblock %}

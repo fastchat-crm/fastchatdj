@@ -16,8 +16,13 @@ chequeo de duplicados y para indexar). Lectura: si el caller pasa
 import logging
 import os
 import threading
+import time
+import uuid
+from contextlib import contextmanager
 
 from langchain_community.vectorstores import FAISS
+
+from ..rag.indice_atomico import cargar_faiss, guardar_faiss_atomico
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +37,81 @@ _MAX_CHARS_BLOQUE = 900
 
 _lock = threading.Lock()
 
+# Candado por agente en Redis alrededor de cargar+agregar+guardar. `_lock` solo
+# protege dentro de un proceso y producción corre varios workers con hilos: sin
+# esto dos procesos cargaban la misma versión y el segundo guardado borraba lo
+# que había agregado el primero.
+_CANDADO_TTL_SEG = 120
+_CANDADO_ESPERA_SEG = 15        # en el hilo de fondo de cada mensaje (guardar_interaccion_async)
+_CANDADO_ESPERA_CORTA_SEG = 1   # en caminos síncronos (guardar_conocimiento al cerrar una conversación)
+_CANDADO_PAUSA_SEG = 0.1
+# DEL condicional atómico en Redis: borra la clave solo si todavía guarda nuestro token.
+_LUA_LIBERAR = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+
+
+def _liberar_candado(estado_compartido, clave, token, agente_id):
+    """Libera el candado solo si sigue siendo nuestro.
+
+    En Redis es un DEL condicional en Lua (atómico). Si Redis no responde, el
+    candado vive en la caché local del proceso (`estado_compartido` cae ahí) y
+    se compara y borra con la API de siempre.
+    """
+    import json
+    try:
+        estado_compartido._conexion().eval(_LUA_LIBERAR, 1, estado_compartido.PREFIJO + clave, json.dumps(token))
+        return
+    except Exception:
+        pass
+    if estado_compartido.get(clave) == token:
+        estado_compartido.delete(clave)
+    else:
+        logger.warning("El candado de memoria del agente %s venció antes de terminar; no se libera.", agente_id)
+
+
+@contextmanager
+def _candado_memoria_agente(agente_id, espera_seg=None):
+    """Candado entre procesos para escribir la memoria de un agente.
+
+    Entrega True si se puede escribir y False si otro proceso tuvo el candado
+    más de `espera_seg` (por defecto `_CANDADO_ESPERA_SEG`; el recuerdo se
+    omite, la memoria es de mejor esfuerzo). El valor es un token propio y al
+    liberar solo se borra si sigue siendo el nuestro (si venció el TTL y lo
+    tomó otro proceso, no se le borra). Si Redis no responde,
+    `estado_compartido` cae a la caché del proceso; si el candado mismo falla,
+    se sigue sin candado y queda en el log (falla abierta).
+    """
+    clave = f'memoria_rag_indice_{agente_id}'
+    token = uuid.uuid4().hex
+    espera = _CANDADO_ESPERA_SEG if espera_seg is None else espera_seg
+    obtenido = False
+    try:
+        from whatsapp import estado_compartido
+        limite = time.monotonic() + espera
+        while not obtenido:
+            obtenido = estado_compartido.add(clave, token, _CANDADO_TTL_SEG)
+            if obtenido or time.monotonic() >= limite:
+                break
+            time.sleep(_CANDADO_PAUSA_SEG)
+        falla = None
+    except Exception as exc:
+        falla = exc
+    if falla is not None:
+        logger.warning("Candado de memoria no disponible para el agente %s (%s); se escribe sin candado.",
+                       agente_id, falla)
+        yield True
+        return
+    if not obtenido:
+        logger.info("Memoria del agente %s ocupada por otro proceso; se omite este recuerdo.", agente_id)
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        try:
+            _liberar_candado(estado_compartido, clave, token, agente_id)
+        except Exception as exc:
+            logger.warning("No se pudo liberar el candado de memoria del agente %s: %s", agente_id, exc)
+
 
 def ruta_memoria_agente(agente_id) -> str:
     from django.conf import settings
@@ -42,7 +122,7 @@ def memoria_existe(agente_id) -> bool:
     return os.path.exists(os.path.join(ruta_memoria_agente(agente_id), 'index.faiss'))
 
 
-def _indexar_texto(agente_id, embeddings, texto: str, metadata: dict) -> bool:
+def _indexar_texto(agente_id, embeddings, texto: str, metadata: dict, espera_candado=None) -> bool:
     """Indexa un texto en la memoria del agente con UNA sola llamada de embedding."""
     if embeddings is None or not (texto or '').strip():
         return False
@@ -53,11 +133,12 @@ def _indexar_texto(agente_id, embeddings, texto: str, metadata: dict) -> bool:
         return False
 
     path = ruta_memoria_agente(agente_id)
-    index_file = os.path.join(path, 'index.faiss')
     try:
-        with _lock:
-            if os.path.exists(index_file):
-                vs = FAISS.load_local(path, embeddings, allow_dangerous_deserialization=True)
+        with _candado_memoria_agente(agente_id, espera_candado) as puede_escribir, _lock:
+            if not puede_escribir:
+                return False
+            vs, _ = cargar_faiss(path, embeddings)
+            if vs is not None:
                 try:
                     if len(vs.docstore._dict) >= _MAX_DOCS_MEMORIA:
                         logger.debug("Memoria del agente %s llena (%d docs)", agente_id, _MAX_DOCS_MEMORIA)
@@ -69,13 +150,12 @@ def _indexar_texto(agente_id, embeddings, texto: str, metadata: dict) -> bool:
                     pass
                 vs.add_embeddings([(texto, vector)], metadatas=[metadata])
             else:
-                os.makedirs(path, exist_ok=True)
                 vs = FAISS.from_embeddings(
                     text_embeddings=[(texto, vector)],
                     embedding=embeddings,
                     metadatas=[metadata],
                 )
-            vs.save_local(path)
+            guardar_faiss_atomico(vs, path)
         from ..consultor.retrieval import invalidate_vectorstore_cache
         invalidate_vectorstore_cache(path)
         return True
@@ -122,6 +202,7 @@ def guardar_conocimiento(agente_id, embeddings, texto: str, origen: str = 'resum
     return _indexar_texto(
         agente_id, embeddings, texto[:2000],
         {'origen': origen, 'conversacion_id': conversacion_id or ''},
+        espera_candado=_CANDADO_ESPERA_CORTA_SEG,  # corre en el hilo de quien cierra la conversación
     )
 
 

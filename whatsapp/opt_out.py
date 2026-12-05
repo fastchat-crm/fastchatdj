@@ -34,7 +34,7 @@ _OPT_IN_RE = re.compile(
 
 MENSAJE_CONFIRMACION_BAJA = (
     'Listo ✅ Quedaste fuera de nuestros mensajes masivos y promociones. '
-    'Igual podés escribirnos cuando quieras. Si cambiás de opinión, escribí ALTA.'
+    'Igual puedes escribirnos cuando quieras. Si cambias de opinión, escribe ALTA.'
 )
 MENSAJE_CONFIRMACION_ALTA = (
     '¡Bienvenido de vuelta! ✅ Volverás a recibir nuestras novedades y promociones.'

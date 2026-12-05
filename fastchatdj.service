@@ -1,0 +1,31 @@
+[Unit]
+Description=FastChatDj daemon
+Requires=fastchatdj.socket
+After=network.target
+
+[Service]
+User=root
+Group=root
+WorkingDirectory=/home/fastchat/fastchatdj
+ExecStart=/home/fastchat/fastchatdj/venv/bin/gunicorn \
+    --workers 8 \
+    --threads 6 \
+    --timeout 3600 \
+    --graceful-timeout 120 \
+    --keep-alive 10 \
+    --worker-tmp-dir /dev/shm \
+    --worker-class=gthread \
+    --max-requests 500 \
+    --max-requests-jitter 100 \
+    --forwarded-allow-ips="*" \
+    --limit-request-line 8190 \
+    --limit-request-fields 100 \
+    --limit-request-field_size 8190 \
+    --bind unix:/run/sockets/fastchatdj.sock \
+    fastchatdj.wsgi:application
+
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

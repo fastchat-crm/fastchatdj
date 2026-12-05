@@ -2,7 +2,7 @@
 {% load static templatefunctions %}
 
 {% block head %}
-    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}">
+    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}?v2.8">
     <link rel="stylesheet" href="{% static 'stylenew/webhook_log.css' %}?v1.0">
 {% endblock %}
 
@@ -157,7 +157,7 @@
                     <tr id="wlog-empty">
                         <td colspan="6" class="wlog-empty">
                             <i class="fa fa-inbox"></i>
-                            Sin eventos para esta fecha. Si esperabas tráfico, revisá el diagnóstico.
+                            Sin eventos para esta fecha. Si esperabas tráfico, revisa el diagnóstico.
                         </td>
                     </tr>
                 {% endfor %}
@@ -275,7 +275,7 @@
             <td>${pillFirma(ev.firma_valida)}</td>
             <td>${pillEstado(ev)}</td>
             <td class="wlog-td-preview"><code>${escapeHtml(ev.payload_preview)}</code></td>
-            <td class="wlog-td-id"><span class="wlog-id">${ev.id}</span></td>
+            <td class="wlog-td-id"><span class="wlog-id">${escapeHtml(ev.id)}</span></td>
         `;
         return tr;
     }

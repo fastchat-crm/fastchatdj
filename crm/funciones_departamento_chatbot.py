@@ -3,6 +3,7 @@ import json
 from django.db import transaction
 from django.http import JsonResponse
 
+from agents_ai.providers.capacidades import token_sistema_chat
 from core.funciones import log
 from .models import *
 
@@ -44,7 +45,8 @@ def _aplicar_campos_nodo(opcion, item, padre):
     endpoint_id = item.get('endpoint_id')
     if endpoint_id:
         try:
-            opcion.endpoint = EndpointApiChatbot.objects.filter(pk=int(endpoint_id), status=True).first()
+            from .permisos_departamento import endpoints_visibles_request
+            opcion.endpoint = endpoints_visibles_request().filter(pk=int(endpoint_id), status=True).first()
         except (TypeError, ValueError):
             opcion.endpoint = None
     else:
@@ -87,6 +89,8 @@ def sincronizar_opciones(departamento, lista, padre=None):
         ).exists()
         if not hay_inicio:
             OpcionDepartamentoChatBot.objects.filter(id=ids_al_nivel_raiz[0]).update(es_inicio=True)
+            from .borrador_flujo import marcar_cambio_en_vivo
+            marcar_cambio_en_vivo(departamento.id)
 
     return nuevos_ids
 
@@ -103,7 +107,8 @@ def _generar_departamento_con_ia(request):
     from agents_ai.ai_actions import dpchatbots_crm
 
     confi = Configuracion.get_instancia()
-    if not confi or not getattr(confi, 'ia_features_activas', False) or not confi.token_ia_id:
+    token_ia = token_sistema_chat(confi) if getattr(confi, 'ia_features_activas', False) else None
+    if token_ia is None:
         return JsonResponse({
             'error': True,
             'message': 'Features de IA del sistema deshabilitadas. Configurá un token IA en Configuración.',
@@ -114,7 +119,7 @@ def _generar_departamento_con_ia(request):
             descripcion=request.POST.get('descripcion'),
             tipo_negocio=request.POST.get('tipo_negocio'),
             tono=request.POST.get('tono') or 'amable',
-            apikey_obj=confi.token_ia,
+            apikey_obj=token_ia,
             usuario=request.user,
         )
     except IAActionError as ex:
@@ -142,7 +147,8 @@ def _generar_departamento_wizard(request):
     from agents_ai.ai_actions import dpchatbots_crm
 
     confi = Configuracion.get_instancia()
-    if not confi or not getattr(confi, 'ia_features_activas', False) or not confi.token_ia_id:
+    token_ia = token_sistema_chat(confi) if getattr(confi, 'ia_features_activas', False) else None
+    if token_ia is None:
         return JsonResponse({
             'error': True,
             'message': 'Features de IA del sistema deshabilitadas. Configurá un token IA en Configuración.',
@@ -157,7 +163,7 @@ def _generar_departamento_wizard(request):
             datos_cliente=request.POST.get('datos_cliente'),
             opciones_menu=request.POST.get('opciones_menu'),
             handoff_cuando=request.POST.get('handoff_cuando'),
-            apikey_obj=confi.token_ia,
+            apikey_obj=token_ia,
             usuario=request.user,
         )
     except IAActionError as ex:
@@ -185,7 +191,8 @@ def _wizard_chat(request):
     from agents_ai.ai_actions import dpchatbots_crm
 
     confi = Configuracion.get_instancia()
-    if not confi or not getattr(confi, 'ia_features_activas', False) or not confi.token_ia_id:
+    token_ia = token_sistema_chat(confi) if getattr(confi, 'ia_features_activas', False) else None
+    if token_ia is None:
         return JsonResponse({
             'error': True,
             'message': 'Features de IA del sistema deshabilitadas. Configurá un token IA en Configuración.',
@@ -206,7 +213,7 @@ def _wizard_chat(request):
             historial=historial,
             mensaje=request.POST.get('mensaje'),
             borrador=borrador,
-            apikey_obj=confi.token_ia,
+            apikey_obj=token_ia,
             usuario=request.user,
         )
     except IAActionError as ex:
@@ -1164,6 +1171,16 @@ def _resumen_accion_nodo(n):
         return cfg.get('name') or 'Ubicación / mapa'
     if t == 'handoff':
         return 'Deriva a asesor humano'
+    if t == 'horario':
+        return 'Horario de la cuenta'
+    if t == 'cola':
+        destino = cfg.get('destino') or 'cuenta'
+        if destino == 'equipo':
+            n = len(cfg.get('asesores') or [])
+            return f"Cola: {n} asesor{'es' if n != 1 else ''}"
+        if destino == 'departamento':
+            return 'Pasa a otro departamento'
+        return 'Cualquier asesor de la cuenta'
     if t == 'agenda_turno':
         sub = {'reservar': 'Reservar', 'cancelar': 'Cancelar', 'reagendar': 'Reagendar'}
         return 'Agenda: ' + sub.get((cfg.get('sub_action') or 'reservar'), 'Reservar')
@@ -1198,6 +1215,8 @@ def _flags_nodo(n):
         flags.append('→' + n.variable_destino)
     if n.validacion_tipo and n.validacion_tipo != 'none':
         flags.append(n.validacion_tipo)
+    if cfg.get('espera_seg'):
+        flags.append(f"espera {cfg['espera_seg']} s")
     return flags
 
 
@@ -1551,7 +1570,8 @@ def _guardar_meta(request):
     grupo_raw = (request.POST.get('grupo_agenda_id') or '').strip()
     if grupo_raw and grupo_raw not in ('0', 'null', 'none'):
         try:
-            grupo_obj = GrupoAgenda.objects.filter(pk=int(grupo_raw), status=True).first()
+            from .permisos_departamento import grupos_agenda_visibles
+            grupo_obj = grupos_agenda_visibles(request.user).filter(pk=int(grupo_raw), status=True).first()
         except (TypeError, ValueError):
             grupo_obj = None
 
@@ -1586,6 +1606,43 @@ def _guardar_meta(request):
     dep.grupo_agenda = grupo_obj
     dep.save(request)
     return JsonResponse({'ok': True, 'departamento_id': dep.id, 'created': False})
+
+
+def opciones_cola(departamento):
+    """Asesores y departamentos que el paso "Derivar a una cola" puede elegir: los de las cuentas que usan este
+    departamento (si es una copia de borrador, las de su real)."""
+    from django.db.models import Q
+    from autenticacion.models import Usuario
+    from whatsapp.models import SesionWhatsApp
+    real_id = departamento.borrador_de_id or departamento.id
+    cuentas = SesionWhatsApp.objects.filter(status=True).filter(Q(departamentos__id=real_id) | Q(departamento_default_id=real_id))
+    asesores = Usuario.objects.filter(
+        Q(perfilsesionwhatsapp__sesion__in=cuentas, perfilsesionwhatsapp__status=True) | Q(pk__in=cuentas.values('usuario'))
+    ).distinct().order_by('first_name', 'username')
+    departamentos = DepartamentoChatBot.objects.filter(
+        Q(sesionwhatsapp__in=cuentas) | Q(sesiones_default__in=cuentas), status=True,
+    ).exclude(pk=real_id).distinct().order_by('nombre')
+    return asesores, departamentos
+
+
+def config_cola(request, opcion):
+    destino = (request.POST.get('cola_destino') or 'cuenta').strip()
+    if destino not in ('equipo', 'departamento', 'cuenta'):
+        destino = 'cuenta'
+    asesores_validos, deptos_validos = opciones_cola(opcion.departamento)
+    cfg = {'destino': destino, 'mensaje': opcion.respuesta or ''}
+    if destino == 'equipo':
+        pedidos = {int(x) for x in request.POST.getlist('cola_asesores') if str(x).isdigit()}
+        elegidos = sorted(set(asesores_validos.filter(pk__in=pedidos).values_list('id', flat=True)))
+        if not elegidos:
+            raise ValueError('Elige al menos un asesor de las cuentas que usan este departamento.')
+        cfg['asesores'] = elegidos
+    elif destino == 'departamento':
+        dep = str(request.POST.get('cola_departamento') or '')
+        if not dep.isdigit() or not deptos_validos.filter(pk=int(dep)).exists():
+            raise ValueError('Elige un departamento de las mismas cuentas.')
+        cfg['departamento_id'] = int(dep)
+    return cfg
 
 
 def _guardar_opcion(request):
@@ -1735,7 +1792,8 @@ def _guardar_opcion(request):
         # Endpoint FK
         ep_id = request.POST.get('http_endpoint_id') or ''
         if ep_id.isdigit():
-            ep = EndpointApiChatbot.objects.filter(pk=int(ep_id), status=True).first()
+            from .permisos_departamento import endpoints_visibles
+            ep = endpoints_visibles(request.user).filter(pk=int(ep_id), status=True).first()
             if not ep:
                 return JsonResponse({'ok': False, 'error': 'Endpoint no encontrado'})
             opcion.endpoint = ep
@@ -1945,7 +2003,8 @@ def _guardar_opcion(request):
         ep_raw = (request.POST.get('endpoint') or '').strip()
         if ep_raw and ep_raw not in ('0', '', 'null'):
             try:
-                ep = EndpointApiChatbot.objects.filter(pk=int(ep_raw), status=True).first()
+                from .permisos_departamento import endpoints_visibles
+                ep = endpoints_visibles(request.user).filter(pk=int(ep_raw), status=True).first()
                 opcion.endpoint = ep
             except (TypeError, ValueError):
                 opcion.endpoint = None
@@ -1959,6 +2018,9 @@ def _guardar_opcion(request):
         if sub not in ('reservar', 'cancelar', 'reagendar'):
             sub = 'reservar'
         opcion.config = {'sub_action': sub}
+        opcion.endpoint = None
+    elif opcion.tipo_nodo == 'cola':
+        opcion.config = config_cola(request, opcion)
         opcion.endpoint = None
     elif opcion.tipo_nodo == 'loop':
         # Bucle: itera N veces. Salidas: `body` (cada iteración) y `done`
@@ -1997,6 +2059,14 @@ def _guardar_opcion(request):
             cfg['pregunta'] = opcion.respuesta
             cfg.pop('mensaje', None)
         if opcion.tipo_nodo == 'respuesta':
+            try:
+                espera = max(0, min(int(request.POST.get('espera_seg') or 0), 60))
+            except (TypeError, ValueError):
+                espera = 0
+            if espera:
+                cfg['espera_seg'] = espera
+            else:
+                cfg.pop('espera_seg', None)
             resp_cta_url = (request.POST.get('respuesta_cta_url') or '').strip()
             resp_cta_text = (request.POST.get('respuesta_cta_display_text') or '').strip()[:20]
             if resp_cta_url:
@@ -2255,7 +2325,8 @@ def _probar_http(request):
         ep_id = int(request.POST.get('endpoint_id') or 0)
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'endpoint_id inválido'})
-    ep = EndpointApiChatbot.objects.filter(pk=ep_id, status=True).select_related('credencial').first()
+    from .permisos_departamento import endpoints_visibles
+    ep = endpoints_visibles(request.user).filter(pk=ep_id, status=True).select_related('credencial').first()
     if not ep:
         return JsonResponse({'ok': False, 'error': 'Endpoint no encontrado'})
 
@@ -2350,7 +2421,8 @@ def _probar_funcion(request):
     except (TypeError, ValueError):
         ep_id = 0
     if ep_id:
-        ep = (EndpointApiChatbot.objects
+        from .permisos_departamento import endpoints_visibles
+        ep = (endpoints_visibles(request.user)
               .filter(pk=ep_id, status=True).select_related('credencial').first())
 
     def _parse(name, default):

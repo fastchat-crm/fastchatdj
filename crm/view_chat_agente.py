@@ -209,7 +209,7 @@ def chat_agente_view(request, agente_enc_id):
                     'etapa': 'error',
                     'label': 'Error en pipeline',
                     'ok': False,
-                    'detalle': f'Linea {line}: {str(ex)[:400]}',
+                    'detalle': f'Linea {line}: {_detalle_de_error(ex, apikey_obj)}',
                     'ts_ms': int((time.time() - _t0) * 1000),
                 })
                 payload = {
@@ -389,99 +389,62 @@ def _billing_info_por_proveedor(proveedor):
             'billing_url': 'https://console.huaweicloud.com/modelarts',
             'docs_url': 'https://support.huaweicloud.com/intl/en-us/modelarts/index.html',
         }
+    if proveedor == 9:
+        return {
+            'proveedor': 'MiniMax',
+            'billing_url': 'https://platform.minimax.io',
+            'docs_url': 'https://platform.minimax.io/docs',
+        }
     return {'proveedor': 'LLM', 'billing_url': '', 'docs_url': ''}
 
 
+def _detalle_de_error(ex, apikey_obj=None):
+    """Detalle del error para la traza del chat de prueba: con la clave tapada y, si la key es de la plataforma,
+    solo la clase del error (sin proveedor, modelo ni alias)."""
+    from crm import errores_ia
+    if apikey_obj is not None and getattr(apikey_obj, 'es_global', False):
+        return errores_ia.ETIQUETAS[errores_ia.clasificar(ex).clase]
+    return errores_ia.texto_seguro(ex, getattr(apikey_obj, 'descripcion', ''), largo=400)
+
+
 def _clasificar_error_llm(ex, apikey_obj=None, modelo_str=''):
-    """Devuelve (message, activo_final, flags) para mostrar un error amigable
-    del LLM y opcionalmente desactivar la API Key cuando el plan se quedó sin cupo.
+    """Devuelve (message, activo_final, flags) para mostrar un error amigable del LLM.
+
+    La clase del error y lo que le pasa a la key los decide el clasificador único
+    (`crm.topes_ia.registrar_error_de_clave`): solo una credencial rechazada o el cupo agotado cambian el estado de
+    la key; un límite de ritmo, un filtro de contenido o una falla pasajera no la tocan. `activo_final` es False si
+    la key quedó desactivada, True si solo hay que corregir el modelo y None en los demás casos. Con una key de la
+    plataforma el mensaje es genérico: sin proveedor, modelo ni alias.
     """
-    err_str = str(ex)
-    err_lower = err_str.lower()
-    is_quota = ('429' in err_str
-                or 'quota' in err_lower
-                or 'rate limit' in err_lower
-                or 'resource has been exhausted' in err_lower
-                or 'too many requests' in err_lower
-                or 'credit balance is too low' in err_lower
-                or 'insufficient_quota' in err_lower)
-    is_auth = ('401' in err_str
-               or '403' in err_str
-               or ('api key' in err_lower and ('invalid' in err_lower or 'not valid' in err_lower))
-               or 'unauthenticated' in err_lower
-               or 'permission denied' in err_lower
-               or 'invalid x-api-key' in err_lower)
-    is_model = ('404' in err_str
-                or ('not found' in err_lower and 'model' in err_lower)
-                or 'does not exist' in err_lower)
+    from crm import errores_ia, topes_ia
+    if apikey_obj is None:
+        clasificacion = errores_ia.clasificar(ex)
+        resultado = topes_ia.ErrorDeClave(clasificacion.clase, topes_ia.EFECTO_SIN_CAMBIO, clasificacion)
+    else:
+        resultado = topes_ia.registrar_error_de_clave(apikey_obj, ex, origen='chat_prueba')
+    clase = resultado.clase
+    desactivada = resultado.efecto == topes_ia.EFECTO_DESACTIVADA
+    es_modelo = clase == errores_ia.DESCONOCIDO and resultado.clasificacion.motivo == 'modelo'
+    flags = {'clase': clase}
+    if clase == errores_ia.CUPO:
+        flags['quota_exceeded'] = True
+    elif clase == errores_ia.CREDENCIAL:
+        flags['auth_error'] = True
+    elif clase in (errores_ia.RITMO, errores_ia.PASAJERO):
+        flags['transitorio'] = True
+    elif clase == errores_ia.CONTENIDO:
+        flags['filtro_contenido'] = True
+    elif es_modelo:
+        flags['modelo_invalido'] = True
+    if apikey_obj is not None and getattr(apikey_obj, 'es_global', False):
+        mensaje = topes_ia.MENSAJE_CONTENIDO if clase == errores_ia.CONTENIDO else topes_ia.MENSAJE_PLATAFORMA
+        return mensaje, not desactivada, flags
     proveedor_id = getattr(apikey_obj, 'proveedor', None)
-    billing = _billing_info_por_proveedor(proveedor_id) if proveedor_id else {
+    flags['billing'] = _billing_info_por_proveedor(proveedor_id) if proveedor_id else {
         'proveedor': 'LLM', 'billing_url': '', 'docs_url': '',
     }
-    flags = {'billing': billing}
-    if is_quota:
-        flags['quota_exceeded'] = True
-        modelo_lbl = modelo_str or 'el modelo configurado'
-        msg = (
-            f"⚠️ Sin cupo en {modelo_lbl} ({billing['proveedor']} · quota/rate limit). "
-            "La API Key se desactivó automáticamente para evitar seguir consumiendo. "
-            f"Actualiza tu plan de facturación en {billing['proveedor']} o espera a que "
-            "el límite se renueve y luego reactívala."
-        )
-        if apikey_obj is not None:
-            try:
-                apikey_obj.estado = False
-                apikey_obj.msgerror = f'Quota/rate limit ({modelo_lbl}): {err_str[:400]}'
-                apikey_obj.save()
-            except Exception:
-                pass
-        return msg, False, flags
-    if is_auth:
-        flags['auth_error'] = True
-        if apikey_obj is not None:
-            try:
-                apikey_obj.estado = False
-                apikey_obj.msgerror = f'Clave inválida/sin permisos: {err_str[:400]}'
-                apikey_obj.save()
-            except Exception:
-                pass
-        return "❌ Clave inválida o sin permisos del proveedor LLM. La API Key se desactivó.", False, flags
-    if is_model:
-        flags['modelo_invalido'] = True
-        modelo_lbl = modelo_str or 'el modelo configurado'
-        if apikey_obj is not None:
-            try:
-                apikey_obj.msgerror = f"Modelo '{modelo_lbl}' no disponible: {err_str[:400]}"
-                apikey_obj.save(update_fields=['msgerror'])
-            except Exception:
-                pass
-        return f"⚠️ El modelo '{modelo_lbl}' no está disponible para esta API Key. Edita la key y cambia el Modelo LLM.", True, flags
-    # Transitorio: el proveedor tardó demasiado o está saturado. NO es culpa de
-    # la key y por eso no se desactiva — hacerlo dejaría al agente mudo por una
-    # caída pasajera del proveedor.
-    is_transitorio = (
-        '504' in err_str
-        or '503' in err_str
-        or 'deadline_exceeded' in err_lower
-        or 'deadline expired' in err_lower
-        or 'unavailable' in err_lower
-        or 'overloaded' in err_lower
-        or 'timeout' in err_lower
-        or 'timed out' in err_lower
-        or 'try again later' in err_lower
-    )
-    if is_transitorio:
-        flags['transitorio'] = True
-        modelo_lbl = modelo_str or 'el modelo'
-        return (
-            f"⏱️ {modelo_lbl} no respondió a tiempo (el proveedor está saturado o la consulta "
-            f"es muy pesada). No es un problema de tu API Key. Probá de nuevo en unos segundos; "
-            f"si se repite seguido, reducí el contexto del agente o usá un modelo más rápido.",
-            None, flags,
-        )
-
-    # Otro: no tocamos la key, solo mostramos mensaje corto
-    return f"❌ Error del proveedor LLM: {err_str[:300]}", None, flags
+    activo_final = False if desactivada else (True if es_modelo else None)
+    return topes_ia.texto_de_error(resultado, modelo_str), activo_final, flags
 
 
 def _handle_media(request, agente, session_id):
@@ -497,8 +460,11 @@ def _handle_media(request, agente, session_id):
     if not apikey_obj:
         return JsonResponse({'error': True, 'message': 'Este agente no tiene una API Key activa.'})
 
-    _provider_map = {2: 'gemini', 3: 'openai', 4: 'claude', 5: 'ollama', 8: 'ollama_local'}
-    provider = _provider_map.get(apikey_obj.proveedor, 'openai')
+    from agents_ai.providers import get_provider
+    try:
+        provider = get_provider(apikey_obj.proveedor).name
+    except ValueError:
+        return JsonResponse({'error': True, 'message': 'El proveedor de la API Key de este agente no está soportado.'})
     ext = os.path.splitext(archivo.name)[1].lower()
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
@@ -542,6 +508,17 @@ def _analizar_imagen(tmp_path, filename, texto_adicional, apikey_obj, provider, 
             'respuesta': 'Este agente (Ollama) no procesa imágenes por ahora.',
             'tipo': 'imagen',
         })
+    if provider not in ('gemini', 'claude', 'openai'):
+        # DeepSeek, Huawei y otros compatibles: sin ruta multimodal aquí. Mandar su key a OpenAI la filtraría.
+        return JsonResponse({
+            'error': False,
+            'respuesta': 'Este agente no procesa imágenes por ahora.',
+            'tipo': 'imagen',
+        })
+    from agents_ai.providers.capacidades import exigir_modelo_de_chat
+    exigir_modelo_de_chat((apikey_obj.modelo or '').strip())
+    from core.crypto import exigir_descifrada
+    exigir_descifrada(apikey_obj.descripcion)
 
     mime_type = mimetypes.guess_type(filename)[0] or 'image/jpeg'
     b64 = _leer_base64(tmp_path)

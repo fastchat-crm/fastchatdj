@@ -13,6 +13,7 @@ from core.email_config import send_html_mail
 from core.funciones import addData, get_decrypt, generar_nombre, convertir_fecha_invertida, codnombre
 from fastchatdj import settings
 from fastchatdj.settings import ID_GRUPO_CLIENTE
+from seguridad.perfiles import destino_seguro
 
 from seguridad.models import *
 
@@ -64,7 +65,7 @@ def registro(request):
                         if user is not None:
                             login(request, user)
                             su = SessionUser.nuevo(request)
-                        response = JsonResponse({'respuesta': True, 'to': request.POST.get('next') or '/'})
+                        response = JsonResponse({'respuesta': True, 'to': destino_seguro(request, request.POST.get('next'), por_defecto='/')})
                         return HttpResponse(response.content)
                 else:
                     response = JsonResponse({'respuesta': False, 'mensaje': 'Ya se encuentra autenticado, cierre sesión para registrarse.'})

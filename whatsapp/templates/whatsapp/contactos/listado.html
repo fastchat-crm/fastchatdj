@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/contactos_unificados.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 pub-unificadas cu-unificados">
+
+        {% include 'whatsapp/contactos/_barra.html' %}
+
+        {% if cuenta_no_disponible %}
+            <div class="alert alert-warning pub-aviso" role="status"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>Esa cuenta no está entre las tuyas. <a href="{{ url_sin_filtros }}">Ver todos los contactos</a></div>
+        {% endif %}
+
+        <div class="pub-resumen">
+            <h2 class="h5 mb-0">{{ total }} contacto{{ total|pluralize }}{% if not en_todas %} de {{ nombre_red }}{% endif %}</h2>
+            <p class="pub-tenue mb-0">Por nombre, de la A a la Z</p>
+        </div>
+
+        {% if filas %}
+            <ul class="cu-lista list-unstyled mb-0">
+                {% for c in filas %}
+                    <li class="card cu-contacto">
+                        <div class="card-body">
+                            <span class="cu-avatar" aria-hidden="true">{{ c.inicial }}</span>
+                            <div class="cu-datos">
+                                <p class="cu-nombre mb-0">{{ c.nombre }}{% if c.opt_out %}<span class="badge bg-light text-dark border ms-2">Sin mensajes masivos</span>{% endif %}</p>
+                                <p class="cu-meta pub-tenue mb-0"><i class="{{ c.icono }} cu-icono-{{ c.red }} me-1" aria-hidden="true"></i>{{ c.red_nombre }} · {{ c.cuenta }}{% if c.detalle %} · {{ c.detalle }}{% endif %}</p>
+                                {% if c.ultimo_mensaje %}<p class="cu-ultimo pub-tenue mb-0">{{ c.ultimo_mensaje|truncatechars:90 }}{% if c.fecha %} <span class="cu-fecha">{{ c.fecha|date:"d/m/Y H:i" }}</span>{% endif %}</p>{% endif %}
+                                {% if c.etiquetas %}
+                                    <p class="cu-etiquetas mb-0">
+                                        {% for e in c.etiquetas %}<span class="badge cu-etiqueta">{{ e.nombre }}</span>{% endfor %}{% if c.mas_etiquetas %}<span class="pub-tenue">+{{ c.mas_etiquetas }}</span>{% endif %}
+                                    </p>
+                                {% endif %}
+                            </div>
+                            <a href="{{ c.url }}" class="btn pub-boton-sec pub-boton cu-abrir" aria-label="Abrir a {{ c.nombre }} en {{ c.red_nombre }}">Abrir en {{ c.red_nombre }}<i class="fa fa-arrow-right ms-2" aria-hidden="true"></i></a>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% if pagina.has_other_pages %}
+                <nav class="mt-4" aria-label="Páginas">
+                    <ul class="pagination justify-content-center flex-wrap pub-paginacion">
+                        {% if pagina.has_previous %}
+                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.previous_page_number }}"><i class="fa fa-chevron-left me-2" aria-hidden="true"></i>Anteriores</a></li>
+                        {% endif %}
+                        <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+                        {% if pagina.has_next %}
+                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.next_page_number }}">Siguientes<i class="fa fa-chevron-right ms-2" aria-hidden="true"></i></a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% elif not cuenta_no_disponible %}
+            <div class="card pub-sin-resultados">
+                <div class="card-body text-center">
+                    {% if hay_filtros %}
+                        <p class="mb-3">No hay contactos con estos filtros.</p>
+                        <a href="{{ url_sin_filtros }}" class="btn pub-boton-sec pub-boton">Quitar filtros</a>
+                    {% else %}
+                        <p class="mb-0">Todavía no hay contactos en esta red. Aparecen cuando alguien te escribe.</p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

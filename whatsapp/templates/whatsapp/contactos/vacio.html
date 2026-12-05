@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 pub-unificadas">
+        <section class="card pub-vacio" aria-labelledby="cu-vacio-titulo">
+            <div class="card-body text-center">
+                <div class="pub-vacio-icono" aria-hidden="true"><i class="fa fa-address-book"></i></div>
+                <h2 class="h5 mb-2" id="cu-vacio-titulo">{% if sin_permiso %}Tu rol no tiene acceso a estos contactos{% else %}Aún no hay contactos para mostrar{% endif %}</h2>
+                <p class="pub-tenue mb-4">{% if sin_permiso %}Tienes cuentas conectadas, pero tu rol no puede ver sus contactos. Pide acceso a quien administra tu equipo.{% elif puede_conectar %}Conecta una red y aquí verás juntos los contactos de todas tus cuentas.{% else %}Aquí verás juntos los contactos de las cuentas que administras. Todavía no tienes ninguna: pídesela a quien administra tu equipo.{% endif %}</p>
+                {% if puede_conectar and not sin_permiso %}
+                    <a href="{{ url_conectar }}" class="btn btn-primary pub-boton mb-3"><i class="fa fa-plug me-2" aria-hidden="true"></i>Conectar redes</a>
+                {% endif %}
+                <div><a href="/panel/" class="btn pub-boton-sec pub-boton">Volver al panel</a></div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

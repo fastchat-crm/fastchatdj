@@ -1,0 +1,150 @@
+# Equipos de marca (lote A: bases y "Mi marca y mis agentes de contenido"; lote B1: el motor)
+
+Bases de especialistas de IA para generar contenido. El administrador de la plataforma arma y publica **bases**; cada
+marca usa una y la ajusta con su guía de voz y unos pocos ajustes por especialista. Diseño: `propuestas/equipos_de_marca.md`.
+Este lote no llama a ningún modelo: el motor (lote B) usa estas tablas más adelante. Modelo de perfiles del dueño
+(`propuestas/modelo_perfiles.md`, gana ante cualquier choque): el cliente no ve claves, modelos, proveedores, costos ni consumo de IA;
+la biblioteca de bases, "Modelo y clave" por especialista, el historial y el consumo por marca son del administrador. Decisiones del dueño (2026-11-27):
+
+- Quien cambia los especialistas de una marca es su **dueño o un supervisor de sus cuentas**; los asesores usan y prueban.
+  Es la misma regla de quien aprueba en el Planificador (`whatsapp.planificador.ids_vista_completa`).
+- Los cambios de la base llegan **en vivo** a las marcas y respetan lo que cada una personalizó.
+- Los especialistas propios de una marca son la segunda etapa; no están en este lote.
+
+## 1. Archivos
+
+| Archivo | Para qué |
+|---|---|
+| `crm/models.py` | `EquipoMarca`, `ExpertoMarca`, `MarcaEquipo`, `AjusteExpertoMarca`, `RevisionEquipoMarca` |
+| `crm/migrations/0072_equipos_marca.py` | Las cinco tablas (cinco `CreateModel` y sus restricciones; nada más). SQL: `staging_diseno/lote_equipos_marca_a_migracion.sql` |
+| `crm/equipos_marca.py` | Reglas: quién es la marca de un usuario y quién ajusta, herencia en vivo, historial, importar y exportar, guardado validado |
+| `crm/equipos_marca_base.py` | Texto de la base inicial (siete especialistas) |
+| `crm/view_equipos_marca.py` | Biblioteca del administrador: `/crm/equipos-marca/` y `/crm/equipos-marca/equipo/?equipo=<id>` |
+| `crm/view_mi_equipo_marca.py` | Vista del cliente, "Mi marca y mis agentes de contenido": `/crm/mi-equipo-de-marca/` |
+| `templates/crm/equipos_marca/`, `static/css/crm/equipos_marca.css`, `static/js/crm/equipos_marca.js` | Pantallas |
+| `scripts/sembrar_equipo_marca.py`, `scripts/agregar_menu_equipos_marca.py` | Base inicial y menú (ver § 6 y § 7) |
+| `crm/migrations/0073_consumo_ia_marca.py` | Lote B1: dos columnas en `crm_consumotokenia` (`rol_experto`, `perfil`) y los orígenes `contenido` y `contenido_imagen`. SQL: `staging_diseno/lote_equipos_marca_b_migracion.sql` |
+| `crm/equipos_marca_motor.py` | Lote B1: `pedir(especialista, base, marca, pedido, perfil)` devuelve un JSON validado; armado del mensaje, defensas, topes, consumo |
+| `crm/equipos_marca_claves.py` | Lote B1: `clave_para(experto, perfil, funcion)`, la única función que decide la clave |
+| `crm/test_equipos_marca.py`, `crm/test_equipos_marca_motor.py` | Pruebas (el modelo siempre simulado) |
+
+## 2. Modelos
+
+Todos heredan de `ModeloBase` (borrado lógico con `status`). Las restricciones de unicidad ignoran las filas con `status=False`.
+
+- `EquipoMarca`: nombre, descripción, icono, `estado` (borrador o publicada), `predeterminada` (una sola), `version`,
+  `instrucciones` (identidad y reglas de la base, hasta 4.000 caracteres; se suman al mensaje de cada especialista).
+- `ExpertoMarca` (`equipo.expertos`): `rol` (único por equipo), orden, activo, nombre (40), cargo (80), icono,
+  `resumen_salida`, personalidad, propósito, límites, `estructura_salida` (hasta 2.000 cada uno), `nivel_detalle`
+  (breve, normal, detallado), `estilo` (preciso 0,1, equilibrado, creativo 0,7), `ejemplos` (hasta 5 pares),
+  `tipo_modelo` (texto o imagen), `modelo`, `apikey` y `apikey_refina` (FK a `ApiKeyIA`, `SET_NULL`), `prompt_completo`
+  (reservado para el motor; no se edita en esta pantalla).
+- `MarcaEquipo`: la marca (`PerfilNegocioIA`) y su base (`PROTECT`), `version_vista`, la voz (tono, palabras que se usan y
+  que se evitan, hashtags, cierre, emojis, idioma) y `preferencias` (JSON con tres secciones: `publicaciones` con
+  estructura, llamada a la acción y largo y hashtags por red; `video` con gancho, desarrollo, cierre, duración y estilo;
+  `imagenes` con estilo, qué mostrar y qué no). Una fila activa por marca; se crea la primera vez que la marca guarda.
+  La descripción y el público no se duplican: se leen y se guardan en `PerfilNegocioIA` (los de Perfil de empresa). Los
+  colores y el logotipo tampoco: se cambian en Perfil de empresa.
+- `AjusteExpertoMarca`: lo que la marca cambia de un rol: activo, `nivel_detalle` (vacío = el de la base),
+  `instrucciones_extra` (hasta 500) y `extras` (JSON: personalidad y límites que suma, hasta 500 cada uno, y hasta 2
+  ejemplos). Los límites de la marca se suman a los de la base, nunca los quitan. El cliente no elige clave ni modelo. Si
+  un ajuste queda igual a la base, no deja fila.
+- `RevisionEquipoMarca`: foto del equipo **antes** de cada cambio (últimas 15).
+
+## 3. Herencia en vivo
+
+`equipos_marca.especialistas_de(base, marca_equipo)` calcula el especialista efectivo al leer: lo de la base sale tal cual y
+encima va el ajuste de la marca. No se copia nada, así un cambio de la base llega a todas las marcas sin pisar sus ajustes.
+Una marca sin fila propia usa la base predeterminada publicada. "Publicar versión" sube `version`; las marcas con
+`version_vista` menor ven "La base se actualizó a la versión N" y lo cierran con "Entendido" (no cambia nada: los cambios ya
+estaban vivos). Mientras la base esté publicada, cada cambio guardado también sube la versión.
+
+## 4. Quién puede qué
+
+- **Biblioteca** (`/crm/equipos-marca/`): solo superusuario o miembro del grupo Administrador. Está en
+  `PANTALLAS_SOLO_ADMINISTRATIVAS` (Plataforma › IA de la plataforma) y la vista lo vuelve a exigir (403).
+- **Vista del cliente** (pestañas Marca, Publicaciones, Video, Imágenes y Especialistas; sin consumo, modelo ni clave): la marca es siempre la del usuario (`marca_del_usuario`): la suya, o la del dueño de las cuentas donde
+  trabaja. No se recibe ningún id de marca ni de ajuste, así no hay forma de pedir la de otro (sin IDOR). Un POST de un
+  asesor responde 403.
+- El texto de instrucciones se escapa siempre al mostrarse (nada va con `|safe`). En la consola del administrador las claves
+  de IA se muestran con su alias y los últimos 4 caracteres, nunca completas; el cliente no las ve.
+
+### Colores y logotipo (pestaña Marca)
+
+Una sola fuente de verdad, nada duplicado: el color principal y el secundario son los del tema de la organización
+(`PerfilNegocioIA.tema` del dueño, el mismo de Perfil de empresa › Colores, `crm/tema_resolucion.py`); guardar los mismos que hereda
+de la plataforma equivale a restablecer. El logotipo es el `Empresa.logo` del dueño (el de la bienvenida: PNG o JPG, hasta 2 MB,
+con la misma validación). Solo se suman hasta 3 colores de apoyo, en `MarcaEquipo.preferencias['colores']`, todos `#RRGGBB`
+validados en el servidor (`crm/equipos_marca_identidad.py`). Los guarda solo el dueño de la organización (o un superusuario), la misma regla de Perfil de empresa; un supervisor y un asesor los ven. Si el principal
+con texto blanco no llega a 4,5:1 se avisa, pero se guarda. Cambiar los colores cambia también el panel de toda la organización.
+La pestaña Imágenes muestra los mismos colores en solo lectura.
+
+## 5. Historial, importar y exportar
+
+- Cada cambio de la base guarda antes una foto en `RevisionEquipoMarca` con una nota ("Antes de ajustar a Mateo"). "Volver a
+  antes" restaura esa foto (especialistas, identidad y claves por id) y guarda primero la de ahora, así también se deshace.
+- Exportar baja un JSON (`formato: fastchat-equipo-marca`, `version_formato: 1`) con la base y sus especialistas, **sin claves
+  de IA ni marcas**. Importar crea siempre una base nueva en borrador. Valida antes de crear nada: hasta 300 KB, UTF-8, formato y
+  versión, de 1 a 20 especialistas, roles `[a-z0-9_]` únicos, largos, opciones, icono de Font Awesome, hasta 5 ejemplos por
+  especialista y modelo con caracteres seguros; ignora cualquier campo que no conoce.
+
+## 6. Base inicial
+
+`python scripts/sembrar_equipo_marca.py` muestra la vista previa; `--aplicar` crea «Base de marca y contenido» (publicada,
+versión 1, predeterminada si no hay otra) con los siete especialistas de `crm/equipos_marca_base.py`, sin claves de IA, y deja
+un respaldo JSON en `/home/fastchat/respaldos/equipos_marca`; `--revertir RESPALDO` la desactiva y se niega si una marca la
+usa. Si la base ya existe no toca nada. No va en la migración.
+
+## 7. Menú
+
+`etapas.ENTRADA_EQUIPO_MARCA` ("Mi marca y mis agentes", Asistente IA, orden 6) y `etapas.ENTRADA_EQUIPOS_ADMIN` (biblioteca del
+administrador, en el grupo de IA de la plataforma / Configurar IA: su URL `/crm/equipos-marca/` ya está en
+`PANTALLAS_SOLO_ADMINISTRATIVAS` y en el grupo del menú).
+Ninguna ruta cuelga de un permiso existente: `python scripts/agregar_menu_equipos_marca.py` (vista previa, `--aplicar` con
+respaldo en `/home/fastchat/respaldos/menu`, `--revertir RESPALDO`) crea los `Modulo`, los pone en la sección de
+`/crm/entrenamiento/` y de `/crm/centro-ia/` y los da a los roles que ya tienen esas rutas. `seed_modulos` los crea en instalaciones
+nuevas. Despliega el código y la migración antes de `--aplicar`.
+
+## 8. Qué queda pendiente
+
+- Lote B2: unión con el Planificador (Estratega → Redactor → Directora de arte → Revisor como borradores, en una tarea de fondo) y
+  generación de imágenes cuando haya una clave de imágenes. El consumo por especialista ya se registra (`rol_experto`).
+- Especialistas propios de una marca (segunda etapa).
+
+## 9. Motor (lote B1)
+
+`equipos_marca_motor.pedir(especialista, base, marca, pedido, perfil=None)` es la función que reutilizarán el Planificador (B2) y
+el futuro Constructor con IA: recibe un especialista (un elemento de `especialistas_de`), los `DatosMarca` y un pedido, y devuelve un
+`Resultado` con el JSON ya validado o lanza `ErrorMotor` con un aviso en español.
+
+- **Mensaje** (`armar_mensaje`): el sistema lo escribe la plataforma (identidad de la base, personalidad, propósito, formato, ejemplos de
+  la base). Lo que escribe el cliente (descripción, público, voz, preferencias, ajustes del especialista, pedido) va en un bloque de datos
+  con delimitador aleatorio por llamada, sin caracteres de control ni nada que parezca un delimitador y con largo máximo. Los límites (los
+  de la base más los de la marca, que solo suman) van al final. Los especialistas no tienen herramientas. El sistema lleva además el
+  catálogo de formatos por red (`crm/formatos_redes.py`: largo máximo del texto y proporciones de imagen y video de Facebook, Instagram,
+  LinkedIn, X, TikTok y YouTube) como referencia; si la estructura del especialista pide menos, manda la estructura.
+- **Salida:** JSON; las claves de primer nivel de `estructura_salida` ("JSON con: a, b[], c") son obligatorias y las que llevan `[]` deben ser
+  listas. Un reintento con el motivo como pista; si falla otra vez, aviso. Si la salida copia un fragmento largo de la identidad, el
+  propósito o los límites, se descarta.
+- **Clave** (`equipos_marca_claves.clave_para`): la del especialista (la elige el administrador), si no la global activa; las claves de la
+  marca no se usan. Pasa al respaldo si llegó a su tope. El modelo del especialista solo vale si es de la familia de la clave; si no, el de
+  la clave o el del proveedor. Nunca una clave ni un modelo de imágenes o de video (`capacidades.no_responde_chat`), tampoco como
+  respaldo ni como modelo propio del especialista. Hoy solo hay una clave global de Huawei.
+- **Topes y consumo:** antes de cada llamada, `evaluar_topes(perfil_id=...)`. Cada llamada registra `ConsumoTokenIA` con `origen='contenido'`,
+  `perfil` y `rol_experto`; `topes_ia.consumo_de_tope` y `consumo_de_perfil` suman también `perfil`, así una marca que usa una clave de la
+  plataforma cuenta contra su tope.
+- **Probar:** el administrador (botón en cada especialista, con una marca de ejemplo: muestra modelo, clave y tokens y no cuenta contra
+  ninguna marca) y el cliente (dueño o supervisor; solo el texto; máximo 10 por hora por marca; cuenta contra su tope). Los asesores no.
+  Antes de llamar, una ventana "Esto es lo que pasará" espera la aceptación; al cliente le recuerda "Cada prueba usa la IA de tu plan"
+  (sin costos ni modelos). El pedido admite hasta `MAX_PEDIDO` (4000) caracteres: el `maxlength` del campo sale de esa constante y el
+  servidor avisa si se pasa (`exigir_largo_pedido`), en vez de cortarlo en silencio.
+- **Avisos de error** (`_texto_sin_clave`, `_texto_del_corte`, `_texto_del_fallo`): reales según lo que pasó. A la marca: sin tope mensual,
+  "Pide a tu administrador activar la IA para tu cuenta"; su tope o el de la plataforma, el límite de uso; la clave general sin saldo, en
+  pausa de ritmo, en su tope o sin clave activa, cada uno su aviso; y los errores del proveedor según la clase de `crm/errores_ia.py`
+  (credencial, cupo, ritmo con la espera, contenido, configuración del modelo o permiso, pasajero, no reconocido). Al administrador, la
+  clave que falló y el texto de Configurar IA (`topes_ia.texto_de_error`).
+- **Solo texto:** no hay clave de imágenes. La Directora de arte entrega el prompt de imagen como texto.
+
+## 10. Pruebas
+
+`DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_equipos_marca`

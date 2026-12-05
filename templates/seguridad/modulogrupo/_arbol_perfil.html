@@ -1,0 +1,36 @@
+{% for bloque in bloques %}
+    <details class="am-grupo am-grupo-perfil" open{% if bloque.id %} data-seccion="{{ bloque.id }}"{% endif %}>
+        <summary class="am-grupo-titulo">
+            <i class="{{ bloque.icono }} am-grupo-icono" aria-hidden="true"></i>
+            <span class="am-grupo-nombre">{{ bloque.nombre }}</span>
+            <span class="am-grupo-cuenta">{{ bloque.visibles }} en el menú{% if bloque.ocultas %} · {{ bloque.ocultas }} sin entrada{% endif %}</span>
+            {% if not bloque.en_menu %}<span class="am-marca am-marca-aviso">No sale en el menú</span>{% endif %}
+        </summary>
+        <ul class="am-lista">
+            {% for entrada in bloque.entradas %}
+                <li class="am-fila{% if not entrada.visible %} am-fila-oculta{% endif %}" data-buscar="{{ entrada.buscar }}" data-modulo="{{ entrada.id }}">
+                    <div class="am-fila-texto">
+                        <span class="am-fila-nombre">{{ entrada.nombre_menu }}</span>
+                        {% if entrada.nombre_menu != entrada.nombre %}<span class="am-fila-base">En la base: {{ entrada.nombre }}</span>{% endif %}
+                        <code class="am-fila-url">{{ entrada.url }}</code>
+                    </div>
+                    <div class="am-fila-marcas">
+                        {% if entrada.red %}<span class="am-marca">{{ entrada.red }}</span>{% endif %}
+                        {% if entrada.url_rota %}
+                            <span class="am-marca am-marca-aviso"><i class="fa fa-link-slash me-1" aria-hidden="true"></i>La URL no abre ninguna pantalla</span>
+                        {% elif entrada.visible %}
+                            <span class="am-marca am-marca-ok"><i class="fa fa-eye me-1" aria-hidden="true"></i>En el menú</span>
+                        {% else %}
+                            <span class="am-marca am-marca-aviso"><i class="fa fa-eye-slash me-1" aria-hidden="true"></i>{{ entrada.motivo }}</span>
+                        {% endif %}
+                        <button type="button" class="btn btn-light am-mover" data-modulo="{{ entrada.id }}" hidden><i class="fa fa-arrows-up-down-left-right me-1" aria-hidden="true"></i>Mover a…<span class="visually-hidden"> {{ entrada.nombre_menu }}</span></button>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="am-fila am-fila-vacia">Sin módulos activos.</li>
+            {% endfor %}
+        </ul>
+    </details>
+{% empty %}
+    <p class="am-nota">No hay secciones con módulos para este perfil.</p>
+{% endfor %}

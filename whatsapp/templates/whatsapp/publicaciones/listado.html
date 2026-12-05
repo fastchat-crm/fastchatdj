@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.1">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 pub-unificadas">
+
+        {% include 'whatsapp/publicaciones/_barra.html' %}
+
+        {% include 'whatsapp/publicaciones/_segmentos.html' %}
+
+        {% if planificadas %}
+            <div class="alert {% if planificadas.urgente %}alert-danger{% else %}alert-primary{% endif %} pub-aviso pub-aviso-planificadas" role="status">
+                <p class="mb-0"><i class="fa fa-calendar-days me-2" aria-hidden="true"></i><strong>{% blocktrans trimmed count n=planificadas.total %}Tienes {{ n }} pieza planificada sin publicar.{% plural %}Tienes {{ n }} piezas planificadas sin publicar.{% endblocktrans %}</strong>
+                    {% if planificadas.arreglar %}<span class="pub-planificadas-dato">{% blocktrans trimmed count n=planificadas.arreglar %}{{ n }} necesita arreglo{% plural %}{{ n }} necesitan arreglo{% endblocktrans %}</span>{% endif %}
+                    {% if planificadas.revisar %}<span class="pub-planificadas-dato">{% blocktrans trimmed count n=planificadas.revisar %}{{ n }} para revisar{% plural %}{{ n }} para revisar{% endblocktrans %}</span>{% endif %}
+                    {% if planificadas.programada %}<span class="pub-planificadas-dato">{% blocktrans trimmed count n=planificadas.programada %}{{ n }} programada{% plural %}{{ n }} programadas{% endblocktrans %}</span>{% endif %}
+                </p>
+                <a class="btn btn-primary btn-sm" href="{{ planificadas.url }}"><i class="fa fa-arrow-right me-2" aria-hidden="true"></i>{% trans "Ir al planificador" %}</a>
+            </div>
+        {% endif %}
+
+        {% if errores %}
+            <div class="alert alert-warning pub-aviso pub-aviso-franja" role="status">
+                <p class="fw-semibold pub-aviso-titulo"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% blocktrans trimmed count n=errores|length with articulo=segmento.articulo tipo=barra.nombre_segmento|traducir|lower %}No pudimos traer {{ articulo }} {{ tipo }} de {{ n }} cuenta{% plural %}No pudimos traer {{ articulo }} {{ tipo }} de {{ n }} cuentas{% endblocktrans %}</p>
+                <ul class="pub-errores">
+                    {% for error in errores %}
+                        <li>
+                            <span><i class="{{ error.icono }} pub-icono-{{ error.red }} me-2" aria-hidden="true"></i>{{ error.cuenta }}: {{ error.causa }}</span>
+                            {% if error.url_cuenta %}<a href="{{ error.url_cuenta }}" class="btn btn-sm pub-boton-sec">{% trans "Revisar la cuenta" %}</a>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% if omitidas %}
+            <div class="alert alert-light border pub-aviso" role="status">
+                <i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% blocktrans trimmed with n=cargadas total=cargadas|add:omitidas %}Mostramos las publicaciones de {{ n }} de tus {{ total }} cuentas. Elige una cuenta en el filtro para ver las demás.{% endblocktrans %}
+            </div>
+        {% endif %}
+
+        {% if segmento.proximamente %}
+            {% include 'whatsapp/publicaciones/_proximamente.html' %}
+        {% else %}
+            <div class="pub-resumen">
+                <h2 class="h5 mb-0">{{ segmento.resumen|traducir }}</h2>
+                <p class="pub-tenue mb-0">{% blocktrans trimmed with n=limite_por_cuenta %}Entre las {{ n }} más recientes de cada cuenta{% endblocktrans %}</p>
+            </div>
+            {% if segmento.nota %}<p class="pub-tenue pub-nota"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ segmento.nota|traducir }}</p>{% endif %}
+
+            {% if publicaciones %}
+                <div class="pub-rejilla">
+                    {% for p in publicaciones %}
+                        <div>
+                            {% include 'whatsapp/publicaciones/_tarjeta.html' %}
+                        </div>
+                    {% endfor %}
+                </div>
+                {% if pagina.has_other_pages %}
+                    <nav class="mt-4" aria-label="{% trans "Páginas" %}">
+                        <ul class="pagination justify-content-center flex-wrap pub-paginacion">
+                            {% if pagina.has_previous %}
+                                <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.previous_page_number }}"><i class="fa fa-chevron-left me-2" aria-hidden="true"></i>{% trans "Más recientes" %}</a></li>
+                            {% endif %}
+                            <li class="page-item disabled"><span class="page-link">{% blocktrans trimmed with n=pagina.number total=pagina.paginator.num_pages %}Página {{ n }} de {{ total }}{% endblocktrans %}</span></li>
+                            {% if pagina.has_next %}
+                                <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.next_page_number }}">{% trans "Anteriores" %}<i class="fa fa-chevron-right ms-2" aria-hidden="true"></i></a></li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                {% endif %}
+            {% elif not errores %}
+                <div class="card pub-sin-resultados">
+                    <div class="card-body text-center">
+                        {% if hay_filtros %}
+                            <p class="mb-3">{% blocktrans trimmed with tipo=barra.nombre_segmento|traducir|lower %}No hay {{ tipo }} con estos filtros.{% endblocktrans %}</p>
+                            <a href="{{ url_sin_filtros }}" class="btn pub-boton-sec pub-boton">{% trans "Quitar filtros" %}</a>
+                        {% else %}
+                            <p class="mb-0">{% blocktrans trimmed with tipo=barra.nombre_segmento|traducir|lower n=limite_por_cuenta %}No hay {{ tipo }} entre las {{ n }} publicaciones más recientes de tus cuentas.{% endblocktrans %}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+    {% include 'whatsapp/comentarios/_ventana.html' %}
+{% endblock %}

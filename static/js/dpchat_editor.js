@@ -288,6 +288,10 @@
             .replace(/"/g, '&quot;');
     }
 
+    function colorValido(color, porDefecto) {
+        return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : porDefecto;
+    }
+
     // Arma la "ficha resumida" desde el snapshot del flujo. Pinta cabecera,
     // estadísticas, endpoints, y cada nodo con sus campos relevantes.
     function renderFicha(data) {
@@ -301,7 +305,7 @@
              +      ficha_kv('Nombre', d.nombre)
              +      ficha_kv('ID', d.id)
              +      ficha_kv('Color', '<span class="dp-ficha-color" style="background:'
-                                    + escHtml(d.color || '#888') + '"></span> ' + escHtml(d.color || '—'))
+                                    + colorValido(d.color, '#888') + '"></span> ' + escHtml(d.color || '—'))
              +      ficha_kv('Es default', d.es_default ? '✅ Sí' : '—')
              +      ficha_kv('Activo (tradicional)', d.activo_tradicional ? '✅ Sí' : '—')
              +    '</div>'
@@ -496,7 +500,7 @@
     function wireSalidasEditor() {
         // Editor de "Salidas / Siguientes" del modal del nodo. Delegamos
         // todos los clicks porque el modal-body se reemplaza por AJAX cada
-        // vez que abrís un nodo (el editor se re-renderiza).
+        // vez que abres un nodo (el editor se re-renderiza).
         document.addEventListener('click', function (ev) {
             // Agregar nueva fila clonando el <template>.
             if (ev.target.closest('#dp-salida-add')) {
@@ -526,7 +530,7 @@
                     '<td><input type="text" class="form-control form-control-sm" name="menu_opt_etiqueta[]" placeholder="🙋 Solo para mí"></td>' +
                     '<td><input type="text" class="form-control form-control-sm" name="menu_opt_valor[]" placeholder="solo"></td>' +
                     '<td><input type="text" class="form-control form-control-sm" name="menu_opt_salida[]" placeholder="solo"></td>' +
-                    '<td><button type="button" class="btn btn-sm btn-outline-danger" data-act="dp-menu-opcion-del" title="Eliminar"><i class="fa fa-times"></i></button></td>';
+                    '<td><button type="button" class="btn btn-sm btn-danger" data-act="dp-menu-opcion-del" title="Eliminar"><i class="fa fa-times"></i></button></td>';
                 tbodyOpc.appendChild(trOpc);
                 return;
             }
@@ -618,7 +622,7 @@
 
             if (act === 'add-root') {
                 if (STATE.departamentoId === 0) {
-                    alert('Primero ponele nombre al departamento (cabecera arriba) para que se cree.');
+                    alert('Primero ponle nombre al departamento (cabecera arriba) para que se cree.');
                     return;
                 }
                 openNodeModal({ id: 0, parent_id: 0 });
@@ -651,7 +655,7 @@
             }
             if (act === 'ver-json' || act === 'ver-ficha') {
                 if (STATE.departamentoId === 0) {
-                    alert('Primero guardá el departamento (cabecera) para generar la ficha.');
+                    alert('Primero guarda el departamento (cabecera) para generar la ficha.');
                     return;
                 }
                 var esJson = (act === 'ver-json');
@@ -694,7 +698,7 @@
                                 fichaBox.innerHTML =
                                     '<div class="alert alert-warning small">'
                                     + '<strong>Ficha no se pudo armar:</strong> ' + escHtml(e.message)
-                                    + '. Mirá el botón <em>JSON</em> para ver los datos crudos.'
+                                    + '. Mira el botón <em>JSON</em> para ver los datos crudos.'
                                     + '</div>';
                             }
                         }
@@ -847,7 +851,7 @@
                     ? '¿Confirmar cambio de padre?'
                     : '¿Confirmar nuevo orden?';
                 var subtitulo = movioPadre
-                    ? 'El nodo cambiará de padre. Verificá la trazabilidad.'
+                    ? 'El nodo cambiará de padre. Verifica la trazabilidad.'
                     : 'Reordenamiento dentro del mismo grupo de hermanos.';
 
                 if (typeof Swal === 'undefined') {
@@ -937,7 +941,7 @@
         window.addEventListener('beforeunload', function (ev) {
             if (STATE.metaStatus === 'dirty' || STATE.metaStatus === 'saving') {
                 ev.preventDefault();
-                ev.returnValue = 'Tenés cambios sin guardar.';
+                ev.returnValue = 'Tienes cambios sin guardar.';
                 return ev.returnValue;
             }
         });
@@ -1117,7 +1121,7 @@
             ejemplo = '<div class="mt-2"><strong class="small">Ejemplo body:</strong>' +
                 '<pre class="mb-1 mt-1" style="background:#1f2937;color:#e5e7eb;padding:.5rem;border-radius:5px;font-size:.72rem;max-height:200px;overflow:auto;">' +
                 escapeHtml(bodyStr) + '</pre>' +
-                '<button type="button" class="btn btn-xs btn-outline-secondary dp-fn-copy-body" data-body=\'' +
+                '<button type="button" class="btn btn-xs btn-light dp-fn-copy-body" data-body=\'' +
                 bodyStr.replace(/'/g, '&#39;') + '\'>' +
                 '<i class="fa fa-copy"></i> Copiar body ejemplo</button></div>';
         }
@@ -1136,7 +1140,7 @@
                 '<i class="fa fa-code me-1"></i>' + escapeHtml(fn.modulo || '') + '.' + escapeHtml(fn.nombre || '') +
                 '</div>' +
             '</div>' +
-            '<button type="button" class="btn btn-xs btn-outline-primary dp-fn-copy" data-codigo="' +
+            '<button type="button" class="btn btn-xs btn-primary dp-fn-copy" data-codigo="' +
             escapeHtml(fn.codigo) + '">' +
             '<i class="fa fa-copy"></i> Copiar código</button>' +
             '</div>' +

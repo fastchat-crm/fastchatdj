@@ -1,0 +1,27 @@
+{% load i18n idioma %}{% if bandeja %}{% if parte == 'filtros' %}{% if bandeja.redes %}
+<div class="chat-filtros-redes" data-bandeja role="group" aria-label="{% trans "Filtrar por red" %}">
+    {% for red in bandeja.redes %}
+    <a href="{{ red.url }}" class="chat-filtro chat-filtro-{{ red.clave }}{% if red.activa %} active{% endif %}"{% if red.activa %} aria-current="page"{% endif %}{% if red.contador %} title="{{ red.nombre|traducir }}: {{ red.contador }} {{ red.etiqueta_contador|traducir }}"{% endif %}>
+        <i class="{{ red.icono }}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span>
+        {% if red.contador %}<span class="chat-filtro-contador">{{ red.contador }}<span class="visually-hidden"> {{ red.etiqueta_contador|traducir }}</span></span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}{% elif parte == 'area' %}{% if bandeja.areas %}
+<div class="cs-tabs cs-bandeja-area" data-bandeja role="group" aria-label="{{ bandeja.area|traducir }}">
+    <span class="cs-bandeja-area-nombre">{{ bandeja.area|traducir }}</span>
+    {% for area in bandeja.areas %}
+    <a href="{{ area.url }}" class="cs-tab-btn cs-tab-link{% if area.activa %} active{% endif %}"{% if area.activa %} aria-current="page"{% endif %}>{{ area.nombre|traducir }}</a>
+    {% endfor %}
+</div>
+{% endif %}{% else %}
+<div class="cs-tabs" data-bandeja role="group" aria-label="{% trans "Estado" %}">
+    {% for estado in bandeja.estados %}
+    <a href="{{ estado.url }}" class="cs-tab-btn cs-tab-link{% if estado.activo %} active{% if estado.clave == 'caducadas' %} cs-tab-caducadas{% endif %}{% endif %}"{% if estado.activo %} aria-current="page"{% endif %} title="{{ estado.ayuda|traducir }}">
+        <i class="{{ estado.icono }} me-1" aria-hidden="true"></i>{{ estado.nombre|traducir }}
+        {% if estado.total is not None %}<span class="cs-tab-total"{% if estado.id_total %} id="{{ estado.id_total }}"{% endif %}>{{ estado.total }}</span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+<script src="/static/js/whatsapp/bandeja.js?v1.0" defer></script>
+{% endif %}{% endif %}

@@ -243,7 +243,7 @@
                 <i class="fas fa-filter me-1"></i>Filtrar
             </button>
             {% if url_vars %}
-                <a href="{{ request.path }}" class="btn btn-outline-secondary">
+                <a href="{{ request.path }}" class="btn btn-light">
                     <i class="fas fa-times"></i>
                 </a>
             {% endif %}
@@ -274,7 +274,7 @@
         </thead>
         <tbody>
             {% for t in listado %}
-                <tr onclick="verTimeline({{ t.mensaje_id|default:'null' }}, {{ t.conversacion_id|default:'null' }}, '{{ t.numero|default:'' }}')">
+                <tr onclick="verTimeline({{ t.mensaje_id|default:'null' }}, {{ t.conversacion_id|default:'null' }}, '{{ t.numero|default:''|escapejs }}')">
                     <td>
                         <div>{{ t.fecha|date:"d/m/Y" }}</div>
                         <small class="text-muted">{{ t.fecha|date:"H:i:s" }}</small>
@@ -357,7 +357,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>

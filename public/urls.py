@@ -8,6 +8,7 @@ from .view_login import login_tienda, logout_tienda
 from .view_recordarusername import recordarusername
 from .view_terminoscondiciones import terminosycondiciones
 from .view_quienessomos import quienessomos
+from .view_eliminacion_datos import eliminacion_datos, eliminacion_estado, eliminacion_meta
 
 urlpatterns = [
     # path('', index),
@@ -20,6 +21,9 @@ urlpatterns = [
     re_path(r'^changepass/', changepass),
     path('privacidad/', terminosycondiciones),
     path('terminosycondiciones/', terminosycondiciones),
+    path('eliminacion-de-datos/', eliminacion_datos),
+    path('eliminacion-de-datos/meta/', eliminacion_meta),
+    path('eliminacion-de-datos/estado/<str:codigo>/', eliminacion_estado),
     path('quienes-somos/', quienessomos),
 
 ]

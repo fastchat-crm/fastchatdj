@@ -24,6 +24,7 @@ localStorage), igual que el multi-turno de la API publica.
 """
 import json
 import logging
+from urllib.parse import urlsplit
 
 from django.core import signing
 from django.http import JsonResponse, HttpResponse, HttpResponseBadRequest
@@ -103,8 +104,24 @@ def _origen_permitido(payload, request) -> bool:
     origin = (request.headers.get('Origin') or '').rstrip('/')
     if origin and origin in origins:
         return True
-    referer = (request.META.get('HTTP_REFERER') or '')
-    return any(referer.startswith(o) for o in origins)
+    try:
+        referer = urlsplit(request.META.get('HTTP_REFERER') or '')
+        permitidos = {(o.scheme, o.netloc.lower()) for o in map(urlsplit, origins) if o.scheme and o.netloc}
+        return bool(referer.scheme and referer.netloc) and (referer.scheme, referer.netloc.lower()) in permitidos
+    except ValueError:
+        return False
+
+
+def _datos_lead(lead_context, email, telefono, mensaje) -> dict:
+    """Datos del lead desde el contexto del widget. El nombre lo escribe el visitante: se recorta
+    a 120 caracteres para que uno largo no haga fallar el registro sin aviso."""
+    datos = {k: lead_context.get(k) for k in
+             ('nombre', 'cedula', 'edad', 'genero', 'plan_interes', 'valor_estimado')}
+    datos['nombre'] = str(datos.get('nombre') or '').strip()[:120]
+    datos['email'] = email or lead_context.get('email') or ''
+    datos['telefono'] = telefono or lead_context.get('telefono') or ''
+    datos['mensaje'] = mensaje
+    return datos
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -142,31 +159,46 @@ def widget_mensaje_view(request):
         return _cors(JsonResponse({'ok': False, 'error': 'Mensaje vacio.'}, status=400), request)
 
     from crm.models import AgentesIA
-    from crm.api_ia import _procesar_texto
+    from crm.api_ia import _procesar_texto, _proveedor_y_modelo
 
     agente = AgentesIA.objects.filter(pk=payload['a'], status=True).first()
     if not agente:
         return _cors(JsonResponse({'ok': False, 'error': 'Agente no disponible.'}, status=404), request)
-    apikey_obj = agente.apikey_activa()
-    if not apikey_obj:
+    from crm.topes_ia import claves_para, evaluar_topes, pasar_a_humano
+    claves = claves_para(agente)
+    corte = evaluar_topes(agente=agente, claves=claves)
+    if corte.cortar:
+        pasar_a_humano(corte, None, agente)
+        return _cors(JsonResponse({'ok': False, 'error': 'El asistente no está disponible en este momento.'}, status=503), request)
+    if not claves:
         return _cors(JsonResponse({'ok': False, 'error': 'Agente sin API Key activa.'}, status=409), request)
 
-    provider_map = {2: 'gemini', 3: 'openai', 4: 'claude', 5: 'ollama', 8: 'ollama_local'}
-    provider = provider_map.get(apikey_obj.proveedor, 'gemini')
-    _default_model = {
-        'gemini': 'gemini-2.5-flash', 'openai': 'gpt-4o-mini',
-        'claude': 'claude-haiku-4-5-20251001', 'ollama': 'gpt-oss:20b',
-        'ollama_local': 'llama3.1',
-    }
-    model_name = apikey_obj.modelo or _default_model.get(provider, 'gemini-2.5-flash')
-
-    try:
-        respuesta, tokens = _procesar_texto(
-            mensaje, agente, apikey_obj, provider, model_name, session_id,
-        )
-    except Exception as exc:
-        logger.exception('chat-widget: error procesando mensaje')
-        return _cors(JsonResponse({'ok': False, 'error': f'Error interno: {str(exc)[:200]}'}, status=500), request)
+    from crm import errores_ia
+    from crm.topes_ia import MAX_CLAVES_POR_PETICION, MENSAJE_CONTENIDO, registrar_error_de_clave
+    respuesta = tokens = model_name = error_ia = None
+    for apikey_obj in claves[:MAX_CLAVES_POR_PETICION]:
+        try:
+            provider, model_name = _proveedor_y_modelo(apikey_obj)
+        except ValueError:
+            continue
+        try:
+            respuesta, tokens = _procesar_texto(
+                mensaje, agente, apikey_obj, provider, model_name, session_id,
+            )
+            break
+        except Exception as exc:
+            error_ia = registrar_error_de_clave(apikey_obj, exc, origen='widget')
+            logger.error('chat-widget: error procesando mensaje (clase %s, key %s): %s · %s', error_ia.clase,
+                         apikey_obj.id, errores_ia.texto_seguro(exc, apikey_obj.descripcion),
+                         errores_ia.pila_segura(exc))
+            if error_ia.clase == errores_ia.CONTENIDO:
+                break
+    if respuesta is None:
+        if error_ia is not None and error_ia.clase == errores_ia.CONTENIDO:
+            return _cors(JsonResponse({'ok': False, 'error': MENSAJE_CONTENIDO}, status=422), request)
+        if error_ia is not None and error_ia.clase == errores_ia.DESCONOCIDO:
+            return _cors(JsonResponse({'ok': False, 'error': 'No pudimos procesar tu mensaje. Intenta de nuevo en unos minutos.'}, status=500), request)
+        return _cors(JsonResponse({'ok': False, 'error': 'El asistente no está disponible en este momento.'}, status=503), request)
 
     # Captura de lead al panel: si el cliente dejó su correo (o teléfono), el lead
     # aterriza en Contactos + Pipeline con el contexto del plan que trae el widget.
@@ -176,12 +208,7 @@ def widget_mensaje_view(request):
         email = detectar_email(mensaje)
         telefono = detectar_telefono(mensaje)
         if (email or telefono) and session_id:
-            datos = {k: lead_context.get(k) for k in
-                     ('nombre', 'cedula', 'edad', 'genero', 'plan_interes', 'valor_estimado')}
-            datos['email'] = email or lead_context.get('email') or ''
-            datos['telefono'] = telefono or lead_context.get('telefono') or ''
-            datos['mensaje'] = mensaje
-            registrar_lead(agente, session_id, **datos)
+            registrar_lead(agente, session_id, **_datos_lead(lead_context, email, telefono, mensaje))
     except Exception:
         logger.exception('chat-widget: captura de lead falló (no crítico)')
 

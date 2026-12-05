@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/cuentas_publicitarias.css?v1.1">
+{% endblock %}
+
+{% block content %}
+    <div class="pp-page cpub">
+        {% if prohibido %}
+            <section class="pp-section cpub-vacio"><p class="mb-0">{% trans "Las cuentas publicitarias las conecta el dueño de las cuentas." %}</p></section>
+        {% else %}
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+            <div class="cpub-intro">
+                <h2 class="h4 fw-bold mb-1">{% trans "Cuentas publicitarias" %}</h2>
+                <p class="cpub-tenue mb-0">{% trans "Conecta tu cuenta publicitaria de Meta para ver tus campañas, lo que gastaste y los chats que trajeron tus anuncios." %}</p>
+            </div>
+            <a class="btn btn-secondary" href="{{ url_resultados }}"><i class="fa fa-chart-line me-1" aria-hidden="true"></i>{% trans "Ver resultados de pauta" %}</a>
+        </div>
+
+        {% if aviso %}
+            <div class="alert {% if aviso == 'no_encontrada' %}alert-warning{% else %}alert-success{% endif %} cpub-aviso" role="status">
+                <i class="fa {% if aviso == 'no_encontrada' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %} me-1" aria-hidden="true"></i>
+                {% if aviso == 'desconectada' %}{% trans "Cuenta publicitaria desconectada. MensajerIA borró su acceso." %}{% elif aviso == 'actualizada' %}{% trans "Datos actualizados desde Meta." %}{% else %}{% trans "No encontramos esa cuenta publicitaria entre las tuyas." %}{% endif %}
+            </div>
+        {% endif %}
+
+        <section class="pp-section cpub-conectar" aria-labelledby="cpub-conectar-titulo">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-lg-7">
+                    <h3 class="cpub-subtitulo" id="cpub-conectar-titulo"><i class="fab fa-facebook cpub-icono-meta" aria-hidden="true"></i>{% trans "Conectar cuenta publicitaria" %}</h3>
+                    {% if cuentas_whatsapp %}
+                        <ul class="cpub-pasos">
+                            <li>{% trans "Entras con Facebook y eliges la cuenta publicitaria." %}</li>
+                            <li>{% trans "MensajerIA guarda cifrado un acceso de solo lectura (ads_read) para leer campañas, anuncios y gasto." %}</li>
+                            <li>{% trans "No se crea, cambia ni pausa ningún anuncio." %}</li>
+                        </ul>
+                    {% else %}
+                        <p class="cpub-tenue mb-0">{% trans "La cuenta publicitaria se mide junto a tu número de WhatsApp API. Conecta primero tu número y vuelve aquí." %}</p>
+                    {% endif %}
+                </div>
+                <div class="col-12 col-lg-5">
+                    {% if cuentas_whatsapp %}
+                        <form method="get" action="/facebook/oauth/inicio/" class="cpub-form">
+                            <input type="hidden" name="desde" value="pauta">
+                            {% if cuentas_whatsapp|length == 1 %}
+                                <input type="hidden" name="cuenta" value="{{ cuentas_whatsapp.0.id }}">
+                                <p class="cpub-tenue small mb-2">{% trans "Se mide en tu cuenta de WhatsApp" %} <b>{{ cuentas_whatsapp.0.nombre|default:cuentas_whatsapp.0.numero }}</b>.</p>
+                            {% else %}
+                                <label class="form-label small mb-1" for="cpub-cuenta">{% trans "Cuenta de WhatsApp donde se mide" %}</label>
+                                <select class="form-select mb-2" id="cpub-cuenta" name="cuenta">
+                                    {% for s in cuentas_whatsapp %}<option value="{{ s.id }}">{{ s.nombre|default:s.numero }}</option>{% endfor %}
+                                </select>
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary w-100"><i class="fab fa-facebook me-2" aria-hidden="true"></i>{% trans "Conectar cuenta publicitaria" %}</button>
+                        </form>
+                    {% else %}
+                        <a class="btn btn-primary w-100" href="{{ url_conexiones }}"><i class="fab fa-whatsapp me-2" aria-hidden="true"></i>{% trans "Conectar WhatsApp API" %}</a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        {% for c in conectadas %}
+            <section class="pp-section cpub-cuenta" aria-labelledby="cpub-cuenta-{{ c.sesion.id }}">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                    <div class="cpub-cabecera">
+                        <h3 class="cpub-nombre" id="cpub-cuenta-{{ c.sesion.id }}"><i class="fa fa-bullhorn cpub-icono" aria-hidden="true"></i>{% if c.resumen.estado == 'ok' %}{{ c.resumen.nombre }}{% else %}{{ c.act }}{% endif %}
+                            {% if c.resumen.estado == 'ok' %}<span class="cpub-chip {% if c.resumen.activa %}cpub-chip-si{% else %}cpub-chip-no{% endif %}">{% if c.resumen.activa %}{% trans "Activa" %}{% else %}{% trans "No activa en Meta" %}{% endif %}</span>{% endif %}
+                        </h3>
+                        <p class="cpub-detalle mb-0">{{ c.act }}{% if c.resumen.moneda %} · {{ c.resumen.moneda }}{% endif %}{% if c.resumen.negocio %} · {{ c.resumen.negocio }}{% endif %} · {% trans "WhatsApp" %} {{ c.sesion.nombre|default:c.sesion.numero }}</p>
+                    </div>
+                    <div class="cpub-acciones">
+                        <form method="post" action="{{ ruta }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="actualizar">
+                            <input type="hidden" name="cuenta" value="{{ c.sesion.id }}">
+                            <button type="submit" class="btn btn-secondary"><i class="fa fa-rotate me-1" aria-hidden="true"></i>{% trans "Actualizar" %}</button>
+                        </form>
+                        <details class="cpub-quitar">
+                            <summary class="btn btn-danger"><i class="fa fa-link-slash me-1" aria-hidden="true"></i>{% trans "Desconectar" %}</summary>
+                            <form method="post" action="{{ ruta }}" class="cpub-confirmar">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="desconectar">
+                                <input type="hidden" name="cuenta" value="{{ c.sesion.id }}">
+                                <p class="mb-2">{% trans "MensajerIA borra el acceso a esta cuenta publicitaria. Tus anuncios en Meta no cambian." %}</p>
+                                <button type="submit" class="btn btn-danger">{% trans "Sí, desconectar" %}</button>
+                            </form>
+                        </details>
+                    </div>
+                </div>
+
+                {% if c.resumen.estado == 'ok' %}
+                    <div class="pp-kpis cpub-kpis">
+                        <div class="pp-kpi"><div class="pp-kpi-icon ic-amber"><i class="fa fa-wallet" aria-hidden="true"></i></div><div class="pp-kpi-body"><p class="pp-kpi-label">{% trans "Gasto" %}</p><p class="pp-kpi-value">{{ c.resumen.moneda }} {{ c.resumen.gasto_texto }}</p><div class="pp-kpi-hint">{% trans "últimos 30 días" %}</div></div></div>
+                        <div class="pp-kpi"><div class="pp-kpi-icon ic-blue"><i class="fa fa-eye" aria-hidden="true"></i></div><div class="pp-kpi-body"><p class="pp-kpi-label">{% trans "Impresiones" %}</p><p class="pp-kpi-value">{{ c.resumen.impresiones_texto }}</p><div class="pp-kpi-hint">{% trans "según Meta" %}</div></div></div>
+                        <div class="pp-kpi"><div class="pp-kpi-icon ic-purple"><i class="fa fa-hand-pointer" aria-hidden="true"></i></div><div class="pp-kpi-body"><p class="pp-kpi-label">{% trans "Clics" %}</p><p class="pp-kpi-value">{{ c.resumen.clics_texto }}</p><div class="pp-kpi-hint">{% trans "según Meta" %}</div></div></div>
+                        <div class="pp-kpi"><div class="pp-kpi-icon ic-green"><i class="fa fa-comments" aria-hidden="true"></i></div><div class="pp-kpi-body"><p class="pp-kpi-label">{% trans "Chats" %}</p><p class="pp-kpi-value">{% if c.resumen.chats is not None %}{{ c.resumen.chats_texto }}{% else %}<span class="cpub-tenue">{% trans "Sin chats" %}</span>{% endif %}</p><div class="pp-kpi-hint">{% trans "según Meta" %}</div></div></div>
+                    </div>
+                    {% if c.resumen.campanas %}
+                        <div class="cpub-tabla">
+                            <table class="table table-sm align-middle mb-0">
+                                <caption class="visually-hidden">{% trans "Campañas de los últimos 30 días" %}</caption>
+                                <thead><tr><th scope="col">{% trans "Campaña" %}</th><th scope="col" class="text-end">{% trans "Gasto" %} {{ c.resumen.moneda }}</th><th scope="col" class="text-end">{% trans "Impresiones" %}</th><th scope="col" class="text-end">{% trans "Clics" %}</th><th scope="col" class="text-end">{% trans "Chats" %}</th></tr></thead>
+                                <tbody>
+                                    {% for f in c.resumen.campanas %}
+                                        <tr><td class="cpub-campana">{{ f.nombre }}</td><td class="text-end">{{ f.gasto_texto }}</td><td class="text-end">{{ f.impresiones_texto }}</td><td class="text-end">{{ f.clics_texto }}</td><td class="text-end">{% if f.chats is not None %}{{ f.chats }}{% else %}<span class="cpub-tenue">—</span>{% endif %}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if c.resumen.mas_campanas %}<p class="cpub-nota mb-0">{% blocktrans trimmed count n=c.resumen.mas_campanas %}Y {{ n }} campaña más con menos gasto.{% plural %}Y {{ n }} campañas más con menos gasto.{% endblocktrans %}</p>{% endif %}
+                    {% else %}
+                        <p class="cpub-nota mb-0">{% trans "Esta cuenta publicitaria no tuvo campañas con gasto en los últimos 30 días." %}</p>
+                    {% endif %}
+                    {% if c.resumen.parcial %}<p class="cpub-nota mb-0">{% trans "Meta entregó una parte de las campañas: pulsa Actualizar en unos minutos." %}</p>{% endif %}
+                {% else %}
+                    <div class="alert alert-warning cpub-aviso mt-3 mb-0" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ c.resumen.motivo|traducir }}</div>
+                {% endif %}
+            </section>
+        {% empty %}
+            {% if cuentas_whatsapp %}
+                <section class="pp-section cpub-vacio"><p class="mb-0">{% trans "Todavía no has conectado ninguna cuenta publicitaria. Cuando la conectes, aquí verás su nombre, sus campañas, el gasto y los chats de los últimos 30 días." %}</p></section>
+            {% endif %}
+        {% endfor %}
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,3848 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 14:21-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid ""
+"\"No disponible\" quiere decir que la red no entrega ese dato a esta plataforma: no lo calculamos ni lo estimamos. "
+"Instagram, Facebook y TikTok dan totales del día: el historial empieza con la primera foto."
+msgstr ""
+"“Not available” means the network does not provide that data to this platform: we do not calculate or estimate it. "
+"Instagram, Facebook and TikTok provide daily totals: the history starts with the first snapshot."
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+#, python-format
+msgid "%(d)s días"
+msgstr "%(d)s days"
+
+#: templates/whatsapp/planificador/_form.html
+#, python-format
+msgid "%(n)s caracteres"
+msgstr "%(n)s characters"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+#, python-format
+msgid "%(n)s comentario"
+msgid_plural "%(n)s comentarios"
+msgstr[0] "%(n)s comment"
+msgstr[1] "%(n)s comments"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+#, python-format
+msgid "%(n)s conversación(es) abierta(s)"
+msgstr "%(n)s open conversation(s)"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+#, python-format
+msgid "%(n)s envio"
+msgid_plural "%(n)s envios"
+msgstr[0] "%(n)s send"
+msgstr[1] "%(n)s sends"
+
+#: whatsapp/planificador.py
+#, python-format
+msgid "%(n)s hora"
+msgid_plural "%(n)s horas"
+msgstr[0] "%(n)s hour"
+msgstr[1] "%(n)s hours"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "%(n)s me gusta"
+msgstr "%(n)s likes"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "%(n)s nuevo"
+msgid_plural "%(n)s nuevos"
+msgstr[0] "%(n)s new"
+msgstr[1] "%(n)s new"
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "%(n)s pieza espera tu aprobación."
+msgid_plural "%(n)s piezas esperan tu aprobación."
+msgstr[0] "%(n)s post is waiting for your approval."
+msgstr[1] "%(n)s posts are waiting for your approval."
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "%(n)s reacción"
+msgid_plural "%(n)s reacciones"
+msgstr[0] "%(n)s reaction"
+msgstr[1] "%(n)s reactions"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "%(tipo)s de %(cuenta)s"
+msgstr "%(tipo)s from %(cuenta)s"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "(opcional)"
+msgstr "(optional)"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "(próximamente)"
+msgstr "(coming soon)"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "(se abre en otra pestaña)"
+msgstr "(opens in a new tab)"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "(sin texto)"
+msgstr "(no text)"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+#, python-format
+msgid "(y %(n)s más)"
+msgstr "(and %(n)s more)"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid ": abrir la publicación y sus comentarios"
+msgstr ": open the post and its comments"
+
+#: whatsapp/templates/whatsapp/bandeja/_aviso_pausa.html
+msgid "<strong>Esta cuenta está en pausa:</strong> puedes leer la conversación, pero no responder."
+msgstr "<strong>This account is paused:</strong> you can read the conversation, but not reply."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid ""
+"<strong>Plantillas = solo WhatsApp Cloud API.</strong> Instagram DM no tiene plantillas (solo respuesta dentro de "
+"24h). Messenger usa <strong>Message Tags</strong> en su lugar (categorias <code>CONFIRMED_EVENT_UPDATE</code>, "
+"<code>POST_PURCHASE_UPDATE</code>, <code>ACCOUNT_UPDATE</code>, <code>HUMAN_AGENT</code>)."
+msgstr ""
+"<strong>Templates = WhatsApp Cloud API only.</strong> Instagram DM has no templates (replies within 24h only). "
+"Messenger uses <strong>Message Tags</strong> instead (categories <code>CONFIRMED_EVENT_UPDATE</code>, "
+"<code>POST_PURCHASE_UPDATE</code>, <code>ACCOUNT_UPDATE</code>, <code>HUMAN_AGENT</code>)."
+
+#: extras.py
+msgid "Abiertas"
+msgstr "Open"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Abre una conversación primero."
+msgstr "Open a conversation first."
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Abrir %(tipo)s de %(cuenta)s con sus comentarios"
+msgstr "Open %(tipo)s from %(cuenta)s with its comments"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Abrir Conectar redes"
+msgstr "Open Connect networks"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Abrir en la pantalla de %(red)s"
+msgstr "Open in the %(red)s screen"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Acciones"
+msgstr "Actions"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Acciones críticas"
+msgstr "Critical actions"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Acciones de Cuenta"
+msgstr "Account actions"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Acciones de la conversación"
+msgstr "Conversation actions"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Acciones de la cuenta"
+msgstr "Account actions"
+
+#: whatsapp/view_comentarios.py
+msgid "Acción no reconocida."
+msgstr "Unknown action."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Activa"
+msgstr "Active"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Activar/pausar el bot (chatbot tradicional o agente IA) en esta conversación"
+msgstr "Turn the bot (classic chatbot or AI agent) on or off in this conversation"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Actual"
+msgstr "Current"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Actualizar"
+msgstr "Refresh"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Adjuntar archivo"
+msgstr "Attach file"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Administra desde un solo lugar todas las cuentas de mensajería que atienden a tu negocio."
+msgstr "Manage every messaging account that serves your business from one place."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Agente"
+msgstr "Agent"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Agente IA"
+msgstr "AI agent"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Agentes que atienden"
+msgstr "Agents who answer"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Agregar imágenes"
+msgstr "Add images"
+
+#: extras.py
+msgid "Agresiva"
+msgstr "Aggressive"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Alcance"
+msgstr "Reach"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Ampliar la imagen actual"
+msgstr "Enlarge the current image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Ampliar la imagen nueva generada con IA"
+msgstr "Enlarge the new AI-generated image"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Analytics de esta cuenta"
+msgstr "Analytics for this account"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Anterior"
+msgstr "Previous"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Anteriores"
+msgstr "Older"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Antes"
+msgstr "Before"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Antes de reintentar, revisa la cuenta: si ya salió, se publicaría dos veces. ¿Reintentar?"
+msgstr "Before retrying, check the account: if it already went out, it would be published twice. Retry?"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Anuncio"
+msgstr "Ad"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Aplicar"
+msgstr "Apply"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Aprende cómo conectar"
+msgstr "Learn how to connect"
+
+#: extras.py
+msgid "Aprobada"
+msgstr "Approved"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Aprobar"
+msgstr "Approve"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid ""
+"Aprovecha las herramientas de WhatsApp Business para maximizar los ingresos y sincronizar los eventos de compra para "
+"optimizar automáticamente los anuncios de Facebook con CAPI."
+msgstr ""
+"Use the WhatsApp Business tools to grow revenue and sync purchase events to automatically optimize your Facebook ads "
+"with CAPI."
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid ""
+"Aquí verás juntas las publicaciones de Instagram y Facebook de las cuentas que administras o supervisas. Todavía no "
+"tienes ninguna: pídesela a quien administra tu equipo."
+msgstr ""
+"Here you will see together the Instagram and Facebook posts of the accounts you manage or supervise. You do not have "
+"any yet: ask your team admin for one."
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Arma el video del reel para poder aprobarlo."
+msgstr "Build the reel video to be able to approve it."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asesor"
+msgstr "Agent"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Asesores asignados"
+msgstr "Assigned agents"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Asi se vera en WhatsApp"
+msgstr "This is how it will look in WhatsApp"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Asigna asesor al llegar"
+msgstr "Assigns an agent on arrival"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignación automática"
+msgstr "Automatic assignment"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignado a"
+msgstr "Assigned to"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Asignar"
+msgstr "Assign"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignar a agente"
+msgstr "Assign to agent"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignar a otro usuario"
+msgstr "Assign to another user"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignar a pipeline"
+msgstr "Add to pipeline"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Asignar esta conversacion a un pipeline de ventas"
+msgstr "Add this conversation to a sales pipeline"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Auditoría webhook (en vivo)"
+msgstr "Webhook audit (live)"
+
+#: extras.py
+msgid "Autenticacion"
+msgstr "Authentication"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Autor o texto del comentario"
+msgstr "Author or comment text"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Avanzado"
+msgstr "Advanced"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Avisos al asesor"
+msgstr "Agent notifications"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Avisos de asignación enviados al asesor"
+msgstr "Assignment notifications sent to the agent"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Aún no has enlazado ninguna red"
+msgstr "You have not connected any network yet"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Aún no hay comentarios. Cuando alguien comente una publicación de tus cuentas conectadas, lo verás aquí."
+msgstr "No comments yet. When someone comments on a post from your connected accounts, you will see it here."
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Aún no hay publicaciones para mostrar"
+msgstr "No posts to show yet"
+
+#: whatsapp/templates/whatsapp/sesiones/_verificar_cuenta.html
+msgid "Aún no se comprobó si esta cuenta funciona. Pulsa \"Verificar ahora\": solo consulta, no envía ni publica nada."
+msgstr "This account has not been checked yet. Press “Check now”: it only reads, it does not send or publish anything."
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "Aún no se verificó qué funciones tiene activas esta cuenta en Meta."
+msgstr "We have not checked yet which features this account has active in Meta."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Bloquear cierre automático"
+msgstr "Block automatic closing"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Borrador"
+msgstr "Draft"
+
+#: extras.py
+msgid "Borrador (no enviada a Meta)"
+msgstr "Draft (not sent to Meta)"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Bot"
+msgstr "Bot"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Bot ACTIVO"
+msgstr "Bot ON"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Bot PAUSADO"
+msgstr "Bot PAUSED"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Bot pausado"
+msgstr "Bot paused"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Buscar"
+msgstr "Search"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Buscar conversación..."
+msgstr "Search conversation..."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Buscar plantilla..."
+msgstr "Search template..."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Buscar por nombre o contenido"
+msgstr "Search by name or content"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Buscar por nombre o número..."
+msgstr "Search by name or number..."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Buscar por título o texto"
+msgstr "Search by title or text"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Buscar respuesta..."
+msgstr "Search reply..."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Buscar y filtrar"
+msgstr "Search and filter"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Busqueda general"
+msgstr "General search"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Cada categoria de Meta tiene un objetivo distinto y un costo asociado distinto."
+msgstr "Each Meta category has a different purpose and a different cost."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cada conversación nueva se asigna al próximo asesor disponible sin esperar al handoff"
+msgstr "Each new conversation is assigned to the next available agent without waiting for the handoff"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid ""
+"Cada día es lo que sumaron las publicaciones desde la foto anterior. Las redes que no dan una métrica no aparecen en "
+"su gráfico, y el alcance no se suma entre redes."
+msgstr ""
+"Each day is what the posts added since the previous snapshot. Networks that do not provide a metric are not shown in "
+"its chart, and reach is not added across networks."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Caducada hace"
+msgstr "Expired"
+
+#: extras.py
+msgid "Caducadas"
+msgstr "Expired"
+
+#: extras.py
+msgid "Calendario"
+msgstr "Calendar"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Calendario de contenido"
+msgstr "Content calendar"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cambiar clasificacion"
+msgstr "Change classification"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cambiar clasificación"
+msgstr "Change classification"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cambiar foto de perfil"
+msgstr "Change profile picture"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cambiar nombre de contacto"
+msgstr "Rename contact"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cambiar nombre del número"
+msgstr "Change number display name"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Carga de asesores"
+msgstr "Agent workload"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Cargando comentarios"
+msgstr "Loading comments"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cargando conversaciones..."
+msgstr "Loading conversations..."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cargando límites de envío…"
+msgstr "Loading sending limits…"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cargando mensajes..."
+msgstr "Loading messages..."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cargando..."
+msgstr "Loading..."
+
+#: extras.py
+msgid "Carrusel"
+msgstr "Carousel"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Categoria"
+msgstr "Category"
+
+#: whatsapp/forms.py
+msgid "Categoria Meta"
+msgstr "Meta category"
+
+#: extras.py
+msgid "Cerradas"
+msgstr "Closed"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Cerrar"
+msgstr "Close"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Cerrar aviso"
+msgstr "Close notice"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Cerrar sin guardar"
+msgstr "Close without saving"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Chatbot tradicional"
+msgstr "Classic chatbot"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Cierre"
+msgstr "Closing line"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cliente"
+msgstr "Customer"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Colores por estado"
+msgstr "Colors by status"
+
+#: whatsapp/view_comentarios.py
+msgid "Comentario no encontrado."
+msgstr "Comment not found."
+
+#: whatsapp/view_comentarios.py
+msgid "Comentario oculto."
+msgstr "Comment hidden."
+
+#: whatsapp/view_comentarios.py
+msgid "Comentario visible de nuevo."
+msgstr "Comment visible again."
+
+#: templates/whatsapp/planificador/_salida.html
+msgid "Comentarios"
+msgstr "Comments"
+
+#: extras.py
+msgid "Comentarios de Facebook"
+msgstr "Facebook comments"
+
+#: extras.py
+msgid "Comentarios de Instagram"
+msgstr "Instagram comments"
+
+#: extras.py
+msgid "Comentarios de LinkedIn"
+msgstr "LinkedIn comments"
+
+#: extras.py
+msgid "Comentarios de TikTok"
+msgstr "TikTok comments"
+
+#: extras.py
+msgid "Comentarios de YouTube"
+msgstr "YouTube comments"
+
+#: extras.py
+msgid "Comentarios en Facebook"
+msgstr "Comments on Facebook"
+
+#: extras.py
+msgid "Comentarios en Instagram"
+msgstr "Comments on Instagram"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Comentarios, del más antiguo al más reciente"
+msgstr "Comments, from oldest to newest"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Compartida %(n)s vez"
+msgid_plural "Compartida %(n)s veces"
+msgstr[0] "Shared %(n)s time"
+msgstr[1] "Shared %(n)s times"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Compartidos"
+msgstr "Shares"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Completar configuración"
+msgstr "Finish setup"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+#, python-format
+msgid "Con comentarios nuevos (%(n)s)"
+msgstr "With new comments (%(n)s)"
+
+#: extras.py
+msgid "Con error"
+msgstr "With errors"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Con incidencias"
+msgstr "With issues"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Con permiso"
+msgstr "With permission"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid ""
+"Con tu empresa registrada y preferiblemente verificada. Si aún no la tienes, <a "
+"href=\"https://business.facebook.com\" target=\"_blank\">créala gratis aquí</a>."
+msgstr ""
+"With your business registered and ideally verified. If you do not have one yet, <a "
+"href=\"https://business.facebook.com\" target=\"_blank\">create it for free here</a>."
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid ""
+"Conecta tu cuenta de Instagram o tu página de Facebook y aquí verás juntas todas sus publicaciones, con sus "
+"comentarios y sus reglas."
+msgstr ""
+"Connect your Instagram account or your Facebook Page and you will see all their posts here together, with their "
+"comments and rules."
+
+#: extras.py
+msgid "Conectado"
+msgstr "Connected"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Conectar"
+msgstr "Connect"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Conectar anuncios (Click-to-WhatsApp)"
+msgstr "Connect ads (Click-to-WhatsApp)"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Conectar con la cuenta de WhatsApp Business API"
+msgstr "Connect your WhatsApp Business API account"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Conectar redes"
+msgstr "Connect networks"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Conectar una cuenta de Instagram"
+msgstr "Connect an Instagram account"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Conectar una página de Facebook"
+msgstr "Connect a Facebook Page"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Conectar una red"
+msgstr "Connect a network"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid ""
+"Conexión <b>oficial y verificada</b> con Meta. Sin riesgo de bloqueo, con soporte de plantillas, métricas reales y "
+"entrega garantizada."
+msgstr ""
+"<b>Official, verified</b> connection with Meta. No risk of bans, with template support, real metrics and guaranteed "
+"delivery."
+
+#: extras.py
+msgid "Conexión oficial con Meta: plantillas, campañas y sin riesgo de bloqueo."
+msgstr "Official connection with Meta: templates, campaigns and no risk of bans."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Configura el webhook en tu App de Meta"
+msgstr "Set up the webhook in your Meta app"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Configuración"
+msgstr "Settings"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Configuración de alertas"
+msgstr "Alert settings"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Configurar"
+msgstr "Set up"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Configurar en Facebook (post-conexión)"
+msgstr "Set up in Facebook (after connecting)"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Confirmar accion"
+msgstr "Confirm action"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Confirmo que cumplo con todos los requisitos listados arriba"
+msgstr "I confirm that I meet all the requirements listed above"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Consultar datos de la red"
+msgstr "Look up network data"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Contenido"
+msgstr "Content"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Contenido del encabezado"
+msgstr "Header content"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Control de Respuestas"
+msgstr "Reply tracking"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Conversaciones"
+msgstr "Conversations"
+
+#: extras.py
+msgid "Conversaciones Instagram"
+msgstr "Instagram conversations"
+
+#: extras.py
+msgid "Conversaciones Messenger"
+msgstr "Messenger conversations"
+
+#: extras.py
+msgid "Conversaciones TikTok"
+msgstr "TikTok conversations"
+
+#: extras.py
+msgid "Conversaciones WhatsApp"
+msgstr "WhatsApp conversations"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Conversaciones abiertas sin asesor asignado"
+msgstr "Open conversations with no assigned agent"
+
+#: extras.py
+msgid "Conversaciones caducadas"
+msgstr "Expired conversations"
+
+#: extras.py
+msgid "Conversaciones en curso"
+msgstr "Ongoing conversations"
+
+#: extras.py
+msgid "Conversaciones finalizadas"
+msgstr "Finished conversations"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Conversación marcada como Abierta en la bandeja."
+msgstr "Conversation marked as Open in the inbox."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Conversación pospuesta."
+msgstr "Conversation snoozed."
+
+#: whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html
+msgid "Correcto"
+msgstr "Correct"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+msgid "Corregir"
+msgstr "Fix"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Corrige lo marcado en la revisión para poder aprobarla."
+msgstr "Fix what the review flagged to be able to approve it."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Crea la cuenta en Facebook → Cuentas"
+msgstr "Create the account in Facebook → Accounts"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Crea la cuenta en Instagram → Cuentas"
+msgstr "Create the account in Instagram → Accounts"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Crea la primera"
+msgstr "Create the first one"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Crear borrador"
+msgstr "Create draft"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Crear con IA"
+msgstr "Create with AI"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Crear o editar menús de esta sesión"
+msgstr "Create or edit menus for this account"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Crear respuesta automática"
+msgstr "Create automatic reply"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Cuenta"
+msgstr "Account"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Cuenta Business vinculada a una página de Facebook"
+msgstr "Business account linked to a Facebook Page"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Cuenta de Meta Business Suite"
+msgstr "Meta Business Suite account"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cuenta pausada — no procesa mensajes ni consume API"
+msgstr "Account paused — it does not process messages or use the API"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Cuerpo *"
+msgstr "Body *"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Cuota y calentamiento"
+msgstr "Quota and warm-up"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Cuéntale con detalle qué quieres y ajústalo conversando."
+msgstr "Describe in detail what you want and refine it by chatting."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Cómo ver el contenido"
+msgstr "How to view the content"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+msgid "Datos de la pieza"
+msgstr "Post details"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Datos del cliente en la red"
+msgstr "Customer data on the network"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Datos del contacto"
+msgstr "Contact details"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Datos del transporte (Meta)"
+msgstr "Transport details (Meta)"
+
+#: templates/whatsapp/planificador/_form.html
+msgid ""
+"De 2 a 10 imágenes JPG o PNG de hasta 20 MB. Para Instagram, todas deben tener la misma proporción, entre 4:5 y "
+"1.91:1 (Instagram recorta las demás a la de la primera). La primera es la portada. Arrastra una imagen o usa las "
+"flechas para cambiar el orden. El texto alternativo se usa en la vista previa."
+msgstr ""
+"2 to 10 JPG or PNG images up to 20 MB. For Instagram, all must have the same aspect ratio, between 4:5 and 1.91:1 "
+"(Instagram crops the rest to match the first one). The first one is the cover. Drag an image or use the arrows to "
+"change the order. The alt text is used in the preview."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Departamentos"
+msgstr "Departments"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Desbloquear cierre automático"
+msgstr "Unblock automatic closing"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Descargar CSV"
+msgstr "Download CSV"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Descargar el listado de caducadas en Excel"
+msgstr "Download the expired list in Excel"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Descartar"
+msgstr "Discard"
+
+#: extras.py
+msgid "Desconectado"
+msgstr "Disconnected"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Desconectar"
+msgstr "Disconnect"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Describe la plantilla que necesitas y la IA la generara usando el contexto del negocio de la sesion."
+msgstr "Describe the template you need and the AI will generate it using the business context of the account."
+
+#: extras.py
+msgid "Deshabilitada"
+msgstr "Disabled"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Después"
+msgstr "After"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Detener y volver a borrador"
+msgstr "Stop and return to draft"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Diagnóstico de la cuenta"
+msgstr "Account diagnostics"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Diagnóstico y auditoría"
+msgstr "Diagnostics and audit"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Dile a la IA qué cambiar"
+msgstr "Tell the AI what to change"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Dile qué cambiar con tus palabras (más corto, otro tono, agrega una oferta). Verás el antes y el después."
+msgstr "Tell it what to change in your own words (shorter, another tone, add an offer). You will see the before and after."
+
+#: extras.py
+msgid "Documento"
+msgstr "Document"
+
+#: extras.py
+msgid "Dom"
+msgstr "Sun"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Día"
+msgstr "Day"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Día por día"
+msgstr "Day by day"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Editar"
+msgstr "Edit"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Editar (Baileys)"
+msgstr "Edit (Baileys)"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Editar con IA"
+msgstr "Edit with AI"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Editar número en Meta Business"
+msgstr "Edit number in Meta Business"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Editar pieza"
+msgstr "Edit post"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Editar plantilla"
+msgstr "Edit template"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Edítala y elige una nueva hora."
+msgstr "Edit it and choose a new time."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ej: Saludo inicial"
+msgstr "E.g.: Greeting"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Ej: plantilla de confirmacion de reserva para restaurante, con fecha, hora, numero de personas y direccion"
+msgstr "E.g.: restaurant booking confirmation template, with date, time, number of people and address"
+
+#: extras.py
+msgid "El cliente escribió hace más de 24 horas: solo puedes retomarlas con una plantilla aprobada"
+msgstr "The customer wrote more than 24 hours ago: you can only resume them with an approved template"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "El cliente pidió no recibir mensajes de marketing"
+msgstr "The customer asked not to receive marketing messages"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "El colector todavía no leyó estas cuentas."
+msgstr "The collector has not read these accounts yet."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "El estado se actualiza automaticamente (horas a 1-2 dias)."
+msgstr "The status updates automatically (hours to 1-2 days)."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "El mensaje no se envió y quedó como fallido. Puedes reenviarlo."
+msgstr "The message was not sent and was marked as failed. You can resend it."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Elegir imagen"
+msgstr "Choose image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Elegir música"
+msgstr "Choose music"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Elegir otra red"
+msgstr "Choose another network"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Elige la red"
+msgstr "Choose the network"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Elige la red que quieres conectar. Cada tarjeta dice lo que podrás hacer con ella."
+msgstr "Choose the network you want to connect. Each card shows what you can do with it."
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Elige un cliente"
+msgstr "Choose a client"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Elige un cliente para ver sus resultados."
+msgstr "Choose a client to see their results."
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Elige un comentario para responder"
+msgstr "Choose a comment to reply to"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Elige una de la lista para empezar a gestionar mensajes."
+msgstr "Choose one from the list to start handling messages."
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Elige una pieza del calendario"
+msgstr "Choose a post from the calendar"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Eliminar"
+msgstr "Delete"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Eliminar cuenta"
+msgstr "Delete account"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Eliminar para todos (Baileys)"
+msgstr "Delete for everyone (Baileys)"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Emojis"
+msgstr "Emojis"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Empezó con una plantilla de reconexión"
+msgstr "Started with a reconnection template"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Empieza con WhatsApp y luego suma las demás redes. Pulsa <b>Conectar una red</b> para arrancar."
+msgstr "Start with WhatsApp and then add the other networks. Press <b>Connect a network</b> to begin."
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+#, python-format
+msgid "En %(red)s"
+msgstr "On %(red)s"
+
+#: templates/whatsapp/planificador/_form.html
+msgid ""
+"En Facebook sin imagen sale con vista previa; con imagen, al final del texto. En Instagram los enlaces no se pueden "
+"tocar. En una historia no se publica."
+msgstr ""
+"On Facebook without an image it shows a link preview; with an image, it goes at the end of the text. On Instagram "
+"links are not clickable. It is not published in a story."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "En Instagram: hasta 2.200 caracteres y 30 hashtags. En una historia no se publica: ponlo dentro de la imagen."
+msgstr "On Instagram: up to 2,200 characters and 30 hashtags. It is not published in a story: put it inside the image."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "En cola · se enviará al reconectar"
+msgstr "Queued · will be sent on reconnect"
+
+#: extras.py
+msgid "En espera"
+msgstr "Waiting"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "En la app de Instagram cambia a cuenta profesional y vincúlala a tu página desde Meta Business Suite."
+msgstr "In the Instagram app, switch to a professional account and link it to your Page from Meta Business Suite."
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "En línea"
+msgstr "Online"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "En orden de llegada. Abre uno para ver su publicación y responder sin salir de aquí."
+msgstr "In order of arrival. Open one to see its post and reply without leaving this page."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Endpoint para inyectar mensajes desde un proceso externo"
+msgstr "Endpoint to inject messages from an external process"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Enlace"
+msgstr "Link"
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+#, python-format
+msgid "Entre las %(n)s más recientes de cada cuenta"
+msgstr "Among the %(n)s most recent from each account"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Entregado"
+msgstr "Delivered"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Enviada"
+msgstr "Sent"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Enviado"
+msgstr "Sent"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Enviando"
+msgstr "Sending"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Enviar"
+msgstr "Send"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Enviar plantilla"
+msgstr "Send template"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Enviar plantilla Meta pre-aprobada"
+msgstr "Send a pre-approved Meta template"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Enviar plantilla de prueba"
+msgstr "Send test template"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Enviaste una plantilla para retomar la conversación y esperas su respuesta"
+msgstr "You sent a template to resume the conversation and are waiting for a reply"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Error"
+msgstr "Error"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error al enviar mensaje:"
+msgstr "Error sending message:"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Error al guardar"
+msgstr "Error saving"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Error al someter"
+msgstr "Error submitting"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Error de conexion al servidor."
+msgstr "Error connecting to the server."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error de conexión."
+msgstr "Connection error."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error de red al reenviar."
+msgstr "Network error while resending."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error de red."
+msgstr "Network error."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Error generando plantilla"
+msgstr "Error generating template"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error:"
+msgstr "Error:"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Esa cuenta no está entre las tuyas"
+msgstr "That account is not one of yours"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Escanear QR"
+msgstr "Scan QR"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Escribe el cuerpo..."
+msgstr "Write the body..."
+
+#: whatsapp/view_comentarios.py
+msgid "Escribe el mensaje directo."
+msgstr "Write the direct message."
+
+#: whatsapp/view_comentarios.py
+msgid "Escribe la respuesta."
+msgstr "Write the reply."
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Escribe tu respuesta"
+msgstr "Write your reply"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Escribe un mensaje o adjunta un archivo."
+msgstr "Write a message or attach a file."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Escribe un mensaje... (usa /atajo para respuestas rápidas)"
+msgstr "Write a message... (use /shortcut for quick replies)"
+
+#: whatsapp/view_publicaciones_social.py
+msgid "Escribe un texto, un link o la URL de una imagen."
+msgstr "Write a text, a link or an image URL."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Escribe una descripcion de la plantilla que quieres generar."
+msgstr "Write a description of the template you want to generate."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Escribirle por WhatsApp Web"
+msgstr "Message them on WhatsApp Web"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Esperando respuesta"
+msgstr "Waiting for reply"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Esta acción es irreversible."
+msgstr "This action cannot be undone."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Esta propuesta llena el formulario de abajo. Revísala antes de guardar."
+msgstr "This proposal fills in the form below. Review it before saving."
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Esta publicación todavía no tiene comentarios guardados. Los que lleguen aparecerán aquí."
+msgstr "This post has no saved comments yet. New ones will appear here."
+
+#: whatsapp/view_comentarios.py
+msgid "Esta red todavía no permite esta acción."
+msgstr "This network does not allow this action yet."
+
+#: whatsapp/templates/whatsapp/bandeja/_barra.html
+msgid "Estado"
+msgstr "Status"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Estado actualizado."
+msgstr "Status updated."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Estado de atención"
+msgstr "Handling status"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Estado de la colecta"
+msgstr "Collection status"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Estado de los comentarios"
+msgstr "Comment status"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Estadísticas"
+msgstr "Statistics"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Estadísticas de conversación"
+msgstr "Conversation statistics"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Este checklist evita rechazos en el proceso de autorización con Meta."
+msgstr "This checklist helps avoid rejections during Meta authorization."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Esto es lo que pasará"
+msgstr "This is what will happen"
+
+#: templates/whatsapp/planificador/_revision.html
+msgid "Esto es lo que pasará al aprobar"
+msgstr "This is what will happen when you approve"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Estás preparando tu espacio: cuando termines aquí, sigue con la bienvenida."
+msgstr "You are setting up your workspace: when you finish here, continue with the welcome steps."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Etapa"
+msgstr "Stage"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Exportar Excel"
+msgstr "Export to Excel"
+
+#: extras.py
+msgid "Facebook"
+msgstr "Facebook"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Facturación en Meta"
+msgstr "Billing in Meta"
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "Falta activar:"
+msgstr "Needs to be enabled:"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Falta configurar"
+msgstr "Setup needed"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+#, python-format
+msgid "Falta corregir: %(falta)s"
+msgstr "Needs fixing: %(falta)s"
+
+#: extras.py
+msgid "Falta permiso"
+msgstr "Permission missing"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Faltan pasos para dejar el número en producción"
+msgstr "Some steps are missing to put the number in production"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Fecha y hora"
+msgstr "Date and time"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ficha"
+msgstr "Profile"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ficha del cliente"
+msgstr "Customer profile"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Filtrar"
+msgstr "Filter"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Filtrar el tablero"
+msgstr "Filter the board"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Filtrar por asesor asignado"
+msgstr "Filter by assigned agent"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Filtrar por estado"
+msgstr "Filter by status"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Filtrar por etapa"
+msgstr "Filter by stage"
+
+#: whatsapp/templates/whatsapp/bandeja/_barra.html
+msgid "Filtrar por red"
+msgstr "Filter by network"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Filtro activo: toca para ver todas"
+msgstr "Active filter: tap to see all"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Filtros activos"
+msgstr "Active filters"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Filtros de comentarios"
+msgstr "Comment filters"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Filtros de publicaciones"
+msgstr "Post filters"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Finalizar"
+msgstr "Finish"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Flujo principal"
+msgstr "Main flow"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Foto del"
+msgstr "Snapshot of"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Frase 1"
+msgstr "Line 1"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Frase 2"
+msgstr "Line 2"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Frase 3"
+msgstr "Line 3"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Fuente"
+msgstr "Source"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Fuera de línea"
+msgstr "Offline"
+
+#: whatsapp/templates/whatsapp/sesiones/_funciona_cuenta.html
+msgid "Funciona:"
+msgstr "Working:"
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "Funciones de la cuenta"
+msgstr "Account features"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Gancho"
+msgstr "Hook"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Genera el Page Access Token"
+msgstr "Generate the Page Access Token"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Generando plantilla..."
+msgstr "Generating template..."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Generar con IA"
+msgstr "Generate with AI"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Generar imagen"
+msgstr "Generate image"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Generar plantilla con IA"
+msgstr "Generate template with AI"
+
+#: extras.py
+msgid "Gestion de plantillas pre-aprobadas para Meta Cloud API"
+msgstr "Management of pre-approved templates for Meta Cloud API"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Gestionar"
+msgstr "Manage"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Gestionar cuenta"
+msgstr "Manage account"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Gestionar página"
+msgstr "Manage Page"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Gestionar red"
+msgstr "Manage network"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Gráfico diario por red"
+msgstr "Daily chart by network"
+
+#: extras.py
+msgid "Guardados"
+msgstr "Saves"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Guardar"
+msgstr "Save"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Guardar borrador"
+msgstr "Save draft"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Guardar cambios"
+msgstr "Save changes"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Guardar en contactos"
+msgstr "Save to contacts"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Guardar y someter a Meta"
+msgstr "Save and submit to Meta"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+msgid "Hecha con IA"
+msgstr "Made with AI"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Hecha con IA."
+msgstr "Made with AI."
+
+#: extras.py
+msgid "Historia"
+msgstr "Story"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Historial de conexiones"
+msgstr "Connection history"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Historial del cliente"
+msgstr "Customer history"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Historial desde"
+msgstr "History since"
+
+#: extras.py
+msgid "Historias"
+msgstr "Stories"
+
+#: whatsapp/forms.py
+msgid "Hola {{1}}, tu cita esta confirmada para el {{2}}."
+msgstr "Hi {{1}}, your appointment is confirmed for {{2}}."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Horarios"
+msgstr "Hours"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Hoy"
+msgstr "Today"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Híbrido"
+msgstr "Hybrid"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html
+msgid "IA"
+msgstr "AI"
+
+#: templates/whatsapp/planificador/_panel.html
+#, python-format
+msgid "ID en la red: %(id)s"
+msgstr "Network ID: %(id)s"
+
+#: whatsapp/forms.py
+msgid "Idioma"
+msgstr "Language"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imagen"
+msgstr "Image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imagen actual de la pieza"
+msgstr "Current image of the post"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imagen actual. Sube otra para reemplazarla."
+msgstr "Current image. Upload another one to replace it."
+
+#: templates/whatsapp/planificador/_medios.html
+msgid "Imagen anterior"
+msgstr "Previous image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imagen nueva generada con IA"
+msgstr "New AI-generated image"
+
+#: templates/whatsapp/planificador/_medios.html
+msgid "Imagen siguiente"
+msgstr "Next image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imágenes del carrusel"
+msgstr "Carousel images"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Imágenes del reel, una por escena"
+msgstr "Reel images, one per scene"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html
+msgid "Incorrecto"
+msgstr "Incorrect"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Iniciar enlace con Meta"
+msgstr "Start linking with Meta"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Inicio:"
+msgstr "Started:"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Insertar emoji"
+msgstr "Insert emoji"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Insertar variable:"
+msgstr "Insert variable:"
+
+#: extras.py
+msgid "Instagram"
+msgstr "Instagram"
+
+#: extras.py
+msgid ""
+"Instagram y Facebook entregan cada historia solo durante 24 horas: las copiamos cada hora mientras están activas, así"
+" que aquí aparecen las que se alcanzaron a copiar."
+msgstr ""
+"Instagram and Facebook provide each story for only 24 hours: we copy them every hour while they are active, so the "
+"ones we managed to copy appear here."
+
+#: templates/whatsapp/planificador/_fila.html
+#, python-format
+msgid "Intentos: %(n)s"
+msgstr "Attempts: %(n)s"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Ir a Cuentas de Facebook"
+msgstr "Go to Facebook accounts"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Ir a Cuentas de Instagram"
+msgstr "Go to Instagram accounts"
+
+#: templates/whatsapp/planificador/_form.html
+msgid ""
+"JPG, PNG o WebP de hasta 20 MB. Se guarda como JPEG de 1080 px de ancho. Instagram la exige y acepta de 4:5 a 1.91:1."
+" Una historia la pide vertical, 9:16 (1080 × 1920), y se elige «Historia» en Tipo, en el paso 4."
+msgstr ""
+"JPG, PNG or WebP up to 20 MB. It is saved as a 1080 px wide JPEG. Instagram requires it and accepts 4:5 to 1.91:1. A "
+"story needs it vertical, 9:16 (1080 × 1920), and you choose “Story” under Type, in step 4."
+
+#: extras.py
+msgid "Jue"
+msgstr "Thu"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "La IA todavía no está disponible para tu cuenta: pide a tu administrador activarla. Puedes editar a mano."
+msgstr "AI is not available for your account yet: ask your administrator to turn it on. You can edit by hand."
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "La aprueba el dueño o un supervisor de cada cuenta destino."
+msgstr "It is approved by the owner or a supervisor of each destination account."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "La conexión tardó demasiado. Revisa tu señal e intenta de nuevo."
+msgstr "The connection took too long. Check your signal and try again."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "La cuenta que genera el token debe administrar la página de Facebook que vas a conectar."
+msgstr "The account that generates the token must manage the Facebook Page you are connecting."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "La frase que detiene el dedo en el primer segundo"
+msgstr "The line that stops the scroll in the first second"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "La idea que quieres que recuerden"
+msgstr "The idea you want them to remember"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "La imagen que elegiste no se conservó: vuelve a elegirla antes de guardar."
+msgstr "The image you chose was not kept: choose it again before saving."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "La música que elegiste no se conservó: vuelve a elegirla antes de guardar."
+msgstr "The music you chose was not kept: choose it again before saving."
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "La tarea la está publicando. Si falla, podrás revisarla y reintentar."
+msgstr "The task is publishing it. If it fails, you can review it and retry."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "La ventana de 24 horas de Meta venció. Usa una plantilla aprobada para retomar la conversación."
+msgstr "Meta’s 24-hour window has expired. Use an approved template to resume the conversation."
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Las cifras de cada publicación son sus totales en la última foto del periodo."
+msgstr "Each post’s figures are its totals in the last snapshot of the period."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Las imágenes nuevas que elegiste no se conservaron: vuelve a elegirlas antes de guardar."
+msgstr "The new images you chose were not kept: choose them again before saving."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid ""
+"Las plantillas solo aplican a sesiones con proveedor Meta. Ve a <a href=\"/whatsapp/sesiones/\">Sesiones</a> &rarr; "
+"edita una sesion &rarr; cambia proveedor a \"Meta Cloud API\" y completa la configuracion."
+msgstr ""
+"Templates only apply to accounts with the Meta provider. Go to <a href=\"/whatsapp/sesiones/\">Accounts</a> &rarr; "
+"edit an account &rarr; change the provider to “Meta Cloud API” and complete the setup."
+
+#: extras.py
+msgid "Lead"
+msgstr "Lead"
+
+#: extras.py
+msgid "Les enviaste una plantilla para retomar la conversación y esperas su respuesta"
+msgstr "You sent them a template to resume the conversation and are waiting for a reply"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Leído"
+msgstr "Read"
+
+#: extras.py
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "Listo"
+msgstr "Done"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Llamadas"
+msgstr "Calls"
+
+#: extras.py
+msgid "Lo que comentan en tus publicaciones, en orden de llegada"
+msgstr "What people comment on your posts, in order of arrival"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Lo que necesitas tener listo"
+msgstr "What you need to have ready"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Logs de esta conversación"
+msgstr "Logs for this conversation"
+
+#: extras.py
+msgid "Los mensajes de TikTok están en beta: TikTok aprueba el acceso."
+msgstr "TikTok messages are in beta: TikTok approves access."
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Los mensajes directos y chats de tus redes"
+msgstr "Direct messages and chats from your networks"
+
+#: extras.py
+msgid "Los posts de tu página con sus métricas y comentarios recibidos"
+msgstr "Your Page’s posts with their metrics and received comments"
+
+#: extras.py
+msgid "Los resultados los ven el dueño de las cuentas y sus supervisores."
+msgstr "Results are visible to the account owner and their supervisors."
+
+#: extras.py
+msgid "Lun"
+msgstr "Mon"
+
+#: extras.py
+msgid "Mar"
+msgstr "Tue"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Marcar como pendiente"
+msgstr "Mark as pending"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Marcar como resuelta"
+msgstr "Mark as resolved"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Marcar como resuelto"
+msgstr "Mark as resolved"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Marcar pendiente"
+msgstr "Mark pending"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Marcar resuelta"
+msgstr "Mark resolved"
+
+#: extras.py
+msgid "Marketing"
+msgstr "Marketing"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Marketing y analytics"
+msgstr "Marketing and analytics"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Me gusta"
+msgstr "Likes"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Mensaje"
+msgstr "Message"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Mensaje directo enviado"
+msgstr "Direct message sent"
+
+#: whatsapp/view_comentarios.py
+msgid "Mensaje directo enviado. Cuando el autor responda, la conversación aparecerá en Conversaciones."
+msgstr "Direct message sent. When the author replies, the conversation will appear in Conversations."
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Mensaje eliminado"
+msgstr "Message deleted"
+
+#: extras.py
+msgid "Mensajes"
+msgstr "Messages"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Menús rápidos"
+msgstr "Quick menus"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Mes"
+msgstr "Month"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Mes anterior"
+msgstr "Previous month"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Mes siguiente"
+msgstr "Next month"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid ""
+"Meta exige que <strong>todo mensaje proactivo</strong> (iniciado por tu negocio) o enviado <strong>fuera de la "
+"ventana de 24 horas</strong> use una <em>plantilla pre-aprobada</em>. Cada plantilla pasa por un proceso de "
+"aprobación de Meta antes de poder enviarse.<br> <strong>Categorías:</strong> <code>UTILITY</code> (confirmaciones, "
+"recordatorios, tracking), <code>MARKETING</code> (promos, ofertas, engagement), <code>AUTHENTICATION</code> (códigos "
+"OTP / 2FA).<br> <strong>Flujo:</strong> creas la plantilla aquí (queda en <em>BORRADOR</em>) → la sometes a Meta → "
+"Meta la revisa (~minutos a 24h) → cuando queda <em>APPROVED</em> ya puedes usarla en <a "
+"href=\"/whatsapp/campanas/\">campañas masivas</a> o envíos individuales."
+msgstr ""
+"Meta requires <strong>every proactive message</strong> (started by your business) or sent <strong>outside the 24-hour"
+" window</strong> to use a <em>pre-approved template</em>. Each template goes through a Meta approval process before "
+"it can be sent.<br> <strong>Categories:</strong> <code>UTILITY</code> (confirmations, reminders, tracking), "
+"<code>MARKETING</code> (promotions, offers, engagement), <code>AUTHENTICATION</code> (OTP / 2FA codes).<br> "
+"<strong>Flow:</strong> you create the template here (it starts as <em>DRAFT</em>) → you submit it to Meta → Meta "
+"reviews it (~minutes to 24h) → once it is <em>APPROVED</em> you can use it in <a href=\"/whatsapp/campanas/\">bulk "
+"campaigns</a> or individual sends."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Mis conversaciones"
+msgstr "My conversations"
+
+#: extras.py
+msgid "Mié"
+msgstr "Wed"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Modificada"
+msgstr "Modified"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Modificar"
+msgstr "Edit"
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+#, python-format
+msgid "Mostramos las publicaciones de %(n)s de tus %(total)s cuentas. Elige una cuenta en el filtro para ver las demás."
+msgstr "We show posts from %(n)s of your %(total)s accounts. Choose an account in the filter to see the others."
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "Mostrando %(desde)s a %(hasta)s de %(total)s"
+msgstr "Showing %(desde)s to %(hasta)s of %(total)s"
+
+#: extras.py
+msgid "Muy positiva"
+msgstr "Very positive"
+
+#: extras.py
+msgid "Más comentarios"
+msgstr "Most comments"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Más opciones de esta publicación"
+msgstr "More options for this post"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Más recientes"
+msgstr "Most recent"
+
+#: extras.py
+msgid "Más vistas"
+msgstr "Most views"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Métrica del gráfico"
+msgstr "Chart metric"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Mías"
+msgstr "Mine"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Música"
+msgstr "Music"
+
+#: templates/whatsapp/planificador/_revision.html
+msgid "Nada sale hasta que la apruebes."
+msgstr "Nothing goes out until you approve it."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Nada sale sin aprobación y la tarea las publica solas a su hora."
+msgstr "Nothing goes out without approval, and the task publishes them on their own at the scheduled time."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Nada se guarda hasta que uses una versión y guardes el borrador."
+msgstr "Nothing is saved until you use a version and save the draft."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Nada se publica sin aprobar."
+msgstr "Nothing is published without approval."
+
+#: extras.py
+msgid "Negativa"
+msgstr "Negative"
+
+#: extras.py
+msgid "Neutral"
+msgstr "Neutral"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Ninguna red tiene datos de esta métrica en el periodo."
+msgstr "No network has data for this metric in the period."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Ningún archivo elegido"
+msgstr "No file chosen"
+
+#: whatsapp/templates/whatsapp/sesiones/_funciona_cuenta.html
+msgid "No"
+msgstr "No"
+
+#: extras.py
+msgid "No Interesado"
+msgstr "Not interested"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "No disponible"
+msgstr "Not available"
+
+#: extras.py
+msgid "No es oficial: WhatsApp puede suspender el número."
+msgstr "Not official: WhatsApp may suspend the number."
+
+#: extras.py
+msgid "No está activa en la plataforma."
+msgstr "It is not active on the platform."
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+#, python-format
+msgid "No hay %(tipo)s con estos filtros."
+msgstr "There are no %(tipo)s with these filters."
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+#, python-format
+msgid "No hay %(tipo)s entre las %(n)s publicaciones más recientes de tus cuentas."
+msgstr "There are no %(tipo)s among the %(n)s most recent posts of your accounts."
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "No hay comentarios con estos filtros."
+msgstr "There are no comments with these filters."
+
+#: whatsapp/templates/whatsapp/conversaciones/conversaciones_partial.html
+msgid "No hay conversaciones disponibles"
+msgstr "No conversations available"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "No hay piezas en este periodo."
+msgstr "There are no posts in this period."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "No hay plantillas todavia."
+msgstr "No templates yet."
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "No hay publicaciones medidas en este periodo."
+msgstr "No measured posts in this period."
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+#, python-format
+msgid "No pudimos traer %(articulo)s %(tipo)s de %(n)s cuenta"
+msgid_plural "No pudimos traer %(articulo)s %(tipo)s de %(n)s cuentas"
+msgstr[0] "We could not load the %(tipo)s from %(n)s account"
+msgstr[1] "We could not load the %(tipo)s from %(n)s accounts"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "No se guardó"
+msgstr "Not saved"
+
+#: extras.py
+msgid "No se mide"
+msgstr "Not measured"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No se pudieron cargar los mensajes."
+msgstr "The messages could not be loaded."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No se pudo cambiar el estado."
+msgstr "The status could not be changed."
+
+#: whatsapp/templates/whatsapp/sesiones/_funciona_cuenta.html
+msgid "No se pudo comprobar"
+msgstr "Could not be checked"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "No se pudo contactar al servidor."
+msgstr "Could not reach the server."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No se pudo posponer."
+msgstr "Could not snooze."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No se pudo procesar."
+msgstr "Could not process."
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "No se pudo publicar"
+msgstr "Could not publish"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No se pudo reabrir."
+msgstr "Could not reopen."
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "No se pudo verificar"
+msgstr "Could not be verified"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid ""
+"No se puede enviar texto libre: pasaron más de 24 horas desde el último mensaje del cliente. Usa una plantilla "
+"aprobada de Meta para retomar la conversación."
+msgstr ""
+"Free text cannot be sent: more than 24 hours have passed since the customer’s last message. Use an approved Meta "
+"template to resume the conversation."
+
+#: templates/whatsapp/planificador/_form.html
+msgid ""
+"No tienes cuentas de Instagram ni páginas de Facebook conectadas. <a href=\"/whatsapp/sesiones/\">Conecta una</a> "
+"para programar publicaciones."
+msgstr ""
+"You have no connected Instagram accounts or Facebook Pages. <a href=\"/whatsapp/sesiones/\">Connect one</a> to "
+"schedule posts."
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid ""
+"No tienes cuentas de Instagram, Facebook o TikTok a tu cargo. Los comentarios los atienden la persona que conectó "
+"cada cuenta y sus supervisores."
+msgstr ""
+"You have no Instagram, Facebook or TikTok accounts assigned. Comments are handled by the person who connected each "
+"account and their supervisors."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "No tienes ninguna sesion configurada con Meta Cloud API."
+msgstr "You have no account set up with the Meta Cloud API."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "No usarla"
+msgstr "Do not use it"
+
+#: whatsapp/forms.py
+msgid "Nombre"
+msgstr "Name"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Nota interna"
+msgstr "Internal note"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Nueva"
+msgstr "New"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Nueva Plantilla"
+msgstr "New template"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Nueva campaña"
+msgstr "New campaign"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Nueva pieza"
+msgstr "New post"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Nueva plantilla"
+msgstr "New template"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Nueva publicación"
+msgstr "New post"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Nueva, generada con IA"
+msgstr "New, generated with AI"
+
+#: extras.py
+msgid "Nuevo"
+msgstr "New"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Nuevo mensaje"
+msgstr "New message"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Nuevo menú"
+msgstr "New menu"
+
+#: extras.py
+msgid "Nuevos"
+msgstr "New"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Obligatoria cuando subes música."
+msgstr "Required when you upload music."
+
+#: extras.py
+msgid "Oculto"
+msgstr "Hidden"
+
+#: extras.py
+msgid "Ocultos"
+msgstr "Hidden"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Opciones"
+msgstr "Options"
+
+#: extras.py
+msgid "Oportunidad"
+msgstr "Opportunity"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Orden de las imágenes del carrusel"
+msgstr "Order of the carousel images"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Ordenar"
+msgstr "Sort"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "PAUSADA"
+msgstr "PAUSED"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Paneles"
+msgstr "Panels"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Pantalla de %(red)s"
+msgstr "%(red)s screen"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Para reconocerla en el calendario; no se publica."
+msgstr "To recognize it in the calendar; it is not published."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Pasar todas las conversaciones abiertas de un asesor a otro"
+msgstr "Move all open conversations from one agent to another"
+
+#: extras.py
+msgid "Pasiva"
+msgstr "Passive"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Pasó la tolerancia de la hora programada: ya no se reintenta."
+msgstr "The grace period after the scheduled time has passed: it will not be retried."
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Pausada"
+msgstr "Paused"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Pausadas"
+msgstr "Paused"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Pausado"
+msgstr "Paused"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Pausar la cuenta (corta procesamiento de mensajes y consumo de API)"
+msgstr "Pause the account (stops message processing and API usage)"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Pega el token y pulsa \"Detectar automáticamente\": el sistema llena IG User ID, Page ID y @username por ti."
+msgstr "Paste the token and press “Detect automatically”: the system fills in the IG User ID, Page ID and @username for you."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Pega el token y pulsa \"Detectar automáticamente\": el sistema llena el Page ID y el nombre de la página por ti."
+msgstr "Paste the token and press “Detect automatically”: the system fills in the Page ID and Page name for you."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid ""
+"Pega la <strong>URL pública (https)</strong> de un archivo de <strong>ejemplo</strong> — el revisor de Meta lo verá "
+"al aprobar la plantilla. Al enviar la plantilla real podrás usar otra imagen distinta en cada envío."
+msgstr ""
+"Paste the <strong>public URL (https)</strong> of a <strong>sample</strong> file — Meta’s reviewer will see it when "
+"approving the template. When you send the real template you can use a different image each time."
+
+#: whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html
+msgid "Pendiente"
+msgstr "Pending"
+
+#: extras.py
+msgid "Pendiente de aprobacion"
+msgstr "Pending approval"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Pendiente de número"
+msgstr "Number pending"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Pendiente de página"
+msgstr "Page pending"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Pendiente de username"
+msgstr "Username pending"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Pendientes"
+msgstr "Pending"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Periodo"
+msgstr "Period"
+
+#: whatsapp/templates/whatsapp/bandeja/_aviso_pausa.html
+msgid "Pide a quien administra tu equipo que la reactive."
+msgstr "Ask your team admin to reactivate it."
+
+#: extras.py
+msgid "Pide al responsable de tu equipo que la conecte."
+msgstr "Ask your team lead to connect it."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Pie (opcional, max 60 chars)"
+msgstr "Footer (optional, max 60 chars)"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Piezas publicándose o con error"
+msgstr "Posts being published or with errors"
+
+#: extras.py
+msgid "Planificador"
+msgstr "Planner"
+
+#: extras.py
+msgid "Planificador de contenido"
+msgstr "Content planner"
+
+#: whatsapp/view_plantillas.py
+msgid "Plantilla eliminada."
+msgstr "Template deleted."
+
+#: whatsapp/view_plantillas.py
+msgid "Plantilla enviada a Meta. El estado se actualizara cuando Meta apruebe/rechace."
+msgstr "Template sent to Meta. The status will update when Meta approves or rejects it."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Plantilla enviada a Meta. El estado se actualizara cuando Meta decida."
+msgstr "Template sent to Meta. The status will update when Meta decides."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Plantilla generada por IA. Revisa y ajusta antes de guardar."
+msgstr "Template generated by AI. Review and adjust it before saving."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Plantilla generada. Revisa los campos y ajusta si es necesario."
+msgstr "Template generated. Review the fields and adjust if needed."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Plantilla guardada"
+msgstr "Template saved"
+
+#: whatsapp/view_plantillas.py
+msgid "Plantilla no encontrada."
+msgstr "Template not found."
+
+#: extras.py
+msgid "Plantillas WhatsApp (Meta)"
+msgstr "WhatsApp templates (Meta)"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Plantillas aprobadas"
+msgstr "Approved templates"
+
+#: extras.py
+msgid "Por aprobar"
+msgstr "To approve"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Por caducar"
+msgstr "Expiring soon"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Por configurar"
+msgstr "To set up"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Por ejemplo: más corto, otro tono o agrega una oferta"
+msgstr "For example: shorter, another tone or add an offer"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Por plantilla"
+msgstr "By template"
+
+#: extras.py
+msgid "Por reconectar"
+msgstr "Awaiting reply"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Por red"
+msgstr "By network"
+
+#: extras.py
+msgid "Positiva"
+msgstr "Positive"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Posponer 1 hora"
+msgstr "Snooze 1 hour"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Posponer 1h"
+msgstr "Snooze 1h"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Posponer 4 horas"
+msgstr "Snooze 4 hours"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Posponer 4h"
+msgstr "Snooze 4h"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Primer agente"
+msgstr "First agent"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Probar envío de mensaje"
+msgstr "Test sending a message"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Programa publicaciones con imagen y texto para Facebook e Instagram."
+msgstr "Schedule posts with image and text for Facebook and Instagram."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Programada"
+msgstr "Scheduled"
+
+#: extras.py
+msgid "Programadas"
+msgstr "Scheduled"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Proponer"
+msgstr "Propose"
+
+#: extras.py
+msgid "Prospecto"
+msgstr "Prospect"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Próximamente"
+msgstr "Coming soon"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Publicaciones"
+msgstr "Posts"
+
+#: extras.py
+msgid "Publicaciones Facebook"
+msgstr "Facebook posts"
+
+#: extras.py
+msgid "Publicaciones Instagram"
+msgstr "Instagram posts"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+#, python-format
+msgid "Publicaciones de %(red)s"
+msgstr "%(red)s posts"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Publicaciones del periodo"
+msgstr "Posts in the period"
+
+#: extras.py
+msgid "Publicaciones y comentarios de tu página"
+msgstr "Posts and comments on your page"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Publicación"
+msgstr "Post"
+
+#: whatsapp/view_publicaciones_social.py
+msgid "Publicación creada correctamente."
+msgstr "Post created."
+
+#: whatsapp/view_publicaciones_social.py
+msgid "Publicación no indicada."
+msgstr "No post specified."
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Publicación y comentarios"
+msgstr "Post and comments"
+
+#: extras.py
+msgid ""
+"Publicación: sale en el feed. Historia: solo la imagen, vertical 9:16 (1080 × 1920), y se ve 24 horas en Instagram y "
+"Facebook; el texto y el enlace no se publican. Carrusel: de 2 a 10 imágenes con el texto, en Instagram y Facebook. "
+"Reel: video vertical de unos 24 segundos armado con 3 a 5 imágenes, tus textos y tu música; se arma, se aprueba y "
+"sale como reel en Instagram y Facebook."
+msgstr ""
+"Post: goes to the feed. Story: image only, vertical 9:16 (1080 × 1920), visible for 24 hours on Instagram and "
+"Facebook; the text and link are not published. Carousel: 2 to 10 images with the text, on Instagram and Facebook. "
+"Reel: a vertical video of about 24 seconds built from 3 to 5 images, your text and your music; it is built, approved "
+"and published as a reel on Instagram and Facebook."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Publicada"
+msgstr "Published"
+
+#: extras.py
+msgid "Publicadas"
+msgstr "Published"
+
+#: extras.py
+msgid "Publicando"
+msgstr "Publishing"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Publicando o en espera"
+msgstr "Publishing or waiting"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Publicar"
+msgstr "Publish"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Publicar video"
+msgstr "Publish video"
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "Página %(n)s de %(total)s"
+msgstr "Page %(n)s of %(total)s"
+
+#: whatsapp/view_publicaciones_social.py
+msgid "Página/cuenta no válida."
+msgstr "Invalid Page/account."
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Páginas"
+msgstr "Pages"
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "Páginas de %(nombre)s"
+msgstr "Pages of %(nombre)s"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Quitar filtros"
+msgstr "Clear filters"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Quitar la música: el reel sale sin audio"
+msgstr "Remove the music: the reel goes out without audio"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Qué podemos medir en cada red"
+msgstr "What we can measure on each network"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+#, python-format
+msgid "Qué puedes hacer con %(nombre)s"
+msgstr "What you can do with %(nombre)s"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Qué se mide"
+msgstr "What is measured"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Reabrir"
+msgstr "Reopen"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Reabrir (quitar pospuesta/estado)"
+msgstr "Reopen (clear snooze/status)"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Reactivar la cuenta"
+msgstr "Reactivate the account"
+
+#: whatsapp/templates/whatsapp/bandeja/_aviso_pausa.html
+msgid "Reactívala en <a href=\"/whatsapp/sesiones/\">Conectar redes</a>."
+msgstr "Reactivate it in <a href=\"/whatsapp/sesiones/\">Connect networks</a>."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Reasignar asesor"
+msgstr "Reassign agent"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Recargar"
+msgstr "Reload"
+
+#: extras.py
+msgid "Rechazada"
+msgstr "Rejected"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Rechazada por Meta:"
+msgstr "Rejected by Meta:"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Rechazado"
+msgstr "Rejected"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid ""
+"Recibe DMs y comentarios de tus publicaciones en el mismo inbox, responde con agentes IA y convierte comentarios en "
+"conversaciones privadas."
+msgstr ""
+"Receive DMs and comments on your posts in the same inbox, reply with AI agents and turn comments into private "
+"conversations."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid ""
+"Recibe los mensajes de Messenger y los comentarios de tus publicaciones en el mismo inbox, responde con agentes IA y "
+"convierte comentarios en conversaciones privadas."
+msgstr ""
+"Receive Messenger messages and comments on your posts in the same inbox, reply with AI agents and turn comments into "
+"private conversations."
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Reconectar"
+msgstr "Reconnect"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Reconectar / ver QR"
+msgstr "Reconnect / see QR"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Red"
+msgstr "Network"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Redes"
+msgstr "Networks"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Redes conectadas"
+msgstr "Connected networks"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Redes de la plataforma"
+msgstr "Platform networks"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Redes y cuentas"
+msgstr "Networks and accounts"
+
+#: extras.py
+msgid "Reel"
+msgstr "Reel"
+
+#: extras.py
+msgid "Reels"
+msgstr "Reels"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Reenviar"
+msgstr "Resend"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html
+msgid "Reenviar mensaje"
+msgstr "Resend message"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Refrescar plantillas"
+msgstr "Refresh templates"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Registrando plantilla en Meta..."
+msgstr "Registering template in Meta..."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Registrar o reparar este contacto en el módulo de Contactos"
+msgstr "Register or repair this contact in the Contacts module"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Reglas"
+msgstr "Rules"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Reglas de respuesta a comentarios de %(red)s"
+msgstr "%(red)s comment reply rules"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Reglas solo para esta publicación"
+msgstr "Rules for this post only"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Reiniciar el flujo del chatbot tradicional desde el nodo de inicio"
+msgstr "Restart the classic chatbot flow from the start node"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Reiniciar flujo del chatbot"
+msgstr "Restart chatbot flow"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Reintentar"
+msgstr "Retry"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Repartir las conversaciones sin asesor entre los asesores disponibles"
+msgstr "Distribute unassigned conversations among available agents"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Responder al cliente"
+msgstr "Reply to customer"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Respondida"
+msgstr "Answered"
+
+#: extras.py
+msgid "Respondido"
+msgstr "Replied"
+
+#: extras.py
+msgid "Respondidos"
+msgstr "Replied"
+
+#: whatsapp/comentarios_publicacion.py
+msgid "Respuesta"
+msgstr "Reply"
+
+#: whatsapp/comentarios_publicacion.py
+msgid "Respuesta automática"
+msgstr "Automatic reply"
+
+#: whatsapp/comentarios_publicacion.py
+#, python-format
+msgid "Respuesta de %(nombre)s"
+msgstr "Reply from %(nombre)s"
+
+#: whatsapp/view_comentarios.py
+msgid "Respuesta publicada."
+msgstr "Reply published."
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Respuesta:"
+msgstr "Reply:"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Respuestas rápidas"
+msgstr "Quick replies"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Respuestas rápidas guardadas"
+msgstr "Saved quick replies"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Resultados por red"
+msgstr "Results by network"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Resumen"
+msgstr "Summary"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Resumen y pasos siguientes"
+msgstr "Summary and next steps"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Revalidar número con Meta"
+msgstr "Revalidate number with Meta"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Revisa el enlace o vuelve a tus publicaciones para ver las de tus cuentas."
+msgstr "Check the link or go back to your posts to see those of your accounts."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Revisa lo marcado en rojo y vuelve a guardar."
+msgstr "Check what is marked in red and save again."
+
+#: extras.py
+msgid "Revisar"
+msgstr "Review"
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+msgid "Revisar la cuenta"
+msgstr "Check the account"
+
+#: templates/whatsapp/planificador/_tarjeta.html
+msgid "Revisar y aprobar"
+msgstr "Review and approve"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Revisarla"
+msgid_plural "Revisarlas"
+msgstr[0] "Review it"
+msgstr[1] "Review them"
+
+#: templates/whatsapp/planificador/_revision.html
+msgid "Revisión antes de publicar"
+msgstr "Review before publishing"
+
+#: templates/whatsapp/planificador/_panel.html
+#, python-format
+msgid "Salió el %(fecha)s"
+msgstr "Went out on %(fecha)s"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Se actualiza en vivo mientras editas el cuerpo, header y footer."
+msgstr "Updates live while you edit the body, header and footer."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Se creara como BORRADOR. Luego podras someterla a Meta para aprobacion."
+msgstr "It will be created as a DRAFT. Then you can submit it to Meta for approval."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Se guarda como borrador. Sale sola a su hora cuando el dueño o un supervisor de cada cuenta la aprueba."
+msgstr ""
+"It is saved as a draft. It goes out on its own at the scheduled time once the owner or a supervisor of each account "
+"approves it."
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Secciones de resultados"
+msgstr "Results sections"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Selecciona una categoria"
+msgstr "Choose a category"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Selecciona una conversación"
+msgstr "Select a conversation"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Selecciona una conversación para ver los mensajes"
+msgstr "Select a conversation to see the messages"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Selecciona una conversación primero."
+msgstr "Select a conversation first."
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Selecciona una sesion Meta…"
+msgstr "Choose a Meta account…"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Selecciona una sesion primero."
+msgstr "Choose an account first."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Selecciona una sesión."
+msgstr "Choose an account."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Semana"
+msgstr "Week"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Semana anterior"
+msgstr "Previous week"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Semana siguiente"
+msgstr "Next week"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Sesion"
+msgstr "Account"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Sesion Meta *"
+msgstr "Meta account *"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Sesión sin nombre"
+msgstr "Unnamed account"
+
+#: extras.py
+msgid "Short"
+msgstr "Short"
+
+#: templates/whatsapp/planificador/_form.html
+#, python-format
+msgid ""
+"Si falla, se reintenta hasta %(tolerancia)s después (una historia, hasta %(historia)s); luego queda vencida y no sale"
+" tarde."
+msgstr ""
+"If it fails, it is retried for up to %(tolerancia)s afterwards (a story, up to %(historia)s); then it expires and "
+"does not go out late."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Si, continuar"
+msgstr "Yes, continue"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Siguiente"
+msgstr "Next"
+
+#: extras.py
+msgid "Sin Clasificar"
+msgstr "Unclassified"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Sin asesor"
+msgstr "No agent"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Sin asesores"
+msgstr "No agents"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Sin asignar"
+msgstr "Unassigned"
+
+#: whatsapp/templates/whatsapp/sesiones/_funciona_cuenta.html
+msgid "Sin comprobar todavía"
+msgstr "Not checked yet"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Sin conexión. El mensaje quedó en cola y se enviará al reconectar."
+msgstr "No connection. The message was queued and will be sent on reconnect."
+
+#: extras.py
+msgid "Sin datos"
+msgstr "No data"
+
+#: extras.py
+msgid "Sin encabezado"
+msgstr "No header"
+
+#: templates/whatsapp/planificador/_medios.html
+msgid "Sin imagen"
+msgstr "No image"
+
+#: templates/whatsapp/planificador/_medios.html
+msgid "Sin imágenes"
+msgstr "No images"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Sin marketing"
+msgstr "No marketing"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Sin nombre"
+msgstr "Unnamed"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Sin piezas"
+msgstr "No posts"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Sin piezas con estos filtros."
+msgstr "No posts with these filters."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Sin piezas."
+msgstr "No posts."
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Sin respuesta"
+msgstr "No reply"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Sin texto"
+msgstr "No text"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Sin texto."
+msgstr "No text."
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Sin vista previa"
+msgstr "No preview"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Sincronizar con Meta"
+msgstr "Sync with Meta"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid ""
+"Sirve uno nuevo o el mismo de WhatsApp Business App. <a "
+"href=\"https://www.facebook.com/business/help/2087193751603668\" target=\"_blank\">Cómo elegirlo</a>."
+msgstr ""
+"A new one works, or the same one you use in the WhatsApp Business app. <a "
+"href=\"https://www.facebook.com/business/help/2087193751603668\" target=\"_blank\">How to choose it</a>."
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Sitio web o página oficial"
+msgstr "Website or official page"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Solo humanos"
+msgstr "Humans only"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Solo imagen"
+msgstr "Image only"
+
+#: extras.py
+msgid "Solo minusculas, numeros y guiones bajos. Es el identificador en Meta."
+msgstr "Lowercase letters, numbers and underscores only. It is the identifier in Meta."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Solo texto"
+msgstr "Text only"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Someter a Meta"
+msgstr "Submit to Meta"
+
+#: extras.py
+msgid "Suma de alcances por red"
+msgstr "Sum of reach by network"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Supervisores que atienden"
+msgstr "Supervisors who answer"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid "Suscribe los campos messages y comments con el verify token que muestra la tarjeta de la cuenta."
+msgstr "Subscribe the messages and comments fields with the verify token shown on the account card."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Suscribe los campos messages y feed con el verify token que muestra la tarjeta de la página."
+msgstr "Subscribe the messages and feed fields with the verify token shown on the Page card."
+
+#: extras.py
+msgid "Sáb"
+msgstr "Sat"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Sé administrador de la página"
+msgstr "Be an admin of the Page"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Sí"
+msgstr "Yes"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Sí, eliminar"
+msgstr "Yes, delete"
+
+#: extras.py
+msgid "Tablero"
+msgstr "Board"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Tablero de contenido"
+msgstr "Content board"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Tema, objetivo, a quién va y lo que debe decir o no decir"
+msgstr "Topic, goal, audience and what it should or should not say"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Terminar"
+msgstr "Finish"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Terminar sin despedida"
+msgstr "Finish without goodbye"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Terminó"
+msgstr "Ended"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Texto"
+msgstr "Text"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Texto alternativo (opcional)"
+msgstr "Alt text (optional)"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Texto del encabezado"
+msgstr "Header text"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Texto e imagen"
+msgstr "Text and image"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Texto que se cargará en la caja de mensaje."
+msgstr "Text that will be loaded into the message box."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Textos por escena"
+msgstr "Text per scene"
+
+#: extras.py
+msgid "Tibia"
+msgstr "Lukewarm"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Tiempo restante en la ventana 24h de Meta"
+msgstr "Time left in Meta’s 24h window"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Tiempo restante en la ventana de 24 horas de Meta"
+msgstr "Time left in Meta’s 24-hour window"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid ""
+"Tienes cuentas de Instagram o Facebook, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu"
+" equipo."
+msgstr "You have Instagram or Facebook accounts, but your role cannot see their posts. Ask your team admin for access."
+
+#: extras.py
+msgid "TikTok"
+msgstr "TikTok"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Tipo"
+msgstr "Type"
+
+#: whatsapp/templates/whatsapp/publicaciones/_segmentos.html
+msgid "Tipo de contenido"
+msgstr "Content type"
+
+#: whatsapp/templates/whatsapp/plantillas/form.html
+msgid "Tipo de encabezado"
+msgstr "Header type"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Tipo de mensaje"
+msgstr "Message type"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Tipo de pieza"
+msgstr "Post type"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Toca cada cuenta donde saldrá la pieza."
+msgstr "Tap each account where the post will go out."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Todas"
+msgstr "All"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Todas las categorias"
+msgstr "All categories"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Todas las conversaciones"
+msgstr "All conversations"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Todas las cuentas"
+msgstr "All accounts"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Todas las redes"
+msgstr "All networks"
+
+#: extras.py
+msgid "Todas tus redes en un solo lugar, de lo más reciente a lo más antiguo"
+msgstr "All your networks in one place, from newest to oldest"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Todavía no hay cuentas de Instagram, Facebook, TikTok, YouTube o LinkedIn conectadas."
+msgstr "No Instagram, Facebook, TikTok, YouTube or LinkedIn accounts are connected yet."
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Todavía no hay piezas. Crea la primera: se guarda como borrador y sale sola cuando se aprueba."
+msgstr "No posts yet. Create the first one: it is saved as a draft and goes out on its own once approved."
+
+#: extras.py
+msgid "Todavía sin fotos"
+msgstr "No snapshots yet"
+
+#: extras.py
+msgid "Todos"
+msgstr "All"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Todos los estados"
+msgstr "All statuses"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Todos los tipos"
+msgstr "All types"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Tokens IA consumidos en esta conversación"
+msgstr "AI tokens used in this conversation"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Tomar conversación"
+msgstr "Take conversation"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Total mensajes"
+msgstr "Total messages"
+
+#: whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html
+msgid "Transcribir"
+msgstr "Transcribe"
+
+#: extras.py
+msgid "Tu cuenta de empresa: mensajes, comentarios y videos."
+msgstr "Your business account: messages, comments and videos."
+
+#: extras.py
+msgid "Tu cuenta profesional: mensajes, comentarios y publicaciones."
+msgstr "Your professional account: messages, comments and posts."
+
+#: extras.py
+msgid "Tu página: Messenger, comentarios y publicaciones."
+msgstr "Your Page: Messenger, comments and posts."
+
+#: whatsapp/comentarios_publicacion.py
+msgid "Tu respuesta"
+msgstr "Your reply"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Tu rol no tiene acceso a estas publicaciones"
+msgstr "Your role has no access to these posts"
+
+#: extras.py
+msgid "Tus posts con sus métricas y comentarios recibidos"
+msgstr "Your posts with their metrics and received comments"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Título"
+msgstr "Title"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Un número de teléfono disponible"
+msgstr "An available phone number"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Una URL activa de tu negocio (web, Facebook Page o Instagram) para que Meta valide tu identidad."
+msgstr "An active URL for your business (website, Facebook Page or Instagram) so Meta can verify your identity."
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Una pieza aprobada solo la cambia el dueño o un supervisor de cada cuenta destino."
+msgstr "An approved post can only be changed by the owner or a supervisor of each destination account."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Una vez enviada no podras editarla hasta que Meta decida."
+msgstr "Once sent, you cannot edit it until Meta decides."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_instagram.html
+msgid ""
+"Usa el Graph API Explorer de Meta con los permisos de Instagram (mensajes, comentarios y páginas) y conviértelo en "
+"token de larga duración. Para publicar y subir historias desde el Planificador incluye también "
+"<code>instagram_content_publish</code>."
+msgstr ""
+"Use Meta’s Graph API Explorer with the Instagram permissions (messages, comments and pages) and exchange it for a "
+"long-lived token. To publish posts and stories from the Planner, also include <code>instagram_content_publish</code>."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid ""
+"Usa el Graph API Explorer de Meta con los permisos de páginas (mensajes, engagement y metadata) y conviértelo en "
+"token de larga duración. Para publicar y subir historias desde el Planificador incluye también "
+"<code>pages_manage_posts</code>."
+msgstr ""
+"Use Meta’s Graph API Explorer with the Page permissions (messages, engagement and metadata) and exchange it for a "
+"long-lived token. To publish posts and stories from the Planner, also include <code>pages_manage_posts</code>."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Usar esta imagen"
+msgstr "Use this image"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Usar esta versión"
+msgstr "Use this version"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Usarás la imagen generada con IA. Se guarda cuando guardes el borrador."
+msgstr "You will use the AI-generated image. It is saved when you save the draft."
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Uso"
+msgstr "Usage"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Usuarios asignables"
+msgstr "Assignable users"
+
+#: extras.py
+msgid "Utilidad"
+msgstr "Utility"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Validar conexión (chequeos)"
+msgstr "Validate connection (checks)"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Vencida"
+msgstr "Expired"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Vencido"
+msgstr "Expired"
+
+#: whatsapp/templates/whatsapp/conversaciones/conversacion_item.html
+msgid "Ventana 24h vencida"
+msgstr "24h window expired"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ventana Meta de 24h con menos de 6 horas restantes para responder"
+msgstr "Meta 24h window with less than 6 hours left to reply"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ventana de 24 horas vencida"
+msgstr "24-hour window expired"
+
+#: templates/whatsapp/planificador/_fila.html
+msgid "Ver"
+msgstr "View"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Ver campañas"
+msgstr "See campaigns"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Ver categorias en detalle"
+msgstr "See categories in detail"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Ver colecciones RAG"
+msgstr "See RAG collections"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Ver comentarios anteriores"
+msgstr "See older comments"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Ver comentarios más recientes"
+msgstr "See newer comments"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver conversaciones pasadas del cliente"
+msgstr "See the customer’s past conversations"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+msgid "Ver conversación"
+msgstr "View conversation"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Ver costos y consumo"
+msgstr "See costs and usage"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+#, python-format
+msgid "Ver en %(red)s"
+msgstr "See on %(red)s"
+
+#: extras.py
+msgid "Ver en Facebook"
+msgstr "See on Facebook"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Ver en Facebook/Meta"
+msgstr "See in Facebook/Meta"
+
+#: extras.py
+msgid "Ver en Instagram"
+msgstr "See on Instagram"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Ver en la red"
+msgstr "See on the network"
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Ver la guía completa de conexión"
+msgstr "See the full connection guide"
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "Ver las %(n)s"
+msgstr "See all %(n)s"
+
+#: templates/whatsapp/planificador/planificador.html
+#, python-format
+msgid "Ver las %(n)s de %(nombre)s"
+msgstr "See all %(n)s %(nombre)s"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver logs / trazas de esta conversación"
+msgstr "See logs / traces of this conversation"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver menús"
+msgstr "See menus"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Ver mis publicaciones"
+msgstr "See my posts"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Ver plantilla"
+msgstr "See template"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Ver plantillas"
+msgstr "See templates"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "Ver plantillas en Meta"
+msgstr "See templates in Meta"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Ver publicación"
+msgstr "View post"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Ver sus comentarios en la lista"
+msgstr "See its comments in the list"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Ver tour"
+msgstr "Take the tour"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver trazabilidad: todos los logs y errores de esta conversación"
+msgstr "See trace log: all logs and errors of this conversation"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver webhook API"
+msgstr "See webhook API"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Ver, editar o eliminar los menús de esta sesión"
+msgstr "View, edit or delete this account’s menus"
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+#, python-format
+msgid "Verificado a las %(hora)s."
+msgstr "Checked at %(hora)s."
+
+#: whatsapp/templates/whatsapp/sesiones/_permisos_cuenta.html
+msgid "Verificar ahora"
+msgstr "Check now"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Verificar conexión"
+msgstr "Check connection"
+
+#: whatsapp/templates/whatsapp/sesiones/_card.html
+msgid "Verificar números antes de enviar"
+msgstr "Check numbers before sending"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "Verás su texto, su imagen, sus cuentas y la revisión antes de publicar. Nada sale sin aprobación."
+msgstr "You will see its text, image, accounts and the review before publishing. Nothing goes out without approval."
+
+#: extras.py
+msgid "Video"
+msgstr "Video"
+
+#: extras.py
+msgid "Videos"
+msgstr "Videos"
+
+#: extras.py
+msgid "Videos y comentarios de tu canal"
+msgstr "Videos and comments on your channel"
+
+#: extras.py
+msgid "Vie"
+msgstr "Fri"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Vigente"
+msgstr "Active"
+
+#: extras.py
+msgid "Vincula un teléfono con un código QR, como en WhatsApp Web."
+msgstr "Link a phone with a QR code, like WhatsApp Web."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Vino de un anuncio de Meta"
+msgstr "Came from a Meta ad"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "Vista del calendario"
+msgstr "Calendar view"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "Vista previa de la imagen de la pieza"
+msgstr "Preview of the post image"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Vistas"
+msgstr "Views"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+#, python-format
+msgid "Vistas, alcance, me gusta y comentarios de tus cuentas, día por día. Del %(rango)s."
+msgstr "Views, reach, likes and comments of your accounts, day by day. From %(rango)s."
+
+#: whatsapp/templates/whatsapp/sesiones/_pane_facebook.html
+msgid "Volver"
+msgstr "Back"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Volver a borrador"
+msgstr "Back to draft"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Volver a conectar"
+msgstr "Reconnect"
+
+#: whatsapp/templates/whatsapp/comentarios/_ventana.html
+msgid "Volver a intentar"
+msgstr "Try again"
+
+#: whatsapp/templates/whatsapp/sesiones/tablero.html
+msgid "Volver a la bienvenida"
+msgstr "Back to the welcome steps"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Volver a la lista"
+msgstr "Back to the list"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Volver a pedir las publicaciones a las redes"
+msgstr "Fetch the posts from the networks again"
+
+#: whatsapp/templates/whatsapp/publicaciones/vacio.html
+msgid "Volver al panel"
+msgstr "Back to dashboard"
+
+#: whatsapp/templates/whatsapp/sesiones/_verificar_cuenta.html
+msgid "Vuelve a conectar la cuenta"
+msgstr "Reconnect the account"
+
+#: extras.py
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: extras.py
+msgid "WhatsApp API oficial"
+msgstr "Official WhatsApp API"
+
+#: extras.py
+msgid "WhatsApp QR (Baileys)"
+msgstr "WhatsApp QR (Baileys)"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "Ya disponible"
+msgstr "Available now"
+
+#: extras.py
+msgid "YouTube"
+msgstr "YouTube"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "a Meta para aprobacion?"
+msgstr "to Meta for approval?"
+
+#: whatsapp/templates/whatsapp/sesiones/_funciona_cuenta.html
+#, python-format
+msgid "a las %(hora)s"
+msgstr "at %(hora)s"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "armando video"
+msgstr "building video"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "desconectada"
+msgstr "disconnected"
+
+#: whatsapp/templates/whatsapp/comentarios/listado.html
+#, python-format
+msgid "en %(cuenta)s · %(red)s"
+msgstr "on %(cuenta)s · %(red)s"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+#, python-format
+msgid "en %(redes)s de %(n)s red"
+msgid_plural "en %(redes)s de %(n)s redes"
+msgstr[0] "on %(redes)s of %(n)s network"
+msgstr[1] "on %(redes)s of %(n)s networks"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "enviada a Meta."
+msgstr "sent to Meta."
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "espera aprobación"
+msgstr "waiting for approval"
+
+#: templates/whatsapp/planificador/_panel.html
+msgid "falta el video"
+msgstr "video missing"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "frente al periodo anterior ·"
+msgstr "vs. previous period ·"
+
+#: extras.py
+msgid "historia"
+msgstr "story"
+
+#: extras.py
+msgid "historias"
+msgstr "stories"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "la conexión venció y no pudimos leer sus métricas."
+msgstr "the connection expired and we could not read its metrics."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "no disponible para carrusel"
+msgstr "not available for carousel"
+
+#: whatsapp/templates/whatsapp/publicaciones/_segmentos.html
+msgid "nuevos"
+msgstr "new"
+
+#: extras.py
+msgid "publicaciones"
+msgstr "posts"
+
+#: extras.py
+msgid "publicación"
+msgstr "post"
+
+#: extras.py
+msgid "reel"
+msgstr "reel"
+
+#: extras.py
+msgid "reels"
+msgstr "reels"
+
+#: extras.py
+msgid "sin leer"
+msgstr "unread"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "sin responder"
+msgstr "unanswered"
+
+#: extras.py
+msgid "video"
+msgstr "video"
+
+#: extras.py
+msgid "videos"
+msgstr "videos"
+
+#: whatsapp/templates/whatsapp/sesiones/_elegir_red.html
+msgid "¿Cuál elijo?"
+msgstr "Which one should I choose?"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "¿Cuándo?"
+msgstr "When?"
+
+#: templates/whatsapp/planificador/_acciones.html
+#, python-format
+msgid "¿Descartar la pieza «%(titulo)s»?"
+msgstr "Discard the post “%(titulo)s”?"
+
+#: templates/whatsapp/planificador/_acciones.html
+#, python-format
+msgid "¿Descartar la pieza «%(titulo)s»? No se publicará."
+msgstr "Discard the post “%(titulo)s”? It will not be published."
+
+#: templates/whatsapp/planificador/_acciones.html
+#, python-format
+msgid "¿Descartar la pieza «%(titulo)s»? Ya estaba aprobada y no se publicará."
+msgstr "Discard the post “%(titulo)s”? It was already approved and will not be published."
+
+#: templates/whatsapp/planificador/_form.html
+msgid "¿En qué redes?"
+msgstr "On which networks?"
+
+#: whatsapp/templates/whatsapp/plantillas/listado.html
+msgid "¿Para qué sirven las plantillas de WhatsApp?"
+msgstr "What are WhatsApp templates for?"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "¿Qué quieres cambiar?"
+msgstr "What do you want to change?"
+
+#: templates/whatsapp/planificador/_form.html
+msgid "¿Qué quieres publicar?"
+msgstr "What do you want to publish?"
+
+#: whatsapp/templates/whatsapp/resultados/red.html
+msgid "Última colecta por cuenta"
+msgstr "Latest collection by account"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Último mensaje es del cliente"
+msgstr "Last message is from the customer"
+
+#: whatsapp/planificador.py
+#, python-format
+msgid "Sale solo el %(fecha)s a las %(hora)s; si Meta falla, se reintenta hasta %(tolerancia)s después y nunca sale tarde."
+msgstr ""
+"It goes out on its own on %(fecha)s at %(hora)s; if Meta fails, it is retried for up to %(tolerancia)s afterwards and"
+" never goes out late."
+
+#: whatsapp/planificador.py
+#, python-format
+msgid "Sale sola el %(fecha)s a las %(hora)s; si Meta falla, se reintenta hasta %(tolerancia)s después y nunca sale tarde."
+msgstr ""
+"It goes out on its own on %(fecha)s at %(hora)s; if Meta fails, it is retried for up to %(tolerancia)s afterwards and"
+" never goes out late."
+
+#: whatsapp/planificador.py
+msgid "El video se borra del servidor 30 días después de publicado."
+msgstr "The video is deleted from the server 30 days after it is published."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Las cuentas publicitarias las conecta el dueño de las cuentas."
+msgstr "Ad accounts are connected by the owner of the accounts."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Cuentas publicitarias"
+msgstr "Ad accounts"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Conecta tu cuenta publicitaria de Meta para ver tus campañas, lo que gastaste y los chats que trajeron tus anuncios."
+msgstr "Connect your Meta ad account to see your campaigns, what you spent and the chats your ads brought in."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Ver resultados de pauta"
+msgstr "See ad results"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Cuenta publicitaria desconectada. MensajerIA borró su acceso."
+msgstr "Ad account disconnected. MensajerIA deleted its access."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Datos actualizados desde Meta."
+msgstr "Data updated from Meta."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "No encontramos esa cuenta publicitaria entre las tuyas."
+msgstr "We could not find that ad account among yours."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Entras con Facebook y eliges la cuenta publicitaria."
+msgstr "You log in with Facebook and choose the ad account."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "MensajerIA guarda cifrado un acceso de solo lectura (ads_read) para leer campañas, anuncios y gasto."
+msgstr "MensajerIA stores encrypted read-only access (ads_read) to read campaigns, ads and spend."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "No se crea, cambia ni pausa ningún anuncio."
+msgstr "No ad is created, changed or paused."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "La cuenta publicitaria se mide junto a tu número de WhatsApp API. Conecta primero tu número y vuelve aquí."
+msgstr "The ad account is measured together with your WhatsApp API number. Connect your number first and come back here."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Se mide en tu cuenta de WhatsApp"
+msgstr "Measured on your WhatsApp account"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Cuenta de WhatsApp donde se mide"
+msgstr "WhatsApp account where it is measured"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Conectar WhatsApp API"
+msgstr "Connect WhatsApp API"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "No activa en Meta"
+msgstr "Not active on Meta"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "MensajerIA borra el acceso a esta cuenta publicitaria. Tus anuncios en Meta no cambian."
+msgstr "MensajerIA deletes its access to this ad account. Your ads on Meta do not change."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Gasto"
+msgstr "Spend"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "últimos 30 días"
+msgstr "last 30 days"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Impresiones"
+msgstr "Impressions"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "según Meta"
+msgstr "according to Meta"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Clics"
+msgstr "Clicks"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Chats"
+msgstr "Chats"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Sin chats"
+msgstr "No chats"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Campañas de los últimos 30 días"
+msgstr "Campaigns in the last 30 days"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Campaña"
+msgstr "Campaign"
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Esta cuenta publicitaria no tuvo campañas con gasto en los últimos 30 días."
+msgstr "This ad account had no campaigns with spend in the last 30 days."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid "Meta entregó una parte de las campañas: pulsa Actualizar en unos minutos."
+msgstr "Meta returned part of the campaigns: press Update in a few minutes."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+msgid ""
+"Todavía no has conectado ninguna cuenta publicitaria. Cuando la conectes, aquí verás su nombre, sus campañas, el "
+"gasto y los chats de los últimos 30 días."
+msgstr ""
+"You have not connected an ad account yet. Once you do, you will see its name, campaigns, spend and chats for the last"
+" 30 days here."
+
+#: whatsapp/templates/whatsapp/campanas/cuentas_publicitarias.html
+#, python-format
+msgid "Y %(n)s campaña más con menos gasto."
+msgid_plural "Y %(n)s campañas más con menos gasto."
+msgstr[0] "And %(n)s more campaign with less spend."
+msgstr[1] "And %(n)s more campaigns with less spend."
+
+#: whatsapp/services_ads.py
+msgid "Meta dice que la consulta pide demasiados datos: prueba con un rango de fechas más corto."
+msgstr "Meta says the query asks for too much data: try a shorter date range."
+
+#: whatsapp/services_ads.py
+msgid "Meta pidió bajar el ritmo de consultas de anuncios: se vuelve a intentar en la próxima corrida."
+msgstr "Meta asked to slow down ad queries: it will be retried on the next run."
+
+#: whatsapp/services_ads.py
+msgid "La cuenta publicitaria no dio permiso para leer sus anuncios (ads_read): vuelve a conectarla."
+msgstr "The ad account did not grant permission to read its ads (ads_read): connect it again."
+
+#: whatsapp/services_ads.py
+msgid "La conexión con Meta venció: vuelve a conectar la cuenta."
+msgstr "The connection with Meta expired: connect the account again."
+
+#: whatsapp/services_ads.py
+msgid "Meta no respondió a la consulta de anuncios: se vuelve a intentar en la próxima corrida."
+msgstr "Meta did not answer the ads query: it will be retried on the next run."
+
+#: whatsapp/services_ads.py
+msgid "Meta rechazó la consulta de métricas de anuncios."
+msgstr "Meta rejected the ad metrics query."
+
+msgid "Quien conectó esta cuenta quitó el acceso de la aplicación en Facebook. Vuelve a conectar la cuenta y acepta los permisos."
+msgstr "The person who connected this account removed the app's access on Facebook. Reconnect the account and accept the permissions."
+
+msgid "Facebook pide un control de seguridad a quien conectó esta cuenta. Entra a facebook.com, completa la verificación y vuelve a conectar la cuenta."
+msgstr "Facebook is asking the person who connected this account for a security check. Go to facebook.com, complete the verification and reconnect the account."
+
+msgid "Quien conectó esta cuenta cambió su contraseña de Facebook y el acceso guardado dejó de valer. Vuelve a conectar la cuenta."
+msgstr "The person who connected this account changed their Facebook password and the saved access is no longer valid. Reconnect the account."
+
+msgid "El acceso guardado de esta cuenta venció. Vuelve a conectar la cuenta."
+msgstr "The saved access for this account expired. Reconnect the account."
+
+msgid "Facebook no acepta la sesión de quien conectó esta cuenta: su perfil de Facebook no está confirmado o está en revisión. Confírmalo en facebook.com y vuelve a conectar la cuenta."
+msgstr "Facebook does not accept the session of the person who connected this account: their Facebook profile is not confirmed or is under review. Confirm it on facebook.com and reconnect the account."
+
+msgid "Facebook ya no acepta el acceso guardado de esta cuenta: se cerró la sesión o se quitó el permiso. Vuelve a conectar la cuenta."
+msgstr "Facebook no longer accepts the saved access for this account: the session was closed or the permission was removed. Reconnect the account."
+
+msgid "Facebook rechazó el acceso guardado de esta cuenta. Vuelve a conectar la cuenta."
+msgstr "Facebook rejected the saved access for this account. Reconnect the account."
+
+msgid "La sesión con Facebook de esta cuenta ya no es válida. Vuelve a conectar la cuenta."
+msgstr "This account's Facebook session is no longer valid. Reconnect the account."
+
+#, python-format
+msgid "(código %(codigo)s)"
+msgstr "(code %(codigo)s)"
+
+msgid "Revisa el texto, el link o la imagen e inténtalo de nuevo."
+msgstr "Check the text, the link or the image and try again."
+
+msgid "Meta no entregó las publicaciones en este momento. Inténtalo de nuevo en unos minutos."
+msgstr "Meta didn't return the posts right now. Try again in a few minutes."
+
+msgid "Activa, sin conexión"
+msgstr "Active, not connected"

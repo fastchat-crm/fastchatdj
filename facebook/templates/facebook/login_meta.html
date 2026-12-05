@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/facebook/login_meta.css?v1.0">
+{% endblock %}
+{% block content %}
+<div class="flm">
+    {% if modo == 'elegir' %}
+    <form method="post" action="/facebook/oauth/elegir/" class="flm-tarjeta">
+        {% csrf_token %}
+        <h2 class="flm-titulo"><i class="fab fa-facebook flm-icono" aria-hidden="true"></i>{% trans "Elige qué conectar" %}</h2>
+        {% if para == 'anuncios' %}
+        <p class="flm-intro">{% blocktrans trimmed with nombre=cuenta.nombre|default:cuenta.numero %}Estas son las cuentas publicitarias de tu usuario de Facebook. Elige la que quieres medir en la cuenta de WhatsApp <b>{{ nombre }}</b>.{% endblocktrans %}</p>
+        {% else %}
+        <p class="flm-intro">{% trans "Estas son las páginas que elegiste en Facebook, con su cuenta de Instagram profesional si tienen una. Marca lo que quieres atender en MensajerIA." %}</p>
+        {% endif %}
+        {% if aviso %}
+        <div class="alert alert-warning flm-aviso" role="alert"><i class="fa fa-circle-exclamation me-2" aria-hidden="true"></i>{{ aviso|traducir }}</div>
+        {% endif %}
+
+        {% if para == 'anuncios' %}
+        <fieldset class="flm-lista">
+            <legend class="visually-hidden">{% trans "Cuentas publicitarias" %}</legend>
+            {% for c in anuncios %}
+            <div class="flm-opcion">
+                <input class="form-check-input flm-marca" type="radio" name="cuenta_publicitaria" id="flm-ad-{{ forloop.counter }}" value="{{ c.id }}"{% if c.id == actual or forloop.first and not actual %} checked{% endif %} required>
+                <label class="flm-etiqueta" for="flm-ad-{{ forloop.counter }}">
+                    <span class="flm-nombre"><i class="fa fa-bullhorn flm-red" aria-hidden="true"></i>{{ c.nombre }}</span>
+                    <span class="flm-detalle">{{ c.id }}{% if c.moneda %} · {{ c.moneda }}{% endif %}{% if c.id == actual %} · {% trans "vinculada hoy" %}{% endif %}</span>
+                </label>
+            </div>
+            {% endfor %}
+        </fieldset>
+        <section class="flm-pasara" aria-labelledby="flm-pasara-titulo">
+            <h3 class="flm-subtitulo" id="flm-pasara-titulo"><i class="fa fa-list-check me-2" aria-hidden="true"></i>{% trans "Esto es lo que pasará" %}</h3>
+            <ul>
+                <li>{% if actual %}{% blocktrans trimmed with nombre=cuenta.nombre|default:cuenta.numero %}La cuenta publicitaria elegida queda vinculada a la cuenta de WhatsApp <b>{{ nombre }}</b> y reemplaza a {{ actual }}.{% endblocktrans %}{% else %}{% blocktrans trimmed with nombre=cuenta.nombre|default:cuenta.numero %}La cuenta publicitaria elegida queda vinculada a la cuenta de WhatsApp <b>{{ nombre }}</b>.{% endblocktrans %}{% endif %}</li>
+                <li>{% trans "MensajerIA guarda cifrado un acceso de solo lectura (ads_read) para leer campañas, anuncios y gasto." %}</li>
+                <li>{% trans "No se crea, cambia ni pausa ningún anuncio." %}</li>
+            </ul>
+        </section>
+        {% else %}
+        <fieldset class="flm-lista">
+            <legend class="visually-hidden">{% trans "Páginas y cuentas de Instagram" %}</legend>
+            {% for p in paginas %}
+            <div class="flm-grupo">
+                <div class="flm-opcion{% if p.situacion == 'otra' %} flm-bloqueada{% endif %}">
+                    <input class="form-check-input flm-marca" type="checkbox" name="pagina" id="flm-fb-{{ forloop.counter }}" value="{{ p.id }}"{% if p.marcada %} checked{% endif %}{% if p.situacion == 'otra' %} disabled{% endif %}>
+                    <label class="flm-etiqueta" for="flm-fb-{{ forloop.counter }}">
+                        <span class="flm-nombre"><i class="fab fa-facebook flm-red flm-red-fb" aria-hidden="true"></i>{{ p.nombre }}</span>
+                        <span class="flm-detalle">{% trans "Página de Facebook" %}</span>
+                    </label>
+                    {% include 'facebook/_login_meta_situacion.html' with situacion=p.situacion %}
+                </div>
+                {% if p.instagram %}
+                <div class="flm-opcion flm-hija{% if p.instagram.situacion == 'otra' %} flm-bloqueada{% endif %}">
+                    <input class="form-check-input flm-marca" type="checkbox" name="instagram" id="flm-ig-{{ forloop.counter }}" value="{{ p.instagram.id }}"{% if p.instagram.marcada %} checked{% endif %}{% if p.instagram.situacion == 'otra' %} disabled{% endif %}>
+                    <label class="flm-etiqueta" for="flm-ig-{{ forloop.counter }}">
+                        <span class="flm-nombre"><i class="fab fa-instagram flm-red flm-red-ig" aria-hidden="true"></i>{% if p.instagram.usuario %}@{{ p.instagram.usuario }}{% else %}{{ p.instagram.id }}{% endif %}</span>
+                        <span class="flm-detalle">{% trans "Cuenta de Instagram vinculada" %}</span>
+                    </label>
+                    {% include 'facebook/_login_meta_situacion.html' with situacion=p.instagram.situacion %}
+                </div>
+                {% else %}
+                <p class="flm-sin-ig">{% trans "Sin cuenta de Instagram profesional vinculada." %}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </fieldset>
+        <section class="flm-pasara" aria-labelledby="flm-pasara-titulo">
+            <h3 class="flm-subtitulo" id="flm-pasara-titulo"><i class="fa fa-list-check me-2" aria-hidden="true"></i>{% trans "Esto es lo que pasará" %}</h3>
+            <ul>
+                <li>{% trans "Cada página o cuenta marcada queda conectada a tu nombre y sus mensajes y comentarios llegan a tu bandeja." %}</li>
+                <li>{% trans "MensajerIA guarda cifrado el acceso de cada página y la suscribe a los avisos de Meta." %}</li>
+                <li>{% trans "Las que ya eran tuyas solo renuevan su acceso: no se borra ninguna conversación." %}</li>
+                <li>{% trans "Lo que no marques no se toca. Las de otro equipo no se pueden elegir." %}</li>
+            </ul>
+        </section>
+        {% endif %}
+        <div class="flm-acciones">
+            <button type="submit" class="btn btn-primary flm-boton"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% if para == 'anuncios' %}{% trans "Conectar esta cuenta" %}{% else %}{% trans "Conectar lo marcado" %}{% endif %}</button>
+            <a href="{{ volver }}" class="btn btn-light flm-boton">{% trans "Cancelar" %}</a>
+        </div>
+    </form>
+
+    {% elif modo == 'resultado' %}
+    <div class="flm-tarjeta">
+        <h2 class="flm-titulo"><i class="fa {% if conectadas %}fa-circle-check flm-icono-ok{% else %}fa-circle-exclamation flm-icono-error{% endif %}" aria-hidden="true"></i>{% if conectadas %}{% trans "Listo" %}{% else %}{% trans "No se conectó nada" %}{% endif %}</h2>
+        <p class="flm-intro">{% if conectadas %}{% trans "Esto es lo que quedó conectado." %}{% else %}{% trans "Revisa el motivo de cada una." %}{% endif %}</p>
+        <ul class="flm-resultado">
+            {% for f in filas %}
+            <li class="flm-fila">
+                <i class="fa {% if f.estado == 'rechazada' %}fa-circle-xmark flm-icono-error{% elif f.aviso %}fa-circle-exclamation flm-icono-aviso{% else %}fa-circle-check flm-icono-ok{% endif %}" aria-hidden="true"></i>
+                <div>
+                    <span class="flm-nombre">{{ f.nombre }} <span class="flm-red-texto">· {{ f.red|traducir }}</span></span>
+                    <span class="flm-detalle">{% if f.estado == 'conectada' %}{% trans "Conectada" %}{% elif f.estado == 'actualizada' %}{% trans "Acceso renovado" %}{% else %}{% trans "No se conectó" %}{% endif %}{% if f.detalle %}. {{ f.detalle|traducir }}{% endif %}</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        <div class="flm-acciones">
+            <a href="{{ volver }}" class="btn btn-primary flm-boton"><i class="fa fa-arrow-right me-2" aria-hidden="true"></i>{% if desde == 'pauta' %}{% trans "Ver mis cuentas publicitarias" %}{% elif para == 'anuncios' %}{% trans "Volver a mis cuentas" %}{% else %}{% trans "Ver mis cuentas" %}{% endif %}</a>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="flm-tarjeta" role="alert">
+        <h2 class="flm-titulo"><i class="fa fa-circle-exclamation flm-icono-error" aria-hidden="true"></i>{% trans "No se pudo conectar" %}</h2>
+        <p class="flm-intro">{{ mensaje|traducir }}</p>
+        <div class="flm-acciones">
+            {% if configurar %}
+            <a href="{{ configurar }}" class="btn btn-primary flm-boton"><i class="fa fa-gear me-2" aria-hidden="true"></i>{% trans "Ir a Conexiones" %}</a>
+            {% elif reintentar and para != 'anuncios' %}
+            <a href="/facebook/oauth/inicio/?desde={{ desde }}" class="btn btn-primary flm-boton"><i class="fab fa-facebook me-2" aria-hidden="true"></i>{% trans "Volver a intentar" %}</a>
+            {% endif %}
+            <a href="{{ volver }}" class="btn btn-light flm-boton">{% trans "Volver" %}</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

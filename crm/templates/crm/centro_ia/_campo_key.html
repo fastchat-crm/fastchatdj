@@ -1,0 +1,6 @@
+<div class="col-12 {{ col }}">
+    <label class="form-label cia-form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+    {{ campo }}
+    {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+    <div class="invalid-feedback d-block small" id="ciaErrorKey_{{ campo.name }}"></div>
+</div>

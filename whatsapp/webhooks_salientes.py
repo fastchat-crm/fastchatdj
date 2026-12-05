@@ -2,9 +2,15 @@
 
 Uso:
     from whatsapp.webhooks_salientes import disparar_evento
-    disparar_evento('conversacion.nueva', {'conversacion_id': 12, ...})
+    disparar_evento('conversacion.nueva', {'conversacion_id': 12, ...}, sesion=conv.contacto.sesion)
 
-Cada `WebhookSaliente` activo y suscrito al evento recibe un POST. El body se
+`sesion` es obligatoria: solo reciben el evento los webhooks creados por el
+dueño o por miembros de ESA sesión (`permisos_sesion.equipo_de_sesion`), no de
+otras sesiones del mismo dueño.
+Sin sesión no se envía nada (falla cerrado), para no filtrar eventos de un
+cliente a los webhooks de otro.
+
+Cada `WebhookSaliente` activo, del equipo y suscrito al evento recibe un POST. El body se
 firma con HMAC-SHA256 (header `X-FC-Signature`) si el webhook define `secret`.
 Cada intento queda en `EntregaWebhookSaliente`.
 
@@ -35,12 +41,20 @@ def _firmar(secret: str, body: bytes) -> str:
     return 'sha256=' + hmac.new(secret.encode('utf-8'), body, hashlib.sha256).hexdigest()
 
 
-def disparar_evento(evento: str, payload: dict) -> int:
-    """Despacha `evento` a los webhooks suscritos. Devuelve cuántos se entregaron OK."""
+def disparar_evento(evento: str, payload: dict, sesion=None) -> int:
+    """Despacha `evento` a los webhooks del equipo de `sesion`. Devuelve cuántos se entregaron OK."""
     from .models import WebhookSaliente, EntregaWebhookSaliente
+    from .permisos_sesion import equipo_de_sesion
+
+    if sesion is None:
+        logger.warning('disparar_evento(%s) sin sesión: no se envía a ningún webhook', evento)
+        return 0
 
     ahora = timezone.now()
-    webhooks = WebhookSaliente.objects.filter(status=True, activo=True)
+    webhooks = WebhookSaliente.objects.filter(
+        status=True, activo=True,
+        usuario_creacion_id__in=equipo_de_sesion(sesion),
+    )
     entregados = 0
 
     for wh in webhooks:
@@ -65,7 +79,8 @@ def disparar_evento(evento: str, payload: dict) -> int:
         exitoso = False
         t0 = time.time()
         try:
-            resp = requests.post(wh.url, data=body, headers=headers, timeout=TIMEOUT_SEG)
+            from core.red_segura import peticion_segura
+            resp = peticion_segura('POST', wh.url, data=body, headers=headers, timeout=TIMEOUT_SEG)
             status_code = resp.status_code
             respuesta_txt = (resp.text or '')[:1000]
             exitoso = 200 <= resp.status_code < 300

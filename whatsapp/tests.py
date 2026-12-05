@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import json
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from whatsapp.meta_webhook_view import (
     _extraer_phone_number_id,
@@ -44,7 +44,12 @@ class FirmaHmacTest(SimpleTestCase):
     def test_firma_invalida(self):
         self.assertFalse(_validar_firma_hmac(b'{"a":1}', 'sha256=deadbeef', 'mi_app_secret'))
 
-    def test_sin_app_secret_es_permisivo(self):
+    def test_sin_app_secret_rechaza_por_defecto(self):
+        # Desde docs/SEGURIDAD.md 2.15 el modo estricto (META_WEBHOOK_FAIL_CLOSED) es el valor por defecto.
+        self.assertFalse(_validar_firma_hmac(b'x', '', ''))
+
+    @override_settings(META_WEBHOOK_FAIL_CLOSED=False)
+    def test_sin_app_secret_es_permisivo_si_se_desactiva_el_modo_estricto(self):
         self.assertTrue(_validar_firma_hmac(b'x', '', ''))
 
     def test_con_secret_pero_sin_firma_falla(self):

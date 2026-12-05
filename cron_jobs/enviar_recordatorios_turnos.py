@@ -22,12 +22,12 @@ MAX_INTENTOS = 3
 def _build_message(turno):
     grupo = turno.recurso.grupo_agenda
     return (
-        f"Recordatorio: tenés un turno\n"
+        f"Recordatorio: tienes un turno\n"
         f"- {turno.servicio.nombre}\n"
         f"- Con: {turno.recurso.nombre}\n"
         f"- Cuándo: {turno.inicio.strftime('%Y-%m-%d %H:%M')}\n"
         f"- Precio: {turno.precio_cobrado} {grupo.moneda}\n"
-        f"\nRespondé *confirmar* para confirmarlo, *cancelar* para cancelarlo "
+        f"\nResponde *confirmar* para confirmarlo, *cancelar* para cancelarlo "
         f"o *reagendar* para moverlo."
     )
 

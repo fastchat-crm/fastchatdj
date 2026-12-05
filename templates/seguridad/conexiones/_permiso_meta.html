@@ -1,0 +1,40 @@
+<li class="list-group-item px-0 bg-transparent">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <code class="cx-permiso-nombre">{{ permiso.nombre }}</code>
+        <span class="badge bg-light text-dark border">{{ permiso.grupo }}</span>
+        <span class="badge bg-light text-dark border">Acceso {{ permiso.nivel|lower }}</span>
+        {% if permiso.opcional %}<span class="badge bg-light text-dark border">Opcional</span>{% endif %}
+    </div>
+    <p class="small mb-1 mt-1">{{ permiso.uso }} <span class="text-muted">Lo usan: {{ permiso.funciones_texto }}.</span>{% if permiso.nota %} <span class="text-muted">{{ permiso.nota }}</span>{% endif %}</p>
+    {% if permiso.estados or permiso.en_app %}
+        <ul class="list-unstyled d-flex flex-wrap gap-2 mb-1">
+            {% if permiso.en_app %}<li class="cx-chip cx-chip-app-{{ permiso.en_app }}">En la app: {{ permiso.en_app_texto }}</li>{% endif %}
+            {% for estado in permiso.estados %}
+                <li class="cx-chip cx-chip-{{ estado.estado }}">{{ estado.estado_texto }} · {{ estado.cuenta }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if permiso.pedir_acceso or permiso.rechazado or permiso.reconectar_falta %}
+        <details class="cx-pasos cx-autorizar">
+            <summary>Dónde autorizar</summary>
+            <ol class="cx-pasos-lista">
+                {% if permiso.pedir_acceso %}
+                    <li>Abre App Review &gt; Permissions and Features de la app{% if pm.consola %}: <a class="cx-doc-enlace" href="{{ pm.consola.url }}" target="_blank" rel="noopener noreferrer">abrir la app en Meta<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>{% endif %}.</li>
+                    <li>Busca <code>{{ permiso.nombre }}</code> y pide el Acceso avanzado.</li>
+                    <li>Completa la verificación del negocio, que el Acceso avanzado exige: <a class="cx-doc-enlace" href="{{ pm.doc_verificacion }}" target="_blank" rel="noopener noreferrer">documentación oficial<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>.</li>
+                    <li>Completa Data Handling, App Settings y App Verification.</li>
+                    <li>Describe el uso y sube una grabación de pantalla del flujo: sin grabación, Meta no aprueba el permiso.</li>
+                    <li>Envía la revisión (Submit) y, cuando Meta lo apruebe, reconecta las cuentas: el token viejo no recibe el permiso nuevo.</li>
+                {% endif %}
+                {% for estado in permiso.reconectar_falta %}
+                    <li>Meta ya aprobó este permiso para la app, pero {{ estado.cuenta }} no lo tiene: <a href="{{ estado.reconectar }}">reconecta la cuenta</a> y acepta el permiso.</li>
+                {% endfor %}
+                {% for estado in permiso.rechazado %}
+                    <li>{{ estado.cuenta }} no aceptó este permiso al conectar: <a href="{{ estado.reconectar }}">reconecta la cuenta</a> y acéptalo.</li>
+                {% endfor %}
+            </ol>
+            <a class="cx-doc-enlace me-3" href="{{ pm.doc_revision }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Guía de App Review (documentación oficial)<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+            <a class="cx-doc-enlace" href="{{ pm.doc_niveles }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Niveles de acceso (documentación oficial)<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+        </details>
+    {% endif %}
+</li>

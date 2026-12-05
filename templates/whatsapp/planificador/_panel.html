@@ -1,0 +1,105 @@
+{% load i18n idioma %}{% if seleccionada %}
+    {% with s=seleccionada volver=pestana %}
+        {% if en_modal %}
+        <div class="modal-content pl-panel pl-ver" id="pl-detalle" data-pl-pieza="{{ s.id }}">
+            <div class="modal-header">
+                <div class="pl-ver-cabeza">
+        {% else %}
+        <aside class="card pl-tarjeta pl-panel" aria-labelledby="pl-panel-titulo">
+            <div class="card-body">
+        {% endif %}
+                <div class="d-flex flex-wrap align-items-center {% if en_modal %}gap-3 mb-1{% else %}justify-content-between gap-2 mb-2{% endif %}">
+                    <span class="cs-estado cs-{{ s.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ s.estado_nombre|traducir }}{% if s.estado == 'borrador' %}{% if s.reel and s.reel.en_curso %} · {% trans "armando video" %}{% elif s.reel and not s.reel.video %} · {% trans "falta el video" %}{% else %} · {% trans "espera aprobación" %}{% endif %}{% endif %}</span>
+                    <span class="pl-tipo"><i class="{{ s.tipo_icono }} me-1" aria-hidden="true"></i>{{ s.tipo_nombre|traducir }}</span>
+                </div>
+                <h2 class="{% if en_modal %}modal-title {% endif %}h5 mb-1" id="pl-panel-titulo">{{ s.titulo }}</h2>
+                <p class="pl-tenue {% if en_modal %}mb-0{% else %}mb-3{% endif %}"><i class="fa fa-calendar-day me-2" aria-hidden="true"></i>{{ s.fecha_larga|capfirst }}, {{ s.hora }}</p>
+        {% if en_modal %}
+                </div>
+                <button type="button" class="btn-close pl-cerrar" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row gx-3 gx-lg-4 gy-4">
+                    <div class="col-12 col-lg-5">
+                        <div class="pl-ver-medios">{% include 'whatsapp/planificador/_medios.html' %}</div>
+                    </div>
+                    <div class="col-12 col-lg-7 pl-ver-detalle">
+        {% endif %}
+                {% if s.estado == 'error' %}
+                    <div class="cs-banner cs-rojo pl-motivo" role="status">
+                        <span class="cs-estado cs-rojo"><span class="cs-punto" aria-hidden="true"></span>{% trans "No se pudo publicar" %}</span>
+                        <span class="cs-frase">{{ s.frase|linebreaksbr }}</span>
+                    </div>
+                {% elif s.color == 'amarillo' %}
+                    <div class="cs-banner cs-amarillo pl-motivo" role="status">
+                        <span class="cs-estado cs-amarillo"><span class="cs-punto" aria-hidden="true"></span>{{ s.estado_nombre|traducir }}</span>
+                        <span class="cs-frase">{{ s.frase }}</span>
+                    </div>
+                {% endif %}
+                {% if s.estado == 'borrador' %}{% include 'whatsapp/planificador/_revision.html' %}{% endif %}
+                {% include 'whatsapp/planificador/_acciones.html' %}
+                {% if s.url_respuestas %}<p class="pl-panel-respuestas"><a class="btn btn-primary pl-btn" href="{{ s.url_respuestas }}"><i class="fa fa-reply me-2" aria-hidden="true"></i>{% blocktrans trimmed count n=s.respuestas %}Ver {{ n }} respuesta a la historia{% plural %}Ver las {{ n }} respuestas a la historia{% endblocktrans %}</a></p>{% elif s.tipo == 'historia' and s.estado == 'publicada' %}<p class="pl-panel-respuestas pl-sin-respuestas"><i class="fa fa-reply me-2" aria-hidden="true"></i>{% trans "Nadie ha respondido a esta historia todavía. Las respuestas llegan como mensajes a Conversaciones." %}</p>{% endif %}
+                {% if s.reel %}{% include 'whatsapp/planificador/_reel.html' %}{% endif %}
+                {% if en_modal %}
+                <div class="pl-panel-contenido">
+                    <p class="pl-texto mb-0">{{ s.texto|default:_("Sin texto.") }}</p>
+                    {% if s.enlace %}<p class="pl-enlace mb-0"><i class="fa fa-link me-2" aria-hidden="true"></i>{{ s.enlace }}</p>{% endif %}
+                </div>
+                {% else %}
+                <div class="row g-3 align-items-start pl-panel-contenido">
+                    <div class="col-12 col-sm-5 col-xl-12 col-xxl-5">
+                        {% include 'whatsapp/planificador/_medios.html' %}
+                    </div>
+                    <div class="col-12 col-sm-7 col-xl-12 col-xxl-7">
+                        <p class="pl-texto mb-0">{{ s.texto|default:_("Sin texto.") }}</p>
+                        {% if s.enlace %}<p class="pl-enlace mb-0"><i class="fa fa-link me-2" aria-hidden="true"></i>{{ s.enlace }}</p>{% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                <h3 class="pl-subtitulo">{% trans "Redes y cuentas" %}</h3>
+                <ul class="pl-destinos">
+                    {% for d in s.destinos %}
+                        <li>
+                            <i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i>
+                            <span>{{ d.cuenta }}</span>
+                            <span class="cs-estado cs-{{ d.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ d.estado_nombre|traducir }}</span>
+                            {% if d.detalle %}<span class="pl-destino-detalle{% if d.color == 'amarillo' %} pl-destino-espera{% endif %}">{{ d.detalle }}</span>{% endif %}
+                            {% if d.conectar %}<span class="pl-destino-enlaces"><a class="btn btn-light pl-btn" href="{{ d.conectar }}" aria-label="Abrir Conectar redes para activar el permiso de {{ d.cuenta }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Abrir Conectar redes" %}</a></span>{% endif %}
+                            {% if d.salio %}
+                                {% if d.publicada_en or d.id_externo %}<span class="pl-destino-detalle pl-destino-salio">{% if d.publicada_en %}{% blocktrans trimmed with fecha=d.publicada_en|date:"d/m/Y H:i" %}Salió el {{ fecha }}{% endblocktrans %}{% endif %}{% if d.publicada_en and d.id_externo %} · {% endif %}{% if d.id_externo %}{% blocktrans trimmed with id=d.id_externo %}ID en la red: {{ id }}{% endblocktrans %}{% endif %}</span>{% endif %}
+                                {% if d.enlace or d.comentarios %}
+                                    <span class="pl-destino-enlaces">
+                                        {% if d.enlace %}<a class="btn btn-light pl-btn" href="{{ d.enlace }}" target="_blank" rel="noopener noreferrer" aria-label="{{ d.enlace_texto }}: {{ s.titulo }} ({{ d.cuenta }}, se abre en otra pestaña)"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>{{ d.enlace_texto|traducir }}</a>{% endif %}
+                                        {% if d.comentarios %}<a class="btn btn-light pl-btn" href="{{ d.comentarios }}" aria-label="Comentarios de {{ s.titulo }} en {{ d.cuenta }}"><i class="fa fa-comments me-2" aria-hidden="true"></i>{{ d.comentarios_texto|traducir }}</a>{% endif %}
+                                    </span>
+                                {% endif %}
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if s.intentos != '—' %}<p class="pl-tenue mb-0"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% blocktrans trimmed with n=s.intentos %}Intentos: {{ n }}{% endblocktrans %}</p>{% endif %}
+                {% if s.ia %}
+                    <p class="pl-ia"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Hecha con IA." %}</p>
+                {% endif %}
+                {% if s.estado != 'borrador' %}{% include 'whatsapp/planificador/_revision.html' %}{% endif %}
+                <p class="pl-tenue pl-pie mb-0"><i class="fa fa-clock-rotate-left me-2" aria-hidden="true"></i>{{ s.historial }}</p>
+        {% if en_modal %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+            </div>
+        </aside>
+        {% endif %}
+    {% endwith %}
+{% else %}
+    <aside class="card pl-tarjeta pl-panel" aria-labelledby="pl-panel-vacio">
+        <div class="card-body pl-vacio-panel">
+            <i class="fa fa-calendar-plus pl-vacio-icono" aria-hidden="true"></i>
+            <h2 class="h6 mb-1" id="pl-panel-vacio">{% trans "Elige una pieza del calendario" %}</h2>
+            <p class="pl-tenue mb-3">{% trans "Verás su texto, su imagen, sus cuentas y la revisión antes de publicar. Nada sale sin aprobación." %}</p>
+            <a class="btn pl-btn btn-primary" href="?{{ qs_nav }}&amp;pestana=plan&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
+        </div>
+    </aside>
+{% endif %}

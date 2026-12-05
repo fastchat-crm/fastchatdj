@@ -1,35 +1,59 @@
 <script>
-    navigator.serviceWorker.ready.then(async registrationObj => {
-        const SERVICE_WORKER_VERSION_STARTS = "INNOVATEACH-V";
-        const INDEX_END = SERVICE_WORKER_VERSION_STARTS.length;
-        const SERVICE_WORKER_VERSION = `${SERVICE_WORKER_VERSION_STARTS}3`;
-        if(!localStorage.getItem(SERVICE_WORKER_VERSION)){
-            const formData = new FormData();
-            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-            fetch("/clear-site-data/", {
-                method: 'POST',
-                body: formData
-            }).then(async r => {
-                try {
-                    await registrationObj.update();
-                    await registrationObj.unregister();
-                    const registrations = await navigator.serviceWorker.getRegistrations();
-                    for (let registration of registrations) {
-                        await registration.update();
-                        await registration.unregister();
-                    }
-                } catch (e) {
-                    
-                }
-                for (let key of Object.keys(localStorage)) {
-                    if (key.substring(0, INDEX_END).toUpperCase() === SERVICE_WORKER_VERSION_STARTS) {
-                        localStorage.removeItem(key);
-                    }
-                }
-                console.log(SERVICE_WORKER_VERSION)
-                localStorage.setItem(SERVICE_WORKER_VERSION, "true");
-                window.location.href = window.location.href;
-            });
+    (function () {
+        if (!('serviceWorker' in navigator)) {
+            return;
         }
-    });
+        var PREFIJO = 'INNOVATEACH-V';
+        var VERSION = PREFIJO + '3';
+        var MARCA = 'limpieza_sw=' + VERSION;
+        var marcar = function () {
+            document.cookie = MARCA + '; path=/; max-age=31536000; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
+        };
+        if (document.cookie.split('; ').indexOf(MARCA) !== -1) {
+            return;
+        }
+        try {
+            if (localStorage.getItem(VERSION) || !navigator.serviceWorker.controller) {
+                marcar();
+                return;
+            }
+        } catch (e) {
+            return;
+        }
+        var ocupado = false;
+        ['pointerdown', 'keydown', 'input', 'submit'].forEach(function (evento) {
+            document.addEventListener(evento, function () {
+                ocupado = true;
+            }, true);
+        });
+        var datos = new FormData();
+        datos.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        fetch('/clear-site-data/', {method: 'POST', body: datos})
+            .catch(function () {
+            })
+            .then(function () {
+                return navigator.serviceWorker.getRegistrations();
+            })
+            .then(function (registros) {
+                return Promise.all(registros.map(function (registro) {
+                    return registro.unregister();
+                }));
+            })
+            .catch(function () {
+            })
+            .then(function () {
+                try {
+                    Object.keys(localStorage).forEach(function (clave) {
+                        if (clave.toUpperCase().indexOf(PREFIJO) === 0) {
+                            localStorage.removeItem(clave);
+                        }
+                    });
+                } catch (e) {
+                }
+                marcar();
+                if (!ocupado) {
+                    window.location.href = window.location.href;
+                }
+            });
+    })();
 </script>

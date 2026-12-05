@@ -110,6 +110,16 @@ def consultar_ia_view(request):
             )
             return _error('No hay agentes asociados a esta API Key.', 'NO_AGENT', 404)
 
+    from crm.topes_ia import clave_disponible, evaluar_topes, pasar_a_humano
+    corte = evaluar_topes(agente=agente)
+    if corte.cortar:
+        pasar_a_humano(corte, None, agente)
+        return _error('El servicio de IA no está disponible en este momento.', 'NO_DISPONIBLE', 503)
+    apikey_del_token = apikey_obj
+    apikey_obj = clave_disponible(apikey_del_token)
+    if apikey_obj is None:
+        return _error('El servicio de IA no está disponible en este momento.', 'NO_DISPONIBLE', 503)
+
     # ── Determinar tipo de procesamiento ─────────────────────────────
     tipo = 'texto'
     if archivo:
@@ -124,10 +134,10 @@ def consultar_ia_view(request):
             tipo = 'documento'
 
     # ── Provider info ────────────────────────────────────────────────
-    provider_map = {2: 'gemini', 3: 'openai', 4: 'claude', 5: 'ollama', 8: 'ollama_local'}
-    provider = provider_map.get(apikey_obj.proveedor, 'gemini')
-    _default_model = {'gemini': 'gemini-2.5-flash', 'openai': 'gpt-4o-mini', 'claude': 'claude-haiku-4-5-20251001', 'ollama': 'gpt-oss:20b', 'ollama_local': 'llama3.1'}
-    model_name = apikey_obj.modelo or _default_model.get(provider, 'gemini-2.5-flash')
+    try:
+        provider, model_name = _proveedor_y_modelo(apikey_obj)
+    except ValueError:
+        return _error('El proveedor de esta API Key no está soportado.', 'PROVEEDOR_NO_SOPORTADO', 400)
 
     registrar_traza(
         etapa='ws_request', nivel='info', apikey=apikey_obj,
@@ -144,37 +154,64 @@ def consultar_ia_view(request):
 
     t0 = time.time()
 
-    try:
-        if tipo == 'texto':
-            respuesta_texto, tokens = _procesar_texto(
-                mensaje, agente, apikey_obj, provider, model_name, session_id,
+    from crm import errores_ia
+    from crm.topes_ia import MAX_CLAVES_POR_PETICION, MENSAJE_CONTENIDO, registrar_error_de_clave
+    probadas = set()
+    while True:
+        probadas.add(apikey_obj.id)
+        try:
+            if tipo == 'texto':
+                respuesta_texto, tokens = _procesar_texto(
+                    mensaje, agente, apikey_obj, provider, model_name, session_id,
+                )
+            elif tipo == 'imagen':
+                respuesta_texto, tokens = _procesar_imagen(
+                    mensaje, archivo, agente, apikey_obj, provider, model_name,
+                )
+            elif tipo == 'audio':
+                respuesta_texto, tokens = _procesar_audio(
+                    mensaje, archivo, agente, apikey_obj, provider, model_name, session_id,
+                )
+            else:
+                respuesta_texto, tokens = _procesar_texto(
+                    f"{mensaje}\n\n[Archivo adjunto: {archivo.name}, tipo: {archivo.content_type}]",
+                    agente, apikey_obj, provider, model_name, session_id,
+                )
+            break
+        except Exception as e:
+            # Un único clasificador decide qué le pasa a la key; la respuesta al integrador es genérica.
+            error_ia = registrar_error_de_clave(apikey_obj, e, origen='api')
+            error_seguro = errores_ia.texto_seguro(e, apikey_obj.descripcion, largo=500)
+            logger.error('API IA: error procesando consulta (clase %s, key %s): %s · %s', error_ia.clase,
+                         apikey_obj.id, error_seguro, errores_ia.pila_segura(e))
+            registrar_traza(
+                etapa='ws_error', nivel='error', apikey=apikey_obj,
+                detalle={
+                    'apikey_id': apikey_obj.id, 'agente_id': agente.id, 'tipo': tipo,
+                    'exc': error_seguro, 'clase': error_ia.clase, 'efecto': error_ia.efecto,
+                    'http': error_ia.clasificacion.codigo_http, 'modelo': model_name,
+                    'ip': client_ip, 'user_agent': user_agent,
+                    'mensaje_preview': mensaje[:300],
+                },
+                latencia_ms=int((time.time() - t0) * 1000),
             )
-        elif tipo == 'imagen':
-            respuesta_texto, tokens = _procesar_imagen(
-                mensaje, archivo, agente, apikey_obj, provider, model_name,
-            )
-        elif tipo == 'audio':
-            respuesta_texto, tokens = _procesar_audio(
-                mensaje, archivo, agente, apikey_obj, provider, model_name, session_id,
-            )
-        else:
-            respuesta_texto, tokens = _procesar_texto(
-                f"{mensaje}\n\n[Archivo adjunto: {archivo.name}, tipo: {archivo.content_type}]",
-                agente, apikey_obj, provider, model_name, session_id,
-            )
-    except Exception as e:
-        logger.exception('API IA: error procesando consulta')
-        registrar_traza(
-            etapa='ws_error', nivel='error', apikey=apikey_obj,
-            detalle={
-                'apikey_id': apikey_obj.id, 'agente_id': agente.id, 'tipo': tipo,
-                'exc': str(e)[:500], 'modelo': model_name,
-                'ip': client_ip, 'user_agent': user_agent,
-                'mensaje_preview': mensaje[:300],
-            },
-            latencia_ms=int((time.time() - t0) * 1000),
-        )
-        return _error(f'Error interno: {str(e)[:500]}', 'PROCESSING_ERROR', 500)
+            if error_ia.clase == errores_ia.CONTENIDO:
+                return _error(MENSAJE_CONTENIDO, 'PROCESSING_ERROR', 500)
+            siguiente = None
+            if len(probadas) < MAX_CLAVES_POR_PETICION:
+                siguiente = clave_disponible(apikey_del_token, excluir=probadas)
+            if siguiente is not None and siguiente.id not in probadas:
+                try:
+                    provider, model_name = _proveedor_y_modelo(siguiente)
+                    if archivo:
+                        archivo.seek(0)
+                    apikey_obj = siguiente
+                    continue
+                except Exception as propio:
+                    logger.error('API IA: no se pudo pasar a la key de respaldo %s\n%s', siguiente.id,
+                                 errores_ia.traza_propia(propio, siguiente.descripcion))
+            return _error('No se pudo procesar la consulta en este momento. Intenta de nuevo en unos minutos.',
+                          'PROCESSING_ERROR', 500)
 
     latencia_ms = int((time.time() - t0) * 1000)
 
@@ -219,7 +256,8 @@ def _autenticar(request):
     token = auth[7:].strip()
     if not token:
         return _error('Token vacio.', 'AUTH_EMPTY', 401)
-    apikey = ApiKeyIA.objects.filter(webservice_token=token, estado=True, status=True).first()
+    from agents_ai.providers.capacidades import solo_chat
+    apikey = solo_chat(ApiKeyIA.objects.filter(webservice_token=token, estado=True, status=True)).first()
     if not apikey:
         return _error('Token de WebService invalido o desactivado.', 'AUTH_INVALID', 401)
     return apikey
@@ -280,6 +318,13 @@ def _procesar_imagen(mensaje, archivo, agente, apikey_obj, provider, model_name)
     if provider in ('ollama', 'ollama_local'):
         # Ollama (Cloud/local) no soporta multimodal aquí; evitar misroutear la key a OpenAI.
         return 'Este agente (Ollama) no procesa imágenes por ahora.', {'entrada': 0, 'salida': 0, 'total': 0}
+    if provider not in ('gemini', 'claude', 'openai'):
+        # DeepSeek, Huawei y otros compatibles: sin ruta multimodal aquí. Mandar su key a OpenAI la filtraría.
+        return 'Este agente no procesa imágenes por ahora.', {'entrada': 0, 'salida': 0, 'total': 0}
+    from agents_ai.providers.capacidades import exigir_modelo_de_chat
+    exigir_modelo_de_chat((apikey_obj.modelo or '').strip() or model_name)
+    from core.crypto import exigir_descifrada
+    exigir_descifrada(apikey_obj.descripcion)
 
     b64 = base64.b64encode(archivo.read()).decode('utf-8')
     ct = archivo.content_type or 'image/jpeg'
@@ -334,6 +379,14 @@ def _procesar_audio(mensaje, archivo, agente, apikey_obj, provider, model_name, 
 # ══════════════════════════════════════════════════════════════════════
 # Helpers
 # ══════════════════════════════════════════════════════════════════════
+
+def _proveedor_y_modelo(apikey_obj):
+    """(nombre del provider, modelo) de la key, por el registro de providers: el modelo de la key o el default
+    del provider. ValueError si el id de proveedor no está registrado. Lo usa también el widget de chat."""
+    from agents_ai.providers import get_provider
+    proveedor = get_provider(apikey_obj.proveedor)
+    return proveedor.name, (apikey_obj.modelo or proveedor.default_model())
+
 
 def _extraer_tokens(resp) -> dict:
     meta = getattr(resp, 'response_metadata', {}) or {}

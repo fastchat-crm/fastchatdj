@@ -17,10 +17,17 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from core.funciones import addData, secure_module, log
+from core.validadores import es_color_hex
+from .permisos_sesion import (
+    pipelines_visibles, cards_pipeline_visibles, conversaciones_del_equipo,
+    puede_ver_conversacion,
+)
 from .models import (
     PipelineVenta, EtapaPipeline, ConversacionEnPipeline,
     HistorialEtapaPipeline, ConversacionWhatsApp, ComentarioCardPipeline,
 )
+from core.errores_usuario import mensaje_de_error
+from . import notas_actividades as na
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +56,7 @@ def _generar_pipeline_con_ia(request):
     """Wrapper HTTP: la logica IA vive en `agents_ai/ai_actions/pipeline_wa.py`."""
     from agents_ai.ai_actions import IAActionError
     from agents_ai.ai_actions import pipeline_wa
+    from agents_ai.providers.capacidades import solo_chat, token_sistema_chat
     from crm.models import ApiKeyIA, PerfilNegocioIA
     from seguridad.models import Configuracion
 
@@ -58,20 +66,20 @@ def _generar_pipeline_con_ia(request):
     if apikey_id:
         perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
         if perfil:
-            apikey_obj = ApiKeyIA.objects.filter(
+            apikey_obj = solo_chat(ApiKeyIA.objects.filter(
                 pk=apikey_id, perfil=perfil, estado=True, status=True,
-            ).first()
+            )).first()
     else:
         config = Configuracion.get_instancia()
-        token_sistema = getattr(config, 'token_ia', None)
+        token_sistema = token_sistema_chat(config)
         if token_sistema and token_sistema.estado and token_sistema.status:
             apikey_obj = token_sistema
         else:
             perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
             if perfil:
-                apikey_obj = ApiKeyIA.objects.filter(
+                apikey_obj = solo_chat(ApiKeyIA.objects.filter(
                     perfil=perfil, estado=True, status=True,
-                ).order_by('-id').first()
+                )).order_by('-id').first()
 
     if not apikey_obj or not (apikey_obj.descripcion or '').strip():
         return JsonResponse({'error': True, 'message': 'No hay API Key IA disponible. Configura el "API Key IA del sistema" en Configuracion o agrega una en CRM → Entrenamiento.'})
@@ -85,9 +93,9 @@ def _generar_pipeline_con_ia(request):
             request=request,
         )
     except IAActionError as ex:
-        return JsonResponse({'error': True, 'message': f'{ex} — {contexto_key}'})
+        return JsonResponse({'error': True, 'message': f'{ex} — {contexto_key}' if request.user.is_superuser else str(ex)})
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': f'El LLM fallo: {str(ex)[:400]} — {contexto_key}'})
+        return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex, 'No pudimos generar el pipeline con IA. Inténtalo de nuevo o crea las etapas a mano.', tecnico=True)})
 
     log(
         f"Pipeline '{resultado['nombre']}' generado por IA con {resultado['etapas_creadas']} etapas (api_key={apikey_obj.id})",
@@ -113,6 +121,9 @@ def pipelineView(request):
 
     if request.method == 'POST':
         action = request.POST.get('action')
+        pipes_ok = pipelines_visibles(request.user)
+        etapas_ok = EtapaPipeline.objects.filter(pipeline__in=pipes_ok)
+        cards_ok = cards_pipeline_visibles(request.user)
         try:
             with transaction.atomic():
                 if action == 'add_pipeline':
@@ -127,13 +138,16 @@ def pipelineView(request):
 
                 if action == 'add_etapa':
                     pipe_id = int(request.POST['pipeline_id'])
-                    pipe = PipelineVenta.objects.get(pk=pipe_id)
+                    color = (request.POST.get('color') or '#6c757d').strip()
+                    if not es_color_hex(color):
+                        return JsonResponse({'error': True, 'message': 'El color debe tener el formato #RRGGBB.'})
+                    pipe = pipes_ok.get(pk=pipe_id)
                     orden_max = pipe.etapas.aggregate(m=Sum('orden')).get('m') or 0
                     et = EtapaPipeline.objects.create(
                         pipeline=pipe,
                         nombre=(request.POST.get('nombre') or 'Nueva etapa').strip(),
                         orden=int(request.POST.get('orden', orden_max + 1)),
-                        color=request.POST.get('color', '#6c757d'),
+                        color=color,
                         probabilidad_cierre=int(request.POST.get('probabilidad_cierre', 0) or 0),
                         es_ganado=request.POST.get('es_ganado') == 'true',
                         es_perdido=request.POST.get('es_perdido') == 'true',
@@ -144,7 +158,9 @@ def pipelineView(request):
                 if action == 'mover_card':
                     card_id = int(request.POST['card_id'])
                     nueva_etapa_id = int(request.POST['etapa_id'])
-                    card = ConversacionEnPipeline.objects.select_related('etapa').get(pk=card_id)
+                    card = cards_ok.select_related('etapa').get(pk=card_id)
+                    if not etapas_ok.filter(pk=nueva_etapa_id).exists():
+                        return JsonResponse({'error': True, 'message': 'Etapa no encontrada.'})
                     etapa_anterior = card.etapa
                     card.etapa_id = nueva_etapa_id
                     card.fecha_cambio_etapa = timezone.now()
@@ -184,7 +200,9 @@ def pipelineView(request):
                     conv_id = int(request.POST['conversacion_id'])
                     etapa_id = int(request.POST['etapa_id'])
                     nota = (request.POST.get('nota') or '').strip()[:1000]
-                    conv = ConversacionWhatsApp.objects.get(pk=conv_id)
+                    conv = conversaciones_del_equipo(request.user).get(pk=conv_id)
+                    if not etapas_ok.filter(pk=etapa_id).exists():
+                        return JsonResponse({'error': True, 'message': 'Etapa no encontrada.'})
                     card, creado = ConversacionEnPipeline.objects.get_or_create(
                         conversacion=conv, etapa_id=etapa_id,
                         defaults={
@@ -202,11 +220,11 @@ def pipelineView(request):
                 if action == 'ver_card':
                     card_id = int(request.POST.get('card_id') or 0)
                     card = (
-                        ConversacionEnPipeline.objects
+                        cards_ok
                         .select_related('conversacion__contacto__sesion', 'etapa', 'usuario_creacion')
                         .filter(pk=card_id).first()
                     )
-                    if not card:
+                    if not card or not puede_ver_conversacion(request.user, card.conversacion):
                         return JsonResponse({'error': True, 'message': 'Card no encontrada.'})
                     conv = card.conversacion
                     contacto = conv.contacto
@@ -251,7 +269,7 @@ def pipelineView(request):
                     from core.funciones import encrypt_sesion_id
                     from django.template.loader import get_template
                     from .view_conversaciones import _clientes_de_conversacion
-                    _clientes = _clientes_de_conversacion(conv)
+                    _clientes = _clientes_de_conversacion(conv, request.user)
                     clientes_html = get_template(
                         'whatsapp/conversaciones/_modal_ficha_cliente.html'
                     ).render({'clientes': _clientes, 'conv': conv}, request)
@@ -312,7 +330,7 @@ def pipelineView(request):
 
                 if action == 'editar_card':
                     card_id = int(request.POST.get('card_id') or request.POST.get('pk') or 0)
-                    card = ConversacionEnPipeline.objects.get(pk=card_id)
+                    card = cards_ok.get(pk=card_id)
                     if 'valor_estimado' in request.POST:
                         card.valor_estimado = Decimal(request.POST['valor_estimado'] or '0')
                     if 'moneda' in request.POST:
@@ -330,7 +348,7 @@ def pipelineView(request):
                     texto = (request.POST.get('texto') or '').strip()[:2000]
                     if not texto:
                         return JsonResponse([{'error': True, 'message': 'El comentario no puede estar vacio.'}], safe=False)
-                    card = ConversacionEnPipeline.objects.select_related('etapa').filter(pk=card_id).first()
+                    card = cards_ok.select_related('etapa').filter(pk=card_id).first()
                     if not card:
                         return JsonResponse([{'error': True, 'message': 'Card no encontrada.'}], safe=False)
                     com = ComentarioCardPipeline.objects.create(
@@ -345,7 +363,7 @@ def pipelineView(request):
 
                 if action == 'eliminar_comentario':
                     com_id = int(request.POST.get('comentario_id') or 0)
-                    com = ComentarioCardPipeline.objects.filter(pk=com_id).first()
+                    com = ComentarioCardPipeline.objects.filter(pk=com_id, card__in=cards_ok).first()
                     if not com:
                         return JsonResponse({'error': True, 'message': 'Comentario no encontrado.'})
                     com.status = False
@@ -353,7 +371,7 @@ def pipelineView(request):
                     return JsonResponse({'error': False})
 
                 if action == 'eliminar_card':
-                    ConversacionEnPipeline.objects.filter(
+                    cards_ok.filter(
                         pk=int(request.POST['card_id'])
                     ).delete()
                     return JsonResponse({'error': False})
@@ -364,7 +382,7 @@ def pipelineView(request):
                 if action == 'delete_pipeline':
                     # Compat con eliminarajax global: usa `id` en vez de `pipeline_id`
                     pid = int(request.POST.get('id') or request.POST.get('pipeline_id') or 0)
-                    pipe = PipelineVenta.objects.filter(pk=pid).first()
+                    pipe = pipes_ok.filter(pk=pid).first()
                     if not pipe:
                         return JsonResponse({'error': True, 'message': 'Pipeline no encontrado.'})
                     n_cards = ConversacionEnPipeline.objects.filter(etapa__pipeline=pipe, status=True).count()
@@ -380,7 +398,7 @@ def pipelineView(request):
 
                 if action == 'editar_pipeline':
                     pid = int(request.POST['pipeline_id'])
-                    pipe = PipelineVenta.objects.filter(pk=pid).first()
+                    pipe = pipes_ok.filter(pk=pid).first()
                     if not pipe:
                         return JsonResponse({'error': True, 'message': 'Pipeline no encontrado.'})
                     nombre = (request.POST.get('nombre') or '').strip()
@@ -395,14 +413,17 @@ def pipelineView(request):
 
                 if action == 'editar_etapa':
                     eid = int(request.POST['etapa_id'])
-                    et = EtapaPipeline.objects.filter(pk=eid).first()
+                    et = etapas_ok.filter(pk=eid).first()
                     if not et:
                         return JsonResponse({'error': True, 'message': 'Etapa no encontrada.'})
                     nombre = (request.POST.get('nombre') or '').strip()
                     if not nombre:
                         return JsonResponse({'error': True, 'message': 'Nombre obligatorio.'})
+                    color = (request.POST.get('color') or et.color or '#6c757d').strip()
+                    if not es_color_hex(color):
+                        return JsonResponse({'error': True, 'message': 'El color debe tener el formato #RRGGBB.'})
                     et.nombre = nombre[:80]
-                    et.color = (request.POST.get('color') or et.color or '#6c757d')[:7]
+                    et.color = color
                     try:
                         et.probabilidad_cierre = max(0, min(int(request.POST.get('probabilidad_cierre') or 0), 100))
                     except (TypeError, ValueError):
@@ -420,7 +441,7 @@ def pipelineView(request):
 
                 if action == 'delete_etapa':
                     eid = int(request.POST.get('id') or request.POST.get('etapa_id') or 0)
-                    et = EtapaPipeline.objects.filter(pk=eid).first()
+                    et = etapas_ok.filter(pk=eid).first()
                     if not et:
                         return JsonResponse({'error': True, 'message': 'Etapa no encontrada.'})
                     n_cards = ConversacionEnPipeline.objects.filter(etapa=et, status=True).count()
@@ -435,7 +456,7 @@ def pipelineView(request):
                     return JsonResponse({'error': False, 'message': 'Etapa eliminada.', 'reload': True})
 
         except Exception as ex:
-            return JsonResponse({'error': True, 'message': str(ex)})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
     if request.method == 'GET' and request.GET.get('action'):
         from django.template.loader import get_template
@@ -443,38 +464,39 @@ def pipelineView(request):
         try:
             if action == 'editar_card_form':
                 pk = int(request.GET.get('id') or 0)
-                card = ConversacionEnPipeline.objects.select_related('etapa').get(pk=pk)
+                card = cards_pipeline_visibles(request.user).select_related('etapa').get(pk=pk)
                 ctx = {'card': card, 'monedas': ['USD', 'MXN', 'ARS', 'EUR', 'COP', 'PEN'], 'ruta': request.path}
                 template = get_template('whatsapp/pipeline/_form_editar_card.html')
                 return JsonResponse({'result': True, 'data': template.render(ctx)})
             if action == 'comentario_card_form':
                 pk = int(request.GET.get('id') or 0)
-                card = ConversacionEnPipeline.objects.select_related('etapa').get(pk=pk)
+                card = cards_pipeline_visibles(request.user).select_related('etapa').get(pk=pk)
                 ctx = {'card': card, 'ruta': request.path}
                 template = get_template('whatsapp/pipeline/_form_comentario_card.html')
                 return JsonResponse({'result': True, 'data': template.render(ctx)})
         except Exception as ex:
-            return JsonResponse({'result': False, 'message': str(ex)})
+            return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
     pipeline_id = request.GET.get('pipeline')
-    pipelines = PipelineVenta.objects.filter(status=True).order_by('-es_default', 'nombre')
+    pipelines = pipelines_visibles(request.user).filter(status=True).order_by('-es_default', 'nombre')
     pipeline_actual = None
     if pipeline_id:
         pipeline_actual = pipelines.filter(pk=pipeline_id).first()
     if not pipeline_actual:
         pipeline_actual = pipelines.first()
 
+    from agents_ai.providers.capacidades import solo_chat, token_sistema_chat
     from crm.models import ApiKeyIA, PerfilNegocioIA
     from seguridad.models import Configuracion
     perfil_ia = PerfilNegocioIA.objects.filter(usuario=request.user).first()
     if perfil_ia:
-        data['apikeys_ia'] = ApiKeyIA.objects.filter(
+        data['apikeys_ia'] = solo_chat(ApiKeyIA.objects.filter(
             perfil=perfil_ia, estado=True, status=True,
-        ).exclude(descripcion='').order_by('-id')
+        )).exclude(descripcion='').order_by('-id')
     else:
         data['apikeys_ia'] = ApiKeyIA.objects.none()
     _config_sistema = Configuracion.get_instancia()
-    _token_sistema = getattr(_config_sistema, 'token_ia', None)
+    _token_sistema = token_sistema_chat(_config_sistema)
     data['token_ia_sistema'] = _token_sistema if (_token_sistema and _token_sistema.estado and _token_sistema.status) else None
 
     data['pipelines'] = pipelines
@@ -487,7 +509,7 @@ def pipelineView(request):
         cards_por_etapa = []
         for et in etapas:
             cards_qs = list(
-                ConversacionEnPipeline.objects
+                na.semaforo_de_cards(cards_pipeline_visibles(request.user))
                 .filter(etapa=et, status=True)
                 .select_related('conversacion__contacto', 'usuario_creacion')
                 .order_by('orden_en_etapa', '-fecha_cambio_etapa')
@@ -501,6 +523,7 @@ def pipelineView(request):
                 ca.canal_slug = canal_slug
                 ca.canal_label = info_canal['label']
                 ca.canal_icono = info_canal['icono']
+                ca.sem = None if (et.es_ganado or et.es_perdido) else na.semaforo(ca.proximo_paso, ahora)
                 if conv.conversacion_finalizada:
                     ca.lead_vivo = False
                 else:

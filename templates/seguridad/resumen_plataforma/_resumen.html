@@ -1,0 +1,94 @@
+{% load humanize %}
+<div class="pp-kpis">
+    <div class="pp-kpi">
+        <div class="pp-kpi-icon ic-blue"><i class="fa fa-users" aria-hidden="true"></i></div>
+        <div class="pp-kpi-body">
+            <p class="pp-kpi-label">Usuarios</p>
+            <p class="pp-kpi-value">{{ usuarios.total|default:0|intcomma }}</p>
+            <div class="pp-kpi-hint">{{ usuarios.clientes|default:0 }} clientes y {{ usuarios.administrativos|default:0 }} administrativos</div>
+            <div class="pp-kpi-hint">{{ usuarios.total_7d|default:0 }} entraron en los últimos {{ usuarios.dias|default:7 }} días ({{ usuarios.clientes_7d|default:0 }} clientes, {{ usuarios.administrativos_7d|default:0 }} administrativos)</div>
+        </div>
+    </div>
+    <div class="pp-kpi">
+        <div class="pp-kpi-icon ic-green"><i class="fa fa-plug" aria-hidden="true"></i></div>
+        <div class="pp-kpi-body">
+            <p class="pp-kpi-label">Cuentas conectadas</p>
+            <p class="pp-kpi-value">{{ cuentas_totales.conectada|default:0 }} <span class="den">de {{ cuentas_totales.total|default:0 }}</span></p>
+            <div class="pp-kpi-hint ok">{{ cuentas_totales.conectada|default:0 }} conectadas</div>
+            <div class="pp-kpi-hint">{{ cuentas_totales.pausada|default:0 }} pausadas</div>
+            <div class="pp-kpi-hint{% if cuentas_totales.caida %} bad{% endif %}">{{ cuentas_totales.caida|default:0 }} caídas</div>
+        </div>
+    </div>
+    <div class="pp-kpi">
+        <div class="pp-kpi-icon ic-purple"><i class="fa fa-comments" aria-hidden="true"></i></div>
+        <div class="pp-kpi-body">
+            <p class="pp-kpi-label">Mensajes</p>
+            <p class="pp-kpi-value">{{ datos.mensajes_24h|default:0|intcomma }}</p>
+            <div class="pp-kpi-hint">en las últimas 24 horas</div>
+            <div class="pp-kpi-hint">{{ datos.mensajes_7d|default:0|intcomma }} en 7 días y {{ datos.mensajes_30d|default:0|intcomma }} en 30 días</div>
+        </div>
+    </div>
+    <div class="pp-kpi">
+        <div class="pp-kpi-icon ic-amber"><i class="fa fa-inbox" aria-hidden="true"></i></div>
+        <div class="pp-kpi-body">
+            <p class="pp-kpi-label">Conversaciones abiertas</p>
+            <p class="pp-kpi-value">{{ datos.conversaciones_abiertas|default:0|intcomma }}</p>
+            <div class="pp-kpi-hint">{{ contactos|default:0|intcomma }} contactos en total</div>
+        </div>
+    </div>
+    <div class="pp-kpi">
+        <div class="pp-kpi-icon ic-rose"><i class="fa fa-comment-dots" aria-hidden="true"></i></div>
+        <div class="pp-kpi-body">
+            <p class="pp-kpi-label">Comentarios</p>
+            <p class="pp-kpi-value">{{ datos.comentarios_7d|default:0|intcomma }}</p>
+            <div class="pp-kpi-hint">en 7 días; {{ datos.comentarios_30d|default:0|intcomma }} en 30 días</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <section class="pp-section" aria-labelledby="rp-titulo-errores">
+            <div class="pp-section-head">
+                <h3 class="pp-section-title" id="rp-titulo-errores"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i>Errores de las últimas 24 horas</h3>
+            </div>
+            <ul class="rp-lista">
+                <li class="rp-lista-fila"><span>Cuentas caídas</span><b class="{% if errores.cuentas_caidas %}rp-malo{% endif %}">{{ errores.cuentas_caidas|default:0 }}</b></li>
+                <li class="rp-lista-fila"><span>Avisos recibidos de Meta</span><b>{{ errores.avisos_meta_24h|default:0|intcomma }}</b></li>
+                <li class="rp-lista-fila"><span>Avisos de Meta con error</span><b class="{% if errores.avisos_meta_con_error_24h %}rp-malo{% endif %}">{{ errores.avisos_meta_con_error_24h|default:0|intcomma }}</b></li>
+                <li class="rp-lista-fila"><span>Mensajes que no se pudieron enviar</span><b class="{% if errores.mensajes_fallidos_24h %}rp-malo{% endif %}">{{ errores.mensajes_fallidos_24h|default:0|intcomma }}</b></li>
+            </ul>
+            {% if cuentas_caidas %}
+                <p class="rp-sub">Cuentas caídas</p>
+                <ul class="rp-lista">
+                    {% for cuenta in cuentas_caidas %}
+                        <li class="rp-lista-fila"><span>{{ cuenta.nombre }} <span class="rp-tenue">· {{ cuenta.red_nombre }} · {{ cuenta.dueno }}</span></span><span class="estado-badge {{ cuenta.clase }}"><span class="dot"></span> {{ cuenta.estado_texto }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+    <div class="col-12 col-xl-5">
+        <section class="pp-section" aria-labelledby="rp-titulo-estados">
+            <div class="pp-section-head">
+                <h3 class="pp-section-title" id="rp-titulo-estados"><i class="fa fa-heart-pulse" aria-hidden="true"></i>Estados</h3>
+            </div>
+            <ul class="rp-lista">
+                <li class="rp-lista-fila">
+                    <span>Servicio de WhatsApp (Node)</span>
+                    {% if not servicios.disponible %}
+                        <span class="estado-badge estado-desconectado"><span class="dot"></span> Sin lectura</span>
+                    {% elif servicios.nodo_vivo %}
+                        <span class="estado-badge estado-conectado"><span class="dot"></span> En línea</span>
+                    {% else %}
+                        <span class="estado-badge estado-error"><span class="dot"></span> Sin latido</span>
+                    {% endif %}
+                </li>
+                <li class="rp-lista-fila"><span>Último latido</span><b>{% if servicios.ultimo_latido %}{{ servicios.ultimo_latido|date:"d/m/Y H:i" }}{% else %}Sin registro{% endif %}</b></li>
+                {% if servicios.host %}
+                    <li class="rp-lista-fila"><span>Servidor</span><b>{{ servicios.host }}</b></li>
+                {% endif %}
+            </ul>
+        </section>
+    </div>
+</div>

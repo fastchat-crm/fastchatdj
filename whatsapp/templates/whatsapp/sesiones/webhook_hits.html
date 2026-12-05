@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block head %}
-    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}">
+    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}?v2.8">
     <link rel="stylesheet" href="{% static 'stylenew/diagnostico.css' %}">
     <link rel="stylesheet" href="{% static 'stylenew/json-pretty.css' %}">
     <script src="{% static 'javascript/json-pretty.js' %}"></script>
@@ -196,8 +196,8 @@
             fetch('/whatsapp/meta/webhook-hits/' + id + '/', {credentials:'same-origin'})
                 .then(function(r){return r.json();})
                 .then(function(d){
-                    if(!d.ok){ body.innerHTML = '<div class="man-val-msg is-error">'+(d.error||'Error')+'</div>'; return; }
-                    var esc = function(s){return (s||'').replace(/[<>&]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});};
+                    var esc = function(s){return String(s===null||s===undefined?'':s).replace(/[<>&"']/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];});};
+                    if(!d.ok){ body.innerHTML = '<div class="man-val-msg is-error">'+esc(d.error||'Error')+'</div>'; return; }
                     var bloqueResp = '';
                     if (d.direccion === 'out') {
                         bloqueResp =
@@ -206,20 +206,20 @@
                     }
                     body.innerHTML =
                         '<table class="diag-kv">'+
-                        '<tr><td>Fecha</td><td><code>'+d.fecha+'</code></td></tr>'+
-                        '<tr><td>Dirección</td><td><b>'+(d.direccion_display||d.direccion||'—')+'</b></td></tr>'+
-                        '<tr><td>Método</td><td>'+d.method+'</td></tr>'+
-                        '<tr><td>Status</td><td>'+d.status_code+'</td></tr>'+
+                        '<tr><td>Fecha</td><td><code>'+esc(d.fecha)+'</code></td></tr>'+
+                        '<tr><td>Dirección</td><td><b>'+esc(d.direccion_display||d.direccion||'—')+'</b></td></tr>'+
+                        '<tr><td>Método</td><td>'+esc(d.method)+'</td></tr>'+
+                        '<tr><td>Status</td><td>'+esc(d.status_code)+'</td></tr>'+
                         (d.direccion === 'out'
                             ? '<tr><td>URL Graph API</td><td><code style="word-break:break-all">'+esc(d.url||'—')+'</code></td></tr>'
-                            : '<tr><td>IP</td><td><code>'+(d.ip||'—')+'</code></td></tr>')+
+                            : '<tr><td>IP</td><td><code>'+esc(d.ip||'—')+'</code></td></tr>')+
                         (d.direccion === 'in'
                             ? '<tr><td>User Agent</td><td style="word-break:break-all">'+esc(d.user_agent||'—')+'</td></tr>'+
                               '<tr><td>Query string</td><td><code>'+esc(d.query_string||'—')+'</code></td></tr>'
                             : '')+
                         '<tr><td>Firma presente</td><td>'+(d.signature_presente?'Sí':'No')+'</td></tr>'+
-                        '<tr><td>Body length</td><td>'+d.body_length+' bytes</td></tr>'+
-                        (d.latencia_ms !== null ? '<tr><td>Latencia</td><td>'+d.latencia_ms+' ms</td></tr>' : '')+
+                        '<tr><td>Body length</td><td>'+esc(d.body_length)+' bytes</td></tr>'+
+                        (d.latencia_ms !== null ? '<tr><td>Latencia</td><td>'+esc(d.latencia_ms)+' ms</td></tr>' : '')+
                         '<tr><td>Nota</td><td>'+esc(d.nota||'—')+'</td></tr>'+
                         '</table>'+
                         '<h6 class="hit-section-title">Body request</h6>'+
@@ -291,16 +291,16 @@
                             ? '<i class="fa fa-shield-halved" style="color:#10b981" title="X-Hub-Signature-256 presente"></i>'
                             : '<i class="fa fa-shield-halved" style="color:#9ca3af" title="Sin firma"></i>';
                         var latCell = h.latencia_ms
-                            ? '<span class="diag-mono">'+h.latencia_ms+'ms</span>'
+                            ? '<span class="diag-mono">'+escHtml(h.latencia_ms)+'ms</span>'
                             : '—';
                         tr.innerHTML =
                             '<td><span class="diag-mono">'+escHtml(h.fecha)+'</span></td>'+
                             '<td>'+dirCell+'</td>'+
                             '<td><span class="diag-tag" style="background:'+methodColor+'">'+escHtml(h.method)+'</span></td>'+
-                            '<td><span class="diag-pill diag-pill-'+statusClass+'">'+(h.status_code||'—')+'</span></td>'+
+                            '<td><span class="diag-pill diag-pill-'+statusClass+'">'+escHtml(h.status_code||'—')+'</span></td>'+
                             '<td class="diag-detail-cell">'+detalleCell+'</td>'+
                             '<td>'+firmaCell+'</td>'+
-                            '<td><span class="diag-mono">'+h.body_length+'b</span></td>'+
+                            '<td><span class="diag-mono">'+escHtml(h.body_length)+'b</span></td>'+
                             '<td>'+latCell+'</td>'+
                             '<td class="diag-detail-cell">'+escHtml(h.nota||'—')+'</td>';
                         tb.insertBefore(tr, tb.firstChild);

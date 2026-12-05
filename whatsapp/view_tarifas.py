@@ -155,8 +155,29 @@ def tarifasView(request):
             .annotate(t=Sum('costo_estimado'))
             .values_list('sesion_id', 't')
         )
+        cat_labels = dict(CATEGORIAS_PLANTILLA)
+        cats_por_sesion = {}
+        for row in (qs_envios.filter(fecha_registro__gte=mes_ini)
+                    .values('sesion_id', 'categoria')
+                    .annotate(n=Count('id'), total=Sum('costo_estimado'))
+                    .order_by('categoria')):
+            cats_por_sesion.setdefault(row['sesion_id'], []).append({
+                'categoria': cat_labels.get(row['categoria'], row['categoria']),
+                'n': row['n'], 'total': row['total'],
+            })
+        recon_por_sesion = {}
+        try:
+            from .models import EventoReconexionSesion
+            for row in (EventoReconexionSesion.objects.filter(status=True, fecha_registro__gte=mes_ini)
+                        .values('sesion_id', 'resultado').annotate(n=Count('id'))):
+                d = recon_por_sesion.setdefault(row['sesion_id'], {'exito': 0, 'fallo': 0})
+                d[row['resultado']] = row['n']
+        except Exception:
+            recon_por_sesion = {}
         for c in consumo_sesiones:
             c['total_mes'] = totales_mes.get(c['sesion_id'])
+            c['cats_mes'] = cats_por_sesion.get(c['sesion_id'], [])
+            c['recon_mes'] = recon_por_sesion.get(c['sesion_id'])
         data['consumo_sesiones'] = consumo_sesiones
     except Exception:
         data['consumo_total'] = None

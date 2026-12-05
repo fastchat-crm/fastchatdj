@@ -1,20 +1,31 @@
 {% extends 'public/landing/baselanding.html' %}
+{% load i18n idioma %}
 
-{% block title %}{{ titulo }} · MensajerIA{% endblock %}
+{% block title %}{{ titulo|traducir }} · MensajerIA{% endblock %}
+
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=titulo|add:' · MensajerIA' meta_descripcion=titulo|add:' de MensajerIA, el CRM omnicanal con IA para equipos de marketing y pauta.' %}{% endblock %}
+
+{% block head %}{% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}{% endblock %}
 
 {% block content %}
 
 <section class="legal">
-    <div class="wrap wrap-narrow">
-        <span class="section-eyebrow">Legal</span>
-        <h1 class="legal-title">{{ titulo }}</h1>
-        <p class="legal-updated">Última actualización: {{ fecha|date:"d/m/Y" }}</p>
-        <div class="legal-card">
-            {% if confi.terminosycondiciones %}
-                {{ confi.terminosycondiciones|safe }}
-            {% else %}
-                <p class="legal-empty">El contenido de esta página está en preparación. Escríbenos si necesitas más información.</p>
-            {% endif %}
+    <div class="container-xl">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                {% if request.selector_idioma %}<div class="fc-idioma-legal">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
+                <h1 class="legal-title">{{ titulo|traducir }}</h1>
+                <p class="legal-updated">{% blocktrans trimmed with fecha=fecha|date:"d/m/Y" %}Última actualización: {{ fecha }}{% endblocktrans %}</p>
+                <div class="legal-card">
+                    {% if es_privacidad %}
+                        {% if privacidad_propia %}{{ privacidad_propia|safe }}{% else %}{% include 'public/privacidad_texto.html' %}{% endif %}
+                    {% elif confi.terminosycondiciones %}
+                        {{ confi.terminosycondiciones|safe }}
+                    {% else %}
+                        <p class="legal-empty">{% trans "El contenido de esta página está en preparación. Escríbenos si necesitas más información." %}</p>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
 </section>

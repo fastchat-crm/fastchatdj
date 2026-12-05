@@ -8,6 +8,35 @@ from langchain.docstore.document import Document
 
 from ..providers import get_provider
 from .extraccion import extraer_texto_archivo
+from .indice_atomico import cargar_faiss, guardar_faiss_atomico, leer_manifiesto
+
+# Fragmentación única para todos los índices (archivos, textos y correcciones).
+# Presupuesto en agente_consultor.py: _MAX_CONTEXT_CHARS 2.500 menos
+# _MAX_STATIC_CHARS 1.200 del contexto estático (en modo FAISS siempre lo hay)
+# deja 1.300 caracteres a FAISS: con 700 entra el mejor fragmento entero y parte
+# del segundo; con el tamaño anterior (2.000/200) entraban 1.300 caracteres del
+# primero, cortado. Sin contexto estático caben los 3 fragmentos de k=3.
+TAMANO_FRAGMENTO = 700
+SOLAPE_FRAGMENTO = 100
+# Primero párrafos, luego líneas y luego frases; el separador queda al final
+# del fragmento para no empezar un fragmento con ". ".
+SEPARADORES_FRAGMENTO = ["\n\n", "\n", ". ", "? ", "! ", "; ", ", ", " ", ""]
+# Fragmentos más cortos que esto (restos sueltos como "Gracias.") se descartan,
+# salvo que el texto completo sea así de corto.
+MIN_CHARS_FRAGMENTO = 40
+
+
+def dividir_documentos(docs):
+    """Divide documentos con la fragmentación única del proyecto."""
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=TAMANO_FRAGMENTO,
+        chunk_overlap=SOLAPE_FRAGMENTO,
+        separators=SEPARADORES_FRAGMENTO,
+        keep_separator='end',
+    )
+    partes = [d for d in splitter.split_documents(docs) if (d.page_content or '').strip()]
+    utiles = [d for d in partes if len(d.page_content.strip()) >= MIN_CHARS_FRAGMENTO]
+    return utiles or partes
 
 
 class VectorStoreManager:
@@ -16,6 +45,7 @@ class VectorStoreManager:
         # Provider: acepta string ('gemini', 'openai') o int — ver providers/__init__.py
         self._provider_obj = get_provider(provider)
         self.provider = self._provider_obj.name
+        self._proveedor_original = provider
         self.apikey = apikey
         self.base_url = (base_url or '').strip() or None
         self.embeddings = self._provider_obj.get_embeddings(self.apikey, base_url=self.base_url)
@@ -44,9 +74,7 @@ class VectorStoreManager:
     def build_from_string(self, text: str, metadata: dict = None):
         metadata = metadata or {}
         doc = Document(page_content=text, metadata=metadata)
-        splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=200)
-        docs = splitter.split_documents([doc])
-        return docs
+        return dividir_documentos([doc])
 
     def load_and_split(self, file_path, metadata=None):
         try:
@@ -68,13 +96,19 @@ class VectorStoreManager:
         for d in docs:
             d.metadata.update(metadata or {})
 
-        splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=200)
-        return splitter.split_documents(docs)
+        return dividir_documentos(docs)
 
-    def build_and_save(self, docs, nombre_directorio):
+    def _manifiesto(self, extra=None) -> dict:
+        """Con qué embeddings se arma el índice: AgenteConsultor consulta con el mismo proveedor."""
+        datos = {'proveedor': self._proveedor_original, 'proveedor_nombre': self.provider}
+        datos.update(extra or {})
+        return datos
+
+    def build_and_save(self, docs, nombre_directorio, manifiesto=None):
         vs = FAISS.from_documents(docs, self.embeddings)
         vector_path = os.path.join(self.storage_dir, nombre_directorio)
-        vs.save_local(vector_path)
+        # Versión nueva completa + cambio atómico: un lector nunca ve .faiss y .pkl mezclados.
+        guardar_faiss_atomico(vs, vector_path, manifiesto=self._manifiesto(manifiesto))
         return vector_path
 
     def vectorstore_exists(self, nombre_directorio):
@@ -100,19 +134,17 @@ class VectorStoreManager:
             page_content=text,
             metadata={"source": "feedback_humano", "tipo": "correccion"}
         )
-        splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=200)
-        docs = splitter.split_documents([doc])
+        docs = dividir_documentos([doc])
 
-        index_file = os.path.join(vectorstore_path, "index.faiss")
-        if os.path.exists(index_file):
-            vs = FAISS.load_local(
-                vectorstore_path, self.embeddings,
-                allow_dangerous_deserialization=True
-            )
+        vs, _ = cargar_faiss(vectorstore_path, self.embeddings)
+        anterior = {}
+        if vs is not None:
+            anterior = leer_manifiesto(vectorstore_path)
             vs.add_documents(docs)
         else:
-            os.makedirs(vectorstore_path, exist_ok=True)
             vs = FAISS.from_documents(docs, self.embeddings)
 
-        vs.save_local(vectorstore_path)
+        # Conserva la key con que se armó el índice; el proveedor es el de estos embeddings.
+        extra = {'apikey_id': anterior['apikey_id']} if anterior.get('apikey_id') else None
+        guardar_faiss_atomico(vs, vectorstore_path, manifiesto=self._manifiesto(extra))
         return True

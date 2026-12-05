@@ -10,6 +10,7 @@ from django.shortcuts import render
 
 from core.funciones import addData, paginador, secure_module, log
 from .models import EnlaceCrecimiento, EtiquetaContacto, SecuenciaWhatsApp, SesionWhatsApp
+from .permisos_sesion import etiquetas_del_equipo, secuencias_del_equipo
 
 
 def _slug(texto):
@@ -36,8 +37,10 @@ def _aplicar_campos(enlace, request):
     enlace.texto_prellenado = (request.POST.get('texto_prellenado') or '¡Hola! Quiero más información.').strip()
     enlace.mensaje_respuesta = (request.POST.get('mensaje_respuesta') or '').strip()
     enlace.activo = request.POST.get('activo') == 'on'
-    enlace.etiqueta_id = request.POST.get('etiqueta_id') or None
-    enlace.secuencia_id = request.POST.get('secuencia_id') or None
+    etiqueta_id = request.POST.get('etiqueta_id') or None
+    secuencia_id = request.POST.get('secuencia_id') or None
+    enlace.etiqueta_id = etiquetas_del_equipo(request.user).get(pk=int(etiqueta_id)).pk if etiqueta_id else None
+    enlace.secuencia_id = secuencias_del_equipo(request.user).get(pk=int(secuencia_id)).pk if secuencia_id else None
 
 
 @login_required
@@ -52,6 +55,7 @@ def growthView(request):
 
     if request.method == 'POST':
         action = request.POST.get('action')
+        enlaces_del_usuario = EnlaceCrecimiento.objects.filter(status=True, sesion__usuario=request.user)
         try:
             with transaction.atomic():
                 if action == 'add':
@@ -72,25 +76,29 @@ def growthView(request):
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'change':
-                    enlace = EnlaceCrecimiento.objects.get(pk=int(request.POST['pk']), status=True)
+                    enlace = enlaces_del_usuario.get(pk=int(request.POST['pk']))
                     _aplicar_campos(enlace, request)
                     enlace.save()
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete':
-                    enlace = EnlaceCrecimiento.objects.get(pk=int(request.POST['id']), status=True)
+                    enlace = enlaces_del_usuario.get(pk=int(request.POST['id']))
                     enlace.status = False
                     enlace.save()
                     return JsonResponse({'error': False})
 
                 if action == 'toggle_activo':
-                    enlace = EnlaceCrecimiento.objects.get(pk=int(request.POST['id']), status=True)
+                    enlace = enlaces_del_usuario.get(pk=int(request.POST['id']))
                     enlace.activo = not enlace.activo
                     enlace.save()
                     return JsonResponse({'error': False, 'activo': enlace.activo})
 
         except EnlaceCrecimiento.DoesNotExist:
             return JsonResponse({'error': True, 'message': 'Enlace no encontrado.'})
+        except EtiquetaContacto.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Etiqueta no encontrada.'})
+        except SecuenciaWhatsApp.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Secuencia no encontrada.'})
         except Exception as ex:
             return JsonResponse({'error': True, 'message': f'Error: {ex}'})
 
@@ -112,6 +120,6 @@ def growthView(request):
     data['etiquetas_disponibles'] = EtiquetaContacto.objects.filter(
         status=True, usuario_creacion=request.user,
     ).order_by('nombre')
-    data['secuencias_disponibles'] = SecuenciaWhatsApp.objects.filter(status=True).order_by('nombre')
+    data['secuencias_disponibles'] = secuencias_del_equipo(request.user).order_by('nombre')
     paginador(request, listado, 50, data, url_vars)
     return render(request, 'whatsapp/growth/listado.html', data)

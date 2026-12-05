@@ -10,7 +10,7 @@
         <div>
             <b>Ya enlazaste el número, pero todavía falta configurar Meta para producción.</b>
             Esta guía te lleva paso a paso por las hojas de <b>Meta Business Suite</b> y
-            <b>Meta for Developers</b> que tenés que tocar. Los enlaces ya van con tu
+            <b>Meta for Developers</b> que tienes que tocar. Los enlaces ya van con tu
             <code>Business ID</code> y tu WABA cargados.
         </div>
     </div>
@@ -20,9 +20,9 @@
         <div class="pc-critico-icon"><i class="fa fa-circle-check"></i></div>
         <div class="pc-critico-body">
             <h6>Número registrado en Cloud API (CONNECTED)</h6>
-            <p>El número ya está registrado y operativo: envía y recibe mensajes. No necesitás
-                registrarlo de nuevo. Si querés revisar el estado en detalle, abrí el
-                <b>Diagnóstico</b> de la sesión.</p>
+            <p>El número ya está registrado y operativo: envía y recibe mensajes. No necesitas
+                registrarlo de nuevo. Si quieres revisar el estado en detalle, abre el
+                <b>Diagnóstico</b> de la cuenta.</p>
         </div>
     </div>
     {% else %}
@@ -32,7 +32,7 @@
             <h6>Paso crítico — Registrar el número en Cloud API</h6>
             <p>Si los envíos fallan con <code>(#133010) Account not registered</code>, el número está
                 en estado <b>PENDING</b> y falta registrarlo con el PIN de 6 dígitos. Hacelo con un click
-                desde el <b>Diagnóstico</b> de la sesión (botón "Registrar número"). Sin este paso no se
+                desde el <b>Diagnóstico</b> de la cuenta (botón "Registrar número"). Sin este paso no se
                 envían ni reciben mensajes.</p>
             <a href="/whatsapp/sesiones/{{ sesion.id }}/diagnostico/" class="pc-open-btn">
                 <i class="fa fa-stethoscope"></i> Ir al Diagnóstico para registrar
@@ -66,7 +66,7 @@
                     <button type="button" class="webhook-copy-btn" id="pc-wh-token-eye" title="Mostrar/ocultar"><i class="fa fa-eye"></i></button>
                     <button type="button" class="webhook-copy-btn" data-pc-copy="pc-wh-token"><i class="fa fa-copy"></i></button>
                 </div>
-                <p class="pc-checklist-title">Una vez pegado, marcá los campos:</p>
+                <p class="pc-checklist-title">Una vez pegado, marca los campos:</p>
                 <ul class="pc-fields">
                     <li><code>messages</code></li>
                     <li><code>message_template_status_update</code></li>
@@ -96,7 +96,7 @@
                     {% endif %}
                 </div>
                 <p class="pc-where"><b>Hoja:</b> WhatsApp Manager → <i>Phone Numbers</i> → click en el número → tab <i>Settings → WhatsApp Business Profile → Profile name</i>.</p>
-                <p>Pedí la aprobación del nombre visible que verán tus clientes en el chat. Meta lo revisa manualmente (~24–48h). Tiene que coincidir con el negocio real / razón social.</p>
+                <p>Pide la aprobación del nombre visible que verán tus clientes en el chat. Meta lo revisa manualmente (~24–48h). Tiene que coincidir con el negocio real / razón social.</p>
                 <div class="pc-warn">
                     <i class="fa fa-triangle-exclamation"></i>
                     Si el primer envío sale como <i>"+593 99 999 9999"</i> en vez del nombre del negocio, es porque este paso falta.
@@ -115,7 +115,7 @@
                     <span class="pc-badge pc-badge-info"><i class="fa fa-pen"></i> Manual</span>
                 </div>
                 <p class="pc-where"><b>Hoja:</b> WhatsApp Manager → <i>Phone Numbers</i> → click en el número → tab <i>Profile</i>.</p>
-                <p>Completá la ficha pública del número — lo que ve el cliente al tocar el avatar del chat:</p>
+                <p>Completa la ficha pública del número — lo que ve el cliente al tocar el avatar del chat:</p>
                 <ul class="pc-fields pc-fields-2col">
                     <li><b>About</b> — frase corta (~139 chars)</li>
                     <li><b>Description</b> — descripción larga del negocio</li>
@@ -144,7 +144,7 @@
                     {% endif %}
                 </div>
                 <p class="pc-where"><b>Hoja:</b> Business Settings → <i>Security Center → Business Verification → Start Verification</i>.</p>
-                <p>Subí RUC / documentos legales del negocio. Sin esto, Meta te deja en el tier mínimo (<b>250 conversaciones / 24h</b>) y no podés activar plantillas marketing en algunos países.</p>
+                <p>Sube RUC / documentos legales del negocio. Sin esto, Meta te deja en el tier mínimo (<b>250 conversaciones / 24h</b>) y no puedes activar plantillas marketing en algunos países.</p>
                 <a href="https://business.facebook.com/settings/security{% if bid %}?business_id={{ bid }}{% endif %}" target="_blank" rel="noopener" class="pc-open-btn">
                     <i class="fa fa-up-right-from-square"></i> Abrir Security Center
                 </a>
@@ -163,7 +163,7 @@
                     {% endif %}
                 </div>
                 <p class="pc-where"><b>Hoja:</b> WhatsApp Manager → <i>Message Templates → Create Template</i>. También desde el CRM en <a href="/whatsapp/plantillas/?sesion={{ sesion.id|encrypt_id }}">Plantillas WhatsApp</a>.</p>
-                <p>Fuera de la ventana de <b>24h</b> Meta solo deja enviar plantillas aprobadas. Creá al menos una de <b>Utility</b> (notificación / confirmación) para arrancar.</p>
+                <p>Fuera de la ventana de <b>24h</b> Meta solo deja enviar plantillas aprobadas. Crea al menos una de <b>Utility</b> (notificación / confirmación) para arrancar.</p>
                 <a href="https://business.facebook.com/latest/whatsapp_manager/message_templates?{% if bid %}business_id={{ bid }}&{% endif %}asset_id={{ cfg.waba_id }}" target="_blank" rel="noopener" class="pc-open-btn">
                     <i class="fa fa-up-right-from-square"></i> Abrir Message Templates en Meta
                 </a>
@@ -178,7 +178,7 @@
                     <span class="pc-badge pc-badge-info"><i class="fa fa-lock"></i> Recomendado</span>
                 </div>
                 <p class="pc-where"><b>Hoja:</b> WhatsApp Manager → <i>Phone Numbers</i> → click en el número → tab <i>Settings → Two-step verification</i>.</p>
-                <p>Definí un PIN de 6 dígitos para el número. Sin esto, cualquiera con acceso al SIM podría reclamar el número y desconectarlo del CRM. Guardalo en el password manager — Meta lo pide cada vez que se registra el número.</p>
+                <p>Define un PIN de 6 dígitos para el número. Sin esto, cualquiera con acceso al SIM podría reclamar el número y desconectarlo del CRM. Guardalo en el password manager — Meta lo pide cada vez que se registra el número.</p>
                 <a href="https://business.facebook.com/latest/whatsapp_manager/phone_numbers/?{% if bid %}business_id={{ bid }}&{% endif %}asset_id={{ cfg.waba_id }}&nav_ref=whatsapp_manager&tab=phone-numbers&phone_number_id={{ cfg.phone_number_id }}" target="_blank" rel="noopener" class="pc-open-btn">
                     <i class="fa fa-up-right-from-square"></i> Abrir Settings del número
                 </a>
@@ -206,7 +206,7 @@
 
     <div class="pc-tip">
         <i class="fa fa-lightbulb"></i>
-        Cuando termines, volvé al kebab del card y abrí <b>Resumen y pasos siguientes</b> para ver el % de configuración completa.
+        Cuando termines, vuelve al kebab del card y abre <b>Resumen y pasos siguientes</b> para ver el % de configuración completa.
     </div>
 
 </div>

@@ -11,9 +11,10 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'fastchatdj.settings')
 
 application = get_wsgi_application()
 
-from django.core.cache import cache
+from whatsapp import estado_compartido
 
 from core.funciones import logCron
+from whatsapp import alertas_sesion
 from whatsapp.models import ConversacionWhatsApp, InscripcionSecuencia
 from whatsapp.services import get_whatsapp_service
 
@@ -28,10 +29,24 @@ def _enviar_paso(inscripcion, paso):
         return False, 'Sesión inactiva', False
     conversacion_id = None
     if sesion.proveedor == 'meta':
-        if cache.get(f'seq_meta_bloqueado_{inscripcion.id}'):
+        if estado_compartido.get(f'seq_meta_bloqueado_{inscripcion.id}'):
             return False, 'Ventana 24h Meta bloqueada (backoff vigente)', True
         conv = ConversacionWhatsApp.objects.filter(contacto=contacto).order_by('-id').first()
         conversacion_id = conv.id if conv else None
+    if sesion.proveedor == 'baileys':
+        # Sesión pausada (cuota del día, restricción, baneo, QR): el paso
+        # espera sin penalizar y sin tocar Node hasta que venza la pausa.
+        pausa = alertas_sesion.envios_pausados(sesion)
+        if pausa:
+            hasta = alertas_sesion.parsear_fecha_node(pausa.get('hasta')) or alertas_sesion.proximo_reinicio_diario()
+            InscripcionSecuencia.objects.filter(pk=inscripcion.pk).update(proximo_envio=hasta)
+            return False, f'Envíos de la sesión pausados: {pausa.get("mensaje") or pausa.get("codigo")}', True
+        if alertas_sesion.sesion_sin_conexion(sesion):
+            # Sesión caída: el paso espera 15 min sin penalizar; sigue solo al reconectar.
+            InscripcionSecuencia.objects.filter(pk=inscripcion.pk).update(
+                proximo_envio=timezone.now() + timedelta(minutes=15),
+            )
+            return False, 'Sesión sin conexión', True
     service = get_whatsapp_service(sesion)
     response = service.send_text_message(
         sesion.session_id, contacto.from_number, paso.mensaje,
@@ -39,9 +54,44 @@ def _enviar_paso(inscripcion, paso):
     )
     if not response.get('success', False):
         if response.get('requiere_plantilla'):
-            cache.set(f'seq_meta_bloqueado_{inscripcion.id}', 1, 6 * 3600)
+            estado_compartido.set(f'seq_meta_bloqueado_{inscripcion.id}', 1, 6 * 3600)
             return False, 'Ventana 24h Meta vencida — backoff 6h', True
-        return False, response.get('error') or response.get('message') or 'Falló el envío', False
+        codigo = response.get('codigo') if sesion.proveedor == 'baileys' else None
+        motivo = response.get('error') or response.get('message') or codigo or 'Falló el envío'
+        if codigo == 'envio_incierto':
+            # Pudo haber salido: el paso se da por enviado para no duplicarlo.
+            logCron('Secuencias', f'Entrega no confirmada del paso {paso.orden} de "{inscripcion.secuencia.nombre}" '
+                                  f'para contacto {inscripcion.contacto_id}; no se reenvía: {motivo}', False)
+            return True, 'Entrega no confirmada', False
+        if codigo == 'cola_llena':
+            # Cola de Node llena: se reintenta en la próxima corrida sin contar el intento.
+            return False, motivo, True
+        if sesion.proveedor == 'baileys' and not codigo and alertas_sesion.sesion_sin_conexion(sesion):
+            # Error sin código con la sesión caída: temporal, sin penalizar.
+            InscripcionSecuencia.objects.filter(pk=inscripcion.pk).update(
+                proximo_envio=timezone.now() + timedelta(minutes=15),
+            )
+            return False, motivo, True
+        if codigo == 'numero_inexistente':
+            from whatsapp.opt_out import marcar_numero_invalido
+            marcar_numero_invalido(contacto)
+            InscripcionSecuencia.objects.filter(pk=inscripcion.pk).update(
+                estado='error', finalizada_en=timezone.now(),
+            )
+            return False, motivo, True
+        if codigo in alertas_sesion.CODIGOS_TEMPORALES or codigo == 'baneado':
+            # Rechazo del anti-ban: el paso se reintenta más tarde sin contar como fallo.
+            if codigo == 'rate_limit':
+                hasta = timezone.now() + timedelta(minutes=15)
+            elif codigo == 'baneado':
+                hasta = timezone.now() + timedelta(days=7)
+            else:
+                hasta = alertas_sesion.proximo_reinicio_diario()
+            if codigo in alertas_sesion.CODIGOS_PAUSAN_SESION:
+                alertas_sesion.pausar_envios_sesion(sesion, codigo, motivo, hasta)
+            InscripcionSecuencia.objects.filter(pk=inscripcion.pk).update(proximo_envio=hasta)
+            return False, motivo, True
+        return False, motivo, False
     return True, 'OK', False
 
 

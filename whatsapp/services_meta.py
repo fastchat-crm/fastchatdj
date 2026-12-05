@@ -1,6 +1,6 @@
 """Shim — la implementación vive en `meta.whatsapp`.
 
-Para código nuevo preferí `from meta.whatsapp import MetaWhatsAppService`.
+Para código nuevo prefiere `from meta.whatsapp import MetaWhatsAppService`.
 Acá re-exportamos los símbolos públicos para no romper imports legacy.
 """
 from meta.whatsapp import (  # noqa: F401

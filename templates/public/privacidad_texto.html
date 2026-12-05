@@ -1,0 +1,67 @@
+{% load i18n %}<p>{% trans "Esta política explica qué datos personales trata MensajerIA, para qué los usa, con quién los comparte, cuánto tiempo los guarda y cómo puedes ejercer tus derechos. Se rige por la Ley Orgánica de Protección de Datos Personales del Ecuador (LOPDP), publicada en el Quinto Suplemento del Registro Oficial n.º 459 del 26 de mayo de 2021." %}</p>
+
+<h2>{% trans "1. Quién es el responsable" %}</h2>
+<p>{% trans 'El responsable del tratamiento es <strong>[EMPRESA]</strong>, con RUC <strong>[RUC]</strong> y domicilio en <strong>[DIRECCIÓN]</strong>. Para cualquier consulta sobre tus datos escribe a <a href="mailto:[CORREO]">[CORREO]</a>.' %}</p>
+<p>{% trans "MensajerIA es una plataforma que usan empresas para atender sus mensajes, publicar en sus redes y medir su pauta. Cuando una empresa cliente conecta sus cuentas, esa empresa decide qué hace con los datos de sus propios contactos y MensajerIA los trata por encargo suyo. Si eres contacto de una de esas empresas (por ejemplo, le escribiste por WhatsApp o comentaste en su página), puedes ejercer tus derechos ante ella o escribirnos y le haremos llegar tu pedido." %}</p>
+
+<h2>{% trans "2. Qué datos tratamos y para qué" %}</h2>
+<ul>
+    <li>{% trans "<strong>Datos de las personas usuarias de la plataforma:</strong> nombre, apellido, correo, documento de identidad, ciudad y teléfono que se piden al crear la cuenta. Los usamos para dar acceso, identificar a quien hace cada acción, avisar de cambios en el servicio y atender soporte." %}</li>
+    <li>{% trans "<strong>Mensajes:</strong> los mensajes de WhatsApp, Instagram y Messenger que reciben y envían las cuentas conectadas, con sus fotos, audios, videos y archivos. Los usamos para mostrarlos en la bandeja, responderlos, asignarlos a una persona del equipo y guardar el historial de la conversación." %}</li>
+    <li>{% trans "<strong>Comentarios:</strong> los comentarios en las publicaciones de las páginas de Facebook y de las cuentas de Instagram conectadas. Los usamos para mostrarlos, responderlos, ocultarlos cuando la empresa lo decide y pasar la conversación a mensaje privado." %}</li>
+    <li>{% trans "<strong>Publicaciones:</strong> los textos, imágenes y videos que la empresa prepara o publica desde MensajerIA en Facebook, Instagram, TikTok, LinkedIn o YouTube, y las publicaciones ya existentes de esas cuentas. Los usamos para programar, publicar y mostrar resultados." %}</li>
+    <li>{% trans "<strong>Perfil de la página y de la cuenta:</strong> nombre, identificador, foto y datos públicos de la página de Facebook, de la cuenta de Instagram y de las demás cuentas conectadas, y el token de acceso que entrega cada red. Los usamos para conectar la cuenta, mostrar a qué red pertenece cada mensaje y actuar en nombre de la empresa solo en lo que ella autorizó." %}</li>
+    <li>{% trans "<strong>WhatsApp Business:</strong> los números de teléfono de la empresa, su perfil de negocio y sus plantillas de mensaje. Los usamos para enviar y recibir mensajes y para crear o consultar plantillas." %}</li>
+    <li>{% trans "<strong>Campañas y anuncios:</strong> nombres, estados, gasto, alcance, impresiones y clics de las campañas y anuncios de la cuenta publicitaria conectada. Los usamos para mostrar qué anuncio trajo cada chat y calcular el costo por conversación y por venta." %}</li>
+    <li>{% trans "<strong>Métricas:</strong> vistas, alcance, me gusta, comentarios y otras cifras diarias de las publicaciones y de las cuentas. Las usamos para los reportes de la empresa." %}</li>
+    <li>{% trans "<strong>Contactos y datos del CRM:</strong> nombre, número de teléfono o usuario de la red, foto de perfil, etiquetas, notas, etapa del embudo, ventas y valores que la empresa registra. Los usamos para organizar la atención y el seguimiento comercial de la empresa." %}</li>
+    <li>{% trans "<strong>Datos técnicos:</strong> dirección IP, navegador, fecha y hora de cada acceso y registros de errores. Los usamos para mantener la plataforma segura y corregir fallas." %}</li>
+</ul>
+<p>{% trans "Los datos que llegan desde Facebook, Instagram, WhatsApp y los anuncios de Meta se usan solo para prestar el servicio a la empresa que conectó la cuenta. No los usamos para fines publicitarios propios ni para armar perfiles fuera de ese servicio." %}</p>
+
+<h2>{% trans "3. Inteligencia artificial" %}</h2>
+<p>{% trans "Algunas funciones usan modelos de inteligencia artificial para redactar borradores de respuestas y publicaciones, resumir y clasificar conversaciones y comentarios, y responder con el asistente cuando la empresa cliente lo activa. Para eso se envía al proveedor el texto necesario para cada tarea." %}</p>
+<p>{% trans "Según la configuración de cada empresa, los proveedores pueden ser Google (Gemini), OpenAI, Anthropic (Claude), DeepSeek, Huawei Cloud y MiniMax, o modelos de Ollama instalados en servidores propios. Usamos estos servicios por medio de sus interfaces de programación (API) para empresas. Cada proveedor tiene sus propias condiciones sobre el uso de los datos que recibe por API; puedes consultarlas en sus sitios o pedirnos la lista de proveedores activos en tu caso." %}</p>
+
+<h2>{% trans "4. Con quién compartimos los datos" %}</h2>
+<p>{% trans "<strong>No vendemos ni alquilamos datos personales.</strong> Solo los compartimos con:" %}</p>
+<ul>
+    <li>{% trans "las redes que la empresa conecta (Meta, TikTok, LinkedIn y Google para YouTube), para enviar mensajes, publicar o leer métricas en su nombre;" %}</li>
+    <li>{% trans "los proveedores de inteligencia artificial del punto 3;" %}</li>
+    <li>{% trans "los proveedores de alojamiento, correo y copias de seguridad que necesitamos para operar el servicio, bajo acuerdos de confidencialidad;" %}</li>
+    <li>{% trans "las autoridades, cuando una ley o una orden judicial lo exija." %}</li>
+</ul>
+<p>{% trans 'Si conectas YouTube, MensajerIA usa los Servicios de API de YouTube. Se aplican los <a href="https://www.youtube.com/t/terms">Términos de Servicio de YouTube</a> y la <a href="https://policies.google.com/privacy">Política de Privacidad de Google</a>, y puedes retirar el acceso en <a href="https://myaccount.google.com/permissions">la configuración de seguridad de tu cuenta de Google</a>.' %}</p>
+
+<h2>{% trans "5. Dónde se guardan y por cuánto tiempo" %}</h2>
+<p>{% trans "Los datos se guardan en servidores administrados por [EMPRESA] en [UBICACIÓN DEL SERVIDOR]. Usamos conexiones cifradas (HTTPS) y restringimos el acceso a la información a personal autorizado." %}</p>
+<ul>
+    <li>{% trans "<strong>Mensajes, comentarios, publicaciones, contactos, datos del CRM, números y plantillas de WhatsApp:</strong> mientras la empresa cliente mantenga su cuenta activa. Si la empresa cierra su cuenta o pide eliminarlos, se eliminan en el plazo de quince (15) días que fija el artículo 15 de la LOPDP." %}</li>
+    <li>{% trans "<strong>Fotos diarias de las métricas de cada publicación:</strong> 13 meses. Después se borran de forma automática." %}</li>
+    <li>{% trans "<strong>Métricas diarias de cada cuenta y de cada anuncio:</strong> 37 meses. Después se borran de forma automática." %}</li>
+    <li>{% trans "<strong>Copias de seguridad:</strong> lo que se elimina desaparece de las copias en [PLAZO DE RESPALDOS]." %}</li>
+    <li>{% trans "<strong>Datos que la ley obliga a conservar</strong> (por ejemplo, facturación o registros que pida una autoridad): solo por el tiempo que esa ley exige." %}</li>
+</ul>
+
+<h2>{% trans "6. Tus derechos" %}</h2>
+<p>{% trans "La LOPDP te reconoce estos derechos sobre tus datos personales:" %}</p>
+<ul>
+    <li>{% trans "<strong>Información</strong> (artículo 12): saber quién trata tus datos, para qué y por cuánto tiempo." %}</li>
+    <li>{% trans "<strong>Acceso</strong> (artículo 13): conocer y obtener gratis los datos que tenemos sobre ti." %}</li>
+    <li>{% trans "<strong>Rectificación y actualización</strong> (artículo 14): corregir datos inexactos o incompletos." %}</li>
+    <li>{% trans "<strong>Eliminación</strong> (artículo 15): pedir que se borren tus datos." %}</li>
+    <li>{% trans "<strong>Oposición</strong> (artículo 16): negarte a un tratamiento, por ejemplo, el de mercadotecnia directa." %}</li>
+    <li>{% trans "<strong>Portabilidad</strong> (artículo 17): recibir tus datos en un formato de uso común para llevarlos a otro servicio." %}</li>
+    <li>{% trans "<strong>Suspensión del tratamiento</strong> (artículo 19): pedir que se detenga el tratamiento mientras se revisa un reclamo." %}</li>
+    <li>{% trans "<strong>No ser objeto de decisiones automatizadas</strong> (artículo 20): no quedar sujeto a una decisión basada única o parcialmente en valoraciones automatizadas que te afecte." %}</li>
+</ul>
+<p>{% trans 'Para ejercerlos escribe a <a href="mailto:[CORREO]">[CORREO]</a> con tu nombre, el derecho que quieres ejercer y un dato que nos permita encontrar tu información (por ejemplo, tu número de WhatsApp o tu usuario de Instagram). Es gratis. Te responderemos en un término de diez (10) días, como manda el artículo 62 de la LOPDP. Si no respondemos o no estás de acuerdo con la respuesta, puedes presentar un reclamo ante la Autoridad de Protección de Datos Personales.' %}</p>
+
+<h2>{% trans "7. Cómo pedir la eliminación de tus datos" %}</h2>
+<p>{% trans 'Encuentra los pasos, el plazo y lo que se conserva por obligación legal en la página <a href="/eliminacion-de-datos/">Eliminación de datos</a>.' %}</p>
+
+<h2>{% trans "8. Cookies" %}</h2>
+<p>{% trans "Usamos solo las cookies necesarias para que el sitio funcione: una para mantenerte dentro de la plataforma después de iniciar sesión y otra que protege los formularios contra envíos falsos. El navegador también guarda algunas preferencias de la pantalla. No usamos cookies de publicidad ni de seguimiento de terceros. Las páginas públicas cargan tipografías de Google Fonts, por lo que tu navegador se conecta a los servidores de Google para descargarlas." %}</p>
+
+<h2>{% trans "9. Cambios a esta política" %}</h2>
+<p>{% trans "Si cambiamos esta política, publicaremos la nueva versión en esta página con su fecha de última actualización. Si el cambio es importante, avisaremos a las empresas clientes dentro de la plataforma o por correo antes de que entre en vigor." %}</p>

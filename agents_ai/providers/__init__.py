@@ -26,6 +26,7 @@ from .ollama import OllamaProvider
 from .ollama_local import OllamaLocalProvider
 from .deepseek import DeepSeekProvider
 from .huawei import HuaweiProvider
+from .minimax import MiniMaxProvider
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ _PROVIDERS: dict[str, BaseProvider] = {
     OllamaLocalProvider.name: OllamaLocalProvider(),
     DeepSeekProvider.name: DeepSeekProvider(),
     HuaweiProvider.name: HuaweiProvider(),
+    MiniMaxProvider.name: MiniMaxProvider(),
 }
 
 # Mapeo id (de crm.models.PROVEEDOR_CHOICES) → nombre interno
@@ -50,6 +52,7 @@ PROVEEDOR_ID_TO_NAME: dict[int, str] = {
     6: 'deepseek',
     7: 'huawei',
     8: 'ollama_local',
+    9: 'minimax',
 }
 
 
@@ -87,6 +90,15 @@ MODELOS_DISPONIBLES = (
     ('DeepSeek-V3',               '[Huawei MaaS] DeepSeek V3 (default)'),
     ('DeepSeek-R1',               '[Huawei MaaS] DeepSeek R1 — razonamiento'),
     ('Qwen3-32B',                 '[Huawei MaaS] Qwen3 32B'),
+    ('MiniMax-M2',                '[MiniMax] M2 — texto, razonamiento y agentes (default)'),
+    ('MiniMax-Text-01',           '[MiniMax] Text-01 — texto general, contexto largo'),
+    ('MiniMax-M3',                '[MiniMax] M3 — texto'),
+    ('MiniMax-M3.1-Flash',        '[MiniMax] M3.1 Flash — texto, económico'),
+    ('image-01',                  '[MiniMax] image-01 — solo imágenes'),
+    ('MiniMax-H3',                '[MiniMax] H3 — solo video'),
+    ('MiniMax-H3-Lite',           '[MiniMax] H3 Lite — solo video, económico'),
+    ('MiniMax-H3-Highspeed',      '[MiniMax] H3 Highspeed — solo video, rápido'),
+    ('MiniMax-Hailuo',            '[MiniMax] Hailuo — solo video'),
     ('llama3.1',                  '[Ollama Local] Llama 3.1 — local, sin costo por token (default)'),
     ('llama3.2',                  '[Ollama Local] Llama 3.2 — local liviano'),
     ('qwen2.5',                   '[Ollama Local] Qwen 2.5 — local multilingüe'),
@@ -172,6 +184,7 @@ _LABEL_PREFIX_TO_PROVEEDOR_ID: dict[str, int] = {
     '[Claude]': 4,
     '[Ollama]': 5,
     '[Ollama Local]': 8,
+    '[MiniMax]': 9,
 }
 
 _CACHE_TIMEOUT_SEGUNDOS = 1800
@@ -245,6 +258,6 @@ def get_provider(name_or_id) -> BaseProvider:
 __all__ = [
     'BaseProvider', 'GeminiProvider', 'OpenAIProvider', 'ClaudeProvider',
     'OllamaProvider', 'OllamaLocalProvider', 'DeepSeekProvider', 'HuaweiProvider',
-    'get_provider', 'get_llm_cached', 'get_embeddings_cached',
+    'MiniMaxProvider', 'get_provider', 'get_llm_cached', 'get_embeddings_cached',
     'PROVEEDOR_ID_TO_NAME', 'MODELOS_DISPONIBLES', 'listar_modelos_disponibles',
 ]

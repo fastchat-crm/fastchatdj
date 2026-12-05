@@ -1,0 +1,14 @@
+{% load humanize %}
+<div class="alert alert-warning small mb-3" id="ciaPreciosFaltantes">
+    <p class="mb-2"><strong>Falta el precio de este modelo.</strong> Tuvo consumo y hoy cuenta 0 USD en Uso y costos. Escribe su precio en USD por millón de tokens.</p>
+    {% for f in faltan %}
+        <form class="cia-pt-form row g-2 align-items-end mb-2" method="post">
+            <input type="hidden" name="action" value="guardar_precio">
+            <input type="hidden" name="modelo" value="{{ f.modelo }}">
+            <div class="col-12 col-md-4"><span class="fw-semibold">{{ f.modelo }}</span><br><span class="text-muted">{{ f.tokens|intcomma }} tokens en 90 días</span></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="ciaPf{{ forloop.counter }}E">Entrada</label><input class="form-control form-control-sm" id="ciaPf{{ forloop.counter }}E" name="precio_entrada" inputmode="decimal" required></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="ciaPf{{ forloop.counter }}S">Salida</label><input class="form-control form-control-sm" id="ciaPf{{ forloop.counter }}S" name="precio_salida" inputmode="decimal" required></div>
+            <div class="col-12 col-md-4 text-md-end"><button type="submit" class="btn btn-sm btn-primary">Guardar precio</button></div>
+        </form>
+    {% endfor %}
+</div>

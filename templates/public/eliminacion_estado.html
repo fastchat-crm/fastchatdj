@@ -1,0 +1,31 @@
+{% extends 'public/landing/baselanding.html' %}
+{% load i18n idioma %}
+
+{% block title %}{{ titulo|traducir }} · MensajerIA{% endblock %}
+
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+
+{% firstof confi.email 'hllerenaa1h@gmail.com' as correo %}
+<section class="legal">
+    <div class="container-xl">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                <h1 class="legal-title">{{ titulo|traducir }}</h1>
+                <div class="legal-card">
+                    {% if recibida %}
+                        <h2>{% blocktrans trimmed with fecha=recibida|date:"d/m/Y" %}Recibida el {{ fecha }}{% endblocktrans %}</h2>
+                        <p>{% trans "Registramos tu solicitud de eliminación de datos. La atendemos dentro de los quince (15) días siguientes a esa fecha." %}</p>
+                    {% else %}
+                        <h2>{% trans "No encontramos esta solicitud" %}</h2>
+                        <p>{% blocktrans trimmed %}Revisa que el enlace esté completo. Si el problema sigue, escribe a <a href="mailto:{{ correo }}">{{ correo }}</a>.{% endblocktrans %}</p>
+                    {% endif %}
+                    <p>{% trans 'Para saber qué se elimina y qué se conserva, lee <a href="/eliminacion-de-datos/">Eliminación de datos</a>.' %}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

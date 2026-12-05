@@ -97,13 +97,40 @@
 }
 
 .conex-btn-light {
-    background: #f3f4f6;
-    color: #374151;
-    border-color: #e5e7eb;
+    background: #e5e7eb;
+    color: #1f2937;
+    border-color: transparent;
 }
 
 .conex-btn-light:hover {
+    background: #d1d5db;
+}
+
+[data-bs-theme=dark] .conex-btn-light {
+    background: #374151;
+    color: #f3f4f6;
+}
+
+[data-bs-theme=dark] .conex-btn-light:hover {
+    background: #4b5563;
+}
+
+[data-bs-theme=dark] .conex-chip {
+    background: #374151;
+    color: #f3f4f6;
+}
+
+[data-bs-theme=dark] .conex-chip:hover {
+    background: #4b5563;
+}
+
+[data-bs-theme=dark] .conex-chip.active {
     background: #e5e7eb;
+    color: #111827;
+}
+
+[data-bs-theme=dark] .conex-chip.active .n {
+    background: rgba(0, 0, 0, .15);
 }
 
 .conex-btn-warning {
@@ -128,23 +155,22 @@
     align-items: center;
     gap: .45rem;
     padding: .4rem .85rem;
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: #e5e7eb;
+    border: 0;
     border-radius: 999px;
     font-size: .82rem;
-    color: #4b5563;
+    color: #1f2937;
     cursor: pointer;
     transition: all .15s;
 }
 
 .conex-chip:hover {
-    background: #f9fafb;
+    background: #d1d5db;
 }
 
 .conex-chip.active {
-    background: #eff6ff;
-    border-color: #3b82f6;
-    color: #1d4ed8;
+    background: #1f2937;
+    color: #fff;
 }
 
 .conex-chip .n {
@@ -156,7 +182,7 @@
 }
 
 .conex-chip.active .n {
-    background: rgba(59, 130, 246, .15);
+    background: rgba(255, 255, 255, .22);
 }
 
 .conex-chip .dot {
@@ -185,7 +211,7 @@
 /* ───────── Grid de cards ───────── */
 .conex-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 1rem;
 }
 
@@ -398,6 +424,12 @@
 .tag-quality-red {
     background: #fee2e2;
     color: #b91c1c;
+}
+
+.tag-account-alert {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
 }
 
 .card-error {
@@ -3693,3 +3725,148 @@
 .ab-ok    { border-left-color: #16a34a; }
 .ab-mal   { border-left-color: #dc2626; }
 .ab-duda  { border-left-color: #d97706; }
+
+.conex-redes {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.conex-red-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 40px;
+    padding: .4rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: #e5e7eb;
+    color: #1f2937;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s;
+}
+
+.conex-red-tab:hover {
+    background: #d1d5db;
+}
+
+.conex-red-tab.active {
+    background: #1f2937;
+    color: #fff;
+}
+
+.conex-red-tab:focus-visible {
+    outline: 2px solid #1f2937;
+    outline-offset: 2px;
+}
+
+.conex-red-tab .n {
+    padding: 0 .5rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .1);
+    font-size: .72rem;
+}
+
+.conex-red-tab.active .n {
+    background: rgba(255, 255, 255, .22);
+}
+
+.avatar-fallback.avatar-ig {
+    background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7);
+    color: #fff;
+}
+
+.avatar-fallback.avatar-fb {
+    background: #1877f2;
+    color: #fff;
+}
+
+.avatar-fallback.avatar-tk {
+    background: #161823;
+    color: #fff;
+}
+
+.avatar-fallback.avatar-yt {
+    background: #cc0000;
+    color: #fff;
+}
+
+.avatar-fallback.avatar-li {
+    background: #0a66c2;
+    color: #fff;
+}
+
+.canal-facebook {
+    background: #dbe9ff;
+    color: #1877f2;
+}
+
+.canal-youtube {
+    background: #fde2e2;
+    color: #b30000;
+}
+
+.canal-linkedin {
+    background: #dbeafe;
+    color: #0a66c2;
+}
+
+.btn-quick {
+    border-color: transparent;
+    background: #eef1f5;
+}
+
+.btn-quick:hover {
+    border-color: transparent;
+    background: #e0e5ec;
+}
+
+.btn-quick.btn-quick-warn {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.btn-quick.btn-quick-warn:hover {
+    background: #fde68a;
+}
+
+.btn-quick.btn-quick-info {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.btn-quick.btn-quick-info:hover {
+    background: #bfdbfe;
+}
+
+.card-block-vacio .card-block-label {
+    align-items: center;
+}
+
+.btn-asignar {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 36px;
+    padding: .35rem .85rem;
+    border: 0;
+    border-radius: 10px;
+    background: #1f2937;
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s;
+}
+
+.btn-asignar:hover {
+    background: #374151;
+}
+
+.btn-asignar:focus-visible {
+    outline: 2px solid #1f2937;
+    outline-offset: 2px;
+}

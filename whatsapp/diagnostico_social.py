@@ -18,6 +18,10 @@ import logging
 
 from django.utils import timezone
 
+from meta.errores_token import CODIGOS_ACCESO, texto_error_graph, texto_error_token
+
+CAUSA_DESCONOCIDA = 'Meta rechazó la consulta'
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,10 +49,10 @@ def url_permisos_meta():
 # diagnóstico y en el modal de comentarios para que el admin sepa qué pedir.
 COMO_ACTIVAR_PERMISOS = (
     'Activalos en developers.facebook.com → tu app → "Revisión de la app" → '
-    '"Permisos y funciones": buscá cada permiso y pedí al menos Acceso estándar '
-    '(alcanza para páginas que vos administrás; el Acceso avanzado solo hace '
+    '"Permisos y funciones": busca cada permiso y pide al menos Acceso estándar '
+    '(alcanza para páginas que administras; el Acceso avanzado solo hace '
     'falta para páginas de terceros y requiere App Review). '
-    'Después volvé a conectar la página desde /facebook/sesiones/ (o /instagram/sesiones/): '
+    'Después vuelve a conectar la página desde /facebook/sesiones/ (o /instagram/sesiones/): '
     'el Page Access Token se emite con los permisos que había al momento de '
     'autorizar y NO se actualiza solo — sin reautorizar, el token viejo sigue sin el permiso.'
 )
@@ -56,14 +60,13 @@ COMO_ACTIVAR_PERMISOS = (
 
 def _causa_graph(error):
     """Traduce el error crudo de Graph (dict con code/subcode/message, o string
-    de red) a (causa_legible, solucion_accionable)."""
+    de red) a (causa_legible, solucion_accionable). Nunca devuelve el `message` de Meta: un código sin
+    traducción propia sale como `CAUSA_DESCONOCIDA` con el código (`meta.errores_token.texto_error_graph`)."""
     if isinstance(error, dict):
         code = error.get('code')
         sub = error.get('error_subcode')
-        msg = error.get('message') or 'Error de la API de Meta'
-        if code == 190:
-            return ('Token inválido o expirado',
-                    'Reconectá la cuenta y pegá un Page Access Token de larga duración vigente.')
+        if code in CODIGOS_ACCESO:
+            return ('Token inválido o expirado', texto_error_token(error))
         if code in (10, 200, 803, 3) or sub in (33,):
             return ('Falta un permiso o la app no tiene acceso',
                     'Para leer y moderar comentarios de una página de Facebook hacen falta '
@@ -74,21 +77,21 @@ def _causa_graph(error):
                     + COMO_ACTIVAR_PERMISOS)
         if code == 100:
             return ('Identificador (Page ID / IG user ID) incorrecto',
-                    'Volvé a autodetectar desde el token para recuperar el ID correcto.')
+                    'Vuelve a autodetectar desde el token para recuperar el ID correcto.')
         if code in (4, 17, 32, 613):
             return ('Límite de solicitudes alcanzado (rate limit)',
-                    'Esperá unos minutos antes de reintentar.')
+                    'Espera unos minutos antes de reintentar.')
         if code == 368:
             return ('Cuenta o página restringida por Meta',
-                    'Revisá el estado de la página en Meta Business Manager (bloqueo por políticas).')
-        return (msg, 'Revisá el detalle y el estado de la app en Meta.')
+                    'Revisa el estado de la página en Meta Business Manager (bloqueo por políticas).')
+        return (texto_error_graph(error, CAUSA_DESCONOCIDA), 'Revisa el detalle y el estado de la app en Meta.')
     # error como string → red / config
     texto = str(error or '')
     if 'config' in texto:
         return ('No hay configuración cargada para la sesión',
-                'Volvé a crear o editar la sesión con sus credenciales.')
+                'Vuelve a crear o editar la sesión con sus credenciales.')
     return ('No se pudo contactar la API (red o timeout)',
-            'Verificá la conectividad del servidor y que la API sea accesible desde aquí.')
+            'Verifica la conectividad del servidor y que la API sea accesible desde aquí.')
 
 
 CAPACIDADES_SCOPES = {
@@ -131,7 +134,8 @@ def scopes_del_token(access_token):
         )
         data = (r.json() or {}).get('data') or {}
     except Exception as ex:
-        return [], f'No se pudo consultar los permisos del token: {ex}'
+        logger.warning('No se pudieron consultar los permisos del token (%s)', type(ex).__name__)
+        return [], 'No se pudo consultar los permisos del token: Meta no respondió. Inténtalo de nuevo en unos minutos.'
     if not data:
         return [], 'Meta no devolvió información del token (¿es de otra app?).'
     return list(data.get('scopes') or []), ''
@@ -151,9 +155,9 @@ def _pasos_permisos(canal, access_token):
     scopes, error = scopes_del_token(access_token)
     if error:
         return [_paso('Permisos del token', False, error,
-                      'Revisá las credenciales de la Meta App en Seguridad → Credencial Meta.',
-                      enlace='/seguridad/credencial-meta/',
-                      enlace_texto='Abrir credenciales Meta')]
+                      'Revisa las credenciales de la Meta App en Conexiones de la plataforma › Meta › Credenciales.',
+                      enlace='/seguridad/conexiones/?red=meta&sub=credenciales',
+                      enlace_texto='Abrir credenciales de Meta')]
     pasos = []
     for etiqueta, requeridos in capacidades:
         faltantes = [s for s in requeridos if s not in scopes]
@@ -181,19 +185,19 @@ def _diag_meta(sesion, canal):
     if not config:
         pasos.append(_paso('Configuración de la cuenta', False,
                            'La sesión no tiene credenciales cargadas.',
-                           'Editá la sesión y cargá el token de acceso.'))
+                           'Edita la sesión y carga el token de acceso.'))
         return {'ok': False, 'resumen': 'Sin configuración', 'pasos': pasos}
     pasos.append(_paso('Configuración de la cuenta', True, 'Credenciales cargadas.'))
 
     tiene_token = bool((config.access_token or '').strip())
     pasos.append(_paso('Token de acceso', tiene_token,
                        'Token presente.' if tiene_token else 'No hay token de acceso.',
-                       '' if tiene_token else 'Editá la sesión y pegá un Page Access Token válido.'))
+                       '' if tiene_token else 'Edita la sesión y pega un Page Access Token válido.'))
 
     id_val = getattr(config, id_attr, None)
     pasos.append(_paso(id_label, bool(id_val),
                        f'{id_label}: {id_val}' if id_val else f'Falta el {id_label}.',
-                       '' if id_val else 'Autodetectá desde el token para recuperar el identificador.'))
+                       '' if id_val else 'Autodetecta desde el token para recuperar el identificador.'))
 
     api_ok = False
     if tiene_token and id_val:
@@ -210,7 +214,7 @@ def _diag_meta(sesion, canal):
     else:
         pasos.append(_paso('Respuesta de la API', False,
                            'No se probó: falta token o identificador.',
-                           'Completá los pasos anteriores.'))
+                           'Completa los pasos anteriores.'))
 
     if api_ok:
         pasos.extend(_pasos_permisos(canal, config.access_token))
@@ -218,7 +222,7 @@ def _diag_meta(sesion, canal):
     verif = bool(getattr(config, 'webhook_verificado_en', None))
     pasos.append(_paso('Webhook verificado', verif,
                        'El webhook está verificado.' if verif else 'El webhook aún no fue verificado por Meta.',
-                       '' if verif else f'Configurá la URL {webhook_url} en el panel de Meta y verificá el token.'))
+                       '' if verif else f'Configura la URL {webhook_url} en el panel de Meta y verifica el token.'))
 
     # Solo PROMOVEMOS a 'conectado' cuando la API respondió OK. No degradamos a
     # 'error' desde acá: un fallo transitorio (rate limit, timeout de red) al
@@ -236,7 +240,7 @@ def _diag_meta(sesion, canal):
     ok = api_ok
     bloqueadas = [p['label'] for p in pasos if not p['ok']] if api_ok else []
     if not api_ok:
-        resumen = 'La sesión no puede conectar — revisá los pasos marcados.'
+        resumen = 'La sesión no puede conectar — revisa los pasos marcados.'
     elif bloqueadas:
         resumen = f"Conecta, pero hay {len(bloqueadas)} función(es) bloqueada(s): {', '.join(bloqueadas)}."
     else:
@@ -253,45 +257,45 @@ def _diag_tiktok(sesion):
     if not config:
         pasos.append(_paso('Configuración de la cuenta', False,
                            'La sesión no tiene credenciales TikTok cargadas.',
-                           'Editá la sesión y cargá los datos de la cuenta Business.'))
+                           'Edita la sesión y carga los datos de la cuenta Business.'))
         return {'ok': False, 'resumen': 'Sin configuración', 'pasos': pasos}
     pasos.append(_paso('Configuración de la cuenta', True, 'Credenciales cargadas.'))
 
     tiene_token = bool((config.access_token or '').strip())
     pasos.append(_paso('Token de acceso', tiene_token,
                        'Token presente.' if tiene_token else 'No hay token OAuth.',
-                       '' if tiene_token else 'Completá el flujo OAuth de TikTok para obtener el token.'))
+                       '' if tiene_token else 'Completa el flujo OAuth de TikTok para obtener el token.'))
 
     expira = getattr(config, 'token_expira_en', None)
     if expira:
         vigente = expira > timezone.now()
         pasos.append(_paso('Vigencia del token', vigente,
                            f'Vence el {expira:%Y-%m-%d %H:%M}.' if vigente else 'El token está vencido.',
-                           '' if vigente else 'Renová el token (refresh) o reconectá la cuenta.'))
+                           '' if vigente else 'Renueva el token (refresh) o reconecta la cuenta.'))
 
     id_val = getattr(config, 'business_id', None) or getattr(config, 'open_id', None)
     pasos.append(_paso('Identificador del negocio', bool(id_val),
                        f'ID: {id_val}' if id_val else 'Falta business_id / open_id.',
-                       '' if id_val else 'Reconectá la cuenta Business para obtener el identificador.'))
+                       '' if id_val else 'Reconecta la cuenta Business para obtener el identificador.'))
 
     err = (getattr(config, 'error_mensaje', '') or '').strip()
     if err:
         pasos.append(_paso('Último error registrado', False, err,
-                           'Revisá el mensaje: suele indicar token vencido o permiso faltante.'))
+                           'Revisa el mensaje: suele indicar token vencido o permiso faltante.'))
 
     verif = bool(getattr(config, 'webhook_verificado_en', None))
     secret = bool((getattr(config, 'client_secret', '') or '').strip())
     pasos.append(_paso('Webhook verificado', verif,
                        'Webhook verificado.' if verif else 'El webhook aún no fue verificado.',
-                       '' if verif else 'Configurá la URL /tiktok/webhook/ y verificá el token.'))
+                       '' if verif else 'Configura la URL /tiktok/webhook/ y verifica el token.'))
     pasos.append(_paso('Firma del webhook (client_secret)', secret,
                        'client_secret configurado (webhook fail-closed).' if secret
                        else 'Sin client_secret: el webhook no valida firma (modo beta).',
-                       '' if secret else 'Cargá el client_secret de la app TikTok para validar la firma.'))
+                       '' if secret else 'Carga el client_secret de la app TikTok para validar la firma.'))
 
     ok = tiene_token and bool(id_val) and not err
     resumen = ('Credenciales OK (API en beta, sin prueba en vivo)' if ok
-               else 'Faltan datos o hay un error registrado — revisá los pasos.')
+               else 'Faltan datos o hay un error registrado — revisa los pasos.')
     return {'ok': ok, 'resumen': resumen, 'pasos': pasos}
 
 
@@ -308,7 +312,7 @@ def diagnosticar_conexion(sesion):
     except Exception as e:
         logger.exception('Diagnóstico de conexión falló para sesión %s', getattr(sesion, 'id', None))
         return {'ok': False, 'resumen': 'No se pudo completar el diagnóstico.',
-                'pasos': [_paso('Diagnóstico', False, str(e),
-                                'Reintentá; si persiste, revisá los logs del servidor.')]}
+                'pasos': [_paso('Diagnóstico', False, f'Falló una consulta del diagnóstico ({type(e).__name__}).',
+                                'Reintenta; si persiste, revisa los logs del servidor.')]}
     return {'ok': False, 'resumen': 'Canal no soportado',
             'pasos': [_paso('Canal', False, f'Proveedor «{prov}» no soportado por el diagnóstico.', '')]}

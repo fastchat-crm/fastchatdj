@@ -1,0 +1,178 @@
+<div class="card-body pb-3">
+    <p class="text-muted mb-0">TikTok reparte sus funciones en dos portales: TikTok for Developers (inicio de sesión y publicación de contenido) y TikTok API for Business (mensajes directos, en beta). Trátalos como dos apps hasta que TikTok confirme otra cosa.</p>
+</div>
+<div class="accordion accordion-flush border-top" id="cx-guia-tiktok">
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-1-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-1" aria-expanded="true" aria-controls="cx-guia-tiktok-1">Antes de empezar</button>
+        </h2>
+        <div id="cx-guia-tiktok-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-tiktok-1-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Una cuenta de desarrollador en TikTok for Developers y, de preferencia, una organización que sea la dueña de la app.</li>
+                    <li class="mb-1">El sitio con https, la política de privacidad y las condiciones del servicio publicadas.</li>
+                    <li class="mb-1">Un ícono de 1024 × 1024 píxeles en JPEG, JPG o PNG, de hasta 5 MB.</li>
+                    <li class="mb-1">Acceso al servidor o al dominio para demostrar que es tuyo: TikTok lo verifica antes de la revisión.</li>
+                    <li class="mb-1">Un video de demostración del flujo completo. Admite hasta 5 videos de 50 MB cada uno.</li>
+                    <li class="mb-1">Un producto abierto al público: TikTok no aprueba versiones de prueba ni herramientas para publicar solo en cuentas propias.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-2-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-2" aria-expanded="true" aria-controls="cx-guia-tiktok-2">Paso a paso</button>
+        </h2>
+        <div id="cx-guia-tiktok-2" class="accordion-collapse collapse show" aria-labelledby="cx-guia-tiktok-2-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">
+                        <strong>Conecta la app.</strong>
+                        <p class="mb-1">Entra a TikTok for Developers, abre el ícono de tu perfil y elige <b>Manage apps</b>. Pulsa <b>Connect an app</b> y, en <b>Select the app owner</b>, elige tu organización.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Copia las credenciales.</strong>
+                        <p class="mb-1">En <b>App details &gt; Credentials</b> están <b>Client key</b> y <b>Client secret</b>. Cárgalos en el primer grupo de "Credenciales de la app".</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Llena los datos de la app.</strong>
+                        <p class="mb-1">En <b>Basic information</b>: <b>App icon</b>, <b>App name</b>, <b>Category</b>, <b>Description</b> y las URLs de condiciones y de privacidad. En <b>Platforms</b> marca <b>Web</b> y escribe la URL del sitio.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Añade los productos.</strong>
+                        <p class="mb-1">En <b>Products</b> pulsa <b>Add products</b> y añade <b>Login Kit</b> y <b>Content Posting API</b>. En Content Posting API activa <b>Direct Post</b> para publicar directo en el perfil del cliente.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Registra el Redirect URI.</strong>
+                        <p class="mb-1">En la configuración de <b>Login Kit</b>, campo <b>Redirect URI</b>. Debe empezar por https, ser fijo y no llevar parámetros ni el signo #. TikTok admite hasta 10, de menos de 512 caracteres cada uno.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Elige los permisos.</strong>
+                        <p class="mb-1">En <b>Scopes</b> añade los de la tabla de abajo que vayas a usar.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Verifica tus URLs.</strong>
+                        <p class="mb-1">Con el botón <b>URL properties</b> abre <b>Verify properties</b> y elige <b>Domain</b> (o <b>URL prefix</b>, que pide subir un archivo de firma). Tienen que quedar verificadas las URLs de condiciones, de privacidad y del sitio, y el dominio desde el que TikTok descargará los videos y las fotos.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Registra el webhook.</strong>
+                        <p class="mb-1">La URL de aviso (<b>Callback URL</b>) se registra en la app del portal. <span class="badge bg-warning text-dark me-1">Por confirmar</span> La documentación no dice en qué sección aparece el campo.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Envía la app a revisión.</strong>
+                        <p class="mb-1">En <b>App review</b> explica cómo usa tu app cada producto y cada permiso, sube el video, pulsa <b>Save</b> y después <b>Submit for review</b>. El estado pasa por <b>Draft</b>, <b>In review</b> y <b>Live</b> o <b>Not approved</b>.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Pide la auditoría de publicación.</strong>
+                        <p class="mb-1">Cuando la integración esté probada, solicita la auditoría de Content Posting API con el formulario oficial. Hasta que la aprueben, todo lo publicado queda en privado.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Mensajes directos, si los vas a ofrecer.</strong>
+                        <p class="mb-1">Pide acceso a Business Messaging API en el portal TikTok API for Business. Con el acceso aprobado, copia <b>App ID</b> y <b>Secret</b> de <b>My Apps &gt; App Detail &gt; Basic Information</b> y cárgalos en el segundo grupo. El webhook de mensajes se registra por API, no en la consola.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Vuelve a esta pestaña.</strong>
+                        <p class="mb-1">Marca los trámites y repasa la lista de "Probar conexión".</p>
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-3-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-3" aria-expanded="false" aria-controls="cx-guia-tiktok-3">Permisos y para qué sirve cada uno en MensajerIA</button>
+        </h2>
+        <div id="cx-guia-tiktok-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-tiktok-3-titulo">
+            <div class="accordion-body pt-0">
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>user.info.basic</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer el identificador, el avatar y el nombre de la cuenta, para mostrar con qué cuenta se conectó el cliente.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>video.publish</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Publicar directamente en el perfil del cliente y consultar el estado de la publicación.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>video.upload</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Enviar el contenido como borrador para que el cliente lo termine y lo publique desde TikTok.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>video.list</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Opcional. Leer los videos públicos de la cuenta.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>user.info.profile</code> y <code>user.info.stats</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Opcionales. Datos adicionales del perfil y cifras de seguidores, "me gusta" y videos.</dd></div>
+                </dl>
+                <p class="mb-2"><span class="badge bg-warning text-dark me-1">Por confirmar</span> Los nombres de los permisos de mensajes directos y de comentarios del portal TikTok API for Business: su documentación no se pudo leer completa.</p>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-4-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-4" aria-expanded="false" aria-controls="cx-guia-tiktok-4">Cuánto tarda la revisión y qué límites hay</button>
+        </h2>
+        <div id="cx-guia-tiktok-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-tiktok-4-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><strong>Revisión de la app:</strong> de varios días a dos semanas desde el envío, según las preguntas frecuentes de TikTok.</li>
+                    <li class="mb-1"><strong>Auditoría de Content Posting API:</strong> <span class="badge bg-warning text-dark me-1">Por confirmar</span> TikTok no publica un plazo.</li>
+                    <li class="mb-1"><strong>Acceso a Business Messaging API:</strong> <span class="badge bg-warning text-dark me-1">Por confirmar</span> Es un programa beta sin plazo publicado.</li>
+                    <li class="mb-1"><strong>Sin auditoría:</strong> todo se publica como privado, solo publican 5 usuarios cada 24 horas y sus cuentas deben estar en privado al publicar.</li>
+                    <li class="mb-1"><strong>Con auditoría:</strong> hay un tope diario de creadores activos según lo que declares en el formulario, y alrededor de 15 publicaciones al día por cuenta, compartidas entre todas las apps que publican en ella.</li>
+                    <li class="mb-1"><strong>Después de aprobada:</strong> cualquier cambio en la app vuelve a pasar por revisión antes de publicarse.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-5-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-5" aria-expanded="false" aria-controls="cx-guia-tiktok-5">Errores frecuentes</button>
+        </h2>
+        <div id="cx-guia-tiktok-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-tiktok-5-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><strong>Las publicaciones quedan privadas.</strong> La app todavía no pasó la auditoría de Content Posting API.</li>
+                    <li class="mb-1"><strong>TikTok rechaza el Redirect URI.</strong> No empieza por https, lleva parámetros o el signo #, o no coincide carácter por carácter con el registrado.</li>
+                    <li class="mb-1"><strong>Error <code>url_ownership_unverified</code>.</strong> La URL del video o de la foto no está bajo un dominio o prefijo verificado en URL properties.</li>
+                    <li class="mb-1"><strong>Estado "Not approved".</strong> Abre el ícono de historial de la app, lee <b>Review comments</b>, corrige y vuelve a enviar.</li>
+                    <li class="mb-1"><strong>Rechazo por app interna.</strong> TikTok no aprueba herramientas para subir contenido solo a tus propias cuentas ni apps que copian contenido de otras plataformas.</li>
+                    <li class="mb-1"><strong>Mensajes directos sin respuesta.</strong> Solo funcionan con cuentas Business registradas fuera de Estados Unidos, el Espacio Económico Europeo, Suiza y Reino Unido.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-6-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-6" aria-expanded="false" aria-controls="cx-guia-tiktok-6">Documentación oficial</button>
+        </h2>
+        <div id="cx-guia-tiktok-6" class="accordion-collapse collapse" aria-labelledby="cx-guia-tiktok-6-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/getting-started-create-an-app" target="_blank" rel="noopener noreferrer">Registrar la app, verificar URLs y enviarla a revisión</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/login-kit-web" target="_blank" rel="noopener noreferrer">Login Kit para web y reglas del Redirect URI</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/tiktok-api-scopes" target="_blank" rel="noopener noreferrer">Lista de permisos</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/content-posting-api-get-started" target="_blank" rel="noopener noreferrer">Content Posting API: primeros pasos</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/content-sharing-guidelines" target="_blank" rel="noopener noreferrer">Reglas de publicación y límites sin auditoría</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/application/content-posting-api" target="_blank" rel="noopener noreferrer">Formulario de auditoría de Content Posting API</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/webhooks-overview" target="_blank" rel="noopener noreferrer">Webhooks</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/webhooks-verification" target="_blank" rel="noopener noreferrer">Firma de los webhooks</a></li>
+                    <li class="mb-1"><a href="https://developers.tiktok.com/doc/getting-started-faq" target="_blank" rel="noopener noreferrer">Preguntas frecuentes de la revisión</a></li>
+                    <li class="mb-1"><a href="https://business-api.tiktok.com/portal/docs/business-messaging-api/v1.3" target="_blank" rel="noopener noreferrer">TikTok API for Business: Business Messaging API</a></li>
+                    <li class="mb-1"><a href="https://business-api.tiktok.com/portal/docs/get-a-business-messaging-webhook-configuration/v1.3" target="_blank" rel="noopener noreferrer">TikTok API for Business: consultar el webhook de mensajes</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-tiktok-7-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-tiktok-7" aria-expanded="false" aria-controls="cx-guia-tiktok-7">Lo que falta confirmar</button>
+        </h2>
+        <div id="cx-guia-tiktok-7" class="accordion-collapse collapse" aria-labelledby="cx-guia-tiktok-7-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Si una misma app puede tener los productos de los dos portales.</li>
+                    <li class="mb-1">La sección exacta de la consola donde se registra la URL del webhook, y cómo verifica TikTok un dominio completo.</li>
+                    <li class="mb-1">Los plazos de la auditoría de publicación y del programa beta de mensajes.</li>
+                    <li class="mb-1">El formato exacto de las respuestas de error de la consulta que usa "Probar conexión": se validará con el entorno de pruebas cuando TikTok apruebe la beta.</li>
+                    <li class="mb-1">La firma de los avisos de TikTok for Developers (encabezado TikTok-Signature con marca de tiempo) no es la que hoy valida el receptor de MensajerIA, hecho para la mensajería empresarial. Se ajusta en la segunda fase.</li>
+                    <li class="mb-1">TikTok no ofrece una consulta para validar el Client key y el Client secret sin que un usuario inicie sesión: su token de aplicación solo sirve para Research API y Commercial Content API.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

@@ -13,8 +13,9 @@ from core.funciones import addData, paginador, secure_module, log, leer_sesion_i
 from seguridad.templatetags.templatefunctions import encrypt
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp
 from .services import WhatsAppService, get_whatsapp_service
+from .bandeja import barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
 from .permisos_sesion import (
-    sesiones_visibles,
+    sesiones_legibles,
     rol_en_sesion,
     filtro_conversaciones_por_rol,
     puede_ver_conversacion,
@@ -32,6 +33,8 @@ from .funcionesWhatsappConversacion import (
     enviar_plantilla_reconexion,
     _bloqueo_reactivar,
     _bloqueo_ventana_meta,
+    sesion_pausada,
+    MENSAJE_SESION_PAUSADA,
     _control_respuestas,
     _estadisticas_conversacion,
     _tokens_conversacion,
@@ -39,13 +42,22 @@ from .funcionesWhatsappConversacion import (
     HORAS_VENTANA_REACTIVAR,
     HORAS_VENTANA_META_CUSTOMER_SERVICE,
 )
+from core.errores_usuario import mensaje_de_error
+from seguridad.idioma import con_idioma
 
 
+@con_idioma
 @login_required
 @secure_module
-def conversacionesFinalizadasView(request, canal_fijo=None):
-    from .view_conversaciones import BRANDING_INBOX_CANAL, PROVEEDORES_WHATSAPP, canal_conversacion_permitido
-    branding = BRANDING_INBOX_CANAL.get(canal_fijo, BRANDING_INBOX_CANAL[None])
+def conversacionesFinalizadasView(request, *args, **kwargs):
+    return conversacionesFinalizadasSinGuardia(request, *args, **kwargs)
+
+
+def conversacionesFinalizadasSinGuardia(request, canal_fijo=None):
+    """Conversaciones cerradas. Sin `secure_module`: solo la llaman `conversacionesFinalizadasView` y
+    la bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    from .view_conversaciones import PROVEEDORES_WHATSAPP, canal_conversacion_permitido
+    branding = branding_inbox(request, canal_fijo)
     data = {
         'titulo': branding['titulo'],
         'modulo': branding['titulo'],
@@ -55,11 +67,11 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
     }
     addData(request, data)
 
-    # Sesiones visibles del usuario (status=True). Incluye pausadas para que el
-    # selector y el filtro respeten la sesión marcada en request.session.
+    # Sesiones que el usuario puede leer (status=True). Incluye pausadas, después
+    # de las activas, para que sus conversaciones cerradas se sigan leyendo.
     # Con canal_fijo (wrappers /instagram/, /facebook/ y /tiktok/) el listado
     # queda acotado a las sesiones de ese proveedor, igual que en activas.
-    sesiones = sesiones_visibles(request.user).order_by('-ultima_conexion')
+    sesiones = sesiones_legibles(request.user).order_by('-activo', '-ultima_conexion')
     if canal_fijo:
         sesiones = sesiones.filter(proveedor=canal_fijo)
     else:
@@ -67,7 +79,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
     data['sesiones'] = sesiones
 
     # Sesión seleccionada (por defecto la primera)
-    sesion_id = leer_sesion_id(request)
+    sesion_id = cuenta_en_pausa_pedida(request) or sesion_global_vigente(sesiones, leer_sesion_id(request))
     contactoId = request.session.pop('contactoId', None)
     conversacion_selected = None
     if contactoId:
@@ -91,7 +103,8 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
             conv_obj = ConversacionWhatsApp.objects.filter(pk=conv_id_pedido).select_related(
                 'contacto', 'contacto__sesion'
             ).first()
-            if conv_obj and canal_conversacion_permitido(conv_obj.sesion, canal_fijo):
+            if (conv_obj and puede_ver_conversacion(request.user, conv_obj)
+                    and canal_conversacion_permitido(conv_obj.sesion, canal_fijo)):
                 auto_open_conv_id = conv_obj.id
                 if conv_obj.contacto and conv_obj.contacto.sesion:
                     sesion_id = conv_obj.contacto.sesion.id
@@ -121,7 +134,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                 if not canal_conversacion_permitido(conversacion.sesion, canal_fijo):
                     return JsonResponse({'error': True, 'canal_invalido': True,
                                          'message': 'La conversación no pertenece a este canal.'})
-                mensajes = MensajeWhatsApp.objects.filter(conversacion=conversacion).order_by('fecha')
+                mensajes = MensajeWhatsApp.objects.filter(conversacion=conversacion).select_related('interaccion_historia').order_by('fecha')
                 data['conversacion'] = conversacion
                 data['mensajes'] = mensajes
                 bloqueada, vence_en = _bloqueo_reactivar(conversacion)
@@ -133,6 +146,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                     'contacto_foto': conversacion.contacto_foto or '',
                     'hashed_id': conversacion.hashed_id or '',
                     'estado_active': conversacion.estado_conversacion == 0,
+                    'cuenta_en_pausa': sesion_pausada(conversacion.sesion),
                     'show_date': True,
                     'fecha_inicio': conversacion.fecha_registro.strftime('%d/%m/%Y') if conversacion.fecha_registro else '',
                     'fecha_fin': conversacion.fecha_fin_conversacion.strftime('%d/%m/%Y') if conversacion.fecha_fin_conversacion else '',
@@ -148,7 +162,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                     **_estadisticas_conversacion(conversacion),
                 })
             except Exception as ex:
-                return JsonResponse({'error': True, 'message': str(ex)})
+                return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         elif action == 'ver_resumen_conversacion':
             try:
                 pk = int(request.GET['pk'])
@@ -159,19 +173,19 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                 template = get_template("whatsapp/conversaciones/modal_resumen_conversacion.html")
                 return JsonResponse({"result": True, 'data': template.render(data)})
             except Exception as ex:
-                return JsonResponse({"result": False, 'message': str(ex)})
+                return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
         elif action == 'ficha_cliente':
             try:
                 from .view_conversaciones import _clientes_de_conversacion
                 conv = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['id']))
                 if not puede_ver_conversacion(request.user, conv):
                     return JsonResponse({'result': False, 'message': 'No autorizado.'})
-                clientes = _clientes_de_conversacion(conv)
+                clientes = _clientes_de_conversacion(conv, request.user)
                 ctx = {'clientes': clientes, 'conv': conv}
                 template = get_template('whatsapp/conversaciones/_modal_ficha_cliente.html')
                 return JsonResponse({'result': True, 'data': template.render(ctx, request)})
             except Exception as ex:
-                return JsonResponse({'result': False, 'message': str(ex)})
+                return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
         elif action == 'cambiar-clasificacion':
             return cambiar_clasificacion_get(request)
         elif action == 'cambiar-nombre-contacto':
@@ -181,13 +195,13 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                 conv = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
                 return historial_cliente_list(request, conv)
             except Exception as ex:
-                return JsonResponse({'error': True, 'message': str(ex)})
+                return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         elif action == 'historial_mensajes':
             try:
                 conv = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
                 return historial_cliente_mensajes(request, conv)
             except Exception as ex:
-                return JsonResponse({'error': True, 'message': str(ex)})
+                return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         elif action == 'consultar_datos_red':
             from .funcionesWhatsappConversacion import consultar_datos_red
             return consultar_datos_red(request, canal_fijo=canal_fijo)
@@ -208,6 +222,8 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                     conversacion = get_object_or_404(ConversacionWhatsApp, pk=pk)
                     if not puede_ver_conversacion(request.user, conversacion):
                         return JsonResponse({'error': True, 'message': 'Not authorized.'})
+                    if sesion_pausada(conversacion.sesion):
+                        return JsonResponse({'error': True, 'message': MENSAJE_SESION_PAUSADA})
 
                     # Misma ventana de gracia que exige `marcar-reactivar`: sin
                     # esto la regla era evadible enviando un mensaje en vez de
@@ -220,7 +236,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                                 f'No se puede reactivar: la ventana de {HORAS_VENTANA_REACTIVAR}h '
                                 f'desde la creación venció'
                                 + (f' el {vence_react.strftime("%d/%m/%Y %H:%M")}' if vence_react else '')
-                                + '. Usá una plantilla aprobada para retomar la conversación.'
+                                + '. Usa una plantilla aprobada para retomar la conversación.'
                             ),
                             'requiere_plantilla': True,
                         })
@@ -234,7 +250,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                         )
                         if vence_meta:
                             msg += f' (venció el {vence_meta.strftime("%d/%m/%Y %H:%M")})'
-                        msg += '. Usá una *plantilla aprobada* para retomar la conversación.'
+                        msg += '. Usa una *plantilla aprobada* para retomar la conversación.'
                         return JsonResponse({
                             'error': True,
                             'requiere_plantilla': True,
@@ -369,7 +385,7 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                     messages.success(request, f'Conversación reactivada correctamente.')
                     return JsonResponse(res_json, safe=False)
         except Exception as ex:
-            return JsonResponse({'error': True, 'message': str(ex)})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
     # ====================== LISTADO CONVERSACIONES =========================
     criterio    = request.GET.get('criterio', '').strip()
@@ -476,8 +492,9 @@ def conversacionesFinalizadasView(request, canal_fijo=None):
                 request=request
             )
         })
-    from .models import PipelineVenta as _PV
+    from .permisos_sesion import pipelines_visibles
     data['pipelines_disponibles'] = (
-        _PV.objects.filter(status=True).prefetch_related('etapas').order_by('-es_default', 'nombre')
+        pipelines_visibles(request.user).filter(status=True).prefetch_related('etapas').order_by('-es_default', 'nombre')
     )
+    data['bandeja'] = barra_conversaciones(request, canal_fijo, 'cerradas')
     return render(request, 'whatsapp/conversaciones/listado_expirado.html', data)

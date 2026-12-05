@@ -23,6 +23,7 @@
 | `view_contactos.py` | `/tiktok/contactos/` — wrapper de `whatsapp.view_contacto.contactoView(canal_fijo='tiktok')`: módulo de contactos acotado a sesiones TikTok (sin alta manual/importación; los contactos nacen del webhook). |
 | `view_comentarios.py` | `/tiktok/comentarios/` — wrapper de `comentariosView(canal_fijo='tiktok')`. |
 | `servicio.py` | `TikTokService(ServicioCanalBase)` — sender de DMs (Business Messaging v1.3, header `Access-Token`). Enchufado en `get_whatsapp_service()` para `proveedor='tiktok'`. Parte textos > 1000 chars en envíos secuenciales. Endpoints por validar contra sandbox al aprobar la app. |
+| `oauth.py`, `api_contenido.py`, `views_oauth.py` | Conexión por OAuth (Login Kit v2) y cliente de Display y Content Posting API: `/tiktok/conectar/`, `/tiktok/oauth/inicio/` y `/tiktok/oauth/callback/`. Ver `.ai/docs/tiktok_oauth.md`. |
 | `templates/tiktok/...` | `cuentas/listado.html`, `conversaciones/listado.html`. CSS en `static/css/tiktok/`. |
 
 El webhook entrante vive ahora en esta app: `tiktok/webhook_view.py` →
@@ -73,3 +74,7 @@ template `templates/docs/conexion_instagram_tiktok.html`). Diferencias frente a 
   `True`), `webhook_view._procesar_post` **rechaza con 401** en vez de procesar sin validar. Es el campo
   que hay que cargar apenas TikTok lo entregue.
 - La cuenta debe estar registrada **fuera** de EE. UU., EEE, Suiza y Reino Unido.
+
+## Seguridad: reconexión de cuentas de otro usuario (2026-11-26)
+
+`funciones_cuentas.guardar_cuenta` solo reactiva una sesión borrada (soft-delete) con el mismo id externo si era del mismo usuario o quien reconecta es superusuario; si no, responde "Esta cuenta estuvo conectada antes por otro usuario. Pide al administrador de la plataforma que la libere." y lo registra con `log()`. Evita que los contactos y conversaciones del dueño anterior pasen a otro tenant (`docs/SEGURIDAD.md` §2.14).

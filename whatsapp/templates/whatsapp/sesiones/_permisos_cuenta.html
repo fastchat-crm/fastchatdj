@@ -1,0 +1,26 @@
+{% load i18n idioma %}<div class="card-block pc-permisos" data-permisos-cuenta="{{ sesion.id }}">
+    <div class="card-block-label"><span><i class="fa fa-key" aria-hidden="true"></i> {% trans "Funciones de la cuenta" %}</span></div>
+    {% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=permisos %}
+    {% if permisos %}
+    <ul class="pc-funciones list-unstyled mb-0">
+        {% for f in permisos.funciones %}
+        <li class="pc-funcion pc-{{ f.estado }}">
+            <span class="pc-punto" aria-hidden="true"></span>
+            <span class="pc-nombre">{{ f.etiqueta|traducir }}</span>
+            <span class="pc-estado">{% if f.estado == 'listo' %}{% trans "Listo" %}{% elif f.estado == 'falta' %}{% trans "Falta activar:" %} {% for p in f.faltan %}<code>{{ p }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% trans "No se pudo verificar" %}{% endif %}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if permisos.verificado %}
+    <p class="pc-nota mb-0">{% blocktrans trimmed with hora=permisos.en|date:"H:i" %}Verificado a las {{ hora }}.{% endblocktrans %}{% if permisos.como_activar %} {{ permisos.como_activar|traducir }}{% endif %}</p>
+    {% else %}
+    <p class="pc-nota pc-nota-fallo mb-0" role="status">{{ permisos.fallo|traducir }}</p>
+    {% endif %}
+    {% else %}
+    <p class="pc-nota mb-0">{% trans "Aún no se verificó qué funciones tiene activas esta cuenta en Meta." %}</p>
+    {% endif %}
+    <div class="pc-acciones">
+        <button type="button" class="btn btn-primary" data-verificar-permisos="{{ sesion.id }}"><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Verificar ahora" %}</button>
+        {% if permisos.hay_faltantes and permisos.enlace and ver_meta %}<a class="btn btn-light" href="{{ permisos.enlace.url }}" target="_blank" rel="noopener" title="{{ permisos.enlace.ruta }}" aria-label="Activar los permisos que faltan: abrir en {{ permisos.enlace.proveedor }} (se abre en otra pestaña)"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Abrir en {{ permisos.enlace.proveedor }}</a>{% endif %}
+    </div>
+</div>

@@ -1,11 +1,12 @@
 import requests
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 
 from fastchatdj import settings
 from whatsapp.models import SesionWhatsApp
+from whatsapp.permisos_sesion import sesion_propia
 from whatsapp.services import WhatsAppService
 
 
@@ -21,7 +22,9 @@ def sync_contacts_view(request):
         if not session_id:
             return JsonResponse({'success': False, 'message': 'ID de sesión requerido'}, status=400)
 
-        sesion = get_object_or_404(SesionWhatsApp, id=session_id)
+        sesion = sesion_propia(request, session_id)
+        if not sesion:
+            raise Http404('Sesión no encontrada.')
 
         # sync_contacts pide a Node la libreta de WhatsApp Web. En Meta no existe
         # ese concepto: los contactos solo aparecen cuando te escriben (no hay

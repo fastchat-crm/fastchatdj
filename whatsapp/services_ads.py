@@ -9,9 +9,18 @@ Meta Business del WhatsApp Cloud API; solo cambia que el token necesita el
 permiso de anuncios y se debe conocer el `ad_account_id` (act_XXXX).
 
 Referencia: https://developers.facebook.com/docs/marketing-api/insights
+
+`insights()` pide por día (`time_increment`), recorre páginas con el cursor `after` hasta `MAX_PAGINAS` y
+lee las cabeceras de uso de Meta (`X-FB-Ads-Insights-Throttle`, la documentada para /insights, más
+`X-Business-Use-Case-Usage`, `X-App-Usage` y `X-Ad-Account-Usage`): si el uso llega a `TOPE_USO` % deja de
+pedir y devuelve lo que ya tiene marcado `parcial`. Atribución: desde el 10-jun-2025 Meta ya devuelve la
+atribución de Ads Manager e ignora `use_unified_attribution_setting`; el parámetro se manda por compatibilidad.
+Los errores de `insights()` salen con un texto fijo (`motivo` y `message`), sin el error crudo de Meta: es lo único
+que puede llegar a una pantalla. Ver .ai/docs/funcionalidades.md § Anuncios de Meta.
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import timedelta
 from typing import Optional
@@ -21,10 +30,32 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-GRAPH_API_VERSION = 'v21.0'
+from meta.urls import GRAPH_API_VERSION
 GRAPH_API_BASE = f'https://graph.facebook.com/{GRAPH_API_VERSION}'
 
 TIMEOUT = 20
+CAMPOS_INSIGHTS = ('campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,account_currency,'
+                   'spend,impressions,reach,frequency,clicks,cpc,cpm,actions,action_values,cost_per_action_type')
+LIMITE_FILAS = 500
+MAX_PAGINAS = 5
+TOPE_USO = 75
+CABECERAS_USO = ('x-fb-ads-insights-throttle', 'x-business-use-case-usage', 'x-app-usage', 'x-ad-account-usage')
+CLAVES_USO = ('call_count', 'total_cputime', 'total_time', 'acc_id_util_pct', 'app_id_util_pct')
+CODIGOS_LIMITE = frozenset((4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014))
+CODIGOS_SIN_PERMISO = (10, 200)
+CODIGO_TOKEN_VENCIDO = 190
+CODIGO_PARAMETRO, SUBCODIGO_DEMASIADOS_DATOS = 100, 1487534
+ACCION_CHATS = 'onsite_conversion.messaging_conversation_started_7d'
+ACCIONES_COMPRA = ('omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase')
+MOTIVO_FRENO = 'Meta pidió bajar el ritmo de consultas: se trajo una parte y el resto se completa en la próxima corrida.'
+MOTIVO_CORTE = 'Meta rechazó una parte de la consulta: el resto se completa en la próxima corrida.'
+MOTIVO_PAGINAS = 'Hay más filas de las que se piden en una corrida: el resto se completa en la próxima.'
+MOTIVO_RANGO = 'Meta dice que la consulta pide demasiados datos: prueba con un rango de fechas más corto.'
+MOTIVO_LIMITE = 'Meta pidió bajar el ritmo de consultas de anuncios: se vuelve a intentar en la próxima corrida.'
+MOTIVO_SIN_PERMISO = 'La cuenta publicitaria no dio permiso para leer sus anuncios (ads_read): vuelve a conectarla.'
+MOTIVO_VENCIDA = 'La conexión con Meta venció: vuelve a conectar la cuenta.'
+MOTIVO_SIN_RESPUESTA = 'Meta no respondió a la consulta de anuncios: se vuelve a intentar en la próxima corrida.'
+MOTIVO_RECHAZO = 'Meta rechazó la consulta de métricas de anuncios.'
 
 
 def _normalizar_account_id(ad_account_id: str) -> str:
@@ -35,11 +66,78 @@ def _normalizar_account_id(ad_account_id: str) -> str:
     return aid if aid.startswith('act_') else f'act_{aid}'
 
 
+def es_limite_de_meta(codigo) -> bool:
+    """Códigos de error de Meta por límite de consultas (app, usuario, página, insights y casos de uso de negocio)."""
+    return isinstance(codigo, int) and codigo in CODIGOS_LIMITE
+
+
+def motivo_de_error(error) -> str:
+    """Texto fijo para la persona a partir del error de `_get`; nunca el mensaje crudo de Meta."""
+    codigo, subcodigo = error.get('codigo'), error.get('subcodigo')
+    if codigo == CODIGO_PARAMETRO and subcodigo == SUBCODIGO_DEMASIADOS_DATOS:
+        return MOTIVO_RANGO
+    if es_limite_de_meta(codigo):
+        return MOTIVO_LIMITE
+    if codigo in CODIGOS_SIN_PERMISO:
+        return MOTIVO_SIN_PERMISO
+    if codigo == CODIGO_TOKEN_VENCIDO:
+        return MOTIVO_VENCIDA
+    if codigo is None:
+        return MOTIVO_SIN_RESPUESTA
+    return MOTIVO_RECHAZO
+
+
+def leer_uso(cabeceras) -> dict:
+    """{'porcentaje', 'espera_min'} con el mayor uso que Meta informa en sus cabeceras (0 a 100).
+
+    `espera_min` sale de `estimated_time_to_regain_access` (minutos). Cabeceras ausentes o mal formadas
+    cuentan como 0: nunca lanza."""
+    porcentaje, espera = 0, 0
+    normalizadas = {str(k).lower(): v for k, v in dict(cabeceras or {}).items()}
+    for nombre in CABECERAS_USO:
+        try:
+            valor = json.loads(normalizadas.get(nombre) or 'null')
+        except (TypeError, ValueError):
+            continue
+        bloques = []
+        if isinstance(valor, dict) and nombre == 'x-business-use-case-usage':
+            for lista in valor.values():
+                bloques.extend(b for b in (lista if isinstance(lista, list) else []) if isinstance(b, dict))
+        elif isinstance(valor, dict):
+            bloques.append(valor)
+        for bloque in bloques:
+            for clave in CLAVES_USO:
+                if isinstance(bloque.get(clave), (int, float)):
+                    porcentaje = max(porcentaje, bloque[clave])
+            if isinstance(bloque.get('estimated_time_to_regain_access'), (int, float)):
+                espera = max(espera, bloque['estimated_time_to_regain_access'])
+    return {'porcentaje': min(100, int(porcentaje)), 'espera_min': int(espera)}
+
+
+def valor_accion(lista, tipos) -> Optional[float]:
+    """`value` de la primera acción de `tipos` (en ese orden de preferencia) que aparezca en `actions` o
+    `action_values`. Meta repite la misma compra como omni_purchase, purchase y el evento del píxel: por eso
+    no se suman tipos distintos. None si no aparece ninguno (no es lo mismo que 0: Meta no la informó)."""
+    tipos = (tipos,) if isinstance(tipos, str) else tuple(tipos)
+    filas = [f for f in (lista or []) if isinstance(f, dict)]
+    for tipo in tipos:
+        for fila in filas:
+            if fila.get('action_type') == tipo:
+                if fila.get('value') in (None, ''):
+                    return None
+                try:
+                    return float(fila['value'])
+                except (TypeError, ValueError):
+                    return None
+    return None
+
+
 class MetaAdsService:
     """Wrapper de la Marketing API atado a una ConfigMeta."""
 
     def __init__(self, config_meta):
         self.config = config_meta
+        self.ultimo_uso = {'porcentaje': 0, 'espera_min': 0}
         self.ad_account_id = _normalizar_account_id(getattr(config_meta, 'ad_account_id', ''))
         self.token = (getattr(config_meta, 'ads_access_token', '') or
                       getattr(config_meta, 'access_token', '') or '')
@@ -55,15 +153,20 @@ class MetaAdsService:
         try:
             resp = requests.get(url, params=params, timeout=TIMEOUT)
         except requests.RequestException as ex:
-            logger.warning('Marketing API error de red: %s', ex)
-            return {'error': True, 'message': f'Error de red: {ex}'}
+            logger.warning('Marketing API error de red (%s)', type(ex).__name__)
+            return {'error': True, 'message': f'Error de red al consultar la API de anuncios de Meta ({type(ex).__name__}).'}
+        self.ultimo_uso = leer_uso(getattr(resp, 'headers', None))
         try:
             data = resp.json()
         except ValueError:
             return {'error': True, 'message': f'Respuesta no-JSON ({resp.status_code}).'}
         if resp.status_code >= 400 or 'error' in data:
-            msg = (data.get('error') or {}).get('message') if isinstance(data, dict) else None
-            return {'error': True, 'message': msg or f'HTTP {resp.status_code}', 'raw': data}
+            error = (data.get('error') or {}) if isinstance(data, dict) else {}
+            msg = error.get('message') if isinstance(error, dict) else None
+            codigo = error.get('code') if isinstance(error, dict) else None
+            subcodigo = error.get('error_subcode') if isinstance(error, dict) else None
+            return {'error': True, 'message': msg or f'HTTP {resp.status_code}', 'codigo': codigo,
+                    'subcodigo': subcodigo, 'limite': es_limite_de_meta(codigo)}
         return data
 
     def probar_conexion(self) -> dict:
@@ -127,34 +230,64 @@ class MetaAdsService:
         return {'error': False, 'rows': data.get('data', [])}
 
     def insights(self, date_preset: str = 'maximum', time_range: Optional[dict] = None,
-                 level: str = 'ad', ad_ids: Optional[list] = None) -> dict:
+                 level: str = 'ad', ad_ids: Optional[list] = None, time_increment: Optional[int] = None,
+                 max_paginas: int = MAX_PAGINAS) -> dict:
         """Trae métricas de gasto/resultados de la cuenta (por anuncio por defecto).
 
-        `time_range`: {'since': 'YYYY-MM-DD', 'until': 'YYYY-MM-DD'} (tiene
-        prioridad sobre date_preset). `ad_ids`: filtra a anuncios puntuales.
-        """
+        `time_range`: {'since': 'YYYY-MM-DD', 'until': 'YYYY-MM-DD'} (tiene prioridad sobre date_preset).
+        `ad_ids`: filtra a anuncios puntuales. `time_increment=1`: una fila por anuncio y día.
+        Devuelve {'error': False, 'rows', 'parcial', 'motivo', 'uso'} o, si falla la primera página,
+        {'error': True, 'message', 'motivo', 'codigo', 'subcodigo', 'limite', 'uso'} con un texto fijo
+        (`motivo_de_error`), sin el error crudo de Meta. `parcial` es True si se cortó por el tope de páginas,
+        por el uso informado por Meta o por un error después de la primera página (las filas traídas se
+        devuelven igual). Demasiados datos (código 100, subcódigo 1487534) no cuenta como freno: el motivo pide
+        un rango de fechas más corto."""
         if not self.ad_account_id:
             return {'error': True, 'message': 'Falta el ID de la cuenta publicitaria.'}
         params = {
             'level': level,
-            'fields': 'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,'
-                      'spend,impressions,clicks,cpc,cpm,actions',
-            'limit': 200,
+            'fields': CAMPOS_INSIGHTS,
+            'limit': LIMITE_FILAS,
+            'use_unified_attribution_setting': 'true',
         }
         if time_range:
-            import json as _json
-            params['time_range'] = _json.dumps(time_range)
+            params['time_range'] = json.dumps(time_range)
         else:
             params['date_preset'] = date_preset
+        if time_increment:
+            params['time_increment'] = int(time_increment)
         if ad_ids:
-            import json as _json
-            params['filtering'] = _json.dumps([{
+            params['filtering'] = json.dumps([{
                 'field': 'ad.id', 'operator': 'IN', 'value': list(ad_ids),
             }])
-        data = self._get(f'{self.ad_account_id}/insights', params)
-        if data.get('error'):
-            return data
-        return {'error': False, 'rows': data.get('data', [])}
+        filas, paginas, parcial, motivo = [], 0, False, ''
+        while True:
+            data = self._get(f'{self.ad_account_id}/insights', params)
+            if data.get('error'):
+                motivo = motivo_de_error(data)
+                if not filas:
+                    return {'error': True, 'message': motivo, 'motivo': motivo, 'codigo': data.get('codigo'),
+                            'subcodigo': data.get('subcodigo'), 'limite': bool(data.get('limite')), 'uso': self.ultimo_uso}
+                parcial = True
+                if data.get('limite'):
+                    motivo = MOTIVO_FRENO
+                elif motivo != MOTIVO_RANGO:
+                    motivo = MOTIVO_CORTE
+                break
+            filas.extend(f for f in (data.get('data') or []) if isinstance(f, dict))
+            paginas += 1
+            paginacion = data.get('paging') or {}
+            cursor = (paginacion.get('cursors') or {}).get('after')
+            if not paginacion.get('next') or not cursor:
+                break
+            if paginas >= max_paginas:
+                parcial, motivo = True, MOTIVO_PAGINAS
+                break
+            if self.ultimo_uso.get('porcentaje', 0) >= TOPE_USO:
+                parcial, motivo = True, MOTIVO_FRENO
+                break
+            params['after'] = cursor
+        return {'error': False, 'rows': filas, 'parcial': parcial, 'motivo': motivo, 'uso': self.ultimo_uso}
 
 
 def ads_service_para_sesion(sesion) -> Optional[MetaAdsService]:

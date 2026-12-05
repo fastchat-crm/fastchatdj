@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
+{% endblock %}
+{% block content %}
+<div class="cta" data-red="linkedin">
+    {% if not cuentas %}
+    <section class="card">
+        <div class="card-body text-center py-5">
+            <i class="fab fa-linkedin cta-icono-linkedin cta-vacio-icono" aria-hidden="true"></i>
+            <p class="mt-3">Para publicar primero conecta una página de LinkedIn.</p>
+            {% if conexion.accion == 'conectar' %}<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="fab fa-linkedin me-2" aria-hidden="true"></i>Conectar página de LinkedIn</a>{% elif conexion.accion == 'falta_configurar' %}<a href="{{ conexion.url }}" class="btn btn-light cta-boton"><i class="fa fa-gear me-2" aria-hidden="true"></i>Falta configurar</a>{% else %}<span class="btn btn-light cta-boton disabled" aria-disabled="true">{{ conexion.texto }}</span>{% endif %}
+        </div>
+    </section>
+    {% else %}
+    {% if errores.general %}<div class="alert alert-danger" role="alert">{{ errores.general }} Revisa los campos marcados.</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="card" data-enviando="Publicando…" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="publicar">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="cta-cuenta">Página</label>
+                    <select id="cta-cuenta" name="cuenta" class="form-select cta-campo{% if errores.cuenta %} is-invalid{% endif %}" required>
+                        {% if cuentas|length > 1 %}<option value="">Elige la página</option>{% endif %}
+                        {% for c in cuentas %}<option value="{{ c.id }}"{% if c.activa %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                    </select>
+                    {% if errores.cuenta %}<div class="invalid-feedback">{{ errores.cuenta }}</div>{% endif %}
+                </div>
+                <fieldset class="col-12 col-md-6 cta-decision">
+                    <legend class="form-label fs-6">¿Qué publicas?</legend>
+                    <div class="d-flex flex-wrap gap-3">
+                        <div class="form-check"><input class="form-check-input" type="radio" name="tipo" id="cta-tipo-texto" value="texto"{% if enviados.tipo != 'imagen' and enviados.tipo != 'video' %} checked{% endif %}><label class="form-check-label" for="cta-tipo-texto">Solo texto</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="tipo" id="cta-tipo-imagen" value="imagen"{% if enviados.tipo == 'imagen' %} checked{% endif %}><label class="form-check-label" for="cta-tipo-imagen">Texto e imagen</label></div>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="tipo" id="cta-tipo-video" value="video"{% if enviados.tipo == 'video' %} checked{% endif %}><label class="form-check-label" for="cta-tipo-video">Texto y video</label></div>
+                    </div>
+                    {% if errores.tipo %}<div class="text-danger small">{{ errores.tipo }}</div>{% endif %}
+                </fieldset>
+                <div class="col-12">
+                    <label class="form-label" for="cta-texto">Texto</label>
+                    <textarea id="cta-texto" name="texto" class="form-control cta-campo{% if errores.texto %} is-invalid{% endif %}" rows="6" maxlength="{{ largo_texto }}" required>{{ enviados.texto }}</textarea>
+                    <div class="form-text">Hasta {{ largo_texto }} caracteres. Se publica tal cual lo escribes, como la página.</div>
+                    {% if errores.texto %}<div class="invalid-feedback">{{ errores.texto }}</div>{% endif %}
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="cta-enlace">Enlace de captación <span class="text-muted">(opcional)</span></label>
+                    <select id="cta-enlace" name="enlace" class="form-select cta-campo{% if errores.enlace %} is-invalid{% endif %}">
+                        <option value="">Sin enlace</option>
+                        {% for e in enlaces %}<option value="{{ e.id }}"{% if enviados.enlace == e.id|stringformat:'s' %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+                    </select>
+                    <div class="form-text">Se agrega al final del texto. Quien escriba por WhatsApp desde ese enlace queda contado como lead de esta publicación en Enlaces de captación.{% if not enlaces %} Todavía no tienes enlaces de captación: se crean en Publicación > Enlaces de captación.{% endif %}</div>
+                    {% if errores.enlace %}<div class="invalid-feedback">{{ errores.enlace }}</div>{% endif %}
+                </div>
+                <div class="col-12 col-md-8" id="cta-bloque-archivo">
+                    <label class="form-label" for="cta-archivo">Archivo</label>
+                    <input type="file" id="cta-archivo" name="archivo" class="form-control cta-campo{% if errores.archivo %} is-invalid{% endif %}" data-imagen="{{ formatos_imagen }}" data-video="{{ formatos_video }}">
+                    <div class="form-text">Imagen JPG, PNG o GIF de hasta 8 MB, o video MP4 de hasta 100 MB (de 3 segundos a 30 minutos).</div>
+                    {% if errores.archivo %}<div class="invalid-feedback">{{ errores.archivo }}</div>{% endif %}
+                </div>
+            </div>
+            <p class="small text-muted mt-3 mb-3 cta-legal">LinkedIn no tiene reels ni historias, y su API no permite mensajes privados de páginas: aquí se publica en el feed de la página y se responden comentarios.</p>
+            <button type="submit" class="btn btn-primary cta-boton"><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Publicar en LinkedIn</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+{% block jscript %}
+<script src="/static/js/whatsapp/cuentas_oauth.js?v1.0" defer></script>
+{% endblock %}

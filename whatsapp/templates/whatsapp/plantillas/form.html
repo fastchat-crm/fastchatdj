@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n idioma %}
 {% load static templatefunctions %}
 {% block head %}
     <link rel="stylesheet" href="{% static 'stylenew/plantillas.css' %}">
@@ -45,13 +46,13 @@
         <div>
             <h4 class="mb-0">
                 <i class="fab fa-whatsapp text-success me-2"></i>
-                {% if instance %}Editar plantilla{% else %}Nueva plantilla{% endif %}
+                {% if instance %}{% trans "Editar plantilla" %}{% else %}{% trans "Nueva plantilla" %}{% endif %}
             </h4>
             <small class="text-muted">
                 {% if instance %}
-                    {{ instance.nombre }} · {{ instance.get_estado_meta_display }}
+                    {{ instance.nombre }} · {{ instance.get_estado_meta_display|traducir }}
                 {% else %}
-                    Se creara como BORRADOR. Luego podras someterla a Meta para aprobacion.
+                    {% trans "Se creara como BORRADOR. Luego podras someterla a Meta para aprobacion." %}
                 {% endif %}
             </small>
         </div>
@@ -74,9 +75,9 @@
                         {# Sesion (solo al crear) #}
                         {% if not instance %}
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold">Sesion Meta *</label>
+                            <label class="form-label small fw-semibold">{% trans "Sesion Meta *" %}</label>
                             <select name="sesion_id" class="form-control jselect2" required>
-                                <option value="">Selecciona una sesion Meta…</option>
+                                <option value="">{% trans "Selecciona una sesion Meta…" %}</option>
                                 {% for s in sesiones_meta %}
                                 <option value="{{ s.id }}"
                                     {% if config_meta_preseleccionada and config_meta_preseleccionada.sesion_id == s.id %}selected{% endif %}>
@@ -88,7 +89,7 @@
                         </div>
                         {% else %}
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold">Sesion</label>
+                            <label class="form-label small fw-semibold">{% trans "Sesion" %}</label>
                             <input type="text" class="form-control" readonly
                                    value="{{ instance.config_meta.sesion.nombre|default:instance.config_meta.sesion.numero }} · WABA {{ instance.config_meta.waba_id }}">
                         </div>
@@ -96,18 +97,18 @@
 
                         <div class="row g-2">
                             <div class="col-12 col-md-6">
-                                <label class="form-label small fw-semibold">{{ form.nombre.label }} *</label>
+                                <label class="form-label small fw-semibold">{{ form.nombre.label|traducir }} *</label>
                                 {{ form.nombre }}
-                                <div class="form-text">{{ form.nombre.help_text }}</div>
+                                <div class="form-text">{{ form.nombre.help_text|traducir }}</div>
                                 <div class="invalid-feedback" id="errorMessagenombre"></div>
                             </div>
                             <div class="col-6 col-md-3">
-                                <label class="form-label small fw-semibold">{{ form.idioma.label }}</label>
+                                <label class="form-label small fw-semibold">{{ form.idioma.label|traducir }}</label>
                                 {{ form.idioma }}
                                 <div class="invalid-feedback" id="errorMessageidioma"></div>
                             </div>
                             <div class="col-6 col-md-3">
-                                <label class="form-label small fw-semibold">{{ form.categoria.label }} *</label>
+                                <label class="form-label small fw-semibold">{{ form.categoria.label|traducir }} *</label>
                                 {{ form.categoria }}
                                 <div class="invalid-feedback" id="errorMessagecategoria"></div>
                             </div>
@@ -118,12 +119,12 @@
                                         <div class="d-flex align-items-center justify-content-between mb-1">
                                             <div class="cat-titulo mb-0">
                                                 <i class="fa fa-circle-info me-1 text-info"></i>
-                                                <span id="cat-info-titulo">Selecciona una categoria</span>
+                                                <span id="cat-info-titulo">{% trans "Selecciona una categoria" %}</span>
                                             </div>
                                             <span class="badge" id="cat-info-badge" style="display:none;"></span>
                                         </div>
                                         <div class="cat-objetivo" id="cat-info-objetivo">
-                                            Cada categoria de Meta tiene un objetivo distinto y un costo asociado distinto.
+                                            {% trans "Cada categoria de Meta tiene un objetivo distinto y un costo asociado distinto." %}
                                         </div>
                                         <ul class="cat-fines" id="cat-info-fines"></ul>
                                         <div class="cat-ejemplo" id="cat-info-ejemplo" style="display:none;"></div>
@@ -133,33 +134,33 @@
                             </div>
 
                             <div class="col-6 col-md-4 mt-2">
-                                <label class="form-label small fw-semibold">Tipo de encabezado</label>
+                                <label class="form-label small fw-semibold">{% trans "Tipo de encabezado" %}</label>
                                 {{ form.header_tipo }}
                             </div>
                             <div class="col-12 col-md-8 mt-2">
-                                <label class="form-label small fw-semibold">Contenido del encabezado</label>
+                                <label class="form-label small fw-semibold">{% trans "Contenido del encabezado" %}</label>
                                 {{ form.header_contenido }}
                                 <div class="form-text small d-none" id="hint-header-media">
-                                    <i class="fa fa-circle-info me-1"></i>Pega la <strong>URL pública (https)</strong> de un archivo de <strong>ejemplo</strong> — el revisor de Meta lo verá al aprobar la plantilla. Al enviar la plantilla real podrás usar otra imagen distinta en cada envío.
+                                    <i class="fa fa-circle-info me-1"></i>{% trans "Pega la <strong>URL pública (https)</strong> de un archivo de <strong>ejemplo</strong> — el revisor de Meta lo verá al aprobar la plantilla. Al enviar la plantilla real podrás usar otra imagen distinta en cada envío." %}
                                 </div>
                             </div>
 
                             <div class="col-12 mt-2">
-                                <label class="form-label small fw-semibold">Cuerpo *</label>
+                                <label class="form-label small fw-semibold">{% trans "Cuerpo *" %}</label>
                                 {{ form.cuerpo }}
                                 <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
-                                    <span class="small text-muted">Insertar variable:</span>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-insertar-var" data-var="1" style="font-size:.75rem;">{% verbatim %}{{1}}{% endverbatim %}</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-insertar-var" data-var="2" style="font-size:.75rem;">{% verbatim %}{{2}}{% endverbatim %}</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-insertar-var" data-var="3" style="font-size:.75rem;">{% verbatim %}{{3}}{% endverbatim %}</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-insertar-var" data-var="4" style="font-size:.75rem;">{% verbatim %}{{4}}{% endverbatim %}</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-insertar-var" data-var="5" style="font-size:.75rem;">{% verbatim %}{{5}}{% endverbatim %}</button>
+                                    <span class="small text-muted">{% trans "Insertar variable:" %}</span>
+                                    <button type="button" class="btn btn-light btn-sm py-0 px-2 btn-insertar-var" data-var="1" style="font-size:.75rem;">{% verbatim %}{{1}}{% endverbatim %}</button>
+                                    <button type="button" class="btn btn-light btn-sm py-0 px-2 btn-insertar-var" data-var="2" style="font-size:.75rem;">{% verbatim %}{{2}}{% endverbatim %}</button>
+                                    <button type="button" class="btn btn-light btn-sm py-0 px-2 btn-insertar-var" data-var="3" style="font-size:.75rem;">{% verbatim %}{{3}}{% endverbatim %}</button>
+                                    <button type="button" class="btn btn-light btn-sm py-0 px-2 btn-insertar-var" data-var="4" style="font-size:.75rem;">{% verbatim %}{{4}}{% endverbatim %}</button>
+                                    <button type="button" class="btn btn-light btn-sm py-0 px-2 btn-insertar-var" data-var="5" style="font-size:.75rem;">{% verbatim %}{{5}}{% endverbatim %}</button>
                                 </div>
                                 <div class="invalid-feedback" id="errorMessagecuerpo"></div>
                             </div>
 
                             <div class="col-12 mt-2">
-                                <label class="form-label small fw-semibold">Pie (opcional, max 60 chars)</label>
+                                <label class="form-label small fw-semibold">{% trans "Pie (opcional, max 60 chars)" %}</label>
                                 {{ form.footer }}
                             </div>
                         </div>
@@ -170,12 +171,12 @@
                 <div class="mt-3 d-flex gap-2">
                     <button type="button" class="btn btn-success" onclick="guardarPlantilla()">
                         <i class="fa fa-save me-1"></i>
-                        {% if instance %}Guardar cambios{% else %}Crear borrador{% endif %}
+                        {% if instance %}{% trans "Guardar cambios" %}{% else %}{% trans "Crear borrador" %}{% endif %}
                     </button>
                     {% if instance and instance.estado_meta in 'BORRADOR,REJECTED' %}
                     <button type="button" class="btn btn-primary"
                             onclick="guardarYSometer({{ instance.id }}, '{{ instance.nombre|escapejs }}')">
-                        <i class="fa fa-paper-plane me-1"></i> Guardar y someter a Meta
+                        <i class="fa fa-paper-plane me-1"></i> {% trans "Guardar y someter a Meta" %}
                     </button>
                     {% endif %}
                 </div>
@@ -188,10 +189,10 @@
                 <div class="card preview-card border-0 bg-light mb-3">
                     <div class="card-body">
                         <p class="small text-muted mb-1 fw-semibold">
-                            <i class="fa fa-mobile-screen me-1"></i> Asi se vera en WhatsApp
+                            <i class="fa fa-mobile-screen me-1"></i> {% trans "Asi se vera en WhatsApp" %}
                         </p>
                         <p class="text-muted mb-2" style="font-size:.7rem;">
-                            Se actualiza en vivo mientras editas el cuerpo, header y footer.
+                            {% trans "Se actualiza en vivo mientras editas el cuerpo, header y footer." %}
                         </p>
                         <div id="preview-whatsapp" class="whatsapp-bubble">
                             <div class="wa-header" id="preview-header" style="display:none;"></div>
@@ -201,7 +202,7 @@
                         </div>
                         {% if instance.motivo_rechazo %}
                             <div class="alert alert-danger mt-3 small mb-0">
-                                <strong><i class="fa fa-ban me-1"></i>Rechazada por Meta:</strong><br>
+                                <strong><i class="fa fa-ban me-1"></i>{% trans "Rechazada por Meta:" %}</strong><br>
                                 {{ instance.motivo_rechazo }}
                             </div>
                         {% endif %}
@@ -212,20 +213,20 @@
                 <div class="card border-primary border-opacity-25 mb-3" id="card-generar-ia">
                     <div class="card-header bg-primary bg-opacity-10 py-2 px-3">
                         <i class="fa fa-robot me-1 text-primary"></i>
-                        <strong class="small">Generar plantilla con IA</strong>
+                        <strong class="small">{% trans "Generar plantilla con IA" %}</strong>
                     </div>
                     <div class="card-body py-2 px-3">
                         <p class="text-muted mb-2" style="font-size:.78rem;">
-                            Describe la plantilla que necesitas y la IA la generara usando el contexto del negocio de la sesion.
+                            {% trans "Describe la plantilla que necesitas y la IA la generara usando el contexto del negocio de la sesion." %}
                         </p>
                         <textarea class="form-control form-control-sm mb-2" rows="3" id="ia-descripcion"
-                                  placeholder="Ej: plantilla de confirmacion de reserva para restaurante, con fecha, hora, numero de personas y direccion"></textarea>
+                                  placeholder="{% trans "Ej: plantilla de confirmacion de reserva para restaurante, con fecha, hora, numero de personas y direccion" %}"></textarea>
                         <button type="button" class="btn btn-primary btn-sm w-100" id="btn-generar-ia" onclick="generarConIA()">
-                            <i class="fa fa-wand-magic-sparkles me-1"></i> Generar con IA
+                            <i class="fa fa-wand-magic-sparkles me-1"></i> {% trans "Generar con IA" %}
                         </button>
                         <div id="ia-loading" class="text-center py-2" style="display:none;">
                             <div class="spinner-border spinner-border-sm text-primary"></div>
-                            <span class="small ms-1">Generando plantilla...</span>
+                            <span class="small ms-1">{% trans "Generando plantilla..." %}</span>
                         </div>
                         <div id="ia-error" class="alert alert-danger py-1 mt-2 small mb-0" style="display:none;"></div>
                     </div>
@@ -259,9 +260,9 @@
             var $card = $('#cat-info-card');
             $card.removeClass('cat-utility cat-marketing cat-authentication');
             if (!info) {
-                $('#cat-info-titulo').text('Selecciona una categoria');
+                $('#cat-info-titulo').text('{{ _("Selecciona una categoria")|escapejs }}');
                 $('#cat-info-badge').hide();
-                $('#cat-info-objetivo').text('Cada categoria de Meta tiene un objetivo distinto y un costo asociado distinto.');
+                $('#cat-info-objetivo').text('{{ _("Cada categoria de Meta tiene un objetivo distinto y un costo asociado distinto.")|escapejs }}');
                 $('#cat-info-fines').empty();
                 $('#cat-info-ejemplo').hide();
                 $('#cat-info-costo').text('');
@@ -308,7 +309,7 @@
                         .replace(/\n/g, '<br>');
                     $('#preview-body').html(formateado);
                 } else {
-                    $('#preview-body').html('<span class="text-muted" style="font-size:.82rem;">Escribe el cuerpo...</span>');
+                    $('#preview-body').html('<span class="text-muted" style="font-size:.82rem;">{{ _("Escribe el cuerpo...")|escapejs }}</span>');
                 }
 
                 if (footer) {
@@ -328,7 +329,7 @@
                 if (esMedia) {
                     $header.attr('placeholder', 'https://... URL pública del archivo de ejemplo');
                 } else if (t === 'TEXT') {
-                    $header.attr('placeholder', 'Texto del encabezado');
+                    $header.attr('placeholder', '{{ _("Texto del encabezado")|escapejs }}');
                 } else {
                     $header.attr('placeholder', '');
                 }
@@ -373,12 +374,12 @@
             _post({}, function (r) {
                 if (Array.isArray(r)) r = r[0];
                 if (r && r.error === false) {
-                    if (typeof alertaSuccess === 'function') alertaSuccess('Plantilla guardada');
+                    if (typeof alertaSuccess === 'function') alertaSuccess('{{ _("Plantilla guardada")|escapejs }}');
                     if (r.to) window.location.href = r.to;
                     else window.location.href = '/whatsapp/plantillas/';
                 } else if (r) {
-                    if (typeof alertaError === 'function') alertaError(r.message || 'Error al guardar');
-                    else alert(r.message || 'Error al guardar');
+                    if (typeof alertaError === 'function') alertaError(r.message || '{{ _("Error al guardar")|escapejs }}');
+                    else alert(r.message || '{{ _("Error al guardar")|escapejs }}');
                     if (r.errors) {
                         $('.invalid-feedback').text('').hide();
                         for (var k in r.errors) {
@@ -392,12 +393,12 @@
         function generarConIA() {
             var sesionId = $('[name="sesion_id"]').val();
             if (!sesionId) {
-                alert('Selecciona una sesion primero.');
+                alert('{{ _("Selecciona una sesion primero.")|escapejs }}');
                 return;
             }
             var desc = $('#ia-descripcion').val();
             if (!desc || !desc.trim()) {
-                alert('Escribe una descripcion de la plantilla que quieres generar.');
+                alert('{{ _("Escribe una descripcion de la plantilla que quieres generar.")|escapejs }}');
                 $('#ia-descripcion').focus();
                 return;
             }
@@ -427,16 +428,16 @@
                     if (p.header_tipo) {
                         $('[name="header_tipo"]').val(p.header_tipo).trigger('change');
                     }
-                    if (typeof alertaSuccess === 'function') alertaSuccess('Plantilla generada por IA. Revisa y ajusta antes de guardar.');
-                    else alert('Plantilla generada. Revisa los campos y ajusta si es necesario.');
+                    if (typeof alertaSuccess === 'function') alertaSuccess('{{ _("Plantilla generada por IA. Revisa y ajusta antes de guardar.")|escapejs }}');
+                    else alert('{{ _("Plantilla generada. Revisa los campos y ajusta si es necesario.")|escapejs }}');
                 } else {
-                    var msg = (r && r.message) || 'Error generando plantilla';
+                    var msg = (r && r.message) || '{{ _("Error generando plantilla")|escapejs }}';
                     $('#ia-error').text(msg).show();
                 }
             }).fail(function () {
                 $('#btn-generar-ia').prop('disabled', false);
                 $('#ia-loading').hide();
-                $('#ia-error').text('Error de conexion al servidor.').show();
+                $('#ia-error').text('{{ _("Error de conexion al servidor.")|escapejs }}').show();
             });
         }
 
@@ -451,15 +452,15 @@
                         },
                         function (r2) {
                             if (r2 && r2.error === false) {
-                                alert('Plantilla enviada a Meta. El estado se actualizara cuando Meta decida.');
+                                alert('{{ _("Plantilla enviada a Meta. El estado se actualizara cuando Meta decida.")|escapejs }}');
                             } else {
-                                alert((r2 && r2.message) || 'Error al someter');
+                                alert((r2 && r2.message) || '{{ _("Error al someter")|escapejs }}');
                             }
                             window.location.href = '/whatsapp/plantillas/';
                         }
                     );
                 } else {
-                    alert((r && r.message) || 'Error al guardar');
+                    alert((r && r.message) || '{{ _("Error al guardar")|escapejs }}');
                 }
             });
         }

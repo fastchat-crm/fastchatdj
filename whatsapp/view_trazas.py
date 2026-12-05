@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q, Count
 from django.http import JsonResponse
@@ -6,8 +8,32 @@ from django.template.loader import get_template
 
 from core.funciones import addData, paginador, secure_module, leer_sesion_id, encrypt_sesion_id
 from .models import TrazaMensajeIA, SesionWhatsApp, ETAPAS_TRAZA
+from .permisos_sesion import es_vista_completa, sesiones_del_usuario
+
+logger = logging.getLogger(__name__)
 
 WS_ETAPAS = ('ws_request', 'ws_respuesta', 'ws_sin_agente', 'ws_error')
+
+
+def _sesiones_alcance(usuario):
+    """Sesiones cuyas trazas ve `usuario`: el superusuario, todas; los demás, aquellas donde son
+    dueños o supervisores (`es_vista_completa`), incluidas las pausadas. Un asesor no ve trazas:
+    son diagnóstico del perfil administrativo. docs/SEGURIDAD.md, 2.17."""
+    sesiones = SesionWhatsApp.objects.filter(status=True)
+    if usuario.is_superuser:
+        return sesiones
+    ids = [s.pk for s in sesiones.filter(pk__in=sesiones_del_usuario(usuario)) if es_vista_completa(usuario, s)]
+    return sesiones.filter(pk__in=ids)
+
+
+def _filtro_alcance(usuario):
+    """Trazas que ve `usuario`: las de `_sesiones_alcance` y las del webservice de sus API keys;
+    el superusuario, todas. Vale para el listado, `resumen_vivo` y `ver_timeline`."""
+    if usuario.is_superuser:
+        return Q()
+    from crm.models import ApiKeyIA
+    apikeys = ApiKeyIA.objects.filter(perfil__usuario=usuario, status=True).values('pk')
+    return Q(sesion__in=_sesiones_alcance(usuario)) | Q(apikey__in=apikeys, etapa__in=WS_ETAPAS)
 
 
 @login_required
@@ -37,7 +63,7 @@ def trazasView(request):
             desde = timezone.now() - timedelta(minutes=minutos)
 
             filas = []
-            sesiones = SesionWhatsApp.objects.filter(status=True, activo=True)
+            sesiones = _sesiones_alcance(request.user).filter(activo=True)
             for s in sesiones:
                 qs = TrazaMensajeIA.objects.filter(sesion=s, fecha__gte=desde)
                 total = qs.count()
@@ -73,8 +99,9 @@ def trazasView(request):
                 })
             filas.sort(key=lambda f: (f['errores'], f['eventos']), reverse=True)
             return JsonResponse({'result': True, 'minutos': minutos, 'sesiones': filas})
-        except Exception as ex:
-            return JsonResponse({'result': False, 'message': str(ex)})
+        except Exception:
+            logger.exception('Error en el resumen en vivo de trazas')
+            return JsonResponse({'result': False, 'message': 'No se pudo cargar el resumen en vivo.'})
 
     # AJAX: ver timeline completo de un mensaje o conversacion
     if request.GET.get('action') == 'ver_timeline':
@@ -112,7 +139,7 @@ def trazasView(request):
 
             trazas = (
                 TrazaMensajeIA.objects
-                .filter(filtros)
+                .filter(filtros & _filtro_alcance(request.user))
                 .select_related('sesion', 'conversacion', 'mensaje', 'apikey')
                 .order_by('fecha', 'id')[:500]
             )
@@ -121,30 +148,19 @@ def trazasView(request):
                 'result': True,
                 'data': template.render({'trazas': trazas}, request=request),
             })
-        except Exception as ex:
-            import traceback
-            return JsonResponse({
-                'result': False,
-                'message': f'Error al construir el timeline: {ex}',
-                'debug': traceback.format_exc().splitlines()[-3:],
-            })
+        except Exception:
+            logger.exception('Error al construir el timeline de trazas')
+            return JsonResponse({'result': False, 'message': 'No se pudo construir el timeline.'})
 
     # ===== LISTADO PRINCIPAL =====
-    # Scope: sesiones del usuario + trazas del webservice (apikey del perfil del usuario)
+    # Alcance: sesiones donde el usuario es dueño o supervisor + trazas del webservice de sus API keys
     from crm.models import ApiKeyIA
-    sesiones_usuario = SesionWhatsApp.objects.filter(
-        usuario_id=request.user.id, status=True
-    ).values_list('id', flat=True)
-
     apikeys_usuario = ApiKeyIA.objects.filter(
         perfil__usuario=request.user, status=True
-    ).order_by('alias', 'descripcion')
+    ).order_by('alias', 'id')
     apikeys_ids = list(apikeys_usuario.values_list('id', flat=True))
 
-    filtros = (
-        Q(sesion_id__in=list(sesiones_usuario))
-        | Q(apikey_id__in=apikeys_ids, etapa__in=WS_ETAPAS)
-    )
+    filtros = _filtro_alcance(request.user)
 
     numero = (request.GET.get('numero') or '').strip()
     conversacion_filtro = (request.GET.get('conversacion') or '').strip()
@@ -225,7 +241,7 @@ def trazasView(request):
 
     data['etapas'] = ETAPAS_TRAZA
     data['niveles'] = [('info', 'Info'), ('success', 'Exito'), ('warning', 'Advertencia'), ('error', 'Error')]
-    data['sesiones'] = SesionWhatsApp.objects.filter(usuario_id=request.user.id, status=True).order_by('numero')
+    data['sesiones'] = _sesiones_alcance(request.user).order_by('numero')
     data['apikeys'] = apikeys_usuario
     data['list_count'] = listado.count()
     data['url_vars'] = url_vars

@@ -1,0 +1,88 @@
+{% extends 'base_chat.html' %}
+{% load humanize %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/stylenew/conversaciones.css?v2.2">
+<link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
+{% endblock %}
+
+{% block barra_chat %}
+<div class="chat-filtros">
+    {% include 'whatsapp/bandeja/_barra.html' with parte='filtros' %}
+    <form method="get" class="cs-session-wrap chat-filtros-cuenta" data-bandeja-filtro>
+        <select name="cuenta" class="cs-session-select" aria-label="Cuenta">
+            <option value="">Todas las cuentas</option>
+            {% for cuenta in cuentas %}
+            <option value="{{ cuenta.id }}"{% if cuenta.id == cuenta_actual %} selected{% endif %}>{{ cuenta.texto }}</option>
+            {% endfor %}
+        </select>
+        {% if criterio %}<input type="hidden" name="criterio" value="{{ criterio }}">{% endif %}
+    </form>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+    <aside class="chat-sidebar" id="chat-sidebar">
+        <div class="cs-top-zone">
+            {% include 'whatsapp/bandeja/_barra.html' with parte='area' %}
+            {% include 'whatsapp/bandeja/_barra.html' with parte='estados' %}
+            <form method="get" class="cs-search-wrap" role="search">
+                <i class="fa fa-search cs-search-icon" aria-hidden="true"></i>
+                <input type="search" name="criterio" value="{{ criterio }}" class="cs-search-input" placeholder="Buscar conversación..." aria-label="Buscar conversación">
+                {% if cuenta_actual is not None %}<input type="hidden" name="cuenta" value="{{ cuenta_actual }}">{% endif %}
+            </form>
+        </div>
+        <div class="cs-conv-list">
+            {% for fila in filas %}
+            {% with conversacion=fila.conversacion %}
+            <div class="conversacion-item" data-id="{{ conversacion.id }}">
+                <a href="{{ fila.url }}" class="text-decoration-none" title="Abrir en la bandeja de {{ fila.nombre_red }}">
+                    <div class="ci-inner">
+                        <div class="ci-avatar-wrap">
+                            <img src="{{ conversacion.contacto.get_foto_gris }}" alt="" class="ci-avatar">
+                            <span class="ci-status-dot {% if conversacion.estado_conversacion == 0 %}dot-open{% else %}dot-closed{% endif %}"></span>
+                        </div>
+                        <div class="ci-body">
+                            <div class="ci-badges">
+                                <span class="ci-badge badge bg-light text-dark border cs-bandeja-red-{{ fila.red }}"><i class="{{ fila.icono }} me-1" aria-hidden="true"></i>{{ conversacion.contacto.sesion.nombre|default:fila.nombre_red }}</span>
+                                {% if fila.en_pausa %}<span class="ci-badge cs-bandeja-pausa-marca" title="Cuenta en pausa: puedes leer la conversación, pero no responder"><i class="fa fa-pause me-1" aria-hidden="true"></i>En pausa</span>{% endif %}
+                                {% if conversacion.asignado_a %}<span class="ci-badge badge bg-light text-dark border" title="Asignado a {{ conversacion.asignado_a.get_full_name }}"><i class="fa fa-user me-1" aria-hidden="true"></i>{{ conversacion.asignado_a.first_name }}</span>{% endif %}
+                                {% if fila.caducada %}<span class="ci-badge cs-bandeja-caducada" title="El cliente escribió hace más de 24 horas: solo puedes retomarla con una plantilla aprobada"><i class="fa fa-hourglass-end me-1" aria-hidden="true"></i>Caducada · requiere plantilla</span>{% endif %}
+                            </div>
+                            <div class="ci-row1">
+                                <span class="ci-name">{% if conversacion.contacto.contacto_nombre %}{{ conversacion.contacto.contacto_nombre }}{% else %}{{ conversacion.contacto.contacto_numero }}{% endif %}</span>
+                                <span class="ci-time">{% if estado == 'cerradas' %}{{ conversacion.fecha_fin_conversacion|naturaltime }}{% else %}{{ conversacion.contacto.fecha_ultimo_mensaje|naturaltime }}{% endif %}</span>
+                            </div>
+                            <div class="ci-row2">
+                                <span class="ci-snippet">{{ conversacion.ultimo_texto|default:''|truncatechars:40 }}</span>
+                                {% if conversacion.no_leidos and not fila.en_pausa %}<span class="ci-unread">{{ conversacion.no_leidos }}</span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% endwith %}
+            {% empty %}
+            <div class="p-3 text-center"><p class="text-muted mb-0">No hay conversaciones con estos filtros.</p></div>
+            {% endfor %}
+            {% if pagina.has_other_pages %}
+            <nav class="d-flex justify-content-between align-items-center p-2" aria-label="Páginas">
+                {% if pagina.has_previous %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.previous_page_number }}{% if cuenta_actual is not None %}&cuenta={{ cuenta_actual }}{% endif %}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Más recientes</a>{% else %}<span></span>{% endif %}
+                <small class="text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</small>
+                {% if pagina.has_next %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.next_page_number }}{% if cuenta_actual is not None %}&cuenta={{ cuenta_actual }}{% endif %}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Anteriores</a>{% else %}<span></span>{% endif %}
+            </nav>
+            {% endif %}
+        </div>
+    </aside>
+    <main class="chat-main" id="chat-main">
+        <div class="cs-bandeja-vacio">
+            <div class="cs-bandeja-vacio-tarjeta">
+                <div class="cs-bandeja-vacio-icono" aria-hidden="true"><i class="fa fa-layer-group"></i></div>
+                <h1 class="h5 mb-2">Todas tus conversaciones en un solo lugar</h1>
+                <p class="text-muted mb-0">{% if estado == 'caducadas' %}Elige una conversación: se abre en Caducadas de su red, donde la retomas con una plantilla aprobada.{% else %}Elige una conversación: se abre en la bandeja de su red, donde la respondes por la misma red.{% endif %}</p>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+<div class="card">
+    <div class="card-header py-2">
+        <div class="row align-items-center g-2">
+            <div class="col-12 col-sm">
+                <h5 class="card-title mb-0"><i class="{{ baileys.icono }} me-1" aria-hidden="true"></i>{{ baileys.nombre }}{% if baileys.servicio %} <span class="badge {{ baileys.servicio.insignia }} ms-1 align-middle">{{ baileys.servicio.estado_texto }}</span>{% endif %}</h5>
+                <small class="text-muted">Sin app ni credenciales: depende del servicio de WhatsApp QR que corre en este servidor.</small>
+            </div>
+            {% if baileys.ruta %}
+                <div class="col-12 col-sm-auto">
+                    <a class="btn btn-primary btn-sm" href="{{ baileys.ruta }}">
+                        <i class="fa fa-sync-alt me-1" aria-hidden="true"></i>Volver a comprobar
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body pt-3 pb-0">
+        <div class="cx-desplazable">
+            <ul class="nav nav-tabs" role="tablist" aria-label="Secciones de {{ baileys.nombre }}">
+                {% for clave, nombre in baileys.subpestanas %}
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link text-nowrap{% if forloop.first %} active{% endif %}" id="cx-{{ baileys.clave }}-sub-{{ clave }}-pestana"
+                                data-bs-toggle="tab" data-bs-target="#cx-{{ baileys.clave }}-sub-{{ clave }}" data-cx-subpestana="{{ clave }}" role="tab"
+                                aria-controls="cx-{{ baileys.clave }}-sub-{{ clave }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% if not forloop.first %} tabindex="-1"{% endif %}>{{ nombre }}</button>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="cx-{{ baileys.clave }}-sub-estado" role="tabpanel" aria-labelledby="cx-{{ baileys.clave }}-sub-estado-pestana" tabindex="0">
+            <div class="card-body">
+                {% if baileys.servicio %}
+                    <div class="cx-funciona cx-funciona-{{ baileys.funciona }} mb-3" role="status">
+                        <p class="cx-funciona-texto mb-0">{{ baileys.funciona_texto }}</p>
+                        <p class="cx-funciona-hora mb-0">Comprobado a las {{ baileys.comprobado|date:"H:i" }}.{% if baileys.numeros is not None %} {% if baileys.numeros == 1 %}1 número conectado{% else %}{{ baileys.numeros }} números conectados{% endif %} en la plataforma.{% endif %}</p>
+                        {% if baileys.falta %}<p class="cx-funciona-falta mb-0"><b>Qué falta:</b> {{ baileys.falta }}</p>{% endif %}
+                    </div>
+                    <p class="mb-3">Una consulta de solo lectura a <code>{{ baileys.url_salud }}</code>, con espera máxima de 2 segundos. No cambia nada ni usa secretos.</p>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="row g-2">
+                                <div class="col">
+                                    <div class="fw-medium">Servicio de WhatsApp QR (Node)</div>
+                                    <small class="text-muted d-block">{{ baileys.servicio.detalle }}</small>
+                                </div>
+                                <div class="col-auto"><span class="badge {{ baileys.servicio.insignia }}">{{ baileys.servicio.estado_texto }}</span></div>
+                            </div>
+                        </li>
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="row g-2">
+                                <div class="col">
+                                    <div class="fw-medium">Aviso de vida del servicio</div>
+                                    <small class="text-muted d-block">{% if baileys.latido %}{{ baileys.latido.detalle }}{% else %}No se pudo leer el último aviso.{% endif %}</small>
+                                </div>
+                                <div class="col-auto"><span class="badge {% if baileys.latido %}{{ baileys.latido.insignia }}{% else %}bg-secondary{% endif %}">{% if baileys.latido %}{{ baileys.latido.estado_texto }}{% else %}Sin dato{% endif %}</span></div>
+                            </div>
+                        </li>
+                        {% if baileys.canal_activo is not None %}
+                            <li class="list-group-item px-0 bg-transparent">
+                                <div class="row g-2">
+                                    <div class="col">
+                                        <div class="fw-medium">Canal activo en la plataforma</div>
+                                        <small class="text-muted d-block">{% if baileys.canal_activo %}Tus clientes ven la opción en Conectar redes.{% else %}Tus clientes no ven la opción hasta que lo actives en Configuración del sitio.{% endif %}</small>
+                                    </div>
+                                    <div class="col-auto"><span class="badge {% if baileys.canal_activo %}bg-success{% else %}bg-secondary{% endif %}">{% if baileys.canal_activo %}Activo{% else %}Apagado{% endif %}</span></div>
+                                </div>
+                            </li>
+                        {% endif %}
+                    </ul>
+                    {% if not baileys.servicio.ok %}
+                        <div class="alert alert-warning small py-2 mt-3 mb-0" role="alert">
+                            <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Mientras no responda, nadie puede vincular números por QR y las cuentas QR no envían ni reciben. Pide a quien administra el servidor que revise el servicio <code>fastchatnj</code>.
+                        </div>
+                    {% endif %}
+                    <p class="small text-muted mt-3 mb-0">Comprobado el {{ baileys.comprobado|date:"d/m/Y" }} a las {{ baileys.comprobado|date:"H:i:s" }}.</p>
+                {% else %}
+                    <p class="mb-0">Recarga la pantalla para comprobar el servicio.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="cx-{{ baileys.clave }}-sub-que_hace" role="tabpanel" aria-labelledby="cx-{{ baileys.clave }}-sub-que_hace-pestana" tabindex="0">
+            <div class="card-body">
+                <p class="mb-2">{{ baileys.resumen }} Vincula el teléfono del cliente como un dispositivo más, sin pasar por Meta.</p>
+                <p class="mb-1 fw-medium">Lo que permite</p>
+                <p class="mb-3">
+                    {% for capacidad in baileys.capacidades %}
+                        <span class="badge bg-light text-dark border me-1"><i class="fa {% if capacidad.disponible %}fa-check{% else %}fa-clock{% endif %} me-1" aria-hidden="true"></i>{{ capacidad.nombre }}</span>
+                    {% endfor %}
+                </p>
+                <ul class="mb-0 ps-3">
+                    <li>Solo conversaciones: mensajes de texto, audios, imágenes y documentos, también de grupos. No publica estados ni canales.</li>
+                    <li>No usa app de Meta, tokens ni secretos en esta pantalla; el servicio se protege con su propia clave en el servidor.</li>
+                    <li>{{ baileys.nota }} Para campañas o mucho volumen, usa WhatsApp API oficial.</li>
+                    <li>El servicio pone límites diarios y espacia los envíos de cada número nuevo para bajar el riesgo de bloqueo.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="cx-{{ baileys.clave }}-sub-uso" role="tabpanel" aria-labelledby="cx-{{ baileys.clave }}-sub-uso-pestana" tabindex="0">
+            <div class="card-body">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">Activa el canal WhatsApp QR en <a href="/seguridad/configuracion/">Configuración del sitio</a>. Si está apagado, tus clientes no ven la opción.</li>
+                    <li class="mb-2">El cliente entra a <a href="/whatsapp/sesiones/">Conectar redes</a>, pulsa <b>Conectar una red</b>, elige <b>{{ baileys.nombre }}</b>, acepta el aviso y escanea el código desde WhatsApp → Dispositivos vinculados.</li>
+                    <li class="mb-2">Si una cuenta se desconecta, se vuelve a vincular desde su tarjeta en Conectar redes, con <b>Reconectar</b>.</li>
+                    <li>Si la pestaña Estado dice <b>No responde</b>, nadie puede vincular por QR: quien administra el servidor revisa el servicio <code>fastchatnj</code>.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>

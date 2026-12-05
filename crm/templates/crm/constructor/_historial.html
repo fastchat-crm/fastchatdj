@@ -1,0 +1,44 @@
+{% if not historial %}
+    <div class="card"><div class="card-body cons-vacio">
+        <span class="cons-vacio-icono" aria-hidden="true"><i class="fa fa-clock-rotate-left"></i></span>
+        <strong>Aún no aplicaste ninguna configuración</strong>
+        <span class="cons-tenue">Cuando apliques un borrador, aparecerá aquí con su botón para deshacerlo.</span>
+    </div></div>
+{% else %}
+    <ul class="cons-historial">
+        {% for fila in historial %}
+            <li class="card"><div class="card-body">
+                <div class="cons-historial-cabecera">
+                    <div>
+                        <strong>{{ fila.rubro }}</strong>
+                        <span class="cons-tenue small d-block">Aplicada el {{ fila.paquete.aplicado_en|date:"d/m/Y H:i" }}{% if fila.aplicado_por %} por {{ fila.aplicado_por }}{% endif %}{% if fila.paquete.estado == 'deshecho' %} · deshecha el {{ fila.paquete.deshecho_en|date:"d/m/Y H:i" }}{% if fila.deshecho_por %} por {{ fila.deshecho_por }}{% endif %}{% endif %}</span>
+                    </div>
+                    {% if fila.paquete.estado == 'aplicado' %}<span class="cons-etiqueta cons-etiqueta-crear">Aplicada</span>{% else %}<span class="cons-etiqueta cons-etiqueta-reutilizar">Deshecha</span>{% endif %}
+                </div>
+                <p class="mb-2">Se crearon {{ fila.creados }} y cambiaron {{ fila.cambiados }}.</p>
+                {% if fila.deshacer %}
+                    <details class="cons-deshacer">
+                        <summary>Esto es lo que pasará si la deshaces</summary>
+                        <p class="cons-tenue">{{ fila.deshacer.texto }}</p>
+                        {% if fila.deshacer.elementos %}
+                            <ul class="cons-items">
+                                {% for elemento in fila.deshacer.elementos %}
+                                    <li class="cons-item">
+                                        <span class="cons-etiqueta cons-etiqueta-deshacer-{{ elemento.accion }}">{{ elemento.accion_texto }}</span>
+                                        <div class="cons-item-cuerpo"><span>{{ elemento.titulo }}</span> <span class="cons-tenue small">· {{ elemento.parte_nombre }}{% if elemento.cuenta %} · {{ elemento.cuenta }}{% endif %}</span>{% if elemento.motivo %}<p class="cons-item-detalle">{{ elemento.motivo }}</p>{% endif %}</div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        {% if fila.deshacer.puede %}
+                            <form method="post" action="/crm/constructor/" data-cons-form>
+                                {% csrf_token %}<input type="hidden" name="paquete" value="{{ fila.paquete.pk }}">
+                                <button type="submit" name="action" value="deshacer" class="btn btn-danger" data-confirmar="Se quitará lo que el constructor creó y volverá a como estaba lo que cambió. Lo que ya usaste o cambiaste a mano se queda." data-confirmar-boton="Deshacer"><i class="fa fa-rotate-left" aria-hidden="true"></i>Deshacer</button>
+                            </form>
+                        {% endif %}
+                    </details>
+                {% endif %}
+            </div></li>
+        {% endfor %}
+    </ul>
+{% endif %}

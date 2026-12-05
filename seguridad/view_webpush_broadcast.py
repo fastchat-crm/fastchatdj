@@ -123,7 +123,7 @@ def webpush_broadcast(request):
 
                 if action == 'enviar_a_todos_con_push':
                     titulo = (request.POST.get('titulo') or '📣 Aviso para todos').strip()[:120]
-                    cuerpo = (request.POST.get('cuerpo') or '🚀 Mensaje masivo enviado a todos los dispositivos suscriptos.').strip()[:300]
+                    cuerpo = (request.POST.get('cuerpo') or '🚀 Mensaje masivo enviado a todos los dispositivos suscritos.').strip()[:300]
                     url_destino = (request.POST.get('url') or '/perfilpanel/').strip() or '/perfilpanel/'
                     try:
                         from pwa.notificaciones import enviar_push_usuario

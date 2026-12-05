@@ -23,6 +23,7 @@ from typing import Optional
 import requests
 from django.utils import timezone
 
+from whatsapp.cuentas_oauth import enmascarar
 from whatsapp.models import ConversacionWhatsApp, EventoCAPI, PixelMeta
 
 from .urls import GRAPH_API_VERSION
@@ -63,13 +64,31 @@ def _build_user_data(conv: ConversacionWhatsApp) -> dict:
 
 
 def _resolver_pixel(conv: ConversacionWhatsApp) -> Optional[PixelMeta]:
-    """Prioridad: pixel configurado en la sesión → primer pixel activo global."""
+    """Píxel propio de la sesión de la conversación o de su dueño; None si no hay.
+
+    1. El elegido en la sesión (`SesionWhatsApp.pixel_meta`).
+    2. Uno ligado a la sesión (`PixelMeta.sesion`).
+    3. Uno ligado a otra sesión del mismo dueño (`SesionWhatsApp.usuario`) o elegido en
+       ella, salvo que el dueño sea superusuario: la cuenta de la plataforma puede tener
+       sesiones de varias empresas.
+    Nunca otro (falla cerrada): antes caía al primer píxel activo de la plataforma y las
+    ventas de una empresa se reportaban al píxel de otra. docs/SEGURIDAD.md §2.20.
+    """
     sesion = conv.sesion
-    if sesion and sesion.pixel_meta_id:
+    if not sesion:
+        return None
+    if sesion.pixel_meta_id:
         pm = sesion.pixel_meta
-        if pm and pm.activo:
+        if pm and pm.activo and pm.status:
             return pm
-    return PixelMeta.objects.filter(activo=True, status=True).first()
+    activos = PixelMeta.objects.filter(activo=True, status=True).order_by('pk')
+    pm = activos.filter(sesion_id=sesion.pk).first()
+    if pm:
+        return pm
+    if not sesion.usuario_id or sesion.usuario.is_superuser:
+        return None
+    return (activos.filter(sesion__usuario_id=sesion.usuario_id).first()
+            or activos.filter(sesiones_vinculadas__usuario_id=sesion.usuario_id).first())
 
 
 def enviar_evento(conv: ConversacionWhatsApp, event_name: str,
@@ -87,6 +106,10 @@ def enviar_evento(conv: ConversacionWhatsApp, event_name: str,
     """
     pixel = _resolver_pixel(conv)
     if not pixel:
+        logger.warning(
+            "CAPI %s conv=%s sesion=%s: sin píxel propio de la sesión ni de su dueño; no se reporta.",
+            event_name, conv.id, conv.sesion_id,
+        )
         return {'success': False, 'error': 'no_pixel_configurado'}
 
     event_time_dt = timezone.now()
@@ -165,11 +188,11 @@ def enviar_evento(conv: ConversacionWhatsApp, event_name: str,
             'error':          evento_log.error or None,
         }
     except Exception as e:
-        evento_log.error = str(e)[:2000]
+        evento_log.error = f'{type(e).__name__}: {enmascarar(e)}'[:2000]
         evento_log.exitoso = False
         evento_log.save(update_fields=['error', 'exitoso'])
         logger.exception("CAPI excepción conv=%s event=%s", conv.id, event_name)
-        return {'success': False, 'error': str(e), 'evento_capi_id': evento_log.id}
+        return {'success': False, 'error': evento_log.error, 'evento_capi_id': evento_log.id}
 
 
 def reportar_lead_si_corresponde(conv: ConversacionWhatsApp) -> Optional[dict]:

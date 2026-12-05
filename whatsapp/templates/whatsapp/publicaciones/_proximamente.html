@@ -1,0 +1,15 @@
+<section class="card pub-vacio" aria-labelledby="pub-proximamente-titulo">
+    <div class="card-body text-center">
+        <div class="pub-vacio-icono" aria-hidden="true"><i class="{{ segmento.icono }}"></i></div>
+        <h2 class="h5 mb-2" id="pub-proximamente-titulo">{{ segmento.proximamente.titulo }}</h2>
+        <p class="pub-tenue mb-0">{{ segmento.proximamente.texto }}</p>
+        {% if segmento.proximamente.redes %}
+        <p class="pub-tenue mt-3 mb-2" id="pub-proximamente-redes">Llegarán desde:</p>
+        <ul class="pub-insignias" aria-labelledby="pub-proximamente-redes">
+            {% for red in segmento.proximamente.redes %}
+            <li><span class="pub-insignia pub-insignia-{{ red.clave }}"><i class="{{ red.icono }}" aria-hidden="true"></i>{{ red.nombre }}</span></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</section>

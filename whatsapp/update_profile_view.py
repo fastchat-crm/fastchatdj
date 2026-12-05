@@ -1,9 +1,10 @@
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 
 from whatsapp.models import SesionWhatsApp
+from whatsapp.permisos_sesion import sesion_propia
 from whatsapp.services import WhatsAppService
 
 
@@ -18,7 +19,9 @@ def update_profile_view(request):
         if not session_id:
             return JsonResponse({'success': False, 'message': 'ID de sesión requerido'}, status=400)
 
-        sesion = get_object_or_404(SesionWhatsApp, id=session_id)
+        sesion = sesion_propia(request, session_id)
+        if not sesion:
+            raise Http404('Sesión no encontrada.')
 
         # update_profile solo aplica al transporte Baileys (es la foto del perfil
         # del WhatsApp Web vinculado). En Meta el perfil se gestiona desde el

@@ -1,0 +1,34 @@
+<li class="list-group-item px-0 bg-transparent" data-cx-dato="{{ control.name }}" data-cx-tech>
+    <div class="row g-2">
+        <div class="col-12 col-lg-6">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <label class="fw-semibold mb-0" for="{{ control.id_for_label }}">Conexión guiada activada (Tech Provider)</label>
+                    <div class="small text-muted" id="{{ control.id_for_label }}-ayuda">{{ control.help_text }}</div>
+                </div>
+                {% if encendida %}
+                    <span class="badge bg-success cx-dato-estado"><i class="fa fa-toggle-on me-1" aria-hidden="true"></i>Encendida</span>
+                {% else %}
+                    <span class="badge bg-light text-dark border cx-dato-estado"><i class="fa fa-toggle-off me-1" aria-hidden="true"></i>Apagada</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="cx-solo-edicion" data-cx-campo="{{ control.name }}">
+                <div class="form-check form-switch cx-interruptor">{{ control }}</div>
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div class="cx-tech-acciones">
+                <button type="button" class="btn btn-secondary" data-cx-tech-provider aria-controls="cx-tech-resultado"><i class="fa fa-magnifying-glass me-1" aria-hidden="true"></i>Comprobar con Meta</button>
+            </div>
+            {% if enlaces %}
+                <ul class="list-unstyled cx-tech-enlaces mb-0">
+                    {% for enlace in enlaces %}
+                        <li><a class="cx-doc-enlace" href="{{ enlace.url }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>{{ enlace.texto }}<span class="visually-hidden"> (se abre en otra pestaña)</span></a></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            <div class="cx-tech-resultado" id="cx-tech-resultado" data-cx-tech-resultado role="status" aria-live="polite" tabindex="-1" hidden></div>
+        </div>
+    </div>
+</li>

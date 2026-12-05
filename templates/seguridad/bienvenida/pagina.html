@@ -1,0 +1,80 @@
+{% extends 'base_lite.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
+    <link rel="stylesheet" href="/static/css/seguridad/bienvenida.css?v1.0">
+{% endblock %}
+{% block content %}
+    <div class="pi">
+        <header class="pi-banda">
+            <div class="pi-contenedor">
+                <div class="pi-barra-superior">
+                    <span class="pi-marca">
+                        {% if confi.logo_sistema %}<img src="{{ confi.logo_sistema.url }}" alt="" class="pi-logo">{% endif %}
+                        {{ nombreempresa }}
+                    </span>
+                    {% if not final %}
+                        <form method="post" action="{{ url_saltar }}" class="pi-saltar-form">
+                            {% csrf_token %}
+                            <button type="submit" class="pi-saltar">Saltar por ahora</button>
+                        </form>
+                    {% endif %}
+                </div>
+                <h1 class="pi-titulo">{{ titulo_paso }}</h1>
+                <p class="pi-subtitulo">{{ subtitulo_paso }}</p>
+                {% if not final %}
+                    <ol class="pi-pasos" aria-label="Pasos de la bienvenida">
+                        {% for p in pasos %}
+                            <li>
+                                {% if p.hecho %}
+                                    <a href="{{ p.url }}" class="pi-paso pi-paso-hecho"><i class="fa fa-check" aria-hidden="true"></i><span>{{ p.nombre }}</span></a>
+                                {% else %}
+                                    <span class="pi-paso{% if p.actual %} pi-paso-actual{% endif %}"{% if p.actual %} aria-current="step"{% endif %}><i class="{{ p.icono }}" aria-hidden="true"></i><span>{{ p.nombre }}</span></span>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ol>
+                    <div class="pi-avance" role="progressbar" aria-label="Avance de la bienvenida" aria-valuemin="0"
+                         aria-valuemax="{{ pasos|length }}" aria-valuenow="{{ paso_numero }}"
+                         aria-valuetext="Paso {{ paso_numero }} de {{ pasos|length }}">
+                        {% for p in pasos %}<span class="pi-avance-tramo{% if p.hecho or p.actual %} pi-avance-lleno{% endif %}"></span>{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </header>
+        <main class="pi-contenedor pi-cuerpo">
+            {% if messages %}
+                <div class="pi-mensajes" role="status">
+                    {% for mensaje in messages %}
+                        <div class="alert {% if mensaje.level_tag == 'error' %}alert-danger{% else %}alert-light border{% endif %} mb-2">{{ mensaje }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if final %}
+                {% include plantilla_paso %}
+            {% else %}
+                <form id="pi-formulario" method="post" action="{{ url_paso }}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {% include plantilla_paso %}
+                </form>
+            {% endif %}
+        </main>
+        {% if not final %}
+            <footer class="pi-acciones">
+                <div class="pi-contenedor pi-acciones-fila">
+                    {% if url_atras %}
+                        <a href="{{ url_atras }}" class="btn btn-light pi-btn"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Atrás</a>
+                    {% endif %}
+                    <div class="pi-acciones-derecha">
+                        {% if opcional %}
+                            <button type="submit" form="pi-formulario" name="despues" value="1" class="btn btn-link pi-btn pi-despues">Lo haré después</button>
+                        {% endif %}
+                        <button type="submit" form="pi-formulario" class="btn pi-btn pi-btn-primario">{{ texto_siguiente }}<i class="fa fa-arrow-right ms-2" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+            </footer>
+        {% endif %}
+    </div>
+{% endblock %}
+{% block jscript %}
+    <script src="/static/js/seguridad/bienvenida.js?v1.0"></script>
+{% endblock %}

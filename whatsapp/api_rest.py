@@ -13,19 +13,25 @@ Endpoints:
     POST /api/v1/conversaciones/<id>/asignar/  → asignar agente
     POST /api/v1/conversaciones/<id>/etapa/    → mover en pipeline
     POST /api/v1/mensajes/enviar/              → enviar mensaje texto/media
-    POST /api/v1/conversaciones/<id>/enviar/   → enviar a conversación activa (texto+archivo)
+    POST /api/v1/conversaciones/<id>/enviar/   → enviar a conversación activa (texto+archivo);
+                                                 auth con ?token= de la conversación, no X-API-Key
     POST /api/v1/etiquetas/aplicar/            → bulk tag a contactos
     POST /api/v1/capi/evento/                  → disparar evento CAPI manual
     GET  /api/v1/campanas/<id>/stats/          → estadísticas campaña
 """
 from __future__ import annotations
 
+import hmac
 import json
+import logging
 import time
 from datetime import datetime
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.utils.crypto import salted_hmac
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -42,6 +48,14 @@ from .models import (
 )
 from .services import get_whatsapp_service
 
+logger = logging.getLogger(__name__)
+SAL_TOKEN_CONVERSACION = 'whatsapp.api_rest.conversacion_enviar'
+MAX_KB_ARCHIVO_WEBHOOK = 20000
+EXTENSIONES_ARCHIVO_WEBHOOK = (
+    'jpg', 'jpeg', 'png', 'webp', 'mp4', '3gp', 'mp3', 'ogg', 'opus', 'm4a', 'aac', 'amr',
+    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+)
+
 
 # ---------------------------------------------------------------------------
 # Auth + rate limiting
@@ -49,7 +63,9 @@ from .services import get_whatsapp_service
 
 def _autorizar(request):
     key = request.headers.get('X-API-Key') or request.META.get('HTTP_X_API_KEY')
-    if not key or key != getattr(settings, 'NODE_SECRET_KEY', None):
+    esperada = getattr(settings, 'NODE_SECRET_KEY', None)
+    # Tiempo constante (docs/SEGURIDAD.md §2.18); sin clave configurada, siempre 401.
+    if not key or not esperada or not hmac.compare_digest(str(key).encode('utf-8'), str(esperada).encode('utf-8')):
         return JsonResponse({'error': 'unauthorized'}, status=401)
     # Rate limit simple: 120 req/min por key
     bucket = f'api_rl_{key[:16]}_{int(time.time() // 60)}'
@@ -73,7 +89,8 @@ def api_endpoint(func):
                 SesionWhatsApp.DoesNotExist):
             return JsonResponse({'error': 'not_found'}, status=404)
         except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
+            logger.exception('API REST: error en %s', func.__name__)
+            return JsonResponse({'error': f'error_interno ({type(e).__name__})'}, status=500)
     wrapper.__name__ = func.__name__
     return csrf_exempt(wrapper)
 
@@ -259,6 +276,45 @@ def conversacion_etapa(request, pk):
 # Envío de mensajes
 # ---------------------------------------------------------------------------
 
+def token_conversacion(conversacion_id) -> str:
+    """Token del webhook de una conversación: HMAC-SHA256 de su id con SECRET_KEY y una sal
+    propia (64 caracteres hex). Solo lo entrega la vista del chat a quien puede ver la
+    conversación (`view_conversaciones`, action=webhook_conversacion). docs/SEGURIDAD.md §2.18.
+    """
+    return salted_hmac(SAL_TOKEN_CONVERSACION, str(int(conversacion_id)), algorithm='sha256').hexdigest()
+
+
+def ruta_webhook_conversacion(conversacion_id) -> str:
+    return '/whatsapp/api/v1/conversaciones/{}/enviar/?token={}'.format(
+        int(conversacion_id), token_conversacion(conversacion_id))
+
+
+def ruta_webhook_para(usuario, conversacion_id):
+    """Ruta con token solo para el dueño o un supervisor de la sesión (o el superusuario).
+
+    None si la conversación no existe o si el usuario no tiene esa vista completa (los asesores
+    no la tienen): el chat responde lo mismo en los dos casos. docs/SEGURIDAD.md §2.18.
+    """
+    from .permisos_sesion import es_vista_completa
+    try:
+        conv = (ConversacionWhatsApp.objects.select_related('contacto__sesion')
+                .filter(pk=int(conversacion_id)).first())
+    except (TypeError, ValueError):
+        return None
+    if conv is None or not es_vista_completa(usuario, conv.contacto.sesion):
+        return None
+    return ruta_webhook_conversacion(conv.pk)
+
+
+def _token_conversacion_valido(conversacion_id, token) -> bool:
+    """Comparación en tiempo constante; cualquier error cuenta como token inválido (falla cerrada)."""
+    try:
+        esperado = token_conversacion(conversacion_id)
+        return bool(token) and hmac.compare_digest(str(token).encode('utf-8'), esperado.encode('utf-8'))
+    except Exception:
+        return False
+
+
 @csrf_exempt
 @require_POST
 def conversacion_enviar(request, pk):
@@ -273,7 +329,11 @@ def conversacion_enviar(request, pk):
         archivo  : file  (opcional, multipart)
         caption  : str   (opcional, va con el archivo)
 
-    Sin auth — endpoint público intencionalmente. Validaciones mínimas:
+    Auth: token de la conversación (`token_conversacion`) en la cabecera `X-Webhook-Token` o en
+    `?token=`, no `X-API-Key`. Sin token o
+    con uno inválido responde 401 genérico antes de buscar la conversación, así que no sirve
+    para averiguar qué ids existen. El archivo admite hasta 20 MB y las extensiones de
+    `EXTENSIONES_ARCHIVO_WEBHOOK`. Validaciones:
     - La conversación debe existir.
     - No debe estar finalizada (`conversacion_finalizada=False`).
     - La sesión asociada debe estar activa (`sesion.activo=True`).
@@ -283,6 +343,13 @@ def conversacion_enviar(request, pk):
     from django.utils import timezone
     from asgiref.sync import async_to_sync
     from channels.layers import get_channel_layer
+
+    token = request.headers.get('X-Webhook-Token') or request.GET.get('token')
+    if not _token_conversacion_valido(pk, token):
+        return JsonResponse({
+            'success': False, 'error': 'unauthorized',
+            'message': 'Falta el token del webhook o no es válido.',
+        }, status=401)
 
     try:
         conv = ConversacionWhatsApp.objects.select_related('contacto', 'contacto__sesion').get(pk=pk)
@@ -322,6 +389,18 @@ def conversacion_enviar(request, pk):
             'success': False, 'error': 'texto_o_archivo_requerido',
             'message': 'Debes enviar al menos un campo: texto o archivo.',
         }, status=400)
+
+    if archivo:
+        try:
+            FileExtensionValidator(EXTENSIONES_ARCHIVO_WEBHOOK)(archivo)
+            if (archivo.size or 0) > MAX_KB_ARCHIVO_WEBHOOK * 1024:
+                raise ValidationError('archivo_grande')
+        except ValidationError:
+            return JsonResponse({
+                'success': False, 'error': 'archivo_invalido',
+                'message': 'Archivo no permitido: máximo 20 MB y extensiones {}.'.format(
+                    ', '.join(EXTENSIONES_ARCHIVO_WEBHOOK)),
+            }, status=400)
 
     service = get_whatsapp_service(sesion)
     destino = conv.contacto.from_number

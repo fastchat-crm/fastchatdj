@@ -1,0 +1,61 @@
+<section class="iv-bloque iv-guia{% if inicio.guia.completa %} is-completa{% endif %}" id="guia" aria-labelledby="iv-guia-titulo">
+    <div class="iv-guia-cabecera">
+        <div class="iv-guia-titular">
+            <h3 class="iv-titulo" id="iv-guia-titulo">{% if inicio.guia.completa %}Tu espacio está en marcha{% else %}Pon en marcha tu espacio{% endif %}</h3>
+            <p class="iv-subtitulo">
+                {% if inicio.guia.completa %}
+                    Completaste la puesta en marcha. Los pasos quedan aquí por si quieres repasarlos.
+                {% elif inicio.guia.faltan == 1 %}
+                    Te falta un paso para que tu marca planifique, publique y responda desde un solo lugar.
+                {% else %}
+                    Te faltan {{ inicio.guia.faltan }} pasos para que tu marca planifique, publique y responda desde un solo lugar.
+                {% endif %}
+            </p>
+        </div>
+        <div class="iv-avance" role="img" aria-label="{{ inicio.guia.hechos }} de {{ inicio.guia.total }} pasos completados">
+            <span class="iv-avance-cifra"><strong>{{ inicio.guia.hechos }}</strong> de {{ inicio.guia.total }}</span>
+            <span class="iv-avance-barra">
+                {% for paso in inicio.guia.pasos %}<span class="iv-avance-tramo{% if paso.hecho %} is-hecho{% endif %}"></span>{% endfor %}
+            </span>
+        </div>
+        <button type="button" class="iv-plegar" data-bs-toggle="collapse" data-bs-target="#iv-guia-pasos"
+                aria-controls="iv-guia-pasos" aria-expanded="{% if inicio.guia.completa %}false{% else %}true{% endif %}">
+            <span class="iv-plegar-abrir">Ver los pasos</span>
+            <span class="iv-plegar-cerrar">Ocultar los pasos</span>
+            <i class="fa fa-chevron-down" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="collapse{% if not inicio.guia.completa %} show{% endif %}" id="iv-guia-pasos"{% if not inicio.guia.completa %} data-recordar="1"{% endif %}>
+        <ol class="iv-pasos row g-0">
+            {% for paso in inicio.guia.pasos %}
+                <li class="col-12 col-md-6 col-xl-4 iv-paso is-{{ paso.estado }}{% if paso.es_siguiente %} is-siguiente{% endif %}">
+                    <span class="iv-paso-marca" aria-hidden="true">{% if paso.hecho %}<i class="fa fa-check"></i>{% else %}{{ paso.numero }}{% endif %}</span>
+                    <div class="iv-paso-cuerpo">
+                        <h4 class="iv-paso-titulo">{{ paso.titulo }}</h4>
+                        <p class="iv-paso-situacion">
+                            {% if paso.hecho %}
+                                <span class="iv-pildora iv-pildora-ok"><i class="fa fa-check" aria-hidden="true"></i>Hecho</span>
+                            {% elif paso.es_siguiente %}
+                                <span class="iv-pildora iv-pildora-accion">Tu siguiente paso</span>
+                            {% elif paso.estado == 'en_curso' %}
+                                <span class="iv-pildora iv-pildora-aviso">En curso</span>
+                            {% else %}
+                                <span class="iv-pildora">Pendiente</span>
+                            {% endif %}
+                        </p>
+                        {% if not paso.hecho %}<p class="iv-paso-para">{{ paso.para_que }}</p>{% endif %}
+                        {% if paso.detalle %}<p class="iv-paso-detalle">{{ paso.detalle }}</p>{% endif %}
+                        <div class="iv-paso-acciones">
+                            {% if paso.hecho %}
+                                <a class="iv-enlace" href="{{ paso.accion.url }}">{{ paso.accion.texto }}</a>
+                            {% else %}
+                                <a class="btn {% if paso.es_siguiente %}btn-primary{% else %}btn-light{% endif %} iv-btn" href="{{ paso.accion.url }}">{{ paso.accion.texto }}</a>
+                                {% if paso.alterna %}<a class="iv-enlace" href="{{ paso.alterna.url }}">{{ paso.alterna.texto }}</a>{% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+    </div>
+</section>

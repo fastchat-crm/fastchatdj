@@ -1,0 +1,96 @@
+.cu-unificados {
+    --cu-instagram: #e1306c;
+    --cu-facebook: #1877f2;
+    --cu-tiktok: var(--bs-emphasis-color);
+    --cu-tactil: 44px;
+}
+
+.cu-icono-instagram {
+    color: var(--cu-instagram);
+}
+
+.cu-icono-facebook {
+    color: var(--cu-facebook);
+}
+
+.cu-icono-tiktok {
+    color: var(--cu-tiktok);
+}
+
+.cu-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+    gap: 12px;
+}
+
+.cu-contacto {
+    border-radius: 12px;
+}
+
+.cu-contacto .card-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+}
+
+.cu-avatar {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--bs-secondary-bg);
+    color: var(--bs-emphasis-color);
+    font-weight: 700;
+}
+
+.cu-datos {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.cu-nombre {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.cu-meta,
+.cu-ultimo {
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.cu-fecha {
+    white-space: nowrap;
+}
+
+.cu-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.cu-etiqueta {
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-secondary-bg);
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.cu-abrir {
+    flex: 1 1 100%;
+    min-height: var(--cu-tactil);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (min-width: 576px) {
+    .cu-abrir {
+        flex: 0 0 auto;
+    }
+}

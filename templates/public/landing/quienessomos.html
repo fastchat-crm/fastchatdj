@@ -2,28 +2,40 @@
 
 {% block title %}{{ titulo }} · MensajerIA{% endblock %}
 
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Quiénes somos · MensajerIA' meta_descripcion='El equipo detrás de MensajerIA: un CRM omnicanal con IA para que equipos de marketing, comunicación y ventas respondan, midan y vendan por chat.' %}{% endblock %}
+
 {% block content %}
 
 <section class="legal">
-    <div class="wrap wrap-narrow">
-        <span class="section-eyebrow">Nosotros</span>
-        <h1 class="legal-title">Quiénes somos</h1>
-        <p class="legal-updated">El equipo detrás de MensajerIA</p>
+    <div class="container-xl">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                <h1 class="legal-title">Quiénes somos</h1>
+                <p class="legal-updated">El equipo detrás de MensajerIA</p>
 
-        <div class="legal-card">
-            <h2>Nuestra misión</h2>
-            <p>Que ningún negocio pierda una venta por un chat sin responder. Construimos MensajerIA para que equipos comerciales atiendan WhatsApp, Instagram, Facebook y TikTok desde una sola bandeja, con inteligencia artificial que responde con el conocimiento real de cada negocio.</p>
+                <div class="legal-card">
+                    <h2>Nuestra misión</h2>
+                    <p>Que ningún negocio pierda una venta por un chat sin responder. Construimos MensajerIA para que equipos de marketing, comunicación y ventas atiendan WhatsApp, Instagram y Facebook desde un mismo panel{% if landing_canales.tiktok.estado|default:'beta' == 'beta' %}, con TikTok en beta{% endif %} y con inteligencia artificial que responde con el conocimiento real de cada negocio.</p>
 
-            <h2>Qué hacemos</h2>
-            <ul>
-                <li>Centralizamos todos tus canales de mensajería en un solo panel en tiempo real.</li>
-                <li>Entrenamos agentes IA con tus documentos, catálogos y preguntas frecuentes.</li>
-                <li>Automatizamos seguimiento: secuencias, campañas, reglas de comentarios y agendamiento.</li>
-                <li>Convertimos conversaciones en ventas medibles con un pipeline conectado a Meta Ads.</li>
-            </ul>
+                    <h2>Qué hacemos</h2>
+                    <ul>
+                        <li>Reunimos tus canales de mensajería en una sola bandeja en tiempo real, con filtros por red y por cuenta.</li>
+                        <li>Entrenamos agentes IA con tus documentos, catálogos y preguntas frecuentes.</li>
+                        <li>Automatizamos el seguimiento: secuencias, campañas, reglas de comentarios y agendamiento.</li>
+                        <li>Mostramos qué anuncio originó cada chat que llega por la API oficial y cuántos leads trae cada campaña que envías.</li>
+                        <li>Convertimos conversaciones en ventas medibles con un pipeline que, con tu píxel de Meta conectado, reporta las ventas a Meta.</li>
+                    </ul>
 
-            <h2>Contacto</h2>
-            <p>¿Quieres verlo funcionando con tu propio negocio? <a href="/#cta">Solicita una demo</a> y te escribimos por WhatsApp, o inicia sesión si ya eres cliente en <a href="/login/">el panel</a>.</p>
+                    <h2>Contacto</h2>
+                    <p>¿Quieres verlo funcionando con tu propio negocio? {% if landing_demo_url and landing_demo_url != '/register/' %}<a href="{{ landing_demo_url }}">Solicita una demo</a>{% else %}<a href="/register/">Crea tu cuenta</a> para solicitar acceso; nuestro equipo la revisa y te habilita el panel{% endif %}. Si ya eres cliente, entra en <a href="/login/">el panel</a>.</p>
+                    {% if confi.email or landing_whatsapp %}
+                        <ul>
+                            {% if confi.email %}<li>Correo: <a href="mailto:{{ confi.email }}">{{ confi.email }}</a></li>{% endif %}
+                            {% if landing_whatsapp %}<li>WhatsApp: <a href="https://wa.me/{{ landing_whatsapp }}" target="_blank" rel="noopener">+{{ landing_whatsapp }}</a></li>{% endif %}
+                        </ul>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
 </section>

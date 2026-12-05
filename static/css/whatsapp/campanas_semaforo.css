@@ -1,0 +1,40 @@
+.cs-resumen { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; align-items: stretch; }
+.cs-tarjeta { flex: 1 1 180px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6rem; align-items: center; padding: .8rem 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: .65rem; text-decoration: none; color: #111827; }
+.cs-tarjeta:hover { background: #f9fafb; }
+.cs-tarjeta.cs-activa { border-color: #374151; box-shadow: 0 0 0 2px #37415133; }
+.cs-tarjeta:focus-visible { outline: 2px solid #374151; outline-offset: 2px; }
+.cs-tarjeta .cs-punto { grid-row: 1 / span 2; width: 14px; height: 14px; }
+.cs-tarjeta-total { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.cs-tarjeta-nombre { font-size: .8rem; color: #4b5563; }
+.cs-punto { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #9ca3af; flex: 0 0 auto; }
+.cs-verde .cs-punto { background: #16a34a; }
+.cs-amarillo .cs-punto { background: #f59e0b; }
+.cs-rojo .cs-punto { background: #dc2626; }
+.cs-gris .cs-punto { background: #9ca3af; }
+.cs-estado { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; font-size: .82rem; }
+.cs-verde.cs-estado { color: #166534; }
+.cs-amarillo.cs-estado { color: #92400e; }
+.cs-rojo.cs-estado { color: #991b1b; }
+.cs-gris.cs-estado { color: #4b5563; }
+.cs-frase { margin-top: .2rem; color: #374151; max-width: 26rem; overflow-wrap: anywhere; }
+.cs-progreso { height: 8px; min-width: 90px; background: #e5e7eb; }
+.cs-progreso .cs-barra { background: #9ca3af; width: 0; }
+.cs-progreso.cs-verde .cs-barra { background: #16a34a; }
+.cs-progreso.cs-amarillo .cs-barra { background: #f59e0b; }
+.cs-progreso.cs-rojo .cs-barra { background: #dc2626; }
+.cs-banner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .75rem 1rem; margin-bottom: 1rem; border-radius: .65rem; border: 1px solid #e5e7eb; background: #fff; }
+.cs-banner.cs-verde { background: #f0fdf4; }
+.cs-banner.cs-amarillo { background: #fffbeb; }
+.cs-banner.cs-rojo { background: #fef2f2; }
+.cs-banner .cs-progreso { width: 160px; }
+.cs-listo { padding: 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: .65rem; }
+.cs-listo-titulo { display: flex; align-items: center; gap: .5rem; margin: 0 0 .75rem; font-weight: 600; }
+.cs-lista { list-style: none; margin: 0; padding: 0; }
+.cs-punto-fila { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; border-top: 1px solid #f3f4f6; }
+.cs-punto-texto { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 575.98px) {
+    .cs-tarjeta { flex-basis: 100%; }
+    .cs-banner .cs-progreso { width: 100%; margin-left: 0 !important; }
+    .cs-punto-fila { flex-wrap: wrap; }
+}
+.cs-nota { margin: -.5rem 0 1rem; font-size: .78rem; color: #6b7280; }

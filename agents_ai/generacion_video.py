@@ -1,0 +1,179 @@
+"""Video con MiniMax para la prueba de una clave de video (Configurar IA › Claves y proveedores), con la API v2 que
+usan los modelos H3.
+
+Es asíncrono: `crear_tarea` pide el clip (`POST /v2/video_generation`) y devuelve el id de la tarea; `consultar_tarea`
+pregunta su estado (`GET /v2/query/video_generation/{id}`) y, al terminar, trae la URL del clip (caduca). Cada llamada
+es corta: ninguna espera a que el video termine. Solo se soportan los modelos de `MODELOS_PRUEBA`; Hailuo usa otra API
+(v1, por video) y no está integrado.
+Garantías, las mismas que en `agents_ai/generacion_imagen.py`:
+- Solo habla con hosts oficiales por https, sin redirecciones y con tiempos de espera cortos.
+- No descarga el video: la URL que entrega MiniMax se muestra al administrador si es https de un dominio de MiniMax.
+- La clave nunca aparece en logs ni en los mensajes de `ErrorVideo`.
+- La prueba pide el clip más corto (`DURACION_PRUEBA`) a `RESOLUCION_PRUEBA` y sin audio; 1 segundo de video =
+  `TOKENS_POR_SEGUNDO` tokens de salida, con el precio por segundo en `crm/costos_ia`, y solo se registra consumo si
+  salió el video.
+"""
+import logging
+import re
+from urllib.parse import quote, urlsplit
+
+import requests
+
+from agents_ai.generacion_imagen import _a_entero, _url_base
+from core.crypto import descifrado_fallido
+
+logger = logging.getLogger(__name__)
+
+MODELOS_PRUEBA = ('MiniMax-H3', 'MiniMax-H3-Lite', 'MiniMax-H3-Highspeed')
+DURACION_PRUEBA = 4
+RESOLUCION_PRUEBA = '768P'
+PROMPT_PRUEBA_VIDEO = 'Una taza de café humeante sobre una mesa de madera, plano fijo'
+MAX_PROMPT = 1500
+TIEMPO_ESPERA = (4, 8)
+TOKENS_POR_SEGUNDO = 1000
+ORIGEN_CONSUMO = 'otro'
+SUFIJOS_ENLACE = ('minimax.io', 'minimaxi.com', 'minimax.chat', 'minimaxi.chat')
+ID_VALIDO = re.compile(r'^[A-Za-z0-9_.-]{1,120}$')
+CATEGORIA_POR_HTTP = {400: 'parametros', 401: 'autenticacion', 402: 'saldo', 422: 'contenido', 429: 'cuota',
+                      500: 'error'}
+CATEGORIA_POR_CODIGO = {2013: 'parametros', 1004: 'autenticacion', 1008: 'saldo', 1026: 'contenido', 1002: 'cuota',
+                        1000: 'error'}
+MENSAJES = {
+    'cuota': 'MiniMax pidió esperar: límite de uso alcanzado.',
+    'autenticacion': 'MiniMax rechazó la clave.',
+    'saldo': 'La cuenta de MiniMax no tiene saldo.',
+    'contenido': 'MiniMax bloqueó el video por su política de contenido.',
+    'parametros': 'MiniMax rechazó los parámetros de la solicitud.',
+    'configuracion': 'La clave no sirve para generar video.',
+    'clave_no_descifrada': 'La clave no se pudo descifrar.',
+    'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
+    'respuesta': 'MiniMax devolvió una respuesta que no es válida.',
+    'tarea': 'MiniMax no pudo terminar el video.',
+    'error': 'MiniMax respondió con un error.',
+}
+
+
+class ErrorVideo(Exception):
+    """Fallo de la generación. `categoria` y `codigo` (HTTP o de MiniMax) son seguros de mostrar; el mensaje nunca
+    lleva la clave ni texto crudo del proveedor."""
+
+    def __init__(self, categoria, codigo=None):
+        self.categoria, self.codigo = categoria, codigo
+        super().__init__(MENSAJES.get(categoria, MENSAJES['error']) + (f' (código {codigo})' if codigo else ''))
+
+
+def soporta_prueba(modelo):
+    return (modelo or '').strip() in MODELOS_PRUEBA
+
+
+def tokens_de_video(segundos):
+    return TOKENS_POR_SEGUNDO * int(segundos)
+
+
+def costo_estimado_usd(modelo, segundos=DURACION_PRUEBA):
+    from crm import costos_ia
+    return costos_ia.costo_usd(modelo, 0, tokens_de_video(segundos))
+
+
+def _base(clave):
+    try:
+        return _url_base(clave)[:-len('/v1')] + '/v2'
+    except Exception:
+        raise ErrorVideo('configuracion') from None
+
+
+def _exigir_clave_de_video(clave):
+    if getattr(clave, 'proveedor', None) != 9 or not soporta_prueba(getattr(clave, 'modelo', '')):
+        raise ErrorVideo('configuracion')
+
+
+def _error_de(datos, http):
+    """Categoría y código del fallo: manda el HTTP; si es 200 con un objeto `error`, su código de MiniMax."""
+    error = datos.get('error') if isinstance(datos.get('error'), dict) else {}
+    codigo = _a_entero(error.get('code') or error.get('status_code'))
+    if http in CATEGORIA_POR_HTTP:
+        return CATEGORIA_POR_HTTP[http], codigo or http
+    if http != 200:
+        return 'error', http
+    if codigo:
+        return CATEGORIA_POR_CODIGO.get(codigo, 'error'), codigo
+    return None, None
+
+
+def _pedir(metodo, clave, ruta, **extra):
+    if descifrado_fallido(clave.descripcion):
+        raise ErrorVideo('clave_no_descifrada')
+    try:
+        respuesta = requests.request(metodo, f'{_base(clave)}/{ruta}', timeout=TIEMPO_ESPERA, allow_redirects=False,
+                                     headers={'Authorization': f'Bearer {clave.descripcion}'}, **extra)
+    except requests.RequestException:
+        raise ErrorVideo('conexion') from None
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = {}
+    datos = datos if isinstance(datos, dict) else {}
+    categoria, codigo = _error_de(datos, respuesta.status_code)
+    if categoria:
+        raise ErrorVideo(categoria, codigo)
+    return datos
+
+
+def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, resolucion=RESOLUCION_PRUEBA):
+    """Pide el clip y devuelve el id de la tarea. Sin topes ni consumo: eso lo decide quien llama."""
+    _exigir_clave_de_video(clave)
+    prompt = (prompt or '').strip()
+    if not prompt or not isinstance(duracion, int) or isinstance(duracion, bool) or not 4 <= duracion <= 15:
+        raise ErrorVideo('parametros')
+    datos = _pedir('POST', clave, 'video_generation', json={
+        'model': clave.modelo, 'content': [{'type': 'text', 'text': prompt[:MAX_PROMPT]}],
+        'resolution': resolucion, 'duration': duracion, 'generate_audio': False})
+    tarea = str(datos.get('task_id') or '').strip()
+    if not ID_VALIDO.match(tarea):
+        raise ErrorVideo('respuesta')
+    return tarea
+
+
+def _enlace_valido(enlace):
+    """True si `enlace` es https de un dominio de MiniMax. Un https de otro host no se muestra y solo deja en el log
+    el host (nunca la URL completa, que lleva su firma), para saber qué dominio agregar a `SUFIJOS_ENLACE`."""
+    try:
+        partes = urlsplit(enlace)
+        servidor = (partes.hostname or '').lower()
+    except ValueError:
+        return False
+    if partes.scheme != 'https' or len(enlace) > 2000 or partes.username is not None or not servidor:
+        return False
+    if any(servidor == s or servidor.endswith('.' + s) for s in SUFIJOS_ENLACE):
+        return True
+    logger.warning('Video MiniMax: la URL del clip es de un host que no está en SUFIJOS_ENLACE: %s', servidor)
+    return False
+
+
+def consultar_tarea(clave, tarea):
+    """('en_curso', '') mientras MiniMax trabaja; ('listo', URL del clip o '') al terminar. Lanza `ErrorVideo('tarea')`
+    si la tarea falló o se canceló."""
+    _exigir_clave_de_video(clave)
+    if not ID_VALIDO.match(str(tarea)):
+        raise ErrorVideo('parametros')
+    datos = _pedir('GET', clave, f'query/video_generation/{quote(str(tarea), safe="")}')
+    ficha = datos.get('task') if isinstance(datos.get('task'), dict) else {}
+    estado = str(ficha.get('status') or '').strip().lower()
+    if estado in ('queued', 'running'):
+        return 'en_curso', ''
+    if estado == 'succeeded':
+        contenido = ficha.get('content') if isinstance(ficha.get('content'), dict) else {}
+        enlace = str(contenido.get('url') or '').strip()
+        return 'listo', enlace if _enlace_valido(enlace) else ''
+    if estado in ('failed', 'cancelled'):
+        raise ErrorVideo('tarea')
+    raise ErrorVideo('respuesta')
+
+
+def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO):
+    from crm.alertas_consumo import verificar_alerta_consumo
+    from crm.models import ConsumoTokenIA
+    tokens = tokens_de_video(segundos)
+    ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
+                                  modelo=clave.modelo, origen=origen)
+    verificar_alerta_consumo(clave, tokens)

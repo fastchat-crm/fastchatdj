@@ -1,0 +1,53 @@
+<div class="cia-card" id="ciaClavesDefecto" data-cia-def-url="{{ request.path }}" data-cia-def-csrf="{{ csrf_token }}">
+    <div class="cia-card-head">
+        <div>
+            <h6>Claves por defecto</h6>
+            <small>Qué clave de la plataforma usa cada función. Los clientes no ven ni eligen claves.</small>
+        </div>
+    </div>
+    <div class="cia-card-body">
+        <div class="row">
+            <div class="col-md-6 cia-param">
+                <label for="ciaDefGeneral">Clave de uso general</label>
+                <select id="ciaDefGeneral" class="form-select cia-def-select" data-cambio="general">
+                    <option value=""{% if not claves_defecto.general %} selected{% endif %}>Sin elegir{% if claves_defecto.regla_de_siempre %}: se usa {{ claves_defecto.regla_de_siempre.etiqueta }}{% endif %}</option>
+                    {% for c in claves_defecto.opciones_general %}
+                        <option value="{{ c.id }}"{% if c.es_general %} selected{% endif %}>{{ c.etiqueta }}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text">Chats, resumir, redactar, planificar, clasificar comentarios y funciones del sistema.</div>
+                {% if claves_defecto.general_no_sirve %}
+                    <div class="form-text text-danger">La clave elegida ya no sirve (desactivada, eliminada o no global): se usa la regla de siempre.</div>
+                {% endif %}
+            </div>
+            <div class="col-md-6 cia-param">
+                <label for="ciaDefImagenes">Clave de imágenes</label>
+                {% if claves_defecto.opciones_imagenes %}
+                    <select id="ciaDefImagenes" class="form-select cia-def-select" data-cambio="imagenes">
+                        <option value=""{% if not claves_defecto.imagenes %} selected{% endif %}>Sin elegir</option>
+                        {% for c in claves_defecto.opciones_imagenes %}
+                            <option value="{{ c.id }}"{% if c.es_imagenes %} selected{% endif %}>{{ c.etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Solo modelos que generan imágenes.</div>
+                {% else %}
+                    <div class="alert alert-warning small mb-0">
+                        <strong>Aún no hay una clave de imágenes.</strong> Registra una clave global de MiniMax con el modelo
+                        image-01, el que la plataforma usa para generar imágenes.
+                    </div>
+                {% endif %}
+                {% if claves_defecto.imagenes_no_sirve %}
+                    <div class="form-text text-danger">La clave de imágenes elegida ya no sirve: no hay clave de imágenes en uso.</div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="cia-param mb-0">
+            <label>IA de la plataforma para los clientes</label>
+            <div class="form-text">
+                Se enciende cliente por cliente en su ficha (Clientes y usuarios), con un tope mensual obligatorio. Encendida, sus
+                asistentes sin clave propia responden con la clave de uso general y los demás la usan como respaldo.
+                Hoy la tienen encendida <strong>{{ claves_defecto.clientes_encendidos|default:0 }}</strong> clientes.
+            </div>
+        </div>
+    </div>
+</div>

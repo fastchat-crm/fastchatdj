@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/reglas_comentarios.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/asistente_reglas.css?v1.5">
+    <link rel="stylesheet" href="/static/css/whatsapp/respuestas_automaticas.css?v1.3">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 ra" id="ra" data-red-inicial="{{ red_inicial }}">
+        <div class="ra-barra">
+            <div class="ra-chips" role="group" aria-label="Filtrar por red">
+                {% for c in chips %}
+                    <button type="button" class="btn btn-light ra-chip{% if c.clave == red_inicial %} activo{% endif %}" data-red="{{ c.clave }}" aria-pressed="{% if c.clave == red_inicial %}true{% else %}false{% endif %}">
+                        <i class="{{ c.icono }}" aria-hidden="true"></i>{{ c.nombre }}
+                    </button>
+                {% endfor %}
+            </div>
+            <div class="ra-acciones">
+                {% if sesiones %}
+                    <div class="dropdown">
+                        <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> Cargar reglas base
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><h6 class="dropdown-header">¿En qué cuenta?</h6></li>
+                            {% for s in sesiones %}
+                                <li><button class="dropdown-item btn-cargar-base" type="button" data-sesion="{{ s.id }}" data-nombre="{{ s.nombre }}">{{ s.nombre|default:s.session_id }}</button></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#modalRegla"><i class="fa fa-plus" aria-hidden="true"></i> Nueva regla</button>
+                {% endif %}
+                {% if datos_asistente %}
+                    <button type="button" class="btn btn-primary" data-abrir-asistente><i class="fa fa-bolt" aria-hidden="true"></i> Crear respuesta automática</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs ra-pestanas" role="tablist" aria-label="Tipos de respuesta automática">
+            {% for t in tipos %}
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link{% if forloop.first %} active{% endif %}" id="ra-tab-{{ t.clave }}" data-bs-toggle="tab"
+                            data-bs-target="#ra-panel-{{ t.clave }}" role="tab" aria-controls="ra-panel-{{ t.clave }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+                        <i class="{{ t.icono }}" aria-hidden="true"></i><span>{{ t.nombre }}</span>
+                        <span class="badge ra-cuenta" data-panel="{{ t.clave }}">0</span>
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <div class="tab-content">
+            {% for t in tipos %}
+                <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="ra-panel-{{ t.clave }}" role="tabpanel" aria-labelledby="ra-tab-{{ t.clave }}" tabindex="0">
+                    <p class="ra-ayuda">{{ t.ayuda }}</p>
+                    {% if t.reglas %}
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped align-middle">
+                                        <thead>
+                                            <tr><th>Red</th><th>Orden</th><th>Nombre</th><th>Palabras clave</th><th>Acciones al coincidir</th><th>Resultados</th><th>Estado</th><th class="ra-col-acciones">Acciones</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for r in t.reglas %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' %}{% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% if t.flujos %}
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="ra-sub"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp: flujos del chatbot</h6>
+                                <div class="table-responsive">
+                                    <table class="table align-middle">
+                                        <thead><tr><th>Red</th><th>Flujo</th><th>Cuándo se activa</th><th>Estado</th><th class="ra-col-acciones">Acciones</th></tr></thead>
+                                        <tbody>
+                                            {% for f in t.flujos %}
+                                                <tr class="ra-fila" data-red="whatsapp">
+                                                    <td><span class="ra-red ra-red-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i>WhatsApp</span></td>
+                                                    <td><strong>{{ f.nombre }}</strong></td>
+                                                    <td>{% if f.palabras %}Escribe {% for p in f.palabras %}«{{ p }}»{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Flujo por defecto{% endif %}</td>
+                                                    <td>{% if f.activo %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Pausado</span>{% endif %}</td>
+                                                    <td class="ra-col-acciones"><a class="btn btn-light btn-sm" href="{{ f.url }}">Abrir el flujo</a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <p class="ra-nota mb-0"><i class="fa fa-circle-info" aria-hidden="true"></i> Las palabras de WhatsApp son las de entrada de cada flujo. Se editan en el flujo; aquí solo se ven.</p>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% if t.textos %}
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table align-middle">
+                                        <thead><tr><th>Red</th><th>Mensaje</th><th>Cuándo se envía</th><th>Qué dice</th><th class="ra-col-acciones">Acciones</th></tr></thead>
+                                        <tbody>
+                                            {% for x in t.textos %}
+                                                <tr class="ra-fila" data-red="whatsapp">
+                                                    <td><span class="ra-red ra-red-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i>WhatsApp</span></td>
+                                                    <td><strong>{{ x.nombre }}</strong><br><small class="text-muted">{{ x.cuenta }}</small></td>
+                                                    <td>{{ x.cuando }}</td>
+                                                    <td class="ra-texto">{{ x.texto|truncatechars:140 }}</td>
+                                                    <td class="ra-col-acciones"><a class="btn btn-light btn-sm" href="{{ url_cuentas_whatsapp }}">Editar en la cuenta</a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% if t.cuentas_instagram %}
+                        {{ datos_bienvenida|json_script:"bvDatos" }}
+                        {% include 'whatsapp/respuestas_automaticas/_bienvenida_instagram.html' %}
+                    {% endif %}
+                    {% if t.clave == 'bienvenida' %}
+                        <p class="ra-nota"><i class="fa fa-circle-info" aria-hidden="true"></i> Facebook: las preguntas de arranque y el menú de bienvenida llegan próximamente.</p>
+                    {% endif %}
+                    <div class="ra-vacia d-none card"><div class="card-body text-center text-muted">Nada en esta red todavía.</div></div>
+                    {% if not t.reglas and not t.flujos and not t.textos and not t.cuentas_instagram %}
+                        <div class="ra-sin-datos card"><div class="card-body text-center text-muted">
+                            {% if t.clave == 'bienvenida' %}Todavía no hay textos de bienvenida de WhatsApp. Se configuran en cada cuenta.{% else %}Aún no hay respuestas de este tipo. Crea la primera con «Crear respuesta automática».{% endif %}
+                        </div></div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% include 'whatsapp/reglas_comentarios/_modal_regla.html' %}
+    {% include 'whatsapp/reglas_comentarios/_asistente.html' %}
+
+    <div class="modal fade" id="modalAceptar" tabindex="-1" aria-labelledby="aceptarTitulo" aria-hidden="true" data-bs-focus="false">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="aceptarTitulo">Antes de activar</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <h6 class="ra-sub">Esto es lo que pasará</h6>
+                    <ol class="ra-resumen" id="aceptarLista"></ol>
+                    <div class="ra-limites" role="note">Meta permite un solo mensaje privado por comentario, hasta 7 días después. Para seguir escribiendo, la persona debe contestar o tocar un botón.</div>
+                    <div class="form-check ra-acepto">
+                        <input class="form-check-input" type="checkbox" id="aceptarCasilla">
+                        <label class="form-check-label" for="aceptarCasilla">Entiendo que esto se enviará solo, sin que yo lo apruebe cada vez.</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="aceptarActivar" disabled><i class="fa fa-bolt" aria-hidden="true"></i> Activar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/whatsapp/reglas_comentarios.js?v1.9"></script>
+    <script src="/static/js/whatsapp/asistente_reglas.js?v1.3"></script>
+    <script src="/static/js/whatsapp/respuestas_automaticas.js?v1.0"></script>
+    <script src="/static/js/whatsapp/bienvenida_instagram.js?v1.2"></script>
+{% endblock %}

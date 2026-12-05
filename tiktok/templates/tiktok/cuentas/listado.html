@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% block head %}
-    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.2">
-    <link rel="stylesheet" href="/static/css/tiktok/cuentas_listado.css?v1.3">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
+    <link rel="stylesheet" href="/static/css/tiktok/cuentas_listado.css?v1.4">
 {% endblock %}
 
 {% block content %}
@@ -10,7 +11,7 @@
         <div class="conex-header">
             <div class="conex-header-left">
                 <div>
-                    <h3 class="conex-title">Sesiones TikTok</h3>
+                    <h3 class="conex-title">Cuentas de TikTok</h3>
                     <p class="conex-subtitle">Pre-registra tus cuentas TikTok Business: al llegar la aprobación de la
                         API se activan sin re-registrar nada.</p>
                 </div>
@@ -21,14 +22,17 @@
                     <input type="text" name="criterio" placeholder="Buscar por nombre o @username..."
                            value="{{ criterio|default:'' }}">
                 </form>
+                <a class="conex-btn conex-btn-primary" href="/tiktok/conectar/">
+                    <i class="fab fa-tiktok me-1"></i> Conectar con TikTok
+                </a>
                 <button type="button" class="conex-btn conex-btn-primary" id="btn-abrir-modal">
-                    <i class="fa fa-plus me-1"></i> Nueva conexión
+                    <i class="fa fa-plus me-1"></i> Conectar cuenta
                 </button>
             </div>
         </div>
 
         <div class="alert alert-warning banner-beta mb-3">
-            <strong><i class="fab fa-tiktok"></i> Canal en preparación</strong><br>
+            <strong><i class="fab fa-tiktok"></i> Red en preparación</strong><br>
             <small>
                 La API de mensajes de TikTok (Business Messaging) está en <b>beta</b> y requiere aprobación de
                 TikTok. Requisitos: cuenta <b>TikTok Business</b> registrada fuera de EE. UU. / EEA / Suiza /
@@ -50,7 +54,7 @@
                             <div class="card-nombre">
                                 {{ s.nombre }}
                                 {% if not s.activo %}
-                                    <span class="badge-pausada" title="Sesión suspendida">
+                                    <span class="badge-pausada" title="Cuenta suspendida">
                                         <i class="fa fa-pause-circle"></i> SUSPENDIDA
                                     </span>
                                 {% endif %}
@@ -58,7 +62,7 @@
                             <div class="card-num">@{{ s.config_tiktok.username|default:"sin username" }}</div>
                         </div>
                         <label class="conex-toggle"
-                               title="{% if s.activo %}Suspender la sesión{% else %}Reactivar la sesión{% endif %}">
+                               title="{% if s.activo %}Suspender la cuenta{% else %}Reactivar la cuenta{% endif %}">
                             <input type="checkbox" class="conex-toggle-input btn-toggle" data-id="{{ s.id }}"
                                    {% if s.activo %}checked{% endif %}>
                             <span class="conex-toggle-slider"></span>
@@ -69,7 +73,7 @@
                                 <i class="fa fa-ellipsis-vertical"></i>
                             </button>
                             <div class="kebab-menu" data-kebab-menu>
-                                <div class="kebab-heading">Acciones de sesión</div>
+                                <div class="kebab-heading">Acciones de cuenta</div>
                                 <button type="button" class="kebab-item btn-edit"
                                         data-id="{{ s.id }}" data-nombre="{{ s.nombre }}"
                                         data-username="{{ s.config_tiktok.username }}"
@@ -87,10 +91,10 @@
                                 <div class="kebab-sep"></div>
                                 <div class="kebab-heading">Marketing y analytics</div>
                                 <a href="/whatsapp/analytics/?sesion={{ s.id }}" class="kebab-item">
-                                    <i class="fa fa-chart-line"></i> Analytics de esta sesión
+                                    <i class="fa fa-chart-line"></i> Analytics de esta cuenta
                                 </a>
                                 <div class="kebab-sep"></div>
-                                <div class="kebab-heading">Canal TikTok</div>
+                                <div class="kebab-heading">Red TikTok</div>
                                 <a href="/tiktok/conversaciones/" class="kebab-item">
                                     <i class="fa fa-comments"></i> Conversaciones
                                 </a>
@@ -101,7 +105,7 @@
                                 <div class="kebab-heading">Acciones críticas</div>
                                 <button type="button" class="kebab-item kebab-danger btn-del"
                                         data-id="{{ s.id }}" data-nombre="{{ s.nombre }}">
-                                    <i class="fa fa-trash"></i> Eliminar sesión
+                                    <i class="fa fa-trash"></i> Eliminar cuenta
                                 </button>
                             </div>
                         </div>
@@ -133,8 +137,8 @@
             {% empty %}
                 <div class="conex-empty">
                     <i class="fab fa-tiktok"></i>
-                    <h4>Aún no has registrado ninguna sesión TikTok</h4>
-                    <p>Pulsa <b>Nueva conexión</b> y deja tu cuenta Business pre-registrada para activarla al aprobar la
+                    <h4>Aún no has registrado ninguna cuenta de TikTok</h4>
+                    <p>Pulsa <b>Conectar cuenta</b> y deja tu cuenta Business pre-registrada para activarla al aprobar la
                         API.</p>
                 </div>
             {% endfor %}
@@ -143,9 +147,9 @@
     </div>
 
     <div class="conex-modal-backdrop" id="conex-modal" aria-hidden="true">
-        <div class="conex-modal" role="dialog" aria-label="Nueva conexión">
+        <div class="conex-modal" role="dialog" aria-label="Conectar cuenta">
             <div class="conex-modal-header">
-                <h4>Enlazar un nuevo canal</h4>
+                <h4>Enlazar una cuenta nueva</h4>
                 <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="Cerrar">
                     <i class="fa fa-times"></i>
                 </button>
@@ -171,6 +175,16 @@
                         <span class="ic ic-tk"><i class="fab fa-tiktok"></i></span>
                         TikTok
                     </button>
+                    {% for r in redes_oauth_modal %}
+                    {% if r.url %}<button class="conex-canal" type="button" onclick="window.location.href='{{ r.url }}'">
+                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
+                        {{ r.nombre }}
+                    </button>{% else %}<button class="conex-canal conex-canal-pronto" type="button" disabled aria-disabled="true">
+                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
+                        {{ r.nombre }}
+                        <span class="conex-pronto">{% trans "Próximamente" %}</span>
+                    </button>{% endif %}
+                    {% endfor %}
                 </aside>
                 <section class="conex-panel">
                     <div class="pane" data-pane="tiktok">
@@ -179,7 +193,7 @@
                             <div class="pane-hero-body">
                                 <h5 class="pane-title mb-1">Pre-registrar cuenta TikTok Business</h5>
                                 <p class="pane-hero-text mb-0">
-                                    Deja tu cuenta lista: cuando TikTok apruebe el acceso a Business Messaging, el canal
+                                    Deja tu cuenta lista: cuando TikTok apruebe el acceso a Business Messaging, la red
                                     se activa sin volver a registrar nada.
                                 </p>
                             </div>
@@ -208,7 +222,7 @@
                                     <span class="guia-step-num">3</span>
                                     <div class="guia-step-body">
                                         <b>Pre-registra la cuenta en este formulario</b>
-                                        <span>Guarda el nombre interno y el @username (y el Business ID si lo conoces); la sesión queda "Pendiente de OAuth" sin consumir API.</span>
+                                        <span>Guarda el nombre interno y el @username (y el Business ID si lo conoces); la cuenta queda "Pendiente de OAuth" sin consumir API.</span>
                                     </div>
                                 </div>
                                 <div class="guia-step">
@@ -277,7 +291,7 @@
     </div>
 
     <div class="acc-oc-backdrop" id="acc-offcanvas-backdrop" aria-hidden="true"></div>
-    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="Acciones de la sesión" aria-hidden="true">
+    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="Acciones de la cuenta" aria-hidden="true">
         <div class="acc-oc-header">
             <div class="acc-oc-titlewrap">
                 <i class="fa fa-bolt"></i>
@@ -302,7 +316,7 @@
             }
 
             function abrirModal(titulo) {
-                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || 'Enlazar un nuevo canal';
+                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || 'Enlazar una cuenta nueva';
                 backdrop.classList.add('open');
                 backdrop.setAttribute('aria-hidden', 'false');
             }
@@ -316,7 +330,7 @@
                 form.reset();
                 form.action.value = 'add';
                 form.pk.value = '';
-                abrirModal('Enlazar un nuevo canal');
+                abrirModal('Enlazar una cuenta nueva');
             });
             document.getElementById('btn-cerrar-modal').addEventListener('click', cerrarModal);
             document.getElementById('btn-cancelar-modal').addEventListener('click', cerrarModal);
@@ -372,7 +386,7 @@
                 form.nombre.value = btn.dataset.nombre;
                 form.username.value = btn.dataset.username;
                 form.business_id.value = btn.dataset.business;
-                abrirModal('Editar sesión TikTok');
+                abrirModal('Editar cuenta de TikTok');
             }
 
             form.addEventListener('submit', async (ev) => {
@@ -447,7 +461,7 @@
 
             function confirmarEliminar(btn) {
                 Swal.fire({
-                    title: `¿Eliminar la sesión "${btn.dataset.nombre}"?`,
+                    title: `¿Eliminar la cuenta "${btn.dataset.nombre}"?`,
                     text: 'Sus conversaciones se conservan.',
                     type: 'warning',
                     showCancelButton: true,

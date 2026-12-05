@@ -1,0 +1,28 @@
+<ul class="nav nav-tabs mb-3" role="tablist" aria-label="Redes de la plataforma">
+    {% for red in redes %}
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link fw-medium text-nowrap{% if red.clave == activa %} active{% endif %}" id="cx-pestana-{{ red.clave }}"
+                    data-bs-toggle="tab" data-bs-target="#cx-panel-{{ red.clave }}" data-cx-red="{{ red.clave }}" role="tab"
+                    aria-controls="cx-panel-{{ red.clave }}" aria-selected="{% if red.clave == activa %}true{% else %}false{% endif %}"{% if red.clave != activa %} tabindex="-1"{% endif %}>
+                <i class="{{ red.icono }} me-1" aria-hidden="true"></i>{{ red.nombre }}
+                <span class="badge {{ red.insignia }} ms-1">{{ red.estado_texto }}</span>
+            </button>
+        </li>
+        {% if forloop.first and baileys %}
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link fw-medium text-nowrap{% if activa == baileys.clave %} active{% endif %}" id="cx-pestana-{{ baileys.clave }}"
+                        data-bs-toggle="tab" data-bs-target="#cx-panel-{{ baileys.clave }}" data-cx-red="{{ baileys.clave }}" role="tab"
+                        aria-controls="cx-panel-{{ baileys.clave }}" aria-selected="{% if activa == baileys.clave %}true{% else %}false{% endif %}"{% if activa != baileys.clave %} tabindex="-1"{% endif %}>
+                    <i class="{{ baileys.icono }} me-1" aria-hidden="true"></i>{{ baileys.nombre }}
+                </button>
+            </li>
+        {% endif %}
+    {% endfor %}
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link fw-medium text-nowrap{% if activa == 'guia' %} active{% endif %}" id="cx-pestana-guia"
+                data-bs-toggle="tab" data-bs-target="#cx-panel-guia" data-cx-red="guia" role="tab"
+                aria-controls="cx-panel-guia" aria-selected="{% if activa == 'guia' %}true{% else %}false{% endif %}"{% if activa != 'guia' %} tabindex="-1"{% endif %}>
+            <i class="fa fa-book-open me-1" aria-hidden="true"></i>Guía general
+        </button>
+    </li>
+</ul>

@@ -1,0 +1,81 @@
+<section class="iv-seccion" id="redes" aria-labelledby="iv-redes-titulo">
+    <div class="iv-seccion-cabecera">
+        <div>
+            <h3 class="iv-titulo" id="iv-redes-titulo">Tus redes</h3>
+            <p class="iv-subtitulo">{{ inicio.redes_frase }}</p>
+        </div>
+    </div>
+    <ul class="iv-regleta row g-0">
+        {% for red in inicio.redes %}
+            <li class="col-12 col-sm-6 col-md-4 col-xxl-2 iv-celda iv-red-{{ red.clave }} is-{{ red.estado }}">
+                <div class="iv-celda-cabecera">
+                    <span class="iv-celda-icono" aria-hidden="true"><i class="{{ red.icono }}"></i></span>
+                    <div class="iv-celda-titular">
+                        <h4 class="iv-celda-nombre">{{ red.nombre }}</h4>
+                        <span class="iv-estado iv-estado-{{ red.tono }}">
+                            <i class="{% if red.tono == 'ok' %}fa fa-circle-check{% elif red.tono == 'error' %}fa fa-circle-xmark{% elif red.tono == 'aviso' %}fa fa-circle-exclamation{% elif red.estado == 'proximamente' %}fa fa-clock{% else %}far fa-circle{% endif %}" aria-hidden="true"></i>{{ red.estado_texto }}
+                        </span>
+                    </div>
+                </div>
+                <div class="iv-celda-datos">
+                    <p class="iv-celda-detalle">{{ red.detalle|default:red.uso }}</p>
+                    {% for cuenta in red.atencion %}
+                        <p class="iv-celda-nota"><strong>{{ cuenta.nombre }}</strong>: {{ cuenta.estado_texto|lower }}{% if cuenta.ultima_conexion %}, última conexión hace {{ cuenta.ultima_conexion|timesince }}{% endif %}</p>
+                    {% endfor %}
+                    {% if red.calidad_baja %}<p class="iv-celda-nota">Meta marca como baja la calidad de un número.</p>{% endif %}
+                    {% if red.nota %}<p class="iv-celda-nota">{{ red.nota }}</p>{% endif %}
+                </div>
+                {% if red.accion %}
+                    <div class="iv-celda-accion">
+                        <a class="btn {% if red.accion.principal %}btn-primary{% else %}btn-light{% endif %} iv-btn" href="{{ red.accion.url }}">{{ red.accion.texto }}</a>
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+    {% if servicios.ia.total or servicios.ia.url or servicios.pasarela %}
+        <div class="iv-apoyos row g-3">
+            {% if servicios.ia.total or servicios.ia.url %}
+                <div class="col-12 col-lg-6">
+                    <div class="iv-apoyo">
+                        <span class="iv-celda-icono is-neutro" aria-hidden="true"><i class="fa fa-robot"></i></span>
+                        <div class="iv-apoyo-texto">
+                            <span class="iv-apoyo-nombre">Agente de IA</span>
+                            <span class="iv-apoyo-detalle">
+                                {% if not servicios.ia.total %}Responderá cuando conectes una red{% elif servicios.ia.con_ia %}Responde en {{ servicios.ia.con_ia }} de {{ servicios.ia.total }} canal{{ servicios.ia.total|pluralize:"es" }}{% else %}Ningún canal responde con IA{% endif %}
+                            </span>
+                        </div>
+                        {% if servicios.ia.con_ia %}
+                            <span class="iv-pildora iv-pildora-ok"><i class="fa fa-circle-check" aria-hidden="true"></i>Activo</span>
+                        {% else %}
+                            <span class="iv-pildora"><i class="fa fa-circle-pause" aria-hidden="true"></i>Apagado</span>
+                        {% endif %}
+                        {% if servicios.ia.url %}
+                            <a class="iv-enlace" href="{{ servicios.ia.url }}">{% if servicios.ia.con_ia %}Revisar{% else %}Configurar{% endif %}</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+            {% if servicios.pasarela %}
+                <div class="col-12 col-lg-6">
+                    <div class="iv-apoyo">
+                        <span class="iv-celda-icono is-neutro" aria-hidden="true"><i class="fa fa-qrcode"></i></span>
+                        <div class="iv-apoyo-texto">
+                            <span class="iv-apoyo-nombre">Conexión de WhatsApp por QR</span>
+                            <span class="iv-apoyo-detalle">
+                                {% if servicios.pasarela.en_uso %}Tus canales por QR dependen de este servicio{% else %}La usas al conectar WhatsApp con un código QR{% endif %}
+                            </span>
+                        </div>
+                        {% if servicios.pasarela.viva %}
+                            <span class="iv-pildora iv-pildora-ok"><i class="fa fa-circle-check" aria-hidden="true"></i>En línea</span>
+                        {% elif servicios.pasarela.en_uso %}
+                            <span class="iv-pildora iv-pildora-error"><i class="fa fa-circle-xmark" aria-hidden="true"></i>Sin señal</span>
+                        {% else %}
+                            <span class="iv-pildora iv-pildora-aviso"><i class="fa fa-circle-exclamation" aria-hidden="true"></i>No disponible por ahora</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>

@@ -1,0 +1,137 @@
+{% load i18n idioma %}<!DOCTYPE html>
+<html lang="{% idioma_html %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>document.documentElement.classList.add('js')</script>
+    <title>{% block title %}MensajerIA · Del anuncio al chat, del chat a la venta{% endblock %}</title>
+    {% block meta %}
+        <meta name="robots" content="noindex">
+        <meta name="description" content="Acceso a MensajerIA.">
+    {% endblock %}
+    <meta name="theme-color" content="#0b1736">
+    {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
+    <link rel="stylesheet" href="/static/assets_riz/libs/bootstrap/css/bootstrap-grid.min.css">
+    <link rel="stylesheet" href="/static/css/core/tokens.css?v1.0">
+    {% if request.user.is_authenticated %}
+        <meta name="user_id" content="{{ request.user.pk }}">
+    {% endif %}
+    <meta name="islogged" content="{{ request.user.is_authenticated }}">
+    {% include 'pwa/meta_tags.html' %}
+    <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.3">
+    {% block auth_head %}{% endblock %}
+    <link rel="stylesheet" href="/static/css/public/auth.css?v1.5">
+    {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
+    {% textos_idioma %}
+    {% if activar_cambio_clave %}
+        <script>window.location.href = "/changepass/";</script>
+    {% endif %}
+</head>
+<body class="acceso-body">
+{% include 'public/landing/_iconos.html' %}
+{% include 'public/seguridad/_iconos_acceso.html' %}
+<a class="acceso-salto" href="#acceso-titulo">{% trans "Saltar al formulario" %}</a>
+<div class="acceso acceso-partida{% block au_partida %}{% endblock %}">
+    <aside class="acceso-panel" aria-label="MensajerIA">
+        <a class="acceso-marca" href="/">
+            <img src="/static/img/public/mensajeria_logo_96.png" alt="" class="acceso-marca-logo" width="36" height="36">
+            <span class="acceso-marca-nombre">Mensajer<span class="acceso-marca-ia">IA</span></span>
+            <span class="acceso-oculto">{% trans ", ir a la portada" %}</span>
+        </a>
+        <p class="acceso-panel-lema">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
+        {% block au_panel %}
+            <div class="acceso-panel-mensaje">
+                <p class="acceso-panel-frase">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
+                <p class="acceso-panel-texto">{% trans "Atiende WhatsApp, Instagram y Messenger en una sola bandeja y ve qué anuncio trajo cada chat." %}</p>
+                {% include 'public/seguridad/_redes_acceso.html' %}
+            </div>
+        {% endblock %}
+    </aside>
+    <main class="acceso-formulario" id="contenido">
+        {% if request.selector_idioma %}<div class="fc-idioma-acceso">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
+        <div class="acceso-formulario-cabecera">
+            {% block au_cabecera %}
+                {% if not request.user.is_authenticated %}
+                    <a class="acceso-boton-secundario" href="/login/">{% trans "Iniciar sesión" %}</a>
+                {% endif %}
+            {% endblock %}
+        </div>
+        <div class="acceso-tarjeta{% block au_ancho %}{% endblock %}">
+            <h1 class="acceso-titulo" id="acceso-titulo" tabindex="-1">{% block au_title %}{% endblock %}</h1>
+            <p class="acceso-sub">{% block au_sub %}{% endblock %}</p>
+            {% block au_banner %}{% endblock %}
+            {% if messages %}
+                <div class="acceso-mensajes">
+                    {% for message in messages %}
+                        {% if message.level_tag == 'error' %}
+                            <div class="acceso-alerta acceso-alerta-error" role="alert">
+                                <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-error"/></svg>
+                                <p>{{ message }}</p>
+                            </div>
+                        {% elif message.level_tag == 'warning' %}
+                            <div class="acceso-alerta acceso-alerta-aviso" role="alert">
+                                <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-aviso"/></svg>
+                                <p>{{ message }}</p>
+                            </div>
+                        {% elif message.level_tag == 'success' %}
+                            <div class="acceso-alerta acceso-alerta-exito" role="status">
+                                <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-exito"/></svg>
+                                <p>{{ message }}</p>
+                            </div>
+                        {% else %}
+                            <div class="acceso-alerta acceso-alerta-info" role="status">
+                                <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg>
+                                <p>{{ message }}</p>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <div class="acceso-resumen" id="acceso-resumen" aria-live="assertive" aria-atomic="true"></div>
+            {% block auth_body %}{% endblock %}
+            <script>
+                (function () {
+                    var formulario = document.querySelector('form[data-acceso]');
+                    if (!formulario || formulario.getAttribute('data-acceso') === 'nativo') {
+                        return;
+                    }
+                    formulario.addEventListener('submit', function (evento) {
+                        if (window.FcAcceso) {
+                            return;
+                        }
+                        evento.preventDefault();
+                        if (formulario.hasAttribute('data-pendiente')) {
+                            return;
+                        }
+                        formulario.setAttribute('data-pendiente', '');
+                        window.setTimeout(function () {
+                            if (window.FcAcceso || !formulario.hasAttribute('data-pendiente')) {
+                                return;
+                            }
+                            formulario.removeAttribute('data-pendiente');
+                            var resumen = document.getElementById('acceso-resumen');
+                            var aviso = document.createElement('div');
+                            var texto = document.createElement('p');
+                            aviso.className = 'acceso-alerta acceso-alerta-error';
+                            texto.textContent = '{{ _("No se pudo cargar la página por completo. Recarga para continuar.")|escapejs }}';
+                            aviso.appendChild(texto);
+                            resumen.textContent = '';
+                            resumen.appendChild(aviso);
+                        }, 6000);
+                    });
+                })();
+            </script>
+            <nav class="acceso-enlaces" aria-label="{% trans "Más opciones de acceso" %}">
+                {% block au_links %}{% endblock %}
+            </nav>
+        </div>
+        <p class="acceso-pie">&copy; {% now "Y" %} MensajerIA · <a href="/terminosycondiciones/">{% trans "Términos" %}</a> · <a href="/privacidad/">{% trans "Privacidad" %}</a> · <a href="/eliminacion-de-datos/">{% trans "Eliminación de datos" %}</a></p>
+    </main>
+</div>
+<script src="/static/js/public/auth.js?v1.2"></script>
+{% if request.selector_idioma %}<script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>{% endif %}
+{% block auth_js %}{% endblock %}
+{% include 'service_worker_unregister.html' %}
+{% include 'pwa/install_bar.html' %}
+</body>
+</html>

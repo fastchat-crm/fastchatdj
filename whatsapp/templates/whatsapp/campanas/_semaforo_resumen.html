@@ -1,0 +1,17 @@
+<nav class="cl-filtro-estado" aria-label="Filtrar campañas por estado">
+    <div class="row g-2 g-lg-3">
+        {% for r in resumen_semaforo %}
+        <div class="col-6 col-lg-3">
+            <a class="cl-tarjeta cs-{{ r.color }}{% if semaforo_sel == r.color %} cl-activa{% endif %}"
+               href="?{% if semaforo_sel != r.color %}semaforo={{ r.color }}{% endif %}{{ url_vars_sin_semaforo }}"
+               {% if semaforo_sel == r.color %}aria-current="true" title="Quitar este filtro"{% endif %}>
+                <span class="cs-punto" aria-hidden="true"></span>
+                <span class="cl-tarjeta-total">{{ r.total }}</span>
+                <span class="cl-tarjeta-nombre">{{ r.nombre }}</span>
+                {% if semaforo_sel == r.color %}<i class="fa fa-xmark cl-tarjeta-quitar" aria-hidden="true"></i>{% endif %}
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</nav>
+{% if hay_mas_semaforo %}<p class="cs-nota">Resumen de las 500 campañas más recientes.</p>{% endif %}

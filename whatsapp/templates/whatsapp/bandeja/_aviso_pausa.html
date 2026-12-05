@@ -1,0 +1,4 @@
+{% load i18n %}<div class="cs-bandeja-pausa{% if not sesion_seleccionada or sesion_seleccionada.activo %} d-none{% endif %}" id="aviso-cuenta-en-pausa" role="status">
+    <span class="cs-bandeja-pausa-icono" aria-hidden="true"><i class="fa fa-pause"></i></span>
+    <p class="cs-bandeja-pausa-texto">{% trans "<strong>Esta cuenta está en pausa:</strong> puedes leer la conversación, pero no responder." %}{% if bandeja.puede_conectar %} {% trans 'Reactívala en <a href="/whatsapp/sesiones/">Conectar redes</a>.' %}{% else %} {% trans "Pide a quien administra tu equipo que la reactive." %}{% endif %}</p>
+</div>

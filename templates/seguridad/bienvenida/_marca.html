@@ -1,0 +1,53 @@
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <section class="card pi-bloque h-100" aria-labelledby="pi-marca-datos">
+            <div class="card-body">
+                <h2 class="pi-bloque-titulo" id="pi-marca-datos">Datos de tu marca</h2>
+                <div class="mb-3">
+                    <label class="form-label" for="pi-nombre">Nombre de tu marca</label>
+                    <input type="text" class="form-control" id="pi-nombre" name="nombre_empresa" value="{{ marca.nombre }}" autocomplete="organization">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="pi-descripcion">¿A qué se dedica? <span class="pi-opcional">Opcional</span></label>
+                    <textarea class="form-control" id="pi-descripcion" name="descripcion_empresa" rows="3" aria-describedby="pi-descripcion-ayuda">{{ marca.descripcion }}</textarea>
+                    <p class="form-text" id="pi-descripcion-ayuda">La IA lo usa para escribir y responder con la voz de tu marca.</p>
+                </div>
+                <label class="form-label d-block" for="pi-logo">Logo</label>
+                <div class="pi-logo-carga">
+                    <span class="pi-logo-vista">{% if marca.logo %}<img src="{{ marca.logo.url }}" alt="Logo actual" class="pi-logo-actual">{% else %}<i class="fa fa-image" aria-hidden="true"></i>{% endif %}</span>
+                    <div>
+                        <input type="file" class="visually-hidden pi-archivo" id="pi-logo" name="logo" accept="image/png,image/jpeg" aria-describedby="pi-logo-ayuda">
+                        <label class="btn btn-light pi-btn" for="pi-logo"><i class="fa fa-upload me-2" aria-hidden="true"></i>Subir logo</label>
+                        <p class="form-text mb-0" id="pi-logo-ayuda">PNG o JPG, hasta 2 MB.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-lg-5">
+        <section class="card pi-bloque h-100" aria-labelledby="pi-marca-colores">
+            <div class="card-body">
+                <h2 class="pi-bloque-titulo" id="pi-marca-colores">Colores</h2>
+                <p class="pi-bloque-texto mb-3">Tu equipo los verá en botones, enlaces y en el chat.</p>
+                <fieldset>
+                    <legend class="visually-hidden">Paletas</legend>
+                    <div class="row g-2">
+                        {% for p in paletas %}
+                            <div class="col-6">
+                                <input type="radio" class="visually-hidden pi-paleta-radio" name="paleta" id="pi-paleta-{{ p.id }}" value="{{ p.id }}"{% if p.id == marca.paleta %} checked{% endif %}>
+                                <label class="pi-paleta" for="pi-paleta-{{ p.id }}">
+                                    <svg class="pi-paleta-muestra" viewBox="0 0 40 20" aria-hidden="true" focusable="false">
+                                        <rect width="20" height="20" fill="{{ p.primario }}"></rect>
+                                        <rect x="20" width="20" height="20" fill="{{ p.secundario }}"></rect>
+                                    </svg>
+                                    <span>{{ p.nombre }}</span>
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <p class="form-text mt-3 mb-0">Para colores propios, ve a Perfil de empresa &rsaquo; Colores.</p>
+            </div>
+        </section>
+    </div>
+</div>

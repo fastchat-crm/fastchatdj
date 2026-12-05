@@ -21,7 +21,7 @@
         </div>
       {% endfor %}
     {% else %}
-      <div class="rr-empty" id="rr-empty">Aún no hay respuestas rápidas. Agregá la primera con el botón de arriba.</div>
+      <div class="rr-empty" id="rr-empty">Aún no hay respuestas rápidas. Agrega la primera con el botón de arriba.</div>
     {% endif %}
   </div>
 
@@ -91,7 +91,7 @@
     }
     function render(items) {
       if (!items.length) {
-        lista.innerHTML = '<div class="rr-empty" id="rr-empty">Aún no hay respuestas rápidas. Agregá la primera con el botón de arriba.</div>';
+        lista.innerHTML = '<div class="rr-empty" id="rr-empty">Aún no hay respuestas rápidas. Agrega la primera con el botón de arriba.</div>';
         return;
       }
       lista.innerHTML = items.map(function (r) {

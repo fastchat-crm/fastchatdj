@@ -1,0 +1,40 @@
+<div class="cfg-panel">
+    <header class="cfg-panel-cabeza">
+        <h2 class="cfg-panel-titulo">Legal</h2>
+        <p class="cfg-panel-descripcion">Términos y condiciones y política de privacidad tienen textos propios, que se editan en su propia pantalla. La política trae un texto de fábrica con datos por completar.</p>
+    </header>
+    <div class="cfg-panel-cuerpo">
+        <section class="cfg-seccion" aria-labelledby="cfg-legal-paginas">
+            <h3 class="cfg-seccion-titulo" id="cfg-legal-paginas">Páginas publicadas</h3>
+            <ul class="cfg-enlaces">
+                <li><a href="/terminosycondiciones/" target="_blank" rel="noopener">Ver términos y condiciones<span class="visually-hidden"> (se abre en otra pestaña)</span><i class="fas fa-external-link-alt ms-2" aria-hidden="true"></i></a></li>
+                <li><a href="/privacidad/" target="_blank" rel="noopener">Ver política de privacidad<span class="visually-hidden"> (se abre en otra pestaña)</span><i class="fas fa-external-link-alt ms-2" aria-hidden="true"></i></a></li>
+                <li><a href="/eliminacion-de-datos/" target="_blank" rel="noopener">Ver eliminación de datos<span class="visually-hidden"> (se abre en otra pestaña)</span><i class="fas fa-external-link-alt ms-2" aria-hidden="true"></i></a></li>
+            </ul>
+        </section>
+        <section class="cfg-seccion" aria-labelledby="cfg-legal-solicitudes">
+            <h3 class="cfg-seccion-titulo" id="cfg-legal-solicitudes">Solicitudes de eliminación de datos</h3>
+            <p class="cfg-seccion-descripcion">Llegan desde Meta cuando una persona quita MensajerIA de su Facebook o Instagram. Solo se registran: nada se borra solo. Atiende cada una dentro de 15 días. La huella identifica al usuario de Meta sin guardar su número. URL para Meta (Data deletion callback URL): <code>{{ request.scheme }}://{{ request.get_host }}/eliminacion-de-datos/meta/</code></p>
+            {% if solicitudes_eliminacion %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th scope="col">Recibida</th><th scope="col">Huella del usuario</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for solicitud in solicitudes_eliminacion %}
+                                <tr><td>{{ solicitud.recibida|date:"d/m/Y H:i" }}</td><td><code>{{ solicitud.huella }}</code></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="cfg-vacio">Todavía no hay solicitudes.</p>
+            {% endif %}
+        </section>
+    </div>
+    <div class="cfg-acciones">
+        <p class="cfg-estado"></p>
+        <a class="btn btn-primary cfg-boton" href="/seguridad/terminosycondiciones/">Editar términos y privacidad</a>
+    </div>
+</div>

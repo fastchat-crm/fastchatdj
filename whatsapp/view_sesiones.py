@@ -16,6 +16,7 @@ Las acciones POST viven aca y son minimas:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 
 from django.contrib.auth.decorators import login_required
@@ -25,14 +26,27 @@ from django.shortcuts import render, redirect
 from django.template.loader import get_template
 from django.urls import reverse
 
-from core.funciones import addData, encrypt_sesion_id, log, secure_module
+from django.utils import timezone
+
+from core.funciones import addData, encrypt_sesion_id, get_client_ip, log, secure_module
+from seguridad.conexiones import aviso_red_no_habilitada, listas_para_conectar, redes_configuradas
+from seguridad.etapas import URL_CONECTAR_REDES
+from seguridad.funciones_inicio import urls_permitidas
+from seguridad.perfiles import es_administrador_plataforma
+from seguridad.bienvenida import flujo_pedido, recordar_volver
+from seguridad.redes import (REDES as REDES_DE_LA_PLATAFORMA, flujos_permitidos, habilitadas_por_el_administrador,
+                             opciones_conectar)
 
 from autenticacion.models import Usuario
 
+from . import alertas_sesion
+from .permisos_sesion import sesion_propia
 from .models import SesionWhatsApp, ConfigBaileys, ConfigMeta, PerfilSesionWhatsApp, ROLES_SESION
 from .services import WhatsAppService
 
 import json
+from core.errores_usuario import mensaje_de_error
+from seguridad.idioma import con_idioma
 
 
 def _get_or_create_config_baileys(sesion):
@@ -47,13 +61,57 @@ logger = logging.getLogger(__name__)
 # Acciones POST
 # ============================================================================
 
+# Aviso de riesgo que se acepta antes de generar un QR de Baileys. Si cambia el
+# texto, sube la versión: el log de auditoría guarda qué versión aceptó cada usuario.
+CONSENTIMIENTO_QR_VERSION = 'qr-riesgo-v1'
+CONSENTIMIENTO_QR_TEXTO = (
+    'Conectar por QR usa WhatsApp Web de forma no oficial y los Términos de WhatsApp lo prohíben. '
+    'WhatsApp puede restringir o bloquear el número sin aviso. fastchat pone límites que reducen el '
+    'riesgo, pero no lo eliminan. No uses un número del que dependa tu negocio; para campañas usa la '
+    'API oficial. Entiendo y acepto.'
+)
+SERVICIO_QR_SIN_RESPUESTA = (
+    'El servicio de WhatsApp Web no está respondiendo. Inténtalo otra vez en unos minutos; '
+    'si sigue igual, avisa al administrador.'
+)
+
+
+def _mensaje_fallo_qr(resultado, sesion_id):
+    """Texto para la persona cuando Node no abre la cuenta QR.
+
+    Node solo redacta el motivo cuando lo clasifica con `codigo` (número bloqueado, por ejemplo): ese texto
+    se muestra tal cual. Un corte de conexión, un tiempo de espera o un 500 traen detalle técnico (host,
+    puerto, traza de requests): va al registro y la persona recibe un mensaje fijo.
+    """
+    detalle = (resultado.get('error') or 'El servicio Node no devolvió detalle.')[:500]
+    if resultado.get('codigo'):
+        return detalle
+    logger.error('baileys_start: el servicio de WhatsApp Web no abrió la cuenta %s: %s', sesion_id, detalle)
+    return SERVICIO_QR_SIN_RESPUESTA
+
+
 def _accion_baileys_start(request):
     """Crea (o reusa) una sesion Baileys pendiente, abre socket en Node y
     devuelve el QR base64 para renderizar en el modal.
+
+    Exige el aviso de riesgo aceptado (`acepta_riesgo_qr=1`) y lo deja en el
+    log de auditoría (usuario, fecha, IP y versión del texto). Al reconectar
+    una sesión existente conserva su session_id —Node no reinicia el
+    calentamiento anti-ban— y manda `relink: true` (solo aquí: el cron nunca).
     """
+    aviso = aviso_red_no_habilitada(request.user, 'whatsapp_qr')
+    if aviso:
+        return JsonResponse({'error': True, 'message': aviso})
+    if request.POST.get('acepta_riesgo_qr') != '1':
+        return JsonResponse({
+            'error': True,
+            'message': 'Para generar el QR primero marca la casilla y acepta el aviso de riesgo.',
+        })
+
     svc = WhatsAppService()
     session_id = request.POST.get('session_id') or 0
     sesion = SesionWhatsApp.objects.filter(id=session_id, usuario=request.user).first()
+    creada_ahora = False
     if not sesion:
         sesion = SesionWhatsApp.objects.create(
             estado='pendiente',
@@ -61,29 +119,34 @@ def _accion_baileys_start(request):
             session_id=str(uuid.uuid4()),
             proveedor='baileys',
         )
+        creada_ahora = True
         log(f"Sesion Baileys placeholder creada (ID: {sesion.id})", request, "add", obj=sesion.id)
 
+    log(
+        f'Aviso de riesgo QR aceptado (versión {CONSENTIMIENTO_QR_VERSION}) — sesión {sesion.id} — '
+        f'usuario {request.user.username} — IP {get_client_ip(request)} — {timezone.now().isoformat()}',
+        request, 'add', obj=sesion.id,
+    )
+
     cb = _get_or_create_config_baileys(sesion)
+    relink = not creada_ahora and sesion.estado != 'conectado'
 
     if sesion.estado in ('desconectado', 'error'):
-        # Rotar UUID si la sesion ya existia pero estaba muerta
-        try:
-            svc.close_session(sesion.session_id)
-        except Exception:
-            pass
-        sesion.session_id = str(uuid.uuid4())
         sesion.estado = 'pendiente'
-        sesion.save(update_fields=['session_id', 'estado'])
+        sesion.save(update_fields=['estado'])
         cb.qr_code = ''
         cb.whatsapp_id = ''
         cb.error_mensaje = None
         cb.desconectado_manualmente = False
         cb.save(update_fields=['qr_code', 'whatsapp_id', 'error_mensaje', 'desconectado_manualmente'])
+    if relink:
+        # Una persona decidió reconectar: se limpian bloqueo, reintentos y avisos pendientes.
+        alertas_sesion.marcar_resuelta(sesion)
 
     webhook_url = request.build_absolute_uri(reverse('whatsapp_webhook_handler'))
-    result = svc.create_session(sesion, webhook_url)
+    result = svc.create_session(sesion, webhook_url, relink=relink)
     if not result.get('success'):
-        err = (result.get('error') or 'No se pudo crear la sesion en el servicio Node.js')[:500]
+        err = _mensaje_fallo_qr(result, sesion.id)
         sesion.estado = 'error'
         sesion.save(update_fields=['estado'])
         cb.error_mensaje = err
@@ -104,20 +167,22 @@ def _accion_baileys_status(request):
     """Poll del estado de una sesion Baileys (por si el QR expiro o ya se escaneo)."""
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesion no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     cb = getattr(sesion, 'config_baileys', None)
     return JsonResponse({
         'error':     False,
         'estado':    sesion.estado,
         'numero':    sesion.numero or '',
         'qr':        (cb.qr_code if cb else '') or '',
+        'mensaje':   (cb.error_mensaje if cb else '') or '',
     })
 
 
 def _accion_disconnect(request):
-    sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
+    sesion = SesionWhatsApp.objects.filter(
+        id=request.POST.get('id'), usuario=request.user, proveedor__in=PROVEEDORES_WHATSAPP).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesion no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     if sesion.es_baileys:
         try:
             WhatsAppService().close_session(sesion.session_id)
@@ -130,7 +195,7 @@ def _accion_disconnect(request):
     sesion.estado = 'desconectado'
     sesion.save(update_fields=['estado'])
     log(f"Sesion {sesion.id} desconectada", request, "change", obj=sesion.id)
-    return JsonResponse({'error': False, 'message': 'Sesion desconectada.'})
+    return JsonResponse({'error': False, 'message': 'Cuenta desconectada.'})
 
 
 def _accion_delete(request):
@@ -138,9 +203,10 @@ def _accion_delete(request):
     `{error:false}`; en error devuelve `[{error:true, message:...}]` (array)
     porque eliminarajax lee `data[0].message` en el path de error.
     """
-    sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
+    sesion = SesionWhatsApp.objects.filter(
+        id=request.POST.get('id'), usuario=request.user, proveedor__in=PROVEEDORES_WHATSAPP).first()
     if not sesion:
-        return JsonResponse([{'error': True, 'message': 'Sesión no encontrada.'}], safe=False)
+        return JsonResponse([{'error': True, 'message': 'Cuenta no encontrada.'}], safe=False)
     if sesion.es_baileys:
         try:
             WhatsAppService().close_session(sesion.session_id)
@@ -153,12 +219,12 @@ def _accion_delete(request):
         update_fields=['status', 'estado', 'fecha_modificacion', 'usuario_modificacion'],
     )
     log(f"Sesion {sesion.id} eliminada (soft) status=False", request, "del", obj=sesion.id)
-    return JsonResponse({'error': False, 'message': 'Sesión eliminada.'})
+    return JsonResponse({'error': False, 'message': 'Cuenta eliminada.'})
 
 
 def _accion_delete_pausadas_huerfanas(request):
     qs = (
-        SesionWhatsApp.objects.filter(status=True, usuario=request.user, activo=False)
+        SesionWhatsApp.objects.filter(status=True, usuario=request.user, activo=False, proveedor__in=PROVEEDORES_WHATSAPP)
         .annotate(_nc=Count('contacto'))
         .filter(_nc=0)
     )
@@ -195,7 +261,7 @@ def _accion_delete_bulk(request):
         ids = []
     if not ids:
         return JsonResponse({'error': True, 'message': 'No session ids provided.'})
-    qs = SesionWhatsApp.objects.filter(id__in=ids, status=True, usuario=request.user)
+    qs = SesionWhatsApp.objects.filter(id__in=ids, status=True, usuario=request.user, proveedor__in=PROVEEDORES_WHATSAPP)
     eliminadas = 0
     for sesion in qs:
         if sesion.es_baileys:
@@ -222,7 +288,7 @@ def _accion_baileys_verificar(request):
     """Pinguea Node para confirmar que el socket Baileys sigue vivo."""
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion or not sesion.es_baileys:
-        return JsonResponse({'error': True, 'message': 'Solo aplica a sesiones Baileys.'})
+        return JsonResponse({'error': True, 'message': 'Solo aplica a cuentas Baileys.'})
     svc = WhatsAppService()
     r = svc.check_session_status(sesion.session_id)
     cb = _get_or_create_config_baileys(sesion)
@@ -255,10 +321,10 @@ def _accion_meta_validar(request):
     from .sesiones_common import sincronizar_meta_desde_graph
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion or not sesion.es_meta:
-        return JsonResponse({'error': True, 'message': 'Solo aplica a sesiones Meta.'})
+        return JsonResponse({'error': True, 'message': 'Solo aplica a cuentas Meta.'})
     cfg = getattr(sesion, 'config_meta', None)
     if not cfg:
-        return JsonResponse({'error': True, 'message': 'Sesion sin ConfigMeta.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta sin ConfigMeta.'})
     ok, info = sincronizar_meta_desde_graph(sesion, cfg)
     if not ok:
         return JsonResponse({'error': True, 'message': info.get('message') or 'Fallo la validacion.'})
@@ -385,7 +451,7 @@ def _accion_meta_plantilla_prueba(request):
     from .services import get_whatsapp_service
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion or not sesion.es_meta:
-        return JsonResponse({'error': True, 'message': 'Solo aplica a sesiones Meta.'})
+        return JsonResponse({'error': True, 'message': 'Solo aplica a cuentas Meta.'})
     destino = (request.POST.get('destino') or '').strip()
     plantilla = (request.POST.get('plantilla') or 'hello_world').strip()
     idioma = (request.POST.get('idioma') or 'en_US').strip()
@@ -418,7 +484,7 @@ def _accion_toggle_activo(request):
     """
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesion no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     sesion.activo = not bool(sesion.activo)
     sesion.save(update_fields=['activo'])
     accion_log = 'activada' if sesion.activo else 'pausada'
@@ -442,7 +508,7 @@ def _accion_editar(request):
     """
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse([{'error': True, 'message': 'Sesion no encontrada.'}], safe=False)
+        return JsonResponse([{'error': True, 'message': 'Cuenta no encontrada.'}], safe=False)
     nombre = (request.POST.get('nombre') or '').strip()
     if not nombre:
         return JsonResponse([{
@@ -499,14 +565,14 @@ def _accion_editar(request):
         if not min_sesion_raw.isdigit():
             return JsonResponse([{
                 'error': True,
-                'message': 'La duración de la sesión debe ser un número entero de minutos.',
+                'message': 'La duración de la cuenta debe ser un número entero de minutos.',
                 'form': [{'min_sesion': 'Valor inválido.'}],
             }], safe=False)
         min_sesion_val = int(min_sesion_raw)
         if min_sesion_val < 1 or min_sesion_val > 1440:
             return JsonResponse([{
                 'error': True,
-                'message': 'La duración de la sesión debe estar entre 1 y 1440 minutos (24 horas).',
+                'message': 'La duración de la cuenta debe estar entre 1 y 1440 minutos (24 horas).',
                 'form': [{'min_sesion': 'Rango permitido: 1 a 1440.'}],
             }], safe=False)
         sesion.min_sesion = min_sesion_val
@@ -514,18 +580,31 @@ def _accion_editar(request):
     agente_id = request.POST.get('agente_ia') or ''
     if agente_id.isdigit():
         from crm.models import AgentesIA
-        agente = AgentesIA.objects.filter(id=int(agente_id), status=True).first()
+        agentes_permitidos = AgentesIA.objects.filter(id=int(agente_id), status=True)
+        if not request.user.is_superuser and int(agente_id) != sesion.agente_ia_id:
+            agentes_permitidos = agentes_permitidos.filter(perfil__usuario=request.user)
+        agente = agentes_permitidos.first()
+        if agente is None:
+            return JsonResponse([{
+                'error': True,
+                'message': 'El agente IA seleccionado no existe o no te pertenece.',
+            }], safe=False)
         sesion.agente_ia = agente
     elif agente_id == '':
         sesion.agente_ia = None
     # Departamentos asociados (M2M) — solo aplica a modo tradicional.
     # Llegan como lista de ids vía multi-select. Si el modo no es tradicional,
     # ignoramos el cambio para no perder asociaciones por error.
-    from crm.models import DepartamentoChatBot
+    from crm.permisos_departamento import departamentos_visibles
     if sesion.modo_bot == 'tradicional':
         ids_post = request.POST.getlist('departamentos') or []
         ids_validos = [int(x) for x in ids_post if x.isdigit()]
-        deptos_qs = DepartamentoChatBot.objects.filter(id__in=ids_validos, status=True)
+        deptos_qs = departamentos_visibles(request.user).filter(id__in=ids_validos, status=True)
+        if deptos_qs.count() != len(set(ids_validos)):
+            return JsonResponse([{
+                'error': True,
+                'message': 'Uno de los departamentos seleccionados no existe o no te pertenece.',
+            }], safe=False)
         # Departamento default: debe estar dentro de los seleccionados en el M2M.
         depto_id = request.POST.get('departamento_default') or ''
         depto_default = None
@@ -549,9 +628,38 @@ def _accion_editar(request):
     }], safe=False)
 
 
+def _accion_editar_alertas(request):
+    """Guarda la configuración de alertas al asesor (modal "Configuración de
+    alertas"): qué evento avisa (llegada / reasignación manual) y por qué canal
+    (correo / WhatsApp). La notificación interna siempre se envía.
+
+    Responde en formato array (compatible con `static/js/forms.js`).
+    """
+    sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
+    if not sesion:
+        return JsonResponse([{'error': True, 'message': 'Cuenta no encontrada.'}], safe=False)
+    _si = ('on', 'true', '1', 'True')
+    sesion.avisar_asesor_llegada      = (request.POST.get('avisar_asesor_llegada') in _si)
+    sesion.avisar_asesor_reasignacion = (request.POST.get('avisar_asesor_reasignacion') in _si)
+    sesion.avisar_asesor_por_correo   = (request.POST.get('avisar_asesor_por_correo') in _si)
+    sesion.avisar_asesor_por_whatsapp = (request.POST.get('avisar_asesor_por_whatsapp') in _si)
+    sesion.save(update_fields=[
+        'avisar_asesor_llegada', 'avisar_asesor_reasignacion',
+        'avisar_asesor_por_correo', 'avisar_asesor_por_whatsapp',
+    ])
+    log(f"Sesion {sesion.id} — alertas al asesor actualizadas", request, "change", obj=sesion.id)
+    return JsonResponse([{
+        'error': False,
+        'message': 'Configuración de alertas guardada.',
+    }], safe=False)
+
+
 # ============================================================================
 # Menús rápidos por sesión (CRUD + envío)
 # ============================================================================
+
+COLOR_MENU_RAPIDO = re.compile(r'#[0-9a-fA-F]{6}')
+
 
 def _accion_menu_rapido_listar(request):
     """Lista menús rápidos de una sesión + cataloga sus opciones para el
@@ -559,7 +667,7 @@ def _accion_menu_rapido_listar(request):
     from .models import MenuRapidoSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     items = list(
         MenuRapidoSesion.objects.filter(sesion=sesion, status=True).order_by('nombre')
         .values('id', 'nombre', 'color', 'cuerpo', 'header', 'footer', 'opciones')
@@ -572,10 +680,14 @@ def _accion_menu_rapido_guardar(request):
     from .models import MenuRapidoSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     nombre = (request.POST.get('nombre') or '').strip()
     if not nombre:
         return JsonResponse({'error': True, 'message': 'El nombre es obligatorio.'})
+    # El color va a un atributo style en el navegador: solo #RRGGBB (fullmatch, no `$`, que acepta un salto final).
+    color = (request.POST.get('color') or '#16a34a').strip()
+    if not COLOR_MENU_RAPIDO.fullmatch(color):
+        return JsonResponse({'error': True, 'message': 'El color debe tener el formato #RRGGBB.'})
 
     raw_opciones = request.POST.get('opciones') or '[]'
     try:
@@ -593,7 +705,7 @@ def _accion_menu_rapido_guardar(request):
             if etq and valor:
                 clean.append({'etiqueta': etq, 'valor': valor})
         if not clean:
-            return JsonResponse({'error': True, 'message': 'Agregá al menos un botón válido.'})
+            return JsonResponse({'error': True, 'message': 'Agrega al menos un botón válido.'})
     except (ValueError, TypeError) as ex:
         return JsonResponse({'error': True, 'message': f'Opciones inválidas: {ex}'})
 
@@ -601,7 +713,7 @@ def _accion_menu_rapido_guardar(request):
     defaults = {
         'sesion':  sesion,
         'nombre':  nombre[:80],
-        'color':   (request.POST.get('color') or '#16a34a')[:20],
+        'color':   color,
         'cuerpo':  (request.POST.get('cuerpo') or '').strip()[:1024],
         'header':  (request.POST.get('header') or '').strip()[:60],
         'footer':  (request.POST.get('footer') or '').strip()[:60],
@@ -630,7 +742,7 @@ def _accion_menu_rapido_eliminar(request):
     from .models import MenuRapidoSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     menu = MenuRapidoSesion.objects.filter(id=request.POST.get('id'), sesion=sesion).first()
     if not menu:
         return JsonResponse({'error': True, 'message': 'Menú no encontrado.'})
@@ -670,7 +782,7 @@ def _accion_respuesta_rapida_listar(request):
     from .models import RespuestaRapidaSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     items = list(
         RespuestaRapidaSesion.objects.filter(sesion=sesion, status=True).order_by('titulo')
         .values('id', 'titulo', 'cuerpo')
@@ -683,7 +795,7 @@ def _accion_respuesta_rapida_guardar(request):
     from .models import RespuestaRapidaSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     titulo = (request.POST.get('titulo') or '').strip()
     if not titulo:
         return JsonResponse({'error': True, 'message': 'El título es obligatorio.'})
@@ -720,7 +832,7 @@ def _accion_respuesta_rapida_eliminar(request):
     from .models import RespuestaRapidaSesion
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     resp = RespuestaRapidaSesion.objects.filter(id=request.POST.get('id'), sesion=sesion).first()
     if not resp:
         return JsonResponse({'error': True, 'message': 'Respuesta no encontrada.'})
@@ -737,9 +849,11 @@ def _accion_menu_rapido_enviar(request):
     from django.utils import timezone
     from asgiref.sync import async_to_sync
     from channels.layers import get_channel_layer
+    from .funcionesWhatsappConversacion import MENSAJE_SESION_PAUSADA, sesion_pausada
     from .models import (
         MenuRapidoSesion, ConversacionWhatsApp, MensajeWhatsApp,
     )
+    from .permisos_sesion import puede_ver_conversacion
     from .services import get_whatsapp_service
 
     try:
@@ -751,15 +865,20 @@ def _accion_menu_rapido_enviar(request):
     conv = ConversacionWhatsApp.objects.select_related(
         'contacto', 'contacto__sesion'
     ).filter(pk=conv_id).first()
-    if not conv:
+    # Alcance antes que cualquier otra respuesta: la conversación de otro equipo
+    # responde igual que una inexistente (no revela si existe, si cerró ni si su
+    # cuenta está en pausa).
+    if not conv or not puede_ver_conversacion(request.user, conv):
         return JsonResponse({'error': True, 'message': 'Conversación no encontrada.'})
     if conv.conversacion_finalizada:
         return JsonResponse({'error': True, 'message': 'La conversación ya cerró.'})
 
     sesion = conv.contacto.sesion
+    if sesion_pausada(sesion):
+        return JsonResponse({'error': True, 'message': MENSAJE_SESION_PAUSADA})
     menu = MenuRapidoSesion.objects.filter(pk=menu_id, sesion=sesion, status=True).first()
     if not menu:
-        return JsonResponse({'error': True, 'message': 'Menú no pertenece a esta sesión.'})
+        return JsonResponse({'error': True, 'message': 'Menú no pertenece a esta cuenta.'})
 
     opciones = menu.opciones or []
     if not opciones:
@@ -873,7 +992,7 @@ def _accion_guardar_usuarios(request):
         log(f"Usuarios asignados a sesión {sesion.id}", request, "change", obj=sesion.id)
         return JsonResponse({'result': True, 'usuarios': usuarios_creados})
     except Exception as ex:
-        return JsonResponse({'result': False, 'message': str(ex)})
+        return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
 
 def _accion_cambiar_rol_usuario(request):
@@ -891,7 +1010,7 @@ def _accion_cambiar_rol_usuario(request):
     except PerfilSesionWhatsApp.DoesNotExist:
         return JsonResponse({'error': True, 'message': 'Relation not found.'})
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
+        return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
 
 def _accion_toggle_asignacion_masiva(request):
@@ -909,18 +1028,24 @@ def _accion_toggle_asignacion_masiva(request):
     except PerfilSesionWhatsApp.DoesNotExist:
         return JsonResponse({'error': True, 'message': 'Relación no encontrada.'})
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
+        return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
 
 def _accion_eliminar_usuario(request):
     try:
         filtro = PerfilSesionWhatsApp.objects.get(pk=int(request.POST['id']))
+        sesion_propia(request, filtro.sesion_id, obligatoria=True)
         filtro.status = False
         filtro.save(request)
         log(f"Usuario removido de sesión {filtro.sesion_id if filtro.sesion_id else '?'}", request, "del", obj=filtro.id)
         return JsonResponse({'error': False})
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
+        return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
+
+
+CUENTA_PUBLICITARIA_NO_VALIDA = ('No pudimos leer esa cuenta publicitaria con el token de esta cuenta: revisa el ID (act_…) y '
+                                 'que el token tenga el permiso ads_read. No se guardó nada.')
+CUENTA_PUBLICITARIA_SIN_RESPUESTA = 'No pudimos comprobar la cuenta con Meta; intenta de nuevo. No se guardó nada.'
 
 
 def _accion_ads_guardar_config(request):
@@ -928,14 +1053,28 @@ def _accion_ads_guardar_config(request):
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id') or request.POST.get('id'),
                                            usuario=request.user).first()
     if not sesion or not sesion.es_meta:
-        return JsonResponse({'error': True, 'message': 'Sesión Meta no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta Meta no encontrada.'})
     cfg = getattr(sesion, 'config_meta', None)
     if not cfg:
-        return JsonResponse({'error': True, 'message': 'La sesión no tiene configuración Meta.'})
-    cfg.ad_account_id = (request.POST.get('ad_account_id') or '').strip()[:64]
+        return JsonResponse({'error': True, 'message': 'La cuenta no tiene configuración Meta.'})
     nuevo_token = (request.POST.get('ads_access_token') or '').strip()
+    if nuevo_token and not es_administrador_plataforma(request.user):
+        return JsonResponse({'error': True, 'message': 'Pegar un token es solo para la administración de la plataforma. '
+                                                       'Usa "Conectar cuenta publicitaria".'})
+    anterior = (cfg.ad_account_id, cfg.ads_access_token)
+    cfg.ad_account_id = (request.POST.get('ad_account_id') or '').strip()[:64]
     if nuevo_token:
         cfg.ads_access_token = nuevo_token
+    if cfg.ad_account_id and (cfg.ad_account_id, cfg.ads_access_token) != anterior:
+        # Una cuenta publicitaria se guarda solo si el token de esta cuenta la puede leer: así no se copia el act_ de
+        # otro cliente (Resultados de pauta, .ai/docs/metricas_diarias.md § Pantallas).
+        from .services_ads import MetaAdsService
+        servicio = MetaAdsService(cfg)
+        prueba = servicio.probar_conexion() if servicio.configurado else {'error': True, 'codigo': 0}
+        if prueba.get('error'):
+            sin_respuesta = prueba.get('codigo') is None
+            return JsonResponse({'error': True, 'message': CUENTA_PUBLICITARIA_SIN_RESPUESTA if sin_respuesta
+                                 else CUENTA_PUBLICITARIA_NO_VALIDA})
     cfg.save()
     log(f"Config de anuncios actualizada: sesion={sesion.id}", request, "change", obj=sesion.id)
     return JsonResponse({'error': False, 'message': 'Configuración de anuncios guardada.'})
@@ -947,10 +1086,10 @@ def _accion_ads_probar(request):
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id') or request.POST.get('id'),
                                            usuario=request.user).first()
     if not sesion or not sesion.es_meta:
-        return JsonResponse({'error': True, 'message': 'Sesión Meta no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta Meta no encontrada.'})
     cfg = getattr(sesion, 'config_meta', None)
     if not cfg:
-        return JsonResponse({'error': True, 'message': 'La sesión no tiene configuración Meta.'})
+        return JsonResponse({'error': True, 'message': 'La cuenta no tiene configuración Meta.'})
     res = MetaAdsService(cfg).probar_conexion()
     if res.get('error'):
         return JsonResponse({'error': True, 'message': res.get('message') or 'No se pudo conectar.'})
@@ -977,16 +1116,16 @@ def _accion_ads_campanas(request):
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('sesion_id') or request.POST.get('id'),
                                            usuario=request.user).first()
     if not sesion or not sesion.es_meta:
-        return JsonResponse({'error': True, 'message': 'Sesión Meta no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta Meta no encontrada.'})
     cfg = getattr(sesion, 'config_meta', None)
     if not cfg:
-        return JsonResponse({'error': True, 'message': 'La sesión no tiene configuración Meta.'})
+        return JsonResponse({'error': True, 'message': 'La cuenta no tiene configuración Meta.'})
 
     servicio = MetaAdsService(cfg)
     if not servicio.configurado:
         return JsonResponse({
             'error': True,
-            'message': 'Falta la cuenta publicitaria (act_XXXX) o el token de anuncios en esta sesión.',
+            'message': 'Falta la cuenta publicitaria (act_XXXX) o el token de anuncios en esta cuenta.',
         })
 
     solo_activas = request.POST.get('solo_activas') in ('on', 'true', '1', 'True')
@@ -1043,10 +1182,10 @@ def _accion_antiban_estado(request):
     """
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     if not sesion.es_baileys:
         return JsonResponse({'error': False, 'aplica': False,
-                             'message': 'Esta sesión usa la API oficial de Meta: no pasa por el anti-baneo.'})
+                             'message': 'Esta cuenta usa la API oficial de Meta: no pasa por el anti-baneo.'})
 
     res = WhatsAppService().get_antiban_estado(sesion.session_id)
     if not res.get('success'):
@@ -1055,6 +1194,30 @@ def _accion_antiban_estado(request):
     datos = res.get('antiban') or {}
     cuota = int(datos.get('cuotaDiaria') or 0)
     usados = int(datos.get('enviadosHoy') or 0)
+
+    # Resumen ya redactado para la tarjeta del tablero (se pide por AJAX al
+    # cargar, así el tablero no espera a Node).
+    dias = int(datos.get('diasVinculada') or 0)
+    frios = int(datos.get('contactosFriosHoy') or 0)
+    tarjeta = {
+        'calentamiento': (
+            f'Calentamiento: día {min(dias + 1, 6)} de 6 · hoy hasta {cuota} mensajes'
+            if datos.get('enCalentamiento') else ''
+        ),
+        'usados': f'Usados hoy: {usados} de {cuota}',
+        'contactos': f'Contactos nuevos: {frios} de {int(datos.get("cuotaContactosFrios") or 0)}',
+        'bloqueo': None,
+        'nota': 'Estos límites son reglas de fastchat para reducir el riesgo, no límites publicados por WhatsApp.',
+    }
+    bloqueo = datos.get('bloqueo')
+    if isinstance(bloqueo, dict) and bloqueo:
+        reinicio = alertas_sesion.parsear_fecha_node(bloqueo.get('hasta') or datos.get('reinicioCuota'))
+        tarjeta['bloqueo'] = {
+            'motivo': bloqueo.get('mensaje') or 'Los envíos de este número están detenidos.',
+            'accion': alertas_sesion.ACCION_RECOMENDADA.get(
+                bloqueo.get('codigo'), alertas_sesion.ACCION_RECOMENDADA_DEFECTO),
+            'reinicio': f'Se reanuda: {alertas_sesion.formatear_local(reinicio)}' if reinicio else '',
+        }
     # El anti-ban recién registra la sesión cuando el socket abre por primera
     # vez: hasta entonces devuelve los valores de una sesión nueva (día 0, cuota
     # mínima) aunque el número lleve meses dado de alta. Sin avisarlo, el panel
@@ -1063,6 +1226,7 @@ def _accion_antiban_estado(request):
         'error': False,
         'aplica': True,
         'antiban': datos,
+        'tarjeta': tarjeta,
         'conectada': sesion.estado == 'conectado',
         'porcentaje': round((usados / cuota) * 100) if cuota else 0,
     })
@@ -1078,14 +1242,14 @@ def _accion_antiban_verificar_lote(request):
     """
     sesion = SesionWhatsApp.objects.filter(id=request.POST.get('id'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'error': True, 'message': 'Sesión no encontrada.'})
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
     if not sesion.es_baileys:
         return JsonResponse({'error': True,
-                             'message': 'La verificación de números solo está disponible en sesiones no oficiales.'})
+                             'message': 'La verificación de números solo está disponible en cuentas no oficiales.'})
 
     crudo = (request.POST.get('numeros') or '').strip()
     if not crudo:
-        return JsonResponse({'error': True, 'message': 'Pegá al menos un número para verificar.'})
+        return JsonResponse({'error': True, 'message': 'Pega al menos un número para verificar.'})
 
     import re
     numeros, vistos = [], set()
@@ -1132,6 +1296,45 @@ def _accion_antiban_verificar_lote(request):
     })
 
 
+def _accion_verificar_permisos(request):
+    """"Verificar ahora" de la tarjeta de una cuenta de Facebook o Instagram: pregunta a Meta los permisos del token
+    (`permisos_cuenta.permisos_de_cuenta`) y devuelve el bloque "Funciones de la cuenta" ya pintado. Solo cuentas
+    propias, como el tablero. Nunca devuelve el token ni el error crudo de Meta. "Abrir en Meta" solo sale para el
+    administrador de la plataforma o el superusuario (`ver_meta`)."""
+    from .permisos_cuenta import permisos_de_cuenta
+    pk = str(request.POST.get('id') or '')
+    if not pk.isdigit():
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
+    sesion = (SesionWhatsApp.objects.filter(id=int(pk), usuario=request.user, status=True,
+                                            proveedor__in=('messenger', 'instagram'))
+              .select_related('config_instagram', 'config_messenger').first())
+    if not sesion:
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
+    permisos = permisos_de_cuenta(sesion, forzar=True)
+    html = get_template('whatsapp/sesiones/_permisos_cuenta.html').render(
+        {'sesion': sesion, 'permisos': permisos, 'ver_meta': es_administrador_plataforma(request.user)}, request)
+    return JsonResponse({'error': False, 'html': html})
+
+
+def _accion_verificar_cuenta(request):
+    """"Verificar ahora" de la tarjeta de una cuenta de WhatsApp API, WhatsApp QR, TikTok, LinkedIn o YouTube: consulta
+    de solo lectura a la red (`verificar_cuenta.verificacion_de_cuenta`) y devuelve el bloque "Funciones de la cuenta"
+    ya pintado, con "Funciona: Sí / No / No se pudo comprobar". Solo cuentas propias, como el tablero; una cuenta en
+    pausa no consulta. Nunca devuelve el token ni la respuesta cruda de la red."""
+    from .verificar_cuenta import REDES, verificacion_de_cuenta
+    pk = str(request.POST.get('id') or '')
+    if not pk.isdigit():
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
+    sesion = (SesionWhatsApp.objects.filter(id=int(pk), usuario=request.user, status=True, proveedor__in=REDES)
+              .select_related('config_meta', 'config_oauth', 'config_tiktok', 'config_baileys').first())
+    if not sesion:
+        return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
+    verificacion = verificacion_de_cuenta(sesion, forzar=True)
+    html = get_template('whatsapp/sesiones/_verificar_cuenta.html').render(
+        {'sesion': sesion, 'verificacion': verificacion}, request)
+    return JsonResponse({'error': False, 'html': html})
+
+
 _ACCIONES = {
     'antiban_estado':              _accion_antiban_estado,
     'antiban_verificar_lote':      _accion_antiban_verificar_lote,
@@ -1147,6 +1350,7 @@ _ACCIONES = {
     'meta_actualizar_credenciales': _accion_meta_actualizar_credenciales,
     'meta_plantilla_prueba':       _accion_meta_plantilla_prueba,
     'editar':                      _accion_editar,
+    'editar_alertas':              _accion_editar_alertas,
     'toggle_activo':               _accion_toggle_activo,
     'ads_guardar_config':          _accion_ads_guardar_config,
     'ads_probar':                  _accion_ads_probar,
@@ -1162,6 +1366,8 @@ _ACCIONES = {
     'cambiar_rol_usuario':         _accion_cambiar_rol_usuario,
     'toggle_asignacion_masiva':    _accion_toggle_asignacion_masiva,
     'eliminar_usuario':            _accion_eliminar_usuario,
+    'verificar_permisos':          _accion_verificar_permisos,
+    'verificar_cuenta':            _accion_verificar_cuenta,
 }
 
 
@@ -1172,17 +1378,18 @@ def _get_partial(request, accion):
     """
     sesion = SesionWhatsApp.objects.filter(id=request.GET.get('pk'), usuario=request.user).first()
     if not sesion:
-        return JsonResponse({'ok': False, 'message': 'Sesion no encontrada.'})
+        return JsonResponse({'ok': False, 'message': 'Cuenta no encontrada.'})
 
     ctx = {'sesion': sesion, 'request': request}
 
     if accion == 'editar_modal':
-        from crm.models import AgentesIA, PerfilNegocioIA, DepartamentoChatBot
+        from crm.models import AgentesIA, PerfilNegocioIA
+        from crm.permisos_departamento import departamentos_visibles
         perfil, _ = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
         ctx['agentes_disponibles'] = AgentesIA.objects.filter(perfil=perfil, status=True).order_by('nombre')
-        # Departamentos disponibles para modos 'tradicional' y 'hibrido'.
-        # Activos primero, luego por nombre.
-        ctx['departamentos_disponibles'] = DepartamentoChatBot.objects.filter(
+        # Departamentos disponibles para modos 'tradicional' y 'hibrido':
+        # solo los del usuario o ligados a sus sesiones (ver crm/permisos_departamento.py).
+        ctx['departamentos_disponibles'] = departamentos_visibles(request.user).filter(
             status=True
         ).order_by('-es_default', 'nombre')
         ctx['sesion_departamento_ids'] = list(sesion.departamentos.values_list('id', flat=True))
@@ -1270,7 +1477,11 @@ def _get_partial(request, accion):
         ctx['config_meta'] = cfg
         ctx['ad_account_id'] = getattr(cfg, 'ad_account_id', '') if cfg else ''
         ctx['tiene_token_ads'] = bool(getattr(cfg, 'ads_access_token', '')) if cfg else False
+        ctx['puede_token'] = es_administrador_plataforma(request.user)
         tpl = 'whatsapp/sesiones/_modal_ads_config.html'
+
+    elif accion == 'alertas_modal':
+        tpl = 'whatsapp/sesiones/_modal_alertas.html'
 
     else:
         return JsonResponse({'ok': False, 'message': 'Partial desconocido.'})
@@ -1283,6 +1494,64 @@ def _get_partial(request, accion):
 # View top-level
 # ============================================================================
 
+PROVEEDORES_WHATSAPP = ('baileys', 'meta')
+PROVEEDORES_TABLERO = PROVEEDORES_WHATSAPP + ('messenger', 'instagram', 'tiktok', 'youtube', 'linkedin')
+REDES_TABLERO = (
+    ('whatsapp', 'WhatsApp', 'fab fa-whatsapp', PROVEEDORES_WHATSAPP),
+    ('facebook', 'Facebook', 'fab fa-facebook', ('messenger',)),
+    ('instagram', 'Instagram', 'fab fa-instagram', ('instagram',)),
+    ('tiktok', 'TikTok', 'fab fa-tiktok', ('tiktok',)),
+    ('youtube', 'YouTube', 'fab fa-youtube', ('youtube',)),
+    ('linkedin', 'LinkedIn', 'fab fa-linkedin', ('linkedin',)),
+)
+
+
+def redes_del_tablero(proveedores):
+    """Pestañas por red del tablero: solo las redes con cuentas, en el orden de `REDES_TABLERO`, con su total."""
+    cuentas = list(proveedores)
+    redes = []
+    for clave, nombre, icono, propios in REDES_TABLERO:
+        total = sum(1 for proveedor in cuentas if proveedor in propios)
+        if total:
+            redes.append({'clave': clave, 'nombre': nombre, 'icono': icono, 'proveedores': ','.join(propios),
+                          'total': total})
+    return redes
+
+
+def canales_activos(confi):
+    """Interruptores de canal de Configuración del sitio (también los usa la bienvenida)."""
+    return {
+        'whatsapp_qr':  bool(getattr(confi, 'canal_whatsapp_qr_activo', True)),
+        'whatsapp_api': bool(getattr(confi, 'canal_whatsapp_api_activo', True)),
+        'instagram':    bool(getattr(confi, 'canal_instagram_activo', False)),
+        'messenger':    bool(getattr(confi, 'canal_messenger_activo', False)),
+        'tiktok':       bool(getattr(confi, 'canal_tiktok_activo', False)),
+    }
+
+
+def _redes_para_conectar(request, data):
+    """Tarjetas del paso "Conectar una red" (`seguridad/redes.py`, la lista única de redes).
+
+    Una tarjeta solo es botón si su red está encendida en la plataforma (`canales_activos`) y el
+    usuario puede abrir la pantalla donde se conecta: la regla de `secure_module` sobre
+    `modulos_permitidos_id`, que el menú por redes no recorta. Esta pantalla ya la abrió y el
+    superusuario abre todas. LinkedIn y YouTube dependen además de que su ruta de OAuth exista y de
+    las credenciales de la plataforma (`conexiones.listas_para_conectar`); si faltan, el superusuario
+    ve "Falta configurar". Los demás solo ven las redes que el administrador habilitó y configuró
+    (`redes.habilitadas_por_el_administrador`, propuestas/modelo_perfiles.md). Solo al pintar el tablero completo.
+    """
+    if request.user.is_superuser:
+        permitidas = {red['url'] for red in REDES_DE_LA_PLATAFORMA if red['url']}
+    else:
+        permitidas = urls_permitidas(data.get('modulos_permitidos_id')) | {URL_CONECTAR_REDES}
+    oauth = listas_para_conectar([red for red in REDES_DE_LA_PLATAFORMA if red['oauth']])
+    tarjetas = opciones_conectar(data.get('canales_activos'), permitidas, oauth, administrador=request.user.is_superuser)
+    if request.user.is_superuser:
+        return tarjetas
+    return habilitadas_por_el_administrador(tarjetas, redes_configuradas(oauth))
+
+
+@con_idioma
 @login_required
 @secure_module
 def sesionesView(request):
@@ -1294,7 +1563,7 @@ def sesionesView(request):
             return fn(request)
         except Exception as ex:
             logger.exception("Error en accion sesiones %s: %s", request.POST.get('action'), ex)
-            return JsonResponse({'error': True, 'message': f'Error: {ex}'})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
     # GET partials (modales que se cargan bajo demanda)
     accion_get = request.GET.get('action') or ''
@@ -1306,14 +1575,14 @@ def sesionesView(request):
             pk = int(request.GET.get('id') or 0)
             sesion = SesionWhatsApp.objects.filter(id=pk, usuario=request.user).first()
             if not sesion:
-                return JsonResponse({'result': False, 'message': 'Sesión no encontrada.'})
+                return JsonResponse({'result': False, 'message': 'Cuenta no encontrada.'})
             html = get_template('whatsapp/sesiones/_modal_usuarios.html').render(
                 {'sesion': sesion, 'filtro': sesion, 'roles': ROLES_SESION, 'request': request},
                 request,
             )
             return JsonResponse({'result': True, 'data': html})
         except Exception as ex:
-            return JsonResponse({'result': False, 'message': str(ex)})
+            return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
     if accion_get == 'post-conexion':
         try:
@@ -1323,12 +1592,12 @@ def sesionesView(request):
             pk = int(request.GET.get('id') or 0)
             sesion = SesionWhatsApp.objects.filter(id=pk, usuario=request.user).first()
             if not sesion:
-                return JsonResponse({'result': False, 'message': 'Sesion no encontrada.'})
+                return JsonResponse({'result': False, 'message': 'Cuenta no encontrada.'})
             if not sesion.es_meta:
-                return JsonResponse({'result': False, 'message': 'Solo aplica a sesiones Meta.'})
+                return JsonResponse({'result': False, 'message': 'Solo aplica a cuentas Meta.'})
             cfg = getattr(sesion, 'config_meta', None)
             if not cfg:
-                return JsonResponse({'result': False, 'message': 'La sesion no tiene ConfigMeta cargada.'})
+                return JsonResponse({'result': False, 'message': 'La cuenta no tiene ConfigMeta cargada.'})
             app_id, _ = get_meta_app_credentials()
             bid = cfg.business_account_id or ''
             if not bid:
@@ -1367,7 +1636,7 @@ def sesionesView(request):
             return JsonResponse({'result': True, 'data': html})
         except Exception as ex:
             logger.exception("Error en post-conexion: %s", ex)
-            return JsonResponse({'result': False, 'message': str(ex)})
+            return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
     if accion_get == 'buscarpersonas':
         q = (request.GET.get('q') or '').upper().strip()
@@ -1394,7 +1663,7 @@ def sesionesView(request):
 
     # GET: tablero
     data = {
-        'titulo':      'Canales conectados',
+        'titulo':      'Redes conectadas',
         'descripcion': 'Gestiona todas tus integraciones de mensajeria en un solo tablero.',
         'ruta':        request.path,
     }
@@ -1415,7 +1684,7 @@ def sesionesView(request):
 
         filas, resumen = reporte_carga_asesores(sesion_ca)
         data['titulo'] = f'Carga de asesores · {sesion_ca.nombre or sesion_ca.numero}'
-        data['descripcion'] = 'Conversaciones abiertas y actividad reciente de cada asesor de la sesión.'
+        data['descripcion'] = 'Conversaciones abiertas y actividad reciente de cada asesor de la cuenta.'
         data['filas'] = filas
         data['resumen'] = resumen
         data['sesion_ca'] = sesion_ca
@@ -1435,7 +1704,7 @@ def sesionesView(request):
             or sesion_det.es_participante(request.user)
             or request.user.is_superuser
         ):
-            return JsonResponse({'error': True, 'message': 'Sesión no encontrada o sin acceso.'})
+            return JsonResponse({'error': True, 'message': 'Cuenta no encontrada o sin acceso.'})
         estado_det = request.GET.get('estado', '')
         if estado_det not in ('abiertas', 'caducadas', 'pendientes', 'finalizadas'):
             return JsonResponse({'error': True, 'message': 'Estado no válido.'})
@@ -1453,7 +1722,7 @@ def sesionesView(request):
             or sesion_logs.es_participante(request.user)
             or request.user.is_superuser
         ):
-            return JsonResponse({'error': True, 'message': 'Sesión no encontrada o sin acceso.'})
+            return JsonResponse({'error': True, 'message': 'Cuenta no encontrada o sin acceso.'})
         from crm.models import LogNotificacionAsignacion
         from django.template.loader import get_template as _get_template
         logs = (
@@ -1469,10 +1738,7 @@ def sesionesView(request):
         return JsonResponse({'result': True, 'data': html})
 
     criterio = (request.GET.get('criterio') or '').strip()
-    # Este tablero es SOLO WhatsApp (baileys/meta). Instagram, Messenger y TikTok
-    # tienen su propia página (/instagram/sesiones/, /facebook/sesiones/,
-    # /tiktok/sesiones/) con su card y menú propios — no se mezclan acá.
-    filtros = Q(status=True, usuario=request.user, proveedor__in=['baileys', 'meta'])
+    filtros = Q(status=True, usuario=request.user, proveedor__in=PROVEEDORES_TABLERO)
     if criterio:
         filtros &= (Q(nombre__icontains=criterio) | Q(numero__icontains=criterio))
 
@@ -1484,7 +1750,8 @@ def sesionesView(request):
     _ahora_conv = _tz.now()
     sesiones = (
         SesionWhatsApp.objects.filter(filtros)
-        .select_related('config_meta', 'config_instagram', 'config_messenger', 'config_tiktok', 'agente_ia', 'departamento_default')
+        .select_related('config_meta', 'config_instagram', 'config_messenger', 'config_tiktok', 'config_oauth',
+                        'config_baileys', 'agente_ia', 'departamento_default')
         .prefetch_related('departamentos', 'perfilsesionwhatsapp_set__usuario')
         .annotate(
             conv_abiertas=Count(
@@ -1503,6 +1770,9 @@ def sesionesView(request):
     )
     data['sesiones'] = sesiones
     data['total']    = sesiones.count()
+    data['redes_tablero'] = redes_del_tablero(
+        SesionWhatsApp.objects.filter(filtros).values_list('proveedor', flat=True)
+    )
 
     stats = sesiones.aggregate(
         conectadas=Count('id', filter=Q(estado='conectado')),
@@ -1551,13 +1821,9 @@ def sesionesView(request):
     # "Agregar conexion". Se administran en /seguridad/configuracion/.
     from seguridad.models import Configuracion
     confi = Configuracion.get_instancia()
-    data['canales_activos'] = {
-        'whatsapp_qr':  bool(getattr(confi, 'canal_whatsapp_qr_activo', True)),
-        'whatsapp_api': bool(getattr(confi, 'canal_whatsapp_api_activo', True)),
-        'instagram':    bool(getattr(confi, 'canal_instagram_activo', False)),
-        'messenger':    bool(getattr(confi, 'canal_messenger_activo', False)),
-        'tiktok':       bool(getattr(confi, 'canal_tiktok_activo', False)),
-    }
+    data['canales_activos'] = canales_activos(confi)
+    data['consentimiento_qr_texto'] = CONSENTIMIENTO_QR_TEXTO
+    data['ver_meta'] = es_administrador_plataforma(request.user)
 
     # Partial card refresh (AJAX poll desde el tablero)
     if request.GET.get('partial') == 'card':
@@ -1565,7 +1831,13 @@ def sesionesView(request):
         sesion = sesiones.filter(id=sesion_id).first()
         if not sesion:
             return JsonResponse({'error': True})
-        html = get_template('whatsapp/sesiones/_card.html').render({'sesion': sesion}, request)
+        html = get_template('whatsapp/sesiones/_card.html').render(
+            {'sesion': sesion, 'ver_meta': es_administrador_plataforma(request.user)}, request)
         return JsonResponse({'error': False, 'estado': sesion.estado, 'html': html})
 
+    data['redes_conectar'] = _redes_para_conectar(request, data)
+    data['flujos_conectar'] = flujos_permitidos(data['redes_conectar'])
+    # Desde la bienvenida: ?conectar=<flujo> abre ese panel (si puede) y ?volver= deja a mano el regreso.
+    data['abrir_conectar'] = flujo_pedido(request.GET.get('conectar'), data['flujos_conectar'])
+    data['volver_bienvenida'] = recordar_volver(request)
     return render(request, 'whatsapp/sesiones/tablero.html', data)

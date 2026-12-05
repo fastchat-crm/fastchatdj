@@ -13,8 +13,10 @@ def selector_sesion(request):
     )
     activa_id = request.session.get(WA_SESION_ACTIVA_KEY) or 0
     activa = next((s for s in sesiones if s.id == activa_id), None) if activa_id else None
+    from crm.tema_resolucion import contexto_tema
     return {
         'wa_selector_sesiones': sesiones,
         'wa_selector_activa_id': activa_id,
         'wa_selector_activa': activa,
+        **contexto_tema(request),
     }

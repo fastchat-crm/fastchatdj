@@ -1,0 +1,489 @@
+<div class="card">
+    <div class="card-header py-2">
+        <div class="row align-items-center g-2">
+            <div class="col-12 col-sm">
+                <h5 class="card-title mb-0"><i class="{{ red.icono }} me-1" aria-hidden="true"></i>{{ red.nombre }} <span class="badge {{ red.insignia }} ms-1 align-middle">{{ red.estado_texto }}</span>{% include 'seguridad/_ayuda.html' with termino=red.estado_texto ayuda=red.estado_ayuda %}</h5>
+                <small class="text-muted">{{ red.alcance }}</small>
+            </div>
+            <div class="col-12 col-sm-auto">
+                <a class="btn btn-light btn-sm" href="{{ red.consola }}" target="_blank" rel="noopener noreferrer">
+                    <i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Abrir la consola
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="card-body pt-3 pb-0">
+        <div class="cx-desplazable">
+            <ul class="nav nav-tabs" role="tablist" aria-label="Secciones de {{ red.nombre }}">
+                {% for clave, nombre in red.subpestanas %}
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link text-nowrap{% if forloop.first %} active{% endif %}" id="cx-{{ red.clave }}-sub-{{ clave }}-pestana"
+                                data-bs-toggle="tab" data-bs-target="#cx-{{ red.clave }}-sub-{{ clave }}" data-cx-subpestana="{{ clave }}" role="tab"
+                                aria-controls="cx-{{ red.clave }}-sub-{{ clave }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% if not forloop.first %} tabindex="-1"{% endif %}>{{ nombre }}</button>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="cx-{{ red.clave }}-sub-estado" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-estado-pestana" tabindex="0">
+            <div class="card-body">
+                {% if red.clave == 'meta' %}
+                    {% include 'seguridad/conexiones/_estado_meta.html' with em=red.estado_meta %}
+                {% else %}
+                <p class="mb-3"><b>{{ red.hechos }} de {{ red.total }}</b> pasos obligatorios listos. {{ red.detalle }}</p>
+                {% if not red.flujo_activo %}
+                    <div class="alert alert-info small py-2 mb-3">
+                        <i class="fa fa-circle-info me-1" aria-hidden="true"></i>Tus clientes todavía no pueden conectar cuentas de {{ red.nombre }}: ese inicio de sesión se activa en la segunda fase. Lo que hagas aquí deja lista la app de la plataforma y no hay que repetirlo.
+                    </div>
+                {% endif %}
+                <h6 class="fw-semibold mb-1">Lista de comprobación</h6>
+                <ul class="list-group list-group-flush">
+                    {% for item in red.comprobacion %}
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="row g-2">
+                                <div class="col">
+                                    <div class="fw-medium">{{ item.texto }}{% if not item.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</div>
+                                    {% if item.detalle %}<small class="text-muted text-break d-block">{{ item.detalle }}</small>{% endif %}
+                                    {% if item.estado != 'ok' %}
+                                        {% if item.consola and not item.consola.en_plataforma and item.consola.ruta not in item.detalle %}<small class="d-block text-break mt-1"><span class="text-muted">En {{ item.consola.proveedor }}:</span> {{ item.consola.ruta }}</small>{% endif %}
+                                        <div class="cx-acciones d-flex flex-wrap align-items-center gap-2 mt-2">
+                                            {% if item.consola and not item.consola.en_plataforma %}
+                                                <a class="btn btn-primary" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer" data-cx-consola
+                                                   aria-label="{{ item.texto }}: abrir en {{ item.consola.proveedor }} (se abre en otra pestaña)"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Abrir en {{ item.consola.proveedor }}</a>
+                                                <button type="button" class="btn btn-link btn-sm p-0" data-cx-sub="{{ item.destino }}"{% if item.tramite %} data-cx-tramite="{{ item.tramite }}"{% endif %}
+                                                        aria-label="{{ item.texto }}: ir a {{ item.destino_texto }}">Ir a {{ item.destino_texto }}<i class="fa fa-arrow-right ms-1" aria-hidden="true"></i></button>
+                                            {% else %}
+                                                <button type="button" class="btn btn-primary" data-cx-sub="{{ item.destino }}"{% if item.tramite %} data-cx-tramite="{{ item.tramite }}"{% endif %}
+                                                        aria-label="{{ item.texto }}: ir a {{ item.destino_texto }}">Ir a {{ item.destino_texto }}<i class="fa fa-arrow-right ms-1" aria-hidden="true"></i></button>
+                                                {% if item.consola %}
+                                                    <a class="btn btn-link btn-sm p-0" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer" data-cx-consola
+                                                       aria-label="{{ item.texto }}: ver en {{ item.consola.proveedor }} (se abre en otra pestaña)">Ver en {{ item.consola.proveedor }}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></a>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    {% elif item.consola %}
+                                        <div class="cx-acciones mt-1">
+                                            <a class="btn btn-link btn-sm p-0" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer" data-cx-consola
+                                               aria-label="{{ item.texto }}: ver en {{ item.consola.proveedor }} (se abre en otra pestaña)">Ver en {{ item.consola.proveedor }}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></a>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-auto">
+                                    <span class="badge {{ item.insignia }}">{{ item.estado_texto }}</span>
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="small text-muted mt-3 mb-0"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Cómo se hace cada paso, qué permisos pedir y cuánto tarda la revisión: <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="guia">abre la Guía</button>.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-datos" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-datos-pestana" tabindex="0">
+            <div class="card-body">
+                <p class="small text-muted mb-1">Salen de la dirección pública configurada para este sitio. Cópialos tal cual: las consolas exigen que coincidan carácter por carácter, incluida la barra final.</p>
+                <ul class="list-group list-group-flush">
+                    {% for dato in red.datos %}
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="fw-medium mb-1">{{ dato.etiqueta }}</div>
+                            {% if dato.copiable %}
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control font-monospace" value="{{ dato.valor }}" readonly aria-label="{{ dato.etiqueta }}">
+                                    <button type="button" class="btn btn-light" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}">
+                                        <i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span>
+                                    </button>
+                                </div>
+                            {% elif not dato.nota %}
+                                <div class="small text-danger">No disponible: falta la dirección https del sitio.</div>
+                            {% endif %}
+                            {% if dato.nota %}<div class="small">{{ dato.nota }}</div>{% endif %}
+                            <div class="small text-muted mt-1">Dónde va: {{ dato.donde }}</div>
+                            {% if dato.activa is False %}
+                                <div class="mt-1"><span class="badge bg-info me-1">Reservada</span><small>MensajerIA la atenderá en la segunda fase. Puedes registrarla ya.</small></div>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if red.clave == 'meta' %}
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: la primera conexión correcta de un cliente lo confirma sola en Estado.</p>
+                {% else %}
+                    <p class="small mt-3 mb-0">Cuando estén registradas en la consola, márcalo en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites" data-cx-tramite="urls_registradas">Trámites</button>.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-credenciales" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-credenciales-pestana" tabindex="0">
+            <div class="card-body">
+                {% if red.credenciales.editable %}
+                    <p class="small text-muted mb-3">Los secretos se guardan cifrados y no vuelven a mostrarse: solo ves sus últimos 4 caracteres.</p>
+                    <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Guardando…" autocomplete="off" novalidate>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="guardar_credenciales">
+                        <input type="hidden" name="red" value="{{ red.clave }}">
+                        {% for grupo in red.credenciales.grupos %}
+                            <fieldset class="mb-3">
+                                <legend class="fs-14 fw-semibold mb-0">{{ grupo.titulo }}{% if not grupo.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</legend>
+                                <p class="small text-muted mb-2">{{ grupo.descripcion }}</p>
+                                <div class="row g-2">
+                                    {% for campo in grupo.campos %}
+                                        <div class="col-12 col-md-6" data-cx-campo="{{ campo.nombre }}">
+                                            <label class="form-label small mb-1" for="cx-{{ red.clave }}-{{ campo.nombre }}">{{ campo.etiqueta }}</label>
+                                            {% if campo.secreto %}
+                                                <input type="password" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
+                                                       maxlength="512" autocomplete="new-password" autocapitalize="off" spellcheck="false"
+                                                       placeholder="{% if campo.guardado and campo.legible %}Vacío conserva el guardado{% else %}Pega el secreto{% endif %}"
+                                                       aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
+                                            {% else %}
+                                                <input type="text" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
+                                                       value="{{ campo.valor }}" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                                       aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
+                                            {% endif %}
+                                            <div class="form-text" id="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
+                                                {% if campo.secreto and campo.guardado %}
+                                                    {% if campo.legible %}
+                                                        <span class="text-success"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}.</span> Escribe uno nuevo solo para reemplazarlo.
+                                                    {% else %}
+                                                        <span class="text-danger"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>El guardado ya no se puede leer: pega el vigente.</span>
+                                                    {% endif %}
+                                                {% endif %}
+                                                Lo encuentras en: {{ campo.donde }}
+                                            </div>
+                                            {% include 'seguridad/conexiones/_documentacion.html' with doc=campo %}
+                                            <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                        {% endfor %}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-save me-1" aria-hidden="true"></i><span data-cx-rotulo>Guardar credenciales</span></button>
+                            <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                        </div>
+                    </form>
+                {% else %}
+                    <p class="small text-muted mb-3">Aquí ves qué hay cargado, qué permite conectar y, con "Editar credenciales", las cambias, las validas con Meta o detectas las que faltan.</p>
+                    <section class="cx-listo mb-3" aria-labelledby="cx-{{ red.clave }}-listo-titulo">
+                        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+                            <h6 class="cx-listo-titulo mb-0" id="cx-{{ red.clave }}-listo-titulo">Qué se puede conectar</h6>
+                            <span class="small text-muted">{{ red.credenciales.cargados }} de {{ red.credenciales.total_datos }} datos cargados</span>
+                        </div>
+                        <ul class="row g-2 list-unstyled mb-0">
+                            {% for flujo in red.credenciales.flujos %}
+                                <li class="col-12 col-md-6" data-cx-flujo="{{ flujo.clave }}">
+                                    <div class="cx-flujo cx-flujo-{{ flujo.estado }}">
+                                        <i class="fa {{ flujo.icono }} cx-flujo-icono" aria-hidden="true"></i>
+                                        <div class="flex-grow-1">
+                                            <div class="d-flex flex-wrap justify-content-between column-gap-2"><span class="fw-semibold">{{ flujo.nombre }}</span><span class="cx-flujo-estado">{{ flujo.estado_texto }}</span></div>
+                                            {% if flujo.detalle %}<div class="cx-flujo-detalle">{{ flujo.detalle }}</div>{% endif %}
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                    {% if red.credenciales.alguna and red.credenciales.origen == 'servidor' %}
+                        <div class="alert alert-info small py-2">
+                            <i class="fa fa-circle-info me-1" aria-hidden="true"></i>El identificador y el secreto vienen del archivo de configuración del servidor. Cárgalos con "Editar credenciales" para administrarlos desde el panel.
+                        </div>
+                    {% endif %}
+                    {% if form_meta %}
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3 cx-acciones">
+                            <button type="button" class="btn btn-primary" data-cx-meta-editar aria-expanded="false" aria-controls="cx-meta-datos"><i class="fa fa-pen me-1" aria-hidden="true"></i>Editar credenciales</button>
+                            <span class="small text-muted">Los secretos se guardan cifrados y solo se ven completos con "Mostrar".</span>
+                        </div>
+                        <form method="post" action="{{ ruta }}" class="cx-editar" id="cx-meta-datos" data-cx-form data-cx-meta-form data-cx-modo="lectura" data-cx-espera="Guardando…" autocomplete="off" novalidate>
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="guardar_meta">
+                            <input type="hidden" name="red" value="meta">
+                            <p class="small text-muted mb-2 cx-solo-edicion">Escribe solo lo que quieras cambiar. Si dejas un secreto vacío, se conserva el guardado.</p>
+                    {% else %}
+                        <div class="alert alert-warning small py-2">
+                            <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Para editar las credenciales de Meta, primero guarda la Configuración del sitio.
+                        </div>
+                    {% endif %}
+                    <ul class="list-group list-group-flush cx-datos mb-3">
+                        {% for grupo in red.credenciales.grupos %}
+                            {% for campo in grupo.campos %}
+                                <li class="list-group-item px-0 bg-transparent" data-cx-dato="{{ campo.nombre }}">
+                                    <div class="row g-2">
+                                        <div class="col-12 col-lg-6">
+                                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                                <div>
+                                                    {% if campo.control %}
+                                                        <label class="fw-semibold mb-0" for="{{ campo.control.id_for_label }}">{{ campo.etiqueta }}</label>
+                                                    {% else %}
+                                                        <div class="fw-semibold">{{ campo.etiqueta }}</div>
+                                                    {% endif %}
+                                                    <div class="small text-muted" id="cx-meta-{{ campo.nombre }}-ayuda">{{ campo.para_que }}</div>
+                                                </div>
+                                                <span class="badge {{ campo.insignia }} cx-dato-estado"><i class="fa {{ campo.icono }} me-1" aria-hidden="true"></i>{{ campo.estado_texto }}</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-lg-6 text-break">
+                                            {% if campo.guardado %}
+                                                <div class="cx-solo-lectura">
+                                                    {% if campo.secreto %}
+                                                        <span class="cx-valor"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}</span>
+                                                        {% if form_meta %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=campo.nombre etiqueta=campo.etiqueta lugar='lectura' %}{% endif %}
+                                                    {% else %}
+                                                        <code class="cx-valor">{{ campo.valor }}</code>
+                                                    {% endif %}
+                                                </div>
+                                            {% endif %}
+                                            {% if campo.control %}
+                                                <div class="cx-solo-edicion" data-cx-campo="{{ campo.nombre }}">
+                                                    <div class="cx-campo-fila">
+                                                        {{ campo.control }}
+                                                        {% if campo.secreto and campo.guardado %}<span class="badge bg-success cx-guardado"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}</span>{% endif %}
+                                                    </div>
+                                                    {% if campo.secreto and campo.guardado %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=campo.nombre etiqueta=campo.etiqueta lugar='edicion' %}{% endif %}
+                                                    {% if campo.quitar %}
+                                                        <div class="form-check mt-1">
+                                                            {{ campo.quitar }}
+                                                            <label class="form-check-label small" for="{{ campo.quitar.id_for_label }}">{{ campo.quitar.label }}</label>
+                                                        </div>
+                                                    {% endif %}
+                                                    <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                                </div>
+                                            {% endif %}
+                                            {% include 'seguridad/conexiones/_documentacion.html' with doc=campo discreto=True %}
+                                        </div>
+                                    </div>
+                                </li>
+                                {% if form_meta and campo.nombre == 'app_secret' %}
+                                    {% include 'seguridad/conexiones/_fila_meta_extra.html' with control=form_meta.app_secrets_extra quitar=form_meta.quitar_app_secrets_extra guardado=form_meta.estado_secretos.app_secrets_extra etiqueta='App Secrets adicionales' %}
+                                {% endif %}
+                                {% if form_meta and campo.nombre == 'config_id' %}
+                                    {% include 'seguridad/conexiones/_fila_tech_provider.html' with control=form_meta.es_tech_provider encendida=red.credenciales.tech_provider enlaces=red.credenciales.tech_provider_enlaces %}
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                    </ul>
+                    {% if form_meta %}
+                            <div class="cx-solo-edicion">
+                                <div class="d-flex flex-wrap align-items-center gap-2 cx-acciones">
+                                    <button type="submit" class="btn btn-primary"><i class="fa fa-save me-1" aria-hidden="true"></i><span data-cx-rotulo>Guardar credenciales</span></button>
+                                    <button type="button" class="btn btn-secondary" data-cx-meta-consulta="validar_meta"><i class="fa fa-circle-check me-1" aria-hidden="true"></i>Validar con Meta</button>
+                                    <button type="button" class="btn btn-secondary" data-cx-meta-consulta="detectar_meta"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Detectar desde Meta</button>
+                                    <button type="button" class="btn btn-secondary" data-cx-meta-cancelar><i class="fa fa-xmark me-1" aria-hidden="true"></i>Cancelar</button>
+                                    <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                                </div>
+                                <div class="cx-meta-resultado mt-3" data-cx-meta-resultado tabindex="-1" hidden></div>
+                            </div>
+                        </form>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        {% if red.clave != 'meta' %}
+        <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-tramites" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-tramites-pestana" tabindex="0">
+            <div class="card-body">
+                <div class="border rounded p-3 mb-2 bg-body-tertiary" data-cx-objetivo>
+                    <h6 class="fw-semibold mb-1"><i class="fa fa-bullseye me-1" aria-hidden="true"></i>Objetivo de esta pestaña</h6>
+                    <p class="small mb-2">Llevar el control de las aprobaciones y registros que {{ red.nombre }} exige en su consola para que la app de la plataforma funcione con las cuentas de los clientes. {{ red.nombre }} no deja consultarlos desde aquí, por eso se anotan a mano.</p>
+                    <p class="small mb-2"><b>Cómo se usa:</b> haz el trámite en la consola de {{ red.nombre }} y, cuando cambie su estado, pulsa Actualizar. La lista de comprobación de Estado se arma con esto y cada cambio queda en la auditoría.</p>
+                    <button type="button" class="btn btn-light btn-sm" data-cx-sub="guia"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Ver cómo se hace cada trámite</button>
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for tramite in red.tramites %}
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-12 col-sm">
+                                    <div class="fw-medium">{{ tramite.nombre }}{% if not tramite.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</div>
+                                    <small class="text-muted d-block">{{ tramite.ayuda }}</small>
+                                    {% include 'seguridad/conexiones/_documentacion.html' with doc=tramite rotulo='Cómo hacerlo (documentación oficial)' %}
+                                    {% if tramite.fecha or tramite.nota %}
+                                        <small class="d-block text-break">{% if tramite.fecha %}<span class="text-muted">Fecha:</span> {{ tramite.fecha|date:"d/m/Y" }}{% endif %}{% if tramite.fecha and tramite.nota %} · {% endif %}{% if tramite.nota %}<span class="text-muted">Nota:</span> {{ tramite.nota }}{% endif %}</small>
+                                    {% endif %}
+                                </div>
+                                <div class="col-auto">
+                                    <span class="badge {{ tramite.insignia }}">{{ tramite.estado_texto }}</span>
+                                </div>
+                                <div class="col-auto">
+                                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse"
+                                            data-bs-target="#cx-tramite-{{ red.clave }}-{{ tramite.clave }}" aria-expanded="false"
+                                            aria-controls="cx-tramite-{{ red.clave }}-{{ tramite.clave }}" aria-label="Actualizar: {{ tramite.nombre }}">Actualizar</button>
+                                </div>
+                            </div>
+                            <div class="collapse" id="cx-tramite-{{ red.clave }}-{{ tramite.clave }}">
+                                <form method="post" action="{{ ruta }}" class="border rounded p-2 mt-2" data-cx-form data-cx-espera="Guardando…" novalidate>
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="guardar_tramite">
+                                    <input type="hidden" name="red" value="{{ red.clave }}">
+                                    <input type="hidden" name="tramite" value="{{ tramite.clave }}">
+                                    <div class="row g-2">
+                                        <div class="col-12 col-md-4" data-cx-campo="estado">
+                                            <label class="form-label small mb-1" for="cx-{{ red.clave }}-{{ tramite.clave }}-estado">Estado</label>
+                                            <select class="form-select form-select-sm" id="cx-{{ red.clave }}-{{ tramite.clave }}-estado" name="estado">
+                                                {% for valor, texto in tramite.opciones %}
+                                                    <option value="{{ valor }}"{% if valor == tramite.estado %} selected{% endif %}>{{ texto }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                        </div>
+                                        <div class="col-12 col-md-3" data-cx-campo="fecha">
+                                            <label class="form-label small mb-1" for="cx-{{ red.clave }}-{{ tramite.clave }}-fecha">Fecha</label>
+                                            <input type="date" class="form-control form-control-sm" id="cx-{{ red.clave }}-{{ tramite.clave }}-fecha"
+                                                   name="fecha" value="{{ tramite.fecha|date:'Y-m-d' }}" max="{{ hoy }}">
+                                            <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                        </div>
+                                        <div class="col-12 col-md-5" data-cx-campo="nota">
+                                            <label class="form-label small mb-1" for="cx-{{ red.clave }}-{{ tramite.clave }}-nota">Nota</label>
+                                            <input type="text" class="form-control form-control-sm" id="cx-{{ red.clave }}-{{ tramite.clave }}-nota"
+                                                   name="nota" value="{{ tramite.nota }}" maxlength="{{ largo_nota }}" autocomplete="off"
+                                                   placeholder="Número de caso, quién lo tramitó…">
+                                            <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-save me-1" aria-hidden="true"></i><span data-cx-rotulo>Guardar trámite</span></button>
+                                        <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                                    </div>
+                                </form>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        {% endif %}
+
+        {% if red.clave == 'meta' %}
+            <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-permisos" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-permisos-pestana" tabindex="0">
+                <div class="card-body">
+                    <p class="small text-muted mb-3">Los permisos que usa el código de la plataforma, para qué sirve cada uno, si Meta los aprobó para la app y si las cuentas conectadas los tienen. Las cuentas de tus clientes no tienen un rol en la app, así que todos piden Acceso avanzado. El estado de revisión de cada permiso se lee con el App Token; la etiqueta Acceso estándar o avanzado no está en la API y se ve en App Review &gt; Permissions and Features.</p>
+                    <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Probando permisos, puede tardar unos segundos…">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="probar_permisos">
+                        <input type="hidden" name="red" value="{{ red.clave }}">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="submit" class="btn btn-primary"><i class="fa fa-key me-1" aria-hidden="true"></i><span data-cx-rotulo>Probar permisos</span></button>
+                            <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                        </div>
+                        <div class="form-text">Lee el estado de revisión de cada permiso en la app y prueba hasta dos cuentas de cada tipo, primero las de la administración, y el usuario del sistema de la pestaña Credenciales. No cambia nada en Meta.</div>
+                    </form>
+                    {% with pm=red.permisos %}
+                        {% if pm.fecha %}
+                            <h6 class="fw-semibold mt-3 mb-1" data-cx-resultado>Prueba del {{ pm.fecha|date:"d/m/Y" }} a las {{ pm.fecha|date:"H:i" }}</h6>
+                            {% if pm.app_motivo and pm.app_motivo != pm.motivo %}
+                                <div class="cx-funciona cx-funciona-sin_comprobar mb-2" role="status"><p class="cx-funciona-falta mb-0">Estado en la app: {{ pm.app_motivo }}</p></div>
+                            {% endif %}
+                            {% if pm.motivo %}
+                                <div class="cx-funciona cx-funciona-sin_comprobar mb-2" role="status"><p class="cx-funciona-falta mb-0">{{ pm.motivo }}</p></div>
+                            {% else %}
+                                <p class="small mb-2">Cuentas probadas: {% for cuenta in pm.cuentas %}<b>{{ cuenta.nombre }}</b> ({{ cuenta.tipo_texto }}{% if not cuenta.propia %}, de un cliente{% endif %}){% if cuenta.motivo %}: {{ cuenta.motivo }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
+                            {% endif %}
+                        {% else %}
+                            <p class="small text-muted mt-3 mb-2">Todavía no se probaron los permisos.</p>
+                        {% endif %}
+                        {% if pm.por_revisar %}
+                            <ul class="list-group list-group-flush cx-permisos">
+                                {% for permiso in pm.por_revisar %}
+                                    {% include 'seguridad/conexiones/_permiso_meta.html' %}
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        {% if pm.opcionales %}
+                            <details class="cx-pasos cx-permisos-opcionales mt-2">
+                                <summary>Permisos opcionales ({{ pm.opcionales|length }})</summary>
+                                <ul class="list-group list-group-flush cx-permisos">
+                                    {% for permiso in pm.opcionales %}
+                                        {% include 'seguridad/conexiones/_permiso_meta.html' %}
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                        {% endif %}
+                        {% if pm.listos %}
+                            <details class="cx-pasos cx-permisos-listos mt-2">
+                                <summary>Concedidos y aprobados por Meta ({{ pm.listos|length }})</summary>
+                                <ul class="list-group list-group-flush cx-permisos">
+                                    {% for permiso in pm.listos %}
+                                        {% include 'seguridad/conexiones/_permiso_meta.html' %}
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+            </div>
+        {% endif %}
+
+        {% if red.clave != 'meta' %}
+        <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-prueba" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-prueba-pestana" tabindex="0">
+            <div class="card-body">
+                {% if red.prueba.automatica %}
+                    <p class="small text-muted mb-3">{{ red.prueba.descripcion }}</p>
+                    <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Probando, puede tardar unos segundos…">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="probar">
+                        <input type="hidden" name="red" value="{{ red.clave }}">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="submit" class="btn btn-primary"{% if not red.prueba.disponible %} disabled{% endif %}><i class="fa fa-plug me-1" aria-hidden="true"></i><span data-cx-rotulo>Probar conexión</span></button>
+                            <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                        </div>
+                        {% if not red.prueba.disponible %}
+                            <div class="form-text">{% if red.clave == 'tiktok' %}Carga primero el App ID y el Secret de la app de TikTok API for Business.{% else %}Carga primero el identificador y el secreto de la app.{% endif %}</div>
+                        {% endif %}
+                    </form>
+                    {% with ultima=red.prueba.ultima %}
+                        <div class="cx-funciona cx-funciona-{% if ultima %}{{ ultima.resultado }}{% else %}sin_comprobar{% endif %} mt-3" role="status">
+                            <p class="cx-funciona-texto mb-0">{% if ultima %}{{ ultima.funciona_texto }}{% else %}No se pudo comprobar{% endif %}</p>
+                            <p class="cx-funciona-hora mb-0">{% if ultima %}Probada el {{ ultima.fecha|date:"d/m/Y" }} a las {{ ultima.fecha|date:"H:i" }}.{% else %}Todavía no se probó: pulsa Probar conexión.{% endif %}</p>
+                            {% if ultima.resultado == 'no' and ultima.falta %}
+                                <p class="cx-funciona-falta mb-0"><b>Qué falta:</b> {{ ultima.falta }}</p>
+                                {% if ultima.doc_url %}<a class="cx-doc-enlace" href="{{ ultima.doc_url }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Cómo resolverlo (documentación oficial)<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i><span class="visually-hidden"> (se abre en otra pestaña)</span></a>{% endif %}
+                            {% elif ultima.resultado == 'sin_comprobar' and ultima.motivo %}
+                                <p class="cx-funciona-falta mb-0">{{ ultima.motivo }}</p>
+                            {% endif %}
+                        </div>
+                    {% endwith %}
+                    {% if red.prueba.ultima %}
+                        <h6 class="fw-semibold mt-3 mb-1" data-cx-resultado>Resultado del {{ red.prueba.ultima.fecha|date:"d/m/Y" }} a las {{ red.prueba.ultima.fecha|date:"H:i" }}</h6>
+                        {% if red.prueba.ultima.vencida %}
+                            <div class="alert alert-warning small py-2 mb-2">Las credenciales cambiaron después de esta prueba. Vuelve a probar.</div>
+                        {% endif %}
+                        <ul class="list-group list-group-flush">
+                            {% for paso in red.prueba.ultima.pasos %}
+                                <li class="list-group-item px-0 bg-transparent">
+                                    <div class="row g-2">
+                                        <div class="col">
+                                            <div class="fw-medium">{{ paso.texto }}</div>
+                                            {% if paso.detalle %}<small class="text-muted text-break">{{ paso.detalle }}</small>{% endif %}
+                                        </div>
+                                        <div class="col-auto">
+                                            <span class="badge {{ paso.insignia }}">{{ paso.estado_texto }}</span>
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    <h6 class="fw-semibold mt-3 mb-1">Lo que la prueba no ve: compruébalo a mano</h6>
+                {% else %}
+                    <p class="small text-muted mb-2">{{ red.nombre }} no ofrece una consulta de solo lectura que valide las credenciales de la app sin que una persona inicie sesión, así que aquí no hay prueba automática. Comprueba esto a mano:</p>
+                {% endif %}
+                <ol class="ps-3 mb-0">
+                    {% for punto in red.prueba.manual %}
+                        <li>{{ punto }}</li>
+                    {% endfor %}
+                </ol>
+                {% for tramite in red.tramites %}
+                    {% if tramite.clave == 'prueba_manual' %}
+                        <p class="small mt-3 mb-0">Cuando lo hayas revisado, márcalo en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites" data-cx-tramite="prueba_manual">Trámites</button>.</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        {% endif %}
+
+        <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-guia" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-guia-pestana" tabindex="0">
+            {% include red.guia %}
+        </div>
+    </div>
+</div>

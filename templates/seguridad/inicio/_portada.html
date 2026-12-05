@@ -1,0 +1,24 @@
+<header class="iv-portada">
+    <div class="iv-portada-texto">
+        <h2 class="iv-saludo">Hola, {{ request.user.first_name|default:request.user.username }}</h2>
+        <p class="iv-frase">{{ inicio.frase }}</p>
+        {% if inicio.accion %}
+            <div class="iv-portada-acciones">
+                <a class="iv-boton iv-boton-claro" href="{{ inicio.accion.url }}">{{ inicio.accion.texto }}</a>
+                {% if inicio.secundaria %}
+                    <a class="iv-boton iv-boton-linea" href="{{ inicio.secundaria.url }}">{{ inicio.secundaria.texto }}</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+    <div class="iv-tintas" aria-hidden="true">
+        <div class="iv-tintas-capa">
+            <span class="iv-tinta iv-tinta-planificacion"></span>
+            <span class="iv-tinta iv-tinta-publicacion"></span>
+            <span class="iv-tinta iv-tinta-seguimiento"></span>
+        </div>
+        <span class="iv-rotulo iv-rotulo-planificacion"><i class="fa fa-lightbulb"></i><span>Planificación</span></span>
+        <span class="iv-rotulo iv-rotulo-publicacion"><i class="fa fa-paper-plane"></i><span>Publicación</span></span>
+        <span class="iv-rotulo iv-rotulo-seguimiento"><i class="fa fa-comments"></i><span>Seguimiento</span></span>
+    </div>
+</header>

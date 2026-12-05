@@ -57,8 +57,10 @@ class ConsultaResultado:
 # Parámetros de control de tokens
 # ---------------------------------------------------------------------------
 _FAISS_K           = 3      # chunks a recuperar (bajado 5->3 para reducir tokens de entrada)
-_FAISS_FETCH_K     = 20     # candidatos pre-MMR
-_MAX_CONTEXT_CHARS = 2_500  # techo del contexto FAISS (bajado 4000->2500 para reducir entrada)
+_FAISS_FETCH_K     = 20     # candidatos pre-MMR (llega a _hybrid_search como fetch_k; nunca baja de k)
+_MAX_CONTEXT_CHARS = 2_500  # techo del contexto (bajado 4000->2500). Con contexto estático (siempre en modo FAISS) se
+                            # descuentan _MAX_STATIC_CHARS: a FAISS le quedan 1.300 = 1 fragmento de 700 entero y
+                            # parte del segundo (rag/vectorstore.py); sin estático caben los 3.
 _MAX_STATIC_CHARS  = 1_200  # máx chars del contexto estático en Modo B (suplemento)
 _HISTORY_TURNS     = 3      # turnos de historial (bajado 5->3; evita inflar el prompt en charlas largas)
 _USER_SNIPPET      = 150    # chars por mensaje de usuario en historial
@@ -389,6 +391,13 @@ class AgenteConsultor:
         # (Gemini/OpenAI/Ollama) para mantener FAISS y memoria; si no hay, el RAG
         # cae a Weaviate (embeddings Gemini aparte) y el agente sigue en Modo A
         # (contexto estático + FAQs).
+        #
+        # Si el índice de conocimiento declara en su manifiesto otro proveedor de
+        # embeddings que el de esta key, se consulta con una key activa de ese
+        # proveedor: otro modelo (otra dimensión) no puede consultar el índice.
+        de_indice = self._embeddings_del_manifiesto()
+        if de_indice is not None:
+            return de_indice
         try:
             return get_embeddings_cached(self._provider_obj, self.apikey, base_url=self.base_url)
         except NotImplementedError as exc:
@@ -397,7 +406,7 @@ class AgenteConsultor:
                     keys = self.agente.apikey.filter(
                         estado=True, status=True,
                         proveedor__in=self._PROVEEDORES_CON_EMBEDDINGS,
-                    ).exclude(descripcion='')
+                    ).exclude(descripcion='').order_by('-es_default', 'id')
                     for k in keys:
                         try:
                             return get_embeddings_cached(
@@ -412,6 +421,42 @@ class AgenteConsultor:
             logger.warning("Provider %s sin embeddings y sin key alternativa — se omite FAISS: %s",
                            self.provider, exc)
             return None
+
+    def _embeddings_del_manifiesto(self):
+        """Embeddings del proveedor con que se armó el índice, si difiere del de esta key. None = sin cambio."""
+        self._manifiesto_indice = {}
+        if not self.vectorstore_path or self.agente is None:
+            return None
+        try:
+            from .rag.indice_atomico import leer_manifiesto
+            manifiesto = leer_manifiesto(self.vectorstore_path)
+            self._manifiesto_indice = manifiesto
+            proveedor = manifiesto.get('proveedor')
+            if proveedor is None or get_provider(proveedor).name == self._provider_obj.name:
+                return None
+            keys = list(self.agente.apikey.filter(estado=True, status=True, proveedor=proveedor)
+                        .exclude(descripcion='').order_by('-es_default', 'id'))
+            keys.sort(key=lambda k: k.id != manifiesto.get('apikey_id'))
+            for k in keys:
+                try:
+                    return get_embeddings_cached(get_provider(k.proveedor), k.descripcion,
+                                                 base_url=(getattr(k, 'base_url', '') or None))
+                except Exception:
+                    continue
+            logger.warning("El índice del agente %s se armó con el proveedor %s y el agente no tiene una key activa "
+                           "de ese proveedor; la búsqueda semántica puede fallar.", self.agente.id, proveedor)
+        except Exception as exc:
+            logger.debug("No se pudo leer el manifiesto del índice: %s", exc)
+        return None
+
+    def _avisar_dimension_distinta(self, query_vector) -> None:
+        """Warning si la consulta no tiene la dimensión con que se armó el índice (la búsqueda densa fallaría)."""
+        dimension = (getattr(self, '_manifiesto_indice', None) or {}).get('dimension')
+        if dimension and query_vector is not None and len(query_vector) != dimension:
+            logger.warning("Agente %s: la consulta tiene dimensión %d y el índice %s se armó con %d; la búsqueda "
+                           "semántica no va a funcionar hasta reconstruir el índice o usar una key del mismo "
+                           "proveedor.", getattr(self.agente, 'id', '?'), len(query_vector),
+                           self.vectorstore_path, dimension)
 
     def _get_llm(self):
         # Temperature configurable por agente. Default 0.75 = humano natural.
@@ -805,6 +850,7 @@ class AgenteConsultor:
                     _query_vector = self.embeddings.embed_query(_query_faiss)
                 except Exception as exc:
                     logger.debug("embed_query falló — búsqueda estándar: %s", exc)
+                self._avisar_dimension_distinta(_query_vector)
 
             # Umbral solo en consultas específicas — en amplias (menú/catálogo)
             # se quiere TODO el corpus aunque la distancia sea alta.
@@ -812,10 +858,12 @@ class AgenteConsultor:
             docs = _hybrid_search(
                 self.vectorstore, self._bm25, _query_faiss, _k, _lambda,
                 query_vector=_query_vector, umbral_distancia=_umbral,
+                fetch_k=self.cfg_faiss_fetch_k,
             )
             docs_enlaces = _hybrid_search(
                 self.vectorstore_enlaces, self._bm25_enlaces, _query_faiss, _k, _lambda,
                 query_vector=_query_vector, umbral_distancia=_umbral,
+                fetch_k=self.cfg_faiss_fetch_k,
             )
             logger.debug(
                 "Hybrid: %d docs + %d enlaces (amplia=%s, bm25=%s)",
@@ -935,8 +983,10 @@ class AgenteConsultor:
         if not isinstance(self.conversacion, ConversacionWhatsApp):
             return
         try:
-            from django.core.cache import cache
-            if not cache.add(f'memoria_rag_write_{self.agente.id}_{self.conversacion.id}', 1, 10):
+            # Candado de 10 s por conversación en Redis: la caché de Django es por
+            # proceso y dos workers podían escribir la misma memoria a la vez.
+            from whatsapp import estado_compartido
+            if not estado_compartido.add(f'memoria_rag_write_{self.agente.id}_{self.conversacion.id}', 1, 10):
                 return
             from .memoria.rag_conversaciones import guardar_interaccion_async
             conv_id = str(self.conversacion.id) if self.conversacion else None

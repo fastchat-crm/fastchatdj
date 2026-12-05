@@ -1,214 +1,66 @@
 {% extends 'base.html' %}
-{% load templatefunctions %}
 
 {% block head %}
-    <style>
-        .row [class*='col-'] {
-            background-clip: content-box;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/css/seguridad/configuracion.css?v1.1">
+    <link rel="stylesheet" href="/static/css/seguridad/configuracion_colores.css?v1.0">
 {% endblock %}
 
-{% block atras %}{{ request.path }}{% endblock %}
-
 {% block content %}
-    <div class="row justify-content-center">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header py-2">
-                    <div class="row align-items-center">
-                        <div class="col">
-                            <h5 class="card-title mb-0">Formulario</h5>
-                        </div>
-                        <div class="col-auto">
-                            <span class="badge bg-secondary" id="badgeEstadoTika">
-                                <i class="fa fa-circle-notch fa-spin me-1"></i> Tika: verificando…
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card-body py-2">
-                    <form method="post" enctype="multipart/form-data" action="{{ ruta }}" class="form">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="change"/>
-
-                        <div class="row g-1">
-                            {% for field in form %}
-                                {% if field.is_hidden %}
-                                    {{ field }}
-                                {% else %}
-                                    <div class="col-lg-{{ field.field.widget.attrs.col }}">
-                                        <div class="mb-2">
-                                            <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label><br>
-                                            {{ field }}
-                                            <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
-                                        </div>
-                                    </div>
-                                {% endif %}
-                            {% endfor %}
-                        </div>
-
-                        <div class="row mt-2">
-                            <div class="col-12">
-                                <a class="btn btn-danger btn-sm me-1" href="{{ ruta }}">
-                                    <i class="fa fa-window-close me-1"></i> Cancelar
-                                </a>
-                                <button {% if action != 'ver' %}type="submit" id="submit"{% else %}disabled{% endif %} class="btn btn-success btn-sm">
-                                    <i class="fa fa-save me-1"></i> Guardar
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
+    <div class="cfg" data-cfg data-cfg-editable="{% if puede_editar %}1{% else %}0{% endif %}">
+        {% if not puede_editar %}
+            <p class="cfg-alerta cfg-alerta-bloque"><i class="fas fa-lock me-2" aria-hidden="true"></i>Puedes ver la configuración, pero solo un superusuario con el perfil administrativo puede cambiarla.</p>
+        {% endif %}
+        <div class="cfg-navegacion">
+            <div class="d-md-none">
+                <label class="form-label cfg-etiqueta" for="cfg-seccion">Sección</label>
+                <select class="form-select" id="cfg-seccion" data-cfg-selector>
+                    {% for pestana in pestanas %}
+                        <option value="{{ pestana.id }}"{% if forloop.first %} selected{% endif %}>{{ pestana.nombre }}</option>
+                    {% endfor %}
+                </select>
             </div>
+            <ul class="nav nav-tabs cfg-pestanas d-none d-md-flex" role="tablist" aria-label="Secciones de la configuración">
+                {% for pestana in pestanas %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link{% if forloop.first %} active{% endif %}" id="cfg-tab-{{ pestana.id }}" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#cfg-{{ pestana.id }}" aria-controls="cfg-{{ pestana.id }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% if not forloop.first %} tabindex="-1"{% endif %} data-cfg-tab="{{ pestana.id }}">{{ pestana.nombre }}<span class="cfg-pendiente" hidden data-cfg-pendiente><span class="visually-hidden">, con cambios sin guardar</span></span></button>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="tab-content">
+            {% for pestana in pestanas %}
+                <section class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="cfg-{{ pestana.id }}" role="tabpanel" aria-labelledby="cfg-tab-{{ pestana.id }}" tabindex="0">
+                    {% if pestana.id == 'landing' %}
+                        {% include 'seguridad/configuracion/_landing.html' %}
+                    {% elif pestana.id == 'legal' %}
+                        {% include 'seguridad/configuracion/_legal.html' %}
+                    {% elif pestana.id == 'colores' %}
+                        {% include 'seguridad/configuracion/_colores.html' %}
+                    {% else %}
+                        <form class="cfg-panel" method="post" enctype="multipart/form-data" action="{{ ruta }}" novalidate data-cfg-form="{{ pestana.id }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="change">
+                            <input type="hidden" name="pestana" value="{{ pestana.id }}">
+                            <header class="cfg-panel-cabeza">
+                                <h2 class="cfg-panel-titulo">{{ pestana.nombre }}</h2>
+                                <p class="cfg-panel-descripcion">{{ pestana.descripcion }}</p>
+                                {% if pestana.id == 'ia' %}
+                                    <p class="cfg-tika">Estado de Tika: <span class="cfg-insignia" data-cfg-tika>Verificando…</span></p>
+                                {% endif %}
+                            </header>
+                            <div class="cfg-panel-cuerpo" data-cfg-cuerpo>
+                                {% include 'seguridad/configuracion/_campos.html' %}
+                            </div>
+                            {% include 'seguridad/configuracion/_acciones.html' with texto_boton='Guardar cambios' %}
+                        </form>
+                    {% endif %}
+                </section>
+            {% endfor %}
         </div>
     </div>
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/forms.js?version=1"></script>
-    <link href="/static/assets/plugins/summernote/dist/summernote.css" rel="stylesheet"/>
-    <script src="/static/assets/plugins/summernote/dist/summernote.min.js"></script>
-    <script>
-        var handleSummernote = function () {
-            $('#id_sobrenosotros').summernote({
-                placeholder: 'Ingrese Términos y Condiciones',
-                height: '200px'
-            });
-        };
-
-        var FormSummernote = function () {
-            "use strict";
-            return {
-                init: function () {
-                    handleSummernote();
-                }
-            };
-        }();
-
-        $(document).ready(function () {
-            FormSummernote.init();
-        });
-
-        function verificarEstadoTika() {
-            var badge = $('#badgeEstadoTika');
-            $.post('{{ ruta }}', {
-                action: 'estado_tika',
-                url: $('#id_tika_url').val() || '',
-                csrfmiddlewaretoken: $('input[name=csrfmiddlewaretoken]').val()
-            }).done(function (resp) {
-                var estado = (resp && resp.estado) || {};
-                if (estado.activo) {
-                    badge.removeClass('bg-secondary bg-danger').addClass('bg-success');
-                    badge.html('<i class="fa fa-check-circle me-1"></i> Tika activo (v' + (estado.version || '?') + ')');
-                    badge.attr('title', estado.url || '');
-                } else {
-                    badge.removeClass('bg-secondary bg-success').addClass('bg-danger');
-                    badge.html('<i class="fa fa-times-circle me-1"></i> Tika inactivo');
-                    badge.attr('title', estado.error || '');
-                }
-            }).fail(function () {
-                badge.removeClass('bg-secondary bg-success').addClass('bg-danger');
-                badge.html('<i class="fa fa-times-circle me-1"></i> Tika sin respuesta');
-            });
-        }
-
-        $(document).ready(function () {
-            verificarEstadoTika();
-            $('#id_tika_url').on('change', verificarEstadoTika);
-        });
-
-        $(function () {
-            $('.dropify').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var ico = $('#id_ico').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var logo = $('#id_logo_sistema').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var logo_sistema_white = $('#id_logo_sistema_white').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png"]
-            });
-            var fondo_perfil = $('#id_fondo_perfil').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var banner_login = $('#id_banner_login').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var fondoprincipal = $('#id_fondoprincipal').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var imagenprincipal = $('#id_imagenprincipal').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var imagen_landing = $('#id_imagen_landing').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var hojamembretada = $('#id_hojamembretada').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-            var token = $('#id_token').dropify({
-                messages: {
-                    default: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    replace: 'Arrastre y suelte un archivo o haga clic aquí.',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-        });
-    </script>
-    {{ form.media }}
+    <script src="/static/js/seguridad/configuracion.js?v1.1"></script>
+    <script src="/static/js/seguridad/configuracion_colores.js?v1.0"></script>
 {% endblock %}

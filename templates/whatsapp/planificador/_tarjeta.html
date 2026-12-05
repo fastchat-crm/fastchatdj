@@ -1,0 +1,87 @@
+{% load i18n idioma %}<article class="pl-pieza{% if p.id == seleccionada.id %} pl-activa{% endif %}" aria-labelledby="pl-pieza-{{ p.id }}">
+    <div class="pl-pieza-cuando{% if p.vencida %} pl-cuando-vencida{% elif p.estado == 'programada' %} pl-cuando-programada{% elif p.estado == 'publicada' %} pl-cuando-publicada{% endif %}">
+        {% if p.salio_en %}
+        <span class="pl-cuando-etiqueta">{% trans "Publicada" %}</span>
+        <span class="pl-cuando-dia">{{ p.salio_en.dia|capfirst }}</span>
+        <span class="pl-cuando-hora">{{ p.salio_en.hora }}</span>
+        <span class="pl-cuando-relativo">{{ p.salio_en.relativo|traducir }}</span>
+        {% else %}
+        <span class="pl-cuando-etiqueta">{% trans "Publicar" %}</span>
+        <span class="pl-cuando-dia">{{ p.fecha_corta|capfirst }}</span>
+        <span class="pl-cuando-hora">{{ p.hora }}</span>
+        <span class="pl-cuando-relativo">{% if p.saliendo %}{% trans "publicando ahora" %}{% else %}{{ p.relativo|traducir }}{% endif %}</span>
+        {% endif %}
+    </div>
+    {% with g=p.medio.galeria %}{% if g %}<a class="pl-mini-enlace{% if p.medio.clave == 'video' %} pl-mini-video{% endif %}" href="{{ g.0.url }}" data-fancybox="pl-tarjeta-{{ p.id }}"{% if g.0.video %} data-type="html5video"{% endif %} aria-label="Ver {{ p.medio.etiqueta|traducir|lower }}: {{ p.titulo }}">{% if p.imagen %}<img class="pl-mini" src="{{ p.imagen }}" alt="" loading="lazy" width="540" height="675">{% else %}<span class="pl-mini pl-mini-vacia"><i class="{{ p.medio.icono }}" aria-hidden="true"></i></span>{% endif %}{% if p.medio.clave == 'video' %}<span class="pl-mini-play" aria-hidden="true"><i class="fa fa-play"></i></span>{% endif %}</a>{% for m in g|slice:"1:" %}<a href="{{ m.url }}" data-fancybox="pl-tarjeta-{{ p.id }}" hidden tabindex="-1" aria-hidden="true"></a>{% endfor %}{% else %}<span class="pl-mini pl-mini-vacia"><i class="fa fa-align-left" aria-hidden="true"></i></span>{% endif %}{% endwith %}
+    <div class="pl-pieza-cuerpo">
+        <h3 class="pl-pieza-titulo" id="pl-pieza-{{ p.id }}"><a href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle"{% if p.id == seleccionada.id %} aria-current="true"{% endif %}>{{ p.titulo }}</a></h3>
+        <p class="pl-pieza-meta"><span class="pl-pieza-medio pl-medio-{{ p.medio.clave }}"><i class="{{ p.medio.icono }}" aria-hidden="true"></i>{{ p.medio.etiqueta|traducir }}</span><span class="pl-pieza-cuentas">{% for d in p.destinos %}<i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i>{% endfor %}<span>{% for d in p.destinos %}{{ d.cuenta }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span><span class="pl-pieza-creada"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>{% blocktrans trimmed with cuando=p.creada_corta quien=p.creador %}Creada {{ cuando }} por {{ quien }}{% endblocktrans %}</span></p>
+        {% if p.texto %}<p class="pl-pieza-texto">{{ p.texto|truncatechars:140 }}</p>{% endif %}
+    {% if p.ia or p.estado == 'error' and p.intentos != '—' %}
+        <ul class="pl-pieza-datos" aria-label="{% trans "Datos de la pieza" %}">
+            {% if p.ia %}<li class="pl-etiqueta-ia">{% trans "Hecha con IA" %}</li>{% endif %}
+            {% if p.estado == 'error' and p.intentos != '—' %}<li><i class="fa fa-rotate-right" aria-hidden="true"></i>{% blocktrans trimmed with n=p.intentos %}Intentos: {{ n }}{% endblocktrans %}</li>{% endif %}
+        </ul>
+    {% endif %}
+    {% if p.faltan %}
+        <p class="pl-pieza-motivo pl-motivo-falta" title="{{ p.faltan|join:' ' }}"><i class="fa fa-circle-exclamation" aria-hidden="true"></i><span>{% blocktrans trimmed with falta=p.faltan.0|truncatechars:90 %}Falta corregir: {{ falta }}{% endblocktrans %}{% if p.faltan|length > 1 %} {% blocktrans trimmed with n=p.faltan|length|add:"-1" %}(y {{ n }} más){% endblocktrans %}{% endif %}</span></p>
+    {% elif p.estado == 'error' %}
+        <ul class="pl-pieza-fallos" aria-label="{% trans "Qué falló" %}">
+            {% for d in p.fallos %}
+                <li>
+                    <span class="pl-fallo-texto"><strong><i class="{{ d.icono }} pl-red-{{ d.red }} me-1" aria-hidden="true"></i>{{ d.red_nombre }} · {{ d.cuenta }}:</strong> {{ d.motivo|traducir }}{% if d.detalle %}<span class="pl-fallo-detalle">{{ d.detalle|truncatechars:110 }}</span>{% endif %}</span>
+                    {% if d.conectar and p.puede_aprobar %}<a class="pl-fallo-enlace" href="{{ d.conectar }}">{% trans "Abrir en Conexiones" %}</a>{% endif %}
+                </li>
+            {% empty %}
+                <li><span class="pl-fallo-texto">{{ p.frase|truncatechars:140 }}</span></li>
+            {% endfor %}
+            {% if p.hay_permiso and p.puede_aprobar %}<li class="pl-fallo-comprobar"><button type="button" class="btn btn-primary pl-btn" data-pl-comprobar="{{ p.id }}"><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Comprobar permisos ahora" %}</button><div class="pl-comprobado" data-pl-comprobado="{{ p.id }}" role="status" aria-live="polite" hidden></div></li>{% endif %}
+            {% for d in p.destinos %}{% if d.salio %}<li class="pl-fallo-ok"><i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i><span>{% blocktrans trimmed with red=d.red_nombre %}En {{ red }} sí salió.{% endblocktrans %}</span></li>{% endif %}{% endfor %}
+        </ul>
+    {% elif p.color == 'amarillo' %}
+        <p class="pl-pieza-motivo pl-motivo-espera"><i class="fa fa-clock" aria-hidden="true"></i><span>{{ p.frase|truncatechars:90 }}</span></p>
+    {% endif %}
+    </div>
+    <div class="pl-pieza-acciones">
+        {% if p.saliendo %}<span class="pl-saliendo" role="status"><i class="fa fa-spinner fa-spin me-2" aria-hidden="true"></i>{% trans "Publicando… en unos segundos aparece en Publicadas" %}</span>{% endif %}
+        {% if p.estado == 'programada' and p.puede_aprobar and not p.en_curso and not p.saliendo %}
+            <form method="post" action="{{ url }}" data-pl-confirmar="{% blocktrans trimmed with titulo=p.titulo %}¿Publicar «{{ titulo }}» ahora? Sale en este momento en vez de a su hora.{% endblocktrans %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cambiar_hora">
+                <input type="hidden" name="pieza" value="{{ p.id }}">
+                <input type="hidden" name="pestana" value="tablero">
+                <input type="hidden" name="ya" value="1">
+                <button type="submit" class="btn pl-btn btn-primary" aria-label="Publicar ahora {{ p.titulo }}"><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>{% trans "Publicar ahora" %}</button>
+            </form>
+        {% endif %}
+        {% if p.vencida and p.puede_editar and not p.en_curso or p.estado == 'programada' and p.puede_aprobar and not p.en_curso and not p.saliendo %}
+            {% include 'whatsapp/planificador/_hora_modal.html' with h=p sufijo='' pestana_hora='tablero' %}
+        {% endif %}
+        {% if p.estado == 'borrador' %}
+            {% if p.faltan %}
+                {% if p.puede_editar %}<a class="btn pl-btn {% if p.solo_hora %}btn-light{% else %}btn-primary{% endif %}" href="?{{ qs_tablero }}&amp;editar={{ p.id }}" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Corregir la pieza {{ p.titulo }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Corregir" %}</a>{% endif %}
+                <a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver la pieza {{ p.titulo }}">{% trans "Ver" %}</a>
+            {% elif p.puede_aprobar %}<a class="btn pl-btn btn-primary" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Revisar y aprobar {{ p.titulo }}">{% trans "Revisar y aprobar" %}</a>{% else %}<a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver la pieza {{ p.titulo }}">{% trans "Ver" %}</a>{% endif %}
+        {% elif p.estado == 'error' %}
+            {% if p.puede_aprobar and p.reintentable %}
+                <form method="post" action="{{ url }}"{% if p.hay_revisar %} data-pl-confirmar="{% trans "Antes de reintentar, revisa la cuenta: si ya salió, se publicaría dos veces. ¿Reintentar?" %}"{% endif %}>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reintentar">
+                    <input type="hidden" name="pieza" value="{{ p.id }}">
+                    <input type="hidden" name="pestana" value="tablero">
+                    <button type="submit" class="btn pl-btn btn-primary" aria-label="Reintentar {{ p.titulo }}"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Reintentar" %}</button>
+                </form>
+            {% endif %}
+            <a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver la pieza {{ p.titulo }}">{% trans "Ver" %}</a>
+        {% elif p.estado == 'programada' %}
+            <a class="btn pl-btn {% if p.puede_aprobar and not p.en_curso %}btn-light{% else %}btn-primary{% endif %}" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver la pieza {{ p.titulo }}">{% trans "Ver" %}</a>
+        {% elif p.estado == 'publicada' %}
+            {% if p.url_respuestas %}<a class="btn pl-btn btn-primary" href="{{ p.url_respuestas }}" aria-label="Respuestas a la historia {{ p.titulo }}"><i class="fa fa-reply me-2" aria-hidden="true"></i>{% blocktrans trimmed count n=p.respuestas %}{{ n }} respuesta{% plural %}{{ n }} respuestas{% endblocktrans %}</a>{% elif p.tipo == 'historia' %}<span class="pl-sin-respuestas"><i class="fa fa-reply me-2" aria-hidden="true"></i>{% trans "Sin respuestas todavía" %}</span>{% endif %}
+            <a class="btn pl-btn btn-light" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver todo de la pieza {{ p.titulo }}"><i class="fa fa-eye me-2" aria-hidden="true"></i>{% trans "Ver todo" %}</a>
+        {% elif p.estado == 'publicando' or not p.comentarios and not p.enlaces %}
+            <a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="Ver la pieza {{ p.titulo }}">{% trans "Ver" %}</a>
+        {% endif %}
+        {% include 'whatsapp/planificador/_salida.html' with x=p %}
+        {% if p.puede_editar and not p.faltan %}<a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;editar={{ p.id }}" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Editar la pieza {{ p.titulo }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar" %}</a>{% if ia_posible %}<a class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;editar={{ p.id }}&amp;ia=1" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Editar con IA la pieza {{ p.titulo }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a>{% endif %}{% endif %}
+    </div>
+</article>

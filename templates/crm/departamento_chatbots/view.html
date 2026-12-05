@@ -51,12 +51,12 @@
                 </a>
                 <a href="javascript:void(0);" class="btn btn-primary btn-sm"
                    onclick="abrirAsistenteChat()"
-                   title="Construí el flujo conversando: la IA te pregunta, vos refinás y creás el departamento">
+                   title="Construye el flujo conversando: la IA te pregunta, tú refinas y creas el departamento">
                     <i class="fa fa-comments me-1"></i> Asistente IA (chat)
                 </a>
             {% else %}
-                <button type="button" class="btn btn-outline-secondary btn-sm" disabled
-                        title="Para habilitar 'Crear con IA' configurá una API Key IA del sistema en /seguridad/configuracion/ y activá el switch 'Features de IA del sistema'">
+                <button type="button" class="btn btn-light btn-sm" disabled
+                        title="Para habilitar 'Crear con IA' configura una API Key IA del sistema en /seguridad/configuracion/ y activa el switch 'Features de IA del sistema'">
                     <i class="fa fa-wand-magic-sparkles me-1"></i> Crear con IA
                     <small class="text-muted">(deshabilitado)</small>
                 </button>
@@ -169,28 +169,28 @@
                                 <i class="fas fa-edit me-1"></i>Editar
                             </a>
                             <a href="?action=diagrama&id={{ l.pk }}"
-                               class="btn btn-sm btn-outline-info"
+                               class="btn btn-sm btn-light"
                                title="Ver diagrama del flujo">
                                 <i class="fas fa-diagram-project me-1"></i>Diagrama
                             </a>
                             <a href="?action=preview&id={{ l.pk }}"
-                               class="btn btn-sm btn-outline-success"
+                               class="btn btn-sm btn-success"
                                title="Simulador WhatsApp del flujo">
                                 <i class="fab fa-whatsapp me-1"></i>Preview
                             </a>
                             {% if l.sesion_prueba_enc %}
                                 <a href="/crm/departamentos_chatbots/prueba/{{ l.sesion_prueba_enc }}/"
-                                   class="btn btn-sm btn-outline-warning"
+                                   class="btn btn-sm btn-warning"
                                    title="Probar flujo con motor real (sesión asociada)">
                                     <i class="fas fa-play me-1"></i>Probar
                                 </a>
                             {% else %}
-                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled
-                                        title="Asigná este departamento a una sesión WhatsApp para poder probarlo">
+                                <button type="button" class="btn btn-sm btn-light" disabled
+                                        title="Asigna este departamento a una sesión WhatsApp para poder probarlo">
                                     <i class="fas fa-play me-1"></i>Probar
                                 </button>
                             {% endif %}
-                            <button type="button" class="btn btn-sm btn-outline-dark"
+                            <button type="button" class="btn btn-sm btn-dark"
                                     onclick="abrirModalApiJson({{ l.pk }}, '{{ l.nombre|escapejs }}')"
                                     title="Ver JSON técnico del flujo (export)">
                                 <i class="fas fa-code me-1"></i>API JSON
@@ -206,7 +206,7 @@
             <div class="card-body text-center py-5 text-muted">
                 <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
                 <h6>No hay departamentos</h6>
-                <p class="mb-0 small">Creá uno con el botón "Nuevo {{ titulo }}" o generalo con IA.</p>
+                <p class="mb-0 small">Crea uno con el botón "Nuevo {{ titulo }}" o generalo con IA.</p>
             </div>
         </div>
     {% endif %}
@@ -242,8 +242,8 @@
                 <div class="modal-body">
                     <div class="alert alert-info py-2 small mb-3">
                         <i class="fa fa-circle-info me-1"></i>
-                        Describí tu negocio y la IA te generará un <b>departamento completo</b> con
-                        nombre, descripción y opciones de menú jerárquicas. Después podés editarlo a mano.
+                        Describe tu negocio y la IA te generará un <b>departamento completo</b> con
+                        nombre, descripción y opciones de menú jerárquicas. Después puedes editarlo a mano.
                     </div>
 
                     <div class="mb-3">
@@ -253,7 +253,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">Describí qué querés que el bot haga <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-bold">Describe qué quieres que el bot haga <span class="text-danger">*</span></label>
                         <textarea class="form-control form-control-sm" id="ia_descripcion" rows="14"
                                   style="min-height:320px;font-family:'Consolas',monospace;font-size:.82rem;line-height:1.5"
                                   placeholder="Ej: Tenemos 4 sucursales (Centro, Norte, Sur, Oeste). Vendemos pizzas, bebidas y postres. El bot debe permitir al cliente ver el menú por sucursal, hacer pedido para retiro/delivery, consultar promociones del día, y derivar al humano si es queja. Horario lunes a domingo 11am-11pm."
@@ -274,9 +274,9 @@
                     <hr class="my-3">
                     <div class="alert alert-warning py-2 small mb-3">
                         <i class="fa fa-list-check me-1"></i>
-                        <b>Asistente guiado (Q&amp;A).</b> Respondé estas preguntas y la IA arma un
+                        <b>Asistente guiado (Q&amp;A).</b> Responde estas preguntas y la IA arma un
                         proceso <b>pregunta→respuesta</b> con captura de datos y derivación a un asesor.
-                        Dejá vacío lo que no aplique.
+                        Deja vacío lo que no aplique.
                     </div>
 
                     <div class="mb-3">
@@ -286,14 +286,14 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">¿Qué datos necesitás pedirle al cliente?</label>
+                        <label class="form-label small fw-bold">¿Qué datos necesitas pedirle al cliente?</label>
                         <textarea class="form-control form-control-sm" id="ia_datos" rows="3"
                                   placeholder="Uno por línea. Ej:&#10;Nombre completo&#10;Cédula&#10;Correo electrónico&#10;Teléfono"></textarea>
                         <small class="text-muted">La IA crea un paso por cada dato, con validación (email, cédula, teléfono…).</small>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">¿Qué opciones querés ofrecer en el menú principal?</label>
+                        <label class="form-label small fw-bold">¿Qué opciones quieres ofrecer en el menú principal?</label>
                         <textarea class="form-control form-control-sm" id="ia_opciones" rows="3"
                                   placeholder="Una por línea. Ej:&#10;Cotizar&#10;Estado de mi trámite&#10;Hablar con un asesor"></textarea>
                     </div>
@@ -308,7 +308,7 @@
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-outline-warning btn-sm" id="btnGenerarIA">
+                    <button type="button" class="btn btn-warning btn-sm" id="btnGenerarIA">
                         <i class="fa fa-wand-magic-sparkles me-1"></i> Menú rápido
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" id="btnGenerarWizard">
@@ -334,14 +334,14 @@
                 <div class="modal-body">
                     <div class="alert alert-info py-2 small mb-2">
                         <i class="fa fa-circle-info me-1"></i>
-                        Conversá con la IA: te va preguntando y arma el flujo. Pedile cambios
-                        (ej. <i>"agregá un paso que pida la placa"</i>). Cuando esté listo, creás el departamento.
+                        Conversa con la IA: te va preguntando y arma el flujo. Pedile cambios
+                        (ej. <i>"agrega un paso que pida la placa"</i>). Cuando esté listo, creas el departamento.
                     </div>
                     <div id="chat-mensajes" class="chat-asistente mb-2"></div>
                     <div id="chat-borrador-info" class="chat-borrador d-none small mb-2"></div>
                     <div class="input-group">
                         <textarea id="chat-input" class="form-control form-control-sm" rows="2"
-                                  placeholder="Escribí acá… (ej: 'Es una óptica, quiero que el cliente agende una cita')"></textarea>
+                                  placeholder="Escribe acá… (ej: 'Es una óptica, quiero que el cliente agende una cita')"></textarea>
                         <button class="btn btn-primary btn-sm" type="button" id="chat-enviar">
                             <i class="fa fa-paper-plane"></i>
                         </button>
@@ -382,13 +382,13 @@
                     {% if not tiene_perfil_ia %}
                         <div class="alert alert-warning py-2 small mb-0">
                             <i class="fa fa-triangle-exclamation me-1"></i>
-                            Antes de generar un agente necesitás configurar tu
+                            Antes de generar un agente necesitas configurar tu
                             <a href="/crm/perfil_empresa/" class="alert-link">Perfil de Empresa</a>.
                         </div>
                     {% elif not apikeys_ia %}
                         <div class="alert alert-warning py-2 small mb-0">
                             <i class="fa fa-triangle-exclamation me-1"></i>
-                            No tenés API Keys IA cargadas. Creá una en
+                            No tienes API Keys IA cargadas. Crea una en
                             <a href="/crm/entrenamiento/" class="alert-link">Entrenamiento IA</a>
                             antes de generar el agente.
                         </div>
@@ -399,7 +399,7 @@
                             <label class="form-label small fw-bold">Nombre del agente</label>
                             <input type="text" class="form-control form-control-sm" id="ag_nombre"
                                    placeholder="Ej: Agente · Ventas">
-                            <small class="text-muted">Si lo dejás vacío usamos «Agente · {nombre del depto}».</small>
+                            <small class="text-muted">Si lo dejas vacío usamos «Agente · {nombre del depto}».</small>
                         </div>
 
                         <div class="row g-3">
@@ -458,11 +458,11 @@
                             Snapshot completo del flujo: depto + nodos + conexiones + endpoints.
                         </small>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                            <button type="button" class="btn btn-sm btn-light"
                                     id="btnApiJsonCopiar" disabled>
                                 <i class="fa fa-copy me-1"></i>Copiar
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-primary"
+                            <button type="button" class="btn btn-sm btn-primary"
                                     id="btnApiJsonDescargar" disabled>
                                 <i class="fa fa-download me-1"></i>Descargar
                             </button>
@@ -505,7 +505,7 @@
                             <i class="fa fa-circle-info me-1"></i>
                             Vamos a crear una copia exacta del departamento, incluyendo
                             <b>nodos, conexiones, endpoints y usuarios asignados</b>.
-                            Cambiá el nombre si querés diferenciarlo.
+                            Cambia el nombre si quieres diferenciarlo.
                         </div>
 
                         <input type="hidden" id="dup_dpto_id" value="">
@@ -645,13 +645,13 @@
                 if (!dptoId) {
                     res.classList.remove('d-none', 'alert-success', 'alert-info');
                     res.classList.add('alert-danger');
-                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Departamento no detectado, recargá la página.';
+                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Departamento no detectado, recarga la página.';
                     return;
                 }
                 if (!apikey) {
                     res.classList.remove('d-none', 'alert-success', 'alert-info');
                     res.classList.add('alert-danger');
-                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Elegí una API Key IA.';
+                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Elige una API Key IA.';
                     return;
                 }
 
@@ -797,13 +797,13 @@
                 if (!dptoId) {
                     res.classList.remove('d-none', 'alert-success', 'alert-info');
                     res.classList.add('alert-danger');
-                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Departamento no detectado, recargá.';
+                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Departamento no detectado, recarga.';
                     return;
                 }
                 if (!nombre) {
                     res.classList.remove('d-none', 'alert-success', 'alert-info');
                     res.classList.add('alert-danger');
-                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Ingresá un nombre para la copia.';
+                    res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Ingresa un nombre para la copia.';
                     return;
                 }
 
@@ -972,7 +972,7 @@
             if (desc.length < 30) {
                 res.classList.remove('d-none', 'alert-success', 'alert-info');
                 res.classList.add('alert-danger');
-                res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Describí con más detalle (mínimo 30 caracteres).';
+                res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Describe con más detalle (mínimo 30 caracteres).';
                 return;
             }
 
@@ -1042,7 +1042,7 @@
             if (desc.length < 30) {
                 res.classList.remove('d-none', 'alert-success', 'alert-info');
                 res.classList.add('alert-danger');
-                res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Describí el negocio con más detalle (mínimo 30 caracteres).';
+                res.innerHTML = '<i class="fa fa-circle-xmark me-1"></i> Describe el negocio con más detalle (mínimo 30 caracteres).';
                 return;
             }
 
@@ -1136,12 +1136,12 @@
                     }
                     _chatBorrador = data.flujo || null;
                     _chatActualizarBorrador(false);
-                    _chatBurbuja('ia', 'Listo, cargué el flujo de "' + (data.nombre || '') + '". ¿Qué querés cambiar? Ej: "agregá un paso que pida la placa", "quitá la opción de promociones", "cambiá el saludo".');
+                    _chatBurbuja('ia', 'Listo, cargué el flujo de "' + (data.nombre || '') + '". ¿Qué quieres cambiar? Ej: "agrega un paso que pida la placa", "quita la opción de promociones", "cambia el saludo".');
                 } catch (ex) {
                     _chatBurbuja('ia', '⚠️ Error de red al cargar: ' + ex.message);
                 }
             } else {
-                _chatBurbuja('ia', '¡Hola! Soy tu asistente para crear el chatbot. Contame: ¿qué hace tu negocio y qué querés que resuelva este flujo?');
+                _chatBurbuja('ia', '¡Hola! Soy tu asistente para crear el chatbot. Contame: ¿qué hace tu negocio y qué quieres que resuelva este flujo?');
             }
         }
 

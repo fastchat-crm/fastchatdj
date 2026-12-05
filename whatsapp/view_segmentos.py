@@ -10,6 +10,8 @@ from django.shortcuts import render
 from core.funciones import addData, paginador, secure_module, log
 from .funciones_segmentos import queryset_segmento, validar_condiciones
 from .models import CampoPersonalizadoContacto, EtiquetaContacto, SegmentoContacto
+from .permisos_sesion import contactos_visibles, segmentos_del_equipo
+from core.errores_usuario import mensaje_de_error
 
 
 def _leer_condiciones(request):
@@ -50,7 +52,7 @@ def segmentosView(request):
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'change':
-                    segmento = SegmentoContacto.objects.get(pk=int(request.POST['pk']), status=True)
+                    segmento = segmentos_del_equipo(request.user).get(pk=int(request.POST['pk']))
                     segmento.nombre = (request.POST.get('nombre') or segmento.nombre).strip()
                     segmento.descripcion = (request.POST.get('descripcion') or '').strip()
                     segmento.condiciones = _leer_condiciones(request)
@@ -58,7 +60,7 @@ def segmentosView(request):
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete':
-                    segmento = SegmentoContacto.objects.get(pk=int(request.POST['id']), status=True)
+                    segmento = segmentos_del_equipo(request.user).get(pk=int(request.POST['id']))
                     segmento.status = False
                     segmento.save()
                     return JsonResponse({'error': False})
@@ -66,7 +68,7 @@ def segmentosView(request):
                 if action == 'preview':
                     cond = _leer_condiciones(request)
                     temporal = SegmentoContacto(condiciones=cond)
-                    qs = queryset_segmento(temporal)
+                    qs = queryset_segmento(temporal, contactos=contactos_visibles(request.user))
                     muestra = [{
                         'nombre': c.contacto_nombre or '(sin nombre)',
                         'numero': c.contacto_numero,
@@ -76,25 +78,26 @@ def segmentosView(request):
         except SegmentoContacto.DoesNotExist:
             return JsonResponse({'error': True, 'message': 'Segmento no encontrado.'})
         except ValueError as ex:
-            return JsonResponse({'error': True, 'message': str(ex)})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         except Exception as ex:
-            return JsonResponse({'error': True, 'message': f'Error: {ex}'})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
     if request.GET.get('action') == 'condiciones':
-        segmento = SegmentoContacto.objects.get(pk=int(request.GET['id']), status=True)
+        segmento = segmentos_del_equipo(request.user).get(pk=int(request.GET['id']))
         return JsonResponse({'error': False, 'condiciones': segmento.condiciones or {}})
 
     criterio = (request.GET.get('criterio') or '').strip()
-    qs = SegmentoContacto.objects.filter(status=True)
+    qs = segmentos_del_equipo(request.user)
     url_vars = ''
     if criterio:
         qs = qs.filter(Q(nombre__icontains=criterio) | Q(descripcion__icontains=criterio))
         data['criterio'] = criterio
         url_vars += f'&criterio={criterio}'
     listado = list(qs.order_by('nombre'))
+    visibles = contactos_visibles(request.user)
     for s in listado:
         try:
-            s.total_contactos = queryset_segmento(s).count()
+            s.total_contactos = queryset_segmento(s, contactos=visibles).count()
         except Exception:
             s.total_contactos = '—'
     data['list_count'] = len(listado)

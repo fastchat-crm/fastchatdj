@@ -1,0 +1,155 @@
+<div class="card-body pb-3">
+    <p class="text-muted mb-2">Lo configura el superusuario una sola vez: un proyecto de Google Cloud con YouTube Data API v3 y un cliente de OAuth web. Con las credenciales guardadas aquí, cada cliente entra a Ajustes &gt; Sesiones · YouTube, pulsa <b>Conectar</b>, autoriza con su cuenta de Google y elige su canal. No tiene que crear nada en Google.</p>
+    <p class="text-muted mb-0">MensajerIA pide un solo permiso, <code>youtube.force-ssl</code>: con él lista los videos y Shorts del canal, sube los videos que la persona elige y responde comentarios. YouTube no tiene mensajes privados por API.</p>
+</div>
+<div class="accordion accordion-flush border-top" id="cx-guia-youtube">
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-1-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-1" aria-expanded="true" aria-controls="cx-guia-youtube-1">Antes de empezar</button>
+        </h2>
+        <div id="cx-guia-youtube-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-youtube-1-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Una cuenta de Google de la empresa (no personal) que será dueña del proyecto.</li>
+                    <li class="mb-1">El dominio del sitio verificado en Google Search Console con esa misma cuenta.</li>
+                    <li class="mb-1">Una política de privacidad en ese dominio que diga que se usan las API de YouTube, enlace a la Política de Privacidad de Google y explique qué se guarda y cómo borrarlo; y condiciones del servicio que enlacen los Términos de YouTube.</li>
+                    <li class="mb-1">Un nombre de app que no use "YouTube" ni "Google" y un logo propio.</li>
+                    <li class="mb-1">Un canal de YouTube propio para probar, verificado por teléfono (así admite videos de más de 15 minutos).</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-2-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-2" aria-expanded="true" aria-controls="cx-guia-youtube-2">Paso a paso: crear la app</button>
+        </h2>
+        <div id="cx-guia-youtube-2" class="accordion-collapse collapse show" aria-labelledby="cx-guia-youtube-2-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">En <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud<span class="visually-hidden"> (se abre en otra pestaña)</span></a> crea un proyecto solo para producción (por ejemplo "MensajerIA producción"). Google pide proyectos aparte para pruebas.</li>
+                    <li class="mb-2">En <b>APIs &amp; Services &gt; Library</b> busca <b>YouTube Data API v3</b> y pulsa <b>Enable</b>.</li>
+                    <li class="mb-2">En <b>Google Auth Platform &gt; Branding</b>: nombre de la app, correo de soporte, logo y estos datos:
+                        <ul class="ps-3 mt-1">
+                            {% for dato in red.datos %}{% if dato.clave == 'dominio' or dato.clave == 'sitio' or dato.clave == 'privacidad' or dato.clave == 'terminos' %}
+                            <li class="mb-1">{{ dato.etiqueta }}: {% if dato.valor %}<code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}</li>
+                            {% endif %}{% endfor %}
+                        </ul>
+                    </li>
+                    <li class="mb-2">En <b>Audience</b>, tipo de usuario <b>External</b>. Déjala en <b>Testing</b> mientras pruebas (ver "Modo de prueba").</li>
+                    <li class="mb-2">En <b>Data Access &gt; Add or remove scopes</b> agrega solo <code>https://www.googleapis.com/auth/youtube.force-ssl</code> y guarda.</li>
+                    <li class="mb-2">En <b>Clients &gt; Create client</b>, tipo <b>Web application</b>. En <b>Authorized redirect URIs</b> pega exactamente:
+                        {% for dato in red.datos %}{% if dato.clave == 'oauth' %}
+                        {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
+                        {% endif %}{% endfor %}
+                        <span class="d-block mt-1">No hace falta "Authorized JavaScript origins": el inicio de sesión lo hace el servidor.</span>
+                    </li>
+                    <li class="mb-2">Copia el <b>Client ID</b> y el <b>Client secret</b> (Google muestra el secreto una sola vez) y pégalos en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="credenciales">pestaña Credenciales</button>.</li>
+                    <li class="mb-0">Marca cada paso hecho en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites">pestaña Trámites</button>: la pestaña Estado muestra lo que falta.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-3-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-3" aria-expanded="false" aria-controls="cx-guia-youtube-3">Permiso que pide MensajerIA</button>
+        </h2>
+        <div id="cx-guia-youtube-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-3-titulo">
+            <div class="accordion-body pt-0">
+                <dl class="mb-2">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>https://www.googleapis.com/auth/youtube.force-ssl</code></dt><dd class="col-12 col-md-7 mb-0">Ver los videos y Shorts del canal, subir los videos que elige la persona y leer y responder comentarios. Es el más estrecho que cubre todo eso.</dd></div>
+                </dl>
+                <p class="small text-muted mb-0">No pidas <code>youtube</code>, <code>youtube.upload</code> ni los de Analytics: MensajerIA no los usa y cada permiso de más alarga la verificación.</p>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-4-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-4" aria-expanded="false" aria-controls="cx-guia-youtube-4">Modo de prueba y usuarios de prueba</button>
+        </h2>
+        <div id="cx-guia-youtube-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-4-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Con la app en <b>Testing</b>, solo entran las cuentas de <b>Audience &gt; Test users</b> (hasta 100). Agrega la tuya y la de los clientes piloto.</li>
+                    <li class="mb-1">Google muestra "Google hasn't verified this app": se sigue con <b>Advanced &gt; Go to …</b>.</li>
+                    <li class="mb-1">En modo de prueba el acceso vence a los 7 días: el canal queda "Hay que reconectarla" y basta pulsar <b>Reconectar</b>.</li>
+                    <li class="mb-0">Prueba completa: conecta tu canal, mira Publicaciones &gt; YouTube, sube un video privado y responde un comentario. Marca "Comprobación manual hecha".</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-5-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-5" aria-expanded="false" aria-controls="cx-guia-youtube-5">Verificación de Google: qué grabar y qué escribir</button>
+        </h2>
+        <div id="cx-guia-youtube-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-5-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-2">
+                    <li class="mb-1">En <b>Audience</b> pulsa <b>Publish app</b> (pasa a "In production").</li>
+                    <li class="mb-1">En <b>Verification Center</b> pide la verificación de marca y la del permiso sensible.</li>
+                    <li class="mb-1">Graba un video, súbelo a YouTube como <b>no listado</b> y pega el enlace. Con el navegador en inglés, muestra en este orden:
+                        {% if red.revision %}<ol class="ps-3 mt-1">{% for paso in red.revision.video %}<li class="mb-1">{{ paso }}</li>{% endfor %}</ol>{% endif %}
+                    </li>
+                    <li class="mb-1">En la justificación del permiso pega este texto (en inglés, como lo leen en Google):
+                        {% if red.revision %}<div class="border rounded p-2 my-2 small bg-body-tertiary">{{ red.revision.uso }}</div>
+                        <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ red.revision.uso }}" aria-label="Copiar el texto de uso de YouTube"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button>{% endif %}
+                    </li>
+                </ol>
+                <p class="small text-muted mb-0">Plazos que estima Google, sin garantía: marca, 2 a 3 días hábiles; permiso sensible, unos 10 días hábiles. Mientras tanto, la app en producción sin verificar muestra la advertencia y admite 100 usuarios nuevos en total.</p>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-6-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-6" aria-expanded="false" aria-controls="cx-guia-youtube-6">Cuota diaria y qué hace cada cliente</button>
+        </h2>
+        <div id="cx-guia-youtube-6" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-6-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">La cuota es del proyecto y la comparten todos los clientes: 10.000 unidades al día (leer cuesta 1, responder un comentario 50) y 100 subidas. Se renueva a la medianoche del Pacífico.</li>
+                    <li class="mb-1">MensajerIA cuenta lo usado, no deja pasar del 95 % y pone topes por canal (10 subidas y 40 respuestas al día). La pantalla de canales muestra el uso del día.</li>
+                    <li class="mb-1">Para más cuota: formulario "Audit and Quota Extension" de YouTube, que exige la auditoría de cumplimiento.</li>
+                    <li class="mb-0">El cliente: Ajustes &gt; Sesiones · YouTube &gt; <b>Conectar</b>, elige su cuenta de Google y su canal y listo. Al desconectar, MensajerIA revoca el acceso ante Google.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-7-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-7" aria-expanded="false" aria-controls="cx-guia-youtube-7">Errores frecuentes</button>
+        </h2>
+        <div id="cx-guia-youtube-7" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-7-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><code>redirect_uri_mismatch</code>: la URI del cliente no es idéntica a la de arriba (https, dominio y barra final).</li>
+                    <li class="mb-1"><code>access_denied</code>: la persona canceló, o la app está en Testing y su cuenta no es usuario de prueba.</li>
+                    <li class="mb-1"><code>invalid_client</code>: el Client ID o el secreto guardados aquí no son los del cliente web.</li>
+                    <li class="mb-1">"La cuenta de Google elegida no tiene un canal de YouTube": hay que crear el canal o elegir la cuenta de marca correcta.</li>
+                    <li class="mb-0">"La cuota diaria de YouTube… está por agotarse": esperar a la medianoche del Pacífico o pedir más cuota.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-youtube-8-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-youtube-8" aria-expanded="false" aria-controls="cx-guia-youtube-8">Si se pauta: origen de la campaña</button>
+        </h2>
+        <div id="cx-guia-youtube-8" class="accordion-collapse collapse" aria-labelledby="cx-guia-youtube-8-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">YouTube Data API no dice si un video tuvo anuncios ni de qué campaña vino alguien.</li>
+                    <li class="mb-1">Hoy, sin permisos nuevos: al subir un video se puede agregar un <b>enlace de captación</b> de WhatsApp; quien escriba desde ahí queda contado como lead de ese video. Usa un enlace distinto por campaña o anuncio.</li>
+                    <li class="mb-1">Fase siguiente (otra aprobación): subir conversiones a Google Ads con la Data Manager API, la vía para implementaciones nuevas desde el 15-jun-2026, usando el <code>gclid</code> (o <code>wbraid</code>/<code>gbraid</code>) que Google Ads agrega a la URL del anuncio. Exige guardar ese dato cuando llega el lead y acceso de desarrollador de Google Ads.</li>
+                    <li class="mb-0">YouTube Analytics solo da el tráfico de anuncios (ADVERTISING) sumado por video, no por persona.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

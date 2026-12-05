@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
+{% endblock %}
+{% block content %}
+<div class="cta" data-red="{{ red }}">
+    {% include 'whatsapp/bandeja/_barra_pagina.html' %}
+    {% if not cuentas %}
+    <section class="card">
+        <div class="card-body text-center py-5">
+            <i class="{{ icono_red }} cta-icono-{{ red }} cta-vacio-icono" aria-hidden="true"></i>
+            <p class="mt-3">{{ textos.vacio }}</p>
+            {% include 'whatsapp/cuentas_oauth/_conectar.html' %}
+        </div>
+    </section>
+    {% else %}
+    <section class="card mb-3">
+        <div class="card-body">
+            <form method="get" action="{{ accion }}" class="row g-2 align-items-end">
+                <div class="col-12 col-md-8 col-xl-6">
+                    <label class="form-label" for="cta-cuenta">{{ textos.cuenta|capfirst }} de {{ nombre_red }}</label>
+                    <select id="cta-cuenta" name="cuenta" class="form-select cta-campo">
+                        {% for c in cuentas %}<option value="{{ c.id }}"{% if c.activa %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-xl-3">
+                    <button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-filter me-2" aria-hidden="true"></i>Ver comentarios</button>
+                </div>
+            </form>
+            {% if cuenta %}<p class="small text-muted mb-0 mt-2"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Las respuestas se publican como <b>{{ cuenta.nombre }}</b> y las ve cualquiera en {{ nombre_red }}.{% if red == 'youtube' %} YouTube no tiene mensajes privados: solo se responde en público.{% endif %}</p>{% endif %}
+        </div>
+    </section>
+    {% if cuenta_no_disponible %}
+    <div class="alert alert-light border" role="status">Esa cuenta no está en tu equipo o ya no está conectada.</div>
+    {% elif error %}
+    <div class="alert alert-warning" role="alert"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ error }}</div>
+    {% elif red == 'linkedin' and not publicacion %}
+    <section class="card">
+        <div class="card-body">
+            <h2 class="h6">Elige una publicación de la página</h2>
+            {% if publicaciones %}
+            <ul class="list-group list-group-flush">
+                {% for p in publicaciones %}
+                <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2">
+                    <span class="flex-grow-1 text-break cta-extracto">{{ p.texto|default:'Publicación sin texto' }}</span>
+                    {% if p.comentarios is not None %}<span class="badge bg-secondary">{{ p.comentarios }} comentario{{ p.comentarios|pluralize }}</span>{% endif %}
+                    <a class="btn btn-primary cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ p.id|urlencode }}">Ver comentarios</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">La página todavía no tiene publicaciones.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% else %}
+    {% if publicacion %}<p class="mb-3"><a href="{{ accion }}?cuenta={{ cuenta.pk }}" class="cta-enlace"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>{% if red == 'linkedin' %}Elegir otra publicación{% else %}Ver los comentarios de todo el canal{% endif %}</a></p>{% endif %}
+    {% if hilos %}
+    <ul class="list-unstyled mb-0">
+        {% for h in hilos %}
+        <li class="card mb-3">
+            <article class="card-body">
+                <header class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                    <span class="fw-semibold text-break">{{ h.autor }}</span>
+                    {% if h.fecha %}<time class="small text-muted" datetime="{{ h.fecha|date:'c' }}">{{ h.fecha|date:'j M Y, H:i' }}</time>{% endif %}
+                    {% if h.respuestas %}<span class="small text-muted">{{ h.respuestas }} respuesta{{ h.respuestas|pluralize }}</span>{% endif %}
+                    {% if red == 'youtube' and h.video_id and not publicacion %}<a class="small cta-enlace" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ h.video_id|urlencode }}">Ver los de este video</a>{% endif %}
+                </header>
+                <p class="mb-3 cta-texto">{{ h.texto|linebreaksbr }}</p>
+                {% if h.puede_responder %}
+                <form method="post" action="{{ accion }}" class="cta-respuesta">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="responder">
+                    <input type="hidden" name="cuenta" value="{{ cuenta.pk }}">
+                    <input type="hidden" name="comentario" value="{{ h.id }}">
+                    <input type="hidden" name="publicacion" value="{{ publicacion }}">
+                    <label class="form-label small" for="cta-r-{{ forloop.counter }}">Responder como {{ cuenta.nombre }}</label>
+                    <div class="row g-2">
+                        <div class="col-12 col-md-9"><textarea id="cta-r-{{ forloop.counter }}" name="texto" class="form-control cta-campo" rows="2" maxlength="{{ largo_respuesta }}" required></textarea></div>
+                        <div class="col-12 col-md-3"><button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-reply me-2" aria-hidden="true"></i>Responder</button></div>
+                    </div>
+                </form>
+                {% endif %}
+            </article>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if siguiente %}<a class="btn btn-light cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}{% if publicacion %}&amp;publicacion={{ publicacion|urlencode }}{% endif %}&amp;pagina={{ siguiente|urlencode }}">Ver más comentarios</a>{% endif %}
+    {% else %}
+    <section class="card"><div class="card-body text-center py-4"><p class="mb-0 text-muted">Todavía no hay comentarios aquí.</p></div></section>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+{% block jscript %}
+<script src="/static/js/whatsapp/cuentas_oauth.js?v1.0" defer></script>
+{% endblock %}

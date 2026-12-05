@@ -1,0 +1,19 @@
+<section class="card pi-bloque pi-listo" aria-labelledby="pi-listo-titulo">
+    <div class="card-body">
+        <span class="pi-listo-icono"><i class="fa fa-circle-check" aria-hidden="true"></i></span>
+        <h2 class="pi-bloque-titulo" id="pi-listo-titulo">Esto es lo que dejaste preparado</h2>
+        <ul class="list-unstyled pi-resumen">
+            {% for item in resumen %}
+                <li class="{% if item.hecho %}pi-resumen-hecho{% else %}pi-resumen-pendiente{% endif %}">
+                    <i class="fa {% if item.hecho %}fa-check{% else %}fa-clock{% endif %}" aria-hidden="true"></i>
+                    <span>{{ item.texto }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+        <div class="pi-listo-acciones">
+            <a href="{{ url_panel }}" class="btn pi-btn pi-btn-primario">Ir al panel</a>
+            <a href="{{ url_bandeja }}" class="btn btn-light pi-btn">Abrir la bandeja</a>
+        </div>
+        <p class="pi-listo-nota">Puedes volver a esta bienvenida desde la guía del inicio.</p>
+    </div>
+</section>

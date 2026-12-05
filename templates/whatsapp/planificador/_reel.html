@@ -1,0 +1,129 @@
+{% with r=s.reel %}
+    <section class="pl-reel" aria-labelledby="pl-reel-titulo-{{ s.id }}" data-pl-reel data-pl-reel-color="{{ r.color_marca }}"{% if r.en_curso %} data-pl-reel-espera="?estado_video={{ s.id }}" data-pl-reel-estado="{{ r.estado }}"{% elif r.clips.en_curso %} data-pl-reel-espera="?estado_clips={{ s.id }}" data-pl-reel-estado="generando"{% endif %}>
+        <div class="pl-reel-cabeza">
+            <h3 class="pl-subtitulo" id="pl-reel-titulo-{{ s.id }}">Video del reel</h3>
+            <span class="cs-estado cs-{{ r.color }}"><span class="cs-punto" aria-hidden="true"></span><span data-pl-reel-nombre>{{ r.nombre }}</span></span>
+        </div>
+        <p class="pl-reel-frase{% if r.estado == 'error' %} pl-reel-error{% endif %}" role="status">{% if r.en_curso %}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% endif %}<span data-pl-reel-frase>{{ r.frase }}</span></p>
+        {% if r.fotogramas %}
+            <h4 class="pl-reel-sub">Vista previa por fotogramas <span class="pl-tenue">· {{ r.total }} segundos en total{% if r.musica %} · música «{{ r.musica }}»{% else %} · sin música{% endif %}</span></h4>
+            <ol class="pl-fotogramas" aria-label="Fotogramas del reel, en orden">
+                {% for f in r.fotogramas %}
+                    <li class="pl-fotograma">
+                        <div class="pl-fotograma-lienzo pl-fotograma-{{ f.tipo }}">
+                            <img class="pl-fotograma-fondo" src="{{ f.url }}" alt="" loading="lazy" width="1080" height="1920">
+                            <img class="pl-fotograma-img" src="{{ f.url }}" alt="Imagen de la escena {{ f.escena }}" loading="lazy" width="1080" height="1920">
+                            <span class="pl-zona pl-zona-arriba" aria-hidden="true"></span>
+                            <span class="pl-zona pl-zona-abajo" aria-hidden="true"></span>
+                            {% if f.clip and f.clip.estado != 'error' %}<span class="pl-fotograma-clip"><i class="fa {% if f.clip.estado == 'listo' %}fa-film{% else %}fa-hourglass-half{% endif %} me-1" aria-hidden="true"></i>{% if f.clip.estado == 'listo' %}Video IA{% else %}Generando{% endif %}</span>{% endif %}
+                            {% if f.tipo == 'cierre' %}
+                                <span class="pl-fotograma-velo" aria-hidden="true"></span>
+                                <span class="pl-fotograma-final"><span class="pl-fotograma-monograma" aria-hidden="true">{{ r.iniciales }}</span><span class="pl-fotograma-marca">{{ r.marca }}</span><span class="pl-fotograma-franja">{{ f.texto }}</span></span>
+                            {% else %}
+                                <span class="pl-fotograma-franja">{{ f.texto }}</span>
+                            {% endif %}
+                        </div>
+                        <p class="pl-fotograma-pie"><strong>{{ f.numero }}. {% if f.tipo == 'gancho' %}Gancho{% elif f.tipo == 'cierre' %}Cierre{% else %}Frase{% endif %}</strong><span>{{ f.tiempo }}</span></p>
+                    </li>
+                {% endfor %}
+            </ol>
+            <p class="pl-ayuda">Las franjas rayadas son lo que tapan la barra de arriba, el pie de texto y los botones de Reels: los textos quedan fuera de ellas. El video lleva zoom suave y fundidos entre escenas.</p>
+        {% else %}
+            <p class="pl-tenue">La vista previa aparece cuando el reel tiene de 3 a 5 imágenes, el gancho, 2 o 3 frases y el cierre. Edítalo para completarlo.</p>
+        {% endif %}
+        {% if r.clips.lista or r.clips.escenas %}
+            <div class="pl-clips" aria-labelledby="pl-clips-titulo-{{ s.id }}">
+                <h4 class="pl-reel-sub" id="pl-clips-titulo-{{ s.id }}">Escenas en video con IA <span class="pl-tenue">· hasta {{ r.clips.maximo|default:2 }} por reel</span></h4>
+                {% if r.clips.lista %}
+                    <ul class="pl-clips-lista">
+                        {% for c in r.clips.lista %}
+                            <li class="pl-clip">
+                                <div class="pl-clip-medio">
+                                    {% if c.url %}<video class="pl-clip-video" src="{{ c.url }}" controls muted playsinline preload="metadata" width="1080" height="1920" aria-label="Clip de la escena {{ c.escena }}"></video>{% else %}<span class="pl-clip-vacio" aria-hidden="true">{% if c.estado == 'generando' %}<span class="spinner-border spinner-border-sm"></span>{% else %}<i class="fa fa-image"></i>{% endif %}</span>{% endif %}
+                                </div>
+                                <div class="pl-clip-cuerpo">
+                                    <p class="pl-clip-titulo"><strong>Escena {{ c.escena }}</strong><span class="cs-estado cs-{{ c.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ c.nombre }}</span></p>
+                                    <p class="pl-clip-descripcion">{{ c.descripcion }}</p>
+                                    {% if c.estado == 'generando' %}
+                                        <p class="pl-clip-nota" role="status">Generando el clip: tarda unos minutos. La página se actualiza sola.</p>
+                                    {% elif c.estado == 'error' %}
+                                        <p class="pl-clip-nota pl-reel-error" role="alert"><i class="fa fa-circle-exclamation me-2" aria-hidden="true"></i>{{ c.motivo }}</p>
+                                    {% else %}
+                                        <p class="pl-clip-nota pl-tenue">Clip de {{ c.duracion }} s, sin sonido: se ajusta a la duración de la escena y suena la música del reel.</p>
+                                    {% endif %}
+                                </div>
+                                {% if r.clips.abierto and c.estado != 'generando' %}
+                                    <form method="post" action="{{ url }}" class="pl-clip-accion">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="clip_quitar">
+                                        <input type="hidden" name="pieza" value="{{ s.id }}">
+                                        <input type="hidden" name="clip" value="{{ c.id }}">
+                                        <input type="hidden" name="pestana" value="{{ volver }}">
+                                        <button type="submit" class="btn pl-btn btn-light"><i class="fa fa-image me-2" aria-hidden="true"></i>{% if c.estado == 'error' %}Entendido, dejar la imagen{% else %}Quitar clip y usar la imagen{% endif %}</button>
+                                    </form>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if r.clips.escenas %}
+                    {% if r.clips.aviso %}
+                        <p class="pl-reel-bloqueo" id="pl-clip-aviso-{{ s.id }}" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ r.clips.aviso }}</p>
+                        <button type="button" class="btn pl-btn btn-light" disabled aria-describedby="pl-clip-aviso-{{ s.id }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Convertir una escena en video</button>
+                    {% elif r.clips.lleno %}
+                        <p class="pl-tenue">Ya tienes {{ r.clips.maximo }} escenas en video: quita un clip para pedir otro.</p>
+                    {% elif r.clips.puede %}
+                        <details class="pl-clip-pedir" data-pl-clip>
+                            <summary class="btn pl-btn btn-light"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Convertir una escena en video</summary>
+                            <form method="post" action="{{ url }}" class="pl-clip-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="clip_pedir">
+                                <input type="hidden" name="pieza" value="{{ s.id }}">
+                                <input type="hidden" name="pestana" value="{{ volver }}">
+                                <fieldset class="pl-clip-escenas">
+                                    <legend class="form-label">Escena que pasa a video</legend>
+                                    {% for e in r.clips.escenas %}
+                                        <label class="pl-clip-escena">
+                                            <input class="form-check-input" type="radio" name="escena" value="{{ e.numero }}" data-pl-clip-texto="{{ e.texto }}"{% if e == r.clips.primera %} checked{% endif %}{% if not e.libre %} disabled{% endif %}>
+                                            <img src="{{ e.url }}" alt="" width="1080" height="1920" loading="lazy">
+                                            <span class="pl-clip-escena-texto"><strong>Escena {{ e.numero }}</strong><span>{% if e.libre %}{{ e.nombre }}{% else %}Ya en video{% endif %}</span></span>
+                                        </label>
+                                    {% endfor %}
+                                </fieldset>
+                                <div class="pl-campo">
+                                    <label class="form-label" for="pl-clip-descripcion-{{ s.id }}">Qué pasa en el clip</label>
+                                    <textarea class="form-control" id="pl-clip-descripcion-{{ s.id }}" name="descripcion" rows="3" maxlength="600" required aria-describedby="pl-clip-ayuda-{{ s.id }}" data-pl-clip-descripcion>{{ r.clips.primera.texto }}</textarea>
+                                    <p class="pl-ayuda" id="pl-clip-ayuda-{{ s.id }}">Viene con el texto de la escena. Describe lo que se ve y cómo se mueve la cámara, por ejemplo: «la taza humea y la cámara se acerca despacio». No pidas letras: el texto lo pone la franja del reel.</p>
+                                </div>
+                                <div class="pl-pasara" role="note" aria-labelledby="pl-clip-pasara-{{ s.id }}">
+                                    <h4 class="pl-subtitulo" id="pl-clip-pasara-{{ s.id }}">Esto es lo que pasará</h4>
+                                    <ul class="pl-pasara-lista">
+                                        <li>Cambia la escena <strong data-pl-clip-escena>{{ r.clips.primera.numero }}</strong>: su imagen se reemplaza por el clip.</li>
+                                        {% for linea in r.clips.pasara %}<li>{{ linea }}</li>{% endfor %}
+                                    </ul>
+                                    <button type="submit" class="btn pl-btn btn-primary"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Aceptar y generar el clip</button>
+                                </div>
+                            </form>
+                        </details>
+                    {% endif %}
+                {% endif %}
+            </div>
+        {% endif %}
+        {% if r.armable %}
+            <div class="pl-pasara" role="note" aria-labelledby="pl-reel-pasara-{{ s.id }}">
+                <h4 class="pl-subtitulo" id="pl-reel-pasara-{{ s.id }}">Esto es lo que pasará al armar el video</h4>
+                <ul class="pl-pasara-lista">
+                    {% for linea in r.pasara %}<li>{{ linea }}</li>{% endfor %}
+                </ul>
+                {% if r.bloqueo %}<p class="pl-reel-bloqueo" role="alert"><i class="fa fa-circle-exclamation me-2" aria-hidden="true"></i>{{ r.bloqueo }}</p>{% endif %}
+                <form method="post" action="{{ url }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="armar_reel">
+                    <input type="hidden" name="pieza" value="{{ s.id }}">
+                    <input type="hidden" name="pestana" value="{{ volver }}">
+                    <button type="submit" class="btn pl-btn btn-primary"{% if r.bloqueo %} disabled{% endif %}><i class="fa fa-film me-2" aria-hidden="true"></i>{% if r.estado == 'error' %}Volver a armar el video{% else %}Aceptar y armar el video{% endif %}</button>
+                </form>
+            </div>
+        {% endif %}
+    </section>
+{% endwith %}

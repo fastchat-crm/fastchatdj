@@ -1,0 +1,20 @@
+{% load humanize %}
+<section class="iv-urgente" aria-labelledby="iv-urgente-titulo">
+    <h3 class="iv-urgente-titulo" id="iv-urgente-titulo"><i class="fa fa-bolt" aria-hidden="true"></i>Urgente hoy</h3>
+    <ul class="row g-3">
+        {% for urgente in inicio.urgentes %}
+            <li class="col-12 col-sm-6 col-xl">
+                <div class="iv-urgente-item">
+                    <span class="iv-urgente-cifra">{% if urgente.cifra %}{{ urgente.cifra|intcomma }}{% else %}<i class="{{ urgente.icono }}" aria-hidden="true"></i>{% endif %}</span>
+                    <p class="iv-urgente-texto">
+                        {{ urgente.texto }}
+                        {% if urgente.nota %}<span class="iv-urgente-nota">{{ urgente.nota }}</span>{% endif %}
+                    </p>
+                    {% if urgente.accion %}
+                        <a class="iv-urgente-accion" href="{{ urgente.accion.url }}">{{ urgente.accion.texto }}</a>
+                    {% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+</section>

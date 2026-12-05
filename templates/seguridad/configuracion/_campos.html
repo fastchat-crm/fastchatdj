@@ -1,0 +1,8 @@
+<fieldset class="cfg-fieldset"{% if not puede_editar %} disabled{% endif %}>
+    <legend class="visually-hidden">{{ pestana.nombre }}</legend>
+    <div class="row g-3 g-lg-4">
+        {% for campo in pestana.campos %}
+            {% include 'seguridad/configuracion/_campo.html' %}
+        {% endfor %}
+    </div>
+</fieldset>

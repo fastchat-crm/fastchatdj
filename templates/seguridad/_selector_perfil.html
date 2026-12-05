@@ -1,0 +1,14 @@
+{% load i18n %}{% if perfiles_usuario|length > 1 %}
+    <form method="post" action="/seguridad/perfil-activo/" class="perfil-menu" aria-labelledby="perfil-menu-titulo">
+        {% csrf_token %}
+        <small class="text-muted px-2 py-1 d-block" id="perfil-menu-titulo">{% trans "Perfil activo" %}</small>
+        {% for clave, nombre in perfiles_usuario %}
+            <button type="submit" name="perfil" value="{{ clave }}"
+                    class="dropdown-item perfil-menu-opcion{% if clave == perfil_activo %} active{% endif %}"{% if clave == perfil_activo %} aria-current="true"{% endif %}>
+                <i class="fa {% if clave == 'administrativo' %}fa-user-shield{% else %}fa-user{% endif %}" aria-hidden="true"></i>
+                <span>{{ nombre }}</span>
+                {% if clave == perfil_activo %}<i class="fa fa-check perfil-menu-check" aria-hidden="true"></i>{% endif %}
+            </button>
+        {% endfor %}
+    </form>
+{% endif %}

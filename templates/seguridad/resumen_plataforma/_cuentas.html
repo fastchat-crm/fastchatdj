@@ -1,0 +1,39 @@
+{% load humanize %}
+<section class="pp-section" aria-labelledby="rp-titulo-cuentas">
+    <div class="pp-section-head">
+        <h3 class="pp-section-title" id="rp-titulo-cuentas"><i class="fa fa-share-nodes" aria-hidden="true"></i>Cuentas <span class="pp-section-count">{{ cuentas_totales.total|default:0 }}</span></h3>
+    </div>
+    {% if cuentas_mas %}
+        <div class="alert alert-info small" role="status">Se muestran las {{ limite }} más activas; hay {{ cuentas_mas }} más.</div>
+    {% endif %}
+    {% if cuentas %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle rp-tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Red</th>
+                        <th scope="col">Cuenta</th>
+                        <th scope="col">Dueño</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end">Mensajes en 30 días</th>
+                        <th scope="col">Última actividad</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cuenta in cuentas %}
+                        <tr>
+                            <td class="text-nowrap">{{ cuenta.red_nombre }}</td>
+                            <td class="fw-medium">{{ cuenta.nombre }}</td>
+                            <td>{{ cuenta.dueno }}</td>
+                            <td><span class="estado-badge {{ cuenta.clase }}"><span class="dot"></span> {{ cuenta.estado_texto }}</span></td>
+                            <td class="text-end">{{ cuenta.mensajes_30d|intcomma }}</td>
+                            <td class="text-nowrap">{% if cuenta.ultima_actividad %}{{ cuenta.ultima_actividad|date:"d/m/Y H:i" }}{% else %}Sin actividad{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="rp-vacio">Todavía no hay cuentas conectadas.</p>
+    {% endif %}
+</section>

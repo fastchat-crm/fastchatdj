@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 pub-unificadas">
+        <section class="card pub-vacio" aria-labelledby="pub-vacio-titulo">
+            <div class="card-body text-center">
+                <div class="pub-vacio-icono" aria-hidden="true"><i class="fa fa-images"></i></div>
+                <h2 class="h5 mb-2" id="pub-vacio-titulo">{% if cuenta_no_disponible %}{% trans "Esa cuenta no está entre las tuyas" %}{% elif sin_permiso %}{% trans "Tu rol no tiene acceso a estas publicaciones" %}{% else %}{% trans "Aún no hay publicaciones para mostrar" %}{% endif %}</h2>
+                <p class="pub-tenue mb-4">{% if cuenta_no_disponible %}{% trans "Revisa el enlace o vuelve a tus publicaciones para ver las de tus cuentas." %}{% elif sin_permiso %}{% trans "Tienes cuentas de Instagram o Facebook, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu equipo." %}{% elif puede_conectar %}{% trans "Conecta tu cuenta de Instagram o tu página de Facebook y aquí verás juntas todas sus publicaciones, con sus comentarios y sus reglas." %}{% else %}{% trans "Aquí verás juntas las publicaciones de Instagram y Facebook de las cuentas que administras o supervisas. Todavía no tienes ninguna: pídesela a quien administra tu equipo." %}{% endif %}</p>
+                {% if cuenta_no_disponible %}
+                    <a href="/publicaciones/" class="btn btn-primary pub-boton mb-3">{% trans "Ver mis publicaciones" %}</a>
+                {% elif puede_conectar and not sin_permiso %}
+                    <a href="{{ url_conectar }}" class="btn btn-primary pub-boton mb-3"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Conectar redes" %}</a>
+                {% endif %}
+                <div><a href="/panel/" class="btn pub-boton-sec pub-boton">{% trans "Volver al panel" %}</a></div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/inicio.css?v1.4">
+    <link rel="stylesheet" href="/static/css/seguridad/sin_seccion.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="ini">
+        <section class="ini-bloque ini-perfil-requerido ini-sin-seccion" aria-labelledby="ini-titulo-sin-seccion" role="alert">
+            <span class="ini-perfil-icono" aria-hidden="true"><i class="fa fa-lock"></i></span>
+            <h2 class="ini-perfil-titulo" id="ini-titulo-sin-seccion">Esta sección no está en tu perfil</h2>
+            <p class="ini-perfil-texto">
+                Tu usuario no tiene permiso para abrir esta pantalla. Pide acceso a la persona que administra tu
+                empresa{% if nombreempresa %} en {{ nombreempresa }}{% endif %} y dile qué necesitas hacer.
+                Cuando te lo den, vuelve a abrirla con el mismo usuario.
+            </p>
+            {% if confi.email %}
+                <p class="ini-perfil-texto">
+                    Si no sabes quién es, escribe a <a href="mailto:{{ confi.email }}">{{ confi.email }}</a>.
+                </p>
+            {% endif %}
+            <div class="ini-perfil-acciones">
+                <a class="btn btn-primary ini-btn" href="{{ url_volver }}">
+                    <i class="fa fa-arrow-left" aria-hidden="true"></i>Volver
+                </a>
+                <a class="btn btn-light ini-btn" href="/panel/">Ir a mi inicio</a>
+            </div>
+        </section>
+    </div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% if puntaje %}
+    <section class="pp-section puntaje-inicio" id="puntaje" aria-labelledby="puntaje-titulo">
+        <div class="row g-3 g-xl-4">
+            <div class="col-12 col-xl-4">
+                <h3 class="pp-section-title" id="puntaje-titulo"><i class="fa fa-gauge-high" aria-hidden="true"></i>Tu configuración</h3>
+                <p class="puntaje-cifra"><b>{{ puntaje.total }}</b> de {{ puntaje.maximo }}</p>
+                <progress class="puntaje-progreso puntaje-progreso-total" value="{{ puntaje.total }}" max="{{ puntaje.maximo }}" aria-label="Tu configuración: {{ puntaje.total }} de {{ puntaje.maximo }}">{{ puntaje.total }} de {{ puntaje.maximo }}</progress>
+                <p class="puntaje-frase">
+                    {% if puntaje.completo %}Tu cuenta tiene todo lo necesario para empezar.{% elif puntaje.pasos %}Cada parte suma puntos. Empieza por estos pasos.{% else %}Lo que falta está en pantallas que tu usuario no tiene. Pide acceso al administrador de tu equipo.{% endif %}
+                </p>
+            </div>
+            {% if puntaje.pasos %}
+                <div class="col-12 col-xl-8">
+                    <h4 class="puntaje-subtitulo">Próximos pasos</h4>
+                    <ol class="row g-2 list-unstyled mb-0">
+                        {% for paso in puntaje.pasos %}
+                            <li class="col-12 col-md-4">
+                                <div class="puntaje-paso h-100">
+                                    <span class="puntaje-paso-numero" aria-hidden="true">{{ forloop.counter }}</span>
+                                    <div class="puntaje-paso-cuerpo">
+                                        <p class="puntaje-paso-titulo">{{ paso.titulo }}</p>
+                                        {% if paso.detalle %}<p class="puntaje-paso-detalle">{{ paso.detalle }}</p>{% endif %}
+                                        <a href="{{ paso.accion.url }}" class="btn btn-primary puntaje-paso-boton">{{ paso.accion.texto }}</a>
+                                    </div>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </div>
+            {% endif %}
+        </div>
+        <h4 class="puntaje-subtitulo puntaje-subtitulo-partes">Puntos por parte</h4>
+        <ul class="row g-2 list-unstyled mb-0 puntaje-partes">
+            {% for parte in puntaje.partes %}
+                <li class="col-12 col-sm-6 col-md-4">
+                    <div class="puntaje-parte">
+                        <span class="puntaje-parte-nombre">{% if parte.completa %}<i class="fa fa-check" aria-hidden="true"></i>{% endif %}{{ parte.nombre }}</span>
+                        <span class="puntaje-parte-puntos">{{ parte.puntos }} de {{ parte.maximo }}</span>
+                    </div>
+                    <progress class="puntaje-progreso" value="{{ parte.puntos }}" max="{{ parte.maximo }}" aria-label="{{ parte.nombre }}: {{ parte.puntos }} de {{ parte.maximo }}">{{ parte.puntos }} de {{ parte.maximo }}</progress>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}

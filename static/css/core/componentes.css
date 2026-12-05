@@ -1,0 +1,346 @@
+:root {
+    --fc-btn-primario: #2563eb;
+    --fc-btn-primario-hover: #1d4ed8;
+    --fc-btn-primario-activo: #1e40af;
+    --fc-btn-primario-texto: #ffffff;
+    --fc-btn-primario-degradado: linear-gradient(180deg, #336eed, #2563eb);
+    --fc-btn-primario-degradado-hover: linear-gradient(180deg, #2c68ec, #1d4ed8);
+    --fc-btn-primario-sombra: 0 4px 12px rgba(37, 99, 235, .25);
+    --fc-btn-primario-sombra-hover: 0 6px 16px rgba(37, 99, 235, .32);
+    --fc-btn-secundario: #eceff4;
+    --fc-btn-secundario-hover: #e0e4eb;
+    --fc-btn-secundario-activo: #d3d8e1;
+    --fc-btn-secundario-texto: #1f2937;
+    --fc-btn-peligro: #dc2626;
+    --fc-btn-peligro-hover: #b91c1c;
+    --fc-btn-peligro-activo: #991b1b;
+    --fc-btn-peligro-texto: #ffffff;
+    --fc-btn-peligro-sombra: 0 4px 12px rgba(220, 38, 38, .22);
+    --fc-btn-peligro-sombra-hover: 0 6px 16px rgba(220, 38, 38, .3);
+    --fc-btn-radio: 10px;
+    --fc-btn-alto: 44px;
+    --fc-btn-alto-pequeno: 44px;
+    --fc-control-alto: 44px;
+    --fc-control-fuente: 1rem;
+    --fc-pildora-alto: 44px;
+    --fc-tarjeta-relleno: 12px;
+    --fc-separacion: 12px;
+}
+
+[data-bs-theme=dark] {
+    --fc-btn-secundario: color-mix(in srgb, var(--bs-emphasis-color) 14%, var(--bs-secondary-bg));
+    --fc-btn-secundario-hover: color-mix(in srgb, var(--bs-emphasis-color) 20%, var(--bs-secondary-bg));
+    --fc-btn-secundario-activo: color-mix(in srgb, var(--bs-emphasis-color) 26%, var(--bs-secondary-bg));
+    --fc-btn-secundario-texto: var(--bs-body-color);
+}
+
+@media (min-width: 992px) {
+    :root {
+        --fc-btn-alto: 38px;
+        --fc-btn-alto-pequeno: 32px;
+        --fc-control-alto: 38px;
+        --fc-control-fuente: .9375rem;
+        --fc-pildora-alto: 36px;
+        --fc-tarjeta-relleno: 16px;
+        --fc-separacion: 16px;
+    }
+
+    .fc-botones :where(.form-control, .form-select) {
+        min-height: var(--fc-control-alto);
+        padding-top: .35rem;
+        padding-bottom: .35rem;
+        font-size: var(--fc-control-fuente);
+    }
+
+    .fc-botones :where(.card-body) {
+        padding: var(--fc-tarjeta-relleno);
+    }
+
+    .fc-botones :where(.nav-pills .nav-link, .nav-tabs .nav-link) {
+        min-height: var(--fc-pildora-alto);
+        padding-top: .35rem;
+        padding-bottom: .35rem;
+    }
+}
+
+.fc-botones .btn.btn-primary,
+.fc-botones .btn.btn-success,
+.fc-botones .btn.btn-info,
+.fc-botones .btn.btn-dark {
+    --fc-btn-fondo: var(--fc-btn-primario);
+    --fc-btn-fondo-hover: var(--fc-btn-primario-hover);
+    --fc-btn-fondo-activo: var(--fc-btn-primario-activo);
+    --fc-btn-color: var(--fc-btn-primario-texto);
+}
+
+.fc-botones .btn.btn-light,
+.fc-botones .btn.btn-secondary,
+.fc-botones .btn.btn-default,
+.fc-botones .btn.btn-white,
+.fc-botones .btn.btn-warning,
+.fc-botones .btn.btn-outline-primary,
+.fc-botones .btn.btn-outline-secondary,
+.fc-botones .btn.btn-outline-success,
+.fc-botones .btn.btn-outline-info,
+.fc-botones .btn.btn-outline-warning,
+.fc-botones .btn.btn-outline-light,
+.fc-botones .btn.btn-outline-dark {
+    --fc-btn-fondo: var(--fc-btn-secundario);
+    --fc-btn-fondo-hover: var(--fc-btn-secundario-hover);
+    --fc-btn-fondo-activo: var(--fc-btn-secundario-activo);
+    --fc-btn-color: var(--fc-btn-secundario-texto);
+}
+
+.fc-botones .btn.btn-danger,
+.fc-botones .btn.btn-outline-danger {
+    --fc-btn-fondo: var(--fc-btn-peligro);
+    --fc-btn-fondo-hover: var(--fc-btn-peligro-hover);
+    --fc-btn-fondo-activo: var(--fc-btn-peligro-activo);
+    --fc-btn-color: var(--fc-btn-peligro-texto);
+}
+
+.fc-botones .btn.btn-primary,
+.fc-botones .btn.btn-success,
+.fc-botones .btn.btn-info,
+.fc-botones .btn.btn-dark,
+.fc-botones .btn.btn-light,
+.fc-botones .btn.btn-secondary,
+.fc-botones .btn.btn-default,
+.fc-botones .btn.btn-white,
+.fc-botones .btn.btn-warning,
+.fc-botones .btn.btn-outline-primary,
+.fc-botones .btn.btn-outline-secondary,
+.fc-botones .btn.btn-outline-success,
+.fc-botones .btn.btn-outline-info,
+.fc-botones .btn.btn-outline-warning,
+.fc-botones .btn.btn-outline-light,
+.fc-botones .btn.btn-outline-dark,
+.fc-botones .btn.btn-danger,
+.fc-botones .btn.btn-outline-danger {
+    border: 0;
+    background: var(--fc-btn-fondo);
+    background-image: none;
+    box-shadow: none;
+    color: var(--fc-btn-color);
+    font-weight: 600;
+    transition: transform .12s ease, box-shadow .12s ease, background-color .15s;
+}
+
+.fc-botones :where(.btn.btn-primary, .btn.btn-success, .btn.btn-info, .btn.btn-dark, .btn.btn-light, .btn.btn-secondary, .btn.btn-default, .btn.btn-white, .btn.btn-warning, .btn.btn-outline-primary, .btn.btn-outline-secondary, .btn.btn-outline-success, .btn.btn-outline-info, .btn.btn-outline-warning, .btn.btn-outline-light, .btn.btn-outline-dark, .btn.btn-danger, .btn.btn-outline-danger) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: var(--fc-btn-alto);
+    padding: .45rem 1rem;
+    border-radius: var(--fc-btn-radio);
+    font-size: .9rem;
+    line-height: 1.25;
+}
+
+.fc-botones :where(.btn.btn-sm) {
+    min-height: var(--fc-btn-alto-pequeno);
+    padding: .25rem .75rem;
+    font-size: .8125rem;
+}
+
+.fc-botones .btn.btn-primary,
+.fc-botones .btn.btn-success,
+.fc-botones .btn.btn-info,
+.fc-botones .btn.btn-dark {
+    background-image: var(--fc-btn-primario-degradado);
+    box-shadow: var(--fc-btn-primario-sombra);
+}
+
+.fc-botones .btn.btn-danger,
+.fc-botones .btn.btn-outline-danger {
+    box-shadow: var(--fc-btn-peligro-sombra);
+}
+
+.fc-botones .btn.btn-primary:hover,
+.fc-botones .btn.btn-success:hover,
+.fc-botones .btn.btn-info:hover,
+.fc-botones .btn.btn-dark:hover,
+.fc-botones .btn.btn-light:hover,
+.fc-botones .btn.btn-secondary:hover,
+.fc-botones .btn.btn-default:hover,
+.fc-botones .btn.btn-white:hover,
+.fc-botones .btn.btn-warning:hover,
+.fc-botones .btn.btn-outline-primary:hover,
+.fc-botones .btn.btn-outline-secondary:hover,
+.fc-botones .btn.btn-outline-success:hover,
+.fc-botones .btn.btn-outline-info:hover,
+.fc-botones .btn.btn-outline-warning:hover,
+.fc-botones .btn.btn-outline-light:hover,
+.fc-botones .btn.btn-outline-dark:hover,
+.fc-botones .btn.btn-danger:hover,
+.fc-botones .btn.btn-outline-danger:hover {
+    background: var(--fc-btn-fondo-hover);
+    color: var(--fc-btn-color);
+}
+
+.fc-botones .btn.btn-primary:hover,
+.fc-botones .btn.btn-success:hover,
+.fc-botones .btn.btn-info:hover,
+.fc-botones .btn.btn-dark:hover {
+    background-image: var(--fc-btn-primario-degradado-hover);
+    box-shadow: var(--fc-btn-primario-sombra-hover);
+    transform: translateY(-1px);
+}
+
+.fc-botones .btn.btn-danger:hover,
+.fc-botones .btn.btn-outline-danger:hover {
+    box-shadow: var(--fc-btn-peligro-sombra-hover);
+    transform: translateY(-1px);
+}
+
+.fc-botones .btn.btn-primary:active,
+.fc-botones .btn.btn-success:active,
+.fc-botones .btn.btn-info:active,
+.fc-botones .btn.btn-dark:active,
+.fc-botones .btn.btn-light:active,
+.fc-botones .btn.btn-secondary:active,
+.fc-botones .btn.btn-default:active,
+.fc-botones .btn.btn-white:active,
+.fc-botones .btn.btn-warning:active,
+.fc-botones .btn.btn-outline-primary:active,
+.fc-botones .btn.btn-outline-secondary:active,
+.fc-botones .btn.btn-outline-success:active,
+.fc-botones .btn.btn-outline-info:active,
+.fc-botones .btn.btn-outline-warning:active,
+.fc-botones .btn.btn-outline-light:active,
+.fc-botones .btn.btn-outline-dark:active,
+.fc-botones .btn.btn-danger:active,
+.fc-botones .btn.btn-outline-danger:active {
+    background: var(--fc-btn-fondo-activo);
+    color: var(--fc-btn-color);
+    transform: translateY(0);
+}
+
+.fc-botones .btn.btn-primary:active,
+.fc-botones .btn.btn-success:active,
+.fc-botones .btn.btn-info:active,
+.fc-botones .btn.btn-dark:active {
+    background-image: none;
+    box-shadow: 0 1px 4px rgba(37, 99, 235, .3);
+}
+
+.fc-botones .btn.btn-danger:active,
+.fc-botones .btn.btn-outline-danger:active {
+    box-shadow: none;
+}
+
+.fc-botones .btn.btn-primary:disabled,
+.fc-botones .btn.btn-success:disabled,
+.fc-botones .btn.btn-info:disabled,
+.fc-botones .btn.btn-dark:disabled,
+.fc-botones .btn.btn-light:disabled,
+.fc-botones .btn.btn-secondary:disabled,
+.fc-botones .btn.btn-default:disabled,
+.fc-botones .btn.btn-white:disabled,
+.fc-botones .btn.btn-warning:disabled,
+.fc-botones .btn.btn-outline-primary:disabled,
+.fc-botones .btn.btn-outline-secondary:disabled,
+.fc-botones .btn.btn-outline-success:disabled,
+.fc-botones .btn.btn-outline-info:disabled,
+.fc-botones .btn.btn-outline-warning:disabled,
+.fc-botones .btn.btn-outline-light:disabled,
+.fc-botones .btn.btn-outline-dark:disabled,
+.fc-botones .btn.btn-danger:disabled,
+.fc-botones .btn.btn-outline-danger:disabled,
+.fc-botones .btn.btn-primary.disabled,
+.fc-botones .btn.btn-success.disabled,
+.fc-botones .btn.btn-info.disabled,
+.fc-botones .btn.btn-dark.disabled,
+.fc-botones .btn.btn-light.disabled,
+.fc-botones .btn.btn-secondary.disabled,
+.fc-botones .btn.btn-default.disabled,
+.fc-botones .btn.btn-white.disabled,
+.fc-botones .btn.btn-warning.disabled,
+.fc-botones .btn.btn-outline-primary.disabled,
+.fc-botones .btn.btn-outline-secondary.disabled,
+.fc-botones .btn.btn-outline-success.disabled,
+.fc-botones .btn.btn-outline-info.disabled,
+.fc-botones .btn.btn-outline-warning.disabled,
+.fc-botones .btn.btn-outline-light.disabled,
+.fc-botones .btn.btn-outline-dark.disabled,
+.fc-botones .btn.btn-danger.disabled,
+.fc-botones .btn.btn-outline-danger.disabled {
+    background-image: none;
+    box-shadow: none;
+    transform: none;
+    opacity: .5;
+}
+
+.fc-botones .btn-check:checked + .btn,
+.fc-botones .btn-group .btn.active {
+    background: var(--fc-btn-primario);
+    color: var(--fc-btn-primario-texto);
+}
+
+.fc-botones .btn-group > .btn:not(:first-child) {
+    margin-left: 2px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.fc-botones .btn-group > .btn:not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.fc-botones .input-group > .btn {
+    min-height: 0;
+}
+
+.fc-botones .btn:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.fc-botones .btn.btn-danger:focus-visible,
+.fc-botones .btn.btn-outline-danger:focus-visible {
+    outline-color: #991b1b;
+}
+
+.badge-sesion-qr {
+    background: #15803d;
+    color: #ffffff;
+}
+
+body .swal2-container .swal2-popup {
+    background: var(--bs-secondary-bg);
+}
+
+body .swal2-container .swal2-popup .swal2-title,
+body .swal2-container .swal2-popup .swal2-content,
+body .swal2-container .swal2-popup .swal2-html-container {
+    color: var(--bs-body-color);
+}
+
+.badge-sesion-messenger {
+    background: #0866ff;
+    color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fc-botones .btn {
+        transition: none;
+        transform: none !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .fc-botones :where(.btn.btn-primary, .btn.btn-success, .btn.btn-info, .btn.btn-dark, .btn.btn-light, .btn.btn-secondary, .btn.btn-default, .btn.btn-white, .btn.btn-warning, .btn.btn-outline-primary, .btn.btn-outline-secondary, .btn.btn-outline-success, .btn.btn-outline-info, .btn.btn-outline-warning, .btn.btn-outline-light, .btn.btn-outline-dark, .btn.btn-danger, .btn.btn-outline-danger, .btn.btn-sm) {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .fc-botones :where(.input-group > .btn) {
+        min-height: 44px;
+    }
+
+    .fc-botones :where(.form-control, .form-select, input, select, textarea) {
+        font-size: 16px;
+    }
+}

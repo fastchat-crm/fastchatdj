@@ -1,309 +1,122 @@
-{% extends 'public/base.html' %}
-
-{% block head %}
-    <style>
-        .imgalto {
-            margin-top: 12px;
-            height: 91% !important;
-        }
-
-        .dropify-wrapper {
-            padding: 0px 0px !important;
-        }
-
-        .text-muted:hover {
-            color: white
-        }
-
-    </style>
+{% extends 'public/seguridad/base_auth.html' %}
+{% block title %}Crea tu cuenta · MensajerIA{% endblock %}
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Crea tu cuenta · MensajerIA' meta_descripcion='Crea tu cuenta de MensajerIA y entra al panel para atender WhatsApp, Instagram y Messenger desde una sola bandeja.' %}{% endblock %}
+{% block auth_head %}
+    <link rel="stylesheet" href="/static/select2/select2.min.css?2.5">
 {% endblock %}
-
-{% block content %}
-    <div class="d-flex flex-column align-items-center position-relative mt-100"
-         style="margin-top: 99px; padding: 22px">
-        <div class="d-flex flex-column align-items-center w-lg-50 h-100 pt-5">
-            <div class="w-100 mt-auto" style="max-width: 750px;">
-                <h1>Regístrate ahora gratis</h1>
-                <form method="post" id="frmRegistro" name="frmRegistro" autocomplete="off">{% csrf_token %}
-                    <div class="card-body">
-                        <div class="d-flex align-items-center mt-sm-n1">
-                            <h2 class="h6"><i class="fa fa-user-plus"></i> Complete su información personal
-                            </h2>
-                        </div>
-                        <div class="row g-3 g-sm-4">
-                            <div class="col-sm-6">
-                                <label class="form-label" for="email">Email: <span
-                                        class="text-danger">*</span></label>
-                                <input required class="form-control" type="email" value="" id="id_email"
-                                       data-parsley-required="true" data-parsley-group="step-1"
-                                       placeholder="E.j johndoe@example.com"
-                                       data-parsley-required-message="Correo es obligatorio"
-                                       name="email" autocomplete="off">
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="fn">Cédula/Ruc/Pasaporte: <span
-                                        class="text-danger">*</span></label>
-                                <input required class="form-control valnum" type="text" value=""
-                                       id="id_documento"
-                                        {#                                                   onkeypress="return soloNumeros(e)"#}
-                                       placeholder="Cédula/Ruc/Pasaporte"
-                                       data-parsley-required="true" data-parsley-group="step-1"
-                                       data-parsley-required-message="Documento de identificación es obligatorio"
-                                       name="documento">
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="fn">Nombre: <span
-                                        class="text-danger">*</span></label>
-                                <input required class="form-control" type="text" value=""
-                                       id="id_nombres"
-                                       placeholder="Nombre"
-                                       data-parsley-required="true" data-parsley-group="step-1"
-                                       data-parsley-required-message="Nombre es obligatorio"
-                                       name="first_name">
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="ln">Apellidos</label>
-                                <input required class="form-control" type="text" value="" id="id_apellidos"
-                                       placeholder="Apellidos"
-                                       data-parsley-required="true" data-parsley-group="step-1"
-                                       data-parsley-required-message="Apellido es obligatorio"
-                                       name="last_name">
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="timezone">Ubicación: <span
-                                        class="text-danger">*</span></label>
-                                <select id="id_ciudad" name="ciudad" required
-                                        data-parsley-required="true" data-parsley-group="step-1"
-                                        data-parsley-required-message="Ciudad es obligatorio">
-                                </select>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="timezone">Escribe tu número de WhatsApp:
-                                    <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text" id="prefijotel">(+)</span>
-                                    <input required class="form-control valnum" type="tel" value="" maxlength="15"
-                                           id="id_telefono" placeholder="Tu número de WhatsApp"
-                                            {#                                                       onkeypress="return soloNumeros(e)"#}
-                                           data-parsley-required="true" data-parsley-group="step-1"
-                                           data-parsley-required-message="Teléfono es obligatorio"
-                                           name="telefono" autocomplete="off">
-                                </div>
-                            </div>
-                            <div class="col-sm-12">
-                                <center>
-                                    <input type="checkbox" name="terminoscondiciones"> He leido y
-                                    acepto la
-                                    declaración de <a href="/terminosycondiciones/" target="_blank">Términos
-                                    y condiciones</a><br><br>
-                                    <button class="btn btn-primary" type="submit"
-                                            style="width: 100%;font-size: 15px;border-radius: 16px;">
-                                        <i class="fa fa-check"></i>&nbsp;Finalizar registro
-                                    </button>
-                                </center>
-                            </div>
-                        </div>
+{% block au_partida %} acceso-partida-registro{% endblock %}
+{% block au_panel %}
+    <div class="acceso-panel-mensaje">
+        <p class="acceso-panel-frase">Del anuncio al chat, del chat a la venta.</p>
+        {% include 'public/seguridad/_redes_acceso.html' %}
+    </div>
+    <ul class="acceso-beneficios">
+        <li>
+            <span class="acceso-beneficio-ico"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#i-comentario"/></svg></span>
+            <p><b>Una sola bandeja</b><span>Los chats de tus redes en un mismo lugar, con filtros por red y por cuenta.</span></p>
+        </li>
+        <li>
+            <span class="acceso-beneficio-ico"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#i-anuncio"/></svg></span>
+            <p><b>El anuncio detrás de cada chat</b><span>Con la API oficial, ve qué campaña trajo cada conversación.</span></p>
+        </li>
+        <li>
+            <span class="acceso-beneficio-ico"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span>
+            <p><b>Un pipeline común</b><span>Sigue cada oportunidad hasta la venta, con todo tu equipo.</span></p>
+        </li>
+    </ul>
+{% endblock %}
+{% block au_cabecera %}
+    <span class="acceso-cabecera-texto">¿Ya tienes cuenta?</span>
+    <a class="acceso-boton-secundario" href="/login/">Inicia sesión</a>
+{% endblock %}
+{% block au_ancho %} acceso-tarjeta-ancha{% endblock %}
+{% block au_title %}Crea tu cuenta{% endblock %}
+{% block au_sub %}Completa tus datos y entra al panel.{% endblock %}
+{% block au_banner %}
+    <p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg><span>Sin contraseña que inventar: te enviamos por correo tu usuario y tu contraseña inicial.</span></p>
+{% endblock %}
+{% block auth_body %}
+    <form class="acceso-form" action="/register/" method="post" id="frmRegistro" name="frmRegistro" data-acceso="registro"
+          data-error-generico="No pudimos crear tu cuenta. Revisa los datos e inténtalo de nuevo en unos minutos.">
+        {% csrf_token %}
+        {% if next|slice:":1" == "/" and next|slice:"1:2" != "/" and next|slice:"1:2" != "\\" %}
+            <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+        <p class="acceso-nota">Todos los campos son obligatorios.</p>
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_email">Correo electrónico</label>
+                    <input class="acceso-control" type="email" id="id_email" name="email" autocomplete="email"
+                           autocapitalize="none" spellcheck="false" required
+                           data-requerido="Escribe tu correo electrónico."
+                           data-formato="Escribe un correo válido, como nombre@empresa.com.">
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_documento">Documento de identidad</label>
+                    <input class="acceso-control valnum" type="text" id="id_documento" name="documento"
+                           inputmode="numeric" required aria-describedby="ayuda-documento"
+                           data-requerido="Escribe tu número de documento.">
+                    <p class="acceso-ayuda" id="ayuda-documento">Cédula, RUC o pasaporte, solo números.</p>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_nombres">Nombre</label>
+                    <input class="acceso-control" type="text" id="id_nombres" name="first_name"
+                           autocomplete="given-name" required data-requerido="Escribe tu nombre.">
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_apellidos">Apellidos</label>
+                    <input class="acceso-control" type="text" id="id_apellidos" name="last_name"
+                           autocomplete="family-name" required data-requerido="Escribe tus apellidos.">
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_ciudad" id="etiqueta-ciudad">Ciudad</label>
+                    <select class="acceso-control" id="id_ciudad" name="ciudad" required data-buscador
+                            aria-describedby="ayuda-ciudad" data-requerido="Elige tu ciudad de la lista."></select>
+                    <p class="acceso-ayuda" id="ayuda-ciudad">Escribe el nombre y elígela de la lista.</p>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_telefono">WhatsApp</label>
+                    <div class="acceso-prefijo-grupo">
+                        <span class="acceso-prefijo" id="prefijotel">(+)</span>
+                        <input class="acceso-control valnum" type="tel" id="id_telefono" name="telefono" maxlength="15"
+                               autocomplete="tel-national" required aria-describedby="prefijotel ayuda-telefono"
+                               data-requerido="Escribe tu número de WhatsApp.">
                     </div>
-                </form>
+                    <p class="acceso-ayuda" id="ayuda-telefono">Sin el código de país.</p>
+                </div>
             </div>
         </div>
-    </div>
+        <div class="acceso-campo acceso-campo-check">
+            <label class="acceso-check" for="id_terminoscondiciones">
+                <input type="checkbox" id="id_terminoscondiciones" name="terminoscondiciones" required
+                       data-requerido="Acepta los términos y condiciones para continuar.">
+                <span>Acepto los términos y condiciones</span>
+            </label>
+            <a class="acceso-legal" href="/terminosycondiciones/" target="_blank" rel="noopener">Leer los términos y condiciones<span class="acceso-oculto"> (se abre en otra pestaña)</span><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-externo"/></svg></a>
+        </div>
+        <button class="acceso-enviar" type="submit" data-cargando="Creando tu cuenta…">
+            <span class="acceso-giro" aria-hidden="true"></span>
+            <span data-enviar-texto>Crear cuenta</span>
+        </button>
+    </form>
 {% endblock %}
-{% block jscript %}
-    <script src="/static/assets/plugins/parsleyjs/dist/parsley.js"></script>
-    <script src="/static/parsley/i18n/es.js"></script>
-    <link href="/static/smartwizard/smart_wizard_all.min.css?10.1" rel="stylesheet" type="text/css"/>
-    <script src="/static/smartwizard/jquery.smartWizard.min.js" type="text/javascript"></script>
-    <link href="/static/assets/plugins/summernote/dist/summernote.css" rel="stylesheet"/>
-    <script src="/static/assets/plugins/summernote/dist/summernote.min.js"></script>
-    <script>
-
-        var isvalid_correo = false;
-
-        $(function () {
-
-
-            $('.dropify').dropify({
-                messages: {
-                    default: '',
-                    replace: '',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-
-            $('#id_imgverificacion').dropify({
-                tpl: {
-                    wrap: '<div class="dropify-wrapper imgalto"></div>',
-                },
-                messages: {
-                    default: '',
-                    replace: '',
-                    remove: 'Eliminar',
-                },
-                imgFileExtensions: ["jpg", "jpeg", "png", "tiff", "jfif", "svg"]
-            });
-
-            $('#id_email, #id_pass').val('')
-
-            $('#frmRegistro').on({
-                submit: function (e) {
-                    e.preventDefault();
-                    var frmData2 = new FormData($(this)[0]);
-                    $.ajax({
-                        url: '/register/',
-                        type: 'POST',
-                        data: frmData2,
-                        beforeSend: function () {
-                            pantallaespera();
-                        },
-                        success: function (data) {
-                            object = JSON.parse(data)
-                            if (object.respuesta === true) {
-                                setTimeout(location = object.to, 1000);
-                            } else {
-                                mensajeDanger(object.mensaje);
-                            }
-                            $.unblockUI();
-                        },
-                        cache: false,
-                        contentType: false,
-                        processData: false
-                    }).fail(function () {
-                        $.unblockUI();
-                        mensajeDanger("Intente nuevamente");
-                    });
-                }
-            });
-
-            $('#id_email').on('input', function () {
-                var mail = $("#id_email").val();
-                if (mail === '') {
-                    isvalid_correo = false;
-                } else {
-                    expr = /^([a-zA-Z0-9_\.\-])+\@(([a-zA-Z0-9\-])+\.)+([a-zA-Z0-9]{2,4})+$/;
-                    if (expr.test(mail)) {
-                        $('#id_email').removeClass('is-invalid');
-                        pantallaespera()
-                        $.ajax({
-                            url: '/ajaxrequest/duplicado-mail',
-                            data: {'mail': mail},
-                            type: 'get',
-                            success: function (data) {
-                                $.unblockUI();
-                                var object = JSON.parse(data)
-                                if (object.respuesta) {
-                                    isvalid_correo = false;
-                                    $('#id_email').val('')
-                                    alertaDanger('Email esta siendo usado por otro usuario.');
-                                } else {
-                                    isvalid_correo = true;
-                                }
-                            }
-                        });
-                    } else {
-                        isvalid_correo = false;
-                    }
-                }
-            });
-
-            $('#id_documento').on('input', function () {
-                var documento = $("#id_documento").val();
-                if (documento === '') {
-                    isvalid_correo = false;
-                } else {
-                    expr = /^([a-zA-Z0-9_\.\-])+\@(([a-zA-Z0-9\-])+\.)+([a-zA-Z0-9]{2,4})+$/;
-                    if (expr.test(mail)) {
-                        $('#id_email').removeClass('is-invalid');
-                        pantallaespera()
-                        $.ajax({
-                            url: '/ajaxrequest/duplicado-documento',
-                            data: {'documento': documento},
-                            type: 'get',
-                            success: function (data) {
-                                $.unblockUI();
-                                var object = JSON.parse(data)
-                                if (object.respuesta) {
-                                    isvalid_correo = false;
-                                    $('#id_documento').val('')
-                                    alertaDanger('Número de identidad ya se encuentra en uso por otro usuario..');
-                                } else {
-                                    isvalid_correo = true;
-                                }
-                            }
-                        });
-                    } else {
-                        isvalid_correo = false;
-                    }
-                }
-            });
-
-            function formRepoCiudad(repo) {
-                if (repo.loading) {
-                    return repo.text;
-                }
-                if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
-                    return $(`<b>${repo.name}</b>, <span>${repo.provincia}, ${repo.pais}</span>`);
-                } else {
-                    return $(`<b>${repo.name}</b>, <span>${repo.provincia}, ${repo.pais}</span>`);
-                }
-            }
-
-            const ItemDisplayCiudad = function (repo) {
-                if (repo.name) {
-                    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
-                        if (repo.name.length >= 18) {
-                            return $(`<span style="font-size: 11px"><b>${repo.name}</b></span>`);
-                        } else {
-                            return $(`<span style="font-size: 11px"><b>${repo.name}</b> ${repo.pais}</span>`);
-
-                        }
-                    } else {
-                        return $(`<b>${repo.name}</b>, <span>${repo.provincia}, ${repo.pais}</span>`);
-                    }
-                } else {
-                    return 'Busca tu ciudad';
-                }
-            };
-
-            $("#id_ciudad").select2({
-                width: '100%',
-                placeholder: "Consultar Ciudades",
-                allowClear: true,
-                ajax: {
-                    url: function (params) {
-                        return "/consultas?action=buscarlocalidad";
-                    },
-                    dataType: 'json',
-                    delay: 250,
-                    data: function (params) {
-                        return {
-                            q: params.term,
-                            page: params.page
-                        };
-                    },
-                    processResults: function (data, params) {
-                        params.page = params.page || 1;
-                        return {
-                            results: data.results,
-                            pagination: {
-                                more: (params.page * 30) < data.total_count
-                            }
-                        };
-                    },
-                    cache: true
-                },
-                escapeMarkup: function (markup) {
-                    return markup;
-                }, // let our custom formatter work
-                minimumInputLength: 1,
-                templateResult: formRepoCiudad, // omitted for brevity, see the source of this page
-                templateSelection: ItemDisplayCiudad // omitted for brevity, see the source of this page
-            }).on("select2:select", function (evt) {
-                $("#prefijotel").html(`(+${evt.params.data.prefijo})`);
-            });
-
-        })
-
-    </script>
+{% block au_links %}
+    <p>¿Ya tienes cuenta? <a href="/login/">Inicia sesión</a></p>
+{% endblock %}
+{% block auth_js %}
+    <script src="/static/landing/assets/js/jquery-3.6.1.min.js"></script>
+    <script src="/static/select2/select2.min.js?2"></script>
+    <script src="/static/select2/i18n/es.js?0.2"></script>
+    <script src="/static/js/public/registro.js?v1.0"></script>
 {% endblock %}

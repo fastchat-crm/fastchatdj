@@ -1,0 +1,16 @@
+[Unit]
+Description=Reanudar los flujos del chatbot que quedaron en una espera entre mensajes
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/fastchat/fastchatdj
+EnvironmentFile=/etc/fastchatdj.env
+ExecStart=/home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/reanudar_flujos.py
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

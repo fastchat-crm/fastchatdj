@@ -47,7 +47,7 @@
     function buildGrid() {
         grid.innerHTML = '';
         if (!recursoActual) {
-            grid.innerHTML = '<div class="text-center text-muted py-5"><i class="fa fa-arrow-up me-1"></i> Elegí un recurso para editar su horario.</div>';
+            grid.innerHTML = '<div class="text-center text-muted py-5"><i class="fa fa-arrow-up me-1"></i> Elige un recurso para editar su horario.</div>';
             return;
         }
         const sM = toMin(dayStart), eM = toMin(dayEnd);
@@ -288,7 +288,7 @@
         const e = toMin(genEnd.value || '');
         const c = parseInt(genCount.value, 10);
         if (isNaN(s) || isNaN(e) || isNaN(c) || e <= s || c < 1) {
-            genHint.textContent = 'Completá un rango horario válido y la cantidad de turnos.';
+            genHint.textContent = 'Completa un rango horario válido y la cantidad de turnos.';
             return;
         }
         const total = e - s;
@@ -312,7 +312,7 @@
 
         btnGenerar.addEventListener('click', async function () {
             if (!recursoActual) {
-                Swal.fire('Elegí primero un recurso.', '', 'warning');
+                Swal.fire('Elige primero un recurso.', '', 'warning');
                 return;
             }
             const s = toMin(genStart.value || '');
@@ -329,7 +329,7 @@
                 return;
             }
             if (dias.length === 0) {
-                Swal.fire('Elegí al menos un día.', '', 'warning');
+                Swal.fire('Elige al menos un día.', '', 'warning');
                 return;
             }
             const slotMin = Math.max(STEP_MIN, Math.round((e - s) / c / STEP_MIN) * STEP_MIN);

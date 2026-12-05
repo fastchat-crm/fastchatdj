@@ -1,0 +1,90 @@
+<div class="tab-pane fade{% if e.rol == activo %} show active{% endif %}" id="ex-{{ e.rol }}" role="tabpanel">
+    <form method="post" action="/crm/equipos-marca/equipo/" class="card em-experto" data-subpestana="{{ sub }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar_experto"><input type="hidden" name="equipo" value="{{ base.pk }}">
+        <input type="hidden" name="experto" value="{{ e.rol }}"><input type="hidden" name="pestana" value="expertos"><input type="hidden" name="sub" value="{{ sub }}" data-campo-sub>
+        <div class="card-body">
+            <div class="em-experto-cabecera">
+                <span class="em-avatar" aria-hidden="true"><i class="{{ e.icono }}"></i></span>
+                <div class="em-experto-titulo">
+                    <h2 class="h5 mb-1">{{ e.nombre }} <span class="em-tenue fw-normal">· {{ e.cargo }}</span></h2>
+                    <div class="em-etiquetas">
+                        <span class="em-etiqueta em-etiqueta-gris">{% if e.tipo_modelo == 'imagen' %}<i class="fa fa-image" aria-hidden="true"></i>Modelo de imagen{% else %}<i class="fa fa-font" aria-hidden="true"></i>Modelo de texto{% endif %}</span>
+                        {% if e.resumen_salida %}<span class="em-etiqueta em-etiqueta-gris">{{ e.resumen_salida }}</span>{% endif %}
+                        {% if not e.activo %}<span class="em-etiqueta em-etiqueta-ambar">Apagado en la base</span>{% endif %}
+                    </div>
+                </div>
+                <div class="em-acciones">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#ex-{{ e.rol }}-probar" aria-expanded="false"><i class="fa fa-vial" aria-hidden="true"></i>Probar</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                </div>
+            </div>
+
+            <div class="collapse em-probar" id="ex-{{ e.rol }}-probar" data-probar data-url="/crm/equipos-marca/equipo/" data-equipo="{{ base.pk }}" data-experto="{{ e.rol }}" data-probar-confirmar="{{ e.nombre }} responderá tu pedido con la marca de ejemplo, usando la clave de IA de este especialista. El consumo queda en Uso y costos sin cargarse a ninguna marca. No se crea ni se publica nada.">
+                <label class="form-label" for="ex-{{ e.rol }}-pedido">Pedido de prueba (con una marca de ejemplo; no se le cobra a ninguna marca)</label>
+                <textarea id="ex-{{ e.rol }}-pedido" class="form-control" rows="2" maxlength="{{ max_pedido }}" data-probar-pedido>Escribe un texto para Instagram sobre el pan de masa madre que sale a las 7 de la mañana.</textarea>
+                <div class="em-probar-acciones"><button type="button" class="btn btn-primary btn-sm" data-probar-enviar><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Ejecutar prueba</button><span class="em-tenue" data-probar-meta></span></div>
+                <pre class="em-resultado" data-probar-salida hidden></pre>
+            </div>
+
+            <ul class="nav nav-tabs em-subpestanas" role="tablist">
+                <li class="nav-item"><button class="nav-link{% if sub == 'perfil' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#ex-{{ e.rol }}-perfil" data-sub="perfil" type="button" role="tab">Perfil</button></li>
+                <li class="nav-item"><button class="nav-link{% if sub == 'reglas' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#ex-{{ e.rol }}-reglas" data-sub="reglas" type="button" role="tab">Instrucciones y límites</button></li>
+                <li class="nav-item"><button class="nav-link{% if sub == 'salida' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#ex-{{ e.rol }}-salida" data-sub="salida" type="button" role="tab">Respuesta</button></li>
+                <li class="nav-item"><button class="nav-link{% if sub == 'ejemplos' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#ex-{{ e.rol }}-ejemplos" data-sub="ejemplos" type="button" role="tab">Ejemplos</button></li>
+                <li class="nav-item"><button class="nav-link{% if sub == 'modelo' %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#ex-{{ e.rol }}-modelo" data-sub="modelo" type="button" role="tab">Modelo y clave</button></li>
+            </ul>
+
+            <div class="tab-content em-contenido">
+                <div class="tab-pane fade{% if sub == 'perfil' %} show active{% endif %}" id="ex-{{ e.rol }}-perfil" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-nombre"><i class="fa fa-id-badge" aria-hidden="true"></i>Nombre</label><input id="ex-{{ e.rol }}-nombre" name="nombre" class="form-control" value="{{ e.nombre }}" maxlength="40" required></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-cargo"><i class="fa fa-user-tie" aria-hidden="true"></i>Cargo que encarna</label><input id="ex-{{ e.rol }}-cargo" name="cargo" class="form-control" value="{{ e.cargo }}" maxlength="80" required></div>
+                        <div class="col-12"><label class="form-label" for="ex-{{ e.rol }}-personalidad"><i class="fa fa-masks-theater" aria-hidden="true"></i>Personalidad y estilo</label><textarea id="ex-{{ e.rol }}-personalidad" name="personalidad" class="form-control" rows="3" maxlength="{{ limite_texto }}">{{ e.personalidad }}</textarea></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-resumen"><i class="fa fa-tag" aria-hidden="true"></i>Qué entrega, en pocas palabras</label><input id="ex-{{ e.rol }}-resumen" name="resumen_salida" class="form-control" value="{{ e.resumen_salida }}" maxlength="80"></div>
+                        <div class="col-12 col-md-6"><div class="form-check form-switch em-interruptor-campo"><input class="form-check-input" type="checkbox" role="switch" id="ex-{{ e.rol }}-activo" name="activo" value="1"{% if e.activo %} checked{% endif %}><label class="form-check-label" for="ex-{{ e.rol }}-activo">Activo en la base (las marcas pueden apagarlo para ellas)</label></div></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-estilo"><i class="fa fa-sliders" aria-hidden="true"></i>Estilo de generación</label>
+                            <select id="ex-{{ e.rol }}-estilo" name="estilo" class="form-select">{% for clave, texto in estilos %}<option value="{{ clave }}"{% if clave == e.estilo %} selected{% endif %}>{{ texto }}{% if clave == 'preciso' %} (temperatura 0,1){% elif clave == 'creativo' %} (temperatura 0,7){% else %} (estándar){% endif %}</option>{% endfor %}</select></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-detalle"><i class="fa fa-align-left" aria-hidden="true"></i>Nivel de detalle</label>
+                            <select id="ex-{{ e.rol }}-detalle" name="nivel_detalle" class="form-select">{% for clave, texto in detalles %}<option value="{{ clave }}"{% if clave == e.nivel_detalle %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+                    </div>
+                </div>
+                <div class="tab-pane fade{% if sub == 'reglas' %} show active{% endif %}" id="ex-{{ e.rol }}-reglas" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-12"><label class="form-label" for="ex-{{ e.rol }}-proposito"><i class="fa fa-bullseye" aria-hidden="true"></i>Propósito: qué hace</label><textarea id="ex-{{ e.rol }}-proposito" name="proposito" class="form-control" rows="3" maxlength="{{ limite_texto }}">{{ e.proposito }}</textarea></div>
+                        <div class="col-12"><label class="form-label" for="ex-{{ e.rol }}-limites"><i class="fa fa-ban" aria-hidden="true"></i>Qué no puede hacer</label><textarea id="ex-{{ e.rol }}-limites" name="limites" class="form-control" rows="3" maxlength="{{ limite_texto }}">{{ e.limites }}</textarea>
+                            <div class="form-text">Los límites van siempre al final del mensaje: ni la marca ni una instrucción extra pueden quitarlos.</div></div>
+                    </div>
+                </div>
+                <div class="tab-pane fade{% if sub == 'salida' %} show active{% endif %}" id="ex-{{ e.rol }}-salida" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-12"><label class="form-label" for="ex-{{ e.rol }}-estructura"><i class="fa fa-list-ol" aria-hidden="true"></i>Estructura de la respuesta</label><textarea id="ex-{{ e.rol }}-estructura" name="estructura_salida" class="form-control" rows="4" maxlength="{{ limite_texto }}">{{ e.estructura_salida }}</textarea>
+                            <div class="form-text">Cómo debe venir la respuesta. Cuando el motor esté activo, el sistema comprobará que la cumpla antes de crear borradores.</div></div>
+                    </div>
+                </div>
+                <div class="tab-pane fade{% if sub == 'ejemplos' %} show active{% endif %}" id="ex-{{ e.rol }}-ejemplos" role="tabpanel">
+                    <div class="row g-3">
+                        {% for ej in e.form_ejemplos %}
+                            <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-ej-e{{ ej.n }}"><i class="fa fa-arrow-right-to-bracket" aria-hidden="true"></i>Ejemplo {{ forloop.counter }}: pedido</label><textarea id="ex-{{ e.rol }}-ej-e{{ ej.n }}" name="ej_entrada_{{ ej.n }}" class="form-control" rows="3" maxlength="{{ limite_ejemplo }}">{{ ej.entrada }}</textarea></div>
+                            <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-ej-s{{ ej.n }}"><i class="fa fa-arrow-right-from-bracket" aria-hidden="true"></i>Ejemplo {{ forloop.counter }}: respuesta esperada</label><textarea id="ex-{{ e.rol }}-ej-s{{ ej.n }}" name="ej_salida_{{ ej.n }}" class="form-control" rows="3" maxlength="{{ limite_ejemplo }}">{{ ej.salida }}</textarea></div>
+                        {% endfor %}
+                        <div class="col-12 form-text">Hasta 5 ejemplos. Guarda para que aparezca un espacio nuevo; los espacios vacíos se ignoran.</div>
+                    </div>
+                </div>
+                <div class="tab-pane fade{% if sub == 'modelo' %} show active{% endif %}" id="ex-{{ e.rol }}-modelo" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-tipo"><i class="fa fa-shapes" aria-hidden="true"></i>Tipo de modelo</label>
+                            <select id="ex-{{ e.rol }}-tipo" name="tipo_modelo" class="form-select">{% for clave, texto in tipos %}<option value="{{ clave }}"{% if clave == e.tipo_modelo %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-modelo-sel"><i class="fa fa-microchip" aria-hidden="true"></i>Modelo</label>
+                            <input id="ex-{{ e.rol }}-modelo-sel" name="modelo" class="form-control" value="{{ e.modelo }}" maxlength="100" list="em-modelos" placeholder="Vacío: el automático del proveedor" autocomplete="off"></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-clave"><i class="fa fa-key" aria-hidden="true"></i>Clave de IA</label>
+                            <select id="ex-{{ e.rol }}-clave" name="apikey" class="form-select"><option value="">Clave por defecto de la plataforma</option>{% for c in e.opciones_clave %}<option value="{{ c.id }}"{% if c.elegida %} selected{% endif %}>{{ c.texto }}</option>{% endfor %}</select></div>
+                        <div class="col-12 col-md-6"><label class="form-label" for="ex-{{ e.rol }}-respaldo"><i class="fa fa-life-ring" aria-hidden="true"></i>Clave de respaldo</label>
+                            <select id="ex-{{ e.rol }}-respaldo" name="apikey_refina" class="form-select"><option value="">Sin respaldo</option>{% for c in e.opciones_respaldo %}<option value="{{ c.id }}"{% if c.elegida %} selected{% endif %}>{{ c.texto }}</option>{% endfor %}</select></div>
+                        <div class="col-12"><div class="em-aviso"><i class="fa fa-gauge-high" aria-hidden="true"></i><span>Las claves se muestran con su nombre y los últimos 4 caracteres, nunca completas. Los topes de consumo por clave y por marca se aplican siempre.</span></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>

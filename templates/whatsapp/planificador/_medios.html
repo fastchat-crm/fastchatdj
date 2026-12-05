@@ -1,0 +1,29 @@
+{% load i18n %}{% if s.reel %}
+    {% if s.reel.video %}
+        <video class="pl-reel-video" src="{{ s.reel.video }}" controls playsinline preload="metadata" width="1080" height="1920"{% if s.imagen %} poster="{{ s.imagen }}"{% endif %} aria-label="Video del reel {{ s.titulo }}"></video>
+    {% elif s.imagen %}
+        <a class="pl-ampliar pl-ampliar-historia" href="{{ s.imagen }}" data-fancybox="pl-medios-{{ s.id }}" aria-label="Ampliar la primera escena del reel {{ s.titulo }}"><img class="pl-imagen pl-imagen-historia" src="{{ s.imagen }}" alt="Primera escena del reel {{ s.titulo }}" width="540" height="960"><span class="pl-ampliar-marca" aria-hidden="true"><i class="fa fa-expand"></i></span></a>
+    {% else %}
+        <div class="pl-sin-imagen"><i class="fa fa-film me-2" aria-hidden="true"></i>{% trans "Sin imágenes" %}</div>
+    {% endif %}
+{% elif s.medios %}
+    <div id="pl-carrusel-{{ s.id }}" class="carousel slide pl-vista-carrusel" data-bs-touch="true" data-bs-interval="false" aria-roledescription="carrusel" aria-label="Vista previa del carrusel, {{ s.medios|length }} imágenes">
+        <div class="carousel-inner">
+            {% for m in s.medios %}
+                <div class="carousel-item{% if forloop.first %} active{% endif %}" aria-roledescription="diapositiva" aria-label="{{ m.numero }} de {{ m.total }}">
+                    <a class="pl-ampliar" href="{{ m.url }}" data-fancybox="pl-medios-{{ s.id }}" aria-label="Ampliar la imagen {{ m.numero }} de {{ m.total }}"><img class="pl-imagen" src="{{ m.url }}" alt="{{ m.alt }}" width="540" height="675"{% if not forloop.first %} loading="lazy"{% endif %}><span class="pl-ampliar-marca" aria-hidden="true"><i class="fa fa-expand"></i></span></a>
+                </div>
+            {% endfor %}
+        </div>
+        <span class="pl-carrusel-contador" data-pl-contador aria-hidden="true">1 / {{ s.medios|length }}</span>
+        <button class="carousel-control-prev pl-carrusel-control" type="button" data-bs-target="#pl-carrusel-{{ s.id }}" data-bs-slide="prev"><span class="pl-carrusel-flecha" aria-hidden="true"><i class="fa fa-chevron-left"></i></span><span class="visually-hidden">{% trans "Imagen anterior" %}</span></button>
+        <button class="carousel-control-next pl-carrusel-control" type="button" data-bs-target="#pl-carrusel-{{ s.id }}" data-bs-slide="next"><span class="pl-carrusel-flecha" aria-hidden="true"><i class="fa fa-chevron-right"></i></span><span class="visually-hidden">{% trans "Imagen siguiente" %}</span></button>
+    </div>
+    <div class="pl-carrusel-puntos" role="group" aria-label="{% trans "Imágenes del carrusel" %}">
+        {% for m in s.medios %}<button type="button" class="pl-carrusel-punto{% if forloop.first %} active{% endif %}" data-bs-target="#pl-carrusel-{{ s.id }}" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} aria-current="true"{% endif %} aria-label="Ver la imagen {{ m.numero }} de {{ m.total }}"><span aria-hidden="true"></span></button>{% endfor %}
+    </div>
+{% elif s.imagen %}
+    <a class="pl-ampliar{% if s.tipo == 'historia' %} pl-ampliar-historia{% endif %}" href="{{ s.imagen }}" data-fancybox="pl-medios-{{ s.id }}" aria-label="Ampliar la imagen de {{ s.titulo }}"><img class="pl-imagen{% if s.tipo == 'historia' %} pl-imagen-historia{% endif %}" src="{{ s.imagen }}" alt="Imagen de la pieza {{ s.titulo }}" width="540" height="675"><span class="pl-ampliar-marca" aria-hidden="true"><i class="fa fa-expand"></i></span></a>
+{% else %}
+    <div class="pl-sin-imagen"><i class="fa fa-align-left me-2" aria-hidden="true"></i>{% trans "Sin imagen" %}</div>
+{% endif %}

@@ -1,6 +1,7 @@
 from django import forms
 from django.db.models import Count, Q
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext, gettext_lazy
 
 from autenticacion.models import Usuario
 from core.custom_models import ModelFormBase
@@ -104,6 +105,8 @@ class PlantillaWhatsAppForm(ModelFormBase):
         fields = ('nombre', 'idioma', 'categoria',
                   'header_tipo', 'header_contenido',
                   'cuerpo', 'footer')
+        labels = {'nombre': gettext_lazy('Nombre'), 'idioma': gettext_lazy('Idioma'),
+                  'categoria': gettext_lazy('Categoria Meta')}
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
@@ -118,11 +121,13 @@ class PlantillaWhatsAppForm(ModelFormBase):
             if k in ('cuerpo',):
                 self.fields[k].widget.attrs['col'] = '12'
                 self.fields[k].widget.attrs['rows'] = '5'
-                self.fields[k].widget.attrs['placeholder'] = 'Hola {{1}}, tu cita esta confirmada para el {{2}}.'
+                self.fields[k].widget.attrs['placeholder'] = gettext('Hola {{1}}, tu cita esta confirmada para el {{2}}.')
             if k in ('header_contenido', 'footer'):
                 self.fields[k].widget.attrs['col'] = '12'
             if k in ('categoria', 'header_tipo', 'idioma'):
                 self.fields[k].widget.attrs['class'] = 'form-control jselect2'
+            if k in ('categoria', 'header_tipo'):
+                self.fields[k].choices = [(valor, gettext(texto)) for valor, texto in self.fields[k].choices]
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
 

@@ -1,0 +1,56 @@
+<article class="cfg-testimonio" data-cfg-testimonio data-fila="{{ fila }}">
+    <input type="hidden" name="testimonio-{{ fila }}-id" value="{{ testimonio.id|default:'' }}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label cfg-etiqueta" for="cfg-testimonio-{{ fila }}-nombre">Nombre<span class="cfg-requerido" aria-hidden="true">*</span></label>
+            <input type="text" class="form-control" id="cfg-testimonio-{{ fila }}-nombre" name="testimonio-{{ fila }}-nombre" value="{{ testimonio.nombre|default:'' }}" maxlength="80" required autocomplete="off">
+            <p class="invalid-feedback" data-error-para="testimonio-{{ fila }}-nombre"></p>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label cfg-etiqueta" for="cfg-testimonio-{{ fila }}-cargo">Cargo</label>
+            <input type="text" class="form-control" id="cfg-testimonio-{{ fila }}-cargo" name="testimonio-{{ fila }}-cargo" value="{{ testimonio.cargo|default:'' }}" maxlength="80" autocomplete="off">
+            <p class="invalid-feedback" data-error-para="testimonio-{{ fila }}-cargo"></p>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label cfg-etiqueta" for="cfg-testimonio-{{ fila }}-empresa">Empresa</label>
+            <input type="text" class="form-control" id="cfg-testimonio-{{ fila }}-empresa" name="testimonio-{{ fila }}-empresa" value="{{ testimonio.empresa|default:'' }}" maxlength="80" autocomplete="off">
+            <p class="invalid-feedback" data-error-para="testimonio-{{ fila }}-empresa"></p>
+        </div>
+        <div class="col-12">
+            <label class="form-label cfg-etiqueta" for="cfg-testimonio-{{ fila }}-texto">Lo que dijo<span class="cfg-requerido" aria-hidden="true">*</span></label>
+            <textarea class="form-control" id="cfg-testimonio-{{ fila }}-texto" name="testimonio-{{ fila }}-texto" rows="3" maxlength="600" required>{{ testimonio.texto|default:'' }}</textarea>
+            <p class="invalid-feedback" data-error-para="testimonio-{{ fila }}-texto"></p>
+        </div>
+        <div class="col-md-8">
+            <label class="form-label cfg-etiqueta" for="cfg-testimonio-{{ fila }}-foto">Foto (opcional)</label>
+            <div class="d-flex flex-column flex-sm-row align-items-start gap-3">
+                <span class="cfg-avatar">
+                    {% if testimonio.foto %}
+                        <img src="{{ testimonio.foto }}" alt="" width="56" height="56" data-cfg-archivo-actual>
+                    {% else %}
+                        <i class="fas fa-user" aria-hidden="true" data-cfg-archivo-actual></i>
+                    {% endif %}
+                    <img alt="" width="56" height="56" hidden data-cfg-archivo-previa>
+                </span>
+                <div class="flex-grow-1 cfg-avatar-campos">
+                    <input type="file" class="form-control" id="cfg-testimonio-{{ fila }}-foto" name="testimonio-{{ fila }}-foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="cfg-testimonio-{{ fila }}-foto-ayuda" data-cfg-archivo-entrada>
+                    {% if testimonio.foto %}
+                        <div class="form-check cfg-casilla">
+                            <input class="form-check-input" type="checkbox" id="cfg-testimonio-{{ fila }}-quitar_foto" name="testimonio-{{ fila }}-quitar_foto">
+                            <label class="form-check-label" for="cfg-testimonio-{{ fila }}-quitar_foto">Quitar la foto</label>
+                        </div>
+                    {% endif %}
+                    <p class="cfg-ayuda" id="cfg-testimonio-{{ fila }}-foto-ayuda">Cuadrada, de 144 × 144 px o más. JPG, PNG o WebP.</p>
+                    <p class="invalid-feedback" data-error-para="testimonio-{{ fila }}-foto"></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 cfg-testimonio-lateral">
+            <div class="form-check form-switch cfg-interruptor">
+                <input class="form-check-input" type="checkbox" role="switch" id="cfg-testimonio-{{ fila }}-visible" name="testimonio-{{ fila }}-visible"{% if testimonio.visible or not testimonio.id %} checked{% endif %}>
+                <label class="form-check-label" for="cfg-testimonio-{{ fila }}-visible">Mostrar en el landing</label>
+            </div>
+            <button type="button" class="btn btn-danger cfg-boton-secundario" data-cfg-quitar-testimonio>Quitar testimonio</button>
+        </div>
+    </div>
+</article>

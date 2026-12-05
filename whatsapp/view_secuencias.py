@@ -9,10 +9,20 @@ from django.shortcuts import render
 
 from core.funciones import addData, paginador, secure_module, log
 from .funciones_secuencias import cancelar_manual, inscribir_contacto
+from .permisos_sesion import contactos_visibles, etiquetas_del_equipo, secuencias_del_equipo, segmentos_del_equipo
 from .models import (
     Contacto, EtiquetaContacto, InscripcionSecuencia, PasoSecuencia,
     SecuenciaWhatsApp, SegmentoContacto,
 )
+
+
+def _etiqueta_disparadora(request):
+    """Id de la etiqueta disparadora pedida, solo si es del equipo: una ajena lanza el mismo DoesNotExist que una
+    inexistente."""
+    etiqueta_id = request.POST.get('etiqueta_disparadora') or None
+    if etiqueta_id is None:
+        return None
+    return etiquetas_del_equipo(request.user).get(pk=int(etiqueta_id)).pk
 
 
 def _guardar_pasos(secuencia, pasos_json):
@@ -65,7 +75,7 @@ def secuenciasView(request):
                     nombre = (request.POST.get('nombre') or '').strip()
                     if not nombre:
                         return JsonResponse({'error': True, 'message': 'Nombre obligatorio.'})
-                    etiqueta_id = request.POST.get('etiqueta_disparadora') or None
+                    etiqueta_id = _etiqueta_disparadora(request)
                     secuencia = SecuenciaWhatsApp.objects.create(
                         nombre=nombre,
                         descripcion=(request.POST.get('descripcion') or '').strip(),
@@ -78,18 +88,18 @@ def secuenciasView(request):
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'change':
-                    secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.POST['pk']), status=True)
+                    secuencia = secuencias_del_equipo(request.user).get(pk=int(request.POST['pk']))
                     secuencia.nombre = (request.POST.get('nombre') or secuencia.nombre).strip()
                     secuencia.descripcion = (request.POST.get('descripcion') or '').strip()
                     secuencia.activa = request.POST.get('activa') == 'on'
                     secuencia.salir_al_responder = request.POST.get('salir_al_responder') == 'on'
-                    secuencia.etiqueta_disparadora_id = request.POST.get('etiqueta_disparadora') or None
+                    secuencia.etiqueta_disparadora_id = _etiqueta_disparadora(request)
                     secuencia.save()
                     _guardar_pasos(secuencia, request.POST.get('pasos_json'))
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete':
-                    secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.POST['id']), status=True)
+                    secuencia = secuencias_del_equipo(request.user).get(pk=int(request.POST['id']))
                     secuencia.status = False
                     secuencia.save()
                     secuencia.inscripciones.filter(estado='activa', status=True).update(
@@ -98,24 +108,24 @@ def secuenciasView(request):
                     return JsonResponse({'error': False})
 
                 if action == 'toggle_activa':
-                    secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.POST['id']), status=True)
+                    secuencia = secuencias_del_equipo(request.user).get(pk=int(request.POST['id']))
                     secuencia.activa = not secuencia.activa
                     secuencia.save()
                     return JsonResponse({'error': False, 'activa': secuencia.activa})
 
                 if action == 'inscribir':
-                    secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.POST['secuencia_id']), status=True)
-                    contacto = Contacto.objects.get(pk=int(request.POST['contacto_id']), status=True)
+                    secuencia = secuencias_del_equipo(request.user).get(pk=int(request.POST['secuencia_id']))
+                    contacto = contactos_visibles(request.user).get(pk=int(request.POST['contacto_id']))
                     inscripcion, mensaje = inscribir_contacto(secuencia, contacto)
                     return JsonResponse({'error': inscripcion is None, 'message': mensaje})
 
                 if action == 'inscribir_segmento':
-                    secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.POST['secuencia_id']), status=True)
-                    segmento = SegmentoContacto.objects.get(pk=int(request.POST['segmento_id']), status=True)
+                    secuencia = secuencias_del_equipo(request.user).get(pk=int(request.POST['secuencia_id']))
+                    segmento = segmentos_del_equipo(request.user).get(pk=int(request.POST['segmento_id']))
                     from .funciones_segmentos import queryset_segmento
                     inscritos = 0
                     omitidos = 0
-                    for contacto in queryset_segmento(segmento):
+                    for contacto in queryset_segmento(segmento, contactos=contactos_visibles(request.user)):
                         inscripcion, _ = inscribir_contacto(secuencia, contacto)
                         if inscripcion is not None:
                             inscritos += 1
@@ -127,7 +137,8 @@ def secuenciasView(request):
                     })
 
                 if action == 'cancelar_inscripcion':
-                    inscripcion = InscripcionSecuencia.objects.get(pk=int(request.POST['id']), status=True)
+                    inscripcion = InscripcionSecuencia.objects.get(
+                        pk=int(request.POST['id']), status=True, secuencia__in=secuencias_del_equipo(request.user))
                     ok = cancelar_manual(inscripcion)
                     if not ok:
                         return JsonResponse({'error': True, 'message': 'La inscripción ya no está activa.'})
@@ -135,6 +146,12 @@ def secuenciasView(request):
 
         except SecuenciaWhatsApp.DoesNotExist:
             return JsonResponse({'error': True, 'message': 'Secuencia no encontrada.'})
+        except SegmentoContacto.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Segmento no encontrado.'})
+        except InscripcionSecuencia.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Inscripción no encontrada.'})
+        except EtiquetaContacto.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Etiqueta no encontrada.'})
         except Contacto.DoesNotExist:
             return JsonResponse({'error': True, 'message': 'Contacto no encontrado.'})
         except ValueError as ex:
@@ -145,12 +162,12 @@ def secuenciasView(request):
     action_get = request.GET.get('action')
 
     if action_get == 'pasos':
-        secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.GET['id']), status=True)
+        secuencia = secuencias_del_equipo(request.user).get(pk=int(request.GET['id']))
         pasos = list(secuencia.pasos_activos().values('id', 'orden', 'espera_horas', 'mensaje'))
         return JsonResponse({'error': False, 'pasos': pasos})
 
     if action_get == 'inscripciones':
-        secuencia = SecuenciaWhatsApp.objects.get(pk=int(request.GET['id']), status=True)
+        secuencia = secuencias_del_equipo(request.user).get(pk=int(request.GET['id']))
         inscripciones = (secuencia.inscripciones.filter(status=True)
                          .select_related('contacto')
                          .order_by('-id')[:200])
@@ -169,8 +186,8 @@ def secuenciasView(request):
         criterio = (request.GET.get('criterio') or '').strip()
         if len(criterio) < 3:
             return JsonResponse({'error': False, 'contactos': []})
-        contactos = (Contacto.objects
-                     .filter(status=True, opt_out=False, whatsapp_invalido=False)
+        contactos = (contactos_visibles(request.user)
+                     .filter(opt_out=False, whatsapp_invalido=False)
                      .filter(Q(contacto_nombre__icontains=criterio) | Q(contacto_numero__icontains=criterio))
                      .select_related('sesion')[:10])
         filas = [{
@@ -182,7 +199,7 @@ def secuenciasView(request):
         return JsonResponse({'error': False, 'contactos': filas})
 
     criterio = (request.GET.get('criterio') or '').strip()
-    qs = SecuenciaWhatsApp.objects.filter(status=True).annotate(
+    qs = secuencias_del_equipo(request.user).annotate(
         total_pasos=Count('pasos', filter=Q(pasos__status=True), distinct=True),
         activas=Count('inscripciones', filter=Q(inscripciones__estado='activa', inscripciones__status=True), distinct=True),
         completadas=Count('inscripciones', filter=Q(inscripciones__estado='completada', inscripciones__status=True), distinct=True),
@@ -198,6 +215,6 @@ def secuenciasView(request):
     data['etiquetas_disponibles'] = EtiquetaContacto.objects.filter(
         status=True, usuario_creacion=request.user,
     ).order_by('nombre')
-    data['segmentos_disponibles'] = SegmentoContacto.objects.filter(status=True).order_by('nombre')
+    data['segmentos_disponibles'] = segmentos_del_equipo(request.user).order_by('nombre')
     paginador(request, listado, 50, data, url_vars)
     return render(request, 'whatsapp/secuencias/listado.html', data)

@@ -32,7 +32,7 @@ def validar_instagram_desde_graph(session, config_ig, timeout=10):
             timeout=timeout,
         )
     except Exception as e:
-        return False, {'message': f'Error de conexion con Instagram Graph: {e}'}
+        return False, {'message': f'Error de conexion con Instagram Graph ({type(e).__name__}).'}
     if r.status_code != 200:
         return False, {'message': f'Meta respondio {r.status_code}: {r.text[:400]}'}
     data = r.json()
@@ -68,7 +68,7 @@ def validar_messenger_desde_graph(session, config_fb, timeout=10):
             timeout=timeout,
         )
     except Exception as e:
-        return False, {'message': f'Error de conexion con Messenger Graph: {e}'}
+        return False, {'message': f'Error de conexion con Messenger Graph ({type(e).__name__}).'}
     if r.status_code != 200:
         return False, {'message': f'Meta respondio {r.status_code}: {r.text[:400]}'}
     data = r.json()
@@ -101,7 +101,7 @@ def _graph_get_usuario(access_token, objeto_id, listas_campos, timeout=4):
                 timeout=timeout,
             )
         except Exception as e:
-            return None, f'Error de conexión con Graph: {e}'
+            return None, f'Error de conexión con Graph ({type(e).__name__}).'
         if r.status_code == 200:
             return r.json(), ''
         try:
@@ -129,7 +129,7 @@ def diagnosticar_token(access_token, timeout=4):
             timeout=timeout,
         )
     except Exception as e:
-        return f'no se pudo verificar el token: {e}'
+        return f'no se pudo verificar el token ({type(e).__name__}).'
     if r.status_code == 200:
         data = r.json()
         return f"token válido, pertenece a: {data.get('name', '?')} (id {data.get('id', '?')})"

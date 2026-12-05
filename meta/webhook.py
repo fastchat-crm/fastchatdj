@@ -20,7 +20,8 @@ def _fail_closed() -> bool:
     procesar eventos spoofeados en silencio)."""
     try:
         from django.conf import settings
-        return bool(getattr(settings, 'META_WEBHOOK_FAIL_CLOSED', False))
+        # Por defecto cerrado, igual que TikTok (§2.15): sin App Secret se rechaza.
+        return bool(getattr(settings, 'META_WEBHOOK_FAIL_CLOSED', True))
     except Exception:
         return False
 

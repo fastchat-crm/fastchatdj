@@ -41,7 +41,7 @@
 <header>
     <div class="wrap">
         <h1>Cotizador <span>Médico</span> Vida Buena</h1>
-        <p>Ingresá tu cédula (o edad y género) y compará los planes con su prima mensual exacta. Cobertura por Territorio Nacional.</p>
+        <p>Ingresa tu cédula (o edad y género) y compara los planes con su prima mensual exacta. Cobertura por Territorio Nacional.</p>
         <a href="/cotizador/documentacion/" target="_blank" rel="noopener" style="display:inline-block;margin-top:14px;color:#fff;background:rgba(255,255,255,.15);padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">📄 Cómo funciona / documentación técnica</a>
         <a href="/cotizador/traza/" target="_blank" rel="noopener" style="display:inline-block;margin-top:14px;margin-left:8px;color:#fff;background:rgba(39,194,216,.30);padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">📊 Traza de consumo (tokens + costo)</a>
     </div>
@@ -49,6 +49,10 @@
 
 <div class="panel">
     <div class="form-row">
+        <div class="fg">
+            <label>Nombre (opcional)</label>
+            <input id="nombre" maxlength="120" placeholder="Tu nombre">
+        </div>
         <div class="fg">
             <label>Cédula (10 dígitos)</label>
             <input id="cedula" maxlength="13" placeholder="0928541556">
@@ -74,29 +78,32 @@
 
 <script>
     const EMPRESA_ID = "{{ empresa_id }}";
+    const EMBED_KEY = "{{ chat_embed_key }}";
     const estado = document.getElementById('estado');
 
     function buscarCedula(){
         const c = document.getElementById('cedula').value.trim();
-        if(!c){ estado.textContent='Ingresá una cédula.'; return; }
+        if(!c){ estado.textContent='Ingresa una cédula.'; return; }
+        if(!EMBED_KEY){ estado.textContent='La consulta por cédula no está disponible. Ingresa la edad y el género.'; return; }
         estado.innerHTML='<span class="loader"></span> Consultando cédula...';
-        fetch('/cotizador/api/cliente/'+encodeURIComponent(c)+'/')
+        fetch('/cotizador/api/cliente/'+encodeURIComponent(c)+'/', {headers: {'X-Embed-Key': EMBED_KEY}})
             .then(r=>r.json())
             .then(d=>{
-                const dd = (d && d.data) ? d.data : (d || {});
+                const dd = (d && d.ok && d.data) ? d.data : {};
                 const edad = dd.edad;
-                const gen = (dd.sexo||dd.gender||'').toString().toUpperCase().startsWith('F')?'F':'M';
+                const gen = (dd.sexo||'').toString().toUpperCase().startsWith('F')?'F':'M';
                 if(edad){ document.getElementById('edad').value=edad; document.getElementById('genero').value=gen;
-                    document.getElementById('titular').textContent='Titular: '+((dd.nombres||'')+' '+(dd.apellidos||'')).trim()+' · '+edad+' años · '+(gen==='F'?'Femenino':'Masculino');
+                    const nombre = (document.getElementById('nombre').value||'').trim();
+                    document.getElementById('titular').textContent='Titular: '+(nombre ? nombre+' · ' : '')+edad+' años · '+(gen==='F'?'Femenino':'Masculino');
                     estado.textContent=''; cotizar();
-                } else { estado.textContent='No se encontró la cédula. Ingresá edad y género manualmente.'; }
-            }).catch(()=>{ estado.textContent='No se pudo consultar la cédula. Usá edad y género manual.'; });
+                } else { estado.textContent=(d && d.error) || 'No pudimos consultar esa cédula. Ingresa la edad y el género a mano.'; }
+            }).catch(()=>{ estado.textContent='No pudimos consultar esa cédula. Ingresa la edad y el género a mano.'; });
     }
 
     function cotizar(){
         const edad = document.getElementById('edad').value;
         const genero = document.getElementById('genero').value;
-        if(!edad){ estado.textContent='Ingresá la edad.'; return; }
+        if(!edad){ estado.textContent='Ingresa la edad.'; return; }
         estado.innerHTML='<span class="loader"></span> Calculando planes...';
         fetch('/cotizador/api/cotizar/?empresa_id='+EMPRESA_ID+'&edad='+edad+'&genero='+genero)
             .then(r=>r.json())
@@ -144,7 +151,7 @@
           + 'explicando la diferencia principal, y termina preguntándole si tiene alguna duda. Usa el conocimiento del RAG para los detalles de cobertura.';
         const visible = 'Me interesa el plan '+elegido.plan+'. ¿Qué beneficios tiene y con cuál me conviene compararlo?';
         const cedulaVal = (document.getElementById('cedula').value||'').trim();
-        const nombreVal = (c.titular||'').split('·')[0].trim();
+        const nombreVal = (document.getElementById('nombre').value||'').trim();
         const valorEstimado = Math.round((parseFloat(elegido.prima_basico)||0) * 12);
         window.VidaChat.setLeadContext({
             nombre: nombreVal, cedula: cedulaVal, edad: c.edad, genero: c.genero,

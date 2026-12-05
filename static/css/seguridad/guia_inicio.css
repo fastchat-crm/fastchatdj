@@ -1,0 +1,172 @@
+.guia-inicio {
+    margin-bottom: 1.25rem;
+}
+
+.guia-inicio .pp-section-head {
+    margin-bottom: .35rem;
+}
+
+.guia-inicio-plegar {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.guia-inicio-plegar:hover {
+    text-decoration: underline;
+}
+
+.guia-inicio-plegar .fa-chevron-down {
+    font-size: .7rem;
+    transition: transform .15s;
+}
+
+.guia-inicio-plegar[aria-expanded="true"] .fa-chevron-down {
+    transform: rotate(180deg);
+}
+
+.guia-inicio-plegar[aria-expanded="true"] .guia-inicio-ver,
+.guia-inicio-plegar[aria-expanded="false"] .guia-inicio-ocultar {
+    display: none;
+}
+
+.guia-inicio-frase {
+    margin: 0 0 .75rem;
+    color: #6b7280;
+    font-size: .92rem;
+}
+
+.guia-inicio-avance {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.guia-inicio-avance .progress {
+    flex: 1;
+    height: 8px;
+    background-color: #e2e7f1;
+}
+
+.guia-inicio-lleno {
+    background-color: var(--bs-primary);
+}
+
+.guia-inicio-cuenta {
+    color: #6b7280;
+    font-size: .85rem;
+    white-space: nowrap;
+}
+
+.guia-inicio-cuenta b {
+    color: #111827;
+}
+
+.guia-paso-siguiente {
+    border-color: var(--bs-primary);
+    box-shadow: 0 4px 14px rgba(var(--bs-primary-rgb), .15);
+}
+
+.pp-kpi-icon.guia-icono-hecho {
+    background: rgba(var(--bs-primary-rgb), .12);
+    color: rgb(var(--bs-primary-rgb));
+}
+
+.estado-badge.guia-insignia-lista {
+    background: rgba(var(--bs-primary-rgb), .12);
+    color: #1f2937;
+}
+
+.estado-badge.guia-insignia-lista .dot {
+    background: var(--bs-primary);
+}
+
+.guia-paso-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 1.4rem;
+    margin-bottom: .2rem;
+}
+
+.guia-paso-cabecera .pp-kpi-label {
+    margin: 0;
+}
+
+.guia-paso-titulo {
+    font-size: .98rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #1f2937;
+    margin: 0 0 .25rem;
+}
+
+.guia-paso-texto,
+.guia-paso-detalle {
+    font-size: .84rem;
+    line-height: 1.45;
+    margin: 0 0 .5rem;
+}
+
+.guia-paso-texto {
+    color: #6b7280;
+}
+
+.guia-paso-detalle {
+    color: #4b5563;
+    font-weight: 500;
+}
+
+.guia-paso-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .85rem;
+    margin-top: auto;
+    padding-top: .35rem;
+}
+
+@media (max-width: 991.98px) {
+    .guia-inicio .pp-btn,
+    .guia-inicio-plegar,
+    .guia-paso-acciones .pp-section-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .guia-inicio {
+        padding: .85rem .75rem;
+    }
+
+    .guia-inicio .guia-paso {
+        padding: .85rem .75rem;
+        gap: .65rem;
+    }
+
+    .guia-inicio-plegar {
+        position: relative;
+        justify-content: center;
+        min-width: 44px;
+    }
+
+    .guia-inicio-plegar > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+}

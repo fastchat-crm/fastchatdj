@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/inicio.css?v1.4">
+{% endblock %}
+
+{% block content %}
+    <div class="ini">
+        <header class="ini-cabecera d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h2 class="ini-saludo">Hola, {{ request.user.first_name|default:request.user.username }}</h2>
+                <p class="ini-sub">Vista general de toda la plataforma: servicios, equipos y actividad.</p>
+            </div>
+            {% include 'seguridad/_cambio_perfil.html' %}
+        </header>
+
+        <div class="row g-3 g-xl-4">
+            <div class="col-12 col-xl-7">
+                <section class="ini-bloque" aria-labelledby="ini-titulo-sistema">
+                    <div class="ini-bloque-cabecera">
+                        <h3 class="ini-bloque-titulo" id="ini-titulo-sistema">Estado de servicios</h3>
+                        <a class="btn btn-primary ini-btn" href="/panel/?revalidar=1">
+                            <i class="fa fa-rotate-right" aria-hidden="true"></i>Comprobar de nuevo
+                        </a>
+                    </div>
+                    <ul class="ini-servicios">
+                        {% for servicio in servicios %}
+                            <li class="ini-servicio">
+                                <div class="ini-servicio-datos">
+                                    <span class="ini-servicio-nombre">{{ servicio.nombre }}</span>
+                                    <span class="ini-servicio-detalle">{{ servicio.detalle }}</span>
+                                </div>
+                                {% if servicio.ok %}
+                                    <span class="ini-estado ini-estado-ok"><i class="fa fa-circle-check" aria-hidden="true"></i>En línea</span>
+                                {% elif servicio.ok is None %}
+                                    <span class="ini-estado ini-estado-neutro"><i class="fa fa-circle-pause" aria-hidden="true"></i>Sin configurar</span>
+                                {% else %}
+                                    <span class="ini-estado ini-estado-error"><i class="fa fa-circle-xmark" aria-hidden="true"></i>Caído</span>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <p class="ini-nota">Cada servicio se comprueba como máximo una vez por minuto, con un tiempo de espera de 1,5 segundos.</p>
+                </section>
+            </div>
+
+            <div class="col-12 col-xl-5">
+                <section class="ini-bloque" aria-labelledby="ini-titulo-resumen">
+                    <div class="ini-bloque-cabecera">
+                        <h3 class="ini-bloque-titulo" id="ini-titulo-resumen">Resumen de la plataforma</h3>
+                    </div>
+                    <dl class="ini-resumen">
+                        <div class="ini-resumen-fila">
+                            <dt>Usuarios activos</dt>
+                            <dd>
+                                <strong>{{ resumen.usuarios.activos|intcomma }}</strong>
+                                <span>{{ resumen.usuarios.administradores }} administrador{{ resumen.usuarios.administradores|pluralize:"es" }} · {{ resumen.usuarios.nuevos }} nuevo{{ resumen.usuarios.nuevos|pluralize }} esta semana</span>
+                            </dd>
+                        </div>
+                        <div class="ini-resumen-fila">
+                            <dt>Canales conectados</dt>
+                            <dd>
+                                <strong>{{ resumen.canales.conectados }} de {{ resumen.canales.total }}</strong>
+                                <span>{{ resumen.canales.con_problema }} con problema · {{ resumen.canales.pendientes }} sin terminar · {{ resumen.canales.pausados }} pausado{{ resumen.canales.pausados|pluralize }}</span>
+                            </dd>
+                        </div>
+                        <div class="ini-resumen-fila">
+                            <dt>Equipos con canales</dt>
+                            <dd><strong>{{ resumen.canales.equipos|intcomma }}</strong></dd>
+                        </div>
+                        <div class="ini-resumen-fila">
+                            <dt>Conversaciones abiertas</dt>
+                            <dd>
+                                <strong>{{ resumen.conversaciones.abiertas|intcomma }}</strong>
+                                <span>{{ resumen.conversaciones.sin_asignar|intcomma }} sin asignar</span>
+                            </dd>
+                        </div>
+                        <div class="ini-resumen-fila">
+                            <dt>Mensajes en las últimas 24 h</dt>
+                            <dd><strong>{{ resumen.mensajes_24h|intcomma }}</strong></dd>
+                        </div>
+                        <div class="ini-resumen-fila">
+                            <dt>Procesos programados con fallos desde ayer</dt>
+                            <dd>
+                                <strong>{{ procesos.total|intcomma }}</strong>
+                                {% if procesos.principales %}
+                                    <span>{% for proceso in procesos.principales %}{{ proceso.proceso }} ({{ proceso.n|intcomma }}){% if not forloop.last %} · {% endif %}{% endfor %}</span>
+                                {% endif %}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p class="ini-nota">Datos calculados a las {{ resumen.calculado_en|date:"H:i" }}; se recalculan cada minuto.</p>
+                </section>
+
+                <section class="ini-bloque" aria-labelledby="ini-titulo-administracion">
+                    <div class="ini-bloque-cabecera">
+                        <h3 class="ini-bloque-titulo" id="ini-titulo-administracion">Administración</h3>
+                    </div>
+                    {% if accesos %}
+                        <div class="row g-2">
+                            {% for acceso in accesos %}
+                                <div class="col-12 col-sm-6">
+                                    <a class="ini-acceso" href="{{ acceso.url }}">
+                                        <i class="{{ acceso.icono }}" aria-hidden="true"></i>
+                                        <span>{{ acceso.nombre }}</span>
+                                    </a>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="ini-vacio">Tu rol todavía no tiene pantallas de administración asignadas.</p>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+    </div>
+{% endblock %}

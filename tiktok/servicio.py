@@ -92,3 +92,59 @@ class TikTokService(ServicioCanalBase):
 
     def format_phone_number(self, numero):
         return numero
+
+
+def conectar(request, tokens):
+    """Vuelta del inicio de sesión de TikTok (Login Kit): confirma el perfil y guarda la cuenta en el equipo del usuario."""
+    from whatsapp.cuentas_oauth import ErrorRed
+    from whatsapp.view_cuentas_oauth import guardar_y_volver
+    from . import oauth
+    from .api_contenido import ClienteTikTok
+    concedidos = set(str(tokens.get('scope') or '').replace(',', ' ').split())
+    if concedidos and not concedidos.issuperset(oauth.PERMISOS_MINIMOS):
+        raise ErrorRed('TikTok no concedió el permiso para ver tu perfil. Vuelve a pulsar "Conectar" y acepta.',
+                       motivo='permiso')
+    from types import SimpleNamespace
+    temporal = SimpleNamespace(access_token=str(tokens.get('access_token') or ''), datos={}, cuenta_id='', sesion_id=None)
+    perfil = ClienteTikTok(temporal).perfil()
+    identificador = perfil['id'] or str(tokens.get('open_id') or '')
+    if not identificador:
+        raise ErrorRed('TikTok no devolvió los datos de la cuenta. Vuelve a intentarlo.', motivo='sin_cuenta')
+    cuenta = {'id': identificador, 'nombre': perfil['nombre'] or 'Cuenta de TikTok', 'usuario': '',
+              'datos': {'avatar': perfil['avatar']}}
+    return guardar_y_volver(request, 'tiktok', cuenta, tokens)
+
+
+def mensajeria_activa():
+    """True si el canal de mensajes directos (Business Messaging, en beta) está encendido y tiene sus credenciales.
+
+    Detrás de la bandera `Configuracion.canal_tiktok_activo` y de las credenciales "TikTok API for Business" de
+    Conexiones de la plataforma. Mientras sea False no se envía ni se espera ningún mensaje."""
+    try:
+        from seguridad.conexiones import credenciales_de
+        from seguridad.models import Configuracion
+        datos = credenciales_de('tiktok')
+        return bool(getattr(Configuracion.get_instancia(), 'canal_tiktok_activo', False)
+                    and datos.get('business_app_id') and datos.get('business_secret'))
+    except Exception:
+        return False
+
+
+class ServicioTikTokOAuth:
+    """Lo que la pantalla de cuentas usa de una cuenta conectada por OAuth: comprobar que el token sigue sirviendo."""
+
+    def __init__(self, config):
+        from .api_contenido import ClienteTikTok
+        self.config = config
+        self.cliente = ClienteTikTok(config)
+
+    def comprobar(self):
+        perfil = self.cliente.perfil()
+        if self.config.cuenta_id and perfil['id'] and perfil['id'] != self.config.cuenta_id:
+            from whatsapp.cuentas_oauth import ErrorRed
+            raise ErrorRed('Esta conexión ya no es de la misma cuenta de TikTok. Vuelve a conectarla.',
+                           motivo='otra_cuenta', reconectar=True)
+        return {'nombre': perfil['nombre']}
+
+
+Servicio = ServicioTikTokOAuth

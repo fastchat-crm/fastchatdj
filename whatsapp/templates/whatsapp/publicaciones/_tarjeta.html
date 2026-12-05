@@ -1,0 +1,56 @@
+{% load i18n idioma %}<article class="card pub-tarjeta h-100"{% if p.url_ventana %} data-cv-url="{{ p.url_ventana }}" data-cv-cuenta="{{ p.cuenta_id }}" data-cv-publicacion="{{ p.id }}"{% endif %}>
+    <div class="pub-media{% if not p.imagen %} pub-media-sin-imagen{% endif %}">
+        {% if p.imagen %}
+        <img src="{{ p.imagen }}" alt="{% blocktrans trimmed with tipo=p.nombre_tipo|traducir cuenta=p.cuenta_nombre %}{{ tipo }} de {{ cuenta }}{% endblocktrans %}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        {% elif p.tipo == 'texto' and p.texto %}
+        <p class="pub-media-texto">{{ p.texto }}</p>
+        {% else %}
+        <div class="pub-media-vacia"><i class="{{ p.icono_tipo }}" aria-hidden="true"></i><span>{% trans "Sin vista previa" %}</span></div>
+        {% endif %}
+        <span class="pub-etiqueta pub-insignia pub-insignia-{{ p.red }}"><i class="{{ p.icono_red }}" aria-hidden="true"></i>{{ p.nombre_red }}</span>
+        <span class="pub-etiqueta pub-etiqueta-tipo"><i class="{{ p.icono_tipo }}" aria-hidden="true"></i>{{ p.nombre_tipo|traducir }}</span>
+        {% if p.segmento == 'historias' %}<span class="pub-etiqueta pub-etiqueta-vigencia{% if not p.vigente %} pub-etiqueta-vencida{% endif %}">{% if p.vigente %}{% trans "Vigente" %}{% else %}{% trans "Vencida" %}{% endif %}</span>{% endif %}
+        {% if p.comentarios_nuevos %}<span class="pub-etiqueta pub-etiqueta-nuevos"><i class="fa fa-comment" aria-hidden="true"></i>{% blocktrans trimmed count n=p.comentarios_nuevos %}{{ n }} nuevo{% plural %}{{ n }} nuevos{% endblocktrans %}<span class="visually-hidden"> {% trans "sin responder" %}</span></span>{% endif %}
+        {% if p.url_ventana %}<a href="{{ p.url_comentarios }}" class="pub-media-abrir" data-cv-abrir><span class="visually-hidden">{% blocktrans trimmed with tipo=p.nombre_tipo|traducir|lower cuenta=p.cuenta_nombre %}Abrir {{ tipo }} de {{ cuenta }} con sus comentarios{% endblocktrans %}</span></a>{% endif %}
+    </div>
+    <div class="card-body pub-cuerpo">
+        <div class="pub-cabecera">
+            <span class="pub-cuenta">{{ p.cuenta_nombre }}</span>
+            {% if p.fecha %}<time class="pub-fecha" datetime="{{ p.fecha|date:'c' }}">{{ p.fecha|date:'j M Y' }}</time>{% endif %}
+        </div>
+        {% if p.imagen or p.tipo != 'texto' or not p.texto %}
+        {% if p.texto %}<p class="pub-texto">{{ p.texto }}</p>{% else %}<p class="pub-texto pub-sin-texto">{% trans "Sin texto" %}</p>{% endif %}
+        {% endif %}
+        <ul class="pub-metricas">
+            {% if p.reacciones is not None %}<li><i class="fa fa-heart me-1" aria-hidden="true"></i>{% if p.red == 'facebook' or p.red == 'linkedin' %}{% blocktrans trimmed count n=p.reacciones %}{{ n }} reacción{% plural %}{{ n }} reacciones{% endblocktrans %}{% else %}{% blocktrans trimmed with n=p.reacciones %}{{ n }} me gusta{% endblocktrans %}{% endif %}</li>{% endif %}
+            {% if p.comentarios is not None %}<li><i class="fa fa-comment me-1" aria-hidden="true"></i>{% blocktrans trimmed count n=p.comentarios %}{{ n }} comentario{% plural %}{{ n }} comentarios{% endblocktrans %}</li>{% endif %}
+            {% if p.segmento == 'historias' %}<li><i class="fa fa-reply me-1" aria-hidden="true"></i>{% blocktrans trimmed count n=p.respuestas %}{{ n }} respuesta por mensaje{% plural %}{{ n }} respuestas por mensaje{% endblocktrans %}</li>{% endif %}
+            {% if p.compartidos is not None %}<li><i class="fa fa-share me-1" aria-hidden="true"></i>{% blocktrans trimmed count n=p.compartidos %}Compartida {{ n }} vez{% plural %}Compartida {{ n }} veces{% endblocktrans %}</li>{% endif %}
+        </ul>
+        <div class="pub-acciones">
+            {% if p.url_respuestas %}
+            <a href="{{ p.url_respuestas }}" class="btn btn-primary pub-boton pub-accion"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% if p.respuestas == 1 %}{% trans "Ver la respuesta" %}{% else %}{% trans "Ver la última respuesta" %}{% endif %}</a>
+            {% elif p.url_comentarios %}
+            <a href="{{ p.url_comentarios }}" class="btn {% if p.comentarios_nuevos %}btn-primary{% else %}pub-boton-sec{% endif %} pub-boton pub-accion"{% if p.url_ventana %} data-cv-abrir{% endif %}><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}{% if p.comentarios_crm %} ({{ p.comentarios_crm }}){% endif %}</a>
+            {% elif p.url_reglas %}
+            <a href="{{ p.url_reglas }}" class="btn pub-boton-sec pub-boton pub-accion"><i class="fa fa-robot me-2" aria-hidden="true"></i>{% trans "Reglas" %}{% if p.reglas %} ({{ p.reglas }}){% endif %}</a>
+            {% else %}
+            <a href="{{ p.url_pantalla }}" class="btn pub-boton-sec pub-boton pub-accion"><i class="{{ p.icono_red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=p.nombre_red %}Pantalla de {{ red }}{% endblocktrans %}</a>
+            {% endif %}
+            {% if p.url_comentarios or p.url_reglas or p.enlace %}
+            <div class="dropdown">
+                <button type="button" class="btn pub-boton-sec pub-boton pub-mas" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans "Más opciones de esta publicación" %}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    {% if p.url_ventana %}<li><a class="dropdown-item pub-opcion" href="{{ p.url_comentarios }}"><i class="fa fa-list me-2" aria-hidden="true"></i>{% trans "Ver sus comentarios en la lista" %}</a></li>{% endif %}
+                    {% if p.url_asistente %}<li><a class="dropdown-item pub-opcion" href="{{ p.url_asistente }}"><i class="fa fa-bolt me-2" aria-hidden="true"></i>{% trans "Crear respuesta automática" %}</a></li>{% endif %}
+                    {% if p.url_comentarios or p.url_reglas %}<li><a class="dropdown-item pub-opcion" href="{{ p.url_pantalla }}"><i class="{{ p.icono_red }} pub-icono-{{ p.red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=p.nombre_red %}Abrir en la pantalla de {{ red }}{% endblocktrans %}</a></li>{% endif %}
+                    {% if p.enlace %}<li><a class="dropdown-item pub-opcion" href="{{ p.enlace }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=p.nombre_red %}Ver en {{ red }}{% endblocktrans %}<span class="visually-hidden"> {% trans "(se abre en otra pestaña)" %}</span></a></li>{% endif %}
+                </ul>
+            </div>
+            {% endif %}
+            {% if p.url_comentarios and p.url_reglas or p.url_respuestas and p.url_reglas %}
+            <a href="{{ p.url_reglas }}" class="btn pub-boton-sec pub-boton pub-accion-fila" title="{% if p.reglas %}{% trans "Reglas solo para esta publicación" %}{% else %}{% blocktrans trimmed with red=p.nombre_red %}Reglas de respuesta a comentarios de {{ red }}{% endblocktrans %}{% endif %}"><i class="fa fa-robot me-2" aria-hidden="true"></i>{% trans "Reglas" %}{% if p.reglas %} ({{ p.reglas }}){% endif %}</a>
+            {% endif %}
+        </div>
+    </div>
+</article>

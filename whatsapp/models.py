@@ -8,6 +8,7 @@ from dateutil.relativedelta import relativedelta
 from django.conf.global_settings import LANGUAGES
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.files.base import ContentFile
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -18,6 +19,7 @@ from core.custom_models import ModeloBase
 from autenticacion.models import Usuario
 from core.funciones import default_expira_10_min, get_encrypt
 from core.funciones_adicionales import remover_espacios_de_mas, foto_inicial_gris
+from core.validadores import validate_file_size_100mb, validate_file_size_15mb, validate_file_size_20mb, validate_file_size_3mb
 from fastchatdj.settings import MEDIA_ROOT
 from whatsapp.models_querysetmanagers import ContactoManager, ConversacionWhatsAppManager
 
@@ -36,6 +38,8 @@ PROVEEDORES_SESION = (
     ('instagram', 'Instagram DM'),
     ('messenger', 'Facebook Messenger'),
     ('tiktok',    'TikTok Business'),
+    ('youtube',   'YouTube'),
+    ('linkedin',  'LinkedIn (página)'),
 )
 
 CANALES_ORIGEN = (
@@ -158,6 +162,22 @@ class SesionWhatsApp(ModeloBase):
         verbose_name='Agenda group',
         help_text='Agenda configuration (resources, services, schedules) available for appointment booking on this session.'
     )
+    avisar_asesor_llegada = models.BooleanField(
+        'Avisar al asesor cuando se le asigna una conversación', default=True,
+        help_text='Envía el aviso al asesor cuando el flujo/automático le asigna una conversación (handoff, fin de flujo, reparto masivo).'
+    )
+    avisar_asesor_reasignacion = models.BooleanField(
+        'Avisar al asesor cuando se le reasigna manualmente', default=True,
+        help_text='Envía el aviso cuando un supervisor reasigna manualmente una conversación a un asesor.'
+    )
+    avisar_asesor_por_correo = models.BooleanField(
+        'Enviar el aviso por correo', default=True,
+        help_text='Canal correo para los avisos de asignación/reasignación al asesor. La notificación interna (campanita) siempre se envía.'
+    )
+    avisar_asesor_por_whatsapp = models.BooleanField(
+        'Enviar el aviso por WhatsApp', default=True,
+        help_text='Canal WhatsApp (al teléfono del asesor) para los avisos de asignación/reasignación.'
+    )
 
     @property
     def es_meta(self):
@@ -178,6 +198,14 @@ class SesionWhatsApp(ModeloBase):
     @property
     def es_tiktok(self):
         return self.proveedor == 'tiktok'
+
+    @property
+    def es_youtube(self):
+        return self.proveedor == 'youtube'
+
+    @property
+    def es_linkedin(self):
+        return self.proveedor == 'linkedin'
 
     def is_connected(self):
         return self.estado == 'conectado'
@@ -723,7 +751,8 @@ class ConversacionWhatsApp(ModeloBase):
         agente = session.agente_ia
         # Solo keys activas. `apikey.all()` incluía las dadas de baja y las
         # borradas, así que el primer intento se gastaba en una key muerta.
-        keys = list(agente.apikey.filter(estado=True, status=True).order_by('-es_default', 'id'))
+        from agents_ai.providers.capacidades import solo_chat
+        keys = list(solo_chat(agente.apikey.filter(estado=True, status=True)).order_by('-es_default', 'id'))
         if not keys:
             logger.info('Conversación %s sin resumen: el agente "%s" no tiene key activa.',
                         self.id, agente.nombre)
@@ -1725,6 +1754,14 @@ MESSAGING_LIMIT_TIER = (
     ('TIER_UNLIMITED', 'Ilimitado'),
 )
 
+ESTADO_CUENTA_META = (
+    ('ACTIVE',      'Activa'),
+    ('RESTRICTED',  'Restringida'),
+    ('FLAGGED',     'Marcada'),
+    ('DISABLED',    'Deshabilitada'),
+    ('PENDING',     'Pendiente de revisión'),
+)
+
 
 class ConfigMeta(ModeloBase):
     """Configuracion Meta Cloud API por sesion. OneToOne con SesionWhatsApp.
@@ -1793,6 +1830,22 @@ class ConfigMeta(ModeloBase):
     business_verification_status = models.CharField(
         max_length=30, blank=True, null=True,
         verbose_name='Estado de verificacion del negocio'
+    )
+    account_status = models.CharField(
+        max_length=20, choices=ESTADO_CUENTA_META, default='ACTIVE',
+        verbose_name='Estado de la cuenta',
+        help_text='Reportado por los webhooks account_update / account_alerts. '
+                  'ACTIVE mientras Meta no notifique restricción, marca o baneo.'
+    )
+    account_status_detalle = models.TextField(
+        blank=True, null=True,
+        verbose_name='Detalle del estado de la cuenta',
+        help_text='Motivo/descripción que acompaña la última alerta o cambio de estado de la cuenta.'
+    )
+    quality_actualizada_en = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name='Calidad actualizada en',
+        help_text='Marca de tiempo de la última actualización de calidad recibida por webhook.'
     )
 
     # Foto de perfil (cache local). Meta no devuelve la foto en consultas
@@ -1952,6 +2005,11 @@ class PlantillaWhatsApp(ModeloBase):
     motivo_rechazo = models.TextField(blank=True, null=True, verbose_name='Motivo de rechazo')
     fecha_aprobacion = models.DateTimeField(null=True, blank=True)
     ultima_sincronizacion = models.DateTimeField(null=True, blank=True)
+    quality_score = models.CharField(
+        max_length=20, choices=QUALITY_RATING_META, default='UNKNOWN',
+        verbose_name='Calidad de la plantilla',
+        help_text='Puntaje de calidad reportado por el webhook message_template_quality_update.'
+    )
 
     # Uso
     veces_enviada = models.PositiveIntegerField(default=0, verbose_name='Veces enviada')
@@ -2106,6 +2164,40 @@ class EnvioPlantillaMeta(ModeloBase):
 
     def __str__(self):
         return f'{self.plantilla_nombre} → conv {self.conversacion_id} ({self.origen})'
+
+
+class EventoReconexionSesion(ModeloBase):
+    """Registra cada intento de reconexión automática de una sesión Baileys
+    (cron `reconectar_sesiones.py`).
+
+    Permite medir cuántas veces se cae y se reconecta la sesión de cada cliente
+    — insumo para un SLA de estabilidad y, si se decide, para tarifar la
+    reconexión del canal NO oficial (Baileys). Meta Cloud API no reconecta (no
+    tiene socket persistente con Node), por eso este evento solo aplica a
+    sesiones `proveedor='baileys'`.
+    """
+    RESULTADOS = (
+        ('exito', 'Reenviada al servidor Node'),
+        ('fallo', 'Falló la reconexión'),
+    )
+    sesion = models.ForeignKey(
+        SesionWhatsApp, on_delete=models.CASCADE,
+        related_name='eventos_reconexion', verbose_name='Sesión',
+    )
+    resultado = models.CharField(
+        'Resultado', max_length=10, choices=RESULTADOS, default='exito', db_index=True,
+    )
+    estado_previo = models.CharField('Estado previo', max_length=20, default='')
+    requiere_qr = models.BooleanField('Requiere escaneo de QR', default=False)
+    detalle = models.CharField('Detalle', max_length=500, default='', blank=True)
+
+    class Meta:
+        verbose_name = 'Evento de reconexión de sesión'
+        verbose_name_plural = 'Eventos de reconexión de sesión'
+        ordering = ['-fecha_registro']
+
+    def __str__(self):
+        return f'Reconexión sesión {self.sesion_id} ({self.resultado})'
 
 
 class MetaWebhookHit(models.Model):
@@ -2679,8 +2771,8 @@ class ConfigInstagram(ModeloBase):
     page_id = models.CharField('Facebook Page ID', max_length=100, db_index=True,
                                help_text='Página FB linkeada al IG Business.')
     username = models.CharField('@username', max_length=120, blank=True, default='')
-    access_token = models.TextField('Access Token (Page)',
-                                    help_text='Page access token con instagram_manage_messages.')
+    access_token = EncryptedTextField('Access Token (Page)',
+                                      help_text='Page access token con instagram_manage_messages. Se guarda cifrado.')
     webhook_verify_token = models.CharField(max_length=60)
     webhook_verificado_en = models.DateTimeField(null=True, blank=True)
     ultima_sincronizacion = models.DateTimeField(null=True, blank=True)
@@ -2733,8 +2825,8 @@ class ConfigMessenger(ModeloBase):
     )
     page_id = models.CharField('Facebook Page ID', max_length=100, db_index=True)
     page_name = models.CharField('Page Name', max_length=200, blank=True, default='')
-    access_token = models.TextField('Page access token',
-                                    help_text='Token con pages_messaging.')
+    access_token = EncryptedTextField('Page access token',
+                                      help_text='Token con pages_messaging. Se guarda cifrado.')
     webhook_verify_token = models.CharField(max_length=60)
     webhook_verificado_en = models.DateTimeField(null=True, blank=True)
     ultima_sincronizacion = models.DateTimeField(null=True, blank=True)
@@ -2745,6 +2837,47 @@ class ConfigMessenger(ModeloBase):
 
     def __str__(self):
         return f"Messenger · {self.page_name or self.page_id}"
+
+
+REDES_OAUTH = (
+    ('youtube', 'YouTube'),
+    ('linkedin', 'LinkedIn'),
+)
+
+
+class ConfigOAuthRed(ModeloBase):
+    """Cuenta de YouTube o LinkedIn conectada por OAuth: una por sesión (`proveedor` 'youtube' o 'linkedin').
+
+    La crea o actualiza `whatsapp/cuentas_oauth.py` al volver del inicio de sesión de la red. Los tokens van
+    cifrados (Fernet de `core/crypto.py`) y nunca salen a plantillas, respuestas ni registros. `datos` guarda
+    solo información pública de la cuenta (lista de subidas del canal, URN de la página). Documentación:
+    .ai/docs/linkedin_youtube.md."""
+    sesion = models.OneToOneField(
+        SesionWhatsApp, on_delete=models.CASCADE,
+        related_name='config_oauth', verbose_name='Sesión'
+    )
+    red = models.CharField('Red', max_length=20, choices=REDES_OAUTH, db_index=True)
+    cuenta_id = models.CharField(
+        'ID de la cuenta en la red', max_length=150, db_index=True,
+        help_text='Canal de YouTube (UC...) o página de LinkedIn (urn:li:organization:...).'
+    )
+    cuenta_nombre = models.CharField('Nombre de la cuenta en la red', max_length=200, blank=True, default='')
+    cuenta_usuario = models.CharField('Usuario o dirección corta', max_length=150, blank=True, default='')
+    access_token = EncryptedTextField('Token de acceso', blank=True, default='')
+    refresh_token = EncryptedTextField('Token de renovación', blank=True, default='')
+    token_expira_en = models.DateTimeField('El token de acceso vence', null=True, blank=True)
+    refresh_expira_en = models.DateTimeField('El token de renovación vence', null=True, blank=True)
+    scopes = models.TextField('Permisos concedidos', blank=True, default='')
+    datos = models.JSONField('Datos públicos de la cuenta', default=dict, blank=True)
+    ultimo_error = models.CharField('Último error', max_length=300, blank=True, default='')
+    ultima_sincronizacion = models.DateTimeField('Última sincronización', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Cuenta conectada por OAuth'
+        verbose_name_plural = 'Cuentas conectadas por OAuth'
+
+    def __str__(self):
+        return f"{self.get_red_display()} · {self.cuenta_nombre or self.cuenta_id}"
 
 
 # ----------------------------------------------------------------------------
@@ -3049,6 +3182,27 @@ class ReglaComentario(ModeloBase):
         help_text='Si alguien escribe la palabra clave por DM o responde una historia, '
                   'recibe el Mensaje DM. Requiere palabras clave.',
     )
+    disparar_por_mencion = models.BooleanField(
+        'También cuando mencionen la cuenta en una historia', default=False,
+        help_text='Solo Instagram. Quien mencione la cuenta en su historia recibe el Mensaje DM (una vez al día por persona).',
+    )
+    tambien_en_vivo = models.BooleanField(
+        'También en los Live', default=False,
+        help_text='Solo Instagram. La regla también responde a quien comenta durante una transmisión en vivo. Necesita el permiso de Meta aprobado.',
+    )
+    tarjeta_imagen = models.ImageField(
+        'Imagen de la tarjeta', upload_to='reglas_tarjetas/', blank=True, default='',
+        validators=[FileExtensionValidator(['jpg', 'jpeg', 'png']), validate_file_size_3mb],
+        help_text='JPG o PNG de hasta 3 MB. Va arriba de la tarjeta del mensaje privado.',
+    )
+    tarjeta_titulo = models.CharField(
+        'Título de la tarjeta', max_length=80, blank=True, default='',
+        help_text='Hasta 80 caracteres. Si hay tarjeta, es obligatorio.',
+    )
+    tarjeta_subtitulo = models.CharField(
+        'Subtítulo de la tarjeta', max_length=80, blank=True, default='',
+        help_text='Opcional. Hasta 80 caracteres.',
+    )
     intencion = models.TextField(
         'Intención (IA)', blank=True, default='',
         help_text='Describe en palabras qué quiere decir el comentario (ej: pregunta cuánto cuesta). '
@@ -3095,6 +3249,9 @@ class ReglaComentario(ModeloBase):
 
     def usa_apertura(self):
         return bool(self.mensaje_apertura and self.boton_apertura and self.mensaje_dm)
+
+    def tiene_tarjeta(self):
+        return bool((self.tarjeta_titulo or '').strip())
 
     def enlaces_activos(self):
         return [e for e in self.enlaces.all() if e.status][:2]
@@ -3353,3 +3510,682 @@ class InscripcionSecuencia(ModeloBase):
 
     def __str__(self):
         return f'{self.contacto} en {self.secuencia.nombre} ({self.get_estado_display()})'
+
+# ----------------------------------------------------------------------------
+# Origen de campaña: cada toque medible por el que un contacto llega o vuelve
+# ----------------------------------------------------------------------------
+
+REDES_TOQUE = (
+    ('whatsapp', 'WhatsApp'),
+    ('instagram', 'Instagram'),
+    ('facebook', 'Facebook'),
+    ('tiktok', 'TikTok'),
+    ('linkedin', 'LinkedIn'),
+    ('youtube', 'YouTube'),
+    ('google', 'Google'),
+    ('web', 'Web'),
+    ('otro', 'Otro'),
+)
+
+TIPOS_TOQUE = (
+    ('anuncio', 'Anuncio'),
+    ('formulario', 'Formulario'),
+    ('enlace_captacion', 'Enlace de captación'),
+    ('enlace_rastreado', 'Enlace rastreado'),
+    ('publicacion', 'Publicación'),
+    ('campana_propia', 'Campaña propia'),
+    ('organico', 'Orgánico'),
+)
+
+TIPOS_CLIC = (
+    ('ctwa_clid', 'ctwa_clid'),
+    ('gclid', 'gclid'),
+    ('gbraid', 'gbraid'),
+    ('wbraid', 'wbraid'),
+    ('fbclid', 'fbclid'),
+    ('ttclid', 'ttclid'),
+    ('li_fat_id', 'li_fat_id'),
+)
+
+
+class ToqueCampana(ModeloBase):
+    """Un toque de campaña: una vez que el contacto llegó o volvió por un anuncio, un formulario, un enlace de
+    captación, una publicación o una campaña propia. El primer y el último toque se calculan por fecha.
+
+    Lo llena `whatsapp/origen_campana.py` (nunca lanza) desde el referral de Meta, los enlaces de captación, el paso
+    de comentario a mensaje y la campaña de origen; la carga inicial es `scripts/cargar_origen_campana.py`. Se borra
+    con el contacto. Diseño: .ai/docs/origen_campana.md."""
+    contacto = models.ForeignKey(
+        'whatsapp.Contacto', on_delete=models.CASCADE,
+        related_name='toques_campana', verbose_name='Contacto'
+    )
+    sesion = models.ForeignKey(
+        'whatsapp.SesionWhatsApp', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='toques_campana', verbose_name='Cuenta'
+    )
+    conversacion = models.ForeignKey(
+        'whatsapp.ConversacionWhatsApp', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='toques_campana', verbose_name='Conversación'
+    )
+    red = models.CharField('Red', max_length=20, choices=REDES_TOQUE)
+    tipo = models.CharField('Tipo', max_length=20, choices=TIPOS_TOQUE)
+    campana_id = models.CharField('ID de la campaña', max_length=100, blank=True, default='')
+    campana_nombre = models.CharField('Campaña', max_length=300, blank=True, default='')
+    conjunto_id = models.CharField('ID del conjunto', max_length=100, blank=True, default='')
+    conjunto_nombre = models.CharField('Conjunto de anuncios', max_length=300, blank=True, default='')
+    anuncio_id = models.CharField('ID del anuncio', max_length=100, blank=True, default='')
+    anuncio_nombre = models.CharField('Anuncio', max_length=300, blank=True, default='')
+    publicacion_id = models.CharField('ID de la publicación', max_length=150, blank=True, default='')
+    enlace_captacion = models.ForeignKey(
+        'whatsapp.EnlaceCrecimiento', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='toques_campana', verbose_name='Enlace de captación'
+    )
+    enlace_rastreado = models.ForeignKey(
+        'whatsapp.EnlaceRastreado', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='toques_campana', verbose_name='Enlace rastreado'
+    )
+    campana_propia = models.ForeignKey(
+        'whatsapp.Campana', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='toques_campana', verbose_name='Campaña propia'
+    )
+    utm_source = models.CharField('utm_source', max_length=150, blank=True, default='')
+    utm_medium = models.CharField('utm_medium', max_length=150, blank=True, default='')
+    utm_campaign = models.CharField('utm_campaign', max_length=150, blank=True, default='')
+    utm_content = models.CharField('utm_content', max_length=150, blank=True, default='')
+    utm_term = models.CharField('utm_term', max_length=150, blank=True, default='')
+    id_clic = models.CharField('ID de clic', max_length=300, blank=True, default='')
+    tipo_clic = models.CharField('Tipo de ID de clic', max_length=20, choices=TIPOS_CLIC, blank=True, default='')
+    url = models.CharField('URL de origen', max_length=500, blank=True, default='')
+    titular = models.CharField('Titular', max_length=300, blank=True, default='')
+    fecha = models.DateTimeField('Fecha del toque')
+    datos = models.JSONField('Datos de la red (filtrados)', default=dict, blank=True)
+
+    class Meta:
+        verbose_name = 'Toque de campaña'
+        verbose_name_plural = 'Toques de campaña'
+        ordering = ['-fecha', '-id']
+        indexes = [
+            models.Index(fields=['contacto', 'fecha'], name='whatsapp_toque_contacto_fecha'),
+            models.Index(fields=['red', 'campana_id'], name='whatsapp_toque_red_campana'),
+            models.Index(fields=['id_clic'], name='whatsapp_toque_id_clic'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_red_display()} · {self.get_tipo_display()} · {self.fecha:%Y-%m-%d}"
+
+
+REDES_METRICA = (
+    ('instagram', 'Instagram'),
+    ('facebook', 'Facebook'),
+    ('tiktok', 'TikTok'),
+    ('youtube', 'YouTube'),
+    ('linkedin', 'LinkedIn'),
+    ('meta', 'Anuncios de Meta'),
+)
+
+FUENTES_METRICA = (
+    ('organico', 'Orgánico'),
+    ('pauta', 'Pauta'),
+)
+
+ESTADOS_COLECTA = (
+    ('completo', 'Completo'),
+    ('parcial', 'Parcial'),
+    ('sin_permiso', 'Falta un permiso'),
+    ('sin_conexion', 'Sin conexión'),
+    ('error', 'Error'),
+)
+
+ORIGENES_METRICA = (
+    ('foto', 'Diferencia entre fotos'),
+    ('diario', 'Dato diario de la red'),
+)
+
+
+class MetricaPublicacionDia(ModeloBase):
+    """Foto diaria de una publicación: sus totales ACUMULADOS ese día (me gusta, comentarios, vistas...).
+
+    Instagram, Facebook y TikTok solo entregan totales; lo que sumó un día sale de la diferencia con la foto
+    anterior (`whatsapp/metricas_diarias.diferencias`). None = la red no lo da o falta el permiso (nunca 0); las
+    métricas que faltaron por permiso van en `faltan`. Se guardan 13 meses (`RETENCION_FOTOS_MESES`). Diseño:
+    staging_diseno/propuestas/reportes_y_pauta.md § 3."""
+    sesion = models.ForeignKey(
+        'whatsapp.SesionWhatsApp', on_delete=models.CASCADE,
+        related_name='metricas_publicacion', verbose_name='Cuenta'
+    )
+    red = models.CharField('Red', max_length=20, choices=REDES_METRICA)
+    publicacion_id = models.CharField('ID de la publicación', max_length=150)
+    fecha = models.DateField('Día de la foto')
+    tipo = models.CharField('Tipo', max_length=20, blank=True, default='')
+    publicada_en = models.DateTimeField('Publicada el', null=True, blank=True)
+    texto_corto = models.CharField('Texto', max_length=200, blank=True, default='')
+    enlace = models.CharField('Enlace', max_length=500, blank=True, default='')
+    miniatura = models.CharField('Miniatura', max_length=500, blank=True, default='')
+    me_gusta = models.PositiveBigIntegerField('Me gusta', null=True, blank=True)
+    comentarios = models.PositiveBigIntegerField('Comentarios', null=True, blank=True)
+    compartidos = models.PositiveBigIntegerField('Compartidos', null=True, blank=True)
+    guardados = models.PositiveBigIntegerField('Guardados', null=True, blank=True)
+    vistas = models.PositiveBigIntegerField('Vistas', null=True, blank=True)
+    alcance = models.PositiveBigIntegerField('Alcance', null=True, blank=True)
+    faltan = models.JSONField('Métricas que faltaron por permiso', default=list, blank=True)
+
+    class Meta:
+        verbose_name = 'Métrica diaria de publicación'
+        verbose_name_plural = 'Métricas diarias de publicaciones'
+        ordering = ['-fecha', 'id']
+        indexes = [
+            models.Index(fields=['sesion', 'fecha'], name='whatsapp_metpub_sesion_fecha'),
+            models.Index(fields=['red', 'fecha'], name='whatsapp_metpub_red_fecha'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['sesion', 'red', 'publicacion_id', 'fecha'], name='whatsapp_metpub_unica'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_red_display()} · {self.publicacion_id} · {self.fecha:%Y-%m-%d}"
+
+
+class MetricaCuentaDia(ModeloBase):
+    """Un día de una cuenta: lo SUMADO ese día (no acumulado), orgánico o de pauta, y cómo salió la colecta.
+
+    Alimenta los totales, el gráfico diario y los avisos de "Falta permiso" sin sumar fotos en cada visita.
+    `origen` dice si el día salió de la diferencia entre fotos o si la red lo dio por día (YouTube, LinkedIn,
+    pauta). `motivo` es un texto fijo para la persona: nunca el error crudo ni un token. Se guarda 37 meses."""
+    sesion = models.ForeignKey(
+        'whatsapp.SesionWhatsApp', on_delete=models.CASCADE,
+        related_name='metricas_cuenta', verbose_name='Cuenta'
+    )
+    fuente = models.CharField('Fuente', max_length=10, choices=FUENTES_METRICA)
+    red = models.CharField('Red', max_length=20, choices=REDES_METRICA)
+    fecha = models.DateField('Día')
+    me_gusta = models.BigIntegerField('Me gusta', null=True, blank=True)
+    comentarios = models.BigIntegerField('Comentarios', null=True, blank=True)
+    compartidos = models.BigIntegerField('Compartidos', null=True, blank=True)
+    vistas = models.BigIntegerField('Vistas', null=True, blank=True)
+    alcance = models.BigIntegerField('Alcance', null=True, blank=True)
+    seguidores = models.BigIntegerField('Seguidores', null=True, blank=True)
+    gasto = models.DecimalField('Gasto', max_digits=14, decimal_places=2, null=True, blank=True)
+    moneda = models.CharField('Moneda', max_length=8, blank=True, default='')
+    estado = models.CharField('Estado de la colecta', max_length=20, choices=ESTADOS_COLECTA, default='completo')
+    motivo = models.CharField('Motivo', max_length=300, blank=True, default='')
+    llamadas = models.PositiveSmallIntegerField('Llamadas a la red', default=0)
+    origen = models.CharField('Origen del dato', max_length=10, choices=ORIGENES_METRICA, default='foto')
+    capturado_en = models.DateTimeField('Capturado el', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Métrica diaria de cuenta'
+        verbose_name_plural = 'Métricas diarias de cuentas'
+        ordering = ['-fecha', 'id']
+        indexes = [
+            models.Index(fields=['fuente', 'fecha'], name='whatsapp_metcta_fuente_fecha'),
+            models.Index(fields=['red', 'fecha'], name='whatsapp_metcta_red_fecha'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['sesion', 'fuente', 'fecha'], name='whatsapp_metcuenta_unica'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_fuente_display()} · cuenta {self.sesion_id} · {self.fecha:%Y-%m-%d}"
+
+
+class MetricaAnuncioDia(ModeloBase):
+    """Un día de un anuncio de Meta según la Marketing API (`ads_read`): gasto, impresiones, alcance, clics y lo que
+    Meta cuenta como chats y compras. Solo cifras agregadas, sin datos de personas. Se une con `ToqueCampana` por
+    `anuncio_id` para el costo por chat y por venta (`whatsapp/metricas_diarias.py`). Se guarda 37 meses."""
+    sesion = models.ForeignKey(
+        'whatsapp.SesionWhatsApp', on_delete=models.CASCADE,
+        related_name='metricas_anuncio', verbose_name='Cuenta'
+    )
+    cuenta_publicitaria = models.CharField('Cuenta publicitaria', max_length=40)
+    fecha = models.DateField('Día')
+    campana_id = models.CharField('ID de la campaña', max_length=100, blank=True, default='')
+    campana_nombre = models.CharField('Campaña', max_length=300, blank=True, default='')
+    conjunto_id = models.CharField('ID del conjunto', max_length=100, blank=True, default='')
+    conjunto_nombre = models.CharField('Conjunto de anuncios', max_length=300, blank=True, default='')
+    anuncio_id = models.CharField('ID del anuncio', max_length=100)
+    anuncio_nombre = models.CharField('Anuncio', max_length=300, blank=True, default='')
+    moneda = models.CharField('Moneda', max_length=8, blank=True, default='')
+    gasto = models.DecimalField('Gasto', max_digits=14, decimal_places=2, default=0)
+    impresiones = models.BigIntegerField('Impresiones', null=True, blank=True)
+    alcance = models.BigIntegerField('Alcance', null=True, blank=True)
+    clics = models.BigIntegerField('Clics', null=True, blank=True)
+    frecuencia = models.DecimalField('Frecuencia', max_digits=8, decimal_places=4, null=True, blank=True)
+    chats_meta = models.IntegerField('Chats según Meta', null=True, blank=True)
+    valor_compras_meta = models.DecimalField('Valor de compras según Meta', max_digits=14, decimal_places=2,
+                                             null=True, blank=True)
+    acciones = models.JSONField('Acciones (lista blanca)', default=dict, blank=True)
+    atribucion = models.CharField('Atribución', max_length=40, blank=True, default='')
+    capturado_en = models.DateTimeField('Capturado el', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Métrica diaria de anuncio'
+        verbose_name_plural = 'Métricas diarias de anuncios'
+        ordering = ['-fecha', 'id']
+        indexes = [
+            models.Index(fields=['sesion', 'fecha'], name='whatsapp_metanu_sesion_fecha'),
+            models.Index(fields=['campana_id', 'fecha'], name='whatsapp_metanu_campana_fecha'),
+            models.Index(fields=['anuncio_id'], name='whatsapp_metanu_anuncio'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['cuenta_publicitaria', 'anuncio_id', 'fecha'],
+                                    name='whatsapp_metanuncio_unica'),
+        ]
+
+    def __str__(self):
+        return f"{self.anuncio_nombre or self.anuncio_id} · {self.fecha:%Y-%m-%d}"
+
+
+TIPOS_HALLAZGO_PAUTA = (
+    ('costo_chat_sube', 'Costo por chat sube'),
+    ('gasta_sin_chats', 'Gasta sin chats'),
+    ('cansancio', 'Cansancio del anuncio'),
+    ('mejor_creativo', 'Mejor creativo'),
+    ('datos_incompletos', 'Datos incompletos'),
+    ('propuesta', 'Propuesta de cambio'),
+)
+NIVELES_HALLAZGO_PAUTA = (
+    ('alerta', 'Alerta'),
+    ('oportunidad', 'Oportunidad'),
+    ('aviso', 'Aviso'),
+)
+ESTADOS_HALLAZGO_PAUTA = (
+    ('nuevo', 'Nueva'),
+    ('lo_hare', 'Lo haré'),
+    ('descartado', 'Descartada'),
+    ('aplicado', 'Aplicada'),
+    ('anulado', 'Anulada'),
+)
+
+
+class HallazgoPauta(ModeloBase):
+    """Una alerta, oportunidad o aviso de "Pauta con IA" (lote P2a) sobre un anuncio o una cuenta publicitaria.
+
+    Lo calcula `whatsapp/pauta_monitor.py` con reglas fijas a partir de `MetricaAnuncioDia`, `ToqueCampana` y
+    `MetricaCuentaDia`, al final del colector `--pauta`; nunca llama a Meta. `evidencia` guarda los números y fechas en
+    que se basa. `texto_ia` es la explicación de la IA, solo si cada número que cita está en la evidencia. `accion` y
+    `efecto` quedan para P2c. Diseño: staging_diseno/propuestas/pauta_con_ia.md § 3 y A.3."""
+    sesion = models.ForeignKey(
+        'whatsapp.SesionWhatsApp', on_delete=models.CASCADE,
+        related_name='hallazgos_pauta', verbose_name='Cuenta'
+    )
+    cuenta_publicitaria = models.CharField('Cuenta publicitaria', max_length=40)
+    tipo = models.CharField('Tipo', max_length=20, choices=TIPOS_HALLAZGO_PAUTA)
+    nivel = models.CharField('Nivel', max_length=12, choices=NIVELES_HALLAZGO_PAUTA)
+    campana_id = models.CharField('ID de la campaña', max_length=100, blank=True, default='')
+    campana_nombre = models.CharField('Campaña', max_length=300, blank=True, default='')
+    conjunto_id = models.CharField('ID del conjunto', max_length=100, blank=True, default='')
+    conjunto_nombre = models.CharField('Conjunto de anuncios', max_length=300, blank=True, default='')
+    anuncio_id = models.CharField('ID del anuncio', max_length=100, blank=True, default='')
+    anuncio_nombre = models.CharField('Anuncio', max_length=300, blank=True, default='')
+    desde = models.DateField('Desde')
+    hasta = models.DateField('Hasta')
+    evidencia = models.JSONField('Evidencia', default=dict, blank=True)
+    texto_ia = models.TextField('Explicación de la IA', blank=True, default='')
+    ia_leido_en = models.DateTimeField('Leído con IA el', null=True, blank=True)
+    accion = models.JSONField('Acción propuesta', default=dict, blank=True)
+    efecto = models.JSONField('Efecto esperado', default=dict, blank=True)
+    estado = models.CharField('Estado', max_length=15, choices=ESTADOS_HALLAZGO_PAUTA, default='nuevo')
+    decidido_por = models.ForeignKey(
+        'autenticacion.Usuario', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Decidido por'
+    )
+    decidido_en = models.DateTimeField('Decidido el', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Hallazgo de pauta'
+        verbose_name_plural = 'Hallazgos de pauta'
+        ordering = ['-hasta', 'id']
+        indexes = [
+            models.Index(fields=['sesion', 'estado'], name='whatsapp_hallpauta_ses_est'),
+            models.Index(fields=['anuncio_id', 'tipo'], name='whatsapp_hallpauta_anu_tipo'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['cuenta_publicitaria', 'anuncio_id', 'tipo', 'desde'],
+                                    condition=models.Q(status=True), name='whatsapp_hallpauta_unico'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.anuncio_nombre or self.cuenta_publicitaria} · {self.hasta:%Y-%m-%d}"
+
+
+class HistoriaSocial(ModeloBase):
+    """Historia de Instagram o Facebook copiada mientras estaba activa (Graph solo las entrega 24 horas).
+
+    Las llena `whatsapp/historias_sociales.py` desde `cron_jobs/capturar_historias.py`; la pestaña Historias de
+    Publicaciones lee de aquí y nunca llama a Graph. Una por red e id externo."""
+    RED_CHOICES = (('instagram', 'Instagram'), ('facebook', 'Facebook'))
+    TIPO_CHOICES = (('IMAGE', 'Imagen'), ('VIDEO', 'Video'))
+
+    sesion = models.ForeignKey(SesionWhatsApp, on_delete=models.CASCADE, related_name='historias_sociales',
+                               verbose_name='Cuenta')
+    red = models.CharField('Red', max_length=20, choices=RED_CHOICES)
+    id_externo = models.CharField('ID de la historia', max_length=150)
+    tipo = models.CharField('Tipo', max_length=10, choices=TIPO_CHOICES, default='IMAGE')
+    imagen_url = models.TextField('Imagen o miniatura', blank=True, default='')
+    permalink = models.TextField('Enlace', blank=True, default='')
+    fecha_publicacion = models.DateTimeField('Publicada')
+    fecha_vencimiento = models.DateTimeField('Vence')
+    visto_en = models.DateTimeField('Vista activa por última vez', null=True, blank=True)
+    metricas = models.JSONField('Métricas', default=dict, blank=True)
+
+    class Meta:
+        verbose_name = 'Historia social'
+        verbose_name_plural = 'Historias sociales'
+        ordering = ['-fecha_publicacion', '-id']
+        constraints = [models.UniqueConstraint(fields=['red', 'id_externo'], name='whatsapp_historia_red_externo_uniq')]
+        indexes = [models.Index(fields=['sesion', 'fecha_publicacion'], name='whatsapp_historia_sesion_fecha')]
+
+    def __str__(self):
+        return f"{self.get_red_display()} · {self.id_externo}"
+
+
+class InteraccionHistoria(models.Model):
+    """Mensaje directo que llegó respondiendo a una historia o mencionando a la cuenta en la suya.
+
+    Lo crea `procesar_mensaje` con `_story_id` / `_mencion_historia` del webhook de Instagram y Messenger. El chat lo
+    pinta como «Respondió a tu historia» con su miniatura y la pestaña Historias de Publicaciones cuenta las respuestas
+    por `id_historia` (el `id_externo` de `HistoriaSocial`)."""
+    TIPO_CHOICES = (('respuesta', 'Respondió a tu historia'), ('mencion', 'Te mencionó en su historia'))
+
+    mensaje = models.OneToOneField(MensajeWhatsApp, on_delete=models.CASCADE, related_name='interaccion_historia',
+                                   verbose_name='Mensaje')
+    tipo = models.CharField('Tipo', max_length=10, choices=TIPO_CHOICES, default='respuesta')
+    id_historia = models.CharField('ID de la historia', max_length=150, blank=True, default='', db_index=True)
+    imagen_url = models.TextField('Imagen que entregó Meta', blank=True, default='')
+    creado = models.DateTimeField('Creado', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Interacción con historia'
+        verbose_name_plural = 'Interacciones con historias'
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.id_historia or '-'}"
+
+    @cached_property
+    def historia(self):
+        if not self.id_historia:
+            return None
+        return HistoriaSocial.objects.filter(id_externo=self.id_historia, status=True).first()
+
+    @cached_property
+    def miniatura(self):
+        historia = self.historia
+        return (historia.imagen_url if historia and historia.imagen_url else '') or self.imagen_url or ''
+
+
+# ----------------------------------------------------------------------------
+# Planificador de contenido (Contenido › Planificador, /publicaciones/planificador/)
+# ----------------------------------------------------------------------------
+
+TONOS_CONTENIDO = (
+    ('cercano', 'Cercano'),
+    ('formal', 'Formal'),
+    ('amigable', 'Amigable'),
+    ('vendedor', 'Vendedor'),
+    ('profesional', 'Profesional'),
+)
+
+
+def ruta_medio_planificador(instancia, nombre):
+    """`planificador/u<usuario>/<aaaa>/<mm>/<uuid4>.jpg`. Meta descarga la imagen por URL pública: el nombre no se
+    puede adivinar y la carpeta no se lista. El archivo siempre se guarda como JPEG (`whatsapp/planificador.py`)."""
+    import uuid
+    ahora = timezone.now()
+    return f'planificador/u{instancia.usuario_creacion_id or 0}/{ahora:%Y}/{ahora:%m}/{uuid.uuid4().hex}.jpg'
+
+
+def ruta_video_planificador(instancia, nombre):
+    """`planificador/u<usuario>/<aaaa>/<mm>/<uuid4>.mp4`: el MP4 que arma la cola de reels (`whatsapp/reel_cola.py`)."""
+    import uuid
+    ahora = timezone.now()
+    return f'planificador/u{instancia.usuario_creacion_id or 0}/{ahora:%Y}/{ahora:%m}/{uuid.uuid4().hex}.mp4'
+
+
+def ruta_musica_planificador(instancia, nombre):
+    """`planificador/u<usuario>/<aaaa>/<mm>/<uuid4>.mp3` (o `.m4a`): la música que sube el cliente para su reel."""
+    import uuid
+    ahora = timezone.now()
+    extension = 'm4a' if str(nombre or '').lower().endswith('.m4a') else 'mp3'
+    return f'planificador/u{instancia.usuario_creacion_id or 0}/{ahora:%Y}/{ahora:%m}/{uuid.uuid4().hex}.{extension}'
+
+
+class PlanContenido(ModeloBase):
+    """Plan de contenido: periodo, cuentas y preferencias con las que la IA propone piezas (lote 3). En el lote 1
+    solo existe la tabla; las piezas se crean a mano y quedan sin plan. Ver .ai/docs/planificador_contenido.md."""
+    IMAGENES_CHOICES = (('ia', 'Generarlas con IA'), ('propias', 'Fotos propias'), ('ideas', 'Solo ideas de imagen'))
+    ESTADO_CHOICES = (('generando', 'Generando'), ('propuesto', 'Propuesto'), ('activo', 'Activo'),
+                      ('cerrado', 'Cerrado'), ('error', 'Error'))
+
+    nombre = models.CharField('Nombre', max_length=120)
+    objetivo = models.TextField('Objetivo', blank=True, default='')
+    fecha_inicio = models.DateField('Desde')
+    fecha_fin = models.DateField('Hasta')
+    cuentas = models.ManyToManyField(SesionWhatsApp, blank=True, related_name='planes_contenido', verbose_name='Cuentas')
+    piezas_por_semana = models.PositiveSmallIntegerField('Piezas por semana', default=3)
+    tipos = models.JSONField('Tipos de pieza', default=list, blank=True)
+    tono = models.CharField('Tono', max_length=20, choices=TONOS_CONTENIDO, default='cercano')
+    imagenes = models.CharField('Imágenes', max_length=10, choices=IMAGENES_CHOICES, default='propias')
+    estado = models.CharField('Estado', max_length=12, choices=ESTADO_CHOICES, default='propuesto')
+    modelo_ia = models.CharField('Modelo de IA', max_length=80, blank=True, default='')
+    costo_estimado_usd = models.DecimalField('Costo estimado (USD)', max_digits=10, decimal_places=4, default=0)
+    error_generacion = models.CharField('Error al generar', max_length=300, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Plan de contenido'
+        verbose_name_plural = 'Planes de contenido'
+
+    def __str__(self):
+        return self.nombre
+
+
+class PublicacionProgramada(ModeloBase):
+    """Pieza del planificador: texto, imagen y hora. Sale sola por `cron_jobs/publicar_programadas.py` solo si está
+    aprobada y su contenido coincide con `huella_aprobada`. Una fila de `DestinoPublicacion` por cuenta destino."""
+    TIPO_CHOICES = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('reel', 'Reel'), ('carrusel', 'Carrusel'))
+    ESTADO_CHOICES = (('borrador', 'Borrador'), ('programada', 'Programada'), ('publicando', 'Publicando'),
+                      ('publicada', 'Publicada'), ('error', 'Error'))
+    EXTENSIONES_IMAGEN = ('jpg', 'jpeg', 'png', 'webp')
+    FORMATO_CHOICES = (('vertical', 'Vertical'), ('horizontal', 'Horizontal'))
+
+    plan = models.ForeignKey(PlanContenido, on_delete=models.SET_NULL, null=True, blank=True, related_name='piezas',
+                             verbose_name='Plan')
+    tipo = models.CharField('Tipo', max_length=12, choices=TIPO_CHOICES, default='publicacion')
+    titulo = models.CharField('Título', max_length=120)
+    texto = models.TextField('Texto', blank=True, default='')
+    enlace = models.URLField('Enlace', max_length=500, blank=True, default='')
+    imagen = models.ImageField('Imagen', upload_to=ruta_medio_planificador, max_length=200, blank=True,
+                               validators=[FileExtensionValidator(list(EXTENSIONES_IMAGEN)), validate_file_size_20mb])
+    idea_imagen = models.TextField('Idea de imagen', blank=True, default='')
+    datos_ia = models.JSONField('Datos de la IA', default=dict, blank=True)
+    generado_con_ia = models.BooleanField('Hecha con IA', default=False)
+    estado = models.CharField('Estado', max_length=12, choices=ESTADO_CHOICES, default='borrador')
+    programada_para = models.DateTimeField('Programada para')
+    aprobada_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                     verbose_name='Aprobada por')
+    aprobada_en = models.DateTimeField('Aprobada el', null=True, blank=True)
+    huella_aprobada = models.CharField('Huella de lo aprobado', max_length=64, blank=True, default='')
+    motivo_error = models.CharField('Motivo del error', max_length=500, blank=True, default='')
+    video = models.FileField('Video', upload_to=ruta_video_planificador, max_length=200, blank=True,
+                             validators=[FileExtensionValidator(['mp4', 'mov']), validate_file_size_100mb])
+    duracion_seg = models.PositiveSmallIntegerField('Duración (segundos)', null=True, blank=True)
+    formato = models.CharField('Formato del video', max_length=12, choices=FORMATO_CHOICES, blank=True, default='')
+    guion = models.JSONField('Guion del reel', default=dict, blank=True)
+    musica = models.FileField('Música', upload_to=ruta_musica_planificador, max_length=200, blank=True,
+                              validators=[FileExtensionValidator(['mp3', 'm4a']), validate_file_size_15mb])
+
+    class Meta:
+        verbose_name = 'Publicación programada'
+        verbose_name_plural = 'Publicaciones programadas'
+        ordering = ['programada_para', 'id']
+        indexes = [models.Index(fields=['estado', 'programada_para'], name='whatsapp_pubprog_estado_fecha')]
+
+    def __str__(self):
+        return self.titulo
+
+
+class DestinoPublicacion(ModeloBase):
+    """Una red y cuenta de una pieza, con su propio estado, reintentos, reserva (lease) e ids de Graph."""
+    RED_CHOICES = (('instagram', 'Instagram'), ('facebook', 'Facebook'))
+    ESTADO_CHOICES = (('pendiente', 'Pendiente'), ('publicando', 'Publicando'), ('publicada', 'Publicada'),
+                      ('error', 'Error'), ('revisar', 'Revisar'))
+
+    publicacion = models.ForeignKey(PublicacionProgramada, on_delete=models.CASCADE, related_name='destinos',
+                                    verbose_name='Pieza')
+    sesion = models.ForeignKey(SesionWhatsApp, on_delete=models.CASCADE, related_name='destinos_programados',
+                               verbose_name='Cuenta')
+    red = models.CharField('Red', max_length=20, choices=RED_CHOICES)
+    estado = models.CharField('Estado', max_length=12, choices=ESTADO_CHOICES, default='pendiente')
+    proximo_intento = models.DateTimeField('Próximo intento', null=True, blank=True)
+    intentos = models.PositiveSmallIntegerField('Intentos fallidos', default=0)
+    max_intentos = models.PositiveSmallIntegerField('Máximo de intentos', default=3)
+    bloqueado_hasta = models.DateTimeField('Reservado hasta', null=True, blank=True)
+    bloqueado_por = models.CharField('Reservado por', max_length=60, blank=True, default='')
+    id_contenedor = models.CharField('ID del contenedor', max_length=100, blank=True, default='')
+    id_externo = models.CharField('ID en la red', max_length=150, blank=True, default='')
+    enlace_publicado = models.TextField('Enlace publicado', blank=True, default='')
+    publicada_en = models.DateTimeField('Publicada el', null=True, blank=True)
+    ultimo_intento = models.DateTimeField('Último intento', null=True, blank=True)
+    error_codigo = models.CharField('Código de error', max_length=40, blank=True, default='')
+    error_detalle = models.CharField('Detalle del error', max_length=500, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Destino de publicación'
+        verbose_name_plural = 'Destinos de publicación'
+        ordering = ['id']
+        indexes = [models.Index(fields=['estado', 'proximo_intento'], condition=Q(status=True),
+                                name='whatsapp_destino_cola')]
+        constraints = [
+            models.UniqueConstraint(fields=['publicacion', 'sesion'], condition=Q(status=True),
+                                    name='whatsapp_destino_pub_sesion_uniq'),
+            models.UniqueConstraint(fields=['red', 'id_externo'], condition=~Q(id_externo=''),
+                                    name='whatsapp_destino_red_externo_uniq'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_red_display()} · {self.publicacion_id}"
+
+
+class MedioPublicacion(ModeloBase):
+    """Una imagen de un carrusel (de 2 a 10), en su orden. Se guarda como JPEG con la misma ruta que la imagen de la pieza
+    (`ruta_medio_planificador`): Meta la descarga por URL pública. Ver .ai/docs/planificador_contenido.md § Carruseles."""
+    EXTENSIONES_IMAGEN = ('jpg', 'jpeg', 'png')
+
+    publicacion = models.ForeignKey(PublicacionProgramada, on_delete=models.CASCADE, related_name='medios',
+                                    verbose_name='Pieza')
+    imagen = models.ImageField('Imagen', upload_to=ruta_medio_planificador, max_length=200, blank=True,
+                               validators=[FileExtensionValidator(list(EXTENSIONES_IMAGEN)), validate_file_size_20mb])
+    orden = models.PositiveSmallIntegerField('Orden', default=0)
+    texto_alternativo = models.CharField('Texto alternativo', max_length=300, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Imagen de carrusel'
+        verbose_name_plural = 'Imágenes de carrusel'
+        ordering = ['orden', 'id']
+        indexes = [models.Index(fields=['publicacion', 'orden'], name='whatsapp_medio_pub_orden')]
+
+    def __str__(self):
+        return f'Imagen {self.orden + 1} de la pieza {self.publicacion_id}'
+
+
+class TrabajoVideo(ModeloBase):
+    """Un armado de reel en la cola (`whatsapp/reel_cola.py`, cron cada minuto): uno a la vez en todo el servidor. `guion`
+    guarda lo que se arma (imágenes, textos, música y marca) tal como estaba al ponerlo en cola. `cliente` es el dueño de
+    las cuentas de la pieza: sobre él se cuenta el tope de reels del mes. Ver .ai/docs/planificador_contenido.md § Reels."""
+    ESTADO_CHOICES = (('pendiente', 'Pendiente'), ('procesando', 'Procesando'), ('listo', 'Listo'), ('error', 'Error'))
+
+    publicacion = models.ForeignKey(PublicacionProgramada, on_delete=models.CASCADE, related_name='trabajos_video',
+                                    verbose_name='Pieza')
+    cliente = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                verbose_name='Cliente')
+    estado = models.CharField('Estado', max_length=12, choices=ESTADO_CHOICES, default='pendiente')
+    guion = models.JSONField('Guion', default=dict, blank=True)
+    intentos = models.PositiveSmallIntegerField('Intentos', default=0)
+    bloqueado_hasta = models.DateTimeField('Reservado hasta', null=True, blank=True)
+    bloqueado_por = models.CharField('Reservado por', max_length=60, blank=True, default='')
+    segundos_render = models.FloatField('Segundos de armado', null=True, blank=True)
+    motivo_error = models.CharField('Motivo del error', max_length=300, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Armado de video'
+        verbose_name_plural = 'Armados de video'
+        ordering = ['id']
+        indexes = [models.Index(fields=['estado', 'fecha_registro'], condition=Q(status=True),
+                                name='whatsapp_trabvideo_cola'),
+                   models.Index(fields=['cliente', 'fecha_registro'], name='whatsapp_trabvideo_cliente')]
+
+    def __str__(self):
+        return f'Video de la pieza {self.publicacion_id} ({self.get_estado_display()})'
+
+
+class NotaInterna(ModeloBase):
+    """Nota del equipo dentro de una conversación, con @menciones. Nunca se envía al cliente: vive en su propia tabla,
+    no en `MensajeWhatsApp`, así ningún camino de envío (webhooks, API, campañas, IA) puede tomarla por un mensaje."""
+    conversacion = models.ForeignKey(ConversacionWhatsApp, on_delete=models.CASCADE, related_name='notas_internas',
+                                     verbose_name='Conversación')
+    contacto = models.ForeignKey(Contacto, on_delete=models.CASCADE, related_name='notas_internas', verbose_name='Contacto')
+    texto = models.TextField('Nota', max_length=2000)
+    menciones = models.ManyToManyField(Usuario, blank=True, related_name='notas_donde_me_mencionan', verbose_name='Menciones')
+
+    class Meta:
+        verbose_name = 'Nota interna'
+        verbose_name_plural = 'Notas internas'
+        ordering = ['fecha_registro', 'id']
+        indexes = [
+            models.Index(fields=['conversacion', 'fecha_registro'], name='whatsapp_nota_conv_fecha'),
+            models.Index(fields=['contacto', 'fecha_registro'], name='whatsapp_nota_contacto_fecha'),
+        ]
+
+    def __str__(self):
+        return f"Nota {self.pk} · conversación {self.conversacion_id}"
+
+
+class ActividadPipeline(ModeloBase):
+    """Próximo paso de una oportunidad: llamar, escribir, reunión o tarea, con vencimiento y responsable."""
+    TIPOS = (('llamar', 'Llamar'), ('escribir', 'Escribir'), ('reunion', 'Reunión'), ('tarea', 'Tarea'))
+
+    card = models.ForeignKey(ConversacionEnPipeline, on_delete=models.CASCADE, related_name='actividades',
+                             verbose_name='Oportunidad')
+    tipo = models.CharField('Tipo', max_length=12, choices=TIPOS)
+    titulo = models.CharField('Título', max_length=200, blank=True, default='')
+    vence_en = models.DateTimeField('Vence', db_index=True)
+    responsable = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='actividades_pipeline', verbose_name='Responsable')
+    hecha = models.BooleanField('Hecha', default=False)
+    fecha_hecha = models.DateTimeField('Fecha en que se hizo', null=True, blank=True)
+    hecha_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                  verbose_name='Hecha por')
+    turno = models.ForeignKey('agenda.Turno', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='actividades', verbose_name='Cita ligada')
+
+    class Meta:
+        verbose_name = 'Actividad de pipeline'
+        verbose_name_plural = 'Actividades de pipeline'
+        ordering = ['vence_en', 'id']
+        indexes = [
+            models.Index(fields=['card', 'hecha', 'vence_en'], name='whatsapp_actividad_card_pend'),
+            models.Index(fields=['responsable', 'vence_en'], name='whatsapp_actividad_resp_pend',
+                         condition=models.Q(hecha=False)),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.vence_en:%Y-%m-%d %H:%M}"
+
+
+class MenuBienvenidaSocial(ModeloBase):
+    """Preguntas de arranque y menú fijo de una cuenta de Instagram. `preguntas` y `menu` son el borrador; `huella_publicada` es el
+    resumen de lo último que Meta aceptó (si coincide con el borrador no se vuelve a publicar) y `publicado` guarda esa copia, la única
+    que se usa para responder a los toques. Lógica en `menu_bienvenida.py`."""
+    sesion = models.OneToOneField(SesionWhatsApp, on_delete=models.CASCADE, related_name='menu_bienvenida', verbose_name='Cuenta')
+    preguntas = models.JSONField('Preguntas de arranque', default=list, blank=True)
+    menu = models.JSONField('Menú fijo', default=list, blank=True)
+    huella_publicada = models.CharField('Huella de lo publicado', max_length=64, blank=True, default='')
+    publicado = models.JSONField('Copia de lo publicado', default=dict, blank=True)
+    publicado_en = models.DateTimeField('Publicado en', null=True, blank=True)
+    error_publicacion = models.CharField('Último error al publicar', max_length=200, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Menú de bienvenida'
+        verbose_name_plural = 'Menús de bienvenida'
+
+    def __str__(self):
+        return f'Menú de bienvenida de la cuenta {self.sesion_id}'

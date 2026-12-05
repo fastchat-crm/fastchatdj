@@ -16,7 +16,7 @@ import logging
 
 from django.core.cache import cache
 
-from .base import IAActionError, invocar_json
+from .base import IAActionError, IAProveedorError, invocar_json
 from .prompts import get_prompt
 
 logger = logging.getLogger(__name__)
@@ -28,11 +28,12 @@ MAX_CHARS_COMENTARIO = 500
 
 def _apikey_de_sesion(sesion):
     """Key del agente IA de la sesión; si no tiene, la default del perfil o la global."""
+    from agents_ai.providers.capacidades import solo_chat
     from crm.ia_config import resolver_key_default
 
     agente = getattr(sesion, 'agente_ia', None)
     if agente:
-        key = agente.apikey.filter(estado=True, status=True).order_by('-es_default', '-id').first()
+        key = solo_chat(agente.apikey.filter(estado=True, status=True)).order_by('-es_default', '-id').first()
         if key:
             return key, agente
         return resolver_key_default(agente.perfil_id), agente
@@ -79,6 +80,12 @@ def clasificar_comentario(texto, reglas, sesion, canal, texto_normalizado=None):
             prompt, apikey_obj=apikey, origen='comentario', agente=agente,
             max_tokens=60, temperature=0, prompt_preview=texto[:300],
         )
+    except IAProveedorError as ex:
+        from crm.topes_ia import registrar_error_de_clave
+        error_ia = registrar_error_de_clave(apikey, ex, origen='comentarios')
+        logger.warning('Clasificación IA de comentario falló (sesión %s): error del proveedor de clase %s (%s)',
+                       sesion.id, error_ia.clase, error_ia.efecto)
+        return None, 0
     except IAActionError as ex:
         logger.warning('Clasificación IA de comentario falló (sesión %s): %s', sesion.id, ex)
         return None, 0

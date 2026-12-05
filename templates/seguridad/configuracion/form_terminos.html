@@ -16,11 +16,14 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header py-2">
-                    <div class="row align-items-center">
-                        <div class="col">
-                            <h5 class="card-title mb-0">Formulario</h5>
-                        </div>
-                    </div>
+                    <ul class="nav nav-tabs card-header-tabs" role="tablist" aria-label="Textos legales">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="legal-tab-terminos" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#legal-terminos" aria-controls="legal-terminos" aria-selected="true">Términos y condiciones</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="legal-tab-privacidad" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#legal-privacidad" aria-controls="legal-privacidad" aria-selected="false" tabindex="-1">Política de privacidad</button>
+                        </li>
+                    </ul>
                 </div>
 
                 <div class="card-body py-2">
@@ -28,29 +31,32 @@
                         {% csrf_token %}
                         <input type="hidden" name="action" value="change"/>
 
-                        <div class="row g-1">
-                            {% for field in form %}
-                                {% if field.is_hidden %}
-                                    {{ field }}
-                                {% else %}
-                                    <div class="col-lg-{{ field.field.widget.attrs.col }}">
-                                        <div class="mb-2">
-                                            <label class="form-label small mb-1" for="id_{{ field.name }}">{{ field.label }}</label><br>
-                                            {{ field }}
-                                            <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
-                                        </div>
-                                    </div>
-                                {% endif %}
-                            {% endfor %}
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="legal-terminos" role="tabpanel" aria-labelledby="legal-tab-terminos" tabindex="0">
+                                <div class="mb-2">
+                                    <label class="form-label small mb-1" for="id_terminosycondiciones">Términos y condiciones</label>
+                                    <p class="small text-muted mb-1">Se publica en <a href="/terminosycondiciones/" target="_blank" rel="noopener">/terminosycondiciones/</a>.</p>
+                                    {{ form.terminosycondiciones }}
+                                    <div class="invalid-feedback" id="errorMessageterminosycondiciones"></div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="legal-privacidad" role="tabpanel" aria-labelledby="legal-tab-privacidad" tabindex="0">
+                                <div class="mb-2">
+                                    <label class="form-label small mb-1" for="id_politica_privacidad">Política de privacidad</label>
+                                    <p class="small text-muted mb-1">Se publica en <a href="/privacidad/" target="_blank" rel="noopener">/privacidad/</a>. Completa los datos entre corchetes, como [EMPRESA], [RUC], [DIRECCIÓN] y [CORREO]. Si borras todo el texto, se publica el texto de fábrica.</p>
+                                    {{ form.politica_privacidad }}
+                                    <div class="invalid-feedback" id="errorMessagepolitica_privacidad"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="row mt-2">
                             <div class="col-12">
-                                <a class="btn btn-danger btn-sm me-1" href="{{ ruta }}">
+                                <a class="btn btn-light btn-sm me-1" href="{{ ruta }}">
                                     <i class="fa fa-window-close me-1"></i> Cancelar
                                 </a>
-                                <button {% if action != 'ver' %}type="submit" id="submit"{% else %}disabled{% endif %} class="btn btn-success btn-sm">
-                                    <i class="fa fa-save me-1"></i> Guardar
+                                <button {% if action != 'ver' and puede_editar %}type="submit" id="submit"{% else %}disabled{% endif %} class="btn btn-primary btn-sm">
+                                    <i class="fa fa-save me-1"></i> Guardar cambios
                                 </button>
                             </div>
                         </div>
@@ -67,7 +73,7 @@
     <script src="/static/assets/plugins/summernote/dist/summernote.min.js"></script>
     <script>
         var handleSummernote = function () {
-            $('#id_terminosycondiciones').summernote({
+            $('#id_terminosycondiciones, #id_politica_privacidad').summernote({
                 placeholder: 'Ingrese Detalle',
                 height: $(window).height()
             });

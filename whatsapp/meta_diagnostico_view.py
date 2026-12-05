@@ -29,6 +29,7 @@ from .models import (
     EventoMetaRecibido,
     TrazaMensajeIA,
 )
+from .permisos_sesion import sesion_propia
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ def _descubrir_waba_real(config: ConfigMeta, timeout: int = 15) -> dict:
     """
     business_id = _business_id_org()
     if not business_id:
-        return {'ok': False, 'error': 'Falta Business Manager ID en Credenciales Meta App.'}
+        return {'ok': False, 'error': 'Falta el Business Manager ID en Conexiones de la plataforma › Meta › Credenciales.'}
     objetivo = str(config.phone_number_id)
     for edge in ('owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts'):
         try:
@@ -221,7 +222,7 @@ def _validar_conexion(config: ConfigMeta) -> dict:
         verdicto = ('La WABA guardada es incorrecta — es la causa típica de "envía pero no '
                     'recibe". Corregila desde el diagnóstico con un clic.')
     else:
-        verdicto = f'Hay {len(fallas)} punto(s) a corregir. Andá al diagnóstico para ejecutarlos.'
+        verdicto = f'Hay {len(fallas)} punto(s) a corregir. Ve al diagnóstico para ejecutarlos.'
 
     return {'pasos': pasos, 'waba_mal': waba_mal, 'waba_real': waba_real,
             'verdicto': verdicto, 'falla': bool(fallas)}
@@ -233,7 +234,7 @@ def meta_validar_conexion_action(request, sesion_id: int):
     el modal. El front muestra qué punto falla y enlaza al diagnóstico."""
     from django.http import JsonResponse
 
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -251,7 +252,7 @@ def meta_validar_conexion_action(request, sesion_id: int):
 @login_required
 @secure_module
 def meta_diagnostico(request, sesion_id: int):
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return HttpResponseRedirect('/whatsapp/sesiones/')
 
@@ -352,7 +353,7 @@ def meta_diagnostico(request, sesion_id: int):
         'detalle': (
             f'{subscribed.get("count", 0)} app(s) suscrita(s)' if subscribed.get('ok') else (subscribed.get('error') or 'desconocido')
         ),
-        'fix': 'Ejecutá el curl del modal "Datos del webhook" para suscribirla.',
+        'fix': 'Ejecuta el curl del modal "Datos del webhook" para suscribirla.',
     })
     salud.append({
         'label': 'Número pertenece a su WABA',
@@ -362,7 +363,7 @@ def meta_diagnostico(request, sesion_id: int):
             else ('El número NO está en la WABA guardada — waba_id incorrecto. Los entrantes no llegan.'
                   if en_waba.get('ok') else (en_waba.get('error') or 'desconocido'))
         ),
-        'fix': 'Usá el botón "Detectar y corregir WABA" para arreglarlo automáticamente.',
+        'fix': 'Usa el botón "Detectar y corregir WABA" para arreglarlo automáticamente.',
     })
     salud.append({
         'label': 'Webhook verificado en Meta',
@@ -377,7 +378,7 @@ def meta_diagnostico(request, sesion_id: int):
         'label': 'Eventos recibidos (últimas 24h)',
         'ok': eventos_24h > 0,
         'detalle': f'{eventos_24h} evento(s) en 24h',
-        'fix': 'Si tenés 0, el webhook no está llegando. Revisá HTTPS y firewall.',
+        'fix': 'Si tienes 0, el webhook no está llegando. Revisa HTTPS y firewall.',
     })
     salud.append({
         'label': 'Firma HMAC válida (últimos 7d)',
@@ -387,26 +388,26 @@ def meta_diagnostico(request, sesion_id: int):
         ),
         'fix': (
             'App Secret desincronizado entre Meta y CredencialMetaApp. '
-            'Copiá la "Clave secreta de la app" desde Meta for Developers '
-            '(tu App → Configuración → Información básica → Mostrar) y pegala '
-            'en Seguridad → Credenciales Meta App. Los eventos rechazados quedan '
+            'Copia la "Clave secreta de la app" desde Meta for Developers '
+            '(tu App → Configuración → Información básica → Mostrar) y pégala '
+            'en Conexiones de la plataforma › Meta › Credenciales. Los eventos rechazados quedan '
             'guardados y se recuperan con: python manage.py reprocesar_eventos_meta'
         ),
-        'fix_url': '/seguridad/credencial-meta/',
-        'fix_url_label': 'Ir a Credenciales Meta App',
+        'fix_url': '/seguridad/conexiones/?red=meta&sub=credenciales',
+        'fix_url_label': 'Ir a Credenciales de Meta',
     })
     quality = (config.quality_rating if config else 'UNKNOWN') or 'UNKNOWN'
     salud.append({
         'label': 'Calidad del número',
         'ok': quality in ('GREEN', 'UNKNOWN'),
         'detalle': quality,
-        'fix': 'Si está YELLOW o RED, mejorá el contenido (menos spam-like).',
+        'fix': 'Si está YELLOW o RED, mejora el contenido (menos spam-like).',
     })
     salud.append({
         'label': 'Errores IA (últimas 24h)',
         'ok': trazas_error_24h == 0,
         'detalle': f'{trazas_error_24h} error(es)',
-        'fix': 'Revisá las trazas para ver el error específico.',
+        'fix': 'Revisa las trazas para ver el error específico.',
     })
 
     salud_total_ok = sum(1 for s in salud if s['ok'])
@@ -481,7 +482,7 @@ def meta_cambiar_nombre_action(request, sesion_id: int):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Solo POST.'})
 
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -549,7 +550,7 @@ def meta_corregir_waba_action(request, sesion_id: int):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Solo POST.'})
 
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -582,12 +583,12 @@ def meta_corregir_waba_action(request, sesion_id: int):
         return JsonResponse({
             'ok': True,
             'message': f'WABA corregida: {waba_anterior} → {waba_real} ("{real.get("name", "")}") '
-                       'y suscrita a la app. Probá recibir un mensaje ahora.',
+                       'y suscrita a la app. Prueba recibir un mensaje ahora.',
         })
     return JsonResponse({
         'ok': True,
         'message': f'WABA corregida: {waba_anterior} → {waba_real}, pero la suscripción falló: '
-                   f'{sub.get("error")}. Probá el botón "Suscribir WABA".',
+                   f'{sub.get("error")}. Prueba el botón "Suscribir WABA".',
     })
 
 
@@ -606,7 +607,7 @@ def meta_suscribir_waba_action(request, sesion_id: int):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Solo POST.'})
 
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -617,6 +618,27 @@ def meta_suscribir_waba_action(request, sesion_id: int):
     if res.get('ok'):
         return JsonResponse({'ok': True, 'message': 'WABA suscrita correctamente.'})
     return JsonResponse({'ok': False, 'error': res.get('error') or 'Meta rechazó la suscripción.'})
+
+
+def _url_webhook_plataforma() -> str:
+    """URL del webhook de WhatsApp Cloud armada con `settings.URL_GENERAL`.
+
+    Sale de la configuración del sitio y nunca del encabezado Host de la petición: es el
+    webhook de la app de Meta de la plataforma y por él llegan los mensajes de todos los
+    clientes. Devuelve '' si `URL_GENERAL` falta o no es https (falla cerrada).
+    docs/SEGURIDAD.md §2.19.
+    """
+    from urllib.parse import urlsplit
+    from django.conf import settings
+    from django.urls import reverse
+
+    base = str(getattr(settings, 'URL_GENERAL', '') or '').strip().rstrip('/')
+    try:
+        partes = urlsplit(base)
+        valida = partes.scheme == 'https' and bool(partes.hostname) and '@' not in partes.netloc
+    except ValueError:
+        valida = False
+    return base + reverse('whatsapp_meta_webhook') if valida else ''
 
 
 @login_required
@@ -630,16 +652,24 @@ def meta_configurar_webhook_action(request, sesion_id: int):
 
     El webhook es a nivel APP, así que con configurarlo una vez alcanza para
     todos los números. Usa las credenciales App-level (app_id/app_secret) del
-    singleton CredencialMetaApp.
+    singleton CredencialMetaApp. Por eso solo lo ejecuta un superusuario (se
+    comprueba antes de buscar la sesión) y `callback_url` sale de
+    `_url_webhook_plataforma()`, no del Host. docs/SEGURIDAD.md §2.19.
     """
     from django.http import JsonResponse
-    from django.urls import reverse
     from meta.credenciales import get_meta_app_credentials
+
+    if not getattr(request.user, 'is_superuser', False):
+        return JsonResponse({
+            'ok': False,
+            'error': 'Solo un superusuario puede configurar el webhook de la app de Meta: '
+                     'es de la plataforma y por él llegan los mensajes de todos los clientes.',
+        }, status=403)
 
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'Solo POST.'})
 
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -652,10 +682,16 @@ def meta_configurar_webhook_action(request, sesion_id: int):
     if not (app_id and app_secret):
         return JsonResponse({
             'ok': False,
-            'error': 'Faltan App ID / App Secret de la Meta App. Cargalos en Seguridad → Credenciales Meta App.',
+            'error': 'Faltan App ID / App Secret de la Meta App. Cárgalos en Conexiones de la plataforma › Meta › Credenciales.',
         })
 
-    callback_url = request.build_absolute_uri(reverse('whatsapp_meta_webhook'))
+    callback_url = _url_webhook_plataforma()
+    if not callback_url:
+        return JsonResponse({
+            'ok': False,
+            'error': 'Falta URL_GENERAL con https en la configuración del sitio: sin ella no se '
+                     'configura el webhook de Meta.',
+        })
     try:
         r = requests.post(
             build_graph_url(f'/{app_id}/subscriptions'),
@@ -663,13 +699,13 @@ def meta_configurar_webhook_action(request, sesion_id: int):
                 'object': 'whatsapp_business_account',
                 'callback_url': callback_url,
                 'verify_token': config.webhook_verify_token,
-                'fields': 'messages,message_template_status_update',
+                'fields': 'messages,message_template_status_update,message_template_quality_update,phone_number_quality_update,account_update,account_alerts,smb_message_echoes,user_preferences',
                 'access_token': f'{app_id}|{app_secret}',
             },
             timeout=15,
         )
     except Exception as ex:
-        return JsonResponse({'ok': False, 'error': f'No pude llamar a Graph: {ex}'})
+        return JsonResponse({'ok': False, 'error': f'No pude llamar a Graph ({type(ex).__name__}).'})
 
     if r.status_code != 200:
         try:

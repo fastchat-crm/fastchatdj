@@ -1,0 +1,547 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 14:21-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+#, python-format
+msgid "%(n)s en CRM"
+msgstr "%(n)s in CRM"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+#, python-format
+msgid "%(n)s nuevos"
+msgstr "%(n)s new"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "(sin texto)"
+msgstr "(no text)"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Abrir \"Permisos y funciones\" en Meta"
+msgstr "Open “Permissions and features” in Meta"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Abrir en Meta"
+msgstr "Open in Meta"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Access Token (Page) *"
+msgstr "Access Token (Page) *"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Acciones"
+msgstr "Actions"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Acciones críticas"
+msgstr "Critical actions"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Acciones de cuenta"
+msgstr "Account actions"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Acciones de la cuenta"
+msgstr "Account actions"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Activa"
+msgstr "Active"
+
+#: instagram/templates/instagram/cuentas/listado.html
+#, python-format
+msgid ""
+"Al guardar se probará la conexión automáticamente y se generará el <b>verify token</b> del webhook. Luego configura "
+"el webhook en tu App de Meta con la URL <code>%(webhook_url)s</code> y suscribe los campos <code>messages</code> y "
+"<code>comments</code>."
+msgstr ""
+"When you save, the connection is tested automatically and the webhook <b>verify token</b> is generated. Then set up "
+"the webhook in your Meta app with the URL <code>%(webhook_url)s</code> and subscribe the <code>messages</code> and "
+"<code>comments</code> fields."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Analytics de esta cuenta"
+msgstr "Analytics for this account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Aprende cómo conectar"
+msgstr "Learn how to connect"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Aún no has conectado ninguna cuenta de Instagram"
+msgstr "You have not connected any Instagram account yet"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Buscar por nombre o @username..."
+msgstr "Search by name or @username..."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Caption"
+msgstr "Caption"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Cargando comentarios..."
+msgstr "Loading comments..."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Cargar publicaciones"
+msgstr "Load posts"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cerrar"
+msgstr "Close"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Comentarios"
+msgstr "Comments"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Comentarios del post"
+msgstr "Post comments"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Comprobar conectividad"
+msgstr "Check connectivity"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Con el token pegado, la detección llena solos los campos de abajo."
+msgstr "With the token pasted, detection fills in the fields below."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Con token (avanzado)"
+msgstr "With token (advanced)"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conecta cuentas Instagram Business y controla su estado desde un solo lugar."
+msgstr "Connect Instagram Business accounts and monitor their status from one place."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conectar con Facebook"
+msgstr "Connect with Facebook"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conectar cuenta"
+msgstr "Connect account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conectar cuenta Instagram Business"
+msgstr "Connect Instagram Business account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conexión correcta"
+msgstr "Connection OK"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Configura el webhook en tu App de Meta"
+msgstr "Set up the webhook in your Meta app"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conversaciones"
+msgstr "Conversations"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Conviértelo en token de larga duración"
+msgstr "Exchange it for a long-lived token"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Cuenta"
+msgstr "Account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cuenta Business vinculada a una página de Facebook"
+msgstr "Business account linked to a Facebook Page"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cuenta suspendida — no procesa mensajes"
+msgstr "Account suspended — it does not process messages"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cuentas de Instagram"
+msgstr "Instagram accounts"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Cuentas encontradas"
+msgstr "Accounts found"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "DM enviado"
+msgstr "DM sent"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "DM privado"
+msgstr "Private DM"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "De vuelta aquí, marca la cuenta, revisa lo que pasará y pulsa <b>Conectar</b>."
+msgstr "Back here, select the account, review what will happen and press <b>Connect</b>."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Deja vacío para conservar el token actual"
+msgstr "Leave empty to keep the current token"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Detectar automáticamente"
+msgstr "Detect automatically"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Diagnóstico de conexión"
+msgstr "Connection diagnostics"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Diagnóstico y auditoría"
+msgstr "Diagnostics and audit"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Editar cuenta de Instagram"
+msgstr "Edit Instagram account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Ej: Instagram Ventas"
+msgstr "E.g.: Instagram Sales"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "El sistema consulta /me/accounts y llena solos IG User ID, Page ID y @username."
+msgstr "The system queries /me/accounts and fills in the IG User ID, Page ID and @username."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Eliminar cuenta"
+msgstr "Delete account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+#, python-format
+msgid ""
+"En Webhooks → Instagram usa la URL %(webhook_url)s con el verify token que genera la tarjeta y suscribe los campos "
+"messages y comments."
+msgstr ""
+"In Webhooks → Instagram use the URL %(webhook_url)s with the verify token generated on the card and subscribe the "
+"messages and comments fields."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid ""
+"En la app de Instagram cambia a cuenta profesional (Business) y vincúlala a tu página desde Meta Business Suite → "
+"Configuración → Cuentas vinculadas."
+msgstr ""
+"In the Instagram app, switch to a professional (Business) account and link it to your Page from Meta Business Suite →"
+" Settings → Linked accounts."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "En la ventana de Meta elige la página y la cuenta de Instagram, y acepta los permisos."
+msgstr "In the Meta window, choose the Page and the Instagram account, and accept the permissions."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Enlazar una cuenta nueva"
+msgstr "Link a new account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid ""
+"Entra a developers.facebook.com/tools/explorer, elige tu App y pide un User Access Token con los permisos "
+"instagram_basic, instagram_manage_messages, instagram_manage_comments, pages_show_list, pages_manage_metadata, "
+"pages_messaging y, para publicar y subir historias, instagram_content_publish."
+msgstr ""
+"Go to developers.facebook.com/tools/explorer, choose your app and request a User Access Token with the permissions "
+"instagram_basic, instagram_manage_messages, instagram_manage_comments, pages_show_list, pages_manage_metadata, "
+"pages_messaging and, to publish posts and stories, instagram_content_publish."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Enviar DM"
+msgstr "Send DM"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Error"
+msgstr "Error"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Error de conexión al publicar."
+msgstr "Connection error while publishing."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Escribe el mensaje directo..."
+msgstr "Write the direct message..."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Escribe la respuesta pública..."
+msgstr "Write the public reply..."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Esta cuenta no tiene publicaciones o aún no se pudieron cargar."
+msgstr "This account has no posts or they could not be loaded yet."
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid ""
+"Esta publicación aún no tiene comentarios registrados en el CRM. Los comentarios entran en vivo por el webhook de "
+"Instagram."
+msgstr "This post has no comments recorded in the CRM yet. Comments arrive live through the Instagram webhook."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Genera un token de usuario en Graph API Explorer"
+msgstr "Generate a user token in Graph API Explorer"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Guardar y conectar"
+msgstr "Save and connect"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Guíame paso a paso"
+msgstr "Guide me step by step"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "IG User ID *"
+msgstr "IG User ID *"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Instagram exige una imagen con URL pública (JPG recomendado)."
+msgstr "Instagram requires an image with a public URL (JPG recommended)."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid ""
+"Intercámbialo con fb_exchange_token usando el App ID y App Secret; el Page Access Token que devuelve /me/accounts con"
+" ese token ya no expira."
+msgstr ""
+"Exchange it with fb_exchange_token using the App ID and App Secret; the Page Access Token returned by /me/accounts "
+"with that token does not expire."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Marketing y analytics"
+msgstr "Marketing and analytics"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Modificar"
+msgstr "Edit"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Mostrar"
+msgstr "Show"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "No se encontraron cuentas Instagram Business con ese token."
+msgstr "No Instagram Business accounts were found with that token."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "No se pudieron cargar las publicaciones:"
+msgstr "The posts could not be loaded:"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "No se pudieron cargar los comentarios."
+msgstr "The comments could not be loaded."
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "No se pudieron traer los comentarios de Instagram"
+msgstr "The Instagram comments could not be fetched"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "No se pudo detectar."
+msgstr "Could not detect."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "No se pudo diagnosticar."
+msgstr "Could not run diagnostics."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "No se pudo publicar."
+msgstr "Could not publish."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid ""
+"No tienes sesiones Instagram conectadas. <a href=\"/instagram/sesiones/\">Conecta una sesión</a> para ver sus "
+"publicaciones."
+msgstr "You have no connected Instagram accounts. <a href=\"/instagram/sesiones/\">Connect an account</a> to see its posts."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Nombre interno *"
+msgstr "Internal name *"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Nueva publicación"
+msgstr "New post"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+#, python-format
+msgid "Nueva publicación en %(nombre)s"
+msgstr "New post on %(nombre)s"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Ocultar"
+msgstr "Hide"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Opciones"
+msgstr "Options"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Page ID *"
+msgstr "Page ID *"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Pega aquí el Page Access Token de larga duración"
+msgstr "Paste the long-lived Page Access Token here"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Pega el token abajo y pulsa \"Detectar automáticamente\""
+msgstr "Paste the token below and press “Detect automatically”"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Pega primero el Access Token."
+msgstr "Paste the Access Token first."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Probar conexión"
+msgstr "Test connection"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Publicaciones"
+msgstr "Posts"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Publicaciones de tu cuenta"
+msgstr "Your account’s posts"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Publicación"
+msgstr "Post"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Publicar"
+msgstr "Publish"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Publicar respuesta"
+msgstr "Publish reply"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Pulsa <b>Conectar con Facebook</b> y elige las cuentas de Instagram vinculadas a tus páginas."
+msgstr "Press <b>Connect with Facebook</b> and choose the Instagram accounts linked to your Pages."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Pulsa <b>Conectar con Facebook</b> y entra con el usuario de Facebook que administra esa página."
+msgstr "Press <b>Connect with Facebook</b> and log in with the Facebook user who manages that Page."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Reactivar la cuenta"
+msgstr "Reactivate the account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Recibe DMs y comentarios de tus publicaciones en el inbox, responde con IA y convierte seguidores en clientes."
+msgstr "Receive DMs and comments on your posts in the inbox, reply with AI and turn followers into customers."
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Reconectar la cuenta"
+msgstr "Reconnect the account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Red Instagram"
+msgstr "Instagram network"
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Responder"
+msgstr "Reply"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "SUSPENDIDA"
+msgstr "SUSPENDED"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid ""
+"Se cargan en vivo desde Instagram con sus métricas. Pulsa <b>Comentarios</b> en un post para moderar sus comentarios "
+"sin salir de la grilla; el contador <span class=\"badge bg-primary\">nuevos</span> indica comentarios sin atender."
+msgstr ""
+"They load live from Instagram with their metrics. Press <b>Comments</b> on a post to moderate its comments without "
+"leaving the grid; the <span class=\"badge bg-primary\">new</span> counter shows unanswered comments."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Sin descripción"
+msgstr "No description"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Sus conversaciones se conservan."
+msgstr "Its conversations are kept."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Suspender la cuenta"
+msgstr "Suspend the account"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Suspendida"
+msgstr "Suspended"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Sí, eliminar"
+msgstr "Yes, delete"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Texto de la publicación, hashtags..."
+msgstr "Post text, hashtags..."
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Tu cuenta de Instagram debe ser <b>profesional</b> y estar vinculada a una página de Facebook."
+msgstr "Your Instagram account must be <b>professional</b> and linked to a Facebook Page."
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "URL de imagen (obligatoria)"
+msgstr "Image URL (required)"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Ventana de 7 días desde el comentario. Al responder el autor, entra como conversación al inbox."
+msgstr "7-day window from the comment. When the author replies, it enters the inbox as a conversation."
+
+#: instagram/templates/instagram/publicaciones/_comentarios_post.html
+msgid "Ver conversación"
+msgstr "View conversation"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Ver post"
+msgstr "View post"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Ver tour"
+msgstr "Take the tour"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "Ver trazabilidad (errores)"
+msgstr "View error log"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Video"
+msgstr "Video"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "usuario"
+msgstr "user"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "¿Cómo conectar una cuenta?"
+msgstr "How do I connect an account?"
+
+#: instagram/templates/instagram/cuentas/listado.html
+msgid "¿Cómo obtengo las credenciales? Pasos detallados"
+msgstr "How do I get the credentials? Detailed steps"
+
+#: instagram/templates/instagram/publicaciones/listado.html
+msgid "Álbum"
+msgstr "Album"
+
+msgid "Volver a conectar"
+msgstr "Reconnect"
+
+msgid "Activa, sin conexión"
+msgstr "Active, not connected"

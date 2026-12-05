@@ -1,0 +1,62 @@
+<div class="fch-ficha-cuerpo">
+    <h3 class="fch-nombre">{{ ficha.nombre }}</h3>
+    <ul class="fch-datos list-unstyled">
+        {% if ficha.telefono %}<li><i class="fa fa-phone" aria-hidden="true"></i>{{ ficha.telefono }}</li>{% endif %}
+        {% for cuenta in ficha.cuentas %}<li><i class="fa fa-link" aria-hidden="true"></i>{{ cuenta }}</li>{% endfor %}
+    </ul>
+    <p class="fch-rotulo">Etiquetas</p>
+    <p class="fch-chips">{% for e in ficha.etiquetas %}<span class="fch-chip">{{ e }}</span>{% empty %}<span class="fch-tenue">Sin etiquetas</span>{% endfor %}</p>
+    <p class="fch-rotulo">Pipeline</p>
+    {% if ficha.card %}
+    <p class="mb-0"><span class="fch-chip fch-chip-oscuro">{{ ficha.card.etapa.nombre }}</span> <span class="fch-tenue">{{ ficha.card.valor_estimado|floatformat:"-2" }} {{ ficha.card.moneda }}</span></p>
+    {% else %}
+    <p class="fch-tenue mb-0">Todavía no está en un pipeline.</p>
+    {% endif %}
+    {% csrf_token %}
+    {% if ficha.card %}
+    <p class="fch-rotulo">Próximo paso</p>
+    {% for act in ficha.actividades|slice:":1" %}
+    <div class="fch-paso fch-paso-{{ ficha.semaforo.0 }}">
+        <span class="fch-semaforo fch-semaforo-{{ ficha.semaforo.0 }}" aria-hidden="true"></span>
+        <div class="fch-paso-cuerpo">
+            <p class="fch-fuerte mb-0">{{ act.get_tipo_display }}{% if act.titulo %} · {{ act.titulo }}{% endif %}</p>
+            <p class="fch-tenue mb-0">{{ ficha.semaforo.1 }} · {{ act.vence_en|date:"j M, H:i" }}{% if act.responsable %} · {{ act.responsable.get_full_name|default:act.responsable.username }}{% endif %}</p>
+            {% if act.turno %}<p class="fch-tenue mb-0"><i class="fa fa-calendar-check me-1" aria-hidden="true"></i>{{ act.turno.servicio.nombre }} · {{ act.turno.inicio|date:"j M, H:i" }}</p>{% endif %}
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-fch-accion="hecha" data-url="/whatsapp/actividades/{{ act.id }}/hecha/">Hecho</button>
+    </div>
+    {% empty %}
+    <div class="fch-paso fch-paso-rojo"><span class="fch-semaforo fch-semaforo-rojo" aria-hidden="true"></span><p class="fch-fuerte mb-0">Sin próximo paso</p></div>
+    {% endfor %}
+    <form class="fch-form fch-form-actividad mt-2" data-fch-accion="actividad" data-url="/whatsapp/actividades/{{ ficha.card.id }}/crear/">
+        <div class="row g-2">
+            <div class="col-6"><label class="fch-tenue" for="fch-tipo">Tipo</label><select id="fch-tipo" name="tipo" class="form-select fch-campo"><option value="llamar">Llamar</option><option value="escribir">Escribir</option><option value="reunion">Reunión</option><option value="tarea">Tarea</option></select></div>
+            <div class="col-6"><label class="fch-tenue" for="fch-vence">Vence</label><input id="fch-vence" name="vence_en" type="datetime-local" class="form-control fch-campo" required></div>
+            <div class="col-12"><label class="fch-tenue" for="fch-responsable">Responsable</label><select id="fch-responsable" name="responsable" class="form-select fch-campo">{% for id, nombre in ficha.companeros %}<option value="{{ id }}">{{ nombre }}</option>{% endfor %}</select></div>
+        </div>
+        <p class="fch-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary mt-2">Definir próximo paso</button>
+    </form>
+    {% else %}
+    <p class="fch-rotulo">Próximo paso</p>
+    <p class="fch-tenue mb-2">Para dar seguimiento, añade la conversación al pipeline.</p>
+    <button type="button" class="btn btn-primary" data-fch-accion="alta" data-url="/whatsapp/pipeline/alta/{{ conversacion.id }}/">Añadir al pipeline</button>
+    <p class="fch-error" role="alert" hidden></p>
+    {% endif %}
+    <p class="fch-rotulo">Origen de campaña</p>
+    {% if ficha.origen.destacados %}
+    <ul class="list-unstyled fch-origen">
+        {% for rotulo, toque in ficha.origen.destacados %}
+        <li><span class="fch-tenue">{{ rotulo }} · {{ toque.fecha|date:"j M Y" }}</span><span class="fch-fuerte d-block">{{ toque.titulo }}</span><span class="d-block">{{ toque.detalle }}</span></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="fch-tenue mb-0">Todavía no sabemos de qué anuncio, enlace o publicación llegó.</p>
+    {% endif %}
+    <p class="fch-rotulo">Citas</p>
+    {% for cita in ficha.citas %}
+    <p class="mb-1"><i class="fa fa-calendar-check me-2" aria-hidden="true"></i><span class="fch-fuerte">{{ cita.servicio.nombre }}</span><span class="fch-tenue d-block">{{ cita.inicio|date:"j M, H:i" }} · {{ cita.get_estado_display }}</span></p>
+    {% empty %}
+    <p class="fch-tenue mb-0">Sin citas próximas.</p>
+    {% endfor %}
+</div>

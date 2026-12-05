@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
+    <link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>
     <link rel="stylesheet" href="/static/stylenew/modulogrupo.css">
     <link rel="stylesheet" href="/static/iconos_selector.css">
     <link href="/static/assets/plugins/jstree/dist/themes/default/style.min.css" rel="stylesheet"/>
@@ -372,7 +373,7 @@
         let iconosCargadosG = false;
         function cargarIconosGrupo() {
             if (iconosCargadosG) return;
-            fetch('/static/js/icons/all-icons-translated.json')
+            fetch('/static/js/icons/all-icons-translated.json?v1.1')
                 .then(r => r.json())
                 .then(data => {
                     ['iconoir','icofont','lineawesome','fontawesome'].forEach(tipo => {

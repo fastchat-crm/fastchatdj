@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.3">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
+    <link rel="stylesheet" href="/static/css/seguridad/resumen_plataforma.css?v1.0">
+    <script src="/static/js/crm/centro_ia_claves_defecto.js?v1.1" defer></script>
+{% endblock %}
+
+{% block content %}
+    <div class="pp-page rp">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h4 fw-bold mb-1 text-break">{{ cliente.get_full_name|default:cliente.username }}</h2>
+                <p class="rp-tenue mb-0">{{ cliente.username }} · {% if cliente.is_active %}Activo{% else %}Inactivo{% endif %} · Último ingreso: {% if cliente.last_login %}{{ cliente.last_login|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-light btn-sm" href="{{ request.path }}"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Volver a Clientes</a>
+                {% if puede_suplantar %}
+                    <form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="pk" value="{{ cliente.pk }}">
+                        <input type="hidden" name="path" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-right-to-bracket me-1" aria-hidden="true"></i>Entrar como</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+        <p class="rp-nota">Ficha de solo lectura: cuentas y equipo del cliente, sin su contenido. Para ver sus publicaciones o conversaciones, entra como esta persona.</p>
+
+        <div class="pp-kpis">
+            <div class="pp-kpi">
+                <div class="pp-kpi-icon ic-green"><i class="fa fa-plug" aria-hidden="true"></i></div>
+                <div class="pp-kpi-body">
+                    <p class="pp-kpi-label">Cuentas conectadas</p>
+                    <p class="pp-kpi-value">{{ totales_cliente.conectada|default:0 }} <span class="den">de {{ totales_cliente.cuentas|default:0 }}</span></p>
+                    <div class="pp-kpi-hint">{{ totales_cliente.pausada|default:0 }} pausada{{ totales_cliente.pausada|default:0|pluralize }}</div>
+                    <div class="pp-kpi-hint{% if totales_cliente.caida %} bad{% endif %}">{{ totales_cliente.caida|default:0 }} caída{{ totales_cliente.caida|default:0|pluralize }}</div>
+                </div>
+            </div>
+            <div class="pp-kpi">
+                <div class="pp-kpi-icon ic-blue"><i class="fa fa-users" aria-hidden="true"></i></div>
+                <div class="pp-kpi-body">
+                    <p class="pp-kpi-label">Usuarios del equipo</p>
+                    <p class="pp-kpi-value">{{ totales_cliente.usuarios|default:0 }}</p>
+                    <div class="pp-kpi-hint">asignados a sus cuentas, sin contar al dueño</div>
+                </div>
+            </div>
+        </div>
+
+        <section class="pp-section" aria-labelledby="ficha-titulo-redes">
+            <div class="pp-section-head">
+                <h3 class="pp-section-title" id="ficha-titulo-redes"><i class="fa fa-share-nodes" aria-hidden="true"></i>Cuentas por red</h3>
+            </div>
+            {% if redes_cliente %}
+                <div class="table-responsive">
+                    <table class="table align-middle rp-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Red</th>
+                                <th scope="col">Cuenta</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col">Última conexión</th>
+                                <th scope="col" class="text-end">Usuarios asignados</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for red in redes_cliente %}
+                                {% for cuenta in red.cuentas %}
+                                    <tr>
+                                        {% if forloop.first %}
+                                            <td class="fw-medium text-nowrap" rowspan="{{ red.cuentas|length }}"><i class="{{ red.icono }} me-2" aria-hidden="true"></i>{{ red.nombre }}</td>
+                                        {% endif %}
+                                        <td>{{ cuenta.nombre }}</td>
+                                        <td><span class="estado-badge {{ cuenta.clase }}"><span class="dot"></span> {{ cuenta.estado_texto }}</span></td>
+                                        <td class="text-nowrap">{% if cuenta.ultima_conexion %}{{ cuenta.ultima_conexion|date:"d/m/Y H:i" }}{% else %}Sin dato{% endif %}</td>
+                                        {% if forloop.first %}
+                                            <td class="text-end" rowspan="{{ red.cuentas|length }}">{{ red.usuarios }}</td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="rp-vacio">Este cliente todavía no conectó ninguna cuenta.</p>
+            {% endif %}
+        </section>
+        {% if ia_cliente %}{% include 'crm/centro_ia/_ia_cliente.html' %}{% endif %}
+    </div>
+{% endblock %}

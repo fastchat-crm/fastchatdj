@@ -1,0 +1,239 @@
+.pl-ia-caja {
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid var(--pl-borde, #e2e7f1);
+    border-radius: 12px;
+    background: #f7f9fc;
+}
+
+.pl-ia-cabecera {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+}
+
+.pl-ia-hilo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow: auto;
+    margin-bottom: 8px;
+}
+
+.pl-ia-burbuja {
+    max-width: 92%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: .875rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.pl-ia-yo {
+    align-self: flex-end;
+    background: #e8f1ff;
+    color: #1e3a8a;
+}
+
+.pl-ia-ia {
+    align-self: flex-start;
+    background: #ffffff;
+    border: 1px solid #e2e7f1;
+}
+
+.pl-ia-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 8px;
+}
+
+.pl-ia-propuesta {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e7f1;
+}
+
+.pl-ia-texto {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid #2563eb;
+    font-size: .875rem;
+    white-space: pre-wrap;
+}
+
+.pl-ia-imagen {
+    margin-bottom: 8px;
+    color: #4b5563;
+    font-size: .8125rem;
+}
+
+.pl-ia-caja .btn {
+    min-height: 38px;
+}
+
+@media (max-width: 767.98px) {
+    .pl-ia-caja .btn {
+        min-height: 44px;
+    }
+}
+
+.pl-ia-previo {
+    border-color: #e2e7f1;
+    color: #4b5563;
+}
+
+.pl-ia-modos {
+    min-width: 0;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+}
+
+.pl-ia-modos legend {
+    float: none;
+    width: auto;
+    margin-bottom: 4px;
+    font-size: inherit;
+}
+
+.pl-ia-segmentos {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: var(--fc-btn-radio, 10px);
+    background: #eceff4;
+}
+
+.pl-ia-segmento {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #4b5563;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pl-ia-segmento:hover {
+    background: #e0e4eb;
+    color: #111827;
+}
+
+.btn-check:checked + .pl-ia-segmento {
+    border-color: #d3d8e1;
+    background: #ffffff;
+    color: #111827;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+
+.btn-check:focus-visible + .pl-ia-segmento {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.pl-ia-pasara {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #c7d7fe;
+    border-radius: 10px;
+    background: #eef4ff;
+    color: #1e293b;
+    font-size: .875rem;
+}
+
+.pl-ia-comparar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 8px 0 12px;
+}
+
+.pl-ia-figura {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+}
+
+.pl-ia-ampliar {
+    display: block;
+    overflow: hidden;
+    border: 1px solid #e2e7f1;
+    border-radius: 10px;
+    background: #ffffff;
+    cursor: zoom-in;
+}
+
+.pl-ia-ampliar:focus-visible {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.pl-ia-miniatura {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 320px;
+    object-fit: contain;
+}
+
+.pl-ia-elegida {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border: 1px solid #c7d7fe;
+    border-radius: 10px;
+    background: #eef4ff;
+    color: #1e293b;
+    font-size: .875rem;
+}
+
+.pl-ia-elegida[hidden],
+.pl-ia-pasara[hidden],
+.pl-ia-comparar[hidden] {
+    display: none;
+}
+
+.pl-ia-elegida .btn {
+    min-height: 38px;
+}
+
+@media (max-width: 767.98px) {
+    .pl-ia-segmentos {
+        display: flex;
+    }
+
+    .pl-ia-segmento {
+        flex: 1 1 0;
+        min-height: 44px;
+        padding: 4px 8px;
+        line-height: 1.2;
+        text-align: center;
+        white-space: normal;
+    }
+
+    .pl-ia-elegida .btn {
+        min-height: 44px;
+    }
+}

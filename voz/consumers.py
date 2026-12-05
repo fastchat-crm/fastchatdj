@@ -26,6 +26,19 @@ WEB_SAMPLE_RATE = 16000
 
 class VozTwilioConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
+        # Con TWILIO_AUTH_TOKEN configurado, solo Twilio abre este socket: la
+        # firma va sobre la URL wss:// que le dimos en el TwiML. §2.15.
+        from django.conf import settings
+        from .views import firma_twilio_valida
+        cabeceras = dict(self.scope.get('headers') or [])
+        host = getattr(settings, 'VOZ_PUBLIC_HOST', '') or cabeceras.get(b'host', b'').decode('latin-1')
+        host = host.replace('https://', '').replace('http://', '').rstrip('/')
+        url = f"wss://{host}{self.scope.get('path', '')}"
+        firma = cabeceras.get(b'x-twilio-signature', b'').decode('latin-1')
+        if firma_twilio_valida(url, {}, firma) is False:
+            logger.warning('[voz-twilio] socket rechazado por firma inválida')
+            await self.close()
+            return
         await self.accept()
         self.stream_sid: str | None = None
         self.call_sid: str | None = None
@@ -170,6 +183,11 @@ class VozWebConsumer(AsyncWebsocketConsumer):
     """
 
     async def connect(self):
+        # Solo usuarios autenticados: el socket gasta la API key del agente. §2.15.
+        usuario = self.scope.get('user')
+        if not usuario or not usuario.is_authenticated:
+            await self.close()
+            return
         await self.accept()
         self.llamada_id: int | None = None
         self.audio_buffer = bytearray()
@@ -188,6 +206,10 @@ class VozWebConsumer(AsyncWebsocketConsumer):
             params = parse_qs(qs)
             raw = (params.get('agente_id') or [''])[0].strip()
             if raw.isdigit():
+                if not await sync_to_async(self._agente_permitido)(int(raw), usuario):
+                    logger.warning('[voz-web] agente %s no pertenece al usuario %s', raw, usuario.pk)
+                    await self.close()
+                    return
                 self.agente_id = int(raw)
                 self.agente_nombre = await sync_to_async(self._nombre_agente)(self.agente_id)
         except Exception:
@@ -331,6 +353,14 @@ class VozWebConsumer(AsyncWebsocketConsumer):
             estado='finalizada', fecha_fin=timezone.now(),
         )
 
+    def _agente_permitido(self, agente_id: int, usuario) -> bool:
+        """Agentes del PerfilNegocioIA del usuario (superusuario: cualquiera)."""
+        from crm.models import AgentesIA
+        qs = AgentesIA.objects.filter(pk=agente_id, status=True)
+        if not usuario.is_superuser:
+            qs = qs.filter(perfil__usuario=usuario)
+        return qs.exists()
+
     def _nombre_agente(self, agente_id: int) -> str:
         from crm.models import AgentesIA
         try:
@@ -368,7 +398,8 @@ class VozWebConsumer(AsyncWebsocketConsumer):
             .prefetch_related('apikey')
             .get(pk=agente_id)
         )
-        apikey_obj = agente.apikey.filter(status=True, estado=True).order_by('-id').first()
+        from agents_ai.providers.capacidades import solo_chat
+        apikey_obj = solo_chat(agente.apikey.filter(status=True, estado=True)).order_by('-id').first()
         if not apikey_obj:
             logger.warning('[voz-web] agente %s sin apikey activa', agente_id)
             return None

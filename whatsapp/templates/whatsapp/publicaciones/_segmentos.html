@@ -1,0 +1,14 @@
+{% load i18n idioma %}<nav class="pub-segmentos-nav mb-3" data-bandeja aria-label="{% trans "Tipo de contenido" %}">
+    <ul class="nav nav-pills pub-segmentos">
+        {% for s in barra.segmentos %}
+        <li class="nav-item">
+            <a class="nav-link pub-segmento{% if s.activo %} active{% endif %}" href="{{ s.url }}"{% if s.activo %} aria-current="page"{% endif %}><i class="{{ s.icono }}" aria-hidden="true"></i><span>{{ s.nombre|traducir }}</span>{% if s.proximamente %}<span class="pub-segmento-estado">{% trans "Próximamente" %}</span>{% elif s.total is not None %}<span class="pub-segmento-total">{{ s.total }}</span>{% endif %}</a>
+        </li>
+        {% endfor %}
+        {% if barra.segmento_comentarios %}
+        <li class="nav-item">
+            <a class="nav-link pub-segmento{% if barra.segmento_comentarios.activo %} active{% endif %}" href="{{ barra.segmento_comentarios.url }}"{% if barra.segmento_comentarios.activo %} aria-current="page"{% endif %}><i class="{{ barra.segmento_comentarios.icono }}" aria-hidden="true"></i><span>{{ barra.segmento_comentarios.nombre|traducir }}</span>{% if barra.segmento_comentarios.nuevos %}<span class="pub-segmento-total pub-segmento-nuevos">{{ barra.segmento_comentarios.nuevos }}<span class="visually-hidden"> {% trans "nuevos" %}</span></span>{% endif %}</a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>

@@ -7,16 +7,37 @@ URL: /whatsapp/meta/webhook-hits/
 """
 from __future__ import annotations
 
+from functools import wraps
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from core.funciones import secure_module, addData
 from .models import MetaWebhookHit
 
 
+def _solo_superusuario(como_json=False):
+    """Los hits muestran el tráfico Meta de TODOS los equipos (cuerpos, teléfonos, query de los
+    handshakes): solo superusuario, aunque por error un módulo de rol cubra estas rutas."""
+    def decorador(vista):
+        @wraps(vista)
+        def envoltura(request, *args, **kwargs):
+            if request.user.is_superuser:
+                return vista(request, *args, **kwargs)
+            if como_json:
+                return JsonResponse({'ok': False, 'error': 'Solo la administración de la plataforma puede ver estos datos.'},
+                                    status=403)
+            messages.error(request, 'Esta pantalla es exclusiva de la administración de la plataforma.')
+            return redirect('/panel/')
+        return envoltura
+    return decorador
+
+
 @login_required
 @secure_module
+@_solo_superusuario()
 def meta_webhook_hits(request):
     qs = MetaWebhookHit.objects.all()
 
@@ -64,6 +85,8 @@ def meta_webhook_hits(request):
 
 
 @login_required
+@secure_module
+@_solo_superusuario(como_json=True)
 def meta_webhook_hits_poll(request):
     """JSON de polling — devuelve hits con id > since_id."""
     since_id = int(request.GET.get('since_id') or 0)
@@ -92,6 +115,7 @@ def meta_webhook_hits_poll(request):
 
 @login_required
 @secure_module
+@_solo_superusuario(como_json=True)
 def meta_webhook_hit_detalle(request, hit_id: int):
     """Detalle JSON de un hit (body_preview completo)."""
     h = MetaWebhookHit.objects.filter(id=hit_id).first()

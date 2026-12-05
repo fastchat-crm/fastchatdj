@@ -1,120 +1,63 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v2.2">
+    <link rel="stylesheet" href="/static/assets/plugins/switchery/switchery.min.css">
+    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v3.4">
+    <script src="/static/assets/plugins/switchery/switchery.min.js"></script>
+    <script src="/static/js/crm/centro_ia_claves_defecto.js?v1.1" defer></script>
+    <script src="/static/js/crm/centro_ia_varios_usos.js?v1.1" defer></script>
+    <script src="/static/js/crm/centro_ia_ver_clave.js?v1.0" defer></script>
+    <script src="/static/js/crm/centro_ia_constructor.js?v1.0" defer></script>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid">
 
-    <div class="cia-hero">
-        <h4><i class="fa fa-brain me-2"></i>Centro de IA</h4>
-        <p>Todo lo que gobierna el motor: las credenciales, cómo responde, cuánto puede gastar
-           y con qué se vectoriza el conocimiento.</p>
-    </div>
+    {% if not seccion %}<p class="text-muted small mb-2">Todo lo que gobierna el motor: las credenciales, cómo responde, cuánto puede gastar y con qué se vectoriza el conocimiento.</p>{% endif %}
 
-    <ul class="nav nav-tabs cia-tabs mb-3" role="tablist">
-        <li class="nav-item">
-            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ciaClaves" type="button">
-                <i class="fa fa-key me-1"></i>Claves y tokens
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaParams" type="button">
-                <i class="fa fa-sliders me-1"></i>Parámetros
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaLimites" type="button">
-                <i class="fa fa-gauge-high me-1"></i>Límites de gasto
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaVector" type="button">
-                <i class="fa fa-cubes me-1"></i>Vectorización
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaOptim" type="button">
-                <i class="fa fa-leaf me-1"></i>Optimización
-            </button>
-        </li>
-    </ul>
+    {% if pestanas_menu|length > 1 %}
+        <ul class="nav nav-tabs cia-tabs mb-3" role="tablist">
+            {% for clave, panel, icono, rotulo in pestanas_menu %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link{% if clave == tab %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#{{ panel }}"
+                            type="button" role="tab" aria-controls="{{ panel }}" aria-selected="{% if clave == tab %}true{% else %}false{% endif %}">
+                        <i class="{{ icono }} me-1"></i>{{ rotulo }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
 
     <div class="tab-content">
 
-        {# ── Claves y tokens ──────────────────────────────────────────── #}
-        <div class="tab-pane fade show active" id="ciaClaves" role="tabpanel">
-            <div class="cia-card">
+        {% if 'claves' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'claves' %} show active{% endif %}" id="ciaClaves" role="tabpanel">
+            {% if es_admin_ia %}{% include 'crm/centro_ia/_claves_plataforma.html' %}{% endif %}
+            {% if keys or not es_admin_ia %}
+            <div class="cia-card" id="ciaClavesPerfil">
                 <div class="cia-card-head">
                     <div>
-                        <h6>API keys registradas</h6>
-                        <small>Credenciales de los proveedores. Marcá cuál vectoriza y cuál es la
-                               predeterminada de cada proveedor.</small>
+                        <h6>{% if es_admin_ia %}Claves de este perfil{% else %}API keys registradas{% endif %}</h6>
+                        <small>Cuál vectoriza y cuál va por defecto.</small>
                     </div>
                     <div class="d-flex gap-2">
                         {% if keys %}
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="ciaProbarTodas">
+                            <button type="button" class="btn btn-sm btn-light" id="ciaProbarTodas">
                                 <i class="fa fa-satellite-dish me-1"></i>Probar todas
                             </button>
                         {% endif %}
                         <button type="button" class="btn btn-sm btn-primary" id="ciaNuevaKey">
-                            <i class="fa fa-plus me-1"></i>Registrar key
+                            <i class="fa fa-plus me-1"></i>Registrar clave
                         </button>
                     </div>
                 </div>
                 <div class="cia-card-body">
                     {% if keys %}
-                        <div class="table-responsive">
-                            <table class="cia-tabla">
-                                <thead>
-                                    <tr>
-                                        <th>Proveedor</th><th>Modelo</th><th>Marcas</th><th>Estado</th><th></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for k in keys %}
-                                        <tr>
-                                            <td>
-                                                <strong>{{ k.get_proveedor_display }}</strong>
-                                                {% if k.alias %}<br><span class="text-muted small">{{ k.alias }}</span>{% endif %}
-                                            </td>
-                                            <td class="text-muted">{{ k.modelo|default:"(default del proveedor)" }}</td>
-                                            <td>
-                                                {% if k.es_la_de_embeddings %}<span class="cia-badge cia-badge-embed">Vectoriza</span>{% endif %}
-                                                {% if k.es_default %}<span class="cia-badge cia-badge-default">Por defecto</span>{% endif %}
-                                            </td>
-                                            <td>
-                                                {% if k.estado %}
-                                                    <span class="cia-badge cia-badge-embed">Activa</span>
-                                                {% else %}
-                                                    <span class="cia-badge cia-badge-propio" title="{{ k.msgerror }}">Con error</span>
-                                                {% endif %}
-                                            </td>
-                                            <td class="text-end cia-acciones">
-                                                <button type="button" class="cia-icon-btn cia-probar" data-pk="{{ k.id }}" title="Probar conexión">
-                                                    <i class="fa fa-satellite-dish"></i>
-                                                </button>
-                                                <button type="button" class="cia-icon-btn cia-editar-key" data-pk="{{ k.id }}" title="Editar">
-                                                    <i class="fa fa-pen"></i>
-                                                </button>
-                                                <button type="button" class="cia-icon-btn cia-borrar-key" data-pk="{{ k.id }}"
-                                                        data-nombre="{{ k.get_proveedor_display }}" title="Eliminar">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                                {% if k.usable_para_vectorizar and not k.es_la_de_embeddings %}
-                                                    <button type="button" class="btn btn-sm btn-outline-success cia-marcar"
-                                                            data-accion="marcar_embeddings" data-pk="{{ k.id }}">Vectorizar con esta</button>
-                                                {% endif %}
-                                                {% if not k.es_default %}
-                                                    <button type="button" class="btn btn-sm btn-outline-primary cia-marcar"
-                                                            data-accion="marcar_default" data-pk="{{ k.id }}">Por defecto</button>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                        <div class="cia-claves-rejilla">
+                            {% for c in tarjetas_perfil %}
+                                {% include 'crm/centro_ia/_tarjeta_clave.html' with c=c plataforma=False %}
+                            {% endfor %}
                         </div>
                         {% if not key_embeddings %}
                             <div class="alert alert-warning small mt-3 mb-0">
@@ -125,19 +68,22 @@
                         <div id="ciaResultadoKeys" class="mt-3"></div>
                     {% else %}
                         <p class="cia-vacio">
-                            Todavía no hay API keys. Registrá la primera para que los agentes puedan responder.
+                            Todavía no hay API keys. Registra la primera para que los agentes puedan responder.
                         </p>
                     {% endif %}
                 </div>
             </div>
+            {% endif %}
         </div>
+        {% endif %}
 
-        {# ── Parámetros ───────────────────────────────────────────────── #}
-        <div class="tab-pane fade" id="ciaParams" role="tabpanel">
-            <div class="alert alert-info small">
+        {% if 'params' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'params' %} show active{% endif %}" id="ciaParams" role="tabpanel">
+            <div class="alert alert-secondary small">
                 Un agente toma su propio valor; si no lo define, el de este perfil; si tampoco,
                 el de la plataforma. Dejar un campo vacío significa <strong>heredar</strong>, no cero.
             </div>
+            {% if es_admin_ia %}{% include 'crm/centro_ia/_claves_defecto.html' %}{% endif %}
 
             <div class="row">
                 <div class="col-lg-6">
@@ -203,7 +149,7 @@
                                 </form>
                             {% else %}
                                 <p class="cia-vacio">
-                                    No hay parámetros de plataforma cargados. Ejecutá
+                                    No hay parámetros de plataforma cargados. Ejecuta
                                     <code>manage.py seed_parametros_ia</code>.
                                 </p>
                             {% endif %}
@@ -244,9 +190,10 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
-        {# ── Límites de gasto ─────────────────────────────────────────── #}
-        <div class="tab-pane fade" id="ciaLimites" role="tabpanel">
+        {% if 'limites' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'limites' %} show active{% endif %}" id="ciaLimites" role="tabpanel">
             <div class="cia-card">
                 <div class="cia-card-head">
                     <div>
@@ -257,9 +204,11 @@
                 </div>
                 <div class="cia-card-body">
                     {% if plataforma_limites %}
-                        <div class="alert alert-warning small">
-                            Los topes se guardan, pero <strong>todavía no cortan el consumo</strong>:
-                            falta conectar el motor. Por ahora sirven como referencia.
+                        <div class="alert alert-success small">
+                            Estos topes <strong>sí se aplican</strong>: a los mensajes de WhatsApp y de las demás redes, al
+                            widget y al servicio web. Al superarlos la IA se corta, la conversación pasa a un asesor y se
+                            avisa a los administradores una vez por período. El aviso de consumo alto no corta, solo avisa.
+                            Un 0 significa sin límite.
                         </div>
                         <form id="ciaFormLimites">
                             <div class="row">
@@ -279,15 +228,50 @@
                         </form>
                     {% else %}
                         <p class="cia-vacio">
-                            No hay límites cargados. Ejecutá <code>manage.py seed_parametros_ia</code>.
+                            No hay límites cargados. Ejecuta <code>manage.py seed_parametros_ia</code>.
                         </p>
                     {% endif %}
                 </div>
             </div>
+            {% if 'topes' in pestanas %}
+                <div class="cia-card">
+                    <div class="cia-card-head">
+                        <div>
+                            <h6>Topes por clave</h6>
+                            <small>Una clave puede tener su propio tope de tokens por día o por mes. Se cambia al editar la clave.</small>
+                        </div>
+                        <a class="btn btn-sm btn-light" href="/crm/centro-ia/claves/">Editar en Claves y proveedores</a>
+                    </div>
+                    <div class="cia-card-body">
+                        {% if keys_con_tope %}
+                            <div class="table-responsive">
+                                <table class="cia-tabla">
+                                    <thead><tr><th>Clave</th><th>Tope</th><th>Uso en el período</th></tr></thead>
+                                    <tbody>
+                                        {% for k in keys_con_tope %}
+                                            <tr>
+                                                <td>
+                                                    <strong>{{ k.get_proveedor_display }}</strong>
+                                                    {% if k.alias %}<br><span class="text-muted small">{{ k.alias }}</span>{% endif %}
+                                                </td>
+                                                <td>{{ k.tope_tokens|intcomma }} tokens por {{ k.get_tope_periodo_display|lower }}</td>
+                                                <td class="{% if k.agotada %}text-danger fw-semibold{% endif %}">{{ k.tope_usado|intcomma }} ({{ k.tope_pct }}%)</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="cia-vacio">Ninguna clave tiene tope propio: solo aplican los topes globales, por cliente y por agente.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
         </div>
+        {% endif %}
 
-        {# ── Vectorización ────────────────────────────────────────────── #}
-        <div class="tab-pane fade" id="ciaVector" role="tabpanel">
+        {% if 'vector' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'vector' %} show active{% endif %}" id="ciaVector" role="tabpanel">
             <div class="cia-card">
                 <div class="cia-card-head">
                     <div>
@@ -336,50 +320,60 @@
                         <button type="button" id="ciaVectorizar" class="btn btn-sm btn-primary">
                             <i class="fa fa-cubes me-1"></i>Vectorizar seleccionados
                         </button>
-                        <button type="button" id="ciaEstadoConocimiento" class="btn btn-sm btn-outline-secondary">
+                        <button type="button" id="ciaEstadoConocimiento" class="btn btn-sm btn-light">
                             <i class="fa fa-magnifying-glass-chart me-1"></i>Revisar conocimiento
                         </button>
                         <div id="ciaEstadoLista" class="mt-3"></div>
                         <div id="ciaResultados" class="mt-3"></div>
                     {% else %}
                         <p class="cia-vacio">
-                            No hay agentes con API key activa. Registrá o reactivá una key en la
-                            pestaña «Claves y tokens» y asignásela al agente.
+                            No hay agentes con API key activa. Registra o reactiva una key en la
+                            pestaña «Claves y tokens» y asígnasela al agente.
                         </p>
                     {% endif %}
                 </div>
             </div>
         </div>
+        {% endif %}
 
-    </div>
-</div>
-
-<div class="modal fade" id="ciaModalSaber" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="modal-title">Conocimiento de <span id="ciaSaberAgente"></span></h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" id="ciaSaberId">
-                <div id="ciaSaberFuentes"></div>
-                <hr>
-                <label class="form-label small fw-semibold">Probar qué recupera</label>
-                <p class="form-text mt-0">
-                    Lo que aparezca acá es lo que el agente va a tener en el prompt ante esa
-                    pregunta. Si no aparece, tampoco lo va a saber.
-                </p>
-                <div class="input-group input-group-sm mb-2">
-                    <input type="text" class="form-control" id="ciaSaberPregunta"
-                           placeholder="¿Cuánto cuesta el plan mensual?">
-                    <button type="button" class="btn btn-primary" id="ciaSaberConsultar">Consultar</button>
-                </div>
-                <div id="ciaSaberResultado"></div>
+        {% if 'uso' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'uso' %} show active{% endif %}" id="ciaUso" role="tabpanel">
+            <div id="ciaUsoRoot" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}">
+                <p class="text-muted">Cargando el uso de la plataforma…</p>
             </div>
         </div>
+        {% endif %}
 
-        <div class="tab-pane fade" id="ciaOptim" role="tabpanel">
+        {% if 'alertas' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'alertas' %} show active{% endif %}" id="ciaAlertas" role="tabpanel">
+            {% include 'crm/centro_ia/_alertas.html' %}
+        </div>
+        {% endif %}
+
+        {% if 'precios' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'precios' %} show active{% endif %}" id="ciaPrecios" role="tabpanel">
+            <div id="ciaPreciosRoot" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}" data-parte="{% if seccion == 'modelos' %}precios{% endif %}">
+                <p class="text-muted">{% if seccion == 'modelos' %}Cargando los precios…{% else %}Cargando precios y topes…{% endif %}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if 'topes' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'topes' %} show active{% endif %}" id="ciaTopes" role="tabpanel">
+            <div id="ciaPreciosRoot" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}" data-parte="topes">
+                <p class="text-muted">Cargando los topes…</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if 'constructor' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'constructor' %} show active{% endif %}" id="ciaConstructor" role="tabpanel">
+            {% include 'crm/centro_ia/_constructor.html' %}
+        </div>
+        {% endif %}
+
+        {% if 'optim' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'optim' %} show active{% endif %}" id="ciaOptim" role="tabpanel">
             <div class="cia-card">
                 <div class="cia-card-head">
                     <div>
@@ -412,6 +406,34 @@
                 </div>
             </div>
         </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="ciaModalSaber" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title">Conocimiento de <span id="ciaSaberAgente"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ciaSaberId">
+                <div id="ciaSaberFuentes"></div>
+                <hr>
+                <label class="form-label small fw-semibold">Probar qué recupera</label>
+                <p class="form-text mt-0">
+                    Lo que aparezca acá es lo que el agente va a tener en el prompt ante esa
+                    pregunta. Si no aparece, tampoco lo va a saber.
+                </p>
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" class="form-control" id="ciaSaberPregunta"
+                           placeholder="¿Cuánto cuesta el plan mensual?">
+                    <button type="button" class="btn btn-primary" id="ciaSaberConsultar">Consultar</button>
+                </div>
+                <div id="ciaSaberResultado"></div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -430,9 +452,39 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="ciaModalPrueba" tabindex="-1" aria-labelledby="ciaPruebaTitulo">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body cia-prueba">
+                <div class="text-center">
+                    <i class="fa fa-circle-check cia-prueba-icono" id="ciaPruebaIcono"></i>
+                    <h5 class="cia-prueba-titulo" id="ciaPruebaTitulo"></h5>
+                    <span class="cia-badge cia-prueba-funciona" id="ciaPruebaFunciona"></span>
+                </div>
+                <p class="cia-prueba-motivo" id="ciaPruebaMotivo"></p>
+                <div id="ciaPruebaDetalle">
+                    <div class="cia-prueba-etiqueta"><i class="fa fa-paper-plane me-1"></i>Prompt enviado</div>
+                    <div class="cia-prueba-caja" id="ciaPruebaPrompt"></div>
+                    <div class="cia-prueba-etiqueta"><i class="fa fa-reply me-1"></i>Respuesta del modelo</div>
+                    <div class="cia-prueba-caja cia-prueba-respuesta" id="ciaPruebaRespuesta"></div>
+                    <img class="cia-prueba-imagen d-none" id="ciaPruebaImagen" alt="Imagen generada en la prueba" width="256" height="256">
+                    <a class="btn btn-light cia-prueba-enlace d-none" id="ciaPruebaEnlace" href="#" target="_blank" rel="noopener noreferrer"><i class="fa fa-film me-1"></i>Ver el clip</a>
+                </div>
+                <div class="cia-prueba-pie" id="ciaPruebaPie"></div>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block jscript %}
+<script src="/static/assets_riz/libs/apexcharts/apexcharts.min.js"></script>
+<script src="/static/js/crm/centro_ia_uso.js?v1.1"></script>
+<script src="/static/js/crm/centro_ia_precios.js?v1.1"></script>
 <script>
 function ciaEscHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -449,8 +501,10 @@ function ciaPost(datos, alTerminar, alFallar) {
             return;
         }
         alTerminar(r);
-    }).fail(function () {
-        Swal.fire({ type: 'error', title: 'Error', text: 'No se pudo contactar al servidor.' });
+    }).fail(function (xhr) {
+        var r = xhr.responseJSON || {};
+        Swal.fire({ type: 'error', title: r.message ? 'No se pudo completar' : 'Error',
+                    text: r.message || 'No se pudo contactar al servidor.' });
     });
 }
 
@@ -460,15 +514,37 @@ function ciaRecargar(mensaje) {
 }
 
 /* ── Claves ── */
-function ciaAbrirModalKey(pk) {
-    ciaPost({ action: 'form_key', pk: pk || '' }, function (r) {
+function ciaAbrirModalKey(pk, global) {
+    ciaPost({ action: 'form_key', pk: pk || '', global: global ? '1' : '' }, function (r) {
         $('#ciaModalKeyCuerpo').html(r.html);
-        $('#ciaModalKeyTitulo').text(pk ? 'Editar API key' : 'Registrar API key');
-        new bootstrap.Modal(document.getElementById('ciaModalKey')).show();
+        $('#ciaModalKeyTitulo').text(pk ? 'Editar clave' : (global ? 'Registrar clave de la plataforma' : 'Registrar clave'));
+        ciaPrepararFormKey(document.getElementById('ciaModalKeyCuerpo'));
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('ciaModalKey')).show();
     });
 }
 
+function ciaPrepararFormKey(cuerpo) {
+    cuerpo.querySelectorAll('.js-switch').forEach(function (el) {
+        if (window.Switchery && !el.getAttribute('data-switchery')) {
+            new Switchery(el, { size: 'small', color: '#2563eb' });
+        }
+    });
+    var form = cuerpo.querySelector('#ciaFormKey');
+    var proveedor = cuerpo.querySelector('[name=proveedor]');
+    if (!form || !proveedor) { return; }
+    var conexion = (form.getAttribute('data-conexion') || '').split(',');
+    proveedor.addEventListener('change', function () {
+        if (conexion.indexOf(proveedor.value) !== -1) { ciaAbrirAvanzada(); }
+    });
+}
+
+function ciaAbrirAvanzada() {
+    var panel = document.getElementById('ciaKeyAvanzada');
+    if (panel) { bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show(); }
+}
+
 $('#ciaNuevaKey').on('click', function () { ciaAbrirModalKey(''); });
+$(document).on('click', '.cia-nueva-global', function () { ciaAbrirModalKey('', true); });
 $('.cia-editar-key').on('click', function () { ciaAbrirModalKey($(this).data('pk')); });
 
 $('#ciaGuardarKey').on('click', function () {
@@ -483,9 +559,10 @@ $('#ciaGuardarKey').on('click', function () {
         if (r.form && r.form.length) {
             Object.keys(r.form[0]).forEach(function (campo) {
                 $('#ciaErrorKey_' + campo).text(r.form[0][campo]);
+                if (['base_url', 'usuario', 'contrasena'].indexOf(campo) !== -1) { ciaAbrirAvanzada(); }
             });
         }
-        Swal.fire({ type: 'error', title: 'Revisá los campos', text: r.message });
+        Swal.fire({ type: 'error', title: 'Revisa los campos', text: r.message });
     });
 });
 
@@ -504,14 +581,63 @@ $('.cia-borrar-key').on('click', function () {
 
 $('.cia-probar').on('click', function () {
     var $btn = $(this);
+    var avisos = [];
+    if ($btn.data('costo')) { avisos.push('Esta prueba genera una imagen de verdad y cuesta unos 0,0035 USD.'); }
+    if ($btn.data('global')) { avisos.push('Si el proveedor rechaza la credencial, la clave se apaga para todos los clientes que la usan.'); }
+    if (!avisos.length) { ciaProbarKey($btn); return; }
+    Swal.fire({
+        title: $btn.data('costo') ? '¿Probar esta clave de imágenes?' : '¿Probar esta clave de la plataforma?',
+        text: avisos.join(' '),
+        type: 'warning', showCancelButton: true,
+        confirmButtonText: 'Sí, probar', cancelButtonText: 'Cancelar'
+    }).then(function (res) {
+        if (res.value) { ciaProbarKey($btn); }
+    });
+});
+
+function ciaProbarKey($btn) {
+    var original = $btn.html();
     $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
     ciaPost({ action: 'probar_key', pk: $btn.data('pk') },
-        function (r) { ciaRecargar(r.message); },
-        function (r) {
-            $btn.prop('disabled', false).html('<i class="fa fa-satellite-dish"></i>');
-            Swal.fire({ type: 'error', title: 'La key no respondió', text: r.message });
-        });
-});
+        function (r) { $btn.prop('disabled', false).html(original); ciaMostrarPrueba(r, true); },
+        function (r) { $btn.prop('disabled', false).html(original); ciaMostrarPrueba(r, false); });
+}
+
+function ciaMostrarPrueba(r, ok) {
+    var nodo = document.getElementById('ciaModalPrueba');
+    var pie = [];
+    nodo.classList.remove('cia-prueba-ok', 'cia-prueba-error', 'cia-prueba-aviso');
+    nodo.classList.add(ok ? 'cia-prueba-ok' : (r.activo === false ? 'cia-prueba-error' : 'cia-prueba-aviso'));
+    document.getElementById('ciaPruebaIcono').className = 'fa ' + (ok ? 'fa-circle-check' : 'fa-circle-xmark') + ' cia-prueba-icono';
+    document.getElementById('ciaPruebaTitulo').textContent = ok ? 'Conexión exitosa' : 'No funciona';
+    document.getElementById('ciaPruebaFunciona').textContent = ok ? 'Funciona: Sí' : 'Funciona: No';
+    document.getElementById('ciaPruebaMotivo').textContent = ok ? (r.message || '')
+        : 'Motivo: ' + [r.titulo || 'La clave no respondió', r.message].filter(Boolean).join('. ');
+    document.getElementById('ciaPruebaDetalle').classList.toggle('d-none', !r.prompt);
+    document.getElementById('ciaPruebaPrompt').textContent = r.prompt || '';
+    document.getElementById('ciaPruebaRespuesta').textContent = r.respuesta || 'Sin respuesta';
+    var imagen = document.getElementById('ciaPruebaImagen');
+    var miniatura = typeof r.miniatura === 'string' && r.miniatura.indexOf('data:image/jpeg;base64,') === 0;
+    imagen.classList.toggle('d-none', !miniatura);
+    if (miniatura) { imagen.src = r.miniatura; } else { imagen.removeAttribute('src'); }
+    var enlace = document.getElementById('ciaPruebaEnlace');
+    var conEnlace = typeof r.enlace === 'string' && r.enlace.indexOf('https://') === 0;
+    enlace.classList.toggle('d-none', !conEnlace);
+    if (conEnlace) { enlace.href = r.enlace; } else { enlace.removeAttribute('href'); }
+    if (r.modelo) { pie.push('Modelo: ' + r.modelo); }
+    if (r.ms) { pie.push(r.ms + ' ms'); }
+    if (r.es_imagen) {
+        if (ok) { pie.push('imagen generada'); }
+    } else if (r.es_video) {
+        if (ok) { pie.push('clip generado'); }
+    } else if (r.tokens_entrada || r.tokens_salida) {
+        pie.push((r.tokens_entrada + r.tokens_salida) + ' tokens (entrada ' + r.tokens_entrada + ' / salida ' + r.tokens_salida + ')');
+    }
+    document.getElementById('ciaPruebaPie').textContent = pie.join(' · ');
+    bootstrap.Modal.getOrCreateInstance(nodo).show();
+}
+
+document.getElementById('ciaModalPrueba').addEventListener('hidden.bs.modal', function () { location.reload(); });
 
 $('.cia-marcar').on('click', function () {
     var $btn = $(this);
@@ -532,7 +658,7 @@ $('#ciaProbarTodas').on('click', function () {
         $btn.prop('disabled', false).html(original);
         var html = '<p class="cia-resumen">' + ciaEscHtml(r.message) + '</p>';
         (r.resultados || []).forEach(function (res) {
-            var clase = res.ok ? 'cia-resultado-ok' : 'cia-resultado-error';
+            var clase = res.ok ? 'cia-resultado-ok' : (res.activo === false ? 'cia-resultado-error' : 'cia-resultado-aviso');
             html += '<div class="cia-resultado ' + clase + '"><strong>'
                  +  ciaEscHtml(res.proveedor) + (res.alias ? ' — ' + ciaEscHtml(res.alias) : '')
                  +  '</strong> · ' + ciaEscHtml(res.modelo) + ' — ' + ciaEscHtml(res.message) + '</div>';
@@ -561,7 +687,7 @@ $('#ciaGuardarParams').on('click', function () {
                 $('#ciaError_' + campo).text(r.form[0][campo]);
             });
         }
-        Swal.fire({ type: 'error', title: 'Revisá los valores', text: r.message });
+        Swal.fire({ type: 'error', title: 'Revisa los valores', text: r.message });
     });
 });
 
@@ -576,7 +702,7 @@ function ciaGuardarSistema(accion, selectorForm, $btn) {
         ciaRecargar(r.message);
     }, function (r) {
         $btn.prop('disabled', false).html(original);
-        Swal.fire({ type: 'error', title: 'Revisá los valores', text: r.message });
+        Swal.fire({ type: 'error', title: 'Revisa los valores', text: r.message });
     });
 }
 
@@ -591,7 +717,7 @@ $('#ciaGuardarLimites').on('click', function () {
 $('#ciaVectorizar').on('click', function () {
     var seleccionados = $('.cia-agente:checked').map(function () { return this.value; }).get();
     if (!seleccionados.length) {
-        Swal.fire({ type: 'warning', title: 'Sin agentes', text: 'Elegí al menos un agente para vectorizar.' });
+        Swal.fire({ type: 'warning', title: 'Sin agentes', text: 'Elige al menos un agente para vectorizar.' });
         return;
     }
     var $btn = $(this), original = $btn.html();
@@ -641,7 +767,7 @@ $('#ciaEstadoConocimiento').on('click', function () {
                  +  '<td>' + (f.total === null ? '—' : f.total) + '</td>'
                  +  '<td><span class="cia-badge ' + clase + '">' + estado + '</span>'
                  +  (f.tiene_key ? '' : ' <span class="cia-badge cia-badge-propio">Sin key activa</span>') + '</td>'
-                 +  '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-primary cia-ver-saber" '
+                 +  '<td class="text-end"><button type="button" class="btn btn-sm btn-primary cia-ver-saber" '
                  +  'data-id="' + f.id + '" data-nombre="' + ciaEscHtml(f.nombre) + '">Ver</button></td></tr>';
         });
         html += '</tbody></table></div>';
@@ -672,7 +798,7 @@ $(document).on('click', '#ciaMarcarSinMemoria', function () {
         title: marcados + ' agente(s) seleccionado(s)',
         text: fuera
             ? fuera + ' quedaron fuera porque no tienen API key activa y no se pueden vectorizar.'
-            : 'Pulsá «Vectorizar seleccionados» para recompilar su conocimiento.'
+            : 'Pulsa «Vectorizar seleccionados» para recompilar su conocimiento.'
     });
 });
 
@@ -753,7 +879,7 @@ function ciaHallazgo(a, h) {
     }
     html += '</div><p>' + ciaEscHtml(h.detalle) + '</p>';
     if (h.aplicable) {
-        html += '<button class="btn btn-sm btn-outline-primary cia-aplicar"'
+        html += '<button class="btn btn-sm btn-primary cia-aplicar"'
              +  ' data-agente="' + a.id + '" data-campo="' + ciaEscHtml(h.campo) + '"'
              +  ' data-valor="' + ciaEscHtml(h.propuesto) + '">'
              +  'Aplicar: ' + ciaEscHtml(h.campo) + ' ' + ciaEscHtml(h.actual)
@@ -851,15 +977,16 @@ $('#ciaOptimResultado').on('click', '.cia-revisar-prompt', function () {
     });
 });
 
-/* Recordar la pestaña activa entre recargas: casi toda accion recarga la
-   pagina, y volver siempre a la primera obligaba a re-navegar cada vez. */
-document.querySelectorAll('#ciaTabsRoot, .cia-tabs .nav-link').forEach(function (b) {
+document.querySelectorAll('.cia-tabs .nav-link').forEach(function (b) {
     b.addEventListener('shown.bs.tab', function (e) {
-        localStorage.setItem('ciaTab', e.target.getAttribute('data-bs-target'));
+        try { localStorage.setItem('ciaTab' + location.pathname, e.target.getAttribute('data-bs-target')); } catch (err) { }
     });
 });
 (function () {
-    var guardada = localStorage.getItem('ciaTab');
+    var navegacion = (window.performance && performance.getEntriesByType) ? performance.getEntriesByType('navigation')[0] : null;
+    if (!navegacion || navegacion.type !== 'reload') { return; }
+    var guardada = null;
+    try { guardada = localStorage.getItem('ciaTab' + location.pathname); } catch (err) { }
     if (!guardada) { return; }
     var btn = document.querySelector('.cia-tabs .nav-link[data-bs-target="' + guardada + '"]');
     if (btn) { new bootstrap.Tab(btn).show(); }

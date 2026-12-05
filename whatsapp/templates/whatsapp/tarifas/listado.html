@@ -98,6 +98,16 @@
                                 <td class="small">
                                     <strong>{{ c.sesion__numero|default:"—" }}</strong>
                                     <span class="text-muted">{{ c.sesion__nombre|default:"" }}</span>
+                                    {% if c.cats_mes or c.recon_mes %}
+                                    <div class="mt-1">
+                                        {% for cat in c.cats_mes %}
+                                            <span class="badge bg-light text-dark border fw-normal me-1">{{ cat.categoria }}: {{ cat.n }} · ${{ cat.total|default:"0"|floatformat:2 }}</span>
+                                        {% endfor %}
+                                        {% if c.recon_mes %}
+                                            <span class="badge bg-light text-dark border fw-normal me-1"><i class="fa fa-plug me-1"></i>Reconexiones: {{ c.recon_mes.exito|add:c.recon_mes.fallo }}{% if c.recon_mes.fallo %} ({{ c.recon_mes.fallo }} fallidas){% endif %}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
                                 </td>
                                 <td class="small">{{ c.n }}</td>
                                 <td class="small text-end">${{ c.total_mes|default:"0"|floatformat:4 }}</td>

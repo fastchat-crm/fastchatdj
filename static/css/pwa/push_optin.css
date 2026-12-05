@@ -89,3 +89,12 @@
     .push-snack { bottom: 12px; padding: 12px 14px; }
     .push-snack__action { padding: 7px 12px; font-size: 0.8rem; }
 }
+
+body.modal-open .push-snack,
+body.swal2-shown:not(.swal2-toast-shown) .push-snack {
+    display: none;
+}
+
+body:has(.dropdown-menu.show, .detail-backdrop.open, .man-val-backdrop.open, .acc-oc-backdrop.open) .push-snack {
+    display: none;
+}

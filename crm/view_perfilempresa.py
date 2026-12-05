@@ -13,6 +13,7 @@ from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, Respu
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
+from crm import tema_resolucion
 
 
 @login_required
@@ -142,6 +143,27 @@ def perfil_empresa(request):
                             res_json.append({'error': False, 'reload': True, 'close_popup': True, 'message': 'Registro creado exitosamente'})
                         else:
                             raise FormError(form)
+                    elif action == 'guardar_tema':
+                        tema = tema_resolucion.guardar_tema(
+                            request,
+                            (request.POST.get('primario') or '').strip(),
+                            (request.POST.get('secundario') or '').strip(),
+                        )
+                        if tema['es_base']:
+                            log("Volvió a los colores de la plataforma", request, 'change')
+                            messages.success(request, "Listo: tu organización usa los colores de la plataforma.")
+                        else:
+                            log(f"Cambió los colores de su organización: {tema['primario']} y {tema['secundario']}",
+                                request, 'change')
+                            messages.success(request, "Colores guardados. Tu equipo los verá al recargar la página.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'restablecer_tema':
+                        tema_resolucion.restablecer_tema(request)
+                        log("Restableció los colores de su organización", request, 'change')
+                        messages.success(request, "Listo: tu organización usa los colores de la plataforma.")
+                        res_json.append({'error': False, 'reload': True})
+            except PermissionError as ex:
+                res_json.append({'error': True, "message": str(ex)})
             except ValueError as ex:
                 res_json.append({'error': True, "message": str(ex)})
             except FormError as ex:
@@ -229,6 +251,12 @@ def perfil_empresa(request):
                         return render(request, 'crm/actividad_economica/form_href.html', data)
                     except Exception as ex:
                         pass
+                elif action == 'derivar_tema':
+                    try:
+                        return JsonResponse(tema_resolucion.respuesta_derivada(
+                            request.GET.get('primario') or '', request.GET.get('secundario') or ''))
+                    except ValueError as ex:
+                        return JsonResponse({"result": False, 'message': str(ex)})
                 elif action == 'datos_popup_actividad':
                     ids = json.loads(request.GET['ids'])
                     data["listado"] = listado = ActividadEconomica.objects.filter(status=True)
@@ -244,6 +272,7 @@ def perfil_empresa(request):
             data['productos'] = perfil.get_productos()
             data['servicios'] = perfil.get_servicios()
             data['respuestas'] = perfil.get_respuestas()
+            data['tema'] = tema_resolucion.datos_pantalla(request.user)
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")

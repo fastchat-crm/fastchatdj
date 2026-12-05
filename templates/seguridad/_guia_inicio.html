@@ -1,0 +1,93 @@
+{% if guia and not guia.completa %}
+    <div class="primeros-pasos-aviso" id="primeros-pasos-aviso">
+        <button type="button" class="btn btn-light btn-sm" id="primeros-pasos-mostrar">
+            <i class="fa fa-list-check" aria-hidden="true"></i>Mostrar primeros pasos ({{ guia.hechos }} de {{ guia.total }})
+        </button>
+    </div>
+    <section class="pp-section guia-inicio primeros-pasos" id="guia" data-usuario="{{ request.user.id }}" aria-labelledby="guia-inicio-titulo">
+        <div class="primeros-pasos-franja">
+            <div class="primeros-pasos-resumen">
+                <h3 class="primeros-pasos-titulo" id="guia-inicio-titulo"><i class="fa fa-rocket" aria-hidden="true"></i>Primeros pasos</h3>
+                <span class="primeros-pasos-cuenta"><b>{{ guia.hechos }} de {{ guia.total }}</b> ({{ guia.porcentaje }} %)</span>
+                <div class="progress primeros-pasos-barra" role="progressbar" aria-label="Avance de los primeros pasos"
+                     aria-valuemin="0" aria-valuemax="{{ guia.total }}" aria-valuenow="{{ guia.hechos }}"
+                     aria-valuetext="{{ guia.hechos }} de {{ guia.total }} pasos listos">
+                    {% for paso in guia.pasos %}
+                        <div class="progress-bar flex-fill{% if forloop.counter <= guia.hechos %} guia-inicio-lleno{% endif %}"></div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% if guia.siguiente %}
+                <div class="primeros-pasos-siguiente">
+                    <span class="primeros-pasos-siguiente-texto"><span class="primeros-pasos-tenue">Siguiente:</span> {{ guia.siguiente.titulo }}</span>
+                    <a href="{{ guia.siguiente.accion.url }}" class="btn btn-primary btn-sm">{{ guia.siguiente.accion.texto }}</a>
+                </div>
+            {% endif %}
+            <div class="primeros-pasos-acciones">
+                <button type="button" class="btn btn-light btn-sm primeros-pasos-ver" id="primeros-pasos-ver" data-bs-toggle="collapse" data-bs-target="#primeros-pasos-detalle" aria-controls="primeros-pasos-detalle" aria-expanded="false">
+                    <span class="primeros-pasos-ver-abrir">Ver pasos</span><span class="primeros-pasos-ver-cerrar">Ocultar pasos</span><i class="fa fa-chevron-down" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-light btn-sm primeros-pasos-cerrar" id="primeros-pasos-cerrar"><i class="fa fa-xmark" aria-hidden="true"></i>Ocultar</button>
+            </div>
+        </div>
+
+        <div class="collapse" id="primeros-pasos-detalle">
+            <p class="primeros-pasos-frase">{{ guia.frase }}{% if url_bienvenida %} <a href="{{ url_bienvenida }}" class="pp-section-link">Abrir la bienvenida</a>{% endif %}</p>
+            <ul class="nav nav-tabs primeros-pasos-pestanas" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pp-pendientes" type="button" role="tab" aria-selected="true" aria-controls="pp-pendientes">Pendientes ({{ guia.faltan }})</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pp-hechos" type="button" role="tab" aria-selected="false" aria-controls="pp-hechos">Hechos ({{ guia.hechos }})</button></li>
+            </ul>
+            <div class="tab-content primeros-pasos-contenido">
+                <div class="tab-pane fade show active" id="pp-pendientes" role="tabpanel">
+                    <ol class="row g-2 list-unstyled mb-0">
+                        {% for paso in guia.pasos %}
+                            {% if not paso.hecho %}
+                                <li class="col-12 col-md-6 col-xl-4">
+                                    <div class="pp-kpi h-100 guia-paso{% if paso.es_siguiente %} guia-paso-siguiente{% endif %}"{% if paso.es_siguiente %} aria-current="step"{% endif %}>
+                                        <div class="pp-kpi-icon {{ paso.color }}"><i class="{{ paso.icono_visible }}" aria-hidden="true"></i></div>
+                                        <div class="pp-kpi-body align-self-stretch d-flex flex-column">
+                                            <div class="guia-paso-cabecera">
+                                                <p class="pp-kpi-label">Paso {{ paso.numero }}</p>
+                                                {% if paso.insignia %}
+                                                    <span class="estado-badge {{ paso.insignia.clase }}"><span class="dot"></span> {{ paso.insignia.texto }}</span>
+                                                {% endif %}
+                                            </div>
+                                            <h4 class="guia-paso-titulo">{{ paso.titulo }}</h4>
+                                            {% if paso.explicacion %}
+                                                <p class="guia-paso-texto">{{ paso.explicacion }}</p>
+                                            {% endif %}
+                                            {% if paso.detalle %}
+                                                <p class="guia-paso-detalle">{{ paso.detalle }}</p>
+                                            {% endif %}
+                                            <div class="guia-paso-acciones">
+                                                <a href="{{ paso.accion.url }}" class="btn btn-sm btn-light">{{ paso.accion.texto }}</a>
+                                                {% if paso.alterna %}
+                                                    <a href="{{ paso.alterna.url }}" class="pp-section-link">{{ paso.alterna.texto }}</a>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                    </ol>
+                </div>
+                <div class="tab-pane fade" id="pp-hechos" role="tabpanel">
+                    <ul class="primeros-pasos-hechos">
+                        {% for paso in guia.pasos %}
+                            {% if paso.hecho %}
+                                <li>
+                                    <i class="fa fa-check" aria-hidden="true"></i>
+                                    <div><strong>{{ paso.titulo }}</strong>{% if paso.detalle %}<small>{{ paso.detalle }}</small>{% endif %}</div>
+                                    <a href="{{ paso.accion.url }}" class="pp-section-link">{{ paso.accion.texto }}</a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                    </ul>
+                    {% if guia.hechos == 0 %}<p class="primeros-pasos-vacio mb-0">Aún no completaste ningún paso.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+    <script src="/static/js/seguridad/primeros_pasos.js?v1.1"></script>
+{% endif %}

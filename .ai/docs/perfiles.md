@@ -1,0 +1,618 @@
+# Perfiles administrativo y cliente
+
+> Fecha: 2026-11-26. Estado: implementado en la copia de trabajo, sin cambios de esquema.
+> Pedidos del dueño: "dos perfiles administrativo y cliente", "separar bien las URLs como los
+> paneles", "perfil cliente sencillo, redireccionamientos, estados de servicios on", "aplicar perfil
+> cliente para el usuario admin"; luego, "separar los módulos de traza y configuraciones generales,
+> porque al cliente no le interesa mucho eso" y "son como 3 etapas: planificación, publicación y
+> seguimiento/chat" (el menú pasó después a ir por tipo, §8). Modelo de referencia: MoAI (`core/funciones.obtener_perfil_activo`,
+> `seguridad/view_index_cli.py`), adaptado sin el campo `Modulo.perfil` que allí exige migración.
+
+## 1. Quién tiene cada perfil
+
+| Perfil | Quién | Qué ve |
+| --- | --- | --- |
+| Cliente | Todo usuario autenticado con staff | Su equipo: el inicio en tres etapas (Planificación, Publicación, Seguimiento) y el menú por tipo (Mensajes, Contenido, Contactos y ventas, Campañas, Conexiones, Asistente IA y Ajustes, §8). Sin la sección "Plataforma" ni las pantallas administrativas (§3). |
+| Administrativo | Superusuarios y miembros del grupo `Administrador` (`GRUPO_ADMINISTRACION`, el mismo nombre que crea `seed_modulos`) | Un menú solo de administración, con el resumen de la plataforma como inicio (§15). Las pantallas de cliente le siguen abiertas: al abrir una, el perfil pasa a Normal. |
+
+- Quien tiene el administrativo tiene también el cliente ("aplicar perfil cliente para el usuario
+  admin") y cambia entre ambos con el selector "Perfil activo" del menú del avatar (§7).
+- `PerfilAdministrativo` **no** define el perfil: en producción lo tienen 15 usuarios, casi todos
+  asesores del grupo `Asesores`. Sigue decidiendo, como antes, si `addData` arma el menú.
+- Datos de producción al 2026-11-26 (solo conteos): grupo `Administrador` 2 usuarios (ambos
+  superusuarios), `Asesores` 17 (es `ID_GRUPO_CLIENTE`, el que recibe el registro público), 3
+  superusuarios en total. Tienen perfil administrativo 3 usuarios.
+- Cuentas sin staff (las crea así el registro público): no tienen panel; ven la página "sin acceso"
+  (§4).
+
+## 2. Perfil activo (`seguridad/perfiles.py`)
+
+- `perfiles_de(usuario)` → `('cliente',)` o `('cliente', 'administrativo')`.
+- `perfil_activo(request)` → el valor de `request.session['perfil_activo']`; si falta o ya no es
+  válido, la última elección guardada en la cookie; si tampoco, **cliente**. Todo valor se valida
+  contra `perfiles_de`, así que un cliente no activa el administrativo ni con una cookie firmada
+  válida, ni editando la sesión, ni por POST. Se memoriza en el request.
+- Cookie `fc_perfil`: firmada (`set_signed_cookie`, sal `seguridad.perfiles`), valor
+  `<id_usuario>:<perfil>`, 180 días, HttpOnly, SameSite=Lax, Secure bajo HTTPS. El id evita que otro
+  usuario del mismo navegador herede la elección. Sobrevive al cierre de sesión a propósito.
+- Cambio: `POST /seguridad/perfil-activo/` (`seguridad/view_perfil_activo.py`) con `perfil` y `next`.
+  Valida el perfil, escribe la cookie, deja rastro en `LogEntry`
+  ("Cambió al perfil …") y redirige a `next` solo si es una ruta local (`destino_seguro`); al pasar a
+  cliente nunca vuelve a una pantalla administrativa. GET responde 405.
+- Suplantación (`/seguridad/cambiar-sesion/`): el usuario suplantado resuelve su propio perfil (la
+  cookie del administrador lleva otro id y se ignora).
+
+## 3. Qué pantallas son administrativas
+
+`es_ruta_administrativa(ruta)` compara por prefijo contra la unión de:
+
+1. Las URLs de los módulos de la sección del menú **"Plataforma"** (`SECCION_ADMINISTRATIVA`), leídas
+   de `Modulo`/`ModuloGrupo` y cacheadas 60 s. Mover un módulo a esa sección lo vuelve administrativo
+   sin tocar código.
+2. `PANTALLAS_SOLO_ADMINISTRATIVAS`, con su motivo:
+   - Muestran u operan datos de **toda** la plataforma: configuración del sitio, credenciales de la
+     app de Meta, términos, roles y menú, auditoría, empresas, respaldos de la base, correos masivos,
+     push a todos, usuarios y clientes (`/autenticacion/usuario|personas/`), catálogos geográficos,
+     tarifas Meta, industrias, actividades económicas y el registro crudo de webhooks de Meta
+     (`/whatsapp/meta/webhook-hits/`, que además exige superusuario en sus tres vistas).
+   - Trazas y diagnóstico técnico (pedido del dueño): trazas de mensajes e IA (`/whatsapp/trazas/`),
+     trazas del cotizador (`/cotizador/traza/`, `/cotizador/api/traza/`) y monitoreo de webhooks de
+     cada red (`/whatsapp|instagram|facebook|tiktok/monitoreo/`).
+   - Endpoints y credenciales de API de los flujos (`/crm/endpoints_api/`): técnicos y hoy **sin dueño
+     por equipo** (`CredencialApiChatbot.objects.filter(status=True)`): en el perfil cliente se verían
+     secretos de otros equipos.
+
+`/seguridad/documentacion/` es administrativa solo porque hoy está en "Plataforma". El diagnóstico
+por sesión (registro de webhooks y diagnóstico Meta, dentro de `/whatsapp/sesiones/`) sigue en el
+perfil cliente: está limitado a la sesión propia.
+
+## 4. Menú y redirecciones
+
+- **Menú** (`core/funciones.addData`): en perfil cliente `modulos_visibles` quita de `modulos_id` las
+  pantallas administrativas y se excluye la sección "Plataforma". Los permisos por grupo
+  (`GroupModulo`) no cambian. `addData` deja en el contexto `perfil_activo`, `perfiles_usuario` y
+  `seccion_administrativa` (el nombre de Plataforma en el perfil administrativo, `''` en el cliente: el menú pinta
+  el rótulo "Administración" antes de esa sección, §8.2).
+- **Cuentas sin staff** (las crea así el registro público, `public/view_registro.py`): `secure_module`
+  les muestra `seguridad/sin_acceso.html` (403, sobre `base_lite.html`, sin menú): "Tu cuenta todavía no
+  tiene acceso al panel", cómo pedirlo (correo y teléfono de la configuración del sitio) y "Cerrar
+  sesión". Vale para `/`, `/panel/` y cualquier pantalla protegida; POST y AJAX reciben 403 JSON. Antes
+  entraban en un bucle `/` → `/` (ERR_TOO_MANY_REDIRECTS). Decisión del dueño: no se les abre el panel;
+  él decide después a quién habilitar.
+- **`secure_module`** llama después a `respuesta_por_perfil(request)`, incluso para superusuarios:
+  - perfil cliente + ruta administrativa + usuario con los dos perfiles → pantalla
+    `seguridad/perfil_requerido.html` (403) con el botón "Cambiar a administrativo y abrir";
+  - lo mismo sin perfil administrativo → vuelve a `/panel/` y el inicio muestra el aviso
+    "«Pantalla» es de la administración de la plataforma…" (clave de sesión `perfil_aviso`);
+  - POST o AJAX → `403 {"error": true, "result": false, "message": …, "to": "/panel/"}`.
+- **Inicio**: `/` y `/panel/` abren el inicio del perfil activo. Antes, un usuario staff que entraba
+  por `/` veía "No tienes acceso.". El inicio se ejecuta fuera del `try` de `secure_module`: si falla,
+  da error 500 en vez de redirigir a `/` en bucle.
+- **Regreso de una suplantación** (`/seguridad/regresar-sesion/`): el destino también pasa por
+  `destino_seguro`.
+- **Login** (`public/view_login.py`) y registro (`public/view_registro.py`): `next` solo se respeta si
+  es una ruta local (antes se aceptaba cualquier URL). Sin `next`, el JS del login va a `/`, que es el
+  inicio del perfil activo; la primera vez, cliente.
+
+## 5. Inicio cliente (`seguridad/index_cli.html`)
+
+Datos en `seguridad/funciones_inicio.py`. Alcance: **solo** las sesiones del equipo del usuario
+(`permisos_sesion.sesiones_del_usuario`: dueño o miembro, pausadas incluidas), también para el
+superusuario en perfil cliente.
+
+- **Aviso arriba** si algún canal está desconectado, con error o sin terminar de conectar, o si la
+  conexión por QR que usa el equipo no tiene señal: enlaza a "Estado de tus servicios". Un canal
+  pausado no cuenta (es intencional).
+- **Tres etapas** (`etapas_del_cliente`, definición en `seguridad/etapas.py` → `ETAPAS_INICIO`). Solo
+  aparece una etapa si el usuario tiene en su menú al menos una de sus pantallas: un asesor ve solo
+  Seguimiento. Cada etapa trae lo pendiente, una acción principal y hasta cuatro enlaces más.
+  - **Planificación**: perfil de la marca (el propio, el mismo que abre "Perfil de empresa":
+    completo, o qué falta entre nombre, descripción y público objetivo) y plantillas de Meta de las
+    sesiones Meta del equipo (rechazadas, en revisión, aprobadas). Acción: completar el perfil si
+    falta algo, revisar plantillas rechazadas, o "Definir tu público".
+  - **Publicación**: campañas del equipo programadas (con la próxima), enviándose, pausadas o con
+    errores, y borradores. Acción: "Revisar campañas con problemas" o "Crear una campaña".
+  - **Seguimiento**: conversaciones abiertas (`sin_expirar`, sesiones activas), sin asignar y
+    asignadas a ti, con el mismo alcance por rol que el inbox (dueño o supervisor: todas; asesor: las
+    suyas y las sin asignar), en una sola consulta agrupada por canal, más la bandeja de cada red.
+    "Por vencer la ventana de 24 h" reutiliza `conversaciones_por_caducar_por_sesion` y solo aparece
+    con sesiones Meta (2-3 consultas por sesión Meta). Acción: "Responder conversaciones", en la bandeja
+    unificada `/conversaciones/` si el usuario la tiene, si no en la de WhatsApp.
+  - El módulo de contenido con IA todavía no existe: Planificación queda corta a propósito.
+- **Estado de tus servicios**: por canal (WhatsApp, Instagram, Facebook, TikTok), cada cuenta con su
+  estado (conectado, sin terminar, desconectado, con error, pausado), última conexión y calidad baja de
+  Meta. "Reconectar"/"Reactivar"/"Terminar de conectar" solo para el dueño de la sesión y si el
+  tablero de sesiones está en su menú (WhatsApp enlaza con `?criterio=` para mostrar esa tarjeta); un
+  miembro ve "Avisa al responsable del canal". Un canal sin cuentas aparece solo si está activo en la
+  configuración y el usuario puede conectarlo. Asistente de IA: canales activos con `modo_bot` ia o
+  híbrido y agente activo. Conexión por QR: `node_esta_vivo()` (caché 30 s), visible si el equipo usa
+  Baileys o puede conectar por QR.
+- Costo medido contra la base de producción, sin contar `addData`: 2-3 consultas para servicios y
+  Seguimiento (12-20 ms sin sesiones; 130 ms la primera llamada con 5 sesiones); Planificación y
+  Publicación suman 1-2 consultas cada una, solo si el usuario tiene esas pantallas.
+
+`whatsapp/capacidades.py` no se usa en el inicio: ante un fallo de caché consulta a Node con 3 s de
+espera, demasiado para una portada.
+
+## 6. Inicio administrativo (`seguridad/index_adm.html`)
+
+- **Estado de servicios**: base de datos (`SELECT 1`, siempre en vivo), Redis (ping, si
+  `CACHES_REDIS`), pasarela Node (`GET /health` + latido), Apache Tika (`/version`, si está activo en
+  la configuración), Weaviate (`/v1/.well-known/ready`) y la API de Meta (alcance HTTP). Cada chequeo de
+  red tiene 1,5 s de espera, corre en paralelo (`ThreadPoolExecutor`, sin tocar el ORM en los hilos) y
+  queda 60 s en caché; "Comprobar de nuevo" (`/panel/?revalidar=1`) la limpia. Sin `systemctl` ni
+  comandos del sistema. Medido: 110 ms sin caché, 8 ms con caché. De Tika solo se muestra "Responde":
+  su URL es editable en la configuración y la respuesta no debe servir para leer URLs internas.
+- **Resumen de la plataforma** (caché 60 s): usuarios activos, administradores y nuevos de la semana;
+  canales conectados, con problema, sin terminar y pausados; equipos con canales; conversaciones
+  abiertas y sin asignar; mensajes de 24 h. Procesos programados con fallos desde ayer
+  (`CronLogEjecucion`, 1,9 millones de filas sin índice por fecha: ~120 ms, caché 5 min).
+- **Administración**: `ACCESOS_ADMINISTRATIVO` filtrados por el menú.
+
+## 7. Selector de perfil (2026-11-27, en el menú del avatar desde el 2026-11-28)
+
+- Pedido del dueño (2026-11-28, con el lote ya publicado): "eso va en el dropdown, no ahí". El selector salió de la
+  barra superior y volvió al menú desplegable del avatar, donde estaba antes: en `templates/base.html` debajo de
+  "Perfil" (sección Cuenta) y en `templates/base_chat.html` debajo de "Dashboard". En la barra superior no queda nada
+  del perfil (tampoco un punto en el avatar).
+- `seguridad/_selector_perfil.html` con `static/css/seguridad/selector_perfil.css`: sección "Perfil activo" con dos
+  ítems de menú, "Normal" y "Administrador". El activo lleva `active`, `aria-current="true"`, un check y resaltado
+  azul (texto `--fc-btn-primario` sobre `#eff6ff`; en modo oscuro `#60a5fa` sobre `#212c41`; los dos pasan 4,5:1), sin
+  el celeste de la plantilla ni bordes. Cada ítem manda su `perfil` por POST con CSRF a `/seguridad/perfil-activo/`
+  sin `next`, así la vista lleva al inicio de ese perfil (`perfiles.inicio_de`); el activo también envía (en una
+  pestaña vieja vuelve a fijar ese perfil). Sale solo si el usuario tiene los dos perfiles. En celular los ítems miden
+  44 px de alto.
+- `base_lite.html` no tiene barra superior (pantallas sin menú: "sin acceso", editor de flujos), así que no lo lleva.
+- `seguridad/_cambio_perfil.html` sigue en `index_adm.html` e `index_cli.html`, que hoy no usa ninguna vista.
+
+## 8. Menú por tipo (2026-11-27)
+
+Pedido del dueño: ordenar el menú "por lo que son las cosas y no por etapas" ("en un grupo poder identificar
+conversaciones, publicaciones, reels, historias… y otro para las conexiones") y "lo de administrador va aparte".
+Reemplaza al menú por etapas (Planificación, Publicación, Seguimiento, Ajustes y Plataforma, 2026-11-26). El inicio
+del cliente sigue por etapas (`etapas.ETAPAS_INICIO`, iconos en `etapas.ICONOS_ETAPAS`).
+
+### 8.1 Reglas (`seguridad/etapas.py`)
+
+`seccion_de_url(url)`: primero, si la URL es administrativa (§3) va a **Plataforma**; si no, gana la primera
+sección de `SECCIONES_MENU` con un fragmento contenido en la URL. Orden del menú (`etapas.ORDEN`): Panel (enlace
+fijo de `base.html`), las siete secciones de cliente y, solo en el perfil Administrador, el rótulo
+"Administración" y Plataforma.
+
+| Sección | Icono | Entradas (en este orden) | Fragmentos |
+| --- | --- | --- | --- |
+| Mensajes | `fa-comments` | Conversaciones | `/conversaciones` |
+| Contenido | `fa-photo-film` | Publicaciones, Comentarios (2026-11-28, `scripts/mover_menu_comentarios.py`), Reels, Videos, Historias | `/publicaciones/`, `/comentarios/` |
+| Contactos y ventas | `fa-address-book` | Contactos, Clientes, Pipeline de ventas, Citas, Segmentos, Etiquetas, Objetos personalizados | `/contactos/`, `/whatsapp/contacto/`, `/crm/cliente/`, `/pipeline/`, `/agenda/citas/`, `/whatsapp/segmentos/`, `/whatsapp/etiquetas/`, `/objetos/`, `/cotizador/` |
+| Campañas | `fa-bullhorn` | Campañas masivas, Secuencias, Enlaces de captación, Plantillas Meta, Reglas de comentarios (Instagram y Facebook) | `/whatsapp/campanas/`, `/whatsapp/secuencias/`, `/whatsapp/enlaces/`, `/whatsapp/plantillas/`, `/reglas-comentarios/` |
+| Conexiones | `fa-share-nodes` | Conectar redes, Guías de uso (las cinco guías, §8 más abajo), Horarios de atención | `/sesiones/`, `/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/`, `/crm/centro/`, `/whatsapp/horarios/` |
+| Asistente IA | `fa-robot` | Constructor con IA, Entrenamiento IA, Crear agente (rápido), Conocimiento RAG, Flujos chatbot, Automatizaciones | `/crm/constructor/`, `/crm/entrenamiento`, `/crm/rag/`, `/crm/departamentos_chatbots/`, `/automatizacion/` |
+| Ajustes | `fa-sliders` | Perfil de empresa, Configuración de agenda, Analytics, Supervisión | `/crm/perfil_empresa/`, `/agenda/configuracion/`, `/whatsapp/analytics/`, `/whatsapp/supervision/` |
+| Plataforma | `fa-server` | administrativo (§3), con los subtítulos de §13 | `PANTALLAS_SOLO_ADMINISTRATIVAS` y lo que ya esté en "Plataforma" |
+
+Una URL que ninguna regla cubre queda sin sección: el script se niega a aplicar hasta agregarla aquí. Los nombres de
+las entradas no cambian (en el perfil Normal se les quita la red: "Reglas de comentarios Instagram" se lee
+"Reglas de comentarios" bajo el subtítulo Instagram).
+
+- **Reels, Videos e Historias** (`etapas.ENTRADAS_CONTENIDO`): `Modulo` propios con URL
+  `/publicaciones/todas/reels|videos|historias/` (la regex de `fastchatdj/urls.py` acepta `todas` y el tipo; con
+  una sola red, la vista redirige a la de esa red). No dan acceso nuevo: `secure_module` compara por prefijo y
+  `/publicaciones/` ya cubre esas rutas, la vista unificada no usa `secure_module` sino la pantalla por red de cada
+  red (`bandeja.con_guardia`), y el script los da solo a los roles que tienen `/publicaciones/`. En el perfil
+  Normal son entradas multirred con las redes que entregan ese tipo (`ENTRADAS_MULTIRED`, igual a
+  `whatsapp.publicaciones_unificadas.SEGMENTOS_DE_RED`): Reels con Instagram, Facebook o YouTube; Videos, además
+  con LinkedIn; Historias, con Instagram o Facebook.
+- **Planificador** (`etapas.ENTRADA_PLANIFICADOR`, 2026-11-27): `/publicaciones/planificador/`, orden 4 en
+  Contenido. No es un tipo de la vista unificada (por eso no va en `ENTRADAS_CONTENIDO`) ni da acceso nuevo
+  (`secure_module` y el prefijo `/publicaciones/`). Multirred con Instagram o Facebook. En producción lo agrega
+  `scripts/agregar_menu_planificador.py` (vista previa, `--aplicar` con respaldo, `--revertir`); `seed_modulos` lo
+  crea en instalaciones nuevas. Ver `.ai/docs/planificador_contenido.md`.
+- **Equipos de marca** (`etapas.ENTRADA_EQUIPO_MARCA` y `ENTRADA_EQUIPOS_ADMIN`, 2026-11-27): `/crm/mi-equipo-de-marca/` ("Mi marca y mis agentes de contenido") en Asistente IA y
+  `/crm/equipos-marca/` en Plataforma › IA de la plataforma (administrativa). A diferencia del Planificador, ninguna cuelga de un
+  permiso existente: las agrega `scripts/agregar_menu_equipos_marca.py`. Ver `.ai/docs/equipos_marca.md`.
+- **Constructor con IA** (`etapas.ENTRADA_CONSTRUCTOR`, 2026-12-02): `/crm/constructor/` ("Constructor con IA"), orden 0,
+  primera entrada de Asistente IA. No cuelga de ningún permiso existente: la agrega `scripts/agregar_menu_constructor.py`
+  (vista previa, `--aplicar` con respaldo, `--revertir`) a los roles que ya tienen `/crm/entrenamiento/`. Su consola
+  es la pestaña "Constructor con IA" de Configurar IA › Parámetros y límites (solo el Administrador). Ver
+  `.ai/docs/constructor_ia.md`.
+- **Entrada activa**: `presentar_entradas_menu(..., ruta)` marca `activo_menu` solo en la entrada visible de URL
+  más larga que cubre la ruta, y `ruta_del_menu` cuenta `/publicaciones/<red>/<tipo>/` como la entrada de ese tipo.
+  En `/publicaciones/instagram/reels/` se marca Reels y no también Publicaciones; en `/crm/entrenamiento/wizard/`,
+  solo "Crear agente". `base.html` usa `modulo.activo_menu` en vez de `ruta_val|startswith:modulo.url`.
+- **Bandeja**: la fila de la bandeja única que enlaza Conversaciones y Comentarios se rotula "Mensajes", como la
+  sección (`whatsapp/bandeja.py`, `AREA`).
+- **Guías de uso** (`etapas.GUIAS_USO`, pedido del dueño del 2026-11-28: "debería salir todas las guías de uso; solo
+  sale WhatsApp"): una sola entrada de Conexiones, sin subtítulo de red y visible con cualquier red conectada
+  (`red_de_url` devuelve None para las cinco). Abre una pantalla con una pestaña por guía (WhatsApp, Instagram, Facebook,
+  TikTok y CRM e IA; `whatsapp/view_centro.py`, `PESTANAS` y `guias_disponibles`): solo las guías que el rol puede abrir,
+  con la misma regla de `secure_module`. Cada guía conserva su `Modulo`, su permiso y su URL
+  (`/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/`, `/crm/centro/`), que abre su
+  pestaña; al cambiar de pestaña la barra de direcciones pasa a esa URL (`static/js/whatsapp/centro.js`). El menú pinta
+  como "Guías de uso" la primera guía de red que el usuario ve (`GUIAS_DE_RED`, en ese orden) y no lista las demás; la
+  del CRM e IA nunca es la entrada (`ENTRADAS_OCULTAS`), así que un rol que solo tenga esa no ve la entrada. En las
+  cinco, el menú marca esa entrada y el título y la miga dicen "Guías de uso": los pone la vista (`_render_centro`), no
+  `NOMBRES_MENU`, porque `addData` cambia con ese diccionario el título de lo que se pinte en la ruta y el aviso 403
+  de quien no tiene la guía debe seguir titulándose "Sección fuera de tu perfil". En celular las pestañas se parten en
+  filas (dos desde 360 px de ancho) en vez de deslizarse, para que las cinco queden a la vista. En la base, los nombres de
+  `RENOMBRES_GUIAS` (pantallas de permisos, solo módulos activos) y el paso de `/crm/centro/` de Asistente IA a
+  Conexiones los hace `scripts/unificar_menu_guias.py` (vista previa, `--aplicar` con respaldo en
+  `/home/fastchat/respaldos/menu/`, `--revertir`); la vista previa avisa de los roles que tienen la guía del CRM e IA y
+  ninguna entrada visible de Conexiones, que después del traslado verían esa sección vacía. Sin correrlo el menú ya
+  queda bien y solo la pestaña CRM e IA, abierta por su URL, deja el menú en Asistente IA. Pruebas:
+  `whatsapp/test_guias_unificadas.py` y `scripts/test_unificar_menu_guias.py`.
+
+### 8.2 Rótulo "Administración" (`templates/base.html`)
+
+Desde el 2026-11-27 (§15) el perfil Administrador ya no recibe Plataforma como una sección: el menú entero es de
+administración y el rótulo "Administración" reemplaza a "Menu" arriba. `addData` deja `seccion_administrativa` vacío en
+los dos perfiles; la plantilla conserva la regla para cualquier contexto que la pida. Antes: `addData` dejaba
+`seccion_administrativa = SECCION_ADMINISTRATIVA` en el perfil Administrador y `''` en el Normal
+(donde además se excluye la sección). El bucle del menú pinta, antes de esa sección,
+`<li class="menu-label border-top mt-2" data-menu-titulo><span>Administración</span></li>`: clase de la plantilla
+original (la del rótulo "Menu", en mayúsculas por CSS) y utilidades de Bootstrap, sin CSS nuevo. El buscador del
+menú (`static/js/base-admin.js`, `?v=4`) oculta el rótulo cuando no queda ninguna sección visible debajo.
+
+Plataforma sigue siendo **una sola sección** con sus subtítulos: la regla de seguridad "todo lo de Plataforma es
+administrativo" (`perfiles.rutas_administrativas`, §3) depende de ese nombre. Repartirla en varias secciones
+obligaría a que el código y la base conozcan todos los nombres a la vez; si el script corriera antes de desplegar
+el código, pantallas que son administrativas solo por estar en Plataforma (como `/seguridad/documentacion/`) se
+abrirían en el perfil Normal.
+
+### 8.3 Script `scripts/reagrupar_menu_por_tipo.py`
+
+Sin argumentos muestra el menú actual, el propuesto (con el lugar del rótulo), cada entrada que cambia de sección
+("Conversaciones (/conversaciones/): Seguimiento -> Mensajes"), cuántas se quedan, los cambios de orden, las
+entradas nuevas con los roles que las reciben y las secciones que se desactivan o se crean; no escribe. `--aplicar`
+recalcula el plan dentro de una transacción, escribe el respaldo en
+`/home/fastchat/respaldos/menu/menu_por_tipo_respaldo_<fecha>.json` (lo crea si no existe; marcado `aplicado` al
+terminar) y:
+
+1. mueve cada entrada activa de una sección activa a su sección (las inactivas siguen donde estaban), reutiliza
+   las secciones por nombre (Ajustes y Plataforma) o crea las nuevas, con icono y prioridad de `etapas.ORDEN`, y
+   desactiva (no borra) Planificación, Publicación y Seguimiento;
+2. da a las entradas de cliente el `orden` de `seed_modulos` (la estructura aprobada);
+3. crea (o reactiva) Reels, Videos e Historias en Contenido y los da a cada rol con `/publicaciones/` activo; sin
+   `/publicaciones/` activo en el menú no los crea.
+
+Se niega si hay entradas sin regla o si Reels, Videos e Historias no resuelven a la vista unificada. Correrlo dos
+veces no cambia nada la segunda. `--revertir <respaldo>` restaura todas las secciones del respaldo, devuelve el
+orden de antes, saca las entradas nuevas de los roles y las desactiva (o les devuelve su estado), y avisa de las
+entradas que alguien puso en el menú después y que quedarían fuera. Orden: después de
+`scripts/unificar_menu_bandeja.py`, `unificar_menu_publicaciones.py` y `unificar_menu_contactos.py` (buscan las
+secciones por etapa) y con el código ya desplegado y el servicio reiniciado. Reemplaza a
+`scripts/reagrupar_menu_etapas.py` (no se toca; si se corriera, reagruparía con estas reglas pero sin Reels,
+Videos ni Historias). Pruebas: `scripts/test_reagrupar_menu_por_tipo.py` (SQLite en memoria, parten del menú por
+etapas de producción armado con las entradas de `seed_modulos`).
+
+`seed_modulos` tiene la misma estructura (ocho secciones más `FUERA_DEL_MENU` para las bandejas, publicaciones y
+contactos por red, que conservan su permiso); `seguridad/tests.py` y `seguridad/test_menu_por_tipo.py` verifican
+que coincide con estas reglas y con el orden aprobado.
+
+### 8.4 Menú corto, Fase A (2026-11-27)
+
+Aprobado por el dueño ("Fase A ya, Fase B después"). Normal baja de 35 a 26 entradas (con WhatsApp, Facebook e Instagram) y Administrador de 67 a 55. Diseño y capturas en `propuestas/menu_corto.md`.
+
+- **Secciones** (`SECCIONES_MENU`): Reglas de comentarios, Analytics y Supervisión van a Mensajes; Objetos personalizados, a Ajustes. `seed_modulos` lleva el mismo orden.
+- **Ocultas por código** (`etapas.ENTRADAS_OCULTAS`, aplicada en `presentar_entradas_menu` a los dos perfiles): Reels, Videos e Historias (son pestañas de Publicaciones), Configuración de agenda (botón en Citas), Horarios de atención (en la tarjeta de cada cuenta), la guía del CRM e IA (pestaña de Guías de uso; las de Instagram, Facebook y TikTok tampoco se listan, por `GUIAS_DE_RED`), Crear agente (rápido) (botón "Crear agente guiado" en Agentes de IA), los dos árboles de Plataforma, el Centro de IA completo (§15.3) , Objetos personalizados (oculto hasta conectarlo a la ficha del contacto y a la IA, decisión del dueño del 2026-11-28) y Secuencias (oculta hasta unificarla con los flujos, decisión del dueño del 2026-11-28; se abre desde Segmentos, Enlaces de captación y la guía de WhatsApp, y en Campañas quedan "Campañas masivas", "Enlaces a WhatsApp" y "Plantillas de WhatsApp"). Ocultar no quita el permiso, la URL ni la miga de pan.
+- **Campañas sin subtítulo WhatsApp** (pedido del dueño del 2026-12-04: "no entiendo porque whatsapp"): `RENOMBRES_MENU` pinta «Enlaces a WhatsApp» y «Plantillas de WhatsApp», y `SIN_SUBTITULO_RED` les quita el subtítulo de red, porque con una sola red el subtítulo parecía un apartado aparte. La red queda en el nombre.
+- **Nombres:** `RENOMBRES_MENU` se pinta en el menú; `RENOMBRES_CUENTAS` (pantallas de cuentas por red) y `RENOMBRES_GUIAS` (las cinco guías) solo se guardan en `Modulo.nombre`; `RENOMBRES_BASE` es la unión. Los guarda `scripts/menu_corto.py`.
+- **Script `scripts/menu_corto.py`:** vista previa por defecto; `--aplicar` respalda en `/home/fastchat/respaldos/menu/menu_corto_respaldo_<fecha>.json` y escribe en una transacción; `--revertir <respaldo>` vuelve atrás. Si ya está aplicado, avisa y no escribe. Reutiliza el plan de `reagrupar_menu_por_tipo.py` y no toca `GroupModulo`. Pruebas: `scripts/test_menu_corto.py`, `seguridad/test_menu_corto.py`.
+- **Vocabulario** (primera tanda): "red" es WhatsApp, Instagram, Facebook, TikTok, LinkedIn o YouTube; "cuenta", cada número, página o perfil conectado; "Conectar", el verbo. En los textos de acceso del usuario se dice "tu usuario". No cambian "Iniciar sesión", "Cerrar sesión" ni "Sesiones activas".
+
+## 9. Plan de URLs por panel (no se renombra nada en esta entrega)
+
+Renombrar ahora rompería marcadores, `Notificacion.url` guardadas, correos y push ya enviados.
+
+| Grupo | Rutas actuales | Propuesta |
+| --- | --- | --- |
+| Público | `/` (sin sesión), `/login/`, `/register/`, `/restorepass/`, `/restoreusername/`, `/changepass/`, `/privacidad/`, `/terminosycondiciones/`, `/quienes-somos/`, `/acercade/`, `/chat/<clave>/`, `/r/<código>/` | Sin cambios. |
+| Integraciones (sin sesión) | webhooks de Baileys, Meta, Instagram, Messenger y TikTok, `/whatsapp/heartbeat/`, `/whatsapp/api/v1/…`, `/api/enviar-mensaje/`, `/api/ia/consultar/`, `/chat-widget/…`, `/voz/twilio/webhook/`, `/health/` | **Nunca** se mueven: están configuradas en Meta, Node, TikTok y sistemas de clientes. |
+| Común a ambos perfiles | `/panel/`, `/perfilpanel/`, `/notificaciones/`, `/seguridad/perfil-activo/`, `/seguridad/cambiar-sesion/`, `/seguridad/regresar-sesion/`, `/ajaxrequest/…`, `/select2/`, `/webpush/` | Sin cambios. |
+| Panel cliente | `/whatsapp/…` (salvo tarifas, trazas, monitoreo y webhook-hits), `/instagram/…`, `/facebook/…`, `/tiktok/…` (salvo monitoreo), `/crm/…` (salvo industria, actividad económica y endpoints API), `/agenda/…`, `/automatizacion/…`, `/objetos/…`, `/conversaciones/`, `/comentarios/` | Se quedan como están: el prefijo por canal ya es claro y es el que usan las notificaciones. |
+| Panel administrativo | `/seguridad/…` (pantallas de módulo), `/autenticacion/usuario/`, `/autenticacion/personas/`, `/area-geografica/…`, `/whatsapp/tarifas/`, `/whatsapp/trazas/`, `/whatsapp/meta/webhook-hits/`, `/…/monitoreo/`, `/crm/industria/`, `/crm/actividad_economica/`, `/crm/endpoints_api/`, `/cotizador/traza/`, `/admin/` | Todo bajo `/plataforma/` (la "consola de plataforma" de `fase_empresa.md` §3): `configuracion/`, `usuarios/`, `clientes/`, `roles/`, `menu/`, `auditoria/`, `respaldos/`, `correos/`, `push/`, `documentacion/`, `trazas/`, `monitoreo/<red>/`, `meta/credenciales/`, `meta/tarifas/`, `catalogos/{paises,provincias,ciudades,industrias,actividades}/`. |
+
+Pasos cuando se haga: (1) rutas nuevas como alias de las mismas vistas y `Modulo` con la URL nueva;
+(2) 301 desde las viejas conservando la query string, al menos un ciclo de versiones; (3) reasignar
+`GroupModulo`/`ModuloGrupo`; (4) `PANTALLAS_SOLO_ADMINISTRATIVAS` pasa a ser el prefijo
+`/plataforma/`.
+
+## 10. Pruebas
+
+`seguridad/tests.py` (49 pruebas, `SimpleTestCase`, sin base de datos): perfiles por tipo de usuario,
+perfil activo por sesión y cookie (sin firma, de otro usuario, firmada pero sin el rol), cambio de
+perfil por POST (cliente no escala, GET da 405), clasificación de rutas, menú en perfil cliente,
+bloqueo por perfil (redirect con aviso, pantalla de cambio, 403 en POST/AJAX), `destino_seguro`
+(rutas externas, `//`, `/\`, `javascript:`), `secure_module` (cuenta sin staff: página sin acceso y
+nunca un redirect; staff abre el inicio; un error en el inicio no se vuelve redirect), reglas de
+del menú (trazas y diagnóstico administrativos, entradas de cliente por sección, `seed_modulos` coherente
+con las reglas y sin URLs repetidas) y etapas del inicio (solo las que el usuario tiene, bandeja
+unificada primero, acción por defecto). Como no necesitan base de datos, `manage.py test seguridad` no
+crea una de prueba.
+
+`seguridad/test_menu_por_tipo.py` (menú por tipo, §8): orden y contenido de las secciones, cada entrada en su
+sección, `seed_modulos` con la estructura y el orden aprobados, Plataforma con sus nueve subtítulos y las secciones
+de cliente sin ninguno, Reels, Videos e Historias solo con las redes que los entregan, la entrada activa más
+específica, el menú de `base.html` (rótulo "Administración" justo antes de Plataforma solo en el perfil
+administrativo, subtítulos de red dentro de Campañas y Conexiones en el Normal) y `addData` real sobre la SQLite en
+memoria (el perfil Normal no recibe Plataforma ni el rótulo). `scripts/test_reagrupar_menu_por_tipo.py`: el script
+(vista previa sin escribir, estructura final igual a `seed_modulos`, permisos copiados sin acceso nuevo, reactivar,
+idempotencia, revertir y sus avisos, entradas sin regla, rutas sin desplegar).
+
+## 11. Decisiones pendientes del dueño
+
+1. Pendiente (congelado): en perfil cliente el superusuario aún ve todos los equipos en bandejas y listados;
+   solo el inicio se limita. Plan: un ayudante en `whatsapp/permisos_sesion.py` que lo trate como dueño si la
+   petición en curso es suya y su perfil es cliente; pruebas; luego las vistas con `is_superuser` directo.
+   Hecho (2026-11-27): `RequestMiddleware` limpia el hilo local en un `finally` al terminar cada petición
+   (`core/test_request_middleware.py`). El riesgo real era gunicorn gthread, que reutiliza hilos: el hilo
+   conservaba la petición anterior. Bajo ASGI cada petición tiene su propio hilo y los consumidores usan otro,
+   donde `get_current_request()` devuelve `None`.
+2. Cuentas sin staff (registro público; 4 activas en producción): ven la página "sin acceso". Falta
+   decidir a quién se habilita y si el registro debería darlo.
+3. El grupo administrativo se reconoce por el nombre `Administrador`. Si se renombra, sus miembros que
+   no son superusuarios quedan solo con el perfil cliente (falla hacia lo seguro).
+4. Para clasificar pantallas desde la interfaz haría falta un campo `perfil` en `Modulo` y
+   `ModuloGrupo` (como MoAI): requiere migración.
+5. `/seguridad/documentacion/` (guías de conexión y de flujos) queda en Plataforma; si se quiere que la
+   lean los clientes, moverla a Ajustes.
+6. Quedan sin uso `templates/seguridad/index.html` y `static/css/seguridad/panel_canales.css` (el
+   inicio anterior y su bienvenida de primer ingreso); borrarlos al aprobar el nuevo inicio.
+7. Fuera de este cambio y reportados al coordinador para el lote urgente: `whatsapp/view_trazas.py`
+   (trazas y teléfonos de otros equipos por AJAX) y `cotizador/views.py` (`traza_view`, `api_traza`,
+   `api_traza_detalle` sin ningún decorador: consumos de IA con prompts y respuestas de todos los
+   equipos, sin iniciar sesión).
+
+## 12. Menú por redes conectadas (perfil normal)
+
+Pedido del dueño (2026-11-26): "segmentar por redes … depende de qué redes yo decidí conectar".
+
+- **Mapa** (`seguridad/etapas.py`, `REDES_MENU`): son de Instagram, Facebook y TikTok todas las
+  entradas bajo `/instagram/`, `/facebook/` y `/tiktok/`. De WhatsApp, solo las que no tienen sentido sin
+  WhatsApp: `/whatsapp/centro/`, `/whatsapp/conversaciones*` (abiertas, cerradas, pendientes de
+  reconexión, caducadas), `/whatsapp/contacto/` (solo contactos de WhatsApp), `/whatsapp/plantillas/`
+  (plantillas de Meta), `/whatsapp/secuencias/` (el cron solo envía por baileys/meta) y
+  `/whatsapp/enlaces/` (enlaces wa.me). Lo demás es genérico y se ve siempre: etiquetas, segmentos,
+  campañas (multicanal), analíticas, supervisión, horarios (aplican a cualquier sesión), clientes,
+  embudo, agenda, automatizaciones, IA, la bandeja unificada (`/conversaciones/`, `/comentarios/`) y
+  las publicaciones unificadas (`/publicaciones/`).
+- **Conectar redes**: `/whatsapp/sesiones/` es el tablero con los botones para conectar WhatsApp,
+  Instagram, Facebook y TikTok. Es genérico, va primero en su sección y en el perfil normal el menú, el
+  título de la pantalla y las migas lo llaman "Conectar redes" (`NOMBRES_MENU`; en la base sigue
+  "Sesiones · WhatsApp").
+- **Qué redes cuentan**: `redes_visibles(usuario)`, una consulta agregada sobre
+  `permisos_sesion.sesiones_del_usuario` (cuentas donde es dueño o miembro, **pausadas incluidas**:
+  pausar una cuenta no la saca del menú). No se calcula en peticiones AJAX.
+- **Entradas multirred** (`ENTRADAS_MULTIRED`; decisión del dueño, 2026-11-27: un equipo que solo tiene
+  WhatsApp no ve "Comentarios" ni "Publicaciones" vacías): son genéricas (sin subtítulo de red), pero en
+  el perfil normal `/comentarios/` solo se pinta si el equipo tiene Instagram, Facebook o TikTok, y
+  `/publicaciones/`, si tiene Instagram o Facebook; `/conversaciones/` se ve siempre. Es la excepción a
+  "lo genérico se ve siempre" del mapa. Lo decide `etapas.entrada_visible` con las mismas redes de
+  `redes_visibles`, sin consultas nuevas; ocultar no quita el permiso ni la URL y el perfil administrador
+  no cambia.
+- **Permisos aparte del menú**: `perfiles.modulos_del_menu` devuelve, con una sola consulta,
+  `modulos_permitidos_id` (lo que el perfil deja abrir, sin filtrar por red) y `modulos_id` (lo que se
+  pinta en el menú). El inicio actual (`seguridad/view_index.py`, plantilla `seguridad/index.html`) no
+  usa ninguna de las dos. Un inicio que dependa de los permisos (p. ej. `seguridad/funciones_inicio_v2.py`)
+  debe usar `urls_permitidas(data['modulos_permitidos_id'])`, para que ocultar una red del menú no quite
+  las tarjetas para conectarla ni el botón para reactivarla. Ocultar no quita el permiso ni bloquea la URL.
+  En perfil administrador no cambia nada.
+- **Agrupado**: la etiqueta `{% entradas_menu grupo.modulos_activos as entradas %}`
+  (`templatefunctions.py` → `etapas.presentar_entradas_menu`) ordena cada sección: "Conectar redes",
+  lo genérico y después WhatsApp, Instagram, Facebook y TikTok, conservando el orden de siempre dentro de
+  cada grupo. Pone un subtítulo con el ícono de la red (con la clase `menu-label` de la plantilla, la misma
+  del rótulo "Menu"; sin CSS nuevo) y quita su nombre del rótulo ("Sesiones · Instagram"
+  → "Sesiones"; también un "de", "en" o "para" final). Si falta `agrupar_menu_por_red` en el contexto pinta
+  el menú como siempre (además `addData` lo inicia en False). Con el menú por tipo (§8) vale igual dentro de cada
+  sección: en Conexiones, "Conectar redes" y "Horarios de atención" (genéricos) van antes que el centro de cada red;
+  en Campañas, "Campañas masivas", "Enlaces a WhatsApp" y "Plantillas de WhatsApp" sin subtítulo (2026-12-04), luego Instagram y Facebook.
+- **Buscador y accesibilidad**: cada entrada lleva `aria-label` con el nombre completo
+  ("Conversaciones · Instagram") y `data-buscar` con ese nombre más el de la base; `static/js/base-admin.js`
+  busca en `data-buscar` y muestra el subtítulo de una red cuando alguna de sus entradas coincide.
+  "Conectar redes" responde también a "sesiones".
+- Cambios en `templates/base.html`: el bucle de entradas del menú lateral y la versión de
+  `base-admin.js`. `base_chat.html` también carga `base-admin.js` (`?v=2`) pero no tiene ese menú: allí
+  el cambio no hace nada y su versión no se toca.
+- Convive con la bandeja única: cuando las 14 entradas de conversaciones y comentarios por red salgan del
+  menú, simplemente no se pintan; `/conversaciones/` y `/comentarios/` son genéricas (`/comentarios/`,
+  con la regla multirred).
+- Pruebas: `seguridad/test_menu_redes.py` (sin base de datos): redes por cuentas del equipo, permitidos vs.
+  menú, entradas multirred, consultas constantes, mapa, rótulos, y el menú de `base.html` renderizado con
+  y sin agrupar.
+
+YouTube y LinkedIn (2026-11-27) están en `REDES_MENU` con sus prefijos `/youtube/` y `/linkedin/` (proveedores
+`youtube` y `linkedin`) y cuentan para las entradas multirred: "Publicaciones" y "Comentarios" también se ven si el
+equipo tiene una de esas cuentas. Sus pantallas de sesiones van a Conexiones; las de publicaciones y comentarios por
+red, fuera del menú (`seed_modulos.FUERA_DEL_MENU`, `scripts/agregar_menu_linkedin_youtube.py`). Ver
+`.ai/docs/linkedin_youtube.md`.
+
+## 13. Subtítulos de Plataforma (2026-11-27)
+
+Pedido del dueño: "separar Ajustes por grupo" y ver qué es de cada perfil. `etapas.presentar_entradas_menu` ordena Plataforma por los subtítulos de `etapas.SUBGRUPOS_MENU`: gana el primer subtítulo con un prefijo de la URL. Los tres subtítulos que tenía Ajustes (Mis redes, Asistente IA y Atención) pasaron a ser secciones propias con el menú por tipo (§8): Conexiones, Asistente IA y Ajustes.
+
+- **Plataforma** (solo Administrador): Resumen, Clientes y usuarios, Conexiones de la plataforma, Configurar IA (con la trazabilidad: Trazas IA), Monitoreo, Sitio, Catálogos, Técnico (con la auditoría) y Resultados de clientes (resultados por red y de pauta de un cliente elegido, 2026-12-02). Es la consola de `propuestas/modelo_perfiles.md` (27-nov-2026), que reemplazó a Usuarios, Conexiones y claves, Uso y trazabilidad e IA de la plataforma. En el perfil Administrador cada subtítulo es una sección del menú (§15).
+
+Los subtítulos usan el campo `red_menu`, el mismo de los subtítulos de red, con la clave `grupo-N` (`grupo-0` es Resumen, `grupo-1` Usuarios). Así `templates/base.html` los pinta sin cambios y el buscador del menú (`static/js/base-admin.js`) los oculta cuando no queda ninguna entrada debajo.
+
+Cuando la sección tiene "Conectar redes" (`URL_CONECTAR_REDES`), las sesiones de las demás redes (`SESIONES_POR_RED`) no se listan aparte: se llega a ellas desde esa pantalla. "Conectar redes" se llama así en los dos perfiles y va primera en Conexiones. Esto solo cambia el menú; los permisos no cambian.
+
+El Centro de IA (`/crm/centro-ia/`: claves y parámetros de IA de toda la plataforma) entra en `PANTALLAS_SOLO_ADMINISTRATIVAS`, así que va a Plataforma. `scripts/reagrupar_menu_por_tipo.py` lo mueve en la base junto con el resto (§8.3). Desde el 2026-11-27 se reparte en las cuatro entradas de Configurar IA y la entrada completa sale del menú (§15).
+
+## 14. Ruta de migas: ubicación, no historial (`seguridad/migas.py`)
+
+La ruta de arriba muestra dónde está el usuario: Inicio › sección del menú (el `ModuloGrupo` del módulo actual) › módulo
+actual; en una subpantalla (detalle, ficha, alta) el módulo padre lleva enlace y el título de la página va al final sin
+enlace; en el panel solo "Inicio". `addData` arma `data['migas']` con los módulos cuya URL es prefijo de la ruta (una
+consulta que ya hacía) y la sección visible; las vistas que conocen el título después (detalle de una campaña) usan
+`migas.con_titulo`. Ya no existe `request.session['ruta_lista']` (el historial de pantallas visitadas).
+Pruebas: `seguridad/test_migas.py`.
+
+## 15. Perfil Administrador con menú propio y Configurar IA (2026-11-27)
+
+Pedido del dueño: "usuario perfil normal y perfil administrador tienen los mismos módulos, está mal eso" y "los módulos
+siguen siendo los mismos, tanto cliente como administrador". Antes, el Administrador veía las siete secciones de cliente
+más Plataforma; el Normal, las mismas siete. La fuente única es `propuestas/modelo_perfiles.md` (dictado por el dueño el
+27-nov-2026): si algo de aquí choca con ese documento, gana el documento.
+
+### 15.1 Menú de cada perfil
+
+- **Administrador** (consola): solo administración. Arriba el rótulo "Administración" (en lugar de "Menu"), sin el
+  enlace fijo "Panel", y una sección por subtítulo de Plataforma en el orden de `etapas.SUBGRUPOS_MENU`: Resumen (enlace
+  directo al inicio del perfil, como "Panel" en el Normal) · Clientes y usuarios · Conexiones de la plataforma (la
+  pantalla tiene una pestaña por red) · Configurar IA (Claves y proveedores, Modelos y precios, Parámetros y límites,
+  Uso y costos y, con la trazabilidad, Trazas IA) · Monitoreo · Sitio · Catálogos · Técnico (con la auditoría). Dentro
+  de cada sección las entradas siguen el orden de los prefijos del subtítulo (a igual prefijo, su `orden`). Sin
+  Mensajes, Contenido, Contactos y ventas, Campañas, Conexiones, Asistente IA ni Ajustes.
+- **Normal**: igual que antes (las siete secciones de cliente, sin Plataforma).
+- **Cómo** (`etapas.secciones_administrativas`, llamado desde `core/funciones.addData`): toma las entradas del menú del
+  usuario que están en una sección activa (una consulta) y se queda con las administrativas (`es_ruta_administrativa`:
+  la lista fija más todo lo que está en Plataforma); las agrupa por `subgrupo_de_url` en secciones en memoria
+  (`SimpleNamespace` con `nombre`, `icono`, `modulos_activos` y `enlace`). Las administrativas sin subtítulo van al
+  final en "Otras pantallas". Una sección solo con entradas ocultas (`ENTRADAS_OCULTAS`) no sale, pero las ocultas
+  quedan en su sección para la miga mientras la sección tenga alguna visible. `addData` deja `menu_administrativo =
+  True`; con eso `entradas_menu` llama a `presentar_entradas_menu(..., subgrupos=False)` (la sección ya es el subtítulo
+  y no se repite) y `base.html` cambia el rótulo y quita "Panel". Plataforma sigue siendo una sola sección en la base:
+  la regla "todo lo de Plataforma es administrativo" (§8.2) no cambia y no hace falta script para el menú.
+- **Permisos sin cambio**: `modulos_del_menu` devuelve lo mismo que antes (`modulos_permitidos_id` sin reducir); ocultar
+  del menú no quita acceso. `GroupModulo` no se toca.
+- **Buscador** (`static/js/base-admin.js`, sin cambios): las secciones son `li.nav-item` de primer nivel y cada entrada
+  lleva `data-buscar`, igual que antes; ya no hay subtítulos de red ni de Plataforma en el perfil Administrador.
+- **Opción activa en azul** (pedido del dueño, 2026-11-28; los dos perfiles, menú expandido y colapsado):
+  `static/css/core/menu_lateral.css` pinta el texto, el ícono y la barrita de la opción activa (y al pasar el mouse) con
+  `var(--fc-btn-primario, #2563eb)`, el azul de los botones primarios, en vez del celeste `#00cdff` de la plantilla, y
+  el fondo de la sección abierta con `#eff6ff`; en modo oscuro, `#60a5fa` sobre `#212c41`. Todos pasan 4,5:1. Usa los
+  mismos selectores que la plantilla y `core/tema_plantilla.py`, y `base.html` la carga antes de la hoja del tema de la
+  organización: si una organización eligió sus colores, su menú sigue con ellos. `base_chat.html` no tiene menú lateral
+  (solo la barra superior con "Volver al panel").
+
+### 15.2 Inicio, miga y regla "el Administrador abre una pantalla de cliente"
+
+- **Inicio** (`perfiles.inicio_de`): `/panel/` en el Normal y `/seguridad/resumen-plataforma/` (`INICIO_ADMINISTRATIVO`)
+  en el Administrador. En el Administrador, `/` y `/panel/` redirigen al resumen (`respuesta_por_perfil`, solo GET de
+  página completa: el POST de `changeempresa` y el AJAX de `consultarContectados` a `/panel/` siguen igual), así el
+  login (que manda a `/` o a `/panel/`) y los enlaces viejos llevan al inicio correcto sin tocar `public/view_login.py`
+  ni `autenticacion/view_login.py`. Esa redirección es solo para superusuarios (hoy, todos los administradores):
+  `secure_module` corre las vistas de los demás dentro de un `try` que, ante un error, manda a `/`, y un error en el
+  resumen se volvería un bucle; un miembro del grupo Administrador sin superusuario ve el panel en `/` y `/panel/`.
+  `addData` deja `inicio_perfil`; `base.html` lo usa en el logo y en "Atrás" (que no sale en el inicio del perfil).
+- **Miga** (`migas.construir(..., inicio=)`): "Inicio" enlaza al inicio del perfil; en el resumen del Administrador la
+  miga es solo "Inicio". La sección sale de las secciones del Administrador (`migas.seccion_del_modulo` acepta la
+  lista).
+- **Administrador abre una URL de cliente** (`perfiles._en_perfil_administrativo`): la pantalla se abre y el perfil pasa
+  a Normal, para que menú, miga e inicio coincidan con lo que se ve (marcadores, notificaciones, enlaces). Solo en un
+  GET de página completa (`es_pagina_completa`: `Sec-Fetch-Dest: document` y `Sec-Fetch-Mode: navigate`, que mandan los
+  navegadores actuales en HTTPS; sin esas cabeceras, con `X-Requested-With` o con una precarga `Sec-Purpose`/`Purpose:
+  prefetch` no cambia nada, así un `fetch` de los modales o un iframe tampoco). POST y AJAX se atienden sin cambiar de
+  perfil. Un enlace desde otro sitio (un correo) también cuenta, a propósito: es el caso de las notificaciones. No es
+  una escalada: es pasar al perfil con menos pantallas, y una petición de otro sitio no lleva la sesión (cookie
+  `SameSite=Lax`, salvo navegaciones de primer nivel, que son justo el caso). El cambio queda solo en la sesión
+  (`pasar_a_cliente`): no escribe la cookie `fc_perfil`, así el próximo inicio de sesión vuelve a la última elección del
+  interruptor y "Entrar como" no cambia. `/perfilpanel/` y las pantallas administrativas no cambian el perfil. El cambio
+  ocurre antes de que responda la vista: si esa pantalla de cliente da 404 o no está entre los módulos del rol, igual
+  queda en Normal. El perfil es de la sesión, no de la pestaña: si el Administrador tiene una pantalla administrativa
+  abierta y abre una de cliente en otra pestaña (o vuelve atrás a una página guardada), los POST y AJAX de la pestaña
+  administrativa reciben el 403 de siempre ("Esta acción es del perfil administrativo. Cambia de perfil y vuelve a
+  intentarlo."; el Centro de IA ya lo muestra en vez de "No se pudo contactar al servidor"). Cualquier botón del
+  interruptor cambia el perfil, también el resaltado, que lleva al inicio de ese perfil. Si el dueño prefiere que a
+  quien tiene los dos perfiles no se le rechacen esos POST y AJAX en el Normal, es un cambio de una línea en
+  `respuesta_por_perfil`, pero hoy el Normal también rechaza las acciones administrativas del superusuario (§4).
+- **Normal en una pantalla administrativa**: sin cambios (§4).
+- **Cambio de perfil** (`view_perfil_activo`): sin `next` lleva al inicio del perfil elegido. `destino_seguro` acepta un
+  `next` del Administrador solo si es administrativo (uno de cliente lo devolvería al Normal) y uno del Normal solo si
+  no lo es.
+
+### 15.3 Configurar IA
+
+El Centro de IA (`/crm/centro-ia/`) se ve como en MoAI: una entrada por pantalla, solo para el Administrador.
+
+| Entrada | Ruta | Pestañas |
+| --- | --- | --- |
+| Claves y proveedores | `/crm/centro-ia/claves/` | Claves y tokens (con su respaldo), Vectorización |
+| Modelos y precios | `/crm/centro-ia/modelos/` | Solo el catálogo de precios (`PrecioModeloIA`) |
+| Parámetros y límites | `/crm/centro-ia/parametros/` | Parámetros, Límites de gasto (topes globales y, de solo lectura, los topes por clave, que se editan en la clave), Topes por cliente y agente |
+| Uso y costos | `/crm/centro-ia/uso/` | Uso y costos, Alertas de consumo, Optimización |
+
+- Las cuatro rutas están en `crm_urls` (`crm/urls.py`) con la misma vista; `fastchatdj/urls.py` no cambia (incluye
+  `crm.urls`). `crm/view_centro_ia.SECCIONES` da título, descripción y pestañas; `contexto_pestanas` arma las pestañas
+  (la activa: `?tab=` si es de la sección, si no la primera) y la plantilla pinta solo esas. El JS recuerda la pestaña
+  por ruta y solo al recargar (las acciones recargan la página).
+- **Sin banner** (pedido del dueño, 2026-11-28): las cinco pantallas (las cuatro y el Centro completo) ya no llevan el
+  bloque violeta con el título repetido; el título está en la barra superior y en la miga, y la frase de cada sección
+  queda como una línea pequeña sobre las pestañas. Trazas IA tiene su propia pantalla, sin ese bloque.
+- **Clave por función** (pendiente, fuera de este lote: campos nuevos y una migración por autorizar): el dueño quiere
+  marcar una clave por defecto para chats, otra para resumir y planificar y otra para imágenes. Esa columna "Usar
+  para…" va en la tabla de "Claves y proveedores" (`crm/centro_ia/index.html`, panel `ciaClaves`), en la columna
+  Marcas, donde hoy están "Por defecto" y la clave que vectoriza; la acción irá por el mismo despachador `action=...`
+  de la pantalla.
+- "Precios y topes" se partió en `crm/centro_ia/_precios.html` y `_topes.html`; `precios_topes` acepta `parte`
+  (`precios` o `topes`; sin ella, las dos con sus pestañas, como en el Centro completo). `centro_ia_precios.js` manda la
+  parte del contenedor (`data-parte`) y carga cuando se muestra su panel.
+- Las acciones POST no cambian: cada pantalla se envía a sí misma (`request.path`) con CSRF y el despachador
+  `action=...` es el mismo, con `es_administrador_plataforma` en las de uso, alertas, precios y topes.
+- Rutas en `PANTALLAS_SOLO_ADMINISTRATIVAS` (ya las cubría `/crm/centro-ia/`). `/crm/centro-ia/` sigue funcionando con
+  todas las pestañas, pero sale del menú (`ENTRADAS_OCULTAS`).
+- **Orden y "Equipos de marca"**: `etapas.ENTRADAS_CONFIGURAR_IA` (url, nombre, orden 1 a 4). Para sumar "Equipos de
+  marca" (`/crm/equipos-marca/`): agregar `('/crm/equipos-marca/', 'Equipos de marca', 5)` al final de esa tupla y su
+  prefijo al subtítulo `CONFIGURAR_IA` de `SUBGRUPOS_MENU`.
+- **Script** `scripts/agregar_menu_configurar_ia.py`: vista previa por defecto; `--aplicar` respalda en
+  `/home/fastchat/respaldos/menu/menu_configurar_ia_respaldo_<fecha>.json` y en una transacción crea (o reactiva,
+  renombra y mueve) las cuatro entradas en la sección Plataforma (si no hay, la del Centro de IA) y las da al rol
+  Administrador y a los roles que ya tienen el Centro de IA; si ya está todo, avisa y no escribe nada. `--revertir
+  <respaldo>` deja secciones, rol, nombre, orden y estado como estaban y desactiva las que creó. `seed_modulos` las crea
+  en instalaciones nuevas. **Orden de despliegue**: código, reinicio y enseguida el script (sin el script, el
+  Administrador no ve Configurar IA porque el Centro de IA completo ya está oculto; la URL sigue abriendo).
+
+### 15.4 Ficha de cliente, perfil Normal sin IA de infraestructura y redes habilitadas
+
+- **Ficha de cliente** (Clientes y usuarios › Clientes de la plataforma › "Ver ficha",
+  `/autenticacion/personas/?action=ficha&pk=<id>`, plantilla `autenticacion/personas/ficha.html`): solo lectura y sin
+  tablas nuevas (`resumen_plataforma.ficha_cliente`: `SesionWhatsApp` de las que es dueño y `PerfilSesionWhatsApp` de
+  esas cuentas, dos consultas). Muestra sus cuentas por red con su estado (conectada, pausada, caída) y su última
+  conexión, cuántos usuarios de su equipo atiende cada red y en total (sin contar al dueño) y, para el superusuario, el
+  botón "Entrar como" de siempre. No muestra mensajes, publicaciones, conversaciones ni contactos: para eso está "Entrar
+  como". Es pantalla administrativa por estar en `/autenticacion/personas/`. Para el administrador de la plataforma
+  trae además "IA de la plataforma" (apagada, solo texto o completa, con su tope mensual), el único control que hace
+  responder a los asistentes del cliente con la clave de uso general (`.ai/docs/claves_por_defecto.md`).
+- **Perfil Normal sin IA de infraestructura** ("No ve claves, modelos, precios, costos ni consumo de IA"): en Agentes de
+  IA se ocultan, fuera del perfil Administrador, el botón "Optimizar agentes" (parámetros de tokens), el aviso de
+  claves, las insignias de clave y modelo y el punto "API" de cada agente, y en el formulario del agente el selector de
+  claves y el de modelo; el punto de estado ya no habla de claves. `crm/view_mientrenamiento._sin_selector_de_clave`: si
+  el POST no trae `apikey`, el campo sale del formulario y el agente conserva sus claves (no se tocó `crm/forms.py`). En
+  Conocimiento se oculta la clave de embeddings y `change_coleccion` conserva la que tenía si no viene. En Flujos, la
+  explicación del diagrama ya no habla de tokens.
+- **Pendiente** (necesita la "clave por función", con campos nuevos y una migración por autorizar): un agente responde
+  con las claves que tiene ligadas (`topes_ia.claves_para`), así que uno nuevo queda sin clave hasta que se le asigne.
+  No se cambió: el asistente "Crear agente guiado" sigue pidiendo una clave y "Generar agente con IA" de Flujos sigue
+  con su selector, porque sin clave el agente no responde. Tampoco los parámetros de tokens del agente (pestañas
+  avanzadas).
+- **Conectar redes**: quien no es superusuario solo ve las redes habilitadas y configuradas por el administrador
+  (`redes.habilitadas_por_el_administrador` con `conexiones.redes_configuradas`; ver
+  `.ai/docs/conexiones_plataforma.md`). El superusuario ve todas con su estado. El servidor exige lo mismo
+  (`conexiones.aviso_red_no_habilitada`) en cada vista que inicia una conexión: el inicio de OAuth de WhatsApp API,
+  TikTok, LinkedIn y YouTube, el alta manual de WhatsApp API, el QR de WhatsApp y el alta por token de Facebook e
+  Instagram. Responde con el aviso de siempre de esa pantalla ("<red> no está activa en la plataforma.") y no inicia
+  nada.
+
+### 15.5 Pruebas
+
+`seguridad/test_perfil_administrador.py` (menú de cada perfil con `secciones_administrativas` y `base.html`, selector
+en el menú del avatar de las dos bases y nada del perfil en la barra superior, POST con y sin CSRF, `next` seguro, inicio y miga por perfil, la regla de las pantallas de cliente
+con GET, POST, AJAX, fetch, iframe y precarga, permisos sin reducir con `addData` real, las cuatro rutas con su título y
+sus pestañas, solo Administrador, CSRF y acciones) y `scripts/test_agregar_menu_configurar_ia.py` (vista previa,
+aplicar, idempotencia, revertir, reactivar y mover, sección alternativa, sin rol o sin sección). También la ficha de
+cliente (datos por red, sin contenido, solo Administrador), el perfil Normal sin claves ni modelos (editar un agente sin
+el selector conserva sus claves; Conocimiento conserva su clave), Conectar redes por perfil y en el servidor (una prueba
+por red), la opción activa del menú en azul con su contraste y Configurar IA sin el banner. Se ajustaron a la nueva
+regla `seguridad/test_menu_por_tipo.py` (subtítulos y menú del Administrador), `test_menu_redes.py` y
+`test_menu_corto.py` (Configurar IA y las entradas ocultas), `tiktok/test_oauth.py` (el inicio con credenciales supone
+la red habilitada), `test_resumen_plataforma.py` (posición del subtítulo de conexiones), `test_redes.py` (la vista pide
+las redes configuradas), `crm/test_uso_alertas.py` (las pestañas salen de `contexto_pestanas`) y
+`scripts/test_reagrupar_menu_por_tipo.py` (Plataforma tiene cuatro entradas más).
+
+## 16. Puntaje de configuración en el inicio (Constructor con IA, C0, 2-dic-2026)
+
+En el inicio del perfil Normal (`/panel/`, `templates/seguridad/index.html`), debajo de "Primeros pasos", la tarjeta
+"Tu configuración: N de 100" (`templates/seguridad/_puntaje_inicio.html`) con una barra por parte y hasta tres
+próximos pasos, cada uno con el enlace a la pantalla donde se arregla y solo si el usuario la tiene en su menú (sin
+repetir el "Siguiente" de la guía). Sin IA, sin migración, sin menú nuevo; solo conteos del cliente, en caché 60 s y
+recalculados al guardar lo contado. Reglas, alcance y pruebas en
+`.ai/docs/constructor_ia.md`.

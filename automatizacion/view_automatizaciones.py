@@ -45,7 +45,7 @@ def automatizacionesView(request):
 
     data = {
         'titulo': 'Automatizaciones',
-        'descripcion': 'Cuando pasa algo, hacé que el sistema reaccione solo',
+        'descripcion': 'Cuando pasa algo, haz que el sistema reaccione solo',
         'ruta': request.path,
     }
     addData(request, data)
@@ -170,7 +170,7 @@ def _guardar(request, editar=False):
     if not nombre:
         return JsonResponse({'error': True, 'message': 'El nombre es obligatorio.'})
     if evento not in dict(EVENTO_CHOICES):
-        return JsonResponse({'error': True, 'message': 'Elegí un disparador válido.'})
+        return JsonResponse({'error': True, 'message': 'Elige un disparador válido.'})
 
     if editar:
         automatizacion = _automatizacion(request, int(request.POST.get('pk') or 0))
@@ -243,7 +243,7 @@ def _guardar_accion(request):
 
     tipo = (request.POST.get('tipo') or '').strip()
     if tipo not in dict(ACCION_CHOICES):
-        return JsonResponse({'error': True, 'message': 'Elegí un tipo de acción válido.'})
+        return JsonResponse({'error': True, 'message': 'Elige un tipo de acción válido.'})
 
     try:
         parametros = json.loads(request.POST.get('parametros') or '{}')

@@ -1,0 +1,79 @@
+{% load humanize %}
+{% if inicio.etapas %}
+    <section class="iv-seccion" id="etapas" aria-labelledby="iv-etapas-titulo">
+        <div class="iv-seccion-cabecera">
+            <div>
+                <h3 class="iv-titulo" id="iv-etapas-titulo">Tu trabajo por etapas</h3>
+                <p class="iv-subtitulo">De la idea a la venta: lo que preparas, lo que sale a tu público y lo que te responden.</p>
+            </div>
+        </div>
+        <div class="row g-3 g-xl-4">
+            {% for etapa in inicio.etapas %}
+                <div class="col-12{% if inicio.etapas|length == 3 %} col-xl-4{% elif inicio.etapas|length == 2 %} col-xl-6{% endif %}">
+                    <article class="iv-etapa iv-etapa-{{ etapa.clave }}" aria-labelledby="iv-etapa-{{ etapa.clave }}">
+                        <header class="iv-etapa-tinta">
+                            <div class="iv-etapa-titular">
+                                <h4 class="iv-etapa-nombre" id="iv-etapa-{{ etapa.clave }}">{{ etapa.nombre }}</h4>
+                                <p class="iv-etapa-desc">{{ etapa.descripcion }}</p>
+                            </div>
+                            <span class="iv-etapa-icono" aria-hidden="true"><i class="{{ etapa.icono }}"></i></span>
+                        </header>
+                        <div class="iv-etapa-cuerpo">
+                            {% if etapa.cifras %}
+                                <div class="row g-3">
+                                    {% for cifra in etapa.cifras %}
+                                        <div class="{% if inicio.etapas|length == 3 %}col-6{% else %}col-6 col-md-3{% endif %}">
+                                            {% if cifra.url %}<a class="iv-cifra is-{{ cifra.tono }}" href="{{ cifra.url }}">{% else %}<div class="iv-cifra is-{{ cifra.tono }}">{% endif %}
+                                                <span class="iv-cifra-valor{% if cifra.es_palabra %} is-palabra{% endif %}">{% if cifra.es_palabra %}{{ cifra.valor }}{% else %}{{ cifra.valor|intcomma }}{% endif %}{% if cifra.unidad %}<span class="iv-cifra-unidad">{{ cifra.unidad }}</span>{% endif %}</span>
+                                                <span class="iv-cifra-etiqueta">{% if cifra.tono == 'aviso' or cifra.tono == 'error' %}<i class="fa fa-circle-exclamation" aria-hidden="true"></i>{% endif %}{{ cifra.etiqueta }}</span>
+                                                {% if cifra.detalle %}<span class="iv-cifra-detalle">{{ cifra.detalle }}</span>{% endif %}
+                                            {% if cifra.url %}</a>{% else %}</div>{% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="iv-etapa-vacio">
+                                    {% if etapa.clave == 'planificacion' %}Aquí verás el estado del perfil de tu marca y de tus plantillas cuando empieces a prepararlos.{% elif etapa.clave == 'publicacion' %}Todavía no hay campañas. Crea la primera y aquí verás cuántas salen y cuándo.{% else %}Cuando entre el primer mensaje verás aquí cuántas conversaciones tienes abiertas.{% endif %}
+                                </p>
+                            {% endif %}
+
+                            {% if etapa.bandejas %}
+                                <ul class="iv-bandejas">
+                                    {% for bandeja in etapa.bandejas %}
+                                        <li>
+                                            {% if bandeja.url %}<a class="iv-bandeja" href="{{ bandeja.url }}">{% else %}<div class="iv-bandeja">{% endif %}
+                                                <i class="{{ bandeja.icono }}" aria-hidden="true"></i>
+                                                <span class="iv-bandeja-texto">
+                                                    <span class="iv-bandeja-nombre">Bandeja de {{ bandeja.nombre }}</span>
+                                                    <span class="iv-bandeja-detalle">{{ bandeja.abiertas|intcomma }} abierta{{ bandeja.abiertas|pluralize }}, {{ bandeja.sin_asignar|intcomma }} sin asignar</span>
+                                                </span>
+                                            {% if bandeja.url %}</a>{% else %}</div>{% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+
+                            <div class="iv-etapa-acciones">
+                                <a class="btn iv-btn iv-etapa-boton" href="{{ etapa.accion.url }}">{{ etapa.accion.texto }}</a>
+                                {% if etapa.enlaces %}
+                                    <ul class="iv-accesos">
+                                        {% for enlace in etapa.enlaces %}
+                                            <li><a class="iv-acceso" href="{{ enlace.url }}">{{ enlace.texto }}</a></li>
+                                        {% endfor %}
+                                    </ul>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+{% else %}
+    <section class="iv-vacio" aria-label="Sin pantallas asignadas">
+        <div class="iv-vacio-texto">
+            <p class="iv-vacio-titulo">Tu usuario todavía no tiene pantallas asignadas</p>
+            <p class="iv-vacio-detalle">Pide al responsable de tu equipo que te dé acceso a las pantallas que vas a usar.</p>
+        </div>
+    </section>
+{% endif %}

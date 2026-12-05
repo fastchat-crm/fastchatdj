@@ -1,10 +1,10 @@
-{% load templatefunctions %}
+{% load i18n idioma %}{% load templatefunctions %}
 {% load static %}
 <!DOCTYPE html>
-<html lang="es" dir="ltr" data-startbar="light" data-bs-theme="light">
+<html lang="{% idioma_html %}" dir="ltr" data-startbar="light" data-bs-theme="light">
 <head>
     <meta charset="utf-8"/>
-    <title>{{ titulo }} | {{ nombreempresa }}</title>
+    <title>{{ titulo|traducir }} | {{ nombreempresa }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta content="{{ confi.descripcion }}" name="description"/>
     <meta name="keywords" content="{{ nombreempresa }}">
@@ -12,27 +12,30 @@
     <meta name="theme-color" content="#2874A6">
     <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
     <!-- App css -->
-    <link rel="stylesheet" href="/static/assets_riz/libs/jsvectormap/css/jsvectormap.min.css">
     <link href="/static/assets_riz/css/bootstrap.min.css?1.7" rel="stylesheet" type="text/css"/>
     <link href="/static/assets_riz/css/app.min.css?1.6" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/icons.min.css" rel="stylesheet" type="text/css"/>
+    <link href="/static/css/core/iconos.css?v1.0" rel="stylesheet" type="text/css"/>
+    {% if cargar_iconoir %}<link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>{% endif %}
+    <link rel="stylesheet" href="/static/css/core/tokens_compat.css?v1.2">
+    <link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
+    <link rel="stylesheet" href="/static/css/core/menu_lateral.css?v1.0">
+    {% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}
 
-    <!-- Include Moment.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.24.0/moment.min.js"></script>
-    <link href="/static/assets/plugins/bootstrap-datetimepicker/js/bootstrap-datetimepicker.min.js" rel="stylesheet"/>
-    <link rel="stylesheet" href="/static/assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css">
     <link href="/static/assets/plugins/gritter/css/jquery.gritter.css" rel="stylesheet"/>
     <!-- Adicionales -->
-    <link href="/static/base_adicional.css?1.6" rel="stylesheet" type="text/css"/>
+    <link href="/static/base_adicional.css?2.0" rel="stylesheet" type="text/css"/>
     <link href="/static/base_tablas.css?1.5" rel="stylesheet" type="text/css"/>
 {#    <link href="/static/assets/css/dark/custom-dark.css?1.1" rel="stylesheet" type="text/css"/>#}
     <meta name="vapid-key" content="{{ vapid_key }}">
     <meta name="islogged" content="{{ request.user.is_authenticated }}">
     {% include 'pwa/meta_tags.html' %}
-    <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.1">
-    <link rel="stylesheet" href="/static/css/pwa/push_optin.css?v1.0">
-    <link rel="stylesheet" href="/static/stylenew/selector_sesion_global.css?v1.3">
-    <script src="/static/stylenew/selector_sesion_global.js?v1.3" defer></script>
+    <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.3">
+    <link rel="stylesheet" href="/static/css/pwa/push_optin.css?v1.2">
+    <link rel="stylesheet" href="/static/stylenew/selector_sesion_global.css?v1.4">
+    <link rel="stylesheet" href="/static/css/seguridad/selector_perfil.css?v1.2">
+    {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
+    {% textos_idioma %}
+    <script src="/static/stylenew/selector_sesion_global.js?v1.5" defer></script>
     {% block head %}{% endblock %}
     <script>
         {% if activar_cambio_clave %}
@@ -45,7 +48,7 @@
         }
     </style>
 </head>
-<body>
+<body{% if botones_fc %} class="fc-botones"{% endif %}>
 
 <div class="topbar d-print-none">
     <div class="container-xxl">
@@ -58,10 +61,10 @@
                 </li>
                 <li class="mx-3 welcome-text">
                     {% if request.path == '/' or request.path == '/panel/' %}
-                        <h3 class="mb-0 fw-bold text-truncate">Panel Principal</h3>
+                        <h3 class="mb-0 fw-bold text-truncate">{% trans "Panel Principal" %}</h3>
                     {% else %}
-                        <h3 class="mb-0 fw-bold text-truncate">{{ titulo }}</h3>
-                        <h6 class="mb-0 fw-normal text-muted text-truncate fs-14">{{ descripcion }}</h6>
+                        <h3 class="mb-0 fw-bold text-truncate">{{ titulo|traducir }}</h3>
+                        <h6 class="mb-0 fw-normal text-muted text-truncate fs-14" title="{{ descripcion|traducir }}">{{ descripcion|traducir }}</h6>
                     {% endif %}
                 </li>
             </ul>
@@ -69,7 +72,7 @@
                 <li class="hide-phone app-search">
                     <form role="search" action="#" method="get">
                         <input type="search" name="search" class="form-control top-search mb-0"
-                               placeholder="Buscar módulo...">
+                               placeholder="{% trans "Buscar módulo..." %}">
                         <button type="button"><i class="iconoir-search"></i></button>
                     </form>
                 </li>
@@ -79,10 +82,16 @@
                                 data-bs-toggle="dropdown" data-bs-auto-close="true"
                                 aria-expanded="false"
                                 data-csrf="{{ csrf_token }}" data-url="/whatsapp/sesion-activa/"
-                                title="Sesión de WhatsApp activa">
-                            <i class="fab fa-whatsapp wa-sesion-icon"></i>
+                                title="{% trans "Cuenta de WhatsApp activa" %}">
+                            {% if not wa_selector_activa %}<i class="fa fa-layer-group wa-sesion-icon es-todas"></i>
+                            {% elif wa_selector_activa.proveedor == 'instagram' %}<i class="fab fa-instagram wa-sesion-icon proveedor-instagram"></i>
+                            {% elif wa_selector_activa.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger wa-sesion-icon proveedor-messenger"></i>
+                            {% elif wa_selector_activa.proveedor == 'tiktok' %}<i class="fab fa-tiktok wa-sesion-icon proveedor-tiktok"></i>
+                            {% elif wa_selector_activa.proveedor == 'youtube' %}<i class="fab fa-youtube wa-sesion-icon proveedor-youtube"></i>
+                            {% elif wa_selector_activa.proveedor == 'linkedin' %}<i class="fab fa-linkedin wa-sesion-icon proveedor-linkedin"></i>
+                            {% else %}<i class="fab fa-whatsapp wa-sesion-icon"></i>{% endif %}
                             <span class="wa-sesion-label">
-                                {% if wa_selector_activa %}{{ wa_selector_activa.nombre|default:wa_selector_activa.numero }}{% else %}Todas las sesiones{% endif %}
+                                {% if wa_selector_activa %}{{ wa_selector_activa.nombre|default:wa_selector_activa.numero }}{% else %}{% trans "Todas las cuentas" %}{% endif %}
                             </span>
                             <i class="fa fa-chevron-down wa-sesion-chevron"></i>
                         </button>
@@ -93,8 +102,8 @@
                                         data-sesion-id="0">
                                     <span class="wa-sesion-item-icon"><i class="fa fa-layer-group"></i></span>
                                     <span class="wa-sesion-item-body">
-                                        <span class="wa-sesion-item-name">Todas las sesiones</span>
-                                        <span class="wa-sesion-item-meta">Vista agregada</span>
+                                        <span class="wa-sesion-item-name">{% trans "Todas las cuentas" %}</span>
+                                        <span class="wa-sesion-item-meta">{% trans "Vista agregada" %}</span>
                                     </span>
                                     {% if not wa_selector_activa_id %}<i class="fa fa-check wa-sesion-item-check"></i>{% endif %}
                                 </button>
@@ -125,15 +134,17 @@
                                             {% elif s.proveedor == 'instagram' %}<i class="fab fa-instagram"></i>
                                             {% elif s.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger"></i>
                                             {% elif s.proveedor == 'tiktok' %}<i class="fab fa-tiktok"></i>
+                                            {% elif s.proveedor == 'youtube' %}<i class="fab fa-youtube"></i>
+                                            {% elif s.proveedor == 'linkedin' %}<i class="fab fa-linkedin"></i>
                                             {% else %}<i class="fab fa-whatsapp"></i>{% endif %}
                                         </span>
                                         <span class="wa-sesion-item-body">
                                             <span class="wa-sesion-item-name">{{ s.nombre|default:s.numero }}</span>
                                             <span class="wa-sesion-item-meta">
                                                 <span class="wa-sesion-dot estado-{{ s.estado }}"></span>
-                                                {{ s.get_estado_display|default:s.estado }}
-                                                {% if s.numero %} · +{{ s.numero }}{% endif %}
-                                                {% if not s.activo %} · <span class="wa-sesion-pausa">Pausada</span>{% endif %}
+                                                {{ s.get_estado_display|default:s.estado|traducir }}
+                                                {% if s.numero %} · {% if s.proveedor == 'meta' or s.proveedor == 'baileys' %}+{% elif s.proveedor == 'instagram' %}@{% endif %}{{ s.numero }}{% endif %}
+                                                {% if not s.activo %} · <span class="wa-sesion-pausa">{% trans "Pausada" %}</span>{% endif %}
                                             </span>
                                         </span>
                                         {% if wa_selector_activa_id == s.id %}<i class="fa fa-check wa-sesion-item-check"></i>{% endif %}
@@ -142,6 +153,9 @@
                             {% endfor %}
                         </ul>
                     </li>
+                {% endif %}
+                {% if request.selector_idioma %}
+                    <li class="topbar-item">{% include 'seguridad/_selector_idioma.html' %}</li>
                 {% endif %}
                 <li class="topbar-item">
                     <a class="nav-link nav-icon" href="javascript:void(0);" id="light-dark-mode">
@@ -165,9 +179,9 @@
                     <div class="dropdown-menu stop dropdown-menu-end dropdown-lg py-0"
                          style="min-width:320px;max-width:380px;">
                         <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
-                            <strong class="fs-14">Notificaciones</strong>
+                            <strong class="fs-14">{% trans "Notificaciones" %}</strong>
                             {% if totalnot %}
-                                <small class="text-muted">{{ totalnot }} sin leer</small>
+                                <small class="text-muted">{% blocktrans trimmed %}{{ totalnot }} sin leer{% endblocktrans %}</small>
                             {% endif %}
                         </div>
                         {% for notif in listnotification %}
@@ -184,7 +198,7 @@
                                 <div class="flex-grow-1" style="min-width:0;">
                                     <div class="fw-medium fs-13 text-dark text-truncate">{{ notif.titulo|default:'(sin título)' }}</div>
                                     <div class="text-muted fs-12"
-                                         style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ notif.cuerpo|striptags|truncatechars:80 }}</div>
+                                         style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ notif.cuerpo|texto_notificacion|truncatechars:80 }}</div>
                                     <small class="text-muted fs-11">
                                         <i class="fa fa-clock me-1"></i>{{ notif.fecha_registro|date:'d/m/Y H:i' }}
                                     </small>
@@ -193,11 +207,11 @@
                         {% empty %}
                             <div class="ms-3 py-3" style="text-align: center">
                                 <img src="/static/iconos/notificacion.svg" style="width: 120px">
-                                <p class="mb-2 mt-2" style="color: #7C7C7C">Sin notificaciones nuevas</p>
+                                <p class="mb-2 mt-2" style="color: #7C7C7C">{% trans "Sin notificaciones nuevas" %}</p>
                             </div>
                         {% endfor %}
                         <a href="/notificaciones/" class="dropdown-item text-center text-primary fs-13 py-2 fw-medium">
-                            Ver todas las notificaciones <i class="fi-arrow-right ms-1"></i>
+                            {% trans "Ver todas las notificaciones" %} <i class="fi-arrow-right ms-1"></i>
                         </a>
                     </div>
                 </li>
@@ -220,22 +234,22 @@
                                 </div>
                             </div>
                             <div class="dropdown-divider mt-0"></div>
-                            <small class="text-muted px-2 pb-1 d-block">Cuenta</small>
+                            <small class="text-muted px-2 pb-1 d-block">{% trans "Cuenta" %}</small>
                             <a class="dropdown-item" href="/perfilpanel/"><i
-                                    class="las la-user fs-18 me-1 align-text-bottom"></i> Perfil</a>
-                            <small class="text-muted px-2 py-1 d-block">Configuración</small>
+                                    class="las la-user fs-18 me-1 align-text-bottom"></i> {% trans "Perfil" %}</a>
+                            {% include 'seguridad/_selector_perfil.html' %}
+                            <small class="text-muted px-2 py-1 d-block">{% trans "Configuración" %}</small>
                             {% if sesion_anterior %}
                                 <a class="dropdown-item" href="/seguridad/regresar-sesion/"><i
-                                        class="las la-sign-in-alt fs-18 me-1 align-text-bottom"></i> Regresar a mi
-                                    sesión</a>
+                                        class="las la-sign-in-alt fs-18 me-1 align-text-bottom"></i> {% trans "Regresar a mi sesión" %}</a>
                             {% endif %}
                             {% if request.user.is_superuser %}
                                 <a class="dropdown-item" href="/admin"><i
-                                        class="las la-question-circle fs-18 me-1 align-text-bottom"></i> Administración</a>
+                                        class="las la-question-circle fs-18 me-1 align-text-bottom"></i> {% trans "Administración" %}</a>
                             {% endif %}
                             <div class="dropdown-divider mb-0"></div>
                             <a class="dropdown-item text-danger" href="{% url 'logout_url' %}"><i
-                                    class="las la-power-off fs-18 me-1 align-text-bottom"></i> Cerrar Sesión</a>
+                                    class="las la-power-off fs-18 me-1 align-text-bottom"></i> {% trans "Cerrar Sesión" %}</a>
                         </div>
                     </li>
                 {% endif %}
@@ -247,7 +261,7 @@
 <div class="startbar d-print-none">
     <!--start brand-->
     <div class="brand">
-        <a href="/" class="logo">
+        <a href="{{ inicio_perfil|default:'/' }}" class="logo">
             <span>
                 <img src="/media/{{ confi.logo_sistema }}" alt="logo-small" class="logo-sm">
             </span>
@@ -259,39 +273,65 @@
         <div class="startbar-collapse" id="startbarCollapse" data-simplebar>
             <div class="d-flex align-items-start flex-column w-100">
                 <ul class="navbar-nav mb-auto w-100">
+                    {% if not menu_administrativo or grupos|alguna_seccion_en_menu:modulos_id %}
                     <li class="menu-label pt-0 mt-0">
-                        <span>Menu</span>
+                        <span>{% if menu_administrativo %}{% trans "Administración" %}{% else %}{% trans "Menu" %}{% endif %}</span>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/panel/">
-                            <i class="fa fa-home menu-icon"></i>
-                            <span>Panel</span>
-                        </a>
-                    </li>
+                    {% endif %}
+                    {% if not menu_administrativo %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="/panel/">
+                                <i class="fa fa-home menu-icon"></i>
+                                <span>{% trans "Panel" %}</span>
+                            </a>
+                        </li>
+                    {% endif %}
 
                     {% for grupo in grupos %}
+                        {% if seccion_administrativa and grupo.nombre == seccion_administrativa and grupo|alguna_seccion_en_menu:modulos_id %}
+                            <li class="menu-label border-top mt-2" data-menu-titulo>
+                                <span>{% trans "Administración" %}</span>
+                            </li>
+                        {% endif %}
+                        {% if grupo.enlace %}
+                            <li class="nav-item">
+                                <a class="nav-link {% if grupo.nombre == group %}active{% endif %}" href="{{ grupo.enlace }}"{% if grupo.nombre == group %} aria-current="page"{% endif %}>
+                                    <i class="{{ grupo.icono }} menu-icon"></i>
+                                    <span>{{ grupo.nombre|traducir }}</span>
+                                </a>
+                            </li>
+                        {% else %}
+                        {% entradas_menu grupo.modulos_activos as entradas %}
+                        {% if entradas|alguna_en_menu:modulos_id %}
                         <li class="nav-item">
                             <a class="nav-link {% if grupo.nombre == group %}active{% endif %}"
                                href="#sidebar{{ grupo.nombre|cut:" " }}" data-bs-toggle="collapse" role="button"
                                aria-expanded="{% if grupo.nombre == group %}true{% else %}false{% endif %}"
                                aria-controls="sidebar{{ grupo.nombre|cut:" " }}">
                                 <i class="{{ grupo.icono }} menu-icon"></i>
-                                <span>{{ grupo.nombre }}</span>
+                                <span>{{ grupo.nombre|traducir }}</span>
                             </a>
                             <div class="collapse {% if grupo.nombre == group %}show{% endif %}"
                                  id="sidebar{{ grupo.nombre|cut:" " }}">
                                 <ul class="nav flex-column">
-                                    {% for modulo in grupo.modulos_activos %}
+                                    {% for modulo in entradas %}
                                         {% if modulo.id in modulos_id %}
-                                            <li class="nav-item">
-                                                <a class="nav-link {% if ruta_val|startswith:modulo.url %}active{% endif %}"
-                                                   href="{{ modulo.url }}?{{ dict_url_vars_completo }}">{{ modulo.nombre }}</a>
+                                            {% ifchanged modulo.red_menu %}{% if modulo.red_menu %}
+                                                <li class="nav-item menu-label pt-2 pb-1" data-red-titulo="{{ modulo.red_menu.clave }}">
+                                                    <span><i class="{{ modulo.red_menu.icono }} me-1" aria-hidden="true"></i>{{ modulo.red_menu.nombre|traducir }}</span>
+                                                </li>
+                                            {% endif %}{% endifchanged %}
+                                            <li class="nav-item"{% if modulo.red_menu %} data-red="{{ modulo.red_menu.clave }}"{% endif %} data-buscar="{{ modulo.buscar_menu }}">
+                                                <a class="nav-link {% if modulo.activo_menu %}active{% endif %}"
+                                                   href="{{ modulo.url }}?{{ dict_url_vars_completo }}"{% if modulo.etiqueta_menu != modulo.nombre_menu %} aria-label="{{ modulo.etiqueta_menu|traducir }}"{% endif %}>{{ modulo.nombre_menu|traducir }}</a>
                                             </li>
                                         {% endif %}
                                     {% endfor %}
                                 </ul>
                             </div>
                         </li>
+                        {% endif %}
+                        {% endif %}
                     {% endfor %}
                 </ul>
             </div>
@@ -304,26 +344,33 @@
 <div class="page-wrapper">
     <div class="page-content">
         <div class="container-xxl">
+            {% if sesion_anterior %}
+                <div class="bg-warning-subtle border border-warning-subtle rounded small py-2 px-3 mb-2 d-print-none d-flex flex-wrap justify-content-center gap-2" role="status">
+                    <span>{% blocktrans trimmed with nombre=request.user.get_full_name|default:request.user.username %}Estás viendo como <b>{{ nombre }}</b>{% endblocktrans %}</span>
+                    <span aria-hidden="true">·</span>
+                    <a class="fw-semibold text-body text-decoration-underline" href="/seguridad/regresar-sesion/">{% trans "Volver a mi cuenta" %}</a>
+                </div>
+            {% endif %}
             <!-- Breadcrumb modernizado -->
             <div class="row mb-2">
                 <div class="col-md-8">
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb mb-0 py-2">
-                            {% for rt in ruta_lista %}
-                                <li class="breadcrumb-item">
-                                    <a href="{{ rt.0 }}" class="text-muted">{{ rt.1 }}</a>
+                            {% for m in migas %}
+                                <li class="breadcrumb-item{% if forloop.last %} active{% endif %}"{% if forloop.last %} aria-current="page"{% endif %}>
+                                    {% if m.url and not forloop.last %}<a href="{{ m.url }}" class="text-muted">{{ m.texto|traducir }}</a>{% else %}<span class="text-muted">{{ m.texto|traducir }}</span>{% endif %}
                                 </li>
                             {% endfor %}
                         </ol>
                     </nav>
                 </div>
                 <div class="col-md-4 text-end">
-                    {% if not request.path == '/panel/' %}
+                    {% if not request.path == '/panel/' and request.path != inicio_perfil %}
                         <a href="{% block atras %}{% if request.path == '/panel/' %}/
 
-                            {% else %}{% if not tiene_val_get %}/panel/{% else %}{{ request.path }}{% endif %}{% endif %}{% endblock %}"
+                            {% else %}{% if not tiene_val_get %}{{ inicio_perfil|default:'/panel/' }}{% else %}{{ request.path }}{% endif %}{% endif %}{% endblock %}"
                            class="btn btn-default btn-sm">
-                            <i class="fa fa-arrow-circle-left me-1"></i>Atrás
+                            <i class="fa fa-arrow-circle-left me-1"></i>{% trans "Atrás" %}
                         </a>
                     {% endif %}
                 </div>
@@ -448,7 +495,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="ModalInfoLabel"><i id="icono" class="fas fa-eye"></i>
-                    <strong> Info. del dispositivo</strong></h5>
+                    <strong> {% trans "Info. del dispositivo" %}</strong></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -457,7 +504,7 @@
                         <tbody>
                         <tr>
                             <th>
-                                Navegador:
+                                {% trans "Navegador:" %}
                             </th>
                             <td>
                                 {{ infodispositivo }}
@@ -476,7 +523,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Cerrar" %}</button>
             </div>
         </div>
     </div>
@@ -499,10 +546,6 @@
 <!-- Javascript  -->
 <script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>
 <script src="/static/assets_riz/libs/simplebar/simplebar.min.js"></script>
-<script src="/static/assets_riz/libs/apexcharts/apexcharts.min.js"></script>
-<script src="/static/assets_riz/data/stock-prices.js"></script>
-<script src="/static/assets_riz/libs/jsvectormap/js/jsvectormap.min.js"></script>
-<script src="/static/assets_riz/libs/jsvectormap/maps/world.js"></script>
 <script src="/static/assets_riz/js/app.js"></script>
 <script src="/static/assets_riz/js/sidebar-storage.js?v1.2"></script>
 <script src="/static/jquery-3.7.1.min.js"></script>
@@ -525,7 +568,7 @@
 <!-- Dropify -->
 <link rel="stylesheet" href="/static/dropify/css/dropify.min.css">
 <script src="/static/dropify/js/dropify.min.js"></script>
-<script src="/static/js/base-admin.js?v=2"></script>
+<script src="/static/js/base-admin.js?v=4"></script>
 <script src="/static/js/errors_meta.js?v=1"></script>
 <script src="/static/validaciones/funciones.js?v=2.2"></script>
 <script src="/static/js/dfp.min.js"></script>
@@ -599,7 +642,7 @@
                 }
             },
             error: function () {
-                mensajeWarning("Error de conexión.");
+                mensajeWarning("{{ _("Error de conexión.")|escapejs }}");
             },
             dataType: "json"
         });
@@ -614,11 +657,11 @@
                     toast: true,
                     position: 'top-end',
                     type: '{% if message.tags %}{{ message.tags }}{% endif %}',
-                    title: '{{ message }}',
+                    titleText: '{{ message|escapejs }}',
                     showConfirmButton: false,
                     timer: 6000
                 })
-                console.log('{{ message }}')
+                console.log('{{ message|escapejs }}')
             {% endfor %}
         {% endif %}
     }
@@ -665,13 +708,13 @@
 
                         } else {
                             $('#modalEmailLoad').modal('hide');
-                            Swal.fire(object.mensaje, 'Alerta', 'error')
+                            Swal.fire({titleText: (object.mensaje == null ? '' : String(object.mensaje)), text: 'Alerta', type: 'error'})
                         }
                     },
                     error: function () {
                         $('#modalEmailLoad').modal('hide');
                         Swal.fire(
-                            "Error de conexión.",
+                            "{{ _("Error de conexión.")|escapejs }}",
                             'Alerta',
                             'error'
                         )
@@ -680,11 +723,11 @@
 
 
             } else {
-                Swal.fire(
-                    'Acción Anulada',
-                    '{{ nombreempresa }}',
-                    'error'
-                )
+                Swal.fire({
+                    titleText: '{{ _("Acción Anulada")|escapejs }}',
+                    text: '{{ nombreempresa|escapejs }}',
+                    type: 'error'
+                })
             }
         })
     }
@@ -692,7 +735,7 @@
     function eliminarajax(pk, nombre, accion, titulo = `Estas a punto de eliminar este registro ${nombre}`) {
         Swal.fire({
             title: `${titulo}`,
-            text: "Esta acción es irreversible",
+            text: "{{ _("Esta acción es irreversible")|escapejs }}",
             type: 'warning',
             showCancelButton: true,
             allowOutsideClick: false,
@@ -753,7 +796,7 @@
                     }
                 }).fail(function (jqXHR, textStatus, errorThrown) {
                     setTimeout($.unblockUI, 1);
-                    mensajeWarning('Error en el servidor');
+                    mensajeWarning('{{ _("Error en el servidor")|escapejs }}');
                 }).always(function () {
                 });
             }
@@ -947,6 +990,14 @@
         });
     }
 
+    $(document).ajaxError(function (evento, xhr) {
+        var datos = xhr.responseJSON;
+        if (xhr.status !== 403 || !datos || datos.sin_seccion !== true || typeof datos.message !== 'string') {
+            return;
+        }
+        Swal.fire({type: 'warning', titleText: '{{ nombreempresa|escapejs }}', text: datos.message});
+    });
+
     $.ajaxSetup({
         beforeSend: function (xhr, settings) {
             function getCookie(name) {
@@ -973,7 +1024,7 @@
     });
 
 
-    function pantallaespera(titulo = 'Procesando', mensaje = 'Por favor espere...') {
+    function pantallaespera(titulo = '{{ _("Procesando")|escapejs }}', mensaje = '{{ _("Por favor espere...")|escapejs }}') {
         const logoUrl = '/media/{{ confi.logo_sistema }}';
         const blockMsg = `
         <div style="text-align:center;">
@@ -1049,19 +1100,19 @@
     }
 
     function mensajeSuccess(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'success')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'success'})
     }
 
     function mensajeWarning(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'warning')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'warning'})
     }
 
     function mensajeDanger(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'error'})
     }
 
     function mensajeInfo(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'error'})
     }
 
 
@@ -1107,7 +1158,7 @@
             },
             error: function () {
                 setTimeout($.unblockUI, 1);
-                mensajeDanger("Error de conexión.");
+                mensajeDanger("{{ _("Error de conexión.")|escapejs }}");
             },
             dataType: "json"
         });
@@ -1553,8 +1604,7 @@
     })
 </script>
 
-<script src="/static/assets/plugins/moment/moment.js"></script>
-<script src="/static/assets/plugins/moment/locale/es-us.js"></script>
+<script>if (window.moment) { moment.locale('es-us'); }</script>
 <!-- ================== BEGIN PAGE LEVEL JS ================== -->
 <script src="/static/assets/plugins/jquery-sparkline/jquery.sparkline.min.js"></script>
 <script src="/static/assets/plugins/jquery-knob/dist/jquery.knob.min.js"></script>
@@ -1584,10 +1634,10 @@
 
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> Guardar</button>
+                    <button type="submit" class="btn btn-success"><i class="fa fa-save"></i> {% trans "Guardar" %}</button>
                     <a href="javascript:;" class="btn btn-white" data-dismiss="modal" data-bs-dismiss="modal"><i
                             class="fa fa-window-close"></i>
-                        Cancelar</a>
+                        {% trans "Cancelar" %}</a>
                 </div>
             </form>
         </div>
@@ -1608,7 +1658,7 @@
             </div>
             <div class="modal-footer">
                 <a href="javascript:;" class="btn btn-light" data-dismiss="modal" data-bs-dismiss="modal">
-                    <i class="fa fa-window-close"></i> Cerrar
+                    <i class="fa fa-window-close"></i> {% trans "Cerrar" %}
                 </a>
             </div>
         </div>

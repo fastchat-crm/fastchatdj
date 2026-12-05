@@ -1,0 +1,241 @@
+{% load i18n idioma %}<form class="modal-content pl-form" method="post" action="{{ url }}" enctype="multipart/form-data" novalidate>
+    <div class="modal-header">
+        <div>
+            <h2 class="modal-title h5" id="pl-form-titulo">{% if pieza_form %}{% trans "Editar pieza" %}{% else %}{% trans "Nueva pieza" %}{% endif %}</h2>
+            <p class="pl-tenue mb-0">{% trans "Se guarda como borrador. Sale sola a su hora cuando el dueño o un supervisor de cada cuenta la aprueba." %}</p>
+        </div>
+        <button type="button" class="btn-close pl-cerrar" data-bs-dismiss="modal" aria-label="{% trans "Cerrar sin guardar" %}"></button>
+    </div>
+    <div class="modal-body">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar">
+        {% if pieza_form %}<input type="hidden" name="pieza" value="{{ pieza_form.pk }}">{% endif %}
+        {% if form.errors %}
+            <div class="cs-banner cs-rojo pl-motivo" role="alert">
+                <span class="cs-estado cs-rojo"><span class="cs-punto" aria-hidden="true"></span>{% trans "No se guardó" %}</span>
+                <span class="cs-frase">{% for error in form.non_field_errors %}{{ error }} {% empty %}{% trans "Revisa lo marcado en rojo y vuelve a guardar." %}{% endfor %}</span>
+            </div>
+        {% endif %}
+        <div class="row gx-0 gy-4">
+            <div class="col-12 col-lg-7 pl-columna-contenido">
+                <section class="pl-bloque" aria-labelledby="pl-sec-contenido">
+                    {% if ia_disponible %}
+                        <div class="pl-ia-caja" data-pl-ia data-pl-ia-url="{{ url }}"{% if ia_foco %} data-pl-ia-foco{% endif %}{% if ia_aviso_imagen %} data-pl-ia-sin-imagen="{{ ia_aviso_imagen }}"{% endif %}>
+                            <div class="pl-ia-cabecera"><strong><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {% if pieza_form %}{% trans "Editar con IA" %}{% else %}{% trans "Crear con IA" %}{% endif %}</strong><span class="pl-tenue">{% if pieza_form %}{% trans "Dile qué cambiar con tus palabras (más corto, otro tono, agrega una oferta). Verás el antes y el después." %}{% else %}{% trans "Cuéntale con detalle qué quieres y ajústalo conversando." %}{% endif %} {% trans "Nada se guarda hasta que uses una versión y guardes el borrador." %}</span></div>
+                            <div class="pl-ia-hilo" data-pl-ia-hilo aria-live="polite"></div>
+                            <fieldset class="pl-ia-modos">
+                                <legend class="form-label">{% trans "¿Qué quieres cambiar?" %}</legend>
+                                <div class="pl-ia-segmentos">
+                                    <input class="btn-check" type="radio" name="ia_modo" id="pl-ia-modo-texto" value="texto" data-pl-ia-modo checked>
+                                    <label class="pl-ia-segmento" for="pl-ia-modo-texto"><i class="fa fa-align-left me-2" aria-hidden="true"></i>{% trans "Solo texto" %}</label>
+                                    <input class="btn-check" type="radio" name="ia_modo" id="pl-ia-modo-imagen" value="imagen" data-pl-ia-modo>
+                                    <label class="pl-ia-segmento" for="pl-ia-modo-imagen"><i class="fa fa-image me-2" aria-hidden="true"></i>{% trans "Solo imagen" %}</label>
+                                    <input class="btn-check" type="radio" name="ia_modo" id="pl-ia-modo-ambos" value="ambos" data-pl-ia-modo>
+                                    <label class="pl-ia-segmento" for="pl-ia-modo-ambos"><i class="fa fa-layer-group me-2" aria-hidden="true"></i>{% trans "Texto e imagen" %}</label>
+                                </div>
+                            </fieldset>
+                            <label class="form-label" for="pl-ia-mensaje">{% if pieza_form %}{% trans "Dile a la IA qué cambiar" %}{% else %}{% trans "¿Qué quieres publicar?" %}{% endif %}</label>
+                            <textarea class="form-control pl-control" id="pl-ia-mensaje" data-pl-ia-mensaje rows="3" maxlength="1500" placeholder="{% if pieza_form %}{% trans "Por ejemplo: más corto, otro tono o agrega una oferta" %}{% else %}{% trans "Tema, objetivo, a quién va y lo que debe decir o no decir" %}{% endif %}"></textarea>
+                            <div class="pl-ia-acciones"><button type="button" class="btn btn-light btn-sm" data-pl-ia-enviar>{% trans "Proponer" %}</button><span class="pl-tenue" data-pl-ia-estado role="status"></span></div>
+                            <div class="pl-ia-pasara" data-pl-ia-pasara role="note" aria-labelledby="pl-ia-pasara-titulo" hidden>
+                                <strong id="pl-ia-pasara-titulo">{% trans "Esto es lo que pasará" %}</strong>
+                                <p class="mb-0">{{ ia_texto_pasara }}</p>
+                                <p class="pl-tenue mb-0" data-pl-ia-pasara-detalle></p>
+                                <div class="pl-ia-acciones"><button type="button" class="btn btn-primary btn-sm" data-pl-ia-generar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Generar imagen" %}</button><button type="button" class="btn btn-light btn-sm" data-pl-ia-cancelar>{% trans "Cancelar" %}</button></div>
+                            </div>
+                            <div class="pl-ia-propuesta" data-pl-ia-propuesta hidden>
+                                <div class="pl-tenue">{% trans "Esta propuesta llena el formulario de abajo. Revísala antes de guardar." %}</div>
+                                <div data-pl-ia-texto-caja>
+                                    <div class="pl-ia-antes" data-pl-ia-antes-caja hidden><div class="pl-tenue">{% trans "Antes" %}</div><div class="pl-ia-texto pl-ia-previo" data-pl-ia-antes></div><div class="pl-tenue">{% trans "Después" %}</div></div>
+                                    <div class="pl-ia-texto" data-pl-ia-texto></div>
+                                    <div class="pl-ia-imagen" data-pl-ia-imagen></div>
+                                    <button type="button" class="btn btn-primary btn-sm" data-pl-ia-usar>{% trans "Usar esta versión" %}</button>
+                                </div>
+                                <div class="pl-ia-comparar" data-pl-ia-comparar hidden>
+                                    <figure class="pl-ia-figura" data-pl-ia-actual-caja>
+                                        <a class="pl-ia-ampliar" data-pl-ia-actual-enlace data-fancybox="pl-ia-comparar" data-type="image" aria-label="{% trans "Ampliar la imagen actual" %}"><img class="pl-ia-miniatura" data-pl-ia-actual alt="{% trans "Imagen actual de la pieza" %}" width="540" height="675"></a>
+                                        <figcaption class="pl-tenue">{% trans "Actual" %}</figcaption>
+                                    </figure>
+                                    <figure class="pl-ia-figura">
+                                        <a class="pl-ia-ampliar" data-pl-ia-nueva-enlace data-fancybox="pl-ia-comparar" data-type="image" aria-label="{% trans "Ampliar la imagen nueva generada con IA" %}"><img class="pl-ia-miniatura" data-pl-ia-nueva alt="{% trans "Imagen nueva generada con IA" %}" width="540" height="675"></a>
+                                        <figcaption class="pl-tenue" data-pl-ia-proporcion>{% trans "Nueva, generada con IA" %}</figcaption>
+                                    </figure>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm" data-pl-ia-usar-imagen hidden><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Usar esta imagen" %}</button>
+                            </div>
+                        </div>
+                    {% elif ia_foco %}
+                        <p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "La IA todavía no está disponible para tu cuenta: pide a tu administrador activarla. Puedes editar a mano." %}</p>
+                    {% endif %}
+                    <input type="hidden" name="imagen_ia" value="{{ imagen_ia }}" data-pl-ia-token>
+                    <input type="hidden" name="texto_ia" value="{% if form.data.texto_ia == '1' %}1{% endif %}" data-pl-ia-texto>
+                    <div class="pl-ia-elegida" data-pl-ia-elegida role="status"{% if not imagen_ia %} hidden{% endif %}>
+                        <span><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Usarás la imagen generada con IA. Se guarda cuando guardes el borrador." %}</span>
+                        <button type="button" class="btn btn-light btn-sm" data-pl-ia-no-usar>{% trans "No usarla" %}</button>
+                    </div>
+                    <h3 class="pl-seccion" id="pl-sec-contenido"><span class="pl-paso" aria-hidden="true">1</span>{% trans "Contenido" %}</h3>
+                    <div class="pl-campo">
+                        <label class="form-label" for="pl-titulo">{% trans "Título" %}</label>
+                        <input class="form-control pl-control{% if form.titulo.errors %} is-invalid{% endif %}" id="pl-titulo" name="titulo" type="text" maxlength="120" required value="{{ form.titulo.value|default_if_none:'' }}" aria-describedby="pl-titulo-ayuda">
+                        <p class="pl-ayuda" id="pl-titulo-ayuda">{% trans "Para reconocerla en el calendario; no se publica." %}</p>
+                        {% for error in form.titulo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="pl-campo">
+                        <label class="form-label" for="pl-texto">{% trans "Texto" %}</label>
+                        <textarea class="form-control pl-control{% if form.texto.errors %} is-invalid{% endif %}" id="pl-texto" name="texto" rows="7" maxlength="5000" aria-describedby="pl-texto-ayuda pl-texto-cuenta">{{ form.texto.value|default_if_none:'' }}</textarea>
+                        <div class="pl-ayuda pl-ayuda-linea">
+                            <span id="pl-texto-ayuda">{% trans "En Instagram: hasta 2.200 caracteres y 30 hashtags. En una historia no se publica: ponlo dentro de la imagen." %}</span>
+                            <span class="pl-cuenta-texto" id="pl-texto-cuenta" data-pl-limite="5000" data-pl-limite-ig="2200">{% blocktrans trimmed with n=form.texto.value|default_if_none:''|length %}{{ n }} caracteres{% endblocktrans %}</span>
+                        </div>
+                        {% for error in form.texto.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="pl-campo" data-pl-sencilla{% if form.tipo.value == 'carrusel' or form.tipo.value == 'reel' %} hidden{% endif %}>
+                        <label class="form-label" for="pl-imagen">{% trans "Imagen" %}</label>
+                        <div class="pl-previa" id="pl-previa"{% if pieza_form and pieza_form.imagen %} data-pl-actual="{{ pieza_form.imagen.url }}"{% else %} hidden{% endif %}>
+                            <img class="pl-previa-img" id="pl-previa-img"{% if pieza_form and pieza_form.imagen %} src="{{ pieza_form.imagen.url }}"{% endif %} alt="{% trans "Vista previa de la imagen de la pieza" %}" width="540" height="675">
+                            <span class="pl-tenue" id="pl-previa-nota">{% trans "Imagen actual. Sube otra para reemplazarla." %}</span>
+                        </div>
+                        <div class="pl-archivo">
+                            <input class="pl-archivo-input{% if form.imagen.errors %} is-invalid{% endif %}" id="pl-imagen" name="imagen" type="file" accept="{{ extensiones }}" aria-describedby="pl-imagen-nombre pl-imagen-ayuda">
+                            <label class="btn btn-light pl-btn pl-archivo-boton" for="pl-imagen"><i class="fa fa-upload me-2" aria-hidden="true"></i>{% trans "Elegir imagen" %}</label>
+                            <span class="pl-archivo-nombre" id="pl-imagen-nombre" data-pl-archivo-nombre data-pl-vacio="{% trans "Ningún archivo elegido" %}">{% trans "Ningún archivo elegido" %}</span>
+                        </div>
+                        <p class="pl-ayuda" id="pl-imagen-ayuda">{% trans "JPG, PNG o WebP de hasta 20 MB. Se guarda como JPEG de 1080 px de ancho. Instagram la exige y acepta de 4:5 a 1.91:1. Una historia la pide vertical, 9:16 (1080 × 1920), y se elige «Historia» en Tipo, en el paso 4." %}</p>
+                        {% for error in form.imagen.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        {% if form.errors and form.files.imagen and not imagen_ia %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "La imagen que elegiste no se conservó: vuelve a elegirla antes de guardar." %}</p>{% endif %}
+                    </div>
+                    <div class="pl-campo pl-carrusel{% if form.errores_carrusel %} pl-con-error{% endif %}" data-pl-carrusel data-pl-maximo="{{ carrusel_maximo }}"{% if form.tipo.value != 'carrusel' and form.tipo.value != 'reel' %} hidden{% endif %} data-pl-maximo-reel="{{ reel_maximo }}">
+                        <label class="form-label" for="pl-imagenes"><span data-pl-solo-carrusel{% if form.tipo.value == 'reel' %} hidden{% endif %}>{% trans "Imágenes del carrusel" %}</span><span data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>{% trans "Imágenes del reel, una por escena" %}</span></label>
+                        <input type="hidden" name="orden_medios" id="pl-orden-medios" value="{{ form.orden_medios.value|default_if_none:'' }}">
+                        <ol class="pl-carrusel-lista" id="pl-carrusel-lista" aria-label="{% trans "Orden de las imágenes del carrusel" %}" aria-describedby="pl-carrusel-ayuda">
+                            {% for m in medios_form %}
+                                <li class="pl-carrusel-item" data-pl-token="{{ m.token }}" data-pl-url="{{ m.url }}" draggable="true">
+                                    <span class="pl-carrusel-numero" aria-hidden="true">{{ forloop.counter }}</span>
+                                    <img class="pl-carrusel-img" src="{{ m.url }}" alt="Imagen {{ forloop.counter }} del carrusel" width="540" height="540">
+                                    <input type="text" class="form-control pl-control pl-carrusel-alt" name="alt_{{ m.token }}" maxlength="300" value="{{ m.alt|default_if_none:'' }}" placeholder="{% trans "Texto alternativo (opcional)" %}" aria-label="Texto alternativo de la imagen {{ forloop.counter }}">
+                                    <span class="pl-carrusel-botones">
+                                        <button type="button" class="btn btn-light pl-btn pl-btn-icono" data-pl-mover="-1" aria-label="Mover la imagen {{ forloop.counter }} antes"{% if forloop.first %} disabled{% endif %}><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-light pl-btn pl-btn-icono" data-pl-mover="1" aria-label="Mover la imagen {{ forloop.counter }} después"{% if forloop.last %} disabled{% endif %}><i class="fa fa-arrow-right" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-danger pl-btn pl-btn-icono" data-pl-quitar aria-label="Quitar la imagen {{ forloop.counter }}"><i class="fa fa-trash-can" aria-hidden="true"></i></button>
+                                    </span>
+                                </li>
+                            {% endfor %}
+                        </ol>
+                        <p class="pl-carrusel-cuenta" id="pl-carrusel-cuenta" aria-live="polite">{{ medios_form|length }} de {% if form.tipo.value == 'reel' %}{{ reel_maximo }}{% else %}{{ carrusel_maximo }}{% endif %} imágenes</p>
+                        <div class="pl-archivo">
+                            <input class="pl-archivo-input" id="pl-imagenes" name="imagenes" type="file" accept="{{ extensiones_carrusel }}" multiple aria-describedby="pl-carrusel-ayuda">
+                            <label class="btn btn-light pl-btn pl-archivo-boton" for="pl-imagenes"><i class="fa fa-images me-2" aria-hidden="true"></i>{% trans "Agregar imágenes" %}</label>
+                        </div>
+                        <p class="pl-ayuda" id="pl-carrusel-ayuda"><span data-pl-solo-carrusel{% if form.tipo.value == 'reel' %} hidden{% endif %}>{% trans "De 2 a 10 imágenes JPG o PNG de hasta 20 MB. Para Instagram, todas deben tener la misma proporción, entre 4:5 y 1.91:1 (Instagram recorta las demás a la de la primera). La primera es la portada. Arrastra una imagen o usa las flechas para cambiar el orden. El texto alternativo se usa en la vista previa." %}</span><span data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>De 3 a 5 imágenes JPG o PNG de hasta 20 MB, una por escena y en orden: la primera lleva el gancho y la última, el cierre. Mejor verticales (9:16); las demás se centran sobre su versión desenfocada. Arrastra una imagen o usa las flechas para cambiar el orden.</span></p>
+                        {% for error in form.errores_carrusel %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        {% if form.errors and form.files.imagenes %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "Las imágenes nuevas que elegiste no se conservaron: vuelve a elegirlas antes de guardar." %}</p>{% endif %}
+                    </div>
+                    <div class="pl-reel-guion" data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>
+                        <fieldset class="pl-campo">
+                            <legend class="form-label pl-legend">{% trans "Textos por escena" %}</legend>
+                            <p class="pl-ayuda pl-ayuda-arriba">El gancho sale en la primera imagen, las frases en las del medio y el cierre en la última, junto a tu marca. Hasta 110 caracteres cada uno: los cortos se leen mejor.</p>
+                            <div class="pl-reel-texto">
+                                <label class="form-label" for="pl-gancho">{% trans "Gancho" %}</label>
+                                <input class="form-control pl-control{% if form.gancho.errors %} is-invalid{% endif %}" id="pl-gancho" name="gancho" type="text" maxlength="110" value="{{ form.gancho.value|default_if_none:'' }}" placeholder="{% trans "La frase que detiene el dedo en el primer segundo" %}">
+                                {% for error in form.gancho.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="pl-reel-texto">
+                                <label class="form-label" for="pl-frase-1">{% trans "Frase 1" %}</label>
+                                <input class="form-control pl-control{% if form.frase_1.errors %} is-invalid{% endif %}" id="pl-frase-1" name="frase_1" type="text" maxlength="110" value="{{ form.frase_1.value|default_if_none:'' }}">
+                                {% for error in form.frase_1.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="pl-reel-texto">
+                                <label class="form-label" for="pl-frase-2">{% trans "Frase 2" %}</label>
+                                <input class="form-control pl-control{% if form.frase_2.errors %} is-invalid{% endif %}" id="pl-frase-2" name="frase_2" type="text" maxlength="110" value="{{ form.frase_2.value|default_if_none:'' }}">
+                            </div>
+                            <div class="pl-reel-texto">
+                                <label class="form-label" for="pl-frase-3">{% trans "Frase 3" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
+                                <input class="form-control pl-control" id="pl-frase-3" name="frase_3" type="text" maxlength="110" value="{{ form.frase_3.value|default_if_none:'' }}">
+                            </div>
+                            <div class="pl-reel-texto">
+                                <label class="form-label" for="pl-cierre">{% trans "Cierre" %}</label>
+                                <input class="form-control pl-control{% if form.cierre.errors %} is-invalid{% endif %}" id="pl-cierre" name="cierre" type="text" maxlength="110" value="{{ form.cierre.value|default_if_none:'' }}" placeholder="{% trans "La idea que quieres que recuerden" %}">
+                                {% for error in form.cierre.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                            </div>
+                        </fieldset>
+                        <div class="pl-campo pl-reel-musica">
+                            <label class="form-label" for="pl-musica">{% trans "Música" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
+                            {% if musica_actual %}
+                                <p class="pl-ayuda pl-ayuda-arriba"><i class="fa fa-music me-2" aria-hidden="true"></i>Música actual: «{{ musica_actual.nombre }}».{% if musica_actual.fecha %} Declaraste los derechos el {{ musica_actual.fecha }}.{% endif %} Sube otra para reemplazarla.</p>
+                                <div class="form-check pl-casilla">
+                                    <input class="form-check-input" type="checkbox" id="pl-quitar-musica" name="quitar_musica" value="1"{% if form.quitar_musica.value %} checked{% endif %}>
+                                    <label class="form-check-label" for="pl-quitar-musica">{% trans "Quitar la música: el reel sale sin audio" %}</label>
+                                </div>
+                            {% endif %}
+                            <div class="pl-archivo">
+                                <input class="pl-archivo-input{% if form.musica.errors %} is-invalid{% endif %}" id="pl-musica" name="musica" type="file" accept="{{ extensiones_musica }}" aria-describedby="pl-musica-nombre pl-musica-ayuda">
+                                <label class="btn btn-light pl-btn pl-archivo-boton" for="pl-musica"><i class="fa fa-music me-2" aria-hidden="true"></i>{% trans "Elegir música" %}</label>
+                                <span class="pl-archivo-nombre" id="pl-musica-nombre" data-pl-archivo-nombre data-pl-vacio="{% trans "Ningún archivo elegido" %}">{% trans "Ningún archivo elegido" %}</span>
+                            </div>
+                            <p class="pl-ayuda" id="pl-musica-ayuda">MP3 o M4A de hasta 15 MB y 10 minutos; se recorta a la duración del video. La plataforma no trae música: sube solo música que puedas usar en redes. Sin música, el reel sale sin audio.</p>
+                            {% for error in form.musica.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                            <div class="form-check pl-casilla">
+                                <input class="form-check-input{% if form.derechos_musica.errors %} is-invalid{% endif %}" type="checkbox" id="pl-derechos" name="derechos_musica" value="1"{% if form.derechos_musica.value %} checked{% endif %} aria-describedby="pl-derechos-ayuda">
+                                <label class="form-check-label" for="pl-derechos">{{ texto_derechos }}</label>
+                            </div>
+                            <p class="pl-ayuda" id="pl-derechos-ayuda">{% trans "Obligatoria cuando subes música." %}</p>
+                            {% for error in form.derechos_musica.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                            {% if form.errors and form.files.musica %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "La música que elegiste no se conservó: vuelve a elegirla antes de guardar." %}</p>{% endif %}
+                        </div>
+                    </div>
+                    <div class="pl-campo">
+                        <label class="form-label" for="pl-enlace">{% trans "Enlace" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
+                        <input class="form-control pl-control{% if form.enlace.errors %} is-invalid{% endif %}" id="pl-enlace" name="enlace" type="url" maxlength="500" placeholder="https://" value="{{ form.enlace.value|default_if_none:'' }}" aria-describedby="pl-enlace-ayuda">
+                        <p class="pl-ayuda" id="pl-enlace-ayuda">{% trans "En Facebook sin imagen sale con vista previa; con imagen, al final del texto. En Instagram los enlaces no se pueden tocar. En una historia no se publica." %}</p>
+                        {% for error in form.enlace.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+            </div>
+            <div class="col-12 col-lg-5 pl-columna-destino">
+                <fieldset class="pl-bloque{% if form.cuentas.errors %} pl-con-error{% endif %}">
+                    <legend class="pl-seccion"><span class="pl-paso" aria-hidden="true">2</span>{% trans "¿En qué redes?" %}</legend>
+                    {% if opciones_cuentas %}
+                        <p class="pl-ayuda pl-ayuda-arriba">{% trans "Toca cada cuenta donde saldrá la pieza." %} <span class="pl-cuentas-resumen" id="pl-cuentas-resumen" aria-live="polite"></span></p>
+                        <p class="pl-ayuda pl-ayuda-arriba" data-pl-solo-carrusel{% if form.tipo.value != 'carrusel' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_redes_carrusel }}</p>
+                        {% regroup opciones_cuentas by red as redes %}
+                        {% for grupo in redes %}
+                            <div class="pl-red" role="group" aria-label="Cuentas de {{ grupo.grouper|capfirst }}">
+                                <p class="pl-red-nombre"><i class="{{ grupo.list.0.icono }} pl-red-{{ grupo.grouper }} me-2" aria-hidden="true"></i>{{ grupo.grouper|capfirst }}</p>
+                                <div class="pl-opciones">
+                                    {% for c in grupo.list %}
+                                        <input type="checkbox" class="btn-check" id="pl-cuenta-{{ c.id }}" name="cuentas" value="{{ c.id }}" data-pl-red="{{ c.red }}" autocomplete="off"{% if c.marcada %} checked{% endif %} data-pl-admite-carrusel="{% if c.carrusel %}1{% else %}0{% endif %}"{% if not c.carrusel and form.tipo.value == 'carrusel' %} disabled{% endif %}>
+                                        <label class="btn pl-opcion pl-btn" for="pl-cuenta-{{ c.id }}"><span class="pl-opcion-marca" aria-hidden="true"><i class="fa fa-check"></i></span><span class="pl-opcion-nombre">{{ c.nombre }}</span>{% if not c.conectada %}<span class="pl-opcion-nota">{% trans "desconectada" %}</span>{% endif %}{% if not c.carrusel %}<span class="pl-opcion-nota" data-pl-solo-carrusel{% if form.tipo.value != 'carrusel' %} hidden{% endif %}>{% trans "no disponible para carrusel" %}</span>{% endif %}</label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="pl-tenue mb-0">{% trans 'No tienes cuentas de Instagram ni páginas de Facebook conectadas. <a href="/whatsapp/sesiones/">Conecta una</a> para programar publicaciones.' %}</p>
+                    {% endif %}
+                    {% for error in form.cuentas.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </fieldset>
+                <section class="pl-bloque" aria-labelledby="pl-sec-cuando">
+                    <h3 class="pl-seccion" id="pl-sec-cuando"><span class="pl-paso" aria-hidden="true">3</span>{% trans "¿Cuándo?" %}</h3>
+                    <label class="form-label" for="pl-fecha">{% trans "Fecha y hora" %}</label>
+                    <input class="form-control pl-control{% if form.programada_para.errors %} is-invalid{% endif %}" id="pl-fecha" name="programada_para" type="datetime-local" required value="{{ valor_fecha }}" aria-describedby="pl-fecha-ayuda">
+                    <p class="pl-ayuda" id="pl-fecha-ayuda">{% blocktrans trimmed with tolerancia=tolerancia historia=form.tolerancia_historia %}Si falla, se reintenta hasta {{ tolerancia }} después (una historia, hasta {{ historia }}); luego queda vencida y no sale tarde.{% endblocktrans %}</p>
+                    {% for error in form.programada_para.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </section>
+                <section class="pl-bloque" aria-labelledby="pl-sec-tipo">
+                    <h3 class="pl-seccion" id="pl-sec-tipo"><span class="pl-paso" aria-hidden="true">4</span>{% trans "Tipo" %}</h3>
+                    <label class="form-label visually-hidden" for="pl-tipo">{% trans "Tipo de pieza" %}</label>
+                    <select class="form-select pl-control{% if form.tipo.errors %} is-invalid{% endif %}" id="pl-tipo" name="tipo" aria-describedby="pl-tipo-ayuda">
+                        {% for valor, nombre in form.tipo.field.choices %}<option value="{{ valor }}"{% if form.tipo.value == valor %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                    </select>
+                    <p class="pl-ayuda" id="pl-tipo-ayuda">{{ form.tipo.help_text|traducir }}</p>
+                    {% for error in form.tipo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </section>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        {% if ia_posible %}<button type="submit" name="aprobar" value="1" class="btn pl-btn btn-primary"><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Guardar y aprobar" %}</button>{% endif %}
+        <button type="submit" class="btn pl-btn {% if ia_posible %}btn-light{% else %}btn-primary{% endif %}"><i class="fa fa-floppy-disk me-2" aria-hidden="true"></i>{% trans "Guardar borrador" %}</button>
+        <button type="button" class="btn btn-light pl-btn" data-bs-dismiss="modal">{% trans "Cancelar" %}</button>
+    </div>
+</form>

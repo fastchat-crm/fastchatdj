@@ -22,6 +22,8 @@ usar `parametros_efectivos()` y `resolver_key_embeddings()`.
 """
 import logging
 
+from django.db import transaction
+
 logger = logging.getLogger(__name__)
 
 # Campos que participan de la cascada de herencia agente → perfil → plataforma.
@@ -201,26 +203,41 @@ def resolver_key_embeddings_str(perfil_id):
 def resolver_key_default(perfil_id, proveedor=None):
     """Key por defecto del perfil, opcionalmente acotada a un proveedor.
 
-    Cae a la key global de la plataforma si el perfil no tiene ninguna propia.
+    Si el perfil no tiene ninguna propia, cae a la clave de uso general que el administrador eligió en el Centro de IA
+    (`crm/claves_defecto.py`) y, si no hay una elegida, a la key global de la plataforma. Sin perfil, la elegida va
+    primero. Nunca devuelve una key de imágenes ni de video. Va en su propio punto de guardado: un error de base no deja abortada
+    la transacción de la petición.
     """
+    from agents_ai.providers.capacidades import modelos_sin_chat
+    from crm.claves_defecto import GENERAL, clave_elegida
     from crm.models import ApiKeyIA
     try:
-        activas = _keys_activas(perfil_id)
-        if proveedor is not None:
-            activas = activas.filter(proveedor=proveedor)
+        with transaction.atomic():
+            general = clave_elegida(GENERAL)
+            if general is not None and proveedor is not None and general.proveedor != proveedor:
+                general = None
+            if general is not None and not perfil_id:
+                return general
 
-        elegida = activas.filter(es_default=True).first()
-        if elegida:
-            return elegida
+            activas = _keys_activas(perfil_id).exclude(modelo__in=modelos_sin_chat())
+            if proveedor is not None:
+                activas = activas.filter(proveedor=proveedor)
 
-        elegida = activas.order_by('-id').first()
-        if elegida:
-            return elegida
+            elegida = activas.filter(es_default=True).first()
+            if elegida:
+                return elegida
 
-        globales = ApiKeyIA.objects.filter(es_global=True, estado=True, status=True)
-        if proveedor is not None:
-            globales = globales.filter(proveedor=proveedor)
-        return globales.order_by('-es_default', '-id').first()
+            elegida = activas.order_by('-id').first()
+            if elegida:
+                return elegida
+
+            if general is not None:
+                return general
+            globales = (ApiKeyIA.objects.filter(es_global=True, estado=True, status=True)
+                        .exclude(modelo__in=modelos_sin_chat()))
+            if proveedor is not None:
+                globales = globales.filter(proveedor=proveedor)
+            return globales.order_by('-es_default', '-id').first()
     except Exception as exc:
         logger.debug('No se pudo resolver la key por defecto: %s', exc)
         return None

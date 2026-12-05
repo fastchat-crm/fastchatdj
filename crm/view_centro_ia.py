@@ -15,6 +15,9 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from core.funciones import addData, log, secure_module
+from crm import (topes_ia, view_centro_ia_claves, view_centro_ia_constructor, view_centro_ia_hermanas,
+                 view_centro_ia_precios, view_centro_ia_uso, view_centro_ia_ver_clave)
+from seguridad.perfiles import es_administrador_plataforma
 from crm.ia_config import (
     CAMPOS_HEREDABLES,
     CAMPOS_SOLO_CENTRO,
@@ -33,6 +36,45 @@ from crm.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+ACCIONES_PRECIOS = ('precios_topes', 'guardar_precio', 'eliminar_precio', 'cargar_precios_base', 'buscar_ambito',
+                    'guardar_tope', 'eliminar_tope')
+
+# Pestañas de la pantalla: clave -> (id del panel, icono, rótulo).
+PESTANAS = {
+    'claves': ('ciaClaves', 'fa fa-key', 'Claves y tokens'),
+    'params': ('ciaParams', 'fa fa-sliders', 'Parámetros'),
+    'limites': ('ciaLimites', 'fa fa-gauge-high', 'Límites de gasto'),
+    'topes': ('ciaTopes', 'fa fa-user-tag', 'Topes por cliente y agente'),
+    'vector': ('ciaVector', 'fa fa-cubes', 'Vectorización'),
+    'optim': ('ciaOptim', 'fa fa-leaf', 'Optimización'),
+    'uso': ('ciaUso', 'fa fa-chart-column', 'Uso y costos'),
+    'alertas': ('ciaAlertas', 'fa fa-bell', 'Alertas de consumo'),
+    'precios': ('ciaPrecios', 'fa fa-tags', 'Precios y topes'),
+    'constructor': ('ciaConstructor', 'fa fa-wand-magic-sparkles', 'Constructor con IA'),
+}
+PESTANAS_CENTRO = ('claves', 'params', 'limites', 'vector', 'optim', 'uso', 'alertas', 'precios')
+PESTANAS_SOLO_ADMIN = ('uso', 'alertas', 'precios', 'topes', 'constructor')
+# Configurar IA (2026-11-27): cada entrada del menú del Administrador (`seguridad/etapas.ENTRADAS_CONFIGURAR_IA`) abre
+# esta pantalla con solo sus pestañas, su título y su descripción; /crm/centro-ia/ sigue con todas. Las acciones POST
+# son las mismas: la pantalla se envía a sí misma (`request.path`) y el despachador no cambia.
+# ruta -> (sección, título, descripción, pestañas en su orden)
+SECCIONES = {
+    '/crm/centro-ia/claves/': (
+        'claves', 'Claves y proveedores',
+        'Credenciales y claves por función',
+        ('claves', 'vector')),
+    '/crm/centro-ia/modelos/': (
+        'modelos', 'Modelos y precios', 'El catálogo de modelos con su precio por millón de tokens', ('precios',)),
+    '/crm/centro-ia/parametros/': (
+        'parametros', 'Parámetros y límites',
+        'Cómo responden los agentes y cuánto pueden gastar: topes globales, por clave, por cliente y por agente',
+        ('params', 'limites', 'topes', 'constructor')),
+    '/crm/centro-ia/uso/': (
+        'uso', 'Uso y costos', 'El consumo y el costo de toda la plataforma, las alertas y dónde se va el gasto',
+        ('uso', 'alertas', 'optim')),
+}
+CENTRO_COMPLETO = ('', 'Centro de IA', 'Keys, parámetros generales y vectorización de los agentes', PESTANAS_CENTRO)
 
 # Rangos aceptados al guardar los parámetros generales. Mismos límites que el
 # form del agente (`crm/forms.py:_CFG_RANGES`) para que no se contradigan.
@@ -99,12 +141,16 @@ def _resumen_keys(perfil):
     una key desactivada por error de cuota o credencial inválida tampoco puede.
     Para eso está `usable_para_vectorizar`, que es lo que filtra el selector.
     """
-    keys = list(ApiKeyIA.objects.filter(perfil=perfil, status=True).order_by('proveedor', '-id'))
+    keys = list(ApiKeyIA.objects.filter(perfil=perfil, status=True).select_related('clave_respaldo').order_by('proveedor', '-id'))
     embed = resolver_key_embeddings(perfil.id)
     for k in keys:
         k.puede_embeddings = k.proveedor in PROVEEDORES_CON_EMBEDDINGS
         k.usable_para_vectorizar = k.puede_embeddings and k.estado
         k.es_la_de_embeddings = bool(embed and embed.id == k.id)
+        k.tope_usado = topes_ia.consumo_de_clave(k) if k.tope_tokens else 0
+        k.tope_pct = min(100, round(k.tope_usado * 100 / k.tope_tokens)) if k.tope_tokens else 0
+        k.agotada = bool(k.tope_tokens) and k.tope_usado >= k.tope_tokens
+        k.puede_default = not k.es_default and not k.etiqueta_capacidad
     return keys, embed
 
 
@@ -134,12 +180,14 @@ def _resumen_agentes(perfil, solo_activos=False):
 @login_required
 @secure_module
 def centro_ia_view(request):
+    _seccion, titulo, descripcion, _pestanas = SECCIONES.get(request.path, CENTRO_COMPLETO)
     data = {
-        'titulo': 'Centro de IA',
-        'descripcion': 'Keys, parámetros generales y vectorización de los agentes',
+        'titulo': titulo,
+        'descripcion': descripcion,
         'ruta': request.path,
     }
     addData(request, data)
+
 
     perfil, _ = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
 
@@ -160,6 +208,7 @@ def centro_ia_view(request):
     data['hereda_de_plataforma'] = hereda_todo
     data['parametros'] = _parametros_para_form(perfil.id)
     data['keys'] = keys
+    data['tarjetas_perfil'] = view_centro_ia_claves.tarjetas_de_perfil(keys)
     data['key_embeddings'] = embed
     data['agentes'] = _resumen_agentes(perfil)
     # En vectorización solo los que pueden trabajar: sin key activa, reindexar
@@ -167,6 +216,8 @@ def centro_ia_view(request):
     data['agentes_vectorizables'] = _resumen_agentes(perfil, solo_activos=True)
     data['agentes_sin_key'] = len(data['agentes']) - len(data['agentes_vectorizables'])
     data['proveedores_con_embeddings'] = PROVEEDORES_CON_EMBEDDINGS
+    if es_administrador_plataforma(request.user):
+        data.update(view_centro_ia_claves.contexto())
 
     # Parámetros de plataforma (ParametroSistema): el nivel que aplica cuando ni
     # el agente ni el perfil definen un valor propio. Se muestran junto a los del
@@ -178,8 +229,26 @@ def centro_ia_view(request):
     data['plataforma_limites'] = list(
         ParametroSistema.objects.filter(status=True, grupo='limites').order_by('orden', 'clave')
     )
-    data['tab'] = request.GET.get('tab') or 'claves'
+    data['es_admin_ia'] = es_administrador_plataforma(request.user)
+    data.update(contexto_pestanas(request.path, data['es_admin_ia'], request.GET.get('tab')))
+    if 'alertas' in data['pestanas']:
+        data.update(view_centro_ia_uso.contexto_alertas())
+    if 'constructor' in data['pestanas']:
+        data.update(view_centro_ia_constructor.contexto())
+    data['keys_con_tope'] = [k for k in keys if k.tope_tokens]
     return render(request, 'crm/centro_ia/index.html', data)
+
+
+def contexto_pestanas(ruta, es_admin, pedida=None):
+    """Sección y pestañas de la pantalla de `ruta` (las de solo administrador, solo si `es_admin`). La activa es la
+    `pedida` (?tab=) si está entre ellas; si no, la primera."""
+    seccion, _titulo, _descripcion, pestanas = SECCIONES.get(ruta, CENTRO_COMPLETO)
+    pestanas = tuple(clave for clave in pestanas if es_admin or clave not in PESTANAS_SOLO_ADMIN)
+    return {
+        'seccion': seccion, 'pestanas': pestanas,
+        'pestanas_menu': [(clave, *PESTANAS[clave]) for clave in pestanas],
+        'tab': pedida if pedida in pestanas else (pestanas[0] if pestanas else ''),
+    }
 
 
 def _procesar_accion(request, perfil):
@@ -209,6 +278,8 @@ def _procesar_accion(request, perfil):
             return _eliminar_key(request, perfil)
         if action == 'probar_key':
             return _probar_key(request, perfil)
+        if action == 'probar_video_estado':
+            return _probar_video_estado(request, perfil)
         if action == 'probar_todas':
             return _probar_todas(request, perfil)
         if action == 'auditar_consumo':
@@ -219,6 +290,19 @@ def _procesar_accion(request, perfil):
             return _revisar_prompt(request, perfil)
         if action == 'form_key':
             return _form_key(request, perfil)
+        if action == 'uso_costos':
+            return view_centro_ia_uso.uso_costos(request)
+        if action == 'guardar_alerta':
+            return view_centro_ia_uso.guardar_alerta(request)
+        if action in ACCIONES_PRECIOS:
+            return view_centro_ia_claves.con_precios_faltantes(
+                request, action, getattr(view_centro_ia_precios, action)(request))
+        if action in view_centro_ia_claves.ACCIONES:
+            return getattr(view_centro_ia_claves, action)(request)
+        if action in view_centro_ia_hermanas.ACCIONES:
+            return getattr(view_centro_ia_hermanas, action)(request)
+        if action in view_centro_ia_constructor.ACCIONES:
+            return view_centro_ia_constructor.procesar(request, action)
     except Exception as ex:
         logger.exception('Centro de IA: la acción "%s" falló', action)
         return JsonResponse({'error': True, 'message': f'Error al procesar la solicitud: {ex}'})
@@ -300,12 +384,69 @@ def _guardar_plataforma(request, grupos):
 # API keys
 # ---------------------------------------------------------------------------
 
-def _key_del_perfil(request, perfil):
+CAMPOS_SECRETOS = ('descripcion', 'contrasena')
+
+
+def _key_del_perfil(request, perfil, con_globales=False):
+    """La key `pk` del perfil activo. Con `con_globales`, también una key global de la plataforma (perfil nulo), pero
+    solo si quien llama es administrador de la plataforma: un cliente nunca la ve, prueba ni edita."""
     try:
         pk = int(request.POST.get('pk') or 0)
     except (TypeError, ValueError):
         return None
-    return ApiKeyIA.objects.filter(pk=pk, perfil=perfil, status=True).first()
+    key = ApiKeyIA.objects.filter(pk=pk, perfil=perfil, status=True).first()
+    if key is None and con_globales and pk and es_administrador_plataforma(request.user):
+        key = ApiKeyIA.objects.filter(pk=pk, perfil__isnull=True, es_global=True, status=True).first()
+    return key
+
+
+def _es_global(key):
+    return bool(key and key.es_global and key.perfil_id is None)
+
+
+def _form_global(form, key):
+    """Formulario de una key global: el secreto no se muestra y el respaldo solo puede ser otra key global."""
+    _ocultar_secretos(form, key)
+    _respaldo_solo_global(form)
+    return form
+
+
+def _ocultar_secretos(form, key):
+    """Al editar cualquier key, el secreto y la contraseña no se muestran (solo los 4 últimos de la clave) y un campo
+    vacío conserva el valor actual (`_conservar_secretos`)."""
+    from django import forms as dj_forms
+    from crm.claves_defecto import ultimos
+    fin = ultimos(key)
+    for campo in CAMPOS_SECRETOS:
+        actual = form.fields[campo]
+        actual.required = False
+        attrs = {k: v for k, v in actual.widget.attrs.items() if k != 'data-parsley-required'}
+        actual.widget = dj_forms.PasswordInput(render_value=False, attrs={
+            **attrs, 'autocomplete': 'new-password', 'placeholder': 'Déjalo vacío para conservar el actual'})
+        actual.help_text = 'No se muestra. Vacío: se conserva.'
+    if fin:
+        form.fields['descripcion'].help_text = f'Termina en …{fin}. Vacío: se conserva.'
+
+
+def _conservar_secretos(post, key):
+    datos = post.copy()
+    for campo in CAMPOS_SECRETOS:
+        if not (datos.get(campo) or '').strip():
+            datos[campo] = getattr(key, campo) or ''
+    return datos
+
+
+def _respaldo_solo_global(form):
+    respaldo = form.fields['clave_respaldo']
+    respaldo.queryset = respaldo.queryset.filter(es_global=True, perfil__isnull=True)
+
+
+def _global_nueva(request, key):
+    """Alta de una key global de la plataforma: solo el administrador de la plataforma, y solo si no es una edición."""
+    return key is None and request.POST.get('global') == '1' and es_administrador_plataforma(request.user)
+
+
+PROVEEDORES_CON_CONEXION = (7,)
 
 
 def _form_key(request, perfil):
@@ -313,10 +454,20 @@ def _form_key(request, perfil):
     from django.template.loader import get_template
     from .forms import ApiKeyIAForm
 
-    key = _key_del_perfil(request, perfil) if request.POST.get('pk') else None
+    key = _key_del_perfil(request, perfil, con_globales=True) if request.POST.get('pk') else None
     form = ApiKeyIAForm(instance=key, request=request) if key else ApiKeyIAForm(request=request)
+    global_nueva = _global_nueva(request, key)
+    if _es_global(key):
+        _form_global(form, key)
+    elif key:
+        _ocultar_secretos(form, key)
+    elif global_nueva:
+        _respaldo_solo_global(form)
+    avanzada = bool(key and (key.proveedor in PROVEEDORES_CON_CONEXION or key.base_url or key.usuario))
     html = get_template('crm/centro_ia/_form_key.html').render(
-        {'form': form, 'key': key, 'request': request}, request
+        {'form': form, 'key': key, 'request': request, 'global_nueva': global_nueva, 'avanzada_abierta': avanzada,
+         'ver_clave': bool(key) and view_centro_ia_ver_clave.puede_ver(request),
+         'proveedores_con_conexion': ','.join(str(p) for p in PROVEEDORES_CON_CONEXION)}, request
     )
     return JsonResponse({'error': False, 'html': html, 'pk': key.id if key else ''})
 
@@ -324,25 +475,44 @@ def _form_key(request, perfil):
 def _guardar_key(request, perfil):
     from .forms import ApiKeyIAForm
 
-    key = _key_del_perfil(request, perfil) if request.POST.get('pk') else None
-    form = ApiKeyIAForm(request.POST, instance=key, request=request) if key \
-        else ApiKeyIAForm(request.POST, request=request)
+    key = _key_del_perfil(request, perfil, con_globales=True) if request.POST.get('pk') else None
+    global_ = _es_global(key)
+    global_nueva = _global_nueva(request, key)
+    datos = _conservar_secretos(request.POST, key) if key else request.POST
+    form = ApiKeyIAForm(datos, instance=key, request=request) if key \
+        else ApiKeyIAForm(datos, request=request)
+    if global_:
+        _form_global(form, key)
+    elif key:
+        _ocultar_secretos(form, key)
+    elif global_nueva:
+        _respaldo_solo_global(form)
+        form.instance.es_global = True
 
     # El perfil se asigna ANTES de validar: `ApiKeyIA.clean()` lo mira, y el form
     # no expone ese campo. Asignarlo después dejaría la validación mirando una
-    # instancia sin dueño.
-    form.instance.perfil = perfil
+    # instancia sin dueño. Una key global sigue sin perfil.
+    if not (global_ or global_nueva):
+        form.instance.perfil = perfil
+
+    if form.is_valid() and global_ and _es_la_de_uso_general(key):
+        from agents_ai.providers.capacidades import ModeloDeImagenEnChat, exigir_modelo_de_chat
+        try:
+            exigir_modelo_de_chat((form.cleaned_data.get('modelo') or '').strip())
+        except ModeloDeImagenEnChat:
+            form.add_error('modelo', 'Esta es la clave de uso general y responde conversaciones: no puede tener un '
+                                     'modelo de imágenes ni de video. Elige otra clave de uso general antes de cambiarlo.')
 
     if not form.is_valid():
         errores = {campo: ' '.join(str(e) for e in lista) for campo, lista in form.errors.items()}
         return JsonResponse({
             'error': True,
-            'message': 'Revisá los campos marcados.',
+            'message': 'Revisa los campos marcados.',
             'form': [errores],
         })
 
     guardada = form.save()
-    log(f'{"Editó" if key else "Registró"} una API key IA: {guardada}',
+    log(f'{"Editó" if key else "Registró"} una API key IA{" global" if global_ or global_nueva else ""}: {guardada}',
         request, 'change' if key else 'add', obj=guardada.id)
     return JsonResponse({
         'error': False,
@@ -351,10 +521,46 @@ def _guardar_key(request, perfil):
     })
 
 
+def _es_la_de_uso_general(key):
+    """True si `key` es la clave de uso general elegida. Si la lectura falla, se asume que sí (falla cerrado)."""
+    from crm import claves_defecto
+    try:
+        return claves_defecto.id_elegido(claves_defecto.GENERAL) == key.pk
+    except Exception:
+        logger.exception('Centro de IA: no se pudo leer la clave de uso general')
+        return True
+
+
+def _motivo_para_no_eliminar_global(key):
+    """'' si la key global se puede eliminar; si no, el motivo. Si la lectura falla, no se elimina (falla cerrado)."""
+    from crm import claves_defecto
+    try:
+        for funcion, nombre in claves_defecto.NOMBRE_FUNCION.items():
+            if claves_defecto.id_elegido(funcion) == key.pk:
+                return f'Es {nombre}: primero elige otra en «Qué clave se usa en cada cosa».'
+        if ApiKeyIA.objects.filter(clave_respaldo=key, status=True).exists():
+            return 'Es el respaldo de otra clave: quítala de ese respaldo antes de eliminarla.'
+        if key.agentesia_set.filter(status=True).exists():
+            return 'Hay asistentes que la usan: asígnales otra clave antes de eliminarla.'
+        if key.configuraciones_que_usan.exists():
+            return 'Es la clave de IA del sistema (Configuración del sitio): elige otra allí antes de eliminarla.'
+        from django.db.models import Q
+        from crm.models import ExpertoMarca
+        if ExpertoMarca.objects.filter(Q(apikey=key) | Q(apikey_refina=key), status=True).exists():
+            return 'La usan especialistas de Equipos de marca: cámbiales la clave antes de eliminarla.'
+    except Exception:
+        logger.exception('Centro de IA: no se pudo revisar si la clave global %s se puede eliminar', key.pk)
+        return 'No se pudo revisar si la clave está en uso. Intenta de nuevo.'
+    return ''
+
+
 def _eliminar_key(request, perfil):
-    key = _key_del_perfil(request, perfil)
+    key = _key_del_perfil(request, perfil, con_globales=True)
     if not key:
         return JsonResponse({'error': True, 'message': 'No se encontró la API key.'})
+    motivo = _motivo_para_no_eliminar_global(key) if _es_global(key) else ''
+    if motivo:
+        return JsonResponse({'error': True, 'message': motivo})
     # Soft-delete: los registros de consumo la siguen referenciando.
     key.status = False
     key.save(request)
@@ -365,20 +571,58 @@ def _eliminar_key(request, perfil):
 def _probar_key(request, perfil):
     """Llama de verdad al proveedor con un prompt mínimo.
 
-    Reutiliza `_probar_apikey_simple` del panel de entrenamiento, que ya
-    clasifica el fallo (cuota, autenticación, modelo inexistente) y desactiva la
-    key con el motivo en vez de dejar un error opaco.
+    Reutiliza `_probar_apikey_simple` del panel de entrenamiento, que pasa el
+    fallo por el clasificador único (`crm/errores_ia.py`): solo una credencial
+    rechazada o el cupo agotado cambian el estado de la key; un tiempo de espera
+    agotado, un límite de ritmo o un filtro de contenido no la apagan.
     """
-    key = _key_del_perfil(request, perfil)
+    key = _key_del_perfil(request, perfil, con_globales=True)
     if not key:
         return JsonResponse({'error': True, 'message': 'No se encontró la API key.'})
+    from crm.claves_defecto import genera_video
+    if genera_video(key):
+        from crm import prueba_video
+        return _respuesta_de_prueba(prueba_video.iniciar(key))
 
     from .view_mientrenamiento import _probar_apikey_simple
-    res = _probar_apikey_simple(key)
+    return _respuesta_de_prueba(_probar_apikey_simple(key))
+
+
+def _probar_video_estado(request, perfil):
+    """Una consulta de la prueba de video en curso de una clave (`prueba_video.estado`): el navegador repite la llamada
+    hasta que deja de venir `pendiente`."""
+    key = _key_del_perfil(request, perfil, con_globales=True)
+    if not key:
+        return JsonResponse({'error': True, 'message': 'No se encontró la API key.'})
+    from crm import prueba_video
+    from crm.claves_defecto import genera_video
+    if not genera_video(key):
+        return JsonResponse({'error': True, 'message': 'Esta clave no es de video.'})
+    return _respuesta_de_prueba(prueba_video.estado(key))
+
+
+def _respuesta_de_prueba(res):
     return JsonResponse({
         'error': not res.get('ok'),
         'message': res.get('message') or '',
         'estado': res.get('status'),
+        'clase': res.get('clase') or '',
+        'titulo': res.get('titulo') or '',
+        'activo': res.get('activo', True),
+        'aviso_costo': bool(res.get('aviso_costo')),
+        'modelo': res.get('modelo') or '',
+        'prompt': res.get('prompt') or '',
+        'respuesta': res.get('respuesta') or '',
+        'ms': res.get('ms') or 0,
+        'tokens_entrada': res.get('tokens_entrada') or 0,
+        'tokens_salida': res.get('tokens_salida') or 0,
+        'es_imagen': bool(res.get('es_imagen')),
+        'es_video': bool(res.get('es_video')),
+        'miniatura': res.get('miniatura') or '',
+        'pendiente': bool(res.get('pendiente')),
+        'segundos': res.get('segundos') or 0,
+        'espera': res.get('espera') or 0,
+        'enlace': res.get('enlace') or '',
         'reload': True,
     })
 
@@ -468,14 +712,14 @@ def _consultar_agente(request, perfil):
 
     pregunta = (request.POST.get('pregunta') or '').strip()
     if not pregunta:
-        return JsonResponse({'error': True, 'message': 'Escribí una pregunta para consultar.'})
+        return JsonResponse({'error': True, 'message': 'Escribe una pregunta para consultar.'})
 
     api_key = resolver_key_embeddings_str(perfil.id)
     if not api_key:
         return JsonResponse({
             'error': True,
             'message': 'No hay ninguna API key que pueda generar embeddings. '
-                       'Marcá una de Gemini u OpenAI en «Claves y tokens».',
+                       'Marca una de Gemini u OpenAI en «Claves y tokens».',
         })
 
     try:
@@ -498,7 +742,7 @@ def _consultar_agente(request, perfil):
             'fragmentos': [],
             'sin_conocimiento': True,
             'message': 'Este agente no tiene nada vectorizado todavía. '
-                       'Seleccionalo arriba y pulsá «Vectorizar seleccionados».',
+                       'Seleccionalo arriba y pulsa «Vectorizar seleccionados».',
         })
 
     try:
@@ -527,6 +771,39 @@ def _consultar_agente(request, perfil):
     })
 
 
+def resumen_de_pruebas(resultados):
+    """Resumen de «Probar todas» con las mismas palabras que la lista: «Activa» o «Con error». Una clave que no
+    respondió por un límite de ritmo o un corte pasajero sigue activa; solo una credencial rechazada o el cupo
+    agotado la dejan con error. Las keys de imágenes no se prueban en lote (cada prueba es una imagen de pago)."""
+    omitidas = sum(1 for r in resultados if r.get('omitida'))
+    resultados = [r for r in resultados if not r.get('omitida')]
+    nota = ''
+    if omitidas:
+        nota = (' 1 clave de imágenes no se probó: cada prueba genera una imagen de pago; usa Probar en su fila.'
+                if omitidas == 1 else
+                f' {omitidas} claves de imágenes no se probaron: cada prueba genera una imagen de pago; usa Probar en '
+                f'su fila.')
+    return _resumen_sin_omitidas(resultados) + nota
+
+
+def _resumen_sin_omitidas(resultados):
+    total = len(resultados)
+    responden = sum(1 for r in resultados if r.get('ok'))
+    if not total:
+        return 'No se probó ninguna clave.'
+    if responden == total:
+        return f'{responden} de {total} responden correctamente.'
+    con_error = sum(1 for r in resultados if not r.get('ok') and not r.get('activo', True))
+    sin_respuesta = total - responden - con_error
+    partes = [f'{responden} de {total} responden.']
+    if sin_respuesta:
+        partes.append(f'{sin_respuesta} no respondió ahora y sigue activa.' if sin_respuesta == 1 else
+                      f'{sin_respuesta} no respondieron ahora y siguen activas.')
+    if con_error:
+        partes.append(f'{con_error} quedó con error.' if con_error == 1 else f'{con_error} quedaron con error.')
+    return ' '.join(partes)
+
+
 def _probar_todas(request, perfil):
     """Prueba todas las keys del perfil, una por una.
 
@@ -545,7 +822,7 @@ def _probar_todas(request, perfil):
     resultados = []
     for key in keys:
         try:
-            resultados.append(_probar_apikey_simple(key))
+            resultados.append(_probar_apikey_simple(key, generar_imagen=False))
         except Exception as ex:
             logger.exception('Centro de IA: falló la prueba de la key %s', key.id)
             resultados.append({
@@ -553,16 +830,14 @@ def _probar_todas(request, perfil):
                 'alias': key.alias or key.get_proveedor_display(),
                 'proveedor': key.get_proveedor_display(),
                 'modelo': key.modelo or '(default)',
-                'ok': False, 'status': 'error', 'message': str(ex)[:200],
+                'ok': False, 'status': 'error', 'message': str(ex)[:200], 'activo': key.estado,
             })
 
     ok_count = sum(1 for r in resultados if r.get('ok'))
-    fallidas = len(resultados) - ok_count
+    fallidas = len(resultados) - ok_count - sum(1 for r in resultados if r.get('omitida'))
     return JsonResponse({
         'error': False,
-        'message': (f'{ok_count} de {len(resultados)} responden correctamente.'
-                    if not fallidas else
-                    f'{ok_count} responden, {fallidas} con problemas.'),
+        'message': resumen_de_pruebas(resultados),
         'resultados': resultados,
         'ok_count': ok_count,
         'fail_count': fallidas,
@@ -583,11 +858,18 @@ def _marcar_flag(request, perfil, campo):
     if not key:
         return JsonResponse({'error': True, 'message': 'No se encontró la API key.'})
 
+    if campo == 'es_default' and key.etiqueta_capacidad:
+        return JsonResponse({
+            'error': True,
+            'message': 'Una clave de imágenes no responde chats: no puede ser la predeterminada. '
+                       'La de imágenes se elige en Claves por defecto.',
+        })
+
     if campo == 'usar_para_embeddings' and key.proveedor not in PROVEEDORES_CON_EMBEDDINGS:
         return JsonResponse({
             'error': True,
             'message': f'{key.get_proveedor_display()} no ofrece un modelo de embeddings. '
-                       f'Elegí una key de Gemini u OpenAI para vectorizar.',
+                       f'Elige una key de Gemini u OpenAI para vectorizar.',
         })
 
     setattr(key, campo, True)
@@ -609,7 +891,7 @@ def _revectorizar(request, perfil):
 
     ids = [int(x) for x in request.POST.getlist('agentes[]') if str(x).isdigit()]
     if not ids:
-        return JsonResponse({'error': True, 'message': 'Elegí al menos un agente para vectorizar.'})
+        return JsonResponse({'error': True, 'message': 'Elige al menos un agente para vectorizar.'})
 
     api_key = ''
     key_id = (request.POST.get('apikey_id') or '').strip()
@@ -620,7 +902,7 @@ def _revectorizar(request, perfil):
         if key.proveedor not in PROVEEDORES_CON_EMBEDDINGS:
             return JsonResponse({
                 'error': True,
-                'message': f'{key.get_proveedor_display()} no ofrece embeddings. Elegí una key de Gemini u OpenAI.',
+                'message': f'{key.get_proveedor_display()} no ofrece embeddings. Elige una key de Gemini u OpenAI.',
             })
         # Una key desactivada (cuota agotada, credencial invalida) falla seguro:
         # mejor cortar acá con el motivo que dejar que reviente por cada agente.
@@ -637,7 +919,7 @@ def _revectorizar(request, perfil):
         return JsonResponse({
             'error': True,
             'message': 'Este perfil no tiene ninguna API key que pueda vectorizar. '
-                       'Marcá una key de Gemini u OpenAI como "Usar para vectorizar".',
+                       'Marca una key de Gemini u OpenAI como "Usar para vectorizar".',
         })
 
     agentes = AgentesIA.objects.filter(id__in=ids, perfil=perfil, status=True).order_by('nombre')

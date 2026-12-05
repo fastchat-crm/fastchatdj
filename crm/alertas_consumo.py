@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.html import format_html
 
 
 def verificar_alerta_consumo(apikey, tokens_nuevos: int = 0) -> None:
@@ -47,11 +48,10 @@ def _verificar(apikey) -> None:
             _enviar_alertas(
                 destinatarios=destinatarios,
                 titulo=f'⚠️ Límite diario de tokens alcanzado — {apikey.alias or apikey}',
-                cuerpo=(
-                    f'La API key <strong>{apikey.alias or apikey}</strong> consumió '
-                    f'<strong>{total_hoy:,} tokens</strong> hoy, superando el umbral '
-                    f'configurado de <strong>{alerta.umbral_diario:,} tokens</strong>.'
-                ),
+                cuerpo=format_html(
+                    'La API key <strong>{}</strong> consumió <strong>{} tokens</strong> hoy, superando el umbral '
+                    'configurado de <strong>{} tokens</strong>.',
+                    apikey.alias or apikey, f'{total_hoy:,}', f'{alerta.umbral_diario:,}'),
                 url='/crm/entrenamiento/',
                 notificacion_fn=notificacion,
             )
@@ -68,11 +68,10 @@ def _verificar(apikey) -> None:
             _enviar_alertas(
                 destinatarios=destinatarios,
                 titulo=f'🚨 Límite mensual de tokens alcanzado — {apikey.alias or apikey}',
-                cuerpo=(
-                    f'La API key <strong>{apikey.alias or apikey}</strong> consumió '
-                    f'<strong>{total_mes:,} tokens</strong> este mes, superando el umbral '
-                    f'configurado de <strong>{alerta.umbral_mensual:,} tokens</strong>.'
-                ),
+                cuerpo=format_html(
+                    'La API key <strong>{}</strong> consumió <strong>{} tokens</strong> este mes, superando el umbral '
+                    'configurado de <strong>{} tokens</strong>.',
+                    apikey.alias or apikey, f'{total_mes:,}', f'{alerta.umbral_mensual:,}'),
                 url='/crm/entrenamiento/',
                 notificacion_fn=notificacion,
             )

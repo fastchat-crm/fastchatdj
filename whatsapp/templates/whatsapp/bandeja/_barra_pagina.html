@@ -1,0 +1,23 @@
+{% if bandeja %}
+{% if bandeja.areas or bandeja.redes %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-bandeja role="navigation" aria-label="{{ bandeja.area }}: comentarios por red">
+    {% if bandeja.areas %}
+    <span class="text-muted small fw-semibold">{{ bandeja.area }}</span>
+    <div class="btn-group me-2" role="group" aria-label="{{ bandeja.area }}">
+        {% for area in bandeja.areas %}
+        <a href="{{ area.url }}" class="btn btn-sm {% if area.activa %}btn-primary{% else %}btn-light{% endif %}"{% if area.activa %} aria-current="page"{% endif %}>{{ area.nombre }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% for red in bandeja.redes %}
+    <a href="{{ red.url }}" class="btn btn-sm {% if red.activa %}btn-primary{% else %}btn-light{% endif %}"{% if red.activa %} aria-current="page"{% endif %}>
+        <i class="{{ red.icono }} me-1" aria-hidden="true"></i>{{ red.nombre }}{% if red.contador %} <span class="badge bg-primary ms-1">{{ red.contador }}<span class="visually-hidden"> {{ red.etiqueta_contador }}</span></span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% if bandeja.sin_redes %}
+<div class="alert alert-light border mb-3">No tienes cuentas de Instagram, Facebook o TikTok a tu cargo. Los comentarios los moderan el dueño de cada cuenta y sus supervisores.</div>
+{% endif %}
+<script src="/static/js/whatsapp/bandeja.js?v1.0" defer></script>
+{% endif %}

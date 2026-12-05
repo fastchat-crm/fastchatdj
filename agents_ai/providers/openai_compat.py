@@ -3,9 +3,16 @@
 Ollama, DeepSeek y Huawei MaaS exponen endpoints /v1/chat/completions con el
 mismo contrato que OpenAI — se reutiliza ChatOpenAI apuntando a otra base_url.
 La base_url viene de `ApiKeyIA.base_url`; si está vacía se usa
-`default_base_url` del provider concreto.
+`default_base_url` del provider concreto. Si la base no termina en una versión
+(`/v1`, `/v2`...) se le agrega `/v1`; si ya la trae (Huawei MaaS por región:
+`https://api-ap-southeast-1.modelarts-maas.com/v2`) se usa tal cual, y el
+cliente llama a `<base>/chat/completions`.
 """
+import re
+
 from .base import BaseProvider, LLM_TIMEOUT_LOCAL_SEGUNDOS, LLM_MAX_RETRIES
+
+_VERSION_AL_FINAL = re.compile(r'/v\d+$')
 
 
 class OpenAICompatProvider(BaseProvider):
@@ -19,7 +26,7 @@ class OpenAICompatProvider(BaseProvider):
             raise ValueError(
                 f"El proveedor '{self.name}' requiere una Base URL configurada en la API Key."
             )
-        if not url.endswith('/v1'):
+        if not _VERSION_AL_FINAL.search(url):
             url = f"{url}/v1"
         return url
 

@@ -246,8 +246,8 @@ def descubrir_waba_real(config: ConfigMeta) -> dict:
     title('3b. DESCUBRIR LA WABA REAL DEL NUMERO')
     business_id = _obtener_business_id()
     if not business_id:
-        warn('No hay Business Manager ID en Credenciales Meta App; no puedo escanear.')
-        info('Cargalo en Seguridad -> Credenciales Meta App, o buscala a mano en '
+        warn('No hay Business Manager ID en las credenciales de Meta; no puedo escanear.')
+        info('Cárgalo en Conexiones de la plataforma -> Meta -> Credenciales, o búscala a mano en '
              'WhatsApp Manager (que WABA contiene a este numero).')
         return {}
 
@@ -331,7 +331,7 @@ def check_subscribed_apps(config: ConfigMeta, app_id: str) -> None:
 def check_app_webhook_fields(config: ConfigMeta, app_id: str, app_secret: str) -> None:
     title('5. CAMPOS DEL WEBHOOK A NIVEL APP  (GET /{APP_ID}/subscriptions)')
     if not (app_id and app_secret):
-        warn('Faltan App ID / App Secret (Seguridad -> Credenciales Meta App). '
+        warn('Faltan App ID / App Secret (Conexiones de la plataforma -> Meta -> Credenciales). '
              'Se omite. El campo "messages" se ve en developers.facebook.com > '
              'WhatsApp > Configuration.')
         return

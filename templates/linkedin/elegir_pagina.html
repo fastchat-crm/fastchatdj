@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
+{% endblock %}
+{% block content %}
+<div class="cta" data-red="linkedin">
+    <form method="post" class="card">
+        {% csrf_token %}
+        <div class="card-body">
+            <h2 class="h5"><i class="fab fa-linkedin cta-icono-linkedin me-2" aria-hidden="true"></i>¿Qué página quieres conectar?</h2>
+            <p class="text-muted">Tu usuario de LinkedIn administra estas páginas. Conecta una; para otra, vuelve a pulsar "Conectar" después.</p>
+            <fieldset class="cta-decision mb-3">
+                <legend class="visually-hidden">Páginas que administras</legend>
+                {% for p in paginas %}
+                <div class="form-check"><input class="form-check-input" type="radio" name="pagina" id="cta-pagina-{{ forloop.counter }}" value="{{ p.id }}"{% if forloop.first %} checked{% endif %} required><label class="form-check-label text-break" for="cta-pagina-{{ forloop.counter }}">{{ p.nombre }}{% if p.usuario %} <span class="text-muted">· {{ p.usuario }}</span>{% endif %}</label></div>
+                {% endfor %}
+            </fieldset>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary cta-boton"><i class="fa fa-plug me-2" aria-hidden="true"></i>Conectar esta página</button>
+                <a href="/linkedin/sesiones/" class="btn btn-light cta-boton">Cancelar</a>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

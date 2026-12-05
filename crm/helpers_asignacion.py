@@ -3,7 +3,7 @@
 Se invoca desde:
 - `crm/motor_flujo_chatbot.py` cuando un nodo `handoff` se activa
   (el flujo dice "contactar con un asesor").
-- Cualquier action manual que asigne / reasigne (UI), si querés unificar la
+- Cualquier action manual que asigne / reasigne (UI), si quieres unificar la
   notificación (push + email + interna).
 
 Fuente única de verdad de "qué asesor atiende" = el NÚMERO/SESIÓN.
@@ -37,6 +37,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ MOTIVOS_LABEL = {
     'fin_flujo': 'Flujo completado — seguimiento de inscripción',
     'masivo': 'Asignación automática masiva',
     'inicio': 'Asignada al iniciar la conversación',
+    'ia_sin_respuesta': 'La IA no pudo responder un mensaje del contacto',
 }
 
 
@@ -69,12 +71,14 @@ def _resolver_departamento(conversacion):
     except Exception:
         return None
     estado = EstadoFlujoChatbot.objects.filter(conversacion=conversacion).first()
-    if estado and estado.departamento_id:
+    if estado and estado.departamento_id and not estado.departamento.borrador_de_id:
         return estado.departamento
     sesion = getattr(conversacion.contacto, 'sesion', None)
-    if sesion and sesion.departamento_default_id:
+    if sesion and sesion.departamento_default_id and not sesion.departamento_default.borrador_de_id:
         return sesion.departamento_default
-    return DepartamentoChatBot.objects.filter(es_default=True, status=True).first()
+    # Sin respaldo global: el depto `es_default` puede ser de otro cliente y su
+    # nombre terminaría en la notificación. Sin depto, el texto omite la línea.
+    return None
 
 
 def _agentes_de_sesion(sesion):
@@ -173,7 +177,7 @@ def _asignaciones_ultimas_24h(agentes):
         return {}
 
 
-def candidatos_ordenados(conversacion):
+def candidatos_ordenados(conversacion, solo_usuarios=None):
     """FUENTE ÚNICA de selección de asesor. Devuelve [(usuario, carga)] ya
     filtrado por disponibilidad y ordenado por menos asignaciones recibidas en
     las últimas 24 horas (empate → quien lleva más tiempo sin recibir
@@ -181,8 +185,13 @@ def candidatos_ordenados(conversacion):
 
     La usan por igual el handoff del flujo, el fin de flujo con notificación,
     el round-robin y el dropdown manual.
+
+    `solo_usuarios` (ids) limita el grupo a esos asesores: lo usa el paso "Derivar a una cola" del flujo.
     """
     agentes = agentes_candidatos(conversacion)
+    if solo_usuarios is not None:
+        permitidos = {int(u) for u in solo_usuarios}
+        agentes = [u for u in agentes if u.id in permitidos]
     if not agentes:
         return []
     try:
@@ -383,6 +392,17 @@ def notificar_agente_asignado(conversacion, agente, motivo='handoff', asignador=
     link_chat = _link_conversacion(conversacion)
     motivo_label = MOTIVOS_LABEL.get(motivo, motivo)
 
+    # Configuración de alertas por sesión: qué evento avisa y por qué canal.
+    # La notificación interna (campanita) siempre se envía; solo correo y
+    # WhatsApp son configurables. 'manual' = reasignación de un supervisor.
+    es_reasignacion = (motivo == 'manual')
+    if es_reasignacion:
+        evento_activo = getattr(sesion, 'avisar_asesor_reasignacion', True) if sesion else True
+    else:
+        evento_activo = getattr(sesion, 'avisar_asesor_llegada', True) if sesion else True
+    enviar_correo = evento_activo and (getattr(sesion, 'avisar_asesor_por_correo', True) if sesion else True)
+    enviar_whatsapp = evento_activo and (getattr(sesion, 'avisar_asesor_por_whatsapp', True) if sesion else True)
+
     titulo = f'Se te asignó la conversación con {contacto_nombre}'
     cuerpo = (
         f'{motivo_label}. Conversación #{conversacion.id} de la sesión "{sesion_nombre}". '
@@ -395,7 +415,7 @@ def notificar_agente_asignado(conversacion, agente, motivo='handoff', asignador=
         from seguridad.models import Notificacion
         Notificacion.objects.create(
             titulo=titulo[:300],
-            cuerpo=cuerpo,
+            cuerpo=escape(cuerpo),
             destinatario=agente,
             url=link_chat,
             prioridad=2,
@@ -408,7 +428,10 @@ def notificar_agente_asignado(conversacion, agente, motivo='handoff', asignador=
         _log_notif(conversacion, agente, 'interna', motivo, agente.username, False, str(ex))
 
     email = (getattr(agente, 'email', '') or '').strip()
-    if email:
+    if not enviar_correo:
+        _log_notif(conversacion, agente, 'correo', motivo, email, False,
+                   'Canal correo desactivado en la configuración de alertas de la sesión.')
+    elif email:
         try:
             from core.email_config import send_html_mail
             datos = {
@@ -439,7 +462,12 @@ def notificar_agente_asignado(conversacion, agente, motivo='handoff', asignador=
         _log_notif(conversacion, agente, 'correo', motivo, '', False,
                    'El agente no tiene correo configurado.')
 
-    _avisar_agente_por_whatsapp(conversacion, agente, titulo, link_chat, motivo_label, motivo=motivo)
+    if enviar_whatsapp:
+        _avisar_agente_por_whatsapp(conversacion, agente, titulo, link_chat, motivo_label, motivo=motivo)
+    else:
+        _log_notif(conversacion, agente, 'whatsapp', motivo,
+                   (getattr(agente, 'telefono', '') or ''), False,
+                   'Canal WhatsApp desactivado en la configuración de alertas de la sesión.')
     return True
 
 
@@ -469,7 +497,7 @@ def _avisar_cliente_asignacion(conversacion, agente):
 
 
 def auto_asignar_agente(conversacion, motivo='handoff', asignador=None, avisar_cliente=True,
-                        pausar_ia=True, avisar_si_ya_asignado=False):
+                        pausar_ia=True, avisar_si_ya_asignado=False, solo_usuarios=None):
     """Asigna un agente humano a la conversación si no tiene uno.
 
     Args:
@@ -501,7 +529,7 @@ def auto_asignar_agente(conversacion, motivo='handoff', asignador=None, avisar_c
                 _avisar_cliente_asignacion(conversacion, actual)
         return actual
 
-    candidatos = candidatos_ordenados(conversacion)
+    candidatos = candidatos_ordenados(conversacion, solo_usuarios=solo_usuarios)
     if not candidatos:
         logger.info('Auto-asignación sin candidatos disponibles conv=%s', conversacion.id)
         return None

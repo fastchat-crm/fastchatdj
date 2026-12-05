@@ -1,0 +1,26 @@
+.fc-ayuda { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 28px; margin: -4px 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--fc-texto-suave, #4f566e); font-size: .9375rem; line-height: 1; vertical-align: middle; cursor: help; transition: background-color .15s ease-out, color .15s ease-out; }
+.fc-ayuda:hover, .fc-ayuda[aria-describedby] { background: var(--fc-superficie-alterna, #eef1f6); color: var(--fc-btn-primario, #2563eb); }
+.fc-ayuda:focus { outline: 0; }
+.fc-ayuda:focus-visible { outline: 3px solid var(--fc-btn-primario, #2563eb); outline-offset: 1px; }
+.fc-con-ayuda { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.fc-terminos-plegable { margin: 8px 0 0; font-size: .875rem; }
+.fc-terminos-rotulo { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 600; color: var(--fc-texto-suave, #4f566e); cursor: pointer; list-style: none; border-radius: 6px; }
+.fc-terminos-rotulo::-webkit-details-marker { display: none; }
+.fc-terminos-rotulo::marker { content: ""; }
+.fc-terminos-rotulo:focus-visible { outline: 3px solid var(--fc-btn-primario, #2563eb); outline-offset: 2px; }
+.fc-terminos-flecha { font-size: .75rem; transition: transform .2s ease-out; }
+.fc-terminos-plegable[open] .fc-terminos-flecha { transform: rotate(180deg); }
+.fc-terminos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; color: var(--fc-texto-suave, #4f566e); }
+.fc-terminos-rotulo + .fc-terminos { margin-top: 2px; }
+.fc-termino { display: inline-flex; align-items: center; gap: 4px; color: var(--fc-texto, #2b2d3b); }
+.fc-ayuda-tip { --bs-tooltip-max-width: 300px; --bs-tooltip-padding-x: 12px; --bs-tooltip-padding-y: 8px; --bs-tooltip-font-size: .875rem; --bs-tooltip-color: #ffffff; --bs-tooltip-bg: #1f2937; --bs-tooltip-opacity: 1; --bs-tooltip-border-radius: 8px; }
+.fc-ayuda-tip .tooltip-inner { text-align: left; line-height: 1.45; }
+@media (max-width: 767.98px) {
+    .fc-ayuda { width: 44px; height: 44px; margin: 0; font-size: 1rem; }
+    .fc-terminos-rotulo { min-height: 44px; }
+    .fc-terminos { gap: 0 12px; }
+    .fc-ayuda-tip { --bs-tooltip-max-width: min(300px, calc(100vw - 32px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fc-ayuda, .fc-terminos-flecha { transition: none; }
+}

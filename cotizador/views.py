@@ -4,17 +4,23 @@ Vistas del cotizador médico web.
 - `cotizador_view`: página pública con las tarjetas comparativas.
 - `api_cotizar`: endpoint JSON que devuelve los planes con primas (Básico/Plus)
   calculadas por el motor tarifario, para una edad/género (o lista de integrantes).
-- `api_cliente_cedula`: proxy a la API de Vida Nueva para autocompletar por cédula.
+- `api_cliente_cedula`: edad y sexo por cédula (con clave del widget y límites) para autocompletar.
 
 El cotizador, el chatbot y (a futuro) WhatsApp comparten el MISMO motor tarifario.
 """
 import json
+import re
+from functools import wraps
 
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
+from core.funciones import secure_module
 from crm.models import PerfilNegocioIA
 from .models import Plan
 from . import motor_tarifario as M
@@ -42,32 +48,42 @@ def _empresa_default_id():
 
 
 def _agente_cotizador(empresa_id, agente_id=None):
-    """Resuelve el agente del chatbot del cotizador.
+    """Resuelve el agente del chatbot del cotizador (docs/SEGURIDAD.md §2.21).
 
-    - `agente_id` explicito (via ?agente_id=): permite que cada cliente monte su
-      propio cotizador apuntando a su agente (escalabilidad multi-cliente).
-    - Por defecto: el agente de la empresa que tenga una herramienta 'cotizar*'
-      (el que sabe cotizar). Si no hay, el primer agente activo de la empresa.
+    Solo agentes activos de una empresa con planes activos. `agente_id` (via ?agente_id=) se
+    acepta si además tiene activa una herramienta 'cotizar*'; si es ajeno, no existe o no la
+    tiene, se usa el agente por defecto sin distinguir el motivo. Por defecto: el agente de la
+    empresa con herramienta 'cotizar*' o, si no hay, el primero activo.
     """
     from crm.models import AgentesIA
-    qs = AgentesIA.objects.filter(status=True)
-    if agente_id:
-        return qs.filter(pk=agente_id).first()
-    if not empresa_id:
+    try:
+        empresa_id = int(empresa_id)
+    except (TypeError, ValueError):
         return None
-    agente = (qs.filter(perfil_id=empresa_id, herramientas__nombre__istartswith='cotizar',
-                        herramientas__status=True)
-              .distinct().order_by('id').first())
-    return agente or qs.filter(perfil_id=empresa_id).order_by('id').first()
+    if not Plan.objects.filter(empresa_id=empresa_id, status=True).exists():
+        return None
+    qs = AgentesIA.objects.filter(status=True, perfil_id=empresa_id)
+    con_cotizar = (qs.filter(herramientas__nombre__istartswith='cotizar', herramientas__status=True)
+                   .distinct().order_by('id'))
+    elegido = None
+    if agente_id:
+        try:
+            elegido = con_cotizar.filter(pk=int(agente_id)).first()
+        except (TypeError, ValueError):
+            elegido = None
+    return elegido or con_cotizar.first() or qs.order_by('id').first()
 
 
 def cotizador_view(request):
+    """La clave del widget se firma con origen = `URL_GENERAL`: copiada en otro sitio no sirve."""
+    from django.conf import settings
     from crm.chat_widget import generar_embed_key
     empresa_id = request.GET.get('empresa_id') or _empresa_default_id()
     agente = _agente_cotizador(empresa_id, request.GET.get('agente_id'))
+    origen = str(getattr(settings, 'URL_GENERAL', '') or '').strip().rstrip('/')
     return render(request, 'cotizador/cotizador.html', {
         'empresa_id': empresa_id,
-        'chat_embed_key': generar_embed_key(agente.id) if agente else '',
+        'chat_embed_key': generar_embed_key(agente.id, origins=[origen] if origen else None) if agente else '',
     })
 
 
@@ -136,33 +152,68 @@ def api_cotizar(request):
     })
 
 
-def _normalizar_cliente(d: dict, fuente: str) -> dict | None:
-    """Normaliza la respuesta de cualquier API de cédula a {ok, fuente, data{...}}."""
-    base = d.get("data") if isinstance(d.get("data"), dict) else d
-    edad = base.get("edad") or base.get("driverAge")
-    if not edad:
+_CEDULA_VALIDA = re.compile(r'^\d{10}(\d{3})?$')
+_LIMITE_IP = (10, 600)
+_LIMITE_CEDULA = (5, 3600)
+_ERROR_CEDULA = {"ok": False, "error": "No pudimos consultar esa cédula. Ingresa la edad y el género a mano."}
+
+
+def _normalizar_cliente(d) -> dict | None:
+    """Edad y sexo de la respuesta de cualquier API de cédula; None si no trae una edad válida.
+
+    Solo eso: el cotizador no necesita nombres, fecha de nacimiento, correo ni teléfono, y la
+    respuesta es pública (docs/SEGURIDAD.md §2.21).
+    """
+    if not isinstance(d, dict):
         return None
-    sexo = (base.get("sexo") or base.get("gender") or "M").upper()[:1]
-    return {"ok": True, "fuente": fuente, "data": {
-        "edad": edad, "sexo": sexo,
-        "nombres": base.get("nombres", ""), "apellidos": base.get("apellidos", ""),
-        "fecha_nacimiento": base.get("fecha_nacimiento", ""),
-        "email": base.get("email", ""), "telefono": base.get("telefono", ""),
-    }}
+    base = d.get("data") if isinstance(d.get("data"), dict) else d
+    try:
+        edad = int(base.get("edad") or base.get("driverAge"))
+    except (TypeError, ValueError):
+        return None
+    if not 0 < edad < 120:
+        return None
+    sexo = str(base.get("sexo") or base.get("gender") or "M").upper()[:1]
+    return {"ok": True, "data": {"edad": edad, "sexo": "F" if sexo == "F" else "M"}}
+
+
+def _clave_widget_valida(request) -> bool:
+    """La clave firmada del widget que entrega la página del cotizador (`X-Embed-Key`)."""
+    from crm.chat_widget import _origen_permitido, _resolver_embed_key
+    payload = _resolver_embed_key(request.headers.get('X-Embed-Key') or '')
+    return bool(payload) and _origen_permitido(payload, request)
+
+
+def _supera_limite(clave, limite, segundos) -> bool:
+    from whatsapp import estado_compartido
+    return estado_compartido.incr(clave, ttl=segundos) > limite
 
 
 @require_http_methods(["GET"])
 def api_cliente_cedula(request, cedula):
-    """Consulta cédula. Intenta primero el endpoint de Broktech (preferido por el
-    cliente) y, si falla/no responde, usa Cotimédica como respaldo. Normaliza la
-    salida a {ok, fuente, data{edad,sexo,nombres,...}}.
+    """Edad y sexo por cédula para autocompletar el cotizador público (docs/SEGURIDAD.md §2.21).
+
+    Exige la clave del widget de la página, limita por IP (10 cada 10 min) y por cédula (5 por
+    hora) en Redis, y responde lo mismo si la cédula no existe que si falla el proveedor.
+    Intenta primero el endpoint de Broktech y, si falla, Cotimédica como respaldo.
     """
+    import hashlib
     import os
     import requests
     from requests.auth import HTTPBasicAuth
+    from core.funciones import get_client_ip
 
-    # 1) Broktech (preferido). Credenciales en env; si su server vuelve a responder
-    #    JSON correcto, se usará automáticamente.
+    if not _clave_widget_valida(request):
+        return JsonResponse({"ok": False, "error": "Consulta no autorizada."}, status=403)
+    cedula = (cedula or '').strip()
+    if not _CEDULA_VALIDA.match(cedula):
+        return JsonResponse(_ERROR_CEDULA, status=404)
+    huella = hashlib.sha256(cedula.encode('utf-8')).hexdigest()[:32]
+    if (_supera_limite('cotizador:cedula:ip:{}'.format(get_client_ip(request) or ''), *_LIMITE_IP)
+            or _supera_limite('cotizador:cedula:doc:{}'.format(huella), *_LIMITE_CEDULA)):
+        return JsonResponse({"ok": False, "error": "Demasiadas consultas. Intenta más tarde o ingresa "
+                                                   "la edad y el género a mano."}, status=429)
+
     user = os.environ.get("VIDANUEVA_USER", "broktech")
     pwd = os.environ.get("VIDANUEVA_PASS", "")
     if pwd:
@@ -173,24 +224,19 @@ def api_cliente_cedula(request, cedula):
                 headers={"Content-Type": "application/json"}, timeout=20,
             )
             if r.status_code == 200 and "json" in (r.headers.get("content-type", "")):
-                norm = _normalizar_cliente(r.json(), "broktech")
+                norm = _normalizar_cliente(r.json())
                 if norm:
                     return JsonResponse(norm)
         except Exception:
             pass
-
-    # 2) Cotimédica (respaldo — la que usa el chatbot).
     try:
-        r = requests.get(
-            "https://fguerrero.mgaseguros.ec/cotimedica-api/v1/",
-            params={"cedula": cedula, "action": "cliente"}, timeout=25,
-        )
-        norm = _normalizar_cliente(r.json(), "cotimedica")
+        r = requests.get("https://fguerrero.mgaseguros.ec/cotimedica-api/v1/", params={"cedula": cedula, "action": "cliente"}, timeout=25)
+        norm = _normalizar_cliente(r.json())
         if norm:
             return JsonResponse(norm)
-        return JsonResponse(r.json(), status=r.status_code, safe=False)
-    except Exception as exc:
-        return JsonResponse({"error": str(exc)}, status=502)
+    except Exception:
+        pass
+    return JsonResponse(_ERROR_CEDULA, status=404)
 
 
 def documentacion_view(request):
@@ -203,11 +249,39 @@ def documentacion_view(request):
 # Muestra por cada request al LLM: qué prompt se ejecutó, tokens in/out,
 # modelo, origen y COSTO en USD (crm.costos_ia). Más totales día/mes.
 # ===========================================================================
+def _solo_superusuario(api=False):
+    """La traza muestra el consumo IA de todos los equipos (mensajes, prompts, respuestas y
+    costos): solo superusuario (docs/SEGURIDAD.md §2.21). Las rutas de API responden JSON
+    401/403 en vez de redirigir."""
+    def decorador(vista):
+        @wraps(vista)
+        def envoltura(request, *args, **kwargs):
+            usuario = request.user
+            if not usuario.is_authenticated:
+                if api:
+                    return JsonResponse({'ok': False, 'error': 'Inicia sesión para ver estos datos.'}, status=401)
+                return redirect_to_login(request.get_full_path())
+            if not usuario.is_superuser:
+                if api:
+                    return JsonResponse({'ok': False, 'error': 'Solo la administración de la plataforma '
+                                                               'puede ver estos datos.'}, status=403)
+                messages.error(request, 'Esta pantalla es exclusiva de la administración de la plataforma.')
+                return redirect('/panel/')
+            return vista(request, *args, **kwargs)
+        return envoltura
+    return decorador
+
+
+@login_required
+@_solo_superusuario()
+@secure_module
 def traza_view(request):
     """Página HTML de la traza de consumo (tabla + totales, auto-refresh vía api_traza)."""
     return render(request, 'cotizador/traza.html')
 
 
+@_solo_superusuario(api=True)
+@secure_module
 def api_traza(request):
     """JSON con los últimos consumos de tokens + costo USD y totales día/mes."""
     from django.conf import settings
@@ -301,6 +375,8 @@ def api_traza(request):
     })
 
 
+@_solo_superusuario(api=True)
+@secure_module
 def api_traza_detalle(request, cid):
     """Detalle COMPLETO de un request de consumo: qué enviamos (mensaje + prompt
     ensamblado), qué retornó el LLM, tokens y costo."""

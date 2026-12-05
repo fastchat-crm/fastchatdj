@@ -24,9 +24,12 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
 from meta.urls import build_graph_url
+from seguridad.conexiones import aviso_red_no_habilitada
 
+from .cuentas_oauth import enmascarar
 from .models import ConfigMeta, SesionWhatsApp
 from .sesiones_common import sincronizar_meta_desde_graph
+from .permisos_sesion import sesion_propia
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +50,8 @@ def _suscribir_waba_a_app(waba_id: str, access_token: str, timeout: int = 10) ->
             timeout=timeout,
         )
     except Exception as ex:
-        return {'ok': False, 'error': f'No pude llamar Graph: {ex}'}
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return {'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'}
     if r.status_code != 200:
         try:
             err = r.json().get('error', {}).get('message', r.text[:200])
@@ -76,7 +80,8 @@ def _validar_con_graph(waba_id: str, phone_number_id: str, access_token: str,
             timeout=timeout,
         )
     except Exception as ex:
-        return {'ok': False, 'error': f'No pude llamar Graph (WABA): {ex}'}
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return {'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'}
     if rw.status_code != 200:
         try:
             err = rw.json().get('error', {}).get('message', rw.text[:200])
@@ -94,7 +99,8 @@ def _validar_con_graph(waba_id: str, phone_number_id: str, access_token: str,
             timeout=timeout,
         )
     except Exception as ex:
-        return {'ok': False, 'error': f'No pude llamar Graph (Phone): {ex}'}
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return {'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'}
     if rp.status_code != 200:
         try:
             err = rp.json().get('error', {}).get('message', rp.text[:200])
@@ -115,6 +121,9 @@ def _validar_con_graph(waba_id: str, phone_number_id: str, access_token: str,
 @csrf_protect
 def meta_manual_validar(request):
     """Dry-run: valida los IDs + token contra Graph sin persistir nada."""
+    aviso = aviso_red_no_habilitada(request.user, 'whatsapp_api')
+    if aviso:
+        return JsonResponse({'ok': False, 'error': aviso})
     waba_id = (request.POST.get('waba_id') or '').strip()
     phone_number_id = (request.POST.get('phone_number_id') or '').strip()
     access_token = (request.POST.get('access_token') or '').strip()
@@ -142,6 +151,9 @@ def meta_manual_conectar(request):
     Si Meta acepta, persiste la sesion como `conectado` y la deja lista para
     enviar/recibir mensajes. Devuelve `sesion_id` para que el front recargue.
     """
+    aviso = aviso_red_no_habilitada(request.user, 'whatsapp_api')
+    if aviso:
+        return JsonResponse({'ok': False, 'error': aviso})
     nombre = (request.POST.get('nombre') or '').strip()
     waba_id = (request.POST.get('waba_id') or '').strip()
     phone_number_id = (request.POST.get('phone_number_id') or '').strip()
@@ -160,7 +172,7 @@ def meta_manual_conectar(request):
     if existing:
         return JsonResponse({
             'ok': False,
-            'error': f'El Phone Number ID {phone_number_id} ya está conectado en otra sesión.',
+            'error': f'El Phone Number ID {phone_number_id} ya está conectado en otra cuenta.',
             'sesion_id': existing.sesion_id,
         })
 
@@ -198,7 +210,7 @@ def meta_manual_conectar(request):
     try:
         sincronizar_meta_desde_graph(sesion, config)
     except Exception as ex:
-        logger.warning("sincronizar_meta_desde_graph fallo en alta manual: %s", ex)
+        logger.warning("sincronizar_meta_desde_graph fallo en alta manual: %s", enmascarar(ex))
 
     # Auto-corregir el waba_id: si el número NO pertenece a la WABA que cargó el
     # operador (típico copy-paste de la WABA de otro número), detectamos la WABA
@@ -218,7 +230,7 @@ def meta_manual_conectar(request):
                 waba_efectiva = real['waba_id']
                 waba_corregida = True
     except Exception as ex:
-        logger.warning("Auto-corrección de waba_id falló en alta manual: %s", ex)
+        logger.warning("Auto-corrección de waba_id falló en alta manual: %s", enmascarar(ex))
 
     # Auto-suscribir la WABA (ya corregida si hizo falta) a la app: sin esto, el
     # webhook a nivel app no recibe eventos de esta WABA específica. Si falla,
@@ -255,15 +267,15 @@ def meta_registrar_numero(request, sesion_id):
     POST /whatsapp/sesiones/<sesion_id>/registrar-numero/
     Body: pin=<6 dígitos>
     """
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
-        return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
+        return JsonResponse({'ok': False, 'error': 'Cuenta no encontrada o no es Meta.'})
 
     config = getattr(sesion, 'config_meta', None)
     if not config:
-        return JsonResponse({'ok': False, 'error': 'La sesión no tiene ConfigMeta.'})
+        return JsonResponse({'ok': False, 'error': 'La cuenta no tiene ConfigMeta.'})
     if not (config.access_token and config.phone_number_id):
-        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la sesión.'})
+        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la cuenta.'})
 
     pin = (request.POST.get('pin') or '').strip()
     if not (pin.isdigit() and len(pin) == 6):
@@ -277,7 +289,8 @@ def meta_registrar_numero(request, sesion_id):
             timeout=15,
         )
     except Exception as ex:
-        return JsonResponse({'ok': False, 'error': f'No pude llamar a Graph: {ex}'})
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return JsonResponse({'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'})
 
     if r.status_code != 200:
         try:
@@ -290,11 +303,11 @@ def meta_registrar_numero(request, sesion_id):
     try:
         sincronizar_meta_desde_graph(sesion, config)
     except Exception as ex:
-        logger.warning("sincronizar_meta_desde_graph falló tras registro: %s", ex)
+        logger.warning("sincronizar_meta_desde_graph falló tras registro: %s", enmascarar(ex))
 
     logger.info("Número registrado en Cloud API: phone_number_id=%s (sesión %s)",
                 config.phone_number_id, sesion.id)
-    return JsonResponse({'ok': True, 'message': 'Número registrado en Cloud API. Ya podés enviar mensajes.'})
+    return JsonResponse({'ok': True, 'message': 'Número registrado en Cloud API. Ya puedes enviar mensajes.'})
 
 
 @login_required
@@ -310,15 +323,15 @@ def meta_request_code(request, sesion_id):
     POST /whatsapp/sesiones/<sesion_id>/request-code/
     Body: metodo=SMS|VOICE (default SMS), idioma=<locale> (default es_ES)
     """
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
-        return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
+        return JsonResponse({'ok': False, 'error': 'Cuenta no encontrada o no es Meta.'})
 
     config = getattr(sesion, 'config_meta', None)
     if not config:
-        return JsonResponse({'ok': False, 'error': 'La sesión no tiene ConfigMeta.'})
+        return JsonResponse({'ok': False, 'error': 'La cuenta no tiene ConfigMeta.'})
     if not (config.access_token and config.phone_number_id):
-        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la sesión.'})
+        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la cuenta.'})
 
     metodo = (request.POST.get('metodo') or 'SMS').strip().upper()
     if metodo not in ('SMS', 'VOICE'):
@@ -333,7 +346,8 @@ def meta_request_code(request, sesion_id):
             timeout=15,
         )
     except Exception as ex:
-        return JsonResponse({'ok': False, 'error': f'No pude llamar a Graph: {ex}'})
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return JsonResponse({'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'})
 
     if r.status_code != 200:
         try:
@@ -364,15 +378,15 @@ def meta_verify_code(request, sesion_id):
     POST /whatsapp/sesiones/<sesion_id>/verify-code/
     Body: code=<6 dígitos>
     """
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
-        return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
+        return JsonResponse({'ok': False, 'error': 'Cuenta no encontrada o no es Meta.'})
 
     config = getattr(sesion, 'config_meta', None)
     if not config:
-        return JsonResponse({'ok': False, 'error': 'La sesión no tiene ConfigMeta.'})
+        return JsonResponse({'ok': False, 'error': 'La cuenta no tiene ConfigMeta.'})
     if not (config.access_token and config.phone_number_id):
-        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la sesión.'})
+        return JsonResponse({'ok': False, 'error': 'Falta access_token o phone_number_id en la cuenta.'})
 
     code = (request.POST.get('code') or '').strip()
     if not (code.isdigit() and len(code) == 6):
@@ -386,7 +400,8 @@ def meta_verify_code(request, sesion_id):
             timeout=15,
         )
     except Exception as ex:
-        return JsonResponse({'ok': False, 'error': f'No pude llamar a Graph: {ex}'})
+        logger.warning('Fallo al llamar a Graph: %s', type(ex).__name__)
+        return JsonResponse({'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'})
 
     if r.status_code != 200:
         try:
@@ -399,7 +414,7 @@ def meta_verify_code(request, sesion_id):
     try:
         sincronizar_meta_desde_graph(sesion, config)
     except Exception as ex:
-        logger.warning("sincronizar_meta_desde_graph falló tras verify_code: %s", ex)
+        logger.warning("sincronizar_meta_desde_graph falló tras verify_code: %s", enmascarar(ex))
 
     logger.info("Número verificado: phone_number_id=%s (sesión %s)",
                 config.phone_number_id, sesion.id)
@@ -422,9 +437,9 @@ def meta_test_message(request, sesion_id):
     Meta solo acepta plantillas pre-aprobadas. Para texto plano, el destinatario
     debe haber iniciado conversación dentro de la ventana de 24h.
     """
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
-        return JsonResponse({'ok': False, 'error': 'Sesión no encontrada o no es Meta.'})
+        return JsonResponse({'ok': False, 'error': 'Cuenta no encontrada o no es Meta.'})
 
     numero = (request.POST.get('numero') or '').strip()
     mensaje = (request.POST.get('mensaje') or '').strip()

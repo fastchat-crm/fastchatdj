@@ -65,7 +65,7 @@ with open(os.path.join(BASE_DIR, 'credenciales.json')) as json_file:
     META_APP_ID         = data.get('META_APP_ID', '')
     META_APP_SECRET     = data.get('META_APP_SECRET', '')
     META_CONFIG_ID      = data.get('META_CONFIG_ID', '')
-    META_API_VERSION    = data.get('META_API_VERSION', 'v22.0')
+    META_API_VERSION    = data.get('META_API_VERSION', 'v26.0')
     # App secrets adicionales para validar firmas de webhooks cuando hay más
     # de una Meta App (ej. una app para WhatsApp Cloud y otra para
     # Messenger/Instagram). Lista o string separado por comas.
@@ -323,6 +323,9 @@ CORS_ALLOW_CREDENTIALS = True
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 
+LOG_DIR = os.path.join(BASE_DIR, 'logs')
+os.makedirs(LOG_DIR, exist_ok=True)
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -337,30 +340,39 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'verbose',
         },
+        'file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': os.path.join(LOG_DIR, 'fastchat.log'),
+            'maxBytes': 10 * 1024 * 1024,
+            'backupCount': 5,
+            'formatter': 'verbose',
+            'level': 'WARNING',
+            'encoding': 'utf-8',
+        },
     },
     'loggers': {
         'whatsapp': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': False,
         },
         'agents_ai': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': False,
         },
         'crm': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'WARNING',
             'propagate': False,
         },
         'core': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': False,
         },
         'django': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'WARNING',
             'propagate': False,
         },

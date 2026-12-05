@@ -27,5 +27,5 @@ def captura_local(request):
     return JsonResponse({
         'ok': True,
         'registrado': payload,
-        'message': 'Dato capturado. Continuá la conversación con este valor en mente.',
+        'message': 'Dato capturado. Continúa la conversación con este valor en mente.',
     })

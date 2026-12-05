@@ -233,6 +233,34 @@ def personasView(request):
                 except Exception as ex:
                     pass
 
+            elif action == 'ficha':
+                # Ficha de solo lectura del cliente (propuestas/modelo_perfiles.md): sus cuentas por red y su estado
+                # y cuántos usuarios atiende cada red; nada de su contenido, para eso está "Entrar como".
+                from seguridad import migas
+                from seguridad.resumen_plataforma import ficha_cliente
+                pk = request.GET.get('pk', '')
+                cliente = None
+                if pk.isascii() and pk.isdigit():
+                    cliente = model.objects.filter(pk=int(pk), perfilpersona__isnull=False).first()
+                if cliente is None:
+                    messages.error(request, 'No se encontró ese cliente.')
+                    return redirect(request.path)
+                data['cliente'] = cliente
+                data['titulo'] = 'Ficha del cliente'
+                data['descripcion'] = 'Cuentas por red y equipo, de solo lectura'
+                data.update(ficha_cliente(cliente))
+                from seguridad.perfiles import es_administrador_plataforma
+                if es_administrador_plataforma(request.user):
+                    from crm.claves_defecto import contexto_cliente
+                    from crm.models import PerfilNegocioIA
+                    perfil_ia = PerfilNegocioIA.objects.filter(usuario=cliente).first()
+                    if perfil_ia is not None:
+                        data.update(contexto_cliente(perfil_ia))
+                data['puede_suplantar'] = request.user.is_superuser and cliente.is_active and cliente.pk != request.user.pk
+                data['migas'] = migas.con_titulo(data.get('migas'), cliente.get_full_name() or cliente.username,
+                                                 request.path)
+                return render(request, 'autenticacion/personas/ficha.html', data)
+
             elif action == 'ver':
 
                 pk = int(request.GET['pk'])

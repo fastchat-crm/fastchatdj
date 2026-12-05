@@ -14,8 +14,10 @@
 
     <link href="/static/assets_riz/css/bootstrap.min.css?1.7" rel="stylesheet" type="text/css"/>
     <link href="/static/assets_riz/css/app.min.css?1.6" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/icons.min.css" rel="stylesheet" type="text/css"/>
-    <link href="/static/base_adicional.css?1.5" rel="stylesheet" type="text/css"/>
+    <link href="/static/css/core/iconos.css?v1.0" rel="stylesheet" type="text/css"/>
+    <link href="/static/base_adicional.css?2.0" rel="stylesheet" type="text/css"/>
+    <link rel="stylesheet" href="/static/css/core/tokens_compat.css?v1.2">
+    {% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}
 
     {# CSS específico de cada página (sobreescribible por la vista hija) #}
     {% block head %}{% endblock %}

@@ -46,7 +46,7 @@ def get_meta_app_secrets() -> list:
     WhatsApp Cloud y otra para Messenger/Instagram): cada app firma sus
     webhooks con su propio secret y con uno solo el resto se rechazaba como
     firma inválida. Fuentes, en orden:
-      1. `CredencialMetaApp.app_secret` (principal, UI /seguridad/credencial-meta/).
+      1. `CredencialMetaApp.app_secret` (principal; se edita en /seguridad/conexiones/?red=meta&sub=credenciales).
       2. `CredencialMetaApp.app_secrets_extra` (uno por línea o coma, misma UI).
       3. `META_APP_SECRETS_EXTRA` de credenciales.json (fallback/bootstrap).
     """
@@ -62,6 +62,10 @@ def get_meta_app_secrets() -> list:
                 secretos.append(linea)
     except Exception as ex:
         logger.debug("app_secrets_extra no disponible: %s", ex)
+    # Respaldo: el secret de credenciales.json también vale aunque exista
+    # un registro en BD con app_id y app_secret vacío (si no, el modo
+    # estricto rechazaría todos los webhooks de Meta).
+    secretos.append(getattr(settings, 'META_APP_SECRET', '') or '')
     extra = getattr(settings, 'META_APP_SECRETS_EXTRA', []) or []
     if isinstance(extra, str):
         extra = [extra]

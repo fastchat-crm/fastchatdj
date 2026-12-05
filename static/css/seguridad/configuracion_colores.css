@@ -1,0 +1,210 @@
+.cfg-colores-leyenda {
+    float: none;
+    width: auto;
+    margin: 0 0 var(--fc-esp-3);
+    padding: 0;
+    line-height: 1.4;
+}
+
+.cfg-colores-pestanas {
+    flex-wrap: nowrap;
+    gap: var(--fc-esp-2);
+    margin-bottom: var(--fc-esp-4);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+.cfg-colores-pestanas .nav-item {
+    flex: none;
+}
+
+.cfg-colores-pestanas .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-esp-2);
+    min-height: var(--fc-tactil);
+    padding: .5rem 1rem;
+    border: 1px solid var(--fc-borde);
+    border-radius: var(--fc-radio-pildora);
+    background: var(--fc-superficie);
+    color: var(--fc-texto);
+    font-size: 1rem;
+    font-weight: 500;
+    white-space: nowrap;
+    touch-action: manipulation;
+}
+
+.cfg-colores-pestanas .nav-link.active {
+    border-color: var(--fc-marca);
+    background-color: var(--fc-marca);
+    color: var(--fc-marca-contraste);
+    font-weight: 600;
+}
+
+.cfg-colores-pestanas .nav-link:focus-visible {
+    outline: 3px solid var(--fc-foco);
+    outline-offset: 2px;
+}
+
+.cfg-colores-cuenta {
+    padding: 0 var(--fc-esp-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.cfg-colores-cuenta[hidden] {
+    display: none;
+}
+
+.cfg-paleta {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: .5rem .75rem;
+    border: 1px solid var(--fc-borde);
+    border-radius: var(--fc-radio-tarjeta);
+    background: var(--fc-superficie);
+    color: var(--fc-texto);
+    font-size: 1rem;
+    line-height: 1.25;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.cfg-paleta span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.cfg-paleta-muestra {
+    flex: none;
+    width: 2.5rem;
+    height: 1.25rem;
+    border-radius: var(--fc-radio-sm);
+    overflow: hidden;
+}
+
+.cfg-paleta-radio:checked + .cfg-paleta {
+    border-color: var(--fc-accion);
+    box-shadow: inset 0 0 0 1px var(--fc-accion);
+    font-weight: 600;
+}
+
+.cfg-paleta-radio:focus-visible + .cfg-paleta {
+    outline: 3px solid var(--fc-foco);
+    outline-offset: 2px;
+}
+
+.cfg-paleta-radio:disabled + .cfg-paleta {
+    cursor: not-allowed;
+    opacity: .65;
+}
+
+.cfg-color {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.cfg-color-selector {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    padding: 3px;
+    border: 1px solid var(--fc-borde-control);
+    border-radius: var(--fc-radio-tarjeta);
+    background: var(--fc-superficie);
+    cursor: pointer;
+}
+
+.cfg-color-selector::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.cfg-color-selector::-webkit-color-swatch {
+    border: 0;
+    border-radius: var(--fc-radio);
+}
+
+.cfg-color-selector::-moz-color-swatch {
+    border: 0;
+    border-radius: var(--fc-radio);
+}
+
+.cfg-color-selector:focus-visible {
+    outline: 3px solid var(--fc-foco);
+    outline-offset: 2px;
+}
+
+.cfg-color-selector:disabled {
+    cursor: not-allowed;
+    opacity: .65;
+}
+
+.cfg .cfg-color-hex {
+    min-height: 48px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cfg-colores-nota {
+    margin: 0 0 var(--fc-esp-3);
+}
+
+.cfg-colores-aviso {
+    margin: 0 0 var(--fc-esp-3);
+}
+
+.cfg-colores-avisos {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-esp-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cfg-colores-contrastes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-esp-1) var(--fc-esp-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fc-texto-suave);
+    font-size: .875rem;
+}
+
+.cfg-colores-contrastes [hidden] {
+    display: none;
+}
+
+.cfg-colores-contrastes strong {
+    color: var(--fc-texto);
+    font-variant-numeric: tabular-nums;
+}
+
+.cfg-colores-muestra {
+    display: block;
+    width: 100%;
+    min-height: 24rem;
+    border: 1px solid var(--fc-borde);
+    border-radius: var(--fc-radio-tarjeta);
+    background: var(--fc-lienzo);
+}
+
+@media (max-width: 575.98px) {
+    [data-cfg-colores] .cfg-acciones .cfg-boton-secundario {
+        width: 100%;
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cfg-paleta-radio:not(:disabled) + .cfg-paleta:hover,
+    .cfg-colores-pestanas .nav-link:not(.active):hover {
+        border-color: var(--fc-texto-suave);
+    }
+}

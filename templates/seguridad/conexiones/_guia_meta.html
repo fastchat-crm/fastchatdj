@@ -1,0 +1,199 @@
+<div class="card-body pb-3">
+    <p class="text-muted mb-0">Una sola app de Meta cubre WhatsApp Cloud API, Instagram, Messenger y anuncios. Los nombres de pantalla van en inglés, como en la documentación oficial; si usas la consola en español verás su traducción.</p>
+</div>
+<div class="accordion accordion-flush border-top" id="cx-guia-meta">
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-1-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-1" aria-expanded="true" aria-controls="cx-guia-meta-1">Antes de empezar</button>
+        </h2>
+        <div id="cx-guia-meta-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-meta-1-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Una cuenta en Meta for Developers con rol de administrador en la app, y un negocio (portafolio comercial) del que seas administrador: solo un administrador del negocio puede completar su verificación.</li>
+                    <li class="mb-1">El sitio con https y un certificado válido. Meta no acepta certificados autofirmados en los webhooks.</li>
+                    <li class="mb-1">La política de privacidad y las condiciones del servicio publicadas. Sus URLs están en "Datos para copiar".</li>
+                    <li class="mb-1">Un ícono de la app de 1024 × 1024 píxeles.</li>
+                    <li class="mb-1">Un prototipo que funcione con cuentas de prueba: la revisión pide grabaciones de pantalla de cada permiso en uso.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-2-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-2" aria-expanded="true" aria-controls="cx-guia-meta-2">Paso a paso</button>
+        </h2>
+        <div id="cx-guia-meta-2" class="accordion-collapse collapse show" aria-labelledby="cx-guia-meta-2-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">
+                        <strong>Crea la app o abre la que ya tienes.</strong>
+                        <p class="mb-1">En Meta for Developers entra a <b>Apps</b> y pulsa <b>Create App</b>. Añade los casos de uso que vas a ofrecer: <b>Connect with customers through WhatsApp</b>, <b>Engage with customers on Messenger from Meta</b> (Messenger y mensajes de Instagram) y, para anuncios, los de <b>Marketing API</b>. Instagram se añade como producto <b>Instagram</b> en una app de tipo <b>Business</b>. Conecta la app con tu negocio cuando la consola lo pida.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Copia el identificador y el secreto.</strong>
+                        <p class="mb-1">En <b>App settings &gt; Basic</b> están <b>App ID</b> y <b>App secret</b>. Cárgalos con el botón "Editar credenciales" de la pestaña Credenciales. Si el secreto se filtra, restablécelo en esa misma pantalla de Meta y vuelve a cargarlo.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Completa los datos básicos.</strong>
+                        <p class="mb-1">En <b>App settings &gt; Basic</b> llena <b>App domains</b>, <b>Privacy Policy URL</b>, <b>Terms of Service URL</b>, <b>App icon</b>, la categoría y el correo de contacto.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Verifica tu negocio.</strong>
+                        <p class="mb-1">En <b>App settings &gt; Basic &gt; Verification</b> pulsa <b>Start Verification</b> y termina el trámite en el Business Manager: datos del negocio (nombre, dirección, teléfono, correo y sitio web), una forma de contacto y, si Meta los pide, documentos. Cuando llegue la aprobación, la pestaña Estado la lee sola con el System User Token; sin él, márcala en su casilla.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Configura el inicio de sesión.</strong>
+                        <p class="mb-1">En <b>Facebook Login for Business &gt; Settings &gt; Client OAuth settings</b> deja en <b>Yes</b>: <b>Client OAuth login</b>, <b>Web OAuth login</b>, <b>Enforce HTTPS</b>, <b>Embedded Browser OAuth Login</b>, <b>Use Strict Mode for redirect URIs</b> y <b>Login with the JavaScript SDK</b>. Añade el sitio en <b>Allowed domains</b> y la URL de retorno en <b>Valid OAuth redirect URIs</b>.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Crea la configuración de Embedded Signup.</strong>
+                        <p class="mb-1">En <b>Facebook Login for Business &gt; Configurations</b> pulsa <b>Create from template</b> y elige <b>WhatsApp Embedded Signup Configuration With 60 Expiration Token</b>. Copia el identificador de la configuración y cárgalo como "Embedded Signup Config ID" en la pestaña Credenciales.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Registra los webhooks.</strong>
+                        <p class="mb-1">WhatsApp: en <b>WhatsApp &gt; Configuration</b> (o <b>Use cases &gt; Customize &gt; Configuration</b> si creaste la app con el caso de uso de WhatsApp) llena <b>Callback URL</b> y <b>Verify token</b>. Después suscribe los campos que MensajerIA procesa: <code>messages</code>, <code>message_template_status_update</code>, <code>message_template_quality_update</code>, <code>phone_number_quality_update</code>, <code>account_update</code>, <code>account_alerts</code>, <code>smb_message_echoes</code> y <code>user_preferences</code>.</p>
+                        <p class="mb-1">Messenger: <b>Messenger API Setup &gt; Configure webhooks</b>. Instagram: <b>Configure webhooks</b>, en la pestaña <b>API setup</b> del producto Instagram. Un superusuario también puede registrar el webhook de WhatsApp desde el diagnóstico de una sesión, con el botón "Configurar webhook en Meta".</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Conviértete en Tech Provider de WhatsApp.</strong>
+                        <p class="mb-1">En el caso de uso de WhatsApp abre <b>Tech Provider onboarding</b>. Pide el negocio verificado y la revisión de la app con dos videos: uno enviando un mensaje desde tu app que llega a WhatsApp y otro creando una plantilla.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Pide el acceso avanzado.</strong>
+                        <p class="mb-1">En <b>App Review &gt; Permissions and Features</b> pulsa <b>Request advanced access</b> en cada permiso de la tabla de abajo que vayas a usar. Cada uno lleva su explicación escrita y su propia grabación de pantalla. Termina con <b>Submit for Review</b>.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Pasa la app a modo Live.</strong>
+                        <p class="mb-1">Hazlo cuando termine la revisión: en Live solo se pueden pedir los permisos aprobados, también a quienes tienen un rol en la app.</p>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Vuelve a esta pestaña.</strong>
+                        <p class="mb-1">Pulsa «Comprobar todo ahora» en la pestaña Estado: dice qué falta y el botón que lo resuelve. Cuando todo esté listo, enciende ahí la conexión de un clic.</p>
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-3-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-3" aria-expanded="false" aria-controls="cx-guia-meta-3">Permisos y para qué sirve cada uno en MensajerIA</button>
+        </h2>
+        <div id="cx-guia-meta-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-meta-3-titulo">
+            <div class="accordion-body pt-0">
+                <p class="mb-2">Pide solo los que uses: pedir permisos de más es el motivo de rechazo más común según Meta.</p>
+                <h6 class="fw-semibold mt-3 mb-1">WhatsApp</h6>
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>whatsapp_business_management</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Ver y administrar las cuentas de WhatsApp de tus clientes: números, plantillas y suscripción a los webhooks. Sin acceso avanzado, las llamadas sobre cuentas ajenas devuelven el error 200.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>whatsapp_business_messaging</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Enviar mensajes de WhatsApp y recibir los entrantes y sus estados de entrega.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>whatsapp_business_manage_events</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Solo si envías plantillas de marketing con Marketing Messages API junto con la API de conversiones.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>business_management</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Acceso por API al negocio del cliente. En WhatsApp es opcional; los casos de uso de Messenger y de Marketing API lo exigen.</dd></div>
+                </dl>
+                <h6 class="fw-semibold mt-3 mb-1">Messenger y páginas de Facebook</h6>
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_messaging</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Enviar y recibir los mensajes de Messenger de las páginas, y el mensaje privado a quien comenta una publicación.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_manage_metadata</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Suscribir cada página a los webhooks. <span class="badge bg-warning text-dark me-1">Por confirmar</span> La guía de Messenger lo escribe "page_manage_metadata": revisa el nombre en el panel.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_show_list</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Mostrar las páginas que el cliente puede conectar.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_read_engagement</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer las publicaciones y los datos de la página.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_manage_posts</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Publicar en la página.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_read_user_content</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer los comentarios que la gente deja en la página.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>pages_manage_engagement</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Responder y ocultar comentarios.</dd></div>
+                </dl>
+                <h6 class="fw-semibold mt-3 mb-1">Instagram</h6>
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>instagram_basic</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer el perfil y las publicaciones de la cuenta profesional.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>instagram_manage_messages</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Enviar y recibir mensajes directos.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>instagram_manage_comments</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer, responder y ocultar comentarios.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>instagram_content_publish</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Publicar fotos, reels, historias y carruseles.</dd></div>
+                </dl>
+                <h6 class="fw-semibold mt-3 mb-1">Anuncios</h6>
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>ads_management</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Crear y administrar anuncios en las cuentas publicitarias del cliente.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5 col-xl-12"><code>ads_read</code></dt><dd class="col-12 col-md-7 col-xl-12 mb-0">Leer los datos y los resultados de los anuncios.</dd></div>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-4-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-4" aria-expanded="false" aria-controls="cx-guia-meta-4">Cuánto tarda la revisión</button>
+        </h2>
+        <div id="cx-guia-meta-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-meta-4-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><strong>Revisión de la app (App Review):</strong> la guía general dice que la decisión llega en una semana; la guía de WhatsApp para proveedores habla de unas 24 horas en promedio. Envíala en cuanto tengas el prototipo: no hace falta terminar Embedded Signup.</li>
+                    <li class="mb-1"><strong>Antes de enviarla:</strong> la app debe haber hecho al menos una llamada correcta con cada permiso en los últimos 30 días; Meta tarda hasta 2 días en registrarla y, hasta entonces, el botón de solicitud sigue gris.</li>
+                    <li class="mb-1"><strong>Verificación del negocio:</strong> <span class="badge bg-warning text-dark me-1">Por confirmar</span> Meta no publica un plazo en las páginas consultadas.</li>
+                    <li class="mb-1"><strong>Verificación de acceso (Access Verification):</strong> Meta la retiró; ya no se pide desde su aviso del 9 de octubre de 2026.</li>
+                    <li class="mb-1"><strong>Embedded Signup:</strong> las versiones 2 y 3 quedaron obsoletas el 15 de octubre de 2026. MensajerIA abre la versión 4.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-5-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-5" aria-expanded="false" aria-controls="cx-guia-meta-5">Errores frecuentes</button>
+        </h2>
+        <div id="cx-guia-meta-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-meta-5-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><strong>El botón "Request advanced access" está gris.</strong> Falta la llamada correcta con ese permiso; hazla desde tu app o desde Graph API Explorer y espera hasta 2 días.</li>
+                    <li class="mb-1"><strong>Un solo video para varios permisos.</strong> Meta lo rechaza: cada permiso lleva su grabación y su explicación, sin copiar y pegar.</li>
+                    <li class="mb-1"><strong>El webhook no se verifica.</strong> La URL debe responder con el valor <code>hub.challenge</code> y el token debe coincidir. Revisa también que el certificado no sea autofirmado.</li>
+                    <li class="mb-1"><strong>Los clientes no pueden conectar.</strong> La app sigue en modo Development o al permiso le falta acceso avanzado.</li>
+                    <li class="mb-1"><strong>Pasaste a Live antes de la revisión.</strong> En Live nadie puede conceder permisos sin aprobar, ni siquiera tu equipo.</li>
+                    <li class="mb-1"><strong>Dejan de llegar mensajes tras cambiar el secreto.</strong> MensajerIA valida la firma de cada aviso con el App Secret: si lo restableces en Meta, cárgalo de nuevo aquí.</li>
+                    <li class="mb-1"><strong>Meta restableció el secreto.</strong> Lo hace si detecta que se filtró y no respondes a tiempo; todas las conexiones dejan de funcionar hasta que cargues el nuevo.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-6-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-6" aria-expanded="false" aria-controls="cx-guia-meta-6">Documentación oficial</button>
+        </h2>
+        <div id="cx-guia-meta-6" class="accordion-collapse collapse" aria-labelledby="cx-guia-meta-6-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1"><a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer">Panel de apps de Meta for Developers</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/development/create-an-app/app-dashboard/basic-settings" target="_blank" rel="noopener noreferrer">Datos básicos de la app: identificador, secreto y dominios</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/development/release/business-verification" target="_blank" rel="noopener noreferrer">Verificación del negocio</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide" target="_blank" rel="noopener noreferrer">Revisión de la app, paso a paso</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers" target="_blank" rel="noopener noreferrer">WhatsApp: cómo ser Tech Provider</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/app-review" target="_blank" rel="noopener noreferrer">WhatsApp: revisión de la app y permisos</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation" target="_blank" rel="noopener noreferrer">WhatsApp: Embedded Signup</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint" target="_blank" rel="noopener noreferrer">WhatsApp: webhooks y token de verificación</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/permissions" target="_blank" rel="noopener noreferrer">WhatsApp: permisos</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/business-messaging/messenger-platform/create-an-app" target="_blank" rel="noopener noreferrer">Messenger: caso de uso, permisos y webhooks</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/instagram-platform/overview" target="_blank" rel="noopener noreferrer">Instagram: tipos de inicio de sesión y niveles de acceso</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/instagram-platform/webhooks/setup" target="_blank" rel="noopener noreferrer">Instagram: webhooks</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/development/create-an-app/marketing-api-use-cases" target="_blank" rel="noopener noreferrer">Anuncios: casos de uso de Marketing API</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/facebook-login/guides/access-tokens" target="_blank" rel="noopener noreferrer">Tipos de token de acceso</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/development/build-and-test/app-modes" target="_blank" rel="noopener noreferrer">Modos de la app: Development y Live</a></li>
+                    <li class="mb-1"><a href="https://developers.facebook.com/documentation/development/create-an-app/app-dashboard/data-deletion-callback" target="_blank" rel="noopener noreferrer">Solicitud de eliminación de datos</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-meta-7-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-meta-7" aria-expanded="false" aria-controls="cx-guia-meta-7">Lo que falta confirmar</button>
+        </h2>
+        <div id="cx-guia-meta-7" class="accordion-collapse collapse" aria-labelledby="cx-guia-meta-7-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">El plazo de la verificación del negocio.</li>
+                    <li class="mb-1">El nombre exacto del permiso para suscribir páginas (<code>pages_manage_metadata</code>) y el de la pestaña de webhooks de Instagram, que cambia según el tipo de inicio de sesión elegido.</li>
+                    <li class="mb-1">La fecha de retiro de la versión de Graph API configurada en el servidor: la documentación ya muestra ejemplos con la v27.0.</li>
+                    <li class="mb-1">La URL de desautorización: MensajerIA todavía no la tiene. Para la eliminación de datos usa la URL de instrucciones <code>/eliminacion-de-datos/</code> o la del callback <code>/eliminacion-de-datos/meta/</code>.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

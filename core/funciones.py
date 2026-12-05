@@ -405,13 +405,22 @@ def secure_module(f):
     from django.contrib import messages
     def new_f(*args, **kwargs):
         request = args[0]
+        from seguridad.perfiles import RUTAS_LIBRES, respuesta_por_perfil, respuesta_sin_acceso, respuesta_sin_seccion
+        if request.user.is_authenticated and not (request.user.is_superuser or request.user.is_staff):
+            # Cuenta sin staff (registro público): página "sin acceso" en vez del bucle "/" -> "/".
+            return respuesta_sin_acceso(request)
+        # Perfil activo (seguridad/perfiles.py): en perfil cliente las pantallas
+        # administrativas se bloquean también para el superusuario.
+        bloqueo = respuesta_por_perfil(request)
+        if bloqueo is not None:
+            return bloqueo
         if request.user.is_superuser:
             return f(*args, **kwargs)
         if request.user.is_authenticated and request.user.is_staff:
+            # Fuera del try: un error en el inicio no debe volverse un redirect a "/" en bucle.
+            if request.path in RUTAS_LIBRES:
+                return f(*args, **kwargs)
             try:
-                urls_validas = ['perfilpanel', 'panel']
-                if request.path.replace('/', '') in urls_validas:
-                    return f(*args, **kwargs)
                 modulos_id = list(
                     GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id',
                                                                                                 flat=True))
@@ -420,8 +429,7 @@ def secure_module(f):
                 if ms.filter(url_2__istartswith=F('url')).exists():
                     return f(*args, **kwargs)
                 else:
-                    messages.error(request, "No tienes acceso.")
-                    return HttpResponseRedirect("/panel/")
+                    return respuesta_sin_seccion(request)
             except Exception as ex:
                 print(ex)
                 if request.user.is_superuser:
@@ -520,6 +528,9 @@ def custom_get_timezone(request, user=None):
     return timezone.now().astimezone(pytz.timezone(TIME_ZONE))
 
 
+RUTAS_SIN_BOTONES_FC = ('/crm/pipeline/', '/publicaciones/planificador/', '/planificador/')
+
+
 def addData(request, data):
     # Abrir la publickey para encriptar
     from fastchatdj import settings
@@ -529,6 +540,7 @@ def addData(request, data):
     data['server_response'] = SERVER_RESPONSE = '207'
     data["URL_GENERAL"] = URL_GENERAL
     data["campos_no_mostrados"] = []
+    data['agrupar_menu_por_red'] = False
     data["full_url"] = full_url = request.path + "?" + "&".join(["{}={}".format(k, v) for k, v in request.GET.items()])
     data["full_url_hash"] = get_encrypt(full_url)[1]
     confi = Configuracion.get_instancia()
@@ -555,6 +567,7 @@ def addData(request, data):
     data['hoy'] = hoy.strftime('%d/%M/%Y %H:%m')
     data['dominio_reunion'] = 'meet.jit.si'
     data['confi'] = confi
+    data['botones_fc'] = not request.path.startswith(RUTAS_SIN_BOTONES_FC)
     data['favicon'] = confi.ico.url if confi.ico else ""
     data['logo'] = confi.logo_sistema.url if confi.logo_sistema else ""
     data['fondo_perfil'] = confi.fondo_perfil.url if confi.fondo_perfil else ""
@@ -608,36 +621,55 @@ def addData(request, data):
         # ucc.ip = str(request.ipAdd)
         # ucc.save()
         data['ruta_val'] = request.path
+        # Perfil activo y menú según perfil (seguridad/perfiles.py): en perfil cliente
+        # no aparecen la sección Plataforma ni las pantallas solo administrativas.
+        from seguridad.perfiles import (ADMINISTRATIVO, NOMBRES, SECCION_ADMINISTRATIVA, inicio_de, modulos_del_menu,
+                                        perfil_activo, perfiles_de)
+        data['perfil_activo'] = perfil = perfil_activo(request)
+        data['perfiles_usuario'] = [(clave, NOMBRES[clave]) for clave in perfiles_de(request.user)]
+        data['inicio_perfil'] = inicio_de(perfil)
         if request.user.es_administrativo():
             data['gruposUserLogueado'] = ", ".join(list(request.user.groups.all().values_list('name', flat=True)))
-            data["modulos_id"] = modulos_id = list(
-                GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id', flat=True))
+            # Perfil normal: el menú oculta las redes sin cuentas del equipo y agrupa por red
+            # (seguridad/etapas.py, REDES_MENU); el administrador no agrupa por red. Los permisos
+            # (modulos_permitidos_id) no dependen de las redes: ocultar no quita acceso.
+            from seguridad.etapas import NOMBRES_MENU, redes_visibles
+            normal = perfil != ADMINISTRATIVO
+            redes = redes_visibles(request.user) if normal and not getattr(request, 'is_ajax', False) else None
+            data['agrupar_menu_por_red'] = normal
+            data['modulos_permitidos_id'], data["modulos_id"] = modulos_del_menu(perfil, list(
+                GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id', flat=True)),
+                redes)
+            modulos_id = data["modulos_id"]
+            if request.path in NOMBRES_MENU:
+                data['titulo'] = NOMBRES_MENU[request.path]
             data['grupos'] = ModuloGrupo.objects.filter(status=True, modulos__id__in=modulos_id).order_by(
                 'prioridad').distinct()
-            modulos = Modulo.objects.annotate(url_2=Value(request.path, output_field=models.CharField())).filter(
-                url_2__istartswith=F('url'))
-            if modulos.exists():
-                if data['grupos'].filter(modulos__in=modulos, status=True).exists():
-                    data["group"] = data['grupos'].filter(modulos__in=modulos, status=True).first().nombre
-            if 'ruta_lista' not in request.session:
-                request.session['ruta_lista'] = [['/panel/', 'Inicio']]
-            rutalista = request.session['ruta_lista']
-            if request.path and request.method == 'GET':
-                if Modulo.objects.values('url').filter(url=request.path).exists():
-                    modulo = Modulo.objects.values("url", "nombre").filter(url=request.path).first()
-                    url = [modulo['url'], modulo['nombre']]
-                    if rutalista.count(url) <= 0:
-                        if rutalista.__len__() >= 4:
-                            b = rutalista[1]
-                            rutalista.remove(b)
-                            rutalista.append(url)
-                        else:
-                            rutalista.append(url)
-                    request.session['ruta_lista'] = rutalista
-                    data["url_back"] = '/'
-                    url_back = [data['url_back']]
-                    request.session['url_back'] = url_back
-            data["ruta_lista"] = rutalista
+            if perfil != ADMINISTRATIVO:
+                data['grupos'] = data['grupos'].exclude(nombre=SECCION_ADMINISTRATIVA)
+            else:
+                # Perfil Administrador (2026-11-27): solo administración, una sección por subtítulo de Plataforma
+                # (etapas.secciones_administrativas) bajo el rótulo "Administración". Las de cliente no salen del
+                # menú, pero modulos_permitidos_id no cambia: ocultar no quita acceso.
+                from seguridad.etapas import secciones_administrativas
+                data['grupos'] = secciones_administrativas(Modulo.objects.filter(
+                    id__in=modulos_id, status=True, modulogrupo__status=True).distinct().order_by('orden', 'id'))
+                data['menu_administrativo'] = True
+            data['seccion_administrativa'] = ''
+            coincidentes = list(Modulo.objects.annotate(
+                url_2=Value(request.path, output_field=models.CharField())).filter(
+                url_2__istartswith=F('url')).values('id', 'url', 'nombre'))
+            from seguridad import migas
+            seccion_modulo = migas.seccion_del_modulo(data['grupos'], migas.modulo_mas_especifico(request.path, coincidentes))
+            if seccion_modulo:
+                data["group"] = seccion_modulo
+            data['cargar_iconoir'] = any(g.icono and not g.icono.startswith('fa') for g in data['grupos'])
+            data['migas'] = migas.construir(
+                request.path, coincidentes, seccion_modulo, data.get('titulo') or '', request.GET.get('action') or '',
+                data.get('miga_titulo') or '', NOMBRES_MENU, data['inicio_perfil'])
+            if request.method == 'GET' and any(m['url'] == request.path for m in coincidentes):
+                data["url_back"] = '/'
+                request.session['url_back'] = [data['url_back']]
 
 
 def redirectAfterPostGet(request):
@@ -1021,7 +1053,6 @@ def enviar_mensaje_bot_telegram(mensaje):
         pass
         # from seguridad.models import  Configuracion
         # confi_ = Configuracion.get_instancia()
-        # api = confi_.tokentelegram if confi_ else '1239752846:AAE5DIDlCcUT5MFqHN339OV7G5UOK0rNhNM'
         # chats = ["1078235324", "857267973",]
         # for x in chats:
         #     data = {'chat_id': x, 'text': mensaje, 'parse_mode': 'HTML'}
@@ -1101,16 +1132,24 @@ def notificacion(titulo, cuerpo, destinatario, url, prioridad, tipo=1, request=N
         notificacion.save()
 
 def rate_limit(limit=10, seconds=60):
+    """Hasta `limit` peticiones por vista, por IP y por ventana fija de `seconds`. El contador vive en
+    `whatsapp.estado_compartido` (Redis, compartido entre los workers; si Redis falla, la caché local del proceso).
+    La IP es la de `get_client_ip`: el último valor de X-Forwarded-For, que nginx agrega con
+    $proxy_add_x_forwarded_for, o REMOTE_ADDR si no viene."""
+    import functools
+    import time as reloj
+
     def _apply(view_func):
+        vista = f'{view_func.__module__}.{getattr(view_func, "__qualname__", view_func.__name__)}'
+
+        @functools.wraps(view_func)
         def _wrapped(request, *args, **kwargs):
-            ip = request.META.get("REMOTE_ADDR")
-            key = f"rate:{ip}"
-            requests = cache.get(key, 0)
-
-            if requests >= limit:
+            from whatsapp import estado_compartido
+            ip = (get_client_ip(request) or '').strip() or 'sin-ip'
+            ventana = int(reloj.time() // seconds)
+            usadas = estado_compartido.incr(f'rate:{vista}:{ip}:{ventana}', ttl=seconds)
+            if usadas > limit:
                 return JsonResponse({"error": "Demasiadas solicitudes"}, status=429)
-
-            cache.set(key, requests + 1, timeout=seconds)
             return view_func(request, *args, **kwargs)
         return _wrapped
     return _apply

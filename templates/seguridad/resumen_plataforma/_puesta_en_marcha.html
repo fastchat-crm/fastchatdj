@@ -1,0 +1,54 @@
+<details class="pm pp-section{% if pm.todo_listo %} pm-todo-listo{% endif %}" id="puesta-en-marcha"{% if not pm.todo_listo %} open{% endif %}>
+    <summary class="pm-cabeza">
+        <span class="pm-titulo-linea">
+            <span class="pm-titulo"><i class="fa fa-list-check" aria-hidden="true"></i>Puesta en marcha</span>
+            <span class="pm-avance-texto">{% if pm.todo_listo %}Todo listo: {{ pm.listas }} de {{ pm.total }}{% else %}{{ pm.listas }} de {{ pm.total }} listas{% endif %}</span>
+            <i class="fa fa-chevron-down pm-flecha" aria-hidden="true"></i>
+        </span>
+        <progress class="pm-barra" max="{{ pm.total }}" value="{{ pm.listas }}" aria-label="Avance de la puesta en marcha: {{ pm.listas }} de {{ pm.total }} listas">{{ pm.listas }} de {{ pm.total }}</progress>
+    </summary>
+    {% if pm.pendientes_texto %}<p class="pm-intro">{{ pm.pendientes_texto }}</p>{% endif %}
+    {% if pm.pendientes %}
+        <ul class="pm-lista">
+            {% for fila in pm.pendientes %}
+                <li class="pm-fila pm-fila-{{ fila.estado }}">
+                    <span class="pm-icono" aria-hidden="true"><i class="{{ fila.icono }}"></i></span>
+                    <div class="pm-cuerpo">
+                        <div class="pm-nombre-linea">
+                            <h3 class="pm-nombre">{{ fila.nombre }}</h3>
+                            <span class="fc-con-ayuda"><span class="pm-estado pm-estado-{{ fila.estado }}"><i class="{{ fila.estado_icono }}" aria-hidden="true"></i>{{ fila.estado_texto }}</span>{% include 'seguridad/_ayuda.html' with termino=fila.estado_texto ayuda=fila.estado_ayuda %}</span>
+                        </div>
+                        <p class="pm-permite">{{ fila.permite }}</p>
+                        {% if fila.falta %}<p class="pm-falta">{{ fila.falta }}</p>{% endif %}
+                        {% include 'seguridad/_terminos.html' with terminos=fila.terminos %}
+                        {% if fila.nota %}<p class="pm-nota">{{ fila.nota }}</p>{% endif %}
+                    </div>
+                    {% if fila.url %}
+                        <div class="pm-accion">
+                            <a class="btn btn-primary" href="{{ fila.url }}">{{ fila.boton }}<span class="visually-hidden">: {{ fila.nombre }}</span></a>
+                        </div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if pm.filas_listas %}
+        <details class="pm-listas"{% if pm.todo_listo %} open{% endif %}>
+            <summary class="pm-listas-cabeza">
+                <i class="fa fa-circle-check" aria-hidden="true"></i>
+                <span>{% if pm.filas_listas|length == 1 %}1 lista{% else %}{{ pm.filas_listas|length }} listas{% endif %}</span>
+                <i class="fa fa-chevron-down pm-flecha" aria-hidden="true"></i>
+            </summary>
+            <ul class="pm-lista pm-lista-corta">
+                {% for fila in pm.filas_listas %}
+                    <li class="pm-corta">
+                        <i class="{{ fila.icono }} pm-corta-icono" aria-hidden="true"></i>
+                        {% if fila.url %}<a class="pm-corta-nombre" href="{{ fila.url }}">{{ fila.nombre }}</a>{% else %}<span class="pm-corta-nombre">{{ fila.nombre }}</span>{% endif %}
+                        {% if fila.nota %}<span class="pm-corta-nota">{{ fila.nota }}</span>{% endif %}
+                    </li>
+                {% endfor %}
+                {% with lista=pm.filas_listas.0 %}<li class="pm-corta fc-terminos"><span class="fc-terminos-rotulo">Qué significa:</span><span class="fc-termino">{{ lista.estado_texto }}{% include 'seguridad/_ayuda.html' with termino=lista.estado_texto ayuda=lista.estado_ayuda %}</span></li>{% endwith %}
+            </ul>
+        </details>
+    {% endif %}
+</details>

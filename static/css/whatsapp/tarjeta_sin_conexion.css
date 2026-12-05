@@ -1,0 +1,11 @@
+.conex-card-sin-conexion .conex-toggle-label {
+    white-space: normal;
+    max-width: 5.6rem;
+    line-height: 1.2;
+}
+
+.conex-card-sin-conexion .card-num {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

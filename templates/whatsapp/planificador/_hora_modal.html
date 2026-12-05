@@ -1,0 +1,32 @@
+{% load i18n %}<button type="button" class="btn pl-btn {% if h.solo_hora %}btn-primary{% else %}btn-light{% endif %}" data-bs-toggle="modal" data-bs-target="#pl-hora-modal-{{ h.id }}{{ sufijo }}"><i class="fa fa-clock me-2" aria-hidden="true"></i>{% trans "Cambiar fecha y hora" %}</button>
+<div class="modal fade pl-modal-hora" id="pl-hora-modal-{{ h.id }}{{ sufijo }}" tabindex="-1" aria-labelledby="pl-hora-titulo-{{ h.id }}{{ sufijo }}" aria-hidden="true" data-pl-hora="{{ h.id }}">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="{{ url }}" class="modal-content pl-hora-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="cambiar_hora">
+            <input type="hidden" name="pieza" value="{{ h.id }}">
+            <input type="hidden" name="pestana" value="{{ pestana_hora }}">
+            {% if pestana_hora == 'plan' %}<input type="hidden" name="volver" value="{{ qs_aqui }}">{% endif %}
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="pl-hora-titulo-{{ h.id }}{{ sufijo }}">{% trans "Cambiar fecha y hora" %}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body">
+                <p class="pl-hora-pieza">{{ h.titulo }}</p>
+                <label class="pl-hora-etiqueta" for="pl-hora-{{ h.id }}{{ sufijo }}">{% trans "Nueva fecha y hora de publicación" %}</label>
+                <input class="form-control pl-control" type="datetime-local" id="pl-hora-{{ h.id }}{{ sufijo }}" name="programada_para" value="{% if h.estado == 'programada' and not h.vencida %}{{ h.valor_hora }}{% else %}{{ hora_sugerida }}{% endif %}" min="{{ hora_minima }}" required>
+                {% if h.estado != 'programada' and h.puede_aprobar %}<p class="pl-hora-ayuda">{% trans "«Publicar ahora» pone la fecha y hora actual, la aprueba y sale en este momento." %}</p>{% endif %}
+            </div>
+            <div class="modal-footer pl-hora-botones">
+                {% if h.estado == 'programada' %}
+                    <button type="button" class="btn btn-light pl-btn" data-bs-dismiss="modal">{% trans "Cancelar" %}</button>
+                    <button type="submit" name="aprobar" value="1" class="btn btn-primary pl-btn"><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Guardar nueva hora" %}</button>
+                {% else %}
+                    <button type="submit" class="btn btn-light pl-btn">{% if h.puede_aprobar %}{% trans "Solo guardar" %}{% else %}{% trans "Guardar hora" %}{% endif %}</button>
+                    {% if h.puede_aprobar %}<button type="submit" name="ya" value="1" class="btn btn-light pl-btn" formnovalidate><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>{% trans "Publicar ahora" %}</button>
+                    <button type="submit" name="aprobar" value="1" class="btn btn-primary pl-btn"><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Guardar y aprobar" %}</button>{% endif %}
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>

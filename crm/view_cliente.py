@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.template.loader import get_template
 
 from core.custom_models import FormError
@@ -14,6 +14,9 @@ from core.funciones import addData, paginador, secure_module, log
 
 from .forms import ClienteForm
 from .models import Cliente
+from .permisos_cliente import (
+    clientes_visibles, es_compartido, limitar_formulario, ocultar_origen_ajeno, prefetch_origenes,
+)
 
 
 @login_required
@@ -34,7 +37,7 @@ def clienteView(request):
         try:
             with transaction.atomic():
                 if action == 'add':
-                    form = Formulario(request.POST, request=request)
+                    form = limitar_formulario(Formulario(request.POST, request=request), request.user)
                     if form.is_valid():
                         form.save()
                         log(f"Registró un cliente {form.instance}", request, 'add', obj=form.instance.id)
@@ -43,8 +46,9 @@ def clienteView(request):
                         raise FormError(form)
 
                 elif action == 'change':
-                    filtro = model.objects.get(pk=int(request.POST['pk']))
-                    form = Formulario(request.POST, instance=filtro, request=request)
+                    filtro = clientes_visibles(request.user).get(pk=int(request.POST['pk']))
+                    form = limitar_formulario(
+                        Formulario(request.POST, instance=filtro, request=request), request.user)
                     if form.is_valid() and filtro:
                         form.save()
                         log(f"Editó un cliente {form.instance}", request, 'change', obj=form.instance.id)
@@ -53,7 +57,12 @@ def clienteView(request):
                         raise FormError(form)
 
                 elif action == 'delete':
-                    filtro = model.objects.get(pk=int(request.POST['id']))
+                    filtro = clientes_visibles(request.user).get(pk=int(request.POST['id']))
+                    # El borrado lógico es global: si otro equipo también ve al cliente, se lo
+                    # quitaría. Sin decir por qué, para no revelar a la otra organización.
+                    if es_compartido(request.user, filtro):
+                        raise ValueError('No se pudo eliminar este cliente desde tu cuenta. '
+                                         'Pide ayuda al administrador de la plataforma.')
                     filtro.status = False
                     filtro.save(request)
                     log(f"Eliminó un cliente {filtro}", request, 'del', obj=filtro.id)
@@ -74,7 +83,7 @@ def clienteView(request):
         data['action'] = action = request.GET['action']
         if action == 'add':
             try:
-                data['form'] = Formulario()
+                data['form'] = limitar_formulario(Formulario(), request.user)
                 template = get_template('crm/cliente/form.html')
                 return JsonResponse({'result': True, 'data': template.render(data)})
             except Exception as ex:
@@ -83,9 +92,9 @@ def clienteView(request):
         if action == 'change':
             try:
                 pk = int(request.GET['id'])
-                filtro = model.objects.get(pk=pk)
+                filtro = clientes_visibles(request.user).prefetch_related(prefetch_origenes(request.user)).get(pk=pk)
                 data['filtro'] = filtro
-                data['form'] = Formulario(instance=filtro)
+                data['form'] = limitar_formulario(Formulario(instance=filtro), request.user)
                 template = get_template('crm/cliente/form.html')
                 return JsonResponse({'result': True, 'data': template.render(data)})
             except Exception as ex:
@@ -93,10 +102,9 @@ def clienteView(request):
 
         if action == 'ver':
             pk = int(request.GET['id'])
-            filtro = (
-                model.objects.prefetch_related('origenes__sesion', 'origenes__departamento')
-                .get(pk=pk)
-            )
+            filtro = get_object_or_404(
+                clientes_visibles(request.user).prefetch_related(prefetch_origenes(request.user)), pk=pk)
+            ocultar_origen_ajeno(request.user, [filtro])
             data['pk'] = pk
             data['filtro'] = filtro
             return render(request, 'crm/cliente/detalle.html', data)
@@ -118,18 +126,20 @@ def clienteView(request):
         filtros = filtros & Q(canal_origen=canal)
         data['canal'] = canal
         url_vars += '&canal=' + canal
-    listado = model.objects.filter(filtros).select_related(
+    # Alcance por equipo (crm/permisos_cliente.py, docs/SEGURIDAD.md 2.21).
+    listado = clientes_visibles(request.user).filter(filtros).select_related(
         'contacto_origen', 'conversacion_origen',
         'sesion_origen', 'departamento_origen',
-    ).prefetch_related('origenes', 'origenes__sesion')
+    ).prefetch_related(prefetch_origenes(request.user))
     data['list_count'] = listado.count()
     data['url_vars'] = url_vars
     data['canales'] = (
-        model.objects.filter(status=True)
+        clientes_visibles(request.user).filter(status=True)
         .exclude(canal_origen='')
         .values_list('canal_origen', flat=True)
         .distinct()
         .order_by('canal_origen')
     )
     paginador(request, listado.order_by('-fecha_registro'), 20, data, url_vars)
+    data['listado'] = ocultar_origen_ajeno(request.user, data['listado'])
     return render(request, 'crm/cliente/listado.html', data)

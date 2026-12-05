@@ -1,0 +1,994 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 14:21-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid " directo"
+msgstr " (DM)"
+
+#: seguridad/test_idioma.py
+#, python-format
+msgid "%(n)s comentario"
+msgid_plural "%(n)s comentarios"
+msgstr[0] "%(n)s comment"
+msgstr[1] "%(n)s comments"
+
+#: templates/base.html
+#, python-format
+msgid "%(totalnot)s sin leer"
+msgstr "%(totalnot)s unread"
+
+#: static/js/whatsapp/planificador.js
+msgid "%1 de %2 caracteres"
+msgstr "%1 of %2 characters"
+
+#: static/js/whatsapp/planificador.js
+#, python-format
+msgid "%s archivos elegidos"
+msgstr "%s files chosen"
+
+#: static/js/whatsapp/planificador.js
+#, python-format
+msgid "%s cuentas elegidas."
+msgstr "%s accounts selected."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "(sin texto)"
+msgstr "(no text)"
+
+#: static/js/whatsapp/planificador.js
+msgid "1 cuenta elegida."
+msgstr "1 account selected."
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid ": comentario de %s"
+msgstr ": comment by %s"
+
+#: templates/base.html
+msgid "Acción Anulada"
+msgstr "Action cancelled"
+
+#: templates/base.html
+msgid "Administración"
+msgstr "Administration"
+
+#: extras.py
+msgid "Agentes de IA"
+msgstr "AI agents"
+
+#: extras.py
+msgid "Ajustes"
+msgstr "Settings"
+
+#: extras.py
+msgid "Analytics"
+msgstr "Analytics"
+
+#: static/js/whatsapp/tour_guiado.js
+msgid "Anterior"
+msgstr "Previous"
+
+#: extras.py
+msgid "Antes de empezar"
+msgstr "Before you start"
+
+#: extras.py
+msgid ""
+"Aquí conectas tus redes y ves el estado de cada cuenta. Todo lo que te escriban llega a la misma bandeja y lo atiende"
+" tu agente IA o tu equipo."
+msgstr ""
+"Here you connect your networks and see the status of each account. Everything people write to you arrives in the same"
+" inbox and is handled by your AI agent or your team."
+
+#: extras.py
+msgid "Asistente IA"
+msgstr "AI assistant"
+
+#: templates/base.html
+msgid "Atrás"
+msgstr "Back"
+
+#: extras.py
+msgid "Automatizaciones"
+msgstr "Automations"
+
+#: templates/base_chat.html
+msgid "Bandeja de conversaciones"
+msgstr "Conversations inbox"
+
+#: templates/base.html
+msgid "Buscar módulo..."
+msgstr "Search module..."
+
+#: extras.py
+msgid "Cada tarjeta dice lo que podrás hacer con esa red: conversaciones, publicaciones, reels, historias o videos."
+msgstr "Each card says what you can do with that network: conversations, posts, reels, stories or videos."
+
+#: extras.py
+msgid ""
+"Cada tarjeta es una cuenta. El interruptor la pausa sin borrarla y el menú ⋮ te lleva a sus conversaciones, "
+"comentarios y publicaciones."
+msgstr ""
+"Each card is an account. The switch pauses it without deleting it, and the ⋮ menu takes you to its conversations, "
+"comments and posts."
+
+#: extras.py
+msgid "Cada tarjeta es una cuenta. El interruptor la pausa sin borrarla. En el menú ⋮ tienes Probar conexión y Diagnóstico."
+msgstr ""
+"Each card is an account. The switch pauses it without deleting it. In the ⋮ menu you have Test connection and "
+"Diagnostics."
+
+#: extras.py
+msgid "Campañas"
+msgstr "Campaigns"
+
+#: extras.py
+msgid "Campañas masivas"
+msgstr "Bulk campaigns"
+
+#: static/js/whatsapp/planificador.js
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Cargando plantillas..."
+msgstr "Loading templates..."
+
+#: extras.py
+msgid "Carrusel"
+msgstr "Carousel"
+
+#: static/stylenew/sesiones.js
+msgid "Cerrar"
+msgstr "Close"
+
+#: templates/base.html
+msgid "Cerrar Sesión"
+msgstr "Log out"
+
+#: templates/base_chat.html
+msgid "Cerrar sesión"
+msgstr "Log out"
+
+#: extras.py
+msgid "Citas"
+msgstr "Appointments"
+
+#: extras.py
+msgid "Clientes"
+msgstr "Customers"
+
+#: extras.py
+msgid "Comentarios"
+msgstr "Comments"
+
+#: static/js/public/auth.js
+msgid "Completa este dato."
+msgstr "Fill in this field."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Completa todas las variables del cuerpo."
+msgstr "Fill in all the body variables."
+
+#: extras.py
+msgid "Con el visto ya funciona en MensajerIA. Con el reloj, la red lo permite y lo estamos sumando."
+msgstr "A check mark means it already works in MensajerIA. A clock means the network allows it and we are adding it."
+
+#: extras.py
+msgid ""
+"Con la cuenta conectada, crea <a href=\"/facebook/reglas-comentarios/\">reglas de comentarios</a> para responder solo"
+" y mandar un DM a quien comenta."
+msgstr ""
+"With the account connected, create <a href=\"/facebook/reglas-comentarios/\">comment rules</a> to reply automatically"
+" and send a DM to whoever comments."
+
+#: extras.py
+msgid ""
+"Con la cuenta conectada, crea <a href=\"/instagram/reglas-comentarios/\">reglas de comentarios</a> para responder "
+"solo y mandar un DM a quien comenta."
+msgstr ""
+"With the account connected, create <a href=\"/instagram/reglas-comentarios/\">comment rules</a> to reply "
+"automatically and send a DM to whoever comments."
+
+#: extras.py
+msgid "Conecta"
+msgstr "Connect"
+
+#: extras.py
+msgid "Conecta Facebook en 5 minutos"
+msgstr "Connect Facebook in 5 minutes"
+
+#: extras.py
+msgid "Conecta Instagram en 5 minutos"
+msgstr "Connect Instagram in 5 minutes"
+
+#: extras.py
+msgid "Conecta páginas de Facebook y controla su estado"
+msgstr "Connect Facebook Pages and monitor their status"
+
+#: extras.py
+msgid "Conecta sesiones Instagram Business y controla su estado"
+msgstr "Connect Instagram Business accounts and monitor their status"
+
+#: extras.py
+msgid "Conecta una cuenta"
+msgstr "Connect an account"
+
+#: extras.py
+msgid "Conecta una red nueva"
+msgstr "Connect a new network"
+
+#: extras.py
+msgid "Conectado"
+msgstr "Connected"
+
+#: extras.py
+msgid "Conectar con Facebook"
+msgstr "Connect with Facebook"
+
+#: extras.py
+msgid "Conectar cuenta publicitaria"
+msgstr "Connect ad account"
+
+#: extras.py
+msgid "Conectar redes"
+msgstr "Connect networks"
+
+#: extras.py
+msgid "Conexiones"
+msgstr "Connections"
+
+#: extras.py
+msgid "Conexión con Meta"
+msgstr "Connection with Meta"
+
+#: templates/base.html
+msgid "Configuración"
+msgstr "Settings"
+
+#: extras.py
+msgid "Conocimiento"
+msgstr "Knowledge"
+
+#: extras.py
+msgid "Contactos"
+msgstr "Contacts"
+
+#: extras.py
+msgid "Contactos y ventas"
+msgstr "Contacts and sales"
+
+#: extras.py
+msgid "Contenido"
+msgstr "Content"
+
+#: extras.py
+msgid "Conversaciones"
+msgstr "Conversations"
+
+#: extras.py
+msgid "Cotizaciones"
+msgstr "Quotes"
+
+#: templates/base.html
+msgid "Cuenta"
+msgstr "Account"
+
+#: templates/base.html
+msgid "Cuenta de WhatsApp activa"
+msgstr "Active WhatsApp account"
+
+#: extras.py
+msgid "Cuentas"
+msgstr "Accounts"
+
+#: extras.py
+msgid "Cuentas · Facebook"
+msgstr "Accounts · Facebook"
+
+#: extras.py
+msgid "Cuentas · Instagram"
+msgstr "Accounts · Instagram"
+
+#: extras.py
+msgid "Cuentas · LinkedIn"
+msgstr "Accounts · LinkedIn"
+
+#: extras.py
+msgid "Cuentas · TikTok"
+msgstr "Accounts · TikTok"
+
+#: extras.py
+msgid "Cuentas · WhatsApp"
+msgstr "Accounts · WhatsApp"
+
+#: extras.py
+msgid "Cuentas · YouTube"
+msgstr "Accounts · YouTube"
+
+#: templates/base_chat.html
+msgid "Dashboard"
+msgstr "Dashboard"
+
+#: extras.py
+msgid "Desconectado"
+msgstr "Disconnected"
+
+#: extras.py
+msgid ""
+"Desde aquí conectas tus cuentas de Facebook. Los mensajes y comentarios llegan a tu bandeja y el agente IA los "
+"responde."
+msgstr ""
+"From here you connect your Facebook accounts. Messages and comments arrive in your inbox and the AI agent answers "
+"them."
+
+#: extras.py
+msgid ""
+"Desde aquí conectas tus cuentas de Instagram. Los mensajes y comentarios llegan a tu bandeja y el agente IA los "
+"responde."
+msgstr ""
+"From here you connect your Instagram accounts. Messages and comments arrive in your inbox and the AI agent answers "
+"them."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "El comentario de %1 dejará de verse en la publicación de %2. Puedes volver a mostrarlo cuando quieras."
+msgstr "%1’s comment will no longer be visible on the %2 post. You can show it again whenever you want."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "El comentario de %1 volverá a verse en la publicación de %2."
+msgstr "%1’s comment will be visible again on the %2 post."
+
+#: static/js/public/auth.js
+msgid "El servidor tardó demasiado en responder. Inténtalo de nuevo; si sigue igual, revisa tu conexión."
+msgstr "The server took too long to respond. Try again; if it keeps happening, check your connection."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Elige un comentario para responder"
+msgstr "Choose a comment to reply to"
+
+#: extras.py
+msgid "Enlaces de captación"
+msgstr "Lead capture links"
+
+#: static/js/whatsapp/tour_guiado.js
+msgid "Entendido"
+msgstr "Got it"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Enviar"
+msgstr "Send"
+
+#: extras.py
+msgid "Error"
+msgstr "Error"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Error al enviar plantilla."
+msgstr "Error sending the template."
+
+#: templates/base.html
+msgid "Error de conexión."
+msgstr "Connection error."
+
+#: static/stylenew/sesiones.js
+msgid "Error de red"
+msgstr "Network error"
+
+#: static/stylenew/sesiones.js
+msgid "Error de red al cambiar el estado."
+msgstr "Network error while changing the status."
+
+#: templates/base.html
+msgid "Error en el servidor"
+msgstr "Server error"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Escribe el mensaje directo."
+msgstr "Write the direct message."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Escribe la respuesta."
+msgstr "Write the reply."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Escribe un mensaje privado"
+msgstr "Write a private message"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Escribe una respuesta pública"
+msgstr "Write a public reply"
+
+#: templates/base.html
+msgid "Esta acción es irreversible"
+msgstr "This action cannot be undone"
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "Esta plantilla no requiere variables."
+msgstr "This template needs no variables."
+
+#: templates/base.html
+#, python-format
+msgid "Estás viendo como <b>%(nombre)s</b>"
+msgstr "You are viewing as <b>%(nombre)s</b>"
+
+#: extras.py
+msgid "Etiquetas"
+msgstr "Tags"
+
+#: extras.py
+msgid ""
+"Filtra por En línea, Por configurar, Fuera de línea o Con incidencias. Si una cuenta tiene incidencias, ábrela y usa "
+"Diagnóstico."
+msgstr "Filter by Online, To set up, Offline or With issues. If an account has issues, open it and use Diagnostics."
+
+#: extras.py
+msgid "Flujos de chatbot"
+msgstr "Chatbot flows"
+
+#: extras.py
+msgid "Gestiona todas tus integraciones de mensajeria en un solo tablero."
+msgstr "Manage all your messaging integrations on one board."
+
+#: templates/base.html
+msgid "Guardar"
+msgstr "Save"
+
+#: extras.py
+msgid "Guías de uso"
+msgstr "User guides"
+
+#: extras.py
+msgid "Historia"
+msgstr "Story"
+
+#: extras.py
+msgid "Historias"
+msgstr "Stories"
+
+#: extras.py
+msgid "Horarios de atención"
+msgstr "Business hours"
+
+#: extras.py
+msgid "Imagen"
+msgstr "Image"
+
+#: static/js/whatsapp/planificador.js
+msgid "Imagen actual. Sube otra para reemplazarla."
+msgstr "Current image. Upload another one to replace it."
+
+#: static/js/whatsapp/planificador.js
+#, python-format
+msgid "Imagen nueva: %s. Se guarda con el borrador y reemplaza a la actual."
+msgstr "New image: %s. It is saved with the draft and replaces the current one."
+
+#: static/js/whatsapp/planificador.js
+#, python-format
+msgid "Imagen nueva: %s. Se guarda con el borrador."
+msgstr "New image: %s. It is saved with the draft."
+
+#: templates/base.html
+msgid "Info. del dispositivo"
+msgstr "Device info"
+
+#: extras.py
+msgid "Inicio"
+msgstr "Home"
+
+#: static/stylenew/selector_sesion_global.js
+msgid "La página se recargará con la cuenta elegida."
+msgstr "The page will reload with the chosen account."
+
+#: static/stylenew/selector_sesion_global.js
+#, python-format
+msgid "La página se recargará mostrando «%s»."
+msgstr "The page will reload showing “%s”."
+
+#: static/stylenew/sesiones.js
+msgid ""
+"La sesión dejará de procesar mensajes y de consumir API/IA. El socket sigue conectado; podés reactivarla cuando "
+"quieras."
+msgstr ""
+"The account will stop processing messages and using the API/AI. The socket stays connected; you can reactivate it "
+"whenever you want."
+
+#: static/stylenew/sesiones.js
+msgid "La sesión dejará de recibir y enviar mensajes hasta que la reconectes."
+msgstr "The account will stop receiving and sending messages until you reconnect it."
+
+#: extras.py
+msgid ""
+"Las redes que llegan pronto dicen qué falta. Si una sale como no disponible, pide al responsable de tu equipo que la "
+"active."
+msgstr "Networks coming soon say what is missing. If one shows as not available, ask your team lead to turn it on."
+
+#: extras.py
+msgid "Lo que ya funciona y lo que viene"
+msgstr "What already works and what is coming"
+
+#: static/js/public/auth.js
+msgid "Los datos no coinciden."
+msgstr "The values do not match."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Mensaje"
+msgstr "Message"
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid "Mensaje directo a %s"
+msgstr "Direct message to %s"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Mensaje directo enviado"
+msgstr "Direct message sent"
+
+#: extras.py
+msgid "Mensajes"
+msgstr "Messages"
+
+#: templates/base.html
+msgid "Menu"
+msgstr "Menu"
+
+#: static/stylenew/sesiones.js
+msgid "Meta no permitió completar la conexión."
+msgstr "Meta did not allow the connection to complete."
+
+#: extras.py
+msgid "Mi marca y mis agentes de contenido"
+msgstr "My brand and content agents"
+
+#: templates/paginacion.html
+#, python-format
+msgid "Mostrando registros del %(desde)s al %(hasta)s de un total de %(total)s registros"
+msgstr "Showing records %(desde)s to %(hasta)s of %(total)s"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Mostrar"
+msgstr "Show"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Mostrar comentario"
+msgstr "Show comment"
+
+#: templates/base.html
+msgid "Navegador:"
+msgstr "Browser:"
+
+#: static/js/whatsapp/planificador.js
+msgid "Ninguna cuenta elegida todavía."
+msgstr "No account selected yet."
+
+#: whatsapp/templates/whatsapp/conversaciones/listado.html
+msgid "No hay plantillas aprobadas disponibles."
+msgstr "There are no approved templates available."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "No pudimos abrir estos comentarios: vuelve a iniciar sesión o pide acceso a tu administrador. Recarga la página."
+msgstr "We could not open these comments: log in again or ask your administrator for access. Reload the page."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "No pudimos cargar los comentarios. Revisa tu conexión y vuelve a intentarlo."
+msgstr "We could not load the comments. Check your connection and try again."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "No pudimos completar la acción. Revisa tu conexión y vuelve a intentarlo."
+msgstr "We could not complete the action. Check your connection and try again."
+
+#: static/js/public/auth.js
+msgid "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."
+msgstr "We could not reach the server. Check your connection and try again."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "No pudimos reproducir el video aquí."
+msgstr "We could not play the video here."
+
+#: static/stylenew/sesiones.js
+msgid "No se pudo cambiar el estado."
+msgstr "The status could not be changed."
+
+#: templates/base.html
+msgid "Notificaciones"
+msgstr "Notifications"
+
+#: extras.py
+msgid "Nuevo"
+msgstr "New"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Ocultar"
+msgstr "Hide"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Ocultar comentario"
+msgstr "Hide comment"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Ocultar publicación"
+msgstr "Hide post"
+
+#: extras.py
+msgid "Oculto"
+msgstr "Hidden"
+
+#: templates/base.html
+msgid "Panel"
+msgstr "Dashboard"
+
+#: templates/base.html
+msgid "Panel Principal"
+msgstr "Main dashboard"
+
+#: templates/base.html
+msgid "Pausada"
+msgstr "Paused"
+
+#: extras.py
+msgid "Pauta con IA"
+msgstr "Ads with AI"
+
+#: extras.py
+msgid "Pendiente"
+msgstr "Pending"
+
+#: templates/base.html
+msgid "Perfil"
+msgstr "Profile"
+
+#: templates/seguridad/_selector_perfil.html
+msgid "Perfil activo"
+msgstr "Active profile"
+
+#: extras.py
+msgid "Perfil de empresa"
+msgstr "Company profile"
+
+#: extras.py
+msgid "Pipeline de ventas"
+msgstr "Sales pipeline"
+
+#: extras.py
+msgid "Planificador"
+msgstr "Planner"
+
+#: extras.py
+msgid "Planificador de contenido"
+msgstr "Content planner"
+
+#: extras.py
+msgid "Plantillas Meta"
+msgstr "Meta templates"
+
+#: extras.py
+msgid "Plantillas WhatsApp (Meta)"
+msgstr "WhatsApp templates (Meta)"
+
+#: extras.py
+msgid "Plataforma"
+msgstr "Platform"
+
+#: templates/base.html
+msgid "Por favor espere..."
+msgstr "Please wait..."
+
+#: templates/base.html
+msgid "Procesando"
+msgstr "Processing"
+
+#: extras.py
+msgid "Próximamente o no disponible"
+msgstr "Coming soon or not available"
+
+#: extras.py
+msgid "Publicaciones"
+msgstr "Posts"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Publicación"
+msgstr "Post"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Publicar"
+msgstr "Publish"
+
+#: seguridad/test_idioma.py
+msgid "Redes conectadas"
+msgstr "Connected networks"
+
+#: extras.py
+msgid "Reel"
+msgstr "Reel"
+
+#: extras.py
+msgid "Reels"
+msgstr "Reels"
+
+#: extras.py
+msgid "Reglas de comentarios"
+msgstr "Comment rules"
+
+#: templates/base.html
+msgid "Regresar a mi sesión"
+msgstr "Back to my session"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Responder"
+msgstr "Reply"
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid "Responder a %s"
+msgstr "Reply to %s"
+
+#: extras.py
+msgid "Respondido"
+msgstr "Replied"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Respuesta"
+msgstr "Reply"
+
+#: extras.py
+msgid "Respuestas automáticas"
+msgstr "Automatic replies"
+
+#: extras.py
+msgid "Resultados de pauta"
+msgstr "Ad results"
+
+#: extras.py
+msgid "Resultados por red"
+msgstr "Results by network"
+
+#: extras.py
+msgid "Revisa el estado"
+msgstr "Check the status"
+
+#: static/js/public/auth.js
+msgid "Revisa el formato de este dato."
+msgstr "Check the format of this field."
+
+#: extras.py
+msgid "Revisa estos requisitos. Es lo único que necesitas tener listo."
+msgstr "Check these requirements. It is all you need to have ready."
+
+#: static/js/public/auth.js
+msgid "Revisa los datos marcados:"
+msgstr "Check the highlighted fields:"
+
+#: static/js/whatsapp/tour_guiado.js
+msgid "Saltar"
+msgstr "Skip"
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid "Se publicará en %s debajo de su comentario: la verá cualquiera que abra la publicación."
+msgstr "It will be published on %s under their comment: anyone who opens the post will see it."
+
+#: extras.py
+msgid "Secuencias"
+msgstr "Sequences"
+
+#: extras.py
+msgid "Segmentos"
+msgstr "Segments"
+
+#: extras.py
+msgid "Sesiones Facebook"
+msgstr "Facebook accounts"
+
+#: extras.py
+msgid "Sesiones Instagram"
+msgstr "Instagram accounts"
+
+#: static/stylenew/sesiones.js
+msgid "Sesión desconectada."
+msgstr "Account disconnected."
+
+#: extras.py
+msgid "Short"
+msgstr "Short"
+
+#: static/js/whatsapp/tour_guiado.js
+msgid "Siguiente"
+msgstr "Next"
+
+#: extras.py
+msgid "Siguiente paso"
+msgstr "Next step"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Sin comentarios guardados"
+msgstr "No saved comments"
+
+#: templates/base.html
+msgid "Sin notificaciones nuevas"
+msgstr "No new notifications"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Sin vista previa"
+msgstr "No preview"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid ""
+"Solo lo verá %1. %2 permite un mensaje por comentario y hasta 7 días después; si responde, la conversación sigue en "
+"Conversaciones."
+msgstr ""
+"Only %1 will see it. %2 allows one message per comment and up to 7 days later; if they reply, the conversation "
+"continues in Conversations."
+
+#: extras.py
+msgid "Supervisión"
+msgstr "Supervision"
+
+#: static/stylenew/selector_sesion_global.js
+msgid "Sí, cambiar"
+msgstr "Yes, switch"
+
+#: static/js/whatsapp/planificador.js
+msgid "Sí, continuar"
+msgstr "Yes, continue"
+
+#: static/stylenew/sesiones.js
+msgid "Sí, desconectar"
+msgstr "Yes, disconnect"
+
+#: static/stylenew/sesiones.js
+msgid "Sí, pausar"
+msgstr "Yes, pause"
+
+#: extras.py
+msgid "Texto"
+msgstr "Text"
+
+#: extras.py
+msgid "Toca aquí y elige la red. Cada una trae su guía paso a paso."
+msgstr "Tap here and choose the network. Each one has its own step-by-step guide."
+
+#: extras.py
+msgid "Toca aquí. Adentro, el botón <b>Guíame</b> te lleva campo por campo."
+msgstr "Tap here. Inside, the <b>Guide me</b> button takes you field by field."
+
+#: extras.py
+msgid "Toca la tarjeta y sigue los pasos de esa red. Con <b>Elegir otra red</b> vuelves a esta lista."
+msgstr "Tap the card and follow that network’s steps. With <b>Choose another network</b> you come back to this list."
+
+#: templates/base.html
+msgid "Todas las cuentas"
+msgstr "All accounts"
+
+#: extras.py
+msgid "Todas tus redes en un solo lugar"
+msgstr "All your networks in one place"
+
+#: extras.py
+msgid "Todas tus redes en un solo lugar, de lo más reciente a lo más antiguo"
+msgstr "All your networks in one place, from newest to oldest"
+
+#: static/js/public/auth.js
+msgid "Tu cuenta está desactivada. Pide ayuda al administrador de tu equipo."
+msgstr "Your account is disabled. Ask your team administrator for help."
+
+#: static/stylenew/sesiones.js
+msgid "Tu navegador bloqueó el popup. Permite ventanas emergentes."
+msgstr "Your browser blocked the popup. Allow pop-up windows."
+
+#: extras.py
+msgid "Tu respuesta"
+msgstr "Your reply"
+
+#: extras.py
+msgid "Tus cuentas"
+msgstr "Your accounts"
+
+#: extras.py
+msgid "Tus cuentas conectadas"
+msgstr "Your connected accounts"
+
+#: static/js/public/auth.js
+msgid "Usuario o contraseña incorrectos. Revísalos e inténtalo de nuevo."
+msgstr "Wrong username or password. Check them and try again."
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Ver conversación"
+msgstr "View conversation"
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid "Ver en %s"
+msgstr "See on %s"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "Ver publicación"
+msgstr "View post"
+
+#: templates/base.html
+msgid "Ver todas las notificaciones"
+msgstr "See all notifications"
+
+#: extras.py
+msgid "Video"
+msgstr "Video"
+
+#: extras.py
+msgid "Videos"
+msgstr "Videos"
+
+#: templates/base.html
+msgid "Vista agregada"
+msgstr "Combined view"
+
+#: templates/base.html
+msgid "Volver a mi cuenta"
+msgstr "Back to my account"
+
+#: templates/base_chat.html
+msgid "Volver al panel"
+msgstr "Back to dashboard"
+
+#: static/stylenew/sesiones.js
+msgid "WhatsApp enlazado:"
+msgstr "WhatsApp linked:"
+
+#: extras.py
+msgid "comentario"
+msgstr "comment"
+
+#: extras.py
+msgid "comentarios"
+msgstr "comments"
+
+#: extras.py
+msgid "nuevo"
+msgstr "new"
+
+#: extras.py
+msgid "nuevos"
+msgstr "new"
+
+#: static/js/whatsapp/comentarios_ventana.js
+#, python-format
+msgid "responde a %s"
+msgstr "replies to %s"
+
+#: static/js/whatsapp/comentarios_ventana.js
+msgid "responde a otro comentario"
+msgstr "replies to another comment"
+
+#: static/stylenew/selector_sesion_global.js
+msgid "¿Cambiar de cuenta?"
+msgstr "Switch account?"
+
+#: static/stylenew/sesiones.js
+#, python-format
+msgid "¿Desconectar %s?"
+msgstr "Disconnect %s?"
+
+#: static/stylenew/sesiones.js
+#, python-format
+msgid "¿Pausar %s?"
+msgstr "Pause %s?"
+
+#: extras.py
+msgid "¿Qué red conecto?"
+msgstr "Which network should I connect?"
+

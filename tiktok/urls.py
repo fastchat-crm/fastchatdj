@@ -9,6 +9,7 @@ from .view_conversaciones import (
 from .view_contactos import contactosTikTokView
 from .view_cuentas import cuentasView
 from .view_monitoreo import monitoreoTikTokView
+from .views_oauth import conectarView, oauthCallbackView, oauthInicioView
 from .webhook_view import tiktok_webhook
 
 tiktok_urls = (
@@ -51,6 +52,9 @@ tiktok_urls = (
 
 urlpatterns = [
     re_path(r'^webhook/$', tiktok_webhook, name='tiktok_webhook'),
+    re_path(r'^conectar/$', conectarView, name='tiktok_conectar'),
+    re_path(r'^oauth/inicio/$', oauthInicioView, name='tiktok_oauth_inicio'),
+    re_path(r'^oauth/callback/$', oauthCallbackView, name='tiktok_oauth_callback'),
 ]
 for u in tiktok_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))

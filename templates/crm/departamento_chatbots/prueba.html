@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/crm/prueba_flujo.css?v1.0">
+{% endblock %}
+
+{% block content %}
+<div class="pfl-contenedor">
+    <div class="pfl-cabecera">
+        <a href="/crm/departamentos_chatbots/" class="btn btn-light btn-sm"><i class="fa fa-arrow-left me-1"></i>Volver</a>
+        <div class="pfl-titulo">
+            <strong>Probar el flujo</strong>
+            <span>{{ sesion.nombre|default:sesion.numero }}</span>
+        </div>
+        <button type="button" class="btn btn-light btn-sm" id="pflReiniciar"><i class="fa fa-rotate-left me-1"></i>Empezar de nuevo</button>
+    </div>
+    <p class="pfl-aviso"><i class="fa fa-shield-halved me-1"></i>Prueba sin efectos: no se envía nada a WhatsApp ni a otras redes, no se crean contactos ni conversaciones, no se asigna ni se avisa a asesores y las llamadas HTTP se simulan.</p>
+    <div class="row g-3">
+        <div class="col-12 col-lg-7">
+            <div class="pfl-chat" id="pflChat" aria-live="polite">
+                <p class="pfl-nota">Escribe un mensaje como si fueras el cliente.</p>
+            </div>
+            <form class="pfl-form" id="pflForm" autocomplete="off">
+                {% csrf_token %}
+                <input type="text" class="form-control" id="pflTexto" maxlength="1000" placeholder="Escribe un mensaje…" aria-label="Mensaje de prueba">
+                <button type="submit" class="btn btn-primary" id="pflEnviar"><i class="fa fa-paper-plane me-1"></i>Enviar</button>
+            </form>
+        </div>
+        <div class="col-12 col-lg-5">
+            <div class="pfl-panel">
+                <p class="pfl-panel-titulo">Por dónde va el bot</p>
+                <p class="pfl-paso" id="pflPaso">Todavía no empieza.</p>
+                <p class="pfl-panel-titulo">Traza del último mensaje</p>
+                <ol class="pfl-traza" id="pflTraza"></ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/dpchat_prueba.js?v1.0"></script>
+{% endblock %}

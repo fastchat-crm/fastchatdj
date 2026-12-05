@@ -1,38 +1,48 @@
 {% extends 'base.html' %}
+{% load i18n idioma %}
 {% load static %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.2">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
     <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
     <link rel="stylesheet" href="/static/css/whatsapp/tablero_canales.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/sesiones_antiban.css?v1.2">
     <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
     <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/conectar_red.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/permisos_cuenta.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/tarjeta_sin_conexion.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="conex-page">
+        {% if volver_bienvenida %}
+            <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+                <span>{% trans "Estás preparando tu espacio: cuando termines aquí, sigue con la bienvenida." %}</span>
+                <a href="{{ volver_bienvenida }}" class="btn btn-light border">{% trans "Volver a la bienvenida" %}</a>
+            </div>
+        {% endif %}
 
         {# ───────── Header ───────── #}
         <div class="conex-header">
             <div class="conex-header-left">
                 <div>
-                    <h3 class="conex-title">Canales conectados</h3>
-                    <p class="conex-subtitle">Administra desde un solo lugar todas las cuentas de mensajería que
-                        atienden a tu negocio.</p>
+                    <h3 class="conex-title">{% trans "Redes conectadas" %}</h3>
+                    <p class="conex-subtitle">{% trans "Administra desde un solo lugar todas las cuentas de mensajería que atienden a tu negocio." %}</p>
                 </div>
             </div>
             <div class="conex-header-right">
                 <div class="conex-search">
                     <i class="fa fa-search"></i>
-                    <input type="text" id="conex-search-input" placeholder="Buscar por nombre o número..."
+                    <input type="text" id="conex-search-input" placeholder="{% trans "Buscar por nombre o número..." %}"
                            value="{{ criterio }}">
                 </div>
                 <button type="button" class="conex-btn conex-btn-light tour-btn"
                         data-tour-iniciar="tablero_canales" data-tour-auto="tablero_canales">
-                    <i class="fa fa-route me-1"></i> Ver tour
+                    <i class="fa fa-route me-1"></i> {% trans "Ver tour" %}
                 </button>
                 <button type="button" class="conex-btn conex-btn-primary" id="btn-abrir-modal">
-                    <i class="fa fa-plus me-1"></i> Nueva conexión
+                    <i class="fa fa-plus me-1"></i> {% trans "Conectar una red" %}
                 </button>
             </div>
         </div>
@@ -40,24 +50,37 @@
         {# ───────── Filtros rápidos ───────── #}
         <div class="conex-filtros">
             <button class="conex-chip active" data-filtro="todas">
-                <i class="fa fa-layer-group"></i> Todas <span class="n">{{ total }}</span>
+                <i class="fa fa-layer-group"></i> {% trans "Todas" %} <span class="n">{{ total }}</span>
             </button>
             <button class="conex-chip" data-filtro="conectado">
-                <span class="dot dot-ok"></span> En línea <span class="n">{{ stats.conectadas }}</span>
+                <span class="dot dot-ok"></span> {% trans "En línea" %} <span class="n">{{ stats.conectadas }}</span>
             </button>
             <button class="conex-chip" data-filtro="pendiente">
-                <span class="dot dot-warn"></span> Por configurar <span class="n">{{ stats.pendientes }}</span>
+                <span class="dot dot-warn"></span> {% trans "Por configurar" %} <span class="n">{{ stats.pendientes }}</span>
             </button>
             <button class="conex-chip" data-filtro="desconectado">
-                <span class="dot dot-off"></span> Fuera de línea <span class="n">{{ stats.desconectadas }}</span>
+                <span class="dot dot-off"></span> {% trans "Fuera de línea" %} <span class="n">{{ stats.desconectadas }}</span>
             </button>
             <button class="conex-chip" data-filtro="error">
-                <span class="dot dot-err"></span> Con incidencias <span class="n">{{ stats.errores }}</span>
+                <span class="dot dot-err"></span> {% trans "Con incidencias" %} <span class="n">{{ stats.errores }}</span>
             </button>
             <button class="conex-chip" data-filtro="pausadas" data-attr="activo" data-val="0">
-                <i class="fa fa-pause-circle text-warning"></i> Pausadas <span class="n">{{ stats.pausadas }}</span>
+                <i class="fa fa-pause-circle text-warning"></i> {% trans "Pausadas" %} <span class="n">{{ stats.pausadas }}</span>
             </button>
         </div>
+
+        {% if redes_tablero|length > 1 %}
+        <div class="conex-redes" role="group" aria-label="{% trans "Filtrar por red" %}">
+            <button type="button" class="conex-red-tab active" data-red="todas" data-proveedores="">
+                <i class="fa fa-layer-group" aria-hidden="true"></i> {% trans "Todas" %} <span class="n">{{ total }}</span>
+            </button>
+            {% for red in redes_tablero %}
+            <button type="button" class="conex-red-tab" data-red="{{ red.clave }}" data-proveedores="{{ red.proveedores }}">
+                <i class="{{ red.icono }}" aria-hidden="true"></i> {{ red.nombre|traducir }} <span class="n">{{ red.total }}</span>
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <div class="conex-bulk-bar d-none" id="conex-bulk-bar">
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -89,8 +112,8 @@
             {% empty %}
                 <div class="conex-empty">
                     <i class="fa fa-satellite-dish"></i>
-                    <h4>Aún no has enlazado ningún canal</h4>
-                    <p>Empieza con WhatsApp Cloud y luego suma los demás. Pulsa <b>Nueva conexión</b> para arrancar.</p>
+                    <h4>{% trans "Aún no has enlazado ninguna red" %}</h4>
+                    <p>{% trans "Empieza con WhatsApp y luego suma las demás redes. Pulsa <b>Conectar una red</b> para arrancar." %}</p>
                 </div>
             {% endfor %}
         </div>
@@ -98,65 +121,22 @@
     </div>
 
     {# ───────── Modal Nueva conexión ───────── #}
-    <div class="conex-modal-backdrop" id="conex-modal" aria-hidden="true">
-        <div class="conex-modal" role="dialog" aria-label="Nueva conexión">
+    <div class="conex-modal-backdrop" id="conex-modal" aria-hidden="true" data-abrir-conectar="{{ abrir_conectar }}">
+        <div class="conex-modal" role="dialog" aria-modal="true" aria-labelledby="conex-modal-titulo">
             <div class="conex-modal-header">
-                <h4>Enlazar un nuevo canal</h4>
-                <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="Cerrar">
+                <h4 id="conex-modal-titulo">{% trans "Conectar una red" %}</h4>
+                <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="{% trans "Cerrar" %}">
                     <i class="fa fa-times"></i>
                 </button>
             </div>
             <div class="conex-modal-body">
-                {# Sidebar canales — visibilidad controlada por flags de Configuracion #}
-                <aside class="conex-sidebar">
-                    {% if canales_activos.whatsapp_api %}
-                        <button class="conex-canal active" data-canal="whatsapp">
-          <span class="ic" style="background:#d4f5e3;color:#25d366;">
-            <i class="fab fa-whatsapp"></i>
-          </span>
-                            WhatsApp Business
-                        </button>
-                    {% endif %}
-                    {% if canales_activos.whatsapp_qr %}
-                        <button class="conex-canal {% if not canales_activos.whatsapp_api %}active{% endif %}"
-                                data-canal="baileys">
-          <span class="ic" style="background:#fff3d1;color:#b8860b;">
-            <i class="fa fa-qrcode"></i>
-          </span>
-                            QR Code <span class="badge-beta">Legacy</span>
-                        </button>
-                    {% endif %}
-                    {% if canales_activos.instagram %}
-                        <button class="conex-canal" type="button" data-canal="instagram">
-          <span class="ic ig-grad">
-            <i class="fab fa-instagram"></i>
-          </span>
-                            Instagram
-                        </button>
-                    {% endif %}
-                    {% if canales_activos.messenger %}
-                        <button class="conex-canal" data-canal="facebook">
-          <span class="ic" style="background:#e7f0ff;color:#1877f2;">
-            <i class="fab fa-facebook"></i>
-          </span>
-                            Messenger
-                        </button>
-                    {% endif %}
-                    {% if canales_activos.tiktok %}
-                        <button class="conex-canal" type="button" data-canal="tiktok">
-          <span class="ic" style="background:#000;color:#fff;">
-            <i class="fab fa-tiktok"></i>
-          </span>
-                            TikTok
-                        </button>
-                    {% endif %}
-                    <button type="button" class="conex-tour-redes tour-btn"
-                            data-tour-iniciar="tablero_redes" data-tour-auto="tablero_redes">
-                        <i class="fa fa-route me-1"></i> ¿Cuál elijo?
+                <section class="conex-elegir" id="conex-elegir" aria-label="{% trans "Elige la red" %}">
+                    {% include 'whatsapp/sesiones/_elegir_red.html' %}
+                </section>
+                <section class="conex-panel" id="conex-flujo">
+                    <button type="button" class="btn btn-link btn-sm px-0 mb-2 conex-volver-redes" data-volver-redes>
+                        <i class="fa fa-arrow-left me-1" aria-hidden="true"></i>{% trans "Elegir otra red" %}
                     </button>
-                </aside>
-                {# Paneles a la derecha — JS muestra uno a la vez #}
-                <section class="conex-panel">
 
                     {% if canales_activos.whatsapp_api %}
                         {# ── Panel WhatsApp (Meta Cloud API) ── #}
@@ -167,55 +147,46 @@
                                     <i class="fab fa-whatsapp"></i>
                                 </div>
                                 <div class="pane-hero-body">
-                                    <h5 class="pane-title mb-1">Conectar con la cuenta de WhatsApp Business API</h5>
+                                    <h5 class="pane-title mb-1">{% trans "Conectar con la cuenta de WhatsApp Business API" %}</h5>
                                     <p class="pane-hero-text mb-0">
-                                        Aprovecha las herramientas de WhatsApp Business para maximizar los
-                                        ingresos y sincronizar los eventos de compra para optimizar automáticamente
-                                        los anuncios de Facebook con CAPI.
+                                        {% trans "Aprovecha las herramientas de WhatsApp Business para maximizar los ingresos y sincronizar los eventos de compra para optimizar automáticamente los anuncios de Facebook con CAPI." %}
                                     </p>
                                 </div>
                             </div>
                             <a href="/seguridad/documentacion/?pagina=conectar-whatsapp-business" class="pane-link">
-                                <i class="fa fa-book-open me-1"></i> Aprende cómo conectar
+                                <i class="fa fa-book-open me-1"></i> {% trans "Aprende cómo conectar" %}
                             </a>
                             <div class="alert alert-warning">
                                 <i class="fa fa-shield-halved"></i>
-                                Conexión <b>oficial y verificada</b> con Meta. Sin riesgo de bloqueo, con soporte de
-                                plantillas,
-                                métricas reales y entrega garantizada.
+                                {% trans "Conexión <b>oficial y verificada</b> con Meta. Sin riesgo de bloqueo, con soporte de plantillas, métricas reales y entrega garantizada." %}
                             </div>
 
-                            <h6 class="pane-subtitle">Lo que necesitas tener listo</h6>
+                            <h6 class="pane-subtitle">{% trans "Lo que necesitas tener listo" %}</h6>
                             <p class="pane-intro">
-                                Este checklist evita rechazos en el proceso de autorización con Meta.
+                                {% trans "Este checklist evita rechazos en el proceso de autorización con Meta." %}
                             </p>
 
                             <ul class="pane-requisitos">
                                 <li>
                                     <i class="fa fa-briefcase"></i>
                                     <div>
-                                        <b>Cuenta de Meta Business Suite</b>
-                                        <p>Con tu empresa registrada y preferiblemente verificada. Si aún no la tienes,
-                                            <a href="https://business.facebook.com" target="_blank">créala gratis
-                                                aquí</a>.
+                                        <b>{% trans "Cuenta de Meta Business Suite" %}</b>
+                                        <p>{% trans 'Con tu empresa registrada y preferiblemente verificada. Si aún no la tienes, <a href="https://business.facebook.com" target="_blank">créala gratis aquí</a>.' %}
                                         </p>
                                     </div>
                                 </li>
                                 <li>
                                     <i class="fa fa-globe"></i>
                                     <div>
-                                        <b>Sitio web o página oficial</b>
-                                        <p>Una URL activa de tu negocio (web, Facebook Page o Instagram) para que Meta
-                                            valide tu identidad.</p>
+                                        <b>{% trans "Sitio web o página oficial" %}</b>
+                                        <p>{% trans "Una URL activa de tu negocio (web, Facebook Page o Instagram) para que Meta valide tu identidad." %}</p>
                                     </div>
                                 </li>
                                 <li>
                                     <i class="fa fa-mobile-screen"></i>
                                     <div>
-                                        <b>Un número de teléfono disponible</b>
-                                        <p>Sirve uno nuevo o el mismo de WhatsApp Business App.
-                                            <a href="https://www.facebook.com/business/help/2087193751603668"
-                                               target="_blank">Cómo elegirlo</a>.
+                                        <b>{% trans "Un número de teléfono disponible" %}</b>
+                                        <p>{% trans 'Sirve uno nuevo o el mismo de WhatsApp Business App. <a href="https://www.facebook.com/business/help/2087193751603668" target="_blank">Cómo elegirlo</a>.' %}
                                         </p>
                                     </div>
                                 </li>
@@ -223,34 +194,33 @@
 
                             <label class="pane-check">
                                 <input type="checkbox" id="chk-wa-requisitos">
-                                Confirmo que cumplo con todos los requisitos listados arriba
+                                {% trans "Confirmo que cumplo con todos los requisitos listados arriba" %}
                             </label>
 
                             {% if meta_modo == 'sin_credenciales' %}
                                 <div class="alert alert-danger">
                                     <i class="fa fa-xmark"></i>
-                                    Aún no configuraste las credenciales de Meta. Andá a
-                                    <a href="/seguridad/credencial-meta/" class="alert-link"><strong>Configuración →
-                                        Credenciales Meta App</strong></a>
-                                    y cargá <code>App ID</code> y <code>App Secret</code>.
+                                    Aún no configuraste las credenciales de Meta. Ve a
+                                    <a href="/seguridad/conexiones/?red=meta&amp;sub=credenciales" class="alert-link"><strong>Conexiones de la plataforma › Meta › Credenciales</strong></a>
+                                    y carga <code>App ID</code> y <code>App Secret</code>.
                                 </div>
                             {% elif meta_modo == 'manual' %}
                                 <div class="alert alert-info ">
                                     <i class="fa fa-screwdriver-wrench"></i>
                                     <b>Modo manual (onboarding 1×1).</b>
                                     Mientras Meta no apruebe tu cuenta como <b>Tech Provider</b>, conectamos
-                                    las WABAs cargando los IDs a mano. Cuando Meta apruebe, activá la opción
+                                    las WABAs cargando los IDs a mano. Cuando Meta apruebe, activa la opción
                                     <i>"Tech Provider"</i> en
-                                    <a href="/seguridad/credencial-meta/" class="alert-link">Credenciales Meta App</a>
+                                    <a href="/seguridad/conexiones/?red=meta&amp;sub=credenciales" class="alert-link">Conexiones de la plataforma › Meta › Credenciales</a>
                                     y este modal cambia al popup de un solo clic.
                                 </div>
                             {% endif %}
 
                             {% if meta_modo == 'oauth' %}
                                 <div class="pane-actions">
-                                    <button type="button" class="conex-btn conex-btn-light" data-cerrar>Volver</button>
+                                    <button type="button" class="conex-btn conex-btn-light" data-cerrar>{% trans "Volver" %}</button>
                                     <button type="button" class="conex-btn conex-btn-primary" id="btn-wa-continuar">
-                                        Iniciar enlace con Meta <i class="fa fa-arrow-right ms-1"></i>
+                                        {% trans "Iniciar enlace con Meta" %} <i class="fa fa-arrow-right ms-1"></i>
                                     </button>
                                 </div>
                             {% elif meta_modo == 'manual' %}
@@ -262,7 +232,7 @@
                                         <div class="man-form-header-text">
                                             <h6 class="man-form-title"><i class="fa fa-screwdriver-wrench"></i> Conectar
                                                 WhatsApp manualmente</h6>
-                                            <p class="man-form-sub">Pegá los IDs y el access token de la WABA del
+                                            <p class="man-form-sub">Pega los IDs y el access token de la WABA del
                                                 cliente. Validamos contra Meta antes de guardar.</p>
                                         </div>
                                         <button type="button" class="man-help-btn" id="man-help-toggle"
@@ -291,7 +261,7 @@
                                                     Todos los datos se obtienen en Meta Business Suite con la cuenta de
                                                     Facebook
                                                     del admin. Si Meta te pide elegir un Business al abrir cada link,
-                                                    seleccioná el del cliente.
+                                                    selecciona el del cliente.
                                                 </p>
                                             {% endif %}
 
@@ -315,7 +285,7 @@
                                                         <b>WABA ID</b>
                                                         <span class="man-help-fmt">~16 dígitos</span>
                                                         <p>
-                                                            Abrí <b>WhatsApp Manager</b>. Cada cuenta WABA muestra su
+                                                            Abre <b>WhatsApp Manager</b>. Cada cuenta WABA muestra su
                                                             <code>ID</code> en la cabecera (ícono <i
                                                                 class="fa fa-copy"></i> al
                                                             lado del nombre). Alternativa: <b>Business Settings →
@@ -343,11 +313,11 @@
                                                         <b>Phone Number ID</b>
                                                         <span class="man-help-fmt">~16 dígitos · ID interno</span>
                                                         <p>
-                                                            Dentro del WhatsApp Manager → seleccioná tu WABA → pestaña
+                                                            Dentro del WhatsApp Manager → selecciona tu WABA → pestaña
                                                             <b>Phone Numbers</b>. Cada número tiene un ícono
                                                             <i class="fa fa-copy"></i> al lado para copiar su Phone
                                                             Number ID.
-                                                            Si abrís el detalle del número, también aparece arriba como
+                                                            Si abres el detalle del número, también aparece arriba como
                                                             <code>Phone number ID</code>.
                                                         </p>
                                                         <div class="man-help-actions">
@@ -366,7 +336,7 @@
                                                         </div>
                                                         <div class="man-help-mini-warn">
                                                             <i class="fa fa-circle-exclamation"></i>
-                                                            Si pegás el número telefónico (<code>0959843712</code>),
+                                                            Si pegas el número telefónico (<code>0959843712</code>),
                                                             Meta responde
                                                             <i>"Object does not exist"</i>. Es <b>otro</b> ID.
                                                         </div>
@@ -380,7 +350,7 @@
                                                         <p>
                                                             El número telefónico real, formateado para mostrar
                                                             (ej. <code>+593 95 984 3712</code> o <code>0959843712</code>).
-                                                            Si lo dejás vacío, lo trae Meta al validar.
+                                                            Si lo dejas vacío, lo trae Meta al validar.
                                                         </p>
                                                     </div>
                                                 </li>
@@ -395,8 +365,8 @@
                                                             Arriba aparece el
                                                             <code>Business ID</code> debajo del nombre del Business.
                                                             {% if bid %}
-                                                                <br><b>Ya lo tenés cargado en CredencialMetaApp:</b>
-                                                                <code>{{ bid }}</code> — pegá ese mismo valor.
+                                                                <br><b>Ya lo tienes cargado en CredencialMetaApp:</b>
+                                                                <code>{{ bid }}</code> — pega ese mismo valor.
                                                             {% endif %}
                                                         </p>
                                                         <div class="man-help-actions">
@@ -416,8 +386,8 @@
                                                         <span class="man-help-fmt">empieza con <code>EAAG</code> o <code>EAAB</code></span>
                                                         <ol class="man-help-substeps">
                                                             <li>
-                                                                Abrí <b>Business Settings → Users → System Users</b> y
-                                                                seleccioná
+                                                                Abre <b>Business Settings → Users → System Users</b> y
+                                                                selecciona
                                                                 uno tipo <b>Admin</b> (creálo si no existe).
                                                                 <a class="man-help-go-inline"
                                                                    href="https://business.facebook.com/latest/settings/system_users{% if bid %}?business_id={{ bid }}{% endif %}"
@@ -429,13 +399,13 @@
                                                             <li>
                                                                 Click <b>Add Assets</b> → categoría <code>WhatsApp
                                                                 Accounts</code> →
-                                                                seleccioná la WABA → marcá <b>Full control</b> → Save
+                                                                selecciona la WABA → marca <b>Full control</b> → Save
                                                                 Changes.
                                                             </li>
                                                             <li>
-                                                                Click <b>Generate New Token</b> → seleccioná tu Meta App
+                                                                Click <b>Generate New Token</b> → selecciona tu Meta App
                                                                 →
-                                                                marcá los scopes:
+                                                                marca los scopes:
                                                                 <ul class="man-help-scopes">
                                                                     <li><code>whatsapp_business_management</code></li>
                                                                     <li><code>whatsapp_business_messaging</code></li>
@@ -443,8 +413,8 @@
                                                                 </ul>
                                                             </li>
                                                             <li>
-                                                                Elegí <b>Never expires</b> → <b>Generate Token</b> →
-                                                                copiá el token <b>una sola vez</b> (Meta no lo vuelve a
+                                                                Elige <b>Never expires</b> → <b>Generate Token</b> →
+                                                                copia el token <b>una sola vez</b> (Meta no lo vuelve a
                                                                 mostrar) →
                                                                 pegalo en el campo de abajo.
                                                             </li>
@@ -459,7 +429,7 @@
                                             </ol>
                                             <div class="man-help-tip">
                                                 <i class="fa fa-lightbulb"></i>
-                                                Antes de guardar, pulsá <b>Validar con Meta</b>: probamos los IDs contra
+                                                Antes de guardar, pulsa <b>Validar con Meta</b>: probamos los IDs contra
                                                 Graph API
                                                 y autorrellenamos lo que podamos detectar.
                                             </div>
@@ -471,19 +441,19 @@
                                         <div class="man-section-head">
                                             <span class="man-section-num">1</span>
                                             <div>
-                                                <h6 class="man-section-title">Identificación de la sesión</h6>
+                                                <h6 class="man-section-title">Identificación de la cuenta</h6>
                                                 <p class="man-section-sub">Cómo aparecerá en el tablero del CRM.</p>
                                             </div>
                                         </div>
                                         <div class="row g-2">
                                             <div class="col-md-12">
                                                 <label class="man-label" for="man-nombre">
-                                                    Nombre de la sesión <span class="man-req">*</span>
+                                                    Nombre de la cuenta <span class="man-req">*</span>
                                                     <a class="man-help-link" data-help-jump="man-nombre">¿qué pongo?</a>
                                                 </label>
                                                 <input type="text" id="man-nombre" name="nombre" class="form-control"
                                                        placeholder="Ej. WhatsApp ISTER · Soporte" required>
-                                                <small class="man-hint">Solo para identificar la sesión internamente.
+                                                <small class="man-hint">Solo para identificar la cuenta internamente.
                                                     Cambialo cuando quieras.</small>
                                             </div>
                                         </div>
@@ -532,7 +502,7 @@
                                                 <input type="text" id="man-display" name="display_phone_number"
                                                        class="form-control"
                                                        placeholder="+593 99 999 9999">
-                                                <small class="man-hint">Si lo dejás vacío, lo trae Meta al
+                                                <small class="man-hint">Si lo dejas vacío, lo trae Meta al
                                                     validar.</small>
                                             </div>
                                             <div class="col-md-6">
@@ -593,7 +563,7 @@
 
                                     <div class="pane-actions">
                                         <button type="button" class="conex-btn conex-btn-ghost" data-cerrar>
-                                            <i class="fa fa-arrow-left"></i> Volver
+                                            <i class="fa fa-arrow-left"></i> {% trans "Volver" %}
                                         </button>
                                         <button type="button" class="conex-btn conex-btn-secondary"
                                                 id="btn-wa-validar-manual">
@@ -601,15 +571,15 @@
                                         </button>
                                         <button type="submit" class="conex-btn conex-btn-primary"
                                                 id="btn-wa-guardar-manual">
-                                            <i class="fa fa-plug"></i> Conectar sesión
+                                            <i class="fa fa-plug"></i> Conectar cuenta
                                         </button>
                                     </div>
                                 </form>
                             {% else %}
                                 <div class="pane-actions">
-                                    <button type="button" class="conex-btn conex-btn-light" data-cerrar>Volver</button>
+                                    <button type="button" class="conex-btn conex-btn-light" data-cerrar>{% trans "Volver" %}</button>
                                     <button type="button" class="conex-btn conex-btn-primary" disabled>
-                                        Iniciar enlace con Meta <i class="fa fa-arrow-right ms-1"></i>
+                                        {% trans "Iniciar enlace con Meta" %} <i class="fa fa-arrow-right ms-1"></i>
                                     </button>
                                 </div>
                             {% endif %}
@@ -625,7 +595,7 @@
                                 <div>
                                     Baileys usa el mismo método que WhatsApp Web, sin paso por Meta. Se conserva para
                                     pruebas y casos especiales pero <b>no es oficial</b> y WhatsApp puede suspender el
-                                    número. Para producción elegí <b>WhatsApp Business API</b>.
+                                    número. Para producción elige <b>WhatsApp API oficial</b>.
                                 </div>
                             </div>
 
@@ -634,39 +604,60 @@
                                 dispositivo</b> y apunta la cámara al código.
                             </p>
 
-                            <div class="qr-wrap" id="qr-wrap">
+                            <div class="qr-wrap" id="qr-wrap" aria-live="polite">
                                 <div class="qr-placeholder" id="qr-placeholder">
                                     <i class="fa fa-qrcode"></i>
                                     <span>El código aparecerá cuando pulses el botón</span>
                                 </div>
+                                <div class="qr-estado" id="qr-generando" hidden>
+                                    <i class="fa fa-spinner fa-spin"></i>
+                                    <b>Generando el código</b>
+                                    <span>Suele tardar unos segundos. No cierres esta ventana.</span>
+                                </div>
+                                <div class="qr-estado qr-estado-error" id="qr-error" role="alert" hidden>
+                                    <i class="fa fa-circle-exclamation"></i>
+                                    <b>No se pudo generar el código</b>
+                                    <span id="qr-error-texto"></span>
+                                </div>
                                 <img id="qr-img" alt="Código QR" style="display:none">
                                 <div class="qr-success" id="qr-success" style="display:none">
                                     <i class="fa fa-circle-check"></i>
-                                    <b>¡Listo! Sesión vinculada</b>
+                                    <b>¡Listo! Cuenta vinculada</b>
                                     <p id="qr-success-num"></p>
                                 </div>
                             </div>
 
+                            <div class="form-check qr-consentimiento">
+                                <input class="form-check-input" type="checkbox" id="chk-consentimiento-qr"
+                                       aria-describedby="qr-falta-aceptar">
+                                <label class="form-check-label" for="chk-consentimiento-qr">{{ consentimiento_qr_texto }}</label>
+                            </div>
+
+                            <p class="qr-falta-aceptar" id="qr-falta-aceptar" role="alert" hidden>
+                                <i class="fa fa-circle-exclamation"></i>
+                                Marca la casilla para aceptar el aviso de riesgo. Sin eso no se genera el código.
+                            </p>
+
                             <div class="pane-actions">
-                                <button type="button" class="conex-btn conex-btn-light" data-cerrar>Volver</button>
-                                <button type="button" class="conex-btn conex-btn-warning" id="btn-baileys-start">
+                                <button type="button" class="btn btn-light" data-cerrar>Volver</button>
+                                <button type="button" class="btn btn-primary" id="btn-baileys-start">
                                     <i class="fa fa-qrcode me-1"></i> Generar código QR
                                 </button>
                             </div>
                         </div>
                     {% endif %}
 
-                    {% if canales_activos.instagram %}
+                    {% if 'instagram' in flujos_conectar %}
                         <div class="pane pane-hidden" data-pane="instagram">
                             {% include 'whatsapp/sesiones/_pane_instagram.html' %}
                         </div>
                     {% endif %}
-                    {% if canales_activos.messenger %}
+                    {% if 'facebook' in flujos_conectar %}
                         <div class="pane pane-hidden" data-pane="facebook">
                             {% include 'whatsapp/sesiones/_pane_facebook.html' %}
                         </div>
                     {% endif %}
-                    {% if canales_activos.tiktok %}
+                    {% if 'tiktok' in flujos_conectar %}
                         <div class="pane pane-hidden" data-pane="tiktok">
                             {% include 'whatsapp/sesiones/_pane_tiktok.html' %}
                         </div>
@@ -684,13 +675,13 @@
 
     {# ───────── Offcanvas lateral de acciones de sesión ───────── #}
     <div class="acc-oc-backdrop" id="acc-offcanvas-backdrop" aria-hidden="true"></div>
-    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="Acciones de la sesión" aria-hidden="true">
+    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="{% trans "Acciones de la cuenta" %}" aria-hidden="true">
         <div class="acc-oc-header">
             <div class="acc-oc-titlewrap">
                 <i class="fa fa-bolt"></i>
-                <h5 id="acc-offcanvas-title">Acciones</h5>
+                <h5 id="acc-offcanvas-title">{% trans "Acciones" %}</h5>
             </div>
-            <button type="button" class="acc-oc-close" id="acc-offcanvas-close" aria-label="Cerrar">
+            <button type="button" class="acc-oc-close" id="acc-offcanvas-close" aria-label="{% trans "Cerrar" %}">
                 <i class="fa fa-times"></i>
             </button>
         </div>
@@ -705,14 +696,14 @@
                     <i class="fa fa-paper-plane" style="color:#2563eb"></i>
                     <h5 id="eco-modal-title">Enviar mensaje de prueba</h5>
                 </div>
-                <button type="button" class="man-val-close" data-eco-close aria-label="Cerrar">
+                <button type="button" class="man-val-close" data-eco-close aria-label="{% trans "Cerrar" %}">
                     <i class="fa fa-times"></i>
                 </button>
             </div>
             <div class="man-val-body">
                 <p class="eco-intro">
-                    Enviá un mensaje desde
-                    <b id="eco-from-label">la sesión</b>
+                    Envía un mensaje desde
+                    <b id="eco-from-label">la cuenta</b>
                     a un número WhatsApp para verificar que la conexión funciona.
                 </p>
 
@@ -720,8 +711,8 @@
                     <i class="fa fa-circle-exclamation"></i>
                     <div>
                         <b>Restricción de Meta:</b> el número destino debe haber escrito en las últimas <b>24h</b>.
-                        Si no, Meta solo permite plantillas pre-aprobadas (usá <i>Enviar plantilla</i>).
-                        Para test inicial, mandá <i>"hola"</i> al número desde tu celular y luego probá el eco.
+                        Si no, Meta solo permite plantillas pre-aprobadas (usa <i>Enviar plantilla</i>).
+                        Para test inicial, manda <i>"hola"</i> al número desde tu celular y luego prueba el eco.
                     </div>
                 </div>
 
@@ -748,7 +739,7 @@
                 <div id="eco-resultado" class="alert d-none mt-3 mb-0"></div>
             </div>
             <div class="man-val-footer">
-                <button type="button" class="conex-btn conex-btn-ghost" data-eco-close>Cerrar</button>
+                <button type="button" class="conex-btn conex-btn-ghost" data-eco-close>{% trans "Cerrar" %}</button>
                 <button type="button" class="conex-btn conex-btn-primary" id="eco-enviar">
                     <i class="fa fa-paper-plane"></i> Enviar
                 </button>
@@ -764,7 +755,7 @@
                     <span class="man-val-status-dot" id="man-val-status-dot"></span>
                     <h5 id="man-val-title">Validación con Meta</h5>
                 </div>
-                <button type="button" class="man-val-close" id="man-val-close" aria-label="Cerrar">
+                <button type="button" class="man-val-close" id="man-val-close" aria-label="{% trans "Cerrar" %}">
                     <i class="fa fa-times"></i>
                 </button>
             </div>
@@ -775,9 +766,9 @@
                 </div>
             </div>
             <div class="man-val-footer">
-                <button type="button" class="conex-btn conex-btn-ghost" id="man-val-cerrar2">Cerrar</button>
+                <button type="button" class="conex-btn conex-btn-ghost" id="man-val-cerrar2">{% trans "Cerrar" %}</button>
                 <button type="button" class="conex-btn conex-btn-primary" id="man-val-conectar" disabled>
-                    <i class="fa fa-plug"></i> Conectar sesión
+                    <i class="fa fa-plug"></i> Conectar cuenta
                 </button>
             </div>
         </div>
@@ -849,10 +840,11 @@
             });
         }
     </script>
-    <script src="/static/stylenew/sesiones.js?v=10"></script>
+    <script src="/static/stylenew/sesiones.js?v=19"></script>
+    <script src="/static/js/whatsapp/permisos_cuenta.js?v1.3"></script>
 {% endblock %}
 {% block jscript %}
     <script src="/static/js/forms.js?version=1"></script>
     <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
-    <script src="/static/js/whatsapp/tour_guiado.js?v1.1"></script>
+    <script src="/static/js/whatsapp/tour_guiado.js?v1.3"></script>
 {% endblock %}

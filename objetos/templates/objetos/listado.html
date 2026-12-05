@@ -10,7 +10,7 @@
     <div class="obj-hero">
         <div>
             <h4><i class="fa fa-cubes me-2"></i>Objetos personalizados</h4>
-            <p>Creá tus propias entidades con los campos que necesites. No hace falta tocar código
+            <p>Crea tus propias entidades con los campos que necesites. No hace falta tocar código
                ni esperar un despliegue.</p>
         </div>
         <button type="button" class="btn btn-light btn-sm" id="objNuevo">
@@ -51,7 +51,7 @@
                             <span><strong>{{ o.total_registros }}</strong> registro{{ o.total_registros|pluralize }}</span>
                         </div>
                         <div class="obj-card-pie">
-                            <button type="button" class="btn btn-sm btn-outline-primary obj-campos"
+                            <button type="button" class="btn btn-sm btn-primary obj-campos"
                                     data-pk="{{ o.id }}" data-nombre="{{ o.nombre_plural }}">
                                 <i class="fa fa-sliders-h me-1"></i>Campos
                             </button>
@@ -68,7 +68,7 @@
             <i class="fa fa-cubes"></i>
             <h6>Todavía no hay objetos personalizados</h6>
             <p>Un objeto es una entidad tuya: Propiedades, Pólizas, Vehículos, Expedientes.
-               Definís sus campos una vez y el sistema arma el listado y el formulario solo.</p>
+               Defines sus campos una vez y el sistema arma el listado y el formulario solo.</p>
             <button type="button" class="btn btn-primary btn-sm" id="objNuevoVacio">
                 <i class="fa fa-plus me-1"></i>Crear el primero
             </button>
@@ -353,7 +353,7 @@ $(document).on('click', '.campo-borrar', function () {
     var pk = $(this).data('pk');
     Swal.fire({
         title: '¿Eliminar el campo?',
-        text: 'Los valores ya cargados quedan guardados por si lo restaurás.',
+        text: 'Los valores ya cargados quedan guardados por si lo restauras.',
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Sí, eliminar',

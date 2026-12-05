@@ -2,31 +2,36 @@
 
 {% block title %}{{ titulo }} · MensajerIA{% endblock %}
 
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Acerca de MensajerIA' meta_descripcion='Qué es MensajerIA, qué canales conecta y cómo vigilamos el estado del servicio: el CRM omnicanal con IA para equipos de marketing y pauta.' %}{% endblock %}
+
 {% block content %}
 
 <section class="legal">
-    <div class="wrap wrap-narrow">
-        <span class="section-eyebrow">Plataforma</span>
-        <h1 class="legal-title">Acerca de MensajerIA</h1>
-        <p class="legal-updated">Estado del servicio y qué hay detrás de la plataforma</p>
+    <div class="container-xl">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                <h1 class="legal-title">Acerca de MensajerIA</h1>
+                <p class="legal-updated">Estado del servicio y qué hay detrás de la plataforma</p>
 
-        <div class="legal-card">
-            <h2>Qué es MensajerIA</h2>
-            <p>MensajerIA es un CRM omnicanal con inteligencia artificial: unifica WhatsApp, Instagram, Facebook Messenger y TikTok en una sola bandeja, con agentes IA entrenables, flujos visuales, secuencias automáticas, campañas segmentadas y un pipeline de ventas que reporta conversiones a Meta.</p>
+                <div class="legal-card">
+                    <h2>Qué es MensajerIA</h2>
+                    <p>MensajerIA es un CRM omnicanal con inteligencia artificial para equipos de marketing, comunicación y pauta: reúne WhatsApp, Instagram y Facebook Messenger {% if landing_canales.tiktok.estado|default:'beta' == 'beta' %}, y TikTok en beta,{% endif %} en una sola bandeja, con filtros por red y por cuenta. Suma agentes IA entrenables, flujos visuales, secuencias automáticas, campañas segmentadas, atribución de anuncios con la API oficial y un pipeline que, con tu píxel de Meta conectado, reporta las ventas a Meta.</p>
 
-            <h2>Canales disponibles</h2>
-            <ul>
-                <li><b>WhatsApp</b> — API oficial de Meta (Cloud API) y conexión por QR en el mismo panel.</li>
-                <li><b>Instagram</b> — DMs, comentarios de publicaciones y reglas comentario→DM.</li>
-                <li><b>Facebook</b> — Messenger y comentarios del feed de tu página.</li>
-                <li><b>TikTok</b> — Business Messaging (beta): pre-registro hoy, activación al aprobarse tu cuenta.</li>
-            </ul>
+                    <h2>Canales disponibles</h2>
+                    <ul>
+                        <li><b>WhatsApp</b>: API oficial de Meta (Cloud API) y conexión por QR en el mismo panel.</li>
+                        <li><b>Instagram</b>: mensajes directos, comentarios de publicaciones y reglas que pasan comentarios a mensaje directo.</li>
+                        <li><b>Facebook</b>: Messenger y comentarios del feed de tu página.</li>
+                        {% with tiktok=landing_canales.tiktok.estado|default:'beta' %}{% if tiktok == 'beta' %}<li><b>TikTok</b>: Business Messaging (beta). Pre-registro hoy y activación al aprobarse tu cuenta.</li>{% elif tiktok == 'disponible' %}<li><b>TikTok</b>: mensajes de tu cuenta Business.</li>{% endif %}{% endwith %}
+                    </ul>
 
-            <h2>Estado del servicio</h2>
-            <p>La plataforma opera 24/7 con monitoreo permanente de webhooks, sesiones y consumo de IA. Si detectas una interrupción o un comportamiento inesperado, escríbenos y nuestro equipo lo revisa con trazabilidad mensaje a mensaje.</p>
+                    <h2>Estado del servicio</h2>
+                    <p>La plataforma opera 24/7 con monitoreo permanente de la recepción de mensajes, las sesiones y el consumo de IA. Si detectas una interrupción o un comportamiento inesperado, escríbenos y nuestro equipo lo revisa con trazabilidad mensaje a mensaje.</p>
 
-            <h2>Contacto</h2>
-            <p>¿Dudas, soporte o una demo? Visita <a href="/quienes-somos/">Quiénes somos / Contacto</a> o solicita una demo desde la <a href="/#cta">página principal</a>.</p>
+                    <h2>Contacto</h2>
+                    <p>¿Dudas o soporte? Visita <a href="/quienes-somos/">Quiénes somos / Contacto</a> o vuelve a la <a href="/">página principal</a>.</p>
+                </div>
+            </div>
         </div>
     </div>
 </section>

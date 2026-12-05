@@ -127,7 +127,12 @@ def cliente_upsert(conversacion, variables, config, endpoint=None) -> dict:
         },
     )
 
-    if not creado:
+    # La cédula es única en toda la plataforma: si la ficha ya existía y es de otra organización,
+    # no se tocan ni se devuelven sus datos, su origen queda inactivo (no da acceso) y la respuesta
+    # es la de un alta nueva, sin revelar que la cédula existe. docs/SEGURIDAD.md 2.22.
+    from .permisos_cliente import ficha_de_la_sesion
+    ajena = not creado and not ficha_de_la_sesion(cliente, sesion)
+    if not creado and not ajena:
         cambios = []
         for campo, nuevo in (
             ('nombres', nombres), ('apellidos', apellidos),
@@ -169,6 +174,7 @@ def cliente_upsert(conversacion, variables, config, endpoint=None) -> dict:
                     'canal': canal,
                     'veces': 1,
                     'fecha_ultima': ahora,
+                    'status': not ajena,
                 },
             )
             if not ocre:
@@ -180,13 +186,16 @@ def cliente_upsert(conversacion, variables, config, endpoint=None) -> dict:
         except Exception:
             logger.exception('No se pudo registrar ClienteOrigen (cedula=%s)', cedula)
 
-    nombre_full = f'{cliente.nombres} {cliente.apellidos}'.strip()
+    if ajena:
+        nombre_full = f'{nombres} {apellidos}'.strip()
+    else:
+        nombre_full = f'{cliente.nombres} {cliente.apellidos}'.strip()
     return {
         'etiqueta': 'ok',
         'body': {
-            'cliente_id': cliente.id,
-            'cliente_creado': creado,
-            'cliente_nombre': nombre_full or cliente.cedula,
+            'cliente_id': None if ajena else cliente.id,
+            'cliente_creado': creado or ajena,
+            'cliente_nombre': nombre_full or cedula,
             'contacto_origen_id': contacto.id if contacto else None,
             'departamento_origen_id': depto.id if depto else None,
         },

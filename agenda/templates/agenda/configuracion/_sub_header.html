@@ -9,19 +9,19 @@
     </div>
     <div class="btn-group btn-group-sm" role="group">
         <a href="?action=recursos&grupo_id={{ grupo.pk }}"
-           class="btn {% if seccion == 'recursos' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+           class="btn {% if seccion == 'recursos' %}btn-primary{% else %}btn-light{% endif %}">
             <i class="fa fa-user-md me-1"></i> Recursos
         </a>
         <a href="?action=servicios&grupo_id={{ grupo.pk }}"
-           class="btn {% if seccion == 'servicios' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+           class="btn {% if seccion == 'servicios' %}btn-primary{% else %}btn-light{% endif %}">
             <i class="fa fa-concierge-bell me-1"></i> Servicios
         </a>
         <a href="?action=excepciones&grupo_id={{ grupo.pk }}"
-           class="btn {% if seccion == 'excepciones' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+           class="btn {% if seccion == 'excepciones' %}btn-primary{% else %}btn-light{% endif %}">
             <i class="fa fa-ban me-1"></i> Excepciones
         </a>
         <a href="?action=horarios&grupo_id={{ grupo.pk }}"
-           class="btn {% if seccion == 'horarios' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+           class="btn {% if seccion == 'horarios' %}btn-primary{% else %}btn-light{% endif %}">
             <i class="fa fa-calendar-week me-1"></i> Horarios
         </a>
     </div>

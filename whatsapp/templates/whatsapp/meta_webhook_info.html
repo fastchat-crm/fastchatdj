@@ -57,6 +57,7 @@
         </section>
     {% endif %}
 
+    {% if detalles %}
     <section>
         <h3 class="mw-h3">Estado de configuración</h3>
         <div class="mw-grid">
@@ -144,6 +145,11 @@
             <p class="mw-empty">Aún no se han recibido eventos.</p>
         {% endif %}
     </section>
+    {% else %}
+    <section>
+        <p>Este es el endpoint de webhooks de fastchat para Meta. No muestra información a visitantes.</p>
+    </section>
+    {% endif %}
 
     <section>
         <h3 class="mw-h3">Datos de la petición actual</h3>

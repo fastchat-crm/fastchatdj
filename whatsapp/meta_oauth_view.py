@@ -14,6 +14,7 @@ Flujo:
 from __future__ import annotations
 
 import json
+import re
 import logging
 import secrets
 import urllib.parse
@@ -27,7 +28,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from core.funciones import log, secure_module
+from seguridad.conexiones import aviso_red_no_habilitada
 
+from .cuentas_oauth import enmascarar
 from .models import ConfigMeta, SesionWhatsApp
 from .sesiones_common import sincronizar_meta_desde_graph
 
@@ -54,15 +57,25 @@ def _creds_meta():
 
 
 def _popup_html(payload: dict) -> HttpResponse:
-    """Devuelve HTML mini que hace postMessage(payload) al opener y cierra."""
+    """Devuelve HTML mini que hace postMessage(payload) al opener y cierra.
+
+    El JSON va dentro de <script>: se escapan <, >, & y U+2028/2029 para que
+    un valor no pueda cerrar el script, y el mensaje solo se entrega a una
+    ventana de nuestro mismo origen. docs/SEGURIDAD.md §2.15.
+    """
+    datos = (
+        json.dumps(payload)
+        .replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+        .replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    )
     body = f"""<!doctype html><html><head><meta charset="utf-8"><title>Conectando...</title></head>
 <body style="font-family:system-ui;padding:2rem;text-align:center">
 <p>Procesando conexion con WhatsApp...</p>
 <script>
   (function(){{
-    var data = {json.dumps(payload)};
+    var data = {datos};
     try {{
-      if (window.opener) window.opener.postMessage({{source:'meta_oauth', payload:data}}, '*');
+      if (window.opener) window.opener.postMessage({{source:'meta_oauth', payload:data}}, window.location.origin);
     }} catch(e){{}}
     setTimeout(function(){{ window.close(); }}, 400);
   }})();
@@ -78,10 +91,13 @@ def _popup_html(payload: dict) -> HttpResponse:
 @require_GET
 def meta_oauth_start(request):
     """Arma URL de Facebook OAuth + state y redirige al popup alli."""
+    aviso = aviso_red_no_habilitada(request.user, 'whatsapp_api')
+    if aviso:
+        return _popup_html({'ok': False, 'error': aviso})
     if not _creds_listas():
         return _popup_html({
             'ok': False,
-            'error': 'Faltan credenciales Meta. Registralas en Configuración → Credenciales Meta App (App ID, App Secret y Embedded Signup Config ID).',
+            'error': 'Faltan credenciales de Meta. Regístralas en Conexiones de la plataforma › Meta › Credenciales (App ID, App Secret y Embedded Signup Config ID).',
         })
 
     state = secrets.token_urlsafe(24)
@@ -121,6 +137,9 @@ def meta_oauth_callback(request):
     """Canjea code -> token, descubre WABA + phone_number_id y crea la sesion."""
     err = request.GET.get('error') or request.GET.get('error_reason')
     if err:
+        # Texto reflejado de la URL: solo caracteres seguros y corto (los
+        # códigos de Meta son del tipo access_denied / user_denied).
+        err = re.sub(r'[^A-Za-z0-9_ .-]', '', str(err))[:60] or 'desconocido'
         return _popup_html({'ok': False, 'error': f'Meta rechazo la conexion: {err}'})
 
     code = request.GET.get('code', '').strip()
@@ -157,7 +176,8 @@ def meta_oauth_callback(request):
             }, timeout=15,
         )
     except Exception as ex:
-        return _popup_html({'ok': False, 'error': f'Error llamando Graph oauth: {ex}'})
+        logger.warning('Fallo al hablar con Meta durante la conexión: %s', type(ex).__name__)
+        return _popup_html({'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'})
     if r.status_code != 200:
         return _popup_html({'ok': False, 'error': f'Graph oauth fallo: {r.status_code} {r.text[:300]}'})
     user_token = r.json().get('access_token', '')
@@ -181,7 +201,7 @@ def meta_oauth_callback(request):
                 user_token = ll
                 logger.info("Token long-lived obtenido para OAuth callback.")
     except Exception as ex:
-        logger.warning("Exchange long-lived token fallo (sigo con short-lived): %s", ex)
+        logger.warning("Exchange long-lived token fallo (sigo con short-lived): %s", type(ex).__name__)
 
     # 2) debug_token -> sacar WABA id de los granular_scopes
     waba_id = ''
@@ -202,7 +222,7 @@ def meta_oauth_callback(request):
                         waba_id = str(ids[0])
                         break
     except Exception as ex:
-        logger.warning("debug_token fallo: %s", ex)
+        logger.warning("debug_token fallo: %s", type(ex).__name__)
 
     if not waba_id:
         return _popup_html({'ok': False, 'error': 'No se pudo determinar el WABA ID desde debug_token.'})
@@ -214,7 +234,8 @@ def meta_oauth_callback(request):
             params={'access_token': user_token}, timeout=15,
         )
     except Exception as ex:
-        return _popup_html({'ok': False, 'error': f'Error listando phone_numbers: {ex}'})
+        logger.warning('Fallo al hablar con Meta durante la conexión: %s', type(ex).__name__)
+        return _popup_html({'ok': False, 'error': 'No pudimos comunicarnos con Meta. Revisa tu conexión e inténtalo de nuevo en unos minutos.'})
     if p.status_code != 200:
         return _popup_html({'ok': False, 'error': f'Listar phone_numbers fallo: {p.status_code} {p.text[:300]}'})
     phones = (p.json() or {}).get('data', []) or []
@@ -265,17 +286,19 @@ def meta_oauth_callback(request):
         else:
             logger.warning("subscribed_apps %s fallo: %s %s", waba_id, s.status_code, s.text[:200])
     except Exception as ex:
-        logger.warning("subscribed_apps excepcion: %s", ex)
+        logger.warning("subscribed_apps excepcion: %s", type(ex).__name__)
 
     # 6) Sync contra Graph para quality/limit/numero
     try:
         sincronizar_meta_desde_graph(sesion, config)
         sesion.refresh_from_db()
     except Exception as ex:
-        logger.warning("Sync Meta post-oauth fallo: %s", ex)
+        logger.warning("Sync Meta post-oauth fallo: %s", enmascarar(ex))
 
     log(f"Sesion Meta creada via OAuth Embedded Signup: WABA={waba_id} phone={phone_number_id}",
         request, "add", obj=sesion.id)
+    from seguridad.estado_meta import marcar_conexion
+    marcar_conexion('un_clic', request.user)
 
     request.session.pop('meta_oauth_state', None)
     request.session.pop('meta_oauth_user_id', None)

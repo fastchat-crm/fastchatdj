@@ -12,11 +12,12 @@ from django.template.loader import get_template
 
 from core.custom_forms import FormError
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
-    ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm
+    ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, claves_asignables
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA, ReglaFinConversacion, AccionFinConversacion, ConsumoTokenIA, \
     AlertaConsumoIA, AuditoriaAgenteIA
 from core.funciones import addData, secure_module, log, get_encrypt
+from seguridad.redireccion import url_interna
 
 
 _DEFAULT_MODEL_BY_PROVIDER = {
@@ -27,31 +28,181 @@ _DEFAULT_MODEL_BY_PROVIDER = {
     6: 'deepseek-chat',
     7: 'DeepSeek-V3',
     8: 'llama3.1',
+    9: 'MiniMax-M2',
 }
 
 
+TEMPERATURA_PRUEBA_MINIMAX = 0.1
+TOKENS_PRUEBA_MINIMAX = 64
+
+
 def _construir_llm_prueba(filtro, modelo_test, max_tokens=10):
+    """LLM del botón Probar. Una key de imágenes de otro proveedor (Gemini) se prueba con un mensaje corto y pasa la
+    guardia de chat solo aquí; las de MiniMax nunca llegan: se prueban con una generación (`_probar_apikey_imagen`)."""
+    import contextlib
     from agents_ai.providers import get_provider
+    from agents_ai.providers.capacidades import permitir_modelo_de_imagen
     try:
         proveedor = get_provider(filtro.proveedor)
     except ValueError:
         proveedor = get_provider('openai')
-    return proveedor.get_llm(
-        apikey=filtro.descripcion,
-        model_name=modelo_test,
-        max_output_tokens=max_tokens,
-        temperature=0,
-        base_url=(getattr(filtro, 'base_url', '') or None),
-    )
+    minimax = filtro.proveedor == 9
+    with permitir_modelo_de_imagen() if not minimax else contextlib.nullcontext():
+        return proveedor.get_llm(
+            apikey=filtro.descripcion,
+            model_name=modelo_test,
+            max_output_tokens=max(max_tokens, TOKENS_PRUEBA_MINIMAX) if minimax else max_tokens,
+            temperature=TEMPERATURA_PRUEBA_MINIMAX if minimax else 0,
+            base_url=(getattr(filtro, 'base_url', '') or None),
+        )
 
 
-def _probar_apikey_simple(filtro):
+ESTADOS_DE_PRUEBA = {'credencial': 'auth', 'cupo': 'quota', 'ritmo': 'ritmo', 'contenido': 'contenido',
+                     'pasajero': 'pasajero', 'desconocido': 'error'}
+
+
+def _resultado_de_prueba_fallida(filtro, ex, modelo_test):
+    """Lo que devuelve el botón Probar cuando el proveedor falla: la clase del error en palabras simples y qué pasó
+    con la clave. Decide el clasificador único (`crm.topes_ia.registrar_error_de_clave`): solo una credencial
+    rechazada o el cupo agotado cambian el estado de la clave; un tiempo de espera agotado, un límite de ritmo o un
+    filtro de contenido no la apagan. Nunca devuelve el texto crudo del proveedor. Si la prueba no llegó al
+    proveedor (falta la Base URL, por ejemplo), lo dice y, como la clave es de quien la prueba, agrega el detalle del
+    fallo con la clave tapada, que es lo que indica qué corregir."""
+    from crm import errores_ia, topes_ia
+    resultado = topes_ia.registrar_error_de_clave(filtro, ex, origen='probar')
+    es_modelo = resultado.clase == errores_ia.DESCONOCIDO and resultado.clasificacion.motivo == 'modelo'
+    sin_respuesta = topes_ia.sin_respuesta_del_proveedor(resultado)
+    mensaje = topes_ia.texto_de_error(resultado, modelo_test, en_prueba=True)
+    if sin_respuesta and not getattr(filtro, 'es_global', False):
+        detalle = errores_ia.texto_seguro(ex, filtro.descripcion, largo=200)
+        if detalle:
+            mensaje = f'{mensaje} Detalle: {detalle}'
+    es_permiso = resultado.clase == errores_ia.DESCONOCIDO and resultado.clasificacion.motivo == 'permiso'
+    estado = ('model' if es_modelo else 'permiso' if es_permiso else 'incompleta' if sin_respuesta
+              else ESTADOS_DE_PRUEBA.get(resultado.clase, 'error'))
+    return {
+        'clase': resultado.clase,
+        'status': estado,
+        'titulo': topes_ia.titulo_de_error(resultado),
+        'message': mensaje,
+        'activo': resultado.efecto != topes_ia.EFECTO_DESACTIVADA,
+        'modelo_invalido': es_modelo,
+    }
+
+
+ESTADO_PRUEBA_IMAGEN = {'autenticacion': 'auth', 'saldo': 'quota', 'cuota': 'ritmo', 'contenido': 'contenido',
+                        'conexion': 'pasajero', 'configuracion': 'incompleta', 'parametros': 'incompleta',
+                        'tope': 'quota'}
+AVISO_IMAGEN_EN_LOTE = ('No se prueba en lote: cada prueba genera una imagen de pago (≈0,0035 USD). '
+                        'Usa Probar en su fila.')
+
+
+def _es_clave_de_imagen_minimax(filtro, modelo_test):
+    from agents_ai.providers.capacidades import es_modelo_imagen
+    return filtro.proveedor == 9 and es_modelo_imagen(modelo_test)
+
+
+def _probar_apikey_imagen(filtro, modelo_test):
+    """Prueba de una key de imágenes de MiniMax: UNA generación mínima (≈0,0035 USD, se registra en el consumo), nunca
+    un chat. Devuelve el mismo formato que la prueba de chat (estado, clase, título y si sigue activa). Si sale la
+    imagen, reactiva la key como la prueba de chat; un fallo no la toca (la generación real pasa sus fallos por el
+    clasificador)."""
+    from agents_ai.generacion_imagen import CLASE_POR_CATEGORIA, ErrorImagen, solicitar_imagen
+    from crm import errores_ia, topes_ia
+    base = {'id': filtro.id, 'alias': filtro.alias or filtro.get_proveedor_display(),
+            'proveedor': filtro.get_proveedor_display(), 'modelo': modelo_test}
+    _t0 = time.time()
+    try:
+        jpeg = solicitar_imagen(filtro, PROMPT_PRUEBA_IMAGEN, '1:1')
+    except ErrorImagen as ex:
+        clase = CLASE_POR_CATEGORIA.get(ex.categoria, '')
+        if clase == errores_ia.CONTENIDO:
+            titulo = 'Imagen bloqueada por el filtro del proveedor'
+        else:
+            titulo = errores_ia.ETIQUETAS.get(clase) or topes_ia.TITULO_SIN_RESPUESTA
+        return {**base, 'ok': False, 'status': ESTADO_PRUEBA_IMAGEN.get(ex.categoria, 'error'), 'clase': clase,
+                'titulo': titulo, 'message': str(ex), 'activo': bool(filtro.estado), 'es_imagen': True,
+                'prompt': PROMPT_PRUEBA_IMAGEN, 'respuesta': '', 'ms': int((time.time() - _t0) * 1000)}
+    lat = int((time.time() - _t0) * 1000)
+    try:
+        from agents_ai.generacion_imagen import registrar_consumo
+        with transaction.atomic():
+            registrar_consumo(filtro, origen='otro')
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('Prueba de imagen: no se pudo registrar el consumo de la key %s', filtro.id)
+    if not filtro.estado:
+        filtro.estado = True
+        filtro.msgerror = None
+        filtro.save()
+    return {**base, 'ok': True, 'status': 'ok', 'activo': True, 'aviso_costo': True, 'es_imagen': True,
+            'prompt': PROMPT_PRUEBA_IMAGEN, 'respuesta': 'Imagen generada', 'ms': lat, 'miniatura': _miniatura(jpeg),
+            'message': 'Generación de imagen OK. La prueba generó una imagen de pago (≈0,0035 USD), ya sumada al consumo.'}
+
+
+def _resultado_imagen_sin_probar(filtro, modelo_test):
+    """«Probar todas» no genera imágenes de pago: la key de imágenes queda anotada sin probar."""
+    return {'id': filtro.id, 'alias': filtro.alias or filtro.get_proveedor_display(),
+            'proveedor': filtro.get_proveedor_display(), 'modelo': modelo_test, 'ok': False, 'omitida': True,
+            'status': 'incompleta', 'clase': '', 'titulo': 'Sin probar', 'message': AVISO_IMAGEN_EN_LOTE,
+            'activo': bool(filtro.estado)}
+
+
+PROMPT_PRUEBA = 'Responde solo: ok'
+PROMPT_PRUEBA_IMAGEN = 'Una taza de café sobre una mesa de madera, foto de producto'
+LADO_MINIATURA_PRUEBA = 256
+LARGO_RESPUESTA_PRUEBA = 300
+
+
+def _detalle_de_respuesta(respuesta):
+    """(texto, tokens de entrada, tokens de salida) de la respuesta de la prueba; vacío o 0 si el proveedor no los da."""
+    contenido = getattr(respuesta, 'content', '')
+    if isinstance(contenido, str) and '</think>' in contenido:
+        contenido = contenido.rsplit('</think>', 1)[1]
+    texto = contenido.strip()[:LARGO_RESPUESTA_PRUEBA] if isinstance(contenido, str) else ''
+    uso = getattr(respuesta, 'usage_metadata', None)
+    if isinstance(uso, dict) and (uso.get('input_tokens') or uso.get('output_tokens')):
+        entrada, salida = uso.get('input_tokens'), uso.get('output_tokens')
+    else:
+        meta = getattr(respuesta, 'response_metadata', None)
+        uso = meta.get('token_usage') if isinstance(meta, dict) else None
+        uso = uso if isinstance(uso, dict) else {}
+        entrada, salida = uso.get('prompt_tokens'), uso.get('completion_tokens')
+    return texto, entrada if isinstance(entrada, int) else 0, salida if isinstance(salida, int) else 0
+
+
+def _miniatura(jpeg):
+    """La imagen de la prueba reducida a JPEG de 256 px como data URL, solo para mostrarla en la ventana: no se guarda en
+    disco ni en la galería de nadie. '' si no se puede leer."""
+    import base64
+    import io
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(jpeg)) as img:
+            img = img.convert('RGB')
+            img.thumbnail((LADO_MINIATURA_PRUEBA, LADO_MINIATURA_PRUEBA))
+            salida = io.BytesIO()
+            img.save(salida, format='JPEG', quality=80)
+    except Exception:
+        return ''
+    return 'data:image/jpeg;base64,' + base64.b64encode(salida.getvalue()).decode('ascii')
+
+
+def _probar_apikey_simple(filtro, generar_imagen=True):
+    """Prueba de una key. Una key de imágenes de MiniMax genera una imagen de pago en vez de un chat; con
+    `generar_imagen=False` («Probar todas») no se prueba y se anota sin probar."""
     modelo_test = (filtro.modelo or '').strip() or _DEFAULT_MODEL_BY_PROVIDER.get(filtro.proveedor, 'gpt-4o-mini')
+    if _es_clave_de_imagen_minimax(filtro, modelo_test):
+        if not generar_imagen:
+            return _resultado_imagen_sin_probar(filtro, modelo_test)
+        return _probar_apikey_imagen(filtro, modelo_test)
+    _t0 = time.time()
     try:
         llm = _construir_llm_prueba(filtro, modelo_test, max_tokens=10)
         _t0 = time.time()
-        llm.invoke('Responde solo: ok')
+        respuesta = llm.invoke(PROMPT_PRUEBA)
         lat = int((time.time() - _t0) * 1000)
+        texto, entrada, salida = _detalle_de_respuesta(respuesta)
         if not filtro.estado:
             filtro.estado = True
             filtro.msgerror = None
@@ -60,50 +211,35 @@ def _probar_apikey_simple(filtro):
             'id': filtro.id, 'alias': filtro.alias or filtro.get_proveedor_display(),
             'proveedor': filtro.get_proveedor_display(), 'modelo': modelo_test,
             'ok': True, 'status': 'ok', 'message': f'Conectividad OK ({lat} ms).',
+            'prompt': PROMPT_PRUEBA, 'respuesta': texto, 'ms': lat, 'tokens_entrada': entrada, 'tokens_salida': salida,
         }
     except Exception as ex:
-        err_str = str(ex)
-        err_lower = err_str.lower()
-        is_quota = ('429' in err_str or 'quota' in err_lower or 'rate limit' in err_lower
-                    or 'resource has been exhausted' in err_lower or 'too many requests' in err_lower
-                    or 'credit balance is too low' in err_lower or 'insufficient_quota' in err_lower)
-        is_auth = ('401' in err_str or '403' in err_str
-                   or ('api key' in err_lower and ('invalid' in err_lower or 'not valid' in err_lower))
-                   or 'unauthenticated' in err_lower or 'permission denied' in err_lower
-                   or 'invalid x-api-key' in err_lower)
-        is_model = ('404' in err_str or ('not found' in err_lower and 'model' in err_lower)
-                    or 'does not exist' in err_lower)
-        if is_quota:
-            filtro.estado = False
-            filtro.msgerror = f'Quota/rate limit ({modelo_test}): {err_str[:300]}'
-            filtro.save()
-            status = 'quota'
-            msg = f'Sin cupo en {modelo_test} — desactivada.'
-        elif is_auth:
-            filtro.estado = False
-            filtro.msgerror = f'Clave invalida: {err_str[:300]}'
-            filtro.save()
-            status = 'auth'
-            msg = 'API Key invalida o sin permisos.'
-        elif is_model:
-            filtro.msgerror = f"Modelo '{modelo_test}' no disponible: {err_str[:300]}"
-            filtro.save(update_fields=['msgerror'])
-            status = 'model'
-            msg = f"Modelo '{modelo_test}' no existe para esta key."
-        else:
-            filtro.estado = False
-            filtro.msgerror = err_str[:400]
-            filtro.save()
-            status = 'error'
-            msg = err_str[:200]
+        fallo = _resultado_de_prueba_fallida(filtro, ex, modelo_test)
         return {
             'id': filtro.id, 'alias': filtro.alias or filtro.get_proveedor_display(),
             'proveedor': filtro.get_proveedor_display(), 'modelo': modelo_test,
-            'ok': False, 'status': status, 'message': msg,
+            'ok': False, 'status': fallo['status'], 'clase': fallo['clase'], 'message': fallo['message'],
+            'titulo': fallo['titulo'], 'activo': fallo['activo'],
+            'prompt': PROMPT_PRUEBA, 'respuesta': '', 'ms': int((time.time() - _t0) * 1000),
         }
 
 
+def _reindexar_weaviate_tras_bajas(agente):
+    """Tras el commit: el RAG Weaviate (prioritario sobre FAISS) deja de servir los documentos desactivados."""
+    try:
+        from agents_ai import indexador_conocimiento as _idx
+        _idx.reindexar_agente(agente)
+    except Exception as ex:
+        import logging
+        logging.getLogger(__name__).warning("No se pudo reindexar Weaviate del agente %s tras bajas: %s", agente.id, ex)
+
+
 def guardar_detalles_agente(agente, detalles_data, archivos):
+    # ¿Algún detalle de archivo o texto cambió? Entonces se reconstruye el conocimiento UNA vez al final
+    # (cada save() con reconstrucción rehacía la extracción y los embeddings de TODOS los documentos).
+    # Va en el finally: si una iteración falla, lo ya guardado con reconstruir=False igual se reconstruye.
+    hay_conocimiento = False
+    hubo_bajas = False
     try:
         # Lista para guardar los IDs de los detalles que deben mantenerse activos
         ids_activos = []
@@ -114,6 +250,7 @@ def guardar_detalles_agente(agente, detalles_data, archivos):
             detalle = DetalleAgentesAI.objects.filter(pk=detalle_id,
                                                       agente=agente).first() if detalle_id else DetalleAgentesAI()
 
+            tipo_anterior = detalle.tipo if detalle.pk else None
             detalle.agente = agente
             detalle.tipo = detalle_data.get('tipo', 1)
             detalle.descripcion = detalle_data.get('descripcion', '').strip()
@@ -133,6 +270,8 @@ def guardar_detalles_agente(agente, detalles_data, archivos):
                     detalle.tiempo_cache_horas = detalle_data.get('tiempo_cache_horas', 1)
                 detalle.save()
                 ids_activos.append(detalle.id)
+                if tipo_anterior in (2, 3):
+                    hubo_bajas = True  # era archivo o texto y pasó a enlace: su texto debe salir del conocimiento
 
             elif detalle.tipo == 2:  # ARCHIVO
                 archivo_key = f'detalle_archivo_{detalle_data.get("id_frontend")}'
@@ -146,8 +285,9 @@ def guardar_detalles_agente(agente, detalles_data, archivos):
                     detalle.token_autorizacion = None
                     detalle.usar_cache = False
                     detalle.tiempo_cache_horas = 1
-                detalle.save()
+                detalle.save(reconstruir=False)
                 ids_activos.append(detalle.id)
+                hay_conocimiento = True
 
             elif detalle.tipo == 3:  # TEXTO
                 detalle.enlace = None
@@ -159,17 +299,36 @@ def guardar_detalles_agente(agente, detalles_data, archivos):
                 detalle.token_autorizacion = None
                 detalle.usar_cache = False
                 detalle.tiempo_cache_horas = 1
-                detalle.save()
+                detalle.save(reconstruir=False)
                 ids_activos.append(detalle.id)
+                hay_conocimiento = True
 
         # Actualizar a status=False los detalles que no están en ids_activos
-        DetalleAgentesAI.objects.filter(agente=agente).exclude(id__in=ids_activos).update(status=False)
+        bajas = DetalleAgentesAI.objects.filter(agente=agente).exclude(id__in=ids_activos)
+        hubo_bajas = hubo_bajas or bajas.filter(status=True, tipo__in=(2, 3)).exists()
+        bajas.update(status=False)
+        if hubo_bajas:
+            transaction.on_commit(lambda: _reindexar_weaviate_tras_bajas(agente))
 
         return True
     except Exception as ex:
         line = sys.exc_info()[-1].tb_lineno
         print(f"Error en línea {line}: {str(ex)}")
         return False
+    finally:
+        # Con los estados ya finales: los documentos desactivados salen del contexto estático y de FAISS.
+        if hay_conocimiento or hubo_bajas:
+            try:
+                DetalleAgentesAI.reconstruir_conocimiento(agente, hubo_bajas=hubo_bajas)
+            except Exception as ex:
+                print(f"Error reconstruyendo el conocimiento del agente {agente.id}: {ex}")
+
+def _sin_selector_de_clave(form, request):
+    """Perfil Normal sin claves ni modelos (propuestas/modelo_perfiles.md): la pantalla ya no manda el selector de
+    claves. Si no viene en el POST, el campo sale del formulario y el agente conserva las claves que ya tenía."""
+    if 'apikey' not in request.POST:
+        form.fields.pop('apikey', None)
+
 
 @login_required
 @secure_module
@@ -180,6 +339,8 @@ def entrenamiento_ia_view(request):
         'ruta': request.path,
     }
     addData(request, data)
+    from seguridad.redes import puede_abrir_ruta
+    data['puede_asistente_guiado'] = puede_abrir_ruta(request.user, '/crm/entrenamiento/wizard/')
 
     try:
         perfil, creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
@@ -264,6 +425,9 @@ def entrenamiento_ia_view(request):
                 except (ValueError, TypeError):
                     return JsonResponse({'error': True, 'message': 'API Key inválida.'})
                 _modelo = (request.POST.get('modelo') or '').strip()
+                from agents_ai.providers.capacidades import no_responde_chat
+                if no_responde_chat(_modelo):
+                    return JsonResponse({'error': True, 'message': 'Un modelo de imágenes o de video no responde chats: elige un modelo de texto para el agente.'})
                 _n = ApiKeyIA.objects.filter(pk=_kid, perfil=perfil).update(modelo=_modelo)
                 if not _n:
                     return JsonResponse({'error': True, 'message': 'API Key no encontrada.'})
@@ -315,6 +479,7 @@ def entrenamiento_ia_view(request):
                 with transaction.atomic():
                     if action == 'addagente':
                         form = AgentesIAForm(request.POST, request.FILES, request=request)
+                        _sin_selector_de_clave(form, request)
                         if form.is_valid():
                             form.instance.perfil = perfil
                             agente = form.save()
@@ -337,11 +502,11 @@ def entrenamiento_ia_view(request):
                                     guardar_detalles_agente(agente, detalles_data, request.FILES)
 
                             log(f"Registro un agente IA {agente.__str__()}", request, "add", obj=agente.id)
-                            if request.POST.get('redirect_to'):
+                            if url_interna(request, request.POST.get('redirect_to'), por_defecto=''):
                                 res_json.append({
                                     'error': False,
                                     'msg_to': True,
-                                    'to': request.POST['redirect_to'],
+                                    'to': url_interna(request, request.POST.get('redirect_to'), por_defecto=''),
                                     'msg_title': 'Agente creado',
                                     'msg_body': f'{agente.nombre} fue registrado correctamente.',
                                 })
@@ -350,8 +515,9 @@ def entrenamiento_ia_view(request):
                         else:
                             raise FormError(form)
                     elif action == 'changeagente':
-                        filtro = AgentesIA.objects.get(pk=int(request.POST['pk']))
+                        filtro = AgentesIA.objects.get(pk=int(request.POST['pk']), perfil=perfil)
                         form = AgentesIAForm(request.POST, request.FILES, instance=filtro, request=request)
+                        _sin_selector_de_clave(form, request)
                         if form.is_valid() and filtro:
                             agente = form.save()
 
@@ -361,7 +527,8 @@ def entrenamiento_ia_view(request):
                             # para no borrarlo si el form se envía antes de cargar.
                             _km = request.POST.get('apikey_modelo_key_id')
                             _mm = (request.POST.get('apikey_modelo') or '').strip()
-                            if _km and _mm:
+                            from agents_ai.providers.capacidades import no_responde_chat
+                            if _km and _mm and not no_responde_chat(_mm):
                                 try:
                                     ApiKeyIA.objects.filter(pk=int(_km), perfil=perfil).update(modelo=_mm)
                                 except (ValueError, TypeError):
@@ -379,11 +546,11 @@ def entrenamiento_ia_view(request):
                                     guardar_detalles_agente(agente, detalles_data, request.FILES)
 
                             log(f"Edito un agente IA {agente.__str__()}", request, "change", obj=agente.id)
-                            if request.POST.get('redirect_to'):
+                            if url_interna(request, request.POST.get('redirect_to'), por_defecto=''):
                                 res_json.append({
                                     'error': False,
                                     'msg_to': True,
-                                    'to': request.POST['redirect_to'],
+                                    'to': url_interna(request, request.POST.get('redirect_to'), por_defecto=''),
                                     'msg_title': 'Agente actualizado',
                                     'msg_body': f'{agente.nombre} se guardó correctamente.',
                                 })
@@ -392,7 +559,7 @@ def entrenamiento_ia_view(request):
                         else:
                             raise FormError(form)
                     elif action == 'deleteagente':
-                        filtro = AgentesIA.objects.get(pk=int(request.POST['id']))
+                        filtro = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
                         filtro.status = False
                         filtro.save(request)
                         log(f"Elimino un agente {filtro.__str__()}", request, "del", obj=filtro.id)
@@ -419,7 +586,8 @@ def entrenamiento_ia_view(request):
                         res_json.append({'error': False})
                     elif action == 'eval_ejecutar':
                         agente = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
-                        apikey_obj = agente.apikey.filter(estado=True, status=True).exclude(descripcion='').first()
+                        from agents_ai.providers.capacidades import solo_chat
+                        apikey_obj = solo_chat(agente.apikey.filter(estado=True, status=True)).exclude(descripcion='').first()
                         if not apikey_obj:
                             res_json.append({'error': True, 'message': 'El agente no tiene una API Key activa.'})
                         else:
@@ -569,7 +737,7 @@ def entrenamiento_ia_view(request):
                         else:
                             raise FormError(form)
                     elif action == 'changeapikey':
-                        filtro = ApiKeyIA.objects.get(pk=int(request.POST['pk']))
+                        filtro = claves_asignables(request.user).get(pk=int(request.POST['pk']))
                         form = ApiKeyIAForm(request.POST, request.FILES, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
@@ -578,7 +746,7 @@ def entrenamiento_ia_view(request):
                         else:
                             raise FormError(form)
                     elif action == 'deleteapikey':
-                        filtro = ApiKeyIA.objects.get(pk=int(request.POST['id']))
+                        filtro = claves_asignables(request.user).get(pk=int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request)
                         log(f"Elimino un api key IA {filtro.__str__()}", request, "del", obj=filtro.id)
@@ -695,58 +863,18 @@ def entrenamiento_ia_view(request):
 
                     elif action == 'procesaragente':
                         filtro = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
-                        # Disparar el mismo proceso que DetalleAgentesAI.save()
-                        # pero desde el agente directamente
-                        from agents_ai.vectorstore_manager import VectorStoreManager
-                        base_dir = os.path.join(settings.MEDIA_ROOT, 'vectorstores')
-                        nombre_vs = f"agente_{filtro.id}"
-                        textos_raw = []
-                        detalles_archivo = filtro.detalleagentesai_set.filter(status=True, tipo=2, archivo__isnull=False)
-                        detalles_texto = filtro.detalleagentesai_set.filter(status=True, tipo=3).exclude(descripcion__isnull=True).exclude(descripcion='')
-                        for det in detalles_archivo:
-                            try:
-                                raw = VectorStoreManager._extract_raw_text(det.archivo.path)
-                                if raw:
-                                    textos_raw.append(raw)
-                            except Exception:
-                                pass
-                        for det in detalles_texto:
-                            if det.descripcion:
-                                textos_raw.append(det.descripcion.strip())
-                        if not textos_raw:
+                        # El mismo proceso que DetalleAgentesAI.save(), en una sola función compartida
+                        _resultado = DetalleAgentesAI.reconstruir_conocimiento(filtro)
+                        if _resultado['modo'] == 'vacio':
                             res_json = {"error": True, "message": "No hay archivos ni textos cargados en este agente."}
                         else:
-                            texto_completo = "\n\n".join(textos_raw)
-                            _UMBRAL = 40_000
-                            filtro.contexto_estatico = texto_completo[:_UMBRAL]
-                            if len(texto_completo) > _UMBRAL:
-                                # Construir FAISS para la parte que no cabe
-                                apikey_obj = filtro.apikey_activa()
-                                if apikey_obj and apikey_obj.proveedor in (2, 3):
-                                    try:
-                                        vs_manager = VectorStoreManager(
-                                            storage_dir=base_dir,
-                                            provider=apikey_obj.proveedor,
-                                            apikey=apikey_obj.descripcion,
-                                            base_url=(getattr(apikey_obj, 'base_url', '') or None)
-                                        )
-                                        documentos = []
-                                        for det in detalles_archivo:
-                                            documentos.extend(vs_manager.load_and_split(det.archivo.path, metadata={"detalle_id": det.id}))
-                                        for det in detalles_texto:
-                                            if det.descripcion:
-                                                documentos.extend(vs_manager.build_from_string(det.descripcion, metadata={"detalle_id": det.id}))
-                                        if documentos:
-                                            vs_path = vs_manager.build_and_save(documentos, nombre_vs)
-                                            filtro.vectorstore_path = os.path.relpath(vs_path, settings.MEDIA_ROOT)
-                                    except Exception as ex:
-                                        pass
-                                filtro.save()
-                                _msg_faiss = f"✅ Procesado: {len(texto_completo):,} chars. Documento grande → FAISS + contexto estático."
+                            if _resultado['modo'] == 'faiss' and _resultado['faiss_ok']:
+                                _msg_faiss = f"✅ Procesado: {_resultado['chars']:,} chars. Documento grande → FAISS + contexto estático."
+                            elif _resultado['modo'] == 'faiss':
+                                _msg_faiss = (f"⚠️ Procesado: {_resultado['chars']:,} chars. Documento grande: el contexto estático "
+                                              f"quedó listo, pero no se pudo armar FAISS. Revisa las API Keys con embeddings del agente.")
                             else:
-                                filtro.vectorstore_path = None
-                                filtro.save()
-                                _msg_faiss = f"✅ Procesado: {len(texto_completo):,} chars. Contexto estático listo (sin FAISS)."
+                                _msg_faiss = f"✅ Procesado: {_resultado['chars']:,} chars. Contexto estático listo (sin FAISS)."
 
                             # El puente al RAG Weaviate (embeddings Gemini + red) se
                             # ejecuta FUERA de la transacción, tras el commit, para no
@@ -878,8 +1006,9 @@ def entrenamiento_ia_view(request):
                         # `agents_ai/ai_actions/agentes_crm.py`.
                         from agents_ai.ai_actions import IAActionError
                         from agents_ai.ai_actions import agentes_crm
+                        from agents_ai.providers.capacidades import solo_chat
                         try:
-                            apikey_obj = ApiKeyIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
+                            apikey_obj = solo_chat(ApiKeyIA.objects.filter(perfil=perfil)).get(pk=int(request.POST['id']))
                         except (ApiKeyIA.DoesNotExist, ValueError, KeyError):
                             return JsonResponse({'error': True, 'message': 'API Key no encontrada.'})
                         try:
@@ -920,6 +1049,14 @@ def entrenamiento_ia_view(request):
                         modelo_test = (filtro.modelo or '').strip() or _DEFAULT_MODEL_BY_PROVIDER.get(filtro.proveedor, 'gpt-4o-mini')
                         billing_info = _billing_info_por_proveedor(filtro.proveedor)
                         prompt_prueba = 'Responde solo con la palabra: ok'
+                        if _es_clave_de_imagen_minimax(filtro, modelo_test):
+                            # Una key de imágenes nunca responde chats: se prueba generando una imagen.
+                            res = _probar_apikey_imagen(filtro, modelo_test)
+                            res_json = {'error': False, 'message': res['message'], 'activo': res['activo'],
+                                        'billing': billing_info}
+                            if not res['ok']:
+                                res_json.update(fallo=True, clase=res['clase'], titulo=res['titulo'])
+                            return JsonResponse(res_json, safe=False)
                         try:
                             llm = _construir_llm_prueba(filtro, modelo_test, max_tokens=20)
                             _t0 = time.time()
@@ -957,84 +1094,27 @@ def entrenamiento_ia_view(request):
                                 },
                             }
                         except Exception as ex:
-                            err_str = str(ex)
-                            err_lower = err_str.lower()
-                            # Clasificación del error
-                            is_quota = ('429' in err_str
-                                        or 'quota' in err_lower
-                                        or 'rate limit' in err_lower
-                                        or 'resource has been exhausted' in err_lower
-                                        or 'too many requests' in err_lower
-                                        or 'credit balance is too low' in err_lower
-                                        or 'insufficient_quota' in err_lower)
-                            is_auth = ('401' in err_str
-                                       or '403' in err_str
-                                       or ('api key' in err_lower and ('invalid' in err_lower or 'not valid' in err_lower))
-                                       or 'unauthenticated' in err_lower
-                                       or 'permission denied' in err_lower
-                                       or 'invalid x-api-key' in err_lower)
-                            is_model = ('404' in err_str
-                                        or ('not found' in err_lower and 'model' in err_lower)
-                                        or 'does not exist' in err_lower)
-
-                            if is_quota:
-                                # Sin cupo → desactivar para que el pipeline no siga intentando consumir.
-                                filtro.estado = False
-                                filtro.msgerror = f'Quota/rate limit excedido ({modelo_test}): {err_str[:400]}'
-                                filtro.save()
-                                res_json = {
-                                    "error": False,
-                                    "message": (
-                                        f"⚠️ Sin cupo en el modelo '{modelo_test}' ({billing_info['proveedor']}). "
-                                        f"La API Key se desactivó para evitar seguir consumiendo. "
-                                        f"Actualiza tu plan de facturación en {billing_info['proveedor']} o espera a que "
-                                        f"el límite se renueve y luego reactívala. "
-                                        f"Detalle: {err_str[:300]}"
-                                    ),
-                                    "activo": False,
-                                    "quota_exceeded": True,
-                                    "billing": billing_info,
-                                }
-                            elif is_auth:
-                                filtro.estado = False
-                                filtro.msgerror = f'Clave inválida/sin permisos: {err_str[:400]}'
-                                filtro.save()
-                                res_json = {
-                                    "error": False,
-                                    "message": f"❌ Clave inválida o sin permisos ({billing_info['proveedor']}): {err_str[:300]}",
-                                    "activo": False,
-                                    "billing": billing_info,
-                                }
-                            elif is_model:
-                                filtro.msgerror = f"Modelo '{modelo_test}' no disponible para esta key: {err_str[:300]}"
-                                filtro.save(update_fields=['msgerror'])
-                                res_json = {
-                                    "error": False,
-                                    "message": (
-                                        f"⚠️ El modelo '{modelo_test}' no existe o no está disponible para esta key de {billing_info['proveedor']}. "
-                                        f"Revisa el campo 'Modelo LLM' de la API Key."
-                                    ),
-                                    "activo": True,
-                                    "modelo_invalido": True,
-                                    "billing": billing_info,
-                                }
-                            else:
-                                filtro.estado = False
-                                filtro.msgerror = err_str[:500]
-                                filtro.save()
-                                res_json = {
-                                    "error": False,
-                                    "message": f"❌ Error ({billing_info['proveedor']}): {err_str[:300]}",
-                                    "activo": False,
-                                    "billing": billing_info,
-                                }
+                            fallo = _resultado_de_prueba_fallida(filtro, ex, modelo_test)
+                            res_json = {
+                                "error": False,
+                                "message": fallo['message'],
+                                "activo": fallo['activo'],
+                                "fallo": True,
+                                "clase": fallo['clase'],
+                                "titulo": fallo['titulo'],
+                                "billing": billing_info,
+                            }
+                            if fallo['clase'] == 'cupo':
+                                res_json["quota_exceeded"] = True
+                            if fallo['modelo_invalido']:
+                                res_json["modelo_invalido"] = True
 
                     elif action == 'testapikey_masivo':
                         resultados = []
                         keys_qs = ApiKeyIA.objects.filter(perfil=perfil, status=True).exclude(descripcion='').order_by('id')
                         for k in keys_qs:
                             try:
-                                resultados.append(_probar_apikey_simple(k))
+                                resultados.append(_probar_apikey_simple(k, generar_imagen=False))
                             except Exception as ex:
                                 resultados.append({
                                     'id': k.id, 'alias': k.alias or k.get_proveedor_display(),
@@ -1042,11 +1122,12 @@ def entrenamiento_ia_view(request):
                                     'ok': False, 'status': 'error', 'message': str(ex)[:200],
                                 })
                         ok_count = sum(1 for r in resultados if r['ok'])
+                        sin_probar = sum(1 for r in resultados if r.get('omitida'))
                         res_json = {
                             'error': False,
                             'total': len(resultados),
                             'ok_count': ok_count,
-                            'fail_count': len(resultados) - ok_count,
+                            'fail_count': len(resultados) - ok_count - sin_probar,
                             'resultados': resultados,
                         }
 
@@ -1498,13 +1579,14 @@ def entrenamiento_ia_view(request):
                     # Reemplaza el viejo modal `?action=changeagente` y `?action=addagente`.
                     try:
                         from core.constantes import PERSONALIDAD_PRESETS
+                        from agents_ai.providers.capacidades import solo_chat
                         pk = request.GET.get('id')
                         filtro = None
                         if pk:
                             filtro = AgentesIA.objects.get(pk=int(pk), perfil=perfil)
                         data['filtro'] = filtro
                         data['form'] = form = AgentesIAForm(instance=filtro)
-                        form.fields['apikey'].queryset = ApiKeyIA.objects.filter(perfil=perfil, status=True)
+                        form.fields['apikey'].queryset = solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True))
                         data['personalidad_presets'] = PERSONALIDAD_PRESETS
                         data['action'] = 'changeagente' if filtro else 'addagente'
                         # Plantilla de prompt recomendada disponible en la pestaña
@@ -1973,7 +2055,7 @@ def entrenamiento_ia_view(request):
                 elif action == 'changeapikey':
                     try:
                         pk = int(request.GET['id'])
-                        filtro = ApiKeyIA.objects.get(pk=pk)
+                        filtro = claves_asignables(request.user).get(pk=pk)
                         data["filtro"] = filtro
                         data["form"] = ApiKeyIAForm(instance=filtro)
                         template = get_template("crm/entrenamiento/apikey/form.html")

@@ -1,0 +1,19 @@
+{% if parte == 'precios' %}
+    {% include 'crm/centro_ia/_precios.html' %}
+{% elif parte == 'topes' %}
+    {% include 'crm/centro_ia/_topes.html' %}
+{% else %}
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaPtPrecios" type="button">Precios de modelos</button></li>
+        <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaPtTopes" type="button">Topes por cliente y agente</button></li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="ciaPtPrecios" role="tabpanel">
+            {% include 'crm/centro_ia/_precios.html' %}
+        </div>
+        <div class="tab-pane fade" id="ciaPtTopes" role="tabpanel">
+            {% include 'crm/centro_ia/_topes.html' %}
+        </div>
+    </div>
+{% endif %}
+<div class="small mt-2 cia-pt-mensaje" role="status" aria-live="polite"></div>

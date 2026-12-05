@@ -1,7 +1,6 @@
 import os
 import sys
 import subprocess
-import whisper
 import webrtcvad
 from pydub import AudioSegment
 
@@ -49,9 +48,14 @@ def transcribe_audio(wav_file, model_size="base", lang='es'):
 
     El modelo se cachea en memoria por tamaño: cargarlo (10-60s según tamaño
     y disco) dominaba la latencia de CADA transcripción — con el cache solo
-    la primera del proceso paga la carga."""
+    la primera del proceso paga la carga.
+
+    `whisper` (y con él torch: ~500 MB y ~2,5 s de CPU) se importa recién aquí.
+    Importarlo arriba lo cargaba en cada worker de gunicorn, en Daphne y en cada
+    cron, porque `whatsapp/services.py` importa este módulo aunque no transcriba."""
     model = _MODELOS_WHISPER.get(model_size)
     if model is None:
+        import whisper
         model = whisper.load_model(model_size)  # tiny, base, small, medium, large
         _MODELOS_WHISPER[model_size] = model
     result = model.transcribe(wav_file, language=lang)

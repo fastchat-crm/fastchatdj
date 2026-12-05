@@ -1,0 +1,107 @@
+{
+ "rubro": "tienda",
+ "nombre": "Tienda",
+ "ventas": {
+  "nombre": "Ventas",
+  "descripcion": "Desde la consulta hasta el pedido pagado y entregado.",
+  "etapas": [
+   {
+    "nombre": "Consulta",
+    "color": "#6c757d",
+    "probabilidad_cierre": 10,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Cotización enviada",
+    "color": "#0d6efd",
+    "probabilidad_cierre": 30,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Pedido por pagar",
+    "color": "#fd7e14",
+    "probabilidad_cierre": 60,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Ganado",
+    "color": "#198754",
+    "probabilidad_cierre": 100,
+    "es_ganado": true,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Perdido",
+    "color": "#dc3545",
+    "probabilidad_cierre": 0,
+    "es_ganado": false,
+    "es_perdido": true
+   }
+  ]
+ },
+ "etiquetas": [
+  {
+   "nombre": "Cliente frecuente",
+   "color": "#198754",
+   "descripcion": "Compra seguido."
+  },
+  {
+   "nombre": "Interesado",
+   "color": "#0d6efd",
+   "descripcion": "Preguntó por un producto."
+  },
+  {
+   "nombre": "Pago pendiente",
+   "color": "#fd7e14",
+   "descripcion": "Hizo un pedido y falta el pago."
+  },
+  {
+   "nombre": "Envío",
+   "color": "#6f42c1",
+   "descripcion": "Su pedido va por envío."
+  }
+ ],
+ "respuestas": [
+  {
+   "titulo": "Disponibilidad",
+   "cuerpo": "Sí lo tenemos disponible. ¿Qué talla, color o cantidad necesitas?"
+  },
+  {
+   "titulo": "Precio",
+   "cuerpo": "Ese producto tiene un valor de [precio]. ¿Quieres que te lo separe?"
+  },
+  {
+   "titulo": "Formas de pago",
+   "cuerpo": "Puedes pagar con [formas de pago]. Cuando pagues, envíanos el comprobante por aquí."
+  },
+  {
+   "titulo": "Envíos",
+   "cuerpo": "Enviamos a [zonas] en [tiempo de entrega]. El envío cuesta [precio]."
+  },
+  {
+   "titulo": "Cambios y devoluciones",
+   "cuerpo": "Puedes cambiar tu producto dentro de [días] días si está sin uso y con su etiqueta."
+  },
+  {
+   "titulo": "Horario",
+   "cuerpo": "Atendemos de [días] de [hora de apertura] a [hora de cierre]."
+  }
+ ],
+ "bot": {
+  "bienvenida": "¡Hola! Gracias por escribirnos. ¿Buscas algún producto en especial?",
+  "faq": [
+   {
+    "pregunta": "¿Hacen envíos?",
+    "respuesta": "Sí, enviamos a [zonas]. Escríbenos tu ciudad para darte el costo."
+   }
+  ]
+ },
+ "voz": {
+  "tono": "Cercano y directo",
+  "palabras_si": "disponible, te lo separamos, envío",
+  "palabras_no": "el más barato, garantizado, último precio"
+ }
+}

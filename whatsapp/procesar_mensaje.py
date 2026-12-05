@@ -19,6 +19,7 @@ from django.db.models import Count, Q, Window
 from django.db.models.functions import RowNumber
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.html import escape
 from django.core.files.base import ContentFile
 from django.core.cache import cache
 from django.conf import settings
@@ -30,6 +31,7 @@ from core.constantes import PROMPT_TEMPLATES
 from core.funciones import notificacion
 from core.funciones_adicionales import get_image_as_base64, get_numero_emoji_ws
 
+from . import estado_compartido
 from .models import (
     ConversacionWhatsApp, Contacto,
     MensajeWhatsApp,
@@ -41,10 +43,72 @@ from .trazas import registrar as _traza, notificar_superusers_error, fallback_pe
 logger = logging.getLogger(__name__)
 
 
+def _atender_error_de_ia(ex, apikey, agente, session, conversation, message, from_number, en_proveedor,
+                         latencia_ms=0):
+    """Qué hacer cuando una API Key falla al responder un mensaje entrante.
+
+    Un único clasificador decide qué le pasa a la key (`crm.topes_ia.registrar_error_de_clave`): solo una credencial
+    rechazada o el cupo agotado cambian su estado; un límite de ritmo deja una pausa corta; un filtro de contenido,
+    una falla pasajera o un error no reconocido no la tocan. Si el fallo llegó después de que el proveedor respondió
+    (`en_proveedor=False`: envío o persistencia), es propio y la key tampoco se toca. Los avisos sobre la key (al
+    administrador o al dueño de la key) salen de ese mismo punto, igual que en el widget o el servicio web.
+
+    Devuelve 'seguir' (probar la siguiente key), 'derivada' (el filtro de contenido rechazó el texto y la conversación
+    pasó a una persona: `pasar_a_persona` avisa al asesor o, si no hay ninguno, al dueño de la cuenta) o 'cortar'
+    (filtro de contenido sin poder derivar: el cliente recibe el texto genérico).
+    Nunca registra la clave ni el texto crudo del proveedor."""
+    from crm import errores_ia
+    from crm.topes_ia import EFECTO_SIN_CAMBIO, pasar_a_persona, registrar_error_de_clave
+    clase, efecto, http = 'propio', EFECTO_SIN_CAMBIO, None
+    if en_proveedor:
+        error_ia = registrar_error_de_clave(apikey, ex, origen='whatsapp')
+        clase, efecto, http = error_ia.clase, error_ia.efecto, error_ia.clasificacion.codigo_http
+    error_seguro = errores_ia.texto_seguro(ex, apikey.descripcion, largo=1500)
+    logger.error("API Key %s falló para agente %s (clase %s): %s", apikey.id, agente.nombre, clase, error_seguro[:300])
+    _traza(
+        etapa='llm_error', sesion=session, conversacion=conversation, mensaje=message,
+        numero=from_number, nivel='error', latencia_ms=latencia_ms,
+        detalle={'apikey_id': apikey.id, 'provider': apikey.proveedor, 'clase': clase, 'efecto': efecto,
+                 'http': http, 'error': error_seguro},
+    )
+    if clase == errores_ia.CONTENIDO:
+        try:
+            pasar_a_persona(conversation)
+            return 'derivada'
+        except Exception as propio:
+            logger.error("No se pudo pasar a una persona la conv=%s tras el filtro de contenido\n%s", conversation.id,
+                         errores_ia.traza_propia(propio, apikey.descripcion))
+            return 'cortar'
+    if clase in ('propio', errores_ia.DESCONOCIDO):
+        # Error no reconocido o propio: la key NO se deshabilita y el admin necesita ver la traza.
+        notificar_superusers_error(
+            titulo=f'Bug en pipeline IA — Agente "{agente.nombre}"',
+            cuerpo=(
+                f'El agente <strong>{escape(agente.nombre)}</strong> (id {agente.id}) '
+                f'falló al responder a <strong>{escape(from_number)}</strong>.<br>'
+                f'<small>Error: {escape(error_seguro[:300])}</small><br>'
+                f'<small>API Key id {apikey.id} ({apikey.get_proveedor_display()})</small>'
+            ),
+            url=f'/whatsapp/trazas/?numero={from_number}&solo_problemas=1',
+            cache_key=f'ia_bug_agente_{agente.id}_apikey_{apikey.id}',
+            cooldown_segundos=1800,
+        )
+    if clase == 'propio':
+        try:
+            apikey.msgerror = error_seguro[:500]
+            with transaction.atomic():
+                apikey.save(update_fields=['msgerror'])
+        except Exception as propio:
+            logger.error("No se pudo anotar el error en la API Key %s\n%s", apikey.id,
+                         errores_ia.traza_propia(propio, apikey.descripcion))
+    return 'seguir'
+
+
 def process_incoming_message(session, event_data, channel_layer):
     """
     Procesa un mensaje entrante de WhatsApp
     """
+    candado_dedup = None
     try:
         # Sesión pausada por el cliente/operador: no consumir API ni IA.
         # Cortamos antes de cualquier escritura/envío. Idempotente: webhooks
@@ -187,6 +251,19 @@ def process_incoming_message(session, event_data, channel_layer):
                 message_text = caption
             message_text = message_text or type_name
 
+            # Node avisa la multimedia que no descargó (tipo no habilitado,
+            # tamaño o error): aviso explícito en la conversación; el audio y
+            # la respuesta automática siguen igual.
+            info_media = event_data.get('media') if isinstance(event_data.get('media'), dict) else {}
+            if info_media and info_media.get('descargado') is False and type_name != 'audio':
+                etiqueta = {'imagen': 'Imagen recibida', 'video': 'Video recibido', 'documento': 'Documento recibido',
+                            'sticker': 'Sticker recibido'}.get(type_name, f'{str(type_name).capitalize()} recibido')
+                motivo_media = {'tipo_no_habilitado': 'tipo no habilitado', 'excede_tamano': 'excede el tamaño permitido',
+                                'error_descarga': 'error al descargar'}.get(info_media.get('motivo'), 'no disponible')
+                message_text = f'{etiqueta}, no descargada: {motivo_media}' if etiqueta.endswith('a') else f'{etiqueta}, no descargado: {motivo_media}'
+                if caption:
+                    message_text = f'{message_text} · {caption}'
+
             if event_data.get('mediaData'):
                 media_data = event_data['mediaData']
                 filename = (
@@ -222,14 +299,19 @@ def process_incoming_message(session, event_data, channel_layer):
         # Guard de idempotencia en dos capas. Meta y Baileys REENVÍAN webhooks
         # (reintentos, reconexiones): sin esto la IA responde dos veces y cobra
         # tokens dobles.
-        # Capa 1 — candado atómico en cache (SET NX, TTL 60s): cierra la carrera
-        # de dos entregas simultáneas del mismo mensaje, que pasan ambas el
-        # .exists() antes de que ninguna guarde. TTL corto a propósito: si el
-        # procesamiento falla antes de guardar, el reintento de Meta debe poder
-        # procesarse — los duplicados tardíos los frena la capa 2.
-        if message_id and not cache.add(f'msg_dedup_{session.id}_{message_id}', 1, 60):
+        # Capa 1 — candado atómico en Redis (estado_compartido.add: SET NX EX 60):
+        # cierra la carrera de dos entregas simultáneas del mismo mensaje, que
+        # pasan ambas el .exists() antes de que ninguna guarde. Va en Redis porque
+        # la caché de Django es por proceso y las entregas caen en workers
+        # distintos. TTL corto a propósito: si el procesamiento falla antes de
+        # guardar, el reintento de Meta debe poder procesarse — los duplicados
+        # tardíos los frena la capa 2.
+        if message_id and not estado_compartido.add(f'msg_dedup_{session.id}_{message_id}', 1, 60):
             logger.warning(f"Mensaje duplicado ignorado (candado cache): {message_id}")
             return
+        # El candado es de esta entrega: si el procesamiento falla (except del final) se
+        # suelta para que un reintento pueda procesar el mensaje; si termina bien, queda.
+        candado_dedup = f'msg_dedup_{session.id}_{message_id}' if message_id else None
         # Capa 2 — respaldo en BD para reenvíos tardíos (minutos u horas después).
         if message_id and MensajeWhatsApp.objects.filter(
             mensaje_id_externo=message_id, conversacion__contacto__sesion=session
@@ -271,6 +353,12 @@ def process_incoming_message(session, event_data, channel_layer):
                     'referral_source_url', 'referral_headline', 'referral_body',
                     'referral_medium', 'ctwa_clid', 'ad_id', 'adset_id', 'campaign_id',
                 ])
+                if referral:
+                    try:
+                        from .origen_campana import desde_referral
+                        desde_referral(contacto, conversation, referral, session)
+                    except Exception:
+                        logger.exception("No se pudo registrar el origen de campaña conv=%s", conversation.id)
                 # Round-robin: auto-asignar agente humano si la sesión lo pide
                 if getattr(session, 'auto_asignar_round_robin', False):
                     try:
@@ -390,6 +478,19 @@ def process_incoming_message(session, event_data, channel_layer):
             fecha=message_date,
             mensaje_id_externo=message_id
         )
+        if event_data.get('_story_id') or event_data.get('_mencion_historia'):
+            try:
+                from django.db import transaction as _transaccion
+                from .models import InteraccionHistoria
+                with _transaccion.atomic():
+                    InteraccionHistoria.objects.create(
+                        mensaje=message,
+                        tipo='respuesta' if event_data.get('_story_id') else 'mencion',
+                        id_historia=str(event_data.get('_story_id') or '')[:150],
+                        imagen_url=str(event_data.get('_story_url') or ''),
+                    )
+            except Exception:
+                logger.exception('No se pudo guardar la interacción con la historia del mensaje %s', message.id)
         _traza(
             etapa='mensaje_guardado', sesion=session, conversacion=conversation, mensaje=message,
             numero=from_number, nivel='info',
@@ -645,7 +746,8 @@ def process_incoming_message(session, event_data, channel_layer):
             logger.warning("Guard horario falló (continúa flujo normal): %s", _h_ex)
         # ─────────────────────────────────────────────────────────────────
 
-        _ia_activa = bool(session.agente_ia and session.agente_ia.apikey.filter(estado=True, status=True).exists())
+        from crm.topes_ia import tiene_claves
+        _ia_activa = bool(session.agente_ia and tiene_claves(session.agente_ia))
         # Claim atómico anti doble-bienvenida: dos mensajes del cliente en ráfaga
         # (IDs distintos, ambos pasan el dedup) leían bienvenida_enviado=False a
         # la vez y ambos enviaban. El UPDATE condicional solo deja pasar a uno.
@@ -702,7 +804,7 @@ def process_incoming_message(session, event_data, channel_layer):
                         notificacion(
                             titulo=f'Agente IA sin API Keys activas — "{session.nombre or session.session_id}"',
                             cuerpo=(
-                                f'El agente <strong>{session.agente_ia.nombre}</strong> no tiene API Keys activas '
+                                f'El agente <strong>{escape(session.agente_ia.nombre)}</strong> no tiene API Keys activas '
                                 f'({_keys_total} key(s) registradas, todas desactivadas). '
                                 f'La IA no responderá hasta que reactives una key en '
                                 f'<a href="/crm/entrenamiento/">Entrenamiento IA</a>.'
@@ -751,10 +853,20 @@ def process_incoming_message(session, event_data, channel_layer):
         # el Mensaje DM de la regla. Una vez cada 24h por contacto y regla;
         # si repite la palabra, contesta el flujo normal (IA/asesor).
         # ────────────────────────────────────────────────────────────
+        if event_data.get('_mencion_historia') and contacto.canal == 'instagram':
+            try:
+                from .funciones_comentarios import procesar_reglas_mencion
+                _regla_mencion_enviada = procesar_reglas_mencion(contacto)
+            except Exception as _ex_regla_mencion:
+                logger.exception("Regla por mención en historia falló (continúa flujo normal): %s", _ex_regla_mencion)
+                _regla_mencion_enviada = False
+            if _regla_mencion_enviada:
+                return JsonResponse({'status': 'ok', 'modo': 'regla_mencion_historia'})
+
         if message_type == 'texto' and message_text and contacto.canal in ('instagram', 'messenger'):
             try:
                 from .funciones_comentarios import procesar_reglas_dm
-                _regla_dm_enviada = procesar_reglas_dm(contacto, message_text)
+                _regla_dm_enviada = procesar_reglas_dm(contacto, message_text, event_data.get('_story_id') or '')
             except Exception as _ex_regla_dm:
                 logger.exception("Regla de comentario por DM falló (continúa flujo normal): %s", _ex_regla_dm)
                 _regla_dm_enviada = False
@@ -934,9 +1046,11 @@ def process_incoming_message(session, event_data, channel_layer):
                     if agente.vectorstore_enlaces_path else ''
                 )
                 respuesta_enviada = False
+                derivada_por_contenido = False
                 resultado = None
-                _keys_activas_qs = agente.apikey.filter(estado=True, status=True)
-                if not _keys_activas_qs.exists():
+                from crm.topes_ia import claves_o_corte
+                _keys_activas_qs, _corte_tope = claves_o_corte(agente, conversation)
+                if not _keys_activas_qs and not _corte_tope.cortar:
                     _traza(
                         etapa='sin_respuesta', sesion=session, conversacion=conversation, mensaje=message,
                         numero=from_number, nivel='error',
@@ -945,8 +1059,8 @@ def process_incoming_message(session, event_data, channel_layer):
                     notificar_superusers_error(
                         titulo=f'Agente IA sin API Keys activas — {agente.nombre}',
                         cuerpo=(
-                            f'El agente <strong>{agente.nombre}</strong> (id {agente.id}) recibió un mensaje '
-                            f'de <strong>{from_number}</strong> pero no tiene ninguna API Key activa. '
+                            f'El agente <strong>{escape(agente.nombre)}</strong> (id {agente.id}) recibió un mensaje '
+                            f'de <strong>{escape(from_number)}</strong> pero no tiene ninguna API Key activa. '
                             f'Revisa la configuración del agente o las keys desactivadas automáticamente.'
                         ),
                         url=f'/whatsapp/trazas/?numero={from_number}&solo_problemas=1',
@@ -962,6 +1076,7 @@ def process_incoming_message(session, event_data, channel_layer):
                 for apikey in _keys_activas_qs:
                     import time as _time
                     _t0 = _time.time()
+                    _en_proveedor = True
                     try:
                         from agents_ai.agente_consultor import AgenteConsultor
                         _prompt_tpl = (agente.prompt_template or '').strip()
@@ -987,6 +1102,7 @@ def process_incoming_message(session, event_data, channel_layer):
                             resultado = consultor.consultar_con_listas(message_text, agente.descripcion)
                         else:
                             resultado = consultor.consultar(message_text, agente.descripcion)
+                        _en_proveedor = False
                         _lat_llm = int((_time.time() - _t0) * 1000)
                         _traza(
                             etapa='llm_respondio', sesion=session, conversacion=conversation, mensaje=message,
@@ -1097,58 +1213,15 @@ def process_incoming_message(session, event_data, channel_layer):
                                 pass
                         break
                     except Exception as ex:
-                        logger.error("API Key %s falló para agente %s: %s", apikey.id, agente.nombre, ex)
-                        _traza(
-                            etapa='llm_error', sesion=session, conversacion=conversation, mensaje=message,
-                            numero=from_number, nivel='error', latencia_ms=int((_time.time() - _t0) * 1000),
-                            detalle={'apikey_id': apikey.id, 'provider': apikey.proveedor, 'error': str(ex)[:1500]},
+                        _decision = _atender_error_de_ia(
+                            ex, apikey, agente, session, conversation, message, from_number,
+                            en_proveedor=_en_proveedor, latencia_ms=int((_time.time() - _t0) * 1000),
                         )
-                        # Solo desactivar la key si el error es de autenticación/cuota de la API,
-                        # no por bugs propios del código (NameError, AttributeError, etc.)
-                        _es_error_api = any(
-                            kw in str(ex).lower()
-                            for kw in ('api key', 'invalid api', 'quota', 'unauthorized', '401', '403',
-                                       'permission denied', 'api_key', 'authentication')
-                        )
-                        if not _es_error_api:
-                            # Bug de código: avisar a superusers (la key NO se deshabilita y el admin necesita ver la traza)
-                            notificar_superusers_error(
-                                titulo=f'Bug en pipeline IA — Agente "{agente.nombre}"',
-                                cuerpo=(
-                                    f'El agente <strong>{agente.nombre}</strong> (id {agente.id}) '
-                                    f'falló al responder a <strong>{from_number}</strong>.<br>'
-                                    f'<small>Error: {str(ex)[:300]}</small><br>'
-                                    f'<small>API Key id {apikey.id} ({apikey.get_proveedor_display()})</small>'
-                                ),
-                                url=f'/whatsapp/trazas/?numero={from_number}&solo_problemas=1',
-                                cache_key=f'ia_bug_agente_{agente.id}_apikey_{apikey.id}',
-                                cooldown_segundos=1800,
-                            )
-                        if _es_error_api:
-                            apikey.estado = False
-                            apikey.msgerror = str(ex)[:500]
-                            apikey.save()
-                            try:
-                                notificacion(
-                                    titulo=f'Error en API Key — Agente "{agente.nombre}"',
-                                    cuerpo=(
-                                        f'La API Key <strong>{apikey.alias or apikey.get_proveedor_display()}</strong> '
-                                        f'(ID {apikey.id}) falló y fue desactivada automáticamente.<br>'
-                                        f'<small>{str(ex)[:300]}</small>'
-                                    ),
-                                    destinatario=session.usuario,
-                                    url='/crm/entrenamiento/',
-                                    prioridad=1,
-                                    tipo=4,
-                                )
-                            except Exception:
-                                pass
-                        else:
-                            # Error de código — solo loguear, no deshabilitar la key
-                            apikey.msgerror = str(ex)[:500]
-                            apikey.save(update_fields=['msgerror'])
-                        continue
-                if not respuesta_enviada and _keys_activas_qs:
+                        if _decision == 'seguir':
+                            continue
+                        derivada_por_contenido = _decision == 'derivada'
+                        break
+                if not respuesta_enviada and _keys_activas_qs and not derivada_por_contenido:
                     _traza(
                         etapa='sin_respuesta', sesion=session, conversacion=conversation, mensaje=message,
                         numero=from_number, nivel='error',
@@ -1157,8 +1230,8 @@ def process_incoming_message(session, event_data, channel_layer):
                     notificar_superusers_error(
                         titulo=f'Ninguna API Key respondió — Agente "{agente.nombre}"',
                         cuerpo=(
-                            f'Todas las API Keys activas del agente <strong>{agente.nombre}</strong> '
-                            f'(id {agente.id}) fallaron al responder a <strong>{from_number}</strong>. '
+                            f'Todas las API Keys activas del agente <strong>{escape(agente.nombre)}</strong> '
+                            f'(id {agente.id}) fallaron al responder a <strong>{escape(from_number)}</strong>. '
                             f'Abre las trazas filtradas y revisa los errores <code>llm_error</code> previos '
                             f'para diagnosticar el problema (cuota, bug, red).'
                         ),
@@ -1310,6 +1383,8 @@ def process_incoming_message(session, event_data, channel_layer):
         logger.info(f"Mensaje recibido de {from_number} en la sesión {session.session_id}")
 
     except Exception as e:
+        if candado_dedup:
+            estado_compartido.delete(candado_dedup)
         logger.exception(f"Error procesando mensaje entrante: {str(e)}")
         try:
             _traza(

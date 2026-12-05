@@ -1071,11 +1071,6 @@
       "es": "Napster"
     },
     {
-      "class": "fab fa-nintendo-switch",
-      "en": "Nintendo Switch",
-      "es": "Nintendo Switch"
-    },
-    {
       "class": "fab fa-node",
       "en": "Node",
       "es": "Node"
@@ -1564,11 +1559,6 @@
       "class": "fab fa-trello",
       "en": "Trello",
       "es": "Trello"
-    },
-    {
-      "class": "fab fa-tripadvisor",
-      "en": "Tripadvisor",
-      "es": "Tripadvisor"
     },
     {
       "class": "fab fa-tumblr",
@@ -2444,11 +2434,6 @@
       "class": "fas fa-angle-double-left",
       "en": "Angle Double Left",
       "es": "Angle Double Left"
-    },
-    {
-      "class": "fas fa-angle-double-righ",
-      "en": "Angle Double Righ",
-      "es": "Angle Double Righ"
     },
     {
       "class": "fas fa-angle-double-right",
@@ -3656,9 +3641,9 @@
       "es": "Gift"
     },
     {
-      "class": "fas fa-glass-glass-cocktail",
-      "en": "Glass Glass Cocktail",
-      "es": "Glass Glass Cocktail"
+      "class": "fas fa-cocktail",
+      "en": "Cocktail",
+      "es": "Cóctel"
     },
     {
       "class": "fas fa-glasses",
@@ -4009,11 +3994,6 @@
       "class": "fas fa-list-alt",
       "en": "List Alt",
       "es": "List Alt"
-    },
-    {
-      "class": "fas fa-list-alts",
-      "en": "List Alts",
-      "es": "List Alts"
     },
     {
       "class": "fas fa-list-ol",

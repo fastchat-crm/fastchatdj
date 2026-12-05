@@ -181,7 +181,7 @@
         </div>
         <small class="text-muted">
             Read-only — se calcula desde las salidas de otros nodos. Para cambiar quién apunta acá,
-            editá el nodo origen y modificá su salida.
+            edita el nodo origen y modifica su salida.
         </small>
     </div>
     {% endif %}
@@ -227,7 +227,7 @@
                                    maxlength="200">
                         </td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-danger" data-act="dp-salida-del">
+                            <button type="button" class="btn btn-sm btn-danger" data-act="dp-salida-del">
                                 <i class="fa fa-trash"></i>
                             </button>
                         </td>
@@ -235,7 +235,7 @@
                 {% endfor %}
                 </tbody>
             </table>
-            <button type="button" class="btn btn-sm btn-outline-primary" id="dp-salida-add">
+            <button type="button" class="btn btn-sm btn-primary" id="dp-salida-add">
                 <i class="fa fa-plus me-1"></i> Agregar salida
             </button>
             <input type="hidden" name="salidas_json" id="dp-salidas-json" value="">
@@ -265,7 +265,7 @@
                        placeholder="Nota interna" maxlength="200">
             </td>
             <td class="text-end">
-                <button type="button" class="btn btn-sm btn-outline-danger" data-act="dp-salida-del">
+                <button type="button" class="btn btn-sm btn-danger" data-act="dp-salida-del">
                     <i class="fa fa-trash"></i>
                 </button>
             </td>
@@ -295,11 +295,68 @@
         {% endwith %}
         <small class="text-muted">
             Mover este nodo bajo otro padre. Auto-excluye descendientes para evitar ciclos.
-            También podés arrastrar la card en el árbol — esto es un fallback explícito.
+            También puedes arrastrar la card en el árbol — esto es un fallback explícito.
         </small>
     </div>
 
+    <div class="col-12 dp-tipo-block" data-show-when="cola" style="display:none;">
+        <div class="border rounded p-2 small">
+            <p class="mb-2"><strong>Derivar a una cola.</strong> El texto de "Mensaje al cliente" es el mensaje de traspaso.
+                Agrega una salida con la etiqueta <code>sin_asesores</code> para decidir qué pasa si nadie está disponible.</p>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1" for="dpColaDestino">Pasar a</label>
+                    <select name="cola_destino" id="dpColaDestino" class="form-select form-select-sm">
+                        <option value="cuenta" {% if cola_destino == 'cuenta' %}selected{% endif %}>Cualquier asesor de la cuenta</option>
+                        <option value="equipo" {% if cola_destino == 'equipo' %}selected{% endif %}>Un grupo de asesores</option>
+                        <option value="departamento" {% if cola_destino == 'departamento' %}selected{% endif %}>Otro departamento del bot</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1" for="dpColaAsesores">Asesores (si eliges un grupo)</label>
+                    <select name="cola_asesores" id="dpColaAsesores" class="form-select form-select-sm" multiple size="4">
+                        {% for u in cola_asesores %}
+                            <option value="{{ u.id }}" {% if u.id in cola_asesores_elegidos %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                        {% empty %}
+                            <option value="" disabled>Ninguna cuenta usa este departamento todavía</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1" for="dpColaDepto">Departamento (si eliges otro departamento)</label>
+                    <select name="cola_departamento" id="dpColaDepto" class="form-select form-select-sm">
+                        <option value="">—</option>
+                        {% for d in cola_departamentos %}
+                            <option value="{{ d.id }}" {% if d.id == cola_departamento_elegido %}selected{% endif %}>{{ d.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 dp-tipo-block" data-show-when="horario" style="display:none;">
+        <div class="alert alert-light border small mb-0">
+            <strong>Horario de atención.</strong> Usa el horario y los feriados de la cuenta que recibe el mensaje
+            (se configuran en Horarios de atención). Agrega dos salidas con estas etiquetas:
+            <code>en_horario</code> y <code>fuera_horario</code>. Si una falta, el bot sigue por la salida sin etiqueta.
+            Si la cuenta no tiene horario, siempre sale por <code>en_horario</code>.
+        </div>
+    </div>
     <div class="col-12 dp-tipo-block" data-show-when="respuesta" style="display:none;">
+        <div class="row g-2 align-items-end mb-2">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1" for="dpEsperaSeg">Esperar antes del siguiente mensaje</label>
+                <div class="input-group input-group-sm">
+                    <input type="number" name="espera_seg" id="dpEsperaSeg" class="form-control" min="0" max="60" step="1"
+                           value="{{ opcion.config.espera_seg|default:0 }}">
+                    <span class="input-group-text">segundos</span>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <p class="small text-muted mb-0">De 0 a 60. El siguiente mensaje queda programado y el servidor no se queda esperando.
+                    Si el cliente escribe antes, el bot envía lo pendiente de inmediato y sigue con su mensaje.</p>
+            </div>
+        </div>
         <details class="border rounded p-2">
             <summary class="small fw-bold text-muted">
                 <i class="fa fa-link me-1"></i> Botón CTA opcional <small class="text-muted fw-normal">(anexa un botón URL al final del mensaje)</small>
@@ -537,7 +594,7 @@
             <div class="col-12">
                 <div class="alert alert-success py-2 small mb-2" style="background:#d1fae5;border-color:#6ee7b7;">
                     <i class="fa fa-list me-1"></i>
-                    <strong>Opciones inline:</strong> editá los botones aquí (alternativa al árbol de hijos).
+                    <strong>Opciones inline:</strong> edita los botones aquí (alternativa al árbol de hijos).
                     Cada fila = un botón. <code>etiqueta</code> = texto visible · <code>valor</code> = lo que se guarda en la variable destino · <code>salida</code> = etiqueta de la conexión a seguir (debe matchear la etiqueta del edge saliente).
                 </div>
             </div>
@@ -558,17 +615,17 @@
                                     <td><input type="text" class="form-control form-control-sm" name="menu_opt_etiqueta[]" value="{{ opt.etiqueta|default:'' }}" placeholder="🙋 Solo para mí"></td>
                                     <td><input type="text" class="form-control form-control-sm" name="menu_opt_valor[]" value="{{ opt.valor|default:'' }}" placeholder="solo"></td>
                                     <td><input type="text" class="form-control form-control-sm" name="menu_opt_salida[]" value="{{ opt.salida|default:opt.valor }}" placeholder="solo"></td>
-                                    <td><button type="button" class="btn btn-sm btn-outline-danger" data-act="dp-menu-opcion-del" title="Eliminar opción"><i class="fa fa-times"></i></button></td>
+                                    <td><button type="button" class="btn btn-sm btn-danger" data-act="dp-menu-opcion-del" title="Eliminar opción"><i class="fa fa-times"></i></button></td>
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-success" data-act="dp-menu-opcion-add">
+                <button type="button" class="btn btn-sm btn-success" data-act="dp-menu-opcion-add">
                     <i class="fa fa-plus me-1"></i> Agregar opción
                 </button>
                 <small class="text-muted ms-2">
-                    Dejá la tabla vacía para usar subnodos hijos o <em>opciones_fuente</em> en su lugar.
+                    Deja la tabla vacía para usar subnodos hijos o <em>opciones_fuente</em> en su lugar.
                 </small>
             </div>
         </div>
@@ -589,8 +646,8 @@
                     <div class="alert alert-light border py-2 small mb-0">
                         <i class="fa fa-circle-info me-1"></i>
                         Sin <em>opciones_fuente</em> configuradas: el menú usa los <strong>subnodos hijos</strong>
-                        como botones. Si querés llenar las opciones dinámicamente desde una API,
-                        configurá los campos abajo.
+                        como botones. Si quieres llenar las opciones dinámicamente desde una API,
+                        configura los campos abajo.
                     </div>
                 </div>
             {% endif %}
@@ -648,9 +705,9 @@
                     <i class="fa fa-bolt me-1"></i>
                     <strong>Atajo (valor por defecto):</strong>
                     si la mayoría de clientes responde el mismo valor (ej: <em>Pichincha</em>),
-                    configurá un atajo Sí/Otra para evitar mostrar 25 botones del catálogo.
+                    configura un atajo Sí/Otra para evitar mostrar 25 botones del catálogo.
                     <br>
-                    Dejá <strong>Valor por defecto vacío</strong> para desactivar el atajo y usar el menú normal.
+                    Deja <strong>Valor por defecto vacío</strong> para desactivar el atajo y usar el menú normal.
                 </div>
             </div>
             <div class="col-md-3">
@@ -945,7 +1002,7 @@
             </div>
             <div class="col-md-6 d-flex align-items-end">
                 <small class="text-muted">
-                    Salidas: dejá una salida con etiqueta <code>cancelado</code> para el camino
+                    Salidas: deja una salida con etiqueta <code>cancelado</code> para el camino
                     cuando el cliente abandona, y una salida <em>vacía</em> (default) para el éxito.
                 </small>
             </div>

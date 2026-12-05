@@ -1,225 +1,141 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block head %}
-    <link rel="stylesheet" href="{% static 'stylenew/campanas.css' %}">
-    <style>
-        /* Modal etiqueta debe quedar por encima del modal campaña (y su backdrop) */
-        #modalEtiqueta { z-index: 1075; }
-        .modal-backdrop.etiqueta-backdrop { z-index: 1070; }
-    </style>
+    <link rel="stylesheet" href="/static/stylenew/campanas.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/campanas_semaforo.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/campanas_listado.css?v1.2">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-
-    {# ===== EXPLICACIÓN — QUÉ ES UNA CAMPAÑA ===== #}
-    <div class="card border-info mb-3" id="cardGuiaCampanas">
-        <div class="card-body py-3">
-            <div class="d-flex align-items-start gap-3 flex-wrap">
-                <div class="flex-shrink-0 text-center" style="min-width:56px;">
-                    <i class="fa fa-bullhorn text-info" style="font-size:2rem;"></i>
-                </div>
-                <div class="flex-grow-1">
-                    <h6 class="mb-1">¿Qué es una campaña y cómo se configura?</h6>
-                    <p class="small text-muted mb-2">
-                        Una <strong>campaña</strong> es un envío masivo segmentado de mensajes (WhatsApp, Instagram o Messenger)
-                        a varios contactos a la vez. Útil para promociones, avisos, recordatorios o reactivación de clientes.
-                    </p>
-                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                        <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="collapse" data-bs-target="#guiaPasosCampana">
-                            <i class="fa fa-list-check me-1"></i> Ver los 5 pasos para configurar
-                        </button>
-                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalCampana">
-                            <i class="fa fa-plus me-1"></i> Crear mi primera campaña
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div class="collapse mt-3" id="guiaPasosCampana">
-                <ol class="small mb-0 ps-3">
-                    <li class="mb-2"><strong>Elige la sesión</strong> (canal de salida). Puede ser WhatsApp (Baileys), WhatsApp Cloud (Meta), Instagram o Messenger. Cada sesión tiene sus propias reglas (Meta exige plantilla aprobada fuera de ventana de 24h).</li>
-                    <li class="mb-2"><strong>Segmenta la audiencia</strong> con etiquetas: los contactos que tengan las <em>etiquetas a incluir</em> y NO tengan las <em>etiquetas a excluir</em>. Puedes crear etiquetas nuevas desde el mismo modal con el botón <em>+ Nueva</em>.</li>
-                    <li class="mb-2"><strong>Redacta el mensaje</strong>. Usa placeholders <code>{nombre}</code> y <code>{numero}</code> que se reemplazan por contacto. Tres tipos: <em>texto</em> (Baileys o ventana 24h Meta), <em>plantilla Meta</em> (requerida fuera de ventana 24h), <em>media</em> (imagen/video + caption).</li>
-                    <li class="mb-2"><strong>Configura throttle</strong> (mensajes por minuto). Default 20 — más alto sube el riesgo de bloqueos del proveedor. Mantenlo bajo en sesiones Baileys nuevas.</li>
-                    <li class="mb-2"><strong>Crea → Programa → Envía</strong>. La campaña nace en <em>Borrador</em>. Botón <i class="fa fa-paper-plane"></i> la encola y el cron la despacha en el siguiente tick. Puedes <em>pausar</em>, <em>reanudar</em> o <em>cancelar</em> en vivo.</li>
-                </ol>
-                <div class="alert alert-light border mt-3 small mb-0">
-                    <strong><i class="fa fa-wand-magic-sparkles text-primary me-1"></i>Asistente IA:</strong>
-                    Dentro del modal "Nueva campaña", cuando seleccionas una sesión aparece un botón para generar el contenido
-                    (nombre, descripción, mensaje, tipo, throttle) con una sola frase. Usa tu API Key activa y registra el consumo.
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {# ===== SIN SESIONES ===== #}
+<div class="container-fluid p-0 cl-pagina">
     {% if not sesiones %}
-        <div class="alert alert-warning d-flex align-items-center gap-3">
-            <i class="fa fa-exclamation-triangle fa-2x"></i>
-            <div>
-                <strong>Aún no tienes sesiones configuradas.</strong><br>
-                <small>
-                    Las campañas requieren al menos una sesión (WhatsApp, Instagram o Messenger) activa.
-                    Ve a <a href="/whatsapp/sesiones/">Sesiones</a> y configura la primera.
-                </small>
+        <section class="cl-vacio" aria-labelledby="clVacioTitulo">
+            <span class="cl-vacio-icono" aria-hidden="true"><i class="fa fa-plug"></i></span>
+            <h2 class="cl-vacio-titulo" id="clVacioTitulo">Conecta una cuenta para enviar campañas</h2>
+            <p class="cl-vacio-texto">Una campaña sale desde una de tus cuentas de WhatsApp, Instagram o Messenger. Conecta la primera y vuelve aquí.</p>
+            <div class="cl-vacio-acciones">
+                <a class="btn btn-primary" href="/whatsapp/sesiones/">Conectar una cuenta</a>
             </div>
-        </div>
-    {% else %}
-
-        {# ===== FILTROS (patron plantillas) ===== #}
-        <div class="card mb-3">
-            <div class="card-body">
-                <form method="GET" class="mb-0">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label">Búsqueda general</label>
-                            <div class="input-group">
-                                <span class="input-group-text border-end-0">
-                                    <i class="fa fa-search text-muted"></i>
-                                </span>
-                                <input type="text" class="form-control border-start-0"
-                                       placeholder="Buscar por nombre, descripción o mensaje" name="criterio"
-                                       value="{{ criterio|default:'' }}">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Estado</label>
-                            <select class="form-select" name="estado">
-                                <option value="">Todos los estados</option>
-                                {% for code, nombre in estados_campana %}
-                                <option value="{{ code }}" {% if estado_sel == code %}selected{% endif %}>
-                                    {{ nombre }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Tipo</label>
-                            <select class="form-select" name="tipo">
-                                <option value="">Todos los tipos</option>
-                                {% for code, nombre in tipos_campana %}
-                                <option value="{{ code }}" {% if tipo_sel == code %}selected{% endif %}>
-                                    {{ nombre }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-search me-1"></i> Filtrar
-                                </button>
-                                {% if url_vars %}
-                                    <a href="{{ request.path }}" class="btn btn-default">
-                                        <i class="fas fa-times"></i> Limpiar
-                                    </a>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {# ===== BOTONES DE ACCIÓN ===== #}
-        <div class="row align-items-center mb-3">
-            <div class="col-md-12">
-                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCampana">
-                    <i class="fas fa-plus-circle me-2"></i> Nueva campaña
+        </section>
+    {% elif sin_campanas %}
+        <section class="cl-vacio" aria-labelledby="clVacioTitulo">
+            <span class="cl-vacio-icono" aria-hidden="true"><i class="fa fa-bullhorn"></i></span>
+            <h2 class="cl-vacio-titulo" id="clVacioTitulo">Aún no tienes campañas</h2>
+            <p class="cl-vacio-texto">Una campaña envía el mismo mensaje a muchos contactos a la vez por WhatsApp, Instagram o Messenger.</p>
+            <ol class="cl-pasos-linea" aria-label="Pasos para crear una campaña">
+                <li>Cuenta</li>
+                <li>Segmento</li>
+                <li>Mensaje o plantilla</li>
+                <li>Enviar</li>
+            </ol>
+            <div class="cl-vacio-acciones">
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCampana">
+                    <i class="fa fa-plus" aria-hidden="true"></i> Crear mi primera campaña
                 </button>
-                <a href="?action=reporte" class="btn btn-primary ms-2">
-                    <i class="fa fa-chart-column me-1"></i> Reporte de leads
+                <a href="?action=reporte" class="btn btn-light">
+                    <i class="fa fa-chart-column" aria-hidden="true"></i> Reporte de leads
                 </a>
-                <span class="text-muted ms-3 small">
-                    <i class="fa fa-info-circle"></i>
-                    {{ list_count }} campaña{{ list_count|pluralize }} encontrada{{ list_count|pluralize }}
-                </span>
+            </div>
+            <button type="button" class="cl-ayuda-enlace" data-cl-ayuda data-bs-toggle="collapse" data-bs-target="#guiaPasosCampana" aria-expanded="true" aria-controls="guiaPasosCampana">
+                <i class="fa fa-circle-question" aria-hidden="true"></i> ¿Cómo funciona? <i class="fa fa-chevron-down cl-ayuda-flecha" aria-hidden="true"></i>
+            </button>
+            {% include 'whatsapp/campanas/_ayuda_pasos.html' with abierta=True %}
+        </section>
+    {% else %}
+        <div class="cl-cabecera">
+            <button type="button" class="cl-ayuda-enlace" data-cl-ayuda data-bs-toggle="collapse" data-bs-target="#guiaPasosCampana" aria-expanded="false" aria-controls="guiaPasosCampana">
+                <i class="fa fa-circle-question" aria-hidden="true"></i> ¿Cómo funciona? <i class="fa fa-chevron-down cl-ayuda-flecha" aria-hidden="true"></i>
+            </button>
+            <div class="cl-cabecera-acciones">
+                <a href="?action=reporte" class="btn btn-light">
+                    <i class="fa fa-chart-column" aria-hidden="true"></i> Reporte de leads
+                </a>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCampana">
+                    <i class="fa fa-plus" aria-hidden="true"></i> Nueva campaña
+                </button>
             </div>
         </div>
+        {% include 'whatsapp/campanas/_ayuda_pasos.html' %}
 
-        {# ===== TABLA ===== #}
-        <div class="card"><div class="card-body">
-            <div class="table-responsive">
-                <table class="table align-middle">
+        {% include 'whatsapp/campanas/_semaforo_resumen.html' %}
+
+        <div class="card cl-lista">
+            <div class="card-body">
+                <div class="cl-lista-cabecera">
+                    <div class="cl-lista-titulo-grupo">
+                        <h2 class="cl-lista-titulo">{% if semaforo_sel %}{% for r in resumen_semaforo %}{% if r.color == semaforo_sel %}{{ r.nombre }}{% endif %}{% endfor %}{% else %}Todas las campañas{% endif %}</h2>
+                        <span class="cl-conteo">{{ list_count }}<span class="visually-hidden"> campaña{{ list_count|pluralize }}</span></span>
+                        {% if filtros_activos %}<a class="cl-quitar" href="{{ request.path }}">Quitar filtros</a>{% endif %}
+                    </div>
+                    <form method="GET" class="cl-filtros" role="search" data-cl-filtros>
+                        {% if semaforo_sel %}<input type="hidden" name="semaforo" value="{{ semaforo_sel }}">{% endif %}
+                        {% if estado_sel %}<input type="hidden" name="estado" value="{{ estado_sel }}">{% endif %}
+                        <div class="cl-busqueda">
+                            <i class="fa fa-search" aria-hidden="true"></i>
+                            <input type="search" class="form-control" name="criterio" value="{{ criterio|default:'' }}"
+                                   placeholder="Buscar campaña" aria-label="Buscar campaña por nombre o mensaje"
+                                   enterkeyhint="search" autocomplete="off">
+                        </div>
+                        <select class="form-select cl-tipo" name="tipo" aria-label="Tipo de campaña">
+                            <option value="">Todos los tipos</option>
+                            {% for code, nombre in tipos_campana %}
+                            <option value="{{ code }}" {% if tipo_sel == code %}selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
+
+                {% if listado %}
+                <table class="table align-middle cl-tabla">
                     <thead>
                         <tr>
-                            <th>Nombre</th>
-                            <th>Sesión</th>
-                            <th>Tipo</th>
-                            <th>Estado</th>
-                            <th class="text-center">Objetivo</th>
-                            <th class="text-center">Enviados</th>
-                            <th class="text-center">Fallidos</th>
-                            <th>Progreso</th>
-                            <th style="width:150px">Acciones</th>
+                            <th scope="col">Campaña</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Avance</th>
+                            <th scope="col" class="cl-col-accion">Acción</th>
                         </tr>
                     </thead>
                     <tbody>
                     {% for c in listado %}
                         <tr>
-                            <td>
-                                <strong>{{ c.nombre }}</strong>
-                                {% if c.descripcion %}<br><small class="text-muted">{{ c.descripcion|truncatechars:60 }}</small>{% endif %}
-                            </td>
-                            <td>
-                                <span class="d-block">{{ c.sesion.nombre|default:c.sesion.numero }}</span>
-                                <small class="badge bg-{% if c.sesion.proveedor == 'meta' %}warning{% elif c.sesion.proveedor == 'instagram' %}danger{% elif c.sesion.proveedor == 'messenger' %}primary{% else %}info{% endif %}">
-                                    {{ c.sesion.get_proveedor_display }}
-                                </small>
-                            </td>
-                            <td>{{ c.get_tipo_display }}</td>
-                            <td>
-                                <span class="badge bg-{% if c.estado == 'completada' %}success{% elif c.estado == 'enviando' %}primary{% elif c.estado == 'programada' %}info{% elif c.estado == 'error' or c.estado == 'cancelada' %}danger{% elif c.estado == 'pausada' %}warning{% else %}secondary{% endif %}">
-                                    {{ c.get_estado_display }}
-                                </span>
-                            </td>
-                            <td class="text-center">{{ c.total_objetivo }}</td>
-                            <td class="text-center text-success fw-bold">{{ c.total_enviados }}</td>
-                            <td class="text-center text-danger">{{ c.total_fallidos }}</td>
-                            <td>
-                                <div class="progress" style="height:8px">
-                                    <div class="progress-bar" role="progressbar" style="width:{{ c.progreso_pct }}%"></div>
-                                </div>
-                                <small>{{ c.progreso_pct }}%</small>
-                            </td>
-                            <td class="text-end">
-                                <a class="btn btn-sm btn-outline-info" href="?action=detalle&pk={{ c.id }}" title="Ver detalle">
-                                    <i class="fa fa-list"></i>
+                            <td class="cl-celda-campana">
+                                <a class="cl-campana-enlace" href="?action=detalle&pk={{ c.id }}">
+                                    <span class="cl-nombre">{{ c.nombre }}</span>
+                                    <span class="cl-meta">{{ c.sesion.nombre|default:c.sesion.numero }} · {{ c.get_tipo_display }}</span>
                                 </a>
-                                {% if c.estado == 'borrador' or c.estado == 'pausada' %}
-                                    <button class="btn btn-sm btn-outline-success btn-send" data-id="{{ c.id }}" title="Enviar">
-                                        <i class="fa fa-paper-plane"></i>
-                                    </button>
+                            </td>
+                            <td class="cl-celda-estado">
+                                {% include 'whatsapp/campanas/_semaforo_celda.html' %}
+                            </td>
+                            <td class="cl-celda-avance">
+                                {% if c.total_objetivo %}
+                                <div class="progress cs-progreso cs-{{ c.sem.color }}" role="progressbar" aria-valuenow="{{ c.sem.progreso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de {{ c.nombre }}">
+                                    <div class="progress-bar cs-barra" data-cs-ancho="{{ c.sem.progreso }}"></div>
+                                </div>
+                                <span class="cl-avance-texto">{{ c.total_enviados }} de {{ c.total_objetivo }} enviados</span>
+                                {% if c.total_fallidos %}<span class="cl-avance-fallidos">{{ c.total_fallidos }} fallido{{ c.total_fallidos|pluralize }}</span>{% endif %}
+                                {% else %}
+                                <span class="cl-avance-vacio">Sin envíos todavía</span>
                                 {% endif %}
-                                {% if c.estado == 'enviando' %}
-                                    <button class="btn btn-sm btn-outline-warning btn-pause" data-id="{{ c.id }}" title="Pausar">
-                                        <i class="fa fa-pause"></i>
-                                    </button>
-                                {% endif %}
-                                {% if c.estado == 'borrador' or c.estado == 'pausada' or c.estado == 'cancelada' %}
-                                    <button class="btn btn-sm btn-outline-danger btn-del" data-id="{{ c.id }}" data-nombre="{{ c.nombre }}" title="Eliminar">
-                                        <i class="fa fa-trash"></i>
-                                    </button>
-                                {% endif %}
+                            </td>
+                            <td class="cl-celda-accion">
+                                {% include 'whatsapp/campanas/_semaforo_accion.html' %}
                             </td>
                         </tr>
-                    {% empty %}
-                        <tr><td colspan="9" class="text-center text-muted py-4">
-                            <i class="fa fa-bullhorn fa-2x text-muted mb-2 d-block"></i>
-                            Aún no tienes campañas{% if url_vars %} que coincidan con el filtro{% endif %}.
-                            Crea la primera con el botón <strong>Nueva campaña</strong>.
-                        </td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
+                {% include 'paginacion.html' %}
+                {% else %}
+                <div class="cl-sin-resultados">
+                    <p>{% if filtros_activos %}Ninguna campaña coincide con el filtro.{% else %}La cuenta seleccionada no tiene campañas.{% endif %}</p>
+                    {% if filtros_activos %}<a class="btn btn-light" href="{{ request.path }}">Quitar filtros</a>{% endif %}
+                </div>
+                {% endif %}
             </div>
-            {% include 'paginacion.html' %}
-        </div></div>
-
+        </div>
     {% endif %}
 </div>
 
-{# ========== MODAL NUEVA ETIQUETA ========== #}
 <div class="modal fade" id="modalEtiqueta" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <form class="modal-content" id="formEtiqueta" onsubmit="guardarEtiqueta(event)">
@@ -258,14 +174,13 @@
     </div>
 </div>
 
-{# ========== MODAL NUEVA CAMPAÑA ========== #}
 <div class="modal fade" id="modalCampana" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <form class="modal-content" id="formCampana" onsubmit="crearCampana(event)">
             {% csrf_token %}
             <input type="hidden" id="sesionPreselId" value="{{ sesion_preseleccionada.id|default:'' }}">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fa fa-bullhorn me-2 text-success"></i>Nueva campaña</h5>
+                <h5 class="modal-title"><i class="fa fa-bullhorn me-2" aria-hidden="true"></i>Nueva campaña</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -283,8 +198,7 @@
                     </div>
                 </div>
 
-                {# ===== Qué es una campaña ===== #}
-                <div class="alert alert-info d-flex gap-2 align-items-start py-2 small mb-3" role="button"
+                <div class="alert alert-light border text-body d-flex gap-2 align-items-start py-2 small mb-3" role="button"
                      data-bs-toggle="collapse" data-bs-target="#campInfo">
                     <i class="fa fa-circle-question fs-5 mt-1"></i>
                     <div class="flex-grow-1">
@@ -298,25 +212,24 @@
                         <ul class="mb-0 ps-3">
                             <li><strong>Audiencia</strong>: se arma con <em>etiquetas a incluir</em> (contactos que las tengan) menos los de <em>etiquetas a excluir</em>.</li>
                             <li><strong>Contenido</strong>: texto plano con placeholders <code>{nombre}</code> y <code>{numero}</code>, plantilla Meta aprobada, o media + caption.</li>
-                            <li><strong>Throttle</strong>: cuántos mensajes por minuto enviamos para no saturar el proveedor (default 20).</li>
+                            <li><strong>Ritmo de envío</strong>: cuántos mensajes por minuto enviamos para no saturar el proveedor (20 si no lo cambias).</li>
                             <li><strong>Ciclo de vida</strong>: Borrador → Programada → Enviando → Completada. Puedes pausar/reanudar/cancelar en cualquier momento.</li>
-                            <li><strong>Sesión</strong>: es el canal desde el que sale (Baileys, Meta Cloud, Instagram, Messenger).</li>
+                            <li><strong>Cuenta</strong>: es la red desde la que sale el envío (WhatsApp, Instagram o Messenger).</li>
                         </ul>
                     </div>
                 </div>
 
-                {# ===== Asistente IA (solo con sesión seleccionada) ===== #}
-                <div class="card border-primary mb-3" id="iaCampanaCard" style="display:none;">
+                <div class="card border mb-3" id="iaCampanaCard" hidden>
                     <div class="card-body py-2 px-3">
                         <div class="d-flex gap-2 align-items-center flex-wrap">
-                            <i class="fa fa-wand-magic-sparkles text-primary"></i>
+                            <i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>
                             <strong class="small">Generar con IA</strong>
                             <span class="text-muted small flex-grow-1">Describe la campaña y la IA llena los campos.</span>
                             <button type="button" class="btn btn-sm btn-primary" id="btnToggleIa">
-                                <i class="fa fa-sparkles me-1"></i> Abrir asistente
+                                <i class="fa fa-wand-magic-sparkles me-1"></i> Abrir asistente
                             </button>
                         </div>
-                        <div id="iaCampanaForm" class="mt-2" style="display:none;">
+                        <div id="iaCampanaForm" class="mt-2" hidden>
                             <textarea id="iaCampanaDescripcion" class="form-control mb-2" rows="3"
                                       placeholder="Ej: Promo 20% descuento en peluquería para clientes que no compran hace 30 días, dirigido a mujeres, tono cercano."></textarea>
                             <div class="d-flex justify-content-end gap-2">
@@ -336,10 +249,10 @@
                         <input name="nombre" class="form-control" required placeholder="Ej: Promo Semana Santa">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Sesión * <small class="text-muted">(canal)</small></label>
+                        <label class="form-label">Cuenta *</label>
                         <select name="sesion" id="selSesionCampana" class="form-select" required
                                 data-preselected="{{ sesion_preseleccionada.id|default:'' }}">
-                            <option value="">Selecciona una sesión...</option>
+                            <option value="">Selecciona una cuenta...</option>
                             {% for s in sesiones %}
                                 <option value="{{ s.id }}"
                                     {% if sesion_preseleccionada.id|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>
@@ -348,9 +261,9 @@
                             {% endfor %}
                         </select>
                         {% if sesion_preseleccionada %}
-                        <small class="text-success mt-1 d-block">
-                            <i class="fa fa-check-circle me-1"></i>
-                            Sesión preseleccionada: <strong>{{ sesion_preseleccionada.nombre|default:sesion_preseleccionada.numero }}</strong>
+                        <small class="text-muted mt-1 d-block">
+                            <i class="fa fa-check-circle me-1" aria-hidden="true"></i>
+                            Cuenta preseleccionada: <strong>{{ sesion_preseleccionada.nombre|default:sesion_preseleccionada.numero }}</strong>
                         </small>
                         {% endif %}
                     </div>
@@ -367,7 +280,7 @@
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Throttle (msg/min)</label>
+                        <label class="form-label" for="inpThrottle">Ritmo de envío (mensajes por minuto)</label>
                         <input name="throttle_por_minuto" type="number" value="20" min="1" max="500" class="form-control" id="inpThrottle">
                     </div>
                     <div class="col-md-4">
@@ -396,7 +309,7 @@
                     <div class="col-md-6">
                         <div class="d-flex justify-content-between align-items-end mb-1">
                             <label class="form-label mb-0">Etiquetas a incluir</label>
-                            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="crearEtiquetaDesdeCampana('incluir')" title="Crear nueva etiqueta">
+                            <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="crearEtiquetaDesdeCampana('incluir')" title="Crear nueva etiqueta">
                                 <i class="fa fa-plus"></i> Nueva
                             </button>
                         </div>
@@ -408,7 +321,7 @@
                     <div class="col-md-6">
                         <div class="d-flex justify-content-between align-items-end mb-1">
                             <label class="form-label mb-0">Etiquetas a excluir</label>
-                            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="crearEtiquetaDesdeCampana('excluir')" title="Crear nueva etiqueta">
+                            <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="crearEtiquetaDesdeCampana('excluir')" title="Crear nueva etiqueta">
                                 <i class="fa fa-plus"></i> Nueva
                             </button>
                         </div>
@@ -418,13 +331,13 @@
                     </div>
                     {% if varios_canales %}
                     <div class="col-12">
-                        <label class="form-label">Canales permitidos</label>
+                        <label class="form-label">Redes permitidas</label>
                         <select name="canales[]" multiple class="form-select" size="{{ canales_disponibles|length }}">
                             {% if 'whatsapp' in canales_disponibles %}<option value="whatsapp">WhatsApp</option>{% endif %}
                             {% if 'instagram' in canales_disponibles %}<option value="instagram">Instagram</option>{% endif %}
                             {% if 'messenger' in canales_disponibles %}<option value="messenger">Messenger</option>{% endif %}
                         </select>
-                        <small class="text-muted">Vacío = todos los canales del contacto (solo se muestran los que tenés conectados).</small>
+                        <small class="text-muted">Vacío = todas las redes del contacto (solo se muestran las que tienes conectadas).</small>
                     </div>
                     {% else %}
                     {% for canal in canales_disponibles %}
@@ -435,7 +348,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-success">
+                <button type="submit" class="btn btn-primary">
                     <i class="fa fa-save me-1"></i> Crear (queda en borrador)
                 </button>
             </div>
@@ -443,8 +356,18 @@
     </div>
 </div>
 
+<script src="/static/js/whatsapp/campanas_semaforo.js?v1.1"></script>
+<script src="/static/js/whatsapp/campanas_listado.js?v1.2"></script>
 <script>
 const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+function avisoDeError(destino, texto) {
+    const aviso = document.createElement('span');
+    aviso.className = 'text-danger';
+    aviso.textContent = texto;
+    destino.textContent = '';
+    destino.appendChild(aviso);
+}
 
 async function postForm(action, extras){
     const fd = new FormData();
@@ -475,6 +398,7 @@ document.querySelectorAll('.btn-send').forEach(b => b.onclick = async () => {
 document.querySelectorAll('.btn-pause').forEach(b => b.onclick = async () => {
     const j = await postForm('pausar', {id: b.dataset.id});
     if(!j.error) location.reload();
+    else alert(j.message || 'No se pudo pausar la campaña.');
 });
 
 document.querySelectorAll('.btn-del').forEach(b => b.onclick = async () => {
@@ -484,7 +408,6 @@ document.querySelectorAll('.btn-del').forEach(b => b.onclick = async () => {
     else alert(j.message);
 });
 
-/* ════════ Preselección de sesión al abrir el modal ════════ */
 function aplicarSesionPreselModal() {
     const sel = document.getElementById('selSesionCampana');
     if (!sel) return;
@@ -492,7 +415,6 @@ function aplicarSesionPreselModal() {
                || (document.getElementById('sesionPreselId') || {}).value
                || '';
     if (preId) {
-        // Marcar explícitamente la option correcta (atributo + prop)
         Array.from(sel.options).forEach(o => {
             const match = String(o.value) === String(preId);
             o.selected = match;
@@ -504,40 +426,37 @@ function aplicarSesionPreselModal() {
     }
     actualizarEstadoIaCampana();
 }
-// Aplicar tan pronto como el DOM esté listo (antes de que abra el modal)
 document.addEventListener('DOMContentLoaded', aplicarSesionPreselModal);
-// Volver a aplicar después del transition de bootstrap (por si algo la pisó)
 document.getElementById('modalCampana').addEventListener('shown.bs.modal', aplicarSesionPreselModal);
 
-/* ════════ Mostrar tarjeta IA solo cuando hay sesión ════════ */
 function actualizarEstadoIaCampana() {
     const sel = document.getElementById('selSesionCampana');
     const card = document.getElementById('iaCampanaCard');
     if (!sel || !card) return;
-    card.style.display = sel.value ? '' : 'none';
+    card.hidden = !sel.value;
 }
 document.getElementById('selSesionCampana').addEventListener('change', actualizarEstadoIaCampana);
 
 function toggleIaCampana(abrir) {
     const form = document.getElementById('iaCampanaForm');
-    form.style.display = abrir ? '' : 'none';
+    form.hidden = !abrir;
     if (abrir) {
         document.getElementById('iaCampanaDescripcion').focus();
     }
 }
 document.getElementById('btnToggleIa').addEventListener('click', () => {
     const form = document.getElementById('iaCampanaForm');
-    toggleIaCampana(form.style.display === 'none');
+    toggleIaCampana(form.hidden);
 });
 
 document.getElementById('btnModoIa').addEventListener('click', () => {
     const card = document.getElementById('iaCampanaCard');
     const sel = document.getElementById('selSesionCampana');
-    card.style.display = '';
+    card.hidden = false;
     toggleIaCampana(true);
     const msgEl = document.getElementById('iaCampanaMsg');
     if (!sel.value) {
-        msgEl.innerHTML = '<span class="text-danger">Primero selecciona la sesión (canal) — la IA usa su contexto para redactar.</span>';
+        msgEl.innerHTML = '<span class="text-danger">Primero selecciona la cuenta: la IA usa su contexto para redactar.</span>';
         sel.focus();
     } else {
         msgEl.innerHTML = '';
@@ -558,12 +477,12 @@ document.getElementById('btnGenerarIaCampana').addEventListener('click', async (
     const sesionId = document.getElementById('selSesionCampana').value;
     const descripcion = document.getElementById('iaCampanaDescripcion').value.trim();
     const msgEl = document.getElementById('iaCampanaMsg');
-    if (!sesionId) { msgEl.innerHTML = '<span class="text-danger">Selecciona una sesión primero.</span>'; return; }
+    if (!sesionId) { msgEl.innerHTML = '<span class="text-danger">Selecciona una cuenta primero.</span>'; return; }
     if (descripcion.length < 15) { msgEl.innerHTML = '<span class="text-danger">Describe con más detalle (mínimo 15 chars).</span>'; return; }
     msgEl.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i>Generando…';
     const j = await postForm('campana_ia', { sesion_id: sesionId, descripcion });
     if (j.error) {
-        msgEl.innerHTML = '<span class="text-danger">' + (j.message || 'Error') + '</span>';
+        avisoDeError(msgEl, j.message || 'Error');
         return;
     }
     const c = j.campana || {};
@@ -575,7 +494,6 @@ document.getElementById('btnGenerarIaCampana').addEventListener('click', async (
     msgEl.innerHTML = '<span class="text-success"><i class="fa fa-check me-1"></i>Campos rellenados (' + (j.latencia_ms || 0) + ' ms). Revisa y ajusta antes de crear.</span>';
 });
 
-/* ════════ Crear etiqueta con formulario (modal) ════════ */
 function crearEtiquetaDesdeCampana(destino) {
     document.getElementById('etDestino').value = destino === 'excluir' ? 'excluir' : 'incluir';
     document.getElementById('etNombre').value = '';
@@ -588,7 +506,6 @@ function crearEtiquetaDesdeCampana(destino) {
     setTimeout(() => document.getElementById('etNombre').focus(), 200);
 }
 
-/* Al abrir etiqueta por encima de campaña: subir z-index del backdrop nuevo */
 document.getElementById('modalEtiqueta').addEventListener('shown.bs.modal', () => {
     const backdrops = document.querySelectorAll('.modal-backdrop');
     if (backdrops.length > 1) {
@@ -597,13 +514,11 @@ document.getElementById('modalEtiqueta').addEventListener('shown.bs.modal', () =
     }
 });
 document.getElementById('modalEtiqueta').addEventListener('hidden.bs.modal', () => {
-    // Reabrir modalCampana como activo (bootstrap a veces pierde el foco body-scroll)
     if (document.getElementById('modalCampana').classList.contains('show')) {
         document.body.classList.add('modal-open');
     }
 });
 
-/* Sincronizar color picker ↔ input hex */
 document.getElementById('etColor').addEventListener('input', (e) => {
     document.getElementById('etColorHex').value = e.target.value;
 });
@@ -631,10 +546,9 @@ async function guardarEtiqueta(ev) {
     const j = await postForm('add_etiqueta', { nombre, color, descripcion });
     btn.disabled = false;
     if (j.error) {
-        msgEl.innerHTML = '<span class="text-danger">' + (j.message || 'No se pudo crear.') + '</span>';
+        avisoDeError(msgEl, j.message || 'No se pudo crear.');
         return;
     }
-    // Insertar nueva option en ambos selects
     ['selEtiquetasIncluir', 'selEtiquetasExcluir'].forEach(function (selId) {
         const sel = document.getElementById(selId);
         if (!sel) return;
@@ -644,7 +558,6 @@ async function guardarEtiqueta(ev) {
             sel.add(opt);
         }
     });
-    // Auto-seleccionar en el destino pedido
     const targetId = destino === 'excluir' ? 'selEtiquetasExcluir' : 'selEtiquetasIncluir';
     const sel = document.getElementById(targetId);
     Array.from(sel.options).forEach(o => { if (o.value == j.id) o.selected = true; });

@@ -1,0 +1,17 @@
+{% if perfiles_usuario|length > 1 %}
+    <form method="post" action="/seguridad/perfil-activo/" class="perfil-cambio">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="/panel/">
+        <span class="perfil-cambio-etiqueta" id="perfil-cambio-etiqueta">Perfil</span>
+        <div class="perfil-cambio-opciones" role="group" aria-labelledby="perfil-cambio-etiqueta">
+            {% for clave, nombre in perfiles_usuario %}
+                <button type="submit" name="perfil" value="{{ clave }}"
+                        class="perfil-cambio-opcion{% if clave == perfil_activo %} is-activa{% endif %}"
+                        aria-pressed="{% if clave == perfil_activo %}true{% else %}false{% endif %}">
+                    <i class="fa {% if clave == 'administrativo' %}fa-user-shield{% else %}fa-user{% endif %}" aria-hidden="true"></i>
+                    <span>{{ nombre }}</span>
+                </button>
+            {% endfor %}
+        </div>
+    </form>
+{% endif %}

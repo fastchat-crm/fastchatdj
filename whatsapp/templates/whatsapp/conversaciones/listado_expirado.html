@@ -1,67 +1,42 @@
 {% extends 'base_chat.html' %}
+{% load i18n idioma %}
 {% load templatefunctions %}
 {% block head %}
 <link rel="stylesheet" href="/static/stylenew/conversacion_plantillas.css?v1.2">
 <link rel="stylesheet" href="/static/stylenew/conversaciones.css?v1.8">
+<link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/historial_cliente.css?v1.0">
+<link rel="stylesheet" href="/static/css/whatsapp/ficha_contacto.css?v1.4">
 <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.1">
+<link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
+{% endblock %}
+
+{% block barra_chat %}
+<div class="chat-filtros">
+    {% include 'whatsapp/bandeja/_barra.html' with parte='filtros' %}
+    <div class="cs-session-wrap chat-filtros-cuenta">
+        <div class="cs-session-indicator {% if sesion_seleccionada.activo %}si-active{% else %}si-paused{% endif %}"{% if sesion_seleccionada %} role="img" aria-label="{% if sesion_seleccionada.activo %}Cuenta activa{% else %}Cuenta en pausa{% endif %}" title="{% if sesion_seleccionada.activo %}Cuenta activa{% else %}Cuenta en pausa{% endif %}"{% endif %}></div>
+        <select id="sesion-selector" aria-label="{% trans "Cuenta" %}" class="cs-session-select{% if sesion_seleccionada and not sesion_seleccionada.activo %} sesion-selector-pausada{% endif %}">
+            {% for sesion in sesiones %}
+                <option value="{{ sesion.id }}" data-activo="{{ sesion.activo|yesno:'true,false,false' }}" {% if sesion_seleccionada.id == sesion.id %}selected{% endif %}>
+                    {% if not sesion.activo %}En pausa · {{ sesion.nombre|default:sesion.numero }}{% if sesion.nombre and sesion.nombre != sesion.numero %} · {{ sesion.numero }}{% endif %}{% else %}{% if sesion.es_meta %}☁️ Meta{% elif sesion.es_baileys %}📱 Baileys{% elif sesion.es_instagram %}📸 IG{% elif sesion.es_messenger %}💬 FB{% endif %} · {{ sesion.numero }} | {{ sesion.nombre }} ({{ sesion.get_estado_display|traducir }}){% endif %}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
-
-{% if sesion_seleccionada and not sesion_seleccionada.activo %}
-    <div class="alert-sesion-pausada" role="alert">
-        <div class="alert-sp-icon"><i class="fa fa-pause-circle"></i></div>
-        <div class="alert-sp-body">
-            <div class="alert-sp-title">Esta sesión está PAUSADA</div>
-            <div class="alert-sp-msg">
-                <b>{{ sesion_seleccionada.nombre|default:sesion_seleccionada.numero }}</b> no procesa mensajes
-                entrantes ni envía respuestas (no consume API ni IA). Selecciona otra sesión del combo o
-                reactívala desde
-                <a href="{{ canal_branding.url_sesiones }}" class="alert-sp-link">Sesiones</a>.
-            </div>
-        </div>
-        <button type="button" class="alert-sp-cta" id="btn-cambiar-sesion-pausada">
-            <i class="fa fa-arrow-left-right"></i> Cambiar sesión
-        </button>
-    </div>
-{% endif %}
 
 <div class="chat-layout">
 
     <aside class="chat-sidebar" id="chat-sidebar">
 
         <div class="cs-top-zone">
+            {% include 'whatsapp/bandeja/_barra.html' with parte='area' %}
 
-            <div class="cs-session-wrap">
-                <div class="cs-session-indicator {% if sesion_seleccionada.activo %}si-active{% else %}si-paused{% endif %}"></div>
-                <select id="sesion-selector" class="cs-session-select{% if sesion_seleccionada and not sesion_seleccionada.activo %} sesion-selector-pausada{% endif %}">
-                    {% for sesion in sesiones %}
-                        <option value="{{ sesion.id }}" data-activo="{{ sesion.activo|yesno:'true,false,false' }}" {% if sesion_seleccionada.id == sesion.id %}selected{% endif %}>
-                            {% if sesion.es_meta %}☁️ Meta{% elif sesion.es_baileys %}📱 Baileys{% elif sesion.es_instagram %}📸 IG{% elif sesion.es_messenger %}💬 FB{% endif %} · {{ sesion.numero }} | {{ sesion.nombre }} ({{ sesion.get_estado_display }}{% if not sesion.activo %} · ⏸ PAUSADA{% endif %})
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="cs-tabs">
-                <a href="{{ canal_branding.url_conversaciones }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla">
-                    <i class="fa fa-comment-dots me-1"></i>Abiertas
-                </a>
-                {% if canal_branding.tiene_caducadas %}
-                <a href="{{ canal_branding.url_caducadas }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla" title="Conversaciones con la ventana Meta de 24h vencida">
-                    <i class="fa fa-ban me-1"></i>Caducadas
-                </a>
-                {% endif %}
-                {% if canal_branding.tiene_pendientes %}
-                <a href="{{ canal_branding.url_pendientes }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla">
-                    <i class="fa fa-hourglass-half me-1"></i>Pendientes
-                </a>
-                {% endif %}
-                <a href="javascript:void(0)" class="cs-tab-btn active">
-                    <i class="fa fa-check-circle me-1"></i>Finalizadas
-                </a>
-            </div>
+            {% include 'whatsapp/bandeja/_barra.html' with parte='estados' %}
 
             <div class="cs-exp-filter-zone">
                 <button class="cs-exp-filter-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#filtros-panel" aria-expanded="{% if fecha_desde or fecha_hasta or filtro_sentimiento or filtro_clasificacion %}true{% else %}false{% endif %}">
@@ -92,9 +67,9 @@
                             </select>
                         </div>
                         <div class="cs-field-group">
-                            <label class="cs-field-label">Etapa</label>
+                            <label class="cs-field-label">{% trans "Etapa" %}</label>
                             <select id="filtro-clasificacion" class="cs-field-input">
-                                <option value="">Todas</option>
+                                <option value="">{% trans "Todas" %}</option>
                                 {% for val, label in ESTADOS_CLASIFICACION %}
                                     <option value="{{ val }}" {% if filtro_clasificacion == val %}selected{% endif %}>{{ label }}</option>
                                 {% endfor %}
@@ -135,7 +110,7 @@
                 <img src="/static/assets/img/avatar.png" alt="" class="cm-contact-avatar" id="contacto-foto">
                 <div class="cm-contact-info">
                     <div class="cm-contact-name">
-                        <span id="contacto-nombre">Selecciona una conversación</span>
+                        <span id="contacto-nombre">{% trans "Selecciona una conversación" %}</span>
                         <span id="conv-id-badge" class="badge bg-light text-dark border ms-1" style="font-size:.7rem;display:none;"></span>
                     </div>
                     <div class="cm-contact-sub">
@@ -147,13 +122,14 @@
                 </div>
             </div>
             <div class="cm-header-right">
+                <span class="fc-botones d-inline-block"><button type="button" id="fch-abrir" class="btn btn-light btn-sm fch-abrir" hidden><i class="fa fa-id-card me-1" aria-hidden="true"></i>{% trans "Ficha" %}</button></span>
                 <div class="btn-group d-none" id="ver-resumen-btn">
                     <a href="javascript:void(0)" class="btn btn-sm btn-default" id="ver-resumen" title="Ver resumen de la conversación">
                         <i class="fa fa-file-alt me-1"></i>Resumen
                     </a>
                 </div>
                 <button class="btn btn-sm btn-default d-none" id="btn-estadisticas"
-                        onclick="$('#stats-panel').toggleClass('d-none');if(!$('#stats-panel').hasClass('d-none'))_renderEstExpired();" title="Estadísticas">
+                        onclick="$('#stats-panel').toggleClass('d-none');if(!$('#stats-panel').hasClass('d-none'))_renderEstExpired();" title="{% trans "Estadísticas" %}">
                     <i class="fa fa-chart-line"></i>
                 </button>
                 <button class="btn btn-sm btn-default d-none" id="btn-control-respuestas"
@@ -161,7 +137,7 @@
                     <i class="fa fa-chart-bar"></i>
                 </button>
                 <a href="javascript:void(0)" target="_blank" rel="noopener" class="btn btn-sm btn-default d-none"
-                   id="btn-trazas" title="Ver trazabilidad: todos los logs y errores de esta conversación">
+                   id="btn-trazas" title="{% trans "Ver trazabilidad: todos los logs y errores de esta conversación" %}">
                     <i class="fa fa-route me-1"></i>Trazas
                 </a>
                 <div class="btn-group d-none" id="reactivar-btn">
@@ -170,7 +146,7 @@
                     </a>
                 </div>
                 <a href="javascript:void(0)" target="_blank" rel="noopener" class="btn btn-sm btn-success d-none"
-                   id="btn-wa-web" title="Escribirle por WhatsApp Web">
+                   id="btn-wa-web" title="{% trans "Escribirle por WhatsApp Web" %}">
                     <i class="fab fa-whatsapp me-1"></i>WhatsApp Web
                 </a>
                 <div class="dropdown d-inline d-none" id="dropdowns-btn">
@@ -178,20 +154,20 @@
                         <i class="fa fa-ellipsis-v"></i>
                     </a>
                     <div class="dropdown-menu dropdown-menu-end">
-                        <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-clasificacion" title="Cambiar clasificación">
-                            <i class="fa fa-sync me-2"></i>Cambiar clasificación
+                        <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-clasificacion" title="{% trans "Cambiar clasificación" %}">
+                            <i class="fa fa-sync me-2"></i>{% trans "Cambiar clasificación" %}
                         </a>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="abrirModalAsignarPipeline()" title="Asignar a pipeline">
-                            <i class="fa fa-columns me-2 text-primary"></i>Asignar a pipeline
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="abrirModalAsignarPipeline()" title="{% trans "Asignar a pipeline" %}">
+                            <i class="fa fa-columns me-2 text-primary"></i>{% trans "Asignar a pipeline" %}
                         </a>
-                        <a class="dropdown-item" href="javascript:void(0)" id="ver-historial-cliente" title="Ver conversaciones pasadas del cliente">
-                            <i class="fa fa-history me-2 text-secondary"></i>Historial del cliente
+                        <a class="dropdown-item" href="javascript:void(0)" id="ver-historial-cliente" title="{% trans "Ver conversaciones pasadas del cliente" %}">
+                            <i class="fa fa-history me-2 text-secondary"></i>{% trans "Historial del cliente" %}
                         </a>
-                        <a class="dropdown-item form_modal" href="javascript:void(0)" id="ficha_cliente" title="Ficha del cliente">
-                            <i class="fa fa-id-card me-2 text-primary"></i>Ficha del cliente
+                        <a class="dropdown-item form_modal" href="javascript:void(0)" id="ficha_cliente" title="{% trans "Ficha del cliente" %}">
+                            <i class="fa fa-id-card me-2 text-primary"></i>{% trans "Ficha del cliente" %}
                         </a>
-                        <a class="dropdown-item form_modal" href="javascript:void(0)" id="consultar_datos_red" title="Datos del cliente en la red">
-                            <i class="fa fa-satellite-dish me-2 text-info"></i>Consultar datos de la red
+                        <a class="dropdown-item form_modal" href="javascript:void(0)" id="consultar_datos_red" title="{% trans "Datos del cliente en la red" %}">
+                            <i class="fa fa-satellite-dish me-2 text-info"></i>{% trans "Consultar datos de la red" %}
                         </a>
                     </div>
                 </div>
@@ -201,14 +177,14 @@
         <div id="stats-panel" class="d-none border-bottom" style="background:#f0f4ff;font-size:.8rem;">
             <div class="px-3 py-2">
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <strong class="text-primary"><i class="fa fa-chart-line me-1"></i>Estadísticas</strong>
+                    <strong class="text-primary"><i class="fa fa-chart-line me-1"></i>{% trans "Estadísticas" %}</strong>
                     <span id="stat-estado"></span>
                     <span class="ms-auto text-muted"><i class="fa fa-clock me-1"></i><span id="stat-duracion">—</span></span>
                 </div>
                 <div class="row g-1">
                     <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold text-dark" id="stat-msgs-total">0</div><div class="text-muted" style="font-size:.7rem;">Total</div></div></div>
-                    <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold text-warning" id="stat-msgs-cliente">0</div><div class="text-muted" style="font-size:.7rem;">Cliente</div></div></div>
-                    <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold text-success" id="stat-msgs-agente">0</div><div class="text-muted" style="font-size:.7rem;">Agente</div></div></div>
+                    <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold text-warning" id="stat-msgs-cliente">0</div><div class="text-muted" style="font-size:.7rem;">{% trans "Cliente" %}</div></div></div>
+                    <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold text-success" id="stat-msgs-agente">0</div><div class="text-muted" style="font-size:.7rem;">{% trans "Agente" %}</div></div></div>
                     <div class="col-auto"><div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;"><div class="fw-bold" style="color:#5c6bc0" id="stat-msgs-ia">0</div><div class="text-muted" style="font-size:.7rem;">IA</div></div></div>
                     <div class="col-auto ms-2"><div class="border rounded px-2 py-1 bg-white" style="min-width:160px;">
                         <div class="d-flex gap-1 align-items-center"><i class="fa fa-microchip" style="color:#5c35d4;font-size:.75rem;"></i><span class="fw-bold" id="stat-tokens-total">0</span><small class="text-muted">tokens</small></div>
@@ -223,7 +199,7 @@
             <div class="d-flex align-items-center gap-3 flex-wrap">
                 <strong><i class="fa fa-chart-bar me-1 text-info"></i>Control de respuestas</strong>
                 <span class="badge" style="background:#5c6bc0;color:#fff;"><i class="fa fa-robot me-1"></i><span id="cr-ia-count">0</span> IA</span>
-                <span class="badge bg-success"><i class="fa fa-headset me-1"></i><span id="cr-agent-count">0</span> Agente</span>
+                <span class="badge bg-success"><i class="fa fa-headset me-1"></i><span id="cr-agent-count">0</span> {% trans "Agente" %}</span>
                 <div id="cr-agentes-list" class="d-flex flex-wrap gap-2"></div>
             </div>
         </div>
@@ -231,11 +207,13 @@
         <div class="cm-messages" id="chat-messages">
             <div class="cm-empty-state" id="cm-empty-state">
                 <div class="cm-empty-icon"><i class="fa fa-archive"></i></div>
-                <h5 class="cm-empty-title">Selecciona una conversación</h5>
+                <h5 class="cm-empty-title">{% trans "Selecciona una conversación" %}</h5>
                 <p class="cm-empty-sub">Elige una conversación finalizada para ver su historial.</p>
             </div>
             <div class="chat-detail" id="mensajes-container"></div>
         </div>
+
+        {% include 'whatsapp/bandeja/_aviso_pausa.html' %}
 
         <div class="cm-composer" id="chat-footer" style="display:none;">
             {% csrf_token %}
@@ -251,7 +229,7 @@
                             class="form-select form-select-sm clasificacion-inline-select"
                             title="Change classification">
                         {% for val, label in ESTADOS_CLASIFICACION %}
-                            <option value="{{ val }}">{{ label }}</option>
+                            <option value="{{ val }}">{{ label|traducir }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -273,19 +251,19 @@
                 <div style="position:relative;flex-shrink:0;">
                     <button type="button" id="plantillas-btn" class="plantillas-btn-pill" title="Enviar plantilla aprobada para reactivar">
                         <i class="fa fa-layer-group me-1"></i>
-                        <span class="plantillas-btn-label">Enviar plantilla</span>
+                        <span class="plantillas-btn-label">{% trans "Enviar plantilla" %}</span>
                         <span class="badge-count" id="plantillas-badge" style="display:none;">0</span>
                     </button>
                     <div id="plantillas-panel">
                         <div class="pp-header">
-                            <span><i class="fa fa-layer-group me-1"></i>Plantillas aprobadas</span>
+                            <span><i class="fa fa-layer-group me-1"></i>{% trans "Plantillas aprobadas" %}</span>
                             <span>
                                 <button type="button" class="pp-close" id="plantillas-refresh" title="Actualizar"><i class="fa fa-rotate"></i></button>
-                                <button type="button" class="pp-close" id="plantillas-close" title="Cerrar">&times;</button>
+                                <button type="button" class="pp-close" id="plantillas-close" title="{% trans "Cerrar" %}">&times;</button>
                             </span>
                         </div>
-                        <div class="pp-search"><input type="search" id="plantillas-search" placeholder="Buscar plantilla..."></div>
-                        <div class="pp-list" id="plantillas-list"><div class="pp-empty">Cargando...</div></div>
+                        <div class="pp-search"><input type="search" id="plantillas-search" placeholder="{% trans "Buscar plantilla..." %}"></div>
+                        <div class="pp-list" id="plantillas-list"><div class="pp-empty">{% trans "Cargando..." %}</div></div>
                         <div class="pp-form" id="plantillas-form">
                             <div class="pp-form-title">
                                 <button type="button" class="pp-back" id="plantillas-form-back"><i class="fa fa-arrow-left"></i></button>
@@ -293,20 +271,12 @@
                             </div>
                             <div id="plantillas-form-vars"></div>
                             <div class="pp-form-actions">
-                                <button type="button" class="pp-btn-cancelar" id="plantillas-form-cancelar">Cancelar</button>
-                                <button type="button" class="pp-btn-enviar" id="plantillas-form-enviar">Enviar plantilla</button>
+                                <button type="button" class="pp-btn-cancelar" id="plantillas-form-cancelar">{% trans "Cancelar" %}</button>
+                                <button type="button" class="pp-btn-enviar" id="plantillas-form-enviar">{% trans "Enviar plantilla" %}</button>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <div id="offline-overlay" class="offline-overlay d-none">
-            <div class="offline-overlay-card">
-                <div class="offline-overlay-icon"><i class="fa fa-satellite-dish"></i></div>
-                <div class="offline-overlay-title">Sesión desconectada</div>
-                <div class="offline-overlay-msg">Esta sesión está pausada. No es posible enviar ni recibir mensajes.</div>
             </div>
         </div>
 
@@ -367,6 +337,7 @@
 <script src="/static/js/reconnecting-websocket.min.js"></script>
 <script src="/static/js/forms.js?version=2"></script>
 <script src="/static/js/whatsapp/historial_cliente.js?v1.0"></script>
+<script src="/static/js/whatsapp/ficha_contacto.js?v1.4" defer></script>
 <script>
 $(document).ready(function() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -487,22 +458,16 @@ $(document).ready(function() {
     // ── Sesión ─────────────────────────────────────────────────────────
     $('#sesion-selector').on('change', function() {
         _SESION_ACTIVA = $(this).find('option:selected').data('activo') === true;
+        $(this).toggleClass('sesion-selector-pausada', !_SESION_ACTIVA);
+        $('.cs-session-indicator').toggleClass('si-active', _SESION_ACTIVA).toggleClass('si-paused', !_SESION_ACTIVA)
+            .attr({'aria-label': _SESION_ACTIVA ? 'Cuenta activa' : 'Cuenta en pausa', 'title': _SESION_ACTIVA ? 'Cuenta activa' : 'Cuenta en pausa'});
         _filtros.sesion_id = $(this).val();
         _resetChat();
         sessionWebSocket(_filtros.sesion_id);
     });
 
-    $(document).on('click', '#btn-cambiar-sesion-pausada', function() {
-        var sel = document.getElementById('wa-global-sesion');
-        if (!sel) return;
-        sel.classList.add('flash-attention');
-        sel.focus();
-        try { sel.showPicker && sel.showPicker(); } catch (e) {}
-        setTimeout(function() { sel.classList.remove('flash-attention'); }, 1600);
-    });
-
     function _resetChat() {
-        $('#offline-overlay').addClass('d-none');
+        $('#aviso-cuenta-en-pausa').toggleClass('d-none', _SESION_ACTIVA);
         _cargandoMensajes = false;
         $.unblockUI();
         if (chatSocket) { chatSocket.close(); chatSocket = null; }
@@ -512,7 +477,7 @@ $(document).ready(function() {
         $('#reactivar-btn, #ver-resumen-btn, #chat-footer, #dropdowns-btn, #btn-estadisticas, #btn-control-respuestas, #btn-wa-web, #btn-trazas').addClass('d-none').hide();
         $('#finalizada-meta-row').addClass('d-none').removeClass('d-flex').removeData('conv-id');
         $('#stats-panel, #control-respuestas-panel').addClass('d-none');
-        $('#contacto-nombre').text('Selecciona una conversación');
+        $('#contacto-nombre').text('{{ _("Selecciona una conversación")|escapejs }}');
         $('#contacto-foto').attr('src', '/static/assets/img/avatar.png');
         $('#contacto-numero, #contacto-hashedId').text('');
         $('#conv-id-badge').hide();
@@ -524,7 +489,7 @@ $(document).ready(function() {
 
     // ── Cargar conversaciones ──────────────────────────────────────────
     function cargarConversaciones() {
-        $('#lista-conversaciones').html('<div class="text-center p-3"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 small text-muted">Cargando...</p></div>');
+        $('#lista-conversaciones').html('<div class="text-center p-3"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 small text-muted">{{ _("Cargando...")|escapejs }}</p></div>');
         $.ajax({
             url: _buildUrl(),
             type: 'GET',
@@ -557,7 +522,7 @@ $(document).ready(function() {
         $('#cm-empty-state').hide();
         $('#mensajes-container')
             .addClass('is-loading')
-            .html('<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Cargando...</span></div><p class="mt-2 small text-muted mb-0">Cargando mensajes...</p></div>');
+            .html('<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ _("Cargando...")|escapejs }}</span></div><p class="mt-2 small text-muted mb-0">{{ _("Cargando mensajes...")|escapejs }}</p></div>');
 
         $.ajax({
             url: '{{ canal_branding.url_finalizadas }}?action=ver_mensajes&pk=' + id,
@@ -602,11 +567,13 @@ $(document).ready(function() {
                     $('#conv-fechas').hide();
                 }
 
-                if (!_SESION_ACTIVA) {
-                    $('#offline-overlay').removeClass('d-none');
+                if (r.cuenta_en_pausa === true || !_SESION_ACTIVA) {
+                    $('#chat-footer').addClass('d-none').hide();
+                    $('#aviso-cuenta-en-pausa').removeClass('d-none');
                     setTimeout(scrollToBottom, 800);
                     return;
                 }
+                $('#aviso-cuenta-en-pausa').addClass('d-none');
 
                 $('#marcar-reactivar, #ver-resumen, #cambiar-clasificacion').attr('data-id', id);
                 const _bloqueada = r.reactivar_bloqueada === true;
@@ -697,11 +664,11 @@ $(document).ready(function() {
                 console.error('[cargarMensajes finalizadas] ajax', s, err, xhr.responseText);
                 try { localStorage.removeItem('wa_last_conv_finalizada{% if canal_fijo %}_{{ canal_fijo }}{% endif %}'); } catch (e) {}
                 const _msg = s === 'timeout'
-                    ? 'La conexión tardó demasiado. Revisa tu señal e intenta de nuevo.'
-                    : 'No se pudieron cargar los mensajes.';
+                    ? '{{ _("La conexión tardó demasiado. Revisa tu señal e intenta de nuevo.")|escapejs }}'
+                    : '{{ _("No se pudieron cargar los mensajes.")|escapejs }}';
                 $('#mensajes-container').removeClass('is-loading').html(
                     `<div class="p-3 text-center"><p class="text-danger mb-2"><i class="fa fa-exclamation-circle me-1"></i>${_msg}</p>` +
-                    `<button type="button" class="btn btn-sm btn-outline-primary btn-reintentar-mensajes" data-id="${id}">` +
+                    `<button type="button" class="btn btn-sm btn-primary btn-reintentar-mensajes" data-id="${id}">` +
                     `<i class="fa fa-rotate-right me-1"></i>Reintentar</button></div>`
                 );
             },
@@ -824,7 +791,7 @@ $(document).ready(function() {
             type: 'question',
             showCancelButton: true,
             confirmButtonText: 'Sí, reactivar',
-            cancelButtonText: 'Cancelar',
+            cancelButtonText: '{{ _("Cancelar")|escapejs }}',
         }).then(result => {
             if (!result.value) return;
             pantallaespera();
@@ -854,7 +821,7 @@ $(document).ready(function() {
                     alertaWarning(data.message);
                 }
             },
-            error: function() { $.unblockUI(); alertaWarning('Error de conexión.'); },
+            error: function() { $.unblockUI(); alertaWarning('{{ _("Error de conexión.")|escapejs }}'); },
             dataType: 'json'
         });
     });
@@ -1264,7 +1231,7 @@ function formModal(id, text, action) {
         },
         error: function() {
             setTimeout($.unblockUI, 1);
-            mensajeWarning("Error de conexión.");
+            mensajeWarning("{{ _("Error de conexión.")|escapejs }}");
         },
         dataType: "json"
     });

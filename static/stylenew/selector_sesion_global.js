@@ -65,16 +65,16 @@
         var nombre = nameEl ? nameEl.textContent.trim() : '';
         if (window.Swal && Swal.fire) {
             Swal.fire({
-                title: 'Switch session?',
-                text: nombre ? 'The page will reload showing "' + nombre + '".' : 'The page will reload with the selected session.',
+                title: fcT('¿Cambiar de cuenta?'),
+                text: nombre ? fcF('La página se recargará mostrando «%s».', nombre) : fcT('La página se recargará con la cuenta elegida.'),
                 type: 'question', showCancelButton: true, allowOutsideClick: false,
-                confirmButtonText: 'Yes, switch', cancelButtonText: 'Cancel',
+                confirmButtonText: fcT('Sí, cambiar'), cancelButtonText: fcT('Cancelar'),
             }).then(function (res) {
                 if (res && res.value) {
                     cambiarSesion(item, sid);
                 }
             });
-        } else if (window.confirm('Switch session?')) {
+        } else if (window.confirm(fcT('¿Cambiar de cuenta?'))) {
             cambiarSesion(item, sid);
         }
     });

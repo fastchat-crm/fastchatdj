@@ -1,3 +1,5 @@
+import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -9,6 +11,7 @@ from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
+from core.crypto import EncryptedTextField, descifrado_fallido, huella_apikey as huella_clave
 from core.constantes import PROMPT_TEMPLATES, PERSONALIDAD_PRESETS, PERSONALIDAD_PRESET_CHOICES
 from core.custom_models import ModeloBase
 from autenticacion.models import Usuario
@@ -73,6 +76,7 @@ class PerfilNegocioIA(ModeloBase):
     sitio_web = models.URLField(blank=True, null=True)
     localidad = models.CharField(max_length=100, blank=True, null=True)
     publico_objetivo = models.TextField(blank=True, null=True)
+    tema = models.JSONField(default=dict, blank=True, null=True, verbose_name='Tema de la organización')
 
     class Meta:
         verbose_name = "Perfil de Negocio IA"
@@ -491,9 +495,12 @@ class AgentesIA(ModeloBase):
 
         El orden es: primero la marcada por defecto en el Centro de IA, después
         la más vieja. Determinista y con una intención detrás, en vez de azar.
+        Salta las keys que superaron su tope del período y sigue con su respaldo
+        (`crm/topes_ia.py`).
         """
-        return (self.apikey.filter(estado=True, status=True)
-                .order_by('-es_default', 'id').first())
+        from crm.topes_ia import claves_para
+        claves = claves_para(self)
+        return claves[0] if claves else None
 
     def fetch_contexto_apis(self, forzar_refresco: bool = False) -> str:
         """
@@ -553,7 +560,8 @@ class AgentesIA(ModeloBase):
                     headers = {'Accept': 'application/json, text/plain, */*'}
                     if d.requiere_token and d.token_autorizacion:
                         headers['Authorization'] = f'Bearer {d.token_autorizacion}'
-                    resp = requests.get(d.enlace, headers=headers, timeout=30)
+                    from core.red_segura import peticion_segura
+                    resp = peticion_segura('GET', d.enlace, headers=headers, timeout=30)
                     if resp.status_code != 200:
                         texto = f'[ERROR HTTP {resp.status_code} al consultar {d.enlace}]'
                     else:
@@ -696,7 +704,8 @@ class AgentesIA(ModeloBase):
                     if detalle.requiere_token and detalle.token_autorizacion:
                         headers['Authorization'] = f'Bearer {detalle.token_autorizacion}'
 
-                    resp = requests.get(detalle.enlace, headers=headers, timeout=30)
+                    from core.red_segura import peticion_segura
+                    resp = peticion_segura('GET', detalle.enlace, headers=headers, timeout=30)
                     if resp.status_code != 200:
                         logger.warning("[build_enlaces] %s → HTTP %s: %s", detalle.enlace, resp.status_code, resp.text[:200])
                         continue
@@ -793,16 +802,12 @@ class AgentesIA(ModeloBase):
                 except Exception as emb_err:
                     # Error típico: embedding con API key inválida.
                     last_error = emb_err
-                    err_msg = str(emb_err)
-                    if 'API key not valid' in err_msg or 'API_KEY_INVALID' in err_msg or 'invalid_api_key' in err_msg.lower():
-                        # Marcar esta key como inactiva para no reintentarla
-                        try:
-                            apikeyobj.estado = False
-                            apikeyobj.msgerror = f'Inválida al generar embeddings: {err_msg[:400]}'
-                            apikeyobj.save(update_fields=['estado', 'msgerror'])
-                            logger.warning("[build_enlaces] API Key #%s marcada inactiva por embedding inválido", apikeyobj.id)
-                        except Exception:
-                            pass
+                    from crm import errores_ia
+                    from crm.topes_ia import registrar_error_de_clave
+                    if errores_ia.clasificar(emb_err).clase == errores_ia.CREDENCIAL:
+                        # Credencial rechazada: el clasificador único desactiva la key y avisa al administrador.
+                        registrar_error_de_clave(apikeyobj, emb_err, origen='entrenamiento')
+                        logger.warning("[build_enlaces] API Key #%s marcada inactiva por embedding inválido", apikeyobj.id)
                         continue  # intentar con la siguiente apikey
                     # Otro error inesperado — propagar
                     raise
@@ -880,19 +885,32 @@ class DetalleAgentesAI(ModeloBase):
         verbose_name = 'Respuesta Entrenada IA'
         verbose_name_plural = 'Respuestas Entrenadas IA'
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, reconstruir=True, **kwargs):
+        """`reconstruir=False` guarda sin rehacer el conocimiento del agente: quien guarda varios detalles
+        seguidos (guardar_detalles_agente) reconstruye UNA vez al final con `reconstruir_conocimiento`."""
         super().save(*args, **kwargs)
-        if self.tipo not in (2, 3):
+        if not reconstruir or self.tipo not in (2, 3):
             return  # ENLACE → no afecta vectorstore de archivos
+        if self.agente:
+            DetalleAgentesAI.reconstruir_conocimiento(self.agente)
 
-        agente = self.agente
-        if not agente:
-            return
+    @staticmethod
+    def reconstruir_conocimiento(agente, hubo_bajas=False):
+        """Reconstruye UNA vez el conocimiento del agente desde sus detalles activos de archivo (2) y texto (3).
+
+        Hasta 40 000 caracteres queda solo el contexto estático; si es más, se arma además FAISS con la primera
+        key que logre embeber (si una falla o su proveedor no tiene embeddings, se prueba la siguiente). Los
+        detalles desactivados no entran. Lo usan este save(), guardar_detalles_agente y la acción procesaragente.
+
+        `hubo_bajas=True` (se desactivaron detalles de archivo o texto): si ya no queda texto se vacían el
+        contexto estático y el índice, y si FAISS no se pudo rehacer se deja de usar el índice anterior para no
+        servir un documento eliminado. Sin bajas y sin texto no se toca nada, como antes.
+
+        Devuelve {'modo': 'vacio' | 'estatico' | 'faiss', 'chars': int, 'faiss_ok': bool}.
+        """
+        resultado = {'modo': 'vacio', 'chars': 0, 'faiss_ok': False}
 
         # ── Recopilar todo el texto de los detalles activos ──────────────
-        base_dir = os.path.join(settings.MEDIA_ROOT, 'vectorstores')
-        nombre_vs = f"agente_{agente.id}"
-
         # Extraer texto raw de archivos (tipo 2) y textos directos (tipo 3)
         textos_raw = []
         detalles_archivo = agente.detalleagentesai_set.filter(
@@ -924,9 +942,14 @@ class DetalleAgentesAI(ModeloBase):
                 textos_raw.append(detalle.descripcion.strip())
 
         if not textos_raw:
-            return
+            if hubo_bajas:
+                agente.contexto_estatico = None
+                agente.vectorstore_path = None
+                agente.save()
+            return resultado
 
         texto_completo = "\n\n".join(textos_raw)
+        resultado['chars'] = len(texto_completo)
 
         # ── Decisión: contexto estático vs FAISS ─────────────────────────
         # Si el texto cabe en un prompt (≤ 40 000 chars), lo inyectamos
@@ -940,18 +963,35 @@ class DetalleAgentesAI(ModeloBase):
             # Documento pequeño → solo contexto estático, limpiar FAISS
             agente.vectorstore_path = None
             agente.save()
-            return
+            resultado['modo'] = 'estatico'
+            return resultado
 
         # Documento grande → construir FAISS (y también guardar contexto estático
         # con los primeros 40k chars como respaldo)
-        apikeys = agente.apikey.all()
-        if not apikeys.exists():
-            agente.save()
-            return
+        resultado['modo'] = 'faiss'
+        vs_path = DetalleAgentesAI.construir_indice(agente, detalles_archivo, detalles_texto)
+        if vs_path:
+            agente.vectorstore_path = os.path.relpath(vs_path, settings.MEDIA_ROOT)
+            resultado['faiss_ok'] = True
+        elif hubo_bajas:
+            agente.vectorstore_path = None
+        agente.save()
+        return resultado
 
-        for apikeyobj in apikeys:
-            if not apikeyobj.descripcion:
-                continue
+    @staticmethod
+    def construir_indice(agente, detalles_archivo, detalles_texto, extras=None):
+        """Arma y publica (cambio atómico) el FAISS del agente con la primera key que logre embeber.
+
+        `extras`: documentos ya armados que se agregan tal cual (el script de reconstrucción conserva así las
+        correcciones humanas). Devuelve la ruta absoluta del índice o None si ninguna key pudo. No guarda el agente.
+        """
+        base_dir = os.path.join(settings.MEDIA_ROOT, 'vectorstores')
+        nombre_vs = f"agente_{agente.id}"
+        documentos = None  # se extraen y fragmentan UNA vez; si una key falla solo se repite el embedding
+        for posicion, apikeyobj in enumerate(_claves_para_embeddings(agente)):
+            if posicion:
+                logger.warning("Índice del agente %s: se usa la key de respaldo #%s (mismo proveedor %s) para los "
+                               "embeddings.", agente.id, apikeyobj.id, apikeyobj.proveedor)
             try:
                 vs_manager = VectorStoreManager(
                     storage_dir=base_dir,
@@ -959,29 +999,75 @@ class DetalleAgentesAI(ModeloBase):
                     apikey=apikeyobj.descripcion,
                     base_url=(getattr(apikeyobj, 'base_url', '') or None)
                 )
-                documentos = []
-                for detalle in detalles_archivo:
-                    docs = vs_manager.load_and_split(
-                        detalle.archivo.path,
-                        metadata={"detalle_id": detalle.id}
-                    )
-                    documentos.extend(docs)
-                for detalle in detalles_texto:
-                    if detalle.descripcion:
-                        docs = vs_manager.build_from_string(
-                            detalle.descripcion,
+            except Exception as e:
+                _registrar_error_entrenamiento(agente.id, f"La key #{apikeyobj.id} no da embeddings: {e}")
+                continue
+            if documentos is None:
+                try:
+                    documentos = []
+                    for detalle in detalles_archivo:
+                        docs = vs_manager.load_and_split(
+                            detalle.archivo.path,
                             metadata={"detalle_id": detalle.id}
                         )
                         documentos.extend(docs)
-
-                if documentos:
-                    vs_path = vs_manager.build_and_save(documentos, nombre_vs)
-                    agente.vectorstore_path = os.path.relpath(vs_path, settings.MEDIA_ROOT)
+                    for detalle in detalles_texto:
+                        if detalle.descripcion:
+                            docs = vs_manager.build_from_string(
+                                detalle.descripcion,
+                                metadata={"detalle_id": detalle.id}
+                            )
+                            documentos.extend(docs)
+                except Exception as e:
+                    # Error de extracción o fragmentación: otra key no lo arregla.
+                    _registrar_error_entrenamiento(agente.id, f"Error preparando los fragmentos del índice FAISS: {e}")
+                    return None
+                if not documentos:
+                    return None
+                documentos.extend(extras or [])
+            try:
+                vs_path = vs_manager.build_and_save(documentos, nombre_vs, manifiesto={'apikey_id': apikeyobj.id})
+                try:
+                    from agents_ai.consultor.retrieval import invalidate_vectorstore_cache
+                    invalidate_vectorstore_cache(vs_path)
+                except Exception:
+                    pass
+                return vs_path
             except Exception as e:
-                _registrar_error_entrenamiento(agente.id, f"Error construyendo el índice FAISS: {e}")
-            break
+                _registrar_error_entrenamiento(
+                    agente.id, f"Error construyendo el índice FAISS con la key #{apikeyobj.id}: {e}"
+                )
+        return None
 
-        agente.save()
+
+# Los mismos proveedores con los que AgenteConsultor embebe la consulta
+# (`AgenteConsultor._PROVEEDORES_CON_EMBEDDINGS`).
+_PROVEEDORES_EMBEDDINGS_CONSULTOR = (2, 3, 8)
+
+
+def _claves_para_embeddings(agente):
+    """Keys para armar el índice, con los mismos embeddings con que consultará AgenteConsultor.
+
+    La principal es la que usaría el consultor: la key activa del agente si su proveedor tiene embeddings, o si no
+    la primera key activa del agente con embeddings (mismo orden que `AgenteConsultor._get_embeddings`). Los
+    respaldos son solo keys activas del MISMO proveedor (mismo modelo de embeddings y misma dimensión): un índice
+    armado con otro proveedor no se podría consultar. El proveedor y la key quedan en el manifiesto del índice.
+    """
+    try:
+        activa = agente.apikey_activa()
+    except Exception:
+        activa = None
+    activas = list(
+        agente.apikey.filter(estado=True, status=True, proveedor__in=_PROVEEDORES_EMBEDDINGS_CONSULTOR)
+        .exclude(descripcion='').exclude(descripcion__isnull=True).order_by('-es_default', 'id')
+    )
+    if activa is not None and activa.descripcion and activa.proveedor in _PROVEEDORES_EMBEDDINGS_CONSULTOR:
+        principal = activa
+    elif activas:
+        principal = activas[0]
+    else:
+        return []
+    return [principal] + [c for c in activas if c.id != principal.id and c.proveedor == principal.proveedor]
 
 
 # Proveedores que hoy exponen un modelo de embeddings utilizable para vectorizar.
@@ -996,11 +1082,69 @@ PROVEEDOR_CHOICES = (
     (6, 'DEEPSEEK'),
     (7, 'HUAWEI MAAS'),
     (8, 'OLLAMA LOCAL'),
+    (9, 'MINIMAX'),
 )
+
+class ApiKeyIAQuerySet(models.QuerySet):
+    """`descripcion_huella` sigue a `descripcion` también en `update`, `bulk_update` y `bulk_create`, que no pasan por
+    `ApiKeyIA.save()`. Un `update(descripcion=F(...))` u otra expresión sin `descripcion_huella` no se admite: la huella
+    necesita el texto (`bulk_update` pasa las dos). Una clave que sigue cifrada (no se descifró) no cambia la huella."""
+
+    def update(self, **kwargs):
+        if 'descripcion' in kwargs and 'descripcion_huella' not in kwargs:
+            texto = kwargs['descripcion']
+            if texto is not None and not isinstance(texto, str):
+                raise TypeError('ApiKeyIA.descripcion solo se actualiza con un texto: la huella se calcula con él.')
+            if not descifrado_fallido(texto):
+                kwargs['descripcion_huella'] = huella_clave(texto)
+        return super().update(**kwargs)
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        objs, fields = list(objs), list(fields)
+        if 'descripcion' in fields:
+            for obj in objs:
+                if not descifrado_fallido(obj.descripcion):
+                    obj.descripcion_huella = huella_clave(obj.descripcion)
+            if 'descripcion_huella' not in fields:
+                fields.append('descripcion_huella')
+        return super().bulk_update(objs, fields, batch_size=batch_size)
+
+    def bulk_create(self, objs, *args, **kwargs):
+        objs = list(objs)
+        for obj in objs:
+            if not descifrado_fallido(obj.descripcion):
+                obj.descripcion_huella = huella_clave(obj.descripcion)
+        return super().bulk_create(objs, *args, **kwargs)
+
+
+def claves_sin_descifrar():
+    """Chequeo de solo lectura de las `ApiKeyIA`, sin mostrar valores: {'filas', 'no_se_descifran' (token de otra
+    SECRET_KEY o valor dañado), 'en_claro' (falta cifrar), 'huella_distinta' (huella que no corresponde)}."""
+    from django.db import connection
+    from core.crypto import _es_token_valido, _looks_fernet, decrypt_text
+    qn = connection.ops.quote_name
+    cuenta = {'filas': 0, 'no_se_descifran': 0, 'en_claro': 0, 'huella_distinta': 0}
+    with connection.cursor() as cursor:
+        cursor.execute(f'SELECT {qn("descripcion")}, {qn("contrasena")}, {qn("descripcion_huella")} '
+                       f'FROM {qn(ApiKeyIA._meta.db_table)}')
+        for descripcion, contrasena, huella in cursor.fetchall():
+            cuenta['filas'] += 1
+            valores = [v for v in (descripcion, contrasena) if v not in (None, '')]
+            if any(_looks_fernet(v) and not _es_token_valido(v) for v in valores):
+                cuenta['no_se_descifran'] += 1
+            elif any(not _looks_fernet(v) for v in valores):
+                cuenta['en_claro'] += 1
+            if not (descripcion and _looks_fernet(descripcion) and not _es_token_valido(descripcion)):
+                if (huella or '') != huella_clave(decrypt_text(descripcion) if descripcion else ''):
+                    cuenta['huella_distinta'] += 1
+    return cuenta
+
 
 class ApiKeyIA(ModeloBase):
     perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, blank=True, null=True, verbose_name='Perfil Negocio IA')
-    descripcion = models.CharField(max_length=255, verbose_name="Api Key")
+    descripcion = EncryptedTextField(max_length=255, verbose_name="Api Key")
+    descripcion_huella = models.CharField(max_length=64, blank=True, default='', db_index=True, editable=False,
+                                          verbose_name='Huella de la Api Key')
     proveedor = models.IntegerField(choices=PROVEEDOR_CHOICES, default=1, verbose_name='Proveedor')
     modelo = models.CharField(
         max_length=100, blank=True, default='', choices=MODELOS_DISPONIBLES,
@@ -1015,7 +1159,7 @@ class ApiKeyIA(ModeloBase):
                   'Vacío = URL por defecto del proveedor.'
     )
     usuario = models.CharField(max_length=100, blank=True, null=True, verbose_name='Usuario')
-    contrasena = models.CharField(max_length=100, blank=True, null=True, verbose_name='Contraseña')
+    contrasena = EncryptedTextField(max_length=100, blank=True, null=True, verbose_name='Contraseña')
     msgerror = models.TextField(blank=True, null=True, verbose_name='Mensaje de error', editable=False)
     estado = models.BooleanField(default=True, verbose_name='Estado')
     alias = models.CharField(max_length=100, blank=True, null=True, verbose_name='Alias')
@@ -1040,6 +1184,24 @@ class ApiKeyIA(ModeloBase):
         help_text='Key de la plataforma, disponible para los perfiles que no tengan una key propia. '
                   'Solo la configura un superusuario y no se asocia a ningún perfil.'
     )
+    PERIODO_TOPE_CHOICES = (('dia', 'Día'), ('mes', 'Mes'))
+    MAX_SALTOS_RESPALDO = 3
+    tope_tokens = models.PositiveBigIntegerField(
+        null=True, blank=True, verbose_name='Tope de tokens',
+        help_text='Máximo de tokens que esta key puede gastar en el período. Vacío o 0 = sin tope. '
+                  'Al superarlo, el sistema pasa a su key de respaldo.'
+    )
+    tope_periodo = models.CharField(
+        max_length=5, choices=PERIODO_TOPE_CHOICES, default='mes', verbose_name='Período del tope',
+    )
+    clave_respaldo = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='respaldo_de',
+        verbose_name='Key de respaldo',
+        help_text='Key que responde cuando esta llega a su tope o falla. Debe ser de la misma organización '
+                  'o una key global, sin ciclos.'
+    )
+
+    objects = ApiKeyIAQuerySet.as_manager()
 
     class Meta:
         verbose_name = 'Api Keys IA'
@@ -1071,13 +1233,82 @@ class ApiKeyIA(ModeloBase):
         if self.es_global and self.perfil_id:
             errores.append('Una key global no puede estar asociada a un perfil de negocio.')
 
+        problema = self.problema_respaldo()
+        if problema:
+            errores.append(problema)
+
         if errores:
             raise ValidationError({NON_FIELD_ERRORS: errores})
+
+    @property
+    def etiqueta_capacidad(self):
+        """'Solo imágenes' (y 'permite editar') según el modelo de la key; '' si responde chats."""
+        from agents_ai.providers.capacidades import etiqueta_capacidad
+        return etiqueta_capacidad(self.modelo)
+
+    def problema_respaldo(self):
+        """Texto del problema de la key de respaldo elegida, o '' si es válida.
+
+        Sin ciclos (A respalda a B y B a A), a lo sumo `MAX_SALTOS_RESPALDO` saltos y de la misma
+        organización o global.
+        """
+        respaldo = self.clave_respaldo
+        if respaldo is None:
+            return ''
+        if self.pk and respaldo.pk == self.pk:
+            return 'Una key no puede ser su propio respaldo.'
+        if not respaldo.status or not respaldo.estado:
+            return 'La key de respaldo debe estar activa.'
+        if not (respaldo.es_global or (self.perfil_id and respaldo.perfil_id == self.perfil_id)):
+            return 'La key de respaldo debe ser de la misma organización o una key global.'
+        from agents_ai.providers.capacidades import tipo_de_modelo
+        if tipo_de_modelo(self.modelo) != tipo_de_modelo(respaldo.modelo):
+            return ('La key de respaldo debe servir para lo mismo: una key de imágenes con otra de imágenes, una de '
+                    'video con otra de video y una de texto con otra de texto.')
+        saltos, actual, vistos = 1, respaldo, {self.pk} if self.pk else set()
+        while actual is not None:
+            if actual.pk in vistos:
+                return 'El respaldo forma un ciclo: una key volvería a ser su propio respaldo.'
+            vistos.add(actual.pk)
+            actual = actual.clave_respaldo
+            if actual is not None:
+                saltos += 1
+            if saltos > self.MAX_SALTOS_RESPALDO:
+                return f'La cadena puede tener como máximo {self.MAX_SALTOS_RESPALDO} respaldos seguidos.'
+        return ''
+
+    def problema_como_respaldo(self, modelo):
+        """Texto del problema si esta key no puede pasar a `modelo` porque es respaldo de otra key activa que sirve
+        para otra cosa (texto, imágenes o video), o '' si puede. Lo usan el formulario de claves y el script de registro."""
+        if not self.pk:
+            return ''
+        from agents_ai.providers.capacidades import tipo_de_modelo
+        tipo = tipo_de_modelo(modelo)
+        imagen = tipo == 'imagenes'
+        respaldadas = (type(self).objects.filter(clave_respaldo_id=self.pk, status=True).exclude(pk=self.pk)
+                       .values_list('modelo', flat=True))
+        if not any(tipo_de_modelo(otro) != tipo for otro in respaldadas):
+            return ''
+        if tipo == 'video':
+            return ('Esta key es respaldo de otra que no es de video y una key de video no responde chats. Quítala como '
+                    'respaldo antes de cambiarla a un modelo de video.')
+        if imagen:
+            return ('Esta key es respaldo de otra de texto y una key de imágenes no responde chats. Quítala como '
+                    'respaldo antes de cambiarla a un modelo de imágenes.')
+        return ('Esta key es respaldo de otra de imágenes o de video. Quítala como respaldo antes de cambiarla a un '
+                'modelo de texto.')
 
     def save(self, *args, **kwargs):
         if not self.webservice_token:
             import secrets
             self.webservice_token = secrets.token_urlsafe(48)
+        if self.es_default and self.etiqueta_capacidad:
+            self.es_default = False  # una key de imágenes no responde chats: nunca es la predeterminada
+        if not descifrado_fallido(self.descripcion):  # con otra SECRET_KEY la huella saldría del token: se conserva
+            self.descripcion_huella = huella_clave(self.descripcion)
+            campos = kwargs.get('update_fields')
+            if campos is not None and 'descripcion' in campos:
+                kwargs['update_fields'] = [*campos, 'descripcion_huella']
         super().save(*args, **kwargs)
         # Los flags son excluyentes dentro de su ámbito: al marcar esta key se
         # desmarcan las demás en vez de rechazar el guardado. Va después del
@@ -1095,6 +1326,67 @@ class ApiKeyIA(ModeloBase):
         import secrets
         self.webservice_token = secrets.token_urlsafe(48)
         self.save(update_fields=['webservice_token'])
+
+
+class PrecioModeloIA(ModeloBase):
+    """Precio por modelo de IA (USD por millón de tokens), editable por el administrador.
+
+    `crm/costos_ia.py` lo usa cuando existe y, si no, cae a su tabla fija."""
+    modelo = models.CharField(max_length=100, verbose_name='Modelo')
+    precio_entrada = models.DecimalField(
+        max_digits=10, decimal_places=4, default=0, verbose_name='Precio de entrada (USD por millón)')
+    precio_salida = models.DecimalField(
+        max_digits=10, decimal_places=4, default=0, verbose_name='Precio de salida (USD por millón)')
+    suscripcion = models.BooleanField(
+        default=False, verbose_name='Bajo suscripción fija',
+        help_text='El costo por token es 0: se paga una tarifa fija mensual.')
+    notas = models.CharField(max_length=255, blank=True, default='', verbose_name='Notas')
+
+    class Meta:
+        verbose_name = 'Precio de modelo IA'
+        verbose_name_plural = 'Precios de modelos IA'
+        constraints = [
+            models.UniqueConstraint(fields=['modelo'], condition=models.Q(status=True), name='precio_modelo_ia_unico'),
+            models.CheckConstraint(
+                check=models.Q(precio_entrada__gte=0) & models.Q(precio_salida__gte=0),
+                name='precio_modelo_ia_no_negativo'),
+        ]
+
+    def __str__(self):
+        return self.modelo
+
+
+class TopeConsumoIA(ModeloBase):
+    """Tope de tokens por cliente (dueño del perfil) o por agente, por día o por mes."""
+    PERIODO_CHOICES = (('dia', 'Día'), ('mes', 'Mes'))
+    perfil = models.ForeignKey(
+        'PerfilNegocioIA', on_delete=models.CASCADE, null=True, blank=True, related_name='topes_consumo',
+        verbose_name='Cliente')
+    agente = models.ForeignKey(
+        'AgentesIA', on_delete=models.CASCADE, null=True, blank=True, related_name='topes_consumo',
+        verbose_name='Agente')
+    tope_tokens = models.PositiveBigIntegerField(verbose_name='Tope de tokens')
+    periodo = models.CharField(max_length=5, choices=PERIODO_CHOICES, default='mes', verbose_name='Período')
+    activo = models.BooleanField(default=True, verbose_name='Activo')
+
+    class Meta:
+        verbose_name = 'Tope de consumo IA'
+        verbose_name_plural = 'Topes de consumo IA'
+        constraints = [
+            models.CheckConstraint(
+                check=(models.Q(perfil__isnull=False) & models.Q(agente__isnull=True))
+                | (models.Q(perfil__isnull=True) & models.Q(agente__isnull=False)),
+                name='tope_ia_un_ambito'),
+            models.UniqueConstraint(
+                fields=['perfil', 'periodo'], condition=models.Q(perfil__isnull=False, status=True),
+                name='tope_ia_unico_perfil'),
+            models.UniqueConstraint(
+                fields=['agente', 'periodo'], condition=models.Q(agente__isnull=False, status=True),
+                name='tope_ia_unico_agente'),
+        ]
+
+    def __str__(self):
+        return f'{self.agente or self.perfil}: {self.tope_tokens} tokens por {self.get_periodo_display().lower()}'
 
 
 # Valores base de los parámetros de comportamiento IA. Son la última red de la
@@ -1236,9 +1528,18 @@ class ConsumoTokenIA(models.Model):
             ('herramienta', 'Generacion de herramienta'),
             ('imagen',      'Analisis de imagen'),
             ('comentario',  'Clasificacion de comentario social'),
+            ('contenido',   'Contenido de un equipo de marca'),
+            ('contenido_imagen', 'Imagen de un equipo de marca'),
+            ('constructor', 'Constructor con IA'),
             ('otro',        'Otro'),
         ],
     )
+    rol_experto = models.CharField(
+        max_length=40, blank=True, default='', db_index=True, verbose_name='Especialista',
+        help_text='Rol del especialista de un equipo de marca que gastó estos tokens.')
+    perfil = models.ForeignKey(
+        'PerfilNegocioIA', on_delete=models.SET_NULL, null=True, blank=True, related_name='consumos_ia',
+        verbose_name='Marca', help_text='Marca a la que se le cuenta el consumo cuando se usa una clave de la plataforma.')
     prompt_preview = models.CharField(
         max_length=300, blank=True, default='',
         verbose_name='Preview del prompt',
@@ -1326,6 +1627,43 @@ class FeedbackMensajeBot(models.Model):
         return f"{estado} Feedback msg#{self.mensaje_id}"
 
 
+_incluir_borradores_flujo = contextvars.ContextVar('incluir_borradores_flujo', default=False)
+
+
+@contextlib.contextmanager
+def con_borradores():
+    """Dentro de este bloque los gestores `objects` de departamentos, nodos y conexiones también devuelven las copias
+    de borrador. Solo lo usan el editor visual y la publicación; el resto del sistema (motor, listados, cuentas,
+    agentes, exportaciones) nunca ve las copias."""
+    marca = _incluir_borradores_flujo.set(True)
+    try:
+        yield
+    finally:
+        _incluir_borradores_flujo.reset(marca)
+
+
+class _GestorSinBorradores(models.Manager):
+    filtro_reales = {}
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if _incluir_borradores_flujo.get():
+            return qs
+        return qs.filter(**self.filtro_reales)
+
+
+class GestorDepartamentos(_GestorSinBorradores):
+    filtro_reales = {'borrador_de__isnull': True}
+
+
+class GestorNodos(_GestorSinBorradores):
+    filtro_reales = {'departamento__borrador_de__isnull': True}
+
+
+class GestorConexiones(_GestorSinBorradores):
+    filtro_reales = {'nodo_origen__departamento__borrador_de__isnull': True}
+
+
 class DepartamentoChatBot(ModeloBase):
     nombre = models.CharField(max_length=100, verbose_name="Nombre")
     color = models.CharField(max_length=100, verbose_name="Color", default='')
@@ -1387,6 +1725,19 @@ class DepartamentoChatBot(ModeloBase):
         blank=True, null=True,
         verbose_name='Última generación de explicación IA',
     )
+
+    borrador_de = models.ForeignKey(
+        'self', on_delete=models.CASCADE, null=True, blank=True, related_name='borradores',
+        verbose_name='Borrador de',
+        help_text='Si tiene valor, este registro es la copia de borrador del flujo de ese departamento.',
+    )
+    version_flujo = models.PositiveIntegerField(
+        default=0, verbose_name='Versión del flujo',
+        help_text='En el real: versión publicada. En la copia: versión del real sobre la que se abrió el borrador.',
+    )
+
+    objects = GestorDepartamentos()
+    todos = models.Manager()
 
     class Meta:
         verbose_name = 'Departamento ChatBot'
@@ -1471,6 +1822,8 @@ class OpcionDepartamentoChatBot(ModeloBase):
         ('cta_url',      'Botón con URL externa'),
         ('ubicacion',    'Ubicación / Mapa'),
         ('handoff',      'Transferir a humano'),
+        ('horario',      'Horario de atención'),
+        ('cola',         'Derivar a una cola'),
         ('agenda_turno', 'Agenda - Book/Cancel/Reschedule'),
         ('loop',         'Bucle / iteración'),
         ('fin',          'Fin de conversación'),
@@ -1524,6 +1877,15 @@ class OpcionDepartamentoChatBot(ModeloBase):
     posicion_x = models.FloatField(default=0, verbose_name='Posición X (editor)')
     posicion_y = models.FloatField(default=0, verbose_name='Posición Y (editor)')
 
+    origen = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Paso publicado de origen',
+        help_text='Solo en las copias de borrador: el paso real que esta copia reemplaza al publicar.',
+    )
+
+    objects = GestorNodos()
+    todos = models.Manager()
+
     class Meta:
         verbose_name = 'Nodo de Flujo ChatBot'
         verbose_name_plural = 'Nodos de Flujo ChatBot'
@@ -1551,8 +1913,8 @@ class CredencialApiChatbot(ModeloBase):
     """
     Credencial reutilizable entre varios endpoints (estilo n8n Credentials).
     NOTA: los secretos se guardan en `secretos` (JSON). Si el proyecto añade
-    cifrado a nivel de aplicación, migrar aquí. Por ahora va en claro igual
-    que `ApiKeyIA.descripcion`.
+    cifrado a nivel de aplicación, migrar aquí. Por ahora va en claro
+    (`ApiKeyIA.descripcion` ya usa `EncryptedTextField`).
     """
     TIPOS_AUTH = [
         ('none',          'Sin autenticación'),
@@ -1633,6 +1995,9 @@ class ConexionNodoChatbot(ModeloBase):
     orden = models.PositiveSmallIntegerField(default=0)
     descripcion = models.CharField(max_length=200, blank=True, default='')
 
+    objects = GestorConexiones()
+    todos = models.Manager()
+
     class Meta:
         verbose_name = 'Conexión entre nodos'
         verbose_name_plural = 'Conexiones entre nodos'
@@ -1705,6 +2070,28 @@ class HistorialMovimientoNodo(ModeloBase):
         return f"#{self.id} · nodo {self.nodo_id} · {self.fecha_registro:%Y-%m-%d %H:%M}"
 
 
+class VersionFlujoChatbot(ModeloBase):
+    """Foto de cada publicación del flujo de un departamento (pasos y conexiones, sin secretos), con el resumen de
+    cambios que se mostró en "Esto es lo que pasará". Sirve para auditar y para volver a una versión anterior."""
+    departamento = models.ForeignKey(
+        DepartamentoChatBot, on_delete=models.CASCADE, related_name='versiones_flujo', verbose_name='Departamento',
+    )
+    numero = models.PositiveIntegerField(verbose_name='Número de versión')
+    grafo = models.JSONField(default=dict, blank=True, verbose_name='Pasos y conexiones publicados')
+    resumen = models.JSONField(default=dict, blank=True, verbose_name='Resumen de cambios')
+
+    class Meta:
+        verbose_name = 'Versión publicada de flujo'
+        verbose_name_plural = 'Versiones publicadas de flujos'
+        ordering = ['departamento', '-numero']
+        constraints = [
+            models.UniqueConstraint(fields=['departamento', 'numero'], name='uniq_version_flujo_chatbot'),
+        ]
+
+    def __str__(self):
+        return f"{self.departamento_id} · v{self.numero}"
+
+
 class EstadoFlujoChatbot(ModeloBase):
     """
     Estado runtime del flujo para una conversación. Persiste en qué nodo
@@ -1727,6 +2114,10 @@ class EstadoFlujoChatbot(ModeloBase):
     variables = models.JSONField(default=dict, blank=True, verbose_name='Variables capturadas')
     intentos = models.PositiveSmallIntegerField(default=0, verbose_name='Intentos en el nodo actual')
     finalizado = models.BooleanField(default=False, verbose_name='Flujo finalizado')
+    reanudar_en = models.DateTimeField(
+        null=True, blank=True, db_index=True, verbose_name='Reanudar el flujo en',
+        help_text='Fin de una espera entre mensajes: a esta hora el servicio reanudar_flujos envía el siguiente paso.',
+    )
     en_handoff = models.BooleanField(
         default=False, verbose_name='En handoff humano',
         help_text='True cuando la conversación fue transferida a un asesor. '
@@ -1752,6 +2143,7 @@ class EstadoFlujoChatbot(ModeloBase):
         self.intentos = 0
         self.finalizado = False
         self.en_handoff = False
+        self.reanudar_en = None
 
 
 # ---------------------------------------------------------------------------
@@ -2485,3 +2877,202 @@ class PermisosCRM(models.Model):
         permissions = [
             ('puede_ver_citas_all', 'Puede ver todas las citas de la agenda'),
         ]
+
+
+# Equipos de marca: bases de especialistas de IA que cada marca hereda y ajusta (lote A, diseño en
+# propuestas/equipos_de_marca.md, documentación en .ai/docs/equipos_marca.md). Las bases las edita solo el
+# administrador de la plataforma; la marca guarda su guía de voz y unos pocos ajustes por especialista, así un cambio de
+# la base le llega en vivo sin pisar lo que ya personalizó.
+class EquipoMarca(ModeloBase):
+    ESTADOS = (('borrador', 'Borrador'), ('publicada', 'Publicada'))
+    nombre = models.CharField(max_length=150, verbose_name='Nombre')
+    descripcion = models.TextField(blank=True, default='', verbose_name='Descripción')
+    icono = models.CharField(max_length=40, default='fa fa-people-group', verbose_name='Icono')
+    estado = models.CharField(max_length=10, choices=ESTADOS, default='borrador', verbose_name='Estado')
+    predeterminada = models.BooleanField(
+        default=False, verbose_name='Predeterminada', help_text='La reciben las marcas que aún no tienen un equipo.')
+    version = models.PositiveIntegerField(default=1, verbose_name='Versión')
+    instrucciones = models.TextField(
+        blank=True, default='', verbose_name='Identidad y reglas de la base',
+        help_text='Se suma al mensaje de cada especialista de todas las marcas que usan la base. Hasta 4.000 caracteres.')
+
+    class Meta:
+        verbose_name = 'Equipo de marca'
+        verbose_name_plural = 'Equipos de marca'
+        constraints = [
+            models.UniqueConstraint(fields=['predeterminada'], condition=models.Q(predeterminada=True, status=True),
+                                    name='equipo_marca_una_predet'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} v{self.version}'
+
+
+class ExpertoMarca(ModeloBase):
+    TIPOS = (('texto', 'Texto'), ('imagen', 'Imagen'))
+    DETALLES = (('breve', 'Breve'), ('normal', 'Normal'), ('detallado', 'Detallado'))
+    ESTILOS = (('preciso', 'Preciso'), ('equilibrado', 'Equilibrado'), ('creativo', 'Creativo'))
+    equipo = models.ForeignKey(EquipoMarca, on_delete=models.CASCADE, related_name='expertos')
+    rol = models.SlugField(max_length=40, verbose_name='Rol')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activo = models.BooleanField(default=True, verbose_name='Activo')
+    nombre = models.CharField(max_length=40, verbose_name='Nombre')
+    cargo = models.CharField(max_length=80, verbose_name='Cargo que encarna')
+    icono = models.CharField(max_length=40, default='fa fa-user', verbose_name='Icono')
+    resumen_salida = models.CharField(max_length=80, blank=True, default='', verbose_name='Qué entrega, en pocas palabras')
+    personalidad = models.TextField(blank=True, default='', verbose_name='Personalidad y estilo')
+    proposito = models.TextField(blank=True, default='', verbose_name='Propósito')
+    limites = models.TextField(blank=True, default='', verbose_name='Qué no puede hacer')
+    estructura_salida = models.TextField(blank=True, default='', verbose_name='Estructura de la respuesta')
+    nivel_detalle = models.CharField(max_length=10, choices=DETALLES, default='normal', verbose_name='Nivel de detalle')
+    estilo = models.CharField(max_length=12, choices=ESTILOS, default='equilibrado', verbose_name='Estilo de generación')
+    ejemplos = models.JSONField(default=list, blank=True, verbose_name='Ejemplos')
+    tipo_modelo = models.CharField(max_length=10, choices=TIPOS, default='texto', verbose_name='Tipo de modelo')
+    modelo = models.CharField(max_length=100, blank=True, default='', verbose_name='Modelo')
+    apikey = models.ForeignKey(ApiKeyIA, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                               verbose_name='Clave de IA')
+    apikey_refina = models.ForeignKey(ApiKeyIA, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                      verbose_name='Clave de respaldo')
+    prompt_completo = models.TextField(blank=True, default='', verbose_name='Mensaje completo (avanzado)')
+
+    class Meta:
+        verbose_name = 'Especialista de marca'
+        verbose_name_plural = 'Especialistas de marca'
+        ordering = ['orden', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['equipo', 'rol'], condition=models.Q(status=True),
+                                    name='experto_marca_rol_unico'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} · {self.cargo}'
+
+
+class MarcaEquipo(ModeloBase):
+    """El equipo que usa una marca (`PerfilNegocioIA`) y su guía de voz."""
+    perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='equipos_marca')
+    equipo = models.ForeignKey(EquipoMarca, on_delete=models.PROTECT, related_name='marcas')
+    version_vista = models.PositiveIntegerField(default=0, verbose_name='Última versión de la base que vio la marca')
+    tono = models.CharField(max_length=60, blank=True, default='', verbose_name='Tono')
+    palabras_si = models.TextField(blank=True, default='', verbose_name='Palabras que sí usamos')
+    palabras_no = models.TextField(blank=True, default='', verbose_name='Palabras que no usamos')
+    hashtags = models.CharField(max_length=300, blank=True, default='', verbose_name='Hashtags de la marca')
+    cierre = models.CharField(max_length=200, blank=True, default='', verbose_name='Cierre habitual')
+    usar_emojis = models.BooleanField(default=True, verbose_name='Usar emojis con moderación')
+    idioma = models.CharField(max_length=40, blank=True, default='Español', verbose_name='Idioma')
+    preferencias = models.JSONField(
+        default=dict, blank=True, verbose_name='Preferencias de la marca',
+        help_text='Cómo escribe sus publicaciones, su video y sus imágenes: {"publicaciones": {...}, "video": {...}, "imagenes": {...}}.')
+
+    class Meta:
+        verbose_name = 'Equipo de una marca'
+        verbose_name_plural = 'Equipos de las marcas'
+        constraints = [
+            models.UniqueConstraint(fields=['perfil'], condition=models.Q(status=True), name='marca_equipo_un_perfil'),
+        ]
+
+    def __str__(self):
+        return f'{self.perfil_id} · {self.equipo_id}'
+
+
+class AjusteExpertoMarca(ModeloBase):
+    marca_equipo = models.ForeignKey(MarcaEquipo, on_delete=models.CASCADE, related_name='ajustes')
+    rol = models.SlugField(max_length=40)
+    activo = models.BooleanField(default=True)
+    nivel_detalle = models.CharField(max_length=10, blank=True, default='', choices=ExpertoMarca.DETALLES,
+                                     help_text='Vacío = el de la base.')
+    instrucciones_extra = models.TextField(blank=True, default='')
+    extras = models.JSONField(default=dict, blank=True,
+                              help_text='Lo que la marca suma al especialista: {"personalidad", "limites", "ejemplos"}.')
+
+    class Meta:
+        verbose_name = 'Ajuste de especialista'
+        verbose_name_plural = 'Ajustes de especialistas'
+        constraints = [
+            models.UniqueConstraint(fields=['marca_equipo', 'rol'], condition=models.Q(status=True),
+                                    name='ajuste_experto_marca_unico'),
+        ]
+
+    def __str__(self):
+        return f'{self.marca_equipo_id} · {self.rol}'
+
+
+class RevisionEquipoMarca(ModeloBase):
+    """Foto del equipo antes de un cambio, para deshacerlo. Se guardan las últimas 15 de cada equipo."""
+    equipo = models.ForeignKey(EquipoMarca, on_delete=models.CASCADE, related_name='revisiones')
+    snapshot = models.JSONField(default=dict)
+    nota = models.CharField(max_length=200, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Revisión de equipo de marca'
+        verbose_name_plural = 'Revisiones de equipos de marca'
+        ordering = ['-id']
+
+    def __str__(self):
+        return f'{self.equipo_id} · {self.nota}'
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Constructor con IA (lote C1). Ver .ai/docs/constructor_ia.md
+# ----------------------------------------------------------------------------------------------------------------
+
+RUBROS_CONSTRUCTOR = (('restaurante', 'Restaurante'), ('clinica', 'Clínica'), ('tienda', 'Tienda'),
+                      ('servicios', 'Servicios'), ('educacion', 'Educación'), ('otro', 'Otro'))
+PARTES_CONSTRUCTOR = (('ventas', 'Ventas'), ('etiquetas', 'Etiquetas'), ('respuestas', 'Respuestas'), ('bot', 'Bot'),
+                      ('automatizaciones', 'Automatizaciones'), ('marca', 'Marca'), ('contenido', 'Contenido'),
+                      ('agentes', 'Agentes de contenido'))
+
+
+class PaqueteConstructor(ModeloBase):
+    """Borrador completo del Constructor con IA para un cliente: lo que se propone, se aplica y se deshace junto."""
+    perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='paquetes_constructor')
+    solicitante = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='+')
+    rubro = models.CharField(max_length=20, choices=RUBROS_CONSTRUCTOR)
+    fuente = models.CharField(max_length=12, choices=(('texto', 'Texto'), ('entrevista', 'Entrevista'),
+                                                      ('sitio', 'Sitio web'), ('instagram', 'Instagram'),
+                                                      ('plantilla', 'Solo la plantilla')))
+    entrada = models.JSONField(default=dict, blank=True)
+    estado = models.CharField(max_length=12, default='borrador', db_index=True,
+                              choices=(('borrador', 'Borrador'), ('aplicado', 'Aplicado'), ('deshecho', 'Deshecho'),
+                                       ('descartado', 'Descartado')))
+    aplicado_en = models.DateTimeField(null=True, blank=True)
+    aplicado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    deshecho_en = models.DateTimeField(null=True, blank=True)
+    deshecho_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    huella = models.CharField(max_length=64, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Paquete del constructor'
+        verbose_name_plural = 'Paquetes del constructor'
+        indexes = [models.Index(fields=['perfil', 'estado'], name='crm_paqcons_perfil_estado')]
+
+    def __str__(self):
+        return f'{self.perfil_id} · {self.rubro} · {self.estado}'
+
+
+class ElementoConstructor(ModeloBase):
+    """Una cosa propuesta por el constructor: qué se crea, cambia, reutiliza o reactiva, y con qué evidencia."""
+    paquete = models.ForeignKey(PaqueteConstructor, on_delete=models.CASCADE, related_name='elementos')
+    parte = models.CharField(max_length=16, choices=PARTES_CONSTRUCTOR)
+    tipo = models.CharField(max_length=30)
+    accion = models.CharField(max_length=10, choices=(('crear', 'Crear'), ('cambiar', 'Cambiar'),
+                                                      ('reutilizar', 'Reutilizar'), ('reactivar', 'Reactivar')))
+    marcado = models.BooleanField(default=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+    propuesta = models.JSONField(default=dict)
+    evidencia = models.JSONField(default=dict, blank=True)
+    generacion = models.PositiveSmallIntegerField(default=1)
+    objeto_tipo = models.ForeignKey('contenttypes.ContentType', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    objeto_id = models.PositiveIntegerField(null=True, blank=True)
+    valor_anterior = models.JSONField(null=True, blank=True)
+    huella_aplicada = models.CharField(max_length=64, blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Elemento del constructor'
+        verbose_name_plural = 'Elementos del constructor'
+        ordering = ['paquete', 'orden', 'id']
+        indexes = [models.Index(fields=['paquete', 'parte'], name='crm_elemcons_paq_parte')]
+
+    def __str__(self):
+        return f'{self.paquete_id} · {self.parte} · {self.tipo} · {self.accion}'

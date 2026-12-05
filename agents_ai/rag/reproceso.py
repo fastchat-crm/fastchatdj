@@ -47,7 +47,7 @@ def reprocesar_agente(agente, apikey_obj) -> dict:
     """
     from django.conf import settings
     from .extraccion import extraer_texto_archivo
-    from .vectorstore import VectorStoreManager
+    from .vectorstore import SOLAPE_FRAGMENTO, TAMANO_FRAGMENTO, VectorStoreManager
 
     estado = {'ok': False, 'modo': '', 'etapas': [], 'chunks_total': 0}
 
@@ -118,7 +118,8 @@ def reprocesar_agente(agente, apikey_obj) -> dict:
             estado['modo'] = 'FAISS'
             estado['chunks_total'] = len(documentos)
             _etapa(estado, 'Chunking y embeddings', True,
-                   f'{len(documentos)} fragmentos indexados en FAISS (chunk 2000/200).')
+                   f'{len(documentos)} fragmentos indexados en FAISS '
+                   f'(fragmentos de {TAMANO_FRAGMENTO}/{SOLAPE_FRAGMENTO}).')
         except Exception as exc:
             _etapa(estado, 'Chunking y embeddings', False, f'Error construyendo FAISS: {exc}')
             return estado

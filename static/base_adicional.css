@@ -678,3 +678,106 @@ a.badge-aqua.focus, a.badge-aqua:focus {
     background-color: #ffffff !important;
 }
 
+
+.topbar .topbar-custom {
+    gap: 12px;
+}
+
+.topbar .topbar-custom > .topbar-item:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.topbar .topbar-custom > .topbar-item:last-child {
+    flex: 0 0 auto;
+}
+
+.topbar .topbar-custom .welcome-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.topbar .topbar-custom .welcome-text h3,
+.topbar .topbar-custom .welcome-text h6 {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.topbar .topbar-custom > .topbar-item:first-child {
+    min-width: 72px;
+}
+
+.topbar .topbar-custom > .topbar-item:first-child > li:first-child {
+    flex: 0 0 auto;
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    .topbar .app-search form .form-control,
+    .topbar .app-search form .form-control:focus {
+        width: 220px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .topbar .topbar-custom .welcome-text {
+        display: block;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .topbar .topbar-custom .welcome-text {
+        margin-left: 8px !important;
+        margin-right: 0 !important;
+    }
+
+    .topbar .topbar-custom .welcome-text h3 {
+        font-size: 1rem;
+    }
+
+    .topbar .topbar-custom .welcome-text h6 {
+        display: none;
+    }
+}
+
+@media (max-width: 1023.98px) {
+    .topbar .wa-sesion-control {
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        max-width: none;
+        margin: 0 4px;
+        padding: 0;
+    }
+
+    .topbar .wa-sesion-icon {
+        position: static;
+        transform: none;
+    }
+
+    .topbar .wa-sesion-label,
+    .topbar .wa-sesion-chevron {
+        display: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .topbar .topbar-custom {
+        gap: 6px;
+    }
+
+    .topbar .topbar-custom .welcome-text {
+        margin-left: 6px !important;
+    }
+
+    .topbar .topbar-custom .topbar-item .nav-link.nav-icon {
+        width: 44px;
+        height: 44px;
+        margin-left: 2px;
+        margin-right: 2px;
+    }
+
+    .topbar .wa-sesion-control {
+        margin: 0 2px;
+    }
+}

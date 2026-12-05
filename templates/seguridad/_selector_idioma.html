@@ -1,0 +1,14 @@
+{% load idioma %}{% idioma_html as idioma_actual %}{% if lista %}<ul class="fc-idioma-lista fc-idioma-lista-fija" aria-label="Idioma / Language">
+    <li><a class="fc-idioma-opcion{% if idioma_actual == 'es' %} fc-idioma-activa{% endif %}" href="/idioma/es/?next={{ request.get_full_path|urlencode }}" lang="es" hreflang="es"{% if idioma_actual == 'es' %} aria-current="true"{% endif %}><span>Español</span><svg class="fc-idioma-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></a></li>
+    <li><a class="fc-idioma-opcion{% if idioma_actual == 'en' %} fc-idioma-activa{% endif %}" href="/idioma/en/?next={{ request.get_full_path|urlencode }}" lang="en" hreflang="en"{% if idioma_actual == 'en' %} aria-current="true"{% endif %}><span>English</span><svg class="fc-idioma-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></a></li>
+</ul>{% else %}<div class="dropdown fc-idioma">
+    <button type="button" class="fc-idioma-boton" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false" aria-label="Idioma / Language: {% if idioma_actual == 'en' %}English{% else %}Español{% endif %}">
+        <svg class="fc-idioma-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg>
+        <span class="fc-idioma-actual">{% if idioma_actual == 'en' %}EN{% else %}ES{% endif %}</span>
+        <svg class="fc-idioma-flecha" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end fc-idioma-lista" aria-label="Idioma / Language">
+        <li><a class="fc-idioma-opcion{% if idioma_actual == 'es' %} fc-idioma-activa{% endif %}" href="/idioma/es/?next={{ request.get_full_path|urlencode }}" lang="es" hreflang="es"{% if idioma_actual == 'es' %} aria-current="true"{% endif %}><span>Español</span><svg class="fc-idioma-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></a></li>
+        <li><a class="fc-idioma-opcion{% if idioma_actual == 'en' %} fc-idioma-activa{% endif %}" href="/idioma/en/?next={{ request.get_full_path|urlencode }}" lang="en" hreflang="en"{% if idioma_actual == 'en' %} aria-current="true"{% endif %}><span>English</span><svg class="fc-idioma-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></a></li>
+    </ul>
+</div>{% endif %}

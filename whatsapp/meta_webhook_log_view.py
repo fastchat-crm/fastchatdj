@@ -22,6 +22,7 @@ from django.utils import timezone
 from core.funciones import secure_module, addData
 
 from .models import EventoMetaRecibido, SesionWhatsApp
+from .permisos_sesion import sesion_propia
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ def _filtrar(qs, request):
 @secure_module
 def meta_webhook_log(request, sesion_id: int):
     """Render HTML de la página de auditoría (tabla + filtros + polling JS)."""
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return HttpResponseRedirect('/whatsapp/sesiones/')
 
@@ -242,7 +243,7 @@ def meta_webhook_log(request, sesion_id: int):
 @secure_module
 def meta_webhook_log_poll(request, sesion_id: int):
     """Eventos con id > since_id + totales + reloj. Para polling incremental."""
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'sesion_no_encontrada'}, status=404)
 
@@ -297,7 +298,7 @@ def meta_webhook_log_poll(request, sesion_id: int):
 @secure_module
 def meta_webhook_log_detalle(request, sesion_id: int, evento_id: int):
     """Payload crudo de un evento (on-demand al abrir el modal)."""
-    sesion = SesionWhatsApp.objects.filter(id=sesion_id, proveedor='meta').first()
+    sesion = sesion_propia(request, sesion_id, proveedor='meta')
     if not sesion:
         return JsonResponse({'ok': False, 'error': 'sesion_no_encontrada'}, status=404)
     config = getattr(sesion, 'config_meta', None)

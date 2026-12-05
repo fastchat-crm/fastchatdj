@@ -1,0 +1,33 @@
+<div class="cl-acciones">
+    {% with a=c.fila.principal %}
+    {% if a.clave == 'enlace' %}
+        <a class="btn btn-sm {% if a.destacada %}btn-primary{% else %}btn-light{% endif %}" href="{{ a.url }}">{{ a.texto }}</a>
+    {% elif a.clave == 'reanudar' %}
+        <button type="button" class="btn btn-sm {% if a.destacada %}btn-primary{% else %}btn-light{% endif %} btn-reanudar" data-id="{{ c.id }}">{{ a.texto }}</button>
+    {% elif a.clave == 'pausar' %}
+        <button type="button" class="btn btn-sm btn-light btn-pause" data-id="{{ c.id }}">{{ a.texto }}</button>
+    {% endif %}
+    {% endwith %}
+    {% if c.fila.menu %}
+    <div class="dropdown">
+        <button type="button" class="btn btn-sm btn-light cl-menu-boton" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones de {{ c.nombre }}">
+            <i class="fa fa-ellipsis" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end cl-menu">
+            {% for m in c.fila.menu %}
+            <li>
+                {% if m.clave == 'enlace' %}
+                    <a class="dropdown-item" href="{{ m.url }}">{{ m.texto }}</a>
+                {% elif m.clave == 'enviar' %}
+                    <button type="button" class="dropdown-item btn-send" data-id="{{ c.id }}">{{ m.texto }}</button>
+                {% elif m.clave == 'pausar' %}
+                    <button type="button" class="dropdown-item btn-pause" data-id="{{ c.id }}">{{ m.texto }}</button>
+                {% elif m.clave == 'eliminar' %}
+                    <button type="button" class="dropdown-item cl-menu-peligro btn-del" data-id="{{ c.id }}" data-nombre="{{ c.nombre }}">{{ m.texto }}</button>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>

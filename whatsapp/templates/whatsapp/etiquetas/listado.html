@@ -90,12 +90,12 @@
                             <td>{{ e.descripcion|default:"—" }}</td>
                             <td>{{ e.contactos.count }}</td>
                             <td>
-                                <button class="btn btn-sm btn-outline-secondary btn-edit"
+                                <button class="btn btn-sm btn-light btn-edit"
                                         data-id="{{ e.id }}" data-nombre="{{ e.nombre }}"
                                         data-color="{{ e.color }}" data-desc="{{ e.descripcion }}">
                                     <i class="fa fa-pen"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger btn-del"
+                                <button class="btn btn-sm btn-danger btn-del"
                                         data-id="{{ e.id }}" data-nombre="{{ e.nombre }}">
                                     <i class="fa fa-trash"></i>
                                 </button>

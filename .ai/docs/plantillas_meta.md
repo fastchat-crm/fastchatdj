@@ -24,10 +24,18 @@ Vista: `whatsapp/view_plantillas.py` (`plantillasView`). Template:
   `_sanitizar_plantilla`, **`PlantillaWhatsApp.save()` lo aplica siempre**
   (cubre alta/edición manual), y `someter_a_meta` valida con mensaje claro.
 - **Estado de aprobación:** se actualiza solo vía webhook
-  `message_template_status_update` (`meta_webhook_view.py:329` →
+  `message_template_status_update` (`meta_webhook_view.py` →
   `_procesar_cambio_plantilla`, guarda `reason`) — la suscripción del WABA debe
   incluir ese campo. Fallback manual: acción `sincronizar` (botón global por
   sesión y dentro del modal Ver cuando está PENDING o REJECTED).
+  Nota: estos eventos son a nivel WABA (sin `phone_number_id`); el webhook
+  resuelve la `ConfigMeta` por `waba_id` = `entry[].id`, imprescindible para que
+  el status llegue (antes moría en `unknown_phone`).
+- **Calidad de la plantilla:** webhook `message_template_quality_update` →
+  `_procesar_calidad_plantilla` actualiza `PlantillaWhatsApp.quality_score`
+  (GREEN/YELLOW/RED/UNKNOWN, choices `QUALITY_RATING_META`). Si baja a RED se
+  notifica a superusuarios (throttle por plantilla). Suscribir el campo en
+  `meta_configurar_webhook_action`.
 - **Ejemplos obligatorios:** al someter, `_construir_payload_plantilla`
   (`meta/whatsapp.py`) incluye `example.body_text` (desde `variables_json`
   ejemplos, fallback "Ejemplo N") y `example.header_text` si hay `{{N}}` —
@@ -92,13 +100,27 @@ desde `enviar_plantilla_reconexion` (finalizadas/pendientes) y desde
 `detalle.tipo='plantilla'` y el costo. `veces_enviada` lo incrementa
 `MetaWhatsAppService.send_template` — NO duplicar el contador aquí.
 
+Los envíos por **campaña** (`origen='campana'`) los registra el cron
+`cron_jobs/ejecutar_campanas.py` tras cada envío de plantilla exitoso, vía
+`registrar_envio_plantilla_masiva(sesion, plantilla, numero_destino, origen='campana')`
+(misma función, en `funcionesWhatsappConversacion.py`, pero sin `request` ni
+conversación: `conversacion`/`mensaje`/`agente` quedan en NULL). Así el consumo
+de campañas también suma en el panel de tarifas; antes esta rama no escribía
+ninguna fila y el consumo masivo quedaba sin contabilizar.
+
 **Dónde se ve el consumo:**
 - `/whatsapp/tarifas/` — card "Consumo en envíos de plantillas": total
   histórico, mes actual y por origen (guardas try/except por si la tabla aún no
-  está migrada).
+  está migrada). La tabla "Consumo por número" es el **corte por cliente**: por
+  cada sesión muestra total del mes, histórico, desglose del mes por categoría
+  (`cats_mes`: marketing/utility/authentication con nº y costo) y las
+  reconexiones del mes (`recon_mes`, de `EventoReconexionSesion`; guardado en
+  try/except por si esa tabla aún no está migrada). Enlace directo a Insights de
+  Meta cuando la sesión tiene `waba_id`.
 - `/panel/` — botón "Ver consumo por sesión" (SOLO superuser): tabla por sesión
   con número de envíos y total estimado USD.
 
 **Migración pendiente:** el developer debe correr `makemigrations whatsapp` +
-`migrate` para crear la tabla (regla del proyecto: Claude no ejecuta comandos
-de manage.py).
+`migrate` para crear las tablas `EnvioPlantillaMeta` / `TarifaPlantillaMeta` y el
+nuevo `EventoReconexionSesion` (regla del proyecto: Claude no ejecuta comandos de
+manage.py; además las migraciones están gitignoreadas).

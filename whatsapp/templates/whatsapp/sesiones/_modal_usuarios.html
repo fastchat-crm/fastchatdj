@@ -113,20 +113,20 @@
 (function () {
     function formatPersona(repo) {
         if (repo.loading) return 'Buscando...';
-        var fotoHtml = repo.foto
-            ? '<img class="rounded-circle me-2" src="' + repo.foto + '" width="32" height="32" alt="">'
-            : '<div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center me-2" style="width:32px;height:32px;"><i class="fas fa-user text-secondary"></i></div>';
-        return $('<div class="d-flex align-items-center" style="padding:4px;">' + fotoHtml +
-            '<div class="text-start"><div><b>Doc:</b> ' + (repo.documento || '') + '</div>' +
-            '<div><b>Nombre:</b> ' + repo.text + '</div></div></div>');
+        var $foto = repo.foto
+            ? $('<img class="rounded-circle me-2" width="32" height="32" alt="">').attr('src', repo.foto)
+            : $('<div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center me-2" style="width:32px;height:32px;"><i class="fas fa-user text-secondary"></i></div>');
+        return $('<div class="d-flex align-items-center" style="padding:4px;">').append($foto, $('<div class="text-start">').append(
+            $('<div>').append('<b>Doc:</b> ', $('<span>').text(repo.documento || '')),
+            $('<div>').append('<b>Nombre:</b> ', $('<span>').text(repo.text || ''))));
     }
 
     function selectionPersona(item) {
         if (!item || !item.text) return 'Buscar persona';
-        var fotoHtml = item.foto
-            ? '<img src="' + item.foto + '" width="20" height="20" class="rounded-circle me-1" alt="">'
-            : '<div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center me-1" style="width:20px;height:20px;"><i class="fas fa-user text-secondary" style="font-size:0.8rem;"></i></div>';
-        return $(fotoHtml + '<span>' + item.text + '</span>');
+        var $foto = item.foto
+            ? $('<img width="20" height="20" class="rounded-circle me-1" alt="">').attr('src', item.foto)
+            : $('<div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center me-1" style="width:20px;height:20px;"><i class="fas fa-user text-secondary" style="font-size:0.8rem;"></i></div>');
+        return $('<span>').append($foto, $('<span>').text(item.text));
     }
 
     $('#id_usuarios_sesion').select2({
@@ -200,16 +200,18 @@ function guardarUsuariosSesion(pk) {
             response.usuarios.forEach(function (user) {
                 var existe = $('#tbody_participantes_sesion tr[data-usuario-id="' + user.id + '"]').length > 0;
                 if (!existe) {
-                    var fotoHtml = user.foto
-                        ? '<a href="' + user.foto + '" data-fancybox="image"><img class="rounded-circle me-3" src="' + user.foto + '" width="60" height="60" alt=""></a>'
-                        : '<div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width:60px;height:60px;"><i class="fas fa-user fa-2x text-secondary"></i></div>';
-                    var nombreHtml =
-                        '<div class="d-flex align-items-center">' + fotoHtml +
-                        '<div class="info-top"><span>' + (user.documento || '') + '</span><br>' +
-                        '<span><b>' + user.nombre + '</b></span>' +
-                        (user.email ? '<br><a href="mailto:' + user.email + '"><i class="fa fa-envelope"></i> ' + user.email + '</a>' : '') +
-                        (user.telcelular ? '<br><a href="javascript:void(0)"><i class="fa-brands fa-whatsapp"></i> +593 ' + user.telcelular + '</a>' : '') +
-                        '</div></div>';
+                    var $foto = user.foto
+                        ? $('<a data-fancybox="image">').attr('href', user.foto).append($('<img class="rounded-circle me-3" width="60" height="60" alt="">').attr('src', user.foto))
+                        : $('<div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width:60px;height:60px;"><i class="fas fa-user fa-2x text-secondary"></i></div>');
+                    var $info = $('<div class="info-top">').append(
+                        $('<span>').text(user.documento || ''), '<br>', $('<span>').append($('<b>').text(user.nombre || '')));
+                    if (user.email) {
+                        $info.append('<br>', $('<a>').attr('href', 'mailto:' + user.email).append('<i class="fa fa-envelope"></i> ', $('<span>').text(user.email)));
+                    }
+                    if (user.telcelular) {
+                        $info.append('<br>', $('<a href="javascript:void(0)">').append('<i class="fa-brands fa-whatsapp"></i> ', $('<span>').text('+593 ' + user.telcelular)));
+                    }
+                    var nombreHtml = $('<div class="d-flex align-items-center">').append($foto, $info).prop('outerHTML');
                     var rolHtml =
                         '<select class="form-select form-select-sm rol-sesion-select" onchange="cambiarRolSesionUsuario(' + user.id_relacion + ', this)">' +
                         '<option value="asesor"' + (user.rol === 'asesor' ? ' selected' : '') + '>Agente</option>' +
@@ -277,8 +279,8 @@ function cambiarAsignacionMasivaSesion(pk, chk) {
 
 function eliminarPerfilSesionUsuario(pk, btn) {
     Swal.fire({
-        title: 'Quitar usuario de la sesión',
-        text: 'Esta acción es reversible — podés volver a agregarlo.',
+        title: 'Quitar usuario de la cuenta',
+        text: 'Esta acción es reversible — puedes volver a agregarlo.',
         type: 'warning',
         showCancelButton: true,
         allowOutsideClick: false,

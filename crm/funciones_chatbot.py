@@ -46,6 +46,8 @@ from typing import Callable, Optional
 
 import requests
 
+from core.red_segura import peticion_segura
+
 
 logger = logging.getLogger(__name__)
 
@@ -249,7 +251,7 @@ def cotizar_aria(conversacion, variables, config, endpoint=None) -> dict:
     headers.setdefault('Accept', 'application/json')
 
     try:
-        r = requests.post(base_url, json=body, timeout=timeout, headers=headers)
+        r = peticion_segura('POST', base_url, json=body, timeout=timeout, headers=headers)
     except requests.RequestException as ex:
         logger.exception('cotizar_aria conv#%s falló: %s', conversacion.id, ex)
         _notificar_debug_envio_cotizador(
@@ -440,7 +442,7 @@ def cotizar_am(conversacion, variables, config, endpoint=None) -> dict:
     headers.setdefault('Accept', 'application/json')
 
     try:
-        r = requests.post(base_url, json=body, timeout=timeout, headers=headers)
+        r = peticion_segura('POST', base_url, json=body, timeout=timeout, headers=headers)
     except requests.RequestException as ex:
         logger.exception('cotizar_am conv#%s falló: %s', conversacion.id, ex)
         _notificar_debug_envio_cotizador(
@@ -863,7 +865,7 @@ def cotizar_am_multiple(conversacion, variables, config, endpoint=None) -> dict:
         body['dependientes'] = dependientes
 
     try:
-        r = requests.post(base_url, json=body, timeout=timeout, headers=headers)
+        r = peticion_segura('POST', base_url, json=body, timeout=timeout, headers=headers)
     except requests.RequestException as ex:
         logger.exception('cotizar_am_multiple conv#%s falló: %s', conversacion.id, ex)
         _notificar_error_cotizar_am_multiple(
@@ -982,7 +984,7 @@ def consultar_cedula_sagest(conversacion, variables, config, endpoint=None) -> d
     headers.setdefault('Accept', 'application/json')
 
     try:
-        r = requests.get(url, params={'cedula': cedula}, timeout=timeout, headers=headers)
+        r = peticion_segura('GET', url, params={'cedula': cedula}, timeout=timeout, headers=headers)
     except requests.RequestException as ex:
         logger.exception('consultar_cedula_sagest cédula=%s falló: %s', cedula, ex)
         return {'etiqueta': 'error', 'body': {}, 'status': 502,

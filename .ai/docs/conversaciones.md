@@ -154,6 +154,17 @@ Solo los campos que tocan estas vistas. Catálogo completo en `whatsapp/models.p
 - `numero` — número WhatsApp visible (también discrimina mensajes salientes).
 - `session_id` — UUID Baileys o `phone_number_id` Meta.
 - `activo` — pausa toda la sesión (corta webhooks entrantes).
+  **Sesión pausada = sin envíos desde el panel** (para no consumir saldo en Meta):
+  `sesion_pausada(sesion)` + `MENSAJE_SESION_PAUSADA` en `funcionesWhatsappConversacion.py`
+  cortan con error `send`, `reenviar_mensaje`, `enviar_plantilla_meta`, `reiniciar-flujo`
+  (abiertas), `send` de finalizadas, `enviar_plantilla_reconexion` y `sendMensajeProgramado`
+  (`view_contacto.py`). En `tomar-conversacion` / `asignar-conversacion` la asignación se
+  hace igual pero se omite la presentación/handoff al cliente. Toda acción nueva que envíe
+  al cliente debe respetar este guard. Desde 2026-11-28 también cortan `menu_rapido_enviar`
+  (`view_sesiones.py`), `editar_mensaje` / `eliminar_mensaje`, `toggle-bot` y el reparto y la
+  reasignación masivos con la cuenta en pausa elegida; `marcar-resuelto` cierra sin despedida.
+  **Pausar no oculta el historial**: la bandeja sigue mostrando la cuenta y sus conversaciones
+  en solo lectura (ver "Cuentas en pausa: se leen, no se responden").
 - `min_sesion` — minutos antes de marcar conversación como expirada (default 10).
 - `modo_bot` — `'ia'|'tradicional'|'ninguno'`. Define si responde IA o flujo CRM.
 - `agente_ia` — FK a `crm.AgentesIA`.
@@ -249,32 +260,36 @@ SENTIMIENTO_CHOICES  # muy_positiva / positiva / neutral / tibia / pasiva / nega
 
 ### Flujo inicial de la vista
 
-1. Carga sesiones vía `sesiones_visibles(request.user)` (`whatsapp/permisos_sesion.py`):
+1. Carga sesiones vía `sesiones_legibles(request.user)` (`whatsapp/permisos_sesion.py`), activas
+   primero y después las que están en pausa (antes `sesiones_visibles`, que dejaba fuera las pausadas):
    solo sesiones donde el usuario es dueño (`usuario=`) o participante por
    `PerfilSesionWhatsApp` activo (rol supervisor o asesor). Sin bypass de
    superuser en el selector — un superuser sin participación no ve la sesión
    listada (sí puede abrir cualquier conversación por deep-link:
    `puede_ver_conversacion` mantiene su bypass). Aplica a los tres canales
    (WhatsApp/Instagram/TikTok), finalizadas y pendiente-reconexión.
-2. Resuelve sesión seleccionada vía `leer_sesion_id(request)` o el primer match.
+2. Resuelve sesión seleccionada vía `bandeja.cuenta_en_pausa_pedida(request)` (una cuenta en pausa
+   elegida para leer) o `leer_sesion_id(request)` pasado por `bandeja.sesion_global_vigente` (si la
+   global guardada quedó en pausa y hay otra activa, se descarta), o el primer match.
 3. Soporte `request.session.pop('contactoId')` — usado al volver de finalizadas tras reactivar.
 4. Soporte deep-link `?conv=<token>` (`view_conversaciones.py:168-181`):
    token cifrado con `decrypt_sesion_id`. Si la conv está finalizada → redirige
-   a `/whatsapp/conversaciones-finalizadas/?conv=<token>`. Si está activa →
+   a `/whatsapp/conversaciones-finalizadas/?conv=<token>` (dentro de la bandeja, a
+   `/conversaciones/<red>/cerradas/`), con el token codificado por `urlencode`. Si está activa →
    marca `auto_open_conv_id` para que el JS la abra al cargar.
 
 ### Acciones GET (`?action=...`)
 
 | Action | Línea | Propósito | Retorna |
 |--------|-------|-----------|---------|
-| `ver_mensajes` | 195 | Carga el chat completo + estadísticas + datos del header | JSON `{html, contacto_*, hashed_id, estado_active, es_meta, ...estadisticas}` con `mensajes_partial.html` |
+| `ver_mensajes` | 195 | Carga el chat completo + estadísticas + datos del header | JSON `{html, contacto_*, hashed_id, estado_active, es_meta, ...estadisticas}` con `mensajes_partial.html`. Incluye `contacto_opt_out`/`contacto_opt_out_motivo`/`contacto_opt_out_fecha` (de `Contacto`); el JS del chat muestra el badge `#optout-badge` "Sin marketing" en `cm-header-right` cuando el contacto está opt-out. El mismo indicador aparece en el listado de contactos (`contacto/listado.html`, chip `cont-pill is-danger`). Origen del opt-out: keyword BAJA o webhook `user_preferences` de Meta. |
 | `ver_estadisticas` | 241 | Solo el bloque de estadísticas (refresh del panel) | JSON con dict de `_estadisticas_conversacion` |
 | `cambiar-clasificacion` | 247 | Form modal | JSON + HTML de `form.html` |
 | `cambiar-nombre-contacto` | 259 | Form modal | JSON + HTML de `form.html` |
 | `asignar-conversacion` | 271 | Form modal con dropdown de agentes (anotados con carga de trabajo). El select usa clase `jselect2` — se inicializa vía `static/js/form-controls-init.js` (incluido en `base_chat.html`), que engancha `shown.bs.modal` con `dropdownParent` al modal; sin ese include el combo queda como select plano sin buscador | JSON + HTML de `form.html` |
 | `listar_plantillas_meta` | 280 | Lista plantillas `APPROVED` de `sesion.config_meta` | JSON `{plantillas: [...]}` |
 | `guardar-contacto` | (POST) | Ítem "Guardar en contactos" del offcanvas (todos los canales). Red de seguridad idempotente: reactiva `status=True` si el contacto quedó soft-deleted y completa `contacto_numero`/`contacto_nombre` vacíos desde `from_number` — repara los casos en que la conversación se ve pero el contacto no sale en el módulo Contactos | JSON `{error, message}` |
-| `ficha_cliente` | 477 | Ficha CRM de la conversación: clientes registrados + form de alta manual con prefill de variables del flujo (`_prefill_ficha_cliente`) | JSON + HTML de `_modal_ficha_cliente.html` |
+| `ficha_cliente` | 477 | Ficha CRM de la conversación: clientes registrados + form de alta manual con prefill de variables del flujo (`_prefill_ficha_cliente`); solo clientes y orígenes visibles para el equipo (`crm/permisos_cliente.py`) | JSON + HTML de `_modal_ficha_cliente.html` |
 | `historial_cliente` / `historial_mensajes` | 471 / 495 | Historial de conversaciones/mensajes del contacto (`funcionesWhatsappConversacion`) | JSON |
 | `logs-notificaciones` | (GET) | Avisos de asignación enviados al asesor (interna/correo/WhatsApp) de esta conversación — `crm.LogNotificacionAsignacion`. Item "Avisos al asesor" (`form_modal`) en el dropdown del header, replicado en las 3 copias. La misma tabla se ve por sesión desde el kebab del tablero `/whatsapp/sesiones/` (action `logs_notificaciones` en `view_sesiones.py`) | JSON `{result, data}` con `_modal_logs_notif.html` |
 
@@ -300,7 +315,7 @@ que crea el `ClienteOrigen` amarrado a la conversación (unique `cliente+convers
 | `reiniciar-flujo` | 608 | Llama `crm.motor_flujo_chatbot.reiniciar_flujo_tradicional()` | Solo si `sesion.modo_bot in ('tradicional','hibrido')`. **Gate ventana Meta 24h**: antes de intentar enviar corre `_bloqueo_ventana_meta(conv)`; si está caducada devuelve `{error:True, requiere_plantilla:True}` con copy "envía una plantilla aprobada" en vez de reventar en el transporte (el free-form del saludo lo rechaza Meta). En éxito devuelve `respuestas_enviadas` (int) — el JS solo loguea el conteo si viene `!= null` |
 | `marcar-resuelto` | 633 | `conversacion.cerrar(enviar_despedida=True)` | Resume IA + envía despedida + cierra |
 | `terminar-sin-despedida` | 655 | `conversacion.cerrar(enviar_despedida=False)` | Cierra silenciosamente |
-| `transcribe_audio` | 665 | Llama `WhatsAppService.transcribe_audio(msg, 'small', lang)` | Whisper local en background; al terminar broadcast WS. Candado en cache `transcribiendo_<msg_id>` (TTL 5 min) contra doble-click — el re-render del chat por WS pierde el spinner y el usuario re-pulsaba, duplicando transcripciones. El modelo Whisper se cachea en memoria por tamaño (`transcribe_whatsapp_audio._MODELOS_WHISPER`) — antes se recargaba en CADA audio (10-60s extra) |
+| `transcribe_audio` | 665 | Llama `WhatsAppService.transcribe_audio(msg, 'small', lang)` | Whisper local en background; al terminar broadcast WS. Candado atómico en Redis `transcribiendo_<msg_id>` (`estado_compartido.add`, TTL 5 min; clave en `services.clave_transcripcion`) contra doble-click; se toma después de autorizar y se suelta si el arranque o la transcripción fallan, así el usuario puede reintentar enseguida — el re-render del chat por WS pierde el spinner y el usuario re-pulsaba, duplicando transcripciones; va en Redis porque el segundo clic puede caer en otro worker. El modelo Whisper se cachea en memoria por tamaño (`transcribe_whatsapp_audio._MODELOS_WHISPER`) — antes se recargaba en CADA audio (10-60s extra) |
 | `feedback-mensaje` | 675 | Crea `FeedbackMensajeBot`. Si incorrecto + corrección → crea `FaqAgente` aprobada y la agrega al vectorstore FAISS | — |
 | `cambiar_estado_atencion` / `posponer_conversacion` / `reabrir_conversacion` | `_gestionar_atencion` (~256) | Solo estado de **bandeja** (`estado_atencion` abierta/pendiente/resuelta + `snooze_hasta`). **No** reabren la ventana Meta, **no** reactivan el bot, **no** escriben al cliente. Las tres devuelven `message` explícito (ej. "Conversación marcada como Abierta en la bandeja"); el JS (`setEstadoAtencion`/`posponerConversacion`/`reabrirConversacion`) muestra `mensajeSuccess` + refresca la lista vía `window.cargarConversaciones()` — antes en éxito no decían ni refrescaban nada |
 
@@ -381,7 +396,8 @@ persiste aunque los chips rápidos reseteen `filtroActivo`) y setea
 `data['vista_actual']='caducadas'`. El template renderiza la pestaña activa según
 `vista_actual` (Abiertas pasa a link, Caducadas a botón activo). Solo se muestra
 en el inbox WhatsApp (`branding.tiene_caducadas=True` solo para `canal_fijo=None`;
-Instagram/Messenger/TikTok no tienen ventana de 24h). Ruta registrada en
+Instagram y Messenger no tienen plantilla para retomar: su ventana se trata aparte, ver
+§Ventana de 24 h de Instagram y Messenger). Ruta registrada en
 `whatsapp/urls.py` (`sub_urls`) — staff no-superuser necesita el módulo
 `/whatsapp/conversaciones-caducadas/` en Seguridad (como finalizadas/pendientes).
 
@@ -445,6 +461,34 @@ Lo que el fix **no** hace: revivir conversaciones fuera de ventana. Si el client
 escribió hace más de `HORAS_VENTANA_REACTIVAR` (23h), Meta rechaza el envío y no
 hay plantilla de reapertura para Messenger/IG — la única salida es que el cliente
 escriba de nuevo. El fix hace que la UI lo diga en vez de no mostrar nada.
+
+### Ventana de 24 h de Instagram y Messenger (bandeja abierta)
+
+Meta solo acepta respuestas de Instagram y Messenger dentro de las 24 h desde el último mensaje del cliente
+(`HORAS_VENTANA_META_CUSTOMER_SERVICE`) y no hay plantilla para retomar. Antes, la bandeja abierta no lo
+controlaba (`_bloqueo_ventana_meta` es solo de WhatsApp Cloud): el asesor escribía, Meta rechazaba y solo se veía
+un error genérico.
+
+- `funcionesWhatsappConversacion.bloqueo_ventana_social(conv)` → `(bloqueada, vence_en)` solo para sesiones
+  `instagram`/`messenger`, medido desde el último mensaje cuyo remitente no es `sesion.numero`. Sin ningún mensaje
+  del cliente (por ejemplo, la abrió una respuesta privada a un comentario) devuelve `(False, None)` y Meta decide.
+  `mensaje_ventana_social(conv, vence_en)` arma el texto con la red y la fecha.
+- Corta antes de llamar a Meta en `send`, `reenviar_mensaje` y `reiniciar-flujo` con
+  `{error: True, ventana_social: True, message}` (sin `requiere_plantilla`, porque no hay plantilla).
+- `ver_mensajes` devuelve `social_bloqueada`, `vence_social` y `mensaje_ventana_social`. `listado.html` llama
+  `aplicarBloqueoVentanaSocial()` después de `aplicarBloqueoCaducado()`: bloquea el compositor y muestra
+  `#composer-ventana-social-banner` (texto con `.text()`, botón Finalizar). Si un envío vuelve con
+  `ventana_social`, el mismo aviso aparece sin recargar.
+- No toca la pestaña Caducadas ni los contadores (siguen siendo solo WhatsApp), ni la presentación del asesor al
+  tomar o asignar, que ya ignoran el fallo de envío.
+- `reiniciar-flujo` pedía `select_related('sesion', 'contacto')`, pero `sesion` no es un campo de la conversación:
+  con la cuenta activa respondía siempre con error. Ahora usa `select_related('contacto__sesion')`.
+- Límite conocido: los toques de botón (postback) y los referral sin mensaje no se guardan como `MensajeWhatsApp`,
+  así que no cuentan como último mensaje del cliente. Si el cliente escribió hace más de 24 h y hoy solo toca un
+  botón, la bandeja bloquea aunque Meta aceptaría. Para medirlo bien haría falta guardar la última interacción.
+- Tampoco cubre todavía la bandeja de Finalizadas (`view_conversaciones_finalizadas.py`), y el aviso no se quita
+  solo si el cliente escribe con el chat abierto (igual que Caducadas de WhatsApp): se quita al volver a abrirlo.
+- Pruebas: `whatsapp/test_ventana_social.py`.
 
 **Alerta "por caducar" del panel** (`/panel/`): `seguridad/view_index.py` publica
 `alertas_por_caducar` / `total_por_caducar` a partir de
@@ -623,6 +667,8 @@ Bajo `whatsapp/templates/whatsapp/conversaciones/`. Ambas vistas extienden
 
 ### Tema y template por canal (2026-07-09; unificado 2026-07-15)
 
+> Desde la bandeja v4 (2026-11-26) `base_chat.html` ya no aplica tema por canal: no pone la clase `canal-<canal_fijo>` en el `<body>` ni carga `chat_tema_canal.css`. El acento del espacio de trabajo sale de las variables `--chat-acento*` de `static/css/whatsapp/chat_marca.css`, que toman los colores configurados (`--bs-primary`), con el cian del panel como valor por defecto, y los colores de red quedan solo en íconos, chips y badges. Ver § Bandeja única.
+
 Historia: el 2026-07-09 cada canal tuvo su copia completa del template de inbox
 (pedido del usuario de entonces). El 2026-07-15, en la revisión clean-code, el
 usuario pidió revertirlo: las 4 copias (whatsapp/IG/TikTok/FB) diferían solo en
@@ -650,7 +696,7 @@ mandaban al inbox de WhatsApp). `BRANDING_INBOX_CANAL` ganó las claves
 `tiene_pendientes`, y los tres templates (`listado.html`,
 `listado_expirado.html`, `listado_pendiente_reconexion.html`) las usan en
 tabs, AJAX (`load_conversations`, `ver_mensajes`, `transcribe_audio`,
-`_fbUrl`), alert de sesión pausada y modal `#modalSinSesiones` — no volver a
+`_fbUrl`) y modal `#modalSinSesiones` — no volver a
 hardcodear `/whatsapp/...` en esos templates. Las respuestas JSON con `url` de
 redirección (`marcar-resuelto`, `terminar-sin-despedida`, `send` reactivador,
 `marcar-reactivar`, deep-link `?conv=`) también salen de `branding`.
@@ -942,7 +988,7 @@ POST /whatsapp/meta_webhook/  ó  /whatsapp/webhook_handler/
    ▼
 procesar_mensaje.process_incoming_message()
    │
-   ├─ idempotencia en dos capas: candado cache SET NX 60s (cierra la carrera de
+   ├─ idempotencia en dos capas: candado Redis SET NX EX 60 (cierra la carrera de
    │  dos entregas simultáneas del mismo id) + chequeo BD por mensaje_id_externo
    │  (reenvíos tardíos de Meta/Baileys)
    ├─ persiste / actualiza Contacto
@@ -1043,7 +1089,7 @@ JsonResponse({pendiente: true, mensaje_html})
 | Snapshot de proveedor en la conv | `ConversacionWhatsApp.proveedor_atencion` | Si la sesión migra de Baileys a Meta, las conversaciones existentes mantienen su transporte original |
 | Cierre por inactividad | Cron job evalúa `fecha_hora_expira < now` y llama `cerrar()` | Liberar conversaciones colgadas; respeta `bloquear_cierre=True`. **`min_sesion=0` (default) = SIN cierre por inactividad corta**: `fecha_hora_expira=None`, la conversación la termina el asesor (2026-07-13; antes `or 10` convertía el 0 en 10 min) — con red de seguridad: el cron aplica **cierre higiénico** tras `Configuracion.dias_cierre_higienico` días sin mensajes (default 3, 0=nunca), SIN despedida, incluso asignadas, para que corran resumen/sentimiento/reglas de fin. La ventana Meta de 24h sigue gobernando el envío: pasadas 24h sin mensaje del cliente, `send` se bloquea y solo queda plantilla (`_bloqueo_ventana_meta`) |
 | Manager `expirado` | `models_querysetmanagers.py:37` filtra solo por `estado_conversacion=1` | Fuente de verdad — evita que estados inconsistentes (`conversacion_finalizada=True` pero `estado_conversacion=0`) aparezcan en finalizadas |
-| Idempotencia webhook | Candado cache SET NX 60s + chequeo BD por `mensaje_id_externo` (`procesar_mensaje.py`) | Meta y Baileys reintentan; el chequeo BD solo no cubría dos entregas SIMULTÁNEAS del mismo id (ambas pasaban el `.exists()` antes de que ninguna guardara → doble respuesta IA y tokens dobles). TTL corto a propósito: si el procesamiento falla antes de guardar, el reintento legítimo debe poder procesarse |
+| Idempotencia webhook | Candado en Redis (`estado_compartido.add`, SET NX EX 60, compartido entre workers, Daphne y crons; si el procesamiento lanza una excepción se suelta para que el reintento pase, y si termina bien queda los 60 s) + chequeo BD por `mensaje_id_externo` (`procesar_mensaje.py`; los ecos de Meta en `meta_webhook_view._procesar_eco_smb` usan la misma clave) | Meta y Baileys reintentan; el chequeo BD solo no cubría dos entregas SIMULTÁNEAS del mismo id (ambas pasaban el `.exists()` antes de que ninguna guardara → doble respuesta IA y tokens dobles). TTL corto a propósito: si el procesamiento falla antes de guardar, el reintento legítimo debe poder procesarse |
 | Cliente vuelve tras un silencio largo con el bot apagado | `procesar_mensaje.py` (bloque de renovación de ventana, tercer guard): si `ai_activo=False` y el último mensaje **ya guardado** de la conversación es más viejo que `SesionWhatsApp.horas_reactivar_bot` (default 12 h, 0=nunca), se reactiva el bot con traza `bot_reactivado_por_inactividad` | El `ai_activo=False` lo deja un asesor al responder, y nunca se revierte solo: un cliente que reaparece días después quedaba en **silencio total**, esperando a un asesor que ya dio el caso por cerrado (medido 2026-08-02: 243 de 243 conversaciones con el bot apagado llevaban +12 h de silencio). El umbral evita el falso positivo obvio — si el cliente responde a los 5 min mientras el asesor está atendiendo, el bot NO se mete. **Se mide contra el último `MensajeWhatsApp` de la conversación, no contra `contacto.fecha_ultimo_mensaje`**: ese último ya fue actualizado al mensaje entrante actual unas líneas más arriba y daría siempre 0 h |
 | Cliente vuelve tras "resuelta" | `procesar_mensaje.py` (bloque de renovación de ventana): si `estado_atencion=='resuelta'` y escribe el cliente → `estado_atencion='abierta'` + `ai_activo=True` (con traza `reabierta_por_cliente_tras_resuelta`) | "Marcar como resuelta" NO cierra la conversación; como el asesor al escribir deja `ai_activo=False`, sin este guard el cliente que volvía quedaba en silencio total (ni bot ni asesor) |
 | Cliente responde plantilla de reconexión (caducada) | `procesar_mensaje.py` (mismo bloque): si `reiniciar_flujo_al_responder=True` y `session.modo_bot in ('tradicional','hibrido')` → limpia el flag, `ai_activo=True`, y tras persistir el entrante corre `reiniciar_flujo_tradicional(conv)` (menú desde nodo_inicio) cortando el pipeline normal (`modo: reinicio_flujo_por_reconexion`) | El flag lo pone `enviar_plantilla_meta` solo cuando la ventana Meta estaba caducada al enviar. Distingue "plantilla de reconexión del bot" de "asesor humano pausó el bot a mano" — sin él, ambos casos dejan `ai_activo=False` y no se pueden separar. Campo nuevo: correr `makemigrations whatsapp` + `migrate` |
@@ -1115,18 +1161,18 @@ JsonResponse({pendiente: true, mensaje_html})
 | `whatsapp/consumers.py` | `ChatConsumer`, `SessionConsumer`, `SessionRoomConsumer` |
 | `whatsapp/routing.py` | Rutas WS |
 | `whatsapp/procesar_mensaje.py` | Handler del webhook entrante (broadcast WS). Web push (`_push_to_team`, 2026-07-20): conversación NUEVA → dueño de sesión + equipo (una vez); mensaje en conversación existente → SOLO el asesor `asignado_a` (releído de BD en el on_commit), sin asignado no se pushea — la notificación de asignación la cubre `crm.helpers_asignacion.notificar_agente_asignado` |
-| `whatsapp/meta_webhook_view.py` | Endpoint `/meta_webhook/` (Meta) |
+| `whatsapp/meta_webhook_view.py` | Endpoint `/meta_webhook/` (Meta). `_enrutar_payload` maneja los campos: `messages`, `message_template_status_update`, `message_template_quality_update` (→ `PlantillaWhatsApp.quality_score`), `phone_number_quality_update` (→ `ConfigMeta.quality_rating`/`messaging_limit_tier`/`quality_actualizada_en`, afinando por `display_phone_number` si la WABA tiene varios números), `account_update` y `account_alerts` (→ `ConfigMeta.account_status`/`account_status_detalle` + `notificar_superusers_error` con throttle por cache_key), `smb_message_echoes` (coexistencia: `_procesar_eco_smb` persiste como mensaje **saliente** el que el negocio mandó desde la app WhatsApp Business — idempotente por `mensaje_id_externo`, difunde por WS igual que `persistir_y_difundir_automatico` con `from_me=True`) y `user_preferences` (`_procesar_preferencias_usuario` → opt-out/opt-in de marketing sobre `Contacto` vía `opt_out.py::marcar_opt_out`/`marcar_opt_in`). **Resolución de ConfigMeta:** primero por `phone_number_id` (`value.metadata`), y si falta —eventos a nivel WABA— fallback por `waba_id` = `entry[].id` (`_extraer_waba_id`); sin ese fallback los eventos WABA (incluido el status de plantillas) morían en `unknown_phone`. Los campos deben suscribirse en `meta_diagnostico_view.py::meta_configurar_webhook_action` (`fields=...`). |
 | `whatsapp/webhook_baileys_view.py` | Endpoint `/webhook_handler/` (Baileys) |
 | `whatsapp/meta_social_webhook_view.py` | Webhooks IG DM + Messenger. `_enriquecer_perfil_social` (2026-07-16): antes de `process_incoming_message` completa `pushName`/`userImage` del evento con el User Profile API de Meta (`meta/perfiles.py::obtener_perfil_usuario_messenger` — first_name/last_name/profile_pic; `obtener_perfil_usuario_instagram` — name/username/profile_pic + follower_count/flags follow). Solo pega a Graph si el `Contacto` aún no tiene nombre o foto; resultado cacheado 6h por sender (incluye fallo, para no reintentar por mensaje). Messenger/IG no exponen email ni teléfono. TikTok ya trae `nickname`/`avatar` en el propio payload (`tiktok/webhook_view.py::_a_evento_interno`) |
 | `whatsapp/urls.py` | Registro de rutas |
-| `whatsapp/templates/whatsapp/conversaciones/listado.html` | Template abiertas. WS sessionroom `new_message`: la card se mueve al TOPE de la lista (remove + prepend, estilo WhatsApp); si la card no existía (conversación nueva) incrementa el badge `#total-abiertas-badge` en el cliente — los totales exactos se recalculan en cada `cargarConversaciones`. Menús rápidos: la barra tiene "Ver menús" (`#mr-bar-ver`) y "+ Nuevo menú" (`#mr-bar-add`) — ambos abren `modalMenusRapidos`, que lista los menús con editar/eliminar (delete = acción `menu_rapido_eliminar` de `view_sesiones.py`, confirmación SweetAlert) |
+| `whatsapp/templates/whatsapp/conversaciones/listado.html` | Template abiertas. WS sessionroom `new_message`: la card se mueve al TOPE de la lista (remove + prepend, estilo WhatsApp); si la card no existía (conversación nueva) incrementa el badge `#total-abiertas-badge` en el cliente — los totales exactos se recalculan en cada `cargarConversaciones`. Menús rápidos: la barra tiene "Ver menús" (`#mr-bar-ver`) y "+ Nuevo menú" (`#mr-bar-add`) — ambos abren `modalMenusRapidos`, que lista los menús con editar/eliminar (delete = acción `menu_rapido_eliminar` de `view_sesiones.py`, confirmación SweetAlert). El color del menú solo admite `#RRGGBB`: `menu_rapido_guardar` lo valida con `COLOR_MENU_RAPIDO.fullmatch` y rechaza lo demás, y el JS lo pinta con `colorMenuRapido`, que usa el acento si un valor guardado antes no es un hex válido (nunca se concatena texto libre en `style`). La confirmación de envío pone el nombre del menú con `titleText` (texto), no `title` (HTML en SweetAlert2 8) |
 | `whatsapp/templates/whatsapp/conversaciones/listado_expirado.html` | Template finalizadas |
 | `whatsapp/templates/whatsapp/conversaciones/conversaciones_partial.html` | Wrapper sidebar |
 | `whatsapp/templates/whatsapp/conversaciones/conversacion_item.html` | Card de conversación |
 | `whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html` | Historial chat |
 | `whatsapp/templates/whatsapp/conversaciones/mensaje_enviado_partial.html` | Mensaje recién enviado |
 | `whatsapp/templates/whatsapp/conversaciones/modal_resumen_conversacion.html` | Modal resumen |
-| `whatsapp/templates/whatsapp/conversaciones/_modal_asignar_pipeline.html` | Modal pipeline CRM |
+| `whatsapp/templates/whatsapp/conversaciones/_modal_asignar_pipeline.html` | Modal pipeline CRM. Las etapas se agregan con `$('<option>').text(nombre)` y `data-color` validado (`colorEtapaPipeline`), no concatenando HTML |
 | `whatsapp/templates/whatsapp/conversaciones/form.html` | Modal genérico |
 | `static/stylenew/conversacion_plantillas.css` | CSS panel plantillas Meta |
 | `static/stylenew/conversaciones.css` | CSS layout chat |
@@ -1138,3 +1184,351 @@ Regla: **toda acción por `pk`/`id` de conversación valida `puede_ver_conversac
 - **`enviar_plantilla_meta`** entró al set `ACCIONES_CONV` (era IDOR de escritura facturable). `transcribe_audio` y `feedback-mensaje` validan vía `msg.conversacion`.
 - **Finalizadas/pendiente:** `ver_resumen_conversacion` y `ficha_cliente` validan pertenencia; el `except: pass` de `ver_mensajes` ahora devuelve JSON de error; fechas/`clasificacion` inválidas ya no dan 500.
 - **Consumers (`consumers.py`):** `SessionConsumer.connect` exige propiedad de la sesión (`rol_en_sesion`) antes de aceptar — cierra la fuga del QR de Baileys (secuestro de cuenta). `ChatConsumer` valida en `connect` y en cada query usa `puede_ver_conversacion` (antes filtraba solo por dueño, rompiendo el chat en vivo para asesores/supervisores). `SessionRoomConsumer` gatea `connect` y aplica el filtro por rol asesor en `get_conversacion_data`.
+
+## Alcance por equipo 2026-11-26 (corte de fugas entre clientes)
+
+Mientras no exista el modelo Empresa, el "equipo" de un usuario son los dueños y miembros (`PerfilSesionWhatsApp`) de las sesiones donde él es dueño o miembro, incluidas las pausadas. Helpers nuevos en `whatsapp/permisos_sesion.py`: `sesiones_del_usuario`, `companeros_de_equipo`, `pipelines_visibles`, `conversaciones_del_equipo`, `cards_pipeline_visibles`, `respuestas_rapidas_globales_visibles`, `contactos_visibles` (contactos activos de `sesiones_visibles`, el alcance del listado de contactos) `etiquetas_del_equipo`, `secuencias_del_equipo` y `segmentos_del_equipo` (lo que creó alguien del equipo, por `usuario_creacion`, que `ModeloBase` llena con el usuario de la petición). El superusuario siempre ve todo, salvo en `contactos_visibles`, que sigue al listado: solo las sesiones donde participa.
+
+- **Inbox (`view_conversaciones.py`):** el modal "Asignar a pipeline" solo lista pipelines del equipo. Los `/atajo` (`RespuestaRapidaGlobal`) muestran los del equipo más los de plataforma (creados por superusuario o sin creador), porque hoy solo se crean desde `/admin/`.
+- **Pipeline (`view_pipeline.py`, también en `/crm/pipeline/`):** el tablero muestra solo pipelines del equipo y solo cards cuya conversación es de una sesión del usuario. Toda acción por id (`add_etapa`, `mover_card`, `agregar_card`, `ver_card`, `editar_card`, comentarios, `eliminar_card`, editar/eliminar pipeline y etapa, formularios GET) valida contra esos querysets. `ver_card` además aplica `puede_ver_conversacion` (un asesor no lee conversaciones asignadas a otro). Antes `ver_card` devolvía los mensajes de cualquier card por id. Los leads del cotizador web (`crm/lead_panel.py`) van al pipeline por defecto del equipo del dueño de la sesión, no al primero global.
+- **Contactos, etiquetas y secuencias (`view_contacto.py`, `view_etiquetas.py`, `view_secuencias.py`; revisión IDOR):**
+  - Toda acción por id de `contactoView` busca en `contactos_visibles(usuario)` con el filtro del canal, el mismo alcance del listado. Son editar, borrar y ver (GET y POST) y los mensajes programados: listar, crear, editar, enviar y borrar. Valen también para `/instagram/contactos/` y `/tiktok/contactos/`, que delegan en esa vista. Los mensajes programados se buscan a través de su contacto.
+  - Un id de otro cliente lanza el mismo `DoesNotExist`, en la misma línea, que uno inexistente, así que la respuesta es idéntica.
+  - Antes cualquier usuario con el módulo podía editar, borrar o ver contactos ajenos. También podía programar mensajes para ellos o enviar el mensaje programado de otro cliente por la sesión de WhatsApp de ese cliente.
+  - `asignar_a_contacto` y `quitar_de_contacto` exigen el contacto en `contactos_visibles` y la etiqueta en `etiquetas_del_equipo`. Responden "Contacto no encontrado." o "Etiqueta no encontrada." también para ids ajenos.
+  - En secuencias, `inscribir` y `buscar_contactos` usan `contactos_visibles`. Antes el buscador devolvía nombre y número de contactos de cualquier cliente.
+  - Pruebas de dos clientes en `whatsapp/test_idor_contactos.py`.
+- **Secuencias, segmentos y enlaces de captación (`view_secuencias.py`, `view_segmentos.py`, `view_growth.py`, `view_campanas.py`; revisión IDOR, sin cambio de esquema):**
+  - Secuencias: el listado y toda acción por id (editar, borrar, activar, inscribir, inscribir un segmento, pasos e inscripciones por GET) buscan en `secuencias_del_equipo`. `cancelar_inscripcion` busca la inscripción entre las de esas secuencias. La etiqueta disparadora tiene que ser de `etiquetas_del_equipo`, porque aplicar la etiqueta inscribe solo a los contactos.
+  - Segmentos: el listado, editar, borrar y las condiciones por GET usan `segmentos_del_equipo`. La vista previa, los conteos del listado e `inscribir_segmento` recorren solo `contactos_visibles` (`queryset_segmento(..., contactos=...)`); antes mezclaban los contactos de todos los clientes y la vista previa mostraba nombres y números ajenos.
+  - Campañas: ofrecen y aceptan solo segmentos del equipo. El cron sigue pasando `sesion=` a `queryset_segmento`. `add` es la única acción que escribe plantilla, etiquetas o segmento (no hay editar ni duplicar campaña) y valida todo antes de crear la campaña. La plantilla tiene que ser de una sesión del usuario (`config_meta__sesion__usuario`, como el selector); si es ajena o no existe, responde "Plantilla no encontrada.". Las etiquetas a incluir y a excluir tienen que estar todas en `etiquetas_del_equipo`; con una sola ajena o inexistente, da el error de validación "Etiqueta no encontrada.". Pruebas en `whatsapp/test_idor_campanas.py`.
+  - Enlaces de captación: editar, borrar y activar usan el mismo alcance que su listado (enlaces de sesiones del usuario). La etiqueta y la secuencia del enlace tienen que ser del equipo.
+  - Un id ajeno lanza el mismo `DoesNotExist` que uno inexistente: "Secuencia no encontrada.", "Segmento no encontrado.", "Inscripción no encontrada.", "Etiqueta no encontrada." o "Enlace no encontrado.". `pasos`, `inscripciones` y `condiciones` por GET siguen sin manejo propio: ajeno e inexistente dan el mismo error.
+  - `objetos/` ya acotaba objetos, campos, registros y asociaciones por dueño (`objetos_visibles`): sin cambios.
+  - Pruebas de dos clientes en `whatsapp/test_idor_secuencias.py`. `whatsapp/test_campanas_post.py` llama a la vista de campañas: un segmento ajeno, uno inexistente o un dato inválido vuelven como JSON, no como error 500 (`SegmentoContacto` se importa a nivel de módulo en `view_campanas.py`, porque lo usa el `except` de `_manejar_post`).
+- **Sesiones (`view_sesiones.py`, editar):** el modal y el guardado solo aceptan departamentos de `crm.permisos_departamento.departamentos_visibles` y agentes IA del perfil del usuario (se conserva el agente que la sesión ya tenía).
+- **Webhooks salientes (`webhooks_salientes.py`):** `disparar_evento` exige `sesion=` y solo envía a webhooks creados por el dueño o miembros de ESA sesión (`equipo_de_sesion`), no de otras sesiones del mismo dueño; sin sesión no envía (falla cerrado). Hoy no hay llamadores: era una fuga latente.
+- **Flujos chatbot (`crm/permisos_departamento.py`):** guard único a la entrada de `departamentoChatbotsView` que revisa POST y también la URL (`?id=`): departamentos (`id`/`pk`/`departamento_id`), nodos (`opcion_id`/`parent_id`, o `id` en `editar_opcion`/`ficha_opcion`), agentes (`agente_id`), endpoints (`endpoint_id`/`http_endpoint_id`/`endpoint`) y grupos de agenda (`grupo_agenda_id`). Departamentos visibles = creados por el equipo o ligados a sus sesiones. Endpoints visibles = del equipo más los de plataforma; el árbol JSON del flujo (`sincronizar_opciones`) también filtra endpoints.
+- **Pendiente para la fase Empresa:** la API REST v1 usa una sola clave de plataforma (`NODE_SECRET_KEY`), no claves por cliente; `EtiquetaContacto`, `SegmentoContacto` y `SecuenciaWhatsApp` no tienen columna de equipo: se acotan por quién los creó (`usuario_creacion`), así que lo creado sin petición (admin o scripts) solo lo ve el superusuario. `CampoPersonalizadoContacto` sigue siendo de plataforma (se define en `/admin/`); el listado de endpoints en `/crm/endpoints_api/` no se tocó. Un usuario miembro de sesiones de dos empresas ve datos de ambas: lo resuelve solo la fase Empresa.
+
+## Webhook Baileys: cierre de sesiones desconocidas 2026-11-26
+
+`webhook_baileys_view.webhook_handler` (público, sin clave) ya no pide a Node cerrar cualquier `sessionId` desconocido: solo los que cumplen `_SESSION_ID_SEGURO` (`[A-Za-z0-9_-]{1,100}`, misma regla que Node). `WhatsAppService.close_session` codifica el id con `quote(..., safe='')` y usa `timeout=15`. Motivo: con `..%2F` en el id, Node borraba carpetas fuera de `sessions/` como root (`docs/SEGURIDAD.md` §2.12; Node ya corregido y desplegado). Pendiente: firmar el webhook entre Node y Django (§2.13).
+
+## Webhook Baileys: anti-ban y salud de sesión 2026-11-26
+
+Helpers en `whatsapp/alertas_sesion.py` (estado nuevo solo en caché Redis; sin campos de modelo nuevos). `create_session` suscribe además `banned`, `envio_bloqueado`, `rate_limited`, `restringido` y `qr_expired`; todas las llamadas de `WhatsAppService` llevan `timeout` (envíos 120 s porque Node encola; el resto 15–30 s). `antiban_estado(session_id)` (alias `get_antiban_estado`) lee `GET /antiban/<id>`.
+
+| Evento Node | Qué hace Django |
+|---|---|
+| `disconnected` con `willReconnect=true` (`connectionLost`, `timedOut`, `connectionClosed`, `unavailableService`, `unknown`) | Se decide primero por `willReconnect`. Queda `desconectado` con `desconectado_manualmente=False` y marca `sesion_caida_desde_<id>`: el cron no la toca hasta los 15 min (luego 15/60/240 desde el inicio de la caída) y avisa si sigue caída. Campañas y secuencias la tratan como pausa temporal y siguen al reconectar. `restartRequired` no emite evento. |
+| `disconnected` terminal 403/`forbidden` · 440/`connectionReplaced` · 401/`loggedOut` · 411/`multideviceMismatch` · 500/`badSession` | `bloquear_sesion(tipo)`: `estado='desconectado'`, `desconectado_manualmente=True` (el cron no la toca), pausa campañas y secuencias de la sesión, alerta al dueño. Lee `mensaje` (no `error`/`message`). |
+| `disconnected` terminal `max_reconnect_attempts` | `desconectado`, reconectable por el cron con backoff 15/60/240 min. |
+| `disconnected` terminal con motivo no reconocido | Reconexión manual: `bloquear_sesion('reintentos_agotados')` y alerta "No pudimos reconectar…"; nunca automática. |
+| `banned` | Igual que 403. Un `disconnected` posterior no pisa el baneo (`bloqueo_sesion`). |
+| `restringido` | Pausa envíos hasta `hasta` (o 24 h), pausa campañas con reanudación automática y alerta con su propio tipo `restringido` (no gasta la ventana del de baneo). |
+| `envio_bloqueado` | Traza; `cuota_diaria` pausa la sesión hasta el día siguiente; `numero_inexistente` marca el contacto inválido (`opt_out.marcar_numero_invalido`). Lee `mensaje` y `destino`. |
+| `rate_limited` | Igual que antes; usa `mensaje` si viene. |
+| `qr_expired` | Borra el QR, `desconectado` + `desconectado_manualmente=True` y alerta "El QR venció…". |
+| `ready` / `authenticated` | `marcar_resuelta`: limpia caída, backoff, bloqueo y escalamiento. |
+| `message` con `remoteJidAlt` en chats `@lid` | `_resolver_lid`: usa el JID del teléfono (o corrige `contacto_numero` del contacto `@lid` existente). |
+
+**Alertas al dueño** (`enviar_alerta_sesion`): Notificacion interna, una por sesión y tipo cada 6 h, máximo 3 por día; si sigue sin resolverse a los 30 min el cron de reconexión la manda por correo (`email/email_default.html`). Nunca por WhatsApp.
+
+**Reconectar desde el tablero** (`view_sesiones._accion_baileys_start`): exige el aviso de riesgo QR (`acepta_riesgo_qr=1`; casilla desmarcada por defecto en el modal) y lo registra con `log()` (usuario, fecha, IP, versión `CONSENTIMIENTO_QR_VERSION`). Conserva el `session_id` (no reinicia el calentamiento) y manda `relink: true` solo en esta reconexión humana. Sin `relink`, Node rechaza una sesión baneada con 400 `{"error", "codigo": "baneado"}`: `create_session` devuelve ese `error` tal cual (se muestra al usuario) y el cron la marca baneada; con `relink` Node levanta el baneo y reinicia el calentamiento.
+
+**Envíos rechazados**: `/message/text` y `/message/media` responden 400 `{"error", "codigo", "bloqueadoPorAntiban"}`; `_error_del_gateway` expone `codigo` y los crons de campañas y secuencias deciden con él. `GET /antiban/<id>` trae `contactosFriosHoy` (no `contactosFrios`), `bloqueada`/`motivoBloqueo` (baneo) y `bloqueo` (baneo o restricción).
+
+**Latido de Node** (`heartbeat_view.py`): acepta el cuerpo actual `{"node", "sesiones", "ts"}` (`node` cuenta como host; la lista `sessions` es opcional). Además del latido global (TTL 180 s) guarda `node_heartbeat_ultimo` (24 h) para saber que el latido está activo; la alerta de "Node caído" se basa en el latido global (`node_esta_vivo()`).
+
+**Tarjeta de sesión**: las Baileys muestran calentamiento, usados hoy, contactos nuevos y, si hay bloqueo, motivo + acción + hora de reanudación (Ecuador). Se carga por AJAX (`antiban_estado` → `tarjeta`) después de pintar el tablero; si Node no responde, muestra "no disponibles". CSS en `static/css/whatsapp/sesiones_antiban.css`.
+
+## Webhook Baileys: autenticación con `X-API-Key` 2026-11-26
+
+`webhook_handler`, `webhook_handler_batch` y `heartbeat_receiver` exigen la cabecera `X-API-Key` igual a `settings.NODE_SECRET_KEY` (la clave compartida con la que Django llama a Node) mediante `whatsapp/auth_node.py::exigir_clave_node`: comparación de tiempo constante (`hmac.compare_digest`), falla cerrada si la clave no está configurada y responde 401 `{"error": "unauthorized"}` con un aviso en el log que solo lleva la IP. En `webhook_handler` el chequeo va antes de leer el cuerpo; el lote reenvía cada evento con el META del pedido original, que ya trae la clave. Esto reemplaza el "Pendiente: firmar el webhook" de la sección anterior (`docs/SEGURIDAD.md` §2.13). Requiere desplegar a la vez el Node que envía la cabecera. `webhook_examples_demo.py` ya manda la cabecera.
+
+**Robustez del webhook y del inbox (2026-11-26):** `webhook_handler` responde 400 si el cuerpo no es un objeto JSON con `data` objeto, y el 500 ya no devuelve el texto de la excepción. En el inbox (`view_conversaciones.py`), un envío con `codigo='envio_incierto'` (timeout en Node o `ReadTimeout` en Django) queda `estado_envio='pendiente'` con el aviso "Posiblemente enviado: no lo reenvíes sin confirmar con el cliente." y la respuesta trae `posible_envio: true`: la UI muestra el aviso y no ofrece reenviar.
+
+## Seguridad: aislamiento por dueño en vistas por sesión 2026-11-26
+
+La autenticación `X-API-Key` del webhook Baileys quedó **desplegada y verificada** el 2026-11-26 15:16 (sin clave o con clave falsa → 401). Las vistas que reciben un id de sesión por URL/POST la resuelven con `permisos_sesion.sesion_propia(request, sesion_id, proveedor=None, obligatoria=False)`: superusuario → cualquier sesión; si no, solo las suyas (`usuario=request.user`). Una sesión ajena responde igual que un id inexistente. Aplicado en `meta_manual_view.py`, `meta_diagnostico_view.py`, `meta_webhook_log_view.py`, `view_horarios.py`, `sync_contacts.py`, `update_profile_view.py` y `view_sesiones._accion_eliminar_usuario` (`docs/SEGURIDAD.md` §2.14, pendiente de despliegue). Toda vista nueva que tome un id de sesión debe pasar por este helper.
+
+## Seguridad: webhook de la app Meta solo para superusuario 2026-11-26
+
+`meta_diagnostico_view.meta_configurar_webhook_action` reescribe el webhook de la app de Meta de la plataforma (`POST /{app_id}/subscriptions` con el token de la app), por el que llegan los mensajes de todos los clientes. Ahora exige superusuario antes de buscar la sesión (403 con el motivo, que el JS del diagnóstico muestra) y arma `callback_url` con `_url_webhook_plataforma()` (`settings.URL_GENERAL` + `reverse('whatsapp_meta_webhook')`), nunca con el Host de la petición; sin `URL_GENERAL` https no llama a Meta. Las demás acciones del diagnóstico usan el token de la sesión sobre recursos de la sesión y siguen con `sesion_propia`. Pruebas sin base ni red: `whatsapp/test_meta_diagnostico_webhook.py` (`docs/SEGURIDAD.md` §2.19). El botón "Configurar webhook en Meta" de `diagnostico.html` solo se muestra al superusuario. API v1 (`api_rest.py`, §2.18): `_autorizar` compara `X-API-Key` con `hmac.compare_digest` (mismo 401). Webhook de conversación: `conversacion_enviar` exige `?token=` (`api_rest.token_conversacion`: HMAC-SHA256 del id con `SECRET_KEY` y sal propia) y responde 401 antes de buscar la conversación; archivo de hasta 20 MB con `EXTENSIONES_ARCHIVO_WEBHOOK`. El token (también aceptado en la cabecera `X-Webhook-Token`) lo entrega la acción GET `webhook_conversacion` de `conversacionesView` solo al dueño, a un supervisor de la sesión o al superusuario (`api_rest.ruta_webhook_para`; misma respuesta para id inexistente o ajeno) y el diálogo `abrirWebhookConv` de `listado.html` la llama al abrirse y pinta URL y ejemplos con `pintarWebhookConv`. Pruebas: `whatsapp/test_api_rest_seguridad.py`.
+
+## Estado compartido entre procesos y endurecimiento de webhooks 2026-11-26
+
+La caché por defecto es `LocMemCache` (por proceso). Todo el estado del paquete anti-ban que cruza procesos (deduplicación de alertas, pausas y reanudación de campañas, inicio de caídas, backoff del cron, bloqueos, latido de Node, `seq_meta_bloqueado_`, y desde 2026-11-27 los candados `msg_dedup_`, `regla_dm_`, `regla_pedir_seguir_`, `memoria_rag_write_` y `transcribiendo_`) usa `whatsapp/estado_compartido.py`: Redis del channel layer vía redis-py, prefijo `fastchatdj:estado:`, JSON, `get/set/add/delete/delete_many/incr`; si Redis falla avisa una vez y cae a la caché de Django. Las alertas al dueño tienen además un respaldo en BD (`_ya_alertada_en_bd`: misma Notificacion en 6 h o 3+ de la sesión en 24 h). Webhooks (`docs/SEGURIDAD.md` §2.15): IP validada en `MetaWebhookHit`, visor de hits escapado, popup OAuth seguro para `<script>` y `postMessage` al mismo origen, portada de `/whatsapp/meta_webhook/` neutra para anónimos, poll de hits con `@secure_module`. Las tres vistas de hits (`/whatsapp/meta/webhook-hits/`, su poll y su detalle) exigen además superusuario (`_solo_superusuario` en `meta_webhook_hits_view.py`) y son del perfil administrativo (`.ai/docs/perfiles.md`).
+
+## Capacidades por proveedor
+
+Fuente única: `whatsapp/capacidades.py::capacidades_de(sesion)`. Baileys se lee de Node (`GET /api/capacidades`, caché 5 min en `estado_compartido`, respaldo estático); el resto es estático y refleja lo implementado. En plantillas: `{{ sesion|capacidades }}` (filtro en `templatefunctions`). Los botones Editar/Eliminar del inbox y la vista `_editar_eliminar_mensaje` ya dependen de `editar`/`eliminar`.
+
+| Capacidad | baileys | meta | instagram | messenger | tiktok | linkedin |
+|---|---|---|---|---|---|---|
+| editar / eliminar | sí (15 min para editar) | no | no | no | no | no disponible |
+| acuses | sí (`message_status`) | sí (statuses) | no | no | no | no |
+| escribiendo | sí | no (no-op) | no (no-op) | no (no-op) | no | no |
+| botones / listas | no | sí | no | no | no | no |
+| plantillas / ventana 24 h | no / no | sí / sí | no / sí | no / sí | no / no | no |
+| multimedia saliente / entrante | sí / sí | sí / sí | sí / sí | sí / sí | sí / sí | no |
+| grupos | sí | no | no | no | no | no |
+| reacciones | no | no | no | no | no | no |
+| comentarios | no | no | sí | sí | sí | no |
+
+**Interacciones Baileys (2026-11-26):** `edit_message`/`delete_message` llaman a `POST /message/edit|delete` `{sessionId, to, messageId[, text]}` y traducen cada `codigo` (`no_soportado`, `fuera_de_ventana`, `mensaje_no_encontrado`, `envio_incierto`, `cola_llena`, `rate_limit`, `baneado`, `restringido`) a un mensaje en español. Los eventos `message_edited`, `message_deleted` y `message_status` (sent→enviado, delivered→entregado, read/played→leido, error→fallido en `estado_envio`) se procesan en `webhook_baileys_view._procesar_interaccion` y se avisan por `chat_<conversación>`; las ediciones/borrados dentro de `message` ya no se procesan dos veces. Multimedia no descargada (`media.descargado=false`) deja un aviso del tipo "Imagen recibida, no descargada: tipo no habilitado" (el audio no cambia). Se corrigieron las rutas ORM `conversacion__sesion` y `conversacion__contacto_numero` (son propiedades) por `conversacion__contacto__sesion` / `conversacion__contacto__contacto_numero`, y la foto de perfil se pide con query string.
+
+**Nota de despliegue:** los eventos `message_edited`, `message_deleted`, `message_status`, `banned`, `envio_bloqueado`, `rate_limited`, `restringido` y `qr_expired` se suscriben al crear o reconectar la sesión: las sesiones QR existentes deben reconectarse una vez para recibirlos (hoy no hay ninguna activa). `capacidades_de` memoriza 30 s por proceso, cachea 5 min en Redis lo que responde Node y 60 s el respaldo estático si Node falla (timeout 3 s). Los acuses solo avanzan el estado (enviado < entregado < leido); un `error` no pisa un mensaje entregado.
+
+## Bandeja única 2026-11-26 (conversaciones y comentarios en un solo lugar)
+
+Queja del dueño al ver el menú ("pésima organización; todo en un solo lado"): 14 entradas por red y estado. Ahora el menú tiene dos entradas, Conversaciones y Comentarios, que pertenecen a la sección **Mensajes** (menú por tipo, `seguridad/etapas.py`; antes, Seguimiento del menú por etapas). Dentro hay una barra común con selector de red y pestañas de estado. Si el usuario puede abrir las dos pantallas, la barra tiene además la fila "Mensajes: Conversaciones | Comentarios" (`bandeja.AREA`) para pasar de una a otra, porque el layout del chat no tiene menú lateral.
+
+**Rutas** (`fastchatdj/urls.py`, una vista por entrada en `whatsapp/view_bandeja.py`):
+- `/conversaciones/<red>/<estado>/` → `bandejaConversacionesView`. `red`: whatsapp, instagram, facebook, tiktok. `estado`: abiertas, caducadas (solo WhatsApp), por-reconectar (WhatsApp e Instagram), cerradas. La raíz `/conversaciones/` redirige a la primera red con sesiones; con `?conv=<token>` va a la red y estado de esa conversación (si el usuario la puede ver), y con `?sesion=<token>` a la red de esa sesión. Las redirecciones conservan la consulta.
+- `/comentarios/<red>/` → `bandejaComentariosView`. `red`: todas (con dos o más redes), instagram, facebook, tiktok. El estado (Nuevos, Respondidos, Ocultos, Todos) es el filtro `?estado=` de siempre.
+- La vista resuelve red y estado y delega en la de siempre: `conversacionesSinGuardia`, `conversacionesFinalizadasSinGuardia`, `conversacionesPendienteReconexionSinGuardia`, `comentariosSinGuardia`. Las acciones (`action=...`) y el AJAX siguen en esas vistas. `conversacionesView` y sus hermanas quedaron como envoltorios con `@login_required @secure_module`: **una función `*SinGuardia` solo se llama detrás de una guardia**.
+- Dentro de `/conversaciones/`, `bandeja.branding_inbox` reescribe las URL de `BRANDING_INBOX_CANAL` (pestañas, AJAX, redirecciones tras finalizar o reactivar), así quien entra por la bandeja no vuelve a las rutas por red. Fuera, el branding es el de siempre.
+- Las 14 URL por red siguen funcionando (marcadores, notificaciones, enlaces) y muestran la misma barra; sus enlaces van a la bandeja.
+
+**"Todas" y entrada por cuenta** (prioridad del dueño: "centralizar, ver todo en un solo lugar y de ahí segmentar"):
+- `/conversaciones/todas/<abiertas|caducadas|cerradas>/` mezcla las conversaciones de todas las redes, ordenadas por última actividad y paginadas de a 50 (`_consultar_todas`). Una sola consulta con `select_related`, sin consultas por fila. El último texto y los no leídos van por subconsulta (un `COUNT` correlacionado, sin `GROUP BY`): la base los calcula solo para las 50 filas de la página, y el `COUNT` del paginador queda sin agregación. Filtros: red (fila de redes), cuenta (`?cuenta=<id>`, selector de cuentas), estado (pestañas) y búsqueda (`?criterio=`).
+- El alcance es `bandeja.filtro_bandeja_todas`: `filtro_conversaciones_legibles` (sesiones del usuario, activas o en pausa, y su rol en cada una), más los proveedores de las redes donde el rol abre ese estado con su pantalla de antes (regla B1), más la cuenta pedida. Una cuenta de otro equipo o inexistente no devuelve nada.
+- Cada fila se abre en la bandeja de su red (`/conversaciones/<red>/<estado>/?conv=<token>`), que responde por el canal de esa conversación y mantiene el tiempo real.
+- **Caducadas en "Todas"** (v4.1, pedido del dueño: «manejar aún el esquema de las abiertas/cerradas por el tema de WhatsApp»). Es la misma regla de la pestaña Caducadas de WhatsApp, sin lógica nueva:
+  - Regla: manager base (no `sin_expirar`), `estado_conversacion=0`, `conversacion_finalizada=False`, sesión Meta y último mensaje del cliente de hace `HORAS_VENTANA_META_CUSTOMER_SERVICE` (24) horas o más. "Todas · Abiertas" excluye exactamente esas, así que quedan disjuntas como en WhatsApp.
+  - Solo WhatsApp Cloud tiene esa ventana en el código: `_bloqueo_ventana_meta` no bloquea Baileys, Instagram ni Messenger, y la ventana de 23 horas de Messenger e Instagram es para reactivar cerradas. Por eso "Todas · Caducadas" solo trae WhatsApp.
+  - La pestaña aparece si el rol abre la pantalla de caducadas de WhatsApp (regla B1, `redes_permitidas`).
+  - Cada fila lleva el badge "Caducada · requiere plantilla" (`.cs-bandeja-caducada`: el rojo de la pestaña Caducadas con texto blanco, 4,8:1) y se abre en `/conversaciones/whatsapp/caducadas/?conv=<token>`, la vista de siempre con `forzar_caducada=True`, donde se envía la plantilla.
+  - Desde Caducadas de WhatsApp, el chip "Todas" lleva a "Todas · Caducadas".
+- La raíz `/conversaciones/` lleva a "Todas" cuando el rol abre dos o más redes; si no, a la única red. En cada red, la fila de redes empieza con "Todas".
+- **Entrada estable** (botón "Ingresar" de "Mis cuentas"): `/conversaciones/?cuenta=<id de SesionWhatsApp>[&red=<whatsapp|instagram|facebook|tiktok>][&estado=<abiertas|cerradas|caducadas|por-reconectar>]`. Redirige a `/conversaciones/<red>/<estado>/?sesion=<token>`, con esa cuenta elegida en el selector. El token es el de `encrypt_sesion_id`, el mismo mecanismo del selector: `leer_sesion_id` lo descifra y vuelve a comprobar que la cuenta sea visible para el usuario. Si la cuenta no está entre las que el usuario atiende (de otro equipo o inexistente), o `red` no coincide con la red de la cuenta, muestra la pantalla vacía "Esa cuenta no está entre las que atiendes", sin redirigir ni revelar nada. Para filtrar "Todas" por cuenta: `/conversaciones/todas/abiertas/?cuenta=<id>`.
+
+**Permisos** (`whatsapp/bandeja.py`; revisión 2026-11-26): `/conversaciones/` y `/comentarios/` son solo la entrada del menú y la raíz de la bandeja. Cada red y estado lo concede la pantalla por red de antes (`ruta_permiso_conversaciones`: `url_conversaciones_red(red, estado)` + `puede_abrir`; misma regla de prefijo que `secure_module`), sin atajo por la entrada nueva. "Todas" en comentarios pide permiso en cada red que mezcla. `con_guardia` revisa primero el perfil con la petición real (`respuesta_por_perfil`) y después corre `secure_module` sobre una copia de la petición con la ruta de la pantalla de antes; la vista recibe la petición original. Así ningún rol gana redes ni estados: un rol con solo Abiertas y Cerradas de WhatsApp no abre Caducadas, Por reconectar ni otras redes, aunque tenga la entrada. Si pide un estado que su rol no tiene, se le redirige al primero que sí tiene; si no tiene ninguno en esa red, la guardia responde "No tienes acceso" igual que antes. La barra solo muestra lo que el rol puede abrir. Las redirecciones de corrección conservan solo los parámetros de navegación (`CONSULTA_PERMITIDA`). En POST o AJAX responden un JSON 403 en vez de un 302, por ejemplo si la sesión se pausó con el chat abierto.
+
+**Alcance de datos:** no cambia. Cada vista delegada acota por sesiones como siempre. Cada chip de la barra superior muestra las conversaciones abiertas con mensajes sin leer de su red, con el mismo alcance que tenía el "sin leer" de la pestaña Abiertas de antes (`badge_scope` de `conversacionesSinGuardia`): en las sesiones con vista completa (dueño, supervisor, superusuario), todas; en las demás, solo las asignadas al usuario. Va en una sola consulta agrupada por proveedor; "Todas" suma las de todas las redes. Igual que antes, no se actualiza por WebSocket, solo al recargar. En comentarios el contador es `estado='nuevo'` con el alcance de `comentariosView` (`sesiones_vista_completa`, que para el superusuario abarca todas las organizaciones, igual que antes) y solo aparece en las redes que no son la actual. Los permisos del usuario y sus redes se calculan una sola vez por petición.
+
+**Plantillas y estáticos** (v4: barra superior y acento cian, pedido del dueño: «ya no sería WhatsApp Workspace», «en ese nav ... filtros de las redes conectadas y las cuentas», «el color verde ya no iría porque ese es de WhatsApp»):
+- `templates/base_chat.html`: la barra superior dice "Bandeja de conversaciones" debajo del nombre (bloque `subtitulo_chat`) y ofrece el bloque `barra_chat` para filtros. No pone tema por canal y carga `chat_marca.css` justo después de `chat_layout.css`. Así la hoja de colores de la organización (`tema_css_url`, que el flujo de colores pone antes de `{% block head %}`) va después y pisa los valores por defecto.
+- Las pantallas de la bandeja llenan `barra_chat` con `_barra.html` `parte='filtros'`: chips "Todas" (con dos o más redes) y uno por red que el rol abre, con su ícono en su color y su contador de sin leer. "Todas" suma los de todas las redes. El chip activo es la página actual. A su lado va el selector de cuenta: `#sesion-selector`, con el mismo id y JS, en las bandejas por red; en "Todas", el formulario `?cuenta=`. Debajo de 768 px la barra pasa a dos filas, los chips se desplazan en horizontal y el selector queda compacto. Al abrir una conversación en el celular se oculta la fila de filtros.
+- La columna izquierda conserva la fila "Mensajes: Conversaciones | Comentarios" (`parte='area'`), las pestañas de estado (`parte='estados'`, en el lugar de las de antes) y la búsqueda. La pestaña Abiertas ya no lleva el sin leer: lo muestra el chip de la red, con el mismo número, y la vista dejó de calcular `total_sin_leer`. Los totales de las pestañas (`total_abiertas`, `total_caducadas`, `total_finalizadas`) siguen saliendo de la vista con los mismos ids, así que el JS los sigue actualizando en vivo.
+- `static/css/whatsapp/chat_marca.css`: el acento del chat sale de variables, no de colores fijos (v4.1).
+  - Su `:root` define las variables del chat, y las reglas usan solo esas:
+    - `--chat-acento: var(--bs-primary)`: superficie del acento.
+    - `--chat-acento-rgb: var(--bs-primary-rgb)`.
+    - `--chat-acento-suave`: tinte opaco de 6 % de `rgb(var(--chat-acento-rgb))` sobre blanco (`color-mix`). Con el vendor da `#f0f7fb`, que se ve como el `#f0f7f9` del panel. Va opaco y no con `rgba()` porque la barra lateral es `#FAFAF8` y un tinte transparente se veía más oscuro que en la v4.
+    - `--chat-acento-texto: #007b99`: texto e íconos de acento, y fondo de hover con texto blanco. Es un valor propio porque el `--bs-primary-text-emphasis` del vendor es `#0e4f26`, el verde de la plantilla: pasa AA, pero cambiaría el aspecto y volvería el verde.
+    - `--chat-sobre-primario: #1f2937`: texto sobre el primario sólido.
+  - Halos y focos salen de `color-mix()` sobre `--chat-acento`. Con el `--bs-primary-rgb` del vendor (0, 129, 193) saldrían azules sin hoja de tema.
+  - La hoja de colores de la organización (gancho `tema_css_url`) carga después y redefine `--bs-primary` y `--bs-primary-rgb`, y para el chat `--chat-acento-texto` y `--chat-sobre-primario`.
+  - Con los valores por defecto el chat se ve como el panel (`tokens_compat.css`: `--fc-marca`, `--fc-marca-contraste`, `--fc-accion` y `--fc-accion-suave`).
+  - Mapea a esas variables las `--chat-primary*` de `chat_layout.css` y la burbuja propia (tinte de 16 % del acento).
+  - Colores por elemento:
+    - Pestañas, estados y fila activos: fondo suave con texto de énfasis.
+    - Botones principales, contadores y toast: primario con `--chat-sobre-primario`.
+    - Caducadas sigue en rojo con texto blanco.
+  - Algunas hojas de pantalla ganan por `!important` o porque cargan después: `stylenew/conversaciones.css`, `conversacion_plantillas.css` y `respuestas_rapidas.css`. Las reglas que tienen que ganarles llevan `.chat-app-body` delante: botón atrás, destello de conversación nueva, botón "Plantillas" y su contador, botón y lista de respuestas rápidas. El destello usa su propia animación `chat-conv-nueva` porque `stylenew/conversaciones.css` redefine `conv-nueva-pulse` en verde. `respuestas_rapidas.css` no se toca porque también la cargan pantallas de `base.html`.
+  - Quedan en verde a propósito el chip "Exportar Excel" de caducadas y el interruptor del bot encendido, que son estados y no acento.
+  - `whatsapp/test_bandeja.py::PlantillasTest` comprueba cuatro cosas: que las reglas usan solo las variables del chat (ni colores fijos ni `var(--bs-…)` fuera del `:root`), que cada fondo lleva su texto (acento → sobre-primario, suave → texto de acento, texto de acento → blanco), que los valores por defecto son los del panel y que cada pareja da ≥ 4,5:1.
+- `listado.html` ya no repinta de verde el botón Enviar al terminar un envío. Un menú rápido nuevo propone `#007b99`, porque el `<input type="color">` necesita un hex. Los chips y puntos de menús sin color y la confirmación de envío del menú usan `var(--chat-acento-texto)`.
+- Textos en español (v4.1):
+  - `base_chat.html`: "Volver al panel", "Perfil", "Administración" (como en `base.html`), "Cerrar sesión" y `aria-label="Cerrar"` en los modales.
+  - Burbujas: "Asesor" en vez de "Agent", en `mensajes_partial.html` y en `mensaje_enviado_partial.html`, que también usa el tiempo real.
+  - `conversacion_item.html`: "Por reconectar", "Por plantilla" y "Pausado", con sus títulos.
+  - El interruptor del bot dice "Bot ACTIVO".
+- En comentarios (`base.html`), `_barra_pagina.html` usa botones y badges de Bootstrap; las tarjetas Nuevos, Respondidos y Ocultos y el filtro de estado siguen como estaban. `static/css/whatsapp/bandeja.css` lleva los estilos de los chips, la fila Mensajes, el estado de carga y la pantalla vacía. `static/js/whatsapp/bandeja.js` atenúa la barra al pulsar y la libera a los 8 s o al volver del historial; muestra el chip activo si los chips se desplazan y envía el selector de cuenta de "Todas" al cambiarlo. En comentarios, "Ver conversación" usa `/conversaciones/?conv=`.
+
+**Otros cambios en las vistas compartidas:** voseo corregido en los textos de "sin sesiones" de `BRANDING_INBOX_CANAL` y en "revisa". Cerradas lista solo los pipelines del equipo (`pipelines_visibles`) en el modal "Asignar a pipeline" (antes listaba los de todos los clientes). El enlace `?conv=<token>` de las tres vistas comprueba `puede_ver_conversacion` antes de usar la conversación, y al mandar una cerrada a su pestaña el token viaja codificado (`urlencode`). Antes una conversación cerrada ajena respondía 302 y una inexistente 200, y esa diferencia servía para adivinar qué conversaciones existían.
+
+**Menú** (`scripts/unificar_menu_bandeja.py`; por defecto solo muestra el plan): crea o reactiva `/conversaciones/` "Conversaciones" (orden 0) y `/comentarios/` "Comentarios" (orden 1). Da `/conversaciones/` a cada rol con alguna pantalla de conversaciones por red y `/comentarios/` al que tenía alguna de comentarios. Solo abren el menú y la raíz, así que nadie gana permisos. Saca las 14 pantallas por red de toda sección activa, sin desactivarlas ni quitarlas de los roles: `secure_module` exige un Modulo activo del rol y sus URL deben seguir funcionando. Pone las dos entradas nuevas en la sección que más tenía; con el menú ya por etapas (producción), en "Seguimiento". `--aplicar` exige reiniciar ANTES, porque la comprobación de rutas usa el código en disco. Guarda el respaldo en `/home/fastchat/respaldos/menu/menu_bandeja_respaldo_<fecha>.json`, marcado `aplicado` solo si la transacción terminó y con el id de la sección creada, si hubo. `--revertir <respaldo>` deshace solo lo que agregó o quitó y avisa si la sección de origen está inactiva (revierte antes `scripts/reagrupar_menu_etapas.py`). `seed_modulos` lleva las dos entradas en Mensajes y las 14 en `FUERA_DEL_MENU`; `seguridad/tests.py` exige que coincidan con `ANTERIORES` del script. Con el menú por tipo (`scripts/reagrupar_menu_por_tipo.py`, `.ai/docs/perfiles.md` §8) las dos pasan de Seguimiento a Mensajes.
+
+**Pruebas** (sin base de datos):
+`python -m unittest whatsapp.test_bandeja scripts.test_unificar_menu_bandeja` (con `DJANGO_SETTINGS_MODULE=fastchatdj.staging_settings`; no necesitan `/etc/fastchatdj.env`). Simulan dos clientes y comprueban que `filtro_conversaciones_visibles` = recorrer el inbox sesión por sesión, sin mezclar clientes. También cubren:
+- el SQL real compilado, incluido que el `COUNT` del paginador de "Todas" no agrupa ni calcula los no leídos;
+- "Todas · Caducadas": la misma ventana y el mismo manager que la pestaña de WhatsApp (SQL), solo WhatsApp y con su permiso (B1), y el badge y el enlace a Caducadas de su red;
+- que el sin leer de cada red tiene el alcance de la pestaña de antes, usuario por usuario sobre la simulación;
+- que las pestañas conservan los ids de los contadores que actualiza el JS;
+- los textos en español;
+- la barra y el despacho;
+- los enlaces: token de cuenta cifrado y `?conv=` codificado;
+- los colores por variables y su contraste;
+- los permisos de antes;
+- el plan, la aplicación, la idempotencia y el revertir del menú.
+
+### Comentarios de YouTube y LinkedIn en la bandeja (2026-11-27)
+
+`/comentarios/youtube/` y `/comentarios/linkedin/` no son `ComentarioSocial`: `bandejaComentariosView` los delega a
+`whatsapp/view_cuentas_oauth.comentarios` (en vivo desde la API de la red, con respuesta pública) detrás de
+`con_guardia` con `/<red>/comentarios/`. `barra_comentarios` agrega sus chips (`REDES_COMENTARIO_EN_VIVO`,
+`redes_comentario(usuario, en_vivo=True)`, misma consulta memorizada) y no entran en "Todas". Si el usuario no
+tiene redes de Meta/TikTok pero sí estas, la raíz lleva a la suya. `estado_compartido.incr` acepta `cantidad`
+(lo usa la cuota de YouTube). Ver `.ai/docs/linkedin_youtube.md`.
+
+### Cuentas en pausa: se leen, no se responden (2026-11-28)
+
+Pedido del dueño con sus dos números de WhatsApp en pausa: "WhatsApp me falta ver; aunque esté pausado, poder ver las
+conversaciones viejas". `sesiones_visibles` exige `activo=True`, y la bandeja armaba con él las redes, las cuentas y
+los listados: al pausar todas las cuentas de una red, la red desaparecía y su historial no se podía abrir.
+
+**Alcance de lectura** (`whatsapp/permisos_sesion.py`): `sesiones_legibles`, `sesiones_legibles_vista_completa`,
+`sesiones_legibles_de_asesor` y `filtro_conversaciones_legibles` son los de siempre sin exigir `activo=True`. Mismas
+personas y mismas reglas por rol (dueño o miembro con perfil activo; el asesor, las suyas y las sin asignar): pausar no
+amplía ni reduce quién lee. Una cuenta eliminada (`status=False`) y la de otro equipo quedan fuera, igual que antes.
+
+| Camino | Antes | Ahora | Por qué |
+|---|---|---|---|
+| `bandeja.redes_conversacion` (píldoras y despacho) | `sesiones_visibles` | `sesiones_legibles` | la red sigue en la bandeja con todas sus cuentas en pausa |
+| `bandeja.filtro_bandeja_todas` (filas de "Todas") | `filtro_conversaciones_visibles` | `filtro_conversaciones_legibles` | las conversaciones de la cuenta en pausa salen en "Todas" |
+| `view_bandeja._cuentas` (selector de "Todas") | `sesiones_visibles` | `sesiones_legibles`, con `en_pausa` | la cuenta aparece marcada "en pausa" |
+| `view_bandeja._destino_pedido` (`?sesion=`) y `_cuenta_visible` (`?cuenta=`, botón "Ingresar") | `sesiones_visibles` | `sesiones_legibles` | se entra a leer una cuenta en pausa |
+| `conversacionesSinGuardia`, `conversacionesFinalizadasSinGuardia`, `conversacionesPendienteReconexionSinGuardia`: selector, sesión elegida, listado y contadores | `sesiones_visibles` / `sesiones_vista_completa` | `sesiones_legibles` / `sesiones_legibles_vista_completa` | abiertas, caducadas, por reconectar y cerradas de la cuenta en pausa |
+
+**Lo que no cambia**: `sesiones_visibles`, `sesiones_vista_completa`, `sesiones_de_asesor`, `filtro_conversaciones_visibles`
+y `contactos_visibles` (envíos, campañas, contactos, analítica, comentarios, publicaciones); `leer_sesion_id` y el selector
+global (`view_sesion_activa`, `context_processors.selector_sesion`), que solo aceptan y guardan cuentas activas;
+`bandeja.no_leidas_por_red`; `puede_ver_conversacion` (ya no miraba `activo`); el reparto masivo, que recibe
+`sesiones_activas` (`sesiones_visibles`).
+
+**Cuenta elegida**: `bandeja.cuenta_en_pausa_pedida(request)` acepta `?sesion=<id o token>` de una cuenta en pausa legible
+y la recuerda en `request.session['bandeja_cuenta_en_pausa']` (`[cuenta, sesión global de ese momento]`) para que
+cambiar de pestaña conserve la cuenta. Se olvida al elegir otra cuenta, al cambiar la sesión global o al reactivarla.
+Elegirla nunca la convierte en la sesión global.
+
+**Sesión global que quedó en pausa** (`bandeja.sesion_global_vigente`): `leer_sesion_id` devuelve la sesión global
+guardada sin revalidarla, así que puede ser una cuenta que se pausó después de elegirla. La regla, igual en las tres
+vistas: si nadie la pidió en esta petición (`?sesion=`, `?conv=`, cuenta recordada) y la red tiene otra cuenta activa,
+la bandeja abre la primera activa, como antes de que las pausadas entraran al selector (y el reparto masivo no responde
+"cuenta en pausa"). Si todas las cuentas de la red están en pausa, se respeta la guardada y se abre para leer.
+
+**Solo lectura**: `ver_mensajes` devuelve `cuenta_en_pausa`. Con la cuenta en pausa el JS de los tres listados no muestra
+la caja de respuesta ni las acciones (resolver, bot, asignar, reactivar, plantillas, menús rápidos) y pone en su lugar
+`whatsapp/bandeja/_aviso_pausa.html`: "Esta cuenta está en pausa: puedes leer la conversación, pero no responder.
+Reactívala en Conectar redes." (enlace a `/whatsapp/sesiones/` solo con `bandeja.puede_conectar`; si no, "Pide a quien
+administra tu equipo que la reactive."). Reemplaza al velo `#offline-overlay`, que tapaba el historial, y a la alerta
+`alert-sesion-pausada`, cuyo botón "Cambiar sesión" buscaba un selector que el layout del chat no tiene. "Tomar
+conversación" no se ofrece en la lista de una cuenta en pausa, "Todas" marca cada fila con "En pausa" y los mensajes
+(`mensajes_partial.html`, `mensaje_enviado_partial.html`) no pintan "Editar", "Eliminar para todos" ni "Reenviar".
+
+**La pausa se lee antes de abrir una conversación**: el aviso sale desde que se elige la cuenta en pausa (el servidor lo
+pinta sin `d-none` y el JS lo alterna con `_SESION_ACTIVA`), no solo al abrir un chat. El selector pone el estado
+primero y corto ("En pausa · Ventas · 5939…"; en "Todas", "WhatsApp · en pausa · Ventas") para que se lea aunque el
+selector cerrado corte el texto, y el punto ámbar lleva `role="img"`, `aria-label` y `title` ("Cuenta en pausa" /
+"Cuenta activa"), que el JS actualiza al cambiar de cuenta.
+
+**Lo que el servidor niega con la cuenta en pausa** (`sesion_pausada` + `MENSAJE_SESION_PAUSADA`): `send` (texto y
+adjuntos, abiertas y cerradas), `enviar_plantilla_meta`, `reenviar_mensaje`, `editar_mensaje` y `eliminar_mensaje`
+(en Baileys pausar no desconecta el socket: la edición o el borrado llegaban a WhatsApp), `menu_rapido_enviar`,
+`toggle-bot` y `reiniciar-flujo` (la guardia va con el control de alcance de `ACCIONES_CONV`, antes de cada rama) y el
+reparto y la reasignación masivos. `marcar-resuelto` cierra, pero sin despedida (`cerrar(enviar_despedida=False)`) y lo
+dice en la respuesta. `tomar-conversacion` y `asignar-conversacion` asignan sin presentación ni handoff. Siguen
+permitidos los cambios internos que no escriben al cliente: `toggle-bloquear-cierre`, estado de atención, posponer,
+clasificación, nombre del contacto, notas y `terminar-sin-despedida`.
+
+**Alcance de `menu_rapido_enviar`** (`view_sesiones.py`): antes de cualquier otra respuesta comprueba
+`puede_ver_conversacion`. La conversación de otro equipo responde "Conversación no encontrada.", igual que una
+inexistente: no revela si existe, si cerró ni si su cuenta está en pausa. Antes bastaba con tener acceso a
+`/whatsapp/sesiones/` para enviar el menú rápido de una cuenta ajena.
+
+**Sin leer**: un solo criterio, lo que se puede atender. `bandeja.no_leidas_por_red` (contador de las píldoras) cuenta
+solo cuentas activas, y las filas de una cuenta en pausa no muestran la burbuja de sin leer (`todas.html` y
+`conversacion_item.html`). Dentro de la conversación el divisor "Nuevo" sigue marcando desde dónde no se leyó.
+
+**Estilo**: píldora de red, pestaña "Conversaciones", pestaña de estado y chip de filtro activos en azul primario relleno
+(`var(--fc-btn-primario, #2563eb)`), igual que los contadores y la burbuja de sin leer de cada fila, solo en
+`static/css/whatsapp/bandeja.css` (`?v1.3`). El resto del acento del chat (`chat_marca.css`, `--chat-acento`: punto de
+conversación abierta, icono de marca, botón de enviar) no se toca aquí.
+
+**Celular y tableta** (`bandeja.css`): hasta 991 px las píldoras que no son la activa quedan en icono más contador (el
+nombre sigue en el árbol de accesibilidad, oculto con `clip-path`), así caben "Todas" y tres redes. Hasta 767 px el
+selector de cuenta pasa a su propia fila, a todo el ancho, y píldoras y selector miden 44 px (el selector, con texto de
+16 px); `--chat-navbar-h` sube de 104 a 154 px. La tira de píldoras lleva `padding-right` y una máscara de 16 px en el
+borde derecho: solo se nota cuando hay más redes de las que caben. El selector cede ancho antes que las píldoras
+(`flex: 1 1 120px; max-width: 220px`).
+
+**Pruebas**: `whatsapp.test_bandeja_pausadas` (base en memoria, datos inventados): red visible con todas sus cuentas en
+pausa, "Todas" y cada pestaña de la red, lectura del historial, búsqueda y paginación, cuenta recordada, sesión global
+que quedó en pausa, envíos negados (incluidos editar, eliminar, bot y despedida, cada uno con su control con la cuenta
+activa), alcance por usuario (otro equipo, asesor, miembro dado de baja, menú rápido ajeno) y cuenta eliminada oculta.
+
+Pendientes que este cambio no toca: `reiniciar-flujo` falla siempre por `select_related('sesion')` (con la cuenta en
+pausa ya responde antes la guardia; arreglar la consulta haría funcionar la acción en cuentas activas, y eso se decide
+aparte); una conversación de una cuenta eliminada se abre por `?conv=` o por pk para su dueño (`puede_ver_conversacion`
+no mira `status`); `cerrar()` resume con IA aunque la cuenta esté en pausa; las pestañas, el buscador y los botones de
+la cabecera del chat miden menos de 44 px en celular (CSS compartido del chat).
+
+### Fase 2: lo que falta de "Todas" (diseño, no implementado)
+
+La lista "Todas" ya está (ver arriba): los puntos 1 a 3 quedaron resueltos así en `filtro_bandeja_todas` y `_consultar_todas`. Faltan el 4 y el 5 para responder dentro de "Todas" sin cambiar de pantalla y que la lista se actualice sola; hoy cada fila abre la bandeja de su red.
+1. **Alcance:** `red='todas'` en la bandeja → `conversacionesSinGuardia(canal_fijo='todas')` con `filtro_conversaciones_visibles(usuario)` (ya hecho y probado) como filtro base, en lugar de `sesion_seleccionada` + `filtro_conversaciones_por_rol` (`view_conversaciones.py`, cerca de `sesion_seleccionada = ...`). Interruptores por red: `?redes=whatsapp,instagram`, recordados en `localStorage`, y filtran `contacto__sesion__proveedor__in`. `canal_conversacion_permitido` acepta cualquier proveedor de esas redes.
+2. **Paginación:** hoy `load_conversations` trae todo (`list(qs)`). En Todas: páginas de 50 por actividad (`contacto__fecha_ultimo_mensaje`) con "Cargar más" al final del parcial.
+3. **Sin N+1:** mismo `select_related` y anotaciones. El ícono de red sale de `contacto.sesion.proveedor`, que ya viene en la consulta. `conversacion_item.html` debe comparar con `conversacion.contacto.sesion.numero` en vez del `sesion_numero` único del contexto.
+4. **Tiempo real:** consumidor nuevo `BandejaConsumer` (`ws/bandeja/`). Al conectar calcula las sesiones visibles con `permisos_sesion` y se une a `whatsapp_sessionroom_<id>` de cada una. Reusa el evento `whatsapp_event` y el filtro por rol de `SessionRoomConsumer.get_conversacion_data`, así los emisores no cambian. Una sola conexión, no una por sesión.
+5. **Responder por el canal correcto:** `send` ya resuelve `get_whatsapp_service(conversacion.sesion)` desde la conversación. Lo que depende del selector de sesión sí debe usar la sesión de la conversación activa (`ver_mensajes` devolvería `sesion_id` y `proveedor`): respuestas y menús rápidos, botón WhatsApp Web, cola offline y bloqueo por sesión pausada. Las acciones masivas por sesión se ocultan en Todas.
+6. **Pruebas:** despacho, paginación, pertenencia del consumidor a los grupos (incluido que nunca se una a sesiones de otro cliente) y `send` por proveedor con servicios simulados, más una prueba manual con datos reales.
+Estimación: 3 a 4 días de desarrollo y 1 de pruebas con un usuario que tenga sesiones de prueba (el usuario de capturas no tiene ninguna).
+
+### Misma unificación para las demás secciones repetidas por red (propuesta, no implementada)
+
+| Hoy (por red) | Propuesta | Base que ya existe |
+|---|---|---|
+| Contactos: `/whatsapp/contacto/`, `/instagram/contactos/`, `/facebook/contactos/`, `/tiktok/contactos/` | "Contactos" (`/contactos/<red>/`) con la misma barra y "Todas" por defecto | `contactoView(canal_fijo)` ya filtra por red; Todas = sin `canal_fijo`, acotado por `sesiones_visibles` |
+| Sesiones y cuentas: `/whatsapp/sesiones/`, `/instagram/sesiones/`, `/facebook/sesiones/`, `/tiktok/sesiones/` | "Canales": una pantalla con una tarjeta por red (estado, cuentas conectadas, botón Conectar) | El tablero `/whatsapp/sesiones/` ya pinta tarjetas de todas las redes y el modal "Nueva conexión" tiene un panel por red |
+| Centros: `/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/` | Dentro de "Canales", como detalle de cada tarjeta | Vistas `centro*View` por app |
+| Monitoreo: `/whatsapp/monitoreo/`, `/instagram/monitoreo/`, `/facebook/monitoreo/`, `/tiktok/monitoreo/` | "Monitoreo de webhooks" (`/monitoreo/<red>/`, perfil administrativo) con selector de red | Vistas `monitoreo*View` por app |
+| Publicaciones: `/instagram/publicaciones/`, `/facebook/publicaciones/` | **Hecho 2026-11-26**: `/publicaciones/<todas\|instagram\|facebook>/` | `.ai/docs/instagram_comentarios.md` § Publicaciones en un solo lugar |
+| Reglas de comentarios: `/instagram/reglas-comentarios/`, `/facebook/reglas-comentarios/` | "Respuestas a comentarios" con selector de red | `view_reglas_comentarios` ya es genérica |
+
+## Arranque sin torch 2026-11-27
+
+`whatsapp/services.py` importa `transcribe_whatsapp_audio` en todos los procesos (workers de gunicorn, Daphne y cada
+cron), y ese módulo hacía `import whisper` arriba, lo que cargaba torch aunque nadie transcribiera. Ahora `whisper` se
+importa dentro de `transcribe_audio`, la primera vez que un proceso transcribe. torch entraba también por otro camino:
+langchain_core importa `transformers`, y este carga torch cuando `USE_TORCH` vale AUTO. Por eso `fastchatdj/__init__.py`
+pone por defecto `USE_TORCH=0` y `TRANSFORMERS_VERBOSITY=error`. Ningún código de fastchat usa torch a través de
+transformers; whisper lo sigue importando por su cuenta. Medido con `django.setup()` + `import whatsapp.services`:
+de 6,96 s de CPU y 622 MB a 4,0 s y 170 MB. Pruebas: `whatsapp/test_transcripcion_perezosa.py`.
+
+## Ficha del contacto, historial único y divisor "Nuevo" (2026-11-27, UX-3a y 3c)
+
+- **Botón "Ficha"** en la cabecera del chat (`#chat-header`): abre un panel con dos pestañas. En pantallas anchas es un panel a la derecha, sin salir del chat; en 390 sube desde abajo con fondo y se cierra con "Cerrar", con el fondo o con Escape (el foco queda atrapado en el panel y vuelve al botón). Lo crea `static/js/whatsapp/ficha_contacto.js` con estilos de `static/css/whatsapp/ficha_contacto.css`; los carga un pequeño cargador al final de `static/js/whatsapp/historial_cliente.js`, que ya usa la bandeja (así no hubo que editar `listado.html`; el cargador pide los dos archivos con `?v1.0`, súbelo al cambiarlos).
+- **Ficha** (`GET /whatsapp/ficha-contacto/<conversación>/`): datos del contacto y sus cuentas, etiquetas, etapa y valor del pipeline, origen de campaña (`origen_campana.resumen`) y próximas citas (`agenda.Turno`). Lógica en `whatsapp/historial_contacto.py` (`ficha`), vista en `whatsapp/view_ficha_contacto.py`.
+- **Historial único** (`GET /whatsapp/historial-contacto/<conversación>/?antes=<fecha ISO>`): mezcla en orden de tiempo mensajes, cambios de etapa (`HistorialEtapaPipeline`), toques de campaña (`ToqueCampana`) y citas, del contacto y de los `contactos_relacionados` (mismo `meta_user_id` o mismo teléfono) dentro del alcance del usuario. Cada fuente se pide acotada a 40 filas y la unión se ordena en memoria; "Ver anteriores" sigue por fecha. Para sumar una fuente basta agregarla a `FUENTES_EXTRA`.
+- **Alcance:** las dos vistas son solo GET, exigen personal (staff) y una conversación que `puede_ver_conversacion` deje ver; una ajena o inexistente da el mismo 404 JSON. Todo parte de `permisos_sesion.contactos_visibles`.
+- **Divisor "Nuevo":** `mensajes_partial.html` lo pinta antes del primer mensaje del cliente con `leido=False` (etiqueta `primer_no_leido` de `whatsapp/templatetags/chat_ficha.py`). Es igual para todo el equipo: usa `leido`, sin tabla por asesor. El mismo parcial lleva un marcador `.fch-marca` con el id de la conversación, que es lo que el JS usa para saber a qué contacto abrir.
+- **Pruebas:** `whatsapp.test_ficha_historial`.
+
+## Notas internas, próximo paso y alta en el pipeline (2026-11-27, UX-3b, 3d y 3e)
+
+- **Tablas nuevas** (migraciones whatsapp 0076 y 0077, a mano; 0076 depende de `0075_planificador_contenido`, así que el Planificador se publica antes): `NotaInterna` (conversación, contacto, texto de hasta 2000, `menciones` M2M, autor en `usuario_creacion`) y `ActividadPipeline` (tarjeta, tipo llamar/escribir/reunión/tarea, título, `vence_en`, responsable, hecha, `hecha_por`, `turno` = cita ligada). Índices: `whatsapp_nota_conversacion_fecha`, `whatsapp_nota_contacto_fecha`, `whatsapp_actividad_card_pend` y el parcial `whatsapp_actividad_resp_pend` (solo pendientes).
+- **Notas:** pestaña "Notas" del panel de la ficha (`GET/POST /whatsapp/notas/<conversación>/`). Las menciones son botones con los compañeros (`companeros_de_equipo`); el servidor revalida los ids y rechaza cualquier mención fuera del equipo sin guardar nada. En el chat salen en ámbar, con "Nota interna · solo tu equipo", escapadas y en su lugar por fecha (`notas_antes` y `notas_restantes` en `whatsapp/templatetags/chat_ficha.py`). Nunca son un `MensajeWhatsApp`: ningún camino de envío las toma; una prueba revisa que `NotaInterna` solo aparece en los módulos de notas, el historial y el modelo. Todo POST pasa por CSRF (el JS manda `X-CSRFToken` con el token del formulario).
+- **Próximo paso:** en la ficha, con el semáforo `na.semaforo` (rojo "Sin próximo paso" o "Vencida", naranja "Vence hoy", verde "A tiempo"; el color siempre lleva texto), botón "Hecho" (`POST /whatsapp/actividades/<id>/hecha/`, guarda `hecha_por`) y formulario para definir el siguiente (`POST /whatsapp/actividades/<tarjeta>/crear/`; el responsable debe ser del equipo; `turno` opcional se valida contra `contactos_visibles`). `na.semaforo_de_cards(queryset)` anota `proximo_paso` (el vencimiento pendiente más cercano) en una sola consulta, listo para el kanban.
+- **Alta única:** "Añadir al pipeline" en la ficha (`POST /whatsapp/pipeline/alta/<conversación>/`) pone la conversación de cualquier red en la primera etapa abierta del pipeline por defecto del equipo y registra el cambio en `HistorialEtapaPipeline`; si ya está, no la duplica.
+- **Redactor del chat:** `listado.html` tiene el selector "Responder al cliente | Nota interna" sobre el campo de texto. En modo nota el envío no pasa por el flujo normal: `fchEnviarNota` (en `ficha_contacto.js`) hace `POST /whatsapp/notas/<conversación>/` con CSRF y agrega la nota, en ámbar, al chat; los botones de @mención salen de los compañeros del equipo. El modo vuelve a "Responder al cliente" al cambiar de conversación. La pestaña "Notas" del panel queda como lista y como segundo punto de entrada.
+- **Kanban (`/whatsapp/pipeline/`):** cada tarjeta muestra el semáforo con texto y la fecha del próximo paso (`na.semaforo_de_cards` en una consulta por columna; las etapas ganadas y perdidas no llevan semáforo). Cada columna tiene "Añadir oportunidad": busca entre las conversaciones del equipo sin oportunidad, de cualquier red (`GET /whatsapp/pipeline/conversaciones/?q=`, máximo 10, alcance de `conversaciones_del_equipo`), y la añade con la acción de siempre `agregar_card`. Script: `static/js/whatsapp/pipeline_oportunidad.js`.
+- **Pruebas:** `whatsapp.test_notas_actividades`.
+
+## Respuestas y menciones de historias en el chat (2026-12-04)
+
+Pedido del dueño: "respondí a historia y no sé dónde verla". Instagram y Messenger entregan la respuesta a una
+historia como un mensaje directo con `reply_to.story` (`id` y `url`), y la mención como un adjunto `story_mention`.
+Antes solo se usaba el id para las reglas por DM y el chat no lo marcaba.
+
+- **Tabla nueva `InteraccionHistoria`** (`whatsapp/models.py`, migración escrita a mano `0085_interaccion_historia`,
+  SQL equivalente en `staging_diseno/lote_historias_migracion.sql`): `mensaje` (uno a uno, `related_name`
+  `interaccion_historia`), `tipo` (`respuesta` o `mencion`), `id_historia` (el `id_externo` de `HistoriaSocial`, con
+  índice), `imagen_url` (la URL que mandó Meta) y `creado`. No toca tablas existentes.
+- **Webhook** (`meta_social_webhook_view._social_a_eventos_internos`): además de `_story_id`, pasa `_story_url`.
+- **Pipeline** (`procesar_mensaje.process_incoming_message`): después de crear el `MensajeWhatsApp` entrante, si el
+  evento trae `_story_id` o `_mencion_historia`, crea la `InteraccionHistoria` dentro de su propio `atomic()` (con
+  `ATOMIC_REQUESTS` un fallo no rompe la transacción del webhook); cualquier error solo queda en el log.
+- **Chat** (`mensajes_partial.html`): la burbuja entrante muestra «Respondió a tu historia» con la miniatura (abre en
+  Fancybox) o «Te mencionó en su historia» (la imagen de la mención ya llega como adjunto del mensaje). La miniatura
+  sale de `HistoriaSocial.imagen_url` si la historia ya se copió y, si no, de la URL de Meta
+  (`InteraccionHistoria.miniatura`). Las cinco consultas que pintan el parcial (las tres vistas, el consumer y el
+  historial del cliente) usan `select_related('interaccion_historia')`. Estilos `.msg-historia*` en
+  `static/css/whatsapp/chat_layout.css` (`base_chat.html` v3.3).
+- **Publicaciones › Historias** (`publicaciones_unificadas.anotar_respuestas_historia`, solo en ese segmento): cada
+  tarjeta cuenta las respuestas por mensaje de su cuenta y su historia, y el botón principal «Ver la respuesta» /
+  «Ver la última respuesta» abre `/conversaciones/?conv=<token>` del chat más reciente.
+- Pruebas: `whatsapp/test_respuestas_historia.py`.

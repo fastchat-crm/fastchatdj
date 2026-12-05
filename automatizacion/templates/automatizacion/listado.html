@@ -10,7 +10,7 @@
     <div class="aut-hero">
         <div>
             <h4><i class="fa fa-bolt me-2"></i>Automatizaciones</h4>
-            <p>Cuando pasa algo en el sistema, hacé que reaccione solo: esperar dos días y pedir
+            <p>Cuando pasa algo en el sistema, haz que reaccione solo: esperar dos días y pedir
                una reseña, etiquetar y asignar, avisar por correo. Sin que nadie tenga que acordarse.</p>
         </div>
         <button type="button" class="btn btn-light btn-sm" id="autNueva">
@@ -54,10 +54,10 @@
                         {% if a.descripcion %}<p class="aut-desc">{{ a.descripcion }}</p>{% endif %}
                         <div class="aut-flujo">{{ a.resumen_acciones }}</div>
                         <div class="aut-stats">
-                            <span>{{ a.total_ejecuciones }} ejecución{{ a.total_ejecuciones|pluralize:"es" }}</span>
+                            <span>{{ a.total_ejecuciones }} ejecuci{% if a.total_ejecuciones == 1 %}ón{% else %}ones{% endif %}</span>
                             {% if a.pendientes %}<span class="aut-pendiente">{{ a.pendientes }} en curso</span>{% endif %}
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-primary w-100 aut-acciones"
+                        <button type="button" class="btn btn-sm btn-primary w-100 aut-acciones"
                                 data-pk="{{ a.id }}">
                             <i class="fa fa-list-ol me-1"></i>Acciones
                         </button>
@@ -70,7 +70,7 @@
             <i class="fa fa-bolt"></i>
             <h6>Todavía no hay automatizaciones</h6>
             <p>Una automatización escucha un evento y ejecuta pasos en orden. El paso «esperar»
-               se guarda: podés hacer que algo pase dos días después sin dejar nada corriendo.</p>
+               se guarda: puedes hacer que algo pase dos días después sin dejar nada corriendo.</p>
             <button type="button" class="btn btn-primary btn-sm" id="autNuevaVacio">
                 <i class="fa fa-plus me-1"></i>Crear la primera
             </button>
@@ -141,7 +141,7 @@
                     </div>
                     <p class="form-text mt-0">
                         Sin condiciones, la automatización corre <strong>cada vez</strong> que ocurre el evento.
-                        Si agregás varias, deben cumplirse todas.
+                        Si agregas varias, deben cumplirse todas.
                     </p>
                     <div id="condLista"></div>
                 </div>
@@ -352,7 +352,7 @@ var AUT_CAMPOS = {
     enviar_whatsapp: '<label class="form-label small fw-semibold">Mensaje</label>'
            + '<textarea class="form-control form-control-sm" data-param="mensaje" rows="2"'
            + ' placeholder="Hola {% templatetag openvariable %}contacto_nombre{% templatetag closevariable %}, ¿cómo te fue?"></textarea>'
-           + '<div class="form-text">Podés interpolar datos del evento con {% templatetag openvariable %}campo{% templatetag closevariable %}.</div>',
+           + '<div class="form-text">Puedes interpolar datos del evento con {% templatetag openvariable %}campo{% templatetag closevariable %}.</div>',
     enviar_email: '<label class="form-label small fw-semibold">Destinatario</label>'
            + '<input type="text" class="form-control form-control-sm" data-param="destinatario" placeholder="correo@dominio.com">'
            + '<label class="form-label small fw-semibold mt-1">Asunto</label>'
@@ -375,7 +375,7 @@ var AUT_OBJETOS = {{ objetos_custom|safe }};
 function autHtmlCrearRegistro() {
     if (!AUT_OBJETOS.length) {
         return '<p class="text-muted small mb-0 pt-3">No hay objetos personalizados todavía. '
-             + 'Creá uno en <a href="/objetos/">Objetos personalizados</a>.</p>';
+             + 'Crea uno en <a href="/objetos/">Objetos personalizados</a>.</p>';
     }
     var ops = AUT_OBJETOS.map(function (o) {
         return '<option value="' + autEsc(o.slug) + '">' + autEsc(o.nombre) + '</option>';
@@ -389,7 +389,7 @@ function autPintarCamposObjeto() {
     var slug = $('#crObjeto').val();
     var obj = AUT_OBJETOS.filter(function (o) { return o.slug === slug; })[0];
     if (!obj) { $('#crCampos').html(''); return; }
-    var html = '<p class="form-text mt-0">Podés usar '
+    var html = '<p class="form-text mt-0">Puedes usar '
              + '{% templatetag openvariable %}campo{% templatetag closevariable %} para tomar datos del evento.</p>';
     obj.campos.forEach(function (c) {
         html += '<label class="form-label small fw-semibold">' + autEsc(c.etiqueta)
@@ -416,7 +416,7 @@ $('#accionTipo').on('change', autPintarParametros);
 
 function autRenderAcciones(acciones) {
     if (!acciones.length) {
-        $('#autAccionesLista').html('<p class="aut-vacio-mini">Todavía no hay pasos. Agregá el primero arriba.</p>');
+        $('#autAccionesLista').html('<p class="aut-vacio-mini">Todavía no hay pasos. Agrega el primero arriba.</p>');
         return;
     }
     var html = '<ol class="aut-pasos">';

@@ -36,6 +36,22 @@ PRECIOS_USD_POR_MILLON = {
     'gemini-2.5-flash':   (0.30,  2.50),
     'gemini-1.5-flash':   (0.075, 0.30),
     'gemini-1.5-pro':     (1.25,  5.00),
+    # MiniMax (USD por millón), de https://platform.minimax.io/docs/guides/pricing (revisado el 2026-11-28).
+    # Imágenes: 1 imagen = 1.000 tokens de salida, así image-01 e image-01-live (0,0035 USD por imagen) cuestan 3,50
+    # por millón de salida. MiniMax-M3: la tarifa estándar hasta 512k tokens de entrada. MiniMax-M2 y MiniMax-Text-01
+    # ya no salen en esa página: quedan en 0 para que Modelos y precios avise «Falta el precio» y el administrador
+    # lo cargue. Una fila propia en PrecioModeloIA manda sobre estos valores.
+    'image-01':           (0.00,  3.50),
+    'image-01-live':      (0.00,  3.50),
+    # Video (API v2, 768P): 1 segundo = 1.000 tokens de salida, así 0,04 USD por segundo (H3 Lite) cuestan 40,00 por
+    # millón. Hailuo se cobra por video, no por segundo: no tiene precio aquí.
+    'minimax-h3':           (0.00, 80.00),
+    'minimax-h3-lite':      (0.00, 40.00),
+    'minimax-h3-highspeed': (0.00, 60.00),
+    'minimax-m3.1-flash': (0.15,  0.60),
+    'minimax-m3':         (0.30,  1.20),
+    'minimax-m2':         (0.00,  0.00),
+    'minimax-text-01':    (0.00,  0.00),
     # Embeddings (solo entrada; salida = 0)
     'text-embedding-3-small': (0.02, 0.0),
     'text-embedding-3-large': (0.13, 0.0),
@@ -105,16 +121,73 @@ def en_suscripcion(modelo: str) -> bool:
     return bool(m) and any(m.startswith(pre) for pre in SUSCRIPCION_PREFIJOS)
 
 
+CLAVE_CACHE_PRECIOS = 'costos_ia:precios_base'
+TTL_CACHE_PRECIOS_SEG = 60
+
+
+def precios_en_base():
+    """{modelo en minúsculas: (entrada, salida)} de `PrecioModeloIA` (los de suscripción valen (0, 0)), con caché
+    de 60 s. Si la tabla no existe o falla la lectura devuelve {} y se usa la tabla fija de este archivo."""
+    from django.core.cache import cache
+    try:
+        precios = cache.get(CLAVE_CACHE_PRECIOS)
+        if precios is None:
+            from django.db import transaction
+            from crm.models import PrecioModeloIA
+            with transaction.atomic():
+                precios = {
+                    fila.modelo.strip().lower(): (0.0, 0.0) if fila.suscripcion
+                    else (float(fila.precio_entrada), float(fila.precio_salida))
+                    for fila in PrecioModeloIA.objects.filter(status=True)}
+            cache.set(CLAVE_CACHE_PRECIOS, precios, TTL_CACHE_PRECIOS_SEG)
+        return precios
+    except Exception:
+        try:
+            cache.set(CLAVE_CACHE_PRECIOS, {}, TTL_CACHE_PRECIOS_SEG)
+        except Exception:
+            pass
+        return {}
+
+
+def limpiar_cache_precios():
+    try:
+        from django.core.cache import cache
+        cache.delete(CLAVE_CACHE_PRECIOS)
+    except Exception:
+        pass
+
+
+def _tarifa_en_base(m: str, solo_exacto: bool = False):
+    """Precio editable del modelo: coincidencia exacta o, si no, por el prefijo más largo; None si no hay fila."""
+    precios = precios_en_base()
+    if m in precios:
+        return precios[m]
+    if solo_exacto:
+        return None
+    mejor = None
+    for clave, precio in precios.items():
+        if m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
+            mejor = (clave, precio)
+    return mejor[1] if mejor else None
+
+
 def _tarifa(modelo: str):
     """Devuelve (precio_in, precio_out) por millón para un nombre de modelo,
-    tolerando sufijos de fecha/versión. Locales y modelos bajo suscripción = (0, 0)."""
+    tolerando sufijos de fecha/versión. Orden: precio editable exacto (`PrecioModeloIA`); locales y modelos bajo
+    suscripción = (0, 0); tabla fija exacta; precio editable por prefijo; tabla fija por prefijo; default."""
     m = (modelo or '').strip().lower()
     if not m:
         return DEFAULT_USD_POR_MILLON
+    exacto = _tarifa_en_base(m, solo_exacto=True)
+    if exacto is not None:
+        return exacto
     if es_local(m) or en_suscripcion(m):
         return (0.0, 0.0)
     if m in PRECIOS_USD_POR_MILLON:
         return PRECIOS_USD_POR_MILLON[m]
+    por_prefijo = _tarifa_en_base(m)
+    if por_prefijo is not None:
+        return por_prefijo
     # match por prefijo más largo (el nombre de la tabla es prefijo del modelo real)
     mejor = None
     for clave, precio in PRECIOS_USD_POR_MILLON.items():
@@ -136,7 +209,7 @@ def costo_referencia_usd(tokens_entrada: int, tokens_salida: int,
     """Costo EQUIVALENTE: lo que costaría ese consumo en un modelo de pago
     conocido (por defecto MODELO_REFERENCIA). Sirve para comparar proveedores."""
     ref = (modelo_ref or MODELO_REFERENCIA)
-    p_in, p_out = PRECIOS_USD_POR_MILLON.get(ref, DEFAULT_USD_POR_MILLON)
+    p_in, p_out = _tarifa_en_base(ref.strip().lower()) or PRECIOS_USD_POR_MILLON.get(ref, DEFAULT_USD_POR_MILLON)
     ti = int(tokens_entrada or 0)
     to = int(tokens_salida or 0)
     return (ti * p_in + to * p_out) / 1_000_000.0

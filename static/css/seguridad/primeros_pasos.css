@@ -1,0 +1,248 @@
+.primeros-pasos .guia-inicio-lleno {
+    background-color: var(--fc-btn-primario, #2563eb);
+}
+
+.primeros-pasos .pp-kpi-icon.guia-icono-hecho {
+    background: rgba(37, 99, 235, .12);
+    color: var(--fc-btn-primario, #2563eb);
+}
+
+.primeros-pasos .guia-paso-siguiente {
+    border-color: var(--fc-btn-primario, #2563eb);
+    box-shadow: 0 4px 14px rgba(37, 99, 235, .15);
+}
+
+.primeros-pasos .estado-badge.guia-insignia-lista {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.primeros-pasos .estado-badge.guia-insignia-lista .dot {
+    background: #16a34a;
+}
+
+.primeros-pasos .guia-paso-texto {
+    color: #4b5563;
+}
+
+.primeros-pasos {
+    padding: 10px 14px;
+}
+
+.primeros-pasos-franja {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.primeros-pasos-resumen {
+    flex: 1 1 320px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-width: 0;
+}
+
+.primeros-pasos-titulo {
+    margin: 0;
+    font-size: .95rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.primeros-pasos-cuenta {
+    font-size: .875rem;
+    color: #374151;
+    white-space: nowrap;
+}
+
+.primeros-pasos-barra {
+    flex: 1 1 120px;
+    height: 8px;
+    gap: 3px;
+    background: transparent;
+}
+
+.primeros-pasos-barra .progress-bar {
+    border-radius: 4px;
+    background-color: #d1d5db;
+}
+
+.primeros-pasos-barra .guia-inicio-lleno {
+    background-color: var(--fc-btn-primario, #2563eb);
+}
+
+.primeros-pasos-siguiente {
+    flex: 1 1 320px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 12px;
+    min-width: 0;
+}
+
+.primeros-pasos-siguiente-texto {
+    font-size: .875rem;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.primeros-pasos-tenue {
+    font-weight: 400;
+    color: #4b5563;
+}
+
+.primeros-pasos-acciones {
+    display: flex;
+    gap: 8px;
+}
+
+.primeros-pasos-ver .fa-chevron-down {
+    font-size: .7rem;
+    transition: transform .15s;
+}
+
+.primeros-pasos-ver[aria-expanded="true"] .fa-chevron-down {
+    transform: rotate(180deg);
+}
+
+.primeros-pasos-ver .primeros-pasos-ver-cerrar,
+.primeros-pasos-ver[aria-expanded="true"] .primeros-pasos-ver-abrir {
+    display: none;
+}
+
+.primeros-pasos-ver[aria-expanded="true"] .primeros-pasos-ver-cerrar {
+    display: inline;
+}
+
+.primeros-pasos-detalle,
+#primeros-pasos-detalle {
+    margin-top: 10px;
+}
+
+.primeros-pasos-frase {
+    margin: 0 0 8px;
+    font-size: .875rem;
+    color: #4b5563;
+}
+
+.primeros-pasos-pestanas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.primeros-pasos-pestanas .nav-link {
+    color: #4b5563;
+    font-weight: 600;
+}
+
+.primeros-pasos-pestanas .nav-link.active {
+    color: var(--fc-btn-primario, #2563eb);
+    border-bottom-color: var(--fc-btn-primario, #2563eb);
+}
+
+.primeros-pasos-contenido {
+    padding-top: 12px;
+}
+
+.primeros-pasos-hechos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.primeros-pasos-hechos li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--fc-borde, #e2e7f1);
+}
+
+.primeros-pasos-hechos li:last-child {
+    border-bottom: 0;
+}
+
+.primeros-pasos-hechos .fa-check {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .7rem;
+}
+
+.primeros-pasos-hechos div {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.primeros-pasos-hechos small {
+    display: block;
+    color: #4b5563;
+}
+
+.primeros-pasos-vacio {
+    color: #4b5563;
+}
+
+.primeros-pasos .guia-paso-acciones .btn {
+    width: 100%;
+}
+
+.primeros-pasos-aviso {
+    display: none;
+    margin-bottom: 1.25rem;
+}
+
+.primeros-pasos-aviso.visible {
+    display: block;
+}
+
+.primeros-pasos-cerrar {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+@media (min-width: 768px) {
+    .primeros-pasos .guia-paso-acciones .btn {
+        width: auto;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .primeros-pasos-hechos li {
+        flex-wrap: wrap;
+    }
+
+    .primeros-pasos-hechos li > a {
+        flex: 0 0 100%;
+        padding-left: 36px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .primeros-pasos-siguiente {
+        justify-content: flex-start;
+    }
+
+    .primeros-pasos-siguiente .btn,
+    .primeros-pasos-acciones .btn {
+        flex: 1 1 auto;
+    }
+
+    .primeros-pasos-acciones {
+        width: 100%;
+    }
+}

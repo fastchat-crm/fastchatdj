@@ -28,7 +28,7 @@ def cuentasView(request):
     addData(request, data)
 
     qs = SesionWhatsApp.objects.filter(
-        status=True, proveedor='tiktok'
+        status=True, proveedor='tiktok', config_oauth__isnull=True
     ).select_related('config_tiktok', 'usuario')
     if not request.user.is_superuser:
         qs = qs.filter(usuario=request.user)
@@ -48,6 +48,8 @@ def cuentasView(request):
     data['url_vars'] = url_vars
     data['webhook_url'] = request.build_absolute_uri('/tiktok/webhook/')
     paginador(request, listado, 25, data, url_vars)
+    from seguridad.conexiones import redes_oauth_modal
+    data['redes_oauth_modal'] = redes_oauth_modal()
     return render(request, 'tiktok/cuentas/listado.html', data)
 
 
@@ -107,6 +109,7 @@ def _procesar_accion(request):
             return JsonResponse({'error': False, 'message': 'Cuenta eliminada.'})
 
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': f'Error: {ex}'})
+        from whatsapp.cuentas_oauth import enmascarar
+        return JsonResponse({'error': True, 'message': f'Error: {enmascarar(ex)}'})
 
     return JsonResponse({'error': True, 'message': 'Acción no reconocida.'})

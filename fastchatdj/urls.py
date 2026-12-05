@@ -26,16 +26,28 @@ from crm.api_ia import consultar_ia_view
 from crm.chat_widget import embed_js_view, widget_mensaje_view, pagina_chat_view
 from seguridad.models import Configuracion, Modulo
 from seguridad.urls import seguridad_urls
+from seguridad.view_bienvenida import aceptar_invitacion_view, bienvenida_view, saltar_view
 from seguridad.view_index import index
 from public.view_landing import home_view
 from django.conf.urls.static import static
 from core.consultas import consultas
 from seguridad.view_notificaciones import notificacionesView
+from seguridad.idioma import cambiar_idioma_view
 from whatsapp.urls import whatsapp_urls
 from whatsapp.view_enlaces_rastreados import enlaceRastreadoRedirectView
+from whatsapp.view_bandeja import bandejaConversacionesView, bandejaComentariosView
+from whatsapp.view_publicaciones_unificadas import publicacionesUnificadasView
+from whatsapp.view_respuestas_automaticas import respuestasAutomaticasView
+from whatsapp.view_planificador import planificadorView
+from whatsapp.view_resultados import resultadosPautaView, resultadosRedView
+from whatsapp.view_pauta_ia import pautaIaView
+from whatsapp.view_cuentas_publicitarias import cuentasPublicitariasView
+from whatsapp.view_contactos_unificados import contactosUnificadosView
 from instagram.urls import instagram_urls
 from facebook.urls import facebook_urls
 from tiktok.urls import tiktok_urls
+from youtube.urls import youtube_urls
+from linkedin.urls import linkedin_urls
 from agenda.urls import agenda_urls
 
 confi = Configuracion.get_instancia()
@@ -99,6 +111,22 @@ urls_sistema = (
         "vista": None
     },
     {
+        "nombre": "YouTube",
+        "url": 'youtube/',
+        "sub_urls": youtube_urls,
+        "include": include('youtube.urls'),
+        "name": None,
+        "vista": None
+    },
+    {
+        "nombre": "LinkedIn",
+        "url": 'linkedin/',
+        "sub_urls": linkedin_urls,
+        "include": include('linkedin.urls'),
+        "name": None,
+        "vista": None
+    },
+    {
         "nombre": "Crm",
         "url": 'crm/',
         "sub_urls": crm_urls,
@@ -137,7 +165,25 @@ urlpatterns = [
     path('health/', health_view, name='health_check'),
     path('', home_view),
     path('panel/', index),
+    path('bienvenida/', bienvenida_view),
+    path('bienvenida/saltar/', saltar_view),
+    path('bienvenida/invitacion/<str:uidb64>/<str:token>/', aceptar_invitacion_view),
+    path('bienvenida/<slug:paso>/', bienvenida_view),
     path('notificaciones/', notificacionesView),
+    path('idioma/<str:codigo>/', cambiar_idioma_view),
+    re_path(r'^conversaciones/(?:(?P<red>todas|whatsapp|instagram|facebook|tiktok)/(?:(?P<estado>abiertas|caducadas|por-reconectar|cerradas)/)?)?$', bandejaConversacionesView),
+    re_path(r'^comentarios/(?:(?P<red>todas|instagram|facebook|tiktok|youtube|linkedin)/)?$', bandejaComentariosView),
+    path('publicaciones/planificador/', planificadorView),
+    path('publicaciones/resultados/', resultadosRedView),
+    path('whatsapp/campanas/resultados-pauta/', resultadosPautaView),
+    path('seguridad/resultados-redes/', resultadosRedView),
+    path('seguridad/resultados-pauta/', resultadosPautaView),
+    path('whatsapp/campanas/pauta-ia/', pautaIaView),
+    path('whatsapp/campanas/cuentas-publicitarias/', cuentasPublicitariasView),
+    path('seguridad/pauta-ia/', pautaIaView),
+    path('respuestas-automaticas/', respuestasAutomaticasView),
+    re_path(r'^publicaciones/(?:(?P<red>todas|instagram|facebook|youtube|linkedin)/(?:(?P<segmento>publicaciones|reels|videos|historias)/)?)?$', publicacionesUnificadasView),
+    re_path(r'^contactos/(?:(?P<red>todas|whatsapp|instagram|facebook|tiktok)/)?$', contactosUnificadosView),
     path('perfilpanel/', perfilView),
     path('consultas/', consultas, name='Consultas API'),
     path('ajaxrequest/', ConsultasAjax.as_view(), name='Ajax Consultas v1'),

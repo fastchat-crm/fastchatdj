@@ -2,16 +2,16 @@
 
 {# ── Filtros por estado ────────────────────────────────────────── #}
 <div class="faq-filters mb-2">
-    <button type="button" class="btn btn-sm btn-outline-secondary faq-filter-btn {% if not estado_filtro %}active{% endif %}" data-estado="">
+    <button type="button" class="btn btn-sm btn-light faq-filter-btn {% if not estado_filtro %}active{% endif %}" data-estado="">
         Todas <span class="badge bg-secondary">{{ contadores.pendiente|add:contadores.aprobada|add:contadores.desactivada }}</span>
     </button>
-    <button type="button" class="btn btn-sm btn-outline-warning faq-filter-btn {% if estado_filtro == 'pendiente' %}active{% endif %}" data-estado="pendiente">
+    <button type="button" class="btn btn-sm btn-warning faq-filter-btn {% if estado_filtro == 'pendiente' %}active{% endif %}" data-estado="pendiente">
         <i class="fas fa-clock"></i> Pendientes <span class="badge bg-warning text-dark">{{ contadores.pendiente }}</span>
     </button>
-    <button type="button" class="btn btn-sm btn-outline-success faq-filter-btn {% if estado_filtro == 'aprobada' %}active{% endif %}" data-estado="aprobada">
+    <button type="button" class="btn btn-sm btn-success faq-filter-btn {% if estado_filtro == 'aprobada' %}active{% endif %}" data-estado="aprobada">
         <i class="fas fa-check-circle"></i> Aprobadas <span class="badge bg-success">{{ contadores.aprobada }}</span>
     </button>
-    <button type="button" class="btn btn-sm btn-outline-dark faq-filter-btn {% if estado_filtro == 'desactivada' %}active{% endif %}" data-estado="desactivada">
+    <button type="button" class="btn btn-sm btn-dark faq-filter-btn {% if estado_filtro == 'desactivada' %}active{% endif %}" data-estado="desactivada">
         <i class="fas fa-ban"></i> Desactivadas <span class="badge bg-dark">{{ contadores.desactivada }}</span>
     </button>
     <div class="ms-auto d-flex gap-1">
@@ -62,22 +62,22 @@
 
             <div class="faq-actions">
                 {% if f.estado == 'pendiente' %}
-                    <button type="button" class="btn btn-sm btn-outline-success btn-faq-aprobar" data-id="{{ f.id }}" title="Aprobar">
+                    <button type="button" class="btn btn-sm btn-success btn-faq-aprobar" data-id="{{ f.id }}" title="Aprobar">
                         <i class="fas fa-check"></i>
                     </button>
                 {% elif f.estado == 'aprobada' %}
-                    <button type="button" class="btn btn-sm btn-outline-dark btn-faq-desactivar" data-id="{{ f.id }}" title="Desactivar">
+                    <button type="button" class="btn btn-sm btn-dark btn-faq-desactivar" data-id="{{ f.id }}" title="Desactivar">
                         <i class="fas fa-ban"></i>
                     </button>
                 {% else %}
-                    <button type="button" class="btn btn-sm btn-outline-success btn-faq-aprobar" data-id="{{ f.id }}" title="Reactivar">
+                    <button type="button" class="btn btn-sm btn-success btn-faq-aprobar" data-id="{{ f.id }}" title="Reactivar">
                         <i class="fas fa-rotate-left"></i>
                     </button>
                 {% endif %}
-                <button type="button" class="btn btn-sm btn-outline-primary btn-faq-edit" data-id="{{ f.id }}" data-agente-id="{{ agente.id }}" title="Editar">
+                <button type="button" class="btn btn-sm btn-primary btn-faq-edit" data-id="{{ f.id }}" data-agente-id="{{ agente.id }}" title="Editar">
                     <i class="fas fa-pencil-alt"></i>
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger btn-faq-del" data-id="{{ f.id }}" title="Eliminar">
+                <button type="button" class="btn btn-sm btn-danger btn-faq-del" data-id="{{ f.id }}" title="Eliminar">
                     <i class="fas fa-trash"></i>
                 </button>
             </div>

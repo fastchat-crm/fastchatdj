@@ -1,15 +1,26 @@
-"""Inbox de comentarios de redes sociales (Instagram; TikTok cuando se integre).
+"""Bandeja de comentarios de redes sociales (Instagram, Facebook y TikTok).
 
-Moderación tipo lead: responder públicamente, ocultar o pasar al autor a DM
-para convertirlo en conversación del pipeline normal.
+Lista en orden de llegada, como bandeja de mensajes, dentro del grupo de Publicaciones (segmento "Comentarios").
+Cada fila abre la ventana "Publicación y comentarios" (`whatsapp/comentarios_publicacion.py`): la publicación a un
+lado y su hilo al otro, para responder en público, ocultar o escribir al autor por mensaje directo y convertirlo
+en conversación del pipeline normal. `GET ?action=hilo` es el punto de lectura de esa ventana; los POST con
+`action` son las acciones de siempre.
 """
+from urllib.parse import urlencode
+
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
+from django.utils.translation import gettext
 
-from core.funciones import addData, log, paginador, secure_module
+from core.funciones import addData, log, secure_module
+from seguridad.idioma import con_idioma
 
+from . import comentarios_publicacion as ventana
+from . import publicaciones_unificadas as pub
 from .funciones_comentarios import (
     enviar_dm_comentario,
     ocultar_comentario,
@@ -21,21 +32,35 @@ from .models import (
     PROVEEDOR_POR_CANAL,
     ComentarioSocial,
 )
+from .bandeja import PREFIJO_CONVERSACIONES, TODAS, abre_conversaciones, barra_comentarios, rutas_del_usuario
 from .permisos_sesion import sesiones_vista_completa
 
+POR_PAGINA = 30
+ESTADOS = (('', 'Todos', 'todos'), ('nuevo', 'Nuevos', 'nuevo'), ('respondido', 'Respondidos', 'respondido'),
+           ('oculto', 'Ocultos', 'oculto'))
 
+
+@con_idioma
 @login_required
 @secure_module
-def comentariosView(request, canal_fijo=None):
+def comentariosView(request, *args, **kwargs):
+    return comentariosSinGuardia(request, *args, **kwargs)
+
+
+def comentariosSinGuardia(request, canal_fijo=None):
+    """Bandeja de comentarios; sin `canal_fijo` mezcla todas las redes. Sin `secure_module`: solo la
+    llaman `comentariosView` y la bandeja única (`view_bandeja.py`), cada una con su guardia."""
     sesiones = sesiones_vista_completa(request.user)
 
     if request.method == 'POST':
         return _procesar_accion(request, sesiones)
+    if request.GET.get('action') == 'hilo':
+        return ventana.respuesta_hilo(request, sesiones, canal_fijo)
 
-    nombre_canal = dict(CANALES_COMENTARIO).get(canal_fijo, 'redes sociales')
+    nombre_canal = dict(CANALES_COMENTARIO).get(canal_fijo)
     data = {
-        'titulo': f'Comentarios de {nombre_canal}',
-        'descripcion': 'Comentarios de tus publicaciones: responde, oculta o lleva al autor a DM',
+        'titulo': f'Comentarios de {nombre_canal}' if nombre_canal else 'Comentarios',
+        'descripcion': 'Lo que comentan en tus publicaciones, en orden de llegada',
         'ruta': request.path,
         'canal_fijo': canal_fijo,
     }
@@ -43,12 +68,12 @@ def comentariosView(request, canal_fijo=None):
 
     qs = ComentarioSocial.objects.filter(
         status=True, sesion__in=sesiones
-    ).select_related('sesion', 'respondido_por', 'conversacion')
+    ).select_related('sesion')
     if canal_fijo:
         qs = qs.filter(canal=canal_fijo)
         sesiones = sesiones.filter(proveedor=PROVEEDOR_POR_CANAL.get(canal_fijo, canal_fijo))
 
-    url_vars = ''
+    filtros = {}
     criterio = (request.GET.get('criterio') or '').strip()
     if criterio:
         qs = qs.filter(
@@ -56,33 +81,58 @@ def comentariosView(request, canal_fijo=None):
             | Q(autor_username__icontains=criterio)
             | Q(media_id__icontains=criterio)
         )
-        data['criterio'] = criterio
-        url_vars += f'&criterio={criterio}'
-
-    estado = (request.GET.get('estado') or '').strip()
-    if estado:
-        qs = qs.filter(estado=estado)
-        data['estado'] = estado
-        url_vars += f'&estado={estado}'
+        data['criterio'] = filtros['criterio'] = criterio
 
     sesion_id = (request.GET.get('sesion') or '').strip()
-    if sesion_id.isdigit():
+    if sesion_id.isascii() and sesion_id.isdigit() and len(sesion_id) <= 10:
         qs = qs.filter(sesion_id=int(sesion_id))
-        data['sesion_filtro'] = int(sesion_id)
-        url_vars += f'&sesion={sesion_id}'
+        data['sesion_filtro'] = filtros['sesion'] = int(sesion_id)
 
-    listado = qs.order_by('-fecha_comentario', '-id')
-    data['list_count'] = listado.count()
-    data['url_vars'] = url_vars
+    conteos = qs.aggregate(
+        todos=Count('id'), nuevo=Count('id', filter=Q(estado='nuevo')),
+        respondido=Count('id', filter=Q(estado='respondido')), oculto=Count('id', filter=Q(estado='oculto')),
+    )
+    estado = (request.GET.get('estado') or '').strip()
+    if estado not in [clave for clave, _nombre, _total in ESTADOS]:
+        estado = ''
+    data['estado'] = estado
+    data['estados'] = [
+        {'clave': clave, 'nombre': nombre, 'total': conteos[total] or 0, 'activo': clave == estado,
+         'url': request.path + _consulta(filtros, estado=clave)}
+        for clave, nombre, total in ESTADOS
+    ]
+    if estado:
+        qs = qs.filter(estado=estado)
+        filtros['estado'] = estado
+
+    pagina = Paginator(qs.order_by('-fecha_comentario', '-id'), POR_PAGINA).get_page(request.GET.get('page'))
+    comentarios = list(pagina.object_list)
+    rutas = rutas_del_usuario(request.user)
+    url_conversaciones = PREFIJO_CONVERSACIONES if abre_conversaciones(rutas) else ''
+    ahora = timezone.now()
+    previas = ventana.vistas_previas(request.user, comentarios)
+    data['pagina'] = pagina
+    data['filas'] = [ventana.fila(c, previas, ahora, url_conversaciones) for c in comentarios]
+    data['list_count'] = pagina.paginator.count
+    data['hay_filtros'] = bool(filtros)
+    data['consulta_pagina'] = urlencode(filtros) + '&' if filtros else ''
     data['sesiones_sociales'] = sesiones.filter(
         proveedor__in=('instagram', 'messenger', 'tiktok')
     ).order_by('nombre')
-    base_qs = ComentarioSocial.objects.filter(status=True, sesion__in=sesiones)
-    data['total_nuevos'] = base_qs.filter(estado='nuevo').count()
-    data['total_respondidos'] = base_qs.filter(estado='respondido').count()
-    data['total_ocultos'] = base_qs.filter(estado='oculto').count()
-    paginador(request, listado, 50, data, url_vars)
+    data['bandeja'] = barra_comentarios(request, canal_fijo)
+    data['barra'] = {
+        'segmentos': pub.segmentos_desde_comentarios(request.user, rutas, canal_fijo or TODAS),
+        'segmento_comentarios': {'clave': 'comentarios', 'nombre': 'Comentarios', 'icono': 'fa fa-comments',
+                                 'url': request.path, 'activo': True, 'nuevos': None},
+    }
+    data['ventana_url'] = request.path
     return render(request, 'whatsapp/comentarios/listado.html', data)
+
+
+def _consulta(filtros, **cambios):
+    """'?a=1&b=2' con los filtros de la lista y los cambios pedidos (los vacíos se quitan); '' si no queda nada."""
+    consulta = {clave: valor for clave, valor in {**filtros, **cambios}.items() if valor not in (None, '')}
+    return f'?{urlencode(consulta)}' if consulta else ''
 
 
 def _procesar_accion(request, sesiones):
@@ -92,47 +142,47 @@ def _procesar_accion(request, sesiones):
             pk=int(request.POST.get('pk', 0)), status=True, sesion__in=sesiones
         )
     except (ComentarioSocial.DoesNotExist, ValueError, TypeError):
-        return JsonResponse({'error': True, 'message': 'Comentario no encontrado.'})
+        return JsonResponse({'error': True, 'message': gettext('Comentario no encontrado.')})
 
     if comentario.canal not in CANALES_CON_ACCIONES:
-        return JsonResponse({'error': True, 'message': 'Canal aún no soportado para esta acción.'})
+        return JsonResponse({'error': True, 'message': gettext('Esta red todavía no permite esta acción.')})
 
     if action == 'responder':
         texto = (request.POST.get('texto') or '').strip()
         if not texto:
-            return JsonResponse({'error': True, 'message': 'Escribe la respuesta.'})
+            return JsonResponse({'error': True, 'message': gettext('Escribe la respuesta.')})
         res = responder_comentario(comentario, texto, request.user)
         if not res.get('success'):
-            return JsonResponse({'error': True, 'message': f"No se pudo responder: {res.get('error')}"})
+            return JsonResponse({'error': True, 'message': f"{gettext('No se pudo responder.')} {ventana.motivo_claro(action, res.get('error'))}"})
         log(f'Comentario {comentario.comment_id} respondido', request, 'change', obj=comentario.id)
-        return JsonResponse({'error': False, 'message': 'Respuesta publicada.', 'reload': True})
+        return JsonResponse({'error': False, 'message': gettext('Respuesta publicada.'), 'reload': True})
 
     if action == 'ocultar':
         res = ocultar_comentario(comentario, True)
         if not res.get('success'):
-            return JsonResponse({'error': True, 'message': f"No se pudo ocultar: {res.get('error')}"})
+            return JsonResponse({'error': True, 'message': f"{gettext('No se pudo ocultar.')} {ventana.motivo_claro(action, res.get('error'))}"})
         log(f'Comentario {comentario.comment_id} oculto', request, 'change', obj=comentario.id)
-        return JsonResponse({'error': False, 'message': 'Comentario oculto.', 'reload': True})
+        return JsonResponse({'error': False, 'message': gettext('Comentario oculto.'), 'reload': True})
 
     if action == 'mostrar':
         res = ocultar_comentario(comentario, False)
         if not res.get('success'):
-            return JsonResponse({'error': True, 'message': f"No se pudo mostrar: {res.get('error')}"})
+            return JsonResponse({'error': True, 'message': f"{gettext('No se pudo mostrar.')} {ventana.motivo_claro(action, res.get('error'))}"})
         log(f'Comentario {comentario.comment_id} visible', request, 'change', obj=comentario.id)
-        return JsonResponse({'error': False, 'message': 'Comentario visible de nuevo.', 'reload': True})
+        return JsonResponse({'error': False, 'message': gettext('Comentario visible de nuevo.'), 'reload': True})
 
     if action == 'enviar_dm':
         texto = (request.POST.get('texto') or '').strip()
         if not texto:
-            return JsonResponse({'error': True, 'message': 'Escribe el mensaje directo.'})
+            return JsonResponse({'error': True, 'message': gettext('Escribe el mensaje directo.')})
         res = enviar_dm_comentario(comentario, texto, request.user)
         if not res.get('success'):
-            return JsonResponse({'error': True, 'message': f"No se pudo enviar el DM: {res.get('error')}"})
+            return JsonResponse({'error': True, 'message': f"{gettext('No se pudo enviar el mensaje directo.')} {ventana.motivo_claro(action, res.get('error'))}"})
         log(f'DM enviado desde comentario {comentario.comment_id}', request, 'change', obj=comentario.id)
         return JsonResponse({
             'error': False,
-            'message': 'DM enviado. Cuando el autor responda, la conversación aparecerá en el inbox.',
+            'message': gettext('Mensaje directo enviado. Cuando el autor responda, la conversación aparecerá en Conversaciones.'),
             'reload': True,
         })
 
-    return JsonResponse({'error': True, 'message': 'Acción no reconocida.'})
+    return JsonResponse({'error': True, 'message': gettext('Acción no reconocida.')})

@@ -88,30 +88,30 @@
                 <h2><i class="fa fa-rocket text-success me-1"></i> Poner un número nuevo desde cero</h2>
                 <h5 class="mt-3">Ruta A — QR Code (5 minutos)</h5>
                 <ol>
-                    <li><b>Sesiones → Nueva conexión → QR Code</b>: poné un alias reconocible (ej. "Ventas Quito").</li>
-                    <li><b>Escaneá el QR</b> desde el teléfono: WhatsApp → Dispositivos vinculados → Vincular dispositivo.</li>
+                    <li><b>Sesiones → Nueva conexión → QR Code</b>: pon un alias reconocible (ej. "Ventas Quito").</li>
+                    <li><b>Escanea el QR</b> desde el teléfono: WhatsApp → Dispositivos vinculados → Vincular dispositivo.</li>
                     <li>La sesión pasa a estado <span class="badge bg-success">conectada</span>. Los mensajes entrantes ya llegan a Conversaciones.</li>
                 </ol>
                 <h5 class="mt-3">Ruta B — WhatsApp Business API (oficial)</h5>
                 <ol>
-                    <li><b>Requisitos previos</b>: una App en Meta for Developers con WhatsApp habilitado y las credenciales cargadas en <b>Configuración → Credencial Meta App</b> (App ID, App Secret). Ver la guía <a href="/seguridad/documentacion/?pagina=conectar-whatsapp-business">Conectar WhatsApp Business API</a>.</li>
-                    <li><b>Sesiones → Nueva conexión → WhatsApp Business API</b>: seguí el flujo de conexión guiada (Embedded Signup) o cargá manualmente WABA ID, Phone Number ID y Access Token.</li>
-                    <li><b>Webhook</b>: la plataforma registra el webhook para recibir mensajes y estados. Verificá que el estado del webhook aparezca OK en la sesión.</li>
-                    <li><b>Crear la primera plantilla</b> (sección Plantillas) y enviarla a aprobación — sin al menos una plantilla aprobada no podés iniciar conversaciones con clientes nuevos.</li>
+                    <li><b>Requisitos previos</b>: una App en Meta for Developers con WhatsApp habilitado y las credenciales cargadas en <b>Conexiones de la plataforma › Meta › Credenciales</b> (App ID, App Secret). Ver la guía <a href="/seguridad/documentacion/?pagina=conectar-whatsapp-business">Conectar WhatsApp Business API</a>.</li>
+                    <li><b>Sesiones → Nueva conexión → WhatsApp Business API</b>: sigue el flujo de conexión guiada (Embedded Signup) o carga manualmente WABA ID, Phone Number ID y Access Token.</li>
+                    <li><b>Webhook</b>: la plataforma registra el webhook para recibir mensajes y estados. Verifica que el estado del webhook aparezca OK en la sesión.</li>
+                    <li><b>Crear la primera plantilla</b> (sección Plantillas) y enviarla a aprobación — sin al menos una plantilla aprobada no puedes iniciar conversaciones con clientes nuevos.</li>
                 </ol>
                 <h5 class="mt-3">Después de conectar (ambas rutas)</h5>
                 <ol>
-                    <li><b>Elegí el modo del bot</b> (ver tabla de modos abajo).</li>
-                    <li><b>Asigná el agente IA</b> entrenado para ese negocio, o el departamento de Mensajería Instantánea si usás flujo tradicional.</li>
-                    <li><b>Configurá horarios de atención</b> y el mensaje fuera de horario.</li>
-                    <li><b>Asigná asesores</b> a la sesión (quiénes atienden cuando el bot deriva a humano).</li>
+                    <li><b>Elige el modo del bot</b> (ver tabla de modos abajo).</li>
+                    <li><b>Asigna el agente IA</b> entrenado para ese negocio, o el departamento de Mensajería Instantánea si usás flujo tradicional.</li>
+                    <li><b>Configura horarios de atención</b> y el mensaje fuera de horario.</li>
+                    <li><b>Asigna asesores</b> a la sesión (quiénes atienden cuando el bot deriva a humano).</li>
                     <li><b>Mensaje de bienvenida</b> y reglas de cierre de conversación.</li>
-                    <li><b>Probá</b>: escribí desde otro número y verificá la respuesta en Conversaciones y la traza en Trazas IA.</li>
+                    <li><b>Prueba</b>: escribe desde otro número y verifica la respuesta en Conversaciones y la traza en Trazas IA.</li>
                 </ol>
             </section>
 
             <section class="docs-section">
-                <h2><i class="fa fa-toggles text-primary me-1"></i> Modos del bot (por sesión)</h2>
+                <h2><i class="fa fa-toggle-on text-primary me-1"></i> Modos del bot (por sesión)</h2>
                 <table class="table table-sm small mb-3">
                     <thead><tr><th style="width:160px;">Modo</th><th>Qué hace</th></tr></thead>
                     <tbody>
@@ -196,7 +196,7 @@
                             <td><b>Calidad y límite Meta</b></td>
                             <td>Meta califica el número (Verde/Amarillo/Rojo) según bloqueos y reportes de usuarios, y
                                 asigna un límite de conversaciones diarias (tier). En Rojo la plataforma bloquea envíos
-                                para proteger el número. Cuidá la calidad: mensajes relevantes, respetar bajas, no spamear.</td>
+                                para proteger el número. Cuida la calidad: mensajes relevantes, respetar bajas, no spamear.</td>
                             <td><span class="badge bg-primary">Meta API</span></td>
                         </tr>
                     </tbody>
@@ -206,7 +206,7 @@
             <section class="docs-section">
                 <h2><i class="fa fa-clock text-danger me-1"></i> Las dos ventanas de tiempo que hay que conocer</h2>
                 <ul>
-                    <li><b>Ventana de 24 horas (regla de Meta)</b>: desde el último mensaje del cliente tenés 24 h para
+                    <li><b>Ventana de 24 horas (regla de Meta)</b>: desde el último mensaje del cliente tienes 24 h para
                         responder libremente (texto, imágenes, botones). Pasadas las 24 h, solo se puede enviar una
                         <b>plantilla aprobada</b> — la plataforma bloquea automáticamente los envíos libres vencidos y
                         te lo indica en el chat.</li>

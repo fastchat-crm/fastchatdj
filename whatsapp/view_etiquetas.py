@@ -5,7 +5,9 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from core.funciones import addData, paginador, secure_module, log
+from core.validadores import es_color_hex
 from .models import EtiquetaContacto, Contacto
+from .permisos_sesion import contactos_visibles, etiquetas_del_equipo
 
 
 @login_required
@@ -28,6 +30,8 @@ def etiquetasView(request):
                     descripcion = (request.POST.get('descripcion') or '').strip()
                     if not nombre:
                         return JsonResponse({'error': True, 'message': 'Nombre obligatorio.'})
+                    if not es_color_hex(color):
+                        return JsonResponse({'error': True, 'message': 'El color debe tener el formato #RRGGBB.'})
                     if EtiquetaContacto.objects.filter(
                         usuario_creacion=request.user, nombre__iexact=nombre, status=True
                     ).exists():
@@ -42,8 +46,11 @@ def etiquetasView(request):
                 if action == 'change':
                     pk = int(request.POST['pk'])
                     et = EtiquetaContacto.objects.get(pk=pk, usuario_creacion=request.user)
+                    color = (request.POST.get('color') or et.color).strip()
+                    if not es_color_hex(color):
+                        return JsonResponse({'error': True, 'message': 'El color debe tener el formato #RRGGBB.'})
                     et.nombre = (request.POST.get('nombre') or et.nombre).strip()
-                    et.color = (request.POST.get('color') or et.color).strip()
+                    et.color = color
                     et.descripcion = (request.POST.get('descripcion') or '').strip()
                     et.save()
                     return JsonResponse({'error': False, 'reload': True})
@@ -56,19 +63,21 @@ def etiquetasView(request):
                     return JsonResponse({'error': False})
 
                 if action == 'asignar_a_contacto':
-                    contacto = Contacto.objects.get(pk=int(request.POST['contacto_id']))
-                    et = EtiquetaContacto.objects.get(pk=int(request.POST['etiqueta_id']))
+                    contacto = contactos_visibles(request.user).get(pk=int(request.POST['contacto_id']))
+                    et = etiquetas_del_equipo(request.user).get(pk=int(request.POST['etiqueta_id']))
                     contacto.etiquetas.add(et)
                     return JsonResponse({'error': False, 'message': 'Etiqueta asignada.'})
 
                 if action == 'quitar_de_contacto':
-                    contacto = Contacto.objects.get(pk=int(request.POST['contacto_id']))
-                    et = EtiquetaContacto.objects.get(pk=int(request.POST['etiqueta_id']))
+                    contacto = contactos_visibles(request.user).get(pk=int(request.POST['contacto_id']))
+                    et = etiquetas_del_equipo(request.user).get(pk=int(request.POST['etiqueta_id']))
                     contacto.etiquetas.remove(et)
                     return JsonResponse({'error': False, 'message': 'Etiqueta quitada.'})
 
         except EtiquetaContacto.DoesNotExist:
             return JsonResponse({'error': True, 'message': 'Etiqueta no encontrada.'})
+        except Contacto.DoesNotExist:
+            return JsonResponse({'error': True, 'message': 'Contacto no encontrado.'})
         except Exception as ex:
             return JsonResponse({'error': True, 'message': f'Error: {ex}'})
 

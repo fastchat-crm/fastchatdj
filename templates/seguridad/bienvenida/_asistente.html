@@ -1,0 +1,17 @@
+<div class="row g-3">
+    {% for opcion in asistentes %}
+        <div class="col-12 col-md-6">
+            <article class="card pi-opcion h-100" aria-labelledby="pi-opcion-{{ forloop.counter }}">
+                <div class="card-body">
+                    <span class="pi-opcion-icono"><i class="{{ opcion.icono }}" aria-hidden="true"></i></span>
+                    <h2 class="pi-bloque-titulo" id="pi-opcion-{{ forloop.counter }}">{{ opcion.titulo }}</h2>
+                    <p class="pi-bloque-texto">{{ opcion.texto }}</p>
+                    <ul class="pi-puntos">
+                        {% for punto in opcion.puntos %}<li><i class="fa fa-check" aria-hidden="true"></i>{{ punto }}</li>{% endfor %}
+                    </ul>
+                    <a href="{{ opcion.url }}" class="btn pi-btn {% if forloop.first %}pi-btn-primario{% else %}btn-light{% endif %}">{{ opcion.boton }}</a>
+                </div>
+            </article>
+        </div>
+    {% endfor %}
+</div>

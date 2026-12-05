@@ -1,0 +1,764 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 13:28-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: templates/public/seguridad/base_auth.html
+msgid ", ir a la portada"
+msgstr ", go to the home page"
+
+#: templates/public/privacidad_texto.html
+msgid "1. Quién es el responsable"
+msgstr "1. Who is responsible"
+
+#: templates/public/privacidad_texto.html
+msgid "2. Qué datos tratamos y para qué"
+msgstr "2. What data we process and why"
+
+#: templates/public/privacidad_texto.html
+msgid "3. Inteligencia artificial"
+msgstr "3. Artificial intelligence"
+
+#: templates/public/privacidad_texto.html
+msgid "4. Con quién compartimos los datos"
+msgstr "4. Who we share data with"
+
+#: templates/public/privacidad_texto.html
+msgid "5. Dónde se guardan y por cuánto tiempo"
+msgstr "5. Where data is stored and for how long"
+
+#: templates/public/privacidad_texto.html
+msgid "6. Tus derechos"
+msgstr "6. Your rights"
+
+#: templates/public/privacidad_texto.html
+msgid "7. Cómo pedir la eliminación de tus datos"
+msgstr "7. How to request deletion of your data"
+
+#: templates/public/privacidad_texto.html
+msgid "8. Cookies"
+msgstr "8. Cookies"
+
+#: templates/public/privacidad_texto.html
+msgid "9. Cambios a esta política"
+msgstr "9. Changes to this policy"
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Acceso</strong> (artículo 13): conocer y obtener gratis los datos que tenemos sobre ti."
+msgstr "<strong>Access</strong> (article 13): to know and obtain, free of charge, the data we hold about you."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Campañas y anuncios:</strong> nombres, estados, gasto, alcance, impresiones y clics de las campañas y "
+"anuncios de la cuenta publicitaria conectada. Los usamos para mostrar qué anuncio trajo cada chat y calcular el costo"
+" por conversación y por venta."
+msgstr ""
+"<strong>Campaigns and ads:</strong> names, statuses, spend, reach, impressions and clicks of the campaigns and ads of"
+" the connected ad account. We use them to show which ad brought each chat and to calculate the cost per conversation "
+"and per sale."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Comentarios:</strong> los comentarios en las publicaciones de las páginas de Facebook y de las cuentas de "
+"Instagram conectadas. Los usamos para mostrarlos, responderlos, ocultarlos cuando la empresa lo decide y pasar la "
+"conversación a mensaje privado."
+msgstr ""
+"<strong>Comments:</strong> the comments on posts of the connected Facebook Pages and Instagram accounts. We use them "
+"to show them, reply to them, hide them when the business decides to, and move the conversation to a private message."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Contactos y datos del CRM:</strong> nombre, número de teléfono o usuario de la red, foto de perfil, "
+"etiquetas, notas, etapa del embudo, ventas y valores que la empresa registra. Los usamos para organizar la atención y"
+" el seguimiento comercial de la empresa."
+msgstr ""
+"<strong>Contacts and CRM data:</strong> name, phone number or network username, profile picture, tags, notes, funnel "
+"stage, sales and amounts the business records. We use them to organize the business’s customer service and sales "
+"follow-up."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Copias de seguridad:</strong> lo que se elimina desaparece de las copias en [PLAZO DE RESPALDOS]."
+msgstr "<strong>Backups:</strong> deleted data disappears from backups within [PLAZO DE RESPALDOS]."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Datos de las personas usuarias de la plataforma:</strong> nombre, apellido, correo, documento de identidad, "
+"ciudad y teléfono que se piden al crear la cuenta. Los usamos para dar acceso, identificar a quien hace cada acción, "
+"avisar de cambios en el servicio y atender soporte."
+msgstr ""
+"<strong>Data of platform users:</strong> first name, last name, email, ID document, city and phone requested when "
+"creating the account. We use them to grant access, identify who performs each action, notify changes to the service "
+"and provide support."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Datos que la ley obliga a conservar</strong> (por ejemplo, facturación o registros que pida una autoridad): "
+"solo por el tiempo que esa ley exige."
+msgstr ""
+"<strong>Data the law requires us to keep</strong> (for example, billing or records requested by an authority): only "
+"for as long as that law requires."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Datos técnicos:</strong> dirección IP, navegador, fecha y hora de cada acceso y registros de errores. Los "
+"usamos para mantener la plataforma segura y corregir fallas."
+msgstr ""
+"<strong>Technical data:</strong> IP address, browser, date and time of each access, and error logs. We use them to "
+"keep the platform secure and fix problems."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"<strong>Desde Facebook.</strong> Entra en Configuración y privacidad &gt; Configuración &gt; Apps y sitios web, elige"
+" MensajerIA y pulsa Eliminar. Meta nos avisa, registramos la solicitud y te entrega un código para consultar su "
+"estado."
+msgstr ""
+"<strong>From Facebook.</strong> Go to Settings &amp; privacy &gt; Settings &gt; Apps and websites, choose MensajerIA "
+"and press Remove. Meta notifies us, we record the request and you get a code to check its status."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"<strong>Desde Instagram.</strong> Entra en Configuración &gt; Apps y sitios web, elige MensajerIA en las apps activas"
+" y pulsa Eliminar."
+msgstr ""
+"<strong>From Instagram.</strong> Go to Settings &gt; Apps and websites, choose MensajerIA under active apps and press"
+" Remove."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Eliminación</strong> (artículo 15): pedir que se borren tus datos."
+msgstr "<strong>Erasure</strong> (article 15): to ask for your data to be deleted."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Fotos diarias de las métricas de cada publicación:</strong> 13 meses. Después se borran de forma automática."
+msgstr "<strong>Daily snapshots of each post’s metrics:</strong> 13 months. After that they are deleted automatically."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Información</strong> (artículo 12): saber quién trata tus datos, para qué y por cuánto tiempo."
+msgstr "<strong>Information</strong> (article 12): to know who processes your data, why and for how long."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Mensajes, comentarios, publicaciones, contactos, datos del CRM, números y plantillas de WhatsApp:</strong> "
+"mientras la empresa cliente mantenga su cuenta activa. Si la empresa cierra su cuenta o pide eliminarlos, se eliminan"
+" en el plazo de quince (15) días que fija el artículo 15 de la LOPDP."
+msgstr ""
+"<strong>Messages, comments, posts, contacts, CRM data, WhatsApp numbers and templates:</strong> while the client "
+"business keeps its account active. If the business closes its account or asks for them to be deleted, they are "
+"deleted within the fifteen (15) days set by article 15 of the LOPDP."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Mensajes:</strong> los mensajes de WhatsApp, Instagram y Messenger que reciben y envían las cuentas "
+"conectadas, con sus fotos, audios, videos y archivos. Los usamos para mostrarlos en la bandeja, responderlos, "
+"asignarlos a una persona del equipo y guardar el historial de la conversación."
+msgstr ""
+"<strong>Messages:</strong> the WhatsApp, Instagram and Messenger messages received and sent by the connected "
+"accounts, with their photos, audio, videos and files. We use them to show them in the inbox, reply to them, assign "
+"them to a team member and keep the conversation history."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Métricas diarias de cada cuenta y de cada anuncio:</strong> 37 meses. Después se borran de forma automática."
+msgstr "<strong>Daily metrics of each account and each ad:</strong> 37 months. After that they are deleted automatically."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Métricas:</strong> vistas, alcance, me gusta, comentarios y otras cifras diarias de las publicaciones y de "
+"las cuentas. Las usamos para los reportes de la empresa."
+msgstr ""
+"<strong>Metrics:</strong> views, reach, likes, comments and other daily figures of posts and accounts. We use them "
+"for the business’s reports."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>No ser objeto de decisiones automatizadas</strong> (artículo 20): no quedar sujeto a una decisión basada "
+"única o parcialmente en valoraciones automatizadas que te afecte."
+msgstr ""
+"<strong>Not to be subject to automated decisions</strong> (article 20): not to be subject to a decision that affects "
+"you and is based solely or partly on automated assessments."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>No vendemos ni alquilamos datos personales.</strong> Solo los compartimos con:"
+msgstr "<strong>We do not sell or rent personal data.</strong> We only share it with:"
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Oposición</strong> (artículo 16): negarte a un tratamiento, por ejemplo, el de mercadotecnia directa."
+msgstr "<strong>Objection</strong> (article 16): to refuse a type of processing, for example direct marketing."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Perfil de la página y de la cuenta:</strong> nombre, identificador, foto y datos públicos de la página de "
+"Facebook, de la cuenta de Instagram y de las demás cuentas conectadas, y el token de acceso que entrega cada red. Los"
+" usamos para conectar la cuenta, mostrar a qué red pertenece cada mensaje y actuar en nombre de la empresa solo en lo"
+" que ella autorizó."
+msgstr ""
+"<strong>Page and account profile:</strong> name, ID, picture and public data of the Facebook Page, the Instagram "
+"account and the other connected accounts, and the access token each network provides. We use them to connect the "
+"account, show which network each message belongs to, and act on behalf of the business only for what it authorized."
+
+#: templates/public/eliminacion_datos.html
+#, python-format
+msgid ""
+"<strong>Por correo.</strong> Escribe a <a "
+"href=\"mailto:%(correo)s?subject=Eliminaci%%C3%%B3n%%20de%%20datos\">%(correo)s</a> con el asunto «Eliminación de "
+"datos». Incluye tu nombre y un dato que nos permita encontrar tu información: tu número de WhatsApp, tu usuario de "
+"Instagram, el nombre de tu página de Facebook o el correo de tu cuenta de MensajerIA. Si hace falta, te pediremos "
+"confirmar que eres el titular antes de borrar."
+msgstr ""
+"<strong>By email.</strong> Write to <a href=\"mailto:%(correo)s?subject=Data%%20deletion\">%(correo)s</a> with the "
+"subject “Data deletion”. Include your name and something that lets us find your information: your WhatsApp number, "
+"your Instagram username, the name of your Facebook Page or the email of your MensajerIA account. If needed, we will "
+"ask you to confirm that you are the owner before deleting."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Portabilidad</strong> (artículo 17): recibir tus datos en un formato de uso común para llevarlos a otro "
+"servicio."
+msgstr ""
+"<strong>Portability</strong> (article 17): to receive your data in a commonly used format to take it to another "
+"service."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Publicaciones:</strong> los textos, imágenes y videos que la empresa prepara o publica desde MensajerIA en "
+"Facebook, Instagram, TikTok, LinkedIn o YouTube, y las publicaciones ya existentes de esas cuentas. Los usamos para "
+"programar, publicar y mostrar resultados."
+msgstr ""
+"<strong>Posts:</strong> the text, images and videos the business prepares or publishes from MensajerIA on Facebook, "
+"Instagram, TikTok, LinkedIn or YouTube, and the existing posts of those accounts. We use them to schedule, publish "
+"and show results."
+
+#: templates/public/privacidad_texto.html
+msgid "<strong>Rectificación y actualización</strong> (artículo 14): corregir datos inexactos o incompletos."
+msgstr "<strong>Rectification and update</strong> (article 14): to correct inaccurate or incomplete data."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>Suspensión del tratamiento</strong> (artículo 19): pedir que se detenga el tratamiento mientras se revisa un "
+"reclamo."
+msgstr "<strong>Restriction of processing</strong> (article 19): to ask for processing to stop while a complaint is reviewed."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"<strong>WhatsApp Business:</strong> los números de teléfono de la empresa, su perfil de negocio y sus plantillas de "
+"mensaje. Los usamos para enviar y recibir mensajes y para crear o consultar plantillas."
+msgstr ""
+"<strong>WhatsApp Business:</strong> the business’s phone numbers, its business profile and its message templates. We "
+"use them to send and receive messages and to create or check templates."
+
+#: templates/public/landing/baselanding.html
+msgid "Abrir menú"
+msgstr "Open menu"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Algunas funciones usan modelos de inteligencia artificial para redactar borradores de respuestas y publicaciones, "
+"resumir y clasificar conversaciones y comentarios, y responder con el asistente cuando la empresa cliente lo activa. "
+"Para eso se envía al proveedor el texto necesario para cada tarea."
+msgstr ""
+"Some features use artificial intelligence models to draft replies and posts, summarize and classify conversations and"
+" comments, and answer with the assistant when the client business turns it on. For this, the text needed for each "
+"task is sent to the provider."
+
+#: templates/public/seguridad/base_auth.html
+msgid "Atiende WhatsApp, Instagram y Messenger en una sola bandeja y ve qué anuncio trajo cada chat."
+msgstr "Answer WhatsApp, Instagram and Messenger from one inbox and see which ad brought each chat."
+
+#: templates/public/seguridad/sigin.html
+msgid "Bandeja"
+msgstr "Inbox"
+
+#: templates/public/landing/baselanding.html
+msgid "Canales"
+msgstr "Channels"
+
+#: templates/public/seguridad/sigin.html
+msgid "Chat nuevo por WhatsApp"
+msgstr "New WhatsApp chat"
+
+#: templates/public/landing/baselanding.html
+msgid "Comparativa"
+msgstr "Comparison"
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"Confirmamos que recibimos tu pedido y te respondemos en un término de diez (10) días. Los datos se eliminan dentro de"
+" los quince (15) días siguientes a la solicitud, como fija la Ley Orgánica de Protección de Datos Personales "
+"(artículos 15 y 62). Te avisamos por el mismo medio cuando termine."
+msgstr ""
+"We confirm that we received your request and reply within ten (10) days. The data is deleted within fifteen (15) days"
+" of the request, as set by Ecuador’s Organic Law on Personal Data Protection (articles 15 and 62). We let you know "
+"through the same channel when it is done."
+
+#: templates/public/landing/baselanding.html
+msgid "Contacto"
+msgstr "Contact"
+
+#: templates/public/seguridad/sigin.html
+msgid "Contraseña"
+msgstr "Password"
+
+#: templates/public/seguridad/sigin.html
+msgid "Conversación de Messenger"
+msgstr "Messenger conversation"
+
+#: templates/public/seguridad/sigin.html
+msgid "Cotización"
+msgstr "Quote"
+
+#: templates/public/landing/_boton_principal.html
+msgid "Crear cuenta"
+msgstr "Create account"
+
+#: templates/public/eliminacion_datos.html
+msgid "Cómo pedirla"
+msgstr "How to request it"
+
+#: templates/public/seguridad/base_auth.html
+msgid "Del anuncio al chat, del chat a la venta."
+msgstr "From the ad to the chat, from the chat to the sale."
+
+#: templates/public/landing/baselanding.html
+msgid "Ejemplos"
+msgstr "Examples"
+
+#: templates/public/terminosycondiciones.html
+msgid "El contenido de esta página está en preparación. Escríbenos si necesitas más información."
+msgstr "The content of this page is being prepared. Write to us if you need more information."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"El responsable del tratamiento es <strong>[EMPRESA]</strong>, con RUC <strong>[RUC]</strong> y domicilio en "
+"<strong>[DIRECCIÓN]</strong>. Para cualquier consulta sobre tus datos escribe a <a "
+"href=\"mailto:[CORREO]\">[CORREO]</a>."
+msgstr ""
+"The data controller is <strong>[EMPRESA]</strong>, tax ID (RUC) <strong>[RUC]</strong>, located at "
+"<strong>[DIRECCIÓN]</strong>. For any question about your data, write to <a href=\"mailto:[CORREO]\">[CORREO]</a>."
+
+#: templates/public/landing/baselanding.html
+msgid "Eliminación de datos"
+msgstr "Data deletion"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Encuentra los pasos, el plazo y lo que se conserva por obligación legal en la página <a href=\"/eliminacion-de-"
+"datos/\">Eliminación de datos</a>."
+msgstr ""
+"Find the steps, the deadline and what is kept by legal obligation on the <a href=\"/eliminacion-de-datos/\">Data "
+"deletion</a> page."
+
+#: templates/public/seguridad/sigin.html
+msgid "Entra a MensajerIA y atiende los chats de WhatsApp, Instagram y Messenger desde una sola bandeja."
+msgstr "Log in to MensajerIA and answer WhatsApp, Instagram and Messenger chats from one inbox."
+
+#: templates/public/seguridad/sigin.html
+msgid "Escribe tu contraseña."
+msgstr "Enter your password."
+
+#: templates/public/seguridad/sigin.html
+msgid "Escribe tu usuario."
+msgstr "Enter your username."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Esta política explica qué datos personales trata MensajerIA, para qué los usa, con quién los comparte, cuánto tiempo "
+"los guarda y cómo puedes ejercer tus derechos. Se rige por la Ley Orgánica de Protección de Datos Personales del "
+"Ecuador (LOPDP), publicada en el Quinto Suplemento del Registro Oficial n.º 459 del 26 de mayo de 2021."
+msgstr ""
+"This policy explains what personal data MensajerIA processes, what it uses it for, who it shares it with, how long it"
+" keeps it and how you can exercise your rights. It is governed by Ecuador’s Organic Law on Personal Data Protection "
+"(LOPDP), published in the Fifth Supplement of the Official Registry No. 459 of May 26, 2021."
+
+#: templates/public/landing/baselanding.html
+msgid "Estado"
+msgstr "Status"
+
+#: extras.py
+msgid "Estado de tu solicitud"
+msgstr "Status of your request"
+
+#: templates/public/landing/baselanding.html
+msgid "Funciones"
+msgstr "Features"
+
+#: templates/public/seguridad/sigin.html
+msgid "Inicia sesión"
+msgstr "Log in"
+
+#: templates/public/seguridad/sigin.html
+msgid "Inicia sesión · MensajerIA"
+msgstr "Log in · MensajerIA"
+
+#: templates/public/seguridad/sigin.html
+msgid "Iniciando sesión…"
+msgstr "Logging in…"
+
+#: extras.py
+msgid "Iniciar Sesión"
+msgstr "Log in"
+
+#: templates/public/landing/baselanding.html
+msgid "Iniciar sesión"
+msgstr "Log in"
+
+#: templates/public/landing/baselanding.html
+msgid "Ir al panel"
+msgstr "Go to dashboard"
+
+#: templates/public/privacidad_texto.html
+msgid "La LOPDP te reconoce estos derechos sobre tus datos personales:"
+msgstr "The LOPDP grants you these rights over your personal data:"
+
+#: templates/public/eliminacion_datos.html
+msgid "Las copias de seguridad, hasta que se renuevan en [PLAZO DE RESPALDOS]."
+msgstr "Backups, until they are renewed within [PLAZO DE RESPALDOS]."
+
+#: templates/public/eliminacion_datos.html
+msgid "Lee la <a href=\"/privacidad/\">política de privacidad</a> para conocer qué datos tratamos, para qué y tus derechos."
+msgstr "Read the <a href=\"/privacidad/\">privacy policy</a> to learn what data we process, why, and your rights."
+
+#: templates/public/landing/baselanding.html
+msgid "Legal y contacto"
+msgstr "Legal and contact"
+
+#: templates/public/seguridad/sigin.html
+msgid "Llegó desde el anuncio <b>Promo de temporada</b>"
+msgstr "Came from the ad <b>Seasonal promo</b>"
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"Lo que ya se publicó o se envió por una red (por ejemplo, un mensaje que ya llegó al teléfono de otra persona o una "
+"publicación en tu página) queda en esa red. Para borrarlo allí usa las opciones de la propia red."
+msgstr ""
+"Anything already published or sent through a network (for example, a message that already reached another person’s "
+"phone, or a post on your Page) stays on that network. To delete it there, use the network’s own options."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Los datos que llegan desde Facebook, Instagram, WhatsApp y los anuncios de Meta se usan solo para prestar el servicio"
+" a la empresa que conectó la cuenta. No los usamos para fines publicitarios propios ni para armar perfiles fuera de "
+"ese servicio."
+msgstr ""
+"Data coming from Facebook, Instagram, WhatsApp and Meta ads is used only to provide the service to the business that "
+"connected the account. We do not use it for our own advertising or to build profiles outside that service."
+
+#: templates/public/eliminacion_datos.html
+msgid "Los datos que una ley nos obliga a guardar, como la facturación, solo por el tiempo que esa ley exige."
+msgstr "Data that a law requires us to keep, such as billing, only for as long as that law requires."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Los datos se guardan en servidores administrados por [EMPRESA] en [UBICACIÓN DEL SERVIDOR]. Usamos conexiones "
+"cifradas (HTTPS) y restringimos el acceso a la información a personal autorizado."
+msgstr ""
+"Data is stored on servers managed by [EMPRESA] in [UBICACIÓN DEL SERVIDOR]. We use encrypted connections (HTTPS) and "
+"restrict access to the information to authorized staff."
+
+#: templates/public/seguridad/sigin.html
+msgid "Mensaje directo de Instagram"
+msgstr "Instagram direct message"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"MensajerIA es una plataforma que usan empresas para atender sus mensajes, publicar en sus redes y medir su pauta. "
+"Cuando una empresa cliente conecta sus cuentas, esa empresa decide qué hace con los datos de sus propios contactos y "
+"MensajerIA los trata por encargo suyo. Si eres contacto de una de esas empresas (por ejemplo, le escribiste por "
+"WhatsApp o comentaste en su página), puedes ejercer tus derechos ante ella o escribirnos y le haremos llegar tu "
+"pedido."
+msgstr ""
+"MensajerIA is a platform businesses use to answer their messages, publish on their social networks and measure their "
+"ads. When a client business connects its accounts, that business decides what to do with its own contacts’ data, and "
+"MensajerIA processes it on its behalf. If you are a contact of one of those businesses (for example, you wrote to it "
+"on WhatsApp or commented on its Page), you can exercise your rights with that business, or write to us and we will "
+"pass your request on."
+
+#: templates/public/landing/_meta.html
+msgid "MensajerIA: del anuncio al chat, del chat a la venta."
+msgstr "MensajerIA: from the ad to the chat, from the chat to the sale."
+
+#: templates/public/landing/_meta.html
+msgid ""
+"MensajerIA: del anuncio al chat, del chat a la venta. Ilustración de un equipo de marketing que atiende sus canales "
+"desde un mismo sistema."
+msgstr ""
+"MensajerIA: from the ad to the chat, from the chat to the sale. Illustration of a marketing team handling its "
+"channels from one system."
+
+#: templates/public/seguridad/sigin.html
+msgid "Mostrar contraseña"
+msgstr "Show password"
+
+#: templates/public/eliminacion_datos.html
+msgid "Más información"
+msgstr "More information"
+
+#: templates/public/seguridad/base_auth.html
+msgid "Más opciones de acceso"
+msgstr "More sign-in options"
+
+#: templates/public/eliminacion_estado.html
+msgid "No encontramos esta solicitud"
+msgstr "We could not find this request"
+
+#: templates/public/seguridad/base_auth.html
+msgid "No se pudo cargar la página por completo. Recarga para continuar."
+msgstr "The page did not load completely. Reload to continue."
+
+#: templates/public/seguridad/sigin.html
+msgid "Nuevo"
+msgstr "New"
+
+#: templates/public/landing/baselanding.html
+msgid "Panel en vivo"
+msgstr "Live dashboard"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Para ejercerlos escribe a <a href=\"mailto:[CORREO]\">[CORREO]</a> con tu nombre, el derecho que quieres ejercer y un"
+" dato que nos permita encontrar tu información (por ejemplo, tu número de WhatsApp o tu usuario de Instagram). Es "
+"gratis. Te responderemos en un término de diez (10) días, como manda el artículo 62 de la LOPDP. Si no respondemos o "
+"no estás de acuerdo con la respuesta, puedes presentar un reclamo ante la Autoridad de Protección de Datos "
+"Personales."
+msgstr ""
+"To exercise them, write to <a href=\"mailto:[CORREO]\">[CORREO]</a> with your name, the right you want to exercise "
+"and something that lets us find your information (for example, your WhatsApp number or your Instagram username). It "
+"is free. We will reply within ten (10) days, as required by article 62 of the LOPDP. If we do not reply or you "
+"disagree with the answer, you can file a complaint with the Personal Data Protection Authority."
+
+#: templates/public/eliminacion_estado.html
+msgid "Para saber qué se elimina y qué se conserva, lee <a href=\"/eliminacion-de-datos/\">Eliminación de datos</a>."
+msgstr "To learn what is deleted and what is kept, read <a href=\"/eliminacion-de-datos/\">Data deletion</a>."
+
+#: templates/public/seguridad/sigin.html
+msgid "Pidió el enlace de pago"
+msgstr "Asked for the payment link"
+
+#: templates/public/landing/baselanding.html
+msgid "Planes"
+msgstr "Plans"
+
+#: templates/public/eliminacion_datos.html
+msgid "Plazo"
+msgstr "Deadline"
+
+#: extras.py
+msgid "Política de Privacidad"
+msgstr "Privacy Policy"
+
+#: templates/public/seguridad/sigin.html
+msgid "Pregunta por precios y envíos"
+msgstr "Asks about prices and shipping"
+
+#: templates/public/landing/baselanding.html
+msgid "Preguntas frecuentes"
+msgstr "FAQ"
+
+#: templates/public/landing/baselanding.html
+msgid "Principal"
+msgstr "Main"
+
+#: templates/public/landing/baselanding.html
+msgid "Privacidad"
+msgstr "Privacy"
+
+#: templates/public/landing/baselanding.html
+msgid "Producto"
+msgstr "Product"
+
+#: templates/public/eliminacion_datos.html
+msgid "Puedes pedir que eliminemos tus datos en cualquier momento. Es gratis."
+msgstr "You can ask us to delete your data at any time. It is free."
+
+#: templates/public/eliminacion_datos.html
+msgid "Qué se conserva"
+msgstr "What is kept"
+
+#: templates/public/eliminacion_datos.html
+msgid "Qué se elimina"
+msgstr "What is deleted"
+
+#: templates/public/eliminacion_estado.html
+#, python-format
+msgid "Recibida el %(fecha)s"
+msgstr "Received on %(fecha)s"
+
+#: templates/public/seguridad/_redes_acceso.html
+msgid "Redes que atiende"
+msgstr "Channels it handles"
+
+#: templates/public/eliminacion_estado.html
+msgid "Registramos tu solicitud de eliminación de datos. La atendemos dentro de los quince (15) días siguientes a esa fecha."
+msgstr "We recorded your data deletion request. We will complete it within fifteen (15) days of that date."
+
+#: templates/public/eliminacion_estado.html
+#, python-format
+msgid "Revisa que el enlace esté completo. Si el problema sigue, escribe a <a href=\"mailto:%(correo)s\">%(correo)s</a>."
+msgstr "Check that the link is complete. If the problem continues, write to <a href=\"mailto:%(correo)s\">%(correo)s</a>."
+
+#: templates/public/landing/baselanding.html
+msgid "Saltar al contenido"
+msgstr "Skip to content"
+
+#: templates/public/seguridad/base_auth.html
+msgid "Saltar al formulario"
+msgstr "Skip to the form"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Según la configuración de cada empresa, los proveedores pueden ser Google (Gemini), OpenAI, Anthropic (Claude), "
+"DeepSeek, Huawei Cloud y MiniMax, o modelos de Ollama instalados en servidores propios. Usamos estos servicios por "
+"medio de sus interfaces de programación (API) para empresas. Cada proveedor tiene sus propias condiciones sobre el "
+"uso de los datos que recibe por API; puedes consultarlas en sus sitios o pedirnos la lista de proveedores activos en "
+"tu caso."
+msgstr ""
+"Depending on each business’s settings, the providers may be Google (Gemini), OpenAI, Anthropic (Claude), DeepSeek, "
+"Huawei Cloud and MiniMax, or Ollama models installed on our own servers. We use these services through their business"
+" application programming interfaces (APIs). Each provider has its own terms on the use of the data it receives "
+"through the API; you can read them on their websites or ask us for the list of providers active in your case."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Si cambiamos esta política, publicaremos la nueva versión en esta página con su fecha de última actualización. Si el "
+"cambio es importante, avisaremos a las empresas clientes dentro de la plataforma o por correo antes de que entre en "
+"vigor."
+msgstr ""
+"If we change this policy, we will publish the new version on this page with its last updated date. If the change is "
+"significant, we will notify client businesses within the platform or by email before it takes effect."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Si conectas YouTube, MensajerIA usa los Servicios de API de YouTube. Se aplican los <a "
+"href=\"https://www.youtube.com/t/terms\">Términos de Servicio de YouTube</a> y la <a "
+"href=\"https://policies.google.com/privacy\">Política de Privacidad de Google</a>, y puedes retirar el acceso en <a "
+"href=\"https://myaccount.google.com/permissions\">la configuración de seguridad de tu cuenta de Google</a>."
+msgstr ""
+"If you connect YouTube, MensajerIA uses the YouTube API Services. The <a "
+"href=\"https://www.youtube.com/t/terms\">YouTube Terms of Service</a> and the <a "
+"href=\"https://policies.google.com/privacy\">Google Privacy Policy</a> apply, and you can revoke access in <a "
+"href=\"https://myaccount.google.com/permissions\">your Google account security settings</a>."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"Si eres contacto de una empresa que usa MensajerIA (por ejemplo, le escribiste por WhatsApp), esa empresa decide "
+"sobre tus datos. Puedes pedirle la eliminación a ella o escribirnos y le haremos llegar tu pedido."
+msgstr ""
+"If you are a contact of a business that uses MensajerIA (for example, you wrote to it on WhatsApp), that business "
+"decides about your data. You can ask that business for the deletion, or write to us and we will pass your request on."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"Si eres empresa cliente: las cuentas conectadas y sus tokens de acceso, las publicaciones, las plantillas de "
+"WhatsApp, las campañas y las métricas guardadas."
+msgstr ""
+"If you are a client business: the connected accounts and their access tokens, posts, WhatsApp templates, campaigns "
+"and stored metrics."
+
+#: templates/public/seguridad/sigin.html
+msgid "Todas"
+msgstr "All"
+
+#: templates/public/eliminacion_datos.html
+msgid "Tu cuenta de acceso a MensajerIA, si la tienes."
+msgstr "Your MensajerIA login account, if you have one."
+
+#: templates/public/eliminacion_datos.html
+msgid "Tu ficha de contacto y los datos del CRM asociados: etiquetas, notas, etapas y ventas."
+msgstr "Your contact record and the related CRM data: tags, notes, stages and sales."
+
+#: templates/public/eliminacion_datos.html
+msgid "Tus mensajes, comentarios y archivos guardados en MensajerIA."
+msgstr "Your messages, comments and files stored in MensajerIA."
+
+#: templates/public/landing/baselanding.html
+msgid "Términos"
+msgstr "Terms"
+
+#: extras.py
+msgid "Términos y Condiciones"
+msgstr "Terms and Conditions"
+
+#: templates/public/landing/baselanding.html
+msgid "Un mismo sistema para que equipos de marketing y pauta atiendan, midan y vendan por chat."
+msgstr "One system for marketing and advertising teams to answer, measure and sell by chat."
+
+#: templates/public/eliminacion_datos.html
+msgid "Un registro de que recibimos y atendimos tu pedido, con su fecha, sin el contenido de tus datos."
+msgstr "A record that we received and handled your request, with its date, without the content of your data."
+
+#: templates/public/seguridad/sigin.html
+msgid "Usa tu usuario y tu contraseña de MensajerIA."
+msgstr "Use your MensajerIA username and password."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"Usamos solo las cookies necesarias para que el sitio funcione: una para mantenerte dentro de la plataforma después de"
+" iniciar sesión y otra que protege los formularios contra envíos falsos. El navegador también guarda algunas "
+"preferencias de la pantalla. No usamos cookies de publicidad ni de seguimiento de terceros. Las páginas públicas "
+"cargan tipografías de Google Fonts, por lo que tu navegador se conecta a los servidores de Google para descargarlas."
+msgstr ""
+"We only use the cookies needed for the site to work: one to keep you signed in to the platform after you log in, and "
+"another that protects forms against forged submissions. The browser also stores some screen preferences, such as the "
+"language you choose. We do not use advertising or third-party tracking cookies. Public pages load fonts from Google "
+"Fonts, so your browser connects to Google’s servers to download them."
+
+#: templates/public/seguridad/sigin.html
+msgid "Usuario"
+msgstr "Username"
+
+#: templates/public/seguridad/sigin.html
+msgid "Venta"
+msgstr "Sale"
+
+#: templates/public/privacidad_texto.html
+msgid "las autoridades, cuando una ley o una orden judicial lo exija."
+msgstr "authorities, when a law or a court order requires it."
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"las redes que la empresa conecta (Meta, TikTok, LinkedIn y Google para YouTube), para enviar mensajes, publicar o "
+"leer métricas en su nombre;"
+msgstr ""
+"the networks the business connects (Meta, TikTok, LinkedIn and Google for YouTube), to send messages, publish or read"
+" metrics on its behalf;"
+
+#: templates/public/privacidad_texto.html
+msgid ""
+"los proveedores de alojamiento, correo y copias de seguridad que necesitamos para operar el servicio, bajo acuerdos "
+"de confidencialidad;"
+msgstr "the hosting, email and backup providers we need to run the service, under confidentiality agreements;"
+
+#: templates/public/privacidad_texto.html
+msgid "los proveedores de inteligencia artificial del punto 3;"
+msgstr "the artificial intelligence providers in section 3;"
+
+#: templates/public/seguridad/sigin.html
+msgid "¿Aún no tienes cuenta?"
+msgstr "No account yet?"
+
+#: templates/public/seguridad/sigin.html
+msgid "¿Olvidaste tu contraseña?"
+msgstr "Forgot your password?"
+
+#: templates/public/seguridad/sigin.html
+msgid "¿Olvidaste tu usuario?"
+msgstr "Forgot your username?"
+
+#: templates/public/terminosycondiciones.html
+#, python-format
+msgid "Última actualización: %(fecha)s"
+msgstr "Last updated: %(fecha)s"
+

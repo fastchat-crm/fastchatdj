@@ -38,6 +38,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from .auth_node import exigir_clave_node
 from .webhook_baileys_view import webhook_handler
 
 logger = logging.getLogger(__name__)
@@ -48,9 +49,9 @@ MAX_EVENTS_POR_BATCH = 200
 @csrf_exempt
 @require_POST
 def webhook_handler_batch(request):
-    api_key = request.headers.get('X-API-Key') or request.META.get('HTTP_X_API_KEY')
-    if not api_key or api_key != settings.NODE_SECRET_KEY:
-        return JsonResponse({'error': 'unauthorized'}, status=401)
+    rechazo = exigir_clave_node(request, 'webhook_baileys_batch')
+    if rechazo:
+        return rechazo
 
     try:
         payload = json.loads(request.body.decode('utf-8'))

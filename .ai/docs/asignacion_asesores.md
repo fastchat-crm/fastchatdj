@@ -103,6 +103,14 @@ Diferencia con la asignación: las notificaciones **no** filtran por tope de
 carga — se avisa a todo el equipo que esté online. El departamento solo aporta
 una etiqueta informativa en el texto.
 
+La etiqueta sale del depto activo del flujo (`EstadoFlujoChatbot`) o del
+`departamento_default` de la sesión. Desde 2026-11-26 **no hay respaldo global**
+(antes: el depto `es_default=True` en `helpers_asignacion._resolver_departamento`
+y el de `codigo='aria'` en `helpers_correo_flujo._resolver_departamento`): esos
+deptos pueden ser de otro cliente y su nombre aparecía en la notificación. Sin
+depto, `notificar_agente_asignado` omite la línea "Departamento:" y
+`notificar_asesores_depto` usa el nombre de la sesión.
+
 ---
 
 ## 5. Motor del chatbot tradicional (pregunta→respuesta)
@@ -221,7 +229,7 @@ SweetAlert. Sin acceso → `redirect('/whatsapp/sesiones/')`.
 
 | Archivo | Rol |
 |---|---|
-| `crm/helpers_asignacion.py` | Fuente única: `candidatos_ordenados`, `auto_asignar_agente`, `asesores_disponibles_sesion`, notificación. `notificar_agente_asignado` dispara TRIPLE aviso: Notificacion interna (+push), correo con link, y WhatsApp al teléfono del agente (`_avisar_agente_por_whatsapp`, usa la sesión de la conversación; normaliza 09XXXXXXXX → 593...; en Meta puede fallar fuera de la ventana 24h — best-effort logueado). **Cada intento (los 3 canales, éxito o fallo con detalle) se persiste en `crm.LogNotificacionAsignacion`** (`_log_notif`) — visible en el modal "Avisos al asesor" del inbox (action GET `logs-notificaciones`) y del kebab del tablero de sesiones (action `logs_notificaciones`). El WhatsApp al asesor incluye nombre del cliente + link `wa.me/<numero_cliente>` + link al panel. El kebab del tablero también tiene "Carga de asesores" (action `carga_asesores`): conversaciones abiertas por asesor, asignaciones 24h, disponibilidad y sin-asignar de la sesión |
+| `crm/helpers_asignacion.py` | Fuente única: `candidatos_ordenados`, `auto_asignar_agente`, `asesores_disponibles_sesion`, notificación. `notificar_agente_asignado` dispara TRIPLE aviso: Notificacion interna (+push), correo con link, y WhatsApp al teléfono del agente (`_avisar_agente_por_whatsapp`, usa la sesión de la conversación; normaliza 09XXXXXXXX → 593...; en Meta puede fallar fuera de la ventana 24h — best-effort logueado). **Cada intento (los 3 canales, éxito o fallo con detalle) se persiste en `crm.LogNotificacionAsignacion`** (`_log_notif`) — visible en el modal "Avisos al asesor" del inbox (action GET `logs-notificaciones`) y del kebab del tablero de sesiones (action `logs_notificaciones`). El WhatsApp al asesor incluye nombre del cliente + link `wa.me/<numero_cliente>` + link al panel. El kebab del tablero también tiene "Carga de asesores" (action `carga_asesores`): conversaciones abiertas por asesor, asignaciones 24h, disponibilidad y sin-asignar de la sesión. **Configurable por sesión** (modal "Configuración de alertas" en `/whatsapp/sesiones/`): `SesionWhatsApp.avisar_asesor_llegada` (eventos automáticos: handoff/fin_flujo/masivo) y `avisar_asesor_reasignacion` (motivo `manual`) activan/desactivan el aviso; `avisar_asesor_por_correo` y `avisar_asesor_por_whatsapp` eligen canales. La **Notificacion interna (campanita) siempre se envía**; un canal desactivado se registra en `LogNotificacionAsignacion` con detalle "desactivado en la configuración". Guardado por la acción `editar_alertas` de `view_sesiones.py` |
 | `whatsapp/services_round_robin.py` | Round-robin (lock + traza), delega el pool |
 | `whatsapp/forms.py` (`AsignarAgenteForm`) | Dropdown manual, pool por sesión |
 | `crm/helpers_correo_flujo.py` | Notificación del flujo a asesores disponibles de la sesión |

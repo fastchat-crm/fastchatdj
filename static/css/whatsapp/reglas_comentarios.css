@@ -49,3 +49,45 @@
 .regla-resultados {
     white-space: nowrap;
 }
+
+.reglas-intro.alert {
+    background: #e8efff;
+    border-color: #c7d7fb;
+    color: #1e3a8a;
+}
+
+#modalRegla .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+    opacity: .85;
+}
+
+#modalRegla .btn-close:hover {
+    opacity: 1;
+}
+
+.regla-tarjeta-actual {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.regla-tarjeta-miniatura {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+#modalRegla .form-check-input:checked {
+    background-color: #2563eb;
+    border-color: #2563eb;
+}
+
+#modalRegla .form-check-input:focus,
+#modalRegla .form-control:focus,
+#modalRegla .form-select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 .2rem rgba(37, 99, 235, .25);
+}

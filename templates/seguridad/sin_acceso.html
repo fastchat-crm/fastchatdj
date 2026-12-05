@@ -1,0 +1,36 @@
+{% extends 'base_lite.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/inicio.css?v1.4">
+{% endblock %}
+
+{% block content %}
+    <main class="ini ini-sin-acceso">
+        <section class="ini-bloque ini-perfil-requerido" aria-labelledby="ini-titulo-sin-acceso">
+            <span class="ini-perfil-icono" aria-hidden="true"><i class="fa fa-user-clock"></i></span>
+            <h1 class="ini-perfil-titulo" id="ini-titulo-sin-acceso">Tu usuario todavía no tiene acceso al panel</h1>
+            <p class="ini-perfil-texto">
+                Hola, {{ request.user.first_name|default:request.user.username }}. Tu usuario está creado, pero un
+                administrador de {{ nombreempresa }} tiene que habilitar tu acceso al panel. Cuando lo haga, entra con
+                el mismo usuario y contraseña.
+            </p>
+            <p class="ini-perfil-texto">
+                {% if confi.email and confi.telefono %}
+                    Para pedir el acceso, escríbenos a <a href="mailto:{{ confi.email }}">{{ confi.email }}</a>
+                    o llámanos al <a href="tel:{{ confi.telefono }}">{{ confi.telefono }}</a>.
+                {% elif confi.email %}
+                    Para pedir el acceso, escríbenos a <a href="mailto:{{ confi.email }}">{{ confi.email }}</a>.
+                {% elif confi.telefono %}
+                    Para pedir el acceso, llámanos al <a href="tel:{{ confi.telefono }}">{{ confi.telefono }}</a>.
+                {% else %}
+                    Para pedir el acceso, avisa a la persona que te invitó a {{ nombreempresa }}.
+                {% endif %}
+            </p>
+            <div class="ini-perfil-acciones">
+                <a class="btn btn-primary ini-btn" href="{% url 'logout_url' %}">
+                    <i class="fa fa-right-from-bracket" aria-hidden="true"></i>Cerrar sesión
+                </a>
+            </div>
+        </section>
+    </main>
+{% endblock %}

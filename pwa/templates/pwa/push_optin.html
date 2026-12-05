@@ -1,4 +1,4 @@
-{% if request.user.is_authenticated and vapid_key %}
+{% load i18n %}{% if request.user.is_authenticated and vapid_key %}
 <div id="pushOptInSnack" class="push-snack" hidden role="alert" aria-live="polite">
     <div class="push-snack__inner">
         <div class="push-snack__icon">
@@ -10,11 +10,11 @@
             </svg>
         </div>
         <div class="push-snack__body">
-            <p class="push-snack__title">¿Activar notificaciones?</p>
-            <p class="push-snack__subtitle">Recibí avisos de mensajes nuevos y novedades en este dispositivo.</p>
+            <p class="push-snack__title">{% trans "¿Activar notificaciones?" %}</p>
+            <p class="push-snack__subtitle">{% trans "Recibe avisos de mensajes nuevos y novedades en este dispositivo." %}</p>
         </div>
-        <button type="button" class="push-snack__action" id="pushOptInBtn">Activar</button>
-        <button type="button" class="push-snack__close" id="pushOptInClose" aria-label="Cerrar" title="Cerrar">
+        <button type="button" class="push-snack__action" id="pushOptInBtn">{% trans "Activar" %}</button>
+        <button type="button" class="push-snack__close" id="pushOptInClose" aria-label="{% trans "Cerrar" %}" title="{% trans "Cerrar" %}">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                  width="16" height="16">

@@ -1,7 +1,7 @@
 """Catálogo de reglas comentario→DM listas para usar.
 
 Una cuenta social recién conectada arranca sin ninguna regla, y escribir nueve
-desde cero antes de que sirva de algo es fricción pura. Acá vive un juego base
+desde cero antes de que sirva de algo es fricción pura. Aquí vive un juego base
 que cubre los comentarios que realmente aparecen —precio, disponibilidad,
 envíos, agendar, reclamos— para que el usuario edite textos en vez de inventar
 la estructura.
@@ -35,10 +35,10 @@ REGLAS_BASE = [
         'keywords': 'precio, precios, cuanto, cuánto, cuanto cuesta, cuánto cuesta, '
                     'costo, valor, vale, cotizar, cotización, cotizacion, tarifa',
         'respuesta_publica': '¡Hola! Te paso los precios por mensaje privado 📩',
-        'variantes': '¡Listo! Revisá tus mensajes, ahí van los precios 💬\n'
+        'variantes': '¡Listo! Revisa tus mensajes, ahí van los precios 💬\n'
                      'Te escribimos por DM con todos los precios ✨',
         'mensaje_dm': '¡Hola! Vi tu comentario sobre precios 👋\n\n'
-                      'Contame qué te interesa y te paso el detalle al toque.',
+                      'Cuéntame qué te interesa y te paso el detalle enseguida.',
         'etiqueta': 'Interesado',
     },
     {
@@ -51,8 +51,8 @@ REGLAS_BASE = [
         'keywords': 'cita, turno, agendar, agenda, reservar, reserva, '
                     'sacar turno, cupo, disponibilidad de horario',
         'respuesta_publica': '¡Perfecto! Te escribo por privado para coordinar 📅',
-        'variantes': '¡Dale! Te mandamos un mensaje para agendar 🗓️\n'
-                     'Revisá tu DM, coordinamos por ahí 📩',
+        'variantes': '¡Claro! Te mandamos un mensaje para agendar 🗓️\n'
+                     'Revisa tu DM, coordinamos por ahí 📩',
         'mensaje_dm': '¡Hola! Vamos a coordinar tu turno 📅\n\n'
                       '¿Qué día y horario te queda cómodo?',
         'etiqueta': 'Agenda',
@@ -69,7 +69,7 @@ REGLAS_BASE = [
         'variantes': '¡Buenísimo! Te escribimos por DM 💬\n'
                      'Te mandamos un mensaje para ayudarte con tu compra 🛍️',
         'mensaje_dm': '¡Hola! Vi que te interesa 🙌\n\n'
-                      '¿Querés que te ayude a concretarlo? Contame qué necesitás.',
+                      '¿Quieres que te ayude a concretarlo? Cuéntame qué necesitas.',
         'etiqueta': 'Interesado',
     },
     {
@@ -77,12 +77,12 @@ REGLAS_BASE = [
         'nombre': 'Pide información',
         'intencion': 'Pide más información o detalles en general sobre lo que se ofrece',
         'keywords': 'info, informacion, información, mas info, más info, detalles, '
-                    'me pasas, me pasás, datos',
+                    'me pasas, me pasas, datos',
         'respuesta_publica': '¡Claro! Te mando la info por privado 📩',
-        'variantes': '¡Hecho! Mirá tus mensajes 😉\n'
+        'variantes': '¡Hecho! Mira tus mensajes 😉\n'
                      'Te enviamos todos los detalles por DM ✨',
-        'mensaje_dm': '¡Hola! Acá va la info que pediste 👇\n\n'
-                      'Decime qué te gustaría saber y te cuento todo.',
+        'mensaje_dm': '¡Hola! Aquí va la info que pediste 👇\n\n'
+                      'Dime qué te gustaría saber y te cuento todo.',
         'etiqueta': None,
     },
     {
@@ -90,10 +90,10 @@ REGLAS_BASE = [
         'nombre': 'Consulta disponibilidad',
         'intencion': 'Pregunta si hay stock, si el producto está disponible o en qué tallas, colores o modelos lo hay',
         'keywords': 'disponible, disponibilidad, stock, hay, quedan, tienen, '
-                    'tenes, tenés, queda',
+                    'tenes, tienes, queda',
         'respuesta_publica': 'Te confirmo disponibilidad por privado 📩',
         'mensaje_dm': '¡Hola! Sobre tu consulta de disponibilidad 👋\n\n'
-                      'Decime cuál te interesa y te confirmo si está.',
+                      'Dime cuál te interesa y te confirmo si está.',
         'etiqueta': 'Interesado',
     },
     {
@@ -104,7 +104,7 @@ REGLAS_BASE = [
                     'domicilio, mandan, despacho',
         'respuesta_publica': 'Sí, hacemos envíos. Te doy los detalles por privado 📦',
         'mensaje_dm': '¡Hola! Sobre los envíos 📦\n\n'
-                      'Contame a qué zona sería y te digo tiempos y costo.',
+                      'Cuéntame a qué zona sería y te digo tiempos y costo.',
         'etiqueta': None,
     },
     {
@@ -116,7 +116,7 @@ REGLAS_BASE = [
         'respuesta_publica': 'Te paso ubicación y horarios por privado 📍',
         'mensaje_dm': '¡Hola! 📍\n\n'
                       'Te comparto nuestra ubicación y horarios de atención. '
-                      '¿Querés que te reserve un horario?',
+                      '¿Quieres que te reserve un horario?',
         'etiqueta': None,
     },
     {
@@ -129,7 +129,7 @@ REGLAS_BASE = [
                     'soporte, error, falla, malo, pesimo, pésimo, estafa',
         'respuesta_publica': '',
         'mensaje_dm': 'Hola, vi tu comentario y quiero ayudarte 🙏\n\n'
-                      'Contame qué pasó y lo resolvemos por acá.',
+                      'Cuéntame qué pasó y lo resolvemos por aquí.',
         'etiqueta': 'Soporte',
     },
     {

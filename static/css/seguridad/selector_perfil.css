@@ -1,0 +1,45 @@
+.perfil-menu .dropdown-item.perfil-menu-opcion {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.perfil-menu .perfil-menu-opcion > .fa:first-child {
+    width: 18px;
+    text-align: center;
+}
+
+.perfil-menu .perfil-menu-check {
+    margin-left: auto;
+}
+
+.perfil-menu .dropdown-item.perfil-menu-opcion.active,
+.perfil-menu .dropdown-item.perfil-menu-opcion.active:hover,
+.perfil-menu .dropdown-item.perfil-menu-opcion.active:focus {
+    background-color: #eff6ff;
+    color: var(--fc-btn-primario, #2563eb);
+    font-weight: 600;
+}
+
+.perfil-menu .dropdown-item.perfil-menu-opcion:focus-visible {
+    outline: 2px solid var(--fc-btn-primario, #2563eb);
+    outline-offset: -2px;
+}
+
+[data-bs-theme=dark] .perfil-menu .dropdown-item.perfil-menu-opcion.active,
+[data-bs-theme=dark] .perfil-menu .dropdown-item.perfil-menu-opcion.active:hover,
+[data-bs-theme=dark] .perfil-menu .dropdown-item.perfil-menu-opcion.active:focus {
+    background-color: #212c41;
+    color: #60a5fa;
+}
+
+.chat-navbar .perfil-menu .dropdown-item.perfil-menu-opcion {
+    font-size: .82rem;
+}
+
+@media (max-width: 767.98px) {
+    .perfil-menu .dropdown-item.perfil-menu-opcion {
+        min-height: 44px;
+    }
+}

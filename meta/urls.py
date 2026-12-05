@@ -1,15 +1,20 @@
 """Helpers de URL para Graph API y Facebook OAuth.
 
-Centraliza la version de la API para que un upgrade (v22 → v23) sea un solo cambio.
+Centraliza la version de la API para que un upgrade de version sea un solo cambio.
+Todo el que hable con Graph API toma la version de `GRAPH_API_VERSION` o de `build_graph_url`: no se escribe
+una version a mano en ningun otro archivo (hay una prueba que lo vigila).
 """
 from __future__ import annotations
 
 from django.conf import settings
 
 
+VERSION_POR_DEFECTO = 'v26.0'
+
+
 def _version() -> str:
-    """Lee la versión configurada o cae a un default conservador."""
-    return getattr(settings, 'META_API_VERSION', 'v22.0')
+    """Lee la versión configurada (`settings.META_API_VERSION`) o cae a `VERSION_POR_DEFECTO`."""
+    return getattr(settings, 'META_API_VERSION', VERSION_POR_DEFECTO) or VERSION_POR_DEFECTO
 
 
 # Constante exportada para los pocos call sites que la quieran inline.

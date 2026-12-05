@@ -8,11 +8,18 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from core.funciones import addData, log, paginador, secure_module
+from seguridad.conexiones import aviso_red_no_habilitada
+from seguridad.perfiles import es_administrador_plataforma
 from whatsapp.models import SesionWhatsApp
+from seguridad.idioma import con_idioma
 
 from .funciones_cuentas import autodetectar_desde_token, guardar_cuenta, probar_conexion
 
+SOLO_ADMINISTRACION = ('La conexión con token es solo para la administración de la plataforma. Usa el botón '
+                       '"Conectar con Facebook".')
 
+
+@con_idioma
 @login_required
 @secure_module
 def cuentasView(request):
@@ -46,7 +53,11 @@ def cuentasView(request):
     data['list_count'] = listado.count()
     data['url_vars'] = url_vars
     data['webhook_url'] = request.build_absolute_uri('/instagram/webhook/')
+    data['puede_token'] = es_administrador_plataforma(request.user)
+    data['url_conectar'] = '/facebook/oauth/inicio/?desde=instagram'
     paginador(request, listado, 25, data, url_vars)
+    from seguridad.conexiones import redes_oauth_modal
+    data['redes_oauth_modal'] = redes_oauth_modal()
     return render(request, 'instagram/cuentas/listado.html', data)
 
 
@@ -59,6 +70,13 @@ def _sesion_del_usuario(request, pk):
 
 def _procesar_accion(request):
     action = request.POST.get('action')
+    if action in ('autodetectar', 'add'):
+        aviso = aviso_red_no_habilitada(request.user, 'instagram')
+        if aviso:
+            return JsonResponse({'error': True, 'message': aviso})
+    if (action in ('autodetectar', 'add') or (action == 'change' and (request.POST.get('access_token') or '').strip())) \
+            and not es_administrador_plataforma(request.user):
+        return JsonResponse({'error': True, 'message': SOLO_ADMINISTRACION})
     try:
         if action == 'autodetectar':
             token = (request.POST.get('access_token') or '').strip()
@@ -128,6 +146,7 @@ def _procesar_accion(request):
             return JsonResponse({'error': False, 'message': 'Cuenta eliminada.'})
 
     except Exception as ex:
-        return JsonResponse({'error': True, 'message': f'Error: {ex}'})
+        from whatsapp.cuentas_oauth import enmascarar
+        return JsonResponse({'error': True, 'message': f'Error: {enmascarar(ex)}'})
 
     return JsonResponse({'error': True, 'message': 'Acción no reconocida.'})

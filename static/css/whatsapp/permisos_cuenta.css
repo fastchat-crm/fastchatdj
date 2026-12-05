@@ -1,0 +1,184 @@
+.pc-permisos {
+    margin-top: 1rem;
+    padding-top: .75rem;
+    border-top: 1px solid #f3f4f6;
+}
+
+.pc-funciones {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.pc-funcion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    row-gap: .125rem;
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: #374151;
+}
+
+.pc-punto {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    margin-top: .375rem;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #9ca3af;
+}
+
+.pc-listo .pc-punto {
+    background: #10b981;
+}
+
+.pc-falta .pc-punto {
+    background: #f59e0b;
+}
+
+.pc-aviso .pc-punto {
+    background: #f59e0b;
+}
+
+.pc-funciona {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin: 0 0 .625rem;
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    font-size: .875rem;
+    line-height: 1.35;
+    color: #374151;
+    background: #f3f4f6;
+}
+
+.pc-funciona strong {
+    font-weight: 700;
+}
+
+.pc-funciona-hora {
+    color: #6b7280;
+    font-size: .8125rem;
+}
+
+.pc-funciona-si {
+    color: #14532d;
+    background: #dcfce7;
+}
+
+.pc-funciona-si .fa {
+    color: #15803d;
+}
+
+.pc-funciona-no {
+    color: #7f1d1d;
+    background: #fee2e2;
+}
+
+.pc-funciona-no .fa {
+    color: #dc2626;
+}
+
+.pc-funciona-sin_comprobar {
+    color: #78350f;
+    background: #fef3c7;
+}
+
+.pc-funciona-sin_comprobar .fa {
+    color: #b45309;
+}
+
+.pc-funciona-si .pc-funciona-hora,
+.pc-funciona-no .pc-funciona-hora,
+.pc-funciona-sin_comprobar .pc-funciona-hora {
+    color: inherit;
+    opacity: .8;
+}
+
+.pc-nombre {
+    flex: 0 0 8.5rem;
+    font-weight: 600;
+}
+
+.pc-estado {
+    flex: 1 1 0;
+    min-width: 8rem;
+    color: #6b7280;
+}
+
+.pc-listo .pc-estado {
+    color: #15803d;
+}
+
+.pc-aviso .pc-estado {
+    color: #92400e;
+}
+
+.pc-falta .pc-estado {
+    flex-basis: 100%;
+    padding-left: 1rem;
+    color: #92400e;
+}
+
+.pc-estado code {
+    display: inline-block;
+    max-width: 100%;
+    font-size: .75rem;
+    color: inherit;
+    background: #fef3c7;
+    border-radius: 4px;
+    padding: 0 .3rem;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+}
+
+.pc-nota {
+    margin-top: .5rem;
+    font-size: .75rem;
+    line-height: 1.45;
+    color: #6b7280;
+}
+
+.pc-nota-fallo {
+    color: #92400e;
+}
+
+.pc-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+@media (max-width: 575.98px) {
+    .pc-nombre {
+        flex: 1 1 auto;
+    }
+
+    .pc-estado {
+        flex: 1 1 100%;
+        padding-left: 1rem;
+    }
+
+    .pc-acciones .btn {
+        flex: 1 1 100%;
+    }
+}
+
+.conex-card[id^="cuenta-"] {
+    scroll-margin-top: 6rem;
+}
+
+.conex-card[id^="cuenta-"]:target {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .35);
+}
+
+.conex-card.pc-revisar {
+    box-shadow: 0 0 0 3px #2563eb;
+}

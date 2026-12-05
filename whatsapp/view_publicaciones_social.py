@@ -5,8 +5,14 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.template.loader import get_template
+from django.utils.translation import gettext
 
 from core.funciones import addData, log, secure_module
+from meta.errores_token import (es_error_token, marcar_reconexion, reactivar_si_responde, texto_error_graph,
+                                url_reconectar)
+from seguridad.idioma import con_idioma
+
+from . import bandeja
 
 from .funciones_comentarios import service_por_canal, sincronizar_comentarios_publicacion
 from .funciones_publicaciones import anotar_comentarios_crm
@@ -29,6 +35,7 @@ CONFIG_PUBLICACIONES_CANAL = {
 }
 
 
+@con_idioma
 @login_required
 @secure_module
 def publicacionesSocialView(request, canal):
@@ -50,20 +57,21 @@ def publicacionesSocialView(request, canal):
             cuenta_id = (request.POST.get('cuenta') or '').strip()
             cuenta = cuentas.filter(id=int(cuenta_id)).first() if cuenta_id.isdigit() else None
             if not cuenta:
-                return JsonResponse({'error': True, 'message': 'Página/cuenta no válida.'})
+                return JsonResponse({'error': True, 'message': gettext('Página/cuenta no válida.')})
             mensaje = (request.POST.get('mensaje') or '').strip()
             foto_url = (request.POST.get('foto_url') or '').strip()
             link = (request.POST.get('link') or '').strip()
             if not mensaje and not foto_url and not link:
-                return JsonResponse({'error': True, 'message': 'Escribí un texto, un link o la URL de una imagen.'})
+                return JsonResponse({'error': True, 'message': gettext('Escribe un texto, un link o la URL de una imagen.')})
             res = service_por_canal(canal).publicar_post(
                 cuenta.session_id, mensaje, foto_url=foto_url or None, link=link or None,
             )
             if not res.get('success'):
-                return JsonResponse({'error': True, 'message': f"Meta rechazó la publicación: {res.get('error')}"})
+                motivo = texto_error_graph(res.get('error'), gettext('Revisa el texto, el link o la imagen e inténtalo de nuevo.'))
+                return JsonResponse({'error': True, 'message': f"{gettext('Meta rechazó la publicación:')} {motivo}"})
             log(f"Publicó un post en {canal} ({cuenta.nombre}): {mensaje[:80]}",
                 request, "add", obj=cuenta.id)
-            return JsonResponse({'error': False, 'message': 'Publicación creada correctamente.',
+            return JsonResponse({'error': False, 'message': gettext('Publicación creada correctamente.'),
                                  'post_id': res.get('post_id') or ''})
         from .view_comentarios import _procesar_accion
         return _procesar_accion(request, sesiones_vista_completa(request.user))
@@ -71,7 +79,7 @@ def publicacionesSocialView(request, canal):
     if request.GET.get('action') == 'comentarios_post':
         media_id = (request.GET.get('media_id') or '').strip()
         if not media_id:
-            return JsonResponse({'result': False, 'message': 'Publicación no indicada.'})
+            return JsonResponse({'result': False, 'message': gettext('Publicación no indicada.')})
         # Sync en vivo: los comentarios hechos antes de suscribir el webhook (o
         # cuyos eventos se rechazaron) no están en BD — sin esto el post decía
         # "1 comentario" (métrica de Meta) y el modal salía vacío.
@@ -113,10 +121,19 @@ def publicacionesSocialView(request, canal):
     if cuenta:
         res = service_por_canal(canal).listar_publicaciones(cuenta.session_id)
         if res.get('success'):
+            reactivar_si_responde(cuenta)
             publicaciones = res.get('publicaciones') or []
             anotar_comentarios_crm(publicaciones, cuenta)
         else:
-            error = res.get('error')
+            error_meta = res.get('error')
+            error = texto_error_graph(error_meta, gettext('Meta no entregó las publicaciones en este momento. Inténtalo '
+                                                          'de nuevo en unos minutos.'))
+            if es_error_token(error_meta):
+                marcar_reconexion(cuenta, error_meta)
+                destino = url_reconectar(cuenta)
+                origen = '/facebook/sesiones/' if cuenta.proveedor == 'messenger' else '/instagram/sesiones/'
+                if destino and bandeja.puede_abrir(bandeja.rutas_del_usuario(request.user), origen):
+                    data['url_reconectar'] = destino
 
     data['publicaciones'] = publicaciones
     data['error_api'] = error

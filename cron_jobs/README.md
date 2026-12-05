@@ -26,9 +26,13 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `reconciliar_comentarios.py` | Respaldo del webhook de Instagram/Facebook: responde y manda el DM de las reglas a los comentarios de las últimas 24h de los que Meta no avisó | Una parte de los comentarios (colapsados, cuentas nuevas, filtrados) nunca recibe respuesta ni DM | Cada 10 min |
 | `enviar_seguimientos_comentarios.py` | Manda el mensaje de seguimiento de las reglas de comentarios a quien tocó el botón y no volvió a escribir | El seguimiento configurado en la regla nunca sale | Cada 5 min |
 | `reconectar_sesiones.py` | Levanta sesiones Baileys caídas sin intervención manual | Una caída de red deja el número mudo hasta que alguien lo note | Cada 5 min |
+| `reanudar_flujos.py` | Envía el siguiente mensaje del chatbot cuando vence una espera ("Esperar N segundos antes del siguiente mensaje") | El flujo se queda parado en la espera hasta que el cliente vuelva a escribir | Servicio en bucle de 1 s + respaldo cada 1 min |
 | `resumir_pendientes.py` | Reintenta el resumen + sentimiento de las conversaciones cerradas que quedaron sin él. Primer eslabón de la cadena de aprendizaje | Sin resumen no hay sentimiento, sin sentimiento `aprender_conversaciones` descarta la conversación y `aprender_weaviate` no tiene qué indexar: el agente nunca aprende de lo que ya conversó | 1 vez/día 3:00am |
 | `aprender_weaviate.py` | Indexa en el RAG de Weaviate los resúmenes de las conversaciones cerradas, para que el agente recupere casos reales y no solo lo que se cargó a mano | El conocimiento del agente se congela el día que lo entrenaron | 1 vez/día 3:30am |
 | `aprender_conversaciones.py` | Minería nocturna: genera FAQs desde chats exitosos + resumen por contacto (gasta tokens LLM) | El bot no aprende solo; todo es curación manual | 1 vez/día 3am |
+| `publicar_programadas.py` | Publica en Facebook e Instagram las piezas aprobadas del Planificador (`/publicaciones/planificador/`) cuando llega su hora y borra las imágenes publicadas hace más de 30 días | Las piezas aprobadas quedan en "programada" y vencen sin salir | Cada minuto (desde el 2026-12-04) |
+| `armar_reels.py` | Arma de a uno, en todo el servidor, los videos de los reels que el cliente puso en cola en el Planificador, y borra los MP4 vencidos (30 días después de publicados, 24 horas después de descartados) | Los reels quedan "en cola" y nunca tienen video | Cada 1 min |
+| `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45 y 05:30 (**no instalado**) |
 | `enviar_correo_prueba.py` | Diagnóstico manual del SMTP | — (no se programa) | Manual |
 
 Regla de dedo: **los 3 primeros son el marketing**, los 5 siguientes son **la higiene
@@ -115,7 +119,15 @@ rate limits ni reventar el tier del número.
 1. Arranca campañas `programada` cuya fecha llegó → materializa un `EnvioCampana` por contacto de la audiencia (filtrada por canal + etiquetas, excluyendo `opt_out` y `whatsapp_invalido`).
 2. Para cada campaña `enviando`: respeta la ventana horaria, calcula el tope diario de la sesión (`Campana.limite_diario`; 0 = automático por `messaging_limit_tier` de Meta) y envía hasta `throttle_por_minuto` mensajes.
 3. Errores síncronos con código 131030/131050 marcan al contacto inválido / opt-out.
-4. Sin pendientes → campaña `completada`.
+4. Cada envío de **plantilla** exitoso registra su consumo llamando a `registrar_envio_plantilla_masiva(...)` (`funcionesWhatsappConversacion.py`) → fila en `EnvioPlantillaMeta` con `origen='campana'` y costo congelado según la tarifa vigente del país del destinatario. Así el gasto de campañas suma en `/whatsapp/tarifas/`. Los envíos de solo texto (Baileys) no generan costo Meta y no se registran.
+5. Sin pendientes → campaña `completada`.
+
+**Anti-ban en sesiones QR (Baileys)** — helpers en `whatsapp/alertas_sesion.py`:
+- **Reglas de fastchat al arrancar** (`validar_campana_baileys`, también al programar/enviar desde la vista): el texto debe incluir `{nombre}`, el número debe llevar ≥7 días vinculado (`diasVinculada` de `GET /antiban/<id>`), solo entran contactos que ya nos escribieron (`solo_contactos_que_escribieron`, mensaje entrante con `remitente` = el contacto) y la audiencia debe ser ≤ `contactosFriosRestantes`. Si no cumple, la campaña vuelve a `borrador` con el motivo en `error_detalle` (se ve en el listado). Si Node no responde, queda `programada` y se reintenta el siguiente tick.
+- **Código del rechazo de Node** (`res['codigo']`): temporales (`cuota_diaria`, `cuota_contactos_frios`, `tope_por_contacto`, `texto_repetido`, `lista_sucia`, `rate_limit`, `restringido`) → el envío vuelve a `pendiente`, los reservados sin intentar también, y la campaña pasa a `pausada` con el motivo visible y se **reanuda sola** al día siguiente (00:05 hora de Ecuador; marca `campana_reanudar_<id>` en caché, paso 0 de cada tick). `numero_inexistente` → envío `fallido` + `marcar_numero_invalido` (mismo mecanismo que el 131030 de Meta). `baneado` → pausa sin reanudación. `cola_llena` (cola de Node llena) → el envío vuelve a `pendiente` sin contar el intento, se corta la ronda y la campaña sigue `enviando`. `envio_incierto` (timeout de 30 s en Node, o `ReadTimeout` de Django al enviar) → el mensaje pudo haber salido: el envío queda `saltado` con "Entrega no confirmada" en `error` y **nunca** vuelve a `pendiente` (sin reenvío automático).
+- **Pausa de la sesión** (`wa_envios_pausados_<sesion_id>`: cuota del día, restricción, baneo, conflicto 440, QR): la campaña se pausa sin tocar Node. Sesión sin conexión (caída en curso o `desconectado`/`error`), o error sin `codigo` con la sesión caída → el envío vuelve a `pendiente` sin contar el intento y la campaña queda `pausada` con el motivo; se reanuda sola cuando la sesión vuelve a `conectado`.
+- `tope_por_contacto` salta solo ese envío (`saltado` con el motivo) sin pausar; `texto_repetido`/`lista_sucia` saltan el envío tras 3 rechazos (`MAX_RECHAZOS_ENVIO`) para no ciclar a diario.
+- Pausar/reanudar a mano desde la vista borra la reanudación automática.
 
 **Frecuencia:** cada 1 minuto (`* * * * *`) — el throttle por minuto depende de esta cadencia.
 
@@ -137,6 +149,19 @@ avance e incrementa `intentos` (al tercer fallo → estado `error`).
 
 **Meta:** ventana 24h manejada con backoff de 6 h vía cache
 (`seq_meta_bloqueado_<id>`) sin consumir `intentos`.
+
+**Baileys (anti-ban):** con la sesión pausada (`alertas_sesion.envios_pausados`)
+el paso se pospone hasta el fin de la pausa sin llamar a Node ni consumir
+`intentos`. Si Node rechaza con un código temporal (`cuota_diaria`,
+`rate_limit`, `restringido`, …) el paso se reprograma (15 min para
+`rate_limit`, día siguiente para el resto) sin penalizar; `cuota_diaria`,
+`restringido` y `baneado` pausan además toda la sesión. `numero_inexistente`
+marca el contacto inválido y cierra la inscripción en `error`. Con la sesión
+sin conexión (o un error sin `codigo` con la sesión caída) el paso espera 15 min
+sin penalizar y sigue solo al reconectar. `cola_llena` se
+reintenta en la corrida siguiente sin penalizar; `envio_incierto` (o timeout de
+Django) da el paso por enviado para no duplicarlo y lo deja en el log como
+"Entrega no confirmada".
 
 **Salida al responder:** no la maneja el cron — cuando el contacto escribe,
 `procesar_mensaje.py` cancela sus inscripciones con `salir_al_responder=True`
@@ -269,6 +294,33 @@ agente) o si pasaron más de 23h (Meta cierra la ventana de 24h). Claim atómico
 
 **Si no corre:** el resto de la regla funciona; solo el seguimiento no sale.
 
+## reanudar_flujos.py
+
+Retoma los flujos del chatbot tradicional que quedaron en una espera entre mensajes. El motor
+(`crm/motor_flujo_chatbot.py`) nunca duerme dentro del webhook: cuando un paso tiene
+`config.espera_seg` (o es un paso `esperar`), guarda el siguiente paso en `EstadoFlujoChatbot.nodo_actual`,
+pone `reanudar_en = ahora + N s` y termina el turno. La lógica vive en `crm/reanudar_flujos.py`
+(`reanudar_vencidos`).
+
+- **Servicio** (lo normal): `reanudar_flujos.service` en la raíz del repo, `Type=simple`, `Restart=always`,
+  bucle de 1 s. Instalación (la hace el administrador del servidor):
+  `cp reanudar_flujos.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now reanudar_flujos`.
+- **Respaldo** por si el servicio se cae (crontab, cada minuto):
+  `* * * * * set -a; . /etc/fastchatdj.env; set +a; cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-reanudar_flujos.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/reanudar_flujos.py --una-vez >> /var/log/fastchat_crons.log 2>&1`
+- **Entorno**: igual que `fastchatdj` y daphne, el servicio carga `/etc/fastchatdj.env` (`EnvironmentFile=` en el
+  unit) y la línea de cron lo exporta con `set -a; . /etc/fastchatdj.env; set +a;`. Sin eso, un paso `funcion` (por
+  ejemplo el cotizador) que se ejecute después de una espera fallaría por falta de variables.
+- **Sin duplicados**: cada espera la toma un solo proceso con un `UPDATE ... WHERE reanudar_en IS NOT NULL`
+  (`reclamar_espera`). Servicio, cron y webhook compiten por la misma fila y solo uno envía. Además, el webhook y el
+  servicio toman un candado por conversación (`estado_compartido.add` con un token propio, TTL 120 s, liberado con
+  un borrado condicional en Lua para no soltar el candado de otro proceso): el servicio, si está ocupado, deja la
+  espera para la próxima vuelta; el webhook espera hasta 1 s y, si no se libera, procesa igual con un warning.
+- **Si el cliente escribe durante la espera**: el webhook envía lo pendiente de inmediato y luego procesa
+  su mensaje, para no cambiar el orden de la conversación.
+- **No reanuda** si la conversación ya pasó a un asesor, terminó o tiene el bot pausado, si la cuenta está
+  inactiva o dada de baja, o si la cuenta no está en modo `tradicional` (el mismo criterio con el que el motor
+  atiende un mensaje: una espera solo nace de ese modo).
+
 ## reconectar_sesiones.py
 
 **Objetivo:** levantar automáticamente las sesiones Baileys que se cayeron sin
@@ -277,7 +329,40 @@ intervención del usuario (caída del Node, pérdida de red).
 **Condiciones:** sesión activa (`status=True`), en estado `desconectado` o `error`, y
 que NO fue desconectada manualmente (`desconectado_manualmente=False`).
 
+**Nunca reconecta solo** baneos (403), conflictos (440, el número abierto en otro
+WhatsApp Web) ni sesiones que necesitan QR (401/411/500 o Node devuelve QR al
+reintentar): el webhook o el propio cron las marcan con
+`desconectado_manualmente=True` (`alertas_sesion.bloquear_sesion`) y avisan al
+dueño una sola vez. Lo mismo si Node rechaza el reintento con
+`codigo: 'baneado'` (el cron nunca manda `relink`) o si el `disconnected`
+terminal trae un motivo no reconocido. Solo una persona las reconecta
+(Reconectar → `relink: true`).
+
+**Backoff:** `MIN_MINUTOS_ENTRE_INTENTOS = (15, 60, 240)` — minutos desde la
+caída para el 1.º, 2.º y 3.º intento (contador en caché
+`reconexion_backoff_<sesion_id>`, se borra con `ready`). Agotados: la sesión
+queda con `desconectado_manualmente=True` y el dueño recibe "No pudimos
+reconectar…". Con `willReconnect=true` la sesión queda `desconectado` (reconectable) y el
+cron no la toca hasta los 15 min del inicio de la caída (Node reintenta solo):
+los plazos cuentan desde ese inicio (`alertas_sesion.inicio_caida`).
+
+**Salud (cada corrida, `whatsapp/alertas_sesion.py`):**
+- `revisar_heartbeat_node()`: si hubo latido en las últimas 24 h
+  (`node_heartbeat_ultimo`, ver `whatsapp/heartbeat_view.py`) y el latido
+  global lleva >3 min ausente, avisa a los superusuarios (cooldown 1 h); cuando
+  vuelve, manda el aviso de recuperación. Nunca frena los reintentos.
+- `revisar_alertas_pendientes()`: aviso "Perdimos la conexión…" si la caída
+  pasa de 15 min y escalamiento por correo de las alertas que siguen sin
+  resolverse a los 30 min.
+
 **Frecuencia:** cada 5 minutos (`*/5 * * * *`).
+
+**Contabilización:** cada intento (éxito o fallo) crea un `EventoReconexionSesion`
+(`whatsapp/models.py`) con `resultado`, `estado_previo`, `requiere_qr` y `detalle`
+— best-effort, nunca rompe el cron. Sirve para medir la estabilidad por cliente
+(cuántas veces se cae/reconecta su número) y, si se decide, tarifar la reconexión
+del canal NO oficial. El desglose mensual por sesión se ve en `/whatsapp/tarifas/`
+(tabla "Consumo por número"). Solo aplica a Baileys; Meta Cloud API no reconecta.
 
 **Si no corre:** una sesión caída deja de recibir y responder mensajes hasta que
 alguien la reconecte a mano — clientes sin respuesta y campañas frenadas.
@@ -341,3 +426,78 @@ contacto; el chat sigue funcionando normal.
 
 **Frecuencia:** NO programar — es un script de diagnóstico manual. Ejecutar a mano
 cuando se cambien credenciales de email: `python cron_jobs/enviar_correo_prueba.py`.
+
+## Estado compartido (2026-11-26)
+
+`reconectar_sesiones.py` (backoff) y `ejecutar_secuencias.py` (`seq_meta_bloqueado_`) guardan su estado en `whatsapp/estado_compartido.py` (Redis): cada corrida es un proceso nuevo y la caché por defecto (`LocMemCache`) no sobrevive entre corridas. `ejecutar_campanas.py` lo usa a través de `whatsapp/alertas_sesion.py`.
+
+## capturar_historias.py
+
+Copia a `HistoriaSocial` las historias activas de Instagram y Facebook (Graph las entrega 24 horas). Idempotente; un fallo de una cuenta no corta a las demás. Cada hora, con candado:
+
+`0 * * * * /usr/bin/flock -n /run/lock/fastchat-historias.lock /home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/capturar_historias.py >> /var/log/fastchat_crons.log 2>&1`
+
+## publicar_programadas.py
+
+Publica las piezas aprobadas del Planificador de contenido (Contenido › Planificador, `/publicaciones/planificador/`) en
+Facebook (feed y fotos) e Instagram (feed, en dos fases: contenedor y `media_publish`). La lógica vive en
+`whatsapp/planificador_publicar.py`; el script solo la llama y deja el resumen con `logCron`. En cada corrida concilia
+los destinos que quedaron a medias, reserva cada destino con una actualización condicional (nunca publica dos veces),
+respeta la tolerancia (3 h; historias 1 h: después no publica tarde), reintenta a +5 y +15 min (3 intentos), pospone
+sin gastar intento si la cuenta está desconectada, el token venció o Instagram llegó a su cupo, y borra las imágenes
+publicadas hace más de 30 días. Los logs no llevan tokens. Detalle en `.ai/docs/planificador_contenido.md` § 5. Cada
+5 minutos, con candado (no instalado todavía):
+
+`*/5 * * * * /usr/bin/flock -n /run/lock/fastchat-publicar-programadas.lock /home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/publicar_programadas.py >> /var/log/fastchat_crons.log 2>&1`
+
+## armar_reels.py
+
+Arma los videos de los reels del Planificador (`TrabajoVideo`). La lógica vive en `whatsapp/reel_cola.py`; el script
+solo la llama y deja el resumen con `logCron` cuando hizo algo. Un solo armado a la vez en todo el servidor (candado de
+archivo propio en `/run/lock/fastchat-armar-reels.lock`, por eso la línea no lleva `flock`), reserva con
+`UPDATE … WHERE estado='pendiente'` y lease de 10 minutos, ffmpeg con `timeout -k 10 300 nice -n 19` y `-threads 2` en
+su propio grupo de procesos (el tope de 5 minutos se cumple aunque el cron muera; ~140 s de CPU y ~1 GB de memoria por
+reel de 24 s). En la misma corrida borra los MP4 y la música de los reels publicados hace más de 30 días y de los
+descartados hace más de 24 horas (con sus clips de IA), y las carpetas temporales `reel_*` de más de 1 hora. Antes de la
+cola revisa los clips de video con IA que se están generando (`whatsapp/reel_clip.procesar_clips`, candado propio en
+`/run/lock/fastchat-clips-reel.lock`): una consulta corta a MiniMax por clip, el consumo una sola vez y la descarga del
+MP4 al terminar. Detalle en `.ai/docs/planificador_contenido.md` § 12 y § 12b. Cada minuto (no instalado todavía):
+
+`* * * * * /home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/armar_reels.py >> /var/log/fastchat_crons.log 2>&1`
+
+## recolectar_metricas.py
+
+Colector de métricas diarias (lote P1b, 2026-12-02). La lógica vive en `whatsapp/colector_metricas.py`; diseño y tablas en
+`.ai/docs/metricas_diarias.md`. Tres tareas, cada una con su línea de crontab:
+
+- `--organico`: una foto por publicación de los últimos 90 días de cada cuenta activa de Instagram, Facebook, TikTok,
+  YouTube y LinkedIn (`MetricaPublicacionDia`) y el día de cada cuenta (`MetricaCuentaDia`, fuente orgánico: lo que sumó
+  cada publicación desde su foto anterior).
+- `--pauta`: insights por anuncio y día de los últimos 3 días cerrados (Meta corrige esos días) de cada cuenta
+  publicitaria (`MetricaAnuncioDia`) y el gasto de cada día (`MetricaCuentaDia`, fuente pauta). Al terminar (lote P2a)
+  calcula las alertas de "Pauta con IA" con reglas fijas (`whatsapp/pauta_monitor.revisar_cuentas`, tabla `HallazgoPauta`):
+  sin IA, sin llamar a Meta, con su propio try/except (si falla, deja una línea en el log y la colecta guardada no se
+  pierde) y nunca con `--vista-previa`. El crontab no cambia.
+- `--retencion`: borra de verdad las fotos de más de 13 meses y el resto de más de 37, en tandas de 5.000 filas.
+
+Opciones: `--cuenta ID` (repetible, solo esas `SesionWhatsApp`) y `--vista-previa` (no llama a ninguna red ni escribe;
+lista las cuentas y las llamadas estimadas, o cuántas filas borraría). Frenos: un candado por tarea en Redis
+(`metricas:colector:candado:<tarea>`, TTL de 15 minutos que se renueva cada 5 mientras corre y se suelta con un borrado
+condicional atómico; si otra corrida tiene esa tarea, la salta, sigue con las otras y sale con código 3; si el latido
+pierde el candado, la tarea corta antes de la próxima escritura y sale con código 1), tope de 2.000
+llamadas por corrida (`settings.METRICAS_TOPE_LLAMADAS`), hasta 4 cuentas a la vez y, si Meta informa uso alto o un error
+por límite, las cuentas de Meta, también las que ya están en curso, dejan de llamar y quedan `parcial` hasta la próxima
+corrida. YouTube para al 80 % de la cuota compartida. Cada cuenta deja su estado en `MetricaCuentaDia`
+(`completo`, `parcial`, `sin_permiso`, `sin_conexion`, `error`) con un motivo de texto fijo, sin tokens.
+
+Relleno: `scripts/rellenar_metricas.py` (vista previa por defecto; `--aplicar`, `--dias N` de 1 a 90, `--cuenta ID`).
+Solo la pauta se puede rellenar hacia atrás.
+
+Crontab (**pendiente de autorización del dueño, NO instalado**; antes, una corrida manual en vista previa y otra aplicada
+con sus cuentas):
+
+```
+30 4 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --organico >> /var/log/fastchat_crons.log 2>&1
+45 4 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --pauta >> /var/log/fastchat_crons.log 2>&1
+30 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --retencion >> /var/log/fastchat_crons.log 2>&1
+```

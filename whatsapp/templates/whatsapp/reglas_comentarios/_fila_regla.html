@@ -1,0 +1,79 @@
+                        <tr data-id="{{ r.id }}" class="ra-fila" data-red="{{ r.canal }}">
+                            {% if con_red %}<td><span class="ra-red ra-red-{{ r.canal }}"><i class="{% if r.canal == 'instagram' %}fab fa-instagram{% else %}fab fa-facebook{% endif %}" aria-hidden="true"></i>{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}</span></td>{% endif %}
+                            <td>{{ r.orden }}</td>
+                            <td>
+                                <strong>{{ r.nombre }}</strong><br>
+                                <small class="text-muted">{{ r.sesion.nombre|default:r.sesion.session_id }}{% if r.media_id == 'solo_menciones' %} · solo menciones en historias{% elif r.media_id %} · solo publicación o historia {{ r.media_id }}{% endif %}</small>
+                            </td>
+                            <td>
+                                {% if r.keywords %}
+                                    <small>{{ r.keywords }}</small>
+                                {% elif r.media_id == 'solo_menciones' %}
+                                    <small class="text-muted">Menciones en historias</small>
+                                {% elif not r.intencion and r.disparar_por_dm %}
+                                    <small class="text-muted">Cualquier respuesta a la historia</small>
+                                {% elif not r.intencion %}
+                                    <small class="text-muted">Todos los comentarios</small>
+                                {% endif %}
+                                {% if r.intencion %}
+                                    <div class="regla-intencion" title="La IA usa esta descripción cuando ninguna palabra coincide">
+                                        <i class="fa fa-wand-magic-sparkles"></i> {{ r.intencion|truncatechars:70 }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.respuesta_publica or r.respuestas_publicas_extra %}<span class="badge bg-success"><i class="fa fa-comment"></i> Público</span>{% endif %}
+                                {% if r.respuestas_publicas_extra %}<span class="badge bg-light text-dark border" title="Rota entre varias respuestas"><i class="fa fa-shuffle"></i> Variantes</span>{% endif %}
+                                {% if r.mensaje_apertura %}<span class="badge bg-primary" title="Primero un DM con botón"><i class="fa fa-hand-pointer"></i> Botón</span>{% endif %}
+                                {% if r.mensaje_dm %}<span class="badge bg-primary"><i class="fa fa-paper-plane"></i> DM</span>{% endif %}
+                                {% if r.disparar_por_dm %}<span class="badge bg-dark" title="También por DM y respuestas a historias"><i class="fa fa-inbox"></i> DM e historias</span>{% endif %}
+                                {% if r.disparar_por_mencion %}<span class="badge bg-dark" title="Responde cuando mencionan la cuenta en una historia"><i class="fa fa-at"></i> Menciones</span>{% endif %}
+                                {% if r.tarjeta_titulo %}<span class="badge bg-secondary" title="El mensaje privado lleva una tarjeta con imagen"><i class="fa fa-id-card"></i> Tarjeta</span>{% endif %}
+                                {% if r.exigir_seguir %}<span class="badge bg-warning text-dark" title="Entrega el DM solo a seguidores"><i class="fa fa-user-check"></i> Exige seguir</span>{% endif %}
+                                {% if r.enlaces_activos %}<span class="badge bg-secondary" title="Botones con link rastreados"><i class="fa fa-link"></i> {{ r.enlaces_activos|length }} link{{ r.enlaces_activos|length|pluralize }}</span>{% endif %}
+                                {% if r.mensaje_seguimiento %}<span class="badge bg-light text-dark border" title="Mensaje de seguimiento a los {{ r.minutos_seguimiento }} min"><i class="fa fa-clock"></i> Seguimiento</span>{% endif %}
+                                {% if r.etiqueta %}<span class="badge" style="background:{{ r.etiqueta.color }}">{{ r.etiqueta.nombre }}</span>{% endif %}
+                            </td>
+                            <td class="regla-resultados">
+                                <div><b>{{ r.usos }}</b> uso{{ r.usos|pluralize }}</div>
+                                <small class="text-muted">{{ r.total_dms }} DM · {{ r.total_clics }} clic{{ r.total_clics|pluralize }}{% if r.total_dms and r.enlaces_activos %} · {% widthratio r.total_clics r.total_dms 100 %}%{% endif %}</small>
+                                {% if r.total_ia %}<div><small class="text-primary"><i class="fa fa-wand-magic-sparkles"></i> {{ r.total_ia }} por IA</small></div>{% endif %}
+                            </td>
+                            <td>
+                                {% if r.activa %}
+                                    <span class="badge bg-success">Activa</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Pausada</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary btn-edit" title="Editar"
+                                        data-id="{{ r.id }}" data-nombre="{{ r.nombre }}"
+                                        data-keywords="{{ r.keywords }}" data-media="{{ r.media_id }}"
+                                        data-publica="{{ r.respuesta_publica }}" data-dm="{{ r.mensaje_dm }}"
+                                        data-variantes="{{ r.respuestas_publicas_extra }}"
+                                        data-apertura="{{ r.mensaje_apertura }}" data-boton="{{ r.boton_apertura }}"
+                                        data-pordm="{{ r.disparar_por_dm|yesno:'1,0' }}"
+                                        data-pormencion="{{ r.disparar_por_mencion|yesno:'1,0' }}"
+                                        data-historia="{{ r.de_historia|yesno:'1,0' }}"
+                                        data-tarjeta-titulo="{{ r.tarjeta_titulo }}" data-tarjeta-subtitulo="{{ r.tarjeta_subtitulo }}"
+                                        data-tarjeta-imagen="{% if r.tarjeta_imagen %}{{ r.tarjeta_imagen.url }}{% endif %}"
+                                        data-intencion="{{ r.intencion }}"
+                                        data-seguir="{{ r.exigir_seguir|yesno:'1,0' }}" data-nosigue="{{ r.mensaje_no_sigue }}"
+                                        data-seguimiento="{{ r.mensaje_seguimiento }}" data-minutos="{{ r.minutos_seguimiento }}"
+                                        {% with en=r.enlaces_activos %}{% for e in en %}data-link{{ e.orden }}-titulo="{{ e.titulo }}" data-link{{ e.orden }}-url="{{ e.url_destino }}" {% endfor %}{% endwith %}
+                                        data-etiqueta="{{ r.etiqueta_id|default:'' }}"
+                                        data-sesion="{{ r.sesion_id }}" data-orden="{{ r.orden }}"
+                                        data-activa="{{ r.activa|yesno:'1,0' }}">
+                                    <i class="fa fa-pen"></i>
+                                </button>
+                                <button class="btn btn-sm btn-warning btn-toggle" title="Activar / pausar"
+                                        data-id="{{ r.id }}" data-activa="{{ r.activa|yesno:'1,0' }}">
+                                    <i class="fa fa-power-off"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger btn-del" title="Eliminar"
+                                        data-id="{{ r.id }}" data-nombre="{{ r.nombre }}">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>

@@ -136,3 +136,28 @@
     color: #6b7280;
     line-height: 1.4;
 }
+
+.conex-canal .ic.ic-youtube {
+    background: #fde8e8;
+    color: #ff0000;
+}
+
+.conex-canal .ic.ic-linkedin {
+    background: #e6f0f8;
+    color: #0a66c2;
+}
+
+.conex-canal-pronto {
+    opacity: .7;
+    cursor: default;
+}
+
+.conex-pronto {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f3f5;
+    color: #495057;
+    font-size: .6875rem;
+    font-weight: 600;
+}

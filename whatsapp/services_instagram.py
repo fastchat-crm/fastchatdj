@@ -1,6 +1,6 @@
 """Shim — la implementación vive en `meta.instagram`.
 
-Para código nuevo preferí `from meta.instagram import InstagramService, MessengerService`.
+Para código nuevo prefiere `from meta.instagram import InstagramService, MessengerService`.
 """
 from meta.instagram import (  # noqa: F401
     InstagramService,

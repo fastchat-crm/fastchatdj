@@ -190,14 +190,14 @@
                 <h2>La trampa de los tokens: activar un permiso no basta</h2>
                 <div class="alert alert-danger small">
                     <b>Un Page Access Token se emite con los permisos que había en el momento de autorizar, y no se
-                    actualiza solo.</b> Si activás un permiso nuevo en la App de Meta pero seguís usando el token
+                    actualiza solo.</b> Si activas un permiso nuevo en la App de Meta pero sigues usando el token
                     viejo, ese permiso <b>no aplica</b>: Graph va a seguir respondiendo
                     <code>(#200) Missing Permissions</code> como si nada hubiera cambiado.
                 </div>
                 <p>Por eso el orden correcto siempre es:</p>
                 <ol>
                     <li>Activar el permiso en <b>developers.facebook.com → tu app → Revisión de la app → Permisos y
-                        funciones</b>. Alcanza con <b>Acceso estándar</b> para páginas que vos administrás; el
+                        funciones</b>. Alcanza con <b>Acceso estándar</b> para páginas que administras; el
                         <b>Acceso avanzado</b> solo hace falta para páginas de terceros y requiere App Review.</li>
                     <li><b>Volver a generar el token</b> y <b>reconectar la cuenta</b> desde
                         <a href="/instagram/sesiones/">Instagram → Sesiones</a> o
@@ -348,11 +348,11 @@
                 <table class="table table-sm small mb-3">
                     <thead><tr><th style="width:130px;">Código</th><th>Causa</th><th>Solución</th></tr></thead>
                     <tbody>
-                        <tr><td><code>190</code></td><td>Token inválido o expirado.</td><td>Reconectá la cuenta con un Page Access Token de larga duración vigente.</td></tr>
-                        <tr><td><code>200</code> / <code>10</code> / <code>3</code> / <code>803</code></td><td>Falta un permiso o la app no tiene acceso.</td><td>Activá el permiso y <b>volvé a generar el token</b> (ver la trampa de los tokens, más arriba).</td></tr>
-                        <tr><td><code>100</code></td><td>Page ID o IG User ID incorrecto.</td><td>Volvé a autodetectar desde el token para recuperar el ID correcto.</td></tr>
-                        <tr><td><code>4</code> / <code>17</code> / <code>32</code> / <code>613</code></td><td>Límite de solicitudes alcanzado.</td><td>Esperá unos minutos y reintentá.</td></tr>
-                        <tr><td><code>368</code></td><td>Cuenta o página restringida por Meta.</td><td>Revisá el estado de la página en Meta Business Manager (bloqueo por políticas).</td></tr>
+                        <tr><td><code>190</code></td><td>Token inválido o expirado.</td><td>Reconecta la cuenta con un Page Access Token de larga duración vigente.</td></tr>
+                        <tr><td><code>200</code> / <code>10</code> / <code>3</code> / <code>803</code></td><td>Falta un permiso o la app no tiene acceso.</td><td>Activa el permiso y <b>vuelve a generar el token</b> (ver la trampa de los tokens, más arriba).</td></tr>
+                        <tr><td><code>100</code></td><td>Page ID o IG User ID incorrecto.</td><td>Vuelve a autodetectar desde el token para recuperar el ID correcto.</td></tr>
+                        <tr><td><code>4</code> / <code>17</code> / <code>32</code> / <code>613</code></td><td>Límite de solicitudes alcanzado.</td><td>Espera unos minutos y reintenta.</td></tr>
+                        <tr><td><code>368</code></td><td>Cuenta o página restringida por Meta.</td><td>Revisa el estado de la página en Meta Business Manager (bloqueo por políticas).</td></tr>
                     </tbody>
                 </table>
 
@@ -366,7 +366,7 @@ GET https://graph.facebook.com/v22.0/{page_id}/subscribed_apps
     ?access_token={page_access_token}</code></pre>
                 <p>Si el objeto figura con <code>active: true</code>, el callback es el correcto y la página aparece
                     suscrita, el webhook está bien y el silencio tiene otra explicación — la más común es
-                    simplemente <b>que no hubo actividad</b> en una página o cuenta de prueba. También podés revisar
+                    simplemente <b>que no hubo actividad</b> en una página o cuenta de prueba. También puedes revisar
                     los eventos realmente recibidos en <a href="/facebook/monitoreo/">Facebook → Monitoreo</a> y
                     <a href="/instagram/monitoreo/">Instagram → Monitoreo</a>, que auditan cada llamada entrante con
                     su payload, firma y resultado.</p>
@@ -430,8 +430,8 @@ GET https://graph.facebook.com/v22.0/{page_id}/subscribed_apps
                 <ol>
                     <li><b>Activar los canales</b>: Seguridad → Configuración → switches de Instagram, Messenger y
                         TikTok (controlan las cards del modal "Agregar conexión" del tablero).</li>
-                    <li><b>Credenciales Meta App</b> (una sola vez): App ID + App Secret en Seguridad →
-                        Credenciales Meta — con eso se valida la firma de los webhooks de Instagram/Messenger.</li>
+                    <li><b>Credenciales de Meta</b> (una sola vez): App ID + App Secret en Conexiones de la plataforma › Meta › Credenciales
+                        — con eso se valida la firma de los webhooks de Instagram/Messenger.</li>
                     <li><b>Módulos y permisos</b>: Seguridad → Módulos del sistema → "extraer URLs" para que
                         aparezcan los bloques <code>/instagram/...</code>, <code>/facebook/...</code> y
                         <code>/tiktok/...</code>; asignarlos a un grupo del sidebar y a los roles que corresponda.</li>
@@ -445,7 +445,7 @@ GET https://graph.facebook.com/v22.0/{page_id}/subscribed_apps
                         <code>/facebook/webhook/</code>.</li>
                     <li><b>Verificar con el diagnóstico</b>: entrar a cada sesión y pulsar <b>Diagnóstico</b>. Si el
                         resumen dice «Conecta, pero hay N función(es) bloqueada(s)», falta un permiso — activalo y
-                        <b>regenerá el token</b>, porque el viejo no lo hereda.</li>
+                        <b>regenera el token</b>, porque el viejo no lo hereda.</li>
                     <li><b>TikTok</b>: aplicar a la Business Messaging API (beta) en
                         business-api.tiktok.com/portal — es el único bloqueante externo del canal.</li>
                 </ol>

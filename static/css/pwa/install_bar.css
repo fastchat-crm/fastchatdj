@@ -273,3 +273,12 @@
 .pwa-ios-sheet__steps li {
     margin-bottom: 8px;
 }
+
+body.modal-open .pwa-bar,
+body.swal2-shown:not(.swal2-toast-shown) .pwa-bar {
+    display: none;
+}
+
+body:has(.dropdown-menu.show, .detail-backdrop.open, .man-val-backdrop.open, .acc-oc-backdrop.open) .pwa-bar {
+    display: none;
+}

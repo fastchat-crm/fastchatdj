@@ -64,14 +64,16 @@ def _cargar_llm():
     import google.generativeai as genai
 
     alias = os.getenv('VOZ_APIKEY_ALIAS', '').strip()
-    qs = ApiKeyIA.objects.filter(proveedor=PROVEEDOR_GEMINI, estado=True, status=True)
+    from agents_ai.providers.capacidades import solo_chat
+    qs = solo_chat(ApiKeyIA.objects.filter(proveedor=PROVEEDOR_GEMINI, estado=True, status=True))
     if alias:
         qs = qs.filter(alias=alias)
     obj = qs.order_by('-id').first()
     if obj is None:
         raise RuntimeError('No hay ApiKeyIA Gemini activa (proveedor=2).')
 
-    genai.configure(api_key=obj.descripcion)
+    from core.crypto import exigir_descifrada
+    genai.configure(api_key=exigir_descifrada(obj.descripcion))
     _llm_modelo = obj.modelo or 'gemini-1.5-flash'
     _llm = genai.GenerativeModel(_llm_modelo)
     logger.info('[voz] LLM listo alias=%s modelo=%s', obj.alias, _llm_modelo)

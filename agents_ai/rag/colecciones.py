@@ -41,7 +41,8 @@ def _texto_de_fuente(fuente):
         if not fuente.enlace:
             raise ValueError('La fuente no tiene enlace.')
         import requests
-        resp = requests.get(fuente.enlace, timeout=20)
+        from core.red_segura import peticion_segura
+        resp = peticion_segura('GET', fuente.enlace, timeout=20)
         resp.raise_for_status()
         contenido = resp.text or ''
         if 'html' in (resp.headers.get('Content-Type') or ''):

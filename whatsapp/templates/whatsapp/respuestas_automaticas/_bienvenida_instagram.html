@@ -1,0 +1,35 @@
+{% for c in t.cuentas_instagram %}
+    <div class="card mb-3 ra-fila bv" data-red="instagram" data-cuenta="{{ c.id }}">
+        <div class="card-body">
+            <div class="bv-cabecera">
+                <h6 class="ra-sub mb-0"><span class="ra-red ra-red-instagram"><i class="fab fa-instagram" aria-hidden="true"></i>Instagram</span> {{ c.nombre }}</h6>
+                <span class="badge bv-estado bv-estado-{{ c.estado }}" data-estado>{% if c.estado == 'publicado' %}Publicado{% elif c.estado == 'borrador' %}Borrador: hay cambios sin publicar{% elif c.estado == 'error' %}Con error{% else %}Sin publicar{% endif %}</span>
+            </div>
+            {% if c.estado == 'publicado' and c.publicado_en %}<p class="ra-nota" data-publicado>Publicado el {{ c.publicado_en|date:"j \d\e F \a \l\a\s H:i" }}.</p>{% endif %}
+            <div class="alert alert-danger small{% if not c.error %} d-none{% endif %}" role="alert" data-error>{{ c.error }}</div>
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <h6 class="bv-titulo">Preguntas de arranque</h6>
+                    <p class="ra-ayuda">Quien abre un chat nuevo las ve como botones. Al tocar una, le respondemos con el texto que escribas. Hasta {{ limites_bienvenida.preguntas }}.</p>
+                    <div data-lista="preguntas"></div>
+                    <button type="button" class="btn btn-light btn-sm" data-agregar="preguntas"><i class="fa fa-plus" aria-hidden="true"></i> Agregar pregunta</button>
+                    <h6 class="bv-titulo mt-4">Menú fijo</h6>
+                    <p class="ra-ayuda">Queda siempre abajo del chat. Cada opción abre un enlace o responde con un texto. Hasta {{ limites_bienvenida.menu }}.</p>
+                    <div data-lista="menu"></div>
+                    <button type="button" class="btn btn-light btn-sm" data-agregar="menu"><i class="fa fa-plus" aria-hidden="true"></i> Agregar opción</button>
+                </div>
+                <div class="col-lg-5">
+                    <span class="form-label d-block">Así se verá</span>
+                    <div class="bv-vista" data-vista aria-live="polite"></div>
+                    <p class="ra-nota"><i class="fa fa-circle-info" aria-hidden="true"></i> No se muestra en Instagram de escritorio. Los chats que ya están abiertos lo ven al volver a abrirlos.</p>
+                </div>
+            </div>
+            <div class="bv-acciones">
+                <button type="button" class="btn btn-light" data-accion="guardar"><i class="fa fa-floppy-disk" aria-hidden="true"></i> Guardar borrador</button>
+                <button type="button" class="btn btn-primary" data-accion="publicar"><i class="fa fa-bolt" aria-hidden="true"></i> Publicar en Instagram</button>
+                <button type="button" class="btn btn-danger" data-accion="vaciar"><i class="fa fa-trash" aria-hidden="true"></i> Vaciar</button>
+            </div>
+            <p class="bv-mensaje small mb-0" role="status" aria-live="polite" data-mensaje></p>
+        </div>
+    </div>
+{% endfor %}

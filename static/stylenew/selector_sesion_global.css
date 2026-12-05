@@ -114,6 +114,30 @@
     pointer-events: none;
 }
 
+.wa-sesion-icon.es-todas {
+    color: var(--bs-topbar-nav-icon-color);
+}
+
+.wa-sesion-icon.proveedor-instagram {
+    color: #d6249f;
+}
+
+.wa-sesion-icon.proveedor-messenger {
+    color: #1877f2;
+}
+
+.wa-sesion-icon.proveedor-tiktok {
+    color: var(--bs-topbar-nav-icon-color);
+}
+
+.wa-sesion-icon.proveedor-youtube {
+    color: #ff0000;
+}
+
+.wa-sesion-icon.proveedor-linkedin {
+    color: #0a66c2;
+}
+
 .wa-sesion-item-icon {
     width: 36px;
     height: 36px;

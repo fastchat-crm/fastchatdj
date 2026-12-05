@@ -1,6 +1,7 @@
 import logging
 
 from django.conf import settings
+from django.utils.html import escape
 
 from core.email_config import send_html_mail
 from core.funciones import encrypt_sesion_id
@@ -44,7 +45,7 @@ def notificar_turno_creado(turno, request=None):
         from seguridad.models import Notificacion
         Notificacion.objects.create(
             titulo=titulo[:300],
-            cuerpo=cuerpo,
+            cuerpo=escape(cuerpo),
             destinatario=responsable,
             url=urls['path_detalle'],
             tipo=3,

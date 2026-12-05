@@ -2,7 +2,7 @@
 {% load static templatefunctions %}
 
 {% block head %}
-    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}">
+    <link rel="stylesheet" href="{% static 'stylenew/sesiones.css' %}?v2.8">
     <link rel="stylesheet" href="{% static 'stylenew/diagnostico.css' %}?v1.3">
     <link rel="stylesheet" href="{% static 'stylenew/json-pretty.css' %}">
     <script src="{% static 'javascript/json-pretty.js' %}"></script>
@@ -188,9 +188,9 @@
                             <div>
                                 <b>Número sin registrar en Cloud API.</b>
                                 <p>Mientras el status no sea <code>CONNECTED</code> todo envío falla con
-                                    <code>(#133010) Account not registered</code>. Ingresá el PIN de
+                                    <code>(#133010) Account not registered</code>. Ingresa el PIN de
                                     verificación en dos pasos (6 dígitos) para registrarlo. Si nunca configuraste
-                                    uno, elegí un PIN nuevo.</p>
+                                    uno, elige un PIN nuevo.</p>
                             </div>
                         </div>
                         {% if phone_info.data.status == 'PENDING' %}
@@ -198,7 +198,7 @@
                                 <i class="fa fa-mobile-screen"></i>
                                 <div>
                                     <b>Paso 1 — Verificar propiedad del número.</b>
-                                    <p>El número está en <code>PENDING</code>. Pedí el código de verificación: Meta
+                                    <p>El número está en <code>PENDING</code>. Pide el código de verificación: Meta
                                         lo envía por SMS o llamada al número. Después ingresalo para confirmar.</p>
                                 </div>
                             </div>
@@ -289,7 +289,7 @@
                             <div>
                                 <b>WABA sin apps suscritas.</b>
                                 <p>Sin esto, los mensajes no llegan a tu CRM.
-                                    Pulsá el botón abajo para suscribirla automáticamente
+                                    Pulsa el botón abajo para suscribirla automáticamente
                                     (ahorra el curl manual).</p>
                             </div>
                         </div>
@@ -365,7 +365,9 @@
                                 alcanza para todos los números.</p>
                         </div>
                     </div>
-                    {% if meta_app_id and meta_app_secret_ok %}
+                    {% if not request.user.is_superuser %}
+                        <p class="text-muted small mb-0">El webhook de la app de Meta es de la plataforma: lo configura la administración.</p>
+                    {% elif meta_app_id and meta_app_secret_ok %}
                         <button type="button" class="conex-btn conex-btn-primary diag-action-btn" id="btn-configurar-webhook"
                                 data-sesion-id="{{ sesion.id }}">
                             <i class="fa fa-bolt"></i> Configurar webhook en Meta
@@ -376,8 +378,8 @@
                             <i class="fa fa-circle-xmark"></i>
                             <div>
                                 <b>Faltan App ID / App Secret.</b>
-                                <p>Cargá las credenciales de la Meta App en Seguridad → Credenciales Meta App,
-                                    o configurá el webhook a mano con los datos de arriba.</p>
+                                <p>Carga las credenciales de la Meta App en Conexiones de la plataforma › Meta › Credenciales,
+                                    o configura el webhook a mano con los datos de arriba.</p>
                             </div>
                         </div>
                     {% endif %}
@@ -577,7 +579,7 @@
                 <div class="diag-empty diag-empty-inline">
                     <i class="fa fa-inbox"></i>
                     Aún no llegó ningún evento en 24h. Si configuraste el webhook hace rato,
-                    probá enviar un mensaje al número desde tu celular.
+                    prueba enviar un mensaje al número desde tu celular.
                 </div>
             {% endif %}
 
@@ -597,7 +599,7 @@
                 <span class="diag-tools-hint">
                     <i class="fa fa-circle-info"></i>
                     Si <b>Hits HTTP raw</b> está vacío y Meta dice que pegó →
-                    revisá Cloudflare/WAF. Si tiene 4xx → arreglá la respuesta.
+                    revisa Cloudflare/WAF. Si tiene 4xx → arregla la respuesta.
                 </span>
             </div>
         </div>
@@ -798,7 +800,7 @@
                         if (data.ok) {
                             resultBox.className = 'diag-action-result is-ok';
                             resultBox.innerHTML = '<i class="fa fa-circle-check"></i> ' + (data.message || 'WABA corregida.') +
-                                ' <small>Recargá la página para confirmar.</small>';
+                                ' <small>Recarga la página para confirmar.</small>';
                             setTimeout(function () { window.location.reload(); }, 2200);
                         } else {
                             resultBox.className = 'diag-action-result is-error';
@@ -842,7 +844,7 @@
                         if (data.ok) {
                             resultBox.className = 'diag-action-result is-ok';
                             resultBox.innerHTML = '<i class="fa fa-circle-check"></i> ' + (data.message || 'WABA suscrita.') +
-                                ' <small>Recargá la página para confirmar.</small>';
+                                ' <small>Recarga la página para confirmar.</small>';
                             setTimeout(function () { window.location.reload(); }, 1800);
                         } else {
                             resultBox.className = 'diag-action-result is-error';
@@ -895,7 +897,7 @@
                         if (data.ok) {
                             resultBox.className = 'diag-action-result is-ok';
                             resultBox.innerHTML = '<i class="fa fa-circle-check"></i> ' + (data.message || 'Número registrado.') +
-                                ' <small>Recargá la página para confirmar.</small>';
+                                ' <small>Recarga la página para confirmar.</small>';
                             setTimeout(function () { window.location.reload(); }, 1800);
                         } else {
                             resultBox.className = 'diag-action-result is-error';
@@ -1061,7 +1063,7 @@
                         if (data.ok) {
                             resultBox.className = 'diag-action-result is-ok';
                             resultBox.innerHTML = '<i class="fa fa-circle-check"></i> ' + (data.message || 'Webhook configurado.') +
-                                ' <small>Recargá la página para confirmar.</small>';
+                                ' <small>Recarga la página para confirmar.</small>';
                             setTimeout(function () { window.location.reload(); }, 2200);
                         } else {
                             resultBox.className = 'diag-action-result is-error';

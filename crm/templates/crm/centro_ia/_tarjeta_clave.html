@@ -1,0 +1,97 @@
+<article class="cia-clave{% if c.es_general or c.es_imagenes or c.es_video %} cia-clave-pred{% endif %}">
+    {% if c.es_general %}
+        <div class="cia-clave-franja"><i class="fa fa-star me-1"></i>Predeterminada · respaldo de todas las conexiones</div>
+    {% elif c.es_imagenes %}
+        <div class="cia-clave-franja"><i class="fa fa-star me-1"></i>Predeterminada para imágenes</div>
+    {% elif c.es_video %}
+        <div class="cia-clave-franja"><i class="fa fa-star me-1"></i>Predeterminada para video</div>
+    {% endif %}
+    <div class="cia-clave-cuerpo">
+        <div class="d-flex align-items-start gap-2">
+            <span class="cia-clave-icono"><i class="fa {{ c.icono|default:'fa-key' }}"></i></span>
+            <div class="flex-grow-1 cia-clave-nombre">
+                <div class="cia-clave-titulo">{{ c.proveedor }} · {{ c.modelo }}</div>
+                <div class="cia-clave-sub">{{ c.alias|default:"Sin alias" }}{% if c.ultimos %} · …{{ c.ultimos }}{% endif %}</div>
+            </div>
+            {% if c.es_general or c.es_imagenes or c.es_video or c.es_default %}<i class="fa fa-star cia-clave-estrella" title="Predeterminada" aria-label="Predeterminada"></i>{% endif %}
+        </div>
+        <dl class="cia-clave-datos">
+            <dt><i class="fa fa-microchip me-1"></i>Modelo</dt>
+            <dd>
+                <span class="cia-chip{% if c.verificada %} cia-chip-ok{% endif %}">{% if c.verificada %}<i class="fa fa-circle-check me-1" aria-label="Sin errores en la última prueba"></i>{% endif %}{{ c.modelo }}</span>
+                {% if c.es_imagen %}<span class="cia-badge cia-badge-hereda"><i class="fa fa-image me-1"></i>Imágenes</span>{% elif c.es_modelo_video %}<span class="cia-badge cia-badge-hereda"><i class="fa fa-film me-1"></i>Video</span>{% else %}<span class="cia-badge cia-badge-hereda"><i class="fa fa-comments me-1"></i>Chat</span>{% endif %}
+            </dd>
+            <dt><i class="fa fa-key me-1"></i>Clave</dt>
+            <dd><code class="cia-clave-mascara">••••••••{{ c.ultimos }}</code></dd>
+            <dt><i class="fa fa-signal me-1"></i>Estado</dt>
+            <dd>
+                {% if not c.activa %}
+                    <span class="cia-badge cia-badge-propio">{% if plataforma %}Desactivada{% else %}Con error{% endif %}</span>
+                {% elif c.sin_cupo %}
+                    <span class="cia-badge cia-badge-propio">Sin cupo hasta el próximo período</span>
+                {% else %}
+                    <span class="cia-badge cia-badge-embed">Activa</span>
+                {% endif %}
+            </dd>
+            <dt><i class="fa fa-plug me-1"></i>Asignadas ahora</dt>
+            <dd>
+                {% if c.es_general %}<span class="cia-badge cia-badge-default"><i class="fa fa-comments me-1"></i>Uso general</span>{% endif %}
+                {% if c.es_imagenes %}<span class="cia-badge cia-badge-default"><i class="fa fa-image me-1"></i>Imágenes</span>{% endif %}
+                {% if c.es_video %}<span class="cia-badge cia-badge-default"><i class="fa fa-film me-1"></i>Video</span>{% endif %}
+                {% if c.es_default %}<span class="cia-badge cia-badge-default">Por defecto</span>{% endif %}
+                {% if c.es_la_de_embeddings %}<span class="cia-badge cia-badge-embed">Vectoriza</span>{% endif %}
+                {% if c.clientes %}<span class="cia-badge cia-badge-hereda">{{ c.clientes }} cliente{{ c.clientes|pluralize }}</span>{% endif %}
+                {% if c.agentes %}<span class="cia-badge cia-badge-hereda">{{ c.agentes }} asistente{{ c.agentes|pluralize }}</span>{% endif %}
+                {% if c.respaldos %}<span class="cia-badge cia-badge-hereda">Respaldo de {{ c.respaldos }} clave{{ c.respaldos|pluralize }}</span>{% endif %}
+                {% if not c.es_general and not c.es_imagenes and not c.es_video and not c.es_default and not c.es_la_de_embeddings and not c.agentes and not c.respaldos %}<span class="text-muted small">Ninguna</span>{% endif %}
+            </dd>
+            <dt><i class="fa fa-gauge-high me-1"></i>Presupuesto</dt>
+            <dd>{% if c.tope %}<span class="{% if c.agotada %}text-danger fw-semibold{% endif %}">{{ c.tope_usado }} de {{ c.tope }} tokens ({{ c.tope_pct }}%) por {{ c.tope_periodo }}</span>{% else %}<span class="text-muted">Sin tope</span>{% endif %}</dd>
+        </dl>
+        <div class="cia-clave-nota">
+            <i class="fa fa-coins me-1"></i>{% if c.es_imagen %}Se cobra por imagen generada.{% elif c.es_modelo_video %}{% if c.costo_video %}Se cobra por segundo de video generado; la prueba cuesta unos {{ c.costo_video }} USD.{% else %}Se cobra por video generado; este modelo no tiene prueba integrada.{% endif %}{% elif c.precio_entrada %}USD {{ c.precio_entrada }} por 1.000 tokens de entrada · {{ c.precio_salida }} de salida{% else %}Sin precio cargado en Modelos y precios.{% endif %}
+        </div>
+        <div class="cia-clave-historico"><i class="fa fa-clock-rotate-left me-1"></i>{% if c.con_costo %}Costó <strong>USD {{ c.costo }}</strong> por {{ c.tokens }} tokens{% elif c.con_consumo %}{{ c.tokens }} tokens consumidos, sin precio para calcular el costo{% else %}Todavía sin consumo{% endif %}</div>
+        <div class="d-flex flex-wrap gap-2 cia-plataforma-acciones">
+            {% if c.es_modelo_video %}
+                {% if c.prueba_video_soportada %}
+                <button type="button" class="btn btn-primary cia-probar-video" data-pk="{{ c.id }}" data-costo-video="{{ c.costo_video }}" data-modelo="{{ c.modelo }}"{% if plataforma %} data-global="1"{% endif %}><i class="fa fa-satellite-dish me-1"></i>Probar</button>
+                {% else %}
+                <button type="button" class="btn btn-light" disabled title="La prueba de este modelo de video no está integrada"><i class="fa fa-satellite-dish me-1"></i>Probar</button>
+                {% endif %}
+            {% else %}
+                <button type="button" class="btn btn-sm btn-primary cia-probar" data-pk="{{ c.id }}"{% if plataforma %} data-global="1"{% endif %}{% if c.cuesta_probar %} data-costo="1"{% endif %}><i class="fa fa-satellite-dish me-1"></i>Probar</button>
+            {% endif %}
+            {% if es_admin_ia %}
+                <a class="btn btn-sm btn-light" href="/crm/centro-ia/uso/?tab=uso"><i class="fa fa-chart-column me-1"></i>Consumo</a>
+                <a class="btn btn-sm btn-light" href="/crm/centro-ia/uso/?tab=alertas"><i class="fa fa-bell me-1"></i>Alertas</a>
+            {% endif %}
+            <button type="button" class="btn btn-sm btn-light cia-editar-key" data-pk="{{ c.id }}"><i class="fa fa-pen me-1"></i>Editar</button>
+            <button type="button" class="btn btn-sm btn-danger cia-borrar-key" data-pk="{{ c.id }}" data-nombre="{{ c.proveedor }}"><i class="fa fa-trash me-1"></i>Eliminar</button>
+            {% if plataforma %}
+                {% if c.puede_general and not c.es_general %}
+                    <button type="button" class="btn btn-sm btn-light cia-def-usar" data-cambio="general" data-valor="{{ c.id }}">Usar para todo</button>
+                {% endif %}
+                {% if c.puede_imagenes and not c.es_imagenes %}
+                    <button type="button" class="btn btn-sm btn-light cia-def-usar" data-cambio="imagenes" data-valor="{{ c.id }}">Usar para imágenes</button>
+                {% endif %}
+                {% if c.puede_video and not c.es_video %}
+                    <button type="button" class="btn btn-sm btn-light cia-def-usar" data-cambio="video" data-valor="{{ c.id }}">Usar para video</button>
+                {% endif %}
+                {% if c.puede_hermana %}
+                    <button type="button" class="btn btn-light cia-hermana" data-pk="{{ c.id }}" data-funcion="{{ c.funcion_hermana }}"><i class="fa fa-clone me-1"></i>Usar también para…</button>
+                {% endif %}
+                {% if c.sin_cupo or not c.activa %}
+                    <button type="button" class="btn btn-sm btn-light cia-def-reactivar" data-pk="{{ c.id }}">Reactivar</button>
+                {% endif %}
+            {% else %}
+                {% if c.puede_vectorizar %}
+                    <button type="button" class="btn btn-sm btn-light cia-marcar" data-accion="marcar_embeddings" data-pk="{{ c.id }}">Vectorizar con esta</button>
+                {% endif %}
+                {% if c.puede_default %}
+                    <button type="button" class="btn btn-sm btn-light cia-marcar" data-accion="marcar_default" data-pk="{{ c.id }}">Por defecto</button>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</article>

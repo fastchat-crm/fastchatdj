@@ -1,0 +1,1 @@
+{% load i18n %}{% if situacion == 'otra' %}<span class="flm-estado flm-estado-otra">{% trans "Conectada en otro equipo" %}</span>{% elif situacion == 'tuya' %}<span class="flm-estado flm-estado-tuya">{% trans "Ya es tuya: renueva el acceso" %}</span>{% else %}<span class="flm-estado flm-estado-nueva">{% trans "Nueva" %}</span>{% endif %}

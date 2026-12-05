@@ -2,7 +2,7 @@
 <div class="detail-wrap">
   <div class="detail-head">
     <div>
-      <h5>Estado integral de la sesión</h5>
+      <h5>Estado integral de la cuenta</h5>
       <p class="muted">{{ sesion.nombre|default:sesion.numero }} · {% if sesion.es_meta %}Meta Cloud API{% else %}Baileys{% endif %}</p>
     </div>
     <button type="button" class="detail-close" data-cerrar-detail><i class="fa fa-times"></i></button>
@@ -19,7 +19,7 @@
       <p class="muted small">
         {% if pct == 100 %}Todo está en orden para producción.
         {% elif pct >= 60 %}Configuración avanzada — quedan ajustes menores.
-        {% else %}Aún falta terminar de configurar esta sesión.
+        {% else %}Aún falta terminar de configurar esta cuenta.
         {% endif %}
       </p>
     </div>

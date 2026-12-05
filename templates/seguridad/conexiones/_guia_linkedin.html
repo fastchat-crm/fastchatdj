@@ -1,0 +1,150 @@
+<div class="card-body pb-3">
+    <p class="text-muted mb-2">Lo configura el superusuario una sola vez: una app de LinkedIn Developers con el producto Community Management API. Con las credenciales guardadas aquí, cada cliente entra a Ajustes &gt; Sesiones · LinkedIn, pulsa <b>Conectar</b>, autoriza con su usuario de LinkedIn y elige la página de empresa que administra. No tiene que crear nada en LinkedIn.</p>
+    <p class="text-muted mb-0">Desde MensajerIA se publica como la página (texto, imagen o video) y se responden comentarios. La API pública de LinkedIn no tiene mensajes de página, reels ni historias.</p>
+</div>
+<div class="accordion accordion-flush border-top" id="cx-guia-linkedin">
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-1-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-1" aria-expanded="true" aria-controls="cx-guia-linkedin-1">Antes de empezar</button>
+        </h2>
+        <div id="cx-guia-linkedin-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-linkedin-1-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">La página de LinkedIn de tu empresa y un superadministrador de esa página que verifique la app.</li>
+                    <li class="mb-1">Una organización legalmente registrada y un uso comercial: LinkedIn solo concede este producto así.</li>
+                    <li class="mb-1">Un correo corporativo (los personales no pasan la revisión), el nombre legal, la dirección registrada, el sitio web y la política de privacidad.</li>
+                    <li class="mb-1">Un nombre y un logo sin "Linked", "In" ni marcas de LinkedIn o Microsoft.</li>
+                    <li class="mb-0">Una app nueva solo para esto: Community Management API se pide con una app que no tenga otros productos.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-2-titulo">
+            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-2" aria-expanded="true" aria-controls="cx-guia-linkedin-2">Paso a paso: crear la app</button>
+        </h2>
+        <div id="cx-guia-linkedin-2" class="accordion-collapse collapse show" aria-labelledby="cx-guia-linkedin-2-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">En <a href="https://www.linkedin.com/developers/apps/new" target="_blank" rel="noopener noreferrer">LinkedIn Developers &gt; Create app<span class="visually-hidden"> (se abre en otra pestaña)</span></a>: nombre, la página de LinkedIn de tu empresa, logo y estos datos:
+                        <ul class="ps-3 mt-1">
+                            {% for dato in red.datos %}{% if dato.clave == 'privacidad' or dato.clave == 'sitio' %}
+                            <li class="mb-1">{{ dato.etiqueta }}: {% if dato.valor %}<code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}</li>
+                            {% endif %}{% endfor %}
+                        </ul>
+                    </li>
+                    <li class="mb-2">En <b>Settings &gt; Verify</b> genera el enlace y envíalo al superadministrador de la página: tiene 30 días para aprobarlo.</li>
+                    <li class="mb-2">En <b>Products</b> pide <b>Community Management API</b> (nivel Development) y completa el formulario de acceso con el texto de uso de la sección "Revisión de LinkedIn".</li>
+                    <li class="mb-2">En <b>Auth &gt; Authorized redirect URLs for your app</b> agrega exactamente:
+                        {% for dato in red.datos %}{% if dato.clave == 'oauth' %}
+                        {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
+                        {% endif %}{% endfor %}
+                    </li>
+                    <li class="mb-2">Cuando LinkedIn aprueba el producto, en <b>Auth &gt; OAuth 2.0 scopes</b> aparecen <code>rw_organization_admin</code>, <code>r_organization_social</code> y <code>w_organization_social</code>: son los que pide MensajerIA.</li>
+                    <li class="mb-2">Copia el <b>Client ID</b> y el <b>Primary Client Secret</b> de la pestaña Auth y pégalos en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="credenciales">pestaña Credenciales</button>.</li>
+                    <li class="mb-0">Marca cada paso hecho en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites">pestaña Trámites</button>: la pestaña Estado muestra lo que falta.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-3-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-3" aria-expanded="false" aria-controls="cx-guia-linkedin-3">Permisos que pide MensajerIA</button>
+        </h2>
+        <div id="cx-guia-linkedin-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-3-titulo">
+            <div class="accordion-body pt-0">
+                <dl class="mb-2">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>rw_organization_admin</code></dt><dd class="col-12 col-md-7 mb-0">Saber qué páginas administra la persona y sus nombres, para que elija una.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>r_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Ver las publicaciones de la página y sus comentarios.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>w_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Publicar como la página (texto, imagen o video) y responder comentarios.</dd></div>
+                </dl>
+                <p class="small text-muted mb-0">La documentación de LinkedIn menciona también <code>r_organization_social_feed</code> y <code>w_organization_social_feed</code> para comentarios. Si al probar responder un comentario LinkedIn lo niega, revisa si tu app los tiene en Auth y avisa para agregarlos.</p>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-4-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-4" aria-expanded="false" aria-controls="cx-guia-linkedin-4">Modo de prueba (nivel Development)</button>
+        </h2>
+        <div id="cx-guia-linkedin-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-4-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Con el nivel Development la app sirve para construir y probar con tus propias páginas, con límites bajos de uso.</li>
+                    <li class="mb-1">Prueba completa: en el perfil normal, Ajustes &gt; Sesiones · LinkedIn &gt; <b>Conectar</b>, autoriza, elige tu página, publica un texto y responde un comentario. Marca "Comprobación manual hecha".</li>
+                    <li class="mb-0">Para conectar páginas de clientes pide el nivel Standard (sección siguiente).</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-5-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-5" aria-expanded="false" aria-controls="cx-guia-linkedin-5">Revisión de LinkedIn: qué grabar y qué escribir</button>
+        </h2>
+        <div id="cx-guia-linkedin-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-5-titulo">
+            <div class="accordion-body pt-0">
+                <ol class="ps-3 mb-2">
+                    <li class="mb-1">En <b>Products</b>, abre el formulario de <b>Standard tier</b> de Community Management API.</li>
+                    <li class="mb-1">Graba un video de la integración funcionando y comparte el enlace. Muestra en este orden:
+                        {% if red.revision %}<ol class="ps-3 mt-1">{% for paso in red.revision.video %}<li class="mb-1">{{ paso }}</li>{% endfor %}</ol>{% endif %}
+                    </li>
+                    <li class="mb-1">En la descripción del uso pega este texto (en inglés, como lo leen en LinkedIn):
+                        {% if red.revision %}<div class="border rounded p-2 my-2 small bg-body-tertiary">{{ red.revision.uso }}</div>
+                        <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ red.revision.uso }}" aria-label="Copiar el texto de uso de LinkedIn"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button>{% endif %}
+                    </li>
+                </ol>
+                <p class="small text-muted mb-0">LinkedIn no publica plazos de revisión; responde por correo al de la app.</p>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-6-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-6" aria-expanded="false" aria-controls="cx-guia-linkedin-6">Vencimiento del acceso y qué hace cada cliente</button>
+        </h2>
+        <div id="cx-guia-linkedin-6" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-6-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">El acceso dura 60 días. LinkedIn solo da renovación automática a los socios de Marketing Developer Platform: lo normal es volver a conectar antes de esa fecha, que la pantalla de páginas muestra con el botón <b>Reconectar</b>.</li>
+                    <li class="mb-1">LinkedIn no documenta cómo revocar el acceso por API: al desconectar, MensajerIA borra sus tokens y la persona puede quitar el permiso en LinkedIn &gt; Configuración &gt; Privacidad de datos &gt; Servicios permitidos.</li>
+                    <li class="mb-0">El cliente: Ajustes &gt; Sesiones · LinkedIn &gt; <b>Conectar</b>, autoriza y elige su página (si administra varias). Una página por conexión.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-7-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-7" aria-expanded="false" aria-controls="cx-guia-linkedin-7">Errores frecuentes</button>
+        </h2>
+        <div id="cx-guia-linkedin-7" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-7-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">"The redirect_uri does not match the registered value": la URL de Auth no es idéntica a la de arriba.</li>
+                    <li class="mb-1"><code>unauthorized_scope_error</code>: LinkedIn todavía no aprobó Community Management API o los permisos no figuran en Auth.</li>
+                    <li class="mb-1">"Tu usuario de LinkedIn no administra ninguna página de empresa": la persona necesita el rol de administrador de la página.</li>
+                    <li class="mb-0"><code>invalid_client</code>: el Client ID o el secreto guardados aquí no son los de la app.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header" id="cx-guia-linkedin-8-titulo">
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-linkedin-8" aria-expanded="false" aria-controls="cx-guia-linkedin-8">Si se pauta: origen de la campaña</button>
+        </h2>
+        <div id="cx-guia-linkedin-8" class="accordion-collapse collapse" aria-labelledby="cx-guia-linkedin-8-titulo">
+            <div class="accordion-body pt-0">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Con los permisos de arriba no llega de qué campaña vino una persona: la Posts API solo marca los posts patrocinados y su cuenta publicitaria.</li>
+                    <li class="mb-1">Hoy, sin permisos nuevos: al publicar se puede agregar un <b>enlace de captación</b> de WhatsApp; quien escriba desde ahí queda contado como lead de esa publicación. Usa un enlace distinto por campaña o anuncio.</li>
+                    <li class="mb-0">Fase siguiente (otra aprobación): Lead Sync API, un programa aparte con su propia solicitud y el permiso <code>r_marketing_leadgen_automation</code>. Trae cada lead de los formularios de LinkedIn y, si viene de pauta, su campaña.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

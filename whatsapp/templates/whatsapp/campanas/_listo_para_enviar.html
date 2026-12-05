@@ -1,0 +1,15 @@
+<div class="cs-listo">
+    <p class="cs-listo-titulo cs-{{ checklist_color }}">
+        <span class="cs-punto" aria-hidden="true"></span>
+        {% if checklist_color == 'verde' %}Todo listo para enviar.{% elif checklist_color == 'amarillo' %}Se puede enviar, pero revisa los puntos en amarillo.{% else %}Hay puntos en rojo: arréglalos antes de enviar.{% endif %}
+    </p>
+    <ul class="cs-lista">
+        {% for p in checklist %}
+            <li class="cs-punto-fila cs-{{ p.color }}">
+                <span class="cs-punto" aria-hidden="true"></span>
+                <span class="cs-punto-texto">{{ p.texto }}</span>
+                {% if p.enlace %}<a class="btn btn-sm {% if p.color == 'rojo' %}btn-danger{% else %}btn-warning{% endif %}" href="{{ p.enlace }}">{{ p.enlace_texto }}</a>{% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+</div>

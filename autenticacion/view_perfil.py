@@ -1,3 +1,4 @@
+import logging
 import sys
 
 from django.contrib.auth import authenticate
@@ -19,14 +20,58 @@ from .forms import EditPersonaForm
 from .models import Usuario
 from django.contrib.admin.models import LogEntry
 
+logger = logging.getLogger(__name__)
+
+PESTANAS_PERFIL = (
+    ('datos', 'Mis datos', 'fa-user'),
+    ('seguridad', 'Seguridad', 'fa-lock'),
+    ('preferencias', 'Preferencias', 'fa-bell'),
+    ('actividad', 'Actividad', 'fa-clock'),
+)
+FOTO_PESO_MAXIMO = 5 * 1024 * 1024
+FOTO_FORMATOS = {'JPEG': '.jpg', 'MPO': '.jpg', 'PNG': '.png', 'WEBP': '.webp'}
+FOTO_MUY_PESADA = 'La imagen pesa más de 5 MB. Elige una más liviana.'
+FOTO_NO_ADMITIDA = 'Ese archivo no es una imagen JPG, PNG o WebP. Elige otra imagen.'
+FOTO_LADO_MAXIMO = 4000
+FOTO_MUY_GRANDE = ('La imagen mide {ancho} × {alto} px y el máximo es 4000 px por lado. Redúcela o elige otra '
+                   'más pequeña.')
+
+
+def revisar_foto(archivo):
+    """Revisa en el servidor el peso y el tipo real de la foto, sin fiarse del nombre ni del tipo que declara el navegador.
+
+    Devuelve (extensión, '') si es JPEG, PNG o WebP de hasta 5 MB y 4000 px por lado, y (None, mensaje) si no. La extensión sale
+    del contenido para que el archivo guardado nunca se sirva como otra cosa (por ejemplo, un SVG o un HTML).
+    """
+    if archivo.size > FOTO_PESO_MAXIMO:
+        return None, FOTO_MUY_PESADA
+    formato = None
+    ancho = alto = 0
+    try:
+        from PIL import Image
+        archivo.seek(0)
+        imagen = Image.open(archivo, formats=('JPEG', 'PNG', 'WEBP'))
+        formato = imagen.format
+        ancho, alto = imagen.size
+        imagen.verify()
+    except Exception:
+        formato = None
+    finally:
+        archivo.seek(0)
+    if formato not in FOTO_FORMATOS:
+        return None, FOTO_NO_ADMITIDA
+    if max(ancho, alto) > FOTO_LADO_MAXIMO:
+        return None, FOTO_MUY_GRANDE.format(ancho=ancho, alto=alto)
+    return FOTO_FORMATOS[formato], ''
+
 
 @login_required
 @secure_module
 def perfilView(request):
     ruta = request.path
     data = {
-        'titulo': "Perfil",
-        "descripcion": "Gestionar Perfil de Usuario",
+        'titulo': "Mi perfil",
+        "descripcion": "Tus datos, tu acceso y tus avisos",
         'modulo': 'Perfil',
         'ruta': ruta,
         'auditoria': LogEntry.objects.filter(user__id=request.user.pk).order_by('-id')[:10],
@@ -42,6 +87,12 @@ def perfilView(request):
                     if action == 'probar_push':
                         try:
                             from pwa.notificaciones import enviar_push_usuario
+                            from webpush.models import PushInformation
+                            if not PushInformation.objects.filter(user=request.user).exists():
+                                return JsonResponse([{
+                                    'error': True,
+                                    'message': 'Todavía no hay dispositivos que reciban avisos. Activa primero las notificaciones en uno.',
+                                }], safe=False)
                             titulo = (request.POST.get('titulo') or '🔔 Notificación de prueba').strip()[:120]
                             cuerpo = (request.POST.get('cuerpo') or '✅ Esta es una notificación de prueba para tu cuenta.').strip()[:300]
                             ok = enviar_push_usuario(
@@ -54,17 +105,22 @@ def perfilView(request):
                             )
                             return JsonResponse([{
                                 'error': not ok,
-                                'message': 'Push de prueba enviado a tus dispositivos.' if ok else 'No tienes dispositivos suscriptos o el envío falló.',
+                                'message': 'Enviamos la prueba a tus dispositivos.' if ok else
+                                           'No se pudo enviar la prueba a tus dispositivos. Vuelve a intentarlo en unos minutos.',
                             }], safe=False)
-                        except Exception as ex:
-                            return JsonResponse([{'error': True, 'message': str(ex)}], safe=False)
+                        except Exception:
+                            logger.exception('No se pudo enviar la prueba push del perfil')
+                            return JsonResponse([{
+                                'error': True,
+                                'message': 'No se pudo enviar la prueba a tus dispositivos. Vuelve a intentarlo en unos minutos.',
+                            }], safe=False)
                     if action == 'delete_push_subscription':
                         try:
                             from webpush.models import PushInformation
                             pid = int(request.POST.get('id') or 0)
                             pi = PushInformation.objects.filter(pk=pid, user=request.user).first()
                             if not pi:
-                                return JsonResponse([{'error': True, 'message': 'Push subscription not found.'}], safe=False)
+                                return JsonResponse([{'error': True, 'message': 'No se encontró ese dispositivo.'}], safe=False)
                             sub = pi.subscription
                             pi.delete()
                             try:
@@ -73,7 +129,7 @@ def perfilView(request):
                             except Exception:
                                 pass
                             log(f'Push subscription {pid} removed by user', request, 'del')
-                            return JsonResponse([{'error': False, 'message': 'Push subscription removed.', 'reload': True}], safe=False)
+                            return JsonResponse([{'error': False, 'message': 'Este dispositivo ya no recibirá notificaciones.', 'reload': True}], safe=False)
                         except Exception as ex:
                             return JsonResponse([{'error': True, 'message': str(ex)}], safe=False)
                     if action == 'delete_all_push_subscriptions':
@@ -106,7 +162,7 @@ def perfilView(request):
                             sid = int(request.POST.get('id') or 0)
                             su = SessionUser.objects.filter(pk=sid, user=request.user).first()
                             if not su:
-                                return JsonResponse([{'error': True, 'message': 'Session not found.'}], safe=False)
+                                return JsonResponse([{'error': True, 'message': 'No se encontró ese dispositivo.'}], safe=False)
                             is_current = (su.session.session_key == request.session.session_key) if su.session_id else False
                             session_key = su.session.session_key if su.session_id else None
                             try:
@@ -121,7 +177,7 @@ def perfilView(request):
                             log(f'SessionUser {sid} removed by user', request, 'del')
                             return JsonResponse([{
                                 'error': False,
-                                'message': 'Session ended.',
+                                'message': 'Se cerró la sesión en ese dispositivo.',
                                 'reload': not is_current,
                                 'logout': is_current,
                             }], safe=False)
@@ -156,12 +212,16 @@ def perfilView(request):
                         usuario = Usuario.objects.get(pk=int(request.user.pk))
                         if 'foto' in request.FILES:
                             file = request.FILES['foto']
-                            nombredocumento = remover_caracteres_especiales_unicode(f"{usuario.username}_{file._name}")
-                            file._name = generar_nombre(nombredocumento, file._name)
-                            usuario.foto = file
-                            usuario.save()
-                            messages.success(request, 'Foto de perfil actualizada exitosamente')
-                            res_json.append({'error': False, 'reload': True})
+                            extension, problema = revisar_foto(file)
+                            if problema:
+                                res_json.append({"error": True, "message": problema})
+                            else:
+                                nombredocumento = remover_caracteres_especiales_unicode(f"{usuario.username}_{file._name}")
+                                file._name = generar_nombre(nombredocumento, 'foto' + extension)
+                                usuario.foto = file
+                                usuario.save()
+                                messages.success(request, 'Foto de perfil actualizada exitosamente')
+                                res_json.append({'error': False, 'reload': True})
                         else:
                             res_json.append({"error": True, "message": 'No se ha seleccionado ninguna imagen'})
             except Exception as ex:
@@ -238,6 +298,11 @@ def perfilView(request):
             import logging as _lg
             _lg.getLogger(__name__).exception('Error cargando sesiones activas del perfil')
         data['active_sessions'] = active_sessions
+        data['dispositivos_vigentes'] = [s for s in active_sessions if s['vigente'] or s['is_current']]
+        data['dispositivos_vencidos'] = [s for s in active_sessions if not (s['vigente'] or s['is_current'])]
+        pestana = request.GET.get('pestana', '')
+        data['pestanas'] = PESTANAS_PERFIL
+        data['pestana_activa'] = pestana if pestana in [clave for clave, _nombre, _icono in PESTANAS_PERFIL] else 'datos'
 
         formPersona = EditPersonaForm(instance=request.user)
         if request.user.ciudad:

@@ -121,7 +121,7 @@
                     <tr><td><strong>Plantilla de cierre en agente</strong></td><td>Los agentes pueden tener su propia regla de cierre como plantilla base</td><td><span class="badge bg-success">Activo</span></td></tr>
                     <tr><td><strong>Consumo de tokens</strong></td><td>Registro por API key + agente, con resumen por rango de fechas y gráfico diario</td><td><span class="badge bg-success">Activo</span></td></tr>
                     <tr><td><strong>Chat de prueba</strong></td><td>Interfaz interna para probar el agente sin usar WhatsApp real</td><td><span class="badge bg-success">Activo</span></td></tr>
-                    <tr><td><strong>API REST</strong></td><td><code>POST /api/enviar-mensaje/</code> con rate limiting para integraciones externas</td><td><span class="badge bg-success">Activo</span></td></tr>
+                    <tr><td><strong>API REST</strong></td><td>API v1 <code>/whatsapp/api/v1/</code> con <code>X-API-Key</code> para integraciones externas; <code>/api/enviar-mensaje/</code> deshabilitada (410)</td><td><span class="badge bg-success">Activo</span></td></tr>
                     <tr><td><strong>Notificaciones push</strong></td><td>Web push (VAPID) para alertas de nuevos mensajes</td><td><span class="badge bg-success">Activo</span></td></tr>
                     <tr><td><strong>Cron Jobs</strong></td><td>Mensajes programados y de despedida automática</td><td><span class="badge bg-success">Activo</span></td></tr>
                     <tr><td><strong>Control de acceso por roles</strong></td><td>Grupos con acceso granular por módulos/URLs</td><td><span class="badge bg-success">Activo</span></td></tr>
@@ -403,28 +403,10 @@ AgenteConsultor.responder(pregunta, session_id)
 
             {# API REST #}
             <h2 class="section-title" id="api-rest"><i class="bi bi-plug me-2 text-success"></i>API REST</h2>
-            <p>La plataforma expone un endpoint HTTP para integración con sistemas externos.</p>
+            <p>Las integraciones externas usan la API v1 (<code>/whatsapp/api/v1/</code>) con la cabecera <code>X-API-Key</code>.</p>
 
             <h3 class="sub-title">Enviar mensaje</h3>
-            <pre><code>POST /api/enviar-mensaje/
-Content-Type: application/json
-
-{
-    "session_id": "abc123",
-    "phone": "593991234567",
-    "message": "Hola, tu pedido está listo"
-}</code></pre>
-            <div class="doc-card">
-                <table class="table docs-table mb-0">
-                    <thead><tr><th>Detalle</th><th>Valor</th></tr></thead>
-                    <tbody>
-                    <tr><td>Autenticación</td><td>Requiere sesión Django activa (autenticación de usuario)</td></tr>
-                    <tr><td>Rate limit</td><td>30 solicitudes/minuto por IP</td></tr>
-                    <tr><td>Validaciones</td><td>Sesión activa, contacto existente en el sistema</td></tr>
-                    <tr><td>Respuesta exitosa</td><td><code>{"status": "ok", "message_id": "..."}</code></td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <p><code>POST /api/enviar-mensaje/</code> está deshabilitada: responde 410 y remite a <code>POST /whatsapp/api/v1/mensajes/enviar/</code>.</p>
 
             {# WebSockets #}
             <h2 class="section-title" id="websockets"><i class="bi bi-arrow-left-right me-2 text-success"></i>WebSockets</h2>

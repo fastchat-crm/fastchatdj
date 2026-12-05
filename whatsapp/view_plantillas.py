@@ -26,9 +26,12 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils.translation import gettext
 
 from core.custom_forms import FormError
 from core.funciones import addData, paginador, secure_module, log, redirectAfterPostGet, leer_sesion_id, encrypt_sesion_id
+from meta.urls import build_graph_url
+from seguridad.idioma import con_idioma
 
 from .forms import PlantillaWhatsAppForm
 from .models import (
@@ -48,6 +51,7 @@ def _sesiones_meta_del_usuario(user):
     ).select_related('config_meta').order_by('nombre')
 
 
+@con_idioma
 @login_required
 @secure_module
 def plantillasView(request):
@@ -86,7 +90,7 @@ def plantillasView(request):
             id=pk, config_meta__sesion__usuario=request.user
         ).select_related('config_meta', 'config_meta__sesion').first()
         if not plantilla:
-            return JsonResponse({'error': True, 'message': 'Plantilla no encontrada.'})
+            return JsonResponse({'error': True, 'message': gettext('Plantilla no encontrada.')})
         from django.template.loader import render_to_string
         html = render_to_string('whatsapp/plantillas/_modal_ver.html',
                                 {'p': plantilla}, request=request)
@@ -177,7 +181,7 @@ def _manejar_post(request, data):
                     id=pk, config_meta__sesion__usuario=request.user
                 ).first()
                 if not plantilla:
-                    return JsonResponse({'error': True, 'message': 'Plantilla no encontrada.'})
+                    return JsonResponse({'error': True, 'message': gettext('Plantilla no encontrada.')})
                 if plantilla.estado_meta not in ('BORRADOR', 'REJECTED'):
                     return JsonResponse({
                         'error': True,
@@ -197,7 +201,7 @@ def _manejar_post(request, data):
                     id=pk, config_meta__sesion__usuario=request.user
                 ).first()
                 if not plantilla:
-                    return JsonResponse({'error': True, 'message': 'Plantilla no encontrada.'})
+                    return JsonResponse({'error': True, 'message': gettext('Plantilla no encontrada.')})
 
                 # Si esta aprobada en Meta, intentar eliminar alla tambien
                 if plantilla.estado_meta == 'APPROVED' and plantilla.id_meta:
@@ -208,7 +212,7 @@ def _manejar_post(request, data):
                         import requests
                         config = plantilla.config_meta
                         requests.delete(
-                            f'https://graph.facebook.com/v21.0/{config.waba_id}/message_templates',
+                            build_graph_url(f'/{config.waba_id}/message_templates'),
                             headers={'Authorization': f'Bearer {config.access_token}'},
                             params={'name': plantilla.nombre},
                             timeout=10,
@@ -217,7 +221,7 @@ def _manejar_post(request, data):
                         logger.exception('Error eliminando plantilla en Meta')
                 plantilla.delete()
                 log(f"Plantilla eliminada #{pk}", request, "del", obj=pk)
-                return JsonResponse({'error': False, 'message': 'Plantilla eliminada.'})
+                return JsonResponse({'error': False, 'message': gettext('Plantilla eliminada.')})
 
             elif action == 'someter_a_meta':
                 pk = int(request.POST.get('id'))
@@ -225,7 +229,7 @@ def _manejar_post(request, data):
                     id=pk, config_meta__sesion__usuario=request.user
                 ).first()
                 if not plantilla:
-                    return JsonResponse({'error': True, 'message': 'Plantilla no encontrada.'})
+                    return JsonResponse({'error': True, 'message': gettext('Plantilla no encontrada.')})
                 if plantilla.estado_meta not in ('BORRADOR', 'REJECTED'):
                     return JsonResponse({
                         'error': True,
@@ -257,12 +261,12 @@ def _manejar_post(request, data):
                     log(f"Plantilla {plantilla.nombre} sometida a Meta", request, "change", obj=plantilla.id)
                     return JsonResponse({
                         'error': False,
-                        'message': 'Plantilla enviada a Meta. El estado se actualizara cuando Meta apruebe/rechace.',
+                        'message': gettext('Plantilla enviada a Meta. El estado se actualizara cuando Meta apruebe/rechace.'),
                         'id_meta': result.get('id_meta'),
                     })
                 return JsonResponse({
                     'error': True,
-                    'message': f"Meta rechazo el envio: {result.get('error', 'error desconocido')}",
+                    'message': f"{gettext('Meta rechazo el envio:')} {result.get('error', 'error desconocido')}",
                 })
 
             elif action == 'sincronizar':
@@ -306,7 +310,7 @@ def _manejar_post(request, data):
                     id=pk, config_meta__sesion__usuario=request.user
                 ).select_related('config_meta__sesion', 'config_meta__sesion__agente_ia').first()
                 if not plantilla:
-                    return JsonResponse({'error': True, 'message': 'Plantilla no encontrada.'})
+                    return JsonResponse({'error': True, 'message': gettext('Plantilla no encontrada.')})
                 if plantilla.estado_meta not in ('BORRADOR', 'REJECTED'):
                     return JsonResponse({
                         'error': True,
@@ -389,9 +393,10 @@ def _get_apikey_para_ia(request, sesion):
         if ak and (ak.descripcion or '').strip():
             return ak
     # Fallback: cualquier ApiKeyIA activa del usuario
+    from agents_ai.providers.capacidades import solo_chat
     perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
     if perfil:
-        return ApiKeyIA.objects.filter(perfil=perfil, estado=True).exclude(descripcion='').first()
+        return solo_chat(ApiKeyIA.objects.filter(perfil=perfil, estado=True)).exclude(descripcion='').first()
     return None
 
 

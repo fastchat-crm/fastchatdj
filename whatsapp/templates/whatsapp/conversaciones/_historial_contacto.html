@@ -1,0 +1,12 @@
+{% for e in eventos %}
+<li class="fch-evento fch-evento-{{ e.clase }}">
+    <span class="fch-evento-icono" aria-hidden="true"><i class="{{ e.icono }}"></i></span>
+    <div class="fch-evento-cuerpo">
+        <p class="fch-fuerte mb-0">{{ e.titulo }}{% if e.cuenta %} <span class="fch-tenue">· {{ e.cuenta }}</span>{% endif %}</p>
+        {% if e.detalle %}<p class="mb-0">{{ e.detalle }}</p>{% endif %}
+        <time class="fch-tenue" datetime="{{ e.fecha|date:'c' }}">{{ e.fecha|date:"j M Y, H:i" }}</time>
+    </div>
+</li>
+{% empty %}
+<li class="fch-tenue fch-vacio">Todavía no hay actividad de este contacto.</li>
+{% endfor %}

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n idioma %}
 {% load static templatefunctions %}
 {% block head %}
     <link rel="stylesheet" href="{% static 'stylenew/plantillas.css' %}">
@@ -13,9 +14,7 @@
     <div class="alert alert-secondary d-flex align-items-center gap-2 mb-2 py-2 small">
         <i class="fa fa-circle-info text-primary"></i>
         <div>
-            <strong>Plantillas = solo WhatsApp Cloud API.</strong>
-            Instagram DM no tiene plantillas (solo respuesta dentro de 24h).
-            Messenger usa <strong>Message Tags</strong> en su lugar (categorias <code>CONFIRMED_EVENT_UPDATE</code>, <code>POST_PURCHASE_UPDATE</code>, <code>ACCOUNT_UPDATE</code>, <code>HUMAN_AGENT</code>).
+            {% trans "<strong>Plantillas = solo WhatsApp Cloud API.</strong> Instagram DM no tiene plantillas (solo respuesta dentro de 24h). Messenger usa <strong>Message Tags</strong> en su lugar (categorias <code>CONFIRMED_EVENT_UPDATE</code>, <code>POST_PURCHASE_UPDATE</code>, <code>ACCOUNT_UPDATE</code>, <code>HUMAN_AGENT</code>)." %}
         </div>
     </div>
 
@@ -24,23 +23,14 @@
         <i class="fa fa-file-lines fa-2x"></i>
         <div class="flex-grow-1">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <strong>¿Para qué sirven las plantillas de WhatsApp?</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary"
+                <strong>{% trans "¿Para qué sirven las plantillas de WhatsApp?" %}</strong>
+                <button type="button" class="btn btn-sm btn-primary"
                         data-bs-toggle="collapse" data-bs-target="#cat-info-panel">
-                    <i class="fa fa-circle-info me-1"></i> Ver categorias en detalle
+                    <i class="fa fa-circle-info me-1"></i> {% trans "Ver categorias en detalle" %}
                 </button>
             </div>
             <small>
-                Meta exige que <strong>todo mensaje proactivo</strong> (iniciado por tu negocio) o
-                enviado <strong>fuera de la ventana de 24 horas</strong> use una <em>plantilla pre-aprobada</em>.
-                Cada plantilla pasa por un proceso de aprobación de Meta antes de poder enviarse.<br>
-                <strong>Categorías:</strong>
-                <code>UTILITY</code> (confirmaciones, recordatorios, tracking),
-                <code>MARKETING</code> (promos, ofertas, engagement),
-                <code>AUTHENTICATION</code> (códigos OTP / 2FA).<br>
-                <strong>Flujo:</strong> creas la plantilla aquí (queda en <em>BORRADOR</em>) → la sometes a Meta
-                → Meta la revisa (~minutos a 24h) → cuando queda <em>APPROVED</em> ya puedes usarla en
-                <a href="/whatsapp/campanas/">campañas masivas</a> o envíos individuales.
+                {% trans 'Meta exige que <strong>todo mensaje proactivo</strong> (iniciado por tu negocio) o enviado <strong>fuera de la ventana de 24 horas</strong> use una <em>plantilla pre-aprobada</em>. Cada plantilla pasa por un proceso de aprobación de Meta antes de poder enviarse.<br> <strong>Categorías:</strong> <code>UTILITY</code> (confirmaciones, recordatorios, tracking), <code>MARKETING</code> (promos, ofertas, engagement), <code>AUTHENTICATION</code> (códigos OTP / 2FA).<br> <strong>Flujo:</strong> creas la plantilla aquí (queda en <em>BORRADOR</em>) → la sometes a Meta → Meta la revisa (~minutos a 24h) → cuando queda <em>APPROVED</em> ya puedes usarla en <a href="/whatsapp/campanas/">campañas masivas</a> o envíos individuales.' %}
             </small>
         </div>
     </div>
@@ -54,7 +44,7 @@
                     <div class="card-body">
                         <div class="cat-titulo">
                             <span class="badge bg-{{ info.color }}">{{ code }}</span>
-                            {{ info.titulo }}
+                            {{ info.titulo|traducir }}
                         </div>
                         <div class="cat-objetivo">{{ info.objetivo }}</div>
                         <ul class="cat-fines">
@@ -75,11 +65,9 @@
         <div class="alert alert-warning d-flex align-items-center gap-3">
             <i class="fa fa-exclamation-triangle fa-2x"></i>
             <div>
-                <strong>No tienes ninguna sesion configurada con Meta Cloud API.</strong><br>
+                <strong>{% trans "No tienes ninguna sesion configurada con Meta Cloud API." %}</strong><br>
                 <small>
-                    Las plantillas solo aplican a sesiones con proveedor Meta.
-                    Ve a <a href="/whatsapp/sesiones/">Sesiones</a> &rarr; edita una sesion &rarr;
-                    cambia proveedor a "Meta Cloud API" y completa la configuracion.
+                    {% trans 'Las plantillas solo aplican a sesiones con proveedor Meta. Ve a <a href="/whatsapp/sesiones/">Sesiones</a> &rarr; edita una sesion &rarr; cambia proveedor a "Meta Cloud API" y completa la configuracion.' %}
                 </small>
             </div>
         </div>
@@ -91,40 +79,40 @@
                 <form method="GET" class="mb-0">
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label">Busqueda general</label>
+                            <label class="form-label">{% trans "Busqueda general" %}</label>
                             <div class="input-group">
                                 <span class="input-group-text border-end-0">
                                     <i class="fa fa-search text-muted"></i>
                                 </span>
                                 <input type="text" class="form-control border-start-0"
-                                       placeholder="Buscar por nombre o contenido" name="criterio"
+                                       placeholder="{% trans "Buscar por nombre o contenido" %}" name="criterio"
                                        value="{{ criterio|default:'' }}">
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Estado</label>
+                            <label class="form-label">{% trans "Estado" %}</label>
                             <select class="form-select" name="estado">
-                                <option value="">Todos los estados</option>
+                                <option value="">{% trans "Todos los estados" %}</option>
                                 {% for code, nombre in estados_meta %}
                                 <option value="{{ code }}" {% if estado_sel == code %}selected{% endif %}>
-                                    {{ nombre }}
+                                    {{ nombre|traducir }}
                                 </option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Categoria</label>
+                            <label class="form-label">{% trans "Categoria" %}</label>
                             <select class="form-select" name="categoria">
-                                <option value="">Todas las categorias</option>
+                                <option value="">{% trans "Todas las categorias" %}</option>
                                 {% for code, nombre in categorias %}
                                 <option value="{{ code }}" {% if categoria_sel == code %}selected{% endif %}>
-                                    {{ nombre }}
+                                    {{ nombre|traducir }}
                                 </option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Acciones</label>
+                            <label class="form-label">{% trans "Acciones" %}</label>
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-primary">
                                     <i class="fas fa-search me-1"></i>
@@ -146,15 +134,15 @@
             <div class="col-md-12 mb-2 mb-md-0 d-flex flex-wrap gap-2">
                 <a href="?action=add{% if sesion_sel %}&sesion={{ sesion_sel|encrypt_id }}{% endif %}"
                    class="btn btn-success">
-                    <i class="fas fa-plus-circle me-2"></i> Nueva Plantilla
+                    <i class="fas fa-plus-circle me-2"></i> {% trans "Nueva Plantilla" %}
                 </a>
                 {% if sesiones_meta %}
                 <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalGenerarPlantillasIA">
-                    <i class="fa fa-wand-magic-sparkles me-1"></i> Generar con IA
+                    <i class="fa fa-wand-magic-sparkles me-1"></i> {% trans "Generar con IA" %}
                 </button>
                 <div class="dropdown">
                     <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="fa fa-sync me-1"></i> Sincronizar con Meta
+                        <i class="fa fa-sync me-1"></i> {% trans "Sincronizar con Meta" %}
                     </button>
                     <ul class="dropdown-menu shadow-sm">
                         {% for s in sesiones_meta %}
@@ -169,7 +157,7 @@
                 </div>
                 <div class="dropdown">
                     <button class="btn btn-info text-white dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="fab fa-facebook me-1"></i> Ver en Facebook/Meta
+                        <i class="fab fa-facebook me-1"></i> {% trans "Ver en Facebook/Meta" %}
                     </button>
                     <ul class="dropdown-menu shadow-sm">
                         {% for s in sesiones_meta %}
@@ -178,19 +166,19 @@
                         <li>
                             <a class="dropdown-item" target="_blank" rel="noopener"
                                href="https://business.facebook.com/wa/manage/message-templates/?waba_id={{ s.config_meta.waba_id }}{% if s.config_meta.business_account_id %}&business_id={{ s.config_meta.business_account_id }}{% endif %}">
-                                <i class="fa fa-file-lines me-2 text-primary"></i> Ver plantillas en Meta
+                                <i class="fa fa-file-lines me-2 text-primary"></i> {% trans "Ver plantillas en Meta" %}
                             </a>
                         </li>
                         <li>
                             <a class="dropdown-item" target="_blank" rel="noopener"
                                href="https://business.facebook.com/wa/manage/insights/?waba_id={{ s.config_meta.waba_id }}{% if s.config_meta.business_account_id %}&business_id={{ s.config_meta.business_account_id }}{% endif %}">
-                                <i class="fa fa-chart-line me-2 text-success"></i> Ver costos y consumo
+                                <i class="fa fa-chart-line me-2 text-success"></i> {% trans "Ver costos y consumo" %}
                             </a>
                         </li>
                         <li>
                             <a class="dropdown-item" target="_blank" rel="noopener"
                                href="https://business.facebook.com/billing_hub/accounts{% if s.config_meta.business_account_id %}?business_id={{ s.config_meta.business_account_id }}{% endif %}">
-                                <i class="fa fa-credit-card me-2 text-warning"></i> Facturación en Meta
+                                <i class="fa fa-credit-card me-2 text-warning"></i> {% trans "Facturación en Meta" %}
                             </a>
                         </li>
                         {% if not forloop.last %}<li><hr class="dropdown-divider"></li>{% endif %}
@@ -211,14 +199,14 @@
                     <table class="table table-hover mb-0 align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>Sesion</th>
-                                <th>Nombre</th>
-                                <th>Categoria</th>
-                                <th>Idioma</th>
-                                <th>Estado</th>
-                                <th>Uso</th>
-                                <th>Modificada</th>
-                                <th class="text-end">Acciones</th>
+                                <th>{% trans "Sesion" %}</th>
+                                <th>{% trans "Nombre" %}</th>
+                                <th>{% trans "Categoria" %}</th>
+                                <th>{% trans "Idioma" %}</th>
+                                <th>{% trans "Estado" %}</th>
+                                <th>{% trans "Uso" %}</th>
+                                <th>{% trans "Modificada" %}</th>
+                                <th class="text-end">{% trans "Acciones" %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -230,7 +218,7 @@
                                             <i class="fab fa-facebook"></i>
                                         </span>
                                         <div>
-                                            <strong class="small">{{ p.config_meta.sesion.nombre|default:"Sin nombre" }}</strong>
+                                            <strong class="small">{{ p.config_meta.sesion.nombre|default:_("Sin nombre") }}</strong>
                                             <div class="text-muted" style="font-size:.7rem;">{{ p.config_meta.sesion.numero|default:"—" }}</div>
                                         </div>
                                     </div>
@@ -245,16 +233,16 @@
                                     {% ver_valor_dict categoria_info p.categoria as cat_info %}
                                     {% if cat_info %}
                                         <span class="badge bg-{{ cat_info.color }}" title="{{ cat_info.objetivo }}">
-                                            {{ p.get_categoria_display }}
+                                            {{ p.get_categoria_display|traducir }}
                                         </span>
                                     {% else %}
-                                        <span class="badge bg-secondary">{{ p.get_categoria_display }}</span>
+                                        <span class="badge bg-secondary">{{ p.get_categoria_display|traducir }}</span>
                                     {% endif %}
                                 </td>
                                 <td class="small">{{ p.idioma }}</td>
                                 <td>
                                     <span class="badge bg-{{ p.color_estado }}">
-                                        {{ p.get_estado_meta_display }}
+                                        {{ p.get_estado_meta_display|traducir }}
                                     </span>
                                     {% if p.motivo_rechazo %}
                                         <i class="fa fa-info-circle text-danger ms-1"
@@ -262,7 +250,7 @@
                                     {% endif %}
                                 </td>
                                 <td class="small">
-                                    {{ p.veces_enviada }} envio{{ p.veces_enviada|pluralize }}
+                                    {% blocktrans trimmed count n=p.veces_enviada %}{{ n }} envio{% plural %}{{ n }} envios{% endblocktrans %}
                                 </td>
                                 <td class="small text-muted">
                                     {{ p.fecha_modificacion|date:"d/m/Y H:i" }}
@@ -276,32 +264,32 @@
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
                                                    onclick="verPlantilla({{ p.id }})">
-                                                    <i class="fa fa-eye me-2 text-info"></i>Ver plantilla
+                                                    <i class="fa fa-eye me-2 text-info"></i>{% trans "Ver plantilla" %}
                                                 </a>
                                             </li>
                                             {% if p.estado_meta == 'BORRADOR' or p.estado_meta == 'REJECTED' %}
                                             <li>
                                                 <a class="dropdown-item" href="?action=change&pk={{ p.id }}">
-                                                    <i class="fa fa-pen-to-square me-2 text-success"></i>Editar
+                                                    <i class="fa fa-pen-to-square me-2 text-success"></i>{% trans "Editar" %}
                                                 </a>
                                             </li>
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
                                                    onclick="editarConIA({{ p.id }}, '{{ p.nombre|escapejs }}')">
-                                                    <i class="fa fa-wand-magic-sparkles me-2 text-warning"></i>Editar con IA
+                                                    <i class="fa fa-wand-magic-sparkles me-2 text-warning"></i>{% trans "Editar con IA" %}
                                                 </a>
                                             </li>
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
                                                    onclick="someterAMeta({{ p.id }}, '{{ p.nombre|escapejs }}')">
-                                                    <i class="fa fa-paper-plane me-2 text-primary"></i>Someter a Meta
+                                                    <i class="fa fa-paper-plane me-2 text-primary"></i>{% trans "Someter a Meta" %}
                                                 </a>
                                             </li>
                                             {% endif %}
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
                                                    onclick="eliminarPlantilla({{ p.id }}, '{{ p.nombre|escapejs }}')">
-                                                    <i class="fa fa-trash me-2 text-danger"></i>Eliminar
+                                                    <i class="fa fa-trash me-2 text-danger"></i>{% trans "Eliminar" %}
                                                 </a>
                                             </li>
                                         </ul>
@@ -312,8 +300,8 @@
                             <tr>
                                 <td colspan="8" class="text-center text-muted py-4">
                                     <i class="fa fa-inbox fa-2x mb-2 d-block"></i>
-                                    No hay plantillas todavia.
-                                    <a href="?action=add{% if sesion_sel %}&sesion={{ sesion_sel|encrypt_id }}{% endif %}" class="d-block mt-2">Crea la primera</a>
+                                    {% trans "No hay plantillas todavia." %}
+                                    <a href="?action=add{% if sesion_sel %}&sesion={{ sesion_sel|encrypt_id }}{% endif %}" class="d-block mt-2">{% trans "Crea la primera" %}</a>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -362,8 +350,8 @@ function _setModal(headerClass, titulo, body, footerHtml) {
     $('#ma-footer').html(footerHtml || '');
 }
 
-var _btnCerrar = '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>';
-var _btnRecargar = '<button type="button" class="btn btn-primary btn-sm" onclick="location.reload()"><i class="fa fa-refresh me-1"></i> Recargar</button>';
+var _btnCerrar = '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _("Cerrar")|escapejs }}</button>';
+var _btnRecargar = '<button type="button" class="btn btn-primary btn-sm" onclick="location.reload()"><i class="fa fa-refresh me-1"></i> {{ _("Recargar")|escapejs }}</button>';
 
 function _mostrarLoading(titulo, mensaje) {
     _setModal('bg-primary text-white',
@@ -386,10 +374,10 @@ function _mostrarError(titulo, body) {
 
 function _mostrarConfirmacion(body, callbackSi) {
     _setModal('bg-warning text-dark',
-        '<i class="fa fa-triangle-exclamation me-1"></i> Confirmar accion',
+        '<i class="fa fa-triangle-exclamation me-1"></i> {{ _("Confirmar accion")|escapejs }}',
         body,
-        '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>' +
-        '<button type="button" class="btn btn-primary btn-sm" id="ma-btn-ok">Si, continuar</button>'
+        '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _("Cancelar")|escapejs }}</button>' +
+        '<button type="button" class="btn btn-primary btn-sm" id="ma-btn-ok">{{ _("Si, continuar")|escapejs }}</button>'
     );
     _getModal().show();
     $('#ma-btn-ok').off('click').on('click', function() {
@@ -423,7 +411,7 @@ function sincronizarPlantillas(sesionId) {
             }
         }
     ).fail(function() {
-        _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">No se pudo contactar al servidor.</p>');
+        _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">{{ _("No se pudo contactar al servidor.")|escapejs }}</p>');
     });
 }
 
@@ -441,7 +429,7 @@ function verPlantilla(id) {
             _getModal().show();
         }
     }).fail(function() {
-        _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">No se pudo contactar al servidor.</p>');
+        _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">{{ _("No se pudo contactar al servidor.")|escapejs }}</p>');
         _getModal().show();
     });
 }
@@ -453,7 +441,7 @@ function editarConIA(id, nombre) {
         '<textarea id="eia-instruccion" class="form-control" rows="3" ' +
         'placeholder="Ej: hazla más corta y formal · agrega un cierre después de la última variable · cambia el llamado a la acción"></textarea>' +
         '<p class="small text-muted mt-2 mb-0">La IA reescribe la plantilla respetando las reglas de Meta (variables numeradas, sin variables al inicio/fin). El consumo de tokens queda registrado.</p>',
-        '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _("Cancelar")|escapejs }}</button>' +
         '<button type="button" class="btn btn-warning btn-sm" id="eia-btn-ok"><i class="fa fa-wand-magic-sparkles me-1"></i>Aplicar cambios</button>'
     );
     _getModal().show();
@@ -483,7 +471,7 @@ function editarConIA(id, nombre) {
                 }
             }
         ).fail(function() {
-            _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">No se pudo contactar al servidor.</p>');
+            _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">{{ _("No se pudo contactar al servidor.")|escapejs }}</p>');
         });
     });
 }
@@ -491,32 +479,32 @@ function editarConIA(id, nombre) {
 /* ── Someter a Meta ── */
 function someterAMeta(id, nombre) {
     _mostrarConfirmacion(
-        '<p class="mb-1">Enviar <strong>"' + nombre + '"</strong> a Meta para aprobacion?</p>' +
-        '<p class="small text-muted mb-0">Una vez enviada no podras editarla hasta que Meta decida.</p>',
+        '<p class="mb-1">{{ _("Enviar")|escapejs }} <strong>"' + nombre + '"</strong> {{ _("a Meta para aprobacion?")|escapejs }}</p>' +
+        '<p class="small text-muted mb-0">{{ _("Una vez enviada no podras editarla hasta que Meta decida.")|escapejs }}</p>',
         function() {
-            _mostrarLoading('<i class="fa fa-paper-plane me-1"></i> Enviando', 'Registrando plantilla en Meta...');
+            _mostrarLoading('<i class="fa fa-paper-plane me-1"></i> {{ _("Enviando")|escapejs }}', '{{ _("Registrando plantilla en Meta...")|escapejs }}');
             $.post(window.location.pathname,
                 { action: 'someter_a_meta', id: id },
                 function(r) {
                     if (r && r.error === false) {
                         _mostrarExito(
-                            '<i class="fa fa-check-circle me-1"></i> Enviada',
+                            '<i class="fa fa-check-circle me-1"></i> {{ _("Enviada")|escapejs }}',
                             '<div class="text-center py-2">' +
                                 '<i class="fa fa-paper-plane fa-3x text-primary mb-2 d-block"></i>' +
-                                '<p class="mb-1"><strong>"' + nombre + '"</strong> enviada a Meta.</p>' +
-                                '<p class="text-muted small mb-0">El estado se actualiza automaticamente (horas a 1-2 dias).</p>' +
+                                '<p class="mb-1"><strong>"' + nombre + '"</strong> {{ _("enviada a Meta.")|escapejs }}</p>' +
+                                '<p class="text-muted small mb-0">{{ _("El estado se actualiza automaticamente (horas a 1-2 dias).")|escapejs }}</p>' +
                                 (r.id_meta ? '<p class="mt-2 mb-0"><code>ID: ' + r.id_meta + '</code></p>' : '') +
                             '</div>'
                         );
                     } else {
                         _mostrarError(
-                            '<i class="fa fa-times-circle me-1"></i> Rechazado',
+                            '<i class="fa fa-times-circle me-1"></i> {{ _("Rechazado")|escapejs }}',
                             '<p class="mb-0">' + ((r && r.message) || 'Error') + '</p>'
                         );
                     }
                 }
             ).fail(function() {
-                _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">No se pudo contactar al servidor.</p>');
+                _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">{{ _("No se pudo contactar al servidor.")|escapejs }}</p>');
             });
         }
     );
@@ -525,7 +513,7 @@ function someterAMeta(id, nombre) {
 /* ── Eliminar ── */
 function eliminarPlantilla(id, nombre) {
     _mostrarConfirmacion(
-        '<p class="mb-1">Eliminar <strong>"' + nombre + '"</strong>?</p>' +
+        '<p class="mb-1">{{ _("Eliminar")|escapejs }} <strong>"' + nombre + '"</strong>?</p>' +
         '<p class="small text-danger mb-0">Esta accion no se puede deshacer.</p>',
         function() {
             _mostrarLoading('<i class="fa fa-trash me-1"></i> Eliminando', 'Procesando...');
@@ -545,7 +533,7 @@ function eliminarPlantilla(id, nombre) {
                     }
                 }
             ).fail(function() {
-                _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">No se pudo contactar al servidor.</p>');
+                _mostrarError('<i class="fa fa-times-circle me-1"></i> Error', '<p class="mb-0">{{ _("No se pudo contactar al servidor.")|escapejs }}</p>');
             });
         }
     );
@@ -596,9 +584,9 @@ function generarPlantillasIA_preview(ev) {
                 '<thead class="table-light">' +
                     '<tr>' +
                         '<th style="width:40px;"><input type="checkbox" id="genIA_all" checked onchange="$(\'.genIA_chk\').prop(\'checked\',this.checked)"></th>' +
-                        '<th>Nombre</th>' +
-                        '<th>Categoria</th>' +
-                        '<th>Idioma</th>' +
+                        '<th>{{ _("Nombre")|escapejs }}</th>' +
+                        '<th>{{ _("Categoria")|escapejs }}</th>' +
+                        '<th>{{ _("Idioma")|escapejs }}</th>' +
                         '<th>Cuerpo (preview)</th>' +
                     '</tr>' +
                 '</thead><tbody>';

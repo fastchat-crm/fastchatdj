@@ -1,0 +1,47 @@
+<article class="cfg-foto-tarjeta" id="cfg-foto-{{ imagen.clave }}" data-cfg-foto="{{ imagen.clave }}" aria-labelledby="cfg-foto-{{ imagen.clave }}-titulo">
+    <div class="d-flex gap-3 cfg-foto-cabeza">
+        <div class="cfg-foto cfg-foto-{{ imagen.proporcion_clase }}">
+            {% if imagen.foto %}
+                <a href="{{ imagen.foto.src }}" target="_blank" rel="noopener" class="cfg-foto-enlace" data-cfg-foto-actual>
+                    <img src="{{ imagen.foto.src_pequena }}" alt="" loading="lazy" decoding="async">
+                    <span class="visually-hidden">Ver la foto «{{ imagen.titulo }}» en tamaño grande (se abre en otra pestaña)</span>
+                </a>
+            {% else %}
+                <img src="{{ imagen.defecto_src }}" alt="" loading="lazy" decoding="async" data-cfg-foto-actual>
+            {% endif %}
+            <img class="cfg-foto-previa" alt="" hidden data-cfg-foto-previa>
+        </div>
+        <div class="cfg-foto-meta">
+            <h5 class="cfg-foto-titulo" id="cfg-foto-{{ imagen.clave }}-titulo">{{ imagen.titulo }}</h5>
+            {% if imagen.foto and imagen.origen == 'fabrica' %}
+                <span class="cfg-insignia cfg-insignia-exito">Foto de fábrica</span>
+            {% elif imagen.foto %}
+                <span class="cfg-insignia cfg-insignia-exito">Foto propia</span>
+            {% elif imagen.archivo_perdido %}
+                <span class="cfg-insignia cfg-insignia-aviso">Falta el archivo</span>
+            {% else %}
+                <span class="cfg-insignia">Sin foto propia: usa la de fábrica</span>
+            {% endif %}
+        </div>
+    </div>
+    <p class="cfg-ayuda cfg-foto-medidas">Proporción {{ imagen.proporcion_texto }}. Ideal {{ imagen.recomendado }}; mínimo {{ imagen.minimo }}.</p>
+    {% if imagen.archivo_perdido %}
+        <p class="cfg-alerta">No encontramos el archivo de esta foto y el landing muestra la foto de fábrica. Súbela de nuevo.</p>
+    {% endif %}
+    <label class="form-label cfg-etiqueta" for="cfg-alt-{{ imagen.clave }}">Texto alternativo</label>
+    <input type="text" class="form-control" id="cfg-alt-{{ imagen.clave }}" name="alt-{{ imagen.clave }}" value="{{ imagen.alt }}" maxlength="200" aria-describedby="cfg-alt-{{ imagen.clave }}-ayuda" data-cfg-foto-alt>
+    <p class="cfg-ayuda" id="cfg-alt-{{ imagen.clave }}-ayuda">Describe la foto en una frase para quien no puede verla.</p>
+    <p class="invalid-feedback" data-error-para="alt-{{ imagen.clave }}"></p>
+    <input type="file" class="d-none" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Elegir foto «{{ imagen.titulo }}»" data-cfg-foto-archivo>
+    <div class="cfg-foto-acciones" data-cfg-foto-normal>
+        <button type="button" class="btn btn-primary cfg-boton-secundario" data-cfg-foto-elegir>{% if imagen.foto %}Reemplazar foto{% else %}Subir foto{% endif %}</button>
+        {% if imagen.foto %}
+            <button type="button" class="btn btn-danger cfg-boton-secundario" data-cfg-foto-quitar>Quitar foto</button>
+        {% endif %}
+    </div>
+    <div class="cfg-foto-acciones" hidden data-cfg-foto-confirmar>
+        <button type="button" class="btn btn-primary cfg-boton-secundario" data-cfg-foto-subir>Publicar esta foto</button>
+        <button type="button" class="btn btn-light cfg-boton-secundario" data-cfg-foto-cancelar>Cancelar</button>
+    </div>
+    <p class="cfg-estado" role="status" aria-live="polite" data-cfg-estado></p>
+</article>

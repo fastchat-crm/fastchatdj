@@ -1,0 +1,158 @@
+.pfl-contenedor {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.pfl-cabecera {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+    margin-bottom: .75rem;
+}
+
+.pfl-titulo {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.pfl-titulo span {
+    color: #64748b;
+    font-size: .85rem;
+}
+
+.pfl-aviso {
+    margin: 0 0 1rem;
+    padding: .6rem .8rem;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: .875rem;
+}
+
+.pfl-chat {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    height: 52vh;
+    min-height: 280px;
+    overflow-y: auto;
+    padding: .9rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #f5f2ec;
+}
+
+.pfl-msg {
+    max-width: 85%;
+    padding: .45rem .7rem;
+    border-radius: 12px;
+    font-size: .9rem;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.pfl-bot {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #1f2937;
+}
+
+.pfl-cliente {
+    align-self: flex-end;
+    background: #dbeafe;
+    color: #1e293b;
+}
+
+.pfl-nota {
+    align-self: center;
+    margin: 0;
+    padding: .25rem .6rem;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .75);
+    color: #475569;
+    font-size: .8rem;
+    text-align: center;
+}
+
+.pfl-opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    align-self: flex-start;
+}
+
+.pfl-form {
+    display: flex;
+    gap: .5rem;
+    margin-top: .6rem;
+}
+
+.pfl-form .btn {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    .pfl-form .form-control,
+    .pfl-form .btn {
+        height: 38px;
+        min-height: 38px;
+    }
+}
+
+.pfl-panel {
+    padding: 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.pfl-panel-titulo {
+    margin: 0 0 .35rem;
+    color: #475569;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+.pfl-paso {
+    margin: 0 0 1rem;
+    font-weight: 600;
+}
+
+.pfl-traza {
+    max-height: 40vh;
+    margin: 0;
+    padding-left: 1.1rem;
+    overflow-y: auto;
+    font-size: .82rem;
+    color: #334155;
+}
+
+.pfl-traza li {
+    margin-bottom: .25rem;
+}
+
+.pfl-traza li.pfl-falla {
+    color: #b91c1c;
+}
+
+@media (max-width: 991.98px) {
+    .pfl-cabecera .btn,
+    .pfl-form .btn,
+    .pfl-opciones .btn {
+        min-height: 44px;
+    }
+
+    .pfl-form .form-control {
+        min-height: 44px;
+        font-size: 16px;
+    }
+}

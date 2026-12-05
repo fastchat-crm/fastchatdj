@@ -1,0 +1,111 @@
+{
+ "rubro": "restaurante",
+ "nombre": "Restaurante",
+ "ventas": {
+  "nombre": "Reservas y pedidos",
+  "descripcion": "Desde el primer mensaje hasta la reserva o el pedido confirmado.",
+  "etapas": [
+   {
+    "nombre": "Consulta",
+    "color": "#6c757d",
+    "probabilidad_cierre": 10,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Menú enviado",
+    "color": "#0d6efd",
+    "probabilidad_cierre": 30,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Reserva por confirmar",
+    "color": "#fd7e14",
+    "probabilidad_cierre": 60,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Ganado",
+    "color": "#198754",
+    "probabilidad_cierre": 100,
+    "es_ganado": true,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Perdido",
+    "color": "#dc3545",
+    "probabilidad_cierre": 0,
+    "es_ganado": false,
+    "es_perdido": true
+   }
+  ]
+ },
+ "etiquetas": [
+  {
+   "nombre": "Cliente frecuente",
+   "color": "#198754",
+   "descripcion": "Vuelve seguido o pide con frecuencia."
+  },
+  {
+   "nombre": "Reserva",
+   "color": "#0d6efd",
+   "descripcion": "Pidió una mesa."
+  },
+  {
+   "nombre": "Pedido a domicilio",
+   "color": "#fd7e14",
+   "descripcion": "Pidió entrega a domicilio."
+  },
+  {
+   "nombre": "Evento",
+   "color": "#6f42c1",
+   "descripcion": "Consulta por un evento o grupo grande."
+  }
+ ],
+ "respuestas": [
+  {
+   "titulo": "Horario",
+   "cuerpo": "Atendemos de [días] de [hora de apertura] a [hora de cierre]. ¿Quieres reservar una mesa?"
+  },
+  {
+   "titulo": "Menú",
+   "cuerpo": "Te comparto nuestro menú: [enlace al menú]. ¿Qué te gustaría pedir?"
+  },
+  {
+   "titulo": "Reservar mesa",
+   "cuerpo": "Con gusto. ¿Para cuántas personas, qué día y a qué hora?"
+  },
+  {
+   "titulo": "Pedido a domicilio",
+   "cuerpo": "Hacemos entregas en [zonas]. El envío cuesta [precio]. ¿Cuál es tu dirección?"
+  },
+  {
+   "titulo": "Formas de pago",
+   "cuerpo": "Aceptamos [formas de pago]. ¿Cuál prefieres?"
+  },
+  {
+   "titulo": "Ubicación",
+   "cuerpo": "Estamos en [dirección]. Aquí tienes el mapa: [enlace al mapa]."
+  }
+ ],
+ "bot": {
+  "bienvenida": "¡Hola! Gracias por escribirnos. ¿Quieres ver el menú, reservar una mesa o hacer un pedido?",
+  "faq": [
+   {
+    "pregunta": "¿Tienen opciones vegetarianas?",
+    "respuesta": "Sí, tenemos [platos vegetarianos]. Pregúntanos por las opciones del día."
+   },
+   {
+    "pregunta": "¿Aceptan reservas para grupos?",
+    "respuesta": "Sí, para grupos de más de [número] personas te pedimos reservar con anticipación."
+   }
+  ]
+ },
+ "voz": {
+  "tono": "Cercano y alegre",
+  "palabras_si": "casero, fresco, te esperamos",
+  "palabras_no": "barato, el mejor, garantizado"
+ }
+}

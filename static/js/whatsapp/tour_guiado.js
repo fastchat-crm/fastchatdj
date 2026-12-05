@@ -66,7 +66,7 @@
         tablero_canales: [
             {
                 titulo: 'Todas tus redes en un solo lugar',
-                texto: 'Aquí conectas WhatsApp, Instagram, Facebook Messenger y TikTok. Todo lo que te escriban llega a la misma bandeja y lo atiende tu agente IA o tu equipo.'
+                texto: 'Aquí conectas tus redes y ves el estado de cada cuenta. Todo lo que te escriban llega a la misma bandeja y lo atiende tu agente IA o tu equipo.'
             },
             {
                 selector: '#btn-abrir-modal',
@@ -87,37 +87,22 @@
         tablero_redes: [
             {
                 titulo: '¿Qué red conecto?',
-                texto: 'Te contamos qué necesitas para cada una. Elige y sigue los pasos del panel derecho.'
+                texto: 'Cada tarjeta dice lo que podrás hacer con esa red: conversaciones, publicaciones, reels, historias o videos.'
             },
             {
-                selector: '#conex-modal .conex-canal[data-canal=whatsapp]',
-                titulo: 'WhatsApp Business (oficial)',
-                texto: 'Necesitas una cuenta de Meta Business y un número que no esté en la app de WhatsApp. Es la opción estable para campañas y plantillas.',
-                posicion: 'right'
+                selector: '#conex-elegir .conex-red-capacidades',
+                titulo: 'Lo que ya funciona y lo que viene',
+                texto: 'Con el visto ya funciona en MensajerIA. Con el reloj, la red lo permite y lo estamos sumando.'
             },
             {
-                selector: '#conex-modal .conex-canal[data-canal=baileys]',
-                titulo: 'Código QR',
-                texto: 'Escaneas un QR con tu teléfono, como en WhatsApp Web. Es rápido para empezar, pero no es oficial: evita envíos masivos.',
-                posicion: 'right'
+                selector: '#conex-elegir [data-elegir-red]',
+                titulo: 'Conecta',
+                texto: 'Toca la tarjeta y sigue los pasos de esa red. Con <b>Elegir otra red</b> vuelves a esta lista.'
             },
             {
-                selector: '#conex-modal .conex-canal[data-canal=instagram]',
-                titulo: 'Instagram',
-                texto: 'Necesitas una cuenta profesional vinculada a una página de Facebook. Recibes DMs, comentarios y respuestas a tus historias.',
-                posicion: 'right'
-            },
-            {
-                selector: '#conex-modal .conex-canal[data-canal=facebook]',
-                titulo: 'Messenger',
-                texto: 'Necesitas ser administrador de la página de Facebook. Recibes mensajes y comentarios de tus publicaciones.',
-                posicion: 'right'
-            },
-            {
-                selector: '#conex-modal .conex-canal[data-canal=tiktok]',
-                titulo: 'TikTok',
-                texto: 'En beta: TikTok aprueba el acceso a su API. Puedes dejar la cuenta registrada desde ya.',
-                posicion: 'right'
+                selector: '#conex-elegir .conex-red-inactiva',
+                titulo: 'Próximamente o no disponible',
+                texto: 'Las redes que llegan pronto dicen qué falta. Si una sale como no disponible, pide al responsable de tu equipo que la active.'
             }
         ],
         cuentas_instagram: cuentas('Instagram', '/instagram/reglas-comentarios/'),
@@ -235,7 +220,7 @@
     function pasos(nombre) {
         return (TOURS[nombre] || []).map(function (p) {
             const paso = {
-                intro: '<div class="tour-titulo">' + p.titulo + '</div><div class="tour-texto">' + p.texto + '</div>',
+                intro: '<div class="tour-titulo">' + fcT(p.titulo) + '</div><div class="tour-texto">' + fcT(p.texto) + '</div>',
                 position: p.posicion || 'bottom'
             };
             if (!p.selector) return paso;
@@ -257,10 +242,10 @@
         };
         introJs().setOptions({
             steps: lista,
-            nextLabel: 'Siguiente',
-            prevLabel: 'Anterior',
-            skipLabel: 'Saltar',
-            doneLabel: 'Entendido',
+            nextLabel: fcT('Siguiente'),
+            prevLabel: fcT('Anterior'),
+            skipLabel: fcT('Saltar'),
+            doneLabel: fcT('Entendido'),
             showProgress: true,
             showBullets: false,
             showStepNumbers: false,

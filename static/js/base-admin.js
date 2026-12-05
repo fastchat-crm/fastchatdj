@@ -15,6 +15,7 @@ $(document).ready(function () {
             $('.startbar-menu .collapse').removeClass('show');
             // Muestra todos los elementos de navegación
             $('.startbar-menu .nav-item').show();
+            $('.startbar-menu li[data-menu-titulo]').show();
             return;
         }
 
@@ -34,7 +35,7 @@ $(document).ready(function () {
 
         // Busca en los elementos de los submenús y expande los padres correspondientes
         $('.startbar-menu .collapse .nav-item').each(function () {
-            const currentText = converToAscii($(this).text());
+            const currentText = converToAscii($(this).attr('data-buscar') || $(this).text());
             const showItem = currentText.indexOf(searchText) !== -1;
 
             $(this).toggle(showItem);
@@ -51,6 +52,21 @@ $(document).ready(function () {
                 // Asegúrate de que el enlace que controla el colapso esté marcado como expandido
                 parentNavItem.find('.nav-link[data-bs-toggle="collapse"]').attr('aria-expanded', 'true');
             }
+        });
+
+        $('.startbar-menu .collapse li[data-red-titulo]').each(function () {
+            const red = $(this).attr('data-red-titulo');
+            const entradasVisibles = $(this).closest('ul').find('li[data-red="' + red + '"]').filter(function () {
+                return this.style.display !== 'none';
+            });
+            $(this).toggle(entradasVisibles.length > 0);
+        });
+
+        $('.startbar-menu li[data-menu-titulo]').each(function () {
+            const seccionesVisibles = $(this).nextAll('li.nav-item').filter(function () {
+                return this.style.display !== 'none';
+            });
+            $(this).toggle(seccionesVisibles.length > 0);
         });
     });
 

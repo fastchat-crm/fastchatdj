@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils.timezone import activate
 from django.template.response import TemplateResponse
 from seguridad.models import AudiUsuarioTabla, Notificacion, PRIORIDAD_NOTIFICACION, TIPO_NOTIFICACION
+from seguridad.redireccion import url_interna
 from django.contrib.admin.models import LogEntry
 
 
@@ -78,10 +79,10 @@ def notificacionesView(request):
                 notificacion.leido = True
                 notificacion.fecha_hora_leido = datetime.now()
                 notificacion.save(request)
-            destino = (notificacion.url or '').strip()
+            destino = url_interna(request, notificacion.url, por_defecto='')
             if destino:
                 return redirect(destino)
-        return redirect(request.GET.get('urlOrigen') or '/panel/')
+        return redirect(url_interna(request, request.GET.get('urlOrigen')))
 
     filtros, url_vars = Q(destinatario=persona), ''
     prioridad, leido = request.GET.get('prioridad',''), request.GET.get('leido','')

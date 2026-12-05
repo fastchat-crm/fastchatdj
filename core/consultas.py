@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 from functools import reduce
 
@@ -11,7 +12,9 @@ from area_geografica.models import *
 from django.http import JsonResponse, HttpResponse
 
 from core.funciones import convertir_fecha
-from core.funciones_api import traerApiPersona, filtro_persona_select
+from core.funciones_api import filtro_persona_select
+
+logger = logging.getLogger(__name__)
 
 
 def consultas(request):
@@ -85,14 +88,19 @@ def consultas(request):
                         }
                         return JsonResponse(data)
                     except Exception as ex:
-                        pass
+                        return JsonResponse({"result": "bad", "mensaje": u"Error al obtener los datos."})
 
                 if action == 'buscarusuario':
-                    try:
-                        resp = filtro_persona_select(request)
-                        return HttpResponse(json.dumps({'status': True, 'results': resp}))
-                    except Exception as ex:
-                        pass
+                    if not request.user.is_authenticated:
+                        return JsonResponse({'status': False, 'results': []}, status=401)
+                    # Con sesión: superusuario, cualquiera; los demás, solo su equipo (docs/SEGURIDAD.md 2.23).
+                    resp = filtro_persona_select(request)
+                    return HttpResponse(json.dumps({'status': True, 'results': resp}))
 
-            except Exception as ex:
-                return JsonResponse({"result": "bad", "mensaje": f"Error al obtener los datos. {ex}"})
+            except Exception:
+                logger.exception('Error en /consultas/ (action=%s)', action)
+                return JsonResponse({"result": "bad", "mensaje": "Error al obtener los datos."})
+        return JsonResponse({'result': 'bad', 'mensaje': 'Acción no válida.'}, status=400)
+    respuesta = JsonResponse({'result': 'bad', 'mensaje': 'Método no permitido.'}, status=405)
+    respuesta['Allow'] = 'GET'
+    return respuesta

@@ -1,0 +1,200 @@
+.fc-menu-buscar {
+    display: none;
+    padding: 0 16px 12px;
+}
+
+@media (max-width: 1199.98px) {
+    .topbar .app-search {
+        display: none;
+    }
+
+    .fc-menu-buscar {
+        display: block;
+    }
+
+    .startbar .startbar-menu .startbar-collapse {
+        height: calc(100vh - var(--bs-topbar-height) - 60px);
+        height: calc(100dvh - var(--bs-topbar-height) - 60px);
+    }
+}
+
+@media (max-width: 1024px) {
+    .topbar .topbar-custom > .topbar-item:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .topbar .topbar-custom .welcome-text {
+        display: block;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 767.98px) {
+    :root {
+        --bs-topbar-height: 72px;
+    }
+
+    .topbar .topbar-custom .welcome-text h3 {
+        font-size: 1rem;
+    }
+
+    .topbar .topbar-custom .welcome-text h6 {
+        display: none;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .topbar .perfil-selector-control {
+        justify-content: center;
+        width: var(--fc-tactil);
+        height: var(--fc-tactil);
+        padding: 0;
+    }
+
+    .topbar .perfil-selector-texto,
+    .topbar .perfil-selector-flecha {
+        display: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .topbar .topbar-custom .perfil-selector {
+        display: none;
+    }
+}
+
+@media (max-width: 576px) {
+    .topbar .wa-sesion-li {
+        display: flex;
+    }
+
+    .topbar .wa-sesion-control {
+        justify-content: center;
+        width: var(--fc-tactil);
+        height: var(--fc-tactil);
+        max-width: none;
+        margin: 0 4px;
+        padding: 0;
+    }
+
+    .topbar .wa-sesion-icon {
+        position: static;
+        transform: none;
+    }
+
+    .topbar .wa-sesion-label,
+    .topbar .wa-sesion-chevron {
+        display: none;
+    }
+
+    .topbar .wa-sesion-menu {
+        min-width: 0;
+        width: calc(100vw - 16px);
+        max-width: 380px;
+    }
+}
+
+@media (pointer: coarse), (max-width: 767.98px) {
+    .page-content .breadcrumb .breadcrumb-item a {
+        position: relative;
+    }
+
+    .page-content .breadcrumb .breadcrumb-item a::after {
+        content: "";
+        position: absolute;
+        inset: -12px -6px;
+        min-width: var(--fc-tactil);
+    }
+
+    .topbar .wa-sesion-control {
+        height: var(--fc-tactil);
+    }
+
+    .startbar .brand .logo {
+        display: flex;
+        align-items: center;
+        min-height: var(--fc-tactil);
+    }
+
+    .startbar .startbar-menu .navbar-nav .nav-item .nav-link {
+        padding-top: 11px;
+        padding-bottom: 11px;
+    }
+
+    .startbar .startbar-menu .navbar-nav .nav-item .nav .nav-item .nav-link {
+        padding-top: 11px;
+        padding-bottom: 11px;
+    }
+
+    .btn {
+        --bs-btn-padding-y: .72rem;
+        min-width: var(--fc-tactil);
+    }
+
+    .nav {
+        --bs-nav-link-padding-y: .78rem;
+    }
+
+    .btn-sm,
+    .btn-group-sm > .btn {
+        --bs-btn-padding-y: .75rem;
+    }
+
+    .btn-close::after {
+        content: "";
+        position: absolute;
+        inset: -12px;
+    }
+
+    .dropdown-menu {
+        --bs-dropdown-item-padding-y: .8rem;
+    }
+
+    .page-link {
+        min-width: var(--fc-tactil);
+        padding-top: .75rem;
+        padding-bottom: .75rem;
+        text-align: center;
+    }
+
+    .form-control,
+    .form-select,
+    .input-group-text {
+        min-height: var(--fc-tactil);
+        font-size: 16px;
+    }
+
+    .form-control-sm,
+    .form-select-sm {
+        font-size: 16px;
+    }
+
+    html .select2-container .select2-selection--single {
+        height: var(--fc-tactil);
+    }
+
+    html .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: calc(var(--fc-tactil) - 2px);
+        font-size: 16px;
+    }
+
+    html .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: calc(var(--fc-tactil) - 2px);
+    }
+
+    html .select2-container--default .select2-selection--multiple {
+        min-height: var(--fc-tactil);
+    }
+
+    html .select2-container .select2-search__field,
+    html .select2-results__option {
+        font-size: 16px;
+    }
+
+    html .select2-results__option {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+}

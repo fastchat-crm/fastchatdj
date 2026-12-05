@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.template.loader import get_template
 from core.funciones import addData
+from seguridad.landing_config import contexto_landing
 from seguridad.models import *
 
 
@@ -13,6 +14,7 @@ def acercade(request):
         'fecha': datetime.now(),
     }
     addData(request, data)
+    data.update(contexto_landing(data.get('confi')))
 
     if request.method == 'POST':
         pass

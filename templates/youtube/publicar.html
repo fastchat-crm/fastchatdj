@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
+{% endblock %}
+{% block content %}
+<div class="cta" data-red="youtube">
+    {% if not cuentas %}
+    <section class="card">
+        <div class="card-body text-center py-5">
+            <i class="fab fa-youtube cta-icono-youtube cta-vacio-icono" aria-hidden="true"></i>
+            <p class="mt-3">Para subir un video primero conecta tu canal de YouTube.</p>
+            {% if conexion.accion == 'conectar' %}<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="fab fa-youtube me-2" aria-hidden="true"></i>Conectar canal de YouTube</a>{% elif conexion.accion == 'falta_configurar' %}<a href="{{ conexion.url }}" class="btn btn-light cta-boton"><i class="fa fa-gear me-2" aria-hidden="true"></i>Falta configurar</a>{% else %}<span class="btn btn-light cta-boton disabled" aria-disabled="true">{{ conexion.texto }}</span>{% endif %}
+        </div>
+    </section>
+    {% else %}
+    {% if subidas.nivel != 'ok' or cuota.nivel != 'ok' %}
+    <div class="alert {% if subidas.nivel == 'agotada' or cuota.nivel == 'agotada' %}alert-danger{% else %}alert-warning{% endif %}" role="status">
+        <i class="fa fa-gauge-high me-1" aria-hidden="true"></i>La cuota diaria de YouTube de la plataforma va en {{ subidas.usado }} de {{ subidas.limite }} subidas y {{ cuota.usado }} de {{ cuota.limite }} unidades. {% if subidas.nivel == 'agotada' or cuota.nivel == 'agotada' %}Por hoy no se pueden subir más videos: se renueva a la medianoche del Pacífico.{% else %}Quedan pocas: si algo no sube, vuelve a intentarlo mañana.{% endif %}
+    </div>
+    {% endif %}
+    {% if errores.general %}<div class="alert alert-danger" role="alert">{{ errores.general }} Revisa los campos marcados.</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="card" data-enviando="Subiendo… no cierres esta página" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="subir">
+        <div class="card-body">
+            <ul class="nav nav-tabs mb-3" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active cta-boton" id="cta-tab-video" data-bs-toggle="tab" data-bs-target="#cta-panel-video" type="button" role="tab" aria-controls="cta-panel-video" aria-selected="true">Video y texto</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link cta-boton" id="cta-tab-decisiones" data-bs-toggle="tab" data-bs-target="#cta-panel-decisiones" type="button" role="tab" aria-controls="cta-panel-decisiones" aria-selected="false">Visibilidad y avisos{% if errores.privacidad or errores.para_ninos or errores.sintetico or errores.promocion %} <span class="badge bg-danger ms-1">Falta</span>{% endif %}</button></li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="cta-panel-video" role="tabpanel" aria-labelledby="cta-tab-video">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="cta-cuenta">Canal</label>
+                            <select id="cta-cuenta" name="cuenta" class="form-select cta-campo{% if errores.cuenta %} is-invalid{% endif %}" required>
+                                {% if cuentas|length > 1 %}<option value="">Elige el canal</option>{% endif %}
+                                {% for c in cuentas %}<option value="{{ c.id }}"{% if c.activa %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                            </select>
+                            {% if errores.cuenta %}<div class="invalid-feedback">{{ errores.cuenta }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="cta-archivo-video">Archivo del video</label>
+                            <input type="file" id="cta-archivo-video" name="archivo" class="form-control cta-campo{% if errores.archivo %} is-invalid{% endif %}" accept="{{ formatos }}" required>
+                            <div class="form-text">Hasta 100 MB. Para que sea un Short: vertical o cuadrado y de hasta 3 minutos.</div>
+                            {% if errores.archivo %}<div class="invalid-feedback">{{ errores.archivo }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="cta-titulo">Título</label>
+                            <input type="text" id="cta-titulo" name="titulo" class="form-control cta-campo{% if errores.titulo %} is-invalid{% endif %}" maxlength="{{ largo_titulo }}" value="{{ enviados.titulo }}" required>
+                            {% if errores.titulo %}<div class="invalid-feedback">{{ errores.titulo }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="cta-descripcion">Descripción <span class="text-muted">(opcional)</span></label>
+                            <textarea id="cta-descripcion" name="descripcion" class="form-control cta-campo{% if errores.descripcion %} is-invalid{% endif %}" rows="4" maxlength="{{ largo_descripcion }}">{{ enviados.descripcion }}</textarea>
+                            {% if errores.descripcion %}<div class="invalid-feedback">{{ errores.descripcion }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="cta-enlace">Enlace de captación <span class="text-muted">(opcional)</span></label>
+                            <select id="cta-enlace" name="enlace" class="form-select cta-campo{% if errores.enlace %} is-invalid{% endif %}">
+                                <option value="">Sin enlace</option>
+                                {% for e in enlaces %}<option value="{{ e.id }}"{% if enviados.enlace == e.id|stringformat:'s' %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+                            </select>
+                            <div class="form-text">Se agrega al final de la descripción. Quien escriba por WhatsApp desde ese enlace queda contado como lead de esta publicación en Enlaces de captación. En los Shorts los enlaces no se pueden pulsar.{% if not enlaces %} Todavía no tienes enlaces de captación: se crean en Publicación > Enlaces de captación.{% endif %}</div>
+                            {% if errores.enlace %}<div class="invalid-feedback">{{ errores.enlace }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="cta-etiquetas">Etiquetas <span class="text-muted">(opcional, separadas por comas)</span></label>
+                            <input type="text" id="cta-etiquetas" name="etiquetas" class="form-control cta-campo{% if errores.etiquetas %} is-invalid{% endif %}" value="{{ enviados.etiquetas }}">
+                            {% if errores.etiquetas %}<div class="invalid-feedback">{{ errores.etiquetas }}</div>{% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="cta-panel-decisiones" role="tabpanel" aria-labelledby="cta-tab-decisiones">
+                    <div class="row g-3 cta-decision">
+                        <fieldset class="col-12 col-lg-6">
+                            <legend class="form-label fs-6 fw-semibold">¿Quién puede verlo?</legend>
+                            {% for valor, texto in opciones_privacidad %}
+                            <div class="form-check"><input class="form-check-input{% if errores.privacidad %} is-invalid{% endif %}" type="radio" name="privacidad" id="cta-priv-{{ valor }}" value="{{ valor }}"{% if enviados.privacidad == valor %} checked{% endif %} required><label class="form-check-label" for="cta-priv-{{ valor }}">{{ texto }}</label></div>
+                            {% endfor %}
+                            {% if errores.privacidad %}<div class="text-danger small">{{ errores.privacidad }}</div>{% endif %}
+                        </fieldset>
+                        <fieldset class="col-12 col-lg-6">
+                            <legend class="form-label fs-6 fw-semibold">¿Es un video creado para niños?</legend>
+                            {% for valor, texto in si_no %}
+                            <div class="form-check"><input class="form-check-input" type="radio" name="para_ninos" id="cta-ninos-{{ valor }}" value="{{ valor }}"{% if enviados.para_ninos == valor %} checked{% endif %} required><label class="form-check-label" for="cta-ninos-{{ valor }}">{{ texto }}</label></div>
+                            {% endfor %}
+                            <div class="form-text">La ley exige declararlo (COPPA). Si es para niños, YouTube desactiva los comentarios.</div>
+                            {% if errores.para_ninos %}<div class="text-danger small">{{ errores.para_ninos }}</div>{% endif %}
+                        </fieldset>
+                        <fieldset class="col-12 col-lg-6">
+                            <legend class="form-label fs-6 fw-semibold">¿Tiene contenido alterado o sintético realista?</legend>
+                            {% for valor, texto in si_no %}
+                            <div class="form-check"><input class="form-check-input" type="radio" name="sintetico" id="cta-sint-{{ valor }}" value="{{ valor }}"{% if enviados.sintetico == valor %} checked{% endif %} required><label class="form-check-label" for="cta-sint-{{ valor }}">{{ texto }}</label></div>
+                            {% endfor %}
+                            <div class="form-text">Sí, si una persona real dice o hace lo que no hizo, se altera un hecho o lugar real o se muestra una escena realista que no ocurrió (por ejemplo, hecha con IA).</div>
+                            {% if errores.sintetico %}<div class="text-danger small">{{ errores.sintetico }}</div>{% endif %}
+                        </fieldset>
+                        <fieldset class="col-12 col-lg-6">
+                            <legend class="form-label fs-6 fw-semibold">¿Tiene promoción pagada?</legend>
+                            {% for valor, texto in si_no %}
+                            <div class="form-check"><input class="form-check-input" type="radio" name="promocion" id="cta-promo-{{ valor }}" value="{{ valor }}"{% if enviados.promocion == valor %} checked{% endif %} required><label class="form-check-label" for="cta-promo-{{ valor }}">{{ texto }}</label></div>
+                            {% endfor %}
+                            <div class="form-text">Patrocinios, avales o productos pagados que aparecen en el video.</div>
+                            {% if errores.promocion %}<div class="text-danger small">{{ errores.promocion }}</div>{% endif %}
+                        </fieldset>
+                        <div class="col-12">
+                            <div class="form-check"><input class="form-check-input" type="checkbox" name="notificar" id="cta-notificar" value="si"{% if enviados.notificar == 'si' or not enviados %} checked{% endif %}><label class="form-check-label" for="cta-notificar">Avisar a los suscriptores del canal</label></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="small text-muted mt-3 mb-3 cta-legal">Al subir aceptas los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Términos del Servicio de YouTube</a><span class="visually-hidden"> (se abre en otra pestaña)</span> y la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a><span class="visually-hidden"> (se abre en otra pestaña)</span>. Puedes quitar el acceso de MensajerIA en la <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener noreferrer">configuración de seguridad de tu cuenta de Google</a><span class="visually-hidden"> (se abre en otra pestaña)</span>.</p>
+            <button type="submit" class="btn btn-primary cta-boton"><i class="fa fa-upload me-2" aria-hidden="true"></i>Subir video</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+{% block jscript %}
+<script src="/static/js/whatsapp/cuentas_oauth.js?v1.0" defer></script>
+{% endblock %}

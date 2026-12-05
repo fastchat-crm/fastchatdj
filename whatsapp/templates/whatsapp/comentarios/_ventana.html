@@ -1,0 +1,90 @@
+{% load i18n %}<div class="modal fade cv-modal" id="cv-ventana" tabindex="-1" aria-labelledby="cv-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-lg-down cv-dialogo">
+        <div class="modal-content cv-contenido">
+            <div class="modal-header cv-cabecera">
+                <div class="cv-cabecera-texto">
+                    <h2 class="modal-title cv-titulo" id="cv-titulo">{% trans "Publicación y comentarios" %}</h2>
+                    <p class="cv-resumen mb-0" data-cv="resumen" aria-live="polite"></p>
+                </div>
+                <button type="button" class="btn-close cv-cerrar" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body cv-cuerpo">
+                <div class="row g-0 cv-columnas">
+                    <section class="col-12 col-lg-6 col-xl-7 cv-publicacion" aria-label="{% trans "Publicación" %}">
+                        <button type="button" class="cv-plegar" data-cv="plegar" aria-expanded="false" aria-controls="cv-detalle">
+                            <span class="cv-plegar-miniatura" data-cv="plegar-miniatura" aria-hidden="true"><i class="fa fa-image"></i></span>
+                            <span class="cv-plegar-texto">
+                                <span class="cv-plegar-cuenta" data-cv="plegar-cuenta">{% trans "Publicación" %}</span>
+                                <span class="cv-plegar-extracto" data-cv="plegar-extracto"></span>
+                            </span>
+                            <span class="cv-plegar-accion"><span data-cv="plegar-rotulo">{% trans "Ver publicación" %}</span><i class="fa fa-chevron-down" aria-hidden="true"></i></span>
+                        </button>
+                        <div class="cv-detalle" id="cv-detalle" data-cv="detalle">
+                            <div class="cv-medio" data-cv="medio"></div>
+                            <div class="cv-ficha">
+                                <div class="cv-ficha-cabecera">
+                                    <span class="cv-red" data-cv="red"></span>
+                                    <span class="cv-cuenta" data-cv="cuenta"></span>
+                                    <time class="cv-fecha" data-cv="fecha"></time>
+                                </div>
+                                <p class="cv-texto-publicacion" data-cv="texto"></p>
+                                <p class="cv-aviso-publicacion" data-cv="aviso-publicacion" hidden></p>
+                                <a class="btn btn-light cv-enlace" data-cv="enlace" target="_blank" rel="noopener noreferrer" hidden><i class="fa fa-arrow-up-right-from-square" aria-hidden="true"></i><span data-cv="enlace-texto">{% trans "Ver en la red" %}</span><span class="visually-hidden"> {% trans "(se abre en otra pestaña)" %}</span></a>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="col-12 col-lg-6 col-xl-5 cv-hilo" aria-label="{% trans "Comentarios" %}">
+                        <div class="cv-mensajes" data-cv="mensajes" tabindex="0">
+                            <div class="cv-estado-hilo" data-cv="cargando" role="status">
+                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                <span>{% trans "Cargando comentarios" %}</span>
+                            </div>
+                            <div class="cv-estado-hilo" data-cv="error" hidden>
+                                <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+                                <p class="mb-2" data-cv="error-texto"></p>
+                                <button type="button" class="btn btn-light" data-cv="reintentar"><i class="fa fa-rotate-right" aria-hidden="true"></i>{% trans "Volver a intentar" %}</button>
+                            </div>
+                            <div class="cv-estado-hilo" data-cv="vacio" hidden>
+                                <i class="fa fa-comments" aria-hidden="true"></i>
+                                <p class="mb-0">{% trans "Esta publicación todavía no tiene comentarios guardados. Los que lleguen aparecerán aquí." %}</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-light cv-mas" data-cv="anteriores" hidden><i class="fa fa-arrow-up" aria-hidden="true"></i>{% trans "Ver comentarios anteriores" %}</button>
+                            <ol class="cv-lista" data-cv="lista" aria-label="{% trans "Comentarios, del más antiguo al más reciente" %}"></ol>
+                            <button type="button" class="btn btn-sm btn-light cv-mas" data-cv="recientes" hidden><i class="fa fa-arrow-down" aria-hidden="true"></i>{% trans "Ver comentarios más recientes" %}</button>
+                        </div>
+                        <div class="cv-pie">
+                            <div class="cv-aviso" data-cv="aviso" role="alert" hidden>
+                                <i class="fa fa-circle-exclamation" aria-hidden="true"></i>
+                                <p class="mb-0" data-cv="aviso-texto"></p>
+                                <button type="button" class="btn-close cv-aviso-cerrar" data-cv="aviso-cerrar" aria-label="{% trans "Cerrar aviso" %}"></button>
+                            </div>
+                            <p class="cv-hecho" data-cv="hecho" role="status" hidden></p>
+                            <div class="cv-confirmar" data-cv="confirmar" hidden>
+                                <p class="mb-2" data-cv="confirmar-texto"></p>
+                                <div class="cv-confirmar-botones">
+                                    <button type="button" class="btn btn-danger" data-cv="confirmar-si"></button>
+                                    <button type="button" class="btn btn-light" data-cv="confirmar-no">{% trans "Cancelar" %}</button>
+                                </div>
+                            </div>
+                            <form class="cv-redactar" data-cv="formulario" novalidate>
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="responder">
+                                <input type="hidden" name="pk" value="">
+                                <div class="cv-destino">
+                                    <label class="cv-destino-texto" for="cv-texto" data-cv="destino">{% trans "Elige un comentario para responder" %}</label>
+                                </div>
+                                <div class="cv-redactar-fila">
+                                    <textarea class="form-control cv-campo" id="cv-texto" name="texto" rows="1" maxlength="2000" placeholder="{% trans "Escribe tu respuesta" %}" disabled></textarea>
+                                    <button type="submit" class="btn btn-primary cv-enviar" data-cv="enviar" disabled><i class="fa fa-paper-plane" aria-hidden="true"></i><span data-cv="enviar-texto">{% trans "Publicar" %}</span></button>
+                                </div>
+                                <p class="cv-pista mb-0" data-cv="pista"></p>
+                            </form>
+                            <p class="cv-sin-acciones mb-0" data-cv="sin-acciones" hidden></p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/static/js/whatsapp/comentarios_ventana.js?v1.3" defer></script>

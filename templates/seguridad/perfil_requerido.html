@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/inicio.css?v1.4">
+{% endblock %}
+
+{% block content %}
+    <div class="ini">
+        <section class="ini-bloque ini-perfil-requerido" aria-labelledby="ini-titulo-perfil">
+            <span class="ini-perfil-icono" aria-hidden="true"><i class="fa fa-user-shield"></i></span>
+            <h2 class="ini-perfil-titulo" id="ini-titulo-perfil">Esta pantalla es del perfil administrativo</h2>
+            <p class="ini-perfil-texto">Ahora usas el perfil normal, pensado para el trabajo diario de tu equipo. <strong>{{ pantalla }}</strong> forma parte de la administración de la plataforma.</p>
+            <form method="post" action="/seguridad/perfil-activo/" class="ini-perfil-acciones">
+                {% csrf_token %}
+                <input type="hidden" name="perfil" value="administrativo">
+                <input type="hidden" name="next" value="{{ destino }}">
+                <button type="submit" class="btn btn-primary ini-btn">Cambiar a administrativo y abrir</button>
+                <a class="btn btn-light ini-btn" href="/panel/">Volver a mi inicio</a>
+            </form>
+        </section>
+    </div>
+{% endblock %}

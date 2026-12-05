@@ -1,0 +1,103 @@
+<form class="cfg-panel" method="post" enctype="multipart/form-data" action="{{ ruta }}" novalidate data-cfg-form="landing" data-cfg-landing>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="landing_guardar">
+    <input type="hidden" name="testimonios_orden" value="" data-cfg-orden>
+    <header class="cfg-panel-cabeza">
+        <div class="row g-3 align-items-start">
+            <div class="col-lg">
+                <h2 class="cfg-panel-titulo">Landing</h2>
+                <p class="cfg-panel-descripcion">Lo que ve quien entra a la página pública. Cada foto se publica al subirla; lo demás se guarda con «Guardar cambios del landing».</p>
+            </div>
+            <div class="col-lg-auto">
+                <a class="btn btn-primary cfg-boton-secundario" href="/?vista=landing" target="_blank" rel="noopener">Ver el landing<span class="visually-hidden"> (se abre en otra pestaña)</span><i class="fas fa-external-link-alt ms-2" aria-hidden="true"></i></a>
+            </div>
+        </div>
+    </header>
+    <fieldset class="cfg-fieldset"{% if not puede_editar %} disabled{% endif %}>
+        <legend class="visually-hidden">Landing</legend>
+        <div class="cfg-panel-cuerpo">
+            <section class="cfg-seccion" aria-labelledby="cfg-landing-fotos">
+                <h3 class="cfg-seccion-titulo" id="cfg-landing-fotos">Fotos</h3>
+                <p class="cfg-seccion-descripcion">Sin foto propia, el landing muestra su foto de fábrica. Sube {{ landing.extensiones }} de hasta {{ landing.limite_mb }} MB: se recorta al centro a la proporción indicada y se publica en WebP en dos tamaños.</p>
+                {% for grupo in landing.grupos_imagenes %}
+                    <div class="cfg-grupo">
+                        <h4 class="cfg-grupo-titulo">{{ grupo.titulo }}</h4>
+                        <p class="cfg-ayuda">{{ grupo.descripcion }}</p>
+                        <div class="row g-3">
+                            {% for imagen in grupo.imagenes %}
+                                <div class="col-12 col-md-6">
+                                    {% include 'seguridad/configuracion/_landing_imagen.html' %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </section>
+
+            <section class="cfg-seccion" aria-labelledby="cfg-landing-demo">
+                <h3 class="cfg-seccion-titulo" id="cfg-landing-demo">Botón «Solicitar demo»</h3>
+                <p class="cfg-seccion-descripcion">Los botones de llamada a la acción del landing dicen «Solicitar demo» y llevan a este destino. Sin destino dicen «Crear cuenta» y abren el registro.</p>
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <label class="form-label cfg-etiqueta" for="cfg-demo-tipo">Destino</label>
+                        <select class="form-select" id="cfg-demo-tipo" name="demo_tipo" data-cfg-demo-tipo>
+                            {% for valor, nombre in landing.tipos_demo %}
+                                <option value="{{ valor }}"{% if valor == landing.demo_tipo %} selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="cfg-ayuda">WhatsApp: {% if landing.whatsapp %}+{{ landing.whatsapp }}{% else %}falta el teléfono{% endif %}. Correo: {{ landing.correo|default:'falta el correo' }}. Se cambian en la pestaña Contacto.</p>
+                        <p class="invalid-feedback" data-error-para="demo_tipo"></p>
+                    </div>
+                    <div class="col-lg-6" data-cfg-demo-enlace{% if landing.demo_tipo != 'enlace' %} hidden{% endif %}>
+                        <label class="form-label cfg-etiqueta" for="cfg-demo-url">Enlace</label>
+                        <input type="text" class="form-control" id="cfg-demo-url" name="demo_url" value="{{ landing.demo_url }}" placeholder="https://" maxlength="300" inputmode="url" spellcheck="false" autocomplete="off" aria-describedby="cfg-demo-url-ayuda">
+                        <p class="cfg-ayuda" id="cfg-demo-url-ayuda">Empieza por https://, http://, tel: o mailto:, o es una ruta interna como /contacto/.</p>
+                        <p class="invalid-feedback" data-error-para="demo_url"></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="cfg-seccion" aria-labelledby="cfg-landing-canales">
+                <h3 class="cfg-seccion-titulo" id="cfg-landing-canales">Estado de los canales</h3>
+                <p class="cfg-seccion-descripcion">La etiqueta que acompaña a cada red en la franja de canales. Cuando una red pase a estar disponible, cámbiala aquí.</p>
+                <div class="row g-3">
+                    {% for canal in landing.canales %}
+                        <div class="col-sm-6 col-xl-4">
+                            <label class="form-label cfg-etiqueta" for="cfg-canal-{{ canal.clave }}">{{ canal.nombre }}</label>
+                            <select class="form-select" id="cfg-canal-{{ canal.clave }}" name="canal-{{ canal.clave }}">
+                                {% for estado, nombre in landing.estados_canal %}
+                                    <option value="{{ estado }}"{% if estado == canal.estado %} selected{% endif %}>{{ nombre }}</option>
+                                {% endfor %}
+                            </select>
+                            <p class="invalid-feedback" data-error-para="canal-{{ canal.clave }}"></p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="cfg-seccion" aria-labelledby="cfg-landing-testimonios">
+                <h3 class="cfg-seccion-titulo" id="cfg-landing-testimonios">Testimonios</h3>
+                <p class="cfg-seccion-descripcion">Solo testimonios reales, con permiso de quien los dio. El landing muestra los que tengan «Mostrar en el landing» encendido.</p>
+                <div data-cfg-testimonios-zona>
+                    {% include 'seguridad/configuracion/_testimonios.html' %}
+                </div>
+                <button type="button" class="btn btn-primary cfg-boton-secundario" data-cfg-agregar-testimonio><i class="fas fa-plus me-2" aria-hidden="true"></i>Agregar testimonio</button>
+                <p class="cfg-ayuda" data-cfg-maximo-testimonios hidden>Llegaste al máximo de {{ landing.max_testimonios }} testimonios.</p>
+                <template data-cfg-plantilla-testimonio>{% include 'seguridad/configuracion/_testimonio.html' with fila='__fila__' testimonio=None %}</template>
+            </section>
+
+            <section class="cfg-seccion" aria-labelledby="cfg-landing-whatsapp">
+                <h3 class="cfg-seccion-titulo" id="cfg-landing-whatsapp">Botón «Hablar por WhatsApp»</h3>
+                <p class="cfg-seccion-descripcion">
+                    {% if landing.whatsapp %}
+                        Abre un chat con +{{ landing.whatsapp }}, el teléfono de la empresa, que se cambia en la pestaña Contacto.
+                    {% else %}
+                        No aparece porque falta el teléfono de la empresa o no es un número de Ecuador válido. Corrígelo en la pestaña Contacto.
+                    {% endif %}
+                </p>
+                <button type="button" class="btn btn-primary cfg-boton-secundario" data-cfg-ir-a="contacto">Ir a Contacto</button>
+            </section>
+        </div>
+    </fieldset>
+    {% include 'seguridad/configuracion/_acciones.html' with texto_boton='Guardar cambios del landing' %}
+</form>

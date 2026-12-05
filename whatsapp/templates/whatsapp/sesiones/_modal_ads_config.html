@@ -2,23 +2,34 @@
   <div class="detail-head">
     <div>
       <h5>Anuncios de Meta — {{ sesion.nombre }}</h5>
-      <p class="muted">Conectá la cuenta publicitaria para medir las conversaciones que entran por anuncios Click-to-WhatsApp (nombres de campaña, gasto, resultados).</p>
+      <p class="muted">Conecta la cuenta publicitaria para medir las conversaciones que entran por anuncios Click-to-WhatsApp (nombres de campaña, gasto, resultados).</p>
     </div>
     <button type="button" class="detail-close" data-cerrar-detail><i class="fa fa-times"></i></button>
   </div>
 
   <div class="detail-body">
     <div class="form-row">
-      <label>Cuenta publicitaria (act_XXXX)</label>
-      <input type="text" id="ads-account-id" value="{{ ad_account_id }}" placeholder="act_1234567890">
-      <small class="muted">La encontrás en el Administrador de Anuncios → Configuración de la cuenta.</small>
+      <a href="/facebook/oauth/inicio/?desde=anuncios&amp;cuenta={{ sesion.id }}" class="conex-btn conex-btn-primary" id="ads-conectar-btn">
+        <i class="fab fa-facebook me-1"></i> Conectar cuenta publicitaria
+      </a>
+      <small class="muted">Entras con Facebook, eliges la cuenta publicitaria y MensajerIA guarda un acceso de solo lectura (<code>ads_read</code>).</small>
     </div>
 
     <div class="form-row">
-      <label>Token de anuncios (opcional)</label>
-      <input type="password" id="ads-token" placeholder="{% if tiene_token_ads %}•••••• (ya hay uno guardado){% else %}Pegá un token con scope ads_read{% endif %}">
-      <small class="muted">Dejalo vacío para reusar el token de WhatsApp (debe tener permiso <code>ads_read</code>). Pegá uno solo si el de WhatsApp no alcanza.</small>
+      <label>Cuenta publicitaria (act_XXXX)</label>
+      <input type="text" id="ads-account-id" value="{{ ad_account_id }}" placeholder="act_1234567890">
+      <small class="muted">La encuentras en el Administrador de Anuncios → Configuración de la cuenta.</small>
     </div>
+
+    {% if puede_token %}
+    <div class="form-row">
+      <label>Token de anuncios (avanzado, solo administración)</label>
+      <input type="password" id="ads-token" placeholder="{% if tiene_token_ads %}•••••• (ya hay uno guardado){% else %}Pega un token con scope ads_read{% endif %}">
+      <small class="muted">Déjalo vacío para reusar el token de WhatsApp (debe tener permiso <code>ads_read</code>). Pega uno solo si el de WhatsApp no alcanza.</small>
+    </div>
+    {% elif tiene_token_ads %}
+    <p class="muted small mb-0"><i class="fa fa-lock me-1"></i>Acceso de anuncios guardado. Para cambiarlo, vuelve a pulsar "Conectar cuenta publicitaria".</p>
+    {% endif %}
 
     <div id="ads-test-resultado" class="alert d-none mt-2 mb-0"></div>
 
@@ -76,20 +87,30 @@
       box.classList.remove('d-none');
     }
 
+    function tokenAds() {
+      var campo = document.getElementById('ads-token');
+      return campo ? campo.value : '';
+    }
+
+    function textoHtml(valor) {
+      return $('<span>').text(valor == null ? '' : String(valor)).html();
+    }
+
     document.getElementById('ads-probar-btn').addEventListener('click', function () {
       if (typeof pantallaespera === 'function') pantallaespera();
       post('ads_guardar_config', {
         ad_account_id: document.getElementById('ads-account-id').value,
-        ads_access_token: document.getElementById('ads-token').value,
-      }).then(function () {
+        ads_access_token: tokenAds(),
+      }).then(function (g) {
+        if (g.error) { return g; }
         return post('ads_probar', {});
       }).then(function (r) {
         setTimeout($.unblockUI, 1);
-        if (r.error) { mostrarResultado('err', '<i class="fa fa-times-circle me-1"></i>' + (r.message || 'No se pudo conectar.')); return; }
+        if (r.error) { mostrarResultado('err', '<i class="fa fa-times-circle me-1"></i>' + textoHtml(r.message || 'No se pudo conectar.')); return; }
         var det = [];
-        if (r.name) det.push('<b>' + r.name + '</b>');
-        if (r.currency) det.push(r.currency);
-        if (r.amount_spent) det.push('Gastado: ' + r.amount_spent);
+        if (r.name) det.push('<b>' + textoHtml(r.name) + '</b>');
+        if (r.currency) det.push(textoHtml(r.currency));
+        if (r.amount_spent) det.push('Gastado: ' + textoHtml(r.amount_spent));
         mostrarResultado('ok', '<i class="fa fa-check-circle me-1"></i>Conexión OK. ' + det.join(' · '));
       }).catch(function () {
         setTimeout($.unblockUI, 1);
@@ -102,24 +123,25 @@
       if (typeof pantallaespera === 'function') pantallaespera();
       post('ads_guardar_config', {
         ad_account_id: document.getElementById('ads-account-id').value,
-        ads_access_token: document.getElementById('ads-token').value,
-      }).then(function () {
+        ads_access_token: tokenAds(),
+      }).then(function (g) {
+        if (g.error) { return g; }
         return post('ads_campanas', {
           solo_activas: document.getElementById('ads-solo-activas').checked ? '1' : '0',
         });
       }).then(function (r) {
         setTimeout($.unblockUI, 1);
         if (r.error) {
-          mostrarResultado('err', '<i class="fa fa-times-circle me-1"></i>' + (r.message || 'No se pudieron traer las campañas.'));
+          mostrarResultado('err', '<i class="fa fa-times-circle me-1"></i>' + textoHtml(r.message || 'No se pudieron traer las campañas.'));
           lista.innerHTML = '';
           return;
         }
-        mostrarResultado('ok', '<i class="fa fa-check-circle me-1"></i>' + r.message);
+        mostrarResultado('ok', '<i class="fa fa-check-circle me-1"></i>' + textoHtml(r.message));
         var filas = (r.campanas || []).map(function (c) {
-          return '<tr><td>' + (c.nombre || '') + '<div class="muted small">ID ' + c.id + '</div></td>' +
-                 '<td>' + (c.objetivo || '') + '</td>' +
-                 '<td>' + (c.estado || '') + '</td>' +
-                 '<td>' + (c.inicio || '').substring(0, 10) + '</td></tr>';
+          return '<tr><td>' + textoHtml(c.nombre || '') + '<div class="muted small">ID ' + textoHtml(c.id) + '</div></td>' +
+                 '<td>' + textoHtml(c.objetivo || '') + '</td>' +
+                 '<td>' + textoHtml(c.estado || '') + '</td>' +
+                 '<td>' + textoHtml((c.inicio || '').substring(0, 10)) + '</td></tr>';
         }).join('');
         if (!filas) {
           lista.innerHTML = '<div class="muted small">La cuenta no tiene campañas con ese filtro.</div>';
@@ -139,7 +161,7 @@
       if (typeof pantallaespera === 'function') pantallaespera();
       post('ads_guardar_config', {
         ad_account_id: document.getElementById('ads-account-id').value,
-        ads_access_token: document.getElementById('ads-token').value,
+        ads_access_token: tokenAds(),
       }).then(function (r) {
         setTimeout($.unblockUI, 1);
         if (r.error) { if (typeof mensajeWarning === 'function') mensajeWarning(r.message || 'Error'); return; }

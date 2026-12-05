@@ -5,11 +5,14 @@ Devuelve nombres de App, Business, System User ID, scopes, expiración del
 token y — si Meta lo expone — el `config_id` del Embedded Signup de
 WhatsApp Business.
 
-Movido desde `seguridad/view_credencial_meta.py:_auto_detectar_meta`. La
-firma es la misma; el legacy view re-exporta esta función con un alias
-privado para no romper el código existente.
+Lo usa "Detectar desde Meta" en Conexiones de la plataforma › Meta › Credenciales
+(`seguridad/view_conexiones.py`, acción `detectar_meta`). Lo que falta por hacer a mano va en
+`detectado['pistas']`: una lista de pasos en texto plano, sin HTML, que la pantalla pinta con
+`textContent`.
 """
 from __future__ import annotations
+
+import re
 
 import requests
 
@@ -46,7 +49,7 @@ def auto_detectar_meta(app_id: str, app_secret: str, system_user_token: str = ''
         'expires_at': 0,
         'config_id': '',
         'config_options': [],   # lista de {id, name} si Meta devuelve varias
-        'hint': '',
+        'pistas': [],
     }
 
     try:
@@ -56,7 +59,7 @@ def auto_detectar_meta(app_id: str, app_secret: str, system_user_token: str = ''
             timeout=12,
         )
     except Exception as ex:
-        return {'error': True, 'message': f'No pude llamar Graph API: {ex}'}
+        return {'error': True, 'message': f'No pude llamar Graph API ({type(ex).__name__}). Revisa la conexión e inténtalo de nuevo.'}
 
     if r.status_code != 200:
         try:
@@ -102,17 +105,14 @@ def auto_detectar_meta(app_id: str, app_secret: str, system_user_token: str = ''
             pass
 
     if not detectado['business_id'] and not system_user_token:
-        detectado['hint'] = (
-            'App validada. Para detectar Business ID y System User ID necesitamos un '
-            '<b>System User Token</b>. Generalo así: '
-            '<a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">'
-            'business.facebook.com/settings/system-users</a> '
-            '→ tu System User → <b>Generate New Token</b> → seleccioná tu app '
-            '<i>(la que detectamos arriba)</i> → marcá los scopes '
-            '<code>business_management</code> + <code>whatsapp_business_management</code> + '
-            '<code>whatsapp_business_messaging</code> → <b>Never expires</b> → copiá el token '
-            '(Meta solo lo muestra una vez), pegalo en el campo de abajo y volvé a pulsar el botón.'
-        )
+        detectado['pistas'] += [
+            'Meta aceptó la app. Para detectar el Business Manager ID y el System User ID hace falta un System User Token.',
+            'Créalo en business.facebook.com/settings/system-users: elige el usuario del sistema y pulsa Generate New Token.',
+            'Elige esta app, marca business_management, whatsapp_business_management y whatsapp_business_messaging, y '
+            'elige Never expires.',
+            'Copia el token (Meta solo lo muestra una vez), pégalo en System User Token y vuelve a pulsar Detectar desde '
+            'Meta.',
+        ]
 
     if system_user_token:
         try:
@@ -133,7 +133,7 @@ def auto_detectar_meta(app_id: str, app_secret: str, system_user_token: str = ''
             else:
                 return {'error': True, 'message': f'debug_token falló: {d.status_code}'}
         except Exception as ex:
-            return {'error': True, 'message': f'Error validando System User Token: {ex}'}
+            return {'error': True, 'message': f'Error validando System User Token ({type(ex).__name__}). Inténtalo de nuevo.'}
 
     # ── Embedded Signup config_id ──
     for ep in _ENDPOINTS_CONFIG:
@@ -163,30 +163,15 @@ def auto_detectar_meta(app_id: str, app_secret: str, system_user_token: str = ''
             continue
 
     if not detectado['config_id'] and not detectado['config_options']:
-        existing_hint = detectado.get('hint') or ''
-        meta_url = (
-            f'https://developers.facebook.com/apps/{app_id}/'
-            'whatsapp-business/wa-embedded-signup/'
-        )
-        extra = (
-            '<b>No pude obtener el Embedded Signup Config ID vía API</b> '
-            '(Meta lo gatea — sólo Tech Providers lo ven). '
-            'Sacalo manualmente:<br>'
-            '<ol class="mb-0 mt-1 ps-3">'
-            f'<li>Abrí <a href="{meta_url}" target="_blank" rel="noopener">'
-            'developers.facebook.com → tu App → WhatsApp → Embedded Signup</a> '
-            '<i>(en algunas cuentas: <code>WhatsApp → Configuration</code>)</i>.</li>'
-            '<li>Si no hay ninguna, click <b>"Create configuration"</b>:<ul class="mb-0">'
-            '<li>Setup type: <code>WhatsApp Business App Onboarding</code>.</li>'
-            '<li>Features: <code>cloud_api</code> + <code>marketing_messages_lite</code> + '
-            '<code>conversions_api</code>.</li>'
-            '<li>Permissions: <code>whatsapp_business_management</code>, '
-            '<code>whatsapp_business_messaging</code>, <code>business_management</code>.</li>'
-            '<li>Guardar.</li></ul></li>'
-            '<li>Copiá el <b>Configuration ID</b> (número largo ~16 dígitos) y pegalo '
-            'en el campo de abajo.</li>'
-            '</ol>'
-        )
-        detectado['hint'] = (existing_hint + '<br><br>' + extra) if existing_hint else extra
+        consola = (f'developers.facebook.com/apps/{app_id}/whatsapp-business/wa-embedded-signup/'
+                   if re.fullmatch(r'\d{5,25}', app_id or '') else 'developers.facebook.com/apps')
+        detectado['pistas'] += [
+            'Meta no entrega el Embedded Signup Config ID por API (solo a los Tech Providers): cópialo a mano.',
+            f'Abre {consola} (en algunas cuentas está en WhatsApp > Configuration).',
+            'Si no hay ninguna, pulsa Create configuration: tipo WhatsApp Business App Onboarding; funciones cloud_api, '
+            'marketing_messages_lite y conversions_api; permisos whatsapp_business_management, '
+            'whatsapp_business_messaging y business_management.',
+            'Copia el Configuration ID (un número de unas 16 cifras) y pégalo en Embedded Signup Config ID.',
+        ]
 
     return {'error': False, 'detectado': detectado}

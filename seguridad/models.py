@@ -173,7 +173,9 @@ class Notificacion(ModeloBase):
             return
         try:
             head = (self.titulo or 'Nueva notificación').strip()[:120] or 'Nueva notificación'
-            body = (self.cuerpo or '').strip()[:200]
+            import html
+            from django.utils.html import strip_tags
+            body = html.unescape(strip_tags(self.cuerpo or '')).strip()[:200]
             enviar_push_usuario(
                 self.destinatario,
                 head=head,

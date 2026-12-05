@@ -1,0 +1,31 @@
+{% load i18n idioma %}<div class="card-block pc-permisos" data-permisos-cuenta="{{ sesion.id }}">
+    <div class="card-block-label"><span><i class="fa fa-key" aria-hidden="true"></i> {% trans "Funciones de la cuenta" %}</span></div>
+    {% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=verificacion %}
+    {% if verificacion and not verificacion.pausada %}
+    <ul class="pc-funciones list-unstyled mb-0">
+        {% for f in verificacion.funciones %}
+        <li class="pc-funcion pc-{{ f.estado }}">
+            <span class="pc-punto" aria-hidden="true"></span>
+            <span class="pc-nombre">{{ f.etiqueta|traducir }}</span>
+            <span class="pc-estado">{{ f.texto|traducir }}{% for p in f.faltan %}<code>{{ p }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if verificacion.pausada %}
+    <p class="pc-nota mb-0">{{ verificacion.fallo }}</p>
+    {% elif verificacion.verificado %}
+    {% if verificacion.detalle %}<p class="pc-nota mb-0">{{ verificacion.detalle }}.</p>{% endif %}
+    {% if verificacion.fallo %}<p class="pc-nota pc-nota-fallo mb-0">{{ verificacion.fallo }}</p>{% endif %}
+    {% elif verificacion %}
+    <p class="pc-nota pc-nota-fallo mb-0">{{ verificacion.fallo }}</p>
+    {% else %}
+    <p class="pc-nota mb-0">{% trans 'Aún no se comprobó si esta cuenta funciona. Pulsa "Verificar ahora": solo consulta, no envía ni publica nada.' %}</p>
+    {% endif %}
+    {% if not verificacion.pausada %}
+    <div class="pc-acciones">
+        <button type="button" class="btn btn-primary" data-verificar-cuenta="{{ sesion.id }}"><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Verificar ahora" %}</button>
+        {% if verificacion.reconectar %}<a class="btn btn-danger" href="{{ verificacion.reconectar }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Vuelve a conectar la cuenta" %}</a>{% endif %}
+    </div>
+    {% endif %}
+</div>

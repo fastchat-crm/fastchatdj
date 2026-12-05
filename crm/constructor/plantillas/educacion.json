@@ -1,0 +1,114 @@
+{
+ "rubro": "educacion",
+ "nombre": "Educación",
+ "ventas": {
+  "nombre": "Inscripciones",
+  "descripcion": "Desde la consulta hasta la matrícula pagada.",
+  "etapas": [
+   {
+    "nombre": "Consulta",
+    "color": "#6c757d",
+    "probabilidad_cierre": 10,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Información enviada",
+    "color": "#0d6efd",
+    "probabilidad_cierre": 30,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Clase de prueba",
+    "color": "#fd7e14",
+    "probabilidad_cierre": 50,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Matrícula por pagar",
+    "color": "#6f42c1",
+    "probabilidad_cierre": 70,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Ganado",
+    "color": "#198754",
+    "probabilidad_cierre": 100,
+    "es_ganado": true,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Perdido",
+    "color": "#dc3545",
+    "probabilidad_cierre": 0,
+    "es_ganado": false,
+    "es_perdido": true
+   }
+  ]
+ },
+ "etiquetas": [
+  {
+   "nombre": "Interesado",
+   "color": "#0d6efd",
+   "descripcion": "Pidió información de un curso."
+  },
+  {
+   "nombre": "Estudiante",
+   "color": "#198754",
+   "descripcion": "Está inscrito."
+  },
+  {
+   "nombre": "Exalumno",
+   "color": "#6f42c1",
+   "descripcion": "Terminó un curso."
+  },
+  {
+   "nombre": "Beca",
+   "color": "#fd7e14",
+   "descripcion": "Preguntó por becas o descuentos."
+  }
+ ],
+ "respuestas": [
+  {
+   "titulo": "Información del curso",
+   "cuerpo": "El curso de [nombre del curso] dura [duración] y empieza el [fecha de inicio]. ¿Quieres que te envíe el programa?"
+  },
+  {
+   "titulo": "Valor y pagos",
+   "cuerpo": "La matrícula cuesta [precio] y la mensualidad [precio]. Aceptamos [formas de pago]."
+  },
+  {
+   "titulo": "Horarios",
+   "cuerpo": "Tenemos clases [modalidad] los [días] de [hora de inicio] a [hora de fin]."
+  },
+  {
+   "titulo": "Requisitos",
+   "cuerpo": "Para inscribirte necesitas [requisitos]."
+  },
+  {
+   "titulo": "Clase de prueba",
+   "cuerpo": "Puedes tomar una clase de prueba el [día]. ¿Te reservo un cupo?"
+  },
+  {
+   "titulo": "Certificado",
+   "cuerpo": "Al terminar recibes un certificado de [institución]."
+  }
+ ],
+ "bot": {
+  "bienvenida": "¡Hola! Gracias por escribirnos. ¿Qué te gustaría aprender?",
+  "faq": [
+   {
+    "pregunta": "¿Las clases son en línea?",
+    "respuesta": "Tenemos clases [modalidad]. Pregúntanos por el curso que te interesa."
+   }
+  ]
+ },
+ "voz": {
+  "tono": "Motivador y claro",
+  "palabras_si": "aprende, a tu ritmo, acompañamiento",
+  "palabras_no": "aprobado asegurado, garantizado, sin esfuerzo"
+ }
+}

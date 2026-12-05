@@ -7,12 +7,16 @@
 # ambos transports.
 import json
 import logging
+import re
+from datetime import timedelta
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.core.cache import cache
+from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -25,6 +29,8 @@ from .models import (
     MensajeWhatsApp,
 )
 from .services import WhatsAppService
+from . import alertas_sesion
+from .auth_node import exigir_clave_node
 from .trazas import registrar as _traza, notificar_superusers_error
 from .procesar_mensaje import (
     process_incoming_message,
@@ -34,12 +40,107 @@ from .procesar_mensaje import (
 
 logger = logging.getLogger(__name__)
 
+# Forma válida de un session_id de Baileys (uuid4 u otros ids alfanuméricos
+# con guiones). Debe coincidir con SESSION_ID_VALIDO del servicio Node.
+_SESSION_ID_SEGURO = re.compile(r'[A-Za-z0-9_-]{1,100}')
+
+
+_ESTADO_POR_ACUSE = {'sent': 'enviado', 'delivered': 'entregado', 'read': 'leido', 'played': 'leido',
+                     'error': 'fallido'}
+_RANGO_ACUSE = {'enviado': 1, 'entregado': 2, 'leido': 3}
+
+
+def _procesar_interaccion(session, event_type, event_data, channel_layer):
+    """message_edited / message_deleted / message_status de Node sobre un mensaje ya guardado.
+
+    Busca por `messageId` (mensaje_id_externo) dentro de la sesión, actualiza
+    solo campos existentes (mensaje/mensaje_original/editado, eliminado/
+    fecha_eliminacion, estado_envio) y avisa por el mismo WebSocket del inbox.
+    """
+    message_id = event_data.get('messageId')
+    if not message_id:
+        return
+    mensaje = (MensajeWhatsApp.objects.select_related('conversacion')
+               .filter(mensaje_id_externo=message_id, conversacion__contacto__sesion=session).first())
+    if not mensaje:
+        logger.info("%s sin mensaje local (messageId=%s)", event_type, message_id)
+        return
+    aviso = {'type': 'whatsapp_message', 'event': event_type, 'conversation_id': mensaje.conversacion_id,
+             'message_id': mensaje.id, 'external_message_id': message_id}
+    if event_type == 'message_edited':
+        if not mensaje.mensaje_original:
+            mensaje.mensaje_original = mensaje.mensaje
+        mensaje.mensaje = event_data.get('text') or ''
+        mensaje.editado = True
+        mensaje.save(update_fields=['mensaje', 'mensaje_original', 'editado'])
+        aviso.update({'new_text': mensaje.mensaje, 'original_text': mensaje.mensaje_original})
+    elif event_type == 'message_deleted':
+        mensaje.eliminado = True
+        mensaje.fecha_eliminacion = timezone.now()
+        mensaje.save(update_fields=['eliminado', 'fecha_eliminacion'])
+    else:
+        # Solo avanza (enviado < entregado < leido): un acuse tardío no baja el
+        # estado y un 'error' no pisa un mensaje ya entregado. Sin cambio, nada.
+        estado = _ESTADO_POR_ACUSE.get(event_data.get('status'))
+        actual = _RANGO_ACUSE.get(mensaje.estado_envio or '', 0)
+        if not estado or estado == mensaje.estado_envio:
+            return
+        if estado == 'fallido' and actual >= _RANGO_ACUSE['entregado']:
+            return
+        if estado != 'fallido' and _RANGO_ACUSE[estado] <= actual:
+            return
+        mensaje.estado_envio = estado
+        mensaje.save(update_fields=['estado_envio'])
+        aviso['estado_envio'] = estado
+    async_to_sync(channel_layer.group_send)(f"chat_{mensaje.conversacion_id}", aviso)
+    async_to_sync(channel_layer.group_send)(
+        f"whatsapp_sessionroom_{session.id}",
+        {'type': 'whatsapp_event', 'event': 'new_message', 'conversation_id': mensaje.conversacion_id},
+    )
+
+
+def _resolver_lid(session, event_data):
+    """Chats `@lid`: usa `remoteJidAlt` (JID con el teléfono) para no guardar el LID como número.
+
+    - Si ya existe el contacto con el JID del teléfono, el mensaje va a ese contacto.
+    - Si solo existe el contacto con el LID (historial previo), se conserva el
+      LID como clave pero se corrige su número con el teléfono real.
+    - Si no existe ninguno, el contacto nace con el JID del teléfono.
+    Modifica `event_data['from']` en sitio; sin `remoteJidAlt` no hace nada.
+    """
+    jid = event_data.get('from') or ''
+    alt = event_data.get('remoteJidAlt') or ''
+    if not isinstance(jid, str) or not isinstance(alt, str):
+        return
+    if not jid.endswith('@lid') or not alt.endswith('@s.whatsapp.net'):
+        return
+    telefono = alt.split('@')[0].split(':')[0]
+    if not telefono.isdigit():
+        return
+    jid_telefono = f'{telefono}@s.whatsapp.net'
+    if Contacto.objects.filter(sesion=session, from_number=jid_telefono).exists():
+        event_data['from'] = jid_telefono
+        return
+    previos = Contacto.objects.filter(sesion=session, from_number=jid)
+    if previos.exists():
+        previos.exclude(contacto_numero=telefono).update(contacto_numero=telefono)
+        previos.filter(numero_telefono='').update(numero_telefono=telefono)
+        return
+    event_data['from'] = jid_telefono
+
 @csrf_exempt
 @require_POST
 def webhook_handler(request):
     """
     Manejador de webhooks para eventos de WhatsApp
     """
+    # Antes de leer el cuerpo: sin la clave de Node no se procesa nada (estos
+    # eventos bloquean sesiones, pausan campañas y marcan contactos). §2.13.
+    # El lote (webhook_batch_view) reenvía aquí cada evento con el META del
+    # pedido original, que ya trae la clave validada.
+    rechazo = exigir_clave_node(request, 'webhook_baileys')
+    if rechazo:
+        return rechazo
     logger.info("WEBHOOK_RECV ip=%s len=%d", request.META.get('REMOTE_ADDR', '?'), len(request.body))
     # Verificar la clave API
     # Este endpoint recibe SOLO eventos Baileys desde Node.js. Los eventos Meta
@@ -53,6 +154,9 @@ def webhook_handler(request):
         # Parsear los datos recibidos
 
         data = json.loads(request.body)
+        if not isinstance(data, dict) or not isinstance(data.get('data', {}), dict):
+            return JsonResponse({'message': 'Cuerpo inválido: se espera un objeto JSON con "data" de tipo objeto.'},
+                                status=400)
         event_type = data.get('type')
         event_data = data.get('data', {})
         session_id = event_data.get('sessionId')
@@ -64,8 +168,12 @@ def webhook_handler(request):
         try:
             session = SesionWhatsApp.objects.get(session_id=session_id)
         except SesionWhatsApp.DoesNotExist:
-            logger.error(f"Sesión no encontrada: {session_id}")
-            whatsapp_service.close_session(session_id)
+            logger.error("Sesión no encontrada: %r", session_id)
+            # El sessionId viene del cuerpo de un POST sin autenticar y Node lo
+            # usa como nombre de carpeta: solo se pide cerrar ids con forma
+            # válida (los de Baileys son uuid4). Ver docs/SEGURIDAD.md §2.12.
+            if isinstance(session_id, str) and _SESSION_ID_SEGURO.fullmatch(session_id):
+                whatsapp_service.close_session(session_id)
             return JsonResponse({'message': 'Sesión no encontrada'}, status=404)
 
         # Obtener el channel layer para notificaciones en tiempo real
@@ -132,6 +240,7 @@ def webhook_handler(request):
                 session.save()
                 cb.error_mensaje = None
                 cb.save()
+                alertas_sesion.marcar_resuelta(session)
 
                 save_log_entry(f'HS: SESION {session_id} READY', request, event_type, obj=session)
 
@@ -166,6 +275,7 @@ def webhook_handler(request):
             cb = _cb()
             cb.error_mensaje = None
             cb.save(update_fields=['error_mensaje'])
+            alertas_sesion.marcar_resuelta(session)
 
             save_log_entry(f'HS: SESION {session_id} authenticated'.upper(), request, event_type, obj=session)
 
@@ -232,18 +342,59 @@ def webhook_handler(request):
             )
 
         elif event_type == 'disconnected':
-            reason = event_data.get('reason', 'unknown')
-            detalle_disc = event_data.get('error') or event_data.get('message') or ''
-            session.estado = 'desconectado'
-            session.save()
-            cb = _cb()
-            cb.desconectado_manualmente = False  # desconexión inesperada → reconectable
-            cb.error_mensaje = f"Desconectado ({reason}){f': {detalle_disc}' if detalle_disc else ''}"
-            cb.save(update_fields=['desconectado_manualmente', 'error_mensaje'])
-            msgerror = cb.error_mensaje
+            # Node manda reason + statusCode + willReconnect + mensaje. Primero
+            # willReconnect: Node reintenta solo y aquí solo se agenda el aviso
+            # de los 15 min. Terminales: 403/440/401/411/500 (y cualquier motivo
+            # no reconocido) no se reconectan solos (bloquear_sesion deja
+            # desconectado_manualmente=True para que el cron los salte); solo
+            # max_reconnect_attempts queda para el cron con backoff.
+            reason = event_data.get('reason') or 'unknown'
+            try:
+                status_code = int(event_data.get('statusCode') or 0)
+            except (TypeError, ValueError):
+                status_code = 0
+            will_reconnect = bool(event_data.get('willReconnect'))
+            detalle_disc = event_data.get('mensaje') or event_data.get('error') or event_data.get('message') or ''
+            categoria = alertas_sesion.clasificar_desconexion(reason, status_code, will_reconnect)
+            bloqueo_previo = alertas_sesion.bloqueo_sesion(session)
 
-            save_log_entry(f'HS: SESION {session_id} disconnected reason={reason} {detalle_disc}'.upper(), request, event_type, obj=session)
-            logger.warning("DISCONNECTED session=%s reason=%s payload=%s", session_id, reason, event_data)
+            if categoria in ('baneo', 'conflicto', 'logout', 'manual'):
+                # 'manual': corte terminal sin motivo reconocido → solo una persona reconecta.
+                tipo_bloqueo = 'reintentos_agotados' if categoria == 'manual' else categoria
+                cb = alertas_sesion.bloquear_sesion(session, tipo_bloqueo, detalle_disc)
+                msgerror = cb.error_mensaje
+            elif bloqueo_previo:
+                # Un `banned`/conflicto previo manda: este disconnected no lo pisa.
+                msgerror = bloqueo_previo.get('mensaje') or ''
+            elif categoria == 'transitorio':
+                # Node reintenta solo: la sesión queda desconectada (los envíos
+                # esperan y el agente lo ve) pero reconectable; el cron no la
+                # toca hasta los 15 min de caída.
+                session.estado = 'desconectado'
+                session.save()
+                cb = _cb()
+                cb.desconectado_manualmente = False
+                cb.error_mensaje = alertas_sesion.TEXTOS_ALERTA['transitorio']
+                cb.save(update_fields=['desconectado_manualmente', 'error_mensaje'])
+                alertas_sesion.registrar_caida(session)
+                msgerror = detalle_disc or cb.error_mensaje
+            else:
+                session.estado = 'desconectado'
+                session.save()
+                cb = _cb()
+                cb.desconectado_manualmente = False  # desconexión inesperada → reconectable por el cron
+                cb.error_mensaje = f"Desconectado ({reason}){f': {detalle_disc}' if detalle_disc else ''}"
+                cb.save(update_fields=['desconectado_manualmente', 'error_mensaje'])
+                alertas_sesion.registrar_caida(session)
+                msgerror = cb.error_mensaje
+
+            save_log_entry(
+                f'HS: SESION {session_id} disconnected reason={reason} code={status_code} '
+                f'categoria={categoria} {detalle_disc}'.upper(),
+                request, event_type, obj=session,
+            )
+            logger.warning("DISCONNECTED session=%s reason=%s categoria=%s payload=%s",
+                           session_id, reason, categoria, event_data)
 
             async_to_sync(channel_layer.group_send)(
                 f"whatsapp_session_{session.id}",
@@ -252,6 +403,8 @@ def webhook_handler(request):
                     'event': 'disconnected',
                     'session_id': session.id,
                     'reason': reason,
+                    'categoria': categoria,
+                    'will_reconnect': will_reconnect,
                     'msgerror': msgerror,
                     'payload': event_data,
                 }
@@ -261,16 +414,11 @@ def webhook_handler(request):
             # WhatsApp respondió 403: el número quedó bloqueado. El gateway ya
             # dejó de reconectar; aquí sólo reflejamos el estado y avisamos.
             motivo_ban = event_data.get('mensaje') or 'WhatsApp bloqueó este número.'
-            session.estado = 'desconectado'
-            session.save()
-
-            cb = _cb()
-            cb.desconectado_manualmente = True  # no reconectar automáticamente
-            cb.error_mensaje = motivo_ban
-            cb.save(update_fields=['desconectado_manualmente', 'error_mensaje'])
-            msgerror = motivo_ban
-
-            cache.set(f'wa_baneada_{session.id}', {'motivo': motivo_ban}, timeout=7 * 24 * 3600)
+            # Desconecta, saca de la reconexión automática, pausa campañas y
+            # secuencias y avisa al dueño. El disconnected (forbidden) que llega
+            # después no pisa este estado.
+            cb = alertas_sesion.bloquear_sesion(session, 'baneo', motivo_ban)
+            msgerror = cb.error_mensaje
 
             _traza(
                 etapa='node_banned', sesion=session, nivel='error',
@@ -285,7 +433,7 @@ def webhook_handler(request):
                 titulo=f'WhatsApp bloqueó el número — sesión "{session.nombre or session.session_id}"',
                 cuerpo=(
                     f'WhatsApp devolvió <strong>403 (forbidden)</strong> al conectar la sesión '
-                    f'<strong>{session.nombre or session.session_id}</strong>. La reconexión automática '
+                    f'<strong>{escape(session.nombre or session.session_id)}</strong>. La reconexión automática '
                     f'quedó detenida para no agravar el bloqueo y todos los envíos están rechazados. '
                     f'Revisa el volumen y el tipo de mensajes enviados, espera unas horas y vuelve a '
                     f'vincular el número escaneando el QR desde el tablero.'
@@ -313,29 +461,47 @@ def webhook_handler(request):
             # El anti-ban del gateway rechazó un envío antes de que saliera.
             # No es un error del sistema: es la protección funcionando.
             codigo = event_data.get('codigo') or 'desconocido'
-            motivo_bloqueo = event_data.get('motivo') or 'Envío bloqueado por las protecciones anti-bloqueo.'
+            motivo_bloqueo = (
+                event_data.get('mensaje') or event_data.get('motivo')
+                or 'Envío bloqueado por las protecciones anti-bloqueo.'
+            )
+            destino_bloqueado = event_data.get('destino') or event_data.get('to') or ''
 
             _traza(
                 etapa='node_envio_bloqueado', sesion=session, nivel='warning',
                 detalle={
                     'codigo': codigo,
                     'motivo': motivo_bloqueo,
-                    'destino': event_data.get('to'),
+                    'destino': destino_bloqueado,
                     'conversacion_id': conversacion_id,
                 },
             )
+
+            if codigo == 'cuota_diaria':
+                # Toda la sesión agotó el día: campañas y secuencias esperan al reinicio.
+                alertas_sesion.pausar_envios_sesion(session, codigo, motivo_bloqueo)
+            elif codigo == 'numero_inexistente' and destino_bloqueado:
+                # Mismo mecanismo que el error 131030 de Meta: el contacto sale
+                # de campañas y secuencias.
+                from .opt_out import marcar_numero_invalido
+                digitos = ''.join(ch for ch in str(destino_bloqueado).split('@')[0] if ch.isdigit())
+                filtro_destino = Q(from_number=destino_bloqueado)
+                if digitos:
+                    filtro_destino |= Q(contacto_numero=digitos)
+                for contacto_invalido in Contacto.objects.filter(filtro_destino, sesion=session, status=True):
+                    marcar_numero_invalido(contacto_invalido)
 
             # Avisamos cuando lo que se detiene es la corrida entera; los
             # rechazos puntuales (un número inexistente) sólo quedan en la traza.
             # `lista_sucia` entra acá porque frena la campaña completa, y sin
             # aviso el usuario ve una campaña "terminada" que no envió nada.
-            if codigo in ('cuota_diaria', 'cuota_contactos_frios', 'sesion_bloqueada', 'lista_sucia'):
+            if codigo in ('cuota_diaria', 'cuota_contactos_frios', 'lista_sucia', 'restringido', 'baneado'):
                 cache.set(f'wa_cuota_{session.id}', {'codigo': codigo, 'motivo': motivo_bloqueo}, timeout=3600)
                 notificar_superusers_error(
                     titulo=f'Envíos detenidos por protección anti-bloqueo — sesión "{session.nombre or session.session_id}"',
                     cuerpo=(
-                        f'La sesión <strong>{session.nombre or session.session_id}</strong> dejó de enviar: '
-                        f'{motivo_bloqueo}'
+                        f'La sesión <strong>{escape(session.nombre or session.session_id)}</strong> dejó de enviar: '
+                        f'{escape(motivo_bloqueo)}'
                     ),
                     url=f'/whatsapp/trazas/?sesion={encrypt_sesion_id(session.id)}',
                     cache_key=f'notif_envio_bloqueado_{session.id}_{codigo}',
@@ -343,7 +509,7 @@ def webhook_handler(request):
                 )
 
             save_log_entry(f'HS: SESION {session_id} ENVIO_BLOQUEADO {codigo}'.upper(), request, event_type, obj=session)
-            logger.warning("ENVIO_BLOQUEADO session=%s codigo=%s destino=%s", session_id, codigo, event_data.get('to'))
+            logger.warning("ENVIO_BLOQUEADO session=%s codigo=%s destino=%s", session_id, codigo, destino_bloqueado)
 
             async_to_sync(channel_layer.group_send)(
                 f"whatsapp_session_{session.id}",
@@ -390,8 +556,11 @@ def webhook_handler(request):
             notificar_superusers_error(
                 titulo=f'WhatsApp rate-limit alcanzado — sesión "{session.nombre or session.session_id}"',
                 cuerpo=(
-                    f'La sesión <strong>{session.nombre or session.session_id}</strong> alcanzó el límite '
-                    f'de {event_data.get("max", "?")} envíos por ventana '
+                    f'La sesión <strong>{escape(session.nombre or session.session_id)}</strong>: '
+                    f'{escape(event_data.get("mensaje"))} La IA pausará envíos durante {escape(retry_after_s)}s.'
+                    if event_data.get('mensaje') else
+                    f'La sesión <strong>{escape(session.nombre or session.session_id)}</strong> alcanzó el límite '
+                    f'de {escape(event_data.get("max", "?"))} envíos por ventana '
                     f'({int((event_data.get("windowMs") or 60000) / 1000)}s). '
                     f'La IA pausará envíos durante {retry_after_s}s para no saturar más.'
                 ),
@@ -406,17 +575,86 @@ def webhook_handler(request):
                 session_id, event_data.get('count'), event_data.get('max'), retry_after_s,
             )
 
+        elif event_type == 'restringido':
+            # WhatsApp limitó el número sin desconectarlo: se pausan los envíos
+            # (campañas y secuencias) hasta `hasta` o 24 h, y se reanudan solos.
+            motivo_restr = event_data.get('mensaje') or 'WhatsApp restringió temporalmente este número.'
+            hasta = alertas_sesion.parsear_fecha_node(event_data.get('hasta'))
+            if not hasta or hasta <= timezone.now():
+                hasta = timezone.now() + timedelta(hours=24)
+            alertas_sesion.pausar_envios_sesion(session, 'restringido', motivo_restr, hasta)
+            pausadas = alertas_sesion.pausar_campanas_sesion(
+                session,
+                f'Pausada: {motivo_restr} Se reanuda sola el {alertas_sesion.formatear_local(hasta)}.',
+                reanudar_en=hasta,
+            )
+            alertas_sesion.enviar_alerta_sesion(session, 'restringido', motivo_restr)
+            msgerror = motivo_restr
+
+            _traza(
+                etapa='node_restringido', sesion=session, nivel='error',
+                detalle={'mensaje': motivo_restr, 'hasta': hasta.isoformat(), 'campanas_pausadas': pausadas},
+            )
+            save_log_entry(f'HS: SESION {session_id} RESTRINGIDO HASTA {hasta.isoformat()}', request, event_type, obj=session)
+            logger.error("RESTRINGIDO session=%s hasta=%s payload=%s", session_id, hasta, event_data)
+
+            async_to_sync(channel_layer.group_send)(
+                f"whatsapp_session_{session.id}",
+                {
+                    'type': 'whatsapp_event',
+                    'event': 'restringido',
+                    'session_id': session.id,
+                    'msgerror': msgerror,
+                    'payload': event_data,
+                }
+            )
+
+        elif event_type == 'qr_expired':
+            # Nadie escaneó a tiempo: generar otro QR es decisión humana, así
+            # que la sesión sale de la reconexión automática.
+            cb = _cb()
+            cb.qr_code = ''
+            campos_cb = ['qr_code']
+            bloqueo_actual = alertas_sesion.bloqueo_sesion(session)
+            if session.estado != 'conectado':
+                session.estado = 'desconectado'
+                session.save(update_fields=['estado'])
+                cb.desconectado_manualmente = True
+                campos_cb.append('desconectado_manualmente')
+                if not bloqueo_actual:
+                    cb.error_mensaje = alertas_sesion.TEXTOS_ALERTA['qr_vencido']
+                    campos_cb.append('error_mensaje')
+            cb.save(update_fields=campos_cb)
+            if not bloqueo_actual and session.estado != 'conectado':
+                alertas_sesion.enviar_alerta_sesion(session, 'qr_vencido')
+            msgerror = alertas_sesion.TEXTOS_ALERTA['qr_vencido']
+
+            save_log_entry(f'HS: SESION {session_id} QR_EXPIRED', request, event_type, obj=session)
+            async_to_sync(channel_layer.group_send)(
+                f"whatsapp_session_{session.id}",
+                {
+                    'type': 'whatsapp_event',
+                    'event': 'qr_expired',
+                    'session_id': session.id,
+                    'msgerror': event_data.get('mensaje') or msgerror,
+                }
+            )
+
+        elif event_type in ('message_edited', 'message_status') or (
+                event_type == 'message_deleted' and event_data.get('messageId')):
+            _procesar_interaccion(session, event_type, event_data, channel_layer)
+
         elif event_type == 'message':
             if session.estado != 'conectado':
                 session.estado = 'pendiente'
                 session.save()
+            _resolver_lid(session, event_data)
             # Procesar mensaje entrante
-            if event_data.get('message') and event_data['message'].get('protocolMessage') and event_data['message']['protocolMessage'].get('type') == 'MESSAGE_EDIT':
-                process_edited_message(session, event_data['message']['protocolMessage'], event_data['from'], channel_layer)
-            elif event_data.get('message') and event_data['message'].get('editedMessage') and event_data['message']['editedMessage']['message']['protocolMessage'].get('type') == 'MESSAGE_EDIT':
-                process_edited_message(session, event_data['message']['editedMessage']['message']['protocolMessage'], event_data['from'], channel_layer)
-            elif event_data.get('message') and event_data['message'].get('protocolMessage') and event_data['message']['protocolMessage'].get('type') == 'REVOKE':
-                process_deleted_message(session, event_data, channel_layer)
+            crudo = event_data.get('message') or {}
+            if (crudo.get('protocolMessage') or {}).get('type') in ('MESSAGE_EDIT', 'REVOKE') or crudo.get('editedMessage'):
+                # Ediciones y borrados llegan como message_edited / message_deleted:
+                # no se procesan dos veces.
+                logger.debug("Edición/borrado dentro de 'message' ignorado (llega como evento propio)")
             elif event_data.get('fromMe'):
                 process_sent_message(session, event_data, channel_layer)
             else:
@@ -462,7 +700,7 @@ def webhook_handler(request):
             )
         except Exception:
             pass
-        return JsonResponse({'message': f'Error: {str(e)}'}, status=500)
+        return JsonResponse({'message': 'Error procesando el evento.'}, status=500)
 
 
 def process_sent_message(session, event_data, channel_layer):
@@ -639,8 +877,8 @@ def process_deleted_message(session, event_data, channel_layer):
         try:
             message = MensajeWhatsApp.objects.get(
                 mensaje_id_externo=message_id,
-                conversacion__sesion=session,
-                conversacion__contacto_numero=chat
+                conversacion__contacto__sesion=session,
+                conversacion__contacto__contacto_numero=chat
             )
 
             # Marcar como eliminado
@@ -702,8 +940,8 @@ def process_edited_message(session, event_data, fromchat, channel_layer):
         try:
             message = MensajeWhatsApp.objects.get(
                 mensaje_id_externo=message_id,
-                conversacion__sesion=session,
-                conversacion__contacto_numero=chat
+                conversacion__contacto__sesion=session,
+                conversacion__contacto__contacto_numero=chat
             )
 
             # Guardar el mensaje original

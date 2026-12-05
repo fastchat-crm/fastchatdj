@@ -1,7 +1,9 @@
 {% extends 'base.html' %}
+{% load i18n idioma %}
 {% block head %}
-    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.3">
-    <link rel="stylesheet" href="/static/css/instagram/cuentas_listado.css?v1.3">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/tarjeta_sin_conexion.css?v1.0">
+    <link rel="stylesheet" href="/static/css/instagram/cuentas_listado.css?v1.4">
     <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
     <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
 {% endblock %}
@@ -12,40 +14,54 @@
         <div class="conex-header">
             <div class="conex-header-left">
                 <div>
-                    <h3 class="conex-title">Sesiones Instagram</h3>
-                    <p class="conex-subtitle">Conecta cuentas Instagram Business y controla su estado desde un solo
-                        lugar.</p>
+                    <h3 class="conex-title">{% trans "Cuentas de Instagram" %}</h3>
+                    <p class="conex-subtitle">{% trans "Conecta cuentas Instagram Business y controla su estado desde un solo lugar." %}</p>
                 </div>
             </div>
             <div class="conex-header-right">
                 <form method="GET" class="conex-search mb-0">
                     <i class="fa fa-search"></i>
-                    <input type="text" name="criterio" placeholder="Buscar por nombre o @username..."
+                    <input type="text" name="criterio" placeholder="{% trans "Buscar por nombre o @username..." %}"
                            value="{{ criterio|default:'' }}">
                 </form>
                 <button type="button" class="conex-btn conex-btn-light tour-btn"
                         data-tour-iniciar="cuentas_instagram" data-tour-auto="cuentas_instagram">
-                    <i class="fa fa-route me-1"></i> Ver tour
+                    <i class="fa fa-route me-1"></i> {% trans "Ver tour" %}
                 </button>
-                <button type="button" class="conex-btn conex-btn-primary" id="btn-abrir-modal">
-                    <i class="fa fa-plus me-1"></i> Nueva conexión
-                </button>
+                {% if puede_token %}
+                    <button type="button" class="conex-btn conex-btn-light" id="btn-abrir-modal">
+                        <i class="fa fa-key me-1"></i> {% trans "Con token (avanzado)" %}
+                    </button>
+                {% endif %}
+                <a href="{{ url_conectar }}" class="conex-btn conex-btn-primary" id="btn-conectar-facebook">
+                    <i class="fab fa-facebook me-1"></i> {% trans "Conectar con Facebook" %}
+                </a>
             </div>
         </div>
 
         <div class="alert alert-info guia-conexion mb-3">
             <div class="row">
                 <div class="col-md-8">
-                    <strong><i class="fab fa-instagram"></i> ¿Cómo conectar una sesión?</strong>
+                    <strong><i class="fab fa-instagram"></i> {% trans "¿Cómo conectar una cuenta?" %}</strong>
                     <ol class="small mt-2">
-                        <li>Convierte tu cuenta Instagram a <b>Business</b> y vincúlala a una página de Facebook.</li>
+                        <li>{% trans "Tu cuenta de Instagram debe ser <b>profesional</b> y estar vinculada a una página de Facebook." %}</li>
+                        <li>{% trans "Pulsa <b>Conectar con Facebook</b> y entra con el usuario de Facebook que administra esa página." %}</li>
+                        <li>{% trans "En la ventana de Meta elige la página y la cuenta de Instagram, y acepta los permisos." %}</li>
+                        <li>{% trans "De vuelta aquí, marca la cuenta, revisa lo que pasará y pulsa <b>Conectar</b>." %}</li>
+                    </ol>
+                    {% if puede_token %}
+                    <p class="small mb-1"><b>Con token (avanzado, solo administración):</b></p>
+                    <ol class="small mt-1">
                         <li>Genera un <b>Page Access Token</b> de larga duración con los permisos
                             <code>instagram_basic</code>, <code>instagram_manage_messages</code> y
-                            <code>instagram_manage_comments</code>.</li>
-                        <li>Pulsa <b>Nueva conexión</b>, pega el token y usa <b>Detectar automáticamente</b>.</li>
+                            <code>instagram_manage_comments</code>. Para publicar y subir historias desde el
+                            Planificador agrega <code>instagram_content_publish</code> (<b>publicar en la cuenta</b>).</li>
+                        <li>Pulsa <b>Con token (avanzado)</b>, pega el token y usa <b>Detectar automáticamente</b>.</li>
                         <li>Configura el webhook en tu App de Meta con la URL y el verify token de la tarjeta.</li>
                     </ol>
+                    {% endif %}
                 </div>
+                {% if puede_token %}
                 <div class="col-md-4">
                     <div class="small">
                         <b>Webhook (App de Meta):</b><br>
@@ -56,81 +72,82 @@
                         </a>
                     </div>
                 </div>
+                {% endif %}
             </div>
         </div>
 
         <div class="conex-grid" id="conex-grid">
             {% for s in listado %}
-                <div class="conex-card{% if not s.activo %} conex-card-pausada{% endif %}" data-sesion-id="{{ s.id }}">
+                <div class="conex-card{% if not s.activo %} conex-card-pausada{% endif %}{% if s.estado == 'desconectado' %} conex-card-sin-conexion{% endif %}" data-sesion-id="{{ s.id }}">
                     <div class="card-top">
                         <div class="card-avatar">
                             <span class="avatar-fallback ig-avatar"><i class="fab fa-instagram"></i></span>
                             <span class="avatar-status status-{{ s.estado }}"
-                                  title="{{ s.get_estado_display|default:s.estado }}"></span>
+                                  title="{{ s.get_estado_display|default:s.estado|traducir }}"></span>
                         </div>
                         <div class="card-head">
                             <div class="card-nombre">
                                 {{ s.nombre }}
                                 {% if not s.activo %}
-                                    <span class="badge-pausada" title="Sesión suspendida — no procesa mensajes">
-                                        <i class="fa fa-pause-circle"></i> SUSPENDIDA
+                                    <span class="badge-pausada" title="{% trans "Cuenta suspendida — no procesa mensajes" %}">
+                                        <i class="fa fa-pause-circle"></i> {% trans "SUSPENDIDA" %}
                                     </span>
                                 {% endif %}
                             </div>
                             <div class="card-num">@{{ s.config_instagram.username|default:"sin username" }}</div>
                         </div>
                         <label class="conex-toggle"
-                               title="{% if s.activo %}Suspender la sesión{% else %}Reactivar la sesión{% endif %}">
+                               title="{% if s.activo %}{% trans "Suspender la cuenta" %}{% else %}{% trans "Reactivar la cuenta" %}{% endif %}">
                             <input type="checkbox" class="conex-toggle-input btn-toggle" data-id="{{ s.id }}"
                                    {% if s.activo %}checked{% endif %}>
                             <span class="conex-toggle-slider"></span>
-                            <span class="conex-toggle-label">{% if s.activo %}Activa{% else %}Suspendida{% endif %}</span>
+                            <span class="conex-toggle-label">{% if s.activo and s.estado == 'desconectado' %}{% trans "Activa, sin conexión" %}{% elif s.activo %}{% trans "Activa" %}{% else %}{% trans "Suspendida" %}{% endif %}</span>
                         </label>
                         <div class="card-kebab-wrap">
-                            <button type="button" class="btn-kebab" aria-label="Opciones" data-kebab-toggle>
+                            <button type="button" class="btn-kebab" aria-label="{% trans "Opciones" %}" data-kebab-toggle>
                                 <i class="fa fa-ellipsis-vertical"></i>
                             </button>
                             <div class="kebab-menu" data-kebab-menu>
-                                <div class="kebab-heading">Acciones de sesión</div>
+                                <div class="kebab-heading">{% trans "Acciones de cuenta" %}</div>
                                 <button type="button" class="kebab-item btn-probar" data-id="{{ s.id }}">
-                                    <i class="fa fa-plug text-success"></i> Probar conexión
+                                    <i class="fa fa-plug text-success"></i> {% trans "Probar conexión" %}
                                 </button>
                                 <button type="button" class="kebab-item btn-edit"
                                         data-id="{{ s.id }}" data-nombre="{{ s.nombre }}"
                                         data-ig="{{ s.config_instagram.ig_user_id }}"
                                         data-page="{{ s.config_instagram.page_id }}"
                                         data-username="{{ s.config_instagram.username }}">
-                                    <i class="fa fa-pen"></i> Modificar
+                                    <i class="fa fa-pen"></i> {% trans "Modificar" %}
                                 </button>
                                 <div class="kebab-sep"></div>
-                                <div class="kebab-heading">Diagnóstico y auditoría</div>
+                                <div class="kebab-heading">{% trans "Diagnóstico y auditoría" %}</div>
                                 <button type="button" class="kebab-item btn-diag" data-id="{{ s.id }}">
-                                    <i class="fa fa-stethoscope text-primary"></i> Comprobar conectividad
+                                    <i class="fa fa-stethoscope text-primary"></i> {% trans "Comprobar conectividad" %}
                                 </button>
                                 <a href="/instagram/monitoreo/" class="kebab-item">
-                                    <i class="fa fa-heart-pulse text-danger"></i> Ver trazabilidad (errores)
+                                    <i class="fa fa-heart-pulse text-danger"></i> {% trans "Ver trazabilidad (errores)" %}
                                 </a>
                                 <div class="kebab-sep"></div>
-                                <div class="kebab-heading">Marketing y analytics</div>
+                                <div class="kebab-heading">{% trans "Marketing y analytics" %}</div>
                                 <a href="/whatsapp/analytics/?sesion={{ s.id }}" class="kebab-item">
-                                    <i class="fa fa-chart-line"></i> Analytics de esta sesión
+                                    <i class="fa fa-chart-line"></i> {% trans "Analytics de esta cuenta" %}
                                 </a>
                                 <div class="kebab-sep"></div>
-                                <div class="kebab-heading">Canal Instagram</div>
+                                <div class="kebab-heading">{% trans "Red Instagram" %}</div>
                                 <a href="/instagram/conversaciones/" class="kebab-item">
-                                    <i class="fa fa-comments"></i> Conversaciones
+                                    <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
                                 </a>
                                 <a href="/instagram/comentarios/" class="kebab-item">
-                                    <i class="fa fa-comment-dots"></i> Comentarios
+                                    <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
                                 </a>
                                 <a href="/instagram/publicaciones/" class="kebab-item">
-                                    <i class="fa fa-images"></i> Publicaciones
+                                    <i class="fa fa-images"></i> {% trans "Publicaciones" %}
                                 </a>
                                 <div class="kebab-sep"></div>
-                                <div class="kebab-heading">Acciones críticas</div>
+                                <div class="kebab-heading">{% trans "Acciones críticas" %}</div>
                                 <button type="button" class="kebab-item kebab-danger btn-del"
                                         data-id="{{ s.id }}" data-nombre="{{ s.nombre }}">
-                                    <i class="fa fa-trash"></i> Eliminar sesión
+                                    <i class="fa fa-trash"></i> {% trans "Eliminar cuenta" %}
                                 </button>
                             </div>
                         </div>
@@ -139,9 +156,14 @@
                         <div class="card-tags">
                             <span class="canal-badge canal-instagram"><i class="fab fa-instagram"></i> Instagram</span>
                             <span class="estado-badge estado-{{ s.estado }}">
-                                <span class="dot"></span> {{ s.get_estado_display|default:s.estado }}
+                                <span class="dot"></span> {% if s.estado == 'desconectado' %}{% trans "Volver a conectar" %}{% else %}{{ s.get_estado_display|default:s.estado|traducir }}{% endif %}
                             </span>
                         </div>
+                        {% if s.estado == 'desconectado' %}
+                            <div class="mt-2 mb-2">
+                                <a href="{{ url_conectar }}" class="btn btn-primary"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Volver a conectar" %}</a>
+                            </div>
+                        {% endif %}
                         <div class="card-subinfo"><i class="fa fa-id-badge"></i> IG User ID:
                             <b>{{ s.config_instagram.ig_user_id|default:"—" }}</b></div>
                         <div class="card-subinfo"><i class="fa fa-flag"></i> Page ID:
@@ -153,19 +175,18 @@
                     </div>
                     <div class="card-footer">
                         <a href="/instagram/conversaciones/" class="btn-quick">
-                            <i class="fa fa-comments"></i> Conversaciones
+                            <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
                         </a>
                         <a href="/instagram/comentarios/" class="btn-quick">
-                            <i class="fa fa-comment-dots"></i> Comentarios
+                            <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
                         </a>
                     </div>
                 </div>
             {% empty %}
                 <div class="conex-empty">
                     <i class="fab fa-instagram"></i>
-                    <h4>Aún no has conectado ninguna sesión Instagram</h4>
-                    <p>Pulsa <b>Nueva conexión</b>, pega el Page Access Token y deja que la detección automática haga el
-                        resto.</p>
+                    <h4>{% trans "Aún no has conectado ninguna cuenta de Instagram" %}</h4>
+                    <p>{% trans "Pulsa <b>Conectar con Facebook</b> y elige las cuentas de Instagram vinculadas a tus páginas." %}</p>
                 </div>
             {% endfor %}
         </div>
@@ -173,10 +194,10 @@
     </div>
 
     <div class="conex-modal-backdrop" id="conex-modal" aria-hidden="true">
-        <div class="conex-modal" role="dialog" aria-label="Nueva conexión">
+        <div class="conex-modal" role="dialog" aria-label="{% trans "Conectar cuenta" %}">
             <div class="conex-modal-header">
-                <h4>Enlazar un nuevo canal</h4>
-                <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="Cerrar">
+                <h4>{% trans "Enlazar una cuenta nueva" %}</h4>
+                <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="{% trans "Cerrar" %}">
                     <i class="fa fa-times"></i>
                 </button>
             </div>
@@ -201,62 +222,71 @@
                         <span class="ic ic-tk"><i class="fab fa-tiktok"></i></span>
                         TikTok
                     </button>
+                    {% for r in redes_oauth_modal %}
+                    {% if r.url %}<button class="conex-canal" type="button" onclick="window.location.href='{{ r.url }}'">
+                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
+                        {{ r.nombre }}
+                    </button>{% else %}<button class="conex-canal conex-canal-pronto" type="button" disabled aria-disabled="true">
+                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
+                        {{ r.nombre }}
+                        <span class="conex-pronto">{% trans "Próximamente" %}</span>
+                    </button>{% endif %}
+                    {% endfor %}
                 </aside>
                 <section class="conex-panel">
                     <div class="pane" data-pane="instagram">
                         <div class="pane-hero">
                             <div class="pane-hero-icon ig-grad"><i class="fab fa-instagram"></i></div>
                             <div class="pane-hero-body">
-                                <h5 class="pane-title mb-1">Conectar cuenta Instagram Business</h5>
+                                <h5 class="pane-title mb-1">{% trans "Conectar cuenta Instagram Business" %}</h5>
                                 <p class="pane-hero-text mb-0">
-                                    Recibe DMs y comentarios de tus publicaciones en el inbox, responde con IA y
-                                    convierte seguidores en clientes.
+                                    {% trans "Recibe DMs y comentarios de tus publicaciones en el inbox, responde con IA y convierte seguidores en clientes." %}
                                 </p>
                             </div>
                         </div>
                         <a href="/seguridad/documentacion/?pagina=conectar-instagram-tiktok" class="pane-link">
-                            <i class="fa fa-book-open me-1"></i> Aprende cómo conectar
+                            <i class="fa fa-book-open me-1"></i> {% trans "Aprende cómo conectar" %}
                         </a>
-                        <button type="button" class="btn btn-sm btn-outline-primary pane-tour tour-btn"
+                        <button type="button" class="btn btn-sm btn-primary pane-tour tour-btn"
                                 data-tour-iniciar="conectar_instagram" data-tour-auto="conectar_instagram">
-                            <i class="fa fa-route me-1"></i> Guíame paso a paso
+                            <i class="fa fa-route me-1"></i> {% trans "Guíame paso a paso" %}
                         </button>
                         <details class="guia-inline">
-                            <summary><i class="fa fa-circle-question"></i> ¿Cómo obtengo las credenciales? Pasos detallados</summary>
+                            <summary><i class="fa fa-circle-question"></i> {% trans "¿Cómo obtengo las credenciales? Pasos detallados" %}</summary>
                             <div class="guia-steps">
                                 <div class="guia-step">
                                     <span class="guia-step-num">1</span>
                                     <div class="guia-step-body">
-                                        <b>Cuenta Business vinculada a una página de Facebook</b>
-                                        <span>En la app de Instagram cambia a cuenta profesional (Business) y vincúlala a tu página desde Meta Business Suite → Configuración → Cuentas vinculadas.</span>
+                                        <b>{% trans "Cuenta Business vinculada a una página de Facebook" %}</b>
+                                        <span>{% trans "En la app de Instagram cambia a cuenta profesional (Business) y vincúlala a tu página desde Meta Business Suite → Configuración → Cuentas vinculadas." %}</span>
                                     </div>
                                 </div>
                                 <div class="guia-step">
                                     <span class="guia-step-num">2</span>
                                     <div class="guia-step-body">
-                                        <b>Genera un token de usuario en Graph API Explorer</b>
-                                        <span>Entra a developers.facebook.com/tools/explorer, elige tu App y pide un User Access Token con los permisos instagram_basic, instagram_manage_messages, instagram_manage_comments, pages_show_list, pages_manage_metadata y pages_messaging.</span>
+                                        <b>{% trans "Genera un token de usuario en Graph API Explorer" %}</b>
+                                        <span>{% trans "Entra a developers.facebook.com/tools/explorer, elige tu App y pide un User Access Token con los permisos instagram_basic, instagram_manage_messages, instagram_manage_comments, pages_show_list, pages_manage_metadata, pages_messaging y, para publicar y subir historias, instagram_content_publish." %}</span>
                                     </div>
                                 </div>
                                 <div class="guia-step">
                                     <span class="guia-step-num">3</span>
                                     <div class="guia-step-body">
-                                        <b>Conviértelo en token de larga duración</b>
-                                        <span>Intercámbialo con fb_exchange_token usando el App ID y App Secret; el Page Access Token que devuelve /me/accounts con ese token ya no expira.</span>
+                                        <b>{% trans "Conviértelo en token de larga duración" %}</b>
+                                        <span>{% trans "Intercámbialo con fb_exchange_token usando el App ID y App Secret; el Page Access Token que devuelve /me/accounts con ese token ya no expira." %}</span>
                                     </div>
                                 </div>
                                 <div class="guia-step">
                                     <span class="guia-step-num">4</span>
                                     <div class="guia-step-body">
-                                        <b>Pega el token abajo y pulsa "Detectar automáticamente"</b>
-                                        <span>El sistema consulta /me/accounts y llena solos IG User ID, Page ID y @username.</span>
+                                        <b>{% trans 'Pega el token abajo y pulsa "Detectar automáticamente"' %}</b>
+                                        <span>{% trans "El sistema consulta /me/accounts y llena solos IG User ID, Page ID y @username." %}</span>
                                     </div>
                                 </div>
                                 <div class="guia-step">
                                     <span class="guia-step-num">5</span>
                                     <div class="guia-step-body">
-                                        <b>Configura el webhook en tu App de Meta</b>
-                                        <span>En Webhooks → Instagram usa la URL {{ webhook_url }} con el verify token que genera la tarjeta y suscribe los campos messages y comments.</span>
+                                        <b>{% trans "Configura el webhook en tu App de Meta" %}</b>
+                                        <span>{% blocktrans trimmed %}En Webhooks → Instagram usa la URL {{ webhook_url }} con el verify token que genera la tarjeta y suscribe los campos messages y comments.{% endblocktrans %}</span>
                                     </div>
                                 </div>
                             </div>
@@ -266,33 +296,32 @@
                             <input type="hidden" name="action" value="add">
                             <input type="hidden" name="pk" value="">
                             <div class="mb-3">
-                                <label class="form-label">Nombre interno *</label>
+                                <label class="form-label">{% trans "Nombre interno *" %}</label>
                                 <input type="text" name="nombre" class="form-control" required maxlength="150"
-                                       placeholder="Ej: Instagram Ventas">
+                                       placeholder="{% trans "Ej: Instagram Ventas" %}">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Access Token (Page) *</label>
+                                <label class="form-label">{% trans "Access Token (Page) *" %}</label>
                                 <div class="input-group">
                                     <textarea name="access_token" class="form-control" rows="2" required
-                                              placeholder="Pega aquí el Page Access Token de larga duración"></textarea>
+                                              placeholder="{% trans "Pega aquí el Page Access Token de larga duración" %}"></textarea>
                                     <button type="button" class="btn btn-primary" id="btnDetectar">
-                                        <i class="fa fa-magic"></i> Detectar automáticamente
+                                        <i class="fa fa-magic"></i> {% trans "Detectar automáticamente" %}
                                     </button>
                                 </div>
-                                <small class="text-muted">Con el token pegado, la detección llena solos los campos de
-                                    abajo.</small>
+                                <small class="text-muted">{% trans "Con el token pegado, la detección llena solos los campos de abajo." %}</small>
                             </div>
                             <div class="mb-3 candidatos-detectados" id="zonaCandidatos">
-                                <label class="form-label">Cuentas encontradas</label>
+                                <label class="form-label">{% trans "Cuentas encontradas" %}</label>
                                 <select class="form-select" id="selectCandidato"></select>
                             </div>
                             <div class="row g-3 mb-3">
                                 <div class="col-md-4">
-                                    <label class="form-label">IG User ID *</label>
+                                    <label class="form-label">{% trans "IG User ID *" %}</label>
                                     <input type="text" name="ig_user_id" class="form-control" required maxlength="100">
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label">Page ID *</label>
+                                    <label class="form-label">{% trans "Page ID *" %}</label>
                                     <input type="text" name="page_id" class="form-control" required maxlength="100">
                                 </div>
                                 <div class="col-md-4">
@@ -301,17 +330,14 @@
                                 </div>
                             </div>
                             <div class="alert alert-light small">
-                                Al guardar se probará la conexión automáticamente y se generará el
-                                <b>verify token</b> del webhook. Luego configura el webhook en tu App de Meta con la URL
-                                <code>{{ webhook_url }}</code> y suscribe los campos <code>messages</code> y
-                                <code>comments</code>.
+                                {% blocktrans trimmed %}Al guardar se probará la conexión automáticamente y se generará el <b>verify token</b> del webhook. Luego configura el webhook en tu App de Meta con la URL <code>{{ webhook_url }}</code> y suscribe los campos <code>messages</code> y <code>comments</code>.{% endblocktrans %}
                             </div>
                             <div class="pane-actions">
                                 <button type="button" class="conex-btn conex-btn-light" id="btn-cancelar-modal">
-                                    Cancelar
+                                    {% trans "Cancelar" %}
                                 </button>
                                 <button type="submit" class="conex-btn conex-btn-primary">
-                                    Guardar y conectar <i class="fa fa-arrow-right ms-1"></i>
+                                    {% trans "Guardar y conectar" %} <i class="fa fa-arrow-right ms-1"></i>
                                 </button>
                             </div>
                         </form>
@@ -322,13 +348,13 @@
     </div>
 
     <div class="acc-oc-backdrop" id="acc-offcanvas-backdrop" aria-hidden="true"></div>
-    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="Acciones de la sesión" aria-hidden="true">
+    <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="{% trans "Acciones de la cuenta" %}" aria-hidden="true">
         <div class="acc-oc-header">
             <div class="acc-oc-titlewrap">
                 <i class="fa fa-bolt"></i>
                 <h5 id="acc-offcanvas-title">Acciones</h5>
             </div>
-            <button type="button" class="acc-oc-close" id="acc-offcanvas-close" aria-label="Cerrar">
+            <button type="button" class="acc-oc-close" id="acc-offcanvas-close" aria-label="{% trans "Cerrar" %}">
                 <i class="fa fa-times"></i>
             </button>
         </div>
@@ -338,7 +364,7 @@
 
 {% block jscript %}
     <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
-    <script src="/static/js/whatsapp/tour_guiado.js?v1.1"></script>
+    <script src="/static/js/whatsapp/tour_guiado.js?v1.3"></script>
     <script>
         (function () {
             const backdrop = document.getElementById('conex-modal');
@@ -352,7 +378,7 @@
             }
 
             function abrirModal(titulo) {
-                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || 'Enlazar un nuevo canal';
+                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || '{{ _("Enlazar una cuenta nueva")|escapejs }}';
                 backdrop.classList.add('open');
                 backdrop.setAttribute('aria-hidden', 'false');
             }
@@ -362,13 +388,14 @@
                 backdrop.setAttribute('aria-hidden', 'true');
             }
 
-            document.getElementById('btn-abrir-modal').addEventListener('click', () => {
+            const abrirToken = document.getElementById('btn-abrir-modal');
+            if (abrirToken) abrirToken.addEventListener('click', () => {
                 form.reset();
                 form.action.value = 'add';
                 form.pk.value = '';
                 form.access_token.required = true;
                 zona.style.display = 'none';
-                abrirModal('Enlazar un nuevo canal');
+                abrirModal('{{ _("Enlazar una cuenta nueva")|escapejs }}');
             });
             document.getElementById('btn-cerrar-modal').addEventListener('click', cerrarModal);
             document.getElementById('btn-cancelar-modal').addEventListener('click', cerrarModal);
@@ -387,7 +414,7 @@
                 const menu = card ? card.querySelector('[data-kebab-menu]') : null;
                 if (!oc || !body || !menu) return;
                 const nom = card.querySelector('.card-nombre');
-                if (title) title.textContent = nom ? nom.textContent.trim() : 'Acciones';
+                if (title) title.textContent = nom ? nom.textContent.trim() : '{{ _("Acciones")|escapejs }}';
                 body.innerHTML = menu.innerHTML;
                 oc.classList.add('open');
                 oc.setAttribute('aria-hidden', 'false');
@@ -420,7 +447,7 @@
             document.getElementById('btnDetectar').addEventListener('click', async () => {
                 const token = form.access_token.value.trim();
                 if (!token) {
-                    mensajeWarning('Pega primero el Access Token.');
+                    mensajeWarning('{{ _("Pega primero el Access Token.")|escapejs }}');
                     return;
                 }
                 const fd = new FormData();
@@ -430,12 +457,12 @@
                 const r = await fetch('', {method: 'POST', body: fd});
                 const j = await r.json();
                 if (j.error) {
-                    mensajeWarning(j.message || 'No se pudo detectar.');
+                    mensajeWarning(j.message || '{{ _("No se pudo detectar.")|escapejs }}');
                     return;
                 }
                 candidatos = j.candidatos || [];
                 if (!candidatos.length) {
-                    mensajeWarning('No se encontraron cuentas Instagram Business con ese token.');
+                    mensajeWarning('{{ _("No se encontraron cuentas Instagram Business con ese token.")|escapejs }}');
                     return;
                 }
                 selectCand.innerHTML = '';
@@ -470,9 +497,9 @@
                 form.page_id.value = btn.dataset.page;
                 form.username.value = btn.dataset.username;
                 form.access_token.required = false;
-                form.access_token.placeholder = 'Dejá vacío para conservar el token actual';
+                form.access_token.placeholder = '{{ _("Deja vacío para conservar el token actual")|escapejs }}';
                 zona.style.display = 'none';
-                abrirModal('Editar sesión Instagram');
+                abrirModal('{{ _("Editar cuenta de Instagram")|escapejs }}');
             }
 
             form.addEventListener('submit', async (ev) => {
@@ -518,7 +545,7 @@
                     let cuerpo = '<div class="diag-label">' + escHtml(p.label) + '</div>';
                     if (p.detalle) cuerpo += '<div class="diag-detalle">' + escHtml(p.detalle) + '</div>';
                     if (p.solucion && !p.ok) cuerpo += '<div class="diag-sol"><i class="fa fa-lightbulb"></i> ' + escHtml(p.solucion) + '</div>';
-                    if (p.enlace && !p.ok) cuerpo += '<div class="diag-enlace"><a href="' + escHtml(p.enlace) + '" target="_blank" rel="noopener"><i class="fa fa-up-right-from-square me-1"></i>' + escHtml(p.enlace_texto || 'Abrir en Meta') + '</a></div>';
+                    if (p.enlace && !p.ok) cuerpo += '<div class="diag-enlace"><a href="' + escHtml(p.enlace) + '" target="_blank" rel="noopener"><i class="fa fa-up-right-from-square me-1"></i>' + escHtml(p.enlace_texto || '{{ _("Abrir en Meta")|escapejs }}') + '</a></div>';
                     html += '<li class="diag-step ' + cls + '"><span class="diag-ico"><i class="fa ' + ico + '"></i></span><div class="diag-body">' + cuerpo + '</div></li>';
                 });
                 html += '</ul></div>';
@@ -533,27 +560,27 @@
                 const r = await fetch('', {method: 'POST', body: fd});
                 const j = await r.json();
                 if (j.error) {
-                    mensajeWarning(j.message || 'No se pudo diagnosticar.');
+                    mensajeWarning(j.message || '{{ _("No se pudo diagnosticar.")|escapejs }}');
                     return;
                 }
                 const diag = j.diagnostico || {};
                 Swal.fire({
-                    title: diag.ok ? 'Conexión correcta' : 'Diagnóstico de conexión',
+                    title: diag.ok ? '{{ _("Conexión correcta")|escapejs }}' : '{{ _("Diagnóstico de conexión")|escapejs }}',
                     html: diagStepsHtml(diag),
                     type: diag.ok ? 'success' : 'warning',
                     width: 560,
-                    confirmButtonText: 'Cerrar'
+                    confirmButtonText: '{{ _("Cerrar")|escapejs }}'
                 });
             }
 
             function confirmarEliminar(btn) {
                 Swal.fire({
-                    title: `¿Eliminar la sesión "${btn.dataset.nombre}"?`,
-                    text: 'Sus conversaciones se conservan.',
+                    title: `¿Eliminar la cuenta "${btn.dataset.nombre}"?`,
+                    text: '{{ _("Sus conversaciones se conservan.")|escapejs }}',
                     type: 'warning',
                     showCancelButton: true,
-                    confirmButtonText: 'Sí, eliminar',
-                    cancelButtonText: 'Cancelar'
+                    confirmButtonText: '{{ _("Sí, eliminar")|escapejs }}',
+                    cancelButtonText: '{{ _("Cancelar")|escapejs }}'
                 }).then((res) => {
                     if (res.value) accion('delete', btn.dataset.id);
                 });

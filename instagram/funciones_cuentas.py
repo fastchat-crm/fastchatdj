@@ -79,7 +79,8 @@ def autodetectar_desde_token(access_token):
                      'Verifica los permisos instagram_basic y pages_show_list. ' + detalle,
         }
     except Exception as e:
-        return {'success': False, 'error': f'Error consultando Graph API: {e}'}
+        return {'success': False, 'error': f'No se pudo consultar Graph API ({type(e).__name__}): revisa la conexión e '
+                                           'inténtalo de nuevo.'}
 
 
 def guardar_cuenta(request, sesion=None):
@@ -110,6 +111,15 @@ def guardar_cuenta(request, sesion=None):
         if existente and existente.status:
             return {'success': False, 'error': 'Esa cuenta de Instagram ya está conectada.'}
         if existente and not existente.status:
+            # Solo su dueño (o un superusuario) la reactiva: los contactos y
+            # conversaciones cuelgan de la sesión y pasarían a quien reconecta.
+            # docs/SEGURIDAD.md §2.14.
+            if existente.usuario_id != request.user.id and not request.user.is_superuser:
+                from core.funciones import log
+                log(f'Reconexión rechazada: la cuenta {session_id} (sesión {existente.id}) '
+                    f'pertenecía a otro usuario', request, 'change', obj=existente.id)
+                return {'success': False, 'error': ('Esta cuenta estuvo conectada antes por otro usuario. '
+                                                    'Pide al administrador de la plataforma que la libere.')}
             # Reactivar una sesión previamente eliminada (soft-delete) en vez de
             # chocar con el session_id único e impedir la reconexión.
             existente.status = True

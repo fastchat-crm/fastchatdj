@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
-    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.1">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
     <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
     <link rel="stylesheet" href="/static/css/whatsapp/mensajes_rapidos.css?v1.2">
 {% endblock %}
@@ -13,7 +13,7 @@
                 <i class="fa fa-comment-dots me-2 text-primary"></i>
                 Mensajes rápidos — {{ sesion.nombre|default:sesion.numero }}
             </h5>
-            <a href="/whatsapp/sesiones/" class="btn btn-sm btn-outline-secondary">
+            <a href="/whatsapp/sesiones/" class="btn btn-sm btn-light">
                 <i class="fa fa-arrow-left me-1"></i> Volver a sesiones
             </a>
         </div>

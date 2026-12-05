@@ -1,0 +1,30 @@
+<div class="col-12 mt-2" id="contacto-origen-campana">
+    <hr>
+    <h6 class="text-muted"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i> Origen de campaña</h6>
+    {% if origen.destacados %}
+        <div class="row g-2">
+            {% for rotulo, toque in origen.destacados %}
+                <div class="col-12 col-md-6">
+                    <div class="border rounded p-2 h-100">
+                        <div class="small text-muted">{{ rotulo }}</div>
+                        <div class="fw-semibold text-break"><i class="{{ toque.icono }} me-1" aria-hidden="true"></i>{{ toque.titulo }}</div>
+                        <div class="small text-break">{{ toque.detalle }}</div>
+                        <div class="small text-muted"><time datetime="{{ toque.fecha|date:'c' }}">{{ toque.fecha|date:'j M Y, H:i' }}</time>{% if toque.con_clic %} · con identificador de clic{% endif %}</div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        {% if origen.total > 2 %}
+            <details class="mt-2">
+                <summary class="small">Ver los {{ origen.total }} toques</summary>
+                <ul class="list-unstyled small mb-0 mt-2">
+                    {% for toque in origen.historial %}
+                        <li class="py-1 border-bottom text-break"><i class="{{ toque.icono }} me-1" aria-hidden="true"></i><span class="fw-semibold">{{ toque.titulo }}</span> · {{ toque.detalle }} · <time datetime="{{ toque.fecha|date:'c' }}">{{ toque.fecha|date:'j M Y' }}</time></li>
+                    {% endfor %}
+                </ul>
+            </details>
+        {% endif %}
+    {% else %}
+        <p class="small text-muted mb-0">Todavía no sabemos de qué anuncio, enlace o publicación llegó este contacto.</p>
+    {% endif %}
+</div>

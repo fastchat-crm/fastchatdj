@@ -80,5 +80,6 @@ def _enviar_whatsapp(numero_destino: str, mensaje: str, contexto: dict) -> None:
 
 
 def _llamar_webhook(url: str, contexto: dict) -> None:
-    resp = requests.post(url, json=contexto, timeout=10)
+    from core.red_segura import peticion_segura
+    resp = peticion_segura('POST', url, json=contexto, timeout=10)
     logger.info("Webhook fin llamado: %s → HTTP %s", url, resp.status_code)

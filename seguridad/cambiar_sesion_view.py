@@ -2,22 +2,35 @@ from django.contrib.auth import logout, login
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
 from django.contrib import messages
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseNotFound
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_POST
 
 from core.funciones import log
+from seguridad.perfiles import destino_seguro
 from autenticacion.models import Usuario
 
 
+@csrf_protect
 @login_required
+@require_POST
 def cambiarSesionView(request):
     # Suplantación de sesión: SOLO superusuarios. Sin este guard, cualquier
     # visitante podía loguearse como el usuario que quisiera pasando ?pk=.
     if not request.user.is_superuser:
         return HttpResponseForbidden('No autorizado.')
-    user_pk = request.GET['pk']
-    path = request.GET['path']
+    if 'user_anterior' in request.session:
+        messages.error(request, 'Vuelve a tu usuario antes de entrar como otro usuario.')
+        return redirect('/panel/')
+    user_pk = request.POST.get('pk', '').strip()
+    path = request.POST.get('path', '').strip()
+    if not (user_pk.isascii() and user_pk.isdigit() and len(user_pk) <= 18) or not path:
+        return HttpResponseBadRequest('Solicitud no válida.')
+    userNuevaSesion = Usuario.objects.filter(is_active=True, id=int(user_pk)).first()
+    if userNuevaSesion is None:
+        return HttpResponseNotFound('Usuario no encontrado.')
+    path = destino_seguro(request, path)
     pkUserAnterior = request.user.pk
-    userNuevaSesion = Usuario.objects.get(is_active=True, id=user_pk)
     log(f"Superuser {request.user.username} cambió sesión al usuario {userNuevaSesion.username}",
         request, "change", obj=userNuevaSesion.id)
     logout(request)
@@ -37,11 +50,24 @@ def regresarSesionView(request):
     # Solo tiene sentido si esta sesión nació de una suplantación previa.
     if 'user_anterior' not in request.session:
         return HttpResponseForbidden('No autorizado.')
-    userAnteriorSesion = Usuario.objects.get(is_active=True, id=request.session['user_anterior'])
+    anterior = str(request.session['user_anterior'])
+    userAnteriorSesion = None
+    if anterior.isascii() and anterior.isdigit() and len(anterior) <= 18:
+        userAnteriorSesion = Usuario.objects.filter(is_active=True, id=int(anterior)).first()
+    if userAnteriorSesion is None:
+        log(f"Se cerró la sesión de {request.user.username}: el usuario anterior ({anterior[:30]}) no está disponible",
+            request, "change", obj=request.user.id)
+        for clave in ('user_anterior', 'url'):
+            request.session.pop(clave, None)
+        logout(request)
+        messages.error(request, 'No se pudo volver a tu usuario porque ya no está disponible. Inicia sesión de nuevo.')
+        return redirect('/login/')
     if 'path' in request.GET:
         path = request.GET['path']
     else:
-        path = request.session['url']
+        path = request.session.get('url', '')
+    log(f"Superusuario {userAnteriorSesion.username} regresó de la sesión de {request.user.username}",
+        request, "change", user=userAnteriorSesion, obj=request.user.id)
     logout(request)
     login(request, userAnteriorSesion)
     perfil_anterior_sesion = userAnteriorSesion.get_perfil_per()
@@ -49,4 +75,4 @@ def regresarSesionView(request):
         request.session['perfilprincipal'] = perfil_anterior_sesion.id
     messages.success(request, "Regresaste a tu sesión {} - {}".format(userAnteriorSesion.username,
                                                                       userAnteriorSesion.get_full_name()))
-    return redirect(path)
+    return redirect(destino_seguro(request, path))

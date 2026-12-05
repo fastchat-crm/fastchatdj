@@ -1,0 +1,21 @@
+.rp, .rp .pp-section { min-width: 0; max-width: 100%; }
+.rp-nota { margin: 0 0 1rem; color: #6b7280; font-size: .92rem; }
+.rp .table-responsive { max-width: 100%; position: relative; }
+.rp .pp-kpi-hint { margin-top: .15rem; }
+.rp .pp-kpi-hint.ok { color: #047857; }
+.rp .pp-kpi-hint.bad { color: #b91c1c; }
+.rp .pp-kpi-hint { color: #6b7280; }
+.rp-pestanas { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.rp-lista { list-style: none; margin: 0; padding: 0; }
+.rp-lista-fila { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid #eef0f3; }
+.rp-lista-fila:last-child { border-bottom: 0; }
+.rp-lista-fila > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rp-sub { margin: 1rem 0 .25rem; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; }
+.rp-tenue { color: #6b7280; font-size: .82rem; font-weight: 400; }
+.rp-malo { color: #b91c1c; }
+.rp-vacio { margin: 0; color: #6b7280; }
+.rp-tabla th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; white-space: nowrap; }
+@media (max-width: 575.98px) {
+    .rp.pp-page { padding: 1rem .75rem; }
+    .rp .pp-section { padding: .85rem .8rem; }
+}

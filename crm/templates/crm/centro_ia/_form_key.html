@@ -1,15 +1,65 @@
-<form id="ciaFormKey">
+<form id="ciaFormKey" class="cia-form-key" data-conexion="{{ proveedores_con_conexion }}">
     <input type="hidden" id="ciaKeyPk" value="{{ key.id|default:'' }}">
-    <div class="row">
-        {% for campo in form %}
-            <div class="col-md-{{ campo.field.widget.attrs.col|default:6 }} mb-3">
-                <label class="form-label small fw-semibold" for="{{ campo.id_for_label }}">
-                    {{ campo.label }}
-                </label>
-                {{ campo }}
-                {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
-                <div class="invalid-feedback d-block small" id="ciaErrorKey_{{ campo.name }}"></div>
+    {% if global_nueva %}<input type="hidden" name="global" value="1">{% endif %}
+    <div class="invalid-feedback d-block small mb-2" id="ciaErrorKey___all__"></div>
+    <section class="cia-form-seccion">
+        <h6 class="cia-form-titulo"><i class="fa fa-key me-2"></i>Clave</h6>
+        <div class="row g-3">
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.alias col='col-md-6' %}
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.proveedor col='col-md-6' %}
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.modelo col='col-md-6' %}
+            <div class="col-12 col-md-6">
+                <span class="form-label cia-form-label d-block">Estado</span>
+                <div class="cia-interruptor">
+                    {{ form.estado }}
+                    <label class="mb-0" for="{{ form.estado.id_for_label }}">{{ form.estado.label }}</label>
+                </div>
+                <div class="invalid-feedback d-block small" id="ciaErrorKey_estado"></div>
             </div>
-        {% endfor %}
-    </div>
+            {% if ver_clave %}
+                <div class="col-12 cia-ver-clave" data-cia-ver-clave data-pk="{{ key.id }}" data-url="/crm/centro-ia/ver-clave/" data-csrf="{{ csrf_token }}">
+                    <label class="form-label cia-form-label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
+                    <div class="input-group">
+                        {{ form.descripcion }}
+                        <button type="button" class="btn btn-light" data-cia-ver-ojo aria-label="Mostrar clave" aria-pressed="false" aria-controls="ciaClaveVisible"><i class="fa fa-eye" aria-hidden="true"></i></button>
+                    </div>
+                    {% if form.descripcion.help_text %}<div class="form-text">{{ form.descripcion.help_text }}</div>{% endif %}
+                    <div class="invalid-feedback d-block small" id="ciaErrorKey_{{ form.descripcion.name }}"></div>
+                    <div class="d-none mt-2" data-cia-ver-caja>
+                        <label class="form-label cia-form-label" for="ciaClaveVisible">Clave completa</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" id="ciaClaveVisible" readonly autocomplete="off" spellcheck="false" data-cia-ver-valor>
+                            <button type="button" class="btn btn-light" data-cia-ver-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
+                        </div>
+                        <div class="form-text">Queda en tu portapapeles. Guardar no la cambia si dejas vacío el campo de arriba.</div>
+                    </div>
+                    <div class="small mt-1" data-cia-ver-estado role="status" aria-live="polite"></div>
+                </div>
+            {% else %}
+                {% include 'crm/centro_ia/_campo_key.html' with campo=form.descripcion col='' %}
+            {% endif %}
+        </div>
+    </section>
+    <section class="cia-form-seccion">
+        <button type="button" class="cia-form-desplegar{% if not avanzada_abierta %} collapsed{% endif %}" data-bs-toggle="collapse" data-bs-target="#ciaKeyAvanzada" aria-expanded="{% if avanzada_abierta %}true{% else %}false{% endif %}" aria-controls="ciaKeyAvanzada">
+            <span><i class="fa fa-plug me-2"></i>Conexión avanzada</span>
+            <span class="cia-form-resumen">Base URL, usuario y contraseña</span>
+            <i class="fa fa-chevron-down cia-form-flecha"></i>
+        </button>
+        <div class="collapse{% if avanzada_abierta %} show{% endif %}" id="ciaKeyAvanzada">
+            <div class="row g-3 pt-3">
+                {% include 'crm/centro_ia/_campo_key.html' with campo=form.base_url col='' %}
+                {% include 'crm/centro_ia/_campo_key.html' with campo=form.usuario col='col-md-6' %}
+                {% include 'crm/centro_ia/_campo_key.html' with campo=form.contrasena col='col-md-6' %}
+            </div>
+        </div>
+    </section>
+    <section class="cia-form-seccion">
+        <h6 class="cia-form-titulo"><i class="fa fa-gauge-high me-2"></i>Límites</h6>
+        <div class="row g-3">
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.tope_tokens col='col-md-4' %}
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.tope_periodo col='col-md-4' %}
+            {% include 'crm/centro_ia/_campo_key.html' with campo=form.clave_respaldo col='col-md-4' %}
+        </div>
+    </section>
 </form>

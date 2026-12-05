@@ -1,0 +1,22 @@
+<li class="list-group-item px-0 bg-transparent cx-solo-edicion" data-cx-dato="{{ control.name }}">
+    <div class="row g-2">
+        <div class="col-12 col-lg-6">
+            <label class="fw-semibold mb-0" for="{{ control.id_for_label }}">{{ etiqueta }}</label>
+            <div class="small text-muted" id="{{ control.id_for_label }}-ayuda">{{ control.help_text }}</div>
+        </div>
+        <div class="col-12 col-lg-6" data-cx-campo="{{ control.name }}">
+            <div class="cx-campo-fila">
+                {{ control }}
+                {% if guardado %}<span class="badge bg-success cx-guardado"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardados</span>{% endif %}
+            </div>
+            {% if guardado %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=control.name etiqueta=etiqueta lugar='edicion' %}{% endif %}
+            {% if quitar %}
+                <div class="form-check mt-1">
+                    {{ quitar }}
+                    <label class="form-check-label small" for="{{ quitar.id_for_label }}">{{ quitar.label }}</label>
+                </div>
+            {% endif %}
+            <div class="small text-danger mt-1" data-cx-error hidden></div>
+        </div>
+    </div>
+</li>

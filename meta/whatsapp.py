@@ -141,7 +141,7 @@ def _sanitizar_header_meta(texto: str) -> str:
     s = _re.sub(r'\s+', ' ', s).strip()
     return s[:60]
 
-GRAPH_API_VERSION = 'v22.0'
+from .urls import GRAPH_API_VERSION
 GRAPH_API_BASE = f'https://graph.facebook.com/{GRAPH_API_VERSION}'
 
 
@@ -736,10 +736,10 @@ class MetaWhatsAppService(ServicioCanalBase):
             return {'success': True, 'message': 'Foto actualizada en Meta.', 'handle': handle}
         except requests.RequestException as ex:
             logger.exception("Error de red actualizando foto Meta")
-            return {'success': False, 'message': f'Error de red: {ex}'}
+            return {'success': False, 'message': f'Error de red al hablar con Meta ({type(ex).__name__}). Inténtalo de nuevo.'}
         except Exception as ex:
             logger.exception("Error inesperado actualizando foto Meta")
-            return {'success': False, 'message': f'Error: {ex}'}
+            return {'success': False, 'message': f'No se pudo actualizar la foto ({type(ex).__name__}).'}
 
     def _parse_error_meta(self, response, fallback: str) -> str:
         """Extrae el mensaje de error de una respuesta Meta (formato estándar
@@ -805,7 +805,7 @@ class MetaWhatsAppService(ServicioCanalBase):
             return {'success': True, 'handle': handle}
         except Exception as e:
             logger.exception("Meta resumable upload fallo")
-            return {'success': False, 'message': str(e)}
+            return {'success': False, 'message': f'No se pudo subir el archivo a Meta ({type(e).__name__}).'}
 
     _MIME_DEFAULT_HEADER = {
         'IMAGE':    'image/jpeg',
@@ -830,7 +830,7 @@ class MetaWhatsAppService(ServicioCanalBase):
             resp = requests.get(url, timeout=30)
             resp.raise_for_status()
         except Exception as e:
-            raise ValueError(f'No pude descargar el archivo de ejemplo del encabezado ({url}): {e}')
+            raise ValueError(f'No pude descargar el archivo de ejemplo del encabezado ({url}): {type(e).__name__}.')
         contenido = resp.content or b''
         if len(contenido) > 15 * 1024 * 1024:
             raise ValueError('El archivo de ejemplo del encabezado supera 15MB — usa uno más liviano.')

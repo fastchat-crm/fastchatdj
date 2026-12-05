@@ -14,6 +14,7 @@ concreto — siempre `get_provider(nombre_o_id)`.
 | `ollama.py` | Ollama (id 5) — modelos locales auto-hospedados, costo cero por token; embeddings `nomic-embed-text`. |
 | `deepseek.py` | DeepSeek cloud (id 6) — `deepseek-chat` / `deepseek-reasoner`; sin embeddings. |
 | `huawei.py` | Huawei Cloud MaaS (id 7) — requiere `base_url` del despliegue; sin embeddings. |
+| `capacidades.py` | Qué hace cada modelo (fuente: `crm/claves_defecto.CAPACIDADES_MODELO`): `es_modelo_imagen`, `es_modelo_video`, `etiqueta_capacidad` ('Solo imágenes', 'Solo video' o ''), `tipo_de_modelo` ('imagenes', 'video' o 'chat'), `no_responde_chat` y `modelos_sin_chat` (la regla única que usan `crm.ia_config.resolver_key_default`, la rotación y los respaldos de `crm.topes_ia` y `ApiKeyIA.problema_respaldo`), `solo_chat` (quita las keys de imágenes y de video de un queryset) y `exigir_modelo_de_chat`, la guardia que falla cerrado con `ModeloDeImagenEnChat` antes de mandar un chat con un modelo de imágenes o de video. Los modelos de video de MiniMax (`MiniMax-H3`, `-H3-Lite`, `-H3-Highspeed`, `MiniMax-Hailuo`) solo se asignan como clave de video; todavía no hay integración que genere video. |
 
 Para agregar un proveedor: clase nueva aquí + registrarla en `__init__.py` +
 choice en `crm.models.PROVEEDOR_CHOICES` + modelos en `MODELOS_DISPONIBLES` +

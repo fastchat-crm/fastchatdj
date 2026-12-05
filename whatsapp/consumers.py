@@ -129,7 +129,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 return ""
             mensajes = MensajeWhatsApp.objects.filter(
                 conversacion=conversacion
-            ).order_by('fecha')
+            ).select_related('interaccion_historia').order_by('fecha')
 
             return _render_partial_fresh(
                 'whatsapp/templates/whatsapp/conversaciones/mensajes_partial.html',

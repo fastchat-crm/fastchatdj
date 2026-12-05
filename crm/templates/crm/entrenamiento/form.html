@@ -23,11 +23,18 @@
                         <small class="text-muted">Configura cómo responde la IA en cada conversación.</small>
                     </div>
                     <div class="d-flex gap-2">
+                        {% if perfil_activo == 'administrativo' %}
                         <a href="javascript:void(0)" class="btn btn-sm btn-warning"
                            onclick="optimizarAgentesDefaults()"
                            title="Baja los parámetros de token de los agentes que aún usan valores viejos (10/300/800/2000) a los nuevos defaults optimizados (5/150/400/1200). No toca agentes con tuning manual.">
                             <i class="fa fa-bolt"></i> Optimizar agentes
                         </a>
+                        {% endif %}
+                        {% if puede_asistente_guiado %}
+                            <a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">
+                                <i class="fa fa-wand-magic-sparkles"></i> Crear agente guiado
+                            </a>
+                        {% endif %}
                         <a href="?action=procedimiento" class="btn btn-sm btn-dark">
                             <i class="fa fa-plus"></i> Agente
                         </a>
@@ -50,16 +57,18 @@
                                                     <div class="agent-desc">{{ l.descripcion|default:'Sin descripción.'|truncatechars:80 }}</div>
                                                 </div>
                                                 <div class="agent-status-dot {{ l.estado_agente }}"
-                                                     title="{% if l.estado_agente == 'ok' %}{{ l.keys_activas }} key(s) activa(s){% elif l.estado_agente == 'err' %}Sin API Keys funcionales{% else %}Sin API Keys configuradas{% endif %}">
+                                                     title="{% if l.estado_agente == 'ok' %}Listo para responder{% elif l.estado_agente == 'err' %}No puede responder ahora: avisa al administrador de la plataforma{% else %}Todavía no puede responder: lo activa el administrador de la plataforma{% endif %}">
                                                 </div>
                                             </div>
 
                                             <div class="agent-card-body">
                                                 {# Checklist de configuración #}
                                                 <div class="agent-checklist" title="Estado de configuración del agente">
+                                                    {% if perfil_activo == 'administrativo' %}
                                                     <span class="chk-item {% if l.keys_activas %}ok{% else %}off{% endif %}" title="{{ l.keys_activas }} API Key(s) activa(s) de {{ l.keys_total }}">
                                                         <i class="fas fa-{% if l.keys_activas %}check-circle{% else %}times-circle{% endif %}"></i> API
                                                     </span>
+                                                    {% endif %}
                                                     <span class="chk-item {% if l.prompt_configurado %}ok{% else %}off{% endif %}" title="{% if l.prompt_configurado %}Prompt template configurado{% else %}Sin prompt{% endif %}">
                                                         <i class="fas fa-{% if l.prompt_configurado %}check-circle{% else %}times-circle{% endif %}"></i> Prompt
                                                     </span>
@@ -80,7 +89,7 @@
                                                     </span>
                                                 </div>
 
-                                                {# API Keys + modelos #}
+                                                {% if perfil_activo == 'administrativo' %}
                                                 <div class="agent-keys mb-2">
                                                     {% for k in l.modelos_en_uso %}
                                                         <span class="api-key-badge ok" title="{{ k.provider }} · {{ k.modelo }}">
@@ -98,13 +107,14 @@
                                                         </span>
                                                     {% endif %}
                                                 </div>
+                                                {% endif %}
 
                                                 <div class="agent-keys mb-2">
                                                     {% if l.num_sesiones %}
                                                         <span class="api-key-badge ok"
                                                               title="{% for su in l.sesiones_uso %}{{ su.canal }}: {{ su.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}">
                                                             <i class="fas fa-share-alt"></i>
-                                                            En {{ l.num_sesiones }} sesión{{ l.num_sesiones|pluralize:"es" }}
+                                                            En {{ l.num_sesiones }} sesi{% if l.num_sesiones == 1 %}ón{% else %}ones{% endif %}
                                                         </span>
                                                         {% for su in l.sesiones_uso|slice:":3" %}
                                                             <span class="api-key-badge" title="{{ su.canal }} · {{ su.nombre }}">
@@ -202,6 +212,7 @@
             </div>
         </div>
 
+        {% if perfil_activo == 'administrativo' %}
         <div id="apikeys" class="seccion-ia mb-4">
             <div class="alert alert-info d-flex align-items-center gap-3 mb-0">
                 <i class="fa fa-key fa-2x"></i>
@@ -210,11 +221,12 @@
                     <small>Ahí se registran, se prueban y se define cuál vectoriza y cuál es la
                            predeterminada de cada proveedor.</small>
                 </div>
-                <a href="/crm/centro-ia/" class="btn btn-sm btn-primary ms-auto">
-                    <i class="fa fa-arrow-right me-1"></i>Ir al Centro de IA
+                <a href="/crm/centro-ia/claves/" class="btn btn-sm btn-primary ms-auto">
+                    <i class="fa fa-arrow-right me-1"></i>Ir a Claves y proveedores
                 </a>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <div class="modal fade" id="modalConsumo" tabindex="-1" aria-hidden="true">
@@ -351,7 +363,7 @@
                             <p class="small fw-semibold text-muted text-uppercase mb-0" style="letter-spacing:.05em">
                                 <i class="fas fa-list me-1"></i>Detalle: <span id="consumo-detalle-titulo"></span>
                             </p>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="$('#consumo-detalle-panel').slideUp(150)">
+                            <button type="button" class="btn btn-sm btn-light py-0" onclick="$('#consumo-detalle-panel').slideUp(150)">
                                 <i class="fas fa-times me-1"></i>Cerrar
                             </button>
                         </div>
@@ -380,7 +392,7 @@
                                 <i class="fas fa-plug text-primary me-1"></i>Uso del WebService externo
                                 <span class="text-muted fw-normal ms-2" id="uso-ws-stats" style="letter-spacing:0;text-transform:none"></span>
                             </p>
-                            <a href="#" id="uso-ws-link" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0">
+                            <a href="#" id="uso-ws-link" target="_blank" rel="noopener" class="btn btn-sm btn-primary py-0">
                                 <i class="fas fa-route me-1"></i>Abrir trazabilidad
                             </a>
                         </div>
@@ -644,7 +656,7 @@
                        onclick="bootstrap.Modal.getInstance(document.getElementById('modalGuiaTokens')).hide(); formModal('', 'Agregar Api Key', 'addapikey');">
                         <i class="fa fa-plus me-1"></i> Ya tengo mi token — Registrarlo
                     </a>
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
@@ -702,7 +714,7 @@
                         </div>
 
                         <div class="d-flex justify-content-end gap-2">
-                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
                             <button type="button" class="btn btn-primary" id="ga-ia-btn-generar">
                                 <i class="fas fa-wand-magic-sparkles me-1"></i> Generar agente
                             </button>
@@ -738,7 +750,7 @@
                         </div>
 
                         <div class="d-flex justify-content-end gap-2">
-                            <button type="button" class="btn btn-outline-secondary" id="ga-ia-btn-otro">
+                            <button type="button" class="btn btn-light" id="ga-ia-btn-otro">
                                 <i class="fas fa-redo me-1"></i> Generar otro
                             </button>
                             <button type="button" class="btn btn-primary" id="ga-ia-btn-abrir-agente">
@@ -779,7 +791,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
                         Cancelar
                     </button>
                     <button type="button" class="btn btn-warning text-dark" id="btnAplicarOptimizacion" disabled>
@@ -873,7 +885,7 @@
                                         title="Invoca al LLM de verdad con este prompt y muestra la respuesta (consume tokens)">
                                     <i class="fas fa-bolt me-1"></i>Ejecutar en IA
                                 </button>
-                                <button class="btn btn-outline-secondary" type="button" id="ctxBtnResetPrompt" title="Volver al preview con marcadores">
+                                <button class="btn btn-light" type="button" id="ctxBtnResetPrompt" title="Volver al preview con marcadores">
                                     <i class="fas fa-undo"></i>
                                 </button>
                             </div>
@@ -1448,7 +1460,7 @@
                       (r.sin_datos ? ' <span class="badge bg-warning text-dark ms-1">sin_datos</span>' : '') +
                       (r.fin_detectado ? ' <span class="badge bg-info ms-1">FIN</span>' : '') +
                     '</div>' +
-                    '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTextoPlano(\'ctxRespuestaTextoInner\')">' +
+                    '<button type="button" class="btn btn-sm btn-light" onclick="copiarTextoPlano(\'ctxRespuestaTextoInner\')">' +
                       '<i class="fa fa-copy"></i>' +
                     '</button>' +
                   '</div>' +
@@ -1865,36 +1877,47 @@
                     return;
                 }
                 const statusIcon = {
-                    ok: '<i class="fas fa-check-circle text-success"></i>',
+                    ok: '<i class="fas fa-check-circle" style="color:#198754;"></i>',
                     auth: '<i class="fas fa-key text-danger"></i>',
                     quota: '<i class="fas fa-coins text-warning"></i>',
                     model: '<i class="fas fa-cube text-warning"></i>',
+                    ritmo: '<i class="fas fa-hourglass-half text-warning"></i>',
+                    contenido: '<i class="fas fa-shield-alt text-warning"></i>',
+                    pasajero: '<i class="fas fa-plug text-warning"></i>',
+                    incompleta: '<i class="fas fa-tools text-warning"></i>',
+                    permiso: '<i class="fas fa-ban text-warning"></i>',
                     error: '<i class="fas fa-times-circle text-danger"></i>'
                 };
                 const statusLabel = {
-                    ok: 'Activa',
-                    auth: 'Key invalida',
+                    ok: 'Responde',
+                    auth: 'Clave inválida',
                     quota: 'Sin cupo',
-                    model: 'Modelo invalido',
-                    error: 'Error'
+                    model: 'Modelo inválido',
+                    ritmo: 'Límite de ritmo',
+                    contenido: 'Texto bloqueado',
+                    pasajero: 'Falla pasajera',
+                    incompleta: 'Prueba incompleta',
+                    permiso: 'Permiso negado',
+                    error: 'No reconocido'
                 };
+                const sigueActiva = { model: true, ritmo: true, contenido: true, pasajero: true, incompleta: true, permiso: true, error: true };
                 let rows = '';
                 (res.resultados || []).forEach(function(r) {
                     rows += '<tr>' +
                         '<td class="text-center" style="width:34px;">' + (statusIcon[r.status] || statusIcon.error) + '</td>' +
                         '<td><strong>' + (r.alias || '') + '</strong><br><small class="text-muted">' + r.proveedor + ' · ' + r.modelo + '</small></td>' +
-                        '<td><span class="badge ' + (r.ok ? 'bg-success' : (r.status === 'quota' || r.status === 'model' ? 'bg-warning text-dark' : 'bg-danger')) + '">' + (statusLabel[r.status] || r.status) + '</span><br><small class="text-muted">' + (r.message || '') + '</small></td>' +
+                        '<td><span class="badge ' + (r.ok ? 'bg-light text-dark border' : (r.status === 'quota' || sigueActiva[r.status] ? 'bg-warning text-dark' : 'bg-danger')) + '">' + (statusLabel[r.status] || r.status) + '</span><br>' + $('<small>').text(r.message || '').prop('outerHTML') + '</td>' +
                         '</tr>';
                 });
                 const html =
                     '<div class="mb-2 d-flex justify-content-center gap-3">' +
-                        '<span class="badge bg-success">Activas: ' + res.ok_count + '</span>' +
-                        '<span class="badge bg-danger">Con fallas: ' + res.fail_count + '</span>' +
+                        '<span class="badge bg-light text-dark border">Responden: ' + res.ok_count + '</span>' +
+                        '<span class="badge bg-danger">No respondieron: ' + res.fail_count + '</span>' +
                         '<span class="badge bg-secondary">Total: ' + res.total + '</span>' +
                     '</div>' +
                     '<div class="table-responsive" style="max-height:55vh;">' +
                     '<table class="table table-sm align-middle"><thead><tr><th></th><th>API Key</th><th>Estado</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-                    '<div class="small text-muted text-center">Las keys con fallas quedaron desactivadas automaticamente.</div>';
+                    '<div class="small text-dark text-center">Solo se desactivan las claves que el proveedor rechazó o que se quedaron sin saldo. Las demás siguen activas.</div>';
                 Swal.fire({
                     title: 'Resultado de las pruebas',
                     html: html,
@@ -1944,16 +1967,18 @@
                     badge.textContent = badgeText;
                 }
                 const bl = (res.billing || {});
-                const billingLinks = (bl.billing_url || bl.docs_url)
-                    ? ('<div class="mt-3 d-flex gap-2 justify-content-center flex-wrap">' +
-                        (bl.billing_url
+                const enlacesProveedor = function (conPlan) {
+                    const plan = conPlan && bl.billing_url;
+                    if (!plan && !bl.docs_url) { return ''; }
+                    return '<div class="mt-3 d-flex gap-2 justify-content-center flex-wrap">' +
+                        (plan
                             ? '<a href="' + bl.billing_url + '" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="fas fa-credit-card me-1"></i>Actualizar plan en ' + (bl.proveedor || 'proveedor') + '</a>'
                             : '') +
                         (bl.docs_url
-                            ? '<a href="' + bl.docs_url + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary"><i class="fas fa-book me-1"></i>Ver documentación</a>'
+                            ? '<a href="' + bl.docs_url + '" target="_blank" rel="noopener" class="btn btn-sm ' + (plan ? 'btn-light' : 'btn-primary') + '"><i class="fas fa-book me-1"></i>Ver documentación</a>'
                             : '') +
-                      '</div>')
-                    : '';
+                      '</div>';
+                };
 
                 if (quotaExceeded) {
                     Swal.fire({
@@ -1962,15 +1987,15 @@
                         html: (res.message || '').replace(/\n/g, '<br>') +
                               '<hr class="my-2"><small class="text-muted">La clave se desactivó automáticamente para evitar seguir consumiendo. ' +
                               'Actualiza tu plan de facturación o espera a que el cupo se renueve, luego reactívala manualmente.</small>' +
-                              billingLinks,
+                              enlacesProveedor(true),
                         confirmButtonText: 'Entendido',
                         width: 560
                     });
                 } else if (!activo) {
                     Swal.fire({
                         type: 'error',
-                        title: 'API Key inválida',
-                        html: (res.message || 'Error de conexión.') + billingLinks,
+                        title: res.titulo || 'La clave quedó desactivada',
+                        html: (res.message || 'Error de conexión.') + enlacesProveedor(res.clase === 'cupo'),
                         confirmButtonText: 'Entendido'
                     });
                 } else if (modeloInvalido) {
@@ -1979,7 +2004,14 @@
                         title: 'Modelo no disponible',
                         html: (res.message || '').replace(/\n/g, '<br>') +
                               '<hr class="my-2"><small class="text-muted">Edita la API Key y cambia el campo Modelo LLM por uno disponible para tu cuenta.</small>' +
-                              billingLinks,
+                              enlacesProveedor(false),
+                        confirmButtonText: 'Entendido'
+                    });
+                } else if (res.fallo) {
+                    Swal.fire({
+                        type: 'warning',
+                        title: res.titulo || 'La clave no respondió',
+                        text: res.message || '',
                         confirmButtonText: 'Entendido'
                     });
                 } else {
@@ -2081,7 +2113,7 @@
             html += '<div class="mb-2">' +
                 '<input type="text" class="form-control form-control-sm mb-1" id="eval-pregunta" placeholder="Nueva pregunta de prueba, ej: ¿Cuánto cuesta la pizza familiar?">' +
                 '<input type="text" class="form-control form-control-sm mb-1" id="eval-criterio" placeholder="Criterio de éxito (opcional), ej: debe dar el precio exacto">' +
-                '<button class="btn btn-sm btn-outline-primary" onclick="evalPreguntaAdd(' + pk + ')"><i class="fas fa-plus me-1"></i>Agregar pregunta</button>' +
+                '<button class="btn btn-sm btn-primary" onclick="evalPreguntaAdd(' + pk + ')"><i class="fas fa-plus me-1"></i>Agregar pregunta</button>' +
             '</div>';
             html += '</div>';
             Swal.fire({
@@ -2796,7 +2828,7 @@
                     <strong>Rate limit:</strong> 60 req/min
                 </div>
                 <a href="/whatsapp/trazas/?solo_webservice=1&apikey=${apikeyId}" target="_blank" rel="noopener"
-                   class="btn btn-sm btn-outline-primary text-nowrap"
+                   class="btn btn-sm btn-primary text-nowrap"
                    title="Ver trazabilidad de llamadas al WebService para este token">
                     <i class="fas fa-route me-1"></i> Ver trazabilidad
                 </a>
@@ -2807,11 +2839,11 @@
                     <div class="d-flex align-items-center justify-content-between mb-1">
                         <strong class="small"><i class="fas fa-key me-1"></i> Token de acceso WebService</strong>
                         <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:.75rem;"
+                            <button type="button" class="btn btn-light btn-sm py-0 px-2" style="font-size:.75rem;"
                                     onclick="navigator.clipboard.writeText('${wsToken}'); $(this).html('<i class=\\'fas fa-check\\'></i>'); setTimeout(()=>$(this).html('<i class=\\'fas fa-copy\\'></i>'), 1500);">
                                 <i class="fas fa-copy"></i>
                             </button>
-                            <button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" style="font-size:.75rem;"
+                            <button type="button" class="btn btn-warning btn-sm py-0 px-2" style="font-size:.75rem;"
                                     onclick="regenerarWsToken(${apikeyId})" title="Generar nuevo token (invalida el anterior)">
                                 <i class="fas fa-rotate"></i>
                             </button>

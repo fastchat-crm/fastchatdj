@@ -29,7 +29,7 @@ def agente_wizard_view(request):
     """GET: render wizard.  POST: crea el agente y redirige al form completo."""
     perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
     if not perfil:
-        messages.error(request, 'Configurá tu perfil de empresa antes de crear un agente.')
+        messages.error(request, 'Configura tu perfil de empresa antes de crear un agente.')
         return redirect('/crm/perfil_empresa/')
 
     if request.method == 'POST':
@@ -40,16 +40,19 @@ def agente_wizard_view(request):
 
         errores = {}
         if not nombre:
-            errores['nombre'] = 'Ponele un nombre al agente.'
+            errores['nombre'] = 'Ponle un nombre al agente.'
         if preset not in PERSONALIDAD_PRESETS:
-            errores['personalidad_preset'] = 'Elegí una personalidad válida.'
+            errores['personalidad_preset'] = 'Elige una personalidad válida.'
         apikey_obj = None
         if apikey_id:
-            apikey_obj = ApiKeyIA.objects.filter(pk=apikey_id, status=True).first()
+            # Solo las keys de su perfil (el superusuario, todas): un id ajeno responde como uno inexistente.
+            from agents_ai.providers.capacidades import solo_chat
+            from crm.forms import claves_asignables
+            apikey_obj = solo_chat(claves_asignables(request.user)).filter(pk=apikey_id).first() if str(apikey_id).isdigit() else None
             if not apikey_obj:
                 errores['apikey'] = 'La API Key seleccionada no existe.'
         else:
-            errores['apikey'] = 'Necesitás al menos una API Key para que el agente responda.'
+            errores['apikey'] = 'Necesitas al menos una API Key para que el agente responda.'
 
         if errores:
             return JsonResponse({'result': False, 'errores': errores}, status=400)
@@ -90,11 +93,12 @@ def agente_wizard_view(request):
             'redirect': chat_url or f'/crm/entrenamiento/?action=procedimiento&id={agente.id}',
             'redirect_editor': f'/crm/entrenamiento/?action=procedimiento&id={agente.id}',
             'chat_url': chat_url,
-            'mensaje': f'Listo, {nombre} creado. Probalo ahora mismo en el chat — lo avanzado lo afinás después en el editor.',
+            'mensaje': f'Listo, {nombre} creado. Probalo ahora mismo en el chat — lo avanzado lo afinas después en el editor.',
         })
 
     # GET — render wizard
-    apikeys = list(ApiKeyIA.objects.filter(perfil=perfil, status=True).values('id', 'alias', 'proveedor'))
+    from agents_ai.providers.capacidades import solo_chat
+    apikeys = list(solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).values('id', 'alias', 'proveedor'))
     data = {
         'titulo': 'Crear Agente IA — modo rápido',
         'personalidad_presets': PERSONALIDAD_PRESETS,

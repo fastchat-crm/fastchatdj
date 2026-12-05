@@ -114,7 +114,7 @@
 
     function render(items) {
       if (!items.length) {
-        lista.innerHTML = '<div class="rr-empty">Aún no hay menús rápidos. Agregá el primero con el botón de arriba.</div>';
+        lista.innerHTML = '<div class="rr-empty">Aún no hay menús rápidos. Agrega el primero con el botón de arriba.</div>';
         return;
       }
       lista.innerHTML = items.map(function (m) {
@@ -150,7 +150,7 @@
       var nombre = inpNombre.value.trim();
       var opciones = leerOpciones();
       if (!nombre) { if (typeof mensajeWarning === 'function') mensajeWarning('El nombre es obligatorio.'); inpNombre.focus(); return; }
-      if (!opciones.length) { if (typeof mensajeWarning === 'function') mensajeWarning('Agregá al menos una opción.'); return; }
+      if (!opciones.length) { if (typeof mensajeWarning === 'function') mensajeWarning('Agrega al menos una opción.'); return; }
       post('menu_rapido_guardar', {
         sesion_id: sesionId, id: inpId.value || '', nombre: nombre,
         header: inpHeader.value.trim(), cuerpo: inpCuerpo.value.trim(),

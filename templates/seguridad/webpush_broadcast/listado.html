@@ -116,7 +116,7 @@
                                 <tr data-user-id="{{ u.id }}">
                                     <td>
                                         <input type="checkbox" class="form-check-input chkUsuario"
-                                               value="{{ u.id }}" {% if u.n_devices == 0 %}disabled title="Sin dispositivos suscriptos"{% endif %}>
+                                               value="{{ u.id }}" {% if u.n_devices == 0 %}disabled title="Sin dispositivos suscritos"{% endif %}>
                                     </td>
                                     <td>
                                         <div class="fw-semibold">{{ u.get_full_name|default:u.username }}</div>
@@ -191,7 +191,7 @@
         <div class="tab-pane" id="tabDispositivos" role="tabpanel">
             <div class="card">
                 <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <h5 class="card-title mb-0"><i class="fa fa-mobile-alt me-1 text-primary"></i> Dispositivos suscriptos</h5>
+                    <h5 class="card-title mb-0"><i class="fa fa-mobile-alt me-1 text-primary"></i> Dispositivos suscritos</h5>
                     <span class="small text-muted">Cada fila es una suscripción activa de un navegador/dispositivo.</span>
                 </div>
                 <div class="card-body">
@@ -230,7 +230,7 @@
                                     </td>
                                 </tr>
                             {% empty %}
-                                <tr><td colspan="6" class="text-center text-muted py-3">No hay dispositivos suscriptos.</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted py-3">No hay dispositivos suscritos.</td></tr>
                             {% endfor %}
                             </tbody>
                         </table>
@@ -285,7 +285,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fa fa-bullhorn me-1 text-warning"></i> Enviar a TODOS los suscriptos</h5>
+                    <h5 class="modal-title"><i class="fa fa-bullhorn me-1 text-warning"></i> Enviar a TODOS los suscritos</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="frmEnviarTodos">
@@ -306,7 +306,7 @@
                         <div class="mb-2">
                             <label class="form-label small">Cuerpo</label>
                             <div class="input-emoji-wrap">
-                                <textarea name="cuerpo" class="form-control input-con-emoji" rows="3" maxlength="300" required>🚀 Mensaje masivo enviado a todos los dispositivos suscriptos.</textarea>
+                                <textarea name="cuerpo" class="form-control input-con-emoji" rows="3" maxlength="300" required>🚀 Mensaje masivo enviado a todos los dispositivos suscritos.</textarea>
                                 <button type="button" class="btn-emoji-trigger" data-target-input title="Insertar emoji">😀</button>
                             </div>
                         </div>
@@ -413,7 +413,7 @@
         $('#frmEnviarPrueba').on('submit', function(e) {
             e.preventDefault();
             if (!$('#frmIdsSeleccionados').val()) {
-                if (typeof mensajeWarning === 'function') mensajeWarning('Seleccioná al menos un usuario.');
+                if (typeof mensajeWarning === 'function') mensajeWarning('Selecciona al menos un usuario.');
                 return;
             }
             _postFrm($(this));

@@ -1,0 +1,244 @@
+"""Generación de imágenes con MiniMax (`POST /v1/image_generation`, modelo `image-01`).
+
+Punto de entrada: `generar_imagen(clave, prompt, proporcion) -> bytes` (JPEG). Lo usarán el Planificador y el equipo de
+marca. Garantías:
+- Pide siempre `response_format=base64`: nunca descarga URLs (sin SSRF).
+- Solo habla con hosts oficiales por https, sin redirecciones y con tiempos de espera.
+- Valida que lo recibido sea una imagen (Pillow), su tamaño en bytes y en píxeles, y la vuelve a codificar en JPEG.
+- La clave nunca aparece en logs ni en los mensajes de `ErrorImagen`.
+- Con `perfil_id` el consumo queda atribuido a ese cliente (`ConsumoTokenIA.perfil`), también con una key global.
+- Respeta el tope de la key (y su respaldo, que también debe ser de imágenes) y los topes globales; solo registra
+  consumo si salió una imagen: 1 imagen = `TOKENS_POR_IMAGEN` tokens de salida (precio en `crm/costos_ia`).
+"""
+import base64
+import binascii
+import io
+import json
+import logging
+from urllib.parse import urlsplit
+
+import requests
+
+from agents_ai.providers.capacidades import es_modelo_imagen
+from core.crypto import descifrado_fallido
+from agents_ai.providers.minimax import HOSTS_MINIMAX, base_permitida
+
+logger = logging.getLogger(__name__)
+
+URL_OFICIAL = 'https://api.minimax.io/v1'
+PROPORCIONES = ('1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9')  # las de image-01; '4:5' se recorta de 3:4
+MAX_PROMPT = 1500
+MAX_N = 9
+MAX_BYTES_IMAGEN = 10 * 1024 * 1024
+MAX_BYTES_RESPUESTA = 40 * 1024 * 1024
+MAX_LADO_PX = 2048
+TIEMPO_ESPERA = (10, 180)
+TOKENS_POR_IMAGEN = 1000
+ORIGEN_CONSUMO = 'contenido_imagen'
+CATEGORIAS = {1002: 'cuota', 1004: 'autenticacion', 2049: 'autenticacion', 1008: 'saldo', 1026: 'contenido',
+              2013: 'parametros'}
+MENSAJES = {
+    'cuota': 'MiniMax pidió esperar: límite de uso alcanzado.',
+    'autenticacion': 'MiniMax rechazó la clave.',
+    'saldo': 'La cuenta de MiniMax no tiene saldo.',
+    'contenido': 'MiniMax bloqueó la imagen por su política de contenido.',
+    'parametros': 'MiniMax rechazó los parámetros de la solicitud.',
+    'tope': 'La key de imágenes llegó a su tope de consumo.',
+    'configuracion': 'La key no sirve para generar imágenes.',
+    'clave_no_descifrada': 'La clave no se pudo descifrar.',
+    'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
+    'respuesta': 'MiniMax devolvió una respuesta que no es una imagen válida.',
+    'error': 'MiniMax respondió con un error.',
+}
+
+
+class ErrorImagen(Exception):
+    """Fallo de generación. `categoria` y `codigo` (HTTP o de MiniMax) son seguros de mostrar; el mensaje nunca lleva
+    la clave ni texto crudo del proveedor."""
+
+    def __init__(self, categoria, codigo=None):
+        self.categoria, self.codigo = categoria, codigo
+        super().__init__(MENSAJES.get(categoria, MENSAJES['error']) + (f' (código {codigo})' if codigo else ''))
+
+
+def _url_base(clave):
+    base = (getattr(clave, 'base_url', '') or '').strip().rstrip('/')
+    if base and not base_permitida(base):
+        raise ErrorImagen('configuracion')
+    base = base or URL_OFICIAL
+    if not base.endswith('/v1'):
+        base += '/v1'
+    partes = urlsplit(base)
+    if partes.scheme != 'https' or (partes.hostname or '').lower() not in HOSTS_MINIMAX:
+        raise ErrorImagen('configuracion')
+    return base
+
+
+def _url_endpoint(clave):
+    return _url_base(clave) + '/image_generation'
+
+
+def _a_entero(valor):
+    try:
+        return int(str(valor).strip() or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _recortar_a_4_5(img):
+    """Recorte al centro a 4:5 (ancho/alto = 0,8) de una imagen 3:4, que es lo más cercano que pide `image-01`."""
+    ancho, alto = img.size
+    nuevo_alto = min(alto, ancho * 5 // 4)
+    arriba = (alto - nuevo_alto) // 2
+    return img.crop((0, arriba, ancho, arriba + nuevo_alto))
+
+
+def _validar_jpeg(datos_b64, recortar_4_5=False):
+    from PIL import Image
+    if not isinstance(datos_b64, str) or len(datos_b64) > MAX_BYTES_IMAGEN * 4 // 3 + 8:
+        raise ErrorImagen('respuesta')
+    try:
+        crudo = base64.b64decode(datos_b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ErrorImagen('respuesta') from None
+    if not crudo or len(crudo) > MAX_BYTES_IMAGEN:
+        raise ErrorImagen('respuesta')
+    try:
+        with Image.open(io.BytesIO(crudo)) as img:
+            if img.format not in ('JPEG', 'PNG', 'WEBP') or max(img.size) > MAX_LADO_PX:
+                raise ErrorImagen('respuesta')
+            img.verify()
+        with Image.open(io.BytesIO(crudo)) as img:
+            salida = io.BytesIO()
+            final = img.convert('RGB')
+            if recortar_4_5:
+                final = _recortar_a_4_5(final)
+            final.save(salida, format='JPEG', quality=92)  # sin metadatos
+    except ErrorImagen:
+        raise
+    except Exception:
+        raise ErrorImagen('respuesta') from None
+    return salida.getvalue()
+
+
+def _leer_cuerpo(respuesta):
+    """JSON de la respuesta o {} si no se puede leer, con tope de tamaño."""
+    try:
+        crudo = respuesta.raw.read(MAX_BYTES_RESPUESTA + 1, decode_content=True)
+        if len(crudo) > MAX_BYTES_RESPUESTA:
+            raise ErrorImagen('respuesta')
+        datos = json.loads(crudo)
+        return datos if isinstance(datos, dict) else {}
+    except ErrorImagen:
+        raise
+    except Exception:
+        return {}
+
+
+def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
+    """Una llamada a MiniMax, sin topes ni consumo (la usa también la prueba del script). Devuelve una lista de
+    JPEG (bytes), de 1 a 9. `4:5` pide 3:4 y recorta al centro; las demás proporciones son las de `image-01`."""
+    if getattr(clave, 'proveedor', None) != 9 or not es_modelo_imagen(clave.modelo):
+        raise ErrorImagen('configuracion')
+    prompt = (prompt or '').strip()
+    if (not prompt or proporcion not in PROPORCIONES + ('4:5',) or not isinstance(n, int) or isinstance(n, bool)
+            or not 1 <= n <= MAX_N):
+        raise ErrorImagen('parametros')
+    pedida = '3:4' if proporcion == '4:5' else proporcion
+    cuerpo = {'model': clave.modelo, 'prompt': prompt[:MAX_PROMPT], 'aspect_ratio': pedida,
+              'response_format': 'base64', 'n': n}
+    if descifrado_fallido(clave.descripcion):
+        raise ErrorImagen('clave_no_descifrada')
+    try:
+        respuesta = requests.post(_url_endpoint(clave), json=cuerpo, timeout=TIEMPO_ESPERA, allow_redirects=False,
+                                  headers={'Authorization': f'Bearer {clave.descripcion}'}, stream=True)
+    except requests.RequestException:
+        raise ErrorImagen('conexion') from None
+    try:
+        datos = _leer_cuerpo(respuesta)
+    finally:
+        respuesta.close()
+    base = datos.get('base_resp') if isinstance(datos.get('base_resp'), dict) else {}
+    codigo = _a_entero(base.get('status_code'))
+    http = respuesta.status_code
+    if codigo:  # el código de MiniMax manda, llegue con HTTP 200 o con otro
+        raise ErrorImagen(CATEGORIAS.get(codigo, 'error'), codigo)
+    if http != 200:
+        raise ErrorImagen({401: 'autenticacion', 403: 'autenticacion', 429: 'cuota'}.get(http, 'error'), http)
+    data = datos.get('data') if isinstance(datos.get('data'), dict) else {}
+    meta = datos.get('metadata') if isinstance(datos.get('metadata'), dict) else {}
+    imagenes = data.get('image_base64')
+    imagenes = [i for i in imagenes if i] if isinstance(imagenes, list) else []
+    if not imagenes:  # nunca se descargan `image_urls`
+        raise ErrorImagen('contenido' if _a_entero(meta.get('failed_count')) else 'respuesta')
+    return [_validar_jpeg(i, recortar_4_5=(proporcion == '4:5')) for i in imagenes[:n]]
+
+
+def solicitar_imagen(clave, prompt, proporcion='1:1'):
+    """Una imagen (JPEG, bytes). Ver `solicitar_imagenes`."""
+    return solicitar_imagenes(clave, prompt, proporcion, 1)[0]
+
+
+def _clave_con_cupo(clave):
+    """`clave` o, si llegó a su tope, el primer respaldo que también sea de imágenes y tenga cupo."""
+    from crm import topes_ia
+    elegida = topes_ia.clave_disponible(clave)
+    while elegida is not None and not (elegida.proveedor == 9 and es_modelo_imagen(elegida.modelo)):
+        elegida = topes_ia.clave_disponible(elegida.clave_respaldo) if elegida.clave_respaldo_id else None
+    return elegida
+
+
+def registrar_consumo(clave, origen=ORIGEN_CONSUMO, imagenes=1, perfil_id=None):
+    from crm.alertas_consumo import verificar_alerta_consumo
+    from crm.models import ConsumoTokenIA
+    tokens = TOKENS_POR_IMAGEN * imagenes
+    extra = {'perfil_id': perfil_id} if perfil_id and any(f.name == 'perfil' for f in ConsumoTokenIA._meta.fields) else {}
+    ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
+                                  modelo=clave.modelo, origen=origen, **extra)
+    verificar_alerta_consumo(clave, tokens)
+
+
+# Categoría de ErrorImagen -> clase del clasificador único (`crm/errores_ia.py`). Las demás (parámetros, configuración,
+# tope) no son un fallo del proveedor y no tocan la clave.
+CLASE_POR_CATEGORIA = {'autenticacion': 'credencial', 'saldo': 'cupo', 'cuota': 'ritmo', 'contenido': 'contenido',
+                       'conexion': 'pasajero', 'respuesta': 'desconocido', 'error': 'desconocido'}
+
+
+def _informar_error(clave, error, origen):
+    """Pasa el fallo por `topes_ia.registrar_error_de_clave`, el único punto que decide sobre una clave: credencial ->
+    desactivada, saldo -> en pausa, ritmo -> pausa corta. Nunca lleva la clave ni el texto crudo del proveedor."""
+    clase = CLASE_POR_CATEGORIA.get(error.categoria)
+    if clase is None:
+        return
+    try:
+        from crm import topes_ia
+        topes_ia.registrar_error_de_clave(clave, error, origen=origen, forzar=clase)
+    except Exception:
+        logger.exception('No se pudo registrar el error de imagen de la key %s', getattr(clave, 'id', '?'))
+
+
+def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, origen=ORIGEN_CONSUMO):
+    """Lista de JPEG (bytes), de 1 a 9. Lanza `ErrorImagen`. `perfil_id` aplica además los topes de ese cliente y
+    atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`."""
+    from crm import topes_ia
+    elegida = _clave_con_cupo(clave)
+    if elegida is None:
+        raise ErrorImagen('tope')
+    corte = topes_ia.evaluar_topes(claves=[elegida], perfil_id=perfil_id)
+    if corte.cortar:
+        raise ErrorImagen('tope')
+    try:
+        imagenes = solicitar_imagenes(elegida, prompt, proporcion, n)
+    except ErrorImagen as error:
+        _informar_error(elegida, error, origen)
+        raise
+    try:
+        registrar_consumo(elegida, origen, imagenes=len(imagenes), perfil_id=perfil_id)
+    except Exception:
+        logger.exception('No se pudo registrar el consumo de la imagen de la key %s', getattr(elegida, 'id', '?'))
+    return imagenes
+
+
+def generar_imagen(clave, prompt, proporcion='1:1', perfil_id=None, origen=ORIGEN_CONSUMO):
+    """JPEG (bytes) para `prompt`: lo que usan el Planificador y el equipo de marca. Lanza `ErrorImagen`."""
+    return generar_imagenes(clave, prompt, proporcion, 1, perfil_id, origen)[0]

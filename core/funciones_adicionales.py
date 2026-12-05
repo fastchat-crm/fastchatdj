@@ -161,8 +161,8 @@ def round_num_dec(value, decimales=2):
 
 
 def get_image_as_base64(image_url):
-    # Realizar la solicitud GET para obtener la imagen
-    response = requests.get(image_url)
+    from core.red_segura import peticion_segura
+    response = peticion_segura('GET', image_url, timeout=(5, 15))
 
     # Verificar si la solicitud fue exitosa
     if response.status_code == 200:
@@ -174,8 +174,8 @@ def get_image_as_base64(image_url):
 
 
 def get_image_as_contentfile(image_url):
-    # Realizar la solicitud GET para obtener la imagen
-    response = requests.get(image_url)
+    from core.red_segura import peticion_segura
+    response = peticion_segura('GET', image_url, timeout=(5, 15))
 
     # Verificar si la solicitud fue exitosa
     if response.status_code == 200:

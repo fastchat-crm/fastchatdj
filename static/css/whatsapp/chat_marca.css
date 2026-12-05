@@ -1,0 +1,168 @@
+:root {
+    --chat-acento: var(--bs-primary);
+    --chat-acento-rgb: var(--bs-primary-rgb);
+    --chat-acento-suave: color-mix(in srgb, rgb(var(--chat-acento-rgb)) 6%, #ffffff);
+    --chat-acento-texto: #007b99;
+    --chat-sobre-primario: #1f2937;
+    --chat-primary: var(--chat-acento);
+    --chat-primary-dark: var(--chat-acento-texto);
+    --chat-primary-light: color-mix(in srgb, var(--chat-acento) 35%, #ffffff);
+    --chat-primary-muted: var(--chat-acento-suave);
+    --chat-primary-glow: color-mix(in srgb, var(--chat-acento) 25%, transparent);
+    --chat-sent-bubble: color-mix(in srgb, var(--chat-acento) 16%, #ffffff);
+    --chat-sent-text: #1f2937;
+}
+
+.chat-brand-icon {
+    background: var(--chat-acento);
+    color: var(--chat-sobre-primario);
+}
+
+.chat-user-initials {
+    background: var(--chat-acento-suave);
+    color: var(--chat-acento-texto);
+}
+
+.cm-empty-icon {
+    color: var(--chat-acento-texto);
+}
+
+.chat-app-body .chat-back-btn:hover,
+.chat-app-body .chat-back-btn:focus {
+    color: var(--chat-acento-texto) !important;
+}
+
+.cs-tab-btn.active {
+    background: var(--chat-acento-suave);
+    border-color: var(--chat-acento);
+    color: var(--chat-acento-texto);
+    box-shadow: none;
+}
+
+.cs-tab-btn.active.cs-tab-caducadas {
+    color: #ffffff;
+}
+
+.cs-tab-btn.active .cs-tab-total {
+    background: #ffffff;
+    border-color: var(--chat-acento);
+    color: var(--chat-acento-texto);
+}
+
+.cs-tab-btn.active .cs-tab-count,
+.ci-unread {
+    background: var(--chat-acento);
+    color: var(--chat-sobre-primario);
+    box-shadow: none;
+}
+
+.cs-btn-apply,
+.ccb-btn-primary,
+.cm-send-btn {
+    background: var(--chat-acento);
+    color: var(--chat-sobre-primario);
+    box-shadow: none;
+}
+
+.cs-btn-apply:hover,
+.cm-send-btn:hover {
+    background: var(--chat-acento-texto);
+    color: #ffffff;
+}
+
+.chat-app-body .btn-success:not(#btn-wa-web) {
+    --bs-btn-bg: var(--chat-acento);
+    --bs-btn-border-color: var(--chat-acento);
+    --bs-btn-color: var(--chat-sobre-primario);
+    --bs-btn-hover-bg: var(--chat-acento-texto);
+    --bs-btn-hover-border-color: var(--chat-acento-texto);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-active-bg: var(--chat-acento-texto);
+    --bs-btn-active-border-color: var(--chat-acento-texto);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-disabled-bg: var(--chat-acento);
+    --bs-btn-disabled-border-color: var(--chat-acento);
+    --bs-btn-disabled-color: var(--chat-sobre-primario);
+    --bs-btn-focus-box-shadow: 0 0 0 .25rem color-mix(in srgb, var(--chat-acento) 50%, transparent);
+}
+
+.cs-session-indicator.si-active,
+.ci-status-dot.dot-open {
+    box-shadow: 0 0 0 2px var(--chat-primary-glow);
+}
+
+.cs-session-select:focus,
+.cs-field-input:focus,
+.cs-search-input:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--chat-acento) 20%, transparent);
+}
+
+.cs-chip.active,
+.btn-xs.active {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chat-acento) 35%, transparent);
+}
+
+.conversacion-item.active {
+    background: var(--chat-acento-suave);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--chat-acento) 15%, transparent);
+}
+
+.msg-bubble-out .wa-option,
+.msg-bubble-ia .wa-option {
+    border-color: color-mix(in srgb, var(--chat-acento-texto) 40%, transparent);
+}
+
+#toast-nuevo-mensaje {
+    background: var(--chat-acento);
+    color: var(--chat-sobre-primario);
+}
+
+.chat-app-body #respuestas-btn:hover {
+    color: var(--chat-acento-texto);
+}
+
+.chat-app-body #respuestas-btn .badge-count,
+.chat-app-body #plantillas-btn.plantillas-btn-pill,
+.chat-app-body #plantillas-btn .badge-count {
+    background: var(--chat-acento);
+    color: var(--chat-sobre-primario);
+}
+
+.chat-app-body #plantillas-btn.plantillas-btn-pill:hover {
+    background: var(--chat-acento-texto);
+    color: #ffffff;
+}
+
+.chat-app-body #modalRespuestasRapidas .rp-item:hover {
+    background: var(--chat-acento-suave);
+    border-color: var(--chat-acento);
+}
+
+.chat-app-body .conv-nueva-flash {
+    animation-name: chat-conv-nueva;
+    border-color: var(--chat-acento) !important;
+}
+
+@keyframes pulse-dot {
+    0%, 100% {
+        box-shadow: 0 0 0 2px var(--chat-primary-glow);
+    }
+    50% {
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--chat-acento) 8%, transparent);
+    }
+}
+
+@keyframes chat-conv-nueva {
+    0% {
+        background-color: var(--chat-primary-light);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--chat-acento) 50%, transparent);
+    }
+    50% {
+        background-color: var(--chat-acento-suave);
+        box-shadow: 0 0 0 .5rem transparent;
+    }
+    100% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 transparent;
+    }
+}

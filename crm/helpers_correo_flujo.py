@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.utils.html import escape
 
 from core.email_config import send_html_mail
 from core.funciones import encrypt_sesion_id
@@ -29,15 +30,17 @@ def _resolver_departamento(conv):
     """Resuelve el depto al que pertenece la conversación, en orden:
     1. EstadoFlujoChatbot.departamento (depto activo del flujo).
     2. SesionWhatsApp.departamento_default.
-    3. Fallback: depto con `codigo='aria'` (legacy del seed).
+    Sin respaldo global: el depto `codigo='aria'` del seed puede ser de otro
+    cliente y su nombre terminaría en la notificación. Sin depto, la etiqueta
+    usa el nombre de la sesión.
     """
     estado = EstadoFlujoChatbot.objects.filter(conversacion=conv).first()
-    if estado and estado.departamento:
+    if estado and estado.departamento and not estado.departamento.borrador_de_id:
         return estado.departamento
     sesion = getattr(conv.contacto, 'sesion', None)
-    if sesion and sesion.departamento_default:
+    if sesion and sesion.departamento_default and not sesion.departamento_default.borrador_de_id:
         return sesion.departamento_default
-    return DepartamentoChatBot.objects.filter(codigo='aria', status=True).first()
+    return None
 
 
 def _usuarios_a_notificar(conv):
@@ -88,7 +91,7 @@ def _crear_notificaciones_internas(usuarios, conv, etiqueta, nodo_nombre,
         cuerpo = (
             f'Nueva acción del flujo ({etiqueta}). '
             f'Contacto: {contacto_nombre}. '
-            f'Hacé click para abrir la conversación.'
+            f'Haz click para abrir la conversación.'
         )
     creadas = 0
     for usuario in usuarios:
@@ -97,7 +100,7 @@ def _crear_notificaciones_internas(usuarios, conv, etiqueta, nodo_nombre,
         try:
             Notificacion.objects.create(
                 titulo=titulo[:300],
-                cuerpo=cuerpo,
+                cuerpo=escape(cuerpo),
                 destinatario=usuario,
                 url=link_chat,
                 tipo=3,        # 3 = success (verde) — cotización solicitada

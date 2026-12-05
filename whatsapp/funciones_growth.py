@@ -34,6 +34,11 @@ def procesar_growth_link(contacto, texto):
     )
     if not creado:
         return None
+    try:
+        from .origen_campana import desde_enlace_captacion
+        desde_enlace_captacion(contacto, enlace)
+    except Exception:
+        logger.exception('No se pudo registrar el origen de campaña del enlace %s', enlace.codigo)
 
     EnlaceCrecimiento.objects.filter(pk=enlace.pk).update(
         usos=F('usos') + 1, ultimo_uso=timezone.now(),

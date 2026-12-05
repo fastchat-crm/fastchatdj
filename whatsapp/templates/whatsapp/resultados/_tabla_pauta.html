@@ -1,0 +1,36 @@
+<div class="pp-section-head flex-wrap">
+    <h3 class="pp-section-title"><i class="fa {% if que == 'anuncios' %}fa-rectangle-ad{% else %}fa-bullhorn{% endif %}" aria-hidden="true"></i>{% if que == 'anuncios' %}Anuncios{% else %}Campañas{% endif %}</h3>
+    <a class="btn btn-light btn-sm" href="{{ ruta }}?action=csv&amp;que={{ que }}&amp;dias={{ filtros.dias }}&amp;cuenta_publicitaria={{ act }}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>CSV</a>
+</div>
+<div class="table-responsive d-none d-md-block">
+    <table class="table align-middle rp-tabla mb-0">
+        <thead><tr><th scope="col">{{ etiqueta }}</th><th scope="col" class="text-end">Gasto {{ resumen.moneda }}</th><th scope="col" class="text-end">Chats</th><th scope="col" class="text-end">Ventas</th><th scope="col" class="text-end">Costo por chat</th><th scope="col" class="text-end">Costo por venta</th><th scope="col" class="text-end">Ventas {{ resumen.moneda }}</th></tr></thead>
+        <tbody>
+            {% for f in filas %}
+                <tr>
+                    <td><strong>{{ f.nombre }}</strong>{% if f.extra or f.pocos and f.chats or f.gasto_incompleto %}<div class="rp-tenue">{{ f.extra }}{% if f.pocos and f.chats %}{% if f.extra %} · {% endif %}<span class="rr-chip rr-chip-permiso">Pocos datos</span>{% endif %}{% if f.gasto_incompleto %} <span class="rr-chip rr-chip-no">Gasto incompleto</span>{% endif %}</div>{% endif %}</td>
+                    <td class="text-end">{{ f.gasto|default:"—" }}</td>
+                    <td class="text-end">{{ f.chats }}{% if f.chats_meta is not None %}<div class="rp-tenue">Meta: {{ f.chats_meta }}</div>{% endif %}</td>
+                    <td class="text-end">{{ f.ventas }}</td>
+                    <td class="text-end">{% if f.costo_chat %}{{ f.costo_chat }}{% else %}<span class="rr-nomide">Sin chats</span>{% endif %}</td>
+                    <td class="text-end">{% if f.costo_venta %}{{ f.costo_venta }}{% else %}<span class="rr-nomide">Sin ventas</span>{% endif %}</td>
+                    <td class="text-end">{{ f.valor }}{% if f.otras %}<div class="rp-tenue">+ {{ f.otras }}</div>{% endif %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<ul class="rr-tarjetas d-md-none">
+    {% for f in filas %}
+        <li class="rr-tarjeta">
+            <div class="rr-tarjeta-cab"><strong>{{ f.nombre }}</strong>{% if f.pocos and f.chats %}<span class="rr-chip rr-chip-permiso">Pocos datos</span>{% endif %}</div>
+            <dl class="rr-datos">
+                <div><dt>Gasto {{ resumen.moneda }}</dt><dd>{{ f.gasto|default:"—" }}</dd></div>
+                <div><dt>Chats</dt><dd>{{ f.chats }}</dd></div>
+                <div><dt>Ventas</dt><dd>{{ f.ventas }}</dd></div>
+                <div><dt>Por chat</dt><dd>{% if f.costo_chat %}{{ f.costo_chat }}{% else %}<span class="rr-nomide">Sin chats</span>{% endif %}</dd></div>
+                <div><dt>Por venta</dt><dd>{% if f.costo_venta %}{{ f.costo_venta }}{% else %}<span class="rr-nomide">Sin ventas</span>{% endif %}</dd></div>
+            </dl>
+        </li>
+    {% endfor %}
+</ul>

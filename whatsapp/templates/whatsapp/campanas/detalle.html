@@ -1,8 +1,21 @@
 {% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/campanas_semaforo.css?v1.1">
+{% endblock %}
 {% block content %}
 <div class="container-fluid p-0">
     <a href="/whatsapp/campanas/" class="btn btn-link mb-2"><i class="fa fa-arrow-left"></i> Volver</a>
     <h4>{{ campana.nombre }} <small class="text-muted">· {{ campana.get_estado_display }}</small></h4>
+    {% if semaforo %}
+        <div class="cs-banner cs-{{ semaforo.color }}" role="status">
+            <span class="cs-punto" aria-hidden="true"></span>
+            <span class="cs-banner-texto"><b>{{ semaforo.color|capfirst }}.</b> {{ semaforo.frase }}</span>
+            <div class="progress cs-progreso cs-{{ semaforo.color }} ms-auto" role="progressbar" aria-valuenow="{{ semaforo.progreso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso">
+                <div class="progress-bar cs-barra" data-cs-ancho="{{ semaforo.progreso }}"></div>
+            </div>
+            <small>{{ semaforo.progreso }}%</small>
+        </div>
+    {% endif %}
     <div class="row g-3 mb-3">
         <div class="col-md-3"><div class="card"><div class="card-body text-center">
             <div class="text-muted small">Objetivo</div><div class="h4">{{ campana.total_objetivo }}</div></div></div></div>
@@ -14,20 +27,38 @@
             <div class="text-muted small">Tasa respuesta</div><div class="h4">{{ campana.tasa_respuesta_pct }}%</div></div></div></div>
     </div>
     <a href="/whatsapp/campanas/" class="btn btn-link mb-2"><i class="fa fa-arrow-left"></i> Volver al listado</a>
-    <div class="card"><div class="card-body">
-        <h6>Envíos (últimos 200)</h6>
-        <table class="table table-sm">
-            <thead><tr><th>Contacto</th><th>Estado</th><th>Fecha</th><th>Respondió</th><th>Error</th></tr></thead>
-            <tbody>
-            {% for e in envios %}
-                <tr><td>{{ e.contacto.contacto_nombre|default:e.contacto.contacto_numero }}</td>
-                    <td><span class="badge bg-secondary">{{ e.get_estado_display }}</span></td>
-                    <td>{{ e.fecha_envio|date:"d/m/Y H:i"|default:"—" }}</td>
-                    <td>{% if e.respondio %}<i class="fa fa-check text-success"></i>{% endif %}</td>
-                    <td class="text-danger small">{{ e.error|truncatechars:60 }}</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div></div>
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        {% if checklist %}
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link active text-nowrap" data-bs-toggle="tab" data-bs-target="#csListo" role="tab" aria-controls="csListo" aria-selected="true">Listo para enviar</button></li>
+        {% endif %}
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link text-nowrap{% if not checklist %} active{% endif %}" data-bs-toggle="tab" data-bs-target="#csEnvios" role="tab" aria-controls="csEnvios" aria-selected="{% if checklist %}false{% else %}true{% endif %}">Envíos</button></li>
+    </ul>
+    <div class="tab-content">
+        {% if checklist %}
+            <div class="tab-pane fade show active" id="csListo" role="tabpanel" tabindex="0">
+                {% include 'whatsapp/campanas/_listo_para_enviar.html' %}
+            </div>
+        {% endif %}
+        <div class="tab-pane fade{% if not checklist %} show active{% endif %}" id="csEnvios" role="tabpanel" tabindex="0">
+            <div class="card"><div class="card-body">
+                <h6>Envíos (últimos 200)</h6>
+                <table class="table table-sm">
+                    <thead><tr><th>Contacto</th><th>Estado</th><th>Fecha</th><th>Respondió</th><th>Error</th></tr></thead>
+                    <tbody>
+                    {% for e in envios %}
+                        <tr><td>{{ e.contacto.contacto_nombre|default:e.contacto.contacto_numero }}</td>
+                            <td><span class="badge bg-secondary">{{ e.get_estado_display }}</span></td>
+                            <td>{{ e.fecha_envio|date:"d/m/Y H:i"|default:"—" }}</td>
+                            <td>{% if e.respondio %}<i class="fa fa-check text-success"></i>{% endif %}</td>
+                            <td class="text-danger small">{{ e.error|truncatechars:60 }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div></div>
+        </div>
+    </div>
 </div>
+{% endblock %}
+{% block jscript %}
+<script src="/static/js/whatsapp/campanas_semaforo.js?v1.1"></script>
 {% endblock %}

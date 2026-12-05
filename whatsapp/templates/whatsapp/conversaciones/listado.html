@@ -1,146 +1,104 @@
 {% extends 'base_chat.html' %}
+{% load i18n idioma %}
 {% load templatefunctions %}
 {% block head %}
 <link rel="stylesheet" href="/static/stylenew/conversacion_plantillas.css?v1.2">
-<link rel="stylesheet" href="/static/stylenew/conversaciones.css?v2.1">
+<link rel="stylesheet" href="/static/stylenew/conversaciones.css?v2.2">
+<link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/historial_cliente.css?v1.0">
+<link rel="stylesheet" href="/static/css/whatsapp/ficha_contacto.css?v1.4">
 <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.2">
 <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
+<link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
+{% endblock %}
+
+{% block barra_chat %}
+<div class="chat-filtros">
+    {% include 'whatsapp/bandeja/_barra.html' with parte='filtros' %}
+    <div class="cs-session-wrap chat-filtros-cuenta">
+        <div class="cs-session-indicator {% if sesion_seleccionada.activo %}si-active{% else %}si-paused{% endif %}"{% if sesion_seleccionada %} role="img" aria-label="{% if sesion_seleccionada.activo %}Cuenta activa{% else %}Cuenta en pausa{% endif %}" title="{% if sesion_seleccionada.activo %}Cuenta activa{% else %}Cuenta en pausa{% endif %}"{% endif %}></div>
+        <select id="sesion-selector" aria-label="{% trans "Cuenta" %}" class="cs-session-select{% if sesion_seleccionada and not sesion_seleccionada.activo %} sesion-selector-pausada{% endif %}">
+            {% for sesion in sesiones %}
+                <option value="{{ sesion.id }}" data-activo="{{ sesion.activo|yesno:'true,false,false' }}" {% if sesion_seleccionada.id == sesion.id %}selected{% endif %}>
+                    {% if not sesion.activo %}En pausa · {{ sesion.nombre|default:sesion.numero }}{% if sesion.nombre and sesion.nombre != sesion.numero %} · {{ sesion.numero }}{% endif %}{% else %}{% if sesion.es_meta %}☁️ Meta{% elif sesion.es_baileys %}📱 Baileys{% elif sesion.es_instagram %}📸 IG{% elif sesion.es_tiktok %}🎵 TikTok{% elif sesion.es_messenger %}💬 FB{% endif %} · {{ sesion.numero }} | {{ sesion.nombre }} ({{ sesion.get_estado_display|traducir }}){% endif %}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
 
 {# ── Toast de nuevo mensaje ──────────────────────────────────────────────── #}
 <div class="toast-container position-fixed bottom-0 end-0 p-3 wa-notif-toast-wrap" style="z-index:9999">
-    <div id="toast-nuevo-mensaje" class="toast align-items-center text-white border-0"
+    <div id="toast-nuevo-mensaje" class="toast align-items-center border-0"
          role="alert" aria-live="assertive" aria-atomic="true">
         <div class="d-flex">
             <div class="toast-body d-flex align-items-center gap-2">
                 <i class="{{ canal_branding.icono }} fs-5"></i>
                 <div>
-                    <div class="fw-semibold" id="toast-nombre" style="font-size:.88rem;">Nuevo mensaje</div>
-                    <div class="text-white-75" id="toast-sub" style="font-size:.78rem;opacity:.85;">{{ canal_branding.nombre }}</div>
+                    <div class="fw-semibold" id="toast-nombre" style="font-size:.88rem;">{% trans "Nuevo mensaje" %}</div>
+                    <div id="toast-sub" style="font-size:.78rem;opacity:.85;">{{ canal_branding.nombre }}</div>
                 </div>
             </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto"
-                    data-bs-dismiss="toast" aria-label="Cerrar"></button>
+            <button type="button" class="btn-close me-2 m-auto"
+                    data-bs-dismiss="toast" aria-label="{% trans "Cerrar" %}"></button>
         </div>
     </div>
 </div>
-
-    {% if sesion_seleccionada and not sesion_seleccionada.activo %}
-        <div class="alert-sesion-pausada" role="alert">
-            <div class="alert-sp-icon"><i class="fa fa-pause-circle"></i></div>
-            <div class="alert-sp-body">
-                <div class="alert-sp-title">Esta sesión está PAUSADA</div>
-                <div class="alert-sp-msg">
-                    <b>{{ sesion_seleccionada.nombre|default:sesion_seleccionada.numero }}</b> no procesa mensajes
-                    entrantes ni envía respuestas (no consume API ni IA). Selecciona otra sesión del combo o
-                    reactívala desde
-                    <a href="{{ canal_branding.url_sesiones }}" class="alert-sp-link">Sesiones</a>.
-                </div>
-            </div>
-            <button type="button" class="alert-sp-cta" id="btn-cambiar-sesion-pausada">
-                <i class="fa fa-arrow-left-right"></i> Cambiar sesión
-            </button>
-        </div>
-    {% endif %}
 
 <div class="chat-layout">
 
     <aside class="chat-sidebar" id="chat-sidebar">
 
         <div class="cs-top-zone">
-            <div class="cs-session-wrap">
-                <div class="cs-session-indicator {% if sesion_seleccionada.activo %}si-active{% else %}si-paused{% endif %}"></div>
-                <select id="sesion-selector" class="cs-session-select{% if sesion_seleccionada and not sesion_seleccionada.activo %} sesion-selector-pausada{% endif %}">
-                    {% for sesion in sesiones %}
-                        <option value="{{ sesion.id }}" data-activo="{{ sesion.activo|yesno:'true,false,false' }}" {% if sesion_seleccionada.id == sesion.id %}selected{% endif %}>
-                            {% if sesion.es_meta %}☁️ Meta{% elif sesion.es_baileys %}📱 Baileys{% elif sesion.es_instagram %}📸 IG{% elif sesion.es_tiktok %}🎵 TikTok{% elif sesion.es_messenger %}💬 FB{% endif %} · {{ sesion.numero }} | {{ sesion.nombre }} ({{ sesion.get_estado_display }}{% if not sesion.activo %} · ⏸ PAUSADA{% endif %})
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
+            {% include 'whatsapp/bandeja/_barra.html' with parte='area' %}
 
-            <div class="cs-tabs">
-                {% if vista_actual == 'caducadas' %}
-                <a href="{{ canal_branding.url_conversaciones }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla" id="open_chats_tab" title="Conversaciones abiertas">
-                    <i class="fa fa-comment-dots me-1"></i>Abiertas
-                    <span class="cs-tab-total" id="total-abiertas-badge">{{ total_abiertas|default:0 }}</span>
-                </a>
-                {% else %}
-                <button class="cs-tab-btn active" id="open_chats_tab" data-bs-toggle="tab" data-bs-target="#open_chats_content" type="button" role="tab" title="Conversaciones abiertas{% if total_sin_leer %} ({{ total_sin_leer }} sin leer){% endif %}">
-                    <i class="fa fa-comment-dots me-1"></i>Abiertas
-                    <span class="cs-tab-total" id="total-abiertas-badge">{{ total_abiertas|default:0 }}</span>
-                    {% if total_sin_leer %}<span class="cs-tab-count">{{ total_sin_leer }}</span>{% endif %}
-                </button>
-                {% endif %}
-                {% if canal_branding.tiene_caducadas %}
-                    {% if vista_actual == 'caducadas' %}
-                    <button class="cs-tab-btn active cs-tab-caducadas" id="caducadas_tab" type="button" role="tab" title="Conversaciones con la ventana Meta de 24h vencida">
-                        <i class="fa fa-ban me-1"></i>Caducadas
-                        <span class="cs-tab-total" id="total-caducadas-badge">{{ total_caducadas|default:0 }}</span>
-                    </button>
-                    {% else %}
-                    <a href="{{ canal_branding.url_caducadas }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla" id="caducadas_tab" title="Conversaciones con la ventana Meta de 24h vencida">
-                        <i class="fa fa-ban me-1"></i>Caducadas
-                        <span class="cs-tab-total" id="total-caducadas-badge">{{ total_caducadas|default:0 }}</span>
-                    </a>
-                    {% endif %}
-                {% endif %}
-                {% if canal_branding.tiene_pendientes %}
-                <a href="{{ canal_branding.url_pendientes }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla" id="pending_reconnection_tab">
-                    <i class="fa fa-hourglass-half me-1"></i>Pendientes
-                </a>
-                {% endif %}
-                <a href="{{ canal_branding.url_finalizadas }}" class="cs-tab-btn cs-tab-link bloqueo_pantalla" id="resolved_chats_tab" title="Conversaciones finalizadas">
-                    <i class="fa fa-check-circle me-1"></i>Finalizadas
-                    <span class="cs-tab-total" id="total-finalizadas-badge">{{ total_finalizadas|default:0 }}</span>
-                </a>
-            </div>
+            {% include 'whatsapp/bandeja/_barra.html' with parte='estados' %}
 
             <div class="cs-filter-bar" id="filtros-rapidos">
-                <button class="cs-chip filter-btn {% if not filtro_sin_responder and not filtro_mis_conv and not filtro_clasificacion and not filtro_asesor and not filtro_por_caducar and not filtro_sin_asesor %}active{% endif %}" data-filter="" title="Todas las conversaciones">
-                    <i class="fa fa-inbox"></i><span>Todas</span>
+                <button class="cs-chip filter-btn {% if not filtro_sin_responder and not filtro_mis_conv and not filtro_clasificacion and not filtro_asesor and not filtro_por_caducar and not filtro_sin_asesor %}active{% endif %}" data-filter="" title="{% trans "Todas las conversaciones" %}">
+                    <i class="fa fa-inbox"></i><span>{% trans "Todas" %}</span>
                 </button>
-                <button class="cs-chip filter-btn {% if filtro_sin_responder %}active cs-chip-alert{% endif %}" data-filter="sin_responder=1" title="Último mensaje es del cliente">
-                    <i class="fa fa-clock"></i><span>Pendientes</span>
+                <button class="cs-chip filter-btn {% if filtro_sin_responder %}active cs-chip-alert{% endif %}" data-filter="sin_responder=1" title="{% trans "Último mensaje es del cliente" %}">
+                    <i class="fa fa-clock"></i><span>{% trans "Pendientes" %}</span>
                 </button>
-                <button class="cs-chip filter-btn {% if filtro_mis_conv %}active{% endif %}" data-filter="mis_conv=1" title="Mis conversaciones">
-                    <i class="fa fa-user-circle"></i><span>Mías</span>
+                <button class="cs-chip filter-btn {% if filtro_mis_conv %}active{% endif %}" data-filter="mis_conv=1" title="{% trans "Mis conversaciones" %}">
+                    <i class="fa fa-user-circle"></i><span>{% trans "Mías" %}</span>
                 </button>
-                <button class="cs-chip filter-btn {% if filtro_por_caducar %}active cs-chip-alert{% endif %}" data-filter="por_caducar=1" title="Ventana Meta de 24h con menos de 6 horas restantes para responder">
-                    <i class="fa fa-hourglass-end"></i><span>Por caducar</span>
+                <button class="cs-chip filter-btn {% if filtro_por_caducar %}active cs-chip-alert{% endif %}" data-filter="por_caducar=1" title="{% trans "Ventana Meta de 24h con menos de 6 horas restantes para responder" %}">
+                    <i class="fa fa-hourglass-end"></i><span>{% trans "Por caducar" %}</span>
                 </button>
                 {% if mostrar_filtro_asesor %}
-                <button class="cs-chip filter-btn {% if filtro_sin_asesor %}active cs-chip-alert{% endif %}" data-filter="sin_asesor=1" title="Conversaciones abiertas sin asesor asignado">
-                    <i class="fa fa-user-slash"></i><span>Sin asesor{% if total_sin_asesor %} ({{ total_sin_asesor }}){% endif %}</span>
+                <button class="cs-chip filter-btn {% if filtro_sin_asesor %}active cs-chip-alert{% endif %}" data-filter="sin_asesor=1" title="{% trans "Conversaciones abiertas sin asesor asignado" %}">
+                    <i class="fa fa-user-slash"></i><span>{% trans "Sin asesor" %}{% if total_sin_asesor %} ({{ total_sin_asesor }}){% endif %}</span>
                 </button>
                 {% endif %}
                 {% if puede_asignar_masivo and total_sin_asesor %}
-                <button type="button" class="cs-chip" id="btn-asignacion-masiva" title="Repartir las conversaciones sin asesor entre los asesores disponibles">
-                    <i class="fa fa-wand-magic-sparkles"></i><span>Asignación automática</span>
+                <button type="button" class="cs-chip" id="btn-asignacion-masiva" title="{% trans "Repartir las conversaciones sin asesor entre los asesores disponibles" %}">
+                    <i class="fa fa-wand-magic-sparkles"></i><span>{% trans "Asignación automática" %}</span>
                 </button>
                 {% endif %}
                 {% if puede_asignar_masivo and asesores_filtro %}
-                <button type="button" class="cs-chip" id="btn-reasignar-asesor" title="Pasar todas las conversaciones abiertas de un asesor a otro">
-                    <i class="fa fa-right-left"></i><span>Reasignar asesor</span>
+                <button type="button" class="cs-chip" id="btn-reasignar-asesor" title="{% trans "Pasar todas las conversaciones abiertas de un asesor a otro" %}">
+                    <i class="fa fa-right-left"></i><span>{% trans "Reasignar asesor" %}</span>
                 </button>
                 {% endif %}
                 <div class="dropdown">
-                    <button class="cs-chip filter-btn dropdown-toggle {% if filtro_clasificacion %}active{% endif %}" data-bs-toggle="dropdown" data-bs-strategy="fixed" title="Filtrar por etapa">
-                        <i class="fa fa-layer-group"></i><span>Etapa</span>
+                    <button class="cs-chip filter-btn dropdown-toggle {% if filtro_clasificacion %}active{% endif %}" data-bs-toggle="dropdown" data-bs-strategy="fixed" title="{% trans "Filtrar por etapa" %}">
+                        <i class="fa fa-layer-group"></i><span>{% trans "Etapa" %}</span>
                     </button>
                     <ul class="dropdown-menu">
                         {% for val, label in ESTADOS_CLASIFICACION %}
-                        <li><a class="dropdown-item filter-link" href="#" data-filter="clasificacion={{ val }}">{{ label }}</a></li>
+                        <li><a class="dropdown-item filter-link" href="#" data-filter="clasificacion={{ val }}">{{ label|traducir }}</a></li>
                         {% endfor %}
                     </ul>
                 </div>
                 {% if mostrar_filtro_asesor and asesores_filtro %}
                 <div class="dropdown">
-                    <button class="cs-chip filter-btn dropdown-toggle {% if filtro_asesor %}active{% endif %}" data-bs-toggle="dropdown" data-bs-strategy="fixed" data-label-base="Asesor" title="Filtrar por asesor asignado">
-                        <i class="fa fa-user-check"></i><span>{% if filtro_asesor and nombre_asesor_filtro %}Asesor: {{ nombre_asesor_filtro }}{% else %}Asesor{% endif %}</span>
+                    <button class="cs-chip filter-btn dropdown-toggle {% if filtro_asesor %}active{% endif %}" data-bs-toggle="dropdown" data-bs-strategy="fixed" data-label-base="{% trans "Asesor" %}" title="{% trans "Filtrar por asesor asignado" %}">
+                        <i class="fa fa-user-check"></i><span>{% if filtro_asesor and nombre_asesor_filtro %}Asesor: {{ nombre_asesor_filtro }}{% else %}{% trans "Asesor" %}{% endif %}</span>
                     </button>
                     <ul class="dropdown-menu">
                         {% for a in asesores_filtro %}
@@ -150,15 +108,15 @@
                 </div>
                 {% endif %}
                 {% if vista_actual == 'caducadas' %}
-                <a href="#" class="cs-chip cs-chip-export" id="btn-exportar-caducadas" title="Descargar el listado de caducadas en Excel">
-                    <i class="fa fa-file-excel"></i><span>Exportar Excel</span>
+                <a href="#" class="cs-chip cs-chip-export" id="btn-exportar-caducadas" title="{% trans "Descargar el listado de caducadas en Excel" %}">
+                    <i class="fa fa-file-excel"></i><span>{% trans "Exportar Excel" %}</span>
                 </a>
                 {% endif %}
             </div>
 
             <div class="cs-search-wrap">
                 <i class="fa fa-search cs-search-icon"></i>
-                <input type="search" id="search-conversacion" class="cs-search-input" placeholder="Buscar conversación...">
+                <input type="search" id="search-conversacion" class="cs-search-input" placeholder="{% trans "Buscar conversación..." %}">
             </div>
         </div>
 
@@ -172,13 +130,13 @@
 
         <div class="cm-header" id="chat-header">
             <div class="cm-header-left">
-                <button type="button" class="btn btn-sm btn-link text-muted p-1 me-1 d-md-none chat-back-btn" id="chat-back-btn" title="Volver a la lista">
+                <button type="button" class="btn btn-sm btn-link text-muted p-1 me-1 d-md-none chat-back-btn" id="chat-back-btn" title="{% trans "Volver a la lista" %}">
                     <i class="fa fa-arrow-left"></i>
                 </button>
                 <img src="/static/assets/img/avatar.png" alt="" class="cm-contact-avatar" id="contacto-foto">
                 <div class="cm-contact-info">
                     <div class="cm-contact-name">
-                        <span id="contacto-nombre">Selecciona una conversación</span>
+                        <span id="contacto-nombre">{% trans "Selecciona una conversación" %}</span>
                         <span id="conv-id-badge" class="badge bg-light text-dark border ms-1" style="font-size:.7rem;display:none;"></span>
                     </div>
                     <div class="cm-contact-sub">
@@ -190,10 +148,11 @@
                 </div>
             </div>
             <div class="cm-header-right">
+                <span class="fc-botones d-inline-block"><button type="button" id="fch-abrir" class="btn btn-light btn-sm fch-abrir" hidden><i class="fa fa-id-card me-1" aria-hidden="true"></i>{% trans "Ficha" %}</button></span>
                     <div class="cm-header-info">
                         <div class="d-none" id="meta-countdown-header">
                             <span class="meta-countdown badge bg-warning text-dark" id="meta-countdown-badge"
-                                  title="Tiempo restante en la ventana de 24 horas de Meta">
+                                  title="{% trans "Tiempo restante en la ventana de 24 horas de Meta" %}">
                                 <i class="fa fa-clock me-1"></i><span class="meta-countdown-val">—</span>
                             </span>
                         </div>
@@ -203,16 +162,16 @@
                                href="#" target="_blank" rel="noopener"
                                class="badge d-inline-flex align-items-center gap-1 attrib-badge"
                                data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                               title="Vino de un anuncio de Meta">
+                               title="{% trans "Vino de un anuncio de Meta" %}">
                                 <i class="fa-solid fa-bullhorn"></i>
-                                <span id="referral-label">Anuncio</span>
+                                <span id="referral-label">{% trans "Anuncio" %}</span>
                             </a>
                         </div>
                         <!-- Tokens IA -->
                         <div class="d-none" id="tokens-container">
                             <span class="badge border d-flex align-items-center gap-1"
                                   id="tokens-badge"
-                                  title="Tokens IA consumidos en esta conversación"
+                                  title="{% trans "Tokens IA consumidos en esta conversación" %}"
                                   style="background:#f3f0ff;color:#5c35d4;border-color:#c4b5fd!important;font-size:.72rem;font-weight:500;cursor:default;">
                                 <i class="fa fa-microchip" style="font-size:.7rem;"></i>
                                 <span id="tokens-valor">0</span>
@@ -225,45 +184,51 @@
                                     class="form-select form-select-sm clasificacion-inline-select"
                                     title="Change classification">
                                 {% for val, label in ESTADOS_CLASIFICACION %}
-                                    <option value="{{ val }}">{{ label }}</option>
+                                    <option value="{{ val }}">{{ label|traducir }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                         <!-- Asignado a -->
                         <div class="d-none" id="asignado-container">
-                            <span class="badge bg-light text-dark border" id="asignado-badge" title="Asignado a">
+                            <span class="badge bg-light text-dark border" id="asignado-badge" title="{% trans "Asignado a" %}">
                                 <i class="fa fa-user-circle me-1"></i><span id="asignado-nombre">—</span>
+                            </span>
+                        </div>
+                        <div class="d-none" id="optout-container">
+                            <span class="badge optout-badge" id="optout-badge"
+                                  title="{% trans "El cliente pidió no recibir mensajes de marketing" %}">
+                                <i class="fa fa-ban me-1"></i>{% trans "Sin marketing" %}
                             </span>
                         </div>
                     </div>
                     <div class="cm-header-acciones">
                         <!-- Toggle bot -->
                         <div class="d-none" id="bot-toggle-container">
-                            <button class="btn btn-sm" id="btn-toggle-bot" title="Activar/pausar el bot (chatbot tradicional o agente IA) en esta conversación"
+                            <button class="btn btn-sm" id="btn-toggle-bot" title="{% trans "Activar/pausar el bot (chatbot tradicional o agente IA) en esta conversación" %}"
                                     onclick="toggleBot()">
-                                <i class="fa fa-robot me-1"></i><span id="bot-estado-label">Bot</span>
+                                <i class="fa fa-robot me-1"></i><span id="bot-estado-label">{% trans "Bot" %}</span>
                             </button>
                         </div>
                         <div class="btn-group d-none" id="resolver-btn">
                             <a href="javascript:void(0)" class="btn btn-sm btn-default" id="marcar-resuelto"
-                               data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Marcar como resuelto">
-                                <i class="fa fa-check-circle"></i> Terminar
+                               data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{% trans "Marcar como resuelto" %}">
+                                <i class="fa fa-check-circle"></i> {% trans "Terminar" %}
                             </a>
                         </div>
                         <a href="javascript:void(0)" target="_blank" rel="noopener"
                            class="btn btn-sm btn-success d-none" id="btn-wa-web"
-                           title="Escribirle por WhatsApp Web">
+                           title="{% trans "Escribirle por WhatsApp Web" %}">
                             <i class="fab fa-whatsapp"></i>
                         </a>
                         <a href="javascript:void(0)" target="_blank" rel="noopener"
                            class="btn btn-sm btn-default d-none" id="btn-trazas"
-                           title="Ver trazabilidad: todos los logs y errores de esta conversación">
+                           title="{% trans "Ver trazabilidad: todos los logs y errores de esta conversación" %}">
                             <i class="fa fa-route"></i>
                         </a>
                         <div class="d-inline d-none" id="dropdowns-btn">
                             <a href="javascript:void(0)" class="btn btn-sm btn-default"
                                role="button" data-bs-toggle="offcanvas" data-bs-target="#convAccionesOffcanvas"
-                               aria-controls="convAccionesOffcanvas" title="Acciones de la conversación">
+                               aria-controls="convAccionesOffcanvas" title="{% trans "Acciones de la conversación" %}">
                                 <i class="fa fa-ellipsis-v"></i>
                             </a>
                         </div>
@@ -272,91 +237,91 @@
                              data-bs-scroll="true">
                             <div class="offcanvas-header">
                                 <h5 class="offcanvas-title" id="convAccionesOffcanvasLabel">
-                                    <i class="fa fa-ellipsis-v me-2 text-muted"></i> Acciones de la conversación
+                                    <i class="fa fa-ellipsis-v me-2 text-muted"></i> {% trans "Acciones de la conversación" %}
                                 </h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+                                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans "Cerrar" %}"></button>
                             </div>
                             <div class="offcanvas-body">
-                                <div class="cs-oc-section">Datos del contacto</div>
-                                <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-nombre-contacto" title="Cambiar nombre de contacto">
-                                    <i class="fa fa-user-edit me-2"></i> Cambiar nombre de contacto
+                                <div class="cs-oc-section">{% trans "Datos del contacto" %}</div>
+                                <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-nombre-contacto" title="{% trans "Cambiar nombre de contacto" %}">
+                                    <i class="fa fa-user-edit me-2"></i> {% trans "Cambiar nombre de contacto" %}
                                 </a>
-                                <a href="javascript:void(0)" class="dropdown-item" id="guardar-contacto" title="Registrar o reparar este contacto en el módulo de Contactos">
-                                    <i class="fa fa-address-book me-2 text-success"></i> Guardar en contactos
+                                <a href="javascript:void(0)" class="dropdown-item" id="guardar-contacto" title="{% trans "Registrar o reparar este contacto en el módulo de Contactos" %}">
+                                    <i class="fa fa-address-book me-2 text-success"></i> {% trans "Guardar en contactos" %}
                                 </a>
-                                <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-clasificacion" title="Cambiar clasificacion">
-                                    <i class="fa fa-sync me-2"></i> Cambiar clasificación
+                                <a href="javascript:void(0)" class="dropdown-item form_modal" id="cambiar-clasificacion" title="{% trans "Cambiar clasificacion" %}">
+                                    <i class="fa fa-sync me-2"></i> {% trans "Cambiar clasificación" %}
                                 </a>
-                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="asignar-conversacion" title="Asignar a otro usuario">
-                                    <i class="fa fa-user-plus me-2"></i> Asignar a agente
+                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="asignar-conversacion" title="{% trans "Asignar a otro usuario" %}">
+                                    <i class="fa fa-user-plus me-2"></i> {% trans "Asignar a agente" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="abrirModalAsignarPipeline()" title="Asignar esta conversacion a un pipeline de ventas">
-                                    <i class="fa fa-columns me-2 text-primary"></i> Asignar a pipeline
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="abrirModalAsignarPipeline()" title="{% trans "Asignar esta conversacion a un pipeline de ventas" %}">
+                                    <i class="fa fa-columns me-2 text-primary"></i> {% trans "Asignar a pipeline" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" id="ver-historial-cliente" title="Ver conversaciones pasadas del cliente">
-                                    <i class="fa fa-history me-2 text-secondary"></i> Historial del cliente
+                                <a class="dropdown-item" href="javascript:void(0)" id="ver-historial-cliente" title="{% trans "Ver conversaciones pasadas del cliente" %}">
+                                    <i class="fa fa-history me-2 text-secondary"></i> {% trans "Historial del cliente" %}
                                 </a>
-                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="ficha_cliente" title="Ficha del cliente">
-                                    <i class="fa fa-id-card me-2 text-primary"></i> Ficha del cliente
+                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="ficha_cliente" title="{% trans "Ficha del cliente" %}">
+                                    <i class="fa fa-id-card me-2 text-primary"></i> {% trans "Ficha del cliente" %}
                                 </a>
-                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="consultar_datos_red" title="Datos del cliente en la red">
-                                    <i class="fa fa-satellite-dish me-2 text-info"></i> Consultar datos de la red
+                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="consultar_datos_red" title="{% trans "Datos del cliente en la red" %}">
+                                    <i class="fa fa-satellite-dish me-2 text-info"></i> {% trans "Consultar datos de la red" %}
                                 </a>
-                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="logs-notificaciones" title="Avisos de asignación enviados al asesor">
-                                    <i class="fa fa-bell me-2 text-warning"></i> Avisos al asesor
+                                <a class="dropdown-item form_modal" href="javascript:void(0)" id="logs-notificaciones" title="{% trans "Avisos de asignación enviados al asesor" %}">
+                                    <i class="fa fa-bell me-2 text-warning"></i> {% trans "Avisos al asesor" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" id="ver-logs-conversacion" title="Ver logs / trazas de esta conversación">
-                                    <i class="fa fa-clipboard-list me-2 text-secondary"></i> Logs de esta conversación
+                                <a class="dropdown-item" href="javascript:void(0)" id="ver-logs-conversacion" title="{% trans "Ver logs / trazas de esta conversación" %}">
+                                    <i class="fa fa-clipboard-list me-2 text-secondary"></i> {% trans "Logs de esta conversación" %}
                                 </a>
 
-                                <div class="cs-oc-section">Paneles</div>
+                                <div class="cs-oc-section">{% trans "Paneles" %}</div>
                                 <a class="dropdown-item" href="javascript:void(0)"
                                    onclick="toggleEstadisticasPanel()">
-                                    <i class="fa fa-chart-line me-2 text-primary"></i> Estadísticas
+                                    <i class="fa fa-chart-line me-2 text-primary"></i> {% trans "Estadísticas" %}
                                 </a>
                                 <a class="dropdown-item" href="javascript:void(0)" id="btn-control-respuestas"
                                    onclick="toggleControlRespuestas()">
-                                    <i class="fa fa-chart-bar me-2 text-info"></i> Control de Respuestas
+                                    <i class="fa fa-chart-bar me-2 text-info"></i> {% trans "Control de Respuestas" %}
                                 </a>
                                 <a class="dropdown-item" href="javascript:void(0)" id="btn-bloquear-cierre"
                                    onclick="toggleBloquearCierre()">
                                     <i class="fa fa-lock me-2 text-warning" id="icon-bloquear-cierre"></i>
-                                    <span id="label-bloquear-cierre">Bloquear cierre automático</span>
+                                    <span id="label-bloquear-cierre">{% trans "Bloquear cierre automático" %}</span>
                                 </a>
 
-                                <div class="cs-oc-section">Estado de atención</div>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="setEstadoAtencion('pendiente')" title="Marcar como pendiente">
-                                    <i class="fa fa-hourglass-half me-2 text-warning"></i> Marcar pendiente
+                                <div class="cs-oc-section">{% trans "Estado de atención" %}</div>
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="setEstadoAtencion('pendiente')" title="{% trans "Marcar como pendiente" %}">
+                                    <i class="fa fa-hourglass-half me-2 text-warning"></i> {% trans "Marcar pendiente" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="setEstadoAtencion('resuelta')" title="Marcar como resuelta">
-                                    <i class="fa fa-circle-check me-2 text-success"></i> Marcar resuelta
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="setEstadoAtencion('resuelta')" title="{% trans "Marcar como resuelta" %}">
+                                    <i class="fa fa-circle-check me-2 text-success"></i> {% trans "Marcar resuelta" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="posponerConversacion(60)" title="Posponer 1 hora">
-                                    <i class="fa fa-clock me-2 text-secondary"></i> Posponer 1h
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="posponerConversacion(60)" title="{% trans "Posponer 1 hora" %}">
+                                    <i class="fa fa-clock me-2 text-secondary"></i> {% trans "Posponer 1h" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="posponerConversacion(240)" title="Posponer 4 horas">
-                                    <i class="fa fa-clock me-2 text-secondary"></i> Posponer 4h
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="posponerConversacion(240)" title="{% trans "Posponer 4 horas" %}">
+                                    <i class="fa fa-clock me-2 text-secondary"></i> {% trans "Posponer 4h" %}
                                 </a>
-                                <a class="dropdown-item" href="javascript:void(0)" onclick="reabrirConversacion()" title="Reabrir (quitar pospuesta/estado)">
-                                    <i class="fa fa-rotate-left me-2 text-primary"></i> Reabrir
+                                <a class="dropdown-item" href="javascript:void(0)" onclick="reabrirConversacion()" title="{% trans "Reabrir (quitar pospuesta/estado)" %}">
+                                    <i class="fa fa-rotate-left me-2 text-primary"></i> {% trans "Reabrir" %}
                                 </a>
                                 <a class="dropdown-item d-none" href="javascript:void(0)" id="btn-reiniciar-flujo"
                                    onclick="reiniciarFlujoChatbot()"
-                                   title="Reiniciar el flujo del chatbot tradicional desde el nodo de inicio">
-                                    <i class="fa fa-redo me-2 text-primary"></i> Reiniciar flujo del chatbot
+                                   title="{% trans "Reiniciar el flujo del chatbot tradicional desde el nodo de inicio" %}">
+                                    <i class="fa fa-redo me-2 text-primary"></i> {% trans "Reiniciar flujo del chatbot" %}
                                 </a>
 
                                 {% if request.user.is_superuser %}
-                                    <div class="cs-oc-section">Avanzado</div>
+                                    <div class="cs-oc-section">{% trans "Avanzado" %}</div>
                                     <a class="dropdown-item" href="javascript:void(0)" id="ver-webhook-conv"
-                                       onclick="abrirWebhookConv()" title="Endpoint para inyectar mensajes desde un proceso externo">
-                                        <i class="fa fa-plug me-2 text-success"></i> Ver webhook API <span class="badge bg-success ms-1 cs-oc-badge">SUPERUSER</span>
+                                       onclick="abrirWebhookConv()" title="{% trans "Endpoint para inyectar mensajes desde un proceso externo" %}">
+                                        <i class="fa fa-plug me-2 text-success"></i> {% trans "Ver webhook API" %} <span class="badge bg-success ms-1 cs-oc-badge">SUPERUSER</span>
                                     </a>
                                 {% endif %}
 
-                                <div class="cs-oc-section cs-oc-section-danger">Finalizar</div>
-                                <a class="dropdown-item" href="javascript:void(0)" id="terminar-sin-despedida" title="Terminar sin despedida">
-                                    <i class="fa fa-times me-2 text-danger"></i> Terminar sin despedida
+                                <div class="cs-oc-section cs-oc-section-danger">{% trans "Finalizar" %}</div>
+                                <a class="dropdown-item" href="javascript:void(0)" id="terminar-sin-despedida" title="{% trans "Terminar sin despedida" %}">
+                                    <i class="fa fa-times me-2 text-danger"></i> {% trans "Terminar sin despedida" %}
                                 </a>
                             </div>
                         </div>
@@ -369,12 +334,12 @@
                     <div class="mr-bar-inner">
                         <div class="mr-bar-chips" id="mr-bar-chips"></div>
                         <button type="button" class="mr-bar-add" id="mr-bar-ver"
-                                title="Ver, editar o eliminar los menús de esta sesión">
-                            <i class="fa fa-list-check"></i> <span class="d-none d-md-inline">Ver menús</span>
+                                title="{% trans "Ver, editar o eliminar los menús de esta sesión" %}">
+                            <i class="fa fa-list-check"></i> <span class="d-none d-md-inline">{% trans "Ver menús" %}</span>
                         </button>
                         <button type="button" class="mr-bar-add" id="mr-bar-add"
-                                title="Crear o editar menús de esta sesión">
-                            <i class="fa fa-plus"></i> <span class="d-none d-md-inline">Nuevo menú</span>
+                                title="{% trans "Crear o editar menús de esta sesión" %}">
+                            <i class="fa fa-plus"></i> <span class="d-none d-md-inline">{% trans "Nuevo menú" %}</span>
                         </button>
                     </div>
                 </div>
@@ -383,7 +348,7 @@
                 <div id="stats-panel" class="d-none border-bottom" style="background:#f0f4ff;font-size:.8rem;">
                     <div class="px-3 py-2">
                         <div class="d-flex align-items-center gap-2 mb-2">
-                            <strong class="text-primary"><i class="fa fa-chart-line me-1"></i>Estadísticas de conversación</strong>
+                            <strong class="text-primary"><i class="fa fa-chart-line me-1"></i>{% trans "Estadísticas de conversación" %}</strong>
                             <span id="stat-estado"></span>
                             <span class="ms-auto text-muted"><i class="fa fa-clock me-1"></i><span id="stat-duracion">—</span></span>
                         </div>
@@ -391,19 +356,19 @@
                             <div class="col-auto">
                                 <div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;">
                                     <div class="fw-bold text-dark" id="stat-msgs-total">0</div>
-                                    <div class="text-muted" style="font-size:.7rem;">Total mensajes</div>
+                                    <div class="text-muted" style="font-size:.7rem;">{% trans "Total mensajes" %}</div>
                                 </div>
                             </div>
                             <div class="col-auto">
                                 <div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;">
                                     <div class="fw-bold text-warning" id="stat-msgs-cliente">0</div>
-                                    <div class="text-muted" style="font-size:.7rem;">Cliente</div>
+                                    <div class="text-muted" style="font-size:.7rem;">{% trans "Cliente" %}</div>
                                 </div>
                             </div>
                             <div class="col-auto">
                                 <div class="border rounded px-2 py-1 bg-white text-center" style="min-width:70px;">
                                     <div class="fw-bold text-success" id="stat-msgs-agente">0</div>
-                                    <div class="text-muted" style="font-size:.7rem;">Agente</div>
+                                    <div class="text-muted" style="font-size:.7rem;">{% trans "Agente" %}</div>
                                 </div>
                             </div>
                             <div class="col-auto">
@@ -427,7 +392,7 @@
                             </div>
                             <div class="col-auto ms-1">
                                 <div class="border rounded px-2 py-1 bg-white" style="min-width:100px;">
-                                    <div class="text-muted" style="font-size:.7rem;">Primer agente</div>
+                                    <div class="text-muted" style="font-size:.7rem;">{% trans "Primer agente" %}</div>
                                     <div class="fw-bold" id="stat-primer-agente" style="font-size:.78rem;">—</div>
                                 </div>
                             </div>
@@ -439,12 +404,12 @@
                 <div id="control-respuestas-panel" class="d-none px-3 py-2 border-bottom"
                      style="background:#f8f9fa;font-size:.82rem;">
                     <div class="d-flex align-items-center gap-3 flex-wrap">
-                        <strong><i class="fa fa-chart-bar me-1 text-info"></i>Control de Respuestas</strong>
+                        <strong><i class="fa fa-chart-bar me-1 text-info"></i>{% trans "Control de Respuestas" %}</strong>
                         <span class="badge" style="background:#5c6bc0;color:#fff;">
                             <i class="fa fa-robot me-1"></i><span id="cr-ia-count">0</span> IA
                         </span>
                         <span class="badge bg-success">
-                            <i class="fa fa-headset me-1"></i><span id="cr-agent-count">0</span> Agente
+                            <i class="fa fa-headset me-1"></i><span id="cr-agent-count">0</span> {% trans "Agente" %}
                         </span>
                         <div id="cr-agentes-list" class="d-flex flex-wrap gap-2"></div>
                     </div>
@@ -453,11 +418,13 @@
         <div class="cm-messages" id="chat-messages">
             <div class="cm-empty-state" id="cm-empty-state">
                 <div class="cm-empty-icon"><i class="fa fa-comments"></i></div>
-                <h5 class="cm-empty-title">Selecciona una conversación</h5>
-                <p class="cm-empty-sub">Elige una de la lista para empezar a gestionar mensajes.</p>
+                <h5 class="cm-empty-title">{% trans "Selecciona una conversación" %}</h5>
+                <p class="cm-empty-sub">{% trans "Elige una de la lista para empezar a gestionar mensajes." %}</p>
             </div>
             <div class="chat-detail" id="mensajes-container"></div>
         </div>
+
+        {% include 'whatsapp/bandeja/_aviso_pausa.html' %}
 
         <div class="cm-composer" id="chat-footer" style="display:none;">
             <form id="form-enviar-mensaje" enctype="multipart/form-data">
@@ -465,6 +432,11 @@
                 <input type="hidden" name="action" value="send">
                 <input type="hidden" name="pk" id="conversacion-id" value="">
 
+                <div class="fch-modo fc-botones" id="fch-modo" role="group" aria-label="{% trans "Tipo de mensaje" %}">
+                    <button type="button" class="btn btn-primary btn-sm" data-fch-modo="mensaje" aria-pressed="true">{% trans "Responder al cliente" %}</button>
+                    <button type="button" class="btn btn-light btn-sm" data-fch-modo="nota" aria-pressed="false"><i class="fa fa-lock me-1" aria-hidden="true"></i>{% trans "Nota interna" %}</button>
+                </div>
+                <div class="fch-menciones fc-botones d-none" id="fch-menciones"></div>
                 <div id="wa-offline-banner" class="wa-offline-banner d-none"></div>
 
                 <div id="composer-caducado-banner" class="composer-caducado-banner d-none">
@@ -474,10 +446,22 @@
                     </div>
                     <div class="ccb-actions">
                         <button type="button" class="ccb-btn ccb-btn-primary" id="cad-btn-plantilla">
-                            <i class="fa fa-layer-group me-1"></i>Enviar plantilla
+                            <i class="fa fa-layer-group me-1"></i>{% trans "Enviar plantilla" %}
                         </button>
                         <button type="button" class="ccb-btn ccb-btn-finalizar" id="cad-btn-finalizar">
-                            <i class="fa fa-check-circle me-1"></i>Finalizar
+                            <i class="fa fa-check-circle me-1"></i>{% trans "Finalizar" %}
+                        </button>
+                    </div>
+                </div>
+
+                <div id="composer-ventana-social-banner" class="composer-caducado-banner d-none" role="status">
+                    <div class="ccb-info">
+                        <i class="fa fa-hourglass-end" aria-hidden="true"></i>
+                        <span><strong>{% trans "Ventana de 24 horas vencida" %}.</strong> <span class="cvs-texto"></span></span>
+                    </div>
+                    <div class="ccb-actions">
+                        <button type="button" class="ccb-btn ccb-btn-finalizar" id="cvs-btn-finalizar">
+                            <i class="fa fa-check-circle me-1"></i>{% trans "Finalizar" %}
                         </button>
                     </div>
                 </div>
@@ -493,40 +477,40 @@
 
                 <div class="cm-composer-row">
                     <div style="position:relative;flex-shrink:0;">
-                        <button type="button" id="emoji-btn" title="Emojis">😊</button>
+                        <button type="button" id="emoji-btn" title="{% trans "Emojis" %}">😊</button>
                         <div id="emoji-picker-popup"></div>
                     </div>
 
-                    <button type="button" id="respuestas-btn" title="Respuestas rápidas guardadas">
+                    <button type="button" id="respuestas-btn" title="{% trans "Respuestas rápidas guardadas" %}">
                         <i class="fa fa-clipboard-list"></i>
                         <span class="badge-count" id="respuestas-badge" style="display:none;">0</span>
                     </button>
 
-                    <label for="archivo" class="cm-attach-label" title="Adjuntar archivo">
+                    <label for="archivo" class="cm-attach-label" title="{% trans "Adjuntar archivo" %}">
                         <i class="fa fa-paperclip"></i>
                     </label>
                     <input type="file" id="archivo" name="archivo" style="display:none;"
                            accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.zip,.rar">
 
-                    <button type="button" id="plantillas-btn" title="Enviar plantilla Meta pre-aprobada">
+                    <button type="button" id="plantillas-btn" title="{% trans "Enviar plantilla Meta pre-aprobada" %}">
                         <i class="fa fa-layer-group"></i>
                         <span class="badge-count" id="plantillas-badge" style="display:none;">0</span>
                     </button>
                                 <div id="plantillas-panel">
                                     <div class="pp-header">
-                                        <span><i class="fa fa-layer-group me-1"></i>Plantillas aprobadas</span>
+                                        <span><i class="fa fa-layer-group me-1"></i>{% trans "Plantillas aprobadas" %}</span>
                                         <span>
-                                            <button type="button" class="pp-close" id="plantillas-refresh" title="Refrescar plantillas">
+                                            <button type="button" class="pp-close" id="plantillas-refresh" title="{% trans "Refrescar plantillas" %}">
                                                 <i class="fa fa-rotate"></i>
                                             </button>
-                                            <button type="button" class="pp-close" id="plantillas-close" title="Cerrar">&times;</button>
+                                            <button type="button" class="pp-close" id="plantillas-close" title="{% trans "Cerrar" %}">&times;</button>
                                         </span>
                                     </div>
                                     <div class="pp-search">
-                                        <input type="search" id="plantillas-search" placeholder="Buscar plantilla...">
+                                        <input type="search" id="plantillas-search" placeholder="{% trans "Buscar plantilla..." %}">
                                     </div>
                                     <div class="pp-list" id="plantillas-list">
-                                        <div class="pp-empty">Cargando...</div>
+                                        <div class="pp-empty">{% trans "Cargando..." %}</div>
                                     </div>
                                     <div class="pp-form" id="plantillas-form">
                                         <div class="pp-form-title">
@@ -537,14 +521,14 @@
                                         </div>
                                         <div id="plantillas-form-vars"></div>
                                         <div class="pp-form-actions">
-                                            <button type="button" class="pp-btn-cancelar" id="plantillas-form-cancelar">Cancelar</button>
-                                            <button type="button" class="pp-btn-enviar" id="plantillas-form-enviar">Enviar</button>
+                                            <button type="button" class="pp-btn-cancelar" id="plantillas-form-cancelar">{% trans "Cancelar" %}</button>
+                                            <button type="button" class="pp-btn-enviar" id="plantillas-form-enviar">{% trans "Enviar" %}</button>
                                         </div>
                                     </div>
                                 </div>
 
                     <input type="text" class="form-control border-0 cm-text-input" name="mensaje" id="footer-mensaje-input"
-                           placeholder="Escribe un mensaje...  (usa /atajo para respuestas rápidas)">
+                           placeholder="{% trans "Escribe un mensaje... (usa /atajo para respuestas rápidas)" %}">
 
                     <button type="submit" id="footer-send-btn" class="cm-send-btn">
                         <i class="fa fa-paper-plane"></i>
@@ -555,14 +539,6 @@
 
         {{ atajos_globales|json_script:"atajos-globales-data" }}
 
-        <div id="offline-overlay" class="offline-overlay d-none">
-            <div class="offline-overlay-card">
-                <div class="offline-overlay-icon"><i class="fa fa-satellite-dish"></i></div>
-                <div class="offline-overlay-title">Sesión desconectada</div>
-                <div class="offline-overlay-msg">Esta sesión está pausada. No es posible enviar ni recibir mensajes.</div>
-            </div>
-        </div>
-
     </main>
 
 </div>
@@ -571,39 +547,39 @@
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header py-2">
-                    <h6 class="modal-title"><i class="fa fa-clipboard-list text-success me-2"></i>Respuestas rápidas</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <h6 class="modal-title"><i class="fa fa-clipboard-list text-success me-2"></i>{% trans "Respuestas rápidas" %}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
                 </div>
                 <div class="modal-body">
                     <div id="rp-vista-lista">
                         <div class="d-flex gap-2 mb-2">
-                            <input type="search" id="respuestas-search" class="form-control form-control-sm flex-grow-1" placeholder="Buscar respuesta...">
+                            <input type="search" id="respuestas-search" class="form-control form-control-sm flex-grow-1" placeholder="{% trans "Buscar respuesta..." %}">
                             <button type="button" id="rp-nueva-btn" class="btn btn-sm btn-success flex-shrink-0">
-                                <i class="fa fa-plus me-1"></i>Nueva
+                                <i class="fa fa-plus me-1"></i>{% trans "Nueva" %}
                             </button>
                         </div>
                         <div class="rp-list" id="respuestas-list">
-                            <div class="rp-empty">Cargando...</div>
+                            <div class="rp-empty">{% trans "Cargando..." %}</div>
                         </div>
                     </div>
                     <div id="rp-vista-form" class="d-none">
                         <input type="hidden" id="rp-edit-id" value="">
                         <div class="mb-2">
-                            <label class="form-label small mb-1">Título</label>
-                            <input type="text" id="rp-edit-titulo" class="form-control form-control-sm" maxlength="80" placeholder="Ej: Saludo inicial">
+                            <label class="form-label small mb-1">{% trans "Título" %}</label>
+                            <input type="text" id="rp-edit-titulo" class="form-control form-control-sm" maxlength="80" placeholder="{% trans "Ej: Saludo inicial" %}">
                         </div>
                         <div class="mb-2">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <label class="form-label small mb-0">Mensaje</label>
-                                <button type="button" id="rp-emoji-btn" class="btn btn-sm btn-light py-0" title="Insertar emoji">😊</button>
+                                <label class="form-label small mb-0">{% trans "Mensaje" %}</label>
+                                <button type="button" id="rp-emoji-btn" class="btn btn-sm btn-light py-0" title="{% trans "Insertar emoji" %}">😊</button>
                             </div>
-                            <textarea id="rp-edit-cuerpo" class="form-control form-control-sm" rows="4" maxlength="4096" placeholder="Texto que se cargará en la caja de mensaje."></textarea>
+                            <textarea id="rp-edit-cuerpo" class="form-control form-control-sm" rows="4" maxlength="4096" placeholder="{% trans "Texto que se cargará en la caja de mensaje." %}"></textarea>
                             <div id="rp-emoji-popup" class="rp-emoji-inline d-none"></div>
                         </div>
                         <div class="d-flex justify-content-end gap-2">
-                            <button type="button" id="rp-cancelar-btn" class="btn btn-sm btn-light">Cancelar</button>
+                            <button type="button" id="rp-cancelar-btn" class="btn btn-sm btn-light">{% trans "Cancelar" %}</button>
                             <button type="button" id="rp-guardar-btn" class="btn btn-sm btn-success">
-                                <i class="fa fa-save me-1"></i>Guardar
+                                <i class="fa fa-save me-1"></i>{% trans "Guardar" %}
                             </button>
                         </div>
                     </div>
@@ -619,7 +595,7 @@
                     {% csrf_token %}
                     <div class="modal-header">
                         <h5 class="modal-title" id="modalNombre"></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
                     </div>
                     <div class="modal-body detalleProd">
                     </div>
@@ -660,7 +636,7 @@
                     <h6 class="modal-title mb-0">
                         <i class="fa fa-right-left me-1"></i> Reasignar conversaciones de un asesor
                     </h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
@@ -694,7 +670,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
-                        <i class="fa fa-window-close me-1"></i> Cancelar
+                        <i class="fa fa-window-close me-1"></i> {% trans "Cancelar" %}
                     </button>
                     <button type="button" class="btn btn-success" id="btn-confirmar-reasignar">
                         <i class="fa fa-right-left me-1"></i> Reasignar
@@ -735,7 +711,7 @@
             <div class="modal-content">
                 <div class="modal-header py-2 bg-primary bg-opacity-10">
                     <h6 class="modal-title text-primary">
-                        <i class="fa fa-redo me-1"></i> Reiniciar flujo del chatbot
+                        <i class="fa fa-redo me-1"></i> {% trans "Reiniciar flujo del chatbot" %}
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -751,7 +727,7 @@
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">
-                        Cancelar
+                        {% trans "Cancelar" %}
                     </button>
                     <button type="button" class="btn btn-sm btn-primary" id="btn-confirmar-reiniciar-flujo">
                         <i class="fa fa-redo me-1"></i> Sí, reiniciar
@@ -780,7 +756,7 @@
                             <div>
                                 <b>¿Qué es un menú rápido?</b>
                                 Una plantilla de botones que el operador puede mandar al cliente
-                                con un click — ej. "¿Qué querés cotizar?", "Elige sucursal",
+                                con un click — ej. "¿Qué quieres cotizar?", "Elige sucursal",
                                 "Forma de pago".
                                 <ul class="mb-1 mt-1 ps-3">
                                     <li>El cliente recibe el texto del <b>cuerpo</b> + los botones.</li>
@@ -796,7 +772,7 @@
                                     <summary class="text-primary" style="cursor:pointer;">Ver ejemplo</summary>
                                     <div class="mt-2 p-2 bg-white border rounded small">
                                         <b>Nombre:</b> "Catálogo"<br>
-                                        <b>Cuerpo:</b> "¿Qué información necesitás?"<br>
+                                        <b>Cuerpo:</b> "¿Qué información necesitas?"<br>
                                         <b>Botones:</b><br>
                                         &nbsp;&nbsp;• <i>"💰 Precios"</i> → <code>ver_precios</code><br>
                                         &nbsp;&nbsp;• <i>"🕐 Horarios"</i> → <code>ver_horarios</code><br>
@@ -813,13 +789,13 @@
                     {# Form crear/editar #}
                     <div class="border rounded p-2" id="mr-modal-form" style="background:#f8fafc;">
                         <h6 class="small fw-bold text-success mb-2 mt-1">
-                            <i class="fa fa-plus-circle me-1"></i> Nuevo menú
+                            <i class="fa fa-plus-circle me-1"></i> {% trans "Nuevo menú" %}
                         </h6>
                         <div class="row g-2">
                             <div class="col-md-7">
                                 <label class="form-label small fw-bold mb-1">
                                     Nombre del menú
-                                    <small class="text-muted fw-normal">— solo lo ves vos como operador</small>
+                                    <small class="text-muted fw-normal">— solo lo ves tú como operador</small>
                                 </label>
                                 <input type="text" id="mr-form-nombre" class="form-control form-control-sm"
                                        maxlength="80" required placeholder="Ej: Catálogo · Horarios · Formas de pago">
@@ -831,7 +807,7 @@
                                     Color del chip
                                     <small class="text-muted fw-normal">— solo visual</small>
                                 </label>
-                                <input type="color" id="mr-form-color" class="form-control form-control-color form-control-sm w-100" value="#16a34a">
+                                <input type="color" id="mr-form-color" class="form-control form-control-color form-control-sm w-100" value="#007b99">
                                 <small class="text-muted">Para identificarlo de un vistazo (rojo urgente, verde catálogo…).</small>
                             </div>
                             <div class="col-12">
@@ -841,7 +817,7 @@
                                 </label>
                                 <textarea id="mr-form-cuerpo" class="form-control form-control-sm" rows="2"
                                           maxlength="1024"
-                                          placeholder="Ej: ¿Qué información necesitás? Tocá el botón que más te interese 👇"></textarea>
+                                          placeholder="Ej: ¿Qué información necesitas? Toca el botón que más te interese 👇"></textarea>
                                 <small class="text-muted">
                                     Texto principal que acompaña los botones. Soporta emojis y *negrita*.
                                 </small>
@@ -872,8 +848,8 @@
                                 <div class="alert alert-light border py-1 px-2 small mb-2">
                                     <i class="fa fa-lightbulb text-warning me-1"></i>
                                     <b>Etiqueta</b> = lo que ve el cliente en el botón (≤24 chars).
-                                    <b>ID interno</b> = lo que recibís en el chat cuando lo tocan
-                                    (útil para automatizar respuestas). Si lo dejás vacío, se usa
+                                    <b>ID interno</b> = lo que recibes en el chat cuando lo tocan
+                                    (útil para automatizar respuestas). Si lo dejas vacío, se usa
                                     la etiqueta.
                                 </div>
                                 <table class="table table-sm small mb-2" id="mr-form-tabla">
@@ -886,17 +862,17 @@
                                     </thead>
                                     <tbody id="mr-form-opciones-body"></tbody>
                                 </table>
-                                <button type="button" class="btn btn-sm btn-outline-primary" id="mr-form-add-opcion">
+                                <button type="button" class="btn btn-sm btn-primary" id="mr-form-add-opcion">
                                     <i class="fa fa-plus me-1"></i> Agregar botón
                                 </button>
                                 <div class="alert alert-danger py-1 px-2 small mt-2 d-none" id="mr-form-opciones-feedback">
                                     <i class="fa fa-triangle-exclamation me-1"></i>
-                                    Agregá al menos un botón con etiqueta.
+                                    Agrega al menos un botón con etiqueta.
                                 </div>
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="mr-form-cancelar"
+                            <button type="button" class="btn btn-sm btn-light" id="mr-form-cancelar"
                                     title="Vacía los campos del formulario para empezar de cero">
                                 <i class="fa fa-eraser me-1"></i> Limpiar form
                             </button>
@@ -940,7 +916,7 @@
                     <h6 class="mt-3 mb-1"><i class="fa fa-link me-1"></i> URL</h6>
                     <div class="input-group input-group-sm mb-3">
                         <input type="text" class="form-control font-monospace" id="webhook-url" readonly>
-                        <button class="btn btn-outline-success" type="button" onclick="copiarTexto('webhook-url')">
+                        <button class="btn btn-success" type="button" onclick="copiarTexto('webhook-url')">
                             <i class="fa fa-copy"></i> Copiar
                         </button>
                     </div>
@@ -954,24 +930,24 @@
 
                     <h6 class="mt-3 mb-1"><i class="fa fa-terminal me-1"></i> Ejemplo: solo texto (JSON)</h6>
                     <pre class="bg-dark text-light p-2 rounded small mb-2" style="white-space:pre-wrap;"><code id="webhook-curl-json"></code></pre>
-                    <button class="btn btn-sm btn-outline-secondary mb-3" type="button" onclick="copiarTexto('webhook-curl-json')">
+                    <button class="btn btn-sm btn-light mb-3" type="button" onclick="copiarTexto('webhook-curl-json')">
                         <i class="fa fa-copy"></i> Copiar comando
                     </button>
 
                     <h6 class="mt-3 mb-1"><i class="fa fa-terminal me-1"></i> Ejemplo: texto + archivo (multipart)</h6>
                     <pre class="bg-dark text-light p-2 rounded small mb-2" style="white-space:pre-wrap;"><code id="webhook-curl-multipart"></code></pre>
-                    <button class="btn btn-sm btn-outline-secondary mb-3" type="button" onclick="copiarTexto('webhook-curl-multipart')">
+                    <button class="btn btn-sm btn-light mb-3" type="button" onclick="copiarTexto('webhook-curl-multipart')">
                         <i class="fa fa-copy"></i> Copiar comando
                     </button>
 
                     <h6 class="mt-3 mb-1"><i class="fa-brands fa-python me-1"></i> Ejemplo: Python (con <code>requests</code>)</h6>
                     <pre class="bg-dark text-light p-2 rounded small mb-2" style="white-space:pre-wrap;"><code id="webhook-py-text"></code></pre>
-                    <button class="btn btn-sm btn-outline-secondary mb-3" type="button" onclick="copiarTexto('webhook-py-text')">
+                    <button class="btn btn-sm btn-light mb-3" type="button" onclick="copiarTexto('webhook-py-text')">
                         <i class="fa fa-copy"></i> Copiar Python (solo texto)
                     </button>
 
                     <pre class="bg-dark text-light p-2 rounded small mb-2" style="white-space:pre-wrap;"><code id="webhook-py-multipart"></code></pre>
-                    <button class="btn btn-sm btn-outline-secondary mb-3" type="button" onclick="copiarTexto('webhook-py-multipart')">
+                    <button class="btn btn-sm btn-light mb-3" type="button" onclick="copiarTexto('webhook-py-multipart')">
                         <i class="fa fa-copy"></i> Copiar Python (texto + archivo)
                     </button>
 
@@ -1058,6 +1034,7 @@
 <script src="/static/js/reconnecting-websocket.min.js"></script>
 <script src="/static/js/forms.js?version=2"></script>
 <script src="/static/js/whatsapp/historial_cliente.js?v1.0"></script>
+<script src="/static/js/whatsapp/ficha_contacto.js?v1.4" defer></script>
 <script>
     function formModal(id, text, action) {
         pantallaespera();
@@ -1084,7 +1061,7 @@
             error: function (xhr, status, error) {
                 setTimeout($.unblockUI, 1);
                 console.error('[formModal] ajax error', status, error, xhr.responseText);
-                mensajeWarning("Error de conexión.");
+                mensajeWarning("{{ _("Error de conexión.")|escapejs }}");
             },
             dataType: "json"
         });
@@ -1183,13 +1160,13 @@
         if (!id) return;
         $.post('', { action: 'cambiar_estado_atencion', pk: id, estado: estado, csrfmiddlewaretoken: $('[name=csrfmiddlewaretoken]').val() })
             .done(function (r) {
-                if (r.error) { alertaWarning(r.message || 'No se pudo cambiar el estado.'); return; }
-                mensajeSuccess(r.message || 'Estado actualizado.');
+                if (r.error) { alertaWarning(r.message || '{{ _("No se pudo cambiar el estado.")|escapejs }}'); return; }
+                mensajeSuccess(r.message || '{{ _("Estado actualizado.")|escapejs }}');
                 if (typeof window.cargarConversaciones === 'function') window.cargarConversaciones();
             })
             .fail(function (xhr) {
                 console.error('[setEstadoAtencion] ajax fail', xhr.status, xhr.responseText);
-                alertaWarning('Error de red.');
+                alertaWarning('{{ _("Error de red.")|escapejs }}');
             });
     }
 
@@ -1198,13 +1175,13 @@
         if (!id) return;
         $.post('', { action: 'posponer_conversacion', pk: id, minutos: minutos, csrfmiddlewaretoken: $('[name=csrfmiddlewaretoken]').val() })
             .done(function (r) {
-                if (r.error) { alertaWarning(r.message || 'No se pudo posponer.'); return; }
-                mensajeSuccess(r.message || 'Conversación pospuesta.');
+                if (r.error) { alertaWarning(r.message || '{{ _("No se pudo posponer.")|escapejs }}'); return; }
+                mensajeSuccess(r.message || '{{ _("Conversación pospuesta.")|escapejs }}');
                 if (typeof window.cargarConversaciones === 'function') window.cargarConversaciones();
             })
             .fail(function (xhr) {
                 console.error('[posponerConversacion] ajax fail', xhr.status, xhr.responseText);
-                alertaWarning('Error de red.');
+                alertaWarning('{{ _("Error de red.")|escapejs }}');
             });
     }
 
@@ -1213,13 +1190,13 @@
         if (!id) return;
         $.post('', { action: 'reabrir_conversacion', pk: id, csrfmiddlewaretoken: $('[name=csrfmiddlewaretoken]').val() })
             .done(function (r) {
-                if (r.error) { alertaWarning(r.message || 'No se pudo reabrir.'); return; }
-                mensajeSuccess(r.message || 'Conversación marcada como Abierta en la bandeja.');
+                if (r.error) { alertaWarning(r.message || '{{ _("No se pudo reabrir.")|escapejs }}'); return; }
+                mensajeSuccess(r.message || '{{ _("Conversación marcada como Abierta en la bandeja.")|escapejs }}');
                 if (typeof window.cargarConversaciones === 'function') window.cargarConversaciones();
             })
             .fail(function (xhr) {
                 console.error('[reabrirConversacion] ajax fail', xhr.status, xhr.responseText);
-                alertaWarning('Error de red.');
+                alertaWarning('{{ _("Error de red.")|escapejs }}');
             });
     }
 
@@ -1236,7 +1213,7 @@
                 if (!r.error) { cargarMensajes(id); }
             })
             .fail(function() {
-                alertaWarning('Error de red.');
+                alertaWarning('{{ _("Error de red.")|escapejs }}');
                 btn.prop('disabled', false).html('<i class="fa fa-hand-pointer me-1"></i>Tomar conversación');
             });
     });
@@ -1374,7 +1351,7 @@
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
             confirmButtonText: 'Repartir',
-            cancelButtonText: 'Cancelar'
+            cancelButtonText: '{{ _("Cancelar")|escapejs }}'
         }).then((result) => {
             if (!result.value) return;
             $btn.prop('disabled', true);
@@ -1421,10 +1398,10 @@
     function _actualizarBloquearCierreUI(bloqueado) {
         if (bloqueado) {
             $('#icon-bloquear-cierre').removeClass('fa-lock').addClass('fa-lock-open').removeClass('text-warning').addClass('text-danger');
-            $('#label-bloquear-cierre').text('Desbloquear cierre automático');
+            $('#label-bloquear-cierre').text('{{ _("Desbloquear cierre automático")|escapejs }}');
         } else {
             $('#icon-bloquear-cierre').removeClass('fa-lock-open').addClass('fa-lock').removeClass('text-danger').addClass('text-warning');
-            $('#label-bloquear-cierre').text('Bloquear cierre automático');
+            $('#label-bloquear-cierre').text('{{ _("Bloquear cierre automático")|escapejs }}');
         }
     }
 
@@ -1565,7 +1542,7 @@
                     if (typeof window.tickMetaCountdowns === 'function') window.tickMetaCountdowns();
                     // Sonido + toast + notif nativa solo para entrantes del cliente
                     if (!data.from_me) {
-                        notificarNuevoMensaje(data.contacto_nombre || 'Nuevo mensaje', {
+                        notificarNuevoMensaje(data.contacto_nombre || '{{ _("Nuevo mensaje")|escapejs }}', {
                             conversacionId: data.conversacion_id,
                             preview:        data.preview || '',
                             esConvActiva:   String(conversacionActiva || '') === String(data.conversacion_id),
@@ -1640,7 +1617,7 @@
         function cargarMenusRapidos() {
             var sesionId = $('#sesion-selector').val();
             var bar = document.getElementById('menus-rapidos-bar');
-            if (!sesionId || !bar) {
+            if (!sesionId || !bar || $('#sesion-selector option:selected').data('activo') !== true) {
                 if (bar) bar.classList.add('d-none');
                 return;
             }
@@ -1665,7 +1642,7 @@
                 var chip = document.createElement('button');
                 chip.type = 'button';
                 chip.className = 'mr-chip';
-                chip.style.background = m.color || '#16a34a';
+                chip.style.background = colorMenuRapido(m.color);
                 chip.setAttribute('data-menu-id', m.id);
                 chip.title = (m.cuerpo || '') + ' · ' +
                              ((m.opciones || []).map(function (o) { return o.etiqueta; }).join(' / '));
@@ -1681,10 +1658,14 @@
             });
         }
 
+        function colorMenuRapido(color, porDefecto) {
+            return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : (porDefecto || 'var(--chat-acento-texto)');
+        }
+
         // Click en chip → confirma + envía
         $(document).on('click', '#mr-bar-chips .mr-chip', function () {
             if (!conversacionActiva) {
-                if (typeof toastr !== 'undefined') toastr.warning('Abrí una conversación primero.');
+                if (typeof toastr !== 'undefined') toastr.warning('{{ _("Abre una conversación primero.")|escapejs }}');
                 return;
             }
             var id = $(this).data('menu-id');
@@ -1694,11 +1675,11 @@
                 (menu.opciones || []).map(function (o) { return o.etiqueta; }).join(' · ');
             if (window.Swal) {
                 Swal.fire({
-                    title: 'Enviar menú "' + menu.nombre + '"?',
+                    titleText: 'Enviar menú "' + menu.nombre + '"?',
                     text: preview,
                     type: 'question', showCancelButton: true,
-                    confirmButtonText: 'Enviar', cancelButtonText: 'Cancelar',
-                    confirmButtonColor: '#16a34a',
+                    confirmButtonText: 'Enviar', cancelButtonText: '{{ _("Cancelar")|escapejs }}',
+                    confirmButtonColor: 'var(--chat-acento-texto)',
                 }).then(function (res) {
                     if (!res.value) return;
                     _enviarMenu(menu.id);
@@ -1728,7 +1709,7 @@
         function _abrirModalMenus(editId) {
             var sesionId = $('#sesion-selector').val();
             if (!sesionId) {
-                if (typeof toastr !== 'undefined') toastr.warning('Seleccioná una sesión.');
+                if (typeof toastr !== 'undefined') toastr.warning('{{ _("Selecciona una sesión.")|escapejs }}');
                 return;
             }
             var sel = $('#sesion-selector option:selected').text();
@@ -1743,7 +1724,7 @@
             var cont = document.getElementById('mr-modal-lista');
             if (!cont) return;
             if (!_menusCache.length) {
-                cont.innerHTML = '<div class="text-muted small text-center py-2">No hay menús aún. Creá el primero abajo.</div>';
+                cont.innerHTML = '<div class="text-muted small text-center py-2">No hay menús aún. Crea el primero abajo.</div>';
                 return;
             }
             var html = '<table class="table table-sm small"><thead><tr>' +
@@ -1751,14 +1732,14 @@
             _menusCache.forEach(function (m) {
                 html += '<tr>' +
                     '<td><b>' + escHtmlMr(m.nombre) + '</b></td>' +
-                    '<td><span class="mr-color-dot" style="background:' + (m.color || '#16a34a') + '"></span></td>' +
+                    '<td><span class="mr-color-dot" style="background:' + colorMenuRapido(m.color) + '"></span></td>' +
                     '<td><small class="text-muted">' +
                         (m.opciones || []).slice(0, 3).map(function (o) { return escHtmlMr(o.etiqueta); }).join(' · ') +
                         (m.opciones.length > 3 ? ' · +' + (m.opciones.length - 3) : '') +
                     '</small></td>' +
                     '<td class="text-end">' +
-                        '<button class="btn btn-sm btn-outline-primary mr-edit-btn" data-id="' + m.id + '"><i class="fa fa-pen"></i></button> ' +
-                        '<button class="btn btn-sm btn-outline-danger mr-del-btn" data-id="' + m.id + '"><i class="fa fa-trash"></i></button>' +
+                        '<button class="btn btn-sm btn-primary mr-edit-btn" data-id="' + m.id + '"><i class="fa fa-pen"></i></button> ' +
+                        '<button class="btn btn-sm btn-danger mr-del-btn" data-id="' + m.id + '"><i class="fa fa-trash"></i></button>' +
                     '</td></tr>';
             });
             html += '</tbody></table>';
@@ -1768,7 +1749,7 @@
         function _resetFormMenu() {
             $('#mr-form-id').val('');
             $('#mr-form-nombre').val('');
-            $('#mr-form-color').val('#16a34a');
+            $('#mr-form-color').val('#007b99');
             $('#mr-form-cuerpo').val('');
             $('#mr-form-header').val('');
             $('#mr-form-footer').val('');
@@ -1780,7 +1761,7 @@
             var tr = $('<tr>' +
                 '<td><input type="text" class="form-control form-control-sm mr-opt-etq" maxlength="24" value="' + escHtmlMr(etq || '') + '"></td>' +
                 '<td><input type="text" class="form-control form-control-sm mr-opt-val" maxlength="256" value="' + escHtmlMr(valor || '') + '"></td>' +
-                '<td><button type="button" class="btn btn-sm btn-outline-danger mr-opt-del"><i class="fa fa-trash"></i></button></td>' +
+                '<td><button type="button" class="btn btn-sm btn-danger mr-opt-del"><i class="fa fa-trash"></i></button></td>' +
                 '</tr>');
             $('#mr-form-opciones-body').append(tr);
         }
@@ -1795,7 +1776,7 @@
             if (!menu) return;
             $('#mr-form-id').val(menu.id);
             $('#mr-form-nombre').val(menu.nombre);
-            $('#mr-form-color').val(menu.color || '#16a34a');
+            $('#mr-form-color').val(colorMenuRapido(menu.color, '#007b99'));
             $('#mr-form-cuerpo').val(menu.cuerpo || '');
             $('#mr-form-header').val(menu.header || '');
             $('#mr-form-footer').val(menu.footer || '');
@@ -1826,7 +1807,7 @@
                     title: '¿Eliminar el menú "' + nombre + '"?',
                     text: 'Esta acción no se puede deshacer.',
                     type: 'warning', showCancelButton: true,
-                    confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar',
+                    confirmButtonText: 'Eliminar', cancelButtonText: '{{ _("Cancelar")|escapejs }}',
                     confirmButtonColor: '#dc2626',
                 }).then(function (res) {
                     if (res.value) eliminar();
@@ -1895,7 +1876,7 @@
                 setTimeout(function () { window.location.reload(); }, 300);
             }).catch(function () {
                 setTimeout($.unblockUI, 1);
-                if (typeof mensajeWarning === 'function') mensajeWarning('Error de conexión.');
+                if (typeof mensajeWarning === 'function') mensajeWarning('{{ _("Error de conexión.")|escapejs }}');
             });
         });
 
@@ -2085,14 +2066,14 @@
             if (window.Swal) {
                 Swal.fire({
                     title: '¿Eliminar respuesta?', type: 'warning', showCancelButton: true,
-                    confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#d33',
+                    confirmButtonText: '{{ _("Sí, eliminar")|escapejs }}', cancelButtonText: '{{ _("Cancelar")|escapejs }}', confirmButtonColor: '#d33',
                 }).then(function (res) { if (res.value) doDelete(); });
             } else if (confirm('¿Eliminar respuesta?')) { doDelete(); }
         });
 
         $('#rp-guardar-btn').on('click', function () {
             var sesionId = $('#sesion-selector').val();
-            if (!sesionId) { if (typeof toastr !== 'undefined') toastr.warning('Seleccioná una sesión.'); return; }
+            if (!sesionId) { if (typeof toastr !== 'undefined') toastr.warning('{{ _("Selecciona una sesión.")|escapejs }}'); return; }
             var titulo = $('#rp-edit-titulo').val().trim();
             var cuerpo = $('#rp-edit-cuerpo').val().trim();
             if (!titulo) { $('#rp-edit-titulo').focus(); if (typeof toastr !== 'undefined') toastr.warning('El título es obligatorio.'); return; }
@@ -2134,8 +2115,20 @@
                 if (typeof toastr !== 'undefined') toastr.warning('Selecciona primero una conversación.');
                 return;
             }
-            var url = window.location.origin + '/whatsapp/api/v1/conversaciones/' + conversacionActiva + '/enviar/';
-            $('#webhook-conv-id').text('#' + conversacionActiva);
+            var convId = conversacionActiva;
+            $.get('', { action: 'webhook_conversacion', pk: convId }, function(resp) {
+                if (!resp || resp.error || !resp.ruta) {
+                    if (typeof toastr !== 'undefined') toastr.error((resp && resp.message) || 'No se pudo obtener el webhook de la conversación.');
+                    return;
+                }
+                pintarWebhookConv(convId, window.location.origin + resp.ruta);
+            }).fail(function() {
+                if (typeof toastr !== 'undefined') toastr.error('No se pudo obtener el webhook de la conversación.');
+            });
+        };
+
+        function pintarWebhookConv(convId, url) {
+            $('#webhook-conv-id').text('#' + convId);
             $('#webhook-url').val(url);
             var curlJson =
                 'curl -X POST "' + url + '" \\\n' +
@@ -2178,31 +2171,24 @@
             new bootstrap.Modal(document.getElementById('modalWebhookConv')).show();
         };
 
-        // CTA de la alerta "sesión pausada": foco + scroll al combo + flash
-        $(document).on('click', '#btn-cambiar-sesion-pausada', function() {
-            var sel = document.getElementById('wa-global-sesion');
-            if (!sel) return;
-            sel.classList.add('flash-attention');
-            sel.focus();
-            try { sel.showPicker && sel.showPicker(); } catch (e) {}
-            setTimeout(function() { sel.classList.remove('flash-attention'); }, 1600);
-        });
-
         // Cambiar de sesión
         $('#sesion-selector').change(function() {
             const sesionId = $(this).val();
             _SESION_ACTIVA = $(this).find('option:selected').data('activo') === true;
-            $('#offline-overlay').addClass('d-none');
+            $(this).toggleClass('sesion-selector-pausada', !_SESION_ACTIVA);
+            $('.cs-session-indicator').toggleClass('si-active', _SESION_ACTIVA).toggleClass('si-paused', !_SESION_ACTIVA)
+                .attr({'aria-label': _SESION_ACTIVA ? 'Cuenta activa' : 'Cuenta en pausa', 'title': _SESION_ACTIVA ? 'Cuenta activa' : 'Cuenta en pausa'});
+            $('#aviso-cuenta-en-pausa').toggleClass('d-none', _SESION_ACTIVA);
             // Abortar cualquier carga en curso
             _cargandoMensajes = false;
             $.unblockUI();
             if (chatSocket) { chatSocket.close(); chatSocket = null; }
             sessionWebSocket(sesionId, filtroActivo);
-            $('#mensajes-container').html('<div class="text-center p-5"><i class="fa fa-comments fa-4x text-muted mb-3"></i><p>Selecciona una conversación para ver los mensajes</p></div>');
+            $('#mensajes-container').html('<div class="text-center p-5"><i class="fa fa-comments fa-4x text-muted mb-3"></i><p>{{ _("Selecciona una conversación para ver los mensajes")|escapejs }}</p></div>');
             $('#chat-footer').hide();
             $('#resolver-btn, #dropdowns-btn, #bot-toggle-container, #asignado-container, #tokens-container, #clasificacion-inline-container, #btn-wa-web, #btn-trazas').addClass('d-none');
             $('#stats-panel, #control-respuestas-panel').addClass('d-none');
-            $('#contacto-nombre').text('Selecciona una conversación');
+            $('#contacto-nombre').text('{{ _("Selecciona una conversación")|escapejs }}');
             $('#conv-id-badge').hide();
             $('#contacto-numero').text('');
             $('#contacto-hashedId').text('');
@@ -2259,7 +2245,7 @@
         });
 
         function resetearChat() {
-            $('#offline-overlay').addClass('d-none');
+            $('#aviso-cuenta-en-pausa').toggleClass('d-none', _SESION_ACTIVA);
             if (chatSocket) { chatSocket.close(); chatSocket = null; }
             conversacionActiva = null;
             _cargandoMensajes = false;
@@ -2267,7 +2253,7 @@
             $('.conversacion-item').removeClass('active');
             $('#mensajes-container').html('');
             $('#cm-empty-state').show();
-            $('#contacto-nombre').text('Selecciona una conversación');
+            $('#contacto-nombre').text('{{ _("Selecciona una conversación")|escapejs }}');
             $('#contacto-numero').text('');
             $('#contacto-hashedId').text('');
             $('#conv-id-badge').hide();
@@ -2391,7 +2377,7 @@
                 '<div class="msg-bubble msg-bubble-out">' +
                 '<p class="mb-0 wa-msg">' + _waEscape(item.texto) + '</p>' +
                 '<div class="msg-meta d-flex align-items-center justify-content-end gap-1">' +
-                '<span class="wa-pendiente-tag"><i class="fa fa-clock me-1"></i>En cola · se enviará al reconectar</span>' +
+                '<span class="wa-pendiente-tag"><i class="fa fa-clock me-1"></i>{{ _("En cola · se enviará al reconectar")|escapejs }}</span>' +
                 '</div></div></div></div>';
         }
         function _waRenderPendientes(convId) {
@@ -2408,7 +2394,7 @@
             if (!$b.length) { return; }
             const n = _waLeerCola().length;
             if (!navigator.onLine || n > 0) {
-                let txt = !navigator.onLine ? '<i class="fa fa-wifi-slash me-1"></i> Sin conexión.' : '<i class="fa fa-clock me-1"></i>';
+                let txt = !navigator.onLine ? '<i class="fa fa-plug-circle-xmark me-1"></i> Sin conexión.' : '<i class="fa fa-clock me-1"></i>';
                 if (n > 0) { txt += ' ' + n + ' mensaje' + (n === 1 ? '' : 's') + ' en cola.'; }
                 $b.html(txt).removeClass('d-none');
             } else {
@@ -2463,12 +2449,16 @@
 
         $('#form-enviar-mensaje').submit(function(e) {
             e.preventDefault();
+            if (window.fchModoNota && window.fchModoNota()) {
+                window.fchEnviarNota();
+                return;
+            }
 
             const form = $(this);
             const texto = form.find('input[name="mensaje"]').val().trim();
             const archivo = document.getElementById('archivo').files[0];
             if (!texto && !archivo) {
-                alertaWarning('Escribe un mensaje o adjunta un archivo.');
+                alertaWarning('{{ _("Escribe un mensaje o adjunta un archivo.")|escapejs }}');
                 return;
             }
 
@@ -2479,14 +2469,14 @@
                 }
                 const convOff = $('#conversacion-id').val() || conversacionActiva;
                 if (!convOff) {
-                    alertaWarning('Abre una conversación primero.');
+                    alertaWarning('{{ _("Abre una conversación primero.")|escapejs }}');
                     return;
                 }
                 const itemOff = _waEncolar(convOff, texto);
                 $('#mensajes-container').append(_waBurbujaPendiente(itemOff));
                 form.find('input[name="mensaje"]').val('');
                 setTimeout(() => { scrollToBottom(); }, 100);
-                alertaWarning('Sin conexión. El mensaje quedó en cola y se enviará al reconectar.');
+                alertaWarning('{{ _("Sin conexión. El mensaje quedó en cola y se enviará al reconectar.")|escapejs }}');
                 return;
             }
 
@@ -2515,8 +2505,10 @@
                         form.find('input[name="archivo"]').val('');
                         $('#footer-file-preview').addClass('d-none');
 
-                        if (response.fallido) {
-                            alertaWarning(response.message || 'El mensaje no se envió y quedó como fallido. Puedes reenviarlo.');
+                        if (response.posible_envio) {
+                            alertaWarning(response.message);
+                        } else if (response.fallido) {
+                            alertaWarning(response.message || '{{ _("El mensaje no se envió y quedó como fallido. Puedes reenviarlo.")|escapejs }}');
                         }
 
                         // Scroll al final
@@ -2525,8 +2517,9 @@
                         }, 1500);
                     } else {
                         console.error('[enviarMensaje] backend error', response);
-                        alertaWarning('Error: ' + response.message);
+                        alertaWarning('{{ _("Error:")|escapejs }} ' + response.message);
                         // Si el backend senala que se requiere plantilla (ventana 24h Meta) → abrir panel
+                        if (response.ventana_social) aplicarBloqueoVentanaSocial(true, response.message);
                         if (response.requiere_plantilla && $('#plantillas-btn').hasClass('visible')) {
                             $('#plantillas-btn').trigger('click');
                         }
@@ -2545,11 +2538,11 @@
                             return;
                         }
                     }
-                    alertaWarning('Error al enviar mensaje: ' + error);
+                    alertaWarning('{{ _("Error al enviar mensaje:")|escapejs }} ' + error);
                 },
                 complete: function() {
                     submitBtn.prop('disabled', false)
-                        .css('background', '#25d366')
+                        .css('background', '')
                         .html('<i class="fa fa-paper-plane"></i>');
                 }
             });
@@ -2574,16 +2567,20 @@
                 success: function (response) {
                     if (!response.error && response.mensaje_html) {
                         btn.closest('.msg-row').replaceWith(response.mensaje_html);
+                    } else if (response.posible_envio) {
+                        alertaWarning(response.message);
+                        btn.remove();
                     } else {
                         alertaWarning('No se pudo reenviar: ' + (response.message || 'error'));
                         btn.prop('disabled', false).html(original);
+                        if (response.ventana_social) aplicarBloqueoVentanaSocial(true, response.message);
                         if (response.requiere_plantilla && $('#plantillas-btn').hasClass('visible')) {
                             $('#plantillas-btn').trigger('click');
                         }
                     }
                 },
                 error: function () {
-                    alertaWarning('Error de red al reenviar.');
+                    alertaWarning('{{ _("Error de red al reenviar.")|escapejs }}');
                     btn.prop('disabled', false).html(original);
                 }
             });
@@ -2600,12 +2597,12 @@
                     if (!response.error && response.mensaje_html) {
                         btn.closest('.msg-row').replaceWith(response.mensaje_html);
                     } else {
-                        alertaWarning(response.message || 'No se pudo procesar.');
+                        alertaWarning(response.message || '{{ _("No se pudo procesar.")|escapejs }}');
                         if (btn) btn.prop('disabled', false).html(original);
                     }
                 },
                 error: function () {
-                    alertaWarning('Error de red.');
+                    alertaWarning('{{ _("Error de red.")|escapejs }}');
                     if (btn) btn.prop('disabled', false).html(original);
                 }
             });
@@ -2732,7 +2729,7 @@
 
         // Función para cargar conversaciones
         function cargarConversaciones(sesionId = null, query = '', filtro = '') {
-            $('#lista-conversaciones').html('<div class="text-center p-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Cargando...</span></div><p class="mt-2">Cargando conversaciones...</p></div>');
+            $('#lista-conversaciones').html('<div class="text-center p-3"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ _("Cargando...")|escapejs }}</span></div><p class="mt-2">{{ _("Cargando conversaciones...")|escapejs }}</p></div>');
 
             let url = '{{ ruta }}?load_conversations=true';
             if (sesionId) url += '&sesion=' + sesionId;
@@ -2762,7 +2759,7 @@
                     }
 
                     if ($('#lista-conversaciones .conversacion-item').length === 0) {
-                        $('#lista-conversaciones').html('<div class="p-3 text-center"><p class="text-muted">No hay conversaciones disponibles</p></div>');
+                        $('#lista-conversaciones').html('<div class="p-3 text-center"><p class="text-muted">{{ _("No hay conversaciones disponibles")|escapejs }}</p></div>');
                     }
                     if (typeof window.tickMetaCountdowns === 'function') window.tickMetaCountdowns();
                 },
@@ -2802,7 +2799,7 @@
             $('#cm-empty-state').hide();
             $('#mensajes-container')
                 .addClass('is-loading')
-                .html('<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Cargando...</span></div><p class="mt-2 text-muted small mb-0">Cargando mensajes...</p></div>');
+                .html('<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ _("Cargando...")|escapejs }}</span></div><p class="mt-2 text-muted small mb-0">{{ _("Cargando mensajes...")|escapejs }}</p></div>');
 
             $.ajax({
                 url: '{{ ruta }}?action=ver_mensajes&pk=' + conversacionId,
@@ -2828,15 +2825,27 @@
                     $('#contacto-hashedId').text(response.hashed_id && `#${response.hashed_id}` || '');
                     $('#conv-id-badge').text('Conv #' + conversacionId).show();
 
+                    if (response.contacto_opt_out) {
+                        let _optTitle = '{{ _("El cliente pidió no recibir mensajes de marketing")|escapejs }}';
+                        if (response.contacto_opt_out_fecha) _optTitle += ' (desde ' + response.contacto_opt_out_fecha + ')';
+                        if (response.contacto_opt_out_motivo) _optTitle += ' — ' + response.contacto_opt_out_motivo;
+                        $('#optout-badge').attr('title', _optTitle);
+                        $('#optout-container').removeClass('d-none');
+                    } else {
+                        $('#optout-container').addClass('d-none');
+                    }
+
                     // Backend siempre devuelve una URL válida via get_foto_gris():
                     // foto real → PNG inicial del nombre → default.
                     $('#contacto-foto').attr('src', response.contacto_foto || '/static/foto_defaultd.png');
 
-                    if (!_SESION_ACTIVA) {
-                        $('#offline-overlay').removeClass('d-none');
+                    if (response.cuenta_en_pausa === true || !_SESION_ACTIVA) {
+                        $('#chat-footer').addClass('d-none').hide();
+                        $('#aviso-cuenta-en-pausa').removeClass('d-none');
                         setTimeout(() => { scrollToBottom(); }, 800);
                         return;
                     }
+                    $('#aviso-cuenta-en-pausa').addClass('d-none');
 
                     $btnsAction.forEach(btn => $(`${btn}`).attr('data-id', conversacionId));
 
@@ -2883,7 +2892,7 @@
 
                     // Fecha inicio conversación
                     if (response.fecha_inicio) {
-                        $('#conv-fecha-inicio').text('Inicio: ' + response.fecha_inicio).show();
+                        $('#conv-fecha-inicio').text('{{ _("Inicio:")|escapejs }} ' + response.fecha_inicio).show();
                     } else {
                         $('#conv-fecha-inicio').hide();
                     }
@@ -2917,7 +2926,7 @@
                         if (ref.media_type)    tooltipHtml += '<i>Media:</i> ' + escTip(ref.media_type) + '<br>';
                         if (!ref.campaign_name && ref.campaign_id) tooltipHtml += '<i>Campaign:</i> <code>' + escTip(ref.campaign_id) + '</code><br>';
                         if (!ref.ad_name && ref.ad_id)             tooltipHtml += '<i>Ad:</i> <code>' + escTip(ref.ad_id) + '</code><br>';
-                        if (!tooltipHtml) tooltipHtml = 'Vino de un anuncio de Meta';
+                        if (!tooltipHtml) tooltipHtml = '{{ _("Vino de un anuncio de Meta")|escapejs }}';
 
                         // Recrear tooltip de Bootstrap (destruye el viejo si existe)
                         var oldTip = bootstrap.Tooltip.getInstance($refBadge[0]);
@@ -2946,6 +2955,7 @@
 
                     // Ventana Meta de 24h caducada: bloquea el composer (solo plantilla/finalizar)
                     aplicarBloqueoCaducado(response.meta_bloqueada === true, response.vence_meta);
+                    aplicarBloqueoVentanaSocial(response.social_bloqueada === true, response.mensaje_ventana_social || '');
 
                     if (typeof cargarHistorialCliente === 'function') cargarHistorialCliente(response.conversacion_id);
 
@@ -2959,11 +2969,11 @@
                     conversacionActiva = null;
                     console.error('[cargarMensajes] ajax error', status, error, xhr.responseText);
                     const _msg = status === 'timeout'
-                        ? 'La conexión tardó demasiado. Revisa tu señal e intenta de nuevo.'
-                        : 'No se pudieron cargar los mensajes.';
+                        ? '{{ _("La conexión tardó demasiado. Revisa tu señal e intenta de nuevo.")|escapejs }}'
+                        : '{{ _("No se pudieron cargar los mensajes.")|escapejs }}';
                     $('#mensajes-container').removeClass('is-loading').html(
                         '<div class="p-3 text-center"><p class="text-danger mb-2"><i class="fa fa-exclamation-circle me-1"></i>' + _msg + '</p>' +
-                        '<button type="button" class="btn btn-sm btn-outline-primary btn-reintentar-mensajes" data-id="' + conversacionId + '">' +
+                        '<button type="button" class="btn btn-sm btn-primary btn-reintentar-mensajes" data-id="' + conversacionId + '">' +
                         '<i class="fa fa-rotate-right me-1"></i>Reintentar</button></div>'
                     );
                 },
@@ -3057,10 +3067,10 @@
             btn.removeClass('bot-on bot-off');
             if (activo) {
                 btn.addClass('bot-on');
-                label.text('Bot ON');
+                label.text('{{ _("Bot ACTIVO")|escapejs }}');
             } else {
                 btn.addClass('bot-off');
-                label.text('Bot PAUSADO');
+                label.text('{{ _("Bot PAUSADO")|escapejs }}');
             }
         };
 
@@ -3076,7 +3086,7 @@
             e.preventDefault();
             const id = $(this).attr('data-id') || conversacionActiva;
             if (!id) {
-                mensajeWarning('Selecciona una conversación primero.');
+                mensajeWarning('{{ _("Selecciona una conversación primero.")|escapejs }}');
                 return;
             }
             pantallaespera();
@@ -3094,7 +3104,7 @@
             }, 'json').fail(function(xhr) {
                 $.unblockUI();
                 console.error('[guardar-contacto] ajax fail', xhr.status, xhr.responseText);
-                mensajeWarning('Error de conexión.');
+                mensajeWarning('{{ _("Error de conexión.")|escapejs }}');
             });
         });
 
@@ -3146,7 +3156,7 @@
             }, 'json').fail(function(xhr) {
                 $.unblockUI();
                 console.error('[crear_cliente_manual] fail', xhr.status, xhr.responseText);
-                mensajeWarning('Error de conexión.');
+                mensajeWarning('{{ _("Error de conexión.")|escapejs }}');
             });
         });
 
@@ -3199,14 +3209,14 @@
             if (id) {
             Swal.fire({
                 title: '¿Esta seguro que deseas marcar como resuelta esta conversación?',
-                text: "Esta acción es irreversible.",
+                text: "{{ _("Esta acción es irreversible.")|escapejs }}",
                 type: 'warning',
                 showCancelButton: true,
                 allowOutsideClick: false,
                 confirmButtonColor: '#3085d6',
                 cancelButtonColor: '#d33',
                 confirmButtonText: 'Aceptar',
-                cancelButtonText: 'Cancelar'
+                cancelButtonText: '{{ _("Cancelar")|escapejs }}'
             }).then((result) => {
                 if (result.value) {
                     pantallaespera();
@@ -3285,7 +3295,7 @@
 
         function _cargarListaPlantillas(conversacionId, forzar = false) {
             const $list = $('#plantillas-list');
-            $list.html('<div class="pp-empty"><i class="fa fa-spinner fa-spin me-1"></i>Cargando plantillas...</div>');
+            $list.html('<div class="pp-empty"><i class="fa fa-spinner fa-spin me-1"></i>' + fcT('Cargando plantillas...') + '</div>');
             _fetchPlantillas(conversacionId, forzar, function(err, plantillas) {
                 if (err) {
                     $list.html('<div class="pp-empty text-danger">' + err + '</div>');
@@ -3307,7 +3317,7 @@
                 ? plantillas.filter(p => (p.nombre + ' ' + (p.cuerpo || '')).toLowerCase().includes(q))
                 : plantillas;
             if (!filtradas.length) {
-                $list.html('<div class="pp-empty">No hay plantillas aprobadas disponibles.</div>');
+                $list.html('<div class="pp-empty">' + fcT('No hay plantillas aprobadas disponibles.') + '</div>');
                 return;
             }
             const html = filtradas.map(p => {
@@ -3410,7 +3420,7 @@
             }
 
             const total = (headerHtml + bodyHtml);
-            $('#plantillas-form-vars').html(total || '<div class="text-muted" style="font-size:.78rem;">Esta plantilla no requiere variables.</div>');
+            $('#plantillas-form-vars').html(total || '<div class="text-muted" style="font-size:.78rem;">' + fcT('Esta plantilla no requiere variables.') + '</div>');
             $('#plantillas-list').hide();
             $('#plantillas-form').addClass('open');
         }
@@ -3486,7 +3496,7 @@
                 paramsCuerpo[idx - 1] = $(this).val().trim();
             });
             if (bodyVars.length && paramsCuerpo.some(v => !v)) {
-                alertaWarning('Completa todas las variables del cuerpo.');
+                alertaWarning(fcT('Completa todas las variables del cuerpo.'));
                 return;
             }
 
@@ -3541,7 +3551,7 @@
             }).done(function(r) {
                 if (r.error) {
                     console.error('[plantillas] envio error', r);
-                    alertaWarning(r.message || 'Error al enviar plantilla.');
+                    alertaWarning(r.message || fcT('Error al enviar plantilla.'));
                     return;
                 }
                 $('#mensajes-container').append(r.mensaje_html);
@@ -3573,14 +3583,14 @@
             if (id) {
             Swal.fire({
                 title: '¿Estas seguro de que deseas terminar esta conversación sin enviar un mensaje de despedida?',
-                text: "Esta acción es irreversible.",
+                text: "{{ _("Esta acción es irreversible.")|escapejs }}",
                 type: 'warning',
                 showCancelButton: true,
                 allowOutsideClick: false,
                 confirmButtonColor: '#3085d6',
                 cancelButtonColor: '#d33',
                 confirmButtonText: 'Aceptar',
-                cancelButtonText: 'Cancelar'
+                cancelButtonText: '{{ _("Cancelar")|escapejs }}'
             }).then((result) => {
                 if (result.value) {
                     pantallaespera();
@@ -3661,7 +3671,7 @@
         try {
             // tag por conversación: si llega otro mensaje de la misma conv,
             // reemplaza la notif anterior en lugar de apilar.
-            var n = new Notification(nombre || 'Nuevo mensaje', {
+            var n = new Notification(nombre || '{{ _("Nuevo mensaje")|escapejs }}', {
                 body: (body || 'Mensaje entrante de {{ canal_branding.nombre }}').slice(0, 140),
                 icon: '/static/assets/img/avatar.png',
                 tag:  'wa-conv-' + (conversacionId || 'x'),
@@ -3706,7 +3716,7 @@
 
     function _mostrarToast(nombre) {
         if (!_bsToast) return;
-        document.getElementById('toast-nombre').textContent = nombre || 'Nuevo mensaje';
+        document.getElementById('toast-nombre').textContent = nombre || '{{ _("Nuevo mensaje")|escapejs }}';
         document.getElementById('toast-sub').textContent = 'Mensaje entrante de {{ canal_branding.nombre }}';
         _bsToast.show();
     }
@@ -3865,7 +3875,7 @@
                 el.classList.add('bg-danger', 'meta-caducada');
                 const icon = el.querySelector('i.fa');
                 if (icon) icon.className = 'fa fa-hourglass-end me-1';
-                if (valEl) valEl.textContent = 'Caducada hace ' + _fmtMetaElapsed(ts);
+                if (valEl) valEl.textContent = '{{ _("Caducada hace")|escapejs }} ' + _fmtMetaElapsed(ts);
             } else if (valEl) {
                 el.classList.remove('bg-danger', 'meta-caducada');
                 valEl.textContent = txt;
@@ -3903,6 +3913,21 @@
         }
     }
     window.aplicarBloqueoCaducado = aplicarBloqueoCaducado;
+
+    function aplicarBloqueoVentanaSocial(bloqueada, mensaje) {
+        var $banner = $('#composer-ventana-social-banner');
+        if (bloqueada) {
+            $('#chat-footer').addClass('cm-composer-caducado');
+            $('#footer-mensaje-input, #emoji-btn, #respuestas-btn, #archivo, #footer-send-btn').prop('disabled', true);
+            $('.cm-attach-label').addClass('cm-attach-disabled');
+            $banner.find('.cvs-texto').text(mensaje);
+            $banner.removeClass('d-none');
+        } else {
+            $banner.addClass('d-none');
+            $banner.find('.cvs-texto').text('');
+        }
+    }
+    window.aplicarBloqueoVentanaSocial = aplicarBloqueoVentanaSocial;
 
     function _sincronizarCountdownHeader(convId) {
         var item = $('#lista-conversaciones [data-id="' + convId + '"]');
@@ -3956,6 +3981,9 @@
     $(document).on('click', '#cad-btn-finalizar', function () {
         $('#marcar-resuelto').trigger('click');
     });
+    $(document).on('click', '#cvs-btn-finalizar', function () {
+        $('#marcar-resuelto').trigger('click');
+    });
 
     var _formEnviar = document.getElementById('form-enviar-mensaje');
     if (_formEnviar) {
@@ -3964,11 +3992,11 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (window.Swal) {
-                    Swal.fire('Ventana de 24 horas vencida',
-                        'No se puede enviar texto libre: pasaron más de 24 horas desde el último mensaje del cliente. Usa una plantilla aprobada de Meta para retomar la conversación.',
+                    Swal.fire('{{ _("Ventana de 24 horas vencida")|escapejs }}',
+                        '{{ _("No se puede enviar texto libre: pasaron más de 24 horas desde el último mensaje del cliente. Usa una plantilla aprobada de Meta para retomar la conversación.")|escapejs }}',
                         'warning');
                 } else {
-                    alert('La ventana de 24 horas de Meta venció. Usa una plantilla aprobada para retomar la conversación.');
+                    alert('{{ _("La ventana de 24 horas de Meta venció. Usa una plantilla aprobada para retomar la conversación.")|escapejs }}');
                 }
             }
         }, true);

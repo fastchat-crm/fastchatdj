@@ -1,0 +1,164 @@
+{% if datos_asistente %}
+{{ datos_asistente|json_script:"datosAsistente" }}
+<div class="modal fade" id="modalAsistente" tabindex="-1" aria-labelledby="tituloAsistente" aria-hidden="true" data-bs-focus="false">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <form class="modal-content" id="formAsistente" novalidate autocomplete="off">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            <input type="hidden" name="asistente" value="1">
+            <input type="hidden" name="nombre" value="">
+            <input type="hidden" name="media_id" value="">
+            <input type="hidden" name="activa" value="on">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloAsistente">Crear respuesta automática</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="asis-cabecera" id="asisCabecera">
+                <ol class="asis-pasos" id="asisPasos" aria-label="Pasos">
+                    <li class="asis-paso activo" data-paso="1"><span class="asis-num">1</span><span class="asis-nombre">Publicación</span></li>
+                    <li class="asis-paso" data-paso="2"><span class="asis-num">2</span><span class="asis-nombre">Palabra y respuesta</span></li>
+                    <li class="asis-paso" data-paso="3"><span class="asis-num">3</span><span class="asis-nombre">Mensaje privado</span></li>
+                </ol>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none" role="alert" id="asisError"></div>
+
+                <section class="asis-seccion" data-paso="1" aria-labelledby="asisTitulo1">
+                    <h6 class="asis-titulo" id="asisTitulo1">¿Con qué quieres empezar?</h6>
+                    <p class="asis-ayuda">Elige una plantilla y los siguientes pasos se llenan solos. Podrás cambiar todo.</p>
+                    <div class="row g-2 asis-plantillas" id="asisPlantillas" role="group" aria-label="Plantillas"></div>
+
+                    <h6 class="asis-titulo mt-4" id="asisTituloCuenta">¿En qué cuenta?</h6>
+                    <div id="asisCuentaUna" class="asis-cuenta-una d-none"></div>
+                    <select class="form-select d-none" name="sesion_id" id="asisCuenta" aria-labelledby="asisTituloCuenta">
+                        {% for c in datos_asistente.cuentas %}
+                            <option value="{{ c.id }}">{{ c.nombre }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <h6 class="asis-titulo mt-4" id="asisTituloPublicacion">¿En qué publicación?</h6>
+                    <p class="asis-ayuda">La respuesta solo se activa en la publicación que elijas, o en todas.</p>
+                    <div class="row g-2" id="asisPublicaciones" role="radiogroup" aria-labelledby="asisTituloPublicacion"></div>
+                    <p class="asis-estado" id="asisEstadoPublicaciones" role="status" aria-live="polite"></p>
+
+                    {% if datos_asistente.canal == 'instagram' or datos_asistente.mixto %}
+                    <div class="solo-instagram" id="asisBloqueHistorias">
+                    <h6 class="asis-titulo mt-4" id="asisTituloHistorias">¿O quieres responder a historias?</h6>
+                    <p class="asis-ayuda">Elige una historia que siga vigente (dura 24 horas) o activa la respuesta a las menciones.</p>
+                    <div class="row g-2" id="asisHistorias" role="radiogroup" aria-labelledby="asisTituloHistorias"></div>
+                    </div>
+                    {% endif %}
+                </section>
+
+                <section class="asis-seccion d-none" data-paso="2" aria-labelledby="asisTitulo2">
+                    <p class="asis-ayuda d-none" id="asisNotaPaso2"></p>
+                    <div id="asisBloquePalabras">
+                    <h6 class="asis-titulo" id="asisTitulo2">¿Qué palabra deben comentar?</h6>
+                    <label class="form-label" for="asisPalabras">Palabras clave</label>
+                    <input type="text" class="form-control" name="keywords" id="asisPalabras" maxlength="300" placeholder="Ej: precio, info, quiero">
+                    <p class="asis-ayuda mt-1">Sepáralas con coma. No importan las mayúsculas ni las tildes. Evita palabras muy comunes como «hola».</p>
+                    <div class="asis-etiquetas" id="asisEtiquetas" aria-live="polite"></div>
+                    </div>
+
+                    <div id="asisBloquePublica">
+                    <h6 class="asis-titulo mt-4">¿Qué respondemos en público?</h6>
+                    <label class="form-label" for="asisPublica">Respuesta bajo el comentario</label>
+                    <textarea class="form-control" name="respuesta_publica" id="asisPublica" rows="2" maxlength="500" placeholder="Ej: ¡Listo {usuario}! Te escribimos por privado 📩"></textarea>
+                    <label class="form-label mt-3" for="asisVariantes">Otras formas de decirlo <span class="asis-opcional">(una por línea)</span></label>
+                    <textarea class="form-control" name="respuestas_publicas_extra" id="asisVariantes" rows="3" maxlength="1500" placeholder="Revisa tus mensajes 😉"></textarea>
+                    <p class="asis-ayuda mt-1">Se usa una al azar. Repetir siempre el mismo texto hace que Meta marque la cuenta como spam. <code>{usuario}</code> se cambia por el nombre de quien comenta.</p>
+                    </div>
+                </section>
+
+                <section class="asis-seccion d-none" data-paso="3" aria-labelledby="asisTitulo3">
+                    <h6 class="asis-titulo" id="asisTitulo3">¿Qué le enviamos por privado?</h6>
+                    <label class="form-label" for="asisMensaje">Mensaje</label>
+                    <textarea class="form-control" name="mensaje_dm" id="asisMensaje" rows="4" maxlength="640" placeholder="Ej: ¡Hola {usuario}! Aquí tienes lo que pediste 👇"></textarea>
+                    <p class="asis-ayuda mt-1"><span id="asisContador">0</span> de 640 caracteres.</p>
+
+                    <div class="row g-2 mt-1">
+                        <div class="col-12"><span class="form-label d-block mb-0"><i class="fa fa-link me-1" aria-hidden="true"></i>Botón con enlace <span class="asis-opcional">(contamos los clics)</span></span></div>
+                        <div class="col-md-4">
+                            <label class="visually-hidden" for="asisBotonTexto">Texto del botón</label>
+                            <input type="text" class="form-control" name="link1_titulo" id="asisBotonTexto" maxlength="20" placeholder="Ej: Ver precios">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="visually-hidden" for="asisBotonUrl">Dirección del enlace</label>
+                            <input type="url" class="form-control" name="link1_url" id="asisBotonUrl" placeholder="https://tutienda.com/precios" inputmode="url">
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch asis-tarjeta-interruptor">
+                        <input class="form-check-input" type="checkbox" id="asisTarjetaSwitch">
+                        <label class="form-check-label" for="asisTarjetaSwitch">Enviarlo como tarjeta con imagen</label>
+                        <p class="asis-ayuda mb-0">La persona ve una tarjeta con imagen, título, subtítulo y tu botón. El mensaje de arriba queda como respaldo si Meta no puede mostrarla.</p>
+                    </div>
+                    <div class="asis-tarjeta-campos d-none" id="asisTarjetaCampos">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label" for="asisTarjetaImagen">Imagen <span class="asis-opcional">(JPG o PNG, hasta 3 MB)</span></label>
+                                <input type="file" class="form-control" name="tarjeta_imagen" id="asisTarjetaImagen" accept="image/jpeg,image/png">
+                                <label class="form-label mt-2" for="asisTarjetaTitulo">Título</label>
+                                <input type="text" class="form-control" name="tarjeta_titulo" id="asisTarjetaTitulo" maxlength="80" placeholder="Ej: Lista de precios 2026">
+                                <label class="form-label mt-2" for="asisTarjetaSubtitulo">Subtítulo <span class="asis-opcional">(opcional)</span></label>
+                                <input type="text" class="form-control" name="tarjeta_subtitulo" id="asisTarjetaSubtitulo" maxlength="80" placeholder="Ej: Toca el botón para verla">
+                            </div>
+                            <div class="col-md-6">
+                                <span class="form-label d-block">Así se verá</span>
+                                <div class="asis-tarjeta-vista" id="asisTarjetaVista" aria-live="polite">
+                                    <div class="asis-tarjeta-vista-imagen" id="asisTarjetaVistaImagen"><i class="fa fa-image" aria-hidden="true"></i></div>
+                                    <div class="asis-tarjeta-vista-cuerpo">
+                                        <strong id="asisTarjetaVistaTitulo">Tu título</strong>
+                                        <span id="asisTarjetaVistaSubtitulo"></span>
+                                    </div>
+                                    <div class="asis-tarjeta-vista-boton" id="asisTarjetaVistaBoton">Botón</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if datos_asistente.canal == 'instagram' or datos_asistente.mixto %}
+                    <div class="form-check form-switch asis-seguir solo-instagram">
+                        <input class="form-check-input" type="checkbox" name="exigir_seguir" id="asisSeguir">
+                        <label class="form-check-label" for="asisSeguir">Entregar solo a quien siga la cuenta</label>
+                        <p class="asis-ayuda mb-0">La persona recibe primero un mensaje con un botón. Si ya te sigue, le llega el mensaje de arriba.</p>
+                    </div>
+                    {% endif %}
+
+                    <div class="asis-resumen" id="asisResumen" aria-live="polite">
+                        <h6 class="asis-titulo mb-2">Esto es lo que pasará</h6>
+                        <ol class="asis-resumen-lista" id="asisResumenLista"></ol>
+                    </div>
+
+                    <div class="form-check asis-acepto">
+                        <input class="form-check-input" type="checkbox" name="acepto" value="1" id="asisAcepto">
+                        <label class="form-check-label" for="asisAcepto">Entiendo que esto se enviará solo, sin que yo lo apruebe cada vez.</label>
+                    </div>
+
+                    <p class="asis-nota-mencion d-none" id="asisNotaMencion" role="note"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Instagram puede no dejar responder a algunas menciones. Si no lo permite, no se envía nada.</p>
+
+                    <div class="asis-limites" role="note">
+                        <strong><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Reglas de Meta que debes conocer</strong>
+                        <ul class="mb-0">
+                            {% for linea in datos_asistente.limites %}<li>{{ linea }}</li>{% endfor %}
+                        </ul>
+                    </div>
+                </section>
+
+                <section class="asis-seccion asis-listo d-none" data-paso="listo" aria-live="polite">
+                    <i class="fa fa-circle-check asis-listo-icono" aria-hidden="true"></i>
+                    <h6 class="asis-titulo">¡Tu respuesta automática está activa!</h6>
+                    <p class="asis-ayuda mb-0" id="asisListoTexto"></p>
+                </section>
+            </div>
+            <div class="modal-footer asis-pie">
+                <button type="button" class="btn btn-light d-none" id="asisAtras"><i class="fa fa-arrow-left" aria-hidden="true"></i> Atrás</button>
+                <button type="button" class="btn btn-light" id="asisCancelar" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="asisSiguiente">Siguiente <i class="fa fa-arrow-right" aria-hidden="true"></i></button>
+                <button type="submit" class="btn btn-primary d-none" id="asisActivar"><i class="fa fa-bolt" aria-hidden="true"></i> Activar respuesta</button>
+                <button type="button" class="btn btn-primary d-none" id="asisVer">Ver mis reglas</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}

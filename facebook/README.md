@@ -22,7 +22,8 @@
 | `view_contactos.py` | `/facebook/contactos/` — wrapper `contactoView(canal_fijo='messenger')`: módulo de contactos acotado a sesiones Messenger (sin alta manual/importación; los contactos nacen del webhook). |
 | `view_comentarios.py` | `/facebook/comentarios/` — wrapper `comentariosView(canal_fijo='facebook')`. |
 | `view_reglas.py` | `/facebook/reglas-comentarios/` — wrapper `reglasComentariosView(canal='facebook')`. |
-| `view_posts.py` | `/facebook/publicaciones/` — wrapper de la vista genérica `whatsapp/view_publicaciones_social.py::publicacionesSocialView(canal='facebook')` (grilla live GET `/{page_id}/posts` normalizado al shape IG + modal de moderación). 2026-07-16: al abrir el modal se sincronizan los comentarios en vivo del post a `ComentarioSocial`; botón "Nueva publicación" (texto/link/foto vía `MessengerService.publicar_post`); la grilla muestra shares + insights (impresiones/alcance/clics — requiere `read_insights`, degrada sin romper). |
+| `view_posts.py` | `/facebook/publicaciones/` — wrapper de la vista genérica `whatsapp/view_publicaciones_social.py::publicacionesSocialView(canal='facebook')` (grilla live GET `/{page_id}/posts` normalizado al shape IG + modal de moderación). 2026-07-16: al abrir el modal se sincronizan los comentarios en vivo del post a `ComentarioSocial`; botón "Nueva publicación" (texto/link/foto vía `MessengerService.publicar_post`); la grilla muestra shares + insights (vistas/alcance/clics — requiere `read_insights`, degrada sin romper; desde 2026-12-01 con `post_media_view` y `post_total_media_view_unique`, cada métrica solo si llegó, parcial `templates/facebook/publicaciones/_metricas_insights.html`; ver `meta/README.md` § métricas de Facebook). |
+| `login_meta.py`, `view_login_meta.py` | "Conectar con Facebook" (`/facebook/oauth/*`): `desde=facebook|instagram` conecta páginas y cuentas de Instagram; `desde=anuncios|pauta` (con `cuenta`, una cuenta de WhatsApp API propia) conecta una cuenta publicitaria con el Config ID de anuncios (`ads_read`) y la guarda en su `ConfigMeta`. `pauta` vuelve a Campañas › Cuentas publicitarias (`whatsapp/cuentas_publicitarias.py`); `anuncios`, a `/whatsapp/sesiones/`. Pruebas: `test_login_meta.py` y `whatsapp/test_cuentas_publicitarias.py`. |
 | `templates/facebook/` | `cuentas/listado.html`, `publicaciones/listado.html`, `publicaciones/_comentarios_post.html`. El inbox de conversaciones usa el template compartido de whatsapp. |
 | CSS | `static/css/facebook/cuentas_listado.css`, `static/css/facebook/publicaciones_listado.css`. |
 
@@ -105,3 +106,32 @@ template `templates/docs/conexion_instagram_tiktok.html`). Lo que hay que saber 
 conexión, "Guíame paso a paso" (tour `conectar_facebook`): token → detectar → guardar → Diagnóstico.
 Ambos se abren solos la primera vez. Motor y definiciones en `static/js/whatsapp/tour_guiado.js`;
 detalle en `.ai/docs/instagram_comentarios.md` § "Tour guiado".
+
+## Seguridad: reconexión de cuentas de otro usuario (2026-11-26)
+
+`funciones_cuentas.guardar_cuenta` solo reactiva una sesión borrada (soft-delete) con el mismo id externo si era del mismo usuario o quien reconecta es superusuario; si no, responde "Esta cuenta estuvo conectada antes por otro usuario. Pide al administrador de la plataforma que la libere." y lo registra con `log()`. Evita que los contactos y conversaciones del dueño anterior pasen a otro tenant (`docs/SEGURIDAD.md` §2.14).
+
+## Credenciales de Meta en una sola pantalla (2026-12-02)
+
+El `config_id` de páginas e Instagram y el de anuncios que usa `login_meta.credenciales_app` se cargan en Conexiones
+de la plataforma › Meta › Credenciales (`/seguridad/conexiones/?red=meta&sub=credenciales`); `/seguridad/credencial-meta/`
+solo redirige allí. Detalle en `.ai/docs/conexiones_plataforma.md` §5b.
+
+## Token vencido: aviso claro y "Volver a conectar" (2026-12-02)
+
+`templates/facebook/publicaciones/listado.html` ya no pinta el error crudo de Graph: muestra la frase de
+`meta/errores_token.py` con "(código 190/464)" y, si Meta respondió 190, el botón azul "Volver a conectar"; la cuenta
+queda en `desconectado` y el selector lo dice. `templates/facebook/cuentas/listado.html` muestra "Volver a conectar" en el
+estado y el botón en la tarjeta de las páginas de Facebook en `desconectado`. Detalle y decisión sobre el estado en
+`.ai/docs/instagram_comentarios.md` § Errores de token de Meta.
+Desde v2, cuando Graph vuelve a aceptar el mismo token (459 o 464 resueltos en facebook.com), la grilla o el modal de
+comentarios devuelven la cuenta a `conectado` (`errores_token.reactivar_si_responde`), y con la cuenta activa y en
+`desconectado` el interruptor de la tarjeta dice "Activa, sin conexión".
+
+## Estado de Meta: conexión correcta de un cliente (2026-12-02)
+
+Después de guardar al menos una página, cuenta de Instagram o cuenta publicitaria (`view_login_meta._aceptar`, filas en
+estado `conectada` o `actualizada`), `seguridad.estado_meta.marcar_conexion('login', request.user)` guarda la fecha en
+`conexion_meta_ultimo_login` si quien conecta no administra la plataforma. Canjear el código no basta. La pestaña
+Estado de Meta lo usa como prueba de que la app está publicada y de que la URL de retorno está registrada
+(`.ai/docs/conexiones_plataforma.md` §10 sexies). Nunca lanza ni cambia la respuesta.

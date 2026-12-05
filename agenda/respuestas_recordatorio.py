@@ -11,6 +11,7 @@ import re
 import unicodedata
 
 from django.utils import timezone
+from django.utils.html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def procesar_respuesta_recordatorio(contacto, texto) -> str | None:
     logger.info('Turno %s cancelado por respuesta al recordatorio', turno.id)
     _notificar_cancelacion(turno)
     return (f"Tu turno de {turno.servicio.nombre} el {fecha_fmt} fue cancelado. "
-            f"Si querés reagendar, escribime y buscamos otro horario.")
+            f"Si quieres reagendar, escribime y buscamos otro horario.")
 
 
 def _notificar_cancelacion(turno):
@@ -69,8 +70,8 @@ def _notificar_cancelacion(turno):
             return
         notificacion(
             titulo='Turno cancelado por el cliente',
-            cuerpo=(f'El cliente <strong>{turno.contacto.contacto_nombre or turno.contacto.from_number}</strong> '
-                    f'canceló su turno de {turno.servicio.nombre} con {turno.recurso.nombre} '
+            cuerpo=(f'El cliente <strong>{escape(turno.contacto.contacto_nombre or turno.contacto.from_number)}</strong> '
+                    f'canceló su turno de {escape(turno.servicio.nombre)} con {escape(turno.recurso.nombre)} '
                     f'del {turno.inicio:%d/%m/%Y %H:%M} respondiendo al recordatorio.'),
             destinatario=responsable,
             url='/agenda/',

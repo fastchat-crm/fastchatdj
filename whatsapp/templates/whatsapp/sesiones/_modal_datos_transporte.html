@@ -12,7 +12,7 @@
             {% else %}
                 <h5>Datos del transporte</h5>
             {% endif %}
-            <p class="muted">Sesión <b>{{ sesion.nombre|default:sesion.numero|default:sesion.id }}</b> · solo lectura</p>
+            <p class="muted">Cuenta <b>{{ sesion.nombre|default:sesion.numero|default:sesion.id }}</b> · solo lectura</p>
         </div>
         <button type="button" class="detail-close" data-cerrar-detail><i class="fa fa-times"></i></button>
     </div>
@@ -136,7 +136,7 @@
                     <div class="cm-pwd-wrap">
                         <input type="text" id="meta-verify-token-{{ sesion.id }}"
                                value="{{ config_meta.webhook_verify_token|default:'' }}"
-                               placeholder="(autogenerado al crear la sesión)" readonly>
+                               placeholder="(autogenerado al crear la cuenta)" readonly>
                         <button type="button" class="cm-pwd-toggle" tabindex="-1"
                                 data-copy-input="meta-verify-token-{{ sesion.id }}"
                                 aria-label="Copiar verify token" title="Copiar verify token">
@@ -216,7 +216,7 @@
                 {% if sesion.config_baileys.desconectado_manualmente %}
                     <div class="conex-data-warn">
                         <i class="fa fa-triangle-exclamation me-1"></i>
-                        Esta sesión fue desconectada manualmente. Reconectá desde el botón "Reconectar" del listado.
+                        Esta cuenta fue desconectada manualmente. Reconecta desde el botón "Reconectar" del listado.
                     </div>
                 {% endif %}
             </div>
@@ -275,7 +275,7 @@
         {% else %}
             <div class="conex-data-warn">
                 <i class="fa fa-info-circle me-1"></i>
-                Esta sesión no tiene datos de transporte cargados aún.
+                Esta cuenta no tiene datos de transporte cargados aún.
             </div>
         {% endif %}
 

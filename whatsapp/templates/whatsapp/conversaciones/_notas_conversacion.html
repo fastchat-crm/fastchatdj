@@ -1,0 +1,20 @@
+<form class="fch-form fch-form-nota" data-fch-accion="nota" data-url="/whatsapp/notas/{{ conversacion.id }}/">
+    {% csrf_token %}
+    <label class="fch-rotulo" for="fch-nota-texto">Nota interna (solo tu equipo)</label>
+    <textarea id="fch-nota-texto" name="texto" class="form-control fch-campo" rows="3" maxlength="2000" placeholder="Escribe una nota para tu equipo"></textarea>
+    <input type="hidden" name="menciones" value="">
+    <p class="fch-tenue mb-1 mt-2">Mencionar:</p>
+    <p class="fch-chips">{% for id, nombre, usuario in companeros %}<button type="button" class="fch-chip fch-mencion" data-id="{{ id }}" data-usuario="{{ usuario }}">@{{ nombre }}</button>{% empty %}<span class="fch-tenue">No hay más personas en tu equipo.</span>{% endfor %}</p>
+    <p class="fch-error" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary mt-2">Guardar nota</button>
+</form>
+<ul class="fch-notas list-unstyled mt-3">
+    {% for nota in notas %}
+    <li class="fch-nota">
+        <p class="fch-nota-etiqueta mb-1"><i class="fa fa-lock me-2" aria-hidden="true"></i>Nota interna · {{ nota.usuario_creacion.get_full_name|default:nota.usuario_creacion.username }} · {{ nota.fecha_registro|date:"j M, H:i" }}</p>
+        <p class="mb-0">{{ nota.texto }}</p>
+    </li>
+    {% empty %}
+    <li class="fch-tenue">Todavía no hay notas.</li>
+    {% endfor %}
+</ul>

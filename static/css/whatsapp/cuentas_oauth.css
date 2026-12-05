@@ -1,0 +1,100 @@
+.cta {
+    --cta-youtube: #ff0000;
+    --cta-youtube-fondo: #cc0000;
+    --cta-linkedin: #0a66c2;
+    --cta-tactil: 44px;
+}
+
+.cta-icono-youtube {
+    color: var(--cta-youtube);
+}
+
+.cta-icono-linkedin {
+    color: var(--cta-linkedin);
+}
+
+.cta-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--cta-tactil);
+    padding-left: 16px;
+    padding-right: 16px;
+    font-weight: 600;
+}
+
+.cta-campo {
+    min-height: var(--cta-tactil);
+    font-size: 1rem;
+}
+
+.cta-avatar {
+    flex: 0 0 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--bs-secondary-bg);
+    font-size: 1.4rem;
+}
+
+.cta-avatar-youtube {
+    background: var(--cta-youtube-fondo);
+    color: var(--bs-white);
+}
+
+.cta-avatar-linkedin {
+    background: var(--cta-linkedin);
+    color: var(--bs-white);
+}
+
+.cta-progreso {
+    height: 12px;
+}
+
+.cta-vacio-icono {
+    font-size: 2.5rem;
+}
+
+.cta-texto,
+.cta-extracto {
+    overflow-wrap: anywhere;
+}
+
+.cta-enlace {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--cta-tactil);
+    color: var(--bs-link-color);
+    font-weight: 600;
+}
+
+.cta-respuesta {
+    border-top: 1px solid var(--bs-border-color);
+    padding-top: 12px;
+}
+
+.cta-decision .form-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--cta-tactil);
+}
+
+.cta-decision .form-check-input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0;
+}
+
+.cta-legal {
+    border-left: 1px solid var(--bs-border-color);
+    padding-left: 12px;
+}
+
+.min-w-0 {
+    min-width: 0;
+}

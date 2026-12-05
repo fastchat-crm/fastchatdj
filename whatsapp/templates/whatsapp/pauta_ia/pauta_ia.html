@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.3">
+    <link rel="stylesheet" href="/static/css/seguridad/resumen_plataforma.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/resultados.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/pauta_ia.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="pp-page rp rr pia">
+        {% if prohibido %}
+            <section class="pp-section rr-vacio"><p class="mb-0">{{ mensaje }}</p></section>
+        {% else %}
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+            <div>
+                <h2 class="h4 fw-bold mb-1">Pauta con IA</h2>
+                <p class="rp-tenue mb-0">Cada mañana revisamos tus anuncios de Meta con reglas fijas y te dejamos alertas y oportunidades, con los números en que se basan. Nada de esto cambia tus anuncios en Meta.</p>
+            </div>
+            {% if act and puede_decidir and tarjetas %}
+                <form method="post" action="{{ ruta }}" class="pia-leer">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="leer_ia">
+                    <input type="hidden" name="cuenta_publicitaria" value="{{ act }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <button type="submit" class="btn btn-secondary"{% if lecturas_hoy >= max_lecturas %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Leer con IA</button>
+                    <span class="pia-cupo">{{ lecturas_hoy }} de {{ max_lecturas }} lecturas hoy</span>
+                </form>
+            {% endif %}
+        </div>
+
+        <form class="row g-2 align-items-end rr-filtros" method="get" action="{{ ruta }}">
+            {% if es_admin %}
+                <div class="col-12 col-md-3">
+                    <label class="form-label small mb-1" for="pia-cliente">Cliente</label>
+                    <select class="form-select" id="pia-cliente" name="cliente">
+                        <option value="">Elige un cliente</option>
+                        {% for pk, nombre in clientes %}<option value="{{ pk }}"{% if pk == cliente %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            {% if acts %}
+                <div class="col-12 col-sm-7 col-md-3">
+                    <label class="form-label small mb-1" for="pia-cuenta">Cuenta publicitaria</label>
+                    <select class="form-select" id="pia-cuenta" name="cuenta_publicitaria">
+                        {% for a in acts %}<option value="{{ a }}"{% if a == act %} selected{% endif %}>{{ a }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-sm-5 col-md-2">
+                    <label class="form-label small mb-1" for="pia-estado">Estado</label>
+                    <select class="form-select" id="pia-estado" name="estado">
+                        {% for clave, nombre in estados %}<option value="{{ clave }}"{% if clave == estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary w-100"><i class="fa fa-filter me-1" aria-hidden="true"></i>Aplicar</button>
+            </div>
+        </form>
+
+        {% for a in sin_token %}
+            <div class="alert alert-warning rr-aviso" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> está configurada sin una conexión que pueda leerla.</div>
+        {% endfor %}
+        {% for a in ajenas %}
+            <div class="alert alert-warning rr-aviso" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> se lee desde otra cuenta: por eso no mostramos sus alertas.</div>
+        {% endfor %}
+
+        <ul class="nav nav-tabs mb-3 rp-pestanas" role="tablist" aria-label="Secciones de Pauta con IA">
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap active" data-bs-toggle="tab" data-bs-target="#pia-alertas" role="tab" aria-selected="true"><i class="fa fa-bell me-1" aria-hidden="true"></i>Alertas y recomendaciones</button></li>
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#pia-como" role="tab" aria-selected="false"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Cómo funciona</button></li>
+            {% if es_admin %}<li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#pia-estado-tab" role="tab" aria-selected="false"><i class="fa fa-heart-pulse me-1" aria-hidden="true"></i>Estado</button></li>{% endif %}
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="pia-alertas" role="tabpanel">
+                {% if es_admin and not cliente %}
+                    <section class="pp-section rr-vacio"><p class="mb-0">Elige un cliente para ver sus alertas.</p></section>
+                {% elif not acts %}
+                    <section class="pp-section rr-vacio">
+                        <p class="mb-0">Conecta tu cuenta publicitaria de Meta para recibir alertas y recomendaciones de tus anuncios.</p>
+                        {% if not es_admin %}<a class="btn btn-primary" href="{{ url_conectar }}">Conecta tu cuenta publicitaria</a>{% endif %}
+                    </section>
+                {% elif not tarjetas %}
+                    <section class="pp-section rr-vacio"><p class="mb-0">{% if estado == 'nuevo' %}No hay alertas nuevas de {{ act }}. Revisamos tus anuncios cada mañana.{% else %}No hay recomendaciones en este estado.{% endif %}</p></section>
+                {% else %}
+                    {% for t in tarjetas %}
+                        <article class="pp-section pia-tarjeta pia-{{ t.h.nivel }}">
+                            <div class="pia-cab">
+                                <span class="pia-nivel pia-nivel-{{ t.h.nivel }}">{{ t.h.get_nivel_display }}</span>
+                                <span class="pia-fechas">{{ t.h.get_tipo_display }} · {{ t.h.desde|date:"d/m" }} al {{ t.h.hasta|date:"d/m" }}</span>
+                            </div>
+                            <h3 class="pia-titulo">{{ t.titulo }}</h3>
+                            {% if t.h.campana_nombre %}<p class="pia-campana">Campaña: {{ t.h.campana_nombre }}</p>{% endif %}
+                            <div class="pia-bloque">
+                                <p class="pia-etiqueta">Evidencia</p>
+                                <ul class="pia-evidencia">{% for linea in t.evidencia %}<li>{{ linea }}</li>{% endfor %}</ul>
+                                {% if t.nota %}<p class="rr-nota mb-0">{{ t.nota }}</p>{% endif %}
+                            </div>
+                            {% if t.h.tipo != 'datos_incompletos' %}
+                                <div class="pia-bloque pia-ia">
+                                    <p class="pia-etiqueta">Recomendación (borrador de la IA)</p>
+                                    {% if t.ia %}{% for p in t.ia %}<p class="mb-1">{{ p }}</p>{% endfor %}{% else %}<p class="rr-nomide mb-0">Todavía sin explicación. Pulsa "Leer con IA" para pedirla.</p>{% endif %}
+                                </div>
+                                <div class="pia-bloque pia-pasara">
+                                    <p class="pia-etiqueta">Esto es lo que pasará si aceptas</p>
+                                    <p class="mb-0">Nada cambia en Meta. La recomendación queda en tu lista de pendientes como "Lo haré".</p>
+                                </div>
+                                {% if puede_decidir and t.h.estado != 'descartado' %}
+                                    <div class="pia-botones">
+                                        {% if t.h.estado == 'nuevo' %}
+                                            <form method="post" action="{{ ruta }}">{% csrf_token %}<input type="hidden" name="action" value="decidir"><input type="hidden" name="decision" value="lo_hare"><input type="hidden" name="hallazgo" value="{{ t.h.pk }}"><input type="hidden" name="cuenta_publicitaria" value="{{ act }}"><input type="hidden" name="estado" value="{{ estado }}"><button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-check me-1" aria-hidden="true"></i>Lo haré</button></form>
+                                        {% endif %}
+                                        <form method="post" action="{{ ruta }}">{% csrf_token %}<input type="hidden" name="action" value="decidir"><input type="hidden" name="decision" value="descartar"><input type="hidden" name="hallazgo" value="{{ t.h.pk }}"><input type="hidden" name="cuenta_publicitaria" value="{{ act }}"><input type="hidden" name="estado" value="{{ estado }}"><button type="submit" class="btn btn-secondary btn-sm">Descartar</button></form>
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                {% endif %}
+                {% if sin_chat %}<p class="rr-nota">No entran en "Gasta sin chats" porque no abren chat (por ejemplo, llevan a una web): {{ sin_chat|join:", " }}.</p>{% endif %}
+            </div>
+            <div class="tab-pane fade" id="pia-como" role="tabpanel">
+                <section class="pp-section">
+                    <ul class="rr-reglas">
+                        <li><strong>Costo por chat sube.</strong> El costo por chat de los últimos 7 días supera en más de {{ umbrales.costo_chat_pct|floatformat:"-1" }} % al de los 7 anteriores. Cada semana necesita al menos {{ umbrales.minimo_chats_semana }} chats y {{ umbrales.gasto_minimo }} de gasto; con menos son pocos datos y no se avisa.</li>
+                        <li><strong>Gasta sin chats.</strong> En los últimos {{ umbrales.dias_sin_chats }} días el anuncio gastó más de {{ umbrales.veces_sin_chats }} veces el costo por chat promedio de la cuenta y no trajo ningún chat. Solo cuenta para anuncios que abren chat: los que llevan a una web quedan fuera.</li>
+                        <li><strong>Cansancio del anuncio.</strong> La frecuencia de la última semana llega a {{ umbrales.frecuencia_cansancio|floatformat:"-1" }} y los clics por cada 100 impresiones bajaron más de {{ umbrales.baja_ctr_pct }} % frente a la semana anterior (con al menos {{ umbrales.impresiones_minimas }} impresiones por semana). La frecuencia de 7 días es aproximada: se promedia la de cada día según sus impresiones.</li>
+                        <li><strong>Mejor creativo.</strong> El anuncio con el menor costo por chat de los últimos {{ umbrales.dias_mejor }} días, con al menos {{ umbrales.minimo_chats_mejor }} chats y {{ umbrales.mejor_bajo_pct }} % por debajo del promedio de la cuenta.</li>
+                        <li><strong>Datos incompletos.</strong> Si la colecta de pauta de anoche quedó parcial, sin permiso o sin conexión, te avisamos y no calculamos las demás alertas de esa cuenta.</li>
+                        <li><strong>Chats.</strong> Son los que llegaron a tu bandeja desde el anuncio, igual que en "Resultados de pauta". Los últimos 3 días pueden cambiar porque Meta corrige sus cifras.</li>
+                        <li><strong>La IA solo explica.</strong> "Leer con IA" pide una explicación y una recomendación para cada hallazgo, hasta {{ max_lecturas }} veces al día por cuenta publicitaria. Si la IA cita un número que no está en la evidencia, su texto se descarta y queda solo el hallazgo.</li>
+                        <li><strong>Nada cambia en Meta.</strong> "Lo haré" y "Descartar" solo ordenan tu lista de pendientes.</li>
+                    </ul>
+                </section>
+            </div>
+            {% if es_admin %}
+                <div class="tab-pane fade" id="pia-estado-tab" role="tabpanel">
+                    <section class="pp-section">
+                        {% if not estado_admin %}
+                            <p class="rr-nomide mb-0">Elige un cliente con cuenta publicitaria para ver su estado.</p>
+                        {% else %}
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead><tr><th>Cuenta publicitaria</th><th>Última revisión</th><th>Hallazgos</th><th>Error</th><th>Lecturas con IA hoy</th><th>Última lectura con IA</th></tr></thead>
+                                    <tbody>
+                                    {% for f in estado_admin %}
+                                        <tr>
+                                            <td>{{ f.act }}</td>
+                                            <td>{{ f.revision.en|default:"Sin revisión reciente" }}</td>
+                                            <td>{{ f.revision.hallazgos|default:"0" }}</td>
+                                            <td>{{ f.revision.error|default:"Ninguno" }}</td>
+                                            <td>{{ f.lecturas }} de {{ f.maximo }}</td>
+                                            <td>{% if f.ultima.en %}{{ f.ultima.en }} · {{ f.ultima.clave }} · {{ f.ultima.modelo }} · {{ f.ultima.explicados }} explicados, {{ f.ultima.descartados }} descartados{% else %}Ninguna{% endif %}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="rr-nota mt-2 mb-0">El costo de cada lectura está en Configurar IA › Uso y costos, con el especialista "analista".</p>
+                        {% endif %}
+                    </section>
+                </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}

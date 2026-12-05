@@ -1,0 +1,209 @@
+.fc-abriendo {
+    opacity: .65;
+    pointer-events: none;
+}
+
+.fc-esqueleto {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-esp-3);
+    padding: var(--fc-esp-2) 0 var(--fc-esp-1);
+}
+
+.fc-esqueleto span {
+    display: block;
+    height: 14px;
+    border-radius: var(--fc-radio-sm);
+    background-color: rgba(var(--fc-texto-tenue-rgb), .16);
+    animation: fc-latir 1.2s ease-in-out infinite;
+}
+
+.fc-esqueleto span:nth-child(1) {
+    width: 40%;
+}
+
+.fc-esqueleto span:nth-child(2) {
+    height: 38px;
+    animation-delay: .1s;
+}
+
+.fc-esqueleto span:nth-child(3) {
+    width: 32%;
+    animation-delay: .2s;
+}
+
+.fc-esqueleto span:nth-child(4) {
+    height: 38px;
+    animation-delay: .3s;
+}
+
+.fc-esqueleto span:nth-child(5) {
+    width: 56%;
+    animation-delay: .4s;
+}
+
+@keyframes fc-latir {
+    0%, 100% {
+        opacity: .5;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+.fc-fallo {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-esp-3);
+    padding: var(--fc-esp-4);
+    border: 1px solid var(--fc-error-borde);
+    border-radius: var(--fc-radio);
+    background-color: var(--fc-error-suave);
+    color: var(--fc-error-texto);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.fc-fallo > i {
+    margin-top: 3px;
+    font-size: 18px;
+}
+
+.fc-fallo-titulo {
+    display: block;
+    margin-bottom: var(--fc-esp-1);
+    font-weight: 600;
+}
+
+.fc-fallo-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-esp-2);
+    margin-top: var(--fc-esp-3);
+}
+
+.fc-fallo-acciones .btn {
+    min-height: var(--fc-tactil);
+}
+
+.modal-content > .modal-header,
+.modal-content > form > .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+.modal-content > .modal-footer,
+.modal-content > form > .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background-color: var(--bs-modal-bg);
+    border-bottom-right-radius: var(--bs-modal-inner-border-radius);
+    border-bottom-left-radius: var(--bs-modal-inner-border-radius);
+}
+
+.modal-body .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background-color: var(--bs-modal-bg);
+}
+
+body.modal-open .pwa-bar,
+body.modal-open .push-snack {
+    display: none;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary,
+[role=button],
+.select2-selection {
+    touch-action: manipulation;
+}
+
+.btn {
+    transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out, box-shadow .15s ease-in-out, transform .12s ease-out;
+}
+
+.btn:active,
+.dt-button:active {
+    transform: scale(.97);
+}
+
+.btn-sm:active {
+    transform: scale(.95);
+}
+
+.btn-close {
+    position: relative;
+}
+
+.btn-close:active {
+    transform: scale(.9);
+}
+
+.page-link:active,
+.dropdown-item:active,
+.list-group-item-action:active {
+    transform: scale(.985);
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role=button]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.page-link:focus-visible,
+.dropdown-item:focus-visible {
+    outline: 2px solid var(--fc-foco);
+    outline-offset: 2px;
+}
+
+.modal-header :focus-visible {
+    outline-color: var(--fc-marca);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+
+    .btn:active,
+    .btn-sm:active,
+    .btn-close:active,
+    .dt-button:active,
+    .page-link:active,
+    .dropdown-item:active,
+    .list-group-item-action:active {
+        transform: none;
+    }
+
+    .fc-esqueleto span {
+        animation: none;
+        opacity: .7;
+    }
+
+    .startbar,
+    .startbar .brand,
+    .startbar .brand .logo-lg,
+    .topbar,
+    .topbar .topbar-custom,
+    .topbar .topbar-custom .topbar-item,
+    .page-wrapper .page-content,
+    .wa-sesion-control,
+    .wa-sesion-chevron {
+        transition: none;
+    }
+
+    .wa-sesion-control.flash-attention {
+        animation: none;
+    }
+}

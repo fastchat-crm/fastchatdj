@@ -1,0 +1,103 @@
+{% if em %}
+    <section class="cx-veredicto cx-veredicto-{{ em.clase }}" aria-labelledby="cx-veredicto-titulo">
+        <div class="row g-0 align-items-start">
+            <div class="col-12 col-lg">
+                <h3 class="cx-veredicto-titulo" id="cx-veredicto-titulo"><i class="fa {{ em.icono }}" aria-hidden="true"></i>{{ em.titulo }}</h3>
+                <p class="cx-veredicto-texto">{{ em.texto }}</p>
+                {% if em.paso %}
+                    <div class="cx-veredicto-paso">
+                        <span class="cx-veredicto-paso-texto"><b>Siguiente paso:</b> {{ em.paso.texto }}</span>
+                        {% include 'seguridad/conexiones/_accion_meta.html' with accion=em.paso.accion %}
+                        {% if em.luego %}<span class="cx-veredicto-luego">{{ em.luego }}</span>{% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            <div class="col-12 col-lg-auto ps-lg-4">
+                <form method="post" action="{{ ruta }}" class="cx-comprobar" data-cx-form data-cx-espera="Comprobando con Meta…">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="comprobar_meta">
+                    <input type="hidden" name="red" value="meta">
+                    <button type="submit" class="btn btn-primary"{% if not red.credenciales.completas %} disabled{% endif %}><i class="fa fa-arrows-rotate me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar todo ahora</span></button>
+                    <span class="cx-comprobar-hora{% if em.vencida %} cx-comprobar-vieja{% endif %}">{% if em.fecha %}Comprobado el {{ em.fecha|date:"d/m/Y" }} a las {{ em.fecha|date:"H:i" }} (hace {{ em.fecha|timesince }}){% else %}Todavía no se comprobó con Meta{% endif %}</span>
+                    <span class="cx-comprobar-nota">{{ em.nota_costo }}</span>
+                    <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                </form>
+            </div>
+        </div>
+    </section>
+    {% if em.capacidades %}
+        <h4 class="cx-capacidades-titulo">Qué puede hacer hoy MensajerIA con Meta</h4>
+        <p class="cx-capacidades-sub">Cada línea dice si funciona, por qué y de dónde sale el dato: «Meta dice» se lee de Meta al comprobar; «MensajerIA vio» sale de lo que ya pasó en la plataforma y se actualiza solo.</p>
+        <ul class="list-unstyled mb-0">
+            {% for cap in em.capacidades %}
+                <li class="cx-cap" data-cx-capacidad="{{ cap.clave }}">
+                    <div class="row g-3 align-items-start">
+                        <div class="col-12 col-lg">
+                            <div class="cx-cap-cabeza">
+                                <span class="cx-cap-icono" aria-hidden="true"><i class="{{ cap.icono }}"></i></span>
+                                <div class="cx-cap-cuerpo">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <h5 class="cx-cap-nombre">{{ cap.nombre }}</h5>
+                                        <span class="cx-estado cx-estado-{{ cap.clase }}"><i class="fa {{ cap.estado_icono }}" aria-hidden="true"></i>{{ cap.estado_texto }}</span>
+                                    </div>
+                                    <p class="cx-cap-ayuda">{{ cap.ayuda }}</p>
+                                    <p class="cx-cap-motivo">{{ cap.motivo }}</p>
+                                    {% if cap.evidencias %}
+                                        <ul class="cx-evidencias" aria-label="De dónde sale el estado de {{ cap.nombre }}">
+                                            {% for ev in cap.evidencias %}
+                                                <li class="cx-ev{% if ev.tono %} cx-ev-{{ ev.tono }}{% endif %}"><span class="cx-ev-fuente">{% if ev.fuente == 'meta' %}Meta dice:{% elif ev.fuente == 'tu' %}Tú confirmaste:{% else %}MensajerIA vio:{% endif %}</span><span>{% if ev.codigo %}<code>{{ ev.codigo }}</code> {% endif %}{{ ev.texto }}</span>{% if ev.momento %}<span class="cx-ev-cuando">· hace {{ ev.momento|timesince }}</span>{% endif %}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
+                                    {% for casilla in cap.casillas %}
+                                        <form method="post" action="{{ ruta }}" class="cx-casilla" data-cx-form data-cx-espera="Guardando…" novalidate>
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="guardar_tramite">
+                                            <input type="hidden" name="red" value="meta">
+                                            <input type="hidden" name="tramite" value="{{ casilla.tramite }}">
+                                            <input type="hidden" name="estado" value="pendiente">
+                                            <div class="form-check" data-cx-campo="estado">
+                                                <input class="form-check-input" type="checkbox" name="estado" value="aprobado" id="cx-casilla-{{ casilla.tramite }}"{% if casilla.marcada %} checked{% endif %}>
+                                                <label class="form-check-label" for="cx-casilla-{{ casilla.tramite }}">{{ casilla.texto }}</label>
+                                            </div>
+                                            <div data-cx-campo="fecha">
+                                                <label class="visually-hidden" for="cx-casilla-{{ casilla.tramite }}-fecha">Fecha: {{ casilla.texto }}</label>
+                                                <input type="date" class="form-control cx-casilla-fecha" id="cx-casilla-{{ casilla.tramite }}-fecha" name="fecha" value="{{ casilla.fecha|date:'Y-m-d' }}" max="{{ hoy }}">
+                                                <div class="small text-danger mt-1" data-cx-error hidden></div>
+                                            </div>
+                                            <button type="submit" class="btn btn-light"><span data-cx-rotulo>Guardar</span></button>
+                                            <span class="cx-casilla-ayuda">{{ casilla.ayuda }}</span>
+                                            <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+                                        </form>
+                                    {% endfor %}
+                                    {% if cap.detalle %}
+                                        <details class="cx-pasos cx-cap-detalle">
+                                            <summary>{% if cap.detalle|length == 1 %}Ver la comprobación{% else %}Ver las {{ cap.detalle|length }} comprobaciones{% endif %}</summary>
+                                            <ul>
+                                                {% for tono, texto in cap.detalle %}
+                                                    <li><i class="fa {% if tono == 'ok' %}fa-circle-check{% elif tono == 'mal' %}fa-circle-xmark{% elif tono == 'espera' %}fa-hourglass-half{% else %}fa-circle-minus{% endif %} mt-1" aria-hidden="true"></i><span>{{ texto }}</span></li>
+                                                {% endfor %}
+                                            </ul>
+                                        </details>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% if cap.accion %}
+                            <div class="col-12 col-lg-auto">
+                                <div class="cx-cap-acciones">
+                                    {% include 'seguridad/conexiones/_accion_meta.html' with accion=cap.accion %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <p class="cx-pie"><i class="fa fa-key me-1" aria-hidden="true"></i>El detalle de cada permiso está en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="permisos">Permisos</button>; cómo se hace cada paso en Meta, en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="guia">Guía</button>.</p>
+{% else %}
+    <div class="alert alert-warning small" role="alert">
+        <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>No se pudo calcular el estado de Meta. Vuelve a cargar la pantalla; si sigue igual, revisa el registro de errores del servidor.
+    </div>
+{% endif %}

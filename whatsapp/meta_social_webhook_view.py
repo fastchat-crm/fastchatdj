@@ -42,7 +42,9 @@ from .funciones_comentarios import (
     guardar_comentario_facebook,
     guardar_comentario_instagram,
     procesar_postback_regla,
+    service_por_canal,
 )
+from .menu_bienvenida import procesar_postback_bienvenida
 from django.core.cache import cache
 
 from .models import (
@@ -284,7 +286,8 @@ def _procesar_post_social(request, ConfigCls, canal):
         try:
             with transaction.atomic():
                 for m in entry.get('messaging') or []:
-                    if m.get('postback') and procesar_postback_regla(sesion, m):
+                    if m.get('postback') and (not getattr(sesion, 'activo', True) or procesar_postback_regla(sesion, m) or (
+                            canal == 'instagram' and procesar_postback_bienvenida(sesion, m, service_por_canal('instagram')))):
                         continue
                     for evento_interno in _social_a_eventos_internos(m, canal, own_ids):
                         _enriquecer_perfil_social(config, sesion, evento_interno, canal)
@@ -395,6 +398,10 @@ def _social_a_eventos_internos(m: dict, canal: str, own_ids=None) -> list:
     text = msg.get('text', '')
     referral = m.get('referral') or msg.get('referral') or {}
     base_id = msg.get('mid') or m.get('timestamp')
+    historia = (msg.get('reply_to') or {}).get('story') or {}
+    id_historia = str(historia.get('id') or '') if isinstance(historia, dict) else ''
+    url_historia = str(historia.get('url') or '') if isinstance(historia, dict) else ''
+    hay_mencion = any(isinstance(a, dict) and a.get('type') == 'story_mention' for a in (msg.get('attachments') or []))
 
     def _nuevo_evento(evento_id):
         evento = {
@@ -410,11 +417,18 @@ def _social_a_eventos_internos(m: dict, canal: str, own_ids=None) -> list:
         }
         if referral:
             evento['_referral'] = referral
+        if id_historia:
+            evento['_story_id'] = id_historia
+            if url_historia:
+                evento['_story_url'] = url_historia
         return evento
 
     adjuntos = [a for a in (msg.get('attachments') or []) if (a.get('payload') or {}).get('url')]
     if not adjuntos:
-        return [_nuevo_evento(base_id)]
+        evento_unico = _nuevo_evento(base_id)
+        if hay_mencion:
+            evento_unico['_mencion_historia'] = True
+        return [evento_unico]
 
     eventos = []
     for idx, att in enumerate(adjuntos):
@@ -431,6 +445,10 @@ def _social_a_eventos_internos(m: dict, canal: str, own_ids=None) -> list:
             'audio': 'audioMessage', 'file': 'documentMessage',
         }.get(tipo, 'documentMessage')
         evento['caption'] = (text or tipo) if idx == 0 else tipo
+        if tipo == 'story_mention':
+            evento['mediaType'] = 'videoMessage' if '.mp4' in url.lower().split('?')[0] else 'imageMessage'
+            evento['caption'] = 'Mención en una historia'
+            evento['_mencion_historia'] = True
         eventos.append(evento)
     return eventos
 

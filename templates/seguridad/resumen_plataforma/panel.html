@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.2">
+    <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
+    <link rel="stylesheet" href="/static/css/seguridad/resumen_plataforma.css?v1.0">
+    <link rel="stylesheet" href="/static/css/seguridad/puesta_en_marcha.css?v1.3">
+    <link rel="stylesheet" href="/static/css/seguridad/ayudas.css?v1.1">
+{% endblock %}
+
+{% block content %}
+    <div class="pp-page rp">
+        <p class="rp-nota">Del contenido de otras cuentas solo se ven cantidades. Para ver lo de alguien más, entra como esa persona.</p>
+
+        {% if fallos %}
+            <div class="alert alert-warning small" role="alert">
+                <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>No se pudo leer: {{ fallos|join:", " }}. El resto de la pantalla sí se calculó.
+            </div>
+        {% endif %}
+
+        {% if puesta_en_marcha %}
+            {% include 'seguridad/resumen_plataforma/_puesta_en_marcha.html' with pm=puesta_en_marcha %}
+        {% endif %}
+
+        <ul class="nav nav-tabs mb-3 rp-pestanas" role="tablist" aria-label="Secciones del resumen">
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link fw-medium text-nowrap{% if activa == 'resumen' %} active{% endif %}" id="rp-pestana-resumen" data-bs-toggle="tab" data-bs-target="#rp-panel-resumen" role="tab" aria-controls="rp-panel-resumen" aria-selected="{% if activa == 'resumen' %}true{% else %}false{% endif %}"><i class="fa fa-gauge-high me-1" aria-hidden="true"></i>Resumen</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link fw-medium text-nowrap{% if activa == 'usuarios' %} active{% endif %}" id="rp-pestana-usuarios" data-bs-toggle="tab" data-bs-target="#rp-panel-usuarios" role="tab" aria-controls="rp-panel-usuarios" aria-selected="{% if activa == 'usuarios' %}true{% else %}false{% endif %}"><i class="fa fa-users me-1" aria-hidden="true"></i>Por usuario</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link fw-medium text-nowrap{% if activa == 'cuentas' %} active{% endif %}" id="rp-pestana-cuentas" data-bs-toggle="tab" data-bs-target="#rp-panel-cuentas" role="tab" aria-controls="rp-panel-cuentas" aria-selected="{% if activa == 'cuentas' %}true{% else %}false{% endif %}"><i class="fa fa-share-nodes me-1" aria-hidden="true"></i>Por cuenta</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link fw-medium text-nowrap{% if activa == 'redes' %} active{% endif %}" id="rp-pestana-redes" data-bs-toggle="tab" data-bs-target="#rp-panel-redes" role="tab" aria-controls="rp-panel-redes" aria-selected="{% if activa == 'redes' %}true{% else %}false{% endif %}"><i class="fa fa-globe me-1" aria-hidden="true"></i>Por red</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade{% if activa == 'resumen' %} show active{% endif %}" id="rp-panel-resumen" role="tabpanel" aria-labelledby="rp-pestana-resumen" tabindex="0">
+                {% include 'seguridad/resumen_plataforma/_resumen.html' %}
+            </div>
+            <div class="tab-pane fade{% if activa == 'usuarios' %} show active{% endif %}" id="rp-panel-usuarios" role="tabpanel" aria-labelledby="rp-pestana-usuarios" tabindex="0">
+                {% include 'seguridad/resumen_plataforma/_usuarios.html' %}
+            </div>
+            <div class="tab-pane fade{% if activa == 'cuentas' %} show active{% endif %}" id="rp-panel-cuentas" role="tabpanel" aria-labelledby="rp-pestana-cuentas" tabindex="0">
+                {% include 'seguridad/resumen_plataforma/_cuentas.html' %}
+            </div>
+            <div class="tab-pane fade{% if activa == 'redes' %} show active{% endif %}" id="rp-panel-redes" role="tabpanel" aria-labelledby="rp-pestana-redes" tabindex="0">
+                {% include 'seguridad/resumen_plataforma/_redes.html' %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/seguridad/ayudas.js?v1.1"></script>
+{% endblock %}

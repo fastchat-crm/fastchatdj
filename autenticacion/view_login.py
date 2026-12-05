@@ -6,6 +6,7 @@ from django.shortcuts import render, redirect
 from django.utils.timezone import activate
 from core.funciones import addData
 from seguridad.models import SessionUser, Empresa
+from seguridad.redireccion import url_interna
 
 activate(settings.TIME_ZONE)
 
@@ -29,7 +30,7 @@ def login_session(request):
                             empresa_selected = Empresa.objects.filter(status=True).order_by('-id').first()
                             request.session['empresa_selected'] = empresa_selected.id if empresa_selected else None
                             SessionUser.nuevo(request)
-                            url = request.POST.get('next_url', '/panel/')
+                            url = url_interna(request, request.POST.get('next_url'))
                             datos = {"resp": True, "to": url}
                         else:
                             datos['error'] = 'Este usuario a sido desvinculado del sistema'

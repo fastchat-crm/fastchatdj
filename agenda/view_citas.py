@@ -290,17 +290,16 @@ def citasView(request):
         clientes_por_contacto = {}
         clientes_por_cedula = {}
         if contactos_ids or cedulas:
-            from crm.models import Cliente
-            cli_qs = Cliente.objects.filter(status=True).filter(
-                **({'contacto_origen_id__in': contactos_ids} if contactos_ids else {})
-            )
+            from crm.permisos_cliente import clientes_visibles
+            visibles = clientes_visibles(request.user).filter(status=True)
+            cli_qs = visibles.filter(contacto_origen_id__in=contactos_ids) if contactos_ids else visibles.none()
             for c in cli_qs:
                 if c.contacto_origen_id and c.contacto_origen_id not in clientes_por_contacto:
                     clientes_por_contacto[c.contacto_origen_id] = c
                 if c.cedula:
                     clientes_por_cedula.setdefault(c.cedula, c)
             if cedulas:
-                for c in Cliente.objects.filter(status=True, cedula__in=cedulas):
+                for c in visibles.filter(cedula__in=cedulas):
                     clientes_por_cedula.setdefault(c.cedula, c)
         for t in items:
             cliente = clientes_por_contacto.get(t.contacto_id)

@@ -67,11 +67,12 @@ def ragColeccionView(request):
                         return JsonResponse({'error': True, 'message': 'El nombre es obligatorio.'})
                     coleccion.nombre = nombre[:150]
                     coleccion.descripcion = (request.POST.get('descripcion') or '').strip()
+                    # Sin el selector de clave (perfil Normal, propuestas/modelo_perfiles.md) conserva la que tenía.
                     if request.POST.get('apikey_id'):
                         coleccion.apikey = ApiKeyIA.objects.filter(
                             pk=int(request.POST['apikey_id']), perfil=perfil, status=True,
                         ).first()
-                    else:
+                    elif 'apikey_id' in request.POST:
                         coleccion.apikey = None
                     coleccion.save(request)
                     log(f"Colección RAG editada: {coleccion.nombre}", request, "change", obj=coleccion.id)

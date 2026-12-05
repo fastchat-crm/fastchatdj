@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.6">
+{% endblock %}
+
+{% block content %}
+    <div class="em">
+        <div class="em-barra">
+            <p class="em-tenue mb-0">Son plantillas de especialistas de IA para generar contenido. Cada marca usa una base y la ajusta con su guía de voz; lo que cambies aquí les llega en cuanto lo guardas, sin pisar lo que cada marca personalizó.</p>
+            <div class="em-acciones">
+                <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#em-modal-importar"><i class="fa fa-file-import" aria-hidden="true"></i>Importar</button>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#em-modal-nueva"><i class="fa fa-plus" aria-hidden="true"></i>Nueva base</button>
+            </div>
+        </div>
+
+        {% if not bases %}
+            <div class="card"><div class="card-body em-vacio">
+                <span class="em-icono" aria-hidden="true"><i class="fa fa-people-group"></i></span>
+                <strong>Aún no hay bases de equipo</strong>
+                <span class="em-tenue">Importa un archivo exportado o crea una base nueva. La base inicial de siete especialistas la carga el equipo técnico.</span>
+            </div></div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for base in bases %}
+                <div class="col-12 col-md-6 col-xl-4">
+                    <article class="card em-base h-100">
+                        <div class="card-body">
+                            <div class="em-base-cabecera">
+                                <span class="em-icono" aria-hidden="true"><i class="{{ base.icono }}"></i></span>
+                                <div class="em-base-titulo">
+                                    <h2 class="h6 mb-1">{{ base.nombre }}</h2>
+                                    <div class="em-etiquetas">
+                                        {% if base.predeterminada %}<span class="em-etiqueta em-etiqueta-azul"><i class="fa fa-star" aria-hidden="true"></i>Predeterminada</span>{% endif %}
+                                        {% if base.estado == 'publicada' %}<span class="em-etiqueta em-etiqueta-verde">Publicada</span>{% else %}<span class="em-etiqueta em-etiqueta-gris">Borrador</span>{% endif %}
+                                        <span class="em-etiqueta em-etiqueta-gris">v{{ base.version }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="em-tenue em-descripcion">{{ base.descripcion }}</p>
+                            <ul class="em-datos">
+                                <li><i class="fa fa-user-group" aria-hidden="true"></i>{{ base.cantidad_expertos }} especialista{{ base.cantidad_expertos|pluralize }}</li>
+                                <li><i class="fa fa-store" aria-hidden="true"></i><strong>{{ base.cantidad_marcas }}</strong> marca{{ base.cantidad_marcas|pluralize }} usando esta base</li>
+                                <li><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>Actualizada el {{ base.fecha_modificacion|default:base.fecha_registro|date:"j M Y" }}</li>
+                            </ul>
+                        </div>
+                        <div class="card-footer em-pie">
+                            <a href="/crm/equipos-marca/equipo/?equipo={{ base.pk }}" class="btn btn-primary btn-sm">Abrir equipo</a>
+                            <a href="/crm/equipos-marca/?exportar={{ base.pk }}" class="btn btn-light btn-sm" aria-label="Exportar {{ base.nombre }}" title="Exportar"><i class="fa fa-file-export" aria-hidden="true"></i></a>
+                            <form method="post" action="/crm/equipos-marca/" data-confirmar="¿Borrar la base «{{ base.nombre }}»? Las marcas que la usan deben cambiarse antes.">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="borrar_base">
+                                <input type="hidden" name="equipo" value="{{ base.pk }}">
+                                <button type="submit" class="btn btn-danger btn-sm" aria-label="Borrar {{ base.nombre }}" title="Borrar"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </div>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="modal fade" id="em-modal-nueva" tabindex="-1" aria-labelledby="em-nueva-titulo" aria-hidden="true">
+        <div class="modal-dialog"><form class="modal-content" method="post" action="/crm/equipos-marca/">
+            {% csrf_token %}<input type="hidden" name="action" value="crear_base">
+            <div class="modal-header"><h2 class="modal-title h5" id="em-nueva-titulo">Nueva base</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label" for="em-nueva-nombre">Nombre</label><input id="em-nueva-nombre" name="nombre" class="form-control" maxlength="150" required></div>
+                <div><label class="form-label" for="em-nueva-copiar">Empezar con los especialistas de</label>
+                    <select id="em-nueva-copiar" name="copiar_de" class="form-select"><option value="">Una base vacía</option>{% for base in bases %}<option value="{{ base.pk }}"{% if base.predeterminada %} selected{% endif %}>{{ base.nombre }}</option>{% endfor %}</select>
+                    <div class="form-text">Se crea como borrador y sin claves de IA.</div></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Crear base</button></div>
+        </form></div>
+    </div>
+
+    <div class="modal fade" id="em-modal-importar" tabindex="-1" aria-labelledby="em-importar-titulo" aria-hidden="true">
+        <div class="modal-dialog"><form class="modal-content" method="post" action="/crm/equipos-marca/" enctype="multipart/form-data">
+            {% csrf_token %}<input type="hidden" name="action" value="importar">
+            <div class="modal-header"><h2 class="modal-title h5" id="em-importar-titulo">Importar una base</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label" for="em-importar-archivo">Archivo exportado (.json, hasta 300 KB)</label><input id="em-importar-archivo" type="file" name="archivo" class="form-control" accept=".json,application/json" required></div>
+                <div><label class="form-label" for="em-importar-nombre">Nombre (opcional)</label><input id="em-importar-nombre" name="nombre" class="form-control" maxlength="150"><div class="form-text">Se crea como borrador. Las claves de IA no viajan en el archivo: elígelas en cada especialista.</div></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Importar</button></div>
+        </form></div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
+{% endblock %}

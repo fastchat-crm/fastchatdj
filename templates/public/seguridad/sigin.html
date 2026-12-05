@@ -1,131 +1,75 @@
-{% extends 'public/base_riz.html' %}
-{% load static %}
-{% block head %}
-    <link href="/static/assets_riz/css/bootstrap.css" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/icons.css" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/app.css" rel="stylesheet" type="text/css"/>
-{% endblock %}
-
-{% block link %}{% endblock %}
-
-{% block content %}
-    <div class="container-xxl">
-        <div class="row vh-100 d-flex justify-content-center">
-            <div class="col-12 align-self-center">
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-lg-4 mx-auto">
-                            <div class="card">
-                                <div class="card-body p-0 bg-black auth-header-box rounded-top">
-                                    <div class="text-center px-2 py-3">
-                                        <a href="/" class="logo logo-admin">
-                                            {% if confi and confi.logo_sistema %}
-                                            <img src="{{ confi.logo_sistema.url  }}" width="150" alt="logo"
-                                                 class="auth-logo">
-                                            {% endif %}
-                                        </a>
-                                        <h4 class="mt-3 mb-1 fw-semibold text-white fs-18">Bienvenido de nuevo</h4>
-                                        <p class="text-muted fw-medium mb-0">Ingresa tus datos para continuar.</p>
-                                    </div>
-                                </div>
-                                <div class="card-body pt-0">
-                                    <form class="my-4" action="/login/" method="post" id="frm-logear">
-                                        {% csrf_token %}
-                                        <div class="form-group mb-2">
-                                            <label class="form-label" for="username">Usuario</label>
-                                            <input type="text" class="form-control" id="username" name="usuario"
-                                                   placeholder="Ingresa tu nombre de usuario" required>
-                                        </div>
-                                        <div class="form-group">
-                                            <label class="form-label" for="userpassword">Contraseña</label>
-                                            <div class="password-toggle">
-                                                <input type="password" class="form-control" name="password"
-                                                       id="userpassword" placeholder="Ingresa tu contraseña" required>
-                                                <label class="password-toggle-btn"
-                                                       aria-label="Mostrar/ocultar contraseña">
-                                                    <input class="password-toggle-check" type="checkbox"><span
-                                                        class="password-toggle-indicator"></span>
-                                                </label>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex flex-wrap align-items-center justify-content-between mt-2">
-                                            <a class="text-muted fs-12 my-1"
-                                               href="/restoreusername/">¿Olvidaste tu nombre de usuario?</a>
-                                            <a class="text-muted fs-12 my-1" href="/restorepass/">¿Olvidaste
-                                                tu contraseña?</a>
-                                        </div>
-                                        <div class="form-group mb-0 row">
-                                            <div class="col-12">
-                                                <div class="d-grid mt-3">
-                                                    <button class="btn btn-primary" type="submit">Ingresar a mi cuenta
-                                                        <i class="fas fa-sign-in-alt ms-1"></i></button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+{% extends 'public/seguridad/base_auth.html' %}
+{% load i18n %}
+{% block title %}{% trans "Inicia sesión · MensajerIA" %}{% endblock %}
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=_('Inicia sesión · MensajerIA') meta_descripcion=_('Entra a MensajerIA y atiende los chats de WhatsApp, Instagram y Messenger desde una sola bandeja.') %}{% endblock %}
+{% block au_partida %} acceso-partida-ingreso{% endblock %}
+{% block au_panel %}
+    <div class="acceso-vista" aria-hidden="true">
+        <div class="acceso-vista-barra">
+            <span>{% trans "Bandeja" %}</span>
+            <span class="acceso-vista-filtros"><span>{% trans "Todas" %}</span><span>WhatsApp</span><span>Instagram</span><span>Messenger</span></span>
+        </div>
+        <div class="acceso-chat">
+            <span class="acceso-chat-av acceso-red-wa">LM<svg class="acceso-ico"><use href="#i-whatsapp"/></svg></span>
+            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Chat nuevo por WhatsApp" %}</span><span class="acceso-chat-sub">{% trans "Llegó desde el anuncio <b>Promo de temporada</b>" %}</span></span>
+            <span class="acceso-chat-etq acceso-etq-nuevo">{% trans "Nuevo" %}</span>
+        </div>
+        <div class="acceso-chat">
+            <span class="acceso-chat-av acceso-red-ig">JR<svg class="acceso-ico"><use href="#i-instagram"/></svg></span>
+            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Mensaje directo de Instagram" %}</span><span class="acceso-chat-sub">{% trans "Pregunta por precios y envíos" %}</span></span>
+            <span class="acceso-chat-etq acceso-etq-cot">{% trans "Cotización" %}</span>
+        </div>
+        <div class="acceso-chat">
+            <span class="acceso-chat-av acceso-red-ms">SP<svg class="acceso-ico"><use href="#i-messenger"/></svg></span>
+            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Conversación de Messenger" %}</span><span class="acceso-chat-sub">{% trans "Pidió el enlace de pago" %}</span></span>
+            <span class="acceso-chat-etq acceso-etq-venta">{% trans "Venta" %}</span>
         </div>
     </div>
-
+    <div class="acceso-panel-mensaje">
+        <p class="acceso-panel-frase">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
+        <p class="acceso-panel-texto">{% trans "Atiende WhatsApp, Instagram y Messenger en una sola bandeja y ve qué anuncio trajo cada chat." %}</p>
+        {% include 'public/seguridad/_redes_acceso.html' %}
+    </div>
 {% endblock %}
-{% block jscript %}
+{% block au_cabecera %}
+    <span class="acceso-cabecera-texto">{% trans "¿Aún no tienes cuenta?" %}</span>
+    {% include 'public/landing/_boton_principal.html' with clases='acceso-boton-secundario' %}
+{% endblock %}
+{% block au_title %}{% trans "Inicia sesión" %}{% endblock %}
+{% block au_sub %}{% trans "Usa tu usuario y tu contraseña de MensajerIA." %}{% endblock %}
+{% block auth_body %}
+    <form class="acceso-form" action="/login/" method="post" id="frm-logear" data-acceso="login">
+        {% csrf_token %}
+        {% if next|slice:":1" == "/" and next|slice:"1:2" != "/" and next|slice:"1:2" != "\\" %}
+            <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="username">{% trans "Usuario" %}</label>
+            <input class="acceso-control" type="text" id="username" name="usuario" autocomplete="username"
+                   autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus
+                   data-requerido="{% trans "Escribe tu usuario." %}">
+        </div>
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="userpassword">{% trans "Contraseña" %}</label>
+            <div class="acceso-clave">
+                <input class="acceso-control" type="password" id="userpassword" name="password"
+                       autocomplete="current-password" required data-requerido="{% trans "Escribe tu contraseña." %}">
+                <button type="button" class="acceso-ojo" aria-controls="userpassword" aria-pressed="false"
+                        aria-label="{% trans "Mostrar contraseña" %}" data-ver-clave>
+                    <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
+                </button>
+            </div>
+        </div>
+        <button class="acceso-enviar" type="submit" data-cargando="{% trans "Iniciando sesión…" %}">
+            <span class="acceso-giro" aria-hidden="true"></span>
+            <span data-enviar-texto>{% trans "Iniciar sesión" %}</span>
+        </button>
+    </form>
+{% endblock %}
+{% block au_links %}
+    <a href="/restoreusername/">{% trans "¿Olvidaste tu usuario?" %}</a>
+    <a href="/autenticacion/recuperar/">{% trans "¿Olvidaste tu contraseña?" %}</a>
+{% endblock %}
+{% block auth_js %}
     <script src="/static/js/sysend.js"></script>
-    <script src="/static/js/infoClient.js"></script>
-    <script>
-        $('#frm-logear').on('submit', async function (e) {
-            e.preventDefault();
-            var frmData = new FormData($(this)[0]);
-
-            const clientInfo = await getClientInfo();
-            frmData.append('navegador', clientInfo.browser);
-            frmData.append('sistema_operativo', clientInfo.os);
-            frmData.append('tipo_dispositivo', clientInfo.deviceType);
-            frmData.append('ip_cliente_js', clientInfo.clientIP);
-            frmData.append('tamano_pantalla', clientInfo.screenSize);
-
-            $.ajax({
-                url: '/login/',
-                data: frmData,
-                method: 'POST',
-                dataType: 'json',
-                cache: false,
-                contentType: false,
-                processData: false,
-                beforeSend: function () {
-                    pantallaespera();
-                },
-                success: function (data) {
-                    setTimeout($.unblockUI, 1);
-                    if (data.resp === true) {
-                        if (data.redirect) {
-                            localStorage.clear();
-                            localStorage.setItem('sessionid', data.sessionid);
-                            window.name = data.sessionid;
-                            window.location = data.redirect;
-                            sysend.broadcast('login_successful', {
-                                sessionid: data.sessionid,
-                                url: data.url,
-                                timestamp: new Date().getTime()
-                            });
-                        } else {
-                            location = "/";
-                        }
-                    } else {
-                        mensajeDanger(data.error);
-                    }
-                },
-                error: function (jqXHR, textStatus, errorThrown) {
-                    if (jqXHR.status === 403) {
-                        location.reload();
-                    }
-                    mensajeDanger('Error de conexión.');
-                }
-            });
-        });
-    </script>
 {% endblock %}

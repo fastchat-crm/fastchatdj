@@ -1,0 +1,11 @@
+{% if accion.tipo == 'editar' %}
+    <button type="button" class="btn {% if accion.primaria %}btn-primary{% else %}btn-light{% endif %}" data-cx-editar="{{ accion.destino }}"><i class="fa {{ accion.icono }} me-1" aria-hidden="true"></i>{{ accion.texto }}</button>
+{% elif accion.tipo == 'sub' %}
+    <button type="button" class="btn {% if accion.primaria %}btn-primary{% else %}btn-light{% endif %}" data-cx-sub="{{ accion.destino }}"><i class="fa {{ accion.icono }} me-1" aria-hidden="true"></i>{{ accion.texto }}</button>
+{% elif accion.tipo == 'consola' %}
+    {% with item=accion %}
+        <a class="btn {% if item.primaria %}btn-primary{% else %}btn-light{% endif %}" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer"><i class="fa {{ item.icono }} me-1" aria-hidden="true"></i>{{ item.texto }}<span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+    {% endwith %}
+{% else %}
+    <a class="btn {% if accion.primaria %}btn-primary{% else %}btn-light{% endif %}" href="{{ accion.destino }}"><i class="fa {{ accion.icono }} me-1" aria-hidden="true"></i>{{ accion.texto }}</a>
+{% endif %}

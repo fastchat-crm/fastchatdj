@@ -10,8 +10,9 @@ from django.http import JsonResponse
 from core.funciones import addData, secure_module, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
 from seguridad.templatetags.templatefunctions import encrypt
 from .models import ConversacionWhatsApp, MensajeWhatsApp
+from .bandeja import barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
 from .permisos_sesion import (
-    sesiones_visibles,
+    sesiones_legibles,
     rol_en_sesion,
     filtro_conversaciones_por_rol,
     puede_ver_conversacion,
@@ -27,14 +28,24 @@ from .funcionesWhatsappConversacion import (
     listar_plantillas_meta,
     enviar_plantilla_reconexion,
     _estadisticas_conversacion,
+    sesion_pausada,
 )
+from core.errores_usuario import mensaje_de_error
+from seguridad.idioma import con_idioma
 
 
+@con_idioma
 @login_required
 @secure_module
-def conversacionesPendienteReconexionView(request, canal_fijo=None):
-    from .view_conversaciones import BRANDING_INBOX_CANAL, PROVEEDORES_WHATSAPP, canal_conversacion_permitido
-    branding = BRANDING_INBOX_CANAL.get(canal_fijo, BRANDING_INBOX_CANAL[None])
+def conversacionesPendienteReconexionView(request, *args, **kwargs):
+    return conversacionesPendienteReconexionSinGuardia(request, *args, **kwargs)
+
+
+def conversacionesPendienteReconexionSinGuardia(request, canal_fijo=None):
+    """Conversaciones por reconectar. Sin `secure_module`: solo la llaman
+    `conversacionesPendienteReconexionView` y la bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    from .view_conversaciones import PROVEEDORES_WHATSAPP, canal_conversacion_permitido
+    branding = branding_inbox(request, canal_fijo)
     data = {
         'titulo': branding['titulo'],
         'modulo': branding['titulo'],
@@ -44,14 +55,14 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
     }
     addData(request, data)
 
-    sesiones = sesiones_visibles(request.user).order_by('-ultima_conexion')
+    sesiones = sesiones_legibles(request.user).order_by('-activo', '-ultima_conexion')
     if canal_fijo:
         sesiones = sesiones.filter(proveedor=canal_fijo)
     else:
         sesiones = sesiones.filter(proveedor__in=PROVEEDORES_WHATSAPP)
     data['sesiones'] = sesiones
 
-    sesion_id = leer_sesion_id(request)
+    sesion_id = cuenta_en_pausa_pedida(request) or sesion_global_vigente(sesiones, leer_sesion_id(request))
     contactoId = request.session.pop('contactoId', None)
     conversacion_selected = None
     if contactoId:
@@ -72,7 +83,8 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
             conv_obj = ConversacionWhatsApp.objects.filter(pk=conv_id_pedido).select_related(
                 'contacto', 'contacto__sesion'
             ).first()
-            if conv_obj and canal_conversacion_permitido(conv_obj.sesion, canal_fijo):
+            if (conv_obj and puede_ver_conversacion(request.user, conv_obj)
+                    and canal_conversacion_permitido(conv_obj.sesion, canal_fijo)):
                 auto_open_conv_id = conv_obj.id
                 if conv_obj.contacto and conv_obj.contacto.sesion:
                     sesion_id = conv_obj.contacto.sesion.id
@@ -102,7 +114,7 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
                 if not canal_conversacion_permitido(conversacion.sesion, canal_fijo):
                     return JsonResponse({'error': True, 'canal_invalido': True,
                                          'message': 'La conversación no pertenece a este canal.'})
-                mensajes = MensajeWhatsApp.objects.filter(conversacion=conversacion).order_by('fecha')
+                mensajes = MensajeWhatsApp.objects.filter(conversacion=conversacion).select_related('interaccion_historia').order_by('fecha')
                 data['conversacion'] = conversacion
                 data['mensajes'] = mensajes
                 return JsonResponse({
@@ -113,6 +125,7 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
                     'contacto_foto': conversacion.contacto_foto or '',
                     'hashed_id': conversacion.hashed_id or '',
                     'estado_active': conversacion.estado_conversacion == 0,
+                    'cuenta_en_pausa': sesion_pausada(conversacion.sesion),
                     'show_date': True,
                     'fecha_inicio': conversacion.fecha_registro.strftime('%d/%m/%Y') if conversacion.fecha_registro else '',
                     'fecha_fin': conversacion.fecha_fin_conversacion.strftime('%d/%m/%Y') if conversacion.fecha_fin_conversacion else '',
@@ -132,7 +145,7 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
                 template = get_template("whatsapp/conversaciones/modal_resumen_conversacion.html")
                 return JsonResponse({"result": True, 'data': template.render(data)})
             except Exception as ex:
-                return JsonResponse({"result": False, 'message': str(ex)})
+                return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
         elif action == 'cambiar-clasificacion':
             return cambiar_clasificacion_get(request)
         elif action == 'cambiar-nombre-contacto':
@@ -142,13 +155,13 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
                 conv = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
                 return historial_cliente_list(request, conv)
             except Exception as ex:
-                return JsonResponse({'error': True, 'message': str(ex)})
+                return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         elif action == 'historial_mensajes':
             try:
                 conv = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
                 return historial_cliente_mensajes(request, conv)
             except Exception as ex:
-                return JsonResponse({'error': True, 'message': str(ex)})
+                return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
         elif action == 'listar_plantillas_meta':
             return listar_plantillas_meta(request)
 
@@ -176,7 +189,7 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
                     messages.success(request, 'Reconexión pendiente descartada.')
                     return JsonResponse({'error': False, 'reload': True})
         except Exception as ex:
-            return JsonResponse({'error': True, 'message': str(ex)})
+            return JsonResponse({'error': True, 'message': mensaje_de_error(request, ex)})
 
     criterio = request.GET.get('criterio', '').strip()
     filtro_clasificacion = request.GET.get('clasificacion', '').strip()
@@ -248,4 +261,5 @@ def conversacionesPendienteReconexionView(request, canal_fijo=None):
             )
         })
 
+    data['bandeja'] = barra_conversaciones(request, canal_fijo, 'por-reconectar')
     return render(request, 'whatsapp/conversaciones/listado_pendiente_reconexion.html', data)

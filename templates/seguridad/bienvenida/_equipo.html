@@ -1,0 +1,43 @@
+<section class="card pi-bloque" aria-labelledby="pi-equipo-titulo">
+    <div class="card-body">
+        <h2 class="pi-bloque-titulo" id="pi-equipo-titulo">Invita a tu equipo</h2>
+        <p class="pi-bloque-texto">Les enviaremos un correo para que creen su contraseña. Entran a las cuentas que ya conectaste y después eliges cuáles atiende cada persona.</p>
+        <div class="row g-2 align-items-end pi-invitar" id="pi-invitar" data-maximo="{{ maximo_invitaciones }}">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="pi-correo">Correo</label>
+                <input type="email" class="form-control" id="pi-correo" name="correo" autocomplete="off" inputmode="email" aria-describedby="pi-invitar-aviso">
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label" for="pi-rol">Rol</label>
+                <select class="form-select" id="pi-rol" name="rol">
+                    {% for rol in roles %}<option value="{{ rol.clave }}">{{ rol.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <button type="button" class="btn btn-light pi-btn w-100" id="pi-agregar"><i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar</button>
+            </div>
+        </div>
+        <p class="form-text mb-0" id="pi-invitar-aviso" role="status">Hasta {{ maximo_invitaciones }} personas por vez.</p>
+        <div id="pi-por-invitar" hidden>
+            <h3 class="pi-lista-titulo" id="pi-lista-titulo">Por invitar <span class="badge bg-light text-dark border" id="pi-total">0</span></h3>
+            <ul class="pi-invitados" id="pi-invitados" aria-labelledby="pi-lista-titulo"></ul>
+        </div>
+        <template id="pi-invitado-modelo">
+            <li class="pi-invitado">
+                <span class="pi-avatar" aria-hidden="true"></span>
+                <span class="pi-invitado-datos">
+                    <span class="pi-invitado-correo"></span>
+                    <span class="pi-invitado-rol"></span>
+                </span>
+                <input type="hidden" name="correo">
+                <input type="hidden" name="rol">
+                <button type="button" class="btn btn-light pi-btn pi-quitar"><i class="fa fa-xmark" aria-hidden="true"></i></button>
+            </li>
+        </template>
+        <dl class="pi-roles">
+            {% for rol in roles %}
+                <div><dt>{{ rol.nombre }}</dt><dd>{{ rol.texto }}</dd></div>
+            {% endfor %}
+        </dl>
+    </div>
+</section>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr" data-startbar="light" data-bs-theme="light">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Vista previa de los colores</title>
+    <link href="/static/assets_riz/css/bootstrap.min.css?1.7" rel="stylesheet" type="text/css"/>
+    <link href="/static/assets_riz/css/app.min.css?1.6" rel="stylesheet" type="text/css"/>
+    <link href="/static/assets_riz/css/icons.min.css" rel="stylesheet" type="text/css"/>
+    <link rel="stylesheet" href="/static/css/core/tokens_compat.css?v1.2">
+    {% if hoja_url %}<link rel="stylesheet" href="{{ hoja_url }}">{% endif %}
+    <link rel="stylesheet" href="/static/css/crm/tema_muestra.css?v1.0">
+</head>
+<body class="tema-muestra">
+<div class="tema-muestra-marco" inert>
+    <div class="row g-0 flex-nowrap">
+        <div class="col-auto">
+            <div class="startbar tema-muestra-menu">
+                <div class="startbar-menu">
+                    <ul class="navbar-nav w-100">
+                        <li class="nav-item">
+                            <a class="nav-link"><i class="fa fa-home menu-icon"></i><span>Panel</span></a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" data-bs-toggle="collapse" aria-expanded="true"><i class="fa fa-paper-plane menu-icon"></i><span>Publicación</span></a>
+                            <ul class="nav flex-column tema-muestra-submenu">
+                                <li class="nav-item"><a class="nav-link active">Conversaciones</a></li>
+                                <li class="nav-item"><a class="nav-link">Campañas</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-bs-toggle="collapse" aria-expanded="false"><i class="fa fa-cog menu-icon"></i><span>Ajustes</span></a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col tema-muestra-contenido">
+            <div class="card mb-0">
+                <div class="card-body">
+                    <ul class="nav nav-tabs mb-3">
+                        <li class="nav-item"><a class="nav-link active">Abiertas</a></li>
+                        <li class="nav-item"><a class="nav-link">Cerradas</a></li>
+                    </ul>
+                    <p class="mb-3">Revisa la <a class="tema-muestra-enlace">conversación asignada</a> antes de responder. <span class="text-primary fw-semibold">3 nuevas</span> · <span class="text-secondary">hace 5 minutos</span></p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="btn btn-primary">Guardar</span>
+                        <span class="btn btn-primary">Ver detalle</span>
+                        <span class="btn btn-secondary">Exportar</span>
+                        <span class="btn btn-light">Cancelar</span>
+                    </div>
+                    <div class="row g-3 align-items-center">
+                        <div class="col-12 col-sm-6">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <span class="badge bg-primary">Nuevo</span>
+                                <span class="badge bg-secondary">En pausa</span>
+                            </div>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="muestra-aviso" checked>
+                                <label class="form-check-label" for="muestra-aviso">Avisarme</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="muestra-activo" checked>
+                                <label class="form-check-label" for="muestra-activo">Activo</label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <ul class="pagination mb-2">
+                                <li class="page-item"><span class="page-link">1</span></li>
+                                <li class="page-item active"><span class="page-link">2</span></li>
+                                <li class="page-item"><span class="page-link">3</span></li>
+                            </ul>
+                            <div class="progress">
+                                <div class="progress-bar tema-muestra-progreso">60 %</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-primary mt-3 mb-0">Tienes 3 conversaciones sin asignar.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

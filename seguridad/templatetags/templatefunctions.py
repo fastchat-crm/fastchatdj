@@ -387,3 +387,73 @@ def whatsapp_format(value):
     txt = txt.replace('\n', '<br>')
     return _safe_wa(txt)
 
+
+
+@register.filter
+def capacidades(sesion):
+    """Capacidades del proveedor de la sesión (whatsapp/capacidades.py) para mostrar u ocultar acciones."""
+    from whatsapp.capacidades import capacidades_de
+    try:
+        return capacidades_de(sesion) if sesion else {}
+    except Exception:
+        return {}
+
+
+@register.filter
+def alguna_en_menu(entradas, modulos_id):
+    """True si alguna entrada de la sección se pinta (su id está en `modulos_id`): una sección cuyas entradas quedan
+    todas ocultas (por ejemplo, un rol que en Campañas solo tiene Secuencias) no sale vacía en el menú."""
+    visibles = modulos_id or ()
+    return any(modulo.id in visibles for modulo in entradas or ())
+
+
+def _seccion_visible(grupo, visibles):
+    if getattr(grupo, 'enlace', ''):
+        return True
+    modulos = getattr(grupo, 'modulos_activos', None)
+    if callable(modulos):
+        modulos = modulos()
+    from seguridad.etapas import ENTRADAS_OCULTAS
+    return any(modulo.id in visibles and (getattr(modulo, 'url', '') or '').lower() not in ENTRADAS_OCULTAS
+               for modulo in modulos or ())
+
+
+@register.filter
+def alguna_seccion_en_menu(grupos, modulos_id):
+    """True si alguna sección del menú pinta algo (un enlace directo o una entrada cuyo id está en `modulos_id` y que no
+    está en ENTRADAS_OCULTAS): el rótulo de la sección administrativa no sale solo cuando todas sus secciones quedan
+    ocultas. Acepta una sección o una lista de secciones."""
+    visibles = set(modulos_id or ())
+    if grupos is None:
+        return False
+    if hasattr(grupos, 'nombre'):
+        grupos = [grupos]
+    return any(_seccion_visible(grupo, visibles) for grupo in grupos)
+
+
+@register.simple_tag(takes_context=True)
+def entradas_menu(context, modulos):
+    """Entradas de una sección del menú agrupadas y rotuladas por red en el perfil normal
+    (`seguridad/etapas.presentar_entradas_menu`), con la entrada activa según `ruta_val`. Lee
+    `agrupar_menu_por_red` del contexto: si falta, pinta el menú como siempre en vez de fallar. Con
+    `menu_administrativo` (perfil Administrador) cada sección ya es un subtítulo de Plataforma y no lo repite."""
+    from seguridad.etapas import presentar_entradas_menu
+    return presentar_entradas_menu(modulos or [], bool(context.get('agrupar_menu_por_red')), context.get('modulos_id'),
+                                   context.get('ruta_val'), not context.get('menu_administrativo'))
+
+
+@register.filter
+def cuerpo_notificacion(valor):
+    """HTML del cuerpo de una notificación saneado con lista blanca (`seguridad.html_seguro`)."""
+    from django.utils.safestring import mark_safe
+    from seguridad.html_seguro import sanear_notificacion
+    return mark_safe(sanear_notificacion(valor))
+
+
+@register.filter
+def texto_notificacion(valor):
+    """Texto plano del cuerpo de una notificación (sin etiquetas y con las entidades resueltas); Django lo escapa al
+    pintarlo."""
+    import html
+    from django.utils.html import strip_tags
+    return html.unescape(strip_tags(str(valor or '')))

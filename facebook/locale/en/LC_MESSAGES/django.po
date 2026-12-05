@@ -1,0 +1,815 @@
+# English translations for MensajerIA.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MensajerIA project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: MensajerIA VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-02 14:21-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: facebook/templates/facebook/publicaciones/_metricas_insights.html
+#, python-format
+msgid "%(n)s alcance"
+msgstr "%(n)s reach"
+
+#: facebook/templates/facebook/publicaciones/_metricas_insights.html
+#, python-format
+msgid "%(n)s clics"
+msgstr "%(n)s clicks"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+#, python-format
+msgid "%(n)s en CRM"
+msgstr "%(n)s in CRM"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+#, python-format
+msgid "%(n)s nuevos"
+msgstr "%(n)s new"
+
+#: facebook/templates/facebook/publicaciones/_metricas_insights.html
+#, python-format
+msgid "%(n)s vistas"
+msgstr "%(n)s views"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "(sin texto)"
+msgstr "(no text)"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Abrir \"Permisos y funciones\" en Meta"
+msgstr "Open “Permissions and features” in Meta"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Abrir en Meta"
+msgstr "Open in Meta"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Acceso renovado"
+msgstr "Access renewed"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Access Token (Page) *"
+msgstr "Access Token (Page) *"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Acciones"
+msgstr "Actions"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Acciones críticas"
+msgstr "Critical actions"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Acciones de cuenta"
+msgstr "Account actions"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Acciones de la cuenta"
+msgstr "Account actions"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Activa"
+msgstr "Active"
+
+#: facebook/templates/facebook/cuentas/listado.html
+#, python-format
+msgid ""
+"Al guardar se probará la conexión automáticamente y se generará el <b>verify token</b> del webhook. Luego configura "
+"el webhook en tu App de Meta con la URL <code>%(webhook_url)s</code> y suscribe los campos <code>messages</code> y "
+"<code>feed</code>."
+msgstr ""
+"When you save, the connection is tested automatically and the webhook <b>verify token</b> is generated. Then set up "
+"the webhook in your Meta app with the URL <code>%(webhook_url)s</code> and subscribe the <code>messages</code> and "
+"<code>feed</code> fields."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Analytics de esta cuenta"
+msgstr "Analytics for this account"
+
+#: extras.py
+msgid "Anuncios"
+msgstr "Ads"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Aprende cómo conectar"
+msgstr "Learn how to connect"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Aún no has conectado ninguna página de Facebook"
+msgstr "You have not connected any Facebook Page yet"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Buscar por nombre o página..."
+msgstr "Search by name or Page..."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Cada página o cuenta marcada queda conectada a tu nombre y sus mensajes y comentarios llegan a tu bandeja."
+msgstr "Each selected Page or account is connected under your name, and its messages and comments arrive in your inbox."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: extras.py
+msgid "Cancelaste la conexión con Facebook. No se guardó nada."
+msgstr "You cancelled the connection with Facebook. Nothing was saved."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Cargando comentarios..."
+msgstr "Loading comments..."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Cargar publicaciones"
+msgstr "Load posts"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Cerrar"
+msgstr "Close"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Comentarios"
+msgstr "Comments"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Comentarios del post"
+msgstr "Post comments"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Comprobar conectividad"
+msgstr "Check connectivity"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Con el token pegado, la detección llena solos los campos de abajo."
+msgstr "With the token pasted, detection fills in the fields below."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Con token (avanzado)"
+msgstr "With token (advanced)"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conecta páginas de Facebook y controla su estado desde un solo lugar."
+msgstr "Connect Facebook Pages and monitor their status from one place."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Conectada"
+msgstr "Connected"
+
+#: facebook/templates/facebook/_login_meta_situacion.html
+msgid "Conectada en otro equipo"
+msgstr "Connected by another team"
+
+#: extras.py
+msgid "Conectada en otro equipo. Pide al administrador de la plataforma que la libere."
+msgstr "Connected by another team. Ask the platform administrator to release it."
+
+#: extras.py
+msgid "Conectado"
+msgstr "Connected"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conectar con Facebook"
+msgstr "Connect with Facebook"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conectar cuenta"
+msgstr "Connect account"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Conectar lo marcado"
+msgstr "Connect selected"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conectar página de Facebook"
+msgstr "Connect Facebook Page"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conexión correcta"
+msgstr "Connection OK"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Configura el webhook en tu App de Meta"
+msgstr "Set up the webhook in your Meta app"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conversaciones"
+msgstr "Conversations"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Conviértelo en token de larga duración"
+msgstr "Exchange it for a long-lived token"
+
+#: extras.py
+msgid "Cuenta de Instagram"
+msgstr "Instagram account"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Cuenta de Instagram vinculada"
+msgstr "Linked Instagram account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Cuenta suspendida — no procesa mensajes"
+msgstr "Account suspended — it does not process messages"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Cuentas de Facebook"
+msgstr "Facebook accounts"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "DM enviado"
+msgstr "DM sent"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "DM privado"
+msgstr "Private DM"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "De vuelta aquí, marca qué conectar, revisa lo que pasará y pulsa <b>Conectar</b>."
+msgstr "Back here, select what to connect, review what will happen and press <b>Connect</b>."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Debe ser una URL pública accesible por Meta."
+msgstr "It must be a public URL that Meta can access."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Deja vacío para conservar el token actual"
+msgstr "Leave empty to keep the current token"
+
+#: extras.py
+msgid "Desconectado"
+msgstr "Disconnected"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Detectar automáticamente"
+msgstr "Detect automatically"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Diagnóstico de conexión"
+msgstr "Connection diagnostics"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Diagnóstico y auditoría"
+msgstr "Diagnostics and audit"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Editar cuenta de Facebook"
+msgstr "Edit Facebook account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Ej: Facebook Ventas"
+msgstr "E.g.: Facebook Sales"
+
+#: extras.py
+msgid "El enlace de conexión venció o no es válido. Vuelve a pulsar \"Conectar con Facebook\"."
+msgstr "The connection link expired or is not valid. Press “Connect with Facebook” again."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "El sistema consulta /me/accounts y llena solos el Page ID y el nombre de la página."
+msgstr "The system queries /me/accounts and fills in the Page ID and Page name."
+
+#: extras.py
+msgid "El sitio no tiene una dirección pública https configurada. Avisa al administrador de la plataforma."
+msgstr "The site has no public https address configured. Tell the platform administrator."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Elige qué conectar"
+msgstr "Choose what to connect"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Eliminar cuenta"
+msgstr "Delete account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+#, python-format
+msgid ""
+"En Webhooks → Page usa la URL %(webhook_url)s con el verify token que genera la tarjeta y suscribe los campos "
+"messages y feed."
+msgstr ""
+"In Webhooks → Page use the URL %(webhook_url)s with the verify token generated on the card and subscribe the messages"
+" and feed fields."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "En la ventana de Meta elige tus páginas y acepta los permisos."
+msgstr "In the Meta window, choose your Pages and accept the permissions."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Enlazar una cuenta nueva"
+msgstr "Link a new account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid ""
+"Entra a developers.facebook.com/tools/explorer, elige tu App y pide un User Access Token con los permisos "
+"pages_messaging, pages_show_list, pages_manage_metadata, pages_read_engagement, pages_read_user_content, "
+"pages_manage_engagement y, para publicar y subir historias, pages_manage_posts."
+msgstr ""
+"Go to developers.facebook.com/tools/explorer, choose your app and request a User Access Token with the permissions "
+"pages_messaging, pages_show_list, pages_manage_metadata, pages_read_engagement, pages_read_user_content, "
+"pages_manage_engagement and, to publish posts and stories, pages_manage_posts."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Enviar DM"
+msgstr "Send DM"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Error"
+msgstr "Error"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Error de conexión al publicar."
+msgstr "Connection error while publishing."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Escribe el mensaje directo..."
+msgstr "Write the direct message..."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Escribe la respuesta pública..."
+msgstr "Write the public reply..."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Escribe un texto, un link o la URL de una imagen."
+msgstr "Write a text, a link or an image URL."
+
+#: extras.py
+msgid "Ese enlace de conexión ya se usó. Vuelve a pulsar \"Conectar con Facebook\"."
+msgstr "That connection link was already used. Press “Connect with Facebook” again."
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid ""
+"Esta publicación aún no tiene comentarios registrados en el CRM. Los comentarios entran en vivo por el webhook de "
+"Facebook."
+msgstr "This post has no comments recorded in the CRM yet. Comments arrive live through the Facebook webhook."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Esta página no tiene publicaciones o aún no se pudieron cargar."
+msgstr "This Page has no posts or they could not be loaded yet."
+
+#: facebook/templates/facebook/login_meta.html
+msgid ""
+"Estas son las páginas que elegiste en Facebook, con su cuenta de Instagram profesional si tienen una. Marca lo que "
+"quieres atender en MensajerIA."
+msgstr ""
+"These are the Pages you chose on Facebook, with their Instagram professional account if they have one. Select what "
+"you want to handle in MensajerIA."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Esto es lo que pasará"
+msgstr "This is what will happen"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Esto es lo que quedó conectado."
+msgstr "This is what was connected."
+
+#: extras.py
+msgid "Facebook"
+msgstr "Facebook"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Genera un token de usuario en Graph API Explorer"
+msgstr "Generate a user token in Graph API Explorer"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Guardar y conectar"
+msgstr "Save and connect"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Guíame paso a paso"
+msgstr "Guide me step by step"
+
+#: extras.py
+msgid "Instagram"
+msgstr "Instagram"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid ""
+"Intercámbialo con fb_exchange_token usando el App ID y App Secret; el Page Access Token que devuelve /me/accounts con"
+" ese token ya no expira."
+msgstr ""
+"Exchange it with fb_exchange_token using the App ID and App Secret; the Page Access Token returned by /me/accounts "
+"with that token does not expire."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Ir a Conexiones"
+msgstr "Go to Connections"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "La cuenta que genera el token debe administrar la página de Facebook que vas a conectar."
+msgstr "The account that generates the token must manage the Facebook Page you are connecting."
+
+#: extras.py
+msgid "La plataforma todavía no tiene configurada la conexión con Facebook. Avisa al administrador de la plataforma."
+msgstr "The platform has not set up the Facebook connection yet. Tell the platform administrator."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Las que ya eran tuyas solo renuevan su acceso: no se borra ninguna conversación."
+msgstr "The ones that were already yours only renew their access: no conversation is deleted."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Link (opcional)"
+msgstr "Link (optional)"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Listo"
+msgstr "Done"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Lo que no marques no se toca. Las de otro equipo no se pueden elegir."
+msgstr "Anything you do not select is left untouched. Ones from another team cannot be selected."
+
+#: extras.py
+msgid "Marca al menos una opción para conectar."
+msgstr "Select at least one option to connect."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Marketing y analytics"
+msgstr "Marketing and analytics"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "MensajerIA guarda cifrado el acceso de cada página y la suscribe a los avisos de Meta."
+msgstr "MensajerIA stores each Page’s access encrypted and subscribes it to Meta notifications."
+
+#: extras.py
+msgid "Meta no aceptó la autorización. Vuelve a pulsar \"Conectar con Facebook\"."
+msgstr "Meta did not accept the authorization. Press “Connect with Facebook” again."
+
+#: extras.py
+msgid "Meta no autorizó la conexión. Vuelve a intentarlo."
+msgstr "Meta did not authorize the connection. Try again."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Modificar"
+msgstr "Edit"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Mostrar"
+msgstr "Show"
+
+#: facebook/templates/facebook/publicaciones/_metricas_insights.html
+msgid "Métricas de alcance (insights de Meta)"
+msgstr "Reach metrics (Meta insights)"
+
+#: extras.py
+msgid "No encontramos esa cuenta de WhatsApp API entre las tuyas."
+msgstr "We could not find that WhatsApp API account among yours."
+
+#: extras.py
+msgid "No pudimos leer tus cuentas en Meta. Vuelve a intentarlo en unos minutos."
+msgstr "We could not read your accounts on Meta. Try again in a few minutes."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "No se conectó"
+msgstr "Not connected"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "No se conectó nada"
+msgstr "Nothing was connected"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "No se encontraron páginas de Facebook con ese token."
+msgstr "No Facebook Pages were found with that token."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "No se pudieron cargar las publicaciones:"
+msgstr "The posts could not be loaded:"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "No se pudieron cargar los comentarios."
+msgstr "The comments could not be loaded."
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "No se pudieron traer los comentarios de Facebook"
+msgstr "The Facebook comments could not be fetched"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "No se pudo conectar"
+msgstr "Could not connect"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "No se pudo detectar."
+msgstr "Could not detect."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "No se pudo diagnosticar."
+msgstr "Could not run diagnostics."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "No se pudo publicar."
+msgstr "Could not publish."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid ""
+"No tienes páginas de Facebook conectadas. <a href=\"/facebook/sesiones/\">Conecta una página</a> para ver sus "
+"publicaciones."
+msgstr "You have no connected Facebook Pages. <a href=\"/facebook/sesiones/\">Connect a Page</a> to see its posts."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Nombre de la página"
+msgstr "Page name"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Nombre interno *"
+msgstr "Internal name *"
+
+#: facebook/templates/facebook/_login_meta_situacion.html
+msgid "Nueva"
+msgstr "New"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Nueva publicación"
+msgstr "New post"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+#, python-format
+msgid "Nueva publicación en %(nombre)s"
+msgstr "New post on %(nombre)s"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Ocultar"
+msgstr "Hide"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Opciones"
+msgstr "Options"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Page ID *"
+msgstr "Page ID *"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Pega aquí el Page Access Token de larga duración"
+msgstr "Paste the long-lived Page Access Token here"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Pega el token abajo y pulsa \"Detectar automáticamente\""
+msgstr "Paste the token below and press “Detect automatically”"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Pega primero el Access Token."
+msgstr "Paste the Access Token first."
+
+#: extras.py
+msgid "Pendiente"
+msgstr "Pending"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Probar conexión"
+msgstr "Test connection"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Publicaciones"
+msgstr "Posts"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Publicaciones de tu página"
+msgstr "Your Page’s posts"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Publicación"
+msgstr "Post"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Publicación de texto"
+msgstr "Text post"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Publicar"
+msgstr "Publish"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Publicar respuesta"
+msgstr "Publish reply"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Pulsa <b>Conectar con Facebook</b> y elige las páginas que quieres atender aquí."
+msgstr "Press <b>Connect with Facebook</b> and choose the Pages you want to handle here."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Pulsa <b>Conectar con Facebook</b> y entra con el usuario de Facebook que administra la página."
+msgstr "Press <b>Connect with Facebook</b> and log in with the Facebook user who manages the Page."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Página"
+msgstr "Page"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Página de Facebook"
+msgstr "Facebook Page"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Página:"
+msgstr "Page:"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Páginas encontradas"
+msgstr "Pages found"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Páginas y cuentas de Instagram"
+msgstr "Pages and Instagram accounts"
+
+#: extras.py
+msgid ""
+"Quedó conectada, pero Meta no activó los avisos de mensajes. Vuelve a conectarla en unos minutos o avisa al "
+"administrador."
+msgstr ""
+"It was connected, but Meta did not turn on message notifications. Connect it again in a few minutes or tell the "
+"administrator."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Reactivar la cuenta"
+msgstr "Reactivate the account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid ""
+"Recibe los mensajes de Messenger y los comentarios de tus publicaciones en el inbox, responde con IA y convierte "
+"seguidores en clientes."
+msgstr "Receive Messenger messages and comments on your posts in the inbox, reply with AI and turn followers into customers."
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Reconectar la página"
+msgstr "Reconnect the Page"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Red Facebook"
+msgstr "Facebook network"
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Responder"
+msgstr "Reply"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Revisa el motivo de cada una."
+msgstr "Check the reason for each one."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "SUSPENDIDA"
+msgstr "SUSPENDED"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid ""
+"Se cargan en vivo desde Facebook con sus métricas. Pulsa <b>Comentarios</b> en un post para moderar sus comentarios "
+"sin salir de la grilla; el contador <span class=\"badge bg-primary\">nuevos</span> indica comentarios sin atender."
+msgstr ""
+"They load live from Facebook with their metrics. Press <b>Comments</b> on a post to moderate its comments without "
+"leaving the grid; the <span class=\"badge bg-primary\">new</span> counter shows unanswered comments."
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Sin cuenta de Instagram profesional vinculada."
+msgstr "No linked Instagram professional account."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Sin descripción"
+msgstr "No description"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Sus conversaciones se conservan."
+msgstr "Its conversations are kept."
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Suspender la cuenta"
+msgstr "Suspend the account"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Suspendida"
+msgstr "Suspended"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Sé administrador de la página"
+msgstr "Be an admin of the Page"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Sí, eliminar"
+msgstr "Yes, delete"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Texto de la publicación"
+msgstr "Post text"
+
+#: extras.py
+msgid ""
+"Tu usuario de Facebook no administra ninguna página, o no elegiste ninguna en la ventana de Meta. Vuelve a pulsar "
+"\"Conectar con Facebook\" y elige al menos una página."
+msgstr ""
+"Your Facebook user does not manage any Page, or you did not choose one in the Meta window. Press “Connect with "
+"Facebook” again and choose at least one Page."
+
+#: extras.py
+msgid ""
+"Tu usuario de Facebook no tiene cuentas publicitarias, o no elegiste ninguna en la ventana de Meta. Vuelve a pulsar "
+"\"Conectar cuenta publicitaria\" y elige una."
+msgstr ""
+"Your Facebook user has no ad accounts, or you did not choose one in the Meta window. Press “Connect ad account” again"
+" and choose one."
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "URL de imagen (opcional)"
+msgstr "Image URL (optional)"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Ventana de 7 días desde el comentario. Al responder el autor, entra como conversación al inbox."
+msgstr "7-day window from the comment. When the author replies, it enters the inbox as a conversation."
+
+#: facebook/templates/facebook/publicaciones/_comentarios_post.html
+msgid "Ver conversación"
+msgstr "View conversation"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Ver mis cuentas"
+msgstr "See my accounts"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "Ver post"
+msgstr "View post"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Ver tour"
+msgstr "Take the tour"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "Ver trazabilidad (errores)"
+msgstr "View error log"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Volver"
+msgstr "Back"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Volver a intentar"
+msgstr "Try again"
+
+#: facebook/templates/facebook/_login_meta_situacion.html
+msgid "Ya es tuya: renueva el acceso"
+msgstr "Already yours: renews the access"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "usuario"
+msgstr "user"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "¿Cómo conectar una página?"
+msgstr "How do I connect a Page?"
+
+#: facebook/templates/facebook/cuentas/listado.html
+msgid "¿Cómo obtengo las credenciales? Pasos detallados"
+msgstr "How do I get the credentials? Detailed steps"
+
+#: facebook/templates/facebook/publicaciones/listado.html
+msgid "¿Qué quieres publicar?"
+msgstr "What do you want to publish?"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "vinculada hoy"
+msgstr "linked today"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Conectar esta cuenta"
+msgstr "Connect this account"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Ver mis cuentas publicitarias"
+msgstr "See my ad accounts"
+
+#: facebook/templates/facebook/login_meta.html
+msgid "Volver a mis cuentas"
+msgstr "Back to my accounts"
+
+#: facebook/templates/facebook/login_meta.html
+#, python-format
+msgid ""
+"Estas son las cuentas publicitarias de tu usuario de Facebook. Elige la que quieres medir en la cuenta de WhatsApp "
+"<b>%(nombre)s</b>."
+msgstr ""
+"These are the ad accounts of your Facebook user. Choose the one you want to measure on the WhatsApp account "
+"<b>%(nombre)s</b>."
+
+#: facebook/templates/facebook/login_meta.html
+#, python-format
+msgid "La cuenta publicitaria elegida queda vinculada a la cuenta de WhatsApp <b>%(nombre)s</b> y reemplaza a %(actual)s."
+msgstr "The chosen ad account is linked to the WhatsApp account <b>%(nombre)s</b> and replaces %(actual)s."
+
+#: facebook/templates/facebook/login_meta.html
+#, python-format
+msgid "La cuenta publicitaria elegida queda vinculada a la cuenta de WhatsApp <b>%(nombre)s</b>."
+msgstr "The chosen ad account is linked to the WhatsApp account <b>%(nombre)s</b>."
+
+#: facebook/login_meta.py
+msgid "Quedó vinculada a tu cuenta de WhatsApp API con acceso de solo lectura (ads_read)."
+msgstr "Linked to your WhatsApp API account with read-only access (ads_read)."
+
+msgid "Volver a conectar"
+msgstr "Reconnect"
+
+msgid "Activa, sin conexión"
+msgstr "Active, not connected"

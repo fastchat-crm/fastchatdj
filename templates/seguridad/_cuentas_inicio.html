@@ -1,0 +1,71 @@
+{% if cuentas %}
+    <section class="card cuentas-inicio mb-3" id="mis-cuentas" aria-labelledby="mis-redes-titulo">
+        <div class="card-header py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h4 class="card-title mb-0" id="mis-redes-titulo">
+                <i class="fa fa-share-nodes" aria-hidden="true"></i> Mis redes
+                {% if cuentas.total %}<span class="cuentas-inicio-resumen">{{ cuentas.conectadas }} de {{ cuentas.total }} cuenta{{ cuentas.total|pluralize }} conectada{{ cuentas.total|pluralize }}</span>{% endif %}
+            </h4>
+        </div>
+        <div class="card-body pt-2">
+            {% if cuentas.total %}
+                {% if mis_redes %}
+                    {% for red in mis_redes %}
+                        <div class="mi-red">
+                            <div class="mi-red-cabecera">
+                                <span class="mi-red-icono mi-red-{{ red.clave }}" aria-hidden="true"><i class="{{ red.icono }}"></i></span>
+                                <div class="mi-red-titulo">
+                                    <h5 class="mi-red-nombre">{{ red.nombre }}</h5>
+                                    <p class="mi-red-resumen">
+                                        {{ red.conectadas }} de {{ red.total }} conectada{{ red.total|pluralize }}{% if red.pausadas %} <span class="mi-red-aviso">· {{ red.pausadas }} pausada{{ red.pausadas|pluralize }}</span>{% endif %}{% if red.caidas %} <span class="mi-red-error">· {{ red.caidas }} sin conexión</span>{% endif %}
+                                    </p>
+                                </div>
+                                {% if red.accesos %}
+                                    <nav class="mi-red-accesos" aria-label="Accesos de {{ red.nombre }}">
+                                        {% for acceso in red.accesos %}
+                                            <a href="{{ acceso.url }}" class="mi-red-acceso" title="{{ acceso.nombre }}" aria-label="{{ acceso.nombre }} de {{ red.nombre }}"><i class="{{ acceso.icono }}" aria-hidden="true"></i></a>
+                                        {% endfor %}
+                                    </nav>
+                                {% endif %}
+                            </div>
+                            <ul class="row g-2 list-unstyled mb-0">
+                                {% for cuenta in red.cuentas %}
+                                    <li class="col-12 col-md-6">{% include 'seguridad/_cuenta_inicio.html' with agrupada=True %}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <ul class="row g-2 list-unstyled mb-0">
+                        {% for cuenta in cuentas.lista %}
+                            <li class="col-12 col-md-6">{% include 'seguridad/_cuenta_inicio.html' %}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if conectar_red %}
+                    <a href="{{ conectar_red.url }}" class="mi-red-conectar" aria-label="{{ conectar_red.etiqueta }}">
+                        <span class="mi-red-conectar-mas" aria-hidden="true"><i class="fa fa-plus"></i></span>
+                        <span class="mi-red-conectar-texto" aria-hidden="true">
+                            <span class="mi-red-conectar-titulo">Conectar otra red</span>
+                            <span class="mi-red-conectar-redes">
+                                {% for red in conectar_red.faltan %}<i class="{{ red.icono }}" title="{{ red.nombre }}"></i>{% endfor %}
+                                {% if conectar_red.proximas %}<span class="mi-red-conectar-pronto">Próximamente: {% for red in conectar_red.proximas %}{{ red.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+                            </span>
+                        </span>
+                    </a>
+                {% elif cuentas.url_conectar %}
+                    <a href="{{ cuentas.url_conectar }}" class="mi-red-conectar">
+                        <span class="mi-red-conectar-mas" aria-hidden="true"><i class="fa fa-plus"></i></span>
+                        <span class="mi-red-conectar-texto"><span class="mi-red-conectar-titulo">Conectar otra cuenta</span></span>
+                    </a>
+                {% endif %}
+            {% else %}
+                <p class="cuentas-inicio-vacio">Todavía no tienes cuentas conectadas. Conecta tus redes y entra a sus conversaciones desde aquí.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for red in cuentas.conectar %}
+                        <a href="{{ red.url }}" class="btn btn-sm btn-primary"><i class="{{ red.icono }} me-1" aria-hidden="true"></i>Conectar {{ red.nombre }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </section>
+{% endif %}

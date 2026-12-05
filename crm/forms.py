@@ -4,6 +4,7 @@ from django.db import models
 from autenticacion.models import Usuario
 from core.custom_forms import FormModeloBase
 from core.custom_models import ModelFormBase
+from core.validadores import es_color_hex
 from crm.models import PerfilNegocioIA, ActividadEconomica, Industria, ProductoIA, ServicioIA, RespuestaEntrenadaIA, \
     DepartamentoChatBot, AgentesIA, ApiKeyIA, HerramientaAgente, FaqAgente, \
     EndpointApiChatbot, CredencialApiChatbot, Cliente
@@ -128,6 +129,12 @@ class DepartamentoChatBotForm(ModelFormBase):
                   'palabras_clave', 'es_default', 'activo_tradicional',
                   'mensaje_reset')
 
+    def clean_color(self):
+        color = (self.cleaned_data.get('color') or '').strip()
+        if color and not es_color_hex(color):
+            raise forms.ValidationError('El color debe tener el formato #RRGGBB.')
+        return color
+
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
         super(DepartamentoChatBotForm, self).__init__(*args, **kwargs)
@@ -217,6 +224,17 @@ _CFG_RANGES_FLOAT = {
 _SWITCH_FIELDS = ('anotar_listas', 'humanizar_timing', 'memoria_rag_activa')
 
 
+def claves_asignables(usuario):
+    """API keys que `usuario` puede asignar a sus agentes, editar o borrar por id: las de su perfil; el superusuario,
+    todas. Las globales no se eligen a mano: entran como respaldo de una key propia (`crm/topes_ia.claves_para`)."""
+    consulta = ApiKeyIA.objects.filter(status=True)
+    if getattr(usuario, 'is_superuser', False):
+        return consulta
+    if not getattr(usuario, 'is_authenticated', False):
+        return consulta.none()
+    return consulta.filter(perfil__usuario=usuario)
+
+
 class AgentesIAForm(ModelFormBase):
     class Meta:
         model = AgentesIA
@@ -239,7 +257,9 @@ class AgentesIAForm(ModelFormBase):
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
         super().__init__(*args, **kwargs)
-        self.fields['apikey'].queryset = ApiKeyIA.objects.filter(status=True)
+        from agents_ai.providers.capacidades import solo_chat
+        # Las keys de imágenes no responden chats: no se ofrecen (ni se aceptan) para un agente.
+        self.fields['apikey'].queryset = solo_chat(claves_asignables(getattr(self.request, 'user', None)))
 
         # Si es un agente nuevo (sin pk), forzamos que cada input arranque con
         # el default del modelo como valor inicial. Django ModelForm ya lo hace
@@ -336,6 +356,18 @@ class AgentesIAForm(ModelFormBase):
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
 
+    def clean_apikey(self):
+        """Las keys elegidas ya pasaron por `claves_asignables`. Al editar se conservan las que el agente ya tenía y
+        este usuario no puede elegir (p. ej. una global que puso un superusuario): no se quitan sin que se vean."""
+        elegidas = self.cleaned_data.get('apikey')
+        if not (self.instance and self.instance.pk):
+            return elegidas
+        ocultas = set(self.instance.apikey.exclude(pk__in=self.fields['apikey'].queryset.values('pk'))
+                      .values_list('pk', flat=True))
+        if not ocultas:
+            return elegidas
+        return ApiKeyIA.objects.filter(pk__in=set(elegidas.values_list('pk', flat=True)) | ocultas)
+
 
 class HerramientaAgenteForm(ModelFormBase):
     class Meta:
@@ -391,18 +423,40 @@ class FaqAgenteForm(ModelFormBase):
 
 
 _PREFIJO_MODELO_POR_PROVEEDOR = {2: 'gemini-', 3: 'gpt-', 4: 'claude-', 6: 'deepseek-'}
-_NOMBRE_PROVEEDOR = {2: 'Gemini', 3: 'OpenAI', 4: 'Claude', 5: 'Ollama', 6: 'DeepSeek', 7: 'Huawei MaaS', 8: 'Ollama Local'}
+_NOMBRE_PROVEEDOR = {2: 'Gemini', 3: 'OpenAI', 4: 'Claude', 5: 'Ollama', 6: 'DeepSeek', 7: 'Huawei MaaS', 8: 'Ollama Local', 9: 'MiniMax'}
 _PROVEEDORES_REQUIEREN_BASE_URL = (7,)
+
+
+_ETIQUETAS_API_KEY = {
+    'alias': ('Alias', ''),
+    'proveedor': ('Proveedor', ''),
+    'modelo': ('Modelo', 'Del mismo proveedor. Vacío: el predeterminado.'),
+    'descripcion': ('Clave API', ''),
+    'base_url': ('Base URL', 'Obligatoria en Huawei MaaS. En los demás, solo si usas un servidor propio.'),
+    'usuario': ('Usuario', ''),
+    'contrasena': ('Contraseña', ''),
+    'estado': ('Activa', ''),
+    'tope_tokens': ('Tope de tokens', 'Vacío o 0: sin tope.'),
+    'tope_periodo': ('Período del tope', ''),
+    'clave_respaldo': ('Clave de respaldo', 'Responde si esta llega al tope o falla.'),
+}
 
 
 class ApiKeyIAForm(ModelFormBase):
     class Meta:
         model = ApiKeyIA
-        fields = ('alias', 'proveedor', 'modelo', 'descripcion', 'base_url', 'usuario', 'contrasena', 'estado')
+        fields = ('alias', 'proveedor', 'modelo', 'descripcion', 'base_url', 'usuario', 'contrasena', 'estado',
+                  'tope_tokens', 'tope_periodo', 'clave_respaldo')
+        widgets = {'descripcion': forms.TextInput, 'contrasena': forms.TextInput}
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
         super().__init__(*args, **kwargs)
+        self._limitar_respaldos()
+        self._conservar_modelo_actual()
+        self._video_solo_administrador()
+        for campo, (etiqueta, ayuda) in _ETIQUETAS_API_KEY.items():
+            self.fields[campo].label, self.fields[campo].help_text = etiqueta, ayuda
         for k, v in self.fields.items():
             self.fields[k].widget.attrs['class'] = 'form-control'
             self.fields[k].widget.attrs['col'] = '6'
@@ -416,15 +470,67 @@ class ApiKeyIAForm(ModelFormBase):
             if k in ('base_url',):
                 self.fields[k].required = False
                 self.fields[k].widget.attrs['col'] = '12'
-                self.fields[k].widget.attrs['placeholder'] = 'http://localhost:11434 (Ollama) · URL del despliegue (Huawei MaaS) · vacío = default'
+                self.fields[k].widget.attrs['placeholder'] = 'https://… (vacío: la del proveedor)'
             if k in ('proveedor',):
                 self.fields[k].widget.attrs['class'] = "form-control jselect"
                 self.fields[k].widget.attrs['col'] = '6'
+            if k == 'tope_tokens':
+                self.fields[k].widget.attrs.update({'col': '4', 'min': '0', 'inputmode': 'numeric'})
+            if k in ('tope_periodo', 'clave_respaldo'):
+                self.fields[k].widget.attrs['col'] = '4'
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
 
+    def _conservar_modelo_actual(self):
+        """Una key guardada con un modelo que no está en la lista (cargado fuera de este formulario) se puede editar sin
+        cambiarle el modelo: se ofrece como opción y, si se conserva, no se valida contra la lista."""
+        actual = (self.instance.modelo or '').strip() if self.instance.pk else ''
+        validos = {valor for valor, _texto in ApiKeyIA._meta.get_field('modelo').choices}
+        self._modelo_fuera_de_lista = actual if actual and actual not in validos else ''
+        if self._modelo_fuera_de_lista:
+            campo = self.fields['modelo']
+            campo.choices = [*campo.choices, (actual, f'{actual} (actual)')]
+
+    def _es_administrador(self):
+        from seguridad.perfiles import es_administrador_plataforma
+        return es_administrador_plataforma(getattr(self.request, 'user', None))
+
+    def _video_solo_administrador(self):
+        """Los modelos de video solo los asigna el administrador de la plataforma, en claves de la plataforma."""
+        if self._es_administrador():
+            return
+        from agents_ai.providers.capacidades import es_modelo_video
+        campo = self.fields['modelo']
+        campo.choices = [(valor, texto) for valor, texto in campo.choices if not es_modelo_video(valor)]
+
+    def _get_validation_exclusions(self):
+        excluidos = super()._get_validation_exclusions()
+        if self._modelo_fuera_de_lista and self.cleaned_data.get('modelo') == self._modelo_fuera_de_lista:
+            excluidos.add('modelo')
+        return excluidos
+
+    def _limitar_respaldos(self):
+        from django.db.models import Q
+        campo = self.fields['clave_respaldo']
+        perfil = PerfilNegocioIA.objects.filter(usuario=self.request.user).first() if getattr(self, 'request', None) else None
+        filtro = Q(es_global=True) | (Q(perfil=perfil) if perfil else Q(pk__in=[]))
+        consulta = ApiKeyIA.objects.filter(status=True, estado=True).filter(filtro)
+        if self.instance.pk:
+            consulta = consulta.exclude(pk=self.instance.pk)
+        campo.queryset = consulta.order_by('proveedor', 'id')
+        campo.label_from_instance = lambda k: f'{k.alias or k.get_proveedor_display()} (#{k.id})'
+        campo.empty_label = 'Sin respaldo'
+        self.fields['tope_tokens'].required = False
+
     def clean(self):
         cleaned = super().clean()
+        if 'clave_respaldo' in cleaned:
+            if 'modelo' in cleaned:
+                self.instance.modelo = (cleaned.get('modelo') or '').strip()
+            self.instance.clave_respaldo = cleaned.get('clave_respaldo')
+            problema = self.instance.problema_respaldo()
+            if problema:
+                self.add_error('clave_respaldo', problema)
         proveedor = cleaned.get('proveedor')
         modelo = (cleaned.get('modelo') or '').strip()
         base_url = (cleaned.get('base_url') or '').strip()
@@ -433,6 +539,43 @@ class ApiKeyIAForm(ModelFormBase):
             if prefijo and not modelo.startswith(prefijo):
                 nombre = _NOMBRE_PROVEEDOR.get(proveedor, 'el proveedor seleccionado')
                 self.add_error('modelo', f'El modelo seleccionado no es compatible con {nombre}. Elige un modelo que empiece con "{prefijo}" o déjalo vacío para usar el default.')
+        if proveedor == 9 and base_url:
+            from agents_ai.providers.minimax import base_permitida
+            if not base_permitida(base_url):
+                self.add_error('base_url', 'La Base URL de MiniMax debe ser https y de un host oficial (api.minimax.io).')
+        elif base_url and not (proveedor == 8 and self._es_administrador()):
+            from core.red_segura import DestinoBloqueado, resolver_destino_seguro
+            if not base_url.lower().startswith('https://'):
+                self.add_error('base_url', 'La Base URL debe empezar con https://.')
+            else:
+                try:
+                    resolver_destino_seguro(base_url, permitir_sin_resolver=True)
+                except DestinoBloqueado as ex:
+                    self.add_error('base_url', f'La Base URL no está permitida: {ex}')
+        if modelo and proveedor:
+            from agents_ai.providers.capacidades import es_modelo_imagen, es_modelo_video
+            from agents_ai.providers.minimax import MODELOS_IMAGEN_MINIMAX, modelo_compatible
+            if es_modelo_video(modelo) and not self._es_administrador():
+                self.add_error('modelo', 'Los modelos de video solo los asigna el administrador de la plataforma.')
+            elif es_modelo_video(modelo) and proveedor == 9 and self.instance.pk and (
+                    self.instance.agentesia_set.filter(status=True).exists()
+                    or self.instance.configuraciones_que_usan.exists()):
+                self.add_error('modelo', 'Esta key responde chats (asistentes o la key de IA del sistema) y una key de '
+                                         'video no responde chats. Quítala de allí antes de cambiarla a un modelo de video.')
+            elif proveedor != 9 and es_modelo_video(modelo):
+                self.add_error('modelo', f'El modelo {modelo} solo se usa con MiniMax.')
+            elif proveedor == 9 and not modelo_compatible(modelo):
+                self.add_error('modelo', 'El modelo seleccionado no es compatible con MiniMax. Elige un modelo que empiece con "MiniMax-", image-01 o déjalo vacío para usar el default.')
+            elif proveedor != 9 and modelo in MODELOS_IMAGEN_MINIMAX:
+                self.add_error('modelo', f'El modelo {modelo} solo se usa con MiniMax.')
+            elif es_modelo_imagen(modelo) and self.instance.pk and self.instance.agentesia_set.filter(status=True).exists():
+                self.add_error('modelo', 'Esta key está asignada a uno o más agentes y una key de imágenes no responde chats. Quítala de los agentes antes de cambiarla a un modelo de imágenes.')
+            elif es_modelo_imagen(modelo) and self.instance.pk and self.instance.configuraciones_que_usan.exists():
+                self.add_error('modelo', 'Esta key es la API key de IA del sistema y una key de imágenes no responde chats. Elige otra en Configuración antes de cambiarla a un modelo de imágenes.')
+        if self.instance.pk and 'modelo' in cleaned and 'modelo' not in self.errors:
+            problema = self.instance.problema_como_respaldo(modelo)
+            if problema:
+                self.add_error('modelo', problema)
         if proveedor in _PROVEEDORES_REQUIEREN_BASE_URL and not base_url:
             nombre = _NOMBRE_PROVEEDOR.get(proveedor, 'este proveedor')
             self.add_error('base_url', f'{nombre} requiere la Base URL del despliegue.')

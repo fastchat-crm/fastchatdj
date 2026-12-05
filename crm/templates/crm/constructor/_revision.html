@@ -1,0 +1,99 @@
+{% if not revision %}
+    <div class="card"><div class="card-body cons-vacio">
+        <span class="cons-vacio-icono" aria-hidden="true"><i class="fa fa-list-check"></i></span>
+        <strong>Todavía no hay un borrador para revisar</strong>
+        <span class="cons-tenue">Elige tu rubro y cuéntanos de tu negocio en la pestaña Tu negocio.</span>
+        <a href="/crm/constructor/?pestana=negocio" class="btn btn-primary"><i class="fa fa-store" aria-hidden="true"></i>Ir a Tu negocio</a>
+    </div></div>
+{% else %}
+    <form method="post" action="/crm/constructor/" data-cons-form>
+        {% csrf_token %}<input type="hidden" name="paquete" value="{{ borrador.pk }}">
+        <div class="cons-resumen" role="status">
+            <i class="fa fa-circle-info" aria-hidden="true"></i>
+            <div><strong>Esto es lo que pasará</strong><span>{{ revision.texto }}</span></div>
+        </div>
+
+        <ul class="nav nav-pills cons-partes" role="tablist">
+            {% for parte in revision.partes %}
+                <li class="nav-item" role="presentation"><button class="nav-link{% if forloop.first %} active{% endif %}" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cons-parte-{{ parte.clave }}" aria-controls="cons-parte-{{ parte.clave }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"><i class="{{ parte.icono }}" aria-hidden="true"></i>{{ parte.nombre }}<span class="cons-cuenta-items">{{ parte.items|length }}</span></button></li>
+            {% endfor %}
+        </ul>
+
+        <fieldset{% if not puede_cambiar %} disabled{% endif %}>
+        <div class="tab-content">
+            {% for parte in revision.partes %}
+                <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="cons-parte-{{ parte.clave }}" role="tabpanel">
+                    <div class="card"><div class="card-body">
+                        {% if parte.origen %}<p class="cons-tenue small mb-2">{{ parte.origen }}.</p>{% endif %}
+                        {% for aviso in parte.avisos %}
+                            <div class="cons-aviso cons-aviso-ambar" role="status"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i><span>{{ aviso }}</span></div>
+                        {% endfor %}
+                        {% if parte.items %}
+                            <ul class="cons-items">
+                                {% for item in parte.items %}
+                                    <li class="cons-item">
+                                        {% if item.accion == 'reutilizar' %}
+                                            <span class="cons-item-casilla" aria-hidden="true"><i class="fa fa-check"></i></span>
+                                        {% else %}
+                                            <input class="form-check-input cons-item-casilla" type="checkbox" name="marcados" value="{{ item.id }}" id="cons-item-{{ parte.clave }}-{{ forloop.counter }}"{% if item.marcado %} checked{% endif %}>
+                                        {% endif %}
+                                        <div class="cons-item-cuerpo">
+                                            <label class="cons-item-titulo"{% if item.accion != 'reutilizar' %} for="cons-item-{{ parte.clave }}-{{ forloop.counter }}"{% endif %}>
+                                                <span class="cons-etiqueta cons-etiqueta-{{ item.accion }}">{{ item.etiqueta }}</span>
+                                                <span>{{ item.titulo }}</span>
+                                                {% if item.cuenta %}<span class="cons-tenue small">· {{ item.cuenta }}</span>{% endif %}
+                                            </label>
+                                            {% if item.accion == 'cambiar' %}
+                                                <div class="cons-diff">
+                                                    <div><span class="cons-diff-rotulo">Antes</span><del>{{ item.antes }}</del></div>
+                                                    <div><span class="cons-diff-rotulo">Después</span><ins>{{ item.despues }}</ins></div>
+                                                </div>
+                                                <p class="cons-tenue small mb-1">Sale desmarcado porque cambia algo tuyo. Márcalo si quieres el cambio.</p>
+                                            {% elif item.accion == 'reutilizar' %}
+                                                <p class="cons-item-detalle">Ya existe: se usará la tuya, no se crea otra.</p>
+                                            {% else %}
+                                                {% if item.detalle %}<p class="cons-item-detalle">{{ item.detalle }}</p>{% endif %}
+                                                {% if item.accion == 'reactivar' %}<p class="cons-tenue small mb-1">La tenías desactivada: se vuelve a activar.</p>{% endif %}
+                                            {% endif %}
+                                            <p class="cons-evidencia">
+                                                {% if item.evidencia_vista.tipo == 'sugerencia' %}
+                                                    <i class="fa fa-lightbulb" aria-hidden="true"></i>Sugerencia general
+                                                {% elif item.evidencia_vista.tipo == 'origen' %}
+                                                    <i class="fa fa-layer-group" aria-hidden="true"></i>De dónde sale: {{ item.evidencia_vista.texto }}
+                                                {% else %}
+                                                    <i class="fa fa-quote-left" aria-hidden="true"></i>Por qué: «{{ item.evidencia_vista.texto }}»{% if item.evidencia_vista.donde %} ({{ item.evidencia_vista.donde|lower }}){% endif %}
+                                                {% endif %}
+                                            </p>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="cons-tenue mb-0">No hay nada que proponer en esta parte.</p>
+                        {% endif %}
+
+                        {% if puede_cambiar %}
+                            <div class="cons-regenerar">
+                                <label class="form-label" for="cons-indicacion-{{ parte.clave }}">¿Quieres otra versión de esta parte?</label>
+                                <div class="row g-2">
+                                    <div class="col-12 col-md"><input id="cons-indicacion-{{ parte.clave }}" name="indicacion_{{ parte.clave }}" class="form-control" maxlength="{{ max_indicacion }}" placeholder="Por ejemplo: menos formal, o agrega una etapa de pago"></div>
+                                    <div class="col-12 col-md-auto"><button type="submit" name="action" value="regenerar:{{ parte.clave }}" class="btn btn-secondary w-100"><i class="fa fa-rotate" aria-hidden="true"></i>Volver a generar esta parte</button></div>
+                                </div>
+                                {% if borrador.fuente != 'plantilla' and cupo %}<p class="cons-tenue small mt-1 mb-0">Usa 1 de tus {{ cupo.maximos.cambio }} cambios de parte del mes.</p>{% endif %}
+                            </div>
+                        {% endif %}
+                    </div></div>
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if puede_cambiar %}
+            <div class="cons-acciones cons-acciones-pie">
+                <button type="submit" name="action" value="aplicar" class="btn btn-primary" data-confirmar="Se aplicará lo marcado. Nada responderá a tus clientes hasta que tú lo enciendas, y podrás deshacerlo desde Historial." data-confirmar-boton="Aplicar"><i class="fa fa-check" aria-hidden="true"></i>Aplicar lo marcado</button>
+                <button type="submit" name="action" value="marcar" class="btn btn-secondary"><i class="fa fa-floppy-disk" aria-hidden="true"></i>Guardar y seguir después</button>
+                <button type="submit" name="action" value="descartar" class="btn btn-danger" data-confirmar="Se descartará el borrador completo. No se aplica nada." data-confirmar-boton="Descartar"><i class="fa fa-trash" aria-hidden="true"></i>Descartar el borrador</button>
+            </div>
+        {% endif %}
+        </fieldset>
+    </form>
+{% endif %}

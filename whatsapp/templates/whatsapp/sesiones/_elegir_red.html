@@ -1,0 +1,62 @@
+{% load i18n idioma %}<div class="row g-2 align-items-center mb-3">
+    <div class="col-12 col-sm">
+        <p class="conex-elegir-intro mb-1">{% trans "Elige la red que quieres conectar. Cada tarjeta dice lo que podrás hacer con ella." %}</p>
+        <p class="conex-elegir-leyenda mb-0">
+            <span class="me-3"><i class="fa fa-check me-1" aria-hidden="true"></i>{% trans "Ya disponible" %}</span>
+            <span><i class="fa fa-clock me-1" aria-hidden="true"></i>{% trans "Próximamente" %}</span>
+        </p>
+    </div>
+    <div class="col-12 col-sm-auto">
+        <button type="button" class="btn btn-light btn-sm conex-elegir-tour tour-btn" data-tour-iniciar="tablero_redes" data-tour-auto="tablero_redes">
+            <i class="fa fa-route me-1" aria-hidden="true"></i>{% trans "¿Cuál elijo?" %}
+        </button>
+    </div>
+</div>
+<ul class="row g-3 list-unstyled mb-0" aria-label="{% trans "Redes de la plataforma" %}">
+    {% for red in redes_conectar %}
+        <li class="col-12 col-md-6 col-xl-4">
+            <div class="conex-red{% if red.accion != 'conectar' and red.accion != 'falta_configurar' %} conex-red-inactiva{% endif %}" data-red="{{ red.clave }}">
+                <div class="conex-red-cabecera">
+                    <span class="conex-red-icono conex-red-icono-{{ red.red }}" aria-hidden="true"><i class="{{ red.icono }}"></i></span>
+                    <div class="conex-red-titulo">
+                        <h5 class="conex-red-nombre">{{ red.nombre|traducir }}</h5>
+                        {% if red.accion == 'proximamente' %}
+                            <span class="badge bg-light text-dark border">{% trans "Próximamente" %}</span>
+                        {% elif red.accion == 'no_disponible' %}
+                            <span class="badge bg-light text-dark border">{% trans "No disponible" %}</span>
+                        {% elif red.accion == 'falta_configurar' %}
+                            <span class="badge bg-light text-dark border">{% trans "Falta configurar" %}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <p class="conex-red-resumen">{{ red.resumen|traducir }}</p>
+                <ul class="conex-red-capacidades list-unstyled" aria-label="{% blocktrans trimmed with nombre=red.nombre %}Qué puedes hacer con {{ nombre }}{% endblocktrans %}">
+                    {% for capacidad in red.capacidades %}
+                        <li class="conex-red-capacidad{% if not capacidad.disponible %} conex-red-capacidad-pronto{% endif %}">
+                            <i class="fa {% if capacidad.disponible %}fa-check{% else %}fa-clock{% endif %} me-1" aria-hidden="true"></i>{{ capacidad.nombre|traducir }}{% if not capacidad.disponible %}<span class="visually-hidden"> {% trans "(próximamente)" %}</span>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if red.nota %}
+                    <p class="conex-red-nota"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>{{ red.nota|traducir }}</p>
+                {% endif %}
+                {% if red.aviso %}
+                    <p class="conex-red-aviso">{{ red.aviso|traducir }}</p>
+                {% endif %}
+                {% if red.accion == 'conectar' and red.enlace %}
+                    <a class="btn btn-sm btn-primary conex-red-boton stretched-link" href="{{ red.enlace }}">
+                        {% trans "Conectar" %}<span class="visually-hidden"> {{ red.nombre }}</span><i class="fa fa-arrow-right ms-1" aria-hidden="true"></i>
+                    </a>
+                {% elif red.accion == 'conectar' %}
+                    <button type="button" class="btn btn-sm btn-primary conex-red-boton stretched-link" data-elegir-red="{{ red.flujo }}">
+                        {% trans "Conectar" %}<span class="visually-hidden"> {{ red.nombre }}</span><i class="fa fa-arrow-right ms-1" aria-hidden="true"></i>
+                    </button>
+                {% elif red.accion == 'falta_configurar' %}
+                    <a class="btn btn-sm btn-light conex-red-configurar stretched-link" href="{{ red.configurar }}">
+                        {% trans "Configurar" %}<span class="visually-hidden"> {{ red.nombre }}</span><i class="fa fa-gear ms-1" aria-hidden="true"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </li>
+    {% endfor %}
+</ul>

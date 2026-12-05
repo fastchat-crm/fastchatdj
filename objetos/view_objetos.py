@@ -51,7 +51,7 @@ def objetosView(request):
 
     data = {
         'titulo': 'Objetos personalizados',
-        'descripcion': 'Definí tus propias entidades sin tocar código',
+        'descripcion': 'Define tus propias entidades sin tocar código',
         'ruta': request.path,
     }
     addData(request, data)
@@ -192,7 +192,7 @@ def _guardar_campo(request, editar=False):
 
     clave = normalizar_clave(etiqueta)
     if not clave:
-        return JsonResponse({'error': True, 'message': 'La etiqueta no produce una clave válida. Usá letras.'})
+        return JsonResponse({'error': True, 'message': 'La etiqueta no produce una clave válida. Usa letras.'})
     if CampoPersonalizado.objects.filter(objeto=objeto, nombre=clave, status=True).exists():
         return JsonResponse({'error': True, 'message': f'Ya existe un campo con la clave "{clave}".'})
 
@@ -224,7 +224,7 @@ def _borrar_campo(request):
     campo.save(request)
     return JsonResponse({
         'error': False,
-        'message': 'Campo eliminado. Los valores ya cargados quedan guardados por si lo restaurás.',
+        'message': 'Campo eliminado. Los valores ya cargados quedan guardados por si lo restauras.',
     })
 
 

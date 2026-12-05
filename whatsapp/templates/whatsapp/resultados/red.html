@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.3">
+    <link rel="stylesheet" href="/static/css/seguridad/resumen_plataforma.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/resultados.css?v1.1">
+    {% if not prohibido %}
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+        <script src="/static/js/whatsapp/resultados.js?v1.0" defer></script>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    <div class="pp-page rp rr">
+        {% if prohibido %}
+            <section class="pp-section rr-vacio"><p class="mb-0">{{ mensaje }}</p></section>
+        {% else %}
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+            <div>
+                <h2 class="h4 fw-bold mb-1">{% trans "Resultados por red" %}</h2>
+                <p class="rp-tenue mb-0">{% blocktrans trimmed with rango=texto_rango %}Vistas, alcance, me gusta y comentarios de tus cuentas, día por día. Del {{ rango }}.{% endblocktrans %}</p>
+            </div>
+            {% if not sin_cuentas %}
+                <a class="btn btn-light" href="{{ ruta }}?action=csv&amp;que=publicaciones&amp;dias={{ filtros.dias }}{% if filtros.red %}&amp;red={{ filtros.red }}{% endif %}{% if filtros.cuenta %}&amp;cuenta={{ filtros.cuenta }}{% endif %}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>{% trans "Descargar CSV" %}</a>
+            {% endif %}
+        </div>
+
+        <form class="row g-2 align-items-end rr-filtros" method="get" action="{{ ruta }}">
+            {% if es_admin %}
+                <div class="col-12 col-md-3">
+                    <label class="form-label small mb-1" for="rr-cliente">{% trans "Cliente" %}</label>
+                    <select class="form-select" id="rr-cliente" name="cliente">
+                        <option value="">{% trans "Elige un cliente" %}</option>
+                        {% for pk, nombre in clientes %}<option value="{{ pk }}"{% if pk == cliente %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="rr-rango">{% trans "Periodo" %}</label>
+                <select class="form-select" id="rr-rango" name="dias">
+                    {% for d in dias_permitidos %}<option value="{{ d }}"{% if d == filtros.dias %} selected{% endif %}>{% blocktrans trimmed %}{{ d }} días{% endblocktrans %}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="rr-red">{% trans "Red" %}</label>
+                <select class="form-select" id="rr-red" name="red">
+                    <option value="">{% trans "Todas" %}</option>
+                    {% for clave, nombre in redes_disponibles %}<option value="{{ clave }}"{% if clave == filtros.red %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1" for="rr-cuenta">{% trans "Cuenta" %}</label>
+                <select class="form-select" id="rr-cuenta" name="cuenta">
+                    <option value="">{% trans "Todas las cuentas" %}</option>
+                    {% for pk, nombre in cuentas %}<option value="{{ pk }}"{% if pk == filtros.cuenta %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary w-100"><i class="fa fa-filter me-1" aria-hidden="true"></i>{% trans "Aplicar" %}</button>
+            </div>
+        </form>
+
+        {% for aviso in resumen.avisos %}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rr-aviso" role="status">
+                <span><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i><strong>{{ aviso.cuenta }}</strong> ({{ aviso.red }}): {% if aviso.estado == 'sin_conexion' %}{% trans "la conexión venció y no pudimos leer sus métricas." %}{% else %}{{ aviso.motivo }}{% endif %}</span>
+                {% if not es_admin %}<a class="btn btn-primary btn-sm" href="{{ url_conectar }}">{% trans "Volver a conectar" %}</a>{% endif %}
+            </div>
+        {% endfor %}
+
+        {% if es_admin and not cliente %}
+            <section class="pp-section rr-vacio"><p class="mb-0">{% trans "Elige un cliente para ver sus resultados." %}</p></section>
+        {% elif sin_cuentas %}
+            <section class="pp-section rr-vacio">
+                <p class="mb-0">{% trans "Todavía no hay cuentas de Instagram, Facebook, TikTok, YouTube o LinkedIn conectadas." %}</p>
+                {% if not es_admin %}<a class="btn btn-primary" href="{{ url_conectar }}">{% trans "Conectar una red" %}</a>{% endif %}
+            </section>
+        {% else %}
+        <ul class="nav nav-tabs mb-3 rp-pestanas" role="tablist" aria-label="{% trans "Secciones de resultados" %}">
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap active" data-bs-toggle="tab" data-bs-target="#rr-resumen" role="tab" aria-selected="true"><i class="fa fa-chart-line me-1" aria-hidden="true"></i>{% trans "Resumen" %}</button></li>
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rr-publicaciones" role="tab" aria-selected="false"><i class="fa fa-images me-1" aria-hidden="true"></i>{% trans "Publicaciones" %}</button></li>
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rr-medicion" role="tab" aria-selected="false"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>{% trans "Qué se mide" %}</button></li>
+            {% if es_admin %}<li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rr-colecta" role="tab" aria-selected="false"><i class="fa fa-clock-rotate-left me-1" aria-hidden="true"></i>{% trans "Estado de la colecta" %}</button></li>{% endif %}
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="rr-resumen" role="tabpanel">
+                <div class="pp-kpis">
+                    {% for k in resumen.kpis %}
+                        <div class="pp-kpi">
+                            <div class="pp-kpi-icon {% cycle 'ic-blue' 'ic-purple' 'ic-rose' 'ic-green' %}"><i class="fa {% cycle 'fa-eye' 'fa-users' 'fa-heart' 'fa-comment' %}" aria-hidden="true"></i></div>
+                            <div class="pp-kpi-body">
+                                <p class="pp-kpi-label">{{ k.etiqueta|traducir }}</p>
+                                <p class="pp-kpi-value">{% if k.celda.estado == 'valor' %}{{ k.celda.texto }}{% else %}<span class="{% if k.celda.estado == 'falta_permiso' %}rr-falta{% else %}rr-nomide{% endif %}">{{ k.celda.texto|traducir }}</span>{% endif %}</p>
+                                <div class="pp-kpi-hint">{% if k.cambio is not None %}<span class="{% if k.cambio >= 0 %}rr-cambio-sube{% else %}rr-cambio-baja{% endif %}">{% if k.cambio > 0 %}+{% endif %}{{ k.cambio }} %</span> {% trans "frente al periodo anterior ·" %} {% endif %}{% blocktrans trimmed count n=k.medibles with redes=k.redes %}en {{ redes }} de {{ n }} red{% plural %}en {{ redes }} de {{ n }} redes{% endblocktrans %}</div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <section class="pp-section mb-3" aria-labelledby="rr-titulo-diario">
+                    <div class="pp-section-head flex-wrap">
+                        <h3 class="pp-section-title" id="rr-titulo-diario"><i class="fa fa-chart-column" aria-hidden="true"></i>{% trans "Día por día" %}</h3>
+                        <div class="nav nav-pills rr-metricas" role="group" aria-label="{% trans "Métrica del gráfico" %}">
+                            <button type="button" class="nav-link active" data-metrica="vistas" aria-pressed="true">{% trans "Vistas" %}</button>
+                            <button type="button" class="nav-link" data-metrica="me_gusta" aria-pressed="false">{% trans "Me gusta" %}</button>
+                            <button type="button" class="nav-link" data-metrica="comentarios" aria-pressed="false">{% trans "Comentarios" %}</button>
+                            <button type="button" class="nav-link" data-metrica="alcance" aria-pressed="false">{% trans "Alcance" %}</button>
+                        </div>
+                    </div>
+                    <div class="rr-grafico"><canvas id="rr-grafico-red" aria-label="{% trans "Gráfico diario por red" %}" role="img"></canvas></div>
+                    <p class="rr-nota mb-0 mt-2 d-none" id="rr-grafico-vacio">{% trans "Ninguna red tiene datos de esta métrica en el periodo." %}</p>
+                    <p class="rp-tenue mb-0 mt-2">{% trans "Cada día es lo que sumaron las publicaciones desde la foto anterior. Las redes que no dan una métrica no aparecen en su gráfico, y el alcance no se suma entre redes." %}</p>
+                </section>
+
+                <section class="pp-section" aria-labelledby="rr-titulo-redes">
+                    <div class="pp-section-head flex-wrap">
+                        <h3 class="pp-section-title" id="rr-titulo-redes"><i class="fa fa-share-nodes" aria-hidden="true"></i>{% trans "Por red" %}</h3>
+                        <a class="btn btn-light btn-sm" href="{{ ruta }}?action=csv&amp;que=redes&amp;dias={{ filtros.dias }}{% if filtros.red %}&amp;red={{ filtros.red }}{% endif %}{% if filtros.cuenta %}&amp;cuenta={{ filtros.cuenta }}{% endif %}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>CSV</a>
+                    </div>
+                    <div class="table-responsive d-none d-md-block">
+                        <table class="table align-middle rp-tabla mb-0">
+                            <thead><tr><th scope="col">{% trans "Red" %}</th>{% for clave, etiqueta in metricas|slice:":5" %}<th scope="col" class="text-end">{{ etiqueta|traducir }}</th>{% endfor %}<th scope="col">{% trans "Historial desde" %}</th></tr></thead>
+                            <tbody>
+                                {% for r in resumen.redes %}
+                                    <tr>
+                                        <td><i class="{{ r.icono }} me-1" aria-hidden="true"></i><strong>{{ r.nombre }}</strong><div class="rp-tenue">{{ r.cuentas|traducir }}</div></td>
+                                        {% for c in r.celdas %}<td class="text-end{% if c.estado == 'falta_permiso' %} rr-falta{% elif c.estado != 'valor' %} rr-nomide{% endif %}">{{ c.texto|traducir }}</td>{% endfor %}
+                                        <td class="rp-tenue">{{ r.desde|traducir }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <ul class="rr-tarjetas d-md-none">
+                        {% for r in resumen.redes %}
+                            <li class="rr-tarjeta">
+                                <div class="rr-tarjeta-cab"><i class="{{ r.icono }}" aria-hidden="true"></i><strong>{{ r.nombre }}</strong><span class="rp-tenue">{{ r.cuentas|traducir }}</span></div>
+                                <dl class="rr-datos">
+                                    {% for c in r.celdas %}<div><dt>{% cycle _('Vistas') _('Alcance') _('Me gusta') _('Comentarios') _('Compartidos') %}</dt><dd class="{% if c.estado == 'falta_permiso' %}rr-falta{% elif c.estado != 'valor' %}rr-nomide{% endif %}">{{ c.texto|traducir }}</dd></div>{% endfor %}
+                                    <div><dt>{% trans "Historial desde" %}</dt><dd>{{ r.desde|traducir }}</dd></div>
+                                </dl>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            </div>
+
+            <div class="tab-pane fade" id="rr-publicaciones" role="tabpanel">
+                <section class="pp-section">
+                    <form class="pp-section-head flex-wrap" method="get" action="{{ ruta }}">
+                        <h3 class="pp-section-title"><i class="fa fa-images" aria-hidden="true"></i>{% trans "Publicaciones del periodo" %}</h3>
+                        <input type="hidden" name="dias" value="{{ filtros.dias }}">
+                        {% if filtros.red %}<input type="hidden" name="red" value="{{ filtros.red }}">{% endif %}
+                        {% if filtros.cuenta %}<input type="hidden" name="cuenta" value="{{ filtros.cuenta }}">{% endif %}
+                        {% if cliente %}<input type="hidden" name="cliente" value="{{ cliente }}">{% endif %}
+                        <select class="form-select rr-orden" name="orden" aria-label="{% trans "Ordenar" %}" onchange="this.form.submit()">
+                            {% for clave, nombre in ordenes %}<option value="{{ clave }}"{% if clave == filtros.orden %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                        </select>
+                    </form>
+                    {% if publicaciones %}
+                    <div class="table-responsive d-none d-md-block">
+                        <table class="table align-middle rp-tabla mb-0">
+                            <thead><tr><th scope="col">{% trans "Publicación" %}</th><th scope="col">{% trans "Foto del" %}</th>{% for clave, etiqueta in metricas %}<th scope="col" class="text-end">{{ etiqueta|traducir }}</th>{% endfor %}</tr></thead>
+                            <tbody>
+                                {% for p in publicaciones %}
+                                    <tr>
+                                        <td><div class="rr-pub">{% if p.miniatura %}<img src="{{ p.miniatura }}" alt="" width="44" height="44" loading="lazy">{% endif %}<div><span class="rr-pub-red"><i class="{{ p.icono }}" aria-hidden="true"></i>{{ p.nombre_red }}{% if p.tipo %} · {{ p.tipo|traducir }}{% endif %} · {{ p.cuenta }}</span>{% if p.enlace %}<a class="rr-pub-texto" href="{{ p.enlace }}" target="_blank" rel="noopener">{{ p.texto|default:_("Sin texto") }}</a>{% else %}<span class="rr-pub-texto">{{ p.texto|default:_("Sin texto") }}</span>{% endif %}</div></div></td>
+                                        <td class="text-nowrap">{{ p.foto|date:"d/m" }}</td>
+                                        {% for clave, c in p.celdas.items %}<td class="text-end{% if c.estado == 'falta_permiso' %} rr-falta{% elif c.estado != 'valor' %} rr-nomide{% endif %}">{{ c.texto|traducir }}</td>{% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <ul class="rr-tarjetas d-md-none">
+                        {% for p in publicaciones %}
+                            <li class="rr-tarjeta">
+                                <div class="rr-pub">{% if p.miniatura %}<img src="{{ p.miniatura }}" alt="" width="44" height="44" loading="lazy">{% endif %}<div><span class="rr-pub-red"><i class="{{ p.icono }}" aria-hidden="true"></i>{{ p.nombre_red }} · {{ p.foto|date:"d/m" }}</span><span class="rr-pub-texto">{{ p.texto|default:_("Sin texto") }}</span></div></div>
+                                <dl class="rr-datos">
+                                    {% for clave, c in p.celdas.items %}{% if clave in 'vistas me_gusta comentarios' %}<div><dt>{% if clave == 'vistas' %}{% trans "Vistas" %}{% elif clave == 'me_gusta' %}{% trans "Me gusta" %}{% else %}{% trans "Comentarios" %}{% endif %}</dt><dd class="{% if c.estado == 'falta_permiso' %}rr-falta{% elif c.estado != 'valor' %}rr-nomide{% endif %}">{{ c.texto|traducir }}</dd></div>{% endif %}{% endfor %}
+                                </dl>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <p class="rp-tenue mb-0 mt-2">{% trans "Las cifras de cada publicación son sus totales en la última foto del periodo." %}</p>
+                    {% else %}
+                    <p class="rr-vacio mb-0">{% trans "No hay publicaciones medidas en este periodo." %}</p>
+                    {% endif %}
+                </section>
+            </div>
+
+            <div class="tab-pane fade" id="rr-medicion" role="tabpanel">
+                <section class="pp-section">
+                    <div class="pp-section-head"><h3 class="pp-section-title"><i class="fa fa-circle-info" aria-hidden="true"></i>{% trans "Qué podemos medir en cada red" %}</h3></div>
+                    <div class="table-responsive">
+                        <table class="table align-middle rp-tabla mb-0">
+                            <thead><tr><th scope="col">{% trans "Red" %}</th>{% for clave, etiqueta in metricas %}<th scope="col">{{ etiqueta|traducir }}</th>{% endfor %}</tr></thead>
+                            <tbody>
+                                {% for fila in matriz %}
+                                    <tr>
+                                        <td class="text-nowrap"><i class="{{ fila.icono }} me-1" aria-hidden="true"></i>{{ fila.nombre }}</td>
+                                        {% for c in fila.celdas %}<td>{% if c == 'si' %}<span class="rr-chip rr-chip-si">{% trans "Sí" %}</span>{% elif c == 'permiso' %}<span class="rr-chip rr-chip-permiso">{% trans "Con permiso" %}</span>{% else %}<span class="rr-chip rr-chip-no">{% trans "No disponible" %}</span>{% endif %}</td>{% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="rp-tenue mb-0 mt-2">{% trans '"No disponible" quiere decir que la red no entrega ese dato a esta plataforma: no lo calculamos ni lo estimamos. Instagram, Facebook y TikTok dan totales del día: el historial empieza con la primera foto.' %}</p>
+                </section>
+            </div>
+
+            {% if es_admin %}
+                <div class="tab-pane fade" id="rr-colecta" role="tabpanel">
+                    <section class="pp-section">
+                        <div class="pp-section-head"><h3 class="pp-section-title"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>{% trans "Última colecta por cuenta" %}</h3></div>
+                        <div class="table-responsive">
+                            <table class="table align-middle rp-tabla mb-0">
+                                <thead><tr><th scope="col">{% trans "Cuenta" %}</th><th scope="col">{% trans "Fuente" %}</th><th scope="col">{% trans "Día" %}</th><th scope="col" class="text-end">{% trans "Llamadas" %}</th><th scope="col">{% trans "Estado" %}</th></tr></thead>
+                                <tbody>
+                                    {% for fila in colecta %}
+                                        <tr><td>{{ fila.cuenta }}</td><td>{{ fila.fuente }}</td><td>{{ fila.fecha|date:"d/m/Y" }}</td><td class="text-end">{{ fila.llamadas }}</td><td class="{% if fila.problema %}rp-malo{% endif %}">{{ fila.estado }}{% if fila.motivo %}<div class="rp-tenue">{{ fila.motivo }}</div>{% endif %}</td></tr>
+                                    {% empty %}
+                                        <tr><td colspan="5" class="rp-tenue">{% trans "El colector todavía no leyó estas cuentas." %}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+    {% if not prohibido %}{{ grafico|json_script:"rr-datos-grafico" }}{% endif %}
+{% endblock %}

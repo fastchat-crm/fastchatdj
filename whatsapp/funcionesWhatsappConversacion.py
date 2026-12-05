@@ -17,6 +17,7 @@ from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.template.loader import get_template, render_to_string
 from django.utils import timezone
+from django.utils.html import escape
 
 from core.funciones import log
 
@@ -175,6 +176,19 @@ def persistir_y_difundir_automatico(conversacion, texto):
     return mensaje
 
 
+MENSAJE_SESION_PAUSADA = (
+    'Esta cuenta está en pausa: no se envían mensajes para no generar costos. '
+    'Reactívala en Conectar redes.'
+)
+
+
+def sesion_pausada(sesion):
+    """True si la sesión está pausada (`activo=False`). Toda salida manual
+    desde el panel (envío, reenvío, plantillas, presentación/handoff del
+    asesor, reinicio de flujo) se corta para no consumir saldo en Meta."""
+    return sesion is not None and not getattr(sesion, 'activo', True)
+
+
 def _bloqueo_ventana_meta(conversacion):
     """Regla de Meta: solo se pueden enviar mensajes de texto libre dentro de
     las 24h desde el último mensaje entrante del cliente. Fuera de esa ventana
@@ -202,6 +216,46 @@ def _bloqueo_ventana_meta(conversacion):
         return True, None
     vence_en = ultimo_entrante.fecha + timedelta(hours=HORAS_VENTANA_META_CUSTOMER_SERVICE)
     return timezone.now() > vence_en, vence_en
+
+
+PROVEEDORES_VENTANA_SOCIAL = ('instagram', 'messenger')
+NOMBRE_RED_VENTANA_SOCIAL = {'instagram': 'Instagram', 'messenger': 'Messenger'}
+
+
+def bloqueo_ventana_social(conversacion):
+    """Ventana de 24 horas de Instagram y Messenger: Meta solo acepta respuestas dentro de las 24 h
+    desde el último mensaje del cliente y, a diferencia de WhatsApp, no hay plantilla para retomar.
+    La única forma de reabrirla es que el cliente vuelva a escribir.
+
+    Retorna `(bloqueada, vence_en)`. Para otras redes, o si la conversación no tiene ningún mensaje
+    del cliente (por ejemplo, la abrió una respuesta privada a un comentario), devuelve `(False, None)`
+    y deja que Meta decida, como hasta ahora."""
+    sesion = getattr(conversacion, 'sesion', None)
+    if not sesion or getattr(sesion, 'proveedor', '') not in PROVEEDORES_VENTANA_SOCIAL:
+        return False, None
+
+    from .models import MensajeWhatsApp
+    ultimo_entrante = (
+        MensajeWhatsApp.objects
+        .filter(conversacion=conversacion)
+        .exclude(remitente=sesion.numero)
+        .order_by('-fecha')
+        .values_list('fecha', flat=True)
+        .first()
+    )
+    if not ultimo_entrante:
+        return False, None
+    vence_en = ultimo_entrante + timedelta(hours=HORAS_VENTANA_META_CUSTOMER_SERVICE)
+    return timezone.now() > vence_en, vence_en
+
+
+def mensaje_ventana_social(conversacion, vence_en=None):
+    red = NOMBRE_RED_VENTANA_SOCIAL.get(getattr(conversacion.sesion, 'proveedor', ''), 'Meta')
+    texto = (f'{red} solo permite responder dentro de las {HORAS_VENTANA_META_CUSTOMER_SERVICE} horas '
+             f'siguientes al último mensaje del cliente')
+    if vence_en:
+        texto += f' (venció el {vence_en.strftime("%d/%m/%Y %H:%M")})'
+    return texto + '. Podrás responder cuando el cliente vuelva a escribir.'
 
 
 def reactivar_conversacion(conversacion):
@@ -745,6 +799,7 @@ def historial_cliente_mensajes(request, conversacion):
     mensajes = (
         MensajeWhatsApp.objects
         .filter(conversacion=conversacion, status=True)
+        .select_related('interaccion_historia')
         .order_by('fecha')
     )
     html = render_to_string(
@@ -917,6 +972,38 @@ def _registrar_envio_plantilla(request, sesion, conversacion, plantilla, mensaje
         logging.getLogger(__name__).exception('No se pudo registrar el envío de plantilla')
 
 
+def registrar_envio_plantilla_masiva(sesion, plantilla, numero_destino,
+                                     conversacion=None, mensaje=None,
+                                     agente=None, origen='campana'):
+    """Congela el consumo de una plantilla enviada fuera del flujo de chat
+    (campañas, envíos masivos) donde no hay `request` ni conversación abierta.
+
+    Es el equivalente de `_registrar_envio_plantilla` para el cron: crea la fila
+    en EnvioPlantillaMeta con la tarifa vigente del país del destinatario, de
+    modo que el consumo de campañas también sume en el panel de tarifas.
+    Best-effort — nunca rompe el envío."""
+    try:
+        from .models import EnvioPlantillaMeta, TarifaPlantillaMeta
+        pais = _pais_por_numero(numero_destino)
+        tarifa = TarifaPlantillaMeta.vigente(pais, plantilla.categoria)
+        EnvioPlantillaMeta.objects.create(
+            sesion=sesion,
+            conversacion=conversacion,
+            plantilla=plantilla,
+            mensaje=mensaje,
+            agente=agente,
+            plantilla_nombre=plantilla.nombre,
+            categoria=plantilla.categoria,
+            pais=pais,
+            costo_estimado=tarifa.precio if tarifa else None,
+            moneda=tarifa.moneda if tarifa else 'USD',
+            origen=origen,
+        )
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('No se pudo registrar el envío de plantilla masiva')
+
+
 def enviar_plantilla_reconexion(request):
     """POST: envía una plantilla Meta a una conversación finalizada como sonda
     de reconexión.
@@ -945,6 +1032,8 @@ def enviar_plantilla_reconexion(request):
         return JsonResponse({'error': True, 'message': 'No autorizado.'})
 
     sesion = conversacion.sesion
+    if sesion_pausada(sesion):
+        return JsonResponse({'error': True, 'message': MENSAJE_SESION_PAUSADA})
     if not getattr(sesion, 'es_meta', False):
         return JsonResponse({'error': True, 'message': 'La sesión no es Meta.'})
     config = getattr(sesion, 'config_meta', None)
@@ -1132,7 +1221,7 @@ def reasignacion_masiva_asesor_post(request, sesiones, sesion_seleccionada=None)
             from seguridad.models import Notificacion
             Notificacion.objects.create(
                 titulo=f'Se te reasignaron {reasignadas} conversaciones'[:300],
-                cuerpo=(
+                cuerpo=escape(
                     f'{request.user.get_full_name() or request.user.username} te pasó '
                     f'{reasignadas} conversaciones abiertas de '
                     f'{origen.get_full_name() or origen.username}.'

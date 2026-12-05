@@ -1,0 +1,38 @@
+{% load humanize %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <p class="mb-0 text-muted small">Del {{ u.desde|date:"d/m/Y" }} al {{ u.hasta|date:"d/m/Y" }}. Solo cantidades, nunca textos.</p>
+    <div class="d-flex align-items-center gap-2">
+        <label for="ciaUsoDias" class="small mb-0">Período</label>
+        <select id="ciaUsoDias" class="form-select form-select-sm cia-uso-dias">
+            {% for d in u.dias_permitidos %}<option value="{{ d }}"{% if d == u.dias %} selected{% endif %}>Últimos {{ d }} días</option>{% endfor %}
+        </select>
+        <a class="btn btn-light btn-sm text-nowrap" href="/whatsapp/trazas/"><i class="fa fa-route me-1" aria-hidden="true"></i>Trazas IA</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Tokens</p><p class="cia-kpi-valor">{{ u.total.tokens|intcomma }}</p><p class="cia-kpi-nota">{{ u.total.entrada|intcomma }} de entrada y {{ u.total.salida|intcomma }} de salida</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Llamadas</p><p class="cia-kpi-valor">{{ u.total.llamadas|intcomma }}</p><p class="cia-kpi-nota">al modelo de IA</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Costo estimado</p><p class="cia-kpi-valor">US$ {{ u.total.costo|floatformat:2 }}</p><p class="cia-kpi-nota">por tokens; los modelos con suscripción fija cuentan 0</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Equivalente de referencia</p><p class="cia-kpi-valor">US$ {{ u.total.equivalente|floatformat:2 }}</p><p class="cia-kpi-nota">lo que costaría en un modelo de pago por token</p></div></div>
+</div>
+
+<div class="cia-card">
+    <div class="cia-card-head"><div><h6>Tokens por día</h6><small>Una barra por día del período</small></div></div>
+    <div class="cia-card-body"><div id="ciaUsoGrafico" class="cia-uso-grafico" role="img" aria-label="Tokens por día"></div></div>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoModelo" type="button">Por modelo</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoClave" type="button">Por clave</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoCliente" type="button">Por cliente</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoMarca" type="button">Por marca</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoEspecialista" type="button">Por especialista</button></li>
+</ul>
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="ciaUsoModelo" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_modelo mas=u.modelos_mas titulo='Modelo' %}</div>
+    <div class="tab-pane fade" id="ciaUsoClave" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_clave mas=u.claves_mas titulo='Clave' %}</div>
+    <div class="tab-pane fade" id="ciaUsoCliente" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_cliente mas=u.clientes_mas titulo='Cliente' %}</div>
+    <div class="tab-pane fade" id="ciaUsoMarca" role="tabpanel"><p class="text-muted small mb-2">Contenido de Equipos de marca con claves de la plataforma, contado a la marca que lo pidió.</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_marca mas=u.marcas_mas titulo='Marca' %}</div>
+    <div class="tab-pane fade" id="ciaUsoEspecialista" role="tabpanel"><p class="text-muted small mb-2">Consumo de cada especialista de Equipos de marca, de todas las marcas y de las pruebas del administrador.</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_especialista mas=u.especialistas_mas titulo='Especialista' %}</div>
+</div>

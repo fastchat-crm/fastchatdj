@@ -54,13 +54,14 @@
   color: #111827;
 }
 .pp-btn-primary {
-  background: #25d366;
-  border-color: #25d366;
-  color: #fff;
+  background: var(--bs-primary);
+  border-color: var(--bs-primary);
+  color: var(--fc-marca-contraste, #1f2937);
 }
 .pp-btn-primary:hover {
-  background: #1fb855;
-  color: #fff;
+  background: var(--bs-primary);
+  color: var(--fc-marca-contraste, #1f2937);
+  filter: brightness(.94);
 }
 
 /* ─── Alert strip ─── */
@@ -214,7 +215,7 @@
 .pp-section-link {
   font-size: .82rem;
   font-weight: 500;
-  color: #25d366;
+  color: var(--fc-accion-texto, #007a98);
   text-decoration: none;
 }
 .pp-section-link:hover { text-decoration: underline; }
@@ -390,7 +391,7 @@
 .pp-spark-fill {
   width: 100%;
   min-height: 4px;
-  background: linear-gradient(to top, #25d366, #6ee7b7);
+  background: linear-gradient(to top, var(--fc-btn-primario, #2563eb), rgba(37, 99, 235, .35));
   border-radius: 6px 6px 0 0;
   transition: .3s;
   position: relative;
@@ -458,36 +459,77 @@
 
 /* ─── No-sessions CTA ─── */
 .pp-cta-empty {
-  background: linear-gradient(135deg, #25d366, #128c7e);
-  color: #fff;
+  background: var(--bs-primary);
+  color: var(--fc-marca-contraste, #1f2937);
   border-radius: 16px;
   padding: 2rem;
   text-align: center;
   margin-bottom: 1.25rem;
 }
-.pp-cta-empty i {
-  font-size: 2.5rem;
-  margin-bottom: .75rem;
-  display: block;
-  opacity: .9;
+.pp-cta-redes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: .6rem;
+  margin-bottom: 1rem;
+}
+.pp-cta-red-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .3rem;
+}
+.pp-cta-red {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+.pp-cta-red-whatsapp { color: #25d366; }
+.pp-cta-red-instagram { color: #dd2a7b; }
+.pp-cta-red-facebook { color: #1877f2; }
+.pp-cta-red-tiktok { color: #010101; }
+.pp-cta-red-linkedin { color: #0a66c2; }
+.pp-cta-red-youtube { color: #e60000; }
+.pp-cta-red-pronto .pp-cta-red {
+  background: rgba(255, 255, 255, .6);
+  box-shadow: none;
+}
+.pp-cta-red-etiqueta {
+  font-size: .66rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fc-marca-contraste, #1f2937);
 }
 .pp-cta-empty h3 {
   margin: 0 0 .5rem;
   font-weight: 700;
+  color: inherit;
 }
 .pp-cta-empty p {
   margin: 0 0 1rem;
-  opacity: .92;
+}
+.pp-cta-empty > :last-child {
+  margin-bottom: 0;
 }
 .pp-cta-empty .pp-btn {
   background: #fff;
-  color: #128c7e;
+  color: #1f2937;
   border-color: #fff;
   font-weight: 600;
 }
+.pp-cta-empty .pp-btn i {
+  color: var(--fc-accion-texto, #007a98);
+}
 .pp-cta-empty .pp-btn:hover {
   background: #f3f4f6;
-  color: #0b6b5f;
+  color: #1f2937;
 }
 
 /* ─── Sesión pausada (servicio suspendido — no consume API/IA) ─── */
@@ -530,3 +572,67 @@
 }
 .pp-badge-pausada i { font-size: .7rem; }
 
+.pp-section .conex-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+
+
+.pa-ayuda {
+    color: #4b5563;
+    font-size: .875rem;
+}
+
+.pa-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pa-pieza {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+}
+
+.pa-cuando {
+    display: flex;
+    flex-direction: column;
+    color: #991b1b;
+    font-size: .8125rem;
+    line-height: 1.25;
+}
+
+.pa-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pa-titulo-pieza {
+    overflow: hidden;
+    color: #111827;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pa-motivo {
+    color: #991b1b;
+    font-size: .8125rem;
+}
+
+@media (max-width: 575.98px) {
+    .pa-pieza {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .pa-cuando {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        gap: 8px;
+    }
+}

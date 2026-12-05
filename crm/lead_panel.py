@@ -150,8 +150,10 @@ def registrar_lead(agente, session_id: str, **datos):
             )
 
         # Tarjeta en el pipeline por defecto, primera etapa ("Nuevo Lead")
-        pipe = (PipelineVenta.objects.filter(es_default=True, status=True).first()
-                or PipelineVenta.objects.filter(status=True).first())
+        from whatsapp.permisos_sesion import pipelines_visibles
+        _dueno = getattr(contacto.sesion, 'usuario', None)
+        _pipes = (pipelines_visibles(_dueno) if _dueno else PipelineVenta.objects.all()).filter(status=True)
+        pipe = _pipes.filter(es_default=True).first() or _pipes.first()
         if pipe:
             etapa = (EtapaPipeline.objects.filter(pipeline=pipe, status=True)
                      .order_by('orden').first())

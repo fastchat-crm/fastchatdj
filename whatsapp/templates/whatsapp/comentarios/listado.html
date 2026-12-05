@@ -1,290 +1,137 @@
 {% extends 'base.html' %}
+{% load i18n idioma %}
 {% load templatefunctions %}
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_listado.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
 {% endblock %}
 
 {% block content %}
-    <div class="container-fluid p-0">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_bandeja.css?v1.0">
+    <div class="container-fluid p-0 pub-unificadas com-bandeja">
 
-        <div class="alert alert-info d-flex align-items-center gap-3 mb-3">
-            {% if canal_fijo == 'facebook' %}
-                <i class="fab fa-facebook fa-2x"></i>
-            {% elif canal_fijo == 'tiktok' %}
-                <i class="fab fa-tiktok fa-2x"></i>
-            {% else %}
-                <i class="fab fa-instagram fa-2x"></i>
-            {% endif %}
-            <div>
-                <strong>¿Para qué sirve este inbox?</strong><br>
-                <small>
-                    Aquí llegan los <strong>comentarios de tus publicaciones</strong> de Instagram y Facebook (y TikTok
-                    cuando se integre). Puedes <strong>responder públicamente</strong>, <strong>ocultar</strong> comentarios
-                    inapropiados o <strong>enviar un DM privado</strong> al autor: cuando responda, la conversación
-                    aparecerá en <a href="/whatsapp/conversaciones/">Conversaciones</a> y seguirá el pipeline normal
-                    (IA, asignación de asesores, etiquetas). El DM privado solo puede enviarse dentro de los
-                    <strong>7 días</strong> posteriores al comentario.
-                </small>
-            </div>
-        </div>
+        {% if barra.segmentos %}
+            {% include 'whatsapp/publicaciones/_segmentos.html' %}
+        {% endif %}
 
-        <div class="row g-3 mb-3 resumen-comentarios">
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body py-2">
-                        <div class="num text-primary">{{ total_nuevos|default:0 }}</div>
-                        <small class="text-muted">Nuevos</small>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body py-2">
-                        <div class="num text-success">{{ total_respondidos|default:0 }}</div>
-                        <small class="text-muted">Respondidos</small>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card text-center">
-                    <div class="card-body py-2">
-                        <div class="num text-secondary">{{ total_ocultos|default:0 }}</div>
-                        <small class="text-muted">Ocultos</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card mb-3">
+        <section class="card pub-barra mb-3" aria-label="{% trans "Filtros de comentarios" %}">
             <div class="card-body">
-                <form method="GET" class="mb-0">
-                    <div class="row g-3 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label">Búsqueda</label>
-                            <div class="input-group">
-                                <span class="input-group-text border-end-0">
-                                    <i class="fa fa-search text-muted"></i>
-                                </span>
-                                <input type="text" class="form-control border-start-0"
-                                       placeholder="Texto del comentario, autor o publicación" name="criterio"
-                                       value="{{ criterio|default:'' }}">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Cuenta</label>
-                            <select name="sesion" class="form-select">
-                                <option value="">Todas</option>
-                                {% for s in sesiones_sociales %}
-                                    <option value="{{ s.id }}" {% if sesion_filtro == s.id %}selected{% endif %}>
-                                        {{ s.nombre }} ({{ s.get_proveedor_display }})
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Estado</label>
-                            <select name="estado" class="form-select">
-                                <option value="">Todos</option>
-                                <option value="nuevo" {% if estado == 'nuevo' %}selected{% endif %}>Nuevo</option>
-                                <option value="respondido" {% if estado == 'respondido' %}selected{% endif %}>Respondido</option>
-                                <option value="oculto" {% if estado == 'oculto' %}selected{% endif %}>Oculto</option>
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-search me-1"></i> Filtrar
-                                </button>
-                                {% if url_vars %}
-                                    <a href="{{ request.path }}" class="btn btn-default">
-                                        <i class="fas fa-times"></i> Limpiar
-                                    </a>
-                                {% endif %}
-                            </div>
-                        </div>
+                <div class="pub-barra-fila">
+                    {% if bandeja.redes %}
+                    <nav class="pub-redes" data-bandeja aria-label="{% trans "Redes" %}">
+                        {% for red in bandeja.redes %}
+                        <a href="{{ red.url }}" class="pub-red{% if red.activa %} active{% endif %}"{% if red.activa %} aria-current="page"{% endif %}><i class="{{ red.icono }}{% if not red.activa %} pub-icono-{{ red.clave }}{% endif %}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span>{% if red.contador %}<span class="pub-segmento-total pub-segmento-nuevos">{{ red.contador }}<span class="visually-hidden"> {{ red.etiqueta_contador|traducir }}</span></span>{% endif %}</a>
+                        {% endfor %}
+                    </nav>
+                    {% else %}
+                    <p class="pub-red-unica mb-0"><i class="{% if canal_fijo == 'facebook' %}fab fa-facebook pub-icono-facebook{% elif canal_fijo == 'instagram' %}fab fa-instagram pub-icono-instagram{% elif canal_fijo == 'tiktok' %}fab fa-tiktok{% else %}fa fa-comments{% endif %}" aria-hidden="true"></i>{{ titulo|traducir }}</p>
+                    {% endif %}
+                    {% if bandeja.url_conversaciones %}
+                    <div class="pub-barra-acciones">
+                        <a href="{{ bandeja.url_conversaciones }}" class="btn btn-light" title="{% trans "Los mensajes directos y chats de tus redes" %}"><i class="fa fa-comment-dots" aria-hidden="true"></i>{% trans "Conversaciones" %}</a>
+                    </div>
+                    {% endif %}
+                </div>
+                <form method="get" action="{{ ventana_url }}" class="row g-2 align-items-end" data-bandeja-filtro>
+                    {% if estado %}<input type="hidden" name="estado" value="{{ estado }}">{% endif %}
+                    <div class="col-12 col-md-5">
+                        <label class="form-label" for="com-criterio">{% trans "Buscar" %}</label>
+                        <input type="search" id="com-criterio" name="criterio" class="form-control pub-campo" value="{{ criterio|default:'' }}" placeholder="{% trans "Autor o texto del comentario" %}" autocomplete="off">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="com-cuenta">{% trans "Cuenta" %}</label>
+                        <select id="com-cuenta" name="sesion" class="form-select pub-campo">
+                            <option value="">{% trans "Todas las cuentas" %}</option>
+                            {% for s in sesiones_sociales %}
+                            <option value="{{ s.id }}"{% if sesion_filtro == s.id %} selected{% endif %}>{{ s.nombre }} ({{ s.get_proveedor_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-auto com-filtro-botones">
+                        <button type="submit" class="btn btn-light"><i class="fa fa-search" aria-hidden="true"></i>{% trans "Buscar" %}</button>
+                        {% if hay_filtros %}<a href="{{ ventana_url }}" class="btn btn-light"><i class="fa fa-xmark" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
                     </div>
                 </form>
             </div>
-        </div>
+        </section>
 
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        {% if bandeja.sin_redes %}
+            <p class="com-nota"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "No tienes cuentas de Instagram, Facebook o TikTok a tu cargo. Los comentarios los atienden la persona que conectó cada cuenta y sus supervisores." %}</p>
+        {% endif %}
+
+        <div class="pub-resumen com-resumen">
             <div>
-                <h4 class="mb-0">Comentarios</h4>
-                <small class="text-muted">
-                    {{ list_count|default:0 }} comentario{{ list_count|default:0|pluralize }}
-                    encontrado{{ list_count|default:0|pluralize }}
-                </small>
+                <h2 class="h5 mb-0">{% blocktrans trimmed count n=list_count %}{{ n }} comentario{% plural %}{{ n }} comentarios{% endblocktrans %}</h2>
+                <p class="pub-tenue mb-0">{% trans "En orden de llegada. Abre uno para ver su publicación y responder sin salir de aquí." %}</p>
             </div>
-        </div>
-
-        <div class="card">
-            <div class="card-body">
-                <table class="table table-striped align-middle">
-                    <thead>
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Canal</th>
-                        <th>Cuenta</th>
-                        <th>Autor</th>
-                        <th>Comentario</th>
-                        <th>Estado</th>
-                        <th style="width:180px">Acciones</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {% for c in listado %}
-                        <tr data-id="{{ c.id }}">
-                            <td class="text-nowrap"><small>{{ c.fecha_comentario|date:"d/m/Y H:i" }}</small></td>
-                            <td>
-                                <span class="badge badge-canal-{{ c.canal }}">{{ c.get_canal_display }}</span>
-                            </td>
-                            <td><small>{{ c.sesion.nombre }}</small></td>
-                            <td class="comentario-autor">@{{ c.autor_username|default:c.autor_external_id }}</td>
-                            <td>
-                                <div class="comentario-texto">{{ c.texto }}</div>
-                                {% if c.respuesta_texto %}
-                                    <div class="comentario-respuesta">
-                                        <i class="fa fa-reply"></i> {{ c.respuesta_texto }}
-                                    </div>
-                                {% endif %}
-                                {% if c.dm_enviado %}
-                                    <span class="badge bg-info text-dark mt-1"><i class="fa fa-paper-plane"></i> DM enviado</span>
-                                {% endif %}
-                                {% if c.conversacion %}
-                                    <a href="/whatsapp/conversaciones/?conv={{ c.conversacion.id|encrypt_id }}"
-                                       class="badge bg-success mt-1 text-decoration-none">
-                                        <i class="fa fa-comments"></i> Ver conversación
-                                    </a>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <span class="badge badge-estado-{{ c.estado }}">{{ c.get_estado_display }}</span>
-                            </td>
-                            <td>
-                                <button class="btn btn-sm btn-outline-primary btn-responder"
-                                        data-id="{{ c.id }}" data-autor="{{ c.autor_username|default:c.autor_external_id }}"
-                                        title="Responder públicamente">
-                                    <i class="fa fa-reply"></i>
-                                </button>
-                                <button class="btn btn-sm btn-outline-info btn-dm"
-                                        data-id="{{ c.id }}" data-autor="{{ c.autor_username|default:c.autor_external_id }}"
-                                        title="Enviar DM privado">
-                                    <i class="fa fa-paper-plane"></i>
-                                </button>
-                                {% if c.estado == 'oculto' %}
-                                    <button class="btn btn-sm btn-outline-secondary btn-mostrar"
-                                            data-id="{{ c.id }}" title="Volver a mostrar">
-                                        <i class="fa fa-eye"></i>
-                                    </button>
-                                {% else %}
-                                    <button class="btn btn-sm btn-outline-danger btn-ocultar"
-                                            data-id="{{ c.id }}" title="Ocultar comentario">
-                                        <i class="fa fa-eye-slash"></i>
-                                    </button>
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr>
-                            <td colspan="7" class="text-center text-muted">
-                                Aún no hay comentarios. Cuando alguien comente tus publicaciones conectadas,
-                                aparecerán aquí.
-                            </td>
-                        </tr>
+            <nav aria-label="{% trans "Estado de los comentarios" %}">
+                <ul class="nav nav-pills com-estados">
+                    {% for e in estados %}
+                    <li class="nav-item"><a class="nav-link com-estado{% if e.activo %} active{% endif %}" href="{{ e.url }}"{% if e.activo %} aria-current="true"{% endif %}>{{ e.nombre|traducir }}<span class="com-estado-total">{{ e.total }}</span></a></li>
                     {% endfor %}
-                    </tbody>
-                </table>
-                {% include 'paginacion.html' %}
+                </ul>
+            </nav>
+        </div>
+
+        {% if filas %}
+            <section class="card com-lista" aria-label="{% trans "Comentarios" %}">
+                <ul class="com-filas">
+                    {% for f in filas %}
+                    <li class="com-fila{% if f.comentario.estado == 'nuevo' %} com-fila-nueva{% endif %}" data-cv-url="{{ ventana_url }}" data-cv-cuenta="{{ f.comentario.sesion_id }}" data-cv-publicacion="{{ f.comentario.media_id }}" data-cv-comentario="{{ f.comentario.id }}">
+                        <div class="com-miniatura">
+                            <div class="com-miniatura-imagen{% if not f.miniatura %} com-miniatura-vacia{% endif %}">
+                                {% if f.miniatura %}<img src="{{ f.miniatura }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<i class="{{ f.icono_red }}" aria-hidden="true"></i>{% endif %}
+                                {% if f.es_video and f.miniatura %}<span class="com-miniatura-video"><i class="fa fa-play" aria-hidden="true"></i></span>{% endif %}
+                            </div>
+                            {% if f.miniatura %}<span class="com-miniatura-red"><i class="{{ f.icono_red }} pub-icono-{{ f.red }}" aria-hidden="true"></i></span>{% endif %}
+                        </div>
+                        <div class="com-fila-cuerpo">
+                            <div class="com-fila-cabecera">
+                                {% if f.comentario.estado == 'nuevo' %}<span class="com-punto" aria-hidden="true"></span>{% endif %}
+                                <a href="{{ f.url_publicacion }}" class="com-autor stretched-link" data-cv-abrir>{{ f.autor }}<span class="visually-hidden">{% trans ": abrir la publicación y sus comentarios" %}</span></a>
+                                <span class="com-cuenta">{% blocktrans trimmed with cuenta=f.comentario.sesion.nombre|default:f.nombre_red red=f.nombre_red %}en {{ cuenta }} · {{ red }}{% endblocktrans %}</span>
+                                {% if f.comentario.fecha_comentario %}<time class="com-hora" datetime="{{ f.comentario.fecha_comentario|date:'c' }}" title="{{ f.comentario.fecha_comentario|date:'j \d\e F \d\e Y, H:i' }}">{{ f.hace }}</time>{% endif %}
+                            </div>
+                            <p class="com-extracto">{{ f.comentario.texto|default:_('(sin texto)') }}</p>
+                            {% if f.comentario.respuesta_texto %}<p class="com-respuesta"><i class="fa fa-reply me-1" aria-hidden="true"></i><span class="visually-hidden">{% trans "Respuesta:" %} </span>{{ f.comentario.respuesta_texto }}</p>{% endif %}
+                            <div class="com-fila-pie">
+                                <span class="cv-insignia cv-insignia-{{ f.comentario.estado }}">{{ f.comentario.get_estado_display|traducir }}</span>
+                                {% if f.comentario.dm_enviado %}<span class="com-dato"><i class="fa fa-paper-plane me-1" aria-hidden="true"></i>{% trans "Mensaje directo enviado" %}</span>{% endif %}
+                                {% if f.url_conversacion %}<a href="{{ f.url_conversacion }}" class="com-enlace">{% trans "Ver conversación" %}</a>{% endif %}
+                            </div>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% if pagina.has_other_pages %}
+                <nav class="mt-4" aria-label="{% trans "Páginas" %}">
+                    <ul class="pagination justify-content-center flex-wrap pub-paginacion">
+                        {% if pagina.has_previous %}
+                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.previous_page_number }}"><i class="fa fa-chevron-left me-2" aria-hidden="true"></i>{% trans "Más recientes" %}</a></li>
+                        {% endif %}
+                        <li class="page-item disabled"><span class="page-link">{% blocktrans trimmed with n=pagina.number total=pagina.paginator.num_pages %}Página {{ n }} de {{ total }}{% endblocktrans %}</span></li>
+                        {% if pagina.has_next %}
+                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.next_page_number }}">{% trans "Anteriores" %}<i class="fa fa-chevron-right ms-2" aria-hidden="true"></i></a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="card pub-sin-resultados">
+                <div class="card-body text-center">
+                    {% if hay_filtros %}
+                        <p class="mb-3">{% trans "No hay comentarios con estos filtros." %}</p>
+                        <a href="{{ ventana_url }}" class="btn btn-light">{% trans "Quitar filtros" %}</a>
+                    {% else %}
+                        <p class="mb-0">{% trans "Aún no hay comentarios. Cuando alguien comente una publicación de tus cuentas conectadas, lo verás aquí." %}</p>
+                    {% endif %}
+                </div>
             </div>
-        </div>
+        {% endif %}
     </div>
-
-    <div class="modal fade" id="modalRespuesta" tabindex="-1">
-        <div class="modal-dialog">
-            <form class="modal-content" id="formRespuesta">
-                {% csrf_token %}
-                <div class="modal-header">
-                    <h5 class="modal-title">Responder comentario</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="action" value="responder">
-                    <input type="hidden" name="pk" value="">
-                    <p class="small text-muted mb-2" id="respuestaDestino"></p>
-                    <div class="mb-2">
-                        <label class="form-label">Mensaje *</label>
-                        <textarea name="texto" class="form-control" rows="4" required
-                                  placeholder="Escribe tu respuesta"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Enviar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-{% endblock %}
-
-{% block jscript %}
-    <script>
-        (function () {
-            const modalEl = document.getElementById('modalRespuesta');
-            const modal = new bootstrap.Modal(modalEl);
-            const form = document.getElementById('formRespuesta');
-            const destino = document.getElementById('respuestaDestino');
-            const titulo = modalEl.querySelector('.modal-title');
-
-            function abrirModal(accion, id, autor) {
-                form.reset();
-                form.action.value = accion;
-                form.pk.value = id;
-                if (accion === 'responder') {
-                    titulo.textContent = 'Responder comentario';
-                    destino.textContent = 'Respuesta pública al comentario de @' + autor + '.';
-                } else {
-                    titulo.textContent = 'Enviar DM privado';
-                    destino.textContent = 'Mensaje directo privado para @' + autor + '. Si responde, la conversación aparecerá en el inbox.';
-                }
-                modal.show();
-            }
-
-            document.querySelectorAll('.btn-responder').forEach(btn =>
-                btn.addEventListener('click', () => abrirModal('responder', btn.dataset.id, btn.dataset.autor)));
-            document.querySelectorAll('.btn-dm').forEach(btn =>
-                btn.addEventListener('click', () => abrirModal('enviar_dm', btn.dataset.id, btn.dataset.autor)));
-
-            form.addEventListener('submit', async (ev) => {
-                ev.preventDefault();
-                const fd = new FormData(form);
-                const r = await fetch('', {method: 'POST', body: fd, headers: {'X-Requested-With': 'XMLHttpRequest'}});
-                const j = await r.json();
-                if (j.error) {
-                    alert(j.message || 'Error');
-                    return;
-                }
-                location.reload();
-            });
-
-            async function accionSimple(accion, id, confirmMsg) {
-                if (confirmMsg && !confirm(confirmMsg)) return;
-                const fd = new FormData();
-                fd.append('action', accion);
-                fd.append('pk', id);
-                fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
-                const r = await fetch('', {method: 'POST', body: fd});
-                const j = await r.json();
-                if (j.error) {
-                    alert(j.message || 'Error');
-                    return;
-                }
-                location.reload();
-            }
-
-            document.querySelectorAll('.btn-ocultar').forEach(btn =>
-                btn.addEventListener('click', () => accionSimple('ocultar', btn.dataset.id, '¿Ocultar este comentario de la publicación?')));
-            document.querySelectorAll('.btn-mostrar').forEach(btn =>
-                btn.addEventListener('click', () => accionSimple('mostrar', btn.dataset.id, '¿Volver a mostrar este comentario?')));
-        })();
-    </script>
+    {% include 'whatsapp/comentarios/_ventana.html' %}
+    <script src="/static/js/whatsapp/bandeja.js?v1.0" defer></script>
 {% endblock %}

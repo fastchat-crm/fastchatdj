@@ -15,16 +15,20 @@ logger = logging.getLogger(__name__)
 OPERADORES_CAMPO = ('igual', 'contiene', 'vacio', 'no_vacio')
 
 
-def queryset_segmento(segmento, sesion=None):
+def queryset_segmento(segmento, sesion=None, contactos=None):
     """Devuelve el queryset de contactos que cumplen las condiciones del segmento.
 
     `sesion`: si se pasa, restringe a los contactos de esa sesión (las campañas
-    envían desde una sesión concreta). Siempre excluye opt-out y números inválidos.
+    envían desde una sesión concreta). `contactos`: si se pasa, parte de ese
+    queryset; las pantallas pasan `permisos_sesion.contactos_visibles(usuario)`
+    para no mezclar contactos de otros clientes. Siempre excluye opt-out y
+    números inválidos.
     """
     from .models import Contacto, ValorCampoContacto
     cond = segmento.condiciones or {}
 
-    qs = Contacto.objects.filter(status=True, opt_out=False, whatsapp_invalido=False)
+    base = contactos if contactos is not None else Contacto.objects
+    qs = base.filter(status=True, opt_out=False, whatsapp_invalido=False)
     if sesion is not None:
         qs = qs.filter(sesion=sesion)
 

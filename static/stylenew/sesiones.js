@@ -84,6 +84,7 @@
                 if (empty) empty.remove();
                 grid.insertBefore(nueva, grid.firstChild);
             }
+            cargarAntibanCard(nueva);
             return nueva;
         }).catch(function () {
             return null;
@@ -119,18 +120,38 @@
 
     // ---------- Modal principal (Agregar conexión) ----------
     var modal = document.getElementById('conex-modal');
+    var pasoElegir = document.getElementById('conex-elegir');
+    var pasoFlujo = document.getElementById('conex-flujo');
+    var desdeElegir = false;
+
+    function mostrarElegir() {
+        if (!pasoElegir) return;
+        pasoElegir.hidden = false;
+        if (pasoFlujo) pasoFlujo.hidden = true;
+        pasoElegir.scrollTop = 0;
+    }
 
     function abrirModal(canalInicial) {
         if (!modal) return;
         modal.classList.add('open');
         modal.setAttribute('aria-hidden', 'false');
-        cambiarPanel(canalInicial || 'whatsapp');
+        document.body.classList.add('conex-modal-abierta');
+        desdeElegir = !canalInicial && !!pasoElegir;
+        if (desdeElegir) {
+            mostrarElegir();
+        } else {
+            cambiarPanel(canalInicial || 'whatsapp');
+        }
+        var chk = document.getElementById('chk-consentimiento-qr');
+        if (chk) chk.checked = false;
+        mostrarFaltaAceptar(false);
     }
 
     function cerrarModal() {
         if (!modal) return;
         modal.classList.remove('open');
         modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('conex-modal-abierta');
     }
 
     var btnAbrir = document.getElementById('btn-abrir-modal');
@@ -140,13 +161,39 @@
     var btnCerrar = document.getElementById('btn-cerrar-modal');
     if (btnCerrar) btnCerrar.addEventListener('click', cerrarModal);
     document.querySelectorAll('[data-cerrar]').forEach(function (b) {
-        b.addEventListener('click', cerrarModal);
+        b.addEventListener('click', function () {
+            if (desdeElegir) {
+                mostrarElegir();
+            } else {
+                cerrarModal();
+            }
+        });
+    });
+    document.querySelectorAll('[data-elegir-red]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            cambiarPanel(b.getAttribute('data-elegir-red'));
+            var volver = pasoFlujo ? pasoFlujo.querySelector('[data-volver-redes]') : null;
+            if (volver) volver.focus();
+        });
+    });
+    document.querySelectorAll('[data-volver-redes]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            desdeElegir = true;
+            mostrarElegir();
+            var primera = pasoElegir ? pasoElegir.querySelector('[data-elegir-red]') : null;
+            if (primera) primera.focus();
+        });
     });
     if (modal) modal.addEventListener('click', function (e) {
         if (e.target === modal) cerrarModal();
     });
 
     function cambiarPanel(canal) {
+        if (pasoElegir) pasoElegir.hidden = true;
+        if (pasoFlujo) {
+            pasoFlujo.hidden = false;
+            pasoFlujo.scrollTop = 0;
+        }
         document.querySelectorAll('.conex-canal').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-canal') === canal);
         });
@@ -202,7 +249,7 @@
             var top = (window.screen.height / 2) - (h / 2);
             var popup = window.open(window.META_OAUTH_START_URL, 'meta_oauth',
                 'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top);
-            if (!popup) mostrarToast('Tu navegador bloqueó el popup. Permite ventanas emergentes.', 'err');
+            if (!popup) mostrarToast(fcT('Tu navegador bloqueó el popup. Permite ventanas emergentes.'), 'err');
         });
     }
 
@@ -448,15 +495,16 @@
 
     // ---------- postMessage del popup OAuth ----------
     window.addEventListener('message', function (ev) {
+        if (ev.origin !== window.location.origin) return;
         var data = ev.data || {};
         if (data.source !== 'meta_oauth') return;
         var p = data.payload || {};
         if (p.ok) {
             cerrarModal();
-            mostrarToast('WhatsApp enlazado: ' + (p.numero || p.nombre || ''), 'ok');
+            mostrarToast(fcT('WhatsApp enlazado:') + ' ' + (p.numero || p.nombre || ''), 'ok');
             refrescarCard(p.sesion_id);
         } else {
-            mostrarToast(p.error || 'Meta no permitió completar la conexión.', 'err');
+            mostrarToast(p.error || fcT('Meta no permitió completar la conexión.'), 'err');
         }
     });
 
@@ -513,10 +561,10 @@
                      + 'Estos valores son los de una sesión nueva. La antigüedad real del número se toma '
                      + 'cuando se conecte, y si ya lleva tiempo dado de alta arrancará con la cuota alta, '
                      + 'sin pasar por el calentamiento.</div>';
-            } else if (a.bloqueada) {
-                html += '<div class="ab-alerta ab-alerta-error"><strong>WhatsApp bloqueó este número.</strong><br>'
-                     + escaparHtml(a.motivoBloqueo || '') + '<br>'
-                     + 'Los envíos están detenidos. Volvé a vincularlo escaneando el QR.</div>';
+            } else if (a.bloqueo || a.bloqueada) {
+                html += '<div class="ab-alerta ab-alerta-error"><strong>Los envíos de este número están detenidos.</strong><br>'
+                     + escaparHtml((a.bloqueo && a.bloqueo.mensaje) || a.motivoBloqueo || '') + '<br>'
+                     + escaparHtml((r.tarjeta && r.tarjeta.bloqueo && r.tarjeta.bloqueo.accion) || '') + '</div>';
             } else if (a.enCalentamiento) {
                 html += '<div class="ab-alerta ab-alerta-aviso"><strong>Número en calentamiento.</strong><br>'
                      + 'Lleva ' + a.diasVinculada + ' día(s) vinculado, así que el límite todavía es bajo. '
@@ -538,6 +586,48 @@
             abrirDetail(html);
         });
     }
+
+    function pintarAntibanCard(caja, r) {
+        if (!caja) return;
+        if (!r || r.error) {
+            caja.innerHTML = '<span class="card-antiban-tenue">Límites de envío no disponibles por ahora.</span>';
+            return;
+        }
+        if (!r.aplica || !r.tarjeta) {
+            caja.remove();
+            return;
+        }
+        var t = r.tarjeta;
+        var html = '';
+        if (t.calentamiento) html += '<span class="card-antiban-fila">' + escaparHtml(t.calentamiento) + '</span>';
+        html += '<span class="card-antiban-fila">' + escaparHtml(t.usados) + '</span>'
+             + '<span class="card-antiban-fila">' + escaparHtml(t.contactos) + '</span>';
+        if (t.bloqueo) {
+            html += '<div class="card-antiban-bloqueo"><strong>' + escaparHtml(t.bloqueo.motivo) + '</strong>'
+                 + '<span>' + escaparHtml(t.bloqueo.accion) + '</span>'
+                 + (t.bloqueo.reinicio ? '<span>' + escaparHtml(t.bloqueo.reinicio) + '</span>' : '')
+                 + '</div>';
+        }
+        html += '<div class="card-antiban-nota">' + escaparHtml(t.nota) + '</div>';
+        caja.innerHTML = html;
+    }
+
+    function cargarAntibanCard(card) {
+        var caja = card ? card.querySelector('[data-antiban-card]') : null;
+        if (!caja) return;
+        postAccion({action: 'antiban_estado', id: card.getAttribute('data-sesion-id')}).then(function (r) {
+            pintarAntibanCard(caja, r);
+        }).catch(function () {
+            pintarAntibanCard(caja, null);
+        });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('.conex-card'), function (card, i) {
+        if (!card.querySelector('[data-antiban-card]')) return;
+        setTimeout(function () {
+            cargarAntibanCard(card);
+        }, 150 * i);
+    });
 
     function abrirVerificadorNumeros(sesionId, nombre) {
         var html = '<div class="ab-panel">'
@@ -732,71 +822,144 @@
     // ---------- Baileys QR ----------
     var baileysSesionId = null;
     var baileysPoll = null;
+    var baileysEspera = null;
     var btnBaileysStart = document.getElementById('btn-baileys-start');
+    var chkConsentimientoQr = document.getElementById('chk-consentimiento-qr');
+    var ETIQUETA_GENERAR_QR = '<i class="fa fa-qrcode me-1"></i> Generar código QR';
+    var ETIQUETA_OTRO_QR = '<i class="fa fa-rotate me-1"></i> Generar otro código';
+    var ESPERA_QR_MS = 30000;
+    var PARTES_QR = {
+        'qr-placeholder': 'block',
+        'qr-generando': 'flex',
+        'qr-error': 'flex',
+        'qr-img': 'block',
+        'qr-success': 'block'
+    };
+    var parteQrVisible = 'qr-placeholder';
+
+    function mostrarFaltaAceptar(visible) {
+        var aviso = document.getElementById('qr-falta-aceptar');
+        var chk = document.getElementById('chk-consentimiento-qr');
+        if (aviso) aviso.hidden = !visible;
+        if (!chk) return;
+        chk.setAttribute('aria-invalid', visible ? 'true' : 'false');
+        if (chk.parentElement) chk.parentElement.classList.toggle('qr-consentimiento-falta', !!visible);
+    }
+
+    function estadoQr(parte, texto) {
+        Object.keys(PARTES_QR).forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.hidden = id !== parte;
+            el.style.display = id === parte ? PARTES_QR[id] : 'none';
+        });
+        var detalle = document.getElementById('qr-error-texto');
+        if (detalle && parte === 'qr-error') detalle.textContent = texto || '';
+        var caja = document.getElementById('qr-wrap');
+        if (caja && parte !== parteQrVisible && parte !== 'qr-placeholder' && caja.scrollIntoView) {
+            caja.scrollIntoView({block: 'nearest'});
+        }
+        parteQrVisible = parte;
+    }
+
+    function detenerPollBaileys() {
+        if (baileysPoll) clearInterval(baileysPoll);
+        if (baileysEspera) clearTimeout(baileysEspera);
+        baileysPoll = null;
+        baileysEspera = null;
+    }
+
+    function errorQr(texto) {
+        detenerPollBaileys();
+        estadoQr('qr-error', texto);
+        if (btnBaileysStart) {
+            btnBaileysStart.disabled = false;
+            btnBaileysStart.innerHTML = ETIQUETA_GENERAR_QR;
+        }
+    }
+
+    if (chkConsentimientoQr) {
+        chkConsentimientoQr.addEventListener('change', function () {
+            if (chkConsentimientoQr.checked) mostrarFaltaAceptar(false);
+        });
+    }
+
     if (btnBaileysStart) {
+        btnBaileysStart.disabled = false;
         btnBaileysStart.addEventListener('click', function () {
+            if (!chkConsentimientoQr || !chkConsentimientoQr.checked) {
+                mostrarFaltaAceptar(true);
+                if (chkConsentimientoQr) chkConsentimientoQr.focus({preventScroll: true});
+                if (btnBaileysStart.scrollIntoView) btnBaileysStart.scrollIntoView({block: 'nearest'});
+                return;
+            }
+            mostrarFaltaAceptar(false);
+            detenerPollBaileys();
             btnBaileysStart.disabled = true;
             btnBaileysStart.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i> Generando...';
-            var data = {action: 'baileys_start'};
+            estadoQr('qr-generando');
+            var data = {action: 'baileys_start', acepta_riesgo_qr: '1'};
             if (baileysSesionId) data.session_id = baileysSesionId;
             postAccion(data).then(function (res) {
+                if (res && res.sesion_id) baileysSesionId = res.sesion_id;
+                if (!res || res.error) {
+                    return errorQr((res && res.message) || 'El servicio de WhatsApp Web no respondió. Inténtalo otra vez en un momento.');
+                }
                 btnBaileysStart.disabled = false;
-                btnBaileysStart.innerHTML = '<i class="fa fa-rotate me-1"></i> Regenerar código';
-                if (res.error) return mostrarToast(res.message || 'Error generando QR', 'err');
-                baileysSesionId = res.sesion_id;
-                mostrarQR(res.qr);
+                btnBaileysStart.innerHTML = ETIQUETA_OTRO_QR;
                 iniciarPollBaileys();
-            }).catch(function (ex) {
-                btnBaileysStart.disabled = false;
-                btnBaileysStart.innerHTML = '<i class="fa fa-qrcode me-1"></i> Generar código QR';
-                mostrarToast('Error de red: ' + ex, 'err');
+                mostrarQR(res.qr);
+            }).catch(function () {
+                errorQr('No llegó respuesta del servidor. Revisa tu conexión, recarga la página e inténtalo otra vez.');
             });
         });
     }
 
     function mostrarQR(qr) {
         var img = document.getElementById('qr-img');
-        var ph = document.getElementById('qr-placeholder');
-        var ok = document.getElementById('qr-success');
-        if (ph) ph.style.display = 'none';
-        if (ok) ok.style.display = 'none';
-        if (img) {
-            img.style.display = qr ? 'block' : 'none';
-            img.src = qr || '';
-        }
+        if (!qr || !img) return estadoQr('qr-generando');
+        img.src = qr;
+        if (baileysEspera) clearTimeout(baileysEspera);
+        baileysEspera = null;
+        estadoQr('qr-img');
     }
 
     function mostrarConectado(num) {
-        var img = document.getElementById('qr-img');
-        var ph = document.getElementById('qr-placeholder');
-        var ok = document.getElementById('qr-success');
         var n = document.getElementById('qr-success-num');
-        if (ph) ph.style.display = 'none';
-        if (img) img.style.display = 'none';
-        if (ok) ok.style.display = 'block';
+        estadoQr('qr-success');
         if (n) n.textContent = num ? '+' + num : '';
     }
 
-    function iniciarPollBaileys() {
-        if (baileysPoll) clearInterval(baileysPoll);
-        baileysPoll = setInterval(function () {
-            if (!baileysSesionId) {
-                clearInterval(baileysPoll);
-                return;
+    function consultarEstadoBaileys() {
+        if (!baileysSesionId) return detenerPollBaileys();
+        postAccion({action: 'baileys_status', sesion_id: baileysSesionId}).then(function (res) {
+            if (!res || res.error || !baileysPoll) return;
+            if (res.estado === 'conectado') {
+                detenerPollBaileys();
+                mostrarConectado(res.numero);
+                refrescarCard(baileysSesionId);
+            } else if (res.estado === 'desconectado' && !res.qr) {
+                errorQr(res.mensaje || 'El código venció sin que nadie lo escaneara. Pulsa «Generar código QR» para obtener otro.');
+                refrescarCard(baileysSesionId);
+            } else if (res.qr) {
+                var img = document.getElementById('qr-img');
+                if (img && (img.hidden || img.src !== res.qr)) mostrarQR(res.qr);
             }
-            postAccion({action: 'baileys_status', sesion_id: baileysSesionId}).then(function (res) {
-                if (res.error) return;
-                if (res.estado === 'conectado') {
-                    clearInterval(baileysPoll);
-                    baileysPoll = null;
-                    mostrarConectado(res.numero);
-                    refrescarCard(baileysSesionId);
-                } else if (res.qr) {
-                    var img = document.getElementById('qr-img');
-                    if (img && img.src !== res.qr) mostrarQR(res.qr);
-                }
-            });
-        }, 3000);
+        }).catch(function () {
+            return null;
+        });
+    }
+
+    function iniciarPollBaileys() {
+        detenerPollBaileys();
+        baileysPoll = setInterval(consultarEstadoBaileys, 3000);
+        baileysEspera = setTimeout(function () {
+            var generando = document.getElementById('qr-generando');
+            if (generando && !generando.hidden) {
+                errorQr('El servicio de WhatsApp Web tardó demasiado en entregar el código. Pulsa «Generar código QR» para intentarlo otra vez.');
+            }
+        }, ESPERA_QR_MS);
+        setTimeout(consultarEstadoBaileys, 1000);
     }
 
     // ---------- Búsqueda live ----------
@@ -839,6 +1002,8 @@
         var bar = document.getElementById('conex-bulk-bar');
         if (bar) bar.classList.toggle('d-none', !on);
         document.querySelectorAll('.conex-card').forEach(function (card) {
+            var proveedor = card.getAttribute('data-proveedor');
+            if (on && proveedor !== 'baileys' && proveedor !== 'meta') return;
             if (on) {
                 _ensureBulkCheckbox(card);
                 card.classList.add('conex-card-bulk-mode');
@@ -851,27 +1016,52 @@
         _updateBulkCount();
     }
 
+    function aplicarFiltrosTablero() {
+        var chip = document.querySelector('.conex-chip.active');
+        var pestana = document.querySelector('.conex-red-tab.active');
+        var f = chip ? chip.getAttribute('data-filtro') : 'todas';
+        var attr = chip ? chip.getAttribute('data-attr') : null;
+        var val = chip ? chip.getAttribute('data-val') : null;
+        var proveedores = pestana ? (pestana.getAttribute('data-proveedores') || '') : '';
+        var permitidos = proveedores ? proveedores.split(',') : [];
+        document.querySelectorAll('.conex-card').forEach(function (card) {
+            var show;
+            if (f === 'todas') {
+                show = true;
+            } else if (attr) {
+                show = card.getAttribute('data-' + attr) === val;
+            } else {
+                show = card.getAttribute('data-estado') === f;
+            }
+            if (show && permitidos.length) {
+                show = permitidos.indexOf(card.getAttribute('data-proveedor')) !== -1;
+            }
+            card.style.display = show ? '' : 'none';
+            if (!show) {
+                var casilla = card.querySelector('.conex-bulk-cb');
+                if (casilla) casilla.checked = false;
+            }
+        });
+        _setBulkMode(f === 'pausadas');
+    }
+
     document.querySelectorAll('.conex-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
             document.querySelectorAll('.conex-chip').forEach(function (c) {
                 c.classList.remove('active');
             });
             chip.classList.add('active');
-            var f = chip.getAttribute('data-filtro');
-            var attr = chip.getAttribute('data-attr');
-            var val = chip.getAttribute('data-val');
-            document.querySelectorAll('.conex-card').forEach(function (card) {
-                var show;
-                if (f === 'todas') {
-                    show = true;
-                } else if (attr) {
-                    show = card.getAttribute('data-' + attr) === val;
-                } else {
-                    show = card.getAttribute('data-estado') === f;
-                }
-                card.style.display = show ? '' : 'none';
+            aplicarFiltrosTablero();
+        });
+    });
+
+    document.querySelectorAll('.conex-red-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            document.querySelectorAll('.conex-red-tab').forEach(function (t) {
+                t.classList.remove('active');
             });
-            _setBulkMode(f === 'pausadas');
+            tab.classList.add('active');
+            aplicarFiltrosTablero();
         });
     });
 
@@ -1187,11 +1377,10 @@
         var confirmar = function (cb) {
             if (!nuevoEstado && window.Swal) {
                 Swal.fire({
-                    title: '¿Pausar ' + nombre + '?',
-                    text: 'La sesión dejará de procesar mensajes y de consumir API/IA. ' +
-                          'El socket sigue conectado; podés reactivarla cuando quieras.',
+                    title: fcF('¿Pausar %s?', nombre),
+                    text: fcT('La sesión dejará de procesar mensajes y de consumir API/IA. El socket sigue conectado; podés reactivarla cuando quieras.'),
                     type: 'warning', showCancelButton: true, allowOutsideClick: false,
-                    confirmButtonText: 'Sí, pausar', cancelButtonText: 'Cancelar',
+                    confirmButtonText: fcT('Sí, pausar'), cancelButtonText: fcT('Cancelar'),
                     confirmButtonColor: '#d97706',
                 }).then(function (res) {
                     if (!res.value) {
@@ -1211,14 +1400,14 @@
                 input.disabled = false;
                 if (r.error) {
                     input.checked = prevChecked;
-                    return mostrarToast(r.message || 'No se pudo cambiar el estado.', 'err');
+                    return mostrarToast(r.message || fcT('No se pudo cambiar el estado.'), 'err');
                 }
                 mostrarToast(r.message, 'ok');
                 refrescarCard(sesionId);
             }).catch(function () {
                 input.disabled = false;
                 input.checked = prevChecked;
-                mostrarToast('Error de red al cambiar el estado.', 'err');
+                mostrarToast(fcT('Error de red al cambiar el estado.'), 'err');
             });
         });
     });
@@ -1245,6 +1434,11 @@
         if (action === 'editar') {
             fetchPartial('editar_modal', sesionId).then(function (r) {
                 if (!r.ok) return mostrarToast(r.message || 'No se pudo abrir el editor.', 'err');
+                abrirDetail(r.html);
+            });
+        } else if (action === 'alertas') {
+            fetchPartial('alertas_modal', sesionId).then(function (r) {
+                if (!r.ok) return mostrarToast(r.message || 'No se pudo abrir la configuración de alertas.', 'err');
                 abrirDetail(r.html);
             });
         } else if (action === 'usuarios') {
@@ -1392,7 +1586,7 @@
                         cnBtn.disabled = false;
                         cnBtn.innerHTML = orig;
                         if (window.Swal && Swal.fire) {
-                            Swal.fire({type: 'error', title: 'Error de red', confirmButtonText: 'Cerrar'});
+                            Swal.fire({type: 'error', title: fcT('Error de red'), confirmButtonText: fcT('Cerrar')});
                         } else {
                             cnResult.hidden = false;
                             cnResult.className = 'valcx-verdict is-bad';
@@ -1433,7 +1627,6 @@
         } else if (action === 'baileys-reconnect') {
             baileysSesionId = sesionId;
             abrirModal('baileys');
-            if (btnBaileysStart) btnBaileysStart.click();
         } else if (action === 'antiban-estado') {
             mostrarAntibanEstado(sesionId, nombre);
         } else if (action === 'antiban-verificar') {
@@ -1441,16 +1634,16 @@
         } else if (action === 'disconnect') {
             if (window.Swal) {
                 Swal.fire({
-                    title: '¿Desconectar ' + nombre + '?',
-                    text: 'La sesión dejará de recibir y enviar mensajes hasta que la reconectes.',
+                    title: fcF('¿Desconectar %s?', nombre),
+                    text: fcT('La sesión dejará de recibir y enviar mensajes hasta que la reconectes.'),
                     type: 'warning', showCancelButton: true, allowOutsideClick: false,
-                    confirmButtonText: 'Sí, desconectar', cancelButtonText: 'Cancelar',
+                    confirmButtonText: fcT('Sí, desconectar'), cancelButtonText: fcT('Cancelar'),
                     confirmButtonColor: '#d97706',
                 }).then(function (res) {
                     if (!res.value) return;
                     postAccion({action: 'disconnect', id: sesionId}).then(function (r) {
                         if (r.error) return mostrarToast(r.message, 'err');
-                        mostrarToast('Sesión desconectada.', 'ok');
+                        mostrarToast(fcT('Sesión desconectada.'), 'ok');
                         refrescarCard(sesionId);
                     });
                 });
@@ -1504,5 +1697,9 @@
         inp.value = v;
         window.marcarPresetMinSesion();
     };
+
+    if (modal && modal.getAttribute('data-abrir-conectar')) {
+        abrirModal(modal.getAttribute('data-abrir-conectar'));
+    }
 
 })();

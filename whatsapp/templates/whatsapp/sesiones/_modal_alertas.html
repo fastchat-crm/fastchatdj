@@ -1,0 +1,73 @@
+<div class="detail-wrap">
+    <div class="detail-head">
+        <div>
+            <h5><i class="fa fa-bell me-1 text-primary"></i> Configuración de alertas al asesor</h5>
+            <p class="muted">Cuenta <b>{{ sesion.nombre|default:sesion.numero|default:sesion.id }}</b></p>
+        </div>
+        <button type="button" class="detail-close" data-cerrar-detail><i class="fa fa-times"></i></button>
+    </div>
+
+    <form id="form-alertas-sesion" class="detail-body" method="post"
+          action="javascript:void(0)" onsubmit="return false;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="editar_alertas">
+        <input type="hidden" name="id" value="{{ sesion.id }}">
+
+        <div class="conex-data-block">
+            <div class="conex-data-head">
+                <i class="fa fa-bolt text-primary me-1"></i>
+                <span>¿Cuándo avisar al asesor?</span>
+            </div>
+
+            <div class="form-row">
+                <label class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="avisar_asesor_llegada" value="on"
+                           {% if sesion.avisar_asesor_llegada %}checked{% endif %}>
+                    Cuando se le asigna una conversación
+                </label>
+                <small class="text-muted">Aviso al asesor cuando el flujo o el reparto automático le entrega una conversación (handoff, fin de flujo o asignación masiva).</small>
+            </div>
+
+            <div class="form-row">
+                <label class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="avisar_asesor_reasignacion" value="on"
+                           {% if sesion.avisar_asesor_reasignacion %}checked{% endif %}>
+                    Cuando se le reasigna manualmente
+                </label>
+                <small class="text-muted">Aviso cuando un supervisor reasigna una conversación a un asesor desde el inbox.</small>
+            </div>
+        </div>
+
+        <div class="conex-data-block">
+            <div class="conex-data-head">
+                <i class="fa fa-paper-plane text-primary me-1"></i>
+                <span>¿Por qué red?</span>
+            </div>
+
+            <div class="form-row">
+                <label class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="avisar_asesor_por_correo" value="on"
+                           {% if sesion.avisar_asesor_por_correo %}checked{% endif %}>
+                    Correo electrónico
+                </label>
+                <small class="text-muted">Envía el aviso al correo del asesor con el enlace directo a la conversación.</small>
+            </div>
+
+            <div class="form-row">
+                <label class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="avisar_asesor_por_whatsapp" value="on"
+                           {% if sesion.avisar_asesor_por_whatsapp %}checked{% endif %}>
+                    WhatsApp
+                </label>
+                <small class="text-muted">Envía el aviso por WhatsApp al teléfono del asesor. La notificación interna (campanita) siempre se envía, no depende de estas redes.</small>
+            </div>
+        </div>
+
+        <div class="detail-actions">
+            <button type="button" class="conex-btn conex-btn-light" data-cerrar-detail>Cancelar</button>
+            <button type="submit" id="submit" class="conex-btn conex-btn-primary">
+                <i class="fa fa-save me-1"></i> Guardar
+            </button>
+        </div>
+    </form>
+</div>

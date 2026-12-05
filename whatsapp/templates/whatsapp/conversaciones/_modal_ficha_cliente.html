@@ -82,7 +82,7 @@
                 {% endif %}
 
                 <div class="ficha-footer">
-                    <a href="/crm/cliente/?action=ver&id={{ cliente.id }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                    <a href="/crm/cliente/?action=ver&id={{ cliente.id }}" target="_blank" class="btn btn-sm btn-primary">
                         <i class="fa fa-up-right-from-square me-1"></i> Abrir ficha completa en CRM
                     </a>
                 </div>
@@ -103,7 +103,7 @@
                     <h6 class="fc-registro-titulo"><i class="fa fa-user-plus me-2 text-success"></i>Registrar cliente manualmente</h6>
                     <small class="text-muted">Usá esto si el cliente no terminó el flujo. Lo que el bot alcanzó a capturar ya viene precargado.</small>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-success" id="fc-toggle-registro">
+                <button type="button" class="btn btn-sm btn-success" id="fc-toggle-registro">
                     <i class="fa fa-pen-to-square me-1"></i>{% if clientes %}Registrar otro{% else %}Completar ficha{% endif %}
                 </button>
             </div>

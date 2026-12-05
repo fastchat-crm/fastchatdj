@@ -1,0 +1,17 @@
+{% load i18n %}    <meta name="description" content="{{ meta_descripcion }}">
+    <link rel="canonical" href="{{ DOMINIO_DEL_SISTEMA }}{{ request.path }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MensajerIA">
+    <meta property="og:locale" content="es_LA">
+    <meta property="og:url" content="{{ DOMINIO_DEL_SISTEMA }}{{ request.path }}">
+    <meta property="og:title" content="{{ meta_titulo }}">
+    <meta property="og:description" content="{{ meta_descripcion }}">
+    <meta property="og:image" content="{{ DOMINIO_DEL_SISTEMA }}/static/img/public/landing/compartir.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{% trans 'MensajerIA: del anuncio al chat, del chat a la venta. Ilustración de un equipo de marketing que atiende sus canales desde un mismo sistema.' %}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ meta_titulo }}">
+    <meta name="twitter:description" content="{{ meta_descripcion }}">
+    <meta name="twitter:image" content="{{ DOMINIO_DEL_SISTEMA }}/static/img/public/landing/compartir.jpg">
+    <meta name="twitter:image:alt" content="{% trans 'MensajerIA: del anuncio al chat, del chat a la venta.' %}">

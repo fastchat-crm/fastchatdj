@@ -19,7 +19,7 @@
             </a>
             <h5 class="mb-0">{{ titulo_pagina|default:'Departamento & Chatbot' }}</h5>
             <span class="dp-meta-status" id="dp-meta-status" data-state="idle">Sin cambios</span>
-            <button type="button" class="btn btn-outline-info btn-sm ms-auto"
+            <button type="button" class="btn btn-light btn-sm ms-auto"
                     data-bs-toggle="modal" data-bs-target="#dpModalTutorial"
                     title="Cómo crear y operar un flujo paso a paso">
                 <i class="fa fa-graduation-cap me-1"></i> Tutorial
@@ -152,27 +152,27 @@
                         <span id="dp-count">{{ arbol_plano|length }}</span> nodos
                     </small>
                     <a href="?action=diagrama&id={{ filtro.pk }}"
-                       class="btn btn-sm btn-outline-info" title="Ver árbol de decisiones full-page">
+                       class="btn btn-sm btn-light" title="Ver árbol de decisiones full-page">
                         <i class="fa fa-diagram-project"></i><span class="d-none d-md-inline ms-1">Diagrama</span>
                     </a>
                     <a href="?action=preview&id={{ filtro.pk }}"
-                       class="btn btn-sm btn-outline-success" title="Simular como WhatsApp">
+                       class="btn btn-sm btn-success" title="Simular como WhatsApp">
                         <i class="fab fa-whatsapp"></i><span class="d-none d-md-inline ms-1">Preview</span>
                     </a>
                     <a href="?action=historial_movimientos&id={{ filtro.pk }}"
-                       class="btn btn-sm btn-outline-warning" title="Auditoría de drag-drop (orden y padre)">
+                       class="btn btn-sm btn-warning" title="Auditoría de drag-drop (orden y padre)">
                         <i class="fa fa-clock-rotate-left"></i><span class="d-none d-md-inline ms-1">Historial</span>
                     </a>
-                    <button type="button" class="btn btn-sm btn-outline-purple"
+                    <button type="button" class="btn btn-sm btn-light"
                             id="dp-btn-funciones"
                             title="Catálogo de funciones internas registradas (tipo nodo `funcion`)">
                         <i class="fa fa-bolt"></i><span class="d-none d-md-inline ms-1">Funciones</span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-success"
+                    <button type="button" class="btn btn-sm btn-success"
                             data-act="ver-json" title="JSON completo + cookbook para seed">
                         <i class="fa fa-code"></i><span class="d-none d-md-inline ms-1">JSON</span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-info"
+                    <button type="button" class="btn btn-sm btn-light"
                             data-act="ver-ficha" title="Ficha visual con todos los nodos">
                         <i class="fa fa-clipboard-list"></i><span class="d-none d-md-inline ms-1">Ficha</span>
                     </button>
@@ -192,7 +192,7 @@
                                 <i class="fa fa-search me-1"></i> Buscar por nombre o respuesta
                             </label>
                             <input type="text" id="dp-filter-q" class="form-control form-control-sm"
-                                   placeholder="Escribí para filtrar...">
+                                   placeholder="Escribe para filtrar...">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small mb-1">
@@ -226,7 +226,7 @@
                         <div class="col-md-2 d-flex gap-2">
                             <span class="dp-filter-resumen text-muted small flex-grow-1 align-self-center"
                                   id="dp-filter-resumen"></span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="dp-filter-clear">
+                            <button type="button" class="btn btn-sm btn-light" id="dp-filter-clear">
                                 <i class="fa fa-eraser me-1"></i> Limpiar
                             </button>
                         </div>
@@ -269,7 +269,7 @@
         <div class="card dp-card-tree" id="dp-needs-meta" {% if filtro %}style="display:none"{% endif %}>
             <div class="card-body text-center text-muted py-4">
                 <i class="fa fa-circle-info me-1"></i>
-                Escribí el nombre del departamento arriba para empezar a agregar opciones.
+                Escribe el nombre del departamento arriba para empezar a agregar opciones.
             </div>
         </div>
 
@@ -280,5 +280,5 @@
 
 {% block jscript %}
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-    <script src="{% static 'js/dpchat_editor.js' %}?v=19"></script>
+    <script src="{% static 'js/dpchat_editor.js' %}?v=22"></script>
 {% endblock %}

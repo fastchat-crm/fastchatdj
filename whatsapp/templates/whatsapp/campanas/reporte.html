@@ -301,33 +301,40 @@
 
 {% block jscript %}
 <script>
+    function colorEtiqueta(color) {
+        return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#6c757d';
+    }
+
+    function celdaGuion() {
+        return $('<td>').append($('<span class="text-muted">').text('—'));
+    }
+
     function pintarLeads(data) {
-        var filas = '';
+        var $tbody = $('#tbody-leads-campana').empty();
         (data.listado || []).forEach(function (l) {
-            var etiquetas = (l.etiquetas || []).map(function (e) {
-                return '<span class="badge me-1" style="background-color:' + e.color + ';">' + e.nombre + '</span>';
-            }).join('');
-            var pipeline = l.etapa ? (l.pipeline + ' / ' + l.etapa) : '<span class="text-muted">—</span>';
-            var atendida = l.atendida
-                ? '<i class="fas fa-check-circle text-success"></i>'
-                : '<i class="fas fa-times-circle text-danger"></i>';
-            filas +=
-                '<tr>' +
-                '<td>' + l.contacto + '<div class="text-muted small">' + l.numero + '</div></td>' +
-                '<td>' + (l.clasificacion || '') + '</td>' +
-                '<td>' + l.estado + '</td>' +
-                '<td>' + (l.asesor || '<span class="text-danger">Sin asesor</span>') + '</td>' +
-                '<td class="text-center">' + atendida + '</td>' +
-                '<td>' + (etiquetas || '<span class="text-muted">—</span>') + '</td>' +
-                '<td>' + pipeline + '</td>' +
-                '<td>' + l.fecha + '</td>' +
-                '</tr>';
+            var $etiquetas = $('<td>');
+            (l.etiquetas || []).forEach(function (e) {
+                $etiquetas.append($('<span class="badge me-1">').text(e.nombre).css('background-color', colorEtiqueta(e.color)));
+            });
+            var $asesor = l.asesor ? $('<td>').text(l.asesor) : $('<td>').append($('<span class="text-danger">').text('Sin asesor'));
+            var $atendida = $('<td class="text-center">').append(l.atendida
+                ? $('<i class="fas fa-check-circle text-success">')
+                : $('<i class="fas fa-times-circle text-danger">'));
+            $tbody.append($('<tr>').append(
+                $('<td>').text(l.contacto || '').append($('<div class="text-muted small">').text(l.numero || '')),
+                $('<td>').text(l.clasificacion || ''),
+                $('<td>').text(l.estado || ''),
+                $asesor,
+                $atendida,
+                (l.etiquetas || []).length ? $etiquetas : celdaGuion(),
+                l.etapa ? $('<td>').text(l.pipeline + ' / ' + l.etapa) : celdaGuion(),
+                $('<td>').text(l.fecha || '')
+            ));
         });
-        if (!filas) {
-            filas = '<tr><td colspan="8" class="text-center text-muted">Sin leads para esta campaña</td></tr>';
+        if (!$tbody.children().length) {
+            $tbody.append($('<tr>').append($('<td colspan="8" class="text-center text-muted">').text('Sin leads para esta campaña')));
         }
         $('#modalLeadsTitulo').text('Leads de ' + (data.titulo || 'la campaña'));
-        $('#tbody-leads-campana').html(filas);
         new bootstrap.Modal(document.getElementById('modalLeadsCampana')).show();
     }
 

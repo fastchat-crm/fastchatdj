@@ -1,0 +1,84 @@
+{% load i18n idioma %}<div class="pl-acciones">
+    {% if s.estado == 'borrador' or s.estado == 'error' %}{% if s.puede_editar and not s.en_curso %}{% include 'whatsapp/planificador/_hora_modal.html' with h=s sufijo='-detalle' pestana_hora=volver %}{% endif %}{% elif s.estado == 'programada' and s.puede_aprobar and not s.en_curso and not s.saliendo %}{% include 'whatsapp/planificador/_hora_modal.html' with h=s sufijo='-detalle' pestana_hora=volver %}{% endif %}
+    {% if s.estado == 'borrador' %}
+        {% if s.puede_aprobar %}
+            <form method="post" action="{{ url }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="aprobar">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn pl-btn btn-primary"{% if s.bloqueada %} disabled{% endif %}><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Aprobar" %}</button>
+            </form>
+        {% endif %}
+        {% if s.puede_editar %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}" data-pl-modal="editar"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar" %}</a>{% if ia_posible %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}&amp;ia=1" data-pl-modal="editar"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a>{% endif %}{% endif %}
+        {% if s.puede_descartar %}
+            <form method="post" action="{{ url }}" data-pl-confirmar="{% blocktrans trimmed with titulo=s.titulo %}¿Descartar la pieza «{{ titulo }}»? No se publicará.{% endblocktrans %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="descartar">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn btn-light pl-btn pl-btn-descartar"><i class="fa fa-trash-can me-2" aria-hidden="true"></i>{% trans "Descartar" %}</button>
+            </form>
+        {% endif %}
+    {% elif s.estado == 'programada' %}
+        {% if s.puede_editar %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}" data-pl-modal="editar"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar" %}</a>{% if ia_posible %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}&amp;ia=1" data-pl-modal="editar"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a>{% endif %}{% endif %}
+        {% if s.puede_detener %}
+            <form method="post" action="{{ url }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="volver_borrador">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn btn-light pl-btn"><i class="fa fa-pause me-2" aria-hidden="true"></i>{% trans "Volver a borrador" %}</button>
+            </form>
+        {% endif %}
+        {% if s.puede_descartar %}
+            <form method="post" action="{{ url }}" data-pl-confirmar="{% blocktrans trimmed with titulo=s.titulo %}¿Descartar la pieza «{{ titulo }}»? Ya estaba aprobada y no se publicará.{% endblocktrans %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="descartar">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn btn-light pl-btn pl-btn-descartar"><i class="fa fa-trash-can me-2" aria-hidden="true"></i>{% trans "Descartar" %}</button>
+            </form>
+        {% endif %}
+        {% if s.url_accion %}<a class="btn btn-light pl-btn" href="{{ s.url_accion }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>{% endif %}
+    {% elif s.estado == 'error' %}
+        {% if not s.reintentable %}<p class="pl-tenue mb-0">{% trans "Pasó la tolerancia de la hora programada: ya no se reintenta." %}{% if s.puede_editar %} {% trans "Edítala y elige una nueva hora." %}{% endif %}</p>{% endif %}
+        {% if s.puede_aprobar and s.reintentable %}
+            <form method="post" action="{{ url }}"{% if s.hay_revisar %} data-pl-confirmar="{% trans "Antes de reintentar, revisa la cuenta: si ya salió, se publicaría dos veces. ¿Reintentar?" %}"{% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reintentar">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn pl-btn btn-primary"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Reintentar" %}</button>
+            </form>
+        {% endif %}
+        {% if s.url_accion %}<a class="btn btn-light pl-btn" href="{{ s.url_accion }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>{% endif %}
+        {% if s.puede_editar %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}" data-pl-modal="editar"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar" %}</a>{% if ia_posible %}<a class="btn btn-light pl-btn" href="?{{ qs_aqui }}&amp;pieza={{ s.id }}&amp;editar={{ s.id }}&amp;ia=1" data-pl-modal="editar"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a>{% endif %}{% endif %}
+        {% if s.puede_descartar %}
+            <form method="post" action="{{ url }}" data-pl-confirmar="{% blocktrans trimmed with titulo=s.titulo %}¿Descartar la pieza «{{ titulo }}»?{% endblocktrans %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="descartar">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn btn-light pl-btn pl-btn-descartar"><i class="fa fa-trash-can me-2" aria-hidden="true"></i>{% trans "Descartar" %}</button>
+            </form>
+        {% endif %}
+    {% elif s.estado == 'publicando' %}
+        {% if s.puede_detener %}
+            <form method="post" action="{{ url }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="volver_borrador">
+                <input type="hidden" name="pieza" value="{{ s.id }}">
+                <input type="hidden" name="pestana" value="{{ volver }}">
+                <button type="submit" class="btn btn-light pl-btn"><i class="fa fa-pause me-2" aria-hidden="true"></i>{% trans "Detener y volver a borrador" %}</button>
+            </form>
+        {% else %}
+            <p class="pl-tenue mb-0">{% trans "La tarea la está publicando. Si falla, podrás revisarla y reintentar." %}</p>
+        {% endif %}
+    {% else %}
+        {% for d in s.destinos %}{% if d.enlace %}<a class="btn btn-light pl-btn" href="{{ d.enlace }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>{{ d.enlace_texto|traducir }}</a>{% endif %}{% endfor %}
+    {% endif %}
+</div>
+{% if s.estado == 'borrador' and not s.puede_aprobar %}<p class="pl-tenue pl-pie mb-0"><i class="fa fa-user-shield me-2" aria-hidden="true"></i>{% trans "La aprueba el dueño o un supervisor de cada cuenta destino." %}</p>{% endif %}
+{% if s.estado != 'borrador' and s.estado != 'publicada' and not s.puede_aprobar %}<p class="pl-tenue pl-pie mb-0"><i class="fa fa-user-shield me-2" aria-hidden="true"></i>{% trans "Una pieza aprobada solo la cambia el dueño o un supervisor de cada cuenta destino." %}</p>{% endif %}
+{% if s.estado == 'borrador' and s.puede_aprobar and s.bloqueada %}<p class="pl-tenue pl-pie mb-0"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% if s.reel and not s.reel.video %}{% trans "Arma el video del reel para poder aprobarlo." %}{% else %}{% trans "Corrige lo marcado en la revisión para poder aprobarla." %}{% endif %}</p>{% endif %}

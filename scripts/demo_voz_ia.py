@@ -81,7 +81,8 @@ PIPER_MODEL_PATH = os.getenv("PIPER_MODEL", "media/piper/es_MX-ald-medium.onnx")
 
 def cargar_apikey_gemini() -> tuple[str, str]:
     """Lee key y modelo desde crm.ApiKeyIA. Retorna (key, modelo)."""
-    qs = ApiKeyIA.objects.filter(proveedor=PROVEEDOR_GEMINI, estado=True, status=True)
+    from agents_ai.providers.capacidades import solo_chat
+    qs = solo_chat(ApiKeyIA.objects.filter(proveedor=PROVEEDOR_GEMINI, estado=True, status=True))
     if APIKEY_ALIAS:
         qs = qs.filter(alias=APIKEY_ALIAS)
     obj = qs.order_by("-id").first()

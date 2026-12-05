@@ -1,0 +1,6 @@
+[Unit]
+Description=Enviar mensaje de despedida cada 30s
+
+[Service]
+Type=oneshot
+ExecStart=/home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/enviar_mensaje_despedida.py

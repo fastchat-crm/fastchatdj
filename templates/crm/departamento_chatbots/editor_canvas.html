@@ -3,19 +3,30 @@
 {% block head %}
     <link rel="stylesheet" href="/static/lib/drawflow/drawflow.min.css">
     <link rel="stylesheet" href="/static/stylenew/dpchat_editor.css">
-    <link rel="stylesheet" href="/static/stylenew/dpchat_canvas.css?v1.6">
+    <link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
+    <link rel="stylesheet" href="/static/stylenew/dpchat_canvas.css?v2.2">
 {% endblock %}
 
 {% block content %}
-<div class="dpc-shell">
+{% with real=depto_real|default:filtro %}
+<div class="dpc-shell fc-botones">
     <div class="dpc-toolbar">
-        <a href="/crm/departamentos_chatbots/?action=change&id={{ filtro.pk }}&full=1"
+        <a href="/crm/departamentos_chatbots/?action=change&id={{ real.pk }}&full=1"
            class="btn btn-light btn-sm">
             <i class="fa fa-arrow-left me-1"></i> Volver al editor
         </a>
         <div class="dpc-title">
             <span class="dpc-dot" data-color="{{ filtro.color }}"></span>
             <span class="dpc-title-text">{{ filtro.nombre }}</span>
+        </div>
+        <div class="dpc-borrador{% if borrador.activo %} is-borrador{% endif %}" id="dpcBorrador" role="status"
+             data-real="{{ real.pk }}" data-activo="{% if borrador.activo %}1{% else %}0{% endif %}">
+            <span class="dpc-borrador-punto"></span>
+            {% if borrador.activo %}
+                <span><strong>Borrador guardado</strong>{% if borrador.guardado %} {{ borrador.guardado }}{% endif %} · {{ borrador.cambios }} cambio{{ borrador.cambios|pluralize }}</span>
+            {% else %}
+                <span><strong>Publicado</strong> · así atiende el bot</span>
+            {% endif %}
         </div>
         <div class="dpc-search">
             <i class="fa fa-search dpc-search-icon"></i>
@@ -26,16 +37,28 @@
             </button>
         </div>
         <div class="dpc-toolbar-right">
-            <button type="button" id="dpcBtnLeyenda" class="btn btn-outline-secondary btn-sm">
+            <label class="dpc-activo" for="dpcActivo" title="Si está apagado, los mensajes nuevos no entran a este departamento">
+                <span class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="dpcActivo"
+                           data-departamento="{{ real.pk }}" {% if real.activo_tradicional %}checked{% endif %}>
+                </span>
+                <span id="dpcActivoTexto">{% if real.activo_tradicional %}Activo{% else %}Inactivo{% endif %}</span>
+            </label>
+            {% if borrador.activo %}
+                <button type="button" id="dpcBtnDescartar" class="btn btn-light btn-sm">Descartar</button>
+                <button type="button" id="dpcBtnPublicar" class="btn btn-primary btn-sm"><i class="fa fa-upload me-1"></i>Publicar cambios</button>
+            {% else %}
+                <button type="button" id="dpcBtnEditarBorrador" class="btn btn-primary btn-sm"><i class="fa fa-pen me-1"></i>Editar en borrador</button>
+            {% endif %}
+            <button type="button" id="dpcBtnLeyenda" class="btn btn-light btn-sm">
                 <i class="fa fa-circle-info me-1"></i> Leyenda
             </button>
             <button type="button" id="dpcBtnNuevo" class="btn btn-primary btn-sm">
                 <i class="fa fa-plus me-1"></i> Nuevo paso
             </button>
-            <a href="/crm/departamentos_chatbots/?action=preview&id={{ filtro.pk }}"
-               class="btn btn-outline-success btn-sm">
-                <i class="fab fa-whatsapp me-1"></i> Preview
-            </a>
+            <button type="button" id="dpcBtnProbar" class="btn btn-light btn-sm" aria-controls="dpcSim" aria-expanded="false">
+                <i class="fa fa-comments me-1"></i>Probar bot
+            </button>
         </div>
     </div>
 
@@ -54,7 +77,7 @@
             <div class="dpc-legend-body" id="dpcLegendBody"></div>
             <div class="dpc-legend-foot">
                 Cada paso muestra <i class="fa fa-bolt"></i> la acción que ejecuta.
-                Tocá un chip de arriba para resaltar pasos por tipo.
+                Toca un chip de arriba para resaltar pasos por tipo.
             </div>
         </aside>
 
@@ -81,10 +104,54 @@
             <div class="dpc-scroll-thumb" id="dpcScrollVThumb"></div>
         </div>
 
+        <div class="dpc-paleta" id="dpcPaleta">
+            <div class="dpc-paleta-tipos" role="list" aria-label="Tipos de paso">
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="respuesta" role="listitem"><i class="fa fa-comment"></i>Mensaje</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="menu" role="listitem"><i class="fa fa-list"></i>Menú</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="pregunta" role="listitem"><i class="fa fa-circle-question"></i>Pregunta</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="horario" role="listitem"><i class="fa fa-clock"></i>Horario</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="cola" role="listitem"><i class="fa fa-users"></i>Cola</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="condicional" role="listitem"><i class="fa fa-code-branch"></i>Condición</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="agenda_turno" role="listitem"><i class="fa fa-calendar-check"></i>Agenda</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="http" role="listitem"><i class="fa fa-cloud"></i>HTTP</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="handoff" role="listitem"><i class="fa fa-headset"></i>Asesor</button>
+                <button type="button" class="dpc-paleta-item" draggable="true" data-tipo="fin" role="listitem"><i class="fa fa-flag-checkered"></i>Fin</button>
+            </div>
+            <p class="dpc-paleta-guia"><i class="fa fa-circle-dot me-1"></i>Para unir pasos, arrastra el punto lateral de uno hasta el otro.</p>
+        </div>
+
+        <aside class="dpc-sim" id="dpcSim" hidden aria-label="Probar bot" data-real="{{ real.pk }}">
+            <div class="dpc-sim-head">
+                <div>
+                    <strong>Probar bot</strong>
+                    <span class="dpc-sim-etiqueta">{% if borrador.activo %}Borrador{% else %}Publicado{% endif %}</span>
+                </div>
+                <div class="dpc-sim-head-acciones">
+                    <button type="button" class="btn btn-light btn-sm" id="dpcSimReiniciar" title="Empezar de nuevo" aria-label="Empezar de nuevo"><i class="fa fa-rotate-left"></i></button>
+                    <button type="button" class="btn btn-light btn-sm" id="dpcSimCerrar" aria-label="Cerrar"><i class="fa fa-times"></i></button>
+                </div>
+            </div>
+            <p class="dpc-sim-aviso"><i class="fa fa-shield-halved me-1"></i>Prueba sin efectos: no se envía nada a WhatsApp ni a otras redes, no se crean conversaciones, no se asigna a asesores y las llamadas HTTP se simulan salvo que confirmes una.</p>
+            <div class="dpc-sim-opciones">
+                <label for="dpcSimHora">Paso Horario</label>
+                <select id="dpcSimHora" class="form-select form-select-sm">
+                    <option value="">Según la hora real</option>
+                    <option value="dentro">Simular en horario</option>
+                    <option value="fuera">Simular fuera de horario</option>
+                </select>
+            </div>
+            <div class="dpc-sim-chat" id="dpcSimChat" aria-live="polite"></div>
+            <div class="dpc-sim-ruta" id="dpcSimRuta"></div>
+            <form class="dpc-sim-form" id="dpcSimForm" autocomplete="off">
+                <input type="text" class="form-control form-control-sm" id="dpcSimTexto" maxlength="1000" placeholder="Escribe como si fueras el cliente…" aria-label="Mensaje de prueba">
+                <button type="submit" class="btn btn-primary btn-sm" aria-label="Enviar"><i class="fa fa-paper-plane"></i></button>
+            </form>
+        </aside>
+
         <div class="dpc-empty" id="dpc-empty" hidden>
             <i class="fa fa-diagram-project"></i>
             <p>Este flujo aún no tiene pasos.</p>
-            <a href="/crm/departamentos_chatbots/?action=change&id={{ filtro.pk }}&full=1"
+            <a href="/crm/departamentos_chatbots/?action=change&id={{ real.pk }}&full=1"
                class="btn btn-primary btn-sm">
                 <i class="fa fa-plus me-1"></i> Agregar el primer paso
             </a>
@@ -94,7 +161,7 @@
 
 {{ canvas_data|json_script:"dp-canvas-data" }}
 
-<div class="modal fade" id="dpcFormModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade fc-botones" id="dpcFormModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header py-2">
@@ -121,7 +188,39 @@
     </div>
 </div>
 
-<div class="modal fade" id="dpcFichaModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade fc-botones" id="dpcActivoModal" tabindex="-1" aria-hidden="true" aria-labelledby="dpcActivoTitulo">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h5 class="modal-title" id="dpcActivoTitulo">Esto es lo que pasará</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="dpcActivoCuerpo"></div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="dpcActivoConfirmar">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade fc-botones" id="dpcBorradorModal" tabindex="-1" aria-hidden="true" aria-labelledby="dpcBorradorTitulo">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h5 class="modal-title" id="dpcBorradorTitulo">Esto es lo que pasará</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="dpcBorradorCuerpo"></div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Seguir editando</button>
+                <button type="button" class="btn btn-primary btn-sm" id="dpcBorradorConfirmar">Publicar cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade fc-botones" id="dpcFichaModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header py-2">
@@ -136,10 +235,14 @@
         </div>
     </div>
 </div>
+{% endwith %}
 {% endblock %}
 
 {% block jscript %}
     <script src="/static/lib/drawflow/drawflow.min.js"></script>
     <script src="/static/lib/dagre/dagre.min.js"></script>
-    <script src="/static/js/dpchat_canvas.js?v1.8"></script>
+    <script src="/static/js/dpchat_borrador.js?v1.0"></script>
+    <script src="/static/js/dpchat_canvas.js?v2.4"></script>
+    <script src="/static/js/dpchat_probar.js?v1.0"></script>
+    <script src="/static/js/dpchat_activo.js?v1.1"></script>
 {% endblock %}

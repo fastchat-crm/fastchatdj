@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from django.core.files.images import get_image_dimensions
 from django.core.exceptions import ValidationError
 from django.utils.deconstruct import deconstructible
@@ -49,6 +51,12 @@ def validate_file_size_3mb(file):
 
 def validate_file_size_20mb(file):
     __general_validate_file_size(file, 20000)
+
+def validate_file_size_15mb(file):
+    __general_validate_file_size(file, 15000)
+
+def validate_file_size_100mb(file):
+    __general_validate_file_size(file, 100000)
 
 def __general_validate_file_size(file, size):
     file_size = file.file.size
@@ -153,3 +161,11 @@ def validar_ced_o_ruc(dato=""):
         return validar_ruc(dato)
     else:
         return False
+
+
+COLOR_HEX = re.compile(r'#[0-9a-fA-F]{6}')
+
+
+def es_color_hex(valor):
+    """True si `valor` es exactamente `#RRGGBB`. Con `fullmatch`, porque el `$` de Python acepta un salto final."""
+    return isinstance(valor, str) and COLOR_HEX.fullmatch(valor) is not None

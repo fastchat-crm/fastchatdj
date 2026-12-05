@@ -648,7 +648,24 @@ Agrupados por app caller.
 
 ### 8.5 scripts/
 
-Ninguno directo. Los seeders no invocan inferencia.
+Los seeders no invocan inferencia. La única excepción es `scripts/registrar_clave_ia.py`, que da de alta una key
+global: `ApiKeyIA` sin perfil, `es_global=True`, activa, no predeterminada, sin agentes. Las keys globales no
+aparecen en el Centro de IA, así que solo se pueden registrar y probar desde este script.
+
+- Lee la clave de un archivo regular con permisos 600 y nunca la imprime.
+- Valida con `full_clean()` sin el campo `modelo` y con las reglas del formulario. Así acepta un modelo que no
+  está en `MODELOS_DISPONIBLES` (el formulario lo rechaza).
+- Por defecto solo muestra el plan; escribe con `--aplicar`. Es idempotente por alias y proveedor;
+  `--reemplazar-clave` actualiza la key existente.
+- Con `--probar` hace una llamada mínima antes de guardar, con `crm.view_mientrenamiento._construir_llm_prueba`, y
+  solo muestra OK o el tipo de error y su código.
+
+El uso y las decisiones están en el docstring del script; las pruebas, en `scripts/test_registrar_clave_ia.py`.
+
+Ojo con las bases OpenAI-compatibles (DeepSeek, Huawei MaaS, Ollama local):
+`OpenAICompatProvider._resolver_base_url` agrega `/v1` a toda base que no termine en `/v1`. Una base
+`https://api-ap-southeast-1.modelarts-maas.com/v2` termina llamando a `.../v2/v1/chat/completions`. La vista
+previa del script muestra la URL final y avisa.
 
 ---
 

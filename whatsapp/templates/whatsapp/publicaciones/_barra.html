@@ -1,0 +1,57 @@
+{% load i18n idioma %}<section class="card pub-barra mb-3" data-bandeja aria-label="{% trans "Filtros de publicaciones" %}">
+    <div class="card-body">
+        <div class="pub-barra-fila">
+            {% if barra.redes %}
+            <nav class="pub-redes" aria-label="{% trans "Redes" %}">
+                {% for red in barra.redes %}
+                <a href="{{ red.url }}" class="pub-red{% if red.activa %} active{% endif %}"{% if red.activa %} aria-current="page"{% endif %}><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span></a>
+                {% endfor %}
+                {% for red in barra.proximas %}
+                <span class="pub-red pub-red-proxima"><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre }}</span><span class="pub-segmento-estado">{% trans "Próximamente" %}</span></span>
+                {% endfor %}
+            </nav>
+            {% else %}
+            <p class="pub-red-unica mb-0"><i class="{{ barra.nuevas.0.icono }} pub-icono-{{ barra.nuevas.0.red }}" aria-hidden="true"></i>{% blocktrans trimmed with red=barra.nuevas.0.nombre %}Publicaciones de {{ red }}{% endblocktrans %}</p>
+            {% endif %}
+            <div class="pub-barra-acciones">
+                <a href="{{ barra.url_actualizar }}" class="btn pub-boton-sec pub-boton" title="{% trans "Volver a pedir las publicaciones a las redes" %}"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Actualizar" %}</a>
+                {% if barra.url_nueva %}
+                <a href="{{ barra.url_nueva }}" class="btn btn-primary pub-boton" title="{% trans "Abre la nueva pieza: eliges el contenido, en qué cuentas sale y cuándo" %}"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</a>
+                {% elif barra.nuevas|length == 1 %}
+                <a href="{{ barra.nuevas.0.url }}" class="btn btn-primary pub-boton"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</a>
+                {% elif barra.nuevas %}
+                <div class="dropdown">
+                    <button type="button" class="btn btn-primary pub-boton dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% for nueva in barra.nuevas %}
+                        <li><a class="dropdown-item pub-opcion" href="{{ nueva.url }}"><i class="{{ nueva.icono }} pub-icono-{{ nueva.red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=nueva.nombre %}En {{ red }}{% endblocktrans %}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <form method="get" action="{{ barra.url_actual }}" class="row g-2 align-items-end" data-bandeja-filtro>
+            <div class="col-12 col-md-6 col-xl-5">
+                <label class="form-label" for="pub-cuenta">{% trans "Cuenta" %}</label>
+                <select id="pub-cuenta" name="cuenta" class="form-select pub-campo">
+                    <option value="">{% trans "Todas las cuentas" %}</option>
+                    {% for cuenta in barra.cuentas %}
+                    <option value="{{ cuenta.id }}"{% if cuenta.activa %} selected{% endif %}>{{ cuenta.texto|traducir }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label" for="pub-comentarios">{% trans "Comentarios" %}</label>
+                <select id="pub-comentarios" name="comentarios" class="form-select pub-campo">
+                    <option value="">{% trans "Todas" %}</option>
+                    <option value="nuevos"{% if barra.solo_nuevos %} selected{% endif %}>{% blocktrans trimmed with n=barra.con_nuevos %}Con comentarios nuevos ({{ n }}){% endblocktrans %}</option>
+                </select>
+            </div>
+            <div class="col-12 col-xl-auto">
+                <button type="submit" class="btn pub-boton-sec pub-boton pub-filtrar"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
+            </div>
+        </form>
+    </div>
+</section>
+<script src="/static/js/whatsapp/bandeja.js?v1.0" defer></script>

@@ -147,7 +147,8 @@ def ejecutar_herramienta(herramienta, valores: dict, conversacion=None) -> str:
         metodo_actual = herramienta.metodo
         response = None
         for salto in range(_REDIRECT_MAX + 1):
-            response = requests.request(metodo_actual, url_actual, **kwargs_req)
+            from core.red_segura import peticion_segura
+            response = peticion_segura(metodo_actual, url_actual, **kwargs_req)
             if response.status_code not in (301, 302, 303, 307, 308):
                 break
             siguiente = response.headers.get('Location')

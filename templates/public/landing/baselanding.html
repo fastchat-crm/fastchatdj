@@ -1,61 +1,110 @@
-{% load templatefunctions %}
-<!DOCTYPE html>
-<html lang="es">
+{% load i18n idioma %}<!DOCTYPE html>
+<html lang="{% idioma_html %}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}MensajerIA · CRM omnicanal con IA — WhatsApp, Instagram, Facebook y TikTok{% endblock %}</title>
-    <meta name="description" content="MensajerIA — el CRM omnicanal con IA: WhatsApp, Instagram, Facebook Messenger y TikTok en una sola bandeja, con flujos visuales, secuencias, comentarios convertidos en ventas y pipeline.">
-    <meta name="theme-color" content="#2563eb">
-    <link href="{{ favicon }}" rel="shortcut icon">
+    <script>document.documentElement.classList.add('js')</script>
+    <title>{% block title %}MensajerIA · Del anuncio al chat, del chat a la venta{% endblock %}</title>
+    {% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='MensajerIA · Del anuncio al chat, del chat a la venta' meta_descripcion='Atiende WhatsApp, Instagram y Messenger en una sola bandeja, con filtros por red y por cuenta, y un pipeline común. Con la API oficial, ve qué anuncio trajo cada chat.' %}{% endblock %}
+    <meta name="theme-color" content="#ffffff">
+    {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-    <link rel="stylesheet" href="/static/css/public/landing.css?v1.9">
+    <link rel="stylesheet" href="/static/assets_riz/libs/bootstrap/css/bootstrap-grid.min.css">
+    <link rel="stylesheet" href="/static/css/core/tokens.css?v1.0">
+    <link rel="stylesheet" href="/static/css/public/landing_v2.css?v1.1">
+    <script src="/static/js/public/landing.js?v1.2" defer></script>
     {% block head %}{% endblock %}
+    <link rel="stylesheet" href="/static/css/public/marca_original.css?v1.0">
+    <link rel="stylesheet" href="/static/css/public/landing_atractivo.css?v1.0">
 </head>
 <body class="landing-body">
 
-<nav class="top">
-    <div class="wrap nav-inner">
-        <a class="logo" href="/">
-            <img src="/static/img/public/mensajeria_logo.png" alt="MensajerIA" class="brand-logo">
-            <span>Mensajer<span class="brand-name-ia">IA</span></span>
-        </a>
-        <input type="checkbox" id="nav-toggle" class="nav-toggle">
-        <div class="nav-links">
-            <a href="/#canales">Canales</a>
-            <a href="/#features">Funciones</a>
-            <a href="/#pipeline">Pipeline</a>
-            <a href="/#panel">Panel en vivo</a>
-            <a href="/#comparativa">Comparativa</a>
-            <a href="/#precios">Planes</a>
-            <a href="/#faq">FAQ</a>
-        </div>
-        <div class="nav-cta">
-            <a href="/login/" class="btn btn-ghost">Iniciar sesión</a>
-            <a href="/#cta" class="btn btn-primary">Solicitar demo</a>
-            <label for="nav-toggle" class="nav-burger" aria-label="Abrir menú">
-                <span></span><span></span><span></span>
-            </label>
+{% include 'public/landing/_iconos.html' %}
+
+<a class="salto" href="#contenido">{% trans "Saltar al contenido" %}</a>
+
+<header class="cabecera">
+    <div class="container-xl">
+        <div class="cabecera-fila">
+            <a class="marca" href="/">
+                <img src="/static/img/public/mensajeria_logo_96.png" alt="" class="marca-logo" width="36" height="36">
+                <span class="marca-nombre">Mensajer<span class="marca-ia">IA</span></span>
+            </a>
+            <nav class="menu" id="menu-principal" aria-label="{% trans "Principal" %}">
+                <ul class="menu-lista">
+                    <li><a href="/#canales">{% trans "Canales" %}</a></li>
+                    <li><a href="/#features">{% trans "Funciones" %}</a></li>
+                    <li><a href="/#pipeline">Pipeline</a></li>
+                    <li><a href="/#panel">{% trans "Panel en vivo" %}</a></li>
+                    <li><a href="/#comparativa">{% trans "Comparativa" %}</a></li>
+                    <li><a href="/#precios">{% trans "Planes" %}</a></li>
+                    <li><a href="/#faq">FAQ</a></li>
+                </ul>
+                {% if not request.user.is_authenticated %}
+                    <a class="boton boton-suave menu-acceso" href="/login/">{% trans "Iniciar sesión" %}</a>
+                {% endif %}
+            </nav>
+            <div class="cabecera-acciones">
+                {% if request.user.is_authenticated %}
+                    <a class="boton boton-accion" href="/panel/">{% trans "Ir al panel" %} <svg class="ico ico-cabecera" aria-hidden="true" focusable="false"><use href="#i-flecha"/></svg></a>
+                {% else %}
+                    <a class="boton boton-suave cabecera-acceso" href="/login/">{% trans "Iniciar sesión" %}</a>
+                    {% include 'public/landing/_boton_principal.html' with clases='boton boton-accion' flecha=True clase_ico='ico-cabecera' %}
+                {% endif %}
+                <button type="button" class="menu-boton" aria-controls="menu-principal" aria-expanded="false" aria-label="{% trans "Abrir menú" %}" data-menu-boton>
+                    <span class="menu-boton-barras" aria-hidden="true"><span></span><span></span><span></span></span>
+                </button>
+            </div>
         </div>
     </div>
-</nav>
+</header>
 
-{% block content %}{% endblock %}
+<main id="contenido" tabindex="-1">
+    {% block content %}{% endblock %}
+</main>
 
-<footer>
-    <div class="wrap foot">
-        <span>&copy; {% now "Y" %} MensajerIA · Hecho para equipos que venden por chat en todas sus redes.</span>
-        <div class="foot-links">
-            <a href="/privacidad/">Privacidad</a>
-            <a href="/terminosycondiciones/">Términos</a>
-            <a href="/acercade/">Estado</a>
-            <a href="/quienes-somos/">Contacto</a>
+<footer class="pie">
+    <div class="container-xl">
+        <div class="row gy-4 gx-lg-5">
+            <div class="col-md-5">
+                <a class="marca" href="/">
+                    <img src="/static/img/public/mensajeria_logo_96.png" alt="" class="marca-logo" width="36" height="36" loading="lazy">
+                    <span class="marca-nombre">Mensajer<span class="marca-ia">IA</span></span>
+                </a>
+                <p class="pie-texto">{% trans "Un mismo sistema para que equipos de marketing y pauta atiendan, midan y vendan por chat." %}</p>
+            </div>
+            <div class="col-6 col-md-3">
+                <nav aria-label="{% trans "Producto" %}">
+                    <p class="pie-titulo">{% trans "Producto" %}</p>
+                    <ul class="pie-enlaces">
+                        <li><a href="/#canales">{% trans "Canales" %}</a></li>
+                        <li><a href="/#features">{% trans "Ejemplos" %}</a></li>
+                        <li><a href="/#precios">{% trans "Planes" %}</a></li>
+                        <li><a href="/#faq">{% trans "Preguntas frecuentes" %}</a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="col-6 col-md-4">
+                <nav aria-label="{% trans "Legal y contacto" %}">
+                    <p class="pie-titulo">{% trans "Legal y contacto" %}</p>
+                    <ul class="pie-enlaces">
+                        <li><a href="/privacidad/">{% trans "Privacidad" %}</a></li>
+                        <li><a href="/terminosycondiciones/">{% trans "Términos" %}</a></li>
+                        <li><a href="/eliminacion-de-datos/">{% trans "Eliminación de datos" %}</a></li>
+                        <li><a href="/acercade/">{% trans "Estado" %}</a></li>
+                        <li><a href="/quienes-somos/">{% trans "Contacto" %}</a></li>
+                    </ul>
+                </nav>
+            </div>
         </div>
+        <p class="pie-final">&copy; {% now "Y" %} MensajerIA. Del anuncio al chat, del chat a la venta.</p>
     </div>
 </footer>
 
+{% if request.selector_idioma %}<script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>{% endif %}
 {% block jscript %}{% endblock %}
 </body>
 </html>

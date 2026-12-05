@@ -1,0 +1,79 @@
+<fieldset class="cfg-fieldset"{% if not puede_editar %} disabled{% endif %}>
+    <legend class="visually-hidden">Colores de la plataforma</legend>
+    <div class="row g-4 g-xl-5">
+        <div class="col-12 col-xl-5">
+            <ul class="nav nav-pills cfg-colores-pestanas" role="tablist" aria-label="Cómo elegir los colores">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link{% if colores.paleta %} active{% endif %}" id="cfg-colores-tab-paletas" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cfg-colores-paletas" aria-controls="cfg-colores-paletas" aria-selected="{% if colores.paleta %}true{% else %}false{% endif %}"{% if not colores.paleta %} tabindex="-1"{% endif %}>Paletas</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link{% if not colores.paleta %} active{% endif %}" id="cfg-colores-tab-propios" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cfg-colores-propios" aria-controls="cfg-colores-propios" aria-selected="{% if colores.paleta %}false{% else %}true{% endif %}"{% if colores.paleta %} tabindex="-1"{% endif %}>Colores propios</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="cfg-colores-tab-contraste" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cfg-colores-contraste" aria-controls="cfg-colores-contraste" aria-selected="false" tabindex="-1">Contraste<span class="cfg-insignia cfg-insignia-aviso cfg-colores-cuenta" data-cfg-colores-cuenta{% if not colores.ajustes %} hidden{% endif %}>{{ colores.ajustes|length }}<span class="visually-hidden"> avisos</span></span></button>
+                </li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade{% if colores.paleta %} show active{% endif %}" id="cfg-colores-paletas" role="tabpanel" aria-labelledby="cfg-colores-tab-paletas" tabindex="0">
+                    <fieldset class="cfg-fieldset">
+                        <legend class="visually-hidden">Paletas sugeridas</legend>
+                        <div class="row g-2">
+                            {% for paleta in colores.paletas %}
+                                <div class="col-6 col-md-3 col-xl-6">
+                                    <input type="radio" class="visually-hidden cfg-paleta-radio" name="paleta" id="cfg-paleta-{{ paleta.id }}" value="{{ paleta.id }}" data-primario="{{ paleta.primario }}" data-secundario="{{ paleta.secundario }}"{% if paleta.id == colores.paleta %} checked{% endif %}>
+                                    <label class="cfg-paleta" for="cfg-paleta-{{ paleta.id }}">
+                                        <svg class="cfg-paleta-muestra" viewBox="0 0 40 20" aria-hidden="true" focusable="false">
+                                            <rect width="20" height="20" fill="{{ paleta.primario }}"></rect>
+                                            <rect x="20" width="20" height="20" fill="{{ paleta.secundario }}"></rect>
+                                        </svg>
+                                        <span>{{ paleta.nombre }}</span>
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="tab-pane fade{% if not colores.paleta %} show active{% endif %}" id="cfg-colores-propios" role="tabpanel" aria-labelledby="cfg-colores-tab-propios" tabindex="0">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 col-xl-12">
+                            <label class="form-label cfg-etiqueta" for="cfg-color-primario">Color primario</label>
+                            <div class="cfg-color" data-cfg-color="primario">
+                                <input type="color" class="cfg-color-selector" value="{{ colores.primario }}" aria-label="Elegir el color primario" data-cfg-color-selector>
+                                <input type="text" class="form-control cfg-color-hex" id="cfg-color-primario" name="primario" value="{{ colores.primario }}" maxlength="7" required autocomplete="off" spellcheck="false" pattern="#[0-9a-fA-F]{6}" aria-describedby="cfg-color-primario-ayuda cfg-color-primario-error" data-ejemplo="{{ colores.defecto.primario }}" data-cfg-color-hex>
+                            </div>
+                            <p class="cfg-ayuda" id="cfg-color-primario-ayuda">Botones, enlaces, menú activo, pestañas y casillas. El original es {{ colores.defecto.primario }}.</p>
+                            <p class="invalid-feedback" id="cfg-color-primario-error" data-error-para="primario"></p>
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-12">
+                            <label class="form-label cfg-etiqueta" for="cfg-color-secundario">Color secundario</label>
+                            <div class="cfg-color" data-cfg-color="secundario">
+                                <input type="color" class="cfg-color-selector" value="{{ colores.secundario }}" aria-label="Elegir el color secundario" data-cfg-color-selector>
+                                <input type="text" class="form-control cfg-color-hex" id="cfg-color-secundario" name="secundario" value="{{ colores.secundario }}" maxlength="7" required autocomplete="off" spellcheck="false" pattern="#[0-9a-fA-F]{6}" aria-describedby="cfg-color-secundario-ayuda cfg-color-secundario-error" data-ejemplo="{{ colores.defecto.secundario }}" data-cfg-color-hex>
+                            </div>
+                            <p class="cfg-ayuda" id="cfg-color-secundario-ayuda">Botones y etiquetas secundarios. El original es {{ colores.defecto.secundario }}.</p>
+                            <p class="invalid-feedback" id="cfg-color-secundario-error" data-error-para="secundario"></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="cfg-colores-contraste" role="tabpanel" aria-labelledby="cfg-colores-tab-contraste" tabindex="0">
+                    <p class="cfg-ayuda cfg-colores-nota" data-cfg-colores-original-nota{% if not colores.es_defecto %} hidden{% endif %}>Son los colores originales de la plantilla: la plataforma se ve como siempre.</p>
+                    <div class="cfg-alerta cfg-colores-aviso" data-cfg-colores-aviso{% if not colores.ajustes %} hidden{% endif %}>
+                        <ul class="cfg-colores-avisos" data-cfg-colores-avisos>
+                            {% for ajuste in colores.ajustes %}<li>{{ ajuste }}</li>{% endfor %}
+                        </ul>
+                    </div>
+                    <ul class="cfg-colores-contrastes">
+                        <li data-contraste="boton"{% if not colores.contrastes.boton %} hidden{% endif %}>Texto del botón principal: <strong>{{ colores.contrastes.boton }}</strong></li>
+                        <li data-contraste="enlace"{% if not colores.contrastes.enlace %} hidden{% endif %}>Enlaces sobre fondos claros: <strong>{{ colores.contrastes.enlace }}</strong></li>
+                        <li data-contraste="secundario"{% if not colores.contrastes.secundario %} hidden{% endif %}>Texto sobre el secundario: <strong>{{ colores.contrastes.secundario }}</strong></li>
+                    </ul>
+                </div>
+            </div>
+            <p class="visually-hidden" aria-live="polite" data-cfg-colores-anuncio></p>
+        </div>
+        <div class="col-12 col-xl-7">
+            <p class="cfg-grupo-titulo cfg-colores-leyenda" id="cfg-colores-previa">Vista previa</p>
+            <iframe class="cfg-colores-muestra" src="{{ colores.muestra_url }}" title="Vista previa de los colores en la plantilla" aria-describedby="cfg-colores-previa" data-cfg-colores-muestra></iframe>
+        </div>
+    </div>
+</fieldset>

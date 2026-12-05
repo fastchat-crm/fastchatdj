@@ -1,0 +1,73 @@
+<div class="card"><div class="card-body">
+    <form method="post" action="/crm/constructor/" class="cons-form" data-cons-form>
+        {% csrf_token %}<input type="hidden" name="action" value="preparar"><input type="hidden" name="fuente" value="{{ fuente }}" data-cons-fuente-valor>
+        <fieldset class="row g-3"{% if not puede_cambiar %} disabled{% endif %}>
+            <div class="col-12">
+                <h2 class="cons-subtitulo">¿A qué rubro se parece tu negocio?</h2>
+                <div class="row g-2" role="radiogroup" aria-label="Rubro de tu negocio">
+                    {% for clave, nombre, icono in rubros %}
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <input type="radio" class="btn-check" name="rubro" id="cons-rubro-{{ clave }}" value="{{ clave }}" autocomplete="off"{% if clave == rubro_elegido %} checked{% endif %} required>
+                            <label class="cons-rubro" for="cons-rubro-{{ clave }}"><i class="{{ icono }}" aria-hidden="true"></i><span>{{ nombre }}</span></label>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-12">
+                <h2 class="cons-subtitulo">Cuéntanos de tu negocio</h2>
+                <ul class="nav nav-pills cons-fuentes" role="tablist">
+                    <li class="nav-item" role="presentation"><button class="nav-link{% if fuente == 'texto' %} active{% endif %}" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cons-fuente-texto" data-cons-fuente="texto" aria-controls="cons-fuente-texto" aria-selected="{% if fuente == 'texto' %}true{% else %}false{% endif %}"><i class="fa fa-pen" aria-hidden="true"></i>Escribirlo</button></li>
+                    <li class="nav-item" role="presentation"><button class="nav-link{% if fuente == 'entrevista' %} active{% endif %}" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#cons-fuente-entrevista" data-cons-fuente="entrevista" aria-controls="cons-fuente-entrevista" aria-selected="{% if fuente == 'entrevista' %}true{% else %}false{% endif %}"><i class="fa fa-list-ol" aria-hidden="true"></i>Responder 6 preguntas</button></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade{% if fuente == 'texto' %} show active{% endif %}" id="cons-fuente-texto" role="tabpanel">
+                        <label class="form-label" for="cons-texto">A qué se dedica, qué vende, a quién y cómo vende hoy</label>
+                        <textarea id="cons-texto" name="texto" class="form-control" rows="5" maxlength="{{ max_texto }}" placeholder="Por ejemplo: somos una cafetería en el centro. Nos escriben por WhatsApp, mandamos el menú y confirmamos el pedido con un anticipo.">{{ texto }}</textarea>
+                        <div class="form-text">Hasta {{ max_texto }} caracteres. No pongas contraseñas ni datos de tarjetas.</div>
+                    </div>
+                    <div class="tab-pane fade{% if fuente == 'entrevista' %} show active{% endif %}" id="cons-fuente-entrevista" role="tabpanel">
+                        <div class="row g-3">
+                            {% for pregunta in preguntas %}
+                                <div class="col-12 col-lg-6">
+                                    <label class="form-label" for="cons-respuesta-{{ pregunta.numero }}">{{ pregunta.numero }}. {{ pregunta.texto }}</label>
+                                    <textarea id="cons-respuesta-{{ pregunta.numero }}" name="respuesta_{{ pregunta.numero }}" class="form-control" rows="2" maxlength="{{ max_respuesta }}">{{ pregunta.respuesta }}</textarea>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="form-text">Lo que ya está en tu Perfil de empresa sale lleno. Cada respuesta puede tener hasta {{ max_respuesta }} caracteres.</div>
+                    </div>
+                </div>
+            </div>
+
+            {% if cuentas|length > 1 %}
+                <div class="col-12">
+                    <h2 class="cons-subtitulo">¿En qué cuentas creamos las respuestas rápidas?</h2>
+                    <div class="cons-cuentas">
+                        {% for cuenta in cuentas %}
+                            <div class="form-check"><input class="form-check-input" type="checkbox" name="cuentas" value="{{ cuenta.id }}" id="cons-cuenta-{{ forloop.counter }}"{% if cuenta.elegida %} checked{% endif %}><label class="form-check-label" for="cons-cuenta-{{ forloop.counter }}">{{ cuenta.nombre }}</label></div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if puede_cambiar %}
+                <div class="col-12">
+                    {% if not ia_disponible and aviso_ia %}
+                        <div class="cons-aviso" role="status"><i class="fa fa-circle-info" aria-hidden="true"></i><span>{{ aviso_ia }} Puedes usar solo la plantilla del rubro, que no usa IA.</span></div>
+                    {% endif %}
+                    {% if borrador %}
+                        <p class="cons-tenue">Ya tienes un borrador sin aplicar. Si preparas otro, ese se descarta cuando el nuevo esté listo.</p>
+                    {% endif %}
+                    <div class="cons-acciones">
+                        <button type="submit" name="modo" value="ia" class="btn btn-primary"{% if not ia_disponible %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Preparar mi configuración</button>
+                        <button type="submit" name="modo" value="plantilla" class="btn btn-secondary"><i class="fa fa-layer-group" aria-hidden="true"></i>Usar solo la plantilla</button>
+                    </div>
+                    {% if ia_disponible and cupo %}
+                        <p class="cons-tenue small mt-2 mb-0">Preparar con IA usa 1 de tus {{ cupo.maximos.preparacion }} preparaciones completas del mes. Usar solo la plantilla no cuenta.</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </fieldset>
+    </form>
+</div></div>

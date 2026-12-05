@@ -1,0 +1,128 @@
+:root {
+    --fc-marca: #00cdff;
+    --fc-marca-contraste: #1f2937;
+    --fc-accion: #007b99;
+    --fc-accion-rgb: 0, 123, 153;
+    --fc-accion-hover: #006982;
+    --fc-accion-contraste: #ffffff;
+    --fc-accion-suave: #f0f7f9;
+    --fc-secundario: #5d6480;
+    --fc-secundario-rgb: 93, 100, 128;
+    --fc-secundario-contraste: #ffffff;
+    --fc-texto: #2b2d3b;
+    --fc-texto-suave: #4f566e;
+    --fc-texto-tenue: #646c87;
+    --fc-texto-tenue-rgb: 100, 108, 135;
+    --fc-superficie: #ffffff;
+    --fc-superficie-alterna: #f4f6f9;
+    --fc-lienzo: #f7f9fb;
+    --fc-borde: #e2e7f1;
+    --fc-borde-control: #868ea4;
+    --fc-foco: var(--fc-accion);
+    --fc-sobre-estado: #ffffff;
+    --fc-exito: #157347;
+    --fc-exito-rgb: 21, 115, 71;
+    --fc-exito-hover: #12623c;
+    --fc-exito-texto: #0c3f27;
+    --fc-exito-suave: #e8f1ed;
+    --fc-exito-borde: #adcebf;
+    --fc-info: #1d4ed8;
+    --fc-info-rgb: 29, 78, 216;
+    --fc-info-hover: #1942b8;
+    --fc-info-texto: #102b77;
+    --fc-info-suave: #e8edfb;
+    --fc-info-borde: #b0c1f1;
+    --fc-aviso: #a65000;
+    --fc-aviso-rgb: 166, 80, 0;
+    --fc-aviso-hover: #8d4400;
+    --fc-aviso-texto: #5b2c00;
+    --fc-aviso-suave: #f6eee6;
+    --fc-aviso-borde: #e0c2a6;
+    --fc-error: #c81e1e;
+    --fc-error-rgb: 200, 30, 30;
+    --fc-error-hover: #aa1a1a;
+    --fc-error-texto: #6e1010;
+    --fc-error-suave: #fae8e8;
+    --fc-error-borde: #ecb0b0;
+    --fc-radio-sm: 6px;
+    --fc-radio: 8px;
+    --fc-radio-tarjeta: 12px;
+    --fc-radio-pildora: 999px;
+    --fc-sombra-sm: 0 1px 2px rgba(15, 23, 42, .06);
+    --fc-sombra: 0 4px 12px rgba(15, 23, 42, .08);
+    --fc-sombra-lg: 0 12px 32px rgba(15, 23, 42, .12);
+    --fc-esp-1: 4px;
+    --fc-esp-2: 8px;
+    --fc-esp-3: 12px;
+    --fc-esp-4: 16px;
+    --fc-esp-5: 24px;
+    --fc-esp-6: 32px;
+    --fc-esp-7: 48px;
+    --fc-esp-8: 64px;
+    --fc-tactil: 44px;
+}
+
+[data-bs-theme=dark] {
+    --fc-sobre-estado: #1f2937;
+    --fc-exito: #4ade80;
+    --fc-exito-rgb: 74, 222, 128;
+    --fc-exito-hover: #86efac;
+    --fc-info: #60a5fa;
+    --fc-info-rgb: 96, 165, 250;
+    --fc-info-hover: #93c5fd;
+    --fc-aviso: #fbbf24;
+    --fc-aviso-rgb: 251, 191, 36;
+    --fc-aviso-hover: #fcd34d;
+    --fc-error: #f87171;
+    --fc-error-rgb: 248, 113, 113;
+    --fc-error-hover: #fca5a5;
+}
+
+:root,
+[data-bs-theme=light],
+[data-bs-theme=dark] {
+    --fc-marca: var(--bs-primary);
+    --fc-accion: var(--bs-primary);
+    --fc-accion-rgb: 0, 205, 255;
+    --fc-accion-hover: #00b4e0;
+    --fc-accion-contraste: #ffffff;
+    --fc-accion-suave: rgba(0, 205, 255, 0.12);
+    --fc-accion-texto: #007a98;
+    --fc-foco: rgba(0, 205, 255, 0.35);
+    --fc-radio: var(--bs-border-radius);
+}
+
+[data-bs-theme=dark] {
+    --fc-accion-texto: #66e1ff;
+}
+
+[data-bs-theme=light] {
+    --bs-link-color: #007a98;
+    --bs-link-color-rgb: 0, 122, 152;
+    --bs-link-hover-color: #006982;
+    --bs-link-hover-color-rgb: 0, 105, 130;
+}
+
+.btn-light {
+    --bs-btn-color: #1f2937;
+    --bs-btn-bg: #e5e7eb;
+    --bs-btn-border-color: #e5e7eb;
+    --bs-btn-hover-color: #1f2937;
+    --bs-btn-hover-bg: #d1d5db;
+    --bs-btn-hover-border-color: #d1d5db;
+    --bs-btn-active-color: #1f2937;
+    --bs-btn-active-bg: #c4c9d1;
+    --bs-btn-active-border-color: #c4c9d1;
+}
+
+[data-bs-theme=dark] .btn-light {
+    --bs-btn-color: #f3f4f6;
+    --bs-btn-bg: #374151;
+    --bs-btn-border-color: #374151;
+    --bs-btn-hover-color: #f3f4f6;
+    --bs-btn-hover-bg: #4b5563;
+    --bs-btn-hover-border-color: #4b5563;
+    --bs-btn-active-color: #f3f4f6;
+    --bs-btn-active-bg: #5b6574;
+    --bs-btn-active-border-color: #5b6574;
+}

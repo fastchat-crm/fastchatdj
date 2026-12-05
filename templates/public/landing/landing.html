@@ -2,275 +2,221 @@
 
 {% block content %}
 
-    <header class="hero">
-        <div class="wrap hero-grid">
-            <div>
-                <span class="eyebrow"><span class="dot"></span> WhatsApp · Instagram · Facebook · TikTok — un solo panel</span>
-                <h1>El CRM omnicanal que <span class="hl">atiende, vende y aprende</span> con IA.</h1>
-                <p class="lede">MensajerIA unifica WhatsApp, Instagram, Facebook Messenger y TikTok en una sola bandeja
-                    con IA entrenable, flujos visuales, secuencias automáticas y pipeline de ventas. Tus asesores
-                    atienden todos los canales sin cambiar de pestaña.</p>
-                <div class="hero-ctas">
-                    <a href="#cta" class="btn btn-green">Solicitar demo →</a>
-                    <a href="#canales" class="btn btn-soft">Ver los canales</a>
-                </div>
-                <div class="hero-meta">
-                    <span><span class="check">✓</span> API oficial de Meta</span>
-                    <span><span class="check">✓</span> IA con tu conocimiento (RAG)</span>
-                    <span><span class="check">✓</span> Comentarios convertidos en ventas</span>
-                </div>
-            </div>
+    {% include 'public/landing/ilustraciones/_base.html' %}
 
-            <div class="hero-duo" aria-hidden="true">
-                <div class="phone">
-                    <div class="phone-notch"></div>
-                    <div class="phone-head">
-                        <div class="phone-back">‹</div>
-                        <div class="phone-avatar">SC</div>
-                        <div class="phone-who">
-                            <b>Sage Call Center</b>
-                            <small>en línea · escribiendo</small>
-                        </div>
-                        <div class="phone-icons"><span>📞</span><span>⋮</span></div>
+    <header class="portada">
+        <div class="container-xl">
+            <div class="row gy-5 gx-lg-5 align-items-center">
+                <div class="col-lg-6 portada-texto">
+                    <p class="etiqueta"><span class="etiqueta-punto" aria-hidden="true"></span>Tus canales en un mismo sistema</p>
+                    <h1 class="portada-titulo"><span class="titulo-frase">Del anuncio al chat.</span> <span class="titulo-frase">Del chat <em>a&nbsp;la&nbsp;venta.</em></span></h1>
+                    <p class="portada-lede">Tu equipo atiende WhatsApp, Instagram y Messenger desde una sola bandeja, con filtros por red y por cuenta, y un pipeline común. Con la API oficial ves qué anuncio trajo cada chat y, con tu píxel conectado, reportas a Meta las ventas que cierras.</p>
+                    <div class="portada-acciones">
+                        {% include 'public/landing/_boton_principal.html' with clases='boton boton-accion boton-grande' flecha=True %}
+                        <a href="#features" class="boton boton-suave boton-grande">Ver ejemplos</a>
                     </div>
-                    <div class="phone-body">
-                        <div class="wbubble in">Hola, quiero cotizar asistencia médica</div>
-                        <div class="wbubble out">¡Hola Hector! 👋 Te ayudo con tu cotización. Elige una opción:
-                            <div class="wbtns"><span>💵 Económico</span><span>⚖ Equilibrado</span><span>🛡 Mayor protección</span>
+                    <p class="portada-nota">{% with tiktok=landing_canales.tiktok.estado|default:'beta' %}WhatsApp, Instagram{% if tiktok == 'proximamente' %} y Messenger{% else %}, Messenger y TikTok{% if tiktok == 'beta' %} en beta{% endif %}{% endif %}.{% endwith %}<br><strong>Todas las conversaciones en una sola bandeja.</strong></p>
+                </div>
+                <div class="col-lg-6">
+                    <div class="collage">
+                        <div class="ventana-producto" role="img" aria-label="Bandeja única de MensajerIA con conversaciones de WhatsApp e Instagram y filtros por red: un chat nuevo que llegó desde un anuncio y una venta marcada como ganada">
+                            <div class="ventana-cuerpo">
+                                <div class="ventana-barra"><span>Conversaciones</span><span class="ventana-contador">Abiertas · 3 sin leer</span></div>
+                                <div class="ventana-filtros"><span class="ventana-filtro activo">Todas</span><span class="ventana-filtro"><svg class="ico" focusable="false"><use href="#i-whatsapp"/></svg>WhatsApp</span><span class="ventana-filtro"><svg class="ico" focusable="false"><use href="#i-instagram"/></svg>Instagram</span><span class="ventana-filtro"><svg class="ico" focusable="false"><use href="#i-messenger"/></svg>Messenger</span></div>
+                                <div class="conv conv-activa">
+                                    <div class="conv-fila"><span class="conv-nombre"><svg class="ico conv-red" focusable="false"><use href="#i-whatsapp"/></svg>María C.</span><span class="conv-hora">ahora</span></div>
+                                    <p class="conv-previa">Hola, vi su anuncio. ¿Tienen cupos para marzo?</p>
+                                    <span class="chip">Anuncio</span>
+                                </div>
+                                <div class="conv">
+                                    <div class="conv-fila"><span class="conv-nombre"><svg class="ico conv-red" focusable="false"><use href="#i-instagram"/></svg>Andrea P.</span><span class="conv-hora">6 min</span></div>
+                                    <p class="conv-previa">¿Me pasas el enlace del catálogo?</p>
+                                </div>
+                                <div class="conv">
+                                    <div class="conv-fila"><span class="conv-nombre"><svg class="ico conv-red" focusable="false"><use href="#i-whatsapp"/></svg>Luis R.</span><span class="conv-hora">12 min</span></div>
+                                    <p class="conv-previa">Listo, ya les envío el comprobante.</p>
+                                </div>
+                                <div class="ventana-estado"><span class="ventana-etapa">Ganado</span><span>Luis R. · compra enviada a Meta</span></div>
                             </div>
                         </div>
-                        <div class="wbubble in">Equilibrado</div>
-                        <div class="wbubble out">Listo ✅ Vida Sana · Predilecto 20.000: <b>$47.20/mes</b>. ¿Te contacta
-                            un asesor?
-                        </div>
-                        <div class="wbubble in tiny">Sí, contáctenme ✅</div>
                     </div>
-                    <div class="phone-input">
-                        <span>😊</span>
-                        <span class="wph">Escribe un mensaje…</span>
-                        <span class="wmic">🎤</span>
-                    </div>
-                </div>
-
-                <div class="panel-mini">
-                    <div class="panel-mini-head">
-                        <div class="avatar-lg">H</div>
-                        <div class="panel-mini-who">
-                            <b>Hector <span class="chip chip-mini">Conv #1191</span></b>
-                            <small>WhatsApp · 593994233732</small>
-                        </div>
-                        <div class="panel-mini-actions">
-                            <span class="chip">🤖 Bot ON</span>
-                        </div>
-                    </div>
-                    <div class="panel-mini-body">
-                        <div class="msg-bubble in"><span class="who">Hector</span>✅ Sí, contáctenme</div>
-                        <div class="msg-bubble bot"><span class="who">Bot</span>¡Hola Hector! Cotización #AM-000078
-                            lista. Un asesor te atiende en breve. 👀
-                        </div>
-                        <div class="msg-bubble out"><span class="who">Carla · Agente</span>✋ Yo lo tomo — te contacto en
-                            2 min.
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flow-arrow">
-                    <span>en vivo</span>
                 </div>
             </div>
         </div>
     </header>
 
-    <div class="wrap trust">
-        <div class="label">Todos tus canales, una sola operación</div>
-        <div class="trust-row">
-            <div class="logo-ph">WhatsApp Cloud</div>
-            <div class="logo-ph">WhatsApp QR</div>
-            <div class="logo-ph">Instagram DM</div>
-            <div class="logo-ph">Facebook Messenger</div>
-            <div class="logo-ph">TikTok Business</div>
-            <div class="logo-ph">Meta Business</div>
+    <div id="canales" class="franja-canales">
+        <div class="container-xl">
+            <ul class="row gy-3 justify-content-between align-items-center franja-lista" aria-label="Canales">
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>WhatsApp {% include 'public/landing/_chip_canal.html' with canal=landing_canales.whatsapp %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg>Instagram {% include 'public/landing/_chip_canal.html' with canal=landing_canales.instagram %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-messenger"/></svg>Messenger {% include 'public/landing/_chip_canal.html' with canal=landing_canales.messenger %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg>TikTok {% include 'public/landing/_chip_canal.html' with canal=landing_canales.tiktok defecto='beta' %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-linkedin"/></svg>LinkedIn {% include 'public/landing/_chip_canal.html' with canal=landing_canales.linkedin defecto='proximamente' %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-youtube"/></svg>YouTube {% include 'public/landing/_chip_canal.html' with canal=landing_canales.youtube defecto='proximamente' %}</li>
+                <li class="col-6 col-md-4 col-xl-auto"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-meta"/></svg>Anuncios de Meta {% include 'public/landing/_chip_canal.html' with canal=landing_canales.meta_ads %}</li>
+            </ul>
         </div>
     </div>
 
-    <section>
-        <div class="wrap">
-            <span class="section-eyebrow">El problema</span>
-            <h2>Tus clientes escriben por cuatro apps. Tu equipo revisa cuatro pestañas.</h2>
-            <p class="section-lede">El DM de Instagram se responde tarde, el comentario del post se pierde, Messenger
-                nadie lo mira y WhatsApp vive en un celular. Cada canal suelto es una venta que se enfría.</p>
-
-            <div class="split">
-                <div class="pane bad">
-                    <span class="tag">Antes</span>
-                    <h3>Canales regados, ventas perdidas</h3>
-                    <ul>
-                        <li><span class="ic">✕</span> Cada red social en una app distinta, sin historial común.</li>
-                        <li><span class="ic">✕</span> Comentarios con intención de compra que nadie contesta.</li>
-                        <li><span class="ic">✕</span> Un solo asesor con el celular; el resto espera turno.</li>
-                        <li><span class="ic">✕</span> Cero métricas: no sabes qué canal te trae clientes.</li>
-                    </ul>
+    <section id="features" class="seccion" aria-labelledby="titulo-ejemplos">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    <p class="etiqueta"><span class="etiqueta-punto" aria-hidden="true"></span>Así se ve en el día a día</p>
+                    <h2 id="titulo-ejemplos">Lo que tu equipo resuelve en una semana normal.</h2>
                 </div>
-                <div class="pane good">
-                    <span class="tag">Con MensajerIA</span>
-                    <h3>Un CRM, todos los canales</h3>
-                    <ul>
-                        <li><span class="ic">✓</span> WhatsApp, Instagram, Facebook y TikTok en la misma bandeja.</li>
-                        <li><span class="ic">✓</span> Comentarios que se responden solos y se convierten en DM.</li>
-                        <li><span class="ic">✓</span> IA entrenada con tu negocio atiende 24/7 y escala a humano.</li>
-                        <li><span class="ic">✓</span> Cada contacto, etiqueta y venta queda registrado y medible.</li>
-                    </ul>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">Ejemplos ilustrativos, armados con funciones que ya tiene la plataforma.</p>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <section id="canales" class="section-tight">
-        <div class="wrap">
-            <span class="section-eyebrow">Canales</span>
-            <h2>Cada red con sus superpoderes, un solo cerebro.</h2>
-            <p class="section-lede">La misma IA, los mismos flujos y el mismo equipo atienden todos los canales.
-                Conectas cada red en minutos y las conversaciones entran al mismo pipeline.</p>
-
-            <div class="sectors">
-                <div class="sector">
-                    <div class="sector-ico">💬</div>
-                    <h3>WhatsApp</h3>
-                    <p>Doble conexión: <b>API oficial de Meta</b> o <b>QR</b> (WhatsApp Web). Plantillas, campañas
-                        masivas con control de velocidad, mensajes programados y ventana de 24h gestionada sola.</p>
-                    <span class="sector-tag">Cloud API + QR en el mismo panel</span>
-                </div>
-                <div class="sector">
-                    <div class="sector-ico sector-ico-p">📸</div>
-                    <h3>Instagram</h3>
-                    <p>DMs con IA, moderación de <b>comentarios</b>, reglas "comenta INFO y te escribo" (respuesta
-                        pública + DM automático + etiqueta) y tus publicaciones con métricas en vivo.</p>
-                    <span class="sector-tag">Comentario → DM → venta</span>
-                </div>
-                <div class="sector">
-                    <div class="sector-ico sector-ico-b">👍</div>
-                    <h3>Facebook</h3>
-                    <p>Messenger en la bandeja compartida y los <b>comentarios de tu página</b> moderados desde el
-                        panel: responde público, oculta o lleva al autor a un privado con un click.</p>
-                    <span class="sector-tag">Página + Messenger conectados</span>
-                </div>
-                <div class="sector">
-                    <div class="sector-ico sector-ico-y">🎵</div>
-                    <h3>TikTok</h3>
-                    <p>Mensajería Business de TikTok lista para activarse: pre-registra tu cuenta y cuando TikTok
-                        apruebe el acceso, tus DMs entran al mismo inbox sin reconfigurar nada.</p>
-                    <span class="sector-tag">Business Messaging API</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="features" class="section-tight">
-        <div class="wrap">
-            <span class="section-eyebrow">Funciones</span>
-            <h2>Un CRM completo, no solo un chat bonito.</h2>
-            <p class="section-lede">Automatización de nivel ManyChat, pipeline de ventas de nivel CRM y una IA que
-                ninguno de los dos tiene.</p>
-
-            <div class="bento">
-                <div class="card span-3">
-                    <div class="ico-big">🌳</div>
-                    <h3>Flujos visuales sin código</h3>
-                    <p>Menús, botones, validaciones, llamadas a tus APIs y agendamiento de citas — arrastrable, con
-                        generación completa del flujo por IA. Cuando hace falta humano, deriva solo.</p>
-                    <div class="tree-mini">
-                        <div class="tree-node menu">🧩 Menú con botones · Intención</div>
-                        <div class="tree-line"></div>
-                        <div class="tree-row">
-                            <div class="tree-col"><span class="leaf-label">💵 Cotizar</span>
-                                <div class="tree-node">Cotización</div>
-                            </div>
-                            <div class="tree-col"><span class="leaf-label">📅 Agendar</span>
-                                <div class="tree-node">Cita</div>
-                            </div>
-                            <div class="tree-col"><span class="leaf-label">🙋 Asesor</span>
-                                <div class="tree-node">Handoff</div>
-                            </div>
+            <div class="row g-4 g-lg-5">
+                <div class="col-md-6 col-lg-7">
+                    <article class="ejemplo">
+                        <div class="foto foto-ejemplo">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.ejemplo_campana ilustracion='public/landing/ilustraciones/ejemplo_campana.html' sizes='(min-width: 1400px) 620px, (min-width: 768px) 46vw, 92vw' foto='ejemplo-campana' foto_ancho=1200 foto_alto=900 foto_ancho_pequeno=600 foto_alt='Una mujer de cabello rizado sonríe al mirar su teléfono mientras se sienta en una banca.' %}
                         </div>
+                        <p class="ejemplo-meta"><span>Ejemplo</span>Atribución con la API oficial</p>
+                        <h3>Una campaña que trae chats</h3>
+                        <p>Lanzas un anuncio que abre WhatsApp: con la API oficial, cada chat que llega queda marcado con el anuncio que lo originó, listo para que tu equipo responda.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-5">
+                    <article class="ejemplo">
+                        <div class="foto foto-ejemplo">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.ejemplo_comentario ilustracion='public/landing/ilustraciones/ejemplo_comentario.html' sizes='(min-width: 1400px) 620px, (min-width: 768px) 46vw, 92vw' foto='ejemplo-comentario' foto_ancho=1200 foto_alto=900 foto_ancho_pequeno=600 foto_alt='Un hombre recostado en un sofá luminoso escribe en su teléfono.' %}
+                        </div>
+                        <p class="ejemplo-meta"><span>Ejemplo</span>Reglas de comentarios</p>
+                        <h3>Un comentario que termina en mensaje privado</h3>
+                        <p>Alguien comenta «INFO» en tu publicación de Instagram: una regla le responde en público y le escribe al privado con el enlace que tú elijas.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-5">
+                    <article class="ejemplo">
+                        <div class="foto foto-ejemplo">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.ejemplo_pipeline ilustracion='public/landing/ilustraciones/ejemplo_pipeline.html' sizes='(min-width: 1400px) 620px, (min-width: 768px) 46vw, 92vw' foto='ejemplo-pipeline' foto_ancho=1200 foto_alto=900 foto_ancho_pequeno=600 foto_alt='Una mujer sonríe con audífonos con micrófono junto a una ventana con luz natural.' %}
+                        </div>
+                        <p class="ejemplo-meta"><span>Ejemplo</span>Pipeline multicanal</p>
+                        <h3>Un prospecto que avanza en el pipeline</h3>
+                        <p>La conversación pasa de «Interesado» a «Ganado» en el tablero de ventas y, con la API oficial y tu píxel conectado, la compra se envía a Meta.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-7">
+                    <article class="ejemplo">
+                        <div class="foto foto-ejemplo">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.ejemplo_reporte ilustracion='public/landing/ilustraciones/ejemplo_reporte.html' sizes='(min-width: 1400px) 620px, (min-width: 768px) 46vw, 92vw' foto='ejemplo-reporte' foto_ancho=1200 foto_alto=900 foto_ancho_pequeno=600 foto_alt='Dos colegas sonríen mientras revisan juntos un informe en una oficina.' %}
+                        </div>
+                        <p class="ejemplo-meta"><span>Ejemplo</span>Analítica por anuncio</p>
+                        <h3>Un reporte de lo que trae cada anuncio</h3>
+                        <p>Con la API oficial, la analítica muestra conversaciones, leads y clientes por anuncio, sin armar hojas de cálculo.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="sectores" class="seccion seccion-alterna" aria-labelledby="titulo-perfiles">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    <p class="etiqueta"><span class="etiqueta-punto" aria-hidden="true"></span>Para quién es</p>
+                    <h2 id="titulo-perfiles">Para quienes publican, pautan y venden por chat.</h2>
+                </div>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">Si tu trabajo empieza en redes y termina en una conversación, aquí lo trabajas todo desde un mismo sistema.</p>
+                </div>
+            </div>
+            <div class="row g-3 g-md-4">
+                <div class="col-6 col-lg-3">
+                    <article class="perfil">
+                        <div class="foto foto-perfil">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.para_comunicadores ilustracion='public/landing/ilustraciones/para_comunicadores.html' sizes='(min-width: 1400px) 300px, (min-width: 992px) 23vw, 46vw' foto='para-comunicadores' foto_ancho=960 foto_alto=1200 foto_ancho_pequeno=480 foto_alt='Una mujer de cabello rizado sonríe mientras prepara su teléfono en un trípode para grabar un video.' %}
+                        </div>
+                        <h3>Comunicadores</h3>
+                        <p>Responde comentarios y mensajes de tus publicaciones desde un mismo sistema y lleva las preguntas al privado.</p>
+                    </article>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <article class="perfil">
+                        <div class="foto foto-perfil">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.para_marketing ilustracion='public/landing/ilustraciones/para_marketing.html' sizes='(min-width: 1400px) 300px, (min-width: 992px) 23vw, 46vw' foto='para-marketing' foto_ancho=960 foto_alto=1200 foto_ancho_pequeno=480 foto_alt='Un equipo joven ríe alrededor de una mesa mientras una compañera se inclina sobre una laptop.' %}
+                        </div>
+                        <h3>Equipos de marketing</h3>
+                        <p>Campañas por etiquetas, secuencias que se detienen cuando el contacto responde y enlaces con QR para cada acción.</p>
+                    </article>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <article class="perfil">
+                        <div class="foto foto-perfil">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.para_agencias ilustracion='public/landing/ilustraciones/para_agencias.html' sizes='(min-width: 1400px) 300px, (min-width: 992px) 23vw, 46vw' foto='para-agencias' foto_ancho=960 foto_alto=1200 foto_ancho_pequeno=480 foto_alt='Tres personas trabajan con laptops alrededor de una mesa en una oficina luminosa.' %}
+                        </div>
+                        <h3>Agencias</h3>
+                        <p>Conecta varios números y canales, y reparte los chats entre asesores y supervisores según la carga de cada uno.</p>
+                    </article>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <article class="perfil">
+                        <div class="foto foto-perfil">
+                            {% include 'public/landing/_imagen.html' with imagen=landing_imagenes.para_pauta ilustracion='public/landing/ilustraciones/para_pauta.html' sizes='(min-width: 1400px) 300px, (min-width: 992px) 23vw, 46vw' foto='para-pauta' foto_ancho=960 foto_alto=1200 foto_ancho_pequeno=480 foto_alt='Un hombre sonríe mientras revisa una tableta frente a varios monitores, junto a una ventana.' %}
+                        </div>
+                        <h3>Equipos de pauta</h3>
+                        <p>Con la API oficial, cada chat que llega por un anuncio queda marcado con su anuncio de origen: mide leads y clientes por anuncio y, con tu píxel conectado, reporta las ventas a Meta.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="flujos" class="seccion" aria-labelledby="titulo-pasos">
+        <div class="container-xl">
+            <div class="panel-pasos">
+                <div class="row gy-4 gx-lg-5 align-items-center">
+                    <div class="col-lg-5">
+                        <p class="etiqueta"><span class="etiqueta-punto" aria-hidden="true"></span>Cómo empiezas</p>
+                        <h2 id="titulo-pasos">De tu primera campaña a tu primera venta medida.</h2>
+                        <p class="panel-pasos-texto">Sin reinstalar nada: en tres pasos tu equipo atiende todos sus canales desde un mismo sistema.</p>
+                        {% include 'public/landing/_boton_principal.html' with clases='boton boton-accion' flecha=True %}
+                    </div>
+                    <div class="col-lg-7">
+                        <ol class="pasos">
+                            <li>
+                                <span class="paso-numero" aria-hidden="true">01</span>
+                                <div>
+                                    <h3>Conecta tus canales y tus anuncios</h3>
+                                    <p>WhatsApp por API oficial o por QR, Instagram y Messenger. Con la API oficial, conecta también tu cuenta publicitaria de Meta.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="paso-numero" aria-hidden="true">02</span>
+                                <div>
+                                    <h3>Enseña tu negocio y suma a tu equipo</h3>
+                                    <p>Sube catálogos y documentos para la IA, e invita a asesores y supervisores por canal.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="paso-numero" aria-hidden="true">03</span>
+                                <div>
+                                    <h3>Responde, mide y vende</h3>
+                                    <p>Una bandeja compartida con todas tus redes, reporte de leads de tus campañas y, con la API oficial y tu píxel, ventas reportadas a Meta desde el pipeline.</p>
+                                </div>
+                            </li>
+                        </ol>
                     </div>
                 </div>
-
-                <div class="card span-3 dark">
-                    <div class="ico-big">🤖</div>
-                    <h3>IA entrenada con tu negocio</h3>
-                    <p>Sube tus catálogos, webs y documentos: la IA responde con tu conocimiento real (RAG), aprende de
-                        cada conversación, se audita sola y te muestra el costo de cada mensaje. Nada de caja negra.</p>
-                    <div class="chat-mini chat-mini-dark">
-                        <div class="msg in msg-dark-in"><span class="who">Cliente · Instagram</span>¿Tienen plan para mi
-                            mamá de 62?
-                        </div>
-                        <div class="msg out msg-dark-out"><span class="who">MensajerIA</span>Sí. Para esa edad
-                            recomiendo Vida Sana 20.000 (USD 47/mes). Te paso a un asesor para confirmar coberturas. 👋
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card span-2">
-                    <div class="ico-big">📥</div>
-                    <h3>Bandeja omnicanal en vivo</h3>
-                    <p>Todos los canales en una pantalla, en tiempo real. Asignación automática por carga de trabajo,
-                        anticolisión de agentes y transcripción de notas de voz.</p>
-                </div>
-
-                <div class="card span-2">
-                    <div class="ico-big ico-y">⚡</div>
-                    <h3>Secuencias, segmentos y enlaces</h3>
-                    <p>Series de mensajes por goteo, audiencias guardadas que se recalculan solas y links con QR que
-                        etiquetan y automatizan cada canal de captación.</p>
-                </div>
-
-                <div class="card span-2">
-                    <div class="ico-big ico-b">📊</div>
-                    <h3>Pipeline y métricas reales</h3>
-                    <p>Kanban de ventas con valor estimado, conversiones reportadas a Meta, ROI por anuncio, ranking de
-                        asesores y embudo de prospectos.</p>
-                </div>
             </div>
         </div>
     </section>
 
-    <section id="flujos">
-        <div class="wrap">
-            <span class="section-eyebrow">Cómo funciona</span>
-            <h2>De redes regadas a operación medible en 4 pasos.</h2>
-            <p class="section-lede">Sin reinstalar nada. Conectas cada canal, configuras el cerebro una sola vez y todo
-                entra al mismo panel.</p>
-
-            <div class="flow">
-                <div class="step">
-                    <div class="n">1</div>
-                    <h4>Conecta tus canales</h4>
-                    <p>WhatsApp (API o QR), tu Instagram Business, tu página de Facebook y tu cuenta de TikTok.</p>
+    <section id="pipeline" class="seccion seccion-alterna" aria-labelledby="titulo-pipeline">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    <h2 id="titulo-pipeline">Visualiza el viaje completo de tu cliente.</h2>
                 </div>
-                <div class="step">
-                    <div class="n">2</div>
-                    <h4>Entrena el cerebro</h4>
-                    <p>Sube tu catálogo y define el flujo o la IA. Un solo entrenamiento sirve para todos los
-                        canales.</p></div>
-                <div class="step">
-                    <div class="n">3</div>
-                    <h4>Invita a tu equipo</h4>
-                    <p>Asesores y supervisores por sesión; la asignación reparte el trabajo según la carga real.</p>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">Del primer mensaje al cierre, cada etapa queda visible y medible, sin importar por qué red entró el contacto. Elige una operación.</p>
                 </div>
-                <div class="step">
-                    <div class="n">4</div>
-                    <h4>Mide y mejora</h4>
-                    <p>Pipeline, ROI por canal y auditor IA que propone mejoras a tu bot cada semana.</p></div>
             </div>
-        </div>
-    </section>
-
-    <section id="pipeline" class="section-tight">
-        <div class="wrap">
-            <span class="section-eyebrow">Pipeline por sector</span>
-            <h2>Visualiza el viaje completo de tu cliente.</h2>
-            <p class="section-lede">Del primer mensaje al cierre, cada etapa del embudo es visible, automatizada y
-                medible — sin importar por qué red entró el contacto. Elige tu operación y mira el recorrido.</p>
 
             <div class="journey">
                 <input type="radio" name="journey-tab" id="jt-edu" class="journey-radio jt-edu" checked>
@@ -278,295 +224,279 @@
                 <input type="radio" name="journey-tab" id="jt-ven" class="journey-radio jt-ven">
 
                 <div class="journey-tabs">
-                    <label for="jt-edu">🎓 Educación</label>
-                    <label for="jt-seg">🛡 Aseguradora</label>
-                    <label for="jt-ven">🛒 Ventas</label>
+                    <label for="jt-edu">Educación</label>
+                    <label for="jt-seg">Aseguradora</label>
+                    <label for="jt-ven">Ventas</label>
                 </div>
 
                 <div class="journey-panel journey-edu">
                     <div class="journey-head">
                         <h3>Pipeline de admisión del estudiante</h3>
-                        <small>Del primer contacto a la matrícula confirmada</small>
+                        <p>Del primer contacto a la matrícula confirmada</p>
                     </div>
-                    <div class="journey-track">
-                        <div class="jstage done">
-                            <div class="jstage-ico">👋</div>
+                    <ol class="journey-track">
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Lead inicial</b>
-                            <small>Comentó "INFO" en tu post y recibió DM automático</small>
-                            <span class="jstage-n">1</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage done">
-                            <div class="jstage-ico">💬</div>
+                            <small>Comentó «INFO» en tu publicación y recibió un mensaje directo automático</small>
+                        </li>
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Interesado</b>
                             <small>La IA respondió dudas de carreras y costos</small>
-                            <span class="jstage-n">2</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage current">
-                            <div class="jstage-ico">📅</div>
+                        </li>
+                        <li class="jstage current">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Etapa actual:</span>
                             <b>Visita agendada</b>
                             <small>Cita creada por chat con recordatorio automático</small>
-                            <span class="jstage-n">3</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">📄</div>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Solicitud enviada</b>
-                            <small>Documentos recibidos y validados</small>
-                            <span class="jstage-n">4</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">🏅</div>
+                            <small>Documentos recibidos por chat</small>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Admitido</b>
                             <small>Secuencia de bienvenida por goteo</small>
-                            <span class="jstage-n">5</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">🎓</div>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Matriculado</b>
-                            <small>Inscripción vía webhook al sistema académico</small>
-                            <span class="jstage-n">6</span>
-                        </div>
-                    </div>
+                            <small>Inscripción confirmada y marcada como ganada</small>
+                        </li>
+                    </ol>
                 </div>
 
                 <div class="journey-panel journey-seg">
                     <div class="journey-head">
                         <h3>Pipeline de cotización de seguros</h3>
-                        <small>Del primer mensaje a la póliza emitida y renovada</small>
+                        <p>Del primer mensaje a la póliza emitida y renovada</p>
                     </div>
-                    <div class="journey-track">
-                        <div class="jstage done">
-                            <div class="jstage-ico">👋</div>
+                    <ol class="journey-track">
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Lead inicial</b>
                             <small>Escribió desde el anuncio de tu página</small>
-                            <span class="jstage-n">1</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage done">
-                            <div class="jstage-ico">💵</div>
+                        </li>
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Cotizando</b>
-                            <small>El flujo guiado armó la cotización sola</small>
-                            <span class="jstage-n">2</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage current">
-                            <div class="jstage-ico">🪪</div>
+                            <small>El flujo guiado armó la cotización</small>
+                        </li>
+                        <li class="jstage current">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Etapa actual:</span>
                             <b>Datos validados</b>
-                            <small>Titular verificado, asesor asignado por carga</small>
-                            <span class="jstage-n">3</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">✍</div>
+                            <small>Datos del titular validados y asesor asignado por carga</small>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Póliza emitida</b>
-                            <small>Cierre reportado como conversión a Meta</small>
-                            <span class="jstage-n">4</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">🔔</div>
+                            <small>Cierre marcado como ganado en el pipeline</small>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Renovación</b>
-                            <small>Recordatorios automáticos antes del vencimiento</small>
-                            <span class="jstage-n">5</span>
-                        </div>
-                    </div>
+                            <small>Mensaje programado antes del vencimiento</small>
+                        </li>
+                    </ol>
                 </div>
 
                 <div class="journey-panel journey-ven">
                     <div class="journey-head">
                         <h3>Pipeline de ventas y e-commerce</h3>
-                        <small>Del comentario en tu reel a la recompra</small>
+                        <p>Del comentario en tu reel a la recompra</p>
                     </div>
-                    <div class="journey-track">
-                        <div class="jstage done">
-                            <div class="jstage-ico">👋</div>
+                    <ol class="journey-track">
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Nuevo lead</b>
-                            <small>Preguntó precio en tu video y quedó etiquetado</small>
-                            <span class="jstage-n">1</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage done">
-                            <div class="jstage-ico">🛍</div>
+                            <small>Preguntó el precio en tu video y quedó etiquetado</small>
+                        </li>
+                        <li class="jstage done">
+                            <span class="jstage-marca" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>
+                            <span class="visualmente-oculto">Etapa completada:</span>
                             <b>Interesado</b>
-                            <small>La IA envió catálogo y resolvió dudas</small>
-                            <span class="jstage-n">2</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage current">
-                            <div class="jstage-ico">🧾</div>
+                            <small>La IA envió el catálogo y resolvió dudas</small>
+                        </li>
+                        <li class="jstage current">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Etapa actual:</span>
                             <b>Pedido armado</b>
-                            <small>Cotización lista, agente cierra la venta</small>
-                            <span class="jstage-n">3</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">💳</div>
+                            <small>Cotización lista; un asesor cierra la venta</small>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Pago confirmado</b>
-                            <small>Pedido creado en tu e-commerce vía webhook</small>
-                            <span class="jstage-n">4</span>
-                        </div>
-                        <span class="jstage-arrow">›</span>
-                        <div class="jstage">
-                            <div class="jstage-ico">🔁</div>
+                            <small>Venta marcada como ganada por el asesor</small>
+                        </li>
+                        <li class="jstage">
+                            <span class="jstage-marca" aria-hidden="true"></span>
+                            <span class="visualmente-oculto">Próxima etapa:</span>
                             <b>Postventa</b>
                             <small>Seguimiento y secuencia de recompra</small>
-                            <span class="jstage-n">5</span>
-                        </div>
-                    </div>
+                        </li>
+                    </ol>
                 </div>
 
-                <div class="journey-legend">
-                    <span><i class="dot-done"></i> Completado — etapas superadas</span>
-                    <span><i class="dot-current"></i> Etapa actual — aquí está el contacto</span>
-                    <span><i class="dot-future"></i> Próximas — se disparan solas</span>
-                </div>
+                <ul class="journey-legend">
+                    <li><span class="jstage-marca jstage-marca-done" aria-hidden="true"><svg class="ico" focusable="false"><use href="#i-check"/></svg></span>Completada: etapas superadas</li>
+                    <li><span class="jstage-marca jstage-marca-current" aria-hidden="true"></span>Actual: aquí está el contacto</li>
+                    <li><span class="jstage-marca" aria-hidden="true"></span>Próximas: lo que sigue en el embudo</li>
+                </ul>
             </div>
         </div>
     </section>
 
-    <section id="panel" class="section-tight">
-        <div class="wrap">
-            <span class="section-eyebrow">Panel en vivo</span>
-            <h2>La bandeja que tu equipo va a abrir todo el día.</h2>
-            <p class="section-lede">Conversación, contexto del contacto, etapa del embudo y acciones rápidas — todo en
-                una vista, venga de WhatsApp, Instagram, Facebook o TikTok.</p>
-
-            <div class="board">
-                <aside class="board-side">
-                    <div class="conv-select"><span>☁ Todos los canales</span><span class="conv-caret">▾</span></div>
-                    <div class="tabs">
-                        <span class="tab on">💬 Abiertas</span>
-                        <span class="tab">✓ Finalizadas</span>
-                    </div>
-                    <div class="conv-item active">
-                        <div class="row"><span class="badge meta">WhatsApp</span><span
-                                class="badge uncat">Cotizando</span></div>
-                        <div class="row"><span class="conv-name">Hector</span><span class="conv-when">27 min</span>
-                        </div>
-                        <span class="conv-prev">☑ Sí, contáctenme</span>
-                    </div>
-                    <div class="conv-item conv-item-quiet">
-                        <div class="row"><span class="badge canal-ig">Instagram</span><span class="badge badge-new">Nuevo</span>
-                        </div>
-                        <div class="row"><span class="conv-name">María C.</span><span class="conv-when">2 min</span>
-                        </div>
-                        <span class="conv-prev">Vi tu reel, ¿precio?</span>
-                    </div>
-                    <div class="conv-item conv-item-quiet">
-                        <div class="row"><span class="badge canal-fb">Messenger</span><span
-                                class="badge uncat">Lead</span></div>
-                        <div class="row"><span class="conv-name">Andrés P.</span><span class="conv-when">9 min</span>
-                        </div>
-                        <span class="conv-prev">Comenté en su publicación…</span>
-                    </div>
-                </aside>
-
-                <div class="board-main">
-                    <div class="board-head">
-                        <div class="who">
-                            <div class="avatar-lg">H</div>
-                            <div>
-                                <div class="name">Hector <span class="chip">Conv #1191</span></div>
-                                <div class="sub">593994233732 · inicio 10/05/2026 19:23</div>
+    <section id="panel" class="seccion" aria-labelledby="titulo-panel">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    <h2 id="titulo-panel">La bandeja que tu equipo va a abrir todo el día.</h2>
+                </div>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">Todas las conversaciones en una sola bandeja, con filtros por red y por cuenta: la conversación, el origen del contacto y las acciones rápidas a la vista.</p>
+                </div>
+            </div>
+            <div class="tablero" role="img" aria-label="Vista de la bandeja de WhatsApp de la sesión Ventas: a la izquierda, las conversaciones abiertas; a la derecha, el chat abierto, que llegó por un anuncio, con la respuesta de la IA y la del asesor que lo tomó.">
+                <div class="row g-0">
+                    <div class="col-lg-4 d-none d-lg-block">
+                        <div class="tablero-lado">
+                            <div class="tablero-filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>WhatsApp · Ventas</div>
+                            <div class="tablero-pestanas"><span class="activa">Abiertas</span><span>Finalizadas</span></div>
+                            <div class="conv conv-activa">
+                                <div class="conv-fila"><span class="conv-nombre">María C.</span><span class="conv-hora">2 min</span></div>
+                                <p class="conv-previa">¿Te envío el temario?</p>
+                                <span class="origen"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anuncio"/></svg>Anuncio</span>
+                            </div>
+                            <div class="conv">
+                                <div class="conv-fila"><span class="conv-nombre">Andrea P.</span><span class="conv-hora">9 min</span></div>
+                                <p class="conv-previa">Escaneé el QR del afiche, ¿precio?</p>
+                            </div>
+                            <div class="conv">
+                                <div class="conv-fila"><span class="conv-nombre">Luis R.</span><span class="conv-hora">14 min</span></div>
+                                <p class="conv-previa">Me llegó su mensaje, ¿hay cupos?</p>
                             </div>
                         </div>
-                        <div class="actions">
-                            <span class="chip">🤖 Bot ON</span>
-                            <span class="chip dark">Terminar ▾</span>
-                        </div>
                     </div>
-                    <div class="board-msgs">
-                        <div class="msg-bubble in"><span class="who">Hector</span>☑ Sí, contáctenme</div>
-                        <div class="msg-bubble bot"><span class="who">MensajerIA · Bot</span>¡Hola Hector! 👋 Tu
-                            cotización de <b>Asistencia Médica</b> ya está lista (#AM-000078).<br><br>Opciones para
-                            ti:<br>• Vida Sana · Predilecto 20.000: <b>$47.20 / mes</b><br><br>Si tienes dudas, responde
-                            este mensaje y un asesor te atiende en breve.
+                    <div class="col-lg-8">
+                        <div class="tablero-chat">
+                            <div class="tablero-cabeza">
+                                <span class="avatar" aria-hidden="true">MC</span>
+                                <div class="tablero-quien">
+                                    <b>María C.</b>
+                                    <span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>WhatsApp · llegó por el anuncio «Diplomado»</span>
+                                </div>
+                                <div class="tablero-estados">
+                                    <span class="chip"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-robot"/></svg>IA activa</span>
+                                    <span class="chip"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-asesor"/></svg>Carla</span>
+                                </div>
+                            </div>
+                            <div class="tablero-mensajes">
+                                <div class="burbuja burbuja-entra">Hola, vi el anuncio del diplomado. ¿Cuándo empieza?</div>
+                                <div class="burbuja burbuja-sale"><span class="burbuja-autor"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-robot"/></svg>IA</span>¡Hola, María! Empieza el 12 de enero y es virtual. ¿Te envío el temario?</div>
+                                <div class="burbuja burbuja-entra">Sí, por favor. ¿Hay cupos con descuento?</div>
+                                <div class="burbuja burbuja-asesor"><span class="burbuja-autor"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-asesor"/></svg>Carla · asesora</span>Te escribo yo, María. Te reservo el cupo y te paso las opciones de pago.</div>
+                            </div>
+                            <div class="tablero-redactor">
+                                <span>Escribe un mensaje o usa /atajo</span>
+                                <span class="tablero-enviar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-enviar"/></svg></span>
+                            </div>
                         </div>
-                        <div class="msg-bubble out"><span class="who">Agente · Carla</span>👋 Excelente. Te contacto en
-                            breve para confirmar tarifa exacta y activación.
-                        </div>
-                        <div class="typing" aria-hidden="true"><i></i><i></i><i></i></div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="comparativa">
-        <div class="wrap">
-            <span class="section-eyebrow">Comparativa</span>
-            <h2>Lo mejor de un CRM y de un bot de redes, sin pagar dos suscripciones.</h2>
-            <p class="section-lede">MensajerIA junta la automatización de engagement de las herramientas de chat
-                marketing con el pipeline y la IA de un CRM — con soporte en tu idioma y a tu medida.</p>
-
-            <div class="compare-wrap">
+    <section id="comparativa" class="seccion seccion-alterna" aria-labelledby="titulo-comparativa">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    <h2 id="titulo-comparativa">Lo mejor de un CRM y de un bot de redes, sin pagar dos suscripciones.</h2>
+                </div>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">MensajerIA junta la automatización de las herramientas de chat marketing con el pipeline, la medición y la IA de un CRM.</p>
+                </div>
+            </div>
+            <div class="comparativa">
                 <table class="compare">
+                    <caption class="visualmente-oculto">Comparativa de capacidades entre MensajerIA, CRMs todo en uno y bots de redes sociales</caption>
                     <thead>
                     <tr>
-                        <th>Capacidad</th>
-                        <th class="compare-us">MensajerIA</th>
-                        <th>CRMs todo-en-uno</th>
-                        <th>Bots de redes sociales</th>
+                        <th scope="col">Capacidad</th>
+                        <th scope="col" class="compare-us">MensajerIA</th>
+                        <th scope="col">CRMs todo-en-uno</th>
+                        <th scope="col">Bots de redes sociales</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr>
-                        <td>Bandeja omnicanal en tiempo real (WA/IG/FB/TikTok)</td>
-                        <td class="compare-us">✓</td>
-                        <td>✓</td>
-                        <td>Parcial</td>
+                        <th scope="row">{% with tiktok=landing_canales.tiktok.estado|default:'beta' %}Atención en tiempo real de WhatsApp, Instagram{% if tiktok == 'disponible' %}, Messenger y TikTok{% else %} y Messenger{% if tiktok == 'beta' %} (TikTok en beta){% endif %}{% endif %} desde un mismo panel{% endwith %}</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="Bots de redes sociales">Parcial</td>
                     </tr>
                     <tr>
-                        <td>WhatsApp por API oficial <b>y</b> por QR en el mismo panel</td>
-                        <td class="compare-us">✓</td>
-                        <td>✕</td>
-                        <td>✕</td>
+                        <th scope="row">WhatsApp por API oficial <b>y</b> por QR en el mismo panel</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
                     </tr>
                     <tr>
-                        <td>Comentario → respuesta pública + DM automático + etiqueta</td>
-                        <td class="compare-us">✓</td>
-                        <td>✓</td>
-                        <td>✓</td>
+                        <th scope="row">Comentario con respuesta pública, mensaje directo automático y etiqueta</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
                     </tr>
                     <tr>
-                        <td>IA entrenada con tus documentos (RAG) que aprende y se audita</td>
-                        <td class="compare-us">✓</td>
-                        <td>Básico</td>
-                        <td>Básico</td>
+                        <th scope="row">IA entrenada con tus documentos (RAG) que aprende y se audita</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno">Básico</td>
+                        <td data-etiqueta="Bots de redes sociales">Básico</td>
                     </tr>
                     <tr>
-                        <td>Costo y trazabilidad de cada respuesta de IA visibles</td>
-                        <td class="compare-us">✓</td>
-                        <td>✕</td>
-                        <td>✕</td>
+                        <th scope="row">Costo y trazabilidad de cada respuesta de IA visibles</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
                     </tr>
                     <tr>
-                        <td>Pipeline Kanban con conversiones reportadas a Meta Ads</td>
-                        <td class="compare-us">✓</td>
-                        <td>✓</td>
-                        <td>✕</td>
+                        <th scope="row">Pipeline Kanban con conversiones reportadas a Meta Ads</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
                     </tr>
                     <tr>
-                        <td>Secuencias por goteo, segmentos y enlaces de captación con QR</td>
-                        <td class="compare-us">✓</td>
-                        <td>✓</td>
-                        <td>✓</td>
+                        <th scope="row">Secuencias por goteo, segmentos y enlaces de captación con QR</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
                     </tr>
                     <tr>
-                        <td>Agendamiento de citas por chat con recordatorios automáticos</td>
-                        <td class="compare-us">✓</td>
-                        <td>✓</td>
-                        <td>✕</td>
+                        <th scope="row">Agendamiento de citas por chat con recordatorios automáticos</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="Bots de redes sociales"><svg class="ico ico-no" aria-hidden="true" focusable="false"><use href="#i-xmark"/></svg><span class="visualmente-oculto">No</span></td>
                     </tr>
                     <tr>
-                        <td>Onboarding guiado y soporte directo en español</td>
-                        <td class="compare-us">✓</td>
-                        <td>Parcial</td>
-                        <td>Parcial</td>
+                        <th scope="row">Onboarding guiado y soporte directo en español</th>
+                        <td class="compare-us" data-etiqueta="MensajerIA"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="visualmente-oculto">Sí</span></td>
+                        <td data-etiqueta="CRMs todo-en-uno">Parcial</td>
+                        <td data-etiqueta="Bots de redes sociales">Parcial</td>
                     </tr>
                     </tbody>
                 </table>
@@ -574,187 +504,151 @@
         </div>
     </section>
 
-    <section id="sectores">
-        <div class="wrap">
-            <span class="section-eyebrow">A medida</span>
-            <h2>Nos adaptamos a tu sector y a tus propios sistemas.</h2>
-            <p class="section-lede">Cada operación es distinta. Diseñamos el flujo según el objetivo: ventas, cobranzas,
-                soporte, agendamiento, inscripciones — y nos conectamos vía <b>webhooks</b> y APIs a tus herramientas
-                internas con desarrollo personalizado y acompañamiento del equipo técnico.</p>
+    {% if testimonios %}
+    <section class="seccion" aria-labelledby="titulo-testimonios">
+        <div class="container-xl">
+            <div class="seccion-cabeza">
+                <h2 id="titulo-testimonios">Lo que cuentan quienes ya lo usan.</h2>
+            </div>
+            <div class="row g-4">
+                {% for testimonio in testimonios %}
+                <div class="col-md-6 col-lg-4">
+                    <figure class="testimonio">
+                        <blockquote><p>{{ testimonio.texto }}</p></blockquote>
+                        <figcaption>
+                            {% if testimonio.foto %}<img src="{{ testimonio.foto }}" alt="" width="48" height="48" loading="lazy" decoding="async">{% endif %}
+                            <span><strong>{{ testimonio.nombre }}</strong>{% if testimonio.cargo or testimonio.empresa %}<span>{{ testimonio.cargo }}{% if testimonio.cargo and testimonio.empresa %} · {% endif %}{{ testimonio.empresa }}</span>{% endif %}</span>
+                        </figcaption>
+                    </figure>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
-            <div class="sectors">
-                <div class="sector">
-                    <div class="sector-ico sector-ico-y">🎓</div>
-                    <h3>Educación</h3>
-                    <p>Captura de leads, asesoría académica y <b>cierre con inscripción</b> integrada al sistema de
-                        matrícula del instituto.</p>
-                    <span class="sector-tag">Webhook → SIS / ERP académico</span>
+    <section id="precios" class="seccion" aria-labelledby="titulo-precios">
+        <div class="container-xl">
+            <div class="row gy-3 gx-lg-5 align-items-end seccion-cabeza">
+                <div class="col-lg-7">
+                    {% if landing_demo_url and landing_demo_url != '/register/' %}<h2 id="titulo-precios">Tres planes. Una conversación previa para elegir.</h2>{% else %}<h2 id="titulo-precios">Tres planes para cada etapa de tu equipo.</h2>{% endif %}
                 </div>
-                <div class="sector">
-                    <div class="sector-ico">🏥</div>
-                    <h3>Salud &amp; Seguros</h3>
-                    <p>Cotización guiada, validación de datos del titular y derivación a asesor humano para cerrar la
-                        póliza.</p>
-                    <span class="sector-tag">Webhook → cotizador / CRM</span>
-                </div>
-                <div class="sector">
-                    <div class="sector-ico sector-ico-b">🛒</div>
-                    <h3>Retail &amp; e-commerce</h3>
-                    <p>Catálogo, seguimiento de pedido y postventa. La IA contesta dudas por cualquier canal y el agente
-                        cierra las ventas grandes.</p>
-                    <span class="sector-tag">Webhook → Shopify / WooCommerce</span>
-                </div>
-                <div class="sector">
-                    <div class="sector-ico sector-ico-p">🏦</div>
-                    <h3>Servicios financieros</h3>
-                    <p>Pre-calificación, recordatorios de pago y atención multi-agente con trazabilidad completa.</p>
-                    <span class="sector-tag">Webhook → Core / cobranzas</span>
+                <div class="col-lg-5">
+                    <p class="seccion-lede">{% if landing_demo_url and landing_demo_url != '/register/' %}No tenemos plan gratuito: cada cuenta se configura con demo y onboarding para que tu equipo arranque bien. {% endif %}Los precios se ajustan a tu volumen, canales y necesidad de IA.</p>
                 </div>
             </div>
-
-            <div class="integ">
-                <div class="integ-side">
-                    <span class="section-eyebrow eyebrow-paper">Integración personalizada</span>
-                    <h3>Webhooks + desarrollo a medida + soporte para tu equipo de TI.</h3>
-                    <p>Conectamos MensajerIA con tus sistemas internos para que la conversación no termine en el chat:
-                        termine en una matrícula confirmada, un pedido creado, un ticket asignado o una venta cerrada en
-                        tu CRM.</p>
-                    <ul class="integ-list">
-                        <li><span class="ic">✓</span> Webhooks salientes firmados en cada evento (mensaje, etapa,
-                            cierre).
-                        </li>
-                        <li><span class="ic">✓</span> API REST para empujar contactos y leer historial.</li>
-                        <li><span class="ic">✓</span> Desarrollo personalizado para tu flujo específico.</li>
-                        <li><span class="ic">✓</span> Asistencia directa a tu equipo tecnológico durante la integración.
-                        </li>
-                    </ul>
+            <div class="row g-4 align-items-stretch">
+                <div class="col-lg-4">
+                    <div class="plan">
+                        <h3>Inicial</h3>
+                        <p class="plan-desc">Bandeja compartida y flujos visuales para equipos que recién centralizan sus canales.</p>
+                        <p class="plan-precio">A consultar</p>
+                        <ul class="lista-iconos">
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>1 sesión de WhatsApp (API oficial o QR)</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Agentes múltiples en una misma bandeja</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Flujos visuales ilimitados</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Etiquetas, segmentos y métricas</li>
+                            <li class="li-muted"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-menos"/></svg>IA y redes sociales (no incluidas)</li>
+                        </ul>
+                        {% include 'public/landing/_boton_principal.html' with clases='boton boton-borde plan-boton' %}
+                    </div>
                 </div>
-                <div class="integ-diag">
-                    <div class="integ-node green">MensajerIA</div>
-                    <div class="integ-arrow"><span>webhook</span></div>
-                    <div class="integ-node dark">Tu sistema</div>
-                    <div class="integ-stack">
-                        <span>SIS / ERP</span>
-                        <span>CRM</span>
-                        <span>Cobranzas</span>
-                        <span>e-commerce</span>
+                <div class="col-lg-4">
+                    <div class="plan plan-destacado">
+                        <span class="chip chip-marca plan-cinta">Omnicanal + IA</span>
+                        <h3>Equipo Omnicanal</h3>
+                        <p class="plan-desc">WhatsApp + Instagram + Facebook en el mismo sistema, con IA entrenada con tu negocio.</p>
+                        <p class="plan-precio">A consultar</p>
+                        <ul class="lista-iconos">
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Todo lo de Inicial</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Instagram y Facebook: DMs + comentarios + reglas</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>IA con tu conocimiento (RAG) 24/7</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Secuencias, enlaces de captación y campañas</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Pipeline de ventas con conversiones a Meta</li>
+                        </ul>
+                        {% include 'public/landing/_boton_principal.html' with clases='boton boton-accion plan-boton' %}
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="plan">
+                        <h3>Negocio</h3>
+                        <p class="plan-desc">Multi-sucursal, alto volumen, TikTok, integraciones a medida y SLA dedicado.</p>
+                        <p class="plan-precio">A medida</p>
+                        <ul class="lista-iconos">
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Sesiones &amp; agentes ilimitados</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>TikTok Business Messaging al aprobarse tu cuenta</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Integraciones (ERP, CRM, e-commerce…)</li>
+                            <li><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Soporte prioritario y SLA</li>
+                        </ul>
+                        {% include 'public/landing/_boton_principal.html' with clases='boton boton-borde plan-boton' texto_demo='Hablar con ventas' %}
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="precios">
-        <div class="wrap">
-            <span class="section-eyebrow">Planes</span>
-            <h2>Tres planes. Una conversación previa para elegir.</h2>
-            <p class="section-lede">No tenemos plan gratuito: cada cuenta se configura con demo y onboarding para que tu
-                equipo arranque bien. Los precios se ajustan a tu volumen, canales y necesidad de IA.</p>
-
-            <div class="prices">
-                <div class="price">
-                    <h3>Inicial</h3>
-                    <p class="desc">Bandeja compartida y flujos visuales para equipos que recién centralizan sus
-                        canales.</p>
-                    <div class="price-tag"><span class="amt text">A consultar</span></div>
-                    <ul>
-                        <li>1 sesión de WhatsApp (API oficial o QR)</li>
-                        <li>Agentes múltiples en una misma bandeja</li>
-                        <li>Flujos visuales ilimitados</li>
-                        <li>Etiquetas, segmentos y métricas</li>
-                        <li class="li-muted">IA y redes sociales (no incluidas)</li>
-                    </ul>
-                    <a href="#cta" class="btn btn-soft">Solicitar demo</a>
+    <section id="faq" class="seccion seccion-alterna" aria-labelledby="titulo-faq">
+        <div class="container-xl">
+            <div class="row gy-4 gx-lg-5">
+                <div class="col-lg-4">
+                    <h2 id="titulo-faq">Lo que todos preguntan antes de conectar.</h2>
                 </div>
-
-                <div class="price pop">
-                    <span class="ribbon">Omnicanal + IA</span>
-                    <h3>Equipo Omnicanal</h3>
-                    <p class="desc">WhatsApp + Instagram + Facebook en la misma bandeja, con IA entrenada con tu
-                        negocio.</p>
-                    <div class="price-tag"><span class="amt text">A consultar</span></div>
-                    <ul>
-                        <li>Todo lo de Inicial</li>
-                        <li>Instagram y Facebook: DMs + comentarios + reglas</li>
-                        <li>IA con tu conocimiento (RAG) 24/7</li>
-                        <li>Secuencias, enlaces de captación y campañas</li>
-                        <li>Pipeline de ventas con conversiones a Meta</li>
-                    </ul>
-                    <a href="#cta" class="btn btn-green">Solicitar demo</a>
-                </div>
-
-                <div class="price">
-                    <h3>Negocio</h3>
-                    <p class="desc">Multi-sucursal, alto volumen, TikTok, integraciones a medida y SLA dedicado.</p>
-                    <div class="price-tag"><span class="amt text">A medida</span></div>
-                    <ul>
-                        <li>Sesiones &amp; agentes ilimitados</li>
-                        <li>TikTok Business Messaging al aprobarse tu cuenta</li>
-                        <li>Integraciones (ERP, CRM, e-commerce…)</li>
-                        <li>Soporte prioritario y SLA</li>
-                    </ul>
-                    <a href="#cta" class="btn btn-soft">Hablar con ventas</a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="faq" class="section-faq">
-        <div class="wrap wrap-narrow">
-            <span class="section-eyebrow">Preguntas</span>
-            <h2>Lo que todos preguntan antes de conectar.</h2>
-
-            <div class="faq">
-                <details class="qa" open>
-                    <summary>¿Qué canales puedo conectar hoy?</summary>
-                    <p>WhatsApp (API oficial de Meta o QR), Instagram Business (DMs, comentarios y publicaciones) y
-                        páginas de Facebook (Messenger y comentarios del feed). TikTok se deja pre-registrado y se
-                        activa cuando TikTok aprueba tu cuenta Business en su API de mensajería.</p>
-                </details>
-                <details class="qa">
-                    <summary>¿La IA reemplaza a mis asesores?</summary>
-                    <p>No. La IA es un <b>puente</b>: responde con el conocimiento de tu negocio, califica al lead y
-                        escala a un humano cuando hace falta. Tú decides en qué sesiones entra, con qué tono y hasta
-                        dónde llega — y ves el costo de cada respuesta.</p>
-                </details>
-                <details class="qa">
-                    <summary>¿Cómo convierto comentarios en ventas?</summary>
-                    <p>Con las reglas de comentarios: si alguien comenta una keyword (ej. "INFO") en tu post de
-                        Instagram o Facebook, el sistema responde en público, le escribe al privado y lo etiqueta —
-                        automático. Cuando el autor contesta el DM, ya es una conversación en tu pipeline.</p>
-                </details>
-                <details class="qa">
-                    <summary>¿Tengo que cambiar mi número de WhatsApp?</summary>
-                    <p>No necesariamente. Puedes mantener tu número migrándolo a WhatsApp Cloud API, usar uno nuevo
-                        dedicado, o conectar por QR sin tocar tu línea actual. Lo guiamos paso a paso.</p>
-                </details>
-                <details class="qa">
-                    <summary>¿Cuántos agentes pueden atender los mismos canales?</summary>
-                    <p>Tantos como tu plan permita. La bandeja es compartida: múltiples agentes responden en paralelo
-                        sin pisarse, con asignación automática según la carga de cada uno.</p>
-                </details>
-                <details class="qa">
-                    <summary>¿Puedo conectar mi CRM o mi sistema interno?</summary>
-                    <p>Sí. Exponemos webhooks firmados y una API REST para empujar contactos, leer historial y disparar
-                        acciones. El plan Negocio incluye integraciones a medida con acompañamiento a tu equipo de
-                        TI.</p>
-                </details>
-            </div>
-        </div>
-    </section>
-
-    <section id="cta" class="section-cta">
-        <div class="wrap">
-            <div class="cta-band">
-                <div class="cta-band-inner">
-                    <div>
-                        <h2>Agenda una demo de 15 minutos.</h2>
-                        <p>Te mostramos en vivo cómo se conectan tus canales, cómo se ve la bandeja omnicanal para tu
-                            equipo y cómo la IA responde con el conocimiento de tu negocio. Con onboarding incluido.</p>
+                <div class="col-lg-8">
+                    <div class="faq">
+                        <details class="qa" open>
+                            <summary>¿Qué canales puedo conectar hoy?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            {% with tiktok=landing_canales.tiktok.estado|default:'beta' linkedin=landing_canales.linkedin.estado|default:'proximamente' youtube=landing_canales.youtube.estado|default:'proximamente' %}<p>WhatsApp (API oficial de Meta o QR), Instagram Business (DMs, comentarios y publicaciones) y páginas de Facebook (Messenger y comentarios del feed).{% if tiktok == 'beta' %} TikTok se deja pre-registrado y se activa cuando TikTok aprueba tu cuenta Business en su API de mensajería.{% elif tiktok == 'disponible' %} También TikTok, con tu cuenta Business.{% endif %}{% if linkedin != 'disponible' and youtube != 'disponible' %} LinkedIn y YouTube todavía no están disponibles.{% elif linkedin != 'disponible' %} LinkedIn todavía no está disponible.{% elif youtube != 'disponible' %} YouTube todavía no está disponible.{% endif %}</p>{% endwith %}
+                        </details>
+                        <details class="qa">
+                            <summary>¿Puedo saber qué anuncio trajo cada conversación?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>Con la API oficial, los chats que llegan por anuncios Click to WhatsApp muestran el anuncio de origen, y los de Click to Instagram quedan marcados como venidos de un anuncio. Si además conectas tu píxel de Meta, marcar «ganado» en el pipeline envía la compra a Meta por Conversions API.</p>
+                        </details>
+                        <details class="qa">
+                            <summary>¿La IA reemplaza a mis asesores?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>No. La IA es un <b>puente</b>: responde con el conocimiento de tu negocio, califica al lead y escala a un humano cuando hace falta. Tú decides en qué sesiones entra, con qué tono y hasta dónde llega, y ves el costo de cada respuesta.</p>
+                        </details>
+                        <details class="qa">
+                            <summary>¿Cómo convierto comentarios en ventas?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>Con las reglas de comentarios: si alguien comenta una palabra clave (por ejemplo, «INFO») en tu publicación de Instagram o Facebook, el sistema responde en público, le escribe al privado y lo etiqueta de forma automática. Cuando el autor contesta el mensaje directo, ya es una conversación en tu pipeline.</p>
+                        </details>
+                        <details class="qa">
+                            <summary>¿Tengo que cambiar mi número de WhatsApp?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>No necesariamente. Puedes mantener tu número migrándolo a WhatsApp Cloud API, usar uno nuevo dedicado o conectar por QR sin tocar tu línea actual. Te guiamos paso a paso.</p>
+                        </details>
+                        <details class="qa">
+                            <summary>¿Cuántos asesores pueden atender los mismos canales?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>Tantos como tu plan permita. La bandeja es compartida: varios asesores responden en paralelo sin pisarse, con asignación automática según la carga de cada uno.</p>
+                        </details>
+                        <details class="qa">
+                            <summary>¿Puedo conectar mi CRM o mi sistema interno?<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></summary>
+                            <p>Sí, de dos formas. Las automatizaciones llaman a tu webhook cuando se crea un contacto, empieza o termina una conversación, se agrega una etiqueta, se crea o cumple una cita o se gana una oportunidad. Y en el plan Negocio, nuestro equipo conecta MensajerIA con tu CRM, ERP o e-commerce.</p>
+                        </details>
                     </div>
-                    <div class="actions">
-                        <a href="/register/" class="btn btn-green">Solicitar demo →</a>
-                        <a href="/login/" class="btn btn-default">Hablar por WhatsApp</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="cta" class="seccion seccion-cta" aria-labelledby="titulo-cta">
+        <div class="container-xl">
+            <div class="cta-banda">
+                <svg class="cta-adorno" aria-hidden="true" focusable="false"><use href="#i-comentario"/></svg>
+                <div class="row gy-4 align-items-center">
+                    <div class="col-lg-7">
+                        {% if landing_demo_url and landing_demo_url != '/register/' %}
+                            <h2 id="titulo-cta">Agenda una demo de 15 minutos.</h2>
+                            <p>Te mostramos en vivo cómo se conectan tus canales, cómo se ve la bandeja para tu equipo y cómo se leen los reportes de tus campañas. Con onboarding incluido.</p>
+                        {% else %}
+                            <h2 id="titulo-cta">Solicita tu acceso a MensajerIA.</h2>
+                            <p>Crea tu cuenta para solicitar acceso. Nuestro equipo la revisa y te habilita el panel.{% if landing_whatsapp or confi.email %} Si prefieres hablar antes con nosotros, escríbenos.{% endif %}</p>
+                        {% endif %}
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="cta-acciones">
+                            {% include 'public/landing/_boton_principal.html' with clases='boton boton-claro boton-grande' flecha=True %}
+                            {% if landing_whatsapp %}<a href="https://wa.me/{{ landing_whatsapp }}?text={{ 'Hola, quiero conocer MensajerIA'|urlencode }}" class="boton boton-contorno-claro boton-grande" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>Hablar por WhatsApp</a>{% endif %}
+                            {% if confi.email %}<a href="mailto:{{ confi.email }}" class="boton boton-contorno-claro boton-grande">Escribir por correo</a>{% endif %}
+                        </div>
                     </div>
                 </div>
             </div>

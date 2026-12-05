@@ -14,7 +14,7 @@
     }
 
     var dot = document.querySelector('.dpc-dot');
-    if (dot && dot.dataset.color) {
+    if (dot && /^#[0-9a-fA-F]{6}$/.test(dot.dataset.color || '')) {
         dot.style.background = dot.dataset.color;
     }
 
@@ -59,14 +59,15 @@
         http: 'fa-cloud', funcion: 'fa-gear', condicional: 'fa-code-branch',
         set_variable: 'fa-equals', cta_url: 'fa-link', ubicacion: 'fa-location-dot',
         handoff: 'fa-headset', agenda_turno: 'fa-calendar-check', loop: 'fa-rotate',
-        fin: 'fa-flag-checkered'
+        fin: 'fa-flag-checkered', horario: 'fa-clock', cola: 'fa-users'
     };
 
     var TIPO_COLOR = {
         menu: '#8b5cf6', respuesta: '#16a34a', pregunta: '#f59e0b', http: '#3b82f6',
-        funcion: '#5b21b6', condicional: '#ec4899', set_variable: '#06b6d4',
+        funcion: '#5b21b6', condicional: '#ec4899', set_variable: '#0f766e',
         cta_url: '#2563eb', ubicacion: '#6b21a8', handoff: '#f97316',
-        agenda_turno: '#0d9488', loop: '#d97706', fin: '#64748b'
+        agenda_turno: '#0d9488', loop: '#d97706', fin: '#64748b',
+        horario: '#4f46e5', cola: '#ea580c'
     };
 
     var TIPO_AYUDA = {
@@ -82,8 +83,33 @@
         handoff: 'Deriva la conversación a un asesor humano.',
         agenda_turno: 'Reservar, cancelar o reagendar un turno usando la agenda de la sesión (grupo_agenda).',
         loop: 'Itera N veces. Salida body en cada vuelta, done al terminar. El índice queda en {{variables.i}}.',
-        fin: 'Cierra la conversación.'
+        fin: 'Cierra la conversación.',
+        horario: 'Separa el flujo en "En horario" y "Fuera de horario" según el horario de atención de la cuenta que recibe el mensaje.',
+        cola: 'Pasa la conversación a un grupo de asesores, a cualquier asesor de la cuenta o a otro departamento, con un mensaje de traspaso. Salida "Sin asesores" si nadie está disponible.'
     };
+
+    var CAMBIO_TEXTO = { nuevo: 'Nuevo', editado: 'Editado' };
+
+    window.dpcResaltarPaso = function (nodoId) {
+        Array.prototype.forEach.call(document.querySelectorAll('.drawflow-node.dpc-actual'), function (el) {
+            el.classList.remove('dpc-actual');
+        });
+        var inner = nodoId ? document.querySelector('.dpc-node[data-nodo-id="' + parseInt(nodoId, 10) + '"]') : null;
+        var el = inner ? inner.closest('.drawflow-node') : null;
+        if (el) {
+            el.classList.add('dpc-actual');
+        }
+    };
+
+    function pideBorrador() {
+        if (window.dpcSoloLectura && window.dpcPedirBorrador) {
+            window.dpcPedirBorrador();
+            return true;
+        }
+        return false;
+    }
+
+    var ETIQUETA_LEGIBLE = { en_horario: 'En horario', fuera_horario: 'Fuera de horario', sin_asesores: 'Sin asesores' };
 
     function escapeHtml(s) {
         return (s || '').replace(/[&<>"]/g, function (c) {
@@ -99,6 +125,7 @@
             emptyEl.hidden = false;
         }
         bindNuevoPasoBtn(null);
+        bindPaleta();
         return;
     }
 
@@ -141,6 +168,9 @@
     function nodeHtml(n) {
         var icon = TIPO_ICON[n.tipo] || 'fa-circle';
         var inicio = n.es_inicio ? '<span class="dpc-node-start">INICIO</span>' : '';
+        if (CAMBIO_TEXTO[n.cambio]) {
+            inicio += '<span class="dpc-node-cambio dpc-node-cambio-' + n.cambio + '">' + CAMBIO_TEXTO[n.cambio] + '</span>';
+        }
         var resp = n.respuesta
             ? '<div class="dpc-node-resp">' + escapeHtml(n.respuesta) + '</div>'
             : '';
@@ -188,7 +218,22 @@
             { dbId: n.id }, nodeHtml(n)
         );
         idToDf[n.id] = dfId;
+        ponerEtiquetasSalida(dfId, n);
     });
+
+    function ponerEtiquetasSalida(dfId, n) {
+        var el = document.getElementById('node-' + dfId);
+        if (!el) { return; }
+        (n.salidas || []).forEach(function (s, idx) {
+            if (!s.etiqueta) { return; }
+            var out = el.querySelector('.output_' + (idx + 1));
+            if (!out) { return; }
+            var tag = document.createElement('span');
+            tag.className = 'dpc-out-label';
+            tag.textContent = ETIQUETA_LEGIBLE[s.etiqueta] || s.etiqueta;
+            out.appendChild(tag);
+        });
+    }
 
     G.nodos.forEach(function (n) {
         (n.salidas || []).forEach(function (s, idx) {
@@ -474,6 +519,55 @@
     };
 
     bindNuevoPasoBtn(editor);
+    bindPaleta();
+
+    function bindPaleta() {
+        var paleta = document.getElementById('dpcPaleta');
+        if (!paleta) {
+            return;
+        }
+        paleta.addEventListener('dragstart', function (e) {
+            var item = e.target.closest('.dpc-paleta-item');
+            if (!item) { return; }
+            e.dataTransfer.setData('text/plain', item.dataset.tipo);
+            e.dataTransfer.effectAllowed = 'copy';
+        });
+        paleta.addEventListener('click', function (e) {
+            var item = e.target.closest('.dpc-paleta-item');
+            if (item) {
+                abrirFormNodo(0, item.dataset.tipo);
+            }
+        });
+        var zona = document.querySelector('.dpc-stage');
+        if (!zona) { return; }
+        zona.addEventListener('dragover', function (e) {
+            if (Array.prototype.indexOf.call(e.dataTransfer.types || [], 'text/plain') >= 0) {
+                e.preventDefault();
+            }
+        });
+        zona.addEventListener('drop', function (e) {
+            var tipo = e.dataTransfer.getData('text/plain');
+            var permitidos = Array.prototype.map.call(paleta.querySelectorAll('.dpc-paleta-item'), function (b) {
+                return b.getAttribute('data-tipo');
+            });
+            if (!tipo || permitidos.indexOf(tipo) < 0) { return; }
+            e.preventDefault();
+            abrirFormNodo(0, tipo);
+        });
+    }
+
+    function aplicarTipoFormulario(bodyEl, tipo) {
+        var sel = bodyEl.querySelector('#dpFormTipo');
+        if (!sel) { return; }
+        if (tipo) { sel.value = tipo; }
+        var mostrar = function () {
+            Array.prototype.forEach.call(bodyEl.querySelectorAll('.dp-tipo-block'), function (b) {
+                b.style.display = b.getAttribute('data-show-when') === sel.value ? '' : 'none';
+            });
+        };
+        sel.addEventListener('change', mostrar);
+        mostrar();
+    }
 
     function bindNuevoPasoBtn(_editor) {
         var btn = document.getElementById('dpcBtnNuevo');
@@ -485,7 +579,8 @@
         });
     }
 
-    function abrirFormNodo(nodoId) {
+    function abrirFormNodo(nodoId, tipo) {
+        if (pideBorrador()) { return; }
         var titleEl = document.getElementById('dpcFormTitle');
         var bodyEl = document.getElementById('dpcFormBody');
         var modalEl = document.getElementById('dpcFormModal');
@@ -503,6 +598,7 @@
             .then(function (d) {
                 if (d && d.result && d.data) {
                     bodyEl.innerHTML = d.data;
+                    aplicarTipoFormulario(bodyEl, tipo);
                 } else {
                     bodyEl.innerHTML = '<div class="alert alert-danger">' +
                         escapeHtml(d && d.message ? d.message : 'No se pudo cargar el formulario.') +
@@ -539,6 +635,7 @@
     }
 
     function eliminarNodo(nodoId, suprimirConfirmExterno, dfNodoId) {
+        if (pideBorrador()) { return; }
         confirmar('¿Eliminar este paso?',
             'Se eliminará el nodo y sus descendientes directos. Esta acción se persiste en el servidor (soft-delete).'
         ).then(function (ok) {

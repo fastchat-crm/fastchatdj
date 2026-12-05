@@ -1,0 +1,139 @@
+<div id="ciaClavesPlataforma" data-cia-def-url="{{ request.path }}" data-cia-def-csrf="{{ csrf_token }}">
+    <div class="cia-card" id="ciaFunciones">
+        <div class="cia-card-head">
+            <div>
+                <h6>Qué clave se usa en cada cosa</h6>
+                <small>Antes de cambiarla ves lo que va a pasar.</small>
+            </div>
+        </div>
+        <div class="cia-card-body py-1">
+            {% for f in claves_defecto.funciones %}
+                <div class="row align-items-center gy-2 cia-funcion">
+                    <div class="col-12 col-md-4">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="cia-funcion-icono"><i class="fa {{ f.icono }}"></i></span>
+                            <div>
+                                <strong>{{ f.nombre }}</strong>
+                                <div class="small text-muted">{{ f.detalle }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        {% if f.asignada %}
+                            <div class="cia-funcion-clave"><strong>{{ f.asignada.proveedor }}</strong> · {{ f.asignada.alias|default:"Sin alias" }} · {{ f.asignada.modelo }}{% if f.asignada.ultimos %} · …{{ f.asignada.ultimos }}{% endif %}</div>
+                            {% if f.clientes %}<div class="small text-muted">La usan {{ f.clientes }} cliente{{ f.clientes|pluralize }} con IA de la plataforma.</div>{% endif %}
+                        {% else %}
+                            <div class="cia-sin-asignar"><i class="fa fa-circle-exclamation me-1"></i>Sin asignar</div>
+                            {% if f.regla %}<div class="small text-muted">Mientras tanto se usa {{ f.regla.etiqueta }}.</div>{% endif %}
+                        {% endif %}
+                        {% if f.no_sirve %}<div class="small text-danger">La clave elegida ya no sirve.</div>{% endif %}
+                    </div>
+                    <div class="col-12 col-md-3 text-md-end">
+                        <div class="dropdown d-inline-block">
+                            <button type="button" class="btn btn-sm {% if f.asignada %}btn-light{% else %}btn-primary{% endif %} dropdown-toggle cia-funcion-cambiar" data-bs-toggle="dropdown" aria-expanded="false">{% if f.asignada %}Cambiar{% else %}Elegir clave{% endif %}</button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                {% for o in f.opciones %}
+                                    <li><button type="button" class="dropdown-item cia-def-usar" data-cambio="{{ f.cambio }}" data-valor="{{ o.id }}"{% if f.asignada and o.id == f.asignada.id %} disabled{% endif %}>{{ o.etiqueta }}</button></li>
+                                {% endfor %}
+                                {% if f.opciones and f.hermanas %}
+                                    <li><hr class="dropdown-divider"></li>
+                                {% endif %}
+                                {% for h in f.hermanas %}
+                                    <li><button type="button" class="dropdown-item cia-def-hermana" data-pk="{{ h.pk }}" data-funcion="{{ h.funcion }}" data-modelo="{{ h.modelo }}">{{ h.etiqueta }}</button></li>
+                                {% endfor %}
+                                {% if not f.opciones %}
+                                    {% if not f.hermanas %}
+                                        <li><span class="dropdown-item-text small text-muted">Ninguna clave global activa sirve para esto.</span></li>
+                                    {% else %}
+                                        <li><hr class="dropdown-divider"></li>
+                                    {% endif %}
+                                    <li><button type="button" class="dropdown-item cia-nueva-global"><i class="fa fa-plus me-1"></i>Registrar una clave{% if f.cambio == 'video' %} de video{% elif f.cambio == 'imagenes' %} de imágenes{% endif %}</button></li>
+                                {% endif %}
+                                {% if f.asignada %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><button type="button" class="dropdown-item cia-def-usar" data-cambio="{{ f.cambio }}" data-valor="">Quitar la asignación</button></li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+            <div class="row align-items-center gy-2 cia-funcion">
+                <div class="col-12 col-md-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="cia-funcion-icono"><i class="fa fa-cubes"></i></span>
+                        <div>
+                            <strong>Vectorizar el conocimiento</strong>
+                            <div class="small text-muted">Embeddings de cada asistente.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-8 small text-muted">Por cliente, con su clave de Gemini u OpenAI.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cia-card">
+        <div class="cia-card-head">
+            <div>
+                <h6>Claves de la plataforma</h6>
+                <small>Globales: no son de ningún cliente.</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary cia-nueva-global"><i class="fa fa-plus me-1"></i>Registrar clave</button>
+        </div>
+        <div class="cia-card-body">
+            {% if claves_defecto.globales %}
+                <div class="cia-claves-rejilla">
+                    {% for c in claves_defecto.globales %}
+                        {% include 'crm/centro_ia/_tarjeta_clave.html' with c=c plataforma=True es_admin_ia=True %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="cia-vacio">Todavía no hay claves globales de la plataforma.</p>
+            {% endif %}
+            {% if not claves_defecto.opciones_imagenes %}
+                <div class="alert alert-warning small mt-3 mb-0">
+                    <strong>Aún no hay una clave de imágenes.</strong> Ninguna clave global tiene un modelo que genere imágenes.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {{ claves_defecto.hermana_opciones|json_script:"ciaHermanaOpciones" }}
+    <div class="modal fade" id="ciaModalHermana" tabindex="-1" aria-labelledby="ciaHermanaTitulo">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="ciaHermanaTitulo">Usar también para…</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger small d-none" id="ciaHermanaError" role="alert"></div>
+                    <div id="ciaHermanaFormulario">
+                        <p class="small text-muted">Se crea una clave hermana con la misma clave de MiniMax y el modelo de la otra función. No hace falta volver a pegarla.</p>
+                        <div class="mb-3">
+                            <label class="form-label" for="ciaHermanaFuncion">Función</label>
+                            <select class="form-select" id="ciaHermanaFuncion"></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="ciaHermanaModelo">Modelo</label>
+                            <select class="form-select" id="ciaHermanaModelo"></select>
+                        </div>
+                        <div class="cia-hermana-usar">
+                            <input type="checkbox" class="js-switch" id="ciaHermanaUsar" aria-label="Dejarla como la predeterminada de esa función">
+                            <span>Dejarla como la predeterminada de esa función</span>
+                        </div>
+                        <p class="small text-muted mt-2 mb-0">Antes de crear nada verás qué va a pasar.</p>
+                    </div>
+                    <div class="d-none" id="ciaHermanaResumen"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-light d-none" id="ciaHermanaVolver">Volver</button>
+                    <button type="button" class="btn btn-primary" id="ciaHermanaVer">Ver qué pasará</button>
+                    <button type="button" class="btn btn-primary d-none" id="ciaHermanaAceptar">Aceptar y crear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

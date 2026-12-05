@@ -19,6 +19,17 @@ ACCIONES_PUBLICAS = {
 }
 
 
+def _puede_ver_dato_de(request, pk):
+    """True si quien consulta puede ver username/documento del usuario `pk`:
+    el superusuario, o el propio usuario."""
+    if request.user.is_superuser:
+        return True
+    try:
+        return int(pk) == request.user.pk
+    except (TypeError, ValueError):
+        return False
+
+
 class ConsultasAjax(View):
     def get(self, request, *args, **kwargs):
         try:
@@ -77,7 +88,11 @@ class ConsultasAjax(View):
                 val = ''
                 buscado = '"{}"'.format(username)
                 if Usuario.objects.filter(username=username).exclude(pk=pk).exists():
-                    val = Usuario.objects.get(pk=pk).username if Usuario.objects.filter(pk=pk).exists() else ""
+                    # `val` (username actual del registro `pk`) solo para el
+                    # superusuario o el propio usuario: si no, sirve para
+                    # recorrer usernames de cualquier cuenta por id.
+                    if _puede_ver_dato_de(request, pk):
+                        val = Usuario.objects.get(pk=pk).username if Usuario.objects.filter(pk=pk).exists() else ""
                     state = True
                 else:
                     state = False
@@ -85,6 +100,10 @@ class ConsultasAjax(View):
                 return HttpResponse(response.content)
 
             if accion == 'buscarusuarios':
+                # Devuelve documento + nombre de cualquier usuario activo: solo
+                # superusuario. Ninguna pantalla lo usa hoy.
+                if not request.user.is_superuser:
+                    return JsonResponse({'state': False, 'error': 'No autorizado.'}, status=403)
                 q = request.GET["q"]
                 modelo = Usuario.objects.filter(Q(is_active=True) & (Q(first_name__icontains=q) |
                                                                      Q(last_name__icontains=q) |
@@ -104,8 +123,11 @@ class ConsultasAjax(View):
                 val = ''
                 buscado = '"{}"'.format(documento)
                 if Usuario.objects.filter(documento=documento).exclude(pk=pk).exists():
-                    val = Usuario.objects.get(pk=pk).documento if Usuario.objects.filter(
-                        pk=pk).exists() else ""
+                    # Mismo criterio que `consultarusername`: el documento de
+                    # otra cuenta no se devuelve (es su contraseña inicial).
+                    if _puede_ver_dato_de(request, pk):
+                        val = Usuario.objects.get(pk=pk).documento if Usuario.objects.filter(
+                            pk=pk).exists() else ""
                     state = True
                 else:
                     state = False

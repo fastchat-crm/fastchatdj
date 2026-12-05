@@ -1,0 +1,17 @@
+{% load i18n %}{% if s.revision %}
+    <h3 class="pl-subtitulo">{% trans "Revisión antes de publicar" %}</h3>
+    <ul class="pl-checks">
+        {% for nivel, texto in s.revision %}
+            <li class="pl-check-{{ nivel }}"><i class="fa {% if nivel == 'ok' %}fa-check{% elif nivel == 'aviso' %}fa-triangle-exclamation{% else %}fa-xmark{% endif %}" aria-hidden="true"></i><span>{{ texto }}</span></li>
+        {% endfor %}
+    </ul>
+{% endif %}
+{% if s.estado == 'borrador' and s.que_pasara %}
+    <div class="pl-pasara" role="note" aria-labelledby="pl-pasara-titulo-{{ s.id }}">
+        <h3 class="pl-subtitulo" id="pl-pasara-titulo-{{ s.id }}">{% trans "Esto es lo que pasará al aprobar" %}</h3>
+        <ul class="pl-pasara-lista">
+            {% for linea in s.que_pasara %}<li>{{ linea }}</li>{% endfor %}
+        </ul>
+        <p class="pl-tenue mb-0">{% trans "Nada sale hasta que la apruebes." %}</p>
+    </div>
+{% endif %}

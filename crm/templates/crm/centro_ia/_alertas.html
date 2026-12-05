@@ -1,0 +1,51 @@
+{% load humanize %}
+<div class="alert alert-light border small" role="note">
+    Avisa a los administradores elegidos cuando una clave supera el umbral de tokens del día o del mes. Un 0 significa sin aviso.
+    Cada umbral avisa una vez por día. Sin destinatarios no se envía nada.
+</div>
+{% if alertas_claves %}
+    <div class="row g-3">
+        {% for c in alertas_claves %}
+            <div class="col-12 col-xl-6">
+                <form class="cia-card cia-alerta-form" method="post" data-url="{{ request.path }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="guardar_alerta">
+                    <input type="hidden" name="apikey" value="{{ c.id }}">
+                    <div class="cia-card-head">
+                        <div><h6>{{ c.nombre }}</h6><small>{{ c.proveedor }}{% if c.modelo %} · {{ c.modelo }}{% endif %}</small></div>
+                    </div>
+                    <div class="cia-card-body">
+                        <p class="small text-muted mb-3">Hoy {{ c.consumo_hoy|intcomma }} tokens · este mes {{ c.consumo_mes|intcomma }}{% if c.aviso_diario %} · último aviso diario {{ c.aviso_diario|date:"d/m/Y" }}{% endif %}{% if c.aviso_mensual %} · mensual {{ c.aviso_mensual|date:"d/m/Y" }}{% endif %}</p>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold" for="ciaAlD{{ c.id }}">Umbral diario (tokens)</label>
+                                <input class="form-control form-control-sm" id="ciaAlD{{ c.id }}" name="umbral_diario" inputmode="numeric" pattern="[0-9]*" maxlength="10" value="{{ c.diario }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold" for="ciaAlM{{ c.id }}">Umbral mensual (tokens)</label>
+                                <input class="form-control form-control-sm" id="ciaAlM{{ c.id }}" name="umbral_mensual" inputmode="numeric" pattern="[0-9]*" maxlength="10" value="{{ c.mensual }}">
+                            </div>
+                        </div>
+                        <fieldset class="mb-3">
+                            <legend class="form-label small fw-semibold mb-1">Avisar a</legend>
+                            {% for d in alertas_destinatarios %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="notificar_a" value="{{ d.id }}" id="ciaAlU{{ c.id }}-{{ d.id }}"{% if d.id in c.avisar %} checked{% endif %}>
+                                    <label class="form-check-label small" for="ciaAlU{{ c.id }}-{{ d.id }}">{{ d.first_name }} {{ d.last_name }} <span class="text-muted">({{ d.username }})</span></label>
+                                </div>
+                            {% empty %}
+                                <p class="small text-muted mb-0">No hay administradores activos para avisar.</p>
+                            {% endfor %}
+                        </fieldset>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+                            <span class="small cia-alerta-mensaje" role="status" aria-live="polite"></span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="text-muted">Todavía no hay claves de IA registradas.</p>
+{% endif %}

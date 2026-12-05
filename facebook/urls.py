@@ -9,6 +9,7 @@ from .view_conversaciones import (
 )
 from .view_contactos import contactosFacebookView
 from .view_cuentas import cuentasView
+from .view_login_meta import oauthCallbackView, oauthElegirView, oauthInicioView, oauthResultadoView
 from .view_monitoreo import monitoreoFacebookView
 from .view_posts import publicacionesView
 from .webhook_view import messenger_webhook
@@ -63,6 +64,10 @@ facebook_urls = (
 
 urlpatterns = [
     re_path(r'^webhook/$', messenger_webhook, name='messenger_webhook'),
+    re_path(r'^oauth/inicio/$', oauthInicioView, name='facebook_oauth_inicio'),
+    re_path(r'^oauth/callback/$', oauthCallbackView, name='facebook_oauth_callback'),
+    re_path(r'^oauth/elegir/$', oauthElegirView, name='facebook_oauth_elegir'),
+    re_path(r'^oauth/resultado/$', oauthResultadoView, name='facebook_oauth_resultado'),
 ]
 for u in facebook_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))

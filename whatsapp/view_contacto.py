@@ -20,6 +20,8 @@ from .models import Contacto, SesionWhatsApp, MensajeWhatsAppProgramado, Etiquet
 from django.contrib import messages
 
 from .services import get_whatsapp_service
+from .permisos_sesion import contactos_visibles
+from core.errores_usuario import mensaje_de_error
 
 
 def _campos_para_contacto(contacto):
@@ -34,6 +36,15 @@ def _campos_para_contacto(contacto):
             for v in ValorCampoContacto.objects.filter(contacto=contacto, status=True)
         }
     return [{'def': d, 'valor': valores.get(d.id, '')} for d in defs]
+
+
+def _origen_de(contacto):
+    """Origen de campaña del contacto para la ficha (`whatsapp/origen_campana.py`); vacío si falla la lectura."""
+    try:
+        from .origen_campana import resumen
+        return resumen(contacto)
+    except Exception:
+        return {'destacados': [], 'historial': [], 'total': 0}
 
 
 def _guardar_campos_personalizados(request, contacto):
@@ -75,6 +86,9 @@ def contactoView(request, canal_fijo=None):
     else:
         filtro_proveedor_sesion = Q(proveedor__in=PROVEEDORES_WHATSAPP)
         filtro_proveedor_contacto = Q(sesion__proveedor__in=PROVEEDORES_WHATSAPP)
+    # Toda acción por pk busca en el mismo alcance que el listado: un pk de otro cliente responde igual que uno inexistente.
+    contactos_del_usuario = contactos_visibles(request.user).filter(filtro_proveedor_contacto)
+    programados_del_usuario = MensajeWhatsAppProgramado.objects.filter(contacto__in=contactos_del_usuario)
 
     if request.method == 'POST':
         res_json = []
@@ -194,7 +208,7 @@ def contactoView(request, canal_fijo=None):
                     })
 
                 elif action == 'change':
-                    filtro = model.objects.get(pk=int(encrypt(request.POST['pk'])))
+                    filtro = contactos_del_usuario.get(pk=int(encrypt(request.POST['pk'])))
                     form = Formulario(request.POST, instance=filtro, request=request)
                     if form.is_valid() and filtro:
                         if 'contacto_foto' in request.FILES:
@@ -211,14 +225,14 @@ def contactoView(request, canal_fijo=None):
                         raise FormError(form)
 
                 elif action == 'delete':
-                    filtro = model.objects.get(pk=int(request.POST['id']))
+                    filtro = contactos_del_usuario.get(pk=int(request.POST['id']))
                     filtro.status = False
                     filtro.save(request)
                     log(f"Elimino un contacto {filtro.__str__()}", request, "del", obj=filtro.id)
                     messages.success(request, f"Registro Eliminado")
                     res_json={"error":False}
                 elif action == 'addMensajeProgramado':
-                    filtro = model.objects.get(pk=int(encrypt(request.POST['pk'])))
+                    filtro = contactos_del_usuario.get(pk=int(encrypt(request.POST['pk'])))
                     if not filtro.sesion.es_baileys:
                         raise ValueError("Los mensajes programados solo estan disponibles para sesiones Baileys. Las sesiones Meta requieren plantillas pre-aprobadas.")
                     form = MensajeWhatsAppProgramadoForm(request.POST, request.FILES, request=request)
@@ -245,7 +259,7 @@ def contactoView(request, canal_fijo=None):
                     res_json.append({'error': False, "reload": True})
                     messages.success(request, f"Mensaje agregado correctamente")
                 elif action == 'changeMensajeProgramado':
-                    filtro = MensajeWhatsAppProgramado.objects.get(pk=int(encrypt(request.POST['pk'])))
+                    filtro = programados_del_usuario.get(pk=int(encrypt(request.POST['pk'])))
                     if not filtro.contacto.sesion.es_baileys:
                         raise ValueError("Los mensajes programados solo estan disponibles para sesiones Baileys.")
                     form = MensajeWhatsAppProgramadoForm(request.POST, request.FILES, request=request, instance=filtro)
@@ -272,11 +286,13 @@ def contactoView(request, canal_fijo=None):
                     res_json.append({'error': False, "reload": True})
                     messages.success(request, f"Mensaje editado correctamente")
                 elif action  == 'sendMensajeProgramado':
-                    mensaje = MensajeWhatsAppProgramado.objects.get(pk=int(request.POST['id']))
+                    mensaje = programados_del_usuario.get(pk=int(request.POST['id']))
                     if not mensaje:
                         raise ValueError("Mensaje programado no encontrado.")
                     if not mensaje.contacto.sesion.es_baileys:
                         raise ValueError("Los mensajes programados solo estan disponibles para sesiones Baileys.")
+                    if not mensaje.contacto.sesion.activo:
+                        raise ValueError("La sesión está pausada: no se envían mensajes. Reactívala desde el tablero de Sesiones.")
                     if not mensaje.enviado:
                         sesion_id = mensaje.sesion.session_id
                         from_number = mensaje.from_number
@@ -302,7 +318,7 @@ def contactoView(request, canal_fijo=None):
                         messages.success(request, f"Mensaje enviado correctamente")
                     res_json.append({'error': False, "reload": True})
                 elif action == 'deleteMensajeProgramado':
-                    mensaje = MensajeWhatsAppProgramado.objects.get(pk=int(request.POST['id']))
+                    mensaje = programados_del_usuario.get(pk=int(request.POST['id']))
                     if not mensaje:
                         raise ValueError("Mensaje programado no encontrado.")
                     mensaje.status = False
@@ -313,12 +329,11 @@ def contactoView(request, canal_fijo=None):
 
 
         except ValueError as ex:
-            res_json.append({'error': True, "message": str(ex)})
+            res_json.append({'error': True, "message": mensaje_de_error(request, ex)})
         except FormError as ex:
             res_json.append(ex.dict_error)
         except Exception as ex:
-            line = sys.exc_info()[-1].tb_lineno
-            res_json.append({'error': True, "message": f"{ex} - Line {line}"})
+            res_json.append({'error': True, "message": mensaje_de_error(request, ex)})
         return JsonResponse(res_json, safe=False)
 
     elif request.method == 'GET':
@@ -334,31 +349,33 @@ def contactoView(request, canal_fijo=None):
                     template = get_template("whatsapp/contacto/form.html")
                     return JsonResponse({"result": True, 'data': template.render(data)})
                 except Exception as ex:
-                    return JsonResponse({"result": False, 'message': str(ex)})
+                    return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
 
             elif action == 'change':
                 try:
                     pk = int(request.GET['id'])
-                    filtro = model.objects.get(pk=pk)
+                    filtro = contactos_del_usuario.get(pk=pk)
                     data["filtro"] = filtro
                     data["pk"] = pk
                     data["form"] = Formulario(instance=filtro)
                     data["campos_personalizados"] = _campos_para_contacto(filtro)
+                    data["origen"] = _origen_de(filtro)
                     template = get_template("whatsapp/contacto/form.html")
                     return JsonResponse({"result": True, 'data': template.render(data)})
                 except Exception as ex:
-                    return JsonResponse({"result": False, 'message': str(ex)})
+                    return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
 
             elif action == 'ver':
                 pk = int(request.GET['id'])
-                filtro = model.objects.get(pk=pk)
+                filtro = contactos_del_usuario.get(pk=pk)
                 data["pk"] = pk
                 data["form"] = Formulario(instance=filtro, ver=True)
+                data["origen"] = _origen_de(filtro)
                 return render(request, 'whatsapp/contacto/form.html', data)
 
             elif action == 'mensajes_programados':
                 try:
-                    contacto = model.objects.get(pk=int(request.GET['id']))
+                    contacto = contactos_del_usuario.get(pk=int(request.GET['id']))
                     if not contacto.sesion.es_baileys:
                         messages.error(request, "Los mensajes programados solo estan disponibles para sesiones Baileys. Las sesiones Meta requieren plantillas pre-aprobadas.")
                         return redirect(request.path)
@@ -373,12 +390,12 @@ def contactoView(request, canal_fijo=None):
                     paginador(request, listado, 20, data, url_vars)
                     return render(request, 'whatsapp/contacto/listado_programados.html', data)
                 except Exception as ex:
-                    messages.error(request, f"Error al cargar los mensajes programados: {str(ex)}")
+                    messages.error(request, mensaje_de_error(request, ex, "No pudimos cargar los mensajes programados. Inténtalo de nuevo en unos minutos."))
                     return redirect(request.path)
             elif action == 'addMensajeProgramado':
                 try:
                     pk = int(request.GET['id'])
-                    filtro = model.objects.get(pk=pk)
+                    filtro = contactos_del_usuario.get(pk=pk)
                     if not filtro.sesion.es_baileys:
                         messages.error(request, "Los mensajes programados solo estan disponibles para sesiones Baileys.")
                         return redirect(request.path)
@@ -390,18 +407,18 @@ def contactoView(request, canal_fijo=None):
                     template = get_template("whatsapp/contacto/form_mensaje_programado.html")
                     return JsonResponse({"result": True, 'data': template.render(data)})
                 except Exception as ex:
-                    return JsonResponse({"result": False, 'message': str(ex)})
+                    return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
             elif action == 'changeMensajeProgramado':
                 try:
                     pk = int(request.GET['id'])
-                    filtro = MensajeWhatsAppProgramado.objects.get(pk=pk)
+                    filtro = programados_del_usuario.get(pk=pk)
                     data["filtro"] = filtro
                     data["pk"] = pk
                     data["form"] = form = MensajeWhatsAppProgramadoForm(instance=filtro)
                     template = get_template("whatsapp/contacto/form_mensaje_programado.html")
                     return JsonResponse({"result": True, 'data': template.render(data)})
                 except Exception as ex:
-                    return JsonResponse({"result": False, 'message': str(ex)})
+                    return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
 
         from django.db.models import Count as DbCount
         from .permisos_sesion import sesiones_visibles

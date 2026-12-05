@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v1.7">
+    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v1.8">
     <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.1">
 {% endblock %}
 
@@ -104,6 +104,9 @@
                             {% endif %}
                         </div>
 
+                        {% if card.sem %}
+                        <div class="pipe-semaforo pipe-semaforo-{{ card.sem.0 }}"><span class="pipe-semaforo-punto" aria-hidden="true"></span><span class="pipe-semaforo-texto">{{ card.sem.1 }}</span>{% if card.proximo_paso %}<span class="pipe-semaforo-fecha">{{ card.proximo_paso|date:"d/m H:i" }}</span>{% endif %}</div>
+                        {% endif %}
                         {% if card.valor_estimado %}
                         <div class="kanban-card-meta">
                             <span><i class="fa fa-coins"></i> Valor</span>
@@ -141,6 +144,15 @@
                     {% empty %}
                         <div class="kanban-empty">Sin tarjetas</div>
                     {% endfor %}
+                    <div class="pipe-nueva" data-etapa="{{ col.etapa.id }}">
+                        <button type="button" class="btn btn-light w-100 pipe-nueva-boton" data-pipe-nueva="{{ col.etapa.id }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Añadir oportunidad</button>
+                        <div class="pipe-nueva-panel d-none">
+                            <label class="visually-hidden" for="pipe-buscar-{{ col.etapa.id }}">Buscar conversación</label>
+                            <input type="search" id="pipe-buscar-{{ col.etapa.id }}" class="form-control pipe-nueva-buscar" placeholder="Nombre o número del contacto" maxlength="80" autocomplete="off">
+                            <ul class="list-unstyled pipe-nueva-resultados mb-0"></ul>
+                            <p class="pipe-nueva-aviso mb-0" role="status"></p>
+                        </div>
+                    </div>
                 </div>
             </div>
             {% endfor %}
@@ -244,7 +256,7 @@
                             </option>
                         {% endfor %}
                     </select>
-                    <div class="form-text small">Por defecto usa el token configurado en Configuración. Podés overridear con una API Key propia.</div>
+                    <div class="form-text small">Por defecto usa el token configurado en Configuración. Puedes overridear con una API Key propia.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Describe tu negocio y proceso de venta</label>
@@ -676,7 +688,7 @@ function pipeRenderVerCard(j){
         ? '<div class="pipe-conv-summary" style="background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a;"><div class="pipe-conv-summary-title"><i class="fa fa-note-sticky me-1"></i>Observación de la card</div>' + pipeEscape(card.nota) + '</div>'
         : '';
     const fichasHtml = (j.clientes_count > 0)
-        ? '<button type="button" class="btn btn-sm btn-outline-primary mb-2" id="pipeFichasToggle">' +
+        ? '<button type="button" class="btn btn-sm btn-primary mb-2" id="pipeFichasToggle">' +
               '<i class="fa fa-id-card me-1"></i>Ver ficha(s) de cliente (' + j.clientes_count + ')</button>' +
           '<div id="pipeFichasBox" style="display:none; margin-bottom:.75rem;">' + (j.clientes_html || '') + '</div>'
         : '';
@@ -873,4 +885,5 @@ async function pipeEliminarCard(cardId){
 
 {% block jscript %}
     <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/whatsapp/pipeline_oportunidad.js?v1.0"></script>
 {% endblock %}

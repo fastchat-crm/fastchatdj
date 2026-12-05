@@ -1,0 +1,107 @@
+{
+ "rubro": "clinica",
+ "nombre": "Clínica",
+ "ventas": {
+  "nombre": "Citas",
+  "descripcion": "Desde la consulta hasta la cita atendida.",
+  "etapas": [
+   {
+    "nombre": "Consulta",
+    "color": "#6c757d",
+    "probabilidad_cierre": 10,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Información enviada",
+    "color": "#0d6efd",
+    "probabilidad_cierre": 30,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Cita agendada",
+    "color": "#fd7e14",
+    "probabilidad_cierre": 70,
+    "es_ganado": false,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Ganado",
+    "color": "#198754",
+    "probabilidad_cierre": 100,
+    "es_ganado": true,
+    "es_perdido": false
+   },
+   {
+    "nombre": "Perdido",
+    "color": "#dc3545",
+    "probabilidad_cierre": 0,
+    "es_ganado": false,
+    "es_perdido": true
+   }
+  ]
+ },
+ "etiquetas": [
+  {
+   "nombre": "Paciente nuevo",
+   "color": "#0d6efd",
+   "descripcion": "Primera vez que nos escribe."
+  },
+  {
+   "nombre": "Paciente recurrente",
+   "color": "#198754",
+   "descripcion": "Ya se atendió con nosotros."
+  },
+  {
+   "nombre": "Control pendiente",
+   "color": "#fd7e14",
+   "descripcion": "Debe volver para un control."
+  },
+  {
+   "nombre": "Urgente",
+   "color": "#dc3545",
+   "descripcion": "Necesita atención pronto."
+  }
+ ],
+ "respuestas": [
+  {
+   "titulo": "Agendar cita",
+   "cuerpo": "Con gusto te ayudamos a agendar. ¿Qué especialidad necesitas y qué día te queda mejor?"
+  },
+  {
+   "titulo": "Horario de atención",
+   "cuerpo": "Atendemos de [días] de [hora de apertura] a [hora de cierre]."
+  },
+  {
+   "titulo": "Valor de la consulta",
+   "cuerpo": "La consulta de [especialidad] tiene un valor de [precio]. ¿Quieres agendarla?"
+  },
+  {
+   "titulo": "Seguros",
+   "cuerpo": "Trabajamos con [seguros o convenios]. Trae tu documento y tu carné el día de la cita."
+  },
+  {
+   "titulo": "Preparación para exámenes",
+   "cuerpo": "Para [examen] debes [indicaciones]. Si tienes dudas, escríbenos."
+  },
+  {
+   "titulo": "Ubicación",
+   "cuerpo": "Estamos en [dirección]. Aquí tienes el mapa: [enlace al mapa]."
+  }
+ ],
+ "bot": {
+  "bienvenida": "¡Hola! Gracias por escribir a nuestra clínica. ¿Quieres agendar una cita o tienes una consulta?",
+  "faq": [
+   {
+    "pregunta": "¿Atienden emergencias?",
+    "respuesta": "Para emergencias llama al [número de emergencias] o acude al servicio de urgencias más cercano."
+   }
+  ]
+ },
+ "voz": {
+  "tono": "Amable y profesional",
+  "palabras_si": "te acompañamos, tu salud, con gusto",
+  "palabras_no": "cura garantizada, milagro, sin riesgo"
+ }
+}

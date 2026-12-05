@@ -1,0 +1,38 @@
+{% load humanize %}
+{% if not sin_intro %}<p class="small mb-2">Esto es lo que va a pasar si confirmas. Hasta entonces no cambia nada.</p>{% endif %}
+<table class="table table-sm small align-middle mb-3">
+    <tbody>
+        {% if resumen.cambio == 'cliente' %}
+            <tr><th scope="row">Cliente</th><td>{{ resumen.cliente }}</td></tr>
+            <tr><th scope="row">IA de la plataforma</th><td>{{ resumen.antes }} → <strong>{{ resumen.despues }}</strong></td></tr>
+            <tr><th scope="row">Clave de uso general</th><td>{{ resumen.general.etiqueta|default:"Sin elegir" }}</td></tr>
+            <tr><th scope="row">Asistentes activos sin clave propia</th><td><strong>{{ resumen.impacto.sin_clave }}</strong> · {% if resumen.encender %}responden con la clave de uso general{% else %}dejan de responder con la clave de la plataforma{% endif %}</td></tr>
+            <tr><th scope="row">Cuentas con IA donde responden</th><td><strong>{{ resumen.impacto.cuentas }}</strong> ({{ resumen.impacto.conectadas }} conectadas)</td></tr>
+            <tr><th scope="row">Asistentes con clave propia</th><td><strong>{{ resumen.impacto.con_clave }}</strong> · {% if resumen.encender %}la usan solo como respaldo{% else %}dejan de tenerla como respaldo{% endif %}</td></tr>
+            <tr><th scope="row">Tope mensual del cliente</th><td>{% if resumen.tope %}{{ resumen.tope|intcomma }} tokens{% else %}Sin tope{% endif %}</td></tr>
+        {% else %}
+            <tr><th scope="row">Antes</th><td>{% if resumen.antes %}{{ resumen.antes.etiqueta }}{% else %}Sin elegir{% if resumen.regla_de_siempre %} (se usa {{ resumen.regla_de_siempre.etiqueta }}){% endif %}{% endif %}</td></tr>
+            <tr><th scope="row">Después</th><td>{% if resumen.despues %}<strong>{{ resumen.despues.etiqueta }}</strong>{% elif resumen.cambio == 'general' %}Sin elegir: la regla de siempre (la clave global activa, la marcada por defecto primero){% elif resumen.cambio == 'video' %}Sin clave de video{% else %}Sin clave de imágenes{% endif %}</td></tr>
+            {% if resumen.cambio == 'general' %}
+                <tr><th scope="row">Funciones del sistema</th><td>La usan las que toman la clave de la plataforma; hoy, clasificar comentarios de redes cuando la cuenta no tiene clave propia.</td></tr>
+                {% if resumen.impacto %}
+                    <tr><th scope="row">Clientes con la IA de la plataforma</th><td><strong>{{ resumen.clientes_encendidos }}</strong></td></tr>
+                    <tr><th scope="row">Asistentes activos sin clave propia</th><td><strong>{{ resumen.impacto.sin_clave }}</strong> · {% if resumen.despues %}pasan a responder con esta clave{% else %}dejan de responder hasta que elijas otra{% endif %}</td></tr>
+                    <tr><th scope="row">Cuentas con IA donde responden</th><td><strong>{{ resumen.impacto.cuentas }}</strong> ({{ resumen.impacto.conectadas }} conectadas)</td></tr>
+                {% else %}
+                    <tr><th scope="row">Asistentes de los clientes</th><td>Ninguno: ningún cliente tiene encendida la IA de la plataforma.</td></tr>
+                {% endif %}
+            {% elif resumen.cambio == 'video' %}
+                <tr><th scope="row">Funciones</th><td>Hoy ninguna función genera videos: la clave solo se usa en su prueba y queda lista para cuando existan.</td></tr>
+            {% else %}
+                <tr><th scope="row">Funciones</th><td>Hoy ninguna función genera imágenes: la clave queda lista para cuando exista.</td></tr>
+            {% endif %}
+        {% endif %}
+    </tbody>
+</table>
+{% if resumen.cambio == 'cliente' and resumen.encender %}
+    <div class="alert alert-warning small mb-0">
+        El costo va a la clave de la plataforma y cuenta en el tope mensual del cliente. Siguen los topes globales, por clave
+        y por agente: al superar cualquiera, la conversación pasa a un asesor.
+    </div>
+{% endif %}

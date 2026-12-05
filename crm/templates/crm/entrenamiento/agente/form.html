@@ -89,6 +89,7 @@
                 <div class="form-text">Nombre visible en el chat y en el panel. Ej: <em>Asistente de Ventas</em>, <em>Soporte Técnico</em>.</div>
                 <div class="invalid-feedback" id="errorMessagenombre"></div>
             </div>
+            {% if perfil_activo == 'administrativo' %}
             <div class="col-12 mt-2">
                 <p class="section-header mt-2">API Key</p>
                 <div class="guide-callout">
@@ -104,7 +105,7 @@
                 <p class="section-header mt-2"><i class="fas fa-microchip me-1 text-primary"></i>Modelo LLM</p>
                 <div class="d-flex gap-2 align-items-start">
                     <select id="agenteModeloLLM" name="apikey_modelo" class="form-control"></select>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefrescarModeloAgente" title="Refrescar lista"><i class="fas fa-sync"></i></button>
+                    <button type="button" class="btn btn-light btn-sm" id="btnRefrescarModeloAgente" title="Refrescar lista"><i class="fas fa-sync"></i></button>
                 </div>
                 {% if agente_apikey %}<input type="hidden" name="apikey_modelo_key_id" value="{{ agente_apikey.id }}">{% endif %}
                 <div class="form-text small" id="agenteModeloHint">Selecciona la API Key para ver sus modelos disponibles.</div>
@@ -161,6 +162,7 @@
                 {% endif %}
             })();
             </script>
+            {% endif %}
 
             <div class="d-none">
             {# ── Persona del bot — preset visual + manual avanzado ──────── #}
@@ -169,8 +171,8 @@
                     <i class="fas fa-comment-dots me-1 text-primary"></i>Personalidad del bot
                 </p>
                 <p class="small text-muted mb-2">
-                    Elegí cómo querés que escriba tu agente. Cada preset llena de un click el nombre,
-                    personalidad, tono, estilo y creatividad. ¿Querés ajustar algo a mano? Elegí
+                    Elige cómo quieres que escriba tu agente. Cada preset llena de un click el nombre,
+                    personalidad, tono, estilo y creatividad. ¿Quieres ajustar algo a mano? Elige
                     <em>Personalizado</em>.
                 </p>
             </div>
@@ -204,7 +206,7 @@
             <div class="col-12 mt-2 personalidad-manual-wrap" id="personalidadManualWrap">
                 <div class="guide-callout" style="background:#fff9db;border-left-color:#f59e0b">
                     <i class="fas fa-sliders-h me-1"></i>
-                    Modo personalizado: configurás cada campo a mano. Estos valores reemplazan al preset.
+                    Modo personalizado: configuras cada campo a mano. Estos valores reemplazan al preset.
                 </div>
                 <div class="row g-2">
                     <div class="col-12 col-md-6">
@@ -224,7 +226,7 @@
                         </label>
                         {{ form.mensaje_bienvenida }}
                         <div class="form-text small">
-                            Si lo llenás, este texto se envía LITERAL como primer mensaje cuando el cliente saluda — <strong>cero tokens LLM</strong>.
+                            Si lo llenas, este texto se envía LITERAL como primer mensaje cuando el cliente saluda — <strong>cero tokens LLM</strong>.
                             Vacío = el bot improvisa un saludo humanizado. Tiene prioridad sobre el de la sesión.
                         </div>
                     </div>
@@ -340,7 +342,7 @@
             <p class="section-header mb-0">Documentos del agente</p>
             <div>
                 {% if filtro %}
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnVerData" data-agente="{{ filtro.id }}"><i class="fa fa-eye me-1"></i> Ver data</button>
+                <button type="button" class="btn btn-light btn-sm" id="btnVerData" data-agente="{{ filtro.id }}"><i class="fa fa-eye me-1"></i> Ver data</button>
                 {% endif %}
                 <input type="file" id="inputSubirDoc" accept=".pdf,.csv,.xlsx,.xls,.json,.txt,.docx" hidden>
                 <button type="button" class="btn btn-primary btn-sm" id="btnSubirDoc"><i class="fa fa-upload me-1"></i> Subir documento</button>
@@ -473,7 +475,7 @@
                 }
                 docs.forEach(function(d) {
                     var descarga = d.download_url
-                        ? '<a href="' + esc(d.download_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="fas fa-download me-1"></i>Descargar</a>'
+                        ? '<a href="' + esc(d.download_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="fas fa-download me-1"></i>Descargar</a>'
                         : '';
                     var toggle = (d.texto_preview && d.texto_preview.length)
                         ? '<button type="button" class="btn btn-sm btn-link vd-toggle p-0" data-target="vd-prev-' + d.id + '">Ver contenido</button>'
@@ -555,10 +557,10 @@
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
             <label class="form-label small fw-semibold mb-0">{{ form.prompt_template.label }} <span class="text-muted fw-normal">— es lo que se envía al LLM</span></label>
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#promptRefBlock" aria-expanded="false">
+                <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#promptRefBlock" aria-expanded="false">
                     <i class="fas fa-circle-info me-1"></i> Variables y consejos
                 </button>
-                <button type="button" class="btn btn-outline-primary btn-sm" id="btnCargarPromptRecomendado">
+                <button type="button" class="btn btn-primary btn-sm" id="btnCargarPromptRecomendado">
                     <i class="fas fa-magic me-1"></i> Cargar plantilla recomendada
                 </button>
             </div>
@@ -741,14 +743,14 @@
             {% for accion in acciones_fin %}
             <div class="accion-row d-flex align-items-start gap-2" data-accion-id="{{ accion.id }}">
                 <div class="mt-1 flex-shrink-0">
-                    <i class="fas fa-{% if accion.tipo == 'email' %}envelope text-primary{% elif accion.tipo == 'whatsapp' %}whatsapp text-success{% elif accion.tipo == 'webhook' %}link text-warning{% else %}flag-checkered text-secondary{% endif %}"></i>
+                    <i class="{% if accion.tipo == 'email' %}fas fa-envelope text-primary{% elif accion.tipo == 'whatsapp' %}fab fa-whatsapp text-success{% elif accion.tipo == 'webhook' %}fas fa-link text-warning{% else %}fas fa-flag-checkered text-secondary{% endif %}"></i>
                 </div>
                 <div class="flex-grow-1" style="min-width:0">
                     <div class="accion-tipo">{{ accion.get_tipo_display }}</div>
                     {% if accion.destino %}<div class="text-muted" style="font-size:.75rem">{{ accion.destino }}</div>{% endif %}
                     {% if accion.plantilla_mensaje %}<div class="text-muted fst-italic" style="font-size:.72rem">{{ accion.plantilla_mensaje|truncatechars:90 }}</div>{% endif %}
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-danger btn-del-accion-agente py-0 px-2 flex-shrink-0"
+                <button type="button" class="btn btn-sm btn-danger btn-del-accion-agente py-0 px-2 flex-shrink-0"
                         data-id="{{ accion.id }}">
                     <i class="fas fa-times"></i>
                 </button>
@@ -927,7 +929,7 @@
                     <button type="button" class="btn btn-primary btn-sm" id="sim-send">
                         <i class="fas fa-paper-plane"></i>
                     </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="sim-reset" title="Reiniciar conversación">
+                    <button type="button" class="btn btn-light btn-sm" id="sim-reset" title="Reiniciar conversación">
                         <i class="fas fa-rotate-left"></i>
                     </button>
                 </div>
@@ -1189,14 +1191,14 @@
                 <option value="30" selected>Últimos 30 días</option>
                 <option value="60">Últimos 60 días</option>
             </select>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-aud-historial" data-agente-id="{{ filtro.id }}">
+            <button type="button" class="btn btn-light btn-sm" id="btn-aud-historial" data-agente-id="{{ filtro.id }}">
                 <i class="fas fa-clock-rotate-left me-1"></i>Historial
             </button>
         </div>
 
         <div id="aud-body">
             <div class="aud-empty">
-                <i class="fas fa-sparkles"></i>
+                <i class="fas fa-wand-magic-sparkles"></i>
                 <h6>Sin análisis aún</h6>
                 <p class="small">Haz clic en <strong>Generar análisis</strong>. Tomaré las últimas conversaciones, detectaré problemas y te propondré mejoras al prompt y FAQ.</p>
             </div>
@@ -1516,7 +1518,7 @@
             </div>`;
         const btnEliminar = `
             <div class="col-auto d-flex align-items-end">
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarDetalle(${id})" title="Eliminar fuente">
+                <button type="button" class="btn btn-sm btn-danger" onclick="eliminarDetalle(${id})" title="Eliminar fuente">
                     <i class="fas fa-trash"></i>
                 </button>
             </div>`;
@@ -1831,7 +1833,7 @@
                         ${res.accion.destino ? `<div class="text-muted" style="font-size:.75rem">${res.accion.destino}</div>` : ''}
                         ${mensaje ? `<div class="text-muted fst-italic" style="font-size:.72rem">${mensaje.slice(0, 90)}${mensaje.length > 90 ? '…' : ''}</div>` : ''}
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-danger btn-del-accion-agente py-0 px-2 flex-shrink-0" data-id="${res.accion.id}">
+                    <button type="button" class="btn btn-sm btn-danger btn-del-accion-agente py-0 px-2 flex-shrink-0" data-id="${res.accion.id}">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>`;
@@ -1940,7 +1942,7 @@
                         ${s.contexto_estatico_nuevo ? '' : 'disabled'}>
                     <i class="fas fa-check me-1"></i>Aplicar contexto sugerido
                 </button>
-                <button type="button" class="btn btn-outline-danger btn-sm aud-revert" data-aud="${auditoriaId}">
+                <button type="button" class="btn btn-danger btn-sm aud-revert" data-aud="${auditoriaId}">
                     <i class="fas fa-rotate-left me-1"></i>Revertir cambios
                 </button>
             </div>

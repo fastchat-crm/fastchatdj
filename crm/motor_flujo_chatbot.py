@@ -26,7 +26,10 @@ Entry point:
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import base64
+import contextlib
 import json
 import logging
 import re
@@ -100,6 +103,10 @@ def _notificar_excepcion_chatbot(nodo, conversacion, etapa, error_msg='',
 
 # Tope duro para evitar bucles en la topología del flujo.
 MAX_NODOS_POR_TURNO = 25
+ESPERA_MAXIMA_SEG = 60
+CANDADO_CONVERSACION_TTL_SEG = 120
+CANDADO_ESPERA_WEBHOOK_SEG = 1
+_LUA_LIBERAR_CANDADO = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
 
 # Palabras reservadas que reinician el flujo desde cualquier nodo de input.
 # El usuario las puede escribir si se queda atascado, en lugar de agotar
@@ -485,7 +492,8 @@ def ejecutar_http(nodo, contexto: dict, _traza_extra: Optional[dict] = None):
     timeout_eff = int(cfg.get('timeout_seg') or ep.timeout_seg or 15)
 
     try:
-        resp = requests.request(
+        from core.red_segura import peticion_segura
+        resp = peticion_segura(
             metodo, url,
             headers=headers,
             params=query or None,
@@ -608,6 +616,19 @@ class MotorFlujo:
             )
         except Exception:
             logger.exception('Error persistiendo traza chatbot')
+
+    def _llamar_http(self, nodo, contexto, traza_extra):
+        return ejecutar_http(nodo, contexto, _traza_extra=traza_extra)
+
+    def _llamar_funcion(self, fn, nodo, cfg):
+        return fn(self.conversation, (self.estado.variables or {}), cfg, endpoint=nodo.endpoint)
+
+    def _auto_asignar(self, conversacion, **kwargs):
+        from crm.helpers_asignacion import auto_asignar_agente
+        return auto_asignar_agente(conversacion, **kwargs)
+
+    def _avisar_excepcion(self, *args, **kwargs):
+        _notificar_excepcion_chatbot(*args, **kwargs)
 
     # ── Contexto de expresiones ──────────────────────────────────────
 
@@ -785,7 +806,7 @@ class MotorFlujo:
         """Lista ordenada de deptos activos en la sesión (resultado puntual, no cacheado)."""
         return list(
             self.session.departamentos
-            .filter(status=True, activo_tradicional=True)
+            .filter(status=True, activo_tradicional=True, borrador_de__isnull=True)
             .order_by('id')
         )
 
@@ -811,7 +832,7 @@ class MotorFlujo:
         # ambigüedad. La idea: M2M provee opciones para keyword-routing,
         # pero el default es la "puerta de entrada" cuando nada matchea.
         dd = getattr(self.session, 'departamento_default', None)
-        if dd and dd.status and dd.activo_tradicional:
+        if dd and dd.status and dd.activo_tradicional and not dd.borrador_de_id:
             return dd
 
         # 4) default marcado en algún depto del M2M
@@ -831,6 +852,10 @@ class MotorFlujo:
         return None
 
     def _avanzar(self, etiqueta: str):
+        salto = getattr(self, '_salto_departamento', None)
+        if salto is not None:
+            self._salto_departamento = None
+            return salto
         hijo_especifico = getattr(self, '_hijo_menu_elegido', None)
         self._hijo_menu_elegido = None
         nodo = self.estado.nodo_actual
@@ -1186,9 +1211,32 @@ class MotorFlujo:
                             True, {'desde_id': nodo.id})
                 self._forzar_handoff('reintentos_agotados')
                 return
+            espera = self._segundos_espera(nodo)
+            if espera and siguiente is not None and self._programar_espera(siguiente, espera):
+                return
             self.estado.nodo_actual = siguiente
             self.estado.intentos = 0
             self.estado.save()
+
+    def _segundos_espera(self, nodo) -> int:
+        cfg = nodo.config or {}
+        valor = cfg.get('segundos', 1) if nodo.tipo_nodo == 'esperar' else cfg.get('espera_seg', 0)
+        try:
+            return max(0, min(int(float(valor or 0)), ESPERA_MAXIMA_SEG))
+        except (TypeError, ValueError):
+            return 0
+
+    def _programar_espera(self, siguiente, segundos: int) -> bool:
+        """Deja el siguiente paso programado y termina el turno sin bloquear el worker. Lo retoma
+        `crm.reanudar_flujos` (servicio reanudar_flujos) o el próximo mensaje del cliente."""
+        from django.utils import timezone as _tz
+        self.estado.nodo_actual = siguiente
+        self.estado.intentos = 0
+        self.estado.reanudar_en = _tz.now() + timedelta(seconds=segundos)
+        self.estado.save()
+        self._trace('espera', f'Espera de {segundos} s programada antes de "{siguiente.nombre}"', True,
+                    {'segundos': segundos, 'siguiente_id': siguiente.id})
+        return True
 
     # ── Handoff forzado (sin nodo handoff) ───────────────────────────
 
@@ -1204,12 +1252,11 @@ class MotorFlujo:
         # entramos en handoff y dejamos que el flujo/IA siga respondiendo.
         agente = None
         try:
-            from crm.helpers_asignacion import auto_asignar_agente
             # `avisar_si_ya_asignado`: en sesiones con `auto_asignar_round_robin`
             # la conversación llega con asesor desde el primer mensaje. No se
             # reasigna, pero el asesor que ya la tiene debe enterarse y el
             # cliente recibir el handoff igual.
-            agente = auto_asignar_agente(
+            agente = self._auto_asignar(
                 self.conversation, motivo=motivo, avisar_si_ya_asignado=True,
             )
         except Exception:
@@ -1365,6 +1412,84 @@ class MotorFlujo:
             logger.exception('Error notificando asesor (nodo %s)', nodo.id)
 
     # ── Procesamiento por tipo ───────────────────────────────────────
+
+    def _departamentos_de_la_cuenta(self):
+        ids = set(self.session.departamentos.filter(status=True, borrador_de__isnull=True).values_list('id', flat=True))
+        if self.session.departamento_default_id:
+            ids.add(self.session.departamento_default_id)
+        return ids
+
+    def _derivar_cola(self, nodo):
+        from .models import DepartamentoChatBot
+        cfg = nodo.config or {}
+        destino = cfg.get('destino') or 'cuenta'
+        mensaje = cfg.get('mensaje') or nodo.respuesta or ''
+        if destino == 'departamento':
+            objetivo = None
+            try:
+                dep_id = int(cfg.get('departamento_id') or 0)
+            except (TypeError, ValueError):
+                dep_id = 0
+            if dep_id in self._departamentos_de_la_cuenta():
+                objetivo = DepartamentoChatBot.objects.filter(pk=dep_id, status=True, activo_tradicional=True).first()
+            inicio = objetivo.nodo_inicio() if objetivo else None
+            if not inicio:
+                self._trace('cola', 'El departamento destino no está disponible en esta cuenta', False,
+                            {'nodo_id': nodo.id, 'departamento_id': dep_id})
+                return 'sin_asesores'
+            if mensaje:
+                self.enviar(mensaje)
+            if objetivo.mensaje_saludo:
+                self.enviar(objetivo.mensaje_saludo)
+            self.estado.departamento = objetivo
+            self._salto_departamento = inicio
+            self._trace('cola', f'Pasa al departamento "{objetivo.nombre}"', True,
+                        {'nodo_id': nodo.id, 'departamento_id': objetivo.id})
+            return ''
+        asesores = None
+        if destino == 'equipo':
+            asesores = [a for a in (cfg.get('asesores') or []) if str(a).isdigit()]
+        agente = None
+        try:
+            agente = self._auto_asignar(self.conversation, motivo='handoff', avisar_si_ya_asignado=True,
+                                        solo_usuarios=asesores)
+        except Exception:
+            logger.exception('Asignación fallida en cola conv=%s', self.conversation.id)
+        if not agente:
+            self._trace('cola', 'No hay asesor disponible en la cola', False,
+                        {'nodo_id': nodo.id, 'asesores': asesores or 'todos'})
+            if nodo.salidas.filter(status=True, etiqueta='sin_asesores').exists():
+                return 'sin_asesores'
+            self.enviar('En este momento no hay un asesor disponible. Te responderemos apenas se libere uno.')
+            return None
+        if mensaje:
+            self.enviar(mensaje)
+        self.handoff = True
+        self.estado.en_handoff = True
+        self.estado.save()
+        self._trace('cola', f'Derivada a {getattr(agente, "username", agente)}', True,
+                    {'nodo_id': nodo.id, 'asesores': asesores or 'todos'})
+        return ''
+
+    def _ahora_horario(self):
+        return getattr(self, 'momento_simulado', None)
+
+    def _salida_horario(self, nodo):
+        from whatsapp.services_horarios import dentro_de_horario
+        try:
+            abierto = dentro_de_horario(self.session, momento=self._ahora_horario())
+        except Exception as e:
+            logger.exception('No se pudo evaluar el horario conv#%s: %s', self.conversation.id, e)
+            self._trace('horario', 'No se pudo leer el horario de la cuenta: se toma "En horario"', False,
+                        {'nodo_id': nodo.id, 'error': type(e).__name__})
+            return 'en_horario'
+        etiqueta = 'en_horario' if abierto else 'fuera_horario'
+        tiene_salida = nodo.salidas.filter(status=True, etiqueta=etiqueta).exists()
+        self._trace('horario', 'En horario' if abierto else 'Fuera de horario', tiene_salida, {
+            'nodo_id': nodo.id, 'salida': etiqueta,
+            'aviso': '' if tiene_salida else 'El paso no tiene esta salida: sigue por la salida sin etiqueta',
+        })
+        return etiqueta
 
     def _procesar_nodo(self, nodo, consumir_mensaje: bool) -> Optional[str]:
         tipo = nodo.tipo_nodo
@@ -1588,7 +1713,7 @@ class MotorFlujo:
         if tipo == 'http':
             traza_extra = {}
             t0 = _time.time()
-            etq, body, status, err = ejecutar_http(nodo, self.contexto(), _traza_extra=traza_extra)
+            etq, body, status, err = self._llamar_http(nodo, self.contexto(), traza_extra)
             latencia_ms = int((_time.time() - t0) * 1000)
             self._trace('http', f'Llamada HTTP → {status or "sin respuesta"}',
                         etq == 'ok', {'status': status, 'error': err[:200] if err else ''})
@@ -1648,7 +1773,7 @@ class MotorFlujo:
                 # traza (/whatsapp/trazas/) y el flujo los maneja con su rama
                 # `error`. Esto evita el spam de mails por casos esperados.
                 if traza_extra.get('traceback'):
-                    _notificar_excepcion_chatbot(
+                    self._avisar_excepcion(
                         nodo, self.conversation, etapa='http',
                         error_msg=err,
                         traceback_text=traza_extra.get('traceback', ''),
@@ -1686,15 +1811,10 @@ class MotorFlujo:
                     )
                 else:
                     try:
-                        resultado = fn(
-                            self.conversation,
-                            (self.estado.variables or {}),
-                            cfg,
-                            endpoint=nodo.endpoint,
-                        ) or {}
+                        resultado = self._llamar_funcion(fn, nodo, cfg) or {}
                     except Exception as ex:  # noqa: BLE001 — la función no debe romper el flujo
                         logger.exception('Función %s nodo %s lanzó: %s', codigo, nodo.id, ex)
-                        _notificar_excepcion_chatbot(
+                        self._avisar_excepcion(
                             nodo, self.conversation, etapa='funcion', exc=ex,
                             extra={'funcion_codigo': codigo,
                                    'variables': (self.estado.variables or {})},
@@ -1754,6 +1874,12 @@ class MotorFlujo:
                 logger.warning('Nodo funcion %s [%s] falló: %s', nodo.id, codigo, err)
             return etq
 
+        if tipo == 'cola':
+            return self._derivar_cola(nodo)
+
+        if tipo == 'horario':
+            return self._salida_horario(nodo)
+
         if tipo == 'condicional':
             conds = cfg.get('condiciones') or []
             operador = (cfg.get('operador') or 'and').lower()
@@ -1770,10 +1896,6 @@ class MotorFlujo:
             return 'default'
 
         if tipo == 'esperar':
-            try:
-                _time.sleep(min(float(cfg.get('segundos', 1)), 10))
-            except (TypeError, ValueError):
-                pass
             return ''
 
         if tipo == 'handoff':
@@ -1784,8 +1906,7 @@ class MotorFlujo:
             self.estado.en_handoff = True
             self.estado.save()
             try:
-                from crm.helpers_asignacion import auto_asignar_agente
-                auto_asignar_agente(
+                self._auto_asignar(
                     self.conversation, motivo='handoff', avisar_si_ya_asignado=True,
                 )
             except Exception:
@@ -1800,8 +1921,7 @@ class MotorFlujo:
             if (cfg.get('notificar_asesor') and not self.skip_side_effects
                     and not self.conversation.asignado_a_id):
                 try:
-                    from crm.helpers_asignacion import auto_asignar_agente
-                    asignado = auto_asignar_agente(self.conversation, motivo='fin_flujo')
+                    asignado = self._auto_asignar(self.conversation, motivo='fin_flujo')
                 except Exception:
                     asignado = None
                     logger.exception('Auto-asignación fallida en fin conv=%s',
@@ -1827,7 +1947,56 @@ class MotorFlujo:
 # Entry point público
 # ─────────────────────────────────────────────────────────────────────
 
+def liberar_candado_conversacion(clave, token):
+    """Borra el candado solo si sigue siendo nuestro (DEL condicional en Lua, atómico). Si Redis no responde,
+    `estado_compartido` usa la caché local y se compara y borra con la API de siempre."""
+    import json
+    from whatsapp import estado_compartido
+    try:
+        estado_compartido._conexion().eval(_LUA_LIBERAR_CANDADO, 1, estado_compartido.PREFIJO + clave, json.dumps(token))
+        return
+    except Exception:
+        pass
+    if estado_compartido.get(clave) == token:
+        estado_compartido.delete(clave)
+
+
+@contextlib.contextmanager
+def candado_conversacion(conversacion_id, esperar=0.0):
+    """Candado por conversación (TTL de 120 s, por encima del peor turno, compartido entre procesos con
+    `estado_compartido`) para que el webhook y el servicio de reanudación no procesen el mismo estado a la vez. El
+    valor es un token propio y se libera con un borrado condicional: si el TTL venció y otro proceso tomó el candado,
+    no se lo borramos. Entrega True si se tomó."""
+    import uuid
+    from whatsapp import estado_compartido
+    clave = f'flujo_conversacion_{conversacion_id}'
+    token = uuid.uuid4().hex
+    tomado = estado_compartido.add(clave, token, ttl=CANDADO_CONVERSACION_TTL_SEG)
+    limite = _time.monotonic() + esperar
+    while not tomado and _time.monotonic() < limite:
+        _time.sleep(0.2)
+        tomado = estado_compartido.add(clave, token, ttl=CANDADO_CONVERSACION_TTL_SEG)
+    try:
+        yield tomado
+    finally:
+        if tomado:
+            liberar_candado_conversacion(clave, token)
+
+
 def procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_id='') -> ResultadoFlujo:
+    """Procesa el mensaje con el candado de la conversación. Si el servicio de reanudación la tiene tomada, espera
+    hasta 1 s (lo que dura enviar los pasos pendientes de una espera); si no se libera, procesa igual y lo deja
+    registrado: perder o demorar el mensaje del cliente es peor que un posible mensaje fuera de orden, y el webhook
+    no debe retener un worker."""
+    if (session.modo_bot or 'ia') != 'tradicional':
+        return ResultadoFlujo(manejado=False)
+    with candado_conversacion(conversation.id, esperar=CANDADO_ESPERA_WEBHOOK_SEG) as tomado:
+        if not tomado:
+            logger.warning('Candado del flujo ocupado conv#%s: se procesa sin candado', conversation.id)
+        return _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_id)
+
+
+def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_id='') -> ResultadoFlujo:
     """
     Procesa un mensaje entrante usando el flujo tradicional de la sesión.
 
@@ -1858,9 +2027,27 @@ def procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_i
     # requiere un rediseño con flag de claim y queda como trabajo futuro.
     estado, _ = EstadoFlujoChatbot.objects.get_or_create(conversacion=conversation)
 
+    if estado.departamento_id and estado.departamento.borrador_de_id:
+        estado.reset()
+        estado.departamento = None
+        estado.save()
+
     # Ya está en handoff humano: el motor no responde hasta que humanos lo liberen.
     if estado.en_handoff:
         return ResultadoFlujo(manejado=False, handoff=True)
+
+    # El cliente escribió durante una espera: se envía ya lo que estaba programado y luego se
+    # procesa su mensaje, para no cambiar el orden de la conversación.
+    if estado.reanudar_en and reclamar_espera(estado):
+        pendiente = MotorFlujo(session, conversation, contacto, '', estado, get_whatsapp_service(session))
+        try:
+            pendiente._run_loop(consumir_mensaje=False)
+        except Exception:
+            logger.exception('No se pudo enviar lo pendiente de la espera conv#%s', conversation.id)
+        estado.refresh_from_db()
+        if estado.en_handoff or estado.finalizado or estado.reanudar_en:
+            return ResultadoFlujo(manejado=bool(pendiente.respuestas), handoff=estado.en_handoff,
+                                  finalizado=estado.finalizado, respuestas=pendiente.respuestas)
 
     # Si venía finalizado de un turno previo, reiniciar la máquina de estados.
     if estado.finalizado:
@@ -1887,6 +2074,41 @@ def procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_i
         finalizado=motor.finalizado,
         respuestas=motor.respuestas,
     )
+
+
+def reclamar_espera(estado) -> bool:
+    """Toma una espera vencida o interrumpida para un solo proceso: el servicio de reanudación y el webhook
+    compiten por la misma fila y solo uno la reclama."""
+    from crm.models import EstadoFlujoChatbot
+    tomada = EstadoFlujoChatbot.objects.filter(pk=estado.pk, reanudar_en__isnull=False).update(reanudar_en=None)
+    estado.reanudar_en = None
+    return tomada == 1
+
+
+def reanudar_flujo_tradicional(estado) -> ResultadoFlujo:
+    """Sigue un flujo que quedó en espera. Lo llama `crm.reanudar_flujos` cuando vence `reanudar_en`, con el candado
+    de la conversación ya tomado.
+
+    Solo con `modo_bot == 'tradicional'`, igual que `procesar_mensaje_tradicional`: una espera solo se programa desde
+    ese motor, y si la cuenta cambió de modo mientras tanto no se reanuda. Tampoco si la cuenta está inactiva o
+    dada de baja."""
+    from whatsapp.services import get_whatsapp_service
+    conversation = estado.conversacion
+    contacto = conversation.contacto
+    session = contacto.sesion
+    if (estado.en_handoff or estado.finalizado or not estado.nodo_actual_id or conversation.conversacion_finalizada
+            or not conversation.ai_activo or (session.modo_bot or 'ia') != 'tradicional'
+            or not session.status or not getattr(session, 'activo', True)
+            or (estado.departamento_id and estado.departamento.borrador_de_id)):
+        return ResultadoFlujo(manejado=False)
+    motor = MotorFlujo(session, conversation, contacto, '', estado, get_whatsapp_service(session))
+    try:
+        motor._run_loop(consumir_mensaje=False)
+    except Exception as e:
+        logger.exception('Reanudación del flujo falló conv#%s: %s', conversation.id, e)
+        return ResultadoFlujo(manejado=False, error=str(e))
+    return ResultadoFlujo(manejado=bool(motor.respuestas), handoff=motor.handoff, finalizado=motor.finalizado,
+                          respuestas=motor.respuestas)
 
 
 def reiniciar_flujo_tradicional(conversation, depto=None) -> ResultadoFlujo:

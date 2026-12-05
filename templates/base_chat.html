@@ -1,21 +1,24 @@
-{% load templatefunctions %}
+{% load i18n idioma %}{% load templatefunctions %}
 <!DOCTYPE html>
-<html lang="es" dir="ltr" data-bs-theme="light">
+<html lang="{% idioma_html %}" dir="ltr" data-bs-theme="light">
 <head>
     <meta charset="utf-8"/>
-    <title>{{ titulo|default:"Chat" }} | {{ nombreempresa }}</title>
+    <title>{{ titulo|default:"Chat"|traducir }} | {{ nombreempresa }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta content="{{ confi.descripcion }}" name="description"/>
     <link href="{{ favicon }}" rel="shortcut icon"/>
-    <meta name="theme-color" content="{% if canal_fijo == 'instagram' %}#E1306C{% elif canal_fijo == 'tiktok' %}#FE2C55{% else %}#22C55E{% endif %}">
+    <meta name="theme-color" content="#00cdff">
     <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
     <link href="/static/assets_riz/css/bootstrap.min.css?1.7" rel="stylesheet" type="text/css"/>
-    <link href="/static/assets_riz/css/icons.min.css" rel="stylesheet" type="text/css"/>
+    <link href="/static/css/core/iconos.css?v1.0" rel="stylesheet" type="text/css"/>
     <link href="/static/fontawesome-6.6.0/css/all.css" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap"
           rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/whatsapp/chat_layout.css?v3.2">
-    <link rel="stylesheet" href="/static/css/whatsapp/chat_tema_canal.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/chat_layout.css?v3.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/chat_marca.css?v1.1">
+    <link rel="stylesheet" href="/static/css/seguridad/selector_perfil.css?v1.2">
+    {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
+    {% textos_idioma %}
     <link rel="stylesheet" href="/static/sweetalert2/sweetalert2.css">
     <link href="/static/select2/select2.min.css?1.3" rel="stylesheet">
     <link rel="stylesheet" href="/static/snackbar/dist/snackbar.min.css">
@@ -25,8 +28,9 @@
     <meta name="vapid-key" content="{{ vapid_key }}">
     <meta name="islogged" content="{{ request.user.is_authenticated }}">
     {% include 'pwa/meta_tags.html' %}
-    <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.1">
-    <link rel="stylesheet" href="/static/css/pwa/push_optin.css?v1.0">
+    <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.3">
+    <link rel="stylesheet" href="/static/css/pwa/push_optin.css?v1.2">
+    {% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}
     {% block head %}{% endblock %}
     <script>
         {% if activar_cambio_clave %}
@@ -34,23 +38,17 @@
         {% endif %}
     </script>
 </head>
-<body class="chat-app-body{% if canal_fijo %} canal-{{ canal_fijo }}{% endif %}">
+<body class="chat-app-body">
 
 <nav class="chat-navbar">
     <div class="chat-navbar-inner">
         <div class="chat-navbar-left">
-            <a href="/panel/" class="chat-back-circle" title="Back to dashboard">
+            <a href="/panel/" class="chat-back-circle" title="{% trans "Volver al panel" %}">
                 <i class="fa fa-chevron-left"></i>
             </a>
             <a href="/panel/" class="chat-navbar-brand">
                 <div class="chat-brand-icon">
-                    {% if canal_fijo == 'instagram' %}
-                        <i class="fa-brands fa-instagram"></i>
-                    {% elif canal_fijo == 'tiktok' %}
-                        <i class="fa-brands fa-tiktok"></i>
-                    {% elif canal_fijo == 'messenger' %}
-                        <i class="fa-brands fa-facebook-messenger"></i>
-                    {% elif confi.logo_sistema %}
+                    {% if confi.logo_sistema %}
                         <img src="/media/{{ confi.logo_sistema }}" alt="" style="width:22px;height:22px;object-fit:contain;border-radius:4px;">
                     {% else %}
                         <i class="fa fa-comments"></i>
@@ -58,14 +56,16 @@
                 </div>
                 <div class="chat-brand-text">
                     <span class="chat-brand-name">{{ alias|default:nombreempresa }}</span>
-                    <span class="chat-brand-sub">{% if canal_fijo == 'instagram' %}Instagram Workspace{% elif canal_fijo == 'tiktok' %}TikTok Workspace{% elif canal_fijo == 'messenger' %}Messenger Workspace{% else %}WhatsApp Workspace{% endif %}</span>
+                    <span class="chat-brand-sub">{% block subtitulo_chat %}{% trans "Bandeja de conversaciones" %}{% endblock %}</span>
                 </div>
             </a>
         </div>
+        {% block barra_chat %}{% endblock %}
         <div class="chat-navbar-actions">
+            {% if request.selector_idioma %}<div class="fc-idioma-chat">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
             <div class="dropdown">
                 <button type="button" class="chat-nav-btn" data-bs-toggle="dropdown" aria-expanded="false"
-                        title="Notificaciones">
+                        title="{% trans "Notificaciones" %}">
                     <i class="icofont-bell-alt{% if totalnot %} text-warning{% endif %}"></i>
                     {% if totalnot %}
                         <span class="chat-nav-badge">{% if totalnot > 99 %}99+{% else %}{{ totalnot }}{% endif %}</span>
@@ -73,8 +73,8 @@
                 </button>
                 <div class="dropdown-menu dropdown-menu-end py-0 shadow-sm" style="min-width:300px;max-width:360px;">
                     <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
-                        <strong style="font-size:.85rem;">Notificaciones</strong>
-                        {% if totalnot %}<small class="text-muted">{{ totalnot }} sin leer</small>{% endif %}
+                        <strong style="font-size:.85rem;">{% trans "Notificaciones" %}</strong>
+                        {% if totalnot %}<small class="text-muted">{% blocktrans trimmed %}{{ totalnot }} sin leer{% endblocktrans %}</small>{% endif %}
                     </div>
                     {% for notif in listnotification %}
                         <a href="{% if notif.url %}{{ notif.url }}{% else %}/notificaciones/{% endif %}"
@@ -91,7 +91,7 @@
                                 <div style="font-size:.8rem;font-weight:600;"
                                      class="text-dark text-truncate">{{ notif.titulo|default:"(sin título)" }}</div>
                                 <div class="text-muted"
-                                     style="font-size:.75rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ notif.cuerpo|striptags|truncatechars:70 }}</div>
+                                     style="font-size:.75rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">{{ notif.cuerpo|texto_notificacion|truncatechars:70 }}</div>
                                 <small class="text-muted" style="font-size:.7rem;"><i
                                         class="fa fa-clock me-1"></i>{{ notif.fecha_registro|date:"d/m/Y H:i" }}</small>
                             </div>
@@ -99,12 +99,12 @@
                     {% empty %}
                         <div class="text-center py-3 px-3">
                             <img src="/static/iconos/notificacion.svg" style="width:80px;" alt="">
-                            <p class="mb-0 mt-2 text-muted" style="font-size:.82rem;">Sin notificaciones nuevas</p>
+                            <p class="mb-0 mt-2 text-muted" style="font-size:.82rem;">{% trans "Sin notificaciones nuevas" %}</p>
                         </div>
                     {% endfor %}
                     <a href="/notificaciones/" class="dropdown-item text-center py-2"
-                       style="font-size:.8rem;color:#22C55E;font-weight:500;">
-                        Ver todas las notificaciones
+                       style="font-size:.8rem;color:var(--chat-acento-texto);font-weight:500;">
+                        {% trans "Ver todas las notificaciones" %}
                     </a>
                 </div>
             </div>
@@ -141,16 +141,18 @@
                         </div>
                         <div class="dropdown-divider mt-0"></div>
                         <a class="dropdown-item" href="/perfilpanel/" style="font-size:.82rem;"><i
-                                class="fa fa-user me-2"></i>Profile</a>
+                                class="fa fa-user me-2"></i>{% trans "Perfil" %}</a>
                         <a class="dropdown-item" href="/panel/" style="font-size:.82rem;"><i
-                                class="fa fa-home me-2"></i>Dashboard</a>
+                                class="fa fa-home me-2"></i>{% trans "Dashboard" %}</a>
+                        {% include 'seguridad/_selector_perfil.html' %}
+                        {% if request.selector_idioma %}<div class="fc-idioma-menu d-sm-none">{% include 'seguridad/_selector_idioma.html' with lista=True %}</div>{% endif %}
                         {% if request.user.is_superuser %}
                             <a class="dropdown-item" href="/admin" style="font-size:.82rem;"><i
-                                    class="fa fa-cogs me-2"></i>Admin</a>
+                                    class="fa fa-cogs me-2"></i>{% trans "Administración" %}</a>
                         {% endif %}
                         <div class="dropdown-divider mb-0"></div>
                         <a class="dropdown-item text-danger" href="{% url 'logout_url' %}" style="font-size:.82rem;"><i
-                                class="fa fa-power-off me-2"></i>Sign out</a>
+                                class="fa fa-power-off me-2"></i>{% trans "Cerrar sesión" %}</a>
                     </div>
                 </div>
             {% endif %}
@@ -168,7 +170,7 @@
             <div class="modal-header">
                 <h5 class="modal-title" id="modalPostLabel"><i class="fas fa-eye icono"></i> <strong
                         class="accion"></strong></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
             </div>
             <div class="modal-body">
                 <form id="excluirFormAjax" action="{{ ruta }}" method="POST" class="form-horizontal form-modal"
@@ -185,7 +187,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-eye"></i> <strong class="accion"></strong></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
             </div>
             <div class="modal-body">
                 <form action="{{ ruta }}" method="GET" enctype="multipart/form-data">{% csrf_token %}
@@ -202,7 +204,7 @@
             <form id="frmConsulta" method="post" enctype="multipart/form-data">{% csrf_token %}
                 <div class="modal-header">
                     <h5 class="modal-title"><b id="nombre"></b></h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
                 </div>
                 <div class="modal-body tablaaqui"></div>
             </form>
@@ -333,19 +335,19 @@
     }
 
     function mensajeSuccess(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'success')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'success'})
     }
 
     function mensajeWarning(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'warning')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'warning'})
     }
 
     function mensajeDanger(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'error'})
     }
 
     function mensajeInfo(mensaje) {
-        Swal.fire(mensaje, '{{ nombreempresa }}', 'error')
+        Swal.fire({titleText: (mensaje == null ? '' : String(mensaje)), text: '{{ nombreempresa|escapejs }}', type: 'error'})
     }
 </script>
 <script src="/static/snackbar/dist/snackbar.min.js"></script>
@@ -407,7 +409,7 @@
                 }
             },
             error: function () {
-                mensajeWarning("Error de conexión.");
+                mensajeWarning("{{ _("Error de conexión.")|escapejs }}");
             },
             dataType: "json"
         });
@@ -423,7 +425,7 @@
                 Swal.fire({
                     toast: true, position: 'top-end',
                     type: '{% if message.tags %}{{ message.tags }}{% endif %}',
-                    title: '{{ message }}',
+                    titleText: '{{ message|escapejs }}',
                     showConfirmButton: false, timer: 6000
                 })
             {% endfor %}

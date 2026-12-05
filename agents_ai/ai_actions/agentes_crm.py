@@ -188,9 +188,10 @@ def crear_desde_depto(request):
         return JsonResponse({'error': True, 'message': 'Departamento no encontrado.'})
 
     apikey_id = request.POST.get('apikey_id') or ''
-    apikey_obj = ApiKeyIA.objects.filter(
+    from agents_ai.providers.capacidades import solo_chat
+    apikey_obj = solo_chat(ApiKeyIA.objects.filter(
         pk=apikey_id, perfil=perfil, status=True,
-    ).first() if apikey_id else None
+    )).first() if apikey_id else None
     if not apikey_obj:
         return JsonResponse({
             'error': True,

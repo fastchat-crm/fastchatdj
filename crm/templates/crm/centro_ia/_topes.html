@@ -1,0 +1,55 @@
+{% load humanize %}
+<div class="cia-card">
+    <div class="cia-card-head">
+        <div>
+            <h6>Topes por cliente y por agente</h6>
+            <small>En tokens, por día o por mes. Al superarlos la IA se corta, la conversación pasa a un asesor y se avisa a los administradores.</small>
+        </div>
+    </div>
+    <div class="cia-card-body">
+        <form class="cia-pt-form row g-2 align-items-end mb-3" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="guardar_tope">
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="ciaTpTipo">Para</label><select class="form-select form-select-sm" id="ciaTpTipo" name="tipo"><option value="cliente">Cliente</option><option value="agente">Agente</option></select></div>
+            <div class="col-12 col-md-3"><label class="form-label small fw-semibold" for="ciaTpBuscar">Buscar</label>
+                <div class="input-group input-group-sm"><input class="form-control" id="ciaTpBuscar" maxlength="60" placeholder="Nombre"><button type="button" class="btn btn-light cia-buscar">Buscar</button></div></div>
+            <div class="col-12 col-md-3"><label class="form-label small fw-semibold" for="ciaTpObjetivo">Elegido</label><select class="form-select form-select-sm" id="ciaTpObjetivo" name="objetivo"><option value="">Busca para elegir</option></select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="ciaTpTope">Tokens</label><input class="form-control form-control-sm" id="ciaTpTope" name="tope_tokens" inputmode="numeric" maxlength="14"></div>
+            <div class="col-6 col-md-1"><label class="form-label small fw-semibold" for="ciaTpPeriodo">Período</label><select class="form-select form-select-sm" id="ciaTpPeriodo" name="periodo"><option value="mes">Mes</option><option value="dia">Día</option></select></div>
+            <div class="col-12 col-md-1"><button type="submit" class="btn btn-sm btn-primary w-100">Guardar</button></div>
+        </form>
+        {% if filas_topes %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0 cia-uso-tabla">
+                    <thead><tr><th scope="col">Para</th><th scope="col">Nombre</th><th scope="col" class="text-end">Tope</th><th scope="col">Período</th><th scope="col" class="text-end">Uso actual</th><th scope="col">Activo</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                    <tbody>
+                        {% for f in filas_topes %}
+                            <tr>
+                                <td>{{ f.tipo }}
+                                <form class="cia-pt-form" method="post" id="ciaTp{{ f.tope.id }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="pk" value="{{ f.tope.id }}">
+                                    <input type="hidden" name="tipo" value="{% if f.tope.agente_id %}agente{% else %}cliente{% endif %}">
+                                    <input type="hidden" name="objetivo" value="{% if f.tope.agente_id %}{{ f.tope.agente_id }}{% else %}{{ f.tope.perfil_id }}{% endif %}">
+                                    <input type="hidden" name="periodo" value="{{ f.tope.periodo }}">
+                                </form>
+                                </td>
+                                <td class="fw-medium">{{ f.nombre }}</td>
+                                <td class="text-end"><input class="form-control form-control-sm cia-pt-num text-end" form="ciaTp{{ f.tope.id }}" name="tope_tokens" inputmode="numeric" value="{{ f.tope.tope_tokens }}" aria-label="Tope de {{ f.nombre }}"></td>
+                                <td>{{ f.tope.get_periodo_display }}</td>
+                                <td class="text-end text-nowrap{% if f.pct >= 100 %} text-danger fw-semibold{% endif %}">{{ f.usado|intcomma }} ({{ f.pct }}%)</td>
+                                <td><input class="form-check-input" type="checkbox" form="ciaTp{{ f.tope.id }}" name="activo"{% if f.tope.activo %} checked{% endif %} aria-label="Activo: {{ f.nombre }}"></td>
+                                <td class="text-end text-nowrap">
+                                    <button type="submit" form="ciaTp{{ f.tope.id }}" name="action" value="guardar_tope" class="btn btn-sm btn-primary">Guardar</button>
+                                    <button type="submit" form="ciaTp{{ f.tope.id }}" name="action" value="eliminar_tope" class="btn btn-sm btn-danger">Quitar</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">Todavía no hay topes por cliente ni por agente.</p>
+        {% endif %}
+    </div>
+</div>

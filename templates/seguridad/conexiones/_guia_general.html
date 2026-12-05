@@ -1,0 +1,205 @@
+<div class="row">
+    <div class="col-12 col-xl-7">
+        <div class="card">
+            <div class="card-header py-2">
+                <div class="row align-items-center g-2">
+                    <div class="col">
+                        <h5 class="card-title mb-0">Qué tenemos y qué no</h5>
+                        <small class="text-muted">Una fila por red. Cada pestaña dice qué falta y cómo hacerlo.</small>
+                    </div>
+                    <div class="col-auto">
+                        <span class="fs-14"><b>{{ listas }} de {{ total }}</b> listas</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body py-2">
+                <ul class="list-group list-group-flush">
+                    {% for red in redes %}
+                        <li class="list-group-item px-0 bg-transparent">
+                            <div class="row g-2 align-items-center">
+                                <div class="col">
+                                    <div class="fw-medium"><i class="{{ red.icono }} me-1" aria-hidden="true"></i>{{ red.nombre }} <span class="badge {{ red.insignia }} ms-1">{{ red.estado_texto }}</span></div>
+                                    <small class="text-muted">{{ red.hechos }} de {{ red.total }} pasos obligatorios listos. {{ red.detalle }}</small>
+                                </div>
+                                <div class="col-auto">
+                                    <button type="button" class="btn btn-primary btn-sm" data-cx-ir="{{ red.clave }}" aria-label="Abrir la pestaña de {{ red.nombre }}">Abrir</button>
+                                </div>
+                            </div>
+                        </li>
+                        {% if forloop.first and baileys %}
+                            <li class="list-group-item px-0 bg-transparent">
+                                <div class="row g-2 align-items-center">
+                                    <div class="col">
+                                        <div class="fw-medium"><i class="{{ baileys.icono }} me-1" aria-hidden="true"></i>{{ baileys.nombre }} <span class="badge bg-light text-dark border ms-1">Sin app</span></div>
+                                        <small class="text-muted">No usa app ni credenciales: depende del servicio de WhatsApp QR que corre en el servidor.</small>
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-primary btn-sm" data-cx-ir="{{ baileys.clave }}" aria-label="Abrir la pestaña de {{ baileys.nombre }}">Abrir</button>
+                                    </div>
+                                </div>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+                <dl class="row mb-0 mt-2">
+                    <dt class="col-4 col-sm-3"><span class="badge bg-success">Lista</span></dt>
+                    <dd class="col-8 col-sm-9 small">Credenciales cargadas, todos los trámites obligatorios aprobados y la comprobación al día.</dd>
+                    <dt class="col-4 col-sm-3"><span class="badge bg-warning text-dark">Incompleta</span></dt>
+                    <dd class="col-8 col-sm-9 small">Hay credenciales, pero falta algún paso obligatorio. La pestaña dice cuál.</dd>
+                    <dt class="col-4 col-sm-3"><span class="badge bg-secondary">Sin configurar</span></dt>
+                    <dd class="col-8 col-sm-9 small mb-0">Todavía no se cargó ninguna credencial de esa red.</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header py-2">
+                <h5 class="card-title mb-0">Cómo funciona</h5>
+                <small class="text-muted">MensajerIA tiene una sola aplicación propia en cada red. Tú haces una vez el trámite de cada app; tus clientes solo inician sesión con su cuenta o conectan su número y aceptan los permisos.</small>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <h6 class="fw-semibold mb-1">Lo que haces tú, una vez por red</h6>
+                        <ul class="ps-3 mb-0">
+                            <li class="mb-1">Crear la app en la consola de la red y cargar aquí su identificador y su secreto.</li>
+                            <li class="mb-1">Copiar a la consola las URLs de esta pantalla.</li>
+                            <li class="mb-1">Pasar la verificación de tu empresa y la revisión de la app.</li>
+                            <li class="mb-1">Probar la conexión y mantener al día los trámites.</li>
+                        </ul>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <h6 class="fw-semibold mb-1">Lo que hace cada cliente</h6>
+                        <ul class="ps-3 mb-0">
+                            <li class="mb-1">Conectar su número o su cuenta desde su panel, con el inicio de sesión de la red.</li>
+                            <li class="mb-1">Aceptar los permisos que pide la app de la plataforma.</li>
+                            <li class="mb-1">Nada más: no crea apps, no ve esta pantalla y no maneja secretos.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header py-2">
+                <h5 class="card-title mb-0">Por dónde empezar</h5>
+                <small class="text-muted">Las revisiones no dependen de ti, así que conviene enviar primero la que más tarda. Los plazos son los que publica cada red y pueden cambiar.</small>
+            </div>
+            <div class="card-body">
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2"><b>LinkedIn.</b> Su revisión puede tardar hasta 30 días hábiles, y un rechazo obliga a crear otra app.</li>
+                    <li class="mb-2"><b>Verificación del negocio en Meta.</b> Meta no publica un plazo y de ella dependen WhatsApp, Instagram y Messenger.</li>
+                    <li class="mb-2"><b>TikTok.</b> La revisión de la app tarda de varios días a dos semanas, y después viene la auditoría de publicación.</li>
+                    <li class="mb-2"><b>Google, para YouTube.</b> La verificación tarda de 2 a 3 días hábiles para la marca y unos 10 para permisos sensibles. Mientras tanto se puede probar con usuarios de prueba.</li>
+                    <li><b>Revisión de la app de Meta.</b> Va después de verificar el negocio: alrededor de una semana, y menos en el caso de WhatsApp.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <div class="card">
+            <div class="card-header py-2">
+                <h5 class="card-title mb-0"><i class="fa fa-book-open me-1 text-primary" aria-hidden="true"></i>Documentación de este módulo</h5>
+            </div>
+            <div class="accordion accordion-flush" id="cx-guia-general">
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="cx-guia-general-1-titulo">
+                        <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#cx-guia-general-1" aria-expanded="true" aria-controls="cx-guia-general-1">Cómo leer cada pestaña</button>
+                    </h2>
+                    <div id="cx-guia-general-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-general-1-titulo">
+                        <div class="accordion-body pt-0">
+                            <ol class="ps-3 mb-0">
+                                <li class="mb-2"><b>Estado y lista de comprobación.</b> Qué está listo y qué falta. Lo que la red permite consultar se comprueba solo; el resto sale de tus marcas.</li>
+                                <li class="mb-2"><b>Datos para copiar a la consola.</b> Las URLs y el dominio, armados con la dirección pública configurada para el sitio. Una URL "Reservada" todavía no la atiende MensajerIA, pero puedes registrarla para no repetir el trámite.</li>
+                                <li class="mb-2"><b>Credenciales de la app.</b> El identificador y el secreto. El secreto se escribe y no vuelve a mostrarse.</li>
+                                <li class="mb-2"><b>Trámites que marcas a mano.</b> Verificaciones y revisiones que la red no deja consultar: anota el estado, la fecha y una nota.</li>
+                                <li class="mb-2"><b>Probar conexión.</b> Una consulta de solo lectura cuando la red la ofrece; si no, la lista de lo que debes revisar tú.</li>
+                                <li><b>Guía paso a paso.</b> Cómo obtener cada dato, qué permisos pedir y para qué sirven, cuánto tarda la revisión y los errores más comunes, con enlaces a la documentación oficial.</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="cx-guia-general-2-titulo">
+                        <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#cx-guia-general-2" aria-expanded="false" aria-controls="cx-guia-general-2">Lo que te piden todas las redes</button>
+                    </h2>
+                    <div id="cx-guia-general-2" class="accordion-collapse collapse" aria-labelledby="cx-guia-general-2-titulo">
+                        <div class="accordion-body pt-0">
+                            <ul class="ps-3 mb-0">
+                                <li class="mb-1">Una empresa legalmente registrada, con nombre, dirección y sitio web que coincidan en todos los formularios.</li>
+                                <li class="mb-1">El sitio con https y un dominio que puedas verificar.</li>
+                                <li class="mb-1">Política de privacidad y condiciones del servicio publicadas en ese dominio. MensajerIA ya publica las dos con textos propios y la página <code>/eliminacion-de-datos/</code>: completa los datos entre corchetes de la política y revísala con tu asesor legal.</li>
+                                <li class="mb-1">Un correo corporativo que alguien lea: ahí llegan los avisos de revisión.</li>
+                                <li class="mb-1">Un ícono cuadrado de 1024 píxeles y un nombre sin marcas de la red.</li>
+                                <li class="mb-1">Una grabación de pantalla con el recorrido completo: iniciar sesión, aceptar permisos y usar cada función.</li>
+                                <li class="mb-1">Cuentas de prueba en cada red y un acceso de prueba a MensajerIA para quien revisa.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="cx-guia-general-3-titulo">
+                        <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#cx-guia-general-3" aria-expanded="false" aria-controls="cx-guia-general-3">Cuidado de las credenciales</button>
+                    </h2>
+                    <div id="cx-guia-general-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-general-3-titulo">
+                        <div class="accordion-body pt-0">
+                            <ul class="ps-3 mb-0">
+                                <li class="mb-1">Solo un superusuario en el perfil Administrador abre esta pantalla y guarda cambios.</li>
+                                <li class="mb-1">Los secretos se guardan cifrados. La pantalla nunca los devuelve: muestra "Guardado" y los últimos 4 caracteres.</li>
+                                <li class="mb-1">La auditoría registra quién cambió qué campo y cuándo, sin el valor.</li>
+                                <li class="mb-1">No envíes secretos por chat ni por correo. Si uno se filtra, genera otro en la consola de la red y reemplázalo aquí.</li>
+                                <li class="mb-1">"Probar conexión" solo lee: no cambia nada en la app de la red. Admite 5 pruebas cada 10 minutos por red.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="cx-guia-general-4-titulo">
+                        <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#cx-guia-general-4" aria-expanded="false" aria-controls="cx-guia-general-4">Lo que llega en la segunda fase</button>
+                    </h2>
+                    <div id="cx-guia-general-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-general-4-titulo">
+                        <div class="accordion-body pt-0">
+                            <ul class="ps-3 mb-0">
+                                <li class="mb-1">El inicio de sesión de tus clientes con TikTok, LinkedIn y YouTube, en las URLs que hoy aparecen como reservadas.</li>
+                                <li class="mb-1">Un token de verificación propio de la plataforma para los webhooks de Meta.</li>
+                                <li class="mb-1">Que las integraciones lean las credenciales de esta pantalla en lugar de las que hoy se cargan en cada cuenta.</li>
+                                <li class="mb-1">La URL de solicitud de eliminación de datos que piden Meta y otras redes.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="cx-guia-general-5-titulo">
+                        <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#cx-guia-general-5" aria-expanded="false" aria-controls="cx-guia-general-5">Glosario</button>
+                    </h2>
+                    <div id="cx-guia-general-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-general-5-titulo">
+                        <div class="accordion-body pt-0">
+                            <dl class="mb-0">
+                                <dt>URL de retorno de OAuth</dt>
+                                <dd class="mb-2">La dirección de MensajerIA a la que la red devuelve a tu cliente después de que acepta los permisos. Debe estar registrada tal cual en la consola.</dd>
+                                <dt>Webhook</dt>
+                                <dd class="mb-2">La dirección de MensajerIA a la que la red avisa cuando llega un mensaje o un comentario.</dd>
+                                <dt>Token de verificación</dt>
+                                <dd class="mb-2">Una palabra clave que eliges y que Meta envía una vez para comprobar que el webhook es tuyo.</dd>
+                                <dt>Permiso</dt>
+                                <dd class="mb-2">Cada cosa que la app puede hacer en la cuenta del cliente. En las consolas aparece como "scope" o "permission".</dd>
+                                <dt>Acceso avanzado</dt>
+                                <dd class="mb-2">En Meta, el nivel que permite usar un permiso con cuentas de personas que no tienen un rol en la app. Se obtiene con la revisión de la app.</dd>
+                                <dt>Auditoría</dt>
+                                <dd class="mb-2">La revisión extra que TikTok y YouTube piden para publicar en público o para tener más cuota.</dd>
+                                <dt>Tech Provider</dt>
+                                <dd class="mb-0">El tipo de proveedor de WhatsApp que conecta los números de sus clientes; Meta le cobra el uso directamente a cada cliente.</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

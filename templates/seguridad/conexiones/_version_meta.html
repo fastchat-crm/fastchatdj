@@ -1,0 +1,6 @@
+{% if version_meta %}
+    <div class="alert {{ version_meta.clase }} small" role="{% if version_meta.antigua %}alert{% else %}status{% endif %}" id="cx-version-meta">
+        <i class="fa {{ version_meta.icono }} me-1" aria-hidden="true"></i><b>Versión de la API de Meta: {{ version_meta.efectiva }}.</b>
+        {{ version_meta.mensaje }}
+    </div>
+{% endif %}

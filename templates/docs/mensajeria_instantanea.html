@@ -57,7 +57,7 @@
                 <p class="docs-hero-lead">
                     Cómo construir un flujo de chatbot — desde el saludo inicial hasta una integración
                     avanzada con APIs externas + envío de correos. La guía está organizada por niveles:
-                    arrancá por el básico y avanzá cuando tengas claros los conceptos previos.
+                    arranca por el básico y avanza cuando tengas claros los conceptos previos.
                 </p>
             </header>
 
@@ -105,8 +105,8 @@
                     <li><b>Crear el departamento</b>: nombre, color, mensaje de saludo. El primer guardado lo persiste.</li>
                     <li><b>Agregar un nodo raíz</b>: botón <i>Agregar opción raíz</i> en el editor.</li>
                     <li><b>Marcar el inicio</b>: <code>es_inicio=true</code> en el nodo desde donde arranca el flujo. Solo uno por depto.</li>
-                    <li><b>Encadenar nodos</b>: en el modal de cada nodo, sección "Conexiones" → elegí el nodo siguiente. Etiqueta vacía es la conexión default.</li>
-                    <li><b>Terminar</b>: usá un nodo tipo <code>fin</code> con un mensaje de despedida. El editor lo marca con <span class="dp-flag-pill dp-flag-fin"><i class="fa fa-flag-checkered"></i> Termina flujo</span>.</li>
+                    <li><b>Encadenar nodos</b>: en el modal de cada nodo, sección "Conexiones" → elige el nodo siguiente. Etiqueta vacía es la conexión default.</li>
+                    <li><b>Terminar</b>: usa un nodo tipo <code>fin</code> con un mensaje de despedida. El editor lo marca con <span class="dp-flag-pill dp-flag-fin"><i class="fa fa-flag-checkered"></i> Termina flujo</span>.</li>
                     <li><b>Probar</b>: botón <i>Preview</i> simula el chat sin tocar WhatsApp.</li>
                 </ol>
             </section>
@@ -154,10 +154,10 @@
                             <li>Status <code>4xx</code>/<code>5xx</code>, <code>success: false</code>, o timeout → rama <code>error</code>.</li>
                         </ul>
                     </li>
-                    <li><b>Envío de correo</b>: marcá el nodo con <code>config.envia_correo: true</code> y el sistema lo identificará con <span class="dp-flag-pill dp-flag-email"><i class="fa fa-envelope"></i> Envía correo</span>.</li>
-                    <li><b>Side-effects con lógica Django</b>: cuando necesités orquestar DB lookup + email + log + webhook externo, usá un nodo <code>funcion</code> apuntando a una función registrada propia (no hace falta crear un proxy HTTP intermedio).</li>
+                    <li><b>Envío de correo</b>: marca el nodo con <code>config.envia_correo: true</code> y el sistema lo identificará con <span class="dp-flag-pill dp-flag-email"><i class="fa fa-envelope"></i> Envía correo</span>.</li>
+                    <li><b>Side-effects con lógica Django</b>: cuando necesites orquestar DB lookup + email + log + webhook externo, usa un nodo <code>funcion</code> apuntando a una función registrada propia (no hace falta crear un proxy HTTP intermedio).</li>
                     <li><b>Handoff humano</b>: tipo <code>handoff</code> pausa la IA. La conv queda abierta para que un asesor responda manualmente.</li>
-                    <li><b>Deep-links a conversaciones</b>: en un correo o CTA podés generar <code>/whatsapp/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code>. La URL abre la conv si está activa, o redirige a la página de finalizadas si ya cerró.</li>
+                    <li><b>Deep-links a conversaciones</b>: en un correo o CTA puedes generar <code>/whatsapp/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code>. La URL abre la conv si está activa, o redirige a la página de finalizadas si ya cerró.</li>
                 </ul>
             </section>
 
@@ -183,12 +183,12 @@
             <section class="docs-section">
                 <h2><i class="fa fa-circle-check text-success me-1"></i> Buenas prácticas</h2>
                 <ul>
-                    <li>Numerá los nodos en saltos de 10 (10, 20, 30…) para insertar pasos intermedios sin renumerar.</li>
+                    <li>Numera los nodos en saltos de 10 (10, 20, 30…) para insertar pasos intermedios sin renumerar.</li>
                     <li>Toda rama de error debería desembocar en un <code>fin</code> con un mensaje claro tipo <i>"Inténtalo más tarde"</i>.</li>
-                    <li>Antes del <code>fin</code>, usá <code>set_variable</code> para limpiar las variables temporales (cedula, placa, etc.) por si el cliente reabre la conv.</li>
-                    <li>En nodos HTTP, configurá <code>timeout_seg</code> realista — un POST a un cotizador puede tardar 30-60s.</li>
-                    <li>Las URLs externas y los mensajes con <code>{% verbatim %}{{variables.foo}}{% endverbatim %}</code> se resuelven en runtime — probá con <i>Preview</i> antes de exponerlo.</li>
-                    <li>Si un nodo dispara correos / notificaciones / webhooks externos, marcá <code>config.envia_correo = true</code> para que el operador lo vea como tal en el editor.</li>
+                    <li>Antes del <code>fin</code>, usa <code>set_variable</code> para limpiar las variables temporales (cedula, placa, etc.) por si el cliente reabre la conv.</li>
+                    <li>En nodos HTTP, configura <code>timeout_seg</code> realista — un POST a un cotizador puede tardar 30-60s.</li>
+                    <li>Las URLs externas y los mensajes con <code>{% verbatim %}{{variables.foo}}{% endverbatim %}</code> se resuelven en runtime — prueba con <i>Preview</i> antes de exponerlo.</li>
+                    <li>Si un nodo dispara correos / notificaciones / webhooks externos, marca <code>config.envia_correo = true</code> para que el operador lo vea como tal en el editor.</li>
                 </ul>
             </section>
 
