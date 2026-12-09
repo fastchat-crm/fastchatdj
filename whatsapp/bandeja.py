@@ -320,10 +320,7 @@ def con_guardia(request, ruta_permiso, vista, *args, **kwargs):
     «Sin acceso». Si el rol solo tiene la URL de antes (antes de correr el script de datos), `secure_module` se evalúa
     sobre esa URL.
     """
-    from seguridad.perfiles import respuesta_por_perfil, respuesta_sin_seccion
-    bloqueo = respuesta_por_perfil(request)
-    if bloqueo is not None:
-        return bloqueo
+    from seguridad.perfiles import respuesta_sin_seccion
     copia = copy.copy(request)
     copia.path = ruta_permiso
     anterior = dict(_llaves()).get((ruta_permiso or '').lower())

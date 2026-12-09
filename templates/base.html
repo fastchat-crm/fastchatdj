@@ -282,36 +282,17 @@
         <div class="startbar-collapse" id="startbarCollapse" data-simplebar>
             <div class="d-flex align-items-start flex-column w-100">
                 <ul class="navbar-nav mb-auto w-100">
-                    {% if not menu_administrativo or grupos|alguna_seccion_en_menu:modulos_id %}
                     <li class="menu-label pt-0 mt-0">
                         <span>{% if menu_administrativo %}{% trans "Administración" %}{% else %}{% trans "Menu" %}{% endif %}</span>
                     </li>
-                    {% endif %}
-                    {% if not menu_administrativo %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="/panel/">
-                                <i class="fa fa-home menu-icon"></i>
-                                <span>{% trans "Panel" %}</span>
-                            </a>
-                        </li>
-                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="/panel/">
+                            <i class="fa fa-home menu-icon"></i>
+                            <span>{% trans "Panel" %}</span>
+                        </a>
+                    </li>
 
                     {% for grupo in grupos %}
-                        {% if seccion_administrativa and grupo.nombre == seccion_administrativa and grupo|alguna_seccion_en_menu:modulos_id %}
-                            <li class="menu-label border-top mt-2" data-menu-titulo>
-                                <span>{% trans "Administración" %}</span>
-                            </li>
-                        {% endif %}
-                        {% if grupo.enlace %}
-                            <li class="nav-item">
-                                <a class="nav-link {% if grupo.nombre == group %}active{% endif %}" href="{{ grupo.enlace }}"{% if grupo.nombre == group %} aria-current="page"{% endif %}>
-                                    <i class="{{ grupo.icono }} menu-icon"></i>
-                                    <span>{{ grupo.nombre|traducir }}</span>
-                                </a>
-                            </li>
-                        {% else %}
-                        {% entradas_menu grupo.modulos_activos as entradas %}
-                        {% if entradas|alguna_en_menu:modulos_id %}
                         <li class="nav-item">
                             <a class="nav-link {% if grupo.nombre == group %}active{% endif %}"
                                href="#sidebar{{ grupo.nombre|cut:" " }}" data-bs-toggle="collapse" role="button"
@@ -323,24 +304,15 @@
                             <div class="collapse {% if grupo.nombre == group %}show{% endif %}"
                                  id="sidebar{{ grupo.nombre|cut:" " }}">
                                 <ul class="nav flex-column">
-                                    {% for modulo in entradas %}
-                                        {% if modulo.id in modulos_id %}
-                                            {% ifchanged modulo.red_menu %}{% if modulo.red_menu %}
-                                                <li class="nav-item menu-label pt-2 pb-1" data-red-titulo="{{ modulo.red_menu.clave }}">
-                                                    <span><i class="{{ modulo.red_menu.icono }} me-1" aria-hidden="true"></i>{{ modulo.red_menu.nombre|traducir }}</span>
-                                                </li>
-                                            {% endif %}{% endifchanged %}
-                                            <li class="nav-item"{% if modulo.red_menu %} data-red="{{ modulo.red_menu.clave }}"{% endif %} data-buscar="{{ modulo.buscar_menu }}">
-                                                <a class="nav-link {% if modulo.activo_menu %}active{% endif %}"
-                                                   href="{{ modulo.url }}{% if '?' in modulo.url %}&amp;{% else %}?{% endif %}{{ dict_url_vars_completo }}"{% if modulo.etiqueta_menu != modulo.nombre_menu %} aria-label="{{ modulo.etiqueta_menu|traducir }}"{% endif %}>{{ modulo.nombre_menu|traducir }}</a>
-                                            </li>
-                                        {% endif %}
+                                    {% for modulo in grupo.modulos_activos %}
+                                        <li class="nav-item" data-buscar="{{ modulo.nombre|lower }}">
+                                            <a class="nav-link {% if modulo.url == modulo_activo_url %}active{% endif %}"
+                                               href="{{ modulo.url }}{% if '?' in modulo.url %}&amp;{% else %}?{% endif %}{{ dict_url_vars_completo }}">{{ modulo.nombre|traducir }}</a>
+                                        </li>
                                     {% endfor %}
                                 </ul>
                             </div>
                         </li>
-                        {% endif %}
-                        {% endif %}
                     {% endfor %}
                 </ul>
             </div>

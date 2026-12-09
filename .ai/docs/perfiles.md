@@ -1,5 +1,15 @@
 # Perfiles administrativo y cliente
 
+> **Cambio del 2026-12-09 (manda sobre todo lo que sigue):** el control de menú y acceso se portó de Softar y ahora
+> solo mandan las tablas. Acceso a una pantalla: los módulos de los roles del usuario (`secure_module`,
+> `core/funciones_menu.py`); el perfil activo no bloquea nada. Menú: secciones (`ModuloGrupo.perfil`) y módulos
+> (`Modulo.perfil`, campo nuevo: Cliente, Administrador o Ambos) del perfil activo, con el nombre y el orden guardados.
+> Ya no existen la lista fija `PANTALLAS_SOLO_ADMINISTRATIVAS`, el cambio automático de perfil al abrir una pantalla,
+> la pantalla «Cambia de perfil», el menú armado por `seguridad/etapas.py` (renombres, entradas ocultas, agrupar por
+> red) ni la confirmación 409 al guardar una sección. El perfil solo cambia con el interruptor. Las secciones de este
+> documento que describen esas reglas quedan como historia. Requiere `makemigrations seguridad` + `migrate` por el
+> campo `Modulo.perfil`.
+
 > Fecha: 2026-11-26. Estado: implementado en la copia de trabajo, sin cambios de esquema.
 > Pedidos del dueño: "dos perfiles administrativo y cliente", "separar bien las URLs como los
 > paneles", "perfil cliente sencillo, redireccionamientos, estados de servicios on", "aplicar perfil

@@ -402,41 +402,29 @@ def get_filtros_anteriores(request, data, url_vars, en_paginador: bool = False):
 
 
 def secure_module(f):
-    from django.contrib import messages
+    """Acceso a una pantalla: superusuario siempre; el resto, solo si la ruta cuelga de un módulo de sus roles.
+    El perfil activo no interviene: solo cambia el menú (`core/funciones_menu.py`)."""
     def new_f(*args, **kwargs):
         request = args[0]
-        from seguridad.perfiles import RUTAS_LIBRES, respuesta_por_perfil, respuesta_sin_acceso, respuesta_sin_seccion
-        if request.user.is_authenticated and not (request.user.is_superuser or request.user.is_staff):
-            # Cuenta sin staff (registro público): página "sin acceso" en vez del bucle "/" -> "/".
-            return respuesta_sin_acceso(request)
-        # Perfil activo (seguridad/perfiles.py): en perfil cliente las pantallas
-        # administrativas se bloquean también para el superusuario.
-        bloqueo = respuesta_por_perfil(request)
-        if bloqueo is not None:
-            return bloqueo
+        from core.funciones_menu import modulos_del_rol, tiene_acceso
+        from seguridad.perfiles import RUTAS_LIBRES, respuesta_sin_acceso, respuesta_sin_seccion
+        if not request.user.is_authenticated:
+            return HttpResponseRedirect("/")
         if request.user.is_superuser:
             return f(*args, **kwargs)
-        if request.user.is_authenticated and request.user.is_staff:
-            # Fuera del try: un error en el inicio no debe volverse un redirect a "/" en bucle.
-            if request.path in RUTAS_LIBRES:
-                return f(*args, **kwargs)
-            try:
-                modulos_id = list(
-                    GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id',
-                                                                                                flat=True))
-                ms = Modulo.objects.filter(status=True, id__in=modulos_id).annotate(
-                    url_2=Value(request.path, output_field=models.CharField()))
-                if ms.filter(url_2__istartswith=F('url')).exists():
-                    return f(*args, **kwargs)
-                else:
-                    return respuesta_sin_seccion(request)
-            except Exception as ex:
-                print(ex)
-                if request.user.is_superuser:
-                    messages.error(request, 'Método: {}, Error: {}'.format(request.method, str(ex)))
-                return HttpResponseRedirect("/")
-        else:
+        if not request.user.is_staff:
+            return respuesta_sin_acceso(request)
+        if request.path in RUTAS_LIBRES:
+            return f(*args, **kwargs)
+        try:
+            permitido = tiene_acceso(modulos_del_rol(request.user), request.path)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('secure_module: no se pudo comprobar el acceso a %s', request.path)
             return HttpResponseRedirect("/")
+        if permitido:
+            return f(*args, **kwargs)
+        return respuesta_sin_seccion(request)
 
     return new_f
 
@@ -621,51 +609,29 @@ def addData(request, data):
         # ucc.ip = str(request.ipAdd)
         # ucc.save()
         data['ruta_val'] = request.path
-        # Perfil activo y menú según perfil (seguridad/perfiles.py): en perfil cliente
-        # no aparecen las secciones de Administrador ni las pantallas solo administrativas.
-        from seguridad.perfiles import (ADMINISTRATIVO, NOMBRES, inicio_de, modulos_del_menu, perfil_activo,
-                                        perfiles_de)
+        from seguridad.perfiles import ADMINISTRATIVO, NOMBRES, inicio_de, perfil_activo, perfiles_de
         data['perfil_activo'] = perfil = perfil_activo(request)
         data['perfiles_usuario'] = [(clave, NOMBRES[clave]) for clave in perfiles_de(request.user)]
         data['inicio_perfil'] = inicio_de(perfil)
         if request.user.es_administrativo():
-            data['gruposUserLogueado'] = ", ".join(list(request.user.groups.all().values_list('name', flat=True)))
-            # Perfil normal: el menú depende solo del rol (no se oculta nada por las redes conectadas) y agrupa por
-            # red (seguridad/etapas.py, REDES_MENU); el administrador no agrupa por red. Los permisos
-            # (modulos_permitidos_id) son los mismos módulos del rol sin las pantallas administrativas.
-            from seguridad.etapas import NOMBRES_MENU
-            normal = perfil != ADMINISTRATIVO
-            data['agrupar_menu_por_red'] = normal
-            data['modulos_permitidos_id'], data["modulos_id"] = modulos_del_menu(perfil, list(
-                GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id', flat=True)))
-            modulos_id = data["modulos_id"]
-            if request.path in NOMBRES_MENU:
-                data['titulo'] = NOMBRES_MENU[request.path]
-            data['grupos'] = ModuloGrupo.objects.filter(status=True, modulos__id__in=modulos_id).order_by(
-                'prioridad').distinct()
-            if perfil != ADMINISTRATIVO:
-                data['grupos'] = data['grupos'].exclude(perfil=ADMINISTRATIVO)
-            else:
-                # Perfil Administrador (2026-11-27): solo administración, las secciones guardadas con perfil
-                # Administrador (etapas.secciones_administrativas, lote secciones_admin_2) bajo el rótulo
-                # "Administración". Las de cliente no salen del menú, pero modulos_permitidos_id no cambia: ocultar no
-                # quita acceso.
-                from seguridad.etapas import secciones_administrativas
-                data['grupos'] = secciones_administrativas(modulos_id)
-                data['menu_administrativo'] = True
-            data['seccion_administrativa'] = ''
-            coincidentes = list(Modulo.objects.annotate(
-                url_2=Value(request.path, output_field=models.CharField())).filter(
-                url_2__istartswith=F('url')).values('id', 'url', 'nombre'))
+            from core.funciones_menu import arbol_menu, modulos_del_rol
             from seguridad import migas
-            seccion_modulo = migas.seccion_del_modulo(data['grupos'], migas.modulo_mas_especifico(request.path, coincidentes))
+            data['gruposUserLogueado'] = ", ".join(list(request.user.groups.all().values_list('name', flat=True)))
+            del_rol = modulos_del_rol(request.user)
+            data['modulos_permitidos_id'] = [m['id'] for m in del_rol]
+            data['grupos'], data['modulos_id'] = arbol_menu(perfil, del_rol)
+            data['menu_administrativo'] = perfil == ADMINISTRATIVO
+            data['seccion_administrativa'] = ''
+            actual = migas.modulo_mas_especifico(request.path, del_rol)
+            data['modulo_activo_url'] = actual['url'] if actual else ''
+            seccion_modulo = migas.seccion_del_modulo(data['grupos'], actual)
             if seccion_modulo:
                 data["group"] = seccion_modulo
             data['cargar_iconoir'] = any(g.icono and not g.icono.startswith('fa') for g in data['grupos'])
             data['migas'] = migas.construir(
-                request.path, coincidentes, seccion_modulo, data.get('titulo') or '', request.GET.get('action') or '',
-                data.get('miga_titulo') or '', NOMBRES_MENU, data['inicio_perfil'])
-            if request.method == 'GET' and any(m['url'] == request.path for m in coincidentes):
+                request.path, [actual] if actual else [], seccion_modulo, data.get('titulo') or '',
+                request.GET.get('action') or '', data.get('miga_titulo') or '', None, data['inicio_perfil'])
+            if request.method == 'GET' and actual and actual['url'] == request.path:
                 data["url_back"] = '/'
                 request.session['url_back'] = [data['url_back']]
 

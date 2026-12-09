@@ -413,8 +413,7 @@ class ModuloGrupoForm(ModelFormBase):
         self.fields['modulos'].widget = forms.HiddenInput()
         self.initial["modulos"] = ""
         self.fields['perfil'].widget.attrs['class'] = 'form-select'
-        self.fields['perfil'].help_text = ('Administrador: la sección sale en el menú del perfil Administrador y sus '
-                                           'pantallas son solo de administración.')
+        self.fields['perfil'].help_text = 'En qué menú sale esta sección: Cliente, Administrador o Ambos.'
 
     def clean_perfil(self):
         """Si el pedido no trae el perfil (un formulario viejo), se conserva el de la sección; en una nueva, Cliente."""

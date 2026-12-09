@@ -19,7 +19,7 @@ from seguridad.perfiles import (ADMINISTRATIVO, CLAVE_CACHE_RUTAS, CLIENTE, GRUP
 from django.contrib import messages
 
 # Filtro Perfil del listado. En esta pantalla el perfil Normal se llama "Cliente" (como lo nombra el dueño).
-PERFILES_FILTRO = {CLIENTE: 'Cliente', ADMINISTRATIVO: NOMBRES[ADMINISTRATIVO]}
+PERFILES_FILTRO = {CLIENTE: 'Cliente', ADMINISTRATIVO: NOMBRES[ADMINISTRATIVO], 'ambos': 'Ambos'}
 MENSAJE_PANTALLA_NO_VALIDA = 'Una de las pantallas elegidas llegó con un formato no válido. Recarga la página e intenta de nuevo.'
 
 
@@ -100,9 +100,8 @@ def urls_del_arbol():
 
 
 def perfil_de_pantalla(pantalla, rutas):
-    """Marca la pantalla con su perfil (`perfiles.es_ruta_administrativa`) y el nombre que se muestra."""
-    pantalla.perfil = ADMINISTRATIVO if es_ruta_administrativa(pantalla.url, rutas) else CLIENTE
-    pantalla.perfil_nombre = PERFILES_FILTRO[pantalla.perfil]
+    """Nombre del perfil guardado en la pantalla (`Modulo.perfil`), para mostrarlo."""
+    pantalla.perfil_nombre = PERFILES_FILTRO.get(pantalla.perfil, pantalla.perfil)
     return pantalla
 
 
@@ -144,7 +143,6 @@ def modulo_grupo(request):
                                     mod_obj = Modulo.objects.create(orden=datos["orden"], nombre=datos["nombre"],
                                                                     url=datos["url"])
                                 form.instance.modulos.add(mod_obj)
-                            revisar_cambio(antes, roles, request.POST.get(CAMPO_CONFIRMAR) == '1')
                             log(f"Agrego modulo grupo {form.instance.__str__()}", request, "add", obj=form.instance.id)
 
                             res_json.append({'error': False,
@@ -193,7 +191,6 @@ def modulo_grupo(request):
                                     mod_obj = Modulo.objects.create(orden=datos["orden"], nombre=datos["nombre"],
                                                                     url=datos["url"])
                                 form.instance.modulos.add(mod_obj)
-                            revisar_cambio(antes, roles, request.POST.get(CAMPO_CONFIRMAR) == '1')
                             log(f"Modifico modulo grupo {form.instance.__str__()}", request, "change", obj=form.instance.id)
 
                             res_json.append({'error': False,
@@ -234,7 +231,6 @@ def modulo_grupo(request):
                     with transaction.atomic():
                         modulo.status = False
                         modulo.save(request)
-                        revisar_cambio(antes, roles, request.POST.get(CAMPO_CONFIRMAR) == '1')
                         log(f"Elimino modulo grupo {modulo.__str__()}", request, "del")
                         res_json={"error":False}
                     cache.delete(CLAVE_CACHE_RUTAS)
@@ -320,18 +316,12 @@ def modulo_grupo(request):
             filtros = filtros & Q(nombre__icontains=criterio)
             data["criterio"] = criterio
             url_vars += '&criterio=' + criterio
-        rutas = rutas_administrativas()
+        rutas = None
         perfil = request.GET.get('perfil', '').strip()
         if perfil not in PERFILES_FILTRO:
             perfil = ''
         if perfil:
-            # Una sección entra en un perfil si tiene al menos una pantalla activa de ese perfil (puede entrar en los dos).
-            secciones = {
-                seccion_id for seccion_id, url in ModuloGrupo.modulos.through.objects.filter(
-                    modulogrupo__status=True, modulo__status=True).values_list('modulogrupo_id', 'modulo__url')
-                if es_ruta_administrativa(url, rutas) == (perfil == ADMINISTRATIVO)
-            }
-            filtros = filtros & Q(pk__in=secciones)
+            filtros = filtros & Q(perfil=perfil)
             url_vars += '&perfil=' + perfil
         data["perfil_filtro"] = perfil
         data["perfiles_filtro"] = PERFILES_FILTRO.items()
@@ -342,12 +332,12 @@ def modulo_grupo(request):
         for seccion in data.get('listado') or []:
             for pantalla in seccion.pantallas:
                 perfil_de_pantalla(pantalla, rutas)
-            seccion.pantallas_del_filtro = [p for p in seccion.pantallas if p.status and p.perfil == perfil] \
+            seccion.pantallas_del_filtro = [p for p in seccion.pantallas if p.status and p.perfil in (perfil, 'ambos')] \
                 if perfil else seccion.pantallas
         data["fuera_del_menu"] = [
             pantalla for pantalla in (
                 perfil_de_pantalla(p, rutas)
                 for p in Modulo.objects.filter(status=True).exclude(modulogrupo__status=True).order_by('nombre', 'url'))
-            if not perfil or pantalla.perfil == perfil
+            if not perfil or pantalla.perfil in (perfil, 'ambos')
         ]
         return render(request, 'seguridad/modulogrupo/listado.html', data)

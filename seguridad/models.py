@@ -382,10 +382,15 @@ class CredencialMetaApp(ModeloBase):
         return f"Meta App {self.app_id}"
 
 
+PERFILES_MODULO = (('cliente', 'Cliente'), ('administrativo', 'Administrador'), ('ambos', 'Ambos'))
+
+
 class Modulo(ModeloBase):
     url = models.CharField(max_length=100)
     nombre = models.CharField(max_length=100)
     orden = models.IntegerField(default=0)
+    perfil = models.CharField('Perfil', max_length=20, choices=PERFILES_MODULO, default='ambos', db_index=True,
+                              help_text='En qué menú aparece esta pantalla: Cliente, Administrador o Ambos.')
 
     def __str__(self):
         return '{} ({})'.format(self.nombre, self.url)
@@ -409,9 +414,7 @@ class GroupModulo(ModeloBase):
         ordering = ('pk',)
 
 
-# Perfil de una sección del menú: las claves de `seguridad.perfiles` (CLIENTE, ADMINISTRATIVO). Las secciones de
-# Administrador arman el menú de ese perfil y suman sus URL a `perfiles.rutas_administrativas`.
-PERFILES_SECCION = (('cliente', 'Cliente'), ('administrativo', 'Administrador'))
+PERFILES_SECCION = PERFILES_MODULO
 
 
 class ModuloGrupo(ModeloBase):
