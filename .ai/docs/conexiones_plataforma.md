@@ -21,8 +21,8 @@ documentación dentro del mismo módulo.
     En Meta (2026-12-02, queja del dueño: "no entiendo si tiene o no tiene las cosas") arriba va **Qué se puede
     conectar**, una línea por flujo con Listo / No disponible / Opcional, sin configurar y lo que falta, y debajo una fila
     por dato con su insignia (**Cargado** verde, **Falta** roja si es App ID o App Secret y ámbar si solo frena un
-    flujo, **Opcional · sin cargar** gris), para qué sirve, el valor (ids en gris neutro; secretos solo "Guardado
-    ···últimos 4") y, en segundo plano, la documentación y el paso a paso (`_documentacion.html` con `discreto`). Los
+    flujo, **Opcional · sin cargar** gris), para qué sirve, el valor (ids en gris neutro; los secretos en claro desde el 2026-12-06, §10 decies), con
+    "Copiar", y, en segundo plano, la documentación y el paso a paso (`_documentacion.html` con `discreto`). Los
     flujos salen de `FLUJOS_META` en `conexiones.py`, que repite lo que exige el código de cada uno:
 
     | Flujo | Datos | Dónde lo exige el código |
@@ -97,9 +97,16 @@ documentación dentro del mismo módulo.
 | `seguridad/test_conexiones.py` | Pruebas sin base ni red (§9). |
 | `seguridad/test_conexiones_credenciales_meta.py` | Estado por dato y resumen "Qué se puede conectar" de la pestaña Credenciales de Meta, con datos de ejemplo. |
 | `seguridad/estado_meta.py` | Pestaña Estado de Meta: el veredicto y las seis capacidades (`calcular`, sin llamar a Meta), la evidencia local (`evidencia_local`), "Comprobar todo" (`comprobar_todo`) y la marca de una conexión de un cliente (`marcar_conexion`). §10 sexies. |
-| `templates/seguridad/conexiones/_estado_meta.html`, `_accion_meta.html` | Veredicto, botón "Comprobar todo ahora", filas por capacidad con evidencia y casillas; el botón de una acción (editar un campo, otra pestaña, la consola de Meta u otra pantalla). |
+| `templates/seguridad/conexiones/_estado_meta.html`, `_accion_meta.html` | Veredicto, botón "Comprobar todo ahora", filas por capacidad con evidencia y, desde §10 quindecies, los trámites de Meta con «Comprobar» (ya no hay casillas); el botón de una acción (editar un campo, otra pestaña, la consola de Meta u otra pantalla). |
 | `static/css/seguridad/estado_meta.css` | Estilos de la pestaña Estado de Meta, solo con tokens `--fc-*`. |
 | `seguridad/test_estado_meta.py` | Cálculo de los tres estados, "Comprobar todo" con Meta simulada (llamadas, secretos, texto crudo), vista (sin llamadas al abrir, redirecciones, cupo y freno, casilla), plantillas y evidencia con la base en memoria. |
+| `seguridad/validar_permisos_meta.py` | "Validar" de cada permiso de Meta en la pestaña Permisos: la llamada de lectura de cada permiso, el resultado guardado por permiso y el enlace a App Review (§10 septies). |
+| `seguridad/comprobar_pasos.py`, `templates/seguridad/conexiones/_paso_comprobar.html` | Botón «Comprobar» o «Marcar como hecho» de cada paso de Estado de TikTok, LinkedIn y YouTube, y «Comprobar todo» (§10 undecies). Desde §10 quaterdecies, en LinkedIn y YouTube todo es «Comprobar». |
+| `seguridad/probar_credenciales.py`, `templates/seguridad/conexiones/_probar_bloque.html` | "Probar estas credenciales" de cada bloque de la pestaña Credenciales de cada red (§10 octies). |
+| `seguridad/test_validar_permisos_meta.py` | Validar un permiso (bien, error de Meta, sin cuentas, nunca escribe), la vista (rechazo a quien no administra, CSRF, cupo, fuera de la transacción), el enlace a Meta y la prueba de credenciales por red. |
+| `seguridad/permisos_redes.py`, `templates/seguridad/conexiones/_permisos_red.html`, `_permiso_red.html` | Pestaña Permisos de TikTok, LinkedIn y YouTube: cada permiso con su estado, de dónde sale, «Comprobar» y la revisión de la app marcada a mano (§10 duodecies). |
+| `seguridad/fallos_permisos.py`, `templates/seguridad/conexiones/_fallos.html` | Traductor único de errores de permisos, registro de fallos reales (`FalloPermisoRed`, migración seguridad 0014) y la pestaña «Fallos por permisos» (§10 duodecies). |
+| `seguridad/test_permisos_redes.py` | Traductor, estados, «Comprobar» de cada red con la red simulada (solo lecturas), vista (cupo, freno, perfil Cliente, CSRF), plantillas y registro con la base en memoria (sin N+1, caché). |
 | `seguridad/test_redes.py` | Pruebas de la pestaña Baileys (consulta con tiempo máximo, fallos, que las acciones no la llamen) y de la lista única de redes. |
 | `scripts/agregar_menu_conexiones.py` | Agrega la entrada al menú (§8). |
 
@@ -151,10 +158,14 @@ Sin cambios de esquema.
 | `action` | Qué hace | Auditoría (`log`) |
 |---|---|---|
 | `guardar_credenciales` | Valida y guarda (solo TikTok, LinkedIn y YouTube). Secreto vacío conserva el guardado. | Qué campos cambiaron, nunca el valor. |
-| `guardar_tramite` | `tramite`, `estado`, `fecha` (AAAA-MM-DD), `nota`. En Meta lo usan las casillas de la pestaña Estado. | Trámite y estado. |
+| `guardar_tramite` | `tramite`, `estado`, `fecha` (AAAA-MM-DD), `nota`. Desde §10 quindecies todos los trámites de Meta, TikTok, LinkedIn y YouTube tienen «Comprobar», así que responde 400 («Este trámite se comprueba con el botón «Comprobar» de Estado.») y no guarda nada. | Trámite y estado. |
 | `comprobar_meta` | Solo `red=meta`: "Comprobar todo ahora" (`estado_meta.comprobar_todo`). Cupo propio `meta_todo` de 5 cada 10 minutos y freno de 15 s. | Resultado: Sí, No o sin respuesta. |
 | `probar` | Comprobación de solo lectura (solo Meta y TikTok). | Si fue correcta o con fallos. |
 | `guardar_meta` | Credenciales de Meta con `CredencialMetaAppForm` (§5b). | Qué campos cambiaron, nunca el valor. |
+| `validar_permiso_meta` | Solo `red=meta`, con `permiso`: valida ese permiso (§10 septies). Cupo `meta_validar` de 60 cada 10 minutos y freno de 3 s por permiso. Responde JSON sin repintar. | Permiso y resultado. |
+| `probar_credenciales` | `red` y `bloque`: prueba lo guardado de ese bloque de Credenciales (§10 octies). Cupo `credenciales_<red>` de 10 cada 10 minutos. Responde JSON sin repintar. | Bloque y resultado. |
+| `comprobar_permiso` | Solo TikTok, LinkedIn y YouTube, con `permiso` (clave del permiso, `permisos_redes.clave`): comprueba ese permiso (§10 duodecies). Cupo `permisos_<red>` de 30 cada 10 minutos y freno de 3 s por permiso. Responde JSON sin repintar. | Permiso y resultado. |
+| `revision_permiso` | Solo TikTok, LinkedIn y YouTube: `permiso`, `estado` (`pendiente`, `en_revision`, `aprobado`, `rechazado`), `fecha` y `nota`. Repinta la red. | Permiso y estado. |
 | `validar_meta`, `detectar_meta` | Consultan a Meta sin guardar (`meta/validacion.py`, `meta/autodetect.py`); no repintan. | Cuántas verificaciones pasaron / que detectó. |
 
 Respuesta correcta: `{"error": false, "message", "tono": "exito"|"aviso", "red", "listas", "total",
@@ -174,7 +185,7 @@ ven y se editan solo en la pestaña Meta › Credenciales (`?red=meta&sub=creden
   `data-cx-meta-editar`, `aria-expanded`) pasa `data-cx-modo` de `lectura` a `edicion` y lleva el foco al primer campo:
   en cada fila el valor (`.cx-solo-lectura`) cambia por su campo (`.cx-solo-edicion`) en la misma columna, con la
   insignia de estado y el texto de para qué sirve, que es también la ayuda del campo (`aria-describedby`). Los ids van
-  con su valor; los secretos, vacíos con "Vacío conserva el guardado" y la insignia "Guardado ···últimos 4" al lado.
+  con su valor y los secretos también (§10 decies), cada uno con "Copiar"; vacío conserva el guardado.
   Solo en edición aparecen las filas "App Secrets adicionales" (tras App Secret) y "Conexión guiada activada (Tech
   Provider)" (tras el Embedded Signup Config ID, `_fila_meta_extra.html`), las casillas "Quitar…" y, debajo de la
   tabla, Guardar credenciales (azul), Validar con Meta, Detectar desde Meta y Cancelar (grises). Cancelar hace
@@ -183,23 +194,11 @@ ven y se editan solo en la pestaña Meta › Credenciales (`?red=meta&sub=creden
   cada fila con su campo en `_unir_form_meta` (`campo.control`, `campo.quitar`). Es el mismo `CredencialMetaAppForm`
   (misma validación de los Config ID y mismo cifrado de `EncryptedTextField`), con `auto_id='cx-meta-%s'`. En celular
   cada fila se apila: nombre y estado, y debajo el campo.
-- **Secretos** (`app_secret`, `system_user_token`, `app_secrets_extra`): el campo sale vacío (`PasswordInput` sin
-  `render_value`, textarea sin valor) y solo se muestra "Guardado ···últimos 4". Vacío conserva el guardado; el token
-  y los secretos adicionales se borran con su casilla "Quitar…"; marcar "Quitar" y pegar uno nuevo a la vez es un error
-  de validación. Sin App Secret guardado, es obligatorio. Los secretos no llevan `data-parsley-required`. Antes el
-  formulario viejo pintaba los secretos descifrados en el HTML.
-- **Mostrar un secreto** (pedido del dueño, 2026-12-02: "muéstralo, no importa que sea secreto"): junto a cada secreto
-  guardado (App Secret y System User Token en lectura y en edición; App Secrets adicionales en edición) hay un botón
-  gris "Mostrar" (`_mostrar_secreto.html`). Pide `POST action=mostrar_meta&red=meta&campo=<secreto>` con CSRF, que solo
-  atiende al superusuario en perfil administrativo, como toda la pantalla; cualquier otro recibe 403. La respuesta
-  trae el valor descifrado (`valor`) con `Cache-Control: no-store` y `Pragma: no-cache`, y el JS lo pone con
-  `textContent`, con "Copiar" al lado; "Ocultar" lo quita y se oculta solo a los 60 s, al cambiar de modo y al repintar.
-  El valor no está dentro de una región `aria-live`: el lector de pantalla solo anuncia "Secreto visible" o "Secreto
-  oculto" (`data-cx-secreto-anuncio`).
-  Cada vez queda un `LogEntry` ("Conexiones: vio el secreto «…» de Meta") sin el valor. Límite: 10 cada 10 minutos por
-  usuario (`meta_secretos`, 429). El valor nunca va en el GET ni en el HTML inicial. Solo devuelve lo guardado en
-  `CredencialMetaApp`; si el App Secret viene del archivo del servidor responde 400 con "Este secreto viene del archivo
-  del servidor; cárgalo en Credenciales para verlo aquí." y no lo expone.
+- **Secretos** (`app_secret`, `system_user_token`, `app_secrets_extra`): desde el 2026-12-06 se ven en claro (§10
+  decies). El mismo valor o vacío conserva el guardado; el token y los secretos adicionales se borran con su casilla
+  "Quitar…"; marcar "Quitar" y escribir uno distinto a la vez es un error de validación. Sin App Secret guardado, es
+  obligatorio. Los secretos no llevan `data-parsley-required`. El botón "Mostrar" (`mostrar_meta`,
+  `_mostrar_secreto.html`, 2026-12-02) se retiró: ya no hace falta.
 - **Fila "Conexión guiada activada (Tech Provider)"** (pedido del dueño, 2026-12-02: "no hay un link o botón para ir a
   consultar directo desde ahí"; `_fila_tech_provider.html`): se ve en lectura (insignia Encendida o Apagada) y en
   edición (el interruptor). En los dos modos tiene:
@@ -256,8 +255,8 @@ ven y se editan solo en la pestaña Meta › Credenciales (`?red=meta&sub=creden
 | Red | Consulta | Qué compara |
 |---|---|---|
 | Meta | `GET https://graph.facebook.com/<versión>/{app-id}/subscriptions` con el token de app `app_id\|app_secret` | Que Meta acepte la app y que los webhooks de WhatsApp (obligatorio), Instagram y Messenger apunten a este sitio (las rutas anteriores `/whatsapp/instagram_webhook/` y `/whatsapp/messenger_webhook/` cuentan como válidas, con aviso). |
-| TikTok | `GET https://business-api.tiktok.com/open_api/v1.3/business/webhook/list/` con `app_id`, `secret` y `event_type=DIRECT_MESSAGE` | Que TikTok acepte la app de mensajería y a dónde envía los mensajes directos. |
-| LinkedIn, YouTube | No hay | Ninguna de las dos ofrece una consulta que valide las credenciales de la app sin que una persona inicie sesión; la pestaña muestra la lista a revisar a mano y el trámite "Comprobación manual hecha". |
+| TikTok | Desde el 2026-12-08 (§10 terdecies): `POST https://open.tiktokapis.com/v2/oauth/token/` con `grant_type=client_credentials` por cada par de TikTok for Developers, los permisos guardados y `creator_info` de una cuenta conectada, el archivo de verificación del dominio y, solo si está cargada, `GET https://business-api.tiktok.com/open_api/v1.3/business/webhook/list/` | Que TikTok acepte el par del entorno en uso; la app de mensajería es opcional y no hace fallar la prueba. |
+| LinkedIn, YouTube | Desde el 2026-12-08 (§10 quaterdecies): canje de un código inventado en el endpoint de token (`_paso_secreto`), la pantalla de autorización con nuestro `redirect_uri` (sin seguir redirecciones), en YouTube el archivo de verificación del dominio, y con una cuenta conectada `comprobar()` (YouTube `channels.list`, 1 unidad; LinkedIn `organizationAcls`) y sus permisos guardados | Que la red acepte el Client ID y el secreto, que la URL de retorno esté registrada y que una cuenta conectada responda y tenga los permisos. Sí solo con esas comprobaciones reales; sin cuenta conectada, "No se pudo comprobar" con "Conecta un canal de YouTube / una página de LinkedIn para terminar la comprobación". Ya no hay trámite "Comprobación manual hecha". |
 
 - Tiempo máximo `(3.05, 6)` segundos, sin seguir redirecciones, solo GET.
 - Límite: 5 pruebas cada 10 minutos por usuario y red, contadas con `whatsapp/estado_compartido.incr`
@@ -268,8 +267,9 @@ ven y se editan solo en la pestaña Meta › Credenciales (`?red=meta&sub=creden
 
 ## 7. Reglas de seguridad del módulo
 
-- Lo que va a plantillas, JSON, registros y auditoría nunca lleva un secreto: solo "Guardado ···1234"
-  (los 4 últimos, y solo si el secreto tiene al menos 12 caracteres).
+- Lo que va a registros, auditoría, mensajes de error y pruebas de conexión nunca lleva un secreto. La única excepción
+  es la pestaña Credenciales de esta pantalla, que los muestra al superusuario en perfil Administrador (§10 decies);
+  cualquier otra pantalla, el inicio o la Puesta en marcha solo ven "Guardado ···1234".
 - `credenciales_de(clave)` devuelve los secretos en claro y es **solo** para código de servidor que
   llama a la red. No pasar su resultado a plantillas, respuestas ni registros.
 - Las URLs que se muestran salen de `settings.URL_GENERAL` (o `BASE_URL_PRODUCCION`): https, sin ruta,
@@ -325,8 +325,10 @@ enlaces desde "Estado", ids únicos en toda la página y la carpeta de respaldo 
   de mensajes; formato de error de la consulta de webhook (se validará con la beta aprobada); la firma
   `TikTok-Signature` de TikTok for Developers no es la que valida hoy el receptor.
 - **LinkedIn**: si habilita la pestaña Webhooks para este caso de uso; si se ofrecerá publicar en
-  perfiles personales (otra app con "Share on LinkedIn"); si los comentarios exigen además
-  `r_organization_social_feed`/`w_organization_social_feed` (la documentación se contradice). Versión fijada:
+  perfiles personales (otra app con "Share on LinkedIn"). Los comentarios exigen `r_organization_social_feed` y
+  `w_organization_social_feed` (confirmado el 2026-12-07); MensajerIA los pide solo con el interruptor «Pedir a
+  LinkedIn los permisos de comentarios (_feed)» de la pestaña Credenciales de LinkedIn (apagado por defecto; ver
+  `.ai/docs/linkedin_youtube.md` § Cumplimiento para la revisión). Versión fijada:
   202611 (`settings.LINKEDIN_API_VERSION`; la 202601 se retira el 15 de enero de 2027).
 - **YouTube**: plazo real de la verificación de `youtube.force-ssl`; si la publicación programada de YouTube
   (`publishAt`) servirá para programar desde MensajerIA.
@@ -340,7 +342,8 @@ clientes solo pulsan "Conectar" en Ajustes > Sesiones · <red>, autorizan y elig
 antes de empezar; paso a paso para crear la app, con la URL de retorno, el sitio, la privacidad, las condiciones y
 el dominio tomados de `red.datos` (la configuración del sitio, nunca el Host) y botón "Copiar"; los permisos que
 pide MensajerIA (YouTube: solo `youtube.force-ssl`; LinkedIn: `rw_organization_admin`, `r_organization_social`,
-`w_organization_social`); modo de prueba y usuarios de prueba; verificación de Google o revisión Standard de
+`w_organization_social` y, con el interruptor de comentarios encendido, `r_organization_social_feed` y
+`w_organization_social_feed`); modo de prueba y usuarios de prueba; verificación de Google o revisión Standard de
 LinkedIn con el guion del video (`revision.video`) y el texto de uso en inglés para copiar (`revision.uso`);
 cuota o vencimiento del acceso y qué hace cada cliente; errores frecuentes; y origen de campaña si se pauta.
 `_DEFINICION[<red>]['revision']` guarda esos textos y `_red()` los pasa a la plantilla.
@@ -388,8 +391,9 @@ webhook, no que los números envían y reciben. Solo en ese caso se cuentan las 
   primero una de la administración; el texto dice con qué cuenta se probó y si es de un cliente. Si renovar su acceso
   falla, esa cuenta queda marcada para reconectar, como en el uso normal. Si la cuenta responde pero el secreto no se
   comprobó, el resultado es "Funciona: Sí con las cuentas actuales; la clave secreta no se comprobó" (`secreto_comprobado`
-  en la prueba guardada). Sin cuenta conectada: "No se pudo comprobar" con "Para probarla, conecta una cuenta
-  primero".
+  en la prueba guardada). Desde §10 quaterdecies el Sí exige además el secreto comprobado y la URL de retorno
+  aceptada (ese texto solo queda para pruebas guardadas antes). Sin cuenta conectada: "No se pudo comprobar" con
+  "Conecta un canal de YouTube (una página de LinkedIn) para terminar la comprobación".
 - **Resultado:** cada prueba guarda `resultado` (`si`, `no` o `sin_comprobar`; Meta y TikTok lo derivan: la red sin
   respuesta es `sin_comprobar`) y la pestaña "Probar conexión" muestra la línea grande "Funciona: Sí" (verde),
   "Funciona: No" (rojo, con qué falta y el enlace a la documentación de ese punto) o "No se pudo comprobar" (gris),
@@ -491,7 +495,8 @@ faciliten". Diseño aprobado: `/home/fastchat/staging_diseno/propuestas/estado_m
   hasta entonces, una casilla con fecha dentro de la fila (trámite `app_publicada`). La verificación del negocio sin
   Business Manager ID o System User Token, o con un valor que Meta no devuelve, vuelve a la casilla (trámite
   `verificacion_negocio`); el botón lleva al dato que falta en Credenciales. La casilla guarda con `guardar_tramite` sin
-  enviar nota (`nota` None conserva la guardada) y responde "Guardado.".
+  enviar nota (`nota` None conserva la guardada) y responde "Guardado.". **Reemplazado en §10 quindecies**: ya no hay
+  casillas; los dos trámites (y los otros dos de Meta) tienen «Comprobar».
 - **Botones**: "Pegar el Config ID" y los demás de Credenciales llevan a la pestaña en modo edición con el foco en el
   campo (`data-cx-editar` en la pantalla y `?red=meta&sub=credenciales&editar=<campo>` desde otras pantallas,
   `conexiones.js` `editarCampo`). "Encender la conexión de un clic" aparece solo cuando lo que pide Meta está listo y abre
@@ -523,6 +528,375 @@ faciliten". Diseño aprobado: `/home/fastchat/staging_diseno/propuestas/estado_m
   - 9: "Comprobar todo" prueba una cuenta por tipo y guarda ese resultado en `conexion_meta_permisos`, así que la pestaña
     Permisos muestra solo esas cuentas hasta que se pulse "Probar permisos", que prueba dos por tipo.
 - **Pruebas**: `seguridad/test_estado_meta.py`.
+
+## 10 septies. Validar los permisos de Meta uno por uno (2026-12-06)
+
+Pedido del dueño: "debería tener para validar uno por uno por si acaso y antes de pedir la aprobación, y botón de ir a
+validar a Meta directamente esa opción". Meta exige al menos una llamada correcta con cada permiso en los 30 días antes
+de pedir el Acceso avanzado; el botón "Request advanced access" queda gris hasta que la registra, y puede tardar hasta
+2 días (https://developers.facebook.com/docs/app-review/submission-guide/).
+
+- **Dónde**: pestaña Meta › Permisos. Arriba, el bloque "Validar uno por uno antes de pedir la aprobación" con
+  "Validar todos (N)" (botón azul) y "Abrir App Review en Meta". Cada permiso de la lista (`_permiso_meta.html`, id
+  `cx-permiso-<nombre>`) suma su estado en la app ("En la app: …", o "sin leer todavía"), su último resultado con
+  fecha y tres botones grises: **Validar**, **Ir a Meta** y **Copiar** (el nombre técnico).
+- **Validar** (`POST action=validar_permiso_meta&red=meta&permiso=<nombre>`, CSRF, solo el administrador como toda la
+  pantalla): `validar_permisos_meta.validar()` elige la cuenta (primero una de la administración; `cuenta_para`, lee la
+  base antes de llamar), hace la lectura y guarda el resultado en `conexion_meta_validaciones` (ParametroSistema, sin
+  migración; JSON `{permiso: {resultado, texto, fecha, cuenta}}`, sin tokens). Solo `requests.get` a Graph con tiempo
+  máximo `(3.05, 5)` y sin redirecciones; como mucho 2 llamadas por permiso. La vista no abre una transacción: solo el
+  guardado va en un `transaction.atomic()` corto. No repinta: el navegador actualiza la fila.
+- **Qué lee cada permiso** (`PRUEBAS`): `whatsapp_business_management` → `GET /{waba_id}/phone_numbers`;
+  `business_management` → `GET /{business_id}` (System User Token); `pages_show_list` → `GET /me/accounts` (System User
+  Token: un token de página no lista páginas); `pages_messaging` → `GET /{page_id}/conversations`;
+  `pages_read_engagement` → `GET /{page_id}/posts`; `pages_read_user_content` → la última publicación y
+  `GET /{post_id}/comments`; `pages_manage_metadata` → `GET /{page_id}/subscribed_apps`; `read_insights` → la última
+  publicación y `GET /{post_id}/insights?metric=post_clicks`; `instagram_basic` → `GET /{ig_user_id}`;
+  `instagram_manage_comments` → la última publicación y `GET /{media_id}/comments`; `instagram_manage_messages` →
+  `GET /{page_id}/conversations?platform=instagram`; `instagram_content_publish` →
+  `GET /{ig_user_id}/content_publishing_limit` (lee el cupo, no publica); `ads_read` → `GET /act_{id}` de un número con
+  cuenta publicitaria.
+- **Lo que solo se prueba escribiendo** (`SOLO_ESCRIBIENDO_TEXTO`): `whatsapp_business_messaging` (enviar),
+  `pages_manage_engagement` (responder u ocultar comentarios) y `pages_manage_posts` (publicar). No se llama a Meta: el
+  resultado dice "Se prueba escribiendo", qué vio MensajerIA (último aviso de WhatsApp, última respuesta a un comentario
+  de Facebook o última publicación en una página) y que la prueba completa se hace en la cuenta de prueba.
+  `ads_management` es del token del píxel: "No se prueba aquí".
+- **Resultados**: "Funciona: Meta respondió bien al <qué> (<cuenta>)", "No se pudo probar: <qué falta>" (sin cuenta,
+  sin System User Token, sin publicaciones, Meta no respondió) o "Error de Meta: <frase fija> (código X, subcódigo Y)"
+  (`texto_error`; el 190 usa `meta/errores_token.py`). Nunca el `message` ni el `fbtrace_id` de Meta.
+- **Validar todos**: el navegador recorre la lista en orden, una petición por permiso, con el avance en
+  `data-cx-validar-avance` ("Validando 3 de 17: …") y el resumen al final; abre los grupos plegados. Se detiene ante un
+  403 o un 429.
+- **Ir a Meta**: `https://developers.facebook.com/apps/<APP_ID>/app-review/permissions/` (`conexiones.URL_PERMISOS_APP`,
+  la misma de Credenciales), solo con un App ID numérico; nunca lleva el secreto ni un token. Meta no documenta un filtro
+  ni un ancla por permiso en esa página (la guía solo dice "App Review > Permissions and Features" y buscar el permiso),
+  por eso está "Copiar".
+- **Pestaña Estado**: las tarjetas ya no resumen "N permisos más sin aprobar": muestran cada permiso sin aprobar y un botón
+  "Validar los N permisos uno por uno" que abre Permisos en el primero (`data-cx-permiso`).
+- Una llamada con el token de una cuenta conectada por la app cuenta para esa app; el System User Token cuenta solo si
+  se generó para esta app.
+
+## 10 octies. "Probar estas credenciales" en cada bloque (2026-12-06)
+
+Pedido del dueño: "opción en cada credenciales probar, así como en FB, IG, YouTube, LinkedIn y TikTok". En la pestaña
+Credenciales, junto a cada bloque que se puede probar, el botón gris "Probar estas credenciales" (`_probar_bloque.html`):
+prueba lo **guardado**, sin salir de la pestaña ni repintar, y muestra "Funciona: …", "No funciona: …" o "No se pudo
+comprobar: …" con la fecha. Si el formulario tiene cambios sin guardar, avisa "Guarda primero: se prueba lo guardado"
+(en Meta, solo en modo edición) y prueba igual lo guardado.
+
+| Bloque | Comprobación (solo lectura, el mismo código que "Probar conexión") |
+|---|---|
+| Meta › App de Meta for Developers (WhatsApp API, Facebook e Instagram) | `conexiones.calcular_prueba('meta')`: `GET /{app-id}/subscriptions` con el App Token; dice además qué webhooks faltan |
+| TikTok › App de TikTok for Developers | `POST https://open.tiktokapis.com/v2/oauth/token/` con `grant_type=client_credentials` (https://developers.tiktok.com/doc/client-access-token-management): acceso de app = acepta (no se guarda); `invalid_client` = rechaza |
+| TikTok › App de TikTok API for Business | `conexiones.calcular_prueba('tiktok')` |
+| LinkedIn y YouTube › cliente OAuth | `conexiones._paso_secreto`: canje de un código inventado; `invalid_grant` = cliente y secreto aceptados, `invalid_client` = rechazados; cualquier otra respuesta dice "la clave secreta no se comprobó" |
+
+El Proyecto de Google Cloud no tiene botón: es un identificador público, no una credencial. El resultado se guarda en
+`conexion_<red>_prueba_credenciales` (`{bloque: {resultado, texto, fecha}}`); guardar credenciales de TikTok, LinkedIn o
+YouTube lo borra, y en Meta una prueba anterior al último cambio sale "antes del último cambio: vuelve a probar". Esta
+prueba no cambia la última prueba de "Probar conexión" ni la pestaña Estado.
+
+## 10 nonies. TikTok: Producción y Sandbox, y cómo se prueba en cada red (2026-12-06)
+
+Pedido del dueño: "no tenemos un modo sandbox y modo producción". Solo TikTok for Developers usa credenciales distintas
+para pruebas: su Sandbox tiene su propio Client key y Client secret.
+
+- **Credenciales de TikTok**: el bloque "App de TikTok for Developers" se divide en "· Producción" (grupo `principal`,
+  las claves de siempre) y "· Sandbox" (grupo `sandbox`: `sandbox_client_key`, `sandbox_client_secret`, guardados en
+  `conexion_tiktok_sandbox_*`). Cada uno tiene su "Probar estas credenciales". El obligatorio es el del entorno en uso
+  (`_obligatorio`), así que con Sandbox en uso se puede guardar solo Sandbox.
+- **Entorno en uso** (`_entorno_tiktok.html`, debajo del formulario): muestra el actual y, antes de cambiar, "esto es lo
+  que pasará" (`contexto_entorno_tiktok`: el par que usará el inicio de sesión, cuántas cuentas conectadas tendrán que
+  volver a conectarse, `cuentas_tiktok_conectadas`, y los límites de Sandbox o que Producción exige la revisión). El botón
+  "Cambiar a …" envía `action=entorno_tiktok` (`guardar_entorno_tiktok`: exige ese par guardado y legible; guarda
+  `conexion_tiktok_entorno`; auditoría "cambió el entorno de TikTok a …"). Por defecto, Producción.
+- **Aviso**: mientras el entorno sea Sandbox, Estado y Credenciales de TikTok muestran "TikTok está en Sandbox"
+  (`_aviso_sandbox.html`).
+- **Una sola función** elige el par para OAuth: `credenciales_tiktok_oauth()` (la usa `whatsapp/cuentas_oauth.credenciales`).
+  Ver `.ai/docs/tiktok_oauth.md`.
+- **Cómo se prueba en las demás redes** (`COMO_SE_PRUEBA`, una línea en Credenciales y, en YouTube y LinkedIn, también en
+  Estado): Meta, modo Desarrollo con personas con rol en la app
+  (https://developers.facebook.com/docs/development/build-and-test/app-modes); Google, pantalla de consentimiento en
+  "Testing" con usuarios de prueba y conexión que caduca a los 7 días
+  (https://developers.google.com/identity/protocols/oauth2, "Refresh token expiration"); LinkedIn, nivel "Development"
+  con 500 llamadas por app y 100 por miembro
+  (https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview, FAQ 3).
+
+## 10 decies. Secretos visibles en Credenciales (2026-12-06)
+
+Decisión expresa del dueño: "no te estoy diciendo un ojo, quiero ver directo"; "poder ver los secretos y opción de copiar
+con clic".
+
+- En la pestaña Credenciales de todas las redes (Meta, TikTok for Developers Producción y Sandbox, TikTok API for
+  Business, LinkedIn y YouTube) cada secreto guardado se ve en claro en su campo, como un campo de texto normal. Cada
+  campo, secreto o no (Client ID, Client key, App ID, ID del proyecto, Config ID…), tiene "Copiar" al lado: copia con un
+  clic y el botón dice "Copiado" (`data-cx-copiar` o `data-cx-copiar-campo`, que copia lo que tenga el campo).
+- El valor lo pone `conexiones._revelar_secretos` solo en `_red(completa=True)`, que pinta esta pantalla; el resumen de
+  las conexiones, el inicio y la Puesta en marcha no lo reciben. En Meta, un App Secret que viene del archivo del
+  servidor no se muestra. Un secreto que ya no se puede descifrar sale vacío con el aviso de pegar el vigente.
+- Solo entra el superusuario en perfil Administrador (`_exigir_administrador`); cualquier otro recibe 403 o vuelve a
+  `/panel/`. La página y cada respuesta de sus acciones salen con `Cache-Control: no-store` (`never_cache`). Cada
+  apertura queda en la auditoría: "Conexiones: abrió la pantalla con las credenciales visibles de Meta, TikTok, LinkedIn
+  y YouTube" (quién y cuándo, sin valores).
+- Guardar: el mismo valor no se vuelve a cifrar ni cuenta como cambio (`guardar_credenciales` lo compara con el
+  guardado descifrado; en Meta, `CredencialMetaAppForm.clean` lo trata como vacío); vacío conserva; distinto se guarda.
+- Texto de la pestaña: "Los secretos se guardan cifrados. Solo el administrador de la plataforma los ve aquí."
+
+## 10 undecies. Botón en cada paso de Estado de TikTok, LinkedIn y YouTube (2026-12-06)
+
+Pedido del dueño: "no tienes los botones para comprobar cada cosa; en cada red te está faltando". Módulo
+`seguridad/comprobar_pasos.py`, parcial `templates/seguridad/conexiones/_paso_comprobar.html`. Cada paso de
+`_comprobacion` lleva «Comprobar» (automático, solo lectura) o «Marcar como hecho» / «Desmarcar» (manual: usa
+`guardar_tramite` y guarda quién y cuándo; el texto dice que es confirmación de una persona). Arriba, «Comprobar todo»
+recorre los automáticos uno por uno con avance (una petición por paso, timeout corto). El resumen dice cuántos pasos
+obligatorios listos son comprobados por el sistema, confirmados a mano o listos sin comprobar todavía. Un resultado
+automático manda sobre el estado guardado (Comprobado = Listo; No está listo = Falta). Resultado de cada paso en
+`conexion_<red>_comprobacion_pasos` (ParametroSistema, sin migración). Acciones POST `comprobar_paso` (cupo
+`pasos_<red>` de 60 cada 10 minutos, fuera de transacción) y `marcar_paso` (`hecho` 1/0), JSON, solo superusuario en
+perfil Administrador. Ninguna escritura en las redes.
+
+| Red | Paso | Tipo | Cómo se comprueba |
+|---|---|---|---|
+| Todas | Credenciales cargadas | automático | `probar_credenciales` del juego en uso (TikTok: Producción o Sandbox) |
+| Todas | Última comprobación correcta | automático | `probar_conexion` (obligatoria: TikTok desde §10 terdecies, LinkedIn y YouTube desde §10 quaterdecies) |
+| YouTube | YouTube Data API v3 habilitada | automático | `channels.list?mine=true` con el último canal conectado; `accessNotConfigured`/`SERVICE_DISABLED` = no habilitada; sin canal conectado lo dice |
+| YouTube | Permiso youtube.force-ssl | automático | scopes guardados del último token (`ConfigOAuthRed`) |
+| YouTube | URI de redirección y dominio | automático | pantalla de autorización con nuestro `redirect_uri` sin seguir redirecciones (`redirect_uri_mismatch` frente a 302 al inicio de sesión) y el archivo `google*.html` de `VERIFICACION_DOMINIO_DIR` (por defecto `/home/fastchat/verificacion_dominio`) respondiendo igual en la raíz |
+| LinkedIn | URL de redirección | automático | igual que YouTube (error `redirect_uri does not match` / `invalid_redirect_uri`) |
+| LinkedIn | Permisos de la app a la vista en Auth | automático | scopes guardados del último token |
+| TikTok | Redirect URI y propiedades de URL | automático (dominio) | archivo `tiktok*.txt` respondiendo en la raíz; el Redirect URI no se puede leer de TikTok (la página de autorización es una app de navegador) y el texto lo dice |
+| YouTube | Marca, usuarios de prueba, app publicada, verificación de Google, ampliación de cuota | automático o deducción (§10 quaterdecies) | ver la tabla de §10 quaterdecies; la «Comprobación manual hecha» se retiró |
+| LinkedIn | App verificada por la Página, niveles Development y Standard | deducción o sin comprobación posible (§10 quaterdecies) | ver la tabla de §10 quaterdecies; la «Comprobación manual hecha» se retiró |
+| TikTok | Acceso a Business Messaging API (opcional) | automático (§10 terdecies) | con el App ID y el Secret cargados, la consulta de webhooks de TikTok API for Business; sin cargar, "sin configurar" |
+| TikTok | Revisión de la app (estado Live) y auditoría de Content Posting | deducción (§10 quindecies) | la red no lo deja leer: se deduce de una cuenta conectada con Producción y de lo que publicó el Planificador |
+
+Meta conserva su pestaña Estado propia (§10 sexies: «Comprobar todo» con Meta; desde §10 quindecies sus trámites tienen
+«Comprobar» en lugar de casillas). También en
+este lote: con la acción por POST o AJAX, `_exigir_administrador` ahora le dice a un superusuario en perfil Normal
+«Esta acción es del perfil administrativo. Cambia de perfil para hacerla.»; los demás siguen recibiendo «No tienes
+acceso a esta acción.».
+
+## 10 duodecies. Permisos uno por uno en TikTok, LinkedIn y YouTube y «Fallos por permisos» (2026-12-07)
+
+Fases 2.2 y 2.3 de Conexiones de la plataforma: el Administrador ve, red por red, el estado de cada permiso de la app,
+lo comprueba con un botón y ve los fallos reales por permisos con el mensaje exacto de la red.
+
+- **Pestaña Permisos** (`SUBPESTANAS`, entre Credenciales y Trámites; `?red=<red>&sub=permisos`). Una fila por permiso que
+  la plataforma pide al conectar (la constante `PERMISOS` de `tiktok/oauth.py`, `linkedin/oauth.py` y `youtube/oauth.py`;
+  `permisos_redes.permisos_de`, sin otra lista): nombre técnico con «Copiar», para qué lo usa MensajerIA (`USO`), estado
+  y de dónde sale, la revisión de la app, cuántos fallos tuvo en 7 días (enlaza a «Fallos por permisos») y el último
+  resultado de «Comprobar» con fecha y quién.
+- **Estado** (`permisos_redes.estado_de`), de la fuente más fuerte a la más débil: la última comprobación con la red (menos
+  de 30 días) → Concedido / No concedido; los scopes que la red entregó con el token de las cuentas conectadas
+  (`ConfigOAuthRed.scopes`, una consulta); la revisión marcada a mano (En revisión, Aprobado → Concedido, Rechazado → No
+  concedido); TikTok en Sandbox → No aplica en Sandbox; si no, Desconocido.
+- **Revisión de la app a mano** («Marcar la revisión de la app a mano», `action=revision_permiso`): estado, fecha (no
+  futura; aprobado sin fecha usa hoy) y nota de una línea, con quién la marcó. Se guarda en
+  `conexion_<red>_permisos_revision` (ParametroSistema).
+- **«Comprobar» y «Comprobar todos»** (`action=comprobar_permiso`, el navegador recorre la lista uno por uno y se detiene
+  ante un 403 o un 429). Cuenta: primero una de la administración, conectada y activa (`cuenta_para`); sin cuenta, lo
+  dice y no llama. Solo lecturas, `pedir` con hosts fijos y sin redirecciones:
+
+  | Red | Qué se puede comprobar por API | Qué queda manual | Fuente oficial |
+  |---|---|---|---|
+  | YouTube | Scopes del token: `GET https://oauth2.googleapis.com/tokeninfo?access_token=…` (la documentación no indica que gaste cuota de YouTube). `youtube.force-ssl`: `channels.list?mine=true` (1 unidad). | Verificación de la app en Google | https://cloud.google.com/docs/authentication/token-types ; https://developers.google.com/youtube/v3/docs/errors |
+  | LinkedIn | Token activo y scopes (separados por comas): `POST https://www.linkedin.com/oauth/v2/introspectToken` con `client_id`, `client_secret` y `token`. `organizationAcls`, probablemente `rw_organization_admin` (LinkedIn no ata ese endpoint a un scope: su tabla lista `r_organization_admin` y la guía de migración `rw_organization_admin`; la pantalla dice «probablemente»); `r_organization_social`: la última publicación de la página (Posts API, `count=1`). `r_organization_social_feed` sin lectura propia, y `w_organization_social` y `w_organization_social_feed` solo escribiendo: se dice lo que dice la introspección. | Aprobación de Community Management API (Development / Standard) | https://learn.microsoft.com/en-us/linkedin/shared/authentication/token-introspection ; https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/error-handling |
+  | TikTok | Sin introspección: los scopes salen del campo `scope` del canje del token (TikTok pide guardarlo). `user.info.basic`: `GET /v2/user/info/`; `video.list`: `POST /v2/video/list/` con 1 video; `video.publish`: `POST /v2/post/publish/creator_info/query/` (solo lee las opciones de la cuenta). `video.upload` solo escribiendo (`status/fetch` acepta `video.upload` o `video.publish`, no lo aísla). | Revisión de la app y auditoría de Content Posting; en Sandbox no aplica | https://developers.tiktok.com/doc/oauth-user-access-token-management ; https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info ; https://developers.tiktok.com/doc/tiktok-api-v2-error-handling ; https://developers.tiktok.com/doc/add-a-sandbox |
+  | Meta | Ya lo hacía «Validar» de la pestaña Permisos (§10 septies), que es su «Comprobar» por permiso; desde este lote guarda quién validó y suma a quién le toca y el siguiente paso. | Acceso avanzado en App Review (la API da `live`/`unapproved`, no el nivel) | §10 quinquies |
+
+  Ninguna de las tres redes documenta una API para leer si aprobó la app para un permiso: por eso la revisión es manual.
+  Solo un token inválido según la red (tokeninfo 400/401, introspección con `active` falso, un 401 o un rechazo de
+  permiso al leer) cuenta como «Falla»; un 429, un 5xx o la red sin responder dejan «No se pudo comprobar» para volver a
+  intentar, y no marcan nada en la cuenta. «Comprobar» no publica, envía ni borra; en la base escribe lo mismo que el uso
+  normal (`token_vigente` renueva el token y solo deja la cuenta para reconectar si la red la rechaza para siempre) y en
+  YouTube suma la unidad a la cuota. Un permiso nuevo de la constante sin lectura propia se comprueba con los permisos
+  del token.
+  El resultado se guarda sin tokens en `conexion_<red>_permisos_comprobados` (resultado, texto, código, mensaje de la red,
+  a quién le toca, siguiente paso, fecha, quién y con qué cuenta). La red se consulta fuera de toda transacción.
+- **Traductor único** (`fallos_permisos.traducir(red, error, estado, permiso)`): Graph 10, 190 (y 102) y 200–299 con su
+  subcódigo; `scope_not_authorized`, `scope_permission_missed` y `access_token_invalid` de TikTok; `insufficientPermissions`,
+  `forbidden` y `authError` (403/401) de Google; 401 y 403 `ACCESS_DENIED` de LinkedIn. Devuelve el permiso (si la red no
+  lo nombra, el que ejercita la operación: `linkedin/servicio.PERMISO_DE_OPERACION`, los de `ClienteTikTok`), el código,
+  a quién le toca (cliente: reconectar su cuenta; plataforma: pedir el permiso en la revisión de la app; en Meta según si
+  la app lo tiene aprobado en la última lectura de Permisos; en LinkedIn un 403 es del cliente si el token ya tiene ese
+  scope, que suele ser que dejó de administrar la página, o si la revisión está marcada como aprobada; TikTok
+  `unaudited_client_can_only_post_to_private_accounts` es de la plataforma: falta la auditoría; Graph 10 con los
+  subcódigos de la ventana de mensajes 2018278, 2018108 y 2018109 no es un error de permisos) y el siguiente
+  paso, reutilizando los textos que ya existían (`meta/errores_token`, `tiktok/api_contenido.MENSAJES`,
+  `youtube/servicio.FALTA_PERMISO`, `linkedin/servicio.FALTA_PERMISO`). El mensaje de la red va sin tokens
+  (`enmascarar`) ni `fbtrace_id`.
+- **Fallos por permisos** (pestaña de primer nivel, `?red=fallos`, con el total de 7 días en la etiqueta): los fallos reales
+  de los últimos 7 días agrupados por red y permiso: cuántas veces, cuántas cuentas y clientes, las cuentas, el último
+  mensaje de la red, dónde pasó, a quién le toca, el siguiente paso y el enlace a la cuenta (cliente) o a la pestaña
+  Permisos (plataforma). Cuatro consultas (grupos con `Count` sin tope de filas, últimas filas, nombres de cuentas y de
+  clientes) y caché de 60 s. A quién le toca se guarda al registrar (campo `quien`).
+- **De dónde salen**: tabla `FalloPermisoRed` (migración **seguridad 0014**, escrita a mano; sin claves foráneas a otras
+  apps: guarda el id de la sesión y del cliente y el nombre de la cuenta). La alimenta `fallos_permisos.registrar` desde
+  donde ya se capturan los errores: `ServicioYouTube._fallo`, `ServicioLinkedIn._fallo`, `ClienteTikTok._leer` (401/403
+  y los códigos de permisos de TikTok; el error lleva su `traduccion`), la vuelta de conexión de YouTube y LinkedIn sin
+  todos los permisos, la publicación del Planificador en Facebook e Instagram (`token_vencido` y `permiso`), la lectura de
+  comentarios y la de publicaciones de Facebook e Instagram. Las fallas durante «Comprobar» quedan con origen
+  «Comprobar en Conexiones» y las de TikTok desde el Planificador con «Publicar» (`con_origen`). Nunca lanza; todo lo que
+  toca la base va en su propio `transaction.atomic()`; frena la misma cuenta, permiso y código 60 s y borra lo de más de
+  30 días una vez al día, con los cerrojos en `whatsapp.estado_compartido` (Redis). Los 403 que el código ignora a
+  propósito (nombres de páginas y cifras de LinkedIn) no se registran, ni la consulta de estado de TikTok. Los servicios
+  que corren en hilos de consulta (`publicaciones_unificadas`, `colector_metricas`) también registran, con la conexión
+  propia del hilo. El mensaje se guarda tal cual salvo valores de tokens, secretos, `fbtrace_id`, ids numéricos largos y
+  correos.
+- **Permisos**: superusuario en perfil Administrador como toda la pantalla; el perfil Cliente recibe 403 en las acciones y
+  vuelve a `/panel/` en la pantalla. Todo POST con CSRF.
+- **Credenciales**: sin cambios: siguen a la vista, completas y con «Copiar» (§10 decies).
+- Pruebas: `seguridad/test_permisos_redes.py`.
+
+## 10 terdecies. TikTok: comprobaciones automáticas en «Probar conexión» (2026-12-08)
+
+Pedido del dueño: en vez de marcar casillas, que el sistema compruebe solo lo que TikTok deja leer. Antes «Probar
+conexión» de TikTok solo probaba la app de TikTok API for Business (mensajería, opcional) y fallaba con «Carga el App ID
+y el Secret de la app de mensajería» aunque la app principal estuviera bien. Ahora `conexiones._probar_tiktok` devuelve
+(correcta, pasos, resultado, extra) como LinkedIn y YouTube, con estos pasos, en este orden:
+
+| Paso | Cómo | Obligatorio |
+|---|---|---|
+| Client key y Client secret del entorno en uso | `probar_credenciales._tiktok_developers` (el mismo «Probar estas credenciales» del bloque): `POST https://open.tiktokapis.com/v2/oauth/token/` con `grant_type=client_credentials`; TikTok entrega un acceso de app (no se guarda) o `invalid_client`. Sin el par cargado, la prueba termina ahí sin llamar a la red | Sí |
+| Permisos concedidos a la cuenta conectada | `ConfigOAuthRed.scopes` de `permisos_redes.cuenta_para('tiktok')` (primero una de la administración): el `scope` que TikTok devuelve al canjear o renovar el token, separado por comas (https://developers.tiktok.com/doc/oauth-get-a-user-access-token), que `cuentas_oauth` ya guarda. Sin llamada a la red. Sin cuenta: aviso | Sí, si hay cuenta |
+| Puede publicar | `token_vigente` y `ClienteTikTok.opciones_de_publicacion()` (`POST /v2/post/publish/creator_info/query/`, solo lectura, la misma del Planificador), con `fallos_permisos.con_origen('comprobacion')`. 401/403 o «reconectar» = falta; otra respuesta = aviso | Sí, si hay cuenta |
+| Client key y Client secret del otro entorno | igual que el primero; sin cargar = «Opcional» | No |
+| Dominio verificado en URL properties (comprobación parcial) | `comprobar_pasos._dominio`: el archivo `tiktok*` de `VERIFICACION_DOMINIO_DIR` responde igual en la raíz del sitio. TikTok no deja leer si dio el dominio por verificado (no hay API documentada); solo ok o aviso | No |
+| App de mensajes (opcional) | sin App ID y Secret: «Opcional · Sin configurar»; con ellos, `_probar_tiktok_mensajeria` (la consulta de siempre, `business/webhook/list/`) y el webhook de mensajes directos | No |
+| Estado Live de la app (deducción) | desde §10 quindecies, el último «Comprobar» de `revision_app` (sin otra llamada); una marca manual de antes se informa como tal; en Sandbox «no aplica» | No |
+
+- **Resultado**: No si falta algo obligatorio; «No se pudo comprobar» si TikTok no respondió al par en uso; si no,
+  «Funciona: Sí» (también sin cuenta conectada: los dos pasos de la cuenta quedan en aviso). Nuevo estado de paso
+  `opcional` (`TEXTO_PASO`, insignia gris).
+- **Trámites**: se retira `prueba_manual` de TikTok (y su documentación y su enlace a la consola). `mensajeria_beta`
+  pasa a automático en `comprobar_pasos` (destino Credenciales) y, como `urls_registradas`, ya no tiene formulario en la
+  pestaña Trámites (`_tramites` marca `automatico`, solo en TikTok): dice «No hace falta marcarlo» y lleva a Estado. La
+  pestaña Datos de TikTok también lo dice. Quedan manuales la revisión de la app (Live) y la auditoría de Content
+  Posting: TikTok no deja leerlas. «Última comprobación correcta» pasa a obligatoria en TikTok.
+- **Client key de Producción igual al de Sandbox** (`clave_de_sandbox_en_produccion`): cada entorno tiene su par, así
+  que uno se copió mal. El bloque de Producción de Credenciales muestra `CLAVE_DE_SANDBOX` («Este Client key es igual al
+  de Sandbox, así que parece de Sandbox: copia el de Production…», sin ningún valor) y su prueba responde «No funciona»
+  sin llamar a TikTok. No se usa un prefijo: la documentación oficial no dice que las claves de Sandbox empiecen por
+  `sb`.
+- **Botón**: «Probar conexión» se habilita con el par del entorno en uso (antes, con la app de mensajería).
+- **Transacción**: la acción `probar` (todas las redes) corre fuera de `transaction.atomic()`
+  (`view_conexiones.FUERA_DE_TRANSACCION`), como `comprobar_meta`: las llamadas a la red no retienen la base y la
+  prueba se guarda al final con un solo `_guardar_fila`.
+- **Texto del entorno**: con una sola cuenta conectada, «La cuenta de TikTok conectada ahora se conectó con …: tendrá
+  que volver a conectarse.»
+- Hosts fijos (`open.tiktokapis.com`, `business-api.tiktok.com` y la dirección pública del propio sitio), tiempo máximo
+  `TIEMPO_MAXIMO`, sin seguir redirecciones. Nunca se guarda ni se muestra un secreto, un token ni la respuesta cruda.
+- Pruebas: `seguridad/test_tiktok_comprobaciones.py` (vista real, red simulada, Redis falso).
+
+## 10 quaterdecies. YouTube y LinkedIn: todo con «Comprobar», nada se marca a mano (2026-12-08)
+
+Pedido del dueño: «todo debe tener para comprobar, no ese marcar como hecha». Como en TikTok (§10 terdecies), sin
+migraciones. En YouTube y LinkedIn ningún trámite tiene formulario ni «Marcar como hecho»: todos son automáticos en
+`comprobar_pasos.AUTOMATICOS`, la pestaña Trámites dice «No hace falta marcarlo» y `guardar_tramite` y `marcar_paso`
+rechazan esos trámites (también los automáticos de TikTok). Se retira `prueba_manual` de las dos redes (y
+`PRUEBA_MANUAL`, su documentación, su enlace a la consola y su texto en las guías). Una marca manual guardada antes
+sigue como estado de partida hasta que «Comprobar» diga otra cosa (igual que en TikTok).
+
+| Red | Trámite | Cómo se comprueba ahora | Fuente |
+|---|---|---|---|
+| YouTube | API habilitada, permiso youtube.force-ssl, URI de redirección y dominio | directo (sin cambios, §10 undecies) | — |
+| YouTube | Marca de la app | parcial: la página principal, la privacidad y las condiciones responden 200 en el sitio; Branding (nombre, logo, correo) no se puede leer | https://support.google.com/cloud/answer/15549049 |
+| YouTube | Usuarios de prueba (opcional) | deducción: un canal conectado con acceso vigente (`token_vigente`, sin cuota); en «Testing» solo se conectan usuarios de prueba | https://support.google.com/cloud/answer/15549945 |
+| YouTube | App publicada | deducción: Google renovó el acceso de un canal más de 7 días después del consentimiento. En «Testing» la autorización vence a los 7 días. El campo `refresh_token_expires_in` del endpoint de token está documentado solo para el acceso por tiempo limitado que elige la persona, no para «Testing», así que no se usa | https://developers.google.com/identity/protocols/oauth2#expiration , https://developers.google.com/identity/protocols/oauth2/web-server |
+| YouTube | Verificación de Google | sin comprobación posible (no hay API; la de marcas de IAP no trae el estado). «Comprobar» lo explica y muestra cuántos canales hay. Pasa a opcional: no cuenta para «Lista» | https://support.google.com/cloud/answer/13463073 , https://docs.cloud.google.com/iap/docs/reference/rest/v1/projects.brands |
+| YouTube | Ampliación de cuota (opcional) | deducción: el contador de `youtube/cuota.py` pasó hoy de 10.000 unidades sin `quotaExceeded`. No hay una consulta documentada de la cuota de YouTube con estas credenciales (Cloud Quotas API no la documenta para `youtube.googleapis.com`) | https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits |
+| LinkedIn | URL de redirección, permisos en Auth | directo (sin cambios, §10 undecies) | — |
+| LinkedIn | Nivel Development | deducción: una página conectada responde (`organizationAcls`) y tiene rw_organization_admin, r_organization_social y w_organization_social; esos permisos llegan con un producto de Marketing aprobado (Community Management API u otro) | https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview |
+| LinkedIn | App verificada por la Página | deducción: la misma evidencia; LinkedIn exige la verificación por la Página antes de aprobar el nivel Development | https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review |
+| LinkedIn | Nivel Standard | sin comprobación posible: LinkedIn no deja leer el nivel ni publica los límites de Standard. Pasa a opcional: no cuenta para «Lista» | https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/rate-limits |
+
+- **Probar conexión** (`_probar_oauth`): Client ID y secreto cargados; `_paso_secreto`; «URL de retorno registrada»
+  (`comprobar_pasos._redirect`); en YouTube «Dominio autorizado (comprobación parcial)» (`_dominio`, no hace fallar);
+  «Consulta de solo lectura con una cuenta conectada» y «Permisos concedidos a la cuenta conectada»
+  (`ConfigOAuthRed.scopes`), las dos con la cuenta de `cuenta_oauth_para_probar` (primero una de la administración).
+  Sí solo con comprobaciones reales: el secreto comprobado, la URL de retorno aceptada y la cuenta leída. Sin cuenta
+  conectada (o con la red sin responder, o el secreto sin comprobar) el resultado es «No se pudo comprobar» y el paso de
+  la cuenta dice qué falta («Conecta un canal de YouTube para terminar la comprobación…»; `SIN_CUENTA_OAUTH`).
+  «Última comprobación correcta» pasa a obligatoria en las dos redes.
+- **«Comprobar» de «Última comprobación correcta»** (Estado, también en TikTok): corre la misma prueba de «Probar
+  conexión» (`comprobar_pasos._prueba` → `probar_conexion`, que la guarda) y la fila muestra al momento el resultado con
+  el resumen («La prueba de conexión pasó ahora: 5 de 6 puntos listos; 1 para revisar en la pestaña Prueba.», «falló
+  ahora (…): motivo» o «No se pudo comprobar ahora (…)»). Pedido del dueño: «Última comprobación correcta (Opcional) —
+  ha de comprobar». `view_conexiones` le aplica el mismo freno que a `probar` (`PASOS_CON_PRUEBA`: `freno_de_prueba`
+  por red y `_hay_cupo` por usuario y red, 429 con el mismo texto) además del cupo de pasos, y corre fuera de
+  `transaction.atomic()`.
+- **Fechas para la deducción de YouTube**: `cuentas_oauth.guardar_cuenta` guarda en `ConfigOAuthRed.datos`
+  `consentimiento` (cada conexión) y `token_vigente` guarda `renovado` (cada renovación, `_anotar_renovacion`: une lo
+  último guardado en la base para no pisar `retencion_desde` y nunca impide guardar el token renovado). Solo fechas,
+  nada secreto. Los canales conectados antes de este lote no tienen la fecha: hay que reconectar uno y esperar 7 días.
+  `_app_publicada` usa solo cuentas activas (`sesion__activo`), primero las de la administración, y el texto dice si
+  la cuenta es de la administración o de un cliente.
+- **Freno de las deducciones de LinkedIn** (`_evidencia_linkedin`): por red, como `freno_de_prueba`: durante
+  `FRENO_PRUEBA_SEG` se reutiliza la última lectura de LinkedIn (nivel Development y app verificada comparten una sola
+  llamada en «Comprobar todo») y, si otra comprobación la está haciendo, no se vuelve a llamar.
+- **Ningún paso escribe en las redes.** Hosts fijos (`oauth2.googleapis.com`, `accounts.google.com`,
+  `www.googleapis.com`, `www.linkedin.com`, `api.linkedin.com` y la dirección pública del sitio), sin seguir
+  redirecciones, con tiempo máximo. Nunca se guarda ni se muestra un secreto, un token ni la respuesta cruda.
+- Pruebas: `seguridad/test_youtube_linkedin_comprobaciones.py` (vista real, red simulada, Redis falso) y
+  `whatsapp/test_cuentas_oauth.py` (`test_youtube_guarda_la_fecha_del_consentimiento_y_de_cada_renovacion`).
+
+## 10 quindecies. TikTok y Meta: todo con «Comprobar», nada se marca a mano (2026-12-08)
+
+Pedido del dueño: «todo debe tener para comprobar, no ese marcar como hecha». Como en YouTube y LinkedIn (§10
+quaterdecies), sin migraciones. Lote `tiktok_meta_comprobaciones_v3` (reemplaza al v1 y al v2, que no se aplicaron). En TikTok y Meta
+ningún trámite tiene formulario, casilla ni «Marcar como hecho»: todos están en `comprobar_pasos.AUTOMATICOS` y
+`guardar_tramite` y `marcar_paso` responden 400 para cualquiera de ellos.
+
+**Estado de un trámite automático** (todas las redes, `comprobar_pasos.agregar`): sale solo del último «Comprobar».
+Comprobado es «Listo», No está listo es «Falta» y No se pudo comprobar es «No se pudo comprobar» (aviso), nunca listo; el
+pie dice «Consultado por el sistema el …» en vez de «Comprobado por el sistema el …» (`_paso_comprobar.html` y
+`conexiones.js`, que también cambia la insignia). **Marcas a mano de antes**: cualquier estado guardado que no sea
+pendiente queda en gris (insignia `bg-secondary` «Sin comprobar», `comprobar_pasos.MANO_ANTES`; el detalle empieza por
+«Confirmado a mano antes, sin comprobar: pulsa «Comprobar»») mientras «Comprobar» no diga Comprobado, y no cuenta. En Meta tampoco deja lista ninguna capacidad («Conexión de un clic»): `estado_meta._un_clic` solo acepta la
+lectura de Meta, el último «Comprobar» o la conexión de un cliente. Cualquier «Comprobar» reciente la reemplaza.
+
+| Red | Trámite | Cómo se comprueba | Fuente oficial |
+|---|---|---|---|
+| TikTok | Revisión de la app (Live) | deducción (si el Client key de Producción es igual al de Sandbox, «No se pudo comprobar» con el aviso `CLAVE_DE_SANDBOX`): una cuenta conectada cuyo último canje o renovación se hizo con el par de Producción cargado ahora (`ConfigOAuthRed.datos`: `entorno` = `produccion` y `clave_app` = 4 últimos caracteres del Client key de Producción; ver `.ai/docs/linkedin_youtube.md`) responde ahora a `GET /v2/user/info/` (con `token_vigente`; si la renovación cambia las marcas, no se deduce). TikTok no da acceso a sus APIs hasta aprobar la app. Con Sandbox en uso, «no se puede deducir» | https://developers.tiktok.com/doc/getting-started-faq («you will not have access to the APIs until your application has been approved»), https://developers.tiktok.com/doc/getting-started-create-an-app , RFC 6749 § 6 |
+| TikTok | Auditoría de Content Posting | deducción sin llamar a TikTok: una publicación del Planificador con id público (`DestinoPublicacion.id_externo`, que sale de `publicaly_available_post_id`) prueba la auditoría; el rechazo `unaudited_client_can_only_post_to_private_accounts` registrado por `fallos_permisos.registrar` (`FalloPermisoRed.codigo` termina en ese código; se guarda como «<estado HTTP> <código>») prueba que falta; manda lo más reciente. Sin nada: «todavía no hay evidencia» y cuántas publicaciones con «Todo el mundo» salieron sin id público | https://developers.tiktok.com/doc/content-posting-api-reference-get-video-status , https://developers.tiktok.com/doc/content-sharing-guidelines , https://developers.tiktok.com/doc/content-posting-api-reference-direct-post |
+| Meta | Verificación del negocio | directo: `GET /{business-id}?fields=verification_status` con el System User Token (`permisos_meta._verificacion_del_negocio`). Sin Business Manager ID o token, dice cuál falta | https://developers.facebook.com/docs/marketing-api/reference/business/ |
+| Meta | Permisos aprobados en App Review (antes «Acceso avanzado aprobado») | directo: `GET /{app-id}/permissions` con el App Token (`permisos_meta._permisos_de_la_app`): todos los permisos no opcionales de `permisos_meta.CATALOGO` en `live`. Meta define `live` como «Login review approval status», no como «Advanced access»: por eso el título | https://developers.facebook.com/docs/graph-api/reference/application/permissions/ , https://developers.facebook.com/docs/graph-api/reference/application-permission/ |
+| Meta | App en modo Live | deducción: `GET /{app-id}/roles` y `GET /{app-id}/accounts?fields=id` (usuarios de prueba; solo ids, Meta no manda sus tokens) con el App Token, y `debug_token` de hasta 2 cuentas por tipo (primero de la administración). Solo cuentan tokens `type` USER, o PAGE con `user_id`; se saltan el usuario del sistema, los SYSTEM_USER (conexión de un clic, token pegado a mano) y los números dados de alta a mano (`ConfigMeta.alta_manual`). Solo una cuenta de un cliente puede probar el modo Live: las de la administración (también las páginas e Instagram con token pegado a mano, que solo puede cargar la administración) sirven solo para comprobar que los ids son comparables (una cuyo `user_id` SÍ está en /roles); si no la hay, «no se puede deducir». Con eso, una persona que no está en /roles ni es usuario de prueba prueba el modo Live, salvo que le hayan quitado el rol después de conectar (el texto lo advierte). Para en la primera evidencia y no empieza una lectura pasados `PLAZO_META_LIVE_SEG` (10 s; con el tiempo máximo de una lectura termina antes de los 20 s del AJAX) | https://developers.facebook.com/docs/development/build-and-test/app-modes , https://developers.facebook.com/docs/graph-api/reference/application/roles/ , https://developers.facebook.com/docs/graph-api/reference/application/accounts/ , https://developers.facebook.com/docs/graph-api/reference/debug_token/ , https://developers.facebook.com/docs/facebook-login/guides/access-tokens/debugging («"type":"USER"») |
+| Meta | URL de retorno y dominios | deducción sin llamar a Meta: el nodo Application no tiene las «Valid OAuth Redirect URIs» y Meta exige el modo estricto. Cuenta la última conexión correcta de un cliente por cada vuelta en uso (`conexion_meta_ultimo_un_clic` si hay Config ID de WhatsApp, `conexion_meta_ultimo_login` si hay Config ID de páginas). Prueba la URL de retorno, no los «Allowed domains» | https://developers.facebook.com/docs/graph-api/reference/application/ , https://developers.facebook.com/docs/facebook-login/security/ |
+
+- **Sin App ID o App Secret**: «Permisos aprobados en App Review» y «App en modo Live» quedan «No se pudo comprobar»
+  (como la verificación sin token), no «No está listo».
+- **Dónde**: TikTok, en su lista de Estado como los demás pasos. Meta, en un bloque «Trámites en Meta» de su pestaña
+  Estado (`conexiones._tramites_meta`, `_estado_meta.html`), con «Comprobar» por trámite y «Comprobar los 4 trámites»
+  (gris: el azul sigue siendo «Comprobar todo ahora»). Las casillas de la fila «Conexión de un clic» se retiraron.
+- **Freno y cupo**: además del cupo por usuario `pasos_<red>`, los pasos que llaman a la red y no tenían freno
+  (`comprobar_pasos.CON_FRENO`: TikTok `revision_app` y Meta `verificacion_negocio`, `acceso_avanzado` y `app_publicada`)
+  no se repiten antes de `FRENO_PRUEBA_SEG` por red y paso para todos los usuarios (`comprobar_pasos.freno`, 429 «Acabas
+  de comprobar este paso…»). El freno se mira antes del cupo (una petición frenada no gasta cupo) y, si el cupo la
+  rechaza, se suelta (`soltar_freno`): no se gasta. Todo corre fuera de `transaction.atomic()`; el resultado se guarda al
+  final en uno corto.
+- **Probar conexión de TikTok**: el paso «Estado Live de la app» pasa a «(deducción)» y muestra el último «Comprobar» de
+  `revision_app`, sin otra llamada a TikTok; una marca a mano de antes sale como «Revisar».
+- **Textos**: la documentación de cada trámite termina en «pulsa «Comprobar» en la pestaña Estado: no se marca a mano»;
+  la pestaña Trámites de TikTok dice «Ninguno se marca a mano»; la Guía general, la de TikTok y la de Meta ya no hablan de
+  marcas ni casillas; Datos para la consola de Meta lleva a «Comprobar» en Estado.
+- Hosts fijos (`graph.facebook.com` con `meta.urls.build_graph_url`, `open.tiktokapis.com`), `TIEMPO_MAXIMO`, sin seguir
+  redirecciones. Nunca se guarda ni se muestra un token, un secreto ni la respuesta cruda: solo textos fijos.
+- **Lo que no se pudo confirmar en la documentación**: la referencia de `debug_token` no lista `type` (la guía de
+  depuración lo muestra como «USER»); que `live` sea exactamente «acceso avanzado»; que TikTok niegue la API de
+  Producción también a las cuentas Target user antes de aprobar (la FAQ lo dice en general); que `fields=id` limite la
+  respuesta de `/{app-id}/accounts` (la referencia dice que cada nodo lleva `access_token`; aunque llegara, no se guarda
+  ni se muestra).
+- **Lo que no se hizo**: ignorar conexiones anteriores a un cambio de dominio en «URL de retorno»: el dominio sale de los
+  ajustes del servidor (`base_publica`), que no guardan cuándo cambió. Marcar como manuales las páginas e Instagram con
+  token pegado: `ConfigMessenger` y `ConfigInstagram` no tienen un campo que lo diga y la conexión por inicio de sesión
+  usa el mismo `session_id`; hace falta una migración. Mientras tanto quedan fuera porque son de la administración; si
+  después se le pasa una de esas cuentas a un cliente, podría contar. El Planificador sigue leyendo
+  `tiktok_publicacion_auditada` (`ParametroSistema`) para el aviso de publicación privada.
+- Pruebas: `seguridad/test_tiktok_meta_comprobaciones.py` (vista real, red simulada, Redis falso; y la evidencia de la
+  auditoría con la base en memoria) y `whatsapp/test_cuentas_oauth.py`
+  (`test_un_error_de_la_base_al_leer_datos_no_impide_guardar_el_token`,
+  `test_tiktok_guarda_el_entorno_y_la_clave_del_par_usado_al_conectar_y_al_renovar`).
 
 ## 11. Segunda fase
 

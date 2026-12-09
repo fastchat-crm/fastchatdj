@@ -1,11 +1,13 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
+    <link rel="stylesheet" href="/static/css/whatsapp/contactos_pestanas.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0 pub-unificadas">
+        {% include 'whatsapp/contactos/_pestanas.html' %}
         <section class="card pub-vacio" aria-labelledby="cu-vacio-titulo">
             <div class="card-body text-center">
                 <div class="pub-vacio-icono" aria-hidden="true"><i class="fa fa-address-book"></i></div>

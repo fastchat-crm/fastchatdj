@@ -1,0 +1,24 @@
+.fc-perfil {
+    font-size: .75rem;
+    font-weight: 600;
+    vertical-align: middle;
+}
+
+.fc-perfil-administrativo {
+    background-color: #0d6efd;
+    color: #fff;
+}
+
+.fc-perfil-cliente,
+.fc-perfil-cuenta {
+    background-color: #6c757d;
+    color: #fff;
+}
+
+.fc-perfil-junto {
+    display: none;
+}
+
+#tabla tr:has(> td[data-perfil-seccion][style*="display: none"]) .fc-perfil-junto {
+    display: inline-block;
+}

@@ -284,12 +284,8 @@ msgstr ""
 "with CAPI."
 
 #: whatsapp/templates/whatsapp/publicaciones/vacio.html
-msgid ""
-"Aquí verás juntas las publicaciones de Instagram y Facebook de las cuentas que administras o supervisas. Todavía no "
-"tienes ninguna: pídesela a quien administra tu equipo."
-msgstr ""
-"Here you will see together the Instagram and Facebook posts of the accounts you manage or supervise. You do not have "
-"any yet: ask your team admin for one."
+msgid "Aquí verás juntas las publicaciones de Instagram, Facebook, TikTok, LinkedIn y YouTube de las cuentas que administras o supervisas. Todavía no tienes ninguna: pídesela a quien administra tu equipo."
+msgstr "Here you will see together the Instagram, Facebook, TikTok, LinkedIn and YouTube posts of the accounts you manage or supervise. You do not have any yet: ask your team admin for one."
 
 #: templates/whatsapp/planificador/_acciones.html
 msgid "Arma el video del reel para poder aprobarlo."
@@ -660,12 +656,8 @@ msgstr ""
 "href=\"https://business.facebook.com\" target=\"_blank\">create it for free here</a>."
 
 #: whatsapp/templates/whatsapp/publicaciones/vacio.html
-msgid ""
-"Conecta tu cuenta de Instagram o tu página de Facebook y aquí verás juntas todas sus publicaciones, con sus "
-"comentarios y sus reglas."
-msgstr ""
-"Connect your Instagram account or your Facebook Page and you will see all their posts here together, with their "
-"comments and rules."
+msgid "Conecta tu cuenta de Instagram, Facebook, TikTok, LinkedIn o YouTube y aquí verás juntas todas sus publicaciones."
+msgstr "Connect your Instagram, Facebook, TikTok, LinkedIn or YouTube account and you will see all their posts here together."
 
 #: extras.py
 msgid "Conectado"
@@ -3053,10 +3045,8 @@ msgid "Tiempo restante en la ventana de 24 horas de Meta"
 msgstr "Time left in Meta’s 24-hour window"
 
 #: whatsapp/templates/whatsapp/publicaciones/vacio.html
-msgid ""
-"Tienes cuentas de Instagram o Facebook, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu"
-" equipo."
-msgstr "You have Instagram or Facebook accounts, but your role cannot see their posts. Ask your team admin for access."
+msgid "Tienes cuentas de Instagram, Facebook, TikTok, LinkedIn o YouTube, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu equipo."
+msgstr "You have Instagram, Facebook, TikTok, LinkedIn or YouTube accounts, but your role cannot see their posts. Ask your team admin for access."
 
 #: extras.py
 msgid "TikTok"
@@ -3846,3 +3836,1362 @@ msgstr "Meta didn't return the posts right now. Try again in a few minutes."
 
 msgid "Activa, sin conexión"
 msgstr "Active, not connected"
+
+msgid "Comprobando con Meta…"
+msgstr "Checking with Meta…"
+
+msgid "Listo para publicar"
+msgstr "Ready to publish"
+
+msgid "No se pudo comprobar. Inténtalo de nuevo."
+msgstr "Could not check. Please try again."
+
+msgid "No se pudo verificar"
+msgstr "Could not verify"
+
+#: whatsapp/templates/whatsapp/publicaciones/_barra.html
+msgid "Cualquier fecha"
+msgstr "Any date"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Destacando"
+msgstr "Trending"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Más reacciones"
+msgstr "Most reactions"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Más compartidas"
+msgstr "Most shared"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Últimos 7 días"
+msgstr "Last 7 days"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Últimos 30 días"
+msgstr "Last 30 days"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Últimos 90 días"
+msgstr "Last 90 days"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Reacciones"
+msgstr "Reactions"
+
+#: whatsapp/publicaciones_unificadas.py
+msgid "Compartidas"
+msgstr "Shares"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Reacciones: sin dato"
+msgstr "Reactions: no data"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Comentarios: sin dato"
+msgstr "Comments: no data"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Vistas: sin dato"
+msgstr "Views: no data"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Compartidas: sin dato"
+msgstr "Shares: no data"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "Respuestas por mensaje"
+msgstr "Message replies"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "+%(n)s interacción en los últimos 3 días"
+msgid_plural "+%(n)s interacciones en los últimos 3 días"
+msgstr[0] "+%(n)s interaction in the last 3 days"
+msgstr[1] "+%(n)s interactions in the last 3 days"
+
+#: whatsapp/templates/whatsapp/publicaciones/_tarjeta.html
+msgid "%(n)s vista"
+msgid_plural "%(n)s vistas"
+msgstr[0] "%(n)s view"
+msgstr[1] "%(n)s views"
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+msgid "Respuestas"
+msgstr "Replies"
+
+#: whatsapp/templates/whatsapp/publicaciones/listado.html
+msgid "Ordenar de mayor a menor"
+msgstr "Sort from highest to lowest"
+
+msgid "Todos los comentarios"
+msgstr "All comments"
+
+#: templates/whatsapp/planificador
+msgid "Piezas por estado"
+msgstr "Pieces by status"
+
+#: templates/whatsapp/planificador
+msgid "Filtrar la lista"
+msgstr "Filter the list"
+
+#: templates/whatsapp/planificador
+msgid "Agenda de contenido"
+msgstr "Content agenda"
+
+#: templates/whatsapp/planificador
+msgid "Nada pendiente en la agenda."
+msgstr "Nothing pending in the agenda."
+
+#: templates/whatsapp/planificador
+msgid "Aprobó %(quien)s"
+msgstr "Approved by %(quien)s"
+
+#: templates/whatsapp/planificador
+msgid "Creó %(quien)s"
+msgstr "Created by %(quien)s"
+
+#: templates/whatsapp/planificador
+msgid "Más acciones de %(titulo)s"
+msgstr "More actions for %(titulo)s"
+
+#: templates/whatsapp/planificador
+msgid "Pasos"
+msgstr "Steps"
+
+#: templates/whatsapp/planificador
+msgid "1. ¿Qué vas a publicar?"
+msgstr "1. What will you post?"
+
+#: templates/whatsapp/planificador
+msgid "2. ¿Dónde sale?"
+msgstr "2. Where does it go out?"
+
+#: templates/whatsapp/planificador
+msgid "Toca cada cuenta"
+msgstr "Tap each account"
+
+#: templates/whatsapp/planificador
+msgid "no admite este tipo"
+msgstr "does not support this type"
+
+#: templates/whatsapp/planificador
+msgid "Las cuentas que no admiten el tipo elegido salen apagadas y dicen por qué."
+msgstr "Accounts that do not support the chosen type are turned off and say why."
+
+#: templates/whatsapp/planificador
+msgid "3. Contenido"
+msgstr "3. Content"
+
+#: templates/whatsapp/planificador
+msgid "Esto es lo que pasará:"
+msgstr "This is what will happen:"
+
+#: templates/whatsapp/planificador
+msgid "Abrir Configurar IA"
+msgstr "Open AI settings"
+
+#: templates/whatsapp/planificador
+msgid "o escríbelo tú"
+msgstr "or write it yourself"
+
+#: templates/whatsapp/planificador
+msgid "Subir mi video"
+msgstr "Upload my video"
+
+#: templates/whatsapp/planificador
+msgid "4. ¿Cuándo sale?"
+msgstr "4. When does it go out?"
+
+#: templates/whatsapp/planificador
+msgid "Ahora"
+msgstr "Now"
+
+#: templates/whatsapp/planificador
+msgid "Se guarda y se aprueba en un paso; sale en unos minutos."
+msgstr "It is saved and approved in one step; it goes out in a few minutes."
+
+#: templates/whatsapp/planificador
+msgid "Solo quien aprueba puede publicar ahora."
+msgstr "Only an approver can publish now."
+
+#: templates/whatsapp/planificador
+msgid "Programar"
+msgstr "Schedule"
+
+#: templates/whatsapp/planificador
+msgid "Elige día y hora; sale sola, aprobada, en cada cuenta."
+msgstr "Pick a day and time; once approved it goes out on its own in each account."
+
+#: templates/whatsapp/planificador
+msgid "Con «Guardar para revisar» queda en Para revisar hasta que la apruebe el dueño o un supervisor de cada cuenta."
+msgstr "With “Save for review” it stays in To review until the owner or a supervisor of each account approves it."
+
+#: templates/whatsapp/planificador
+msgid "Aprobada, sale sola a su hora en las cuentas que elegiste."
+msgstr "Once approved, it goes out on its own at its time in the accounts you chose."
+
+#: templates/whatsapp/planificador
+msgid "Si una red falla, se reintenta y te avisa en Necesitan arreglo."
+msgstr "If a network fails, it is retried and you are told in Need fixing."
+
+#: templates/whatsapp/planificador
+msgid "Con «Ahora» se guarda y se aprueba en un paso: para revisarla antes, elige Programar."
+msgstr "With “Now” it is saved and approved in one step: to review it first, choose Schedule."
+
+#: templates/whatsapp/planificador
+msgid "Atrás"
+msgstr "Back"
+
+#: templates/whatsapp/planificador
+msgid "Guardar para revisar"
+msgstr "Save for review"
+
+#: templates/whatsapp/planificador
+msgid "JPG, PNG o WebP de hasta 20 MB. Se guarda como JPEG de 1080 px de ancho. Instagram la exige y acepta de 4:5 a 1.91:1. Una historia la pide vertical, 9:16 (1080 × 1920), y se elige «Historia» en el paso 1."
+msgstr "JPG, PNG or WebP up to 20 MB. It is saved as a 1080 px wide JPEG. Instagram requires it and accepts 4:5 to 1.91:1. A story needs it vertical, 9:16 (1080 × 1920), and “Story” is chosen in step 1."
+
+#: templates/whatsapp/planificador
+msgid "Atrasadas y con error"
+msgstr "Overdue and with errors"
+
+#: templates/whatsapp/planificador
+msgid "Mañana"
+msgstr "Tomorrow"
+
+#: templates/whatsapp/planificador
+msgid "Ayer"
+msgstr "Yesterday"
+
+#: templates/whatsapp/planificador
+msgid "Esta semana"
+msgstr "This week"
+
+#: templates/whatsapp/planificador
+msgid "Más adelante"
+msgstr "Later"
+
+#: templates/whatsapp/planificador
+msgid "No salen solas hasta que las corrijas."
+msgstr "They will not go out until you fix them."
+
+#: templates/whatsapp/planificador
+msgid "Lista"
+msgstr "List"
+
+#: templates/whatsapp/planificador
+msgid "Qué"
+msgstr "What"
+
+#: templates/whatsapp/planificador
+msgid "Dónde"
+msgstr "Where"
+
+#: templates/whatsapp/planificador
+msgid "Cuándo"
+msgstr "When"
+
+#: templates/whatsapp/planificador
+msgid "Imagen y texto en el muro."
+msgstr "Image and text on the feed."
+
+#: templates/whatsapp/planificador
+msgid "4:5 · 1 imagen"
+msgstr "4:5 · 1 image"
+
+#: templates/whatsapp/planificador
+msgid "De 2 a 10 imágenes con un solo texto."
+msgstr "2 to 10 images with one caption."
+
+#: templates/whatsapp/planificador
+msgid "4:5 · 2 a 10 imágenes"
+msgstr "4:5 · 2 to 10 images"
+
+#: templates/whatsapp/planificador
+msgid "Vertical, dura 24 horas. El texto va dentro de la imagen."
+msgstr "Vertical, lasts 24 hours. The text goes inside the image."
+
+#: templates/whatsapp/planificador
+msgid "9:16 · 24 h"
+msgstr "9:16 · 24 h"
+
+#: templates/whatsapp/planificador
+msgid "Video vertical armado con tus fotos y tus textos."
+msgstr "Vertical video built from your photos and texts."
+
+#: templates/whatsapp/planificador
+msgid "9:16 · 24 s"
+msgstr "9:16 · 24 s"
+
+#: templates/whatsapp/planificador
+msgid "Para generar videos asigna una clave en Configurar IA › Claves por defecto › Video."
+msgstr "To generate videos, assign a key in AI settings › Default keys › Video."
+
+#: templates/whatsapp/planificador
+msgid "El reel se arma con las imágenes y los textos por escena de abajo. Cuando lo guardes, en su detalle podrás convertir hasta 2 escenas en video con IA; cada clip cuenta para el tope de IA del mes."
+msgstr "The reel is built from the images and scene texts below. Once you save it, in its details you can turn up to 2 scenes into AI video; each clip counts toward the monthly AI limit."
+
+#: templates/whatsapp/planificador
+msgid "Todavía no se puede publicar un video como publicación o historia desde el planificador: elige Reel."
+msgstr "Videos cannot be published as a post or story from the planner yet: choose Reel."
+
+#: templates/whatsapp/planificador
+msgid "Un carrusel solo lleva imágenes."
+msgstr "A carousel only takes images."
+
+#: templates/whatsapp/planificador
+msgid "Subir tu propio video todavía no está disponible: el reel se arma con tus imágenes y textos."
+msgstr "Uploading your own video is not available yet: the reel is built from your images and texts."
+
+#: templates/whatsapp/planificador
+msgid "Siguiente: dónde"
+msgstr "Next: where"
+
+#: templates/whatsapp/planificador
+msgid "Siguiente: contenido"
+msgstr "Next: content"
+
+#: templates/whatsapp/planificador
+msgid "Siguiente: cuándo"
+msgstr "Next: when"
+
+#: templates/whatsapp/planificador
+msgid "1 cuenta"
+msgstr "1 account"
+
+#: templates/whatsapp/planificador
+msgid "%s cuentas"
+msgstr "%s accounts"
+
+#: templates/whatsapp/planificador
+msgid "Con IA"
+msgstr "With AI"
+
+#: templates/whatsapp/planificador
+msgid "A mano"
+msgstr "By hand"
+
+#: templates/whatsapp/planificador/planificador.html
+msgid "%(n)s pieza"
+msgid_plural "%(n)s piezas"
+msgstr[0] "%(n)s piece"
+msgstr[1] "%(n)s pieces"
+
+msgid "Ver detalle de reacciones"
+msgstr "View reaction details"
+
+msgid "Ver los comentarios"
+msgstr "View the comments"
+
+msgid "Ver detalle de vistas"
+msgstr "View view details"
+
+msgid "Ver detalle de compartidas"
+msgstr "View share details"
+
+msgid "Respuestas automáticas"
+msgstr "Automatic replies"
+
+msgid "Cifras de la publicación"
+msgstr "Post figures"
+
+msgid "Cargando cifras"
+msgstr "Loading figures"
+
+msgid "me gusta en total"
+msgstr "likes in total"
+
+msgid "reacciones en total"
+msgstr "reactions in total"
+
+msgid "Quién reaccionó"
+msgstr "Who reacted"
+
+msgid "Mostramos las primeras %(n)s de %(total)s."
+msgstr "Showing the first %(n)s of %(total)s."
+
+msgid "Todavía nadie reaccionó a esta publicación."
+msgstr "Nobody has reacted to this post yet."
+
+msgid "vistas"
+msgstr "views"
+
+msgid "alcance"
+msgstr "reach"
+
+msgid "guardados"
+msgstr "saves"
+
+msgid "Todavía no hay fotos diarias de esta publicación; se toman una vez al día."
+msgstr "There are no daily snapshots of this post yet; they are taken once a day."
+
+msgid "veces compartida"
+msgstr "times shared"
+
+msgid "%(nombre)s de cada día"
+msgstr "%(nombre)s per day"
+
+msgid "Sumó"
+msgstr "Added"
+
+msgid "Me encanta"
+msgstr "Love"
+
+msgid "Me importa"
+msgstr "Care"
+
+msgid "Me divierte"
+msgstr "Haha"
+
+msgid "Me asombra"
+msgstr "Wow"
+
+msgid "Me entristece"
+msgstr "Sad"
+
+msgid "Me enoja"
+msgstr "Angry"
+
+msgid "Instagram solo entrega el total de me gusta; no dice quién los dio."
+msgstr "Instagram only provides the total number of likes; it doesn't say who gave them."
+
+msgid "YouTube solo entrega el total de me gusta; no dice quién los dio."
+msgstr "YouTube only provides the total number of likes; it doesn't say who gave them."
+
+msgid "LinkedIn solo entrega el total de reacciones; no dice quién reaccionó."
+msgstr "LinkedIn only provides the total number of reactions; it doesn't say who reacted."
+
+msgid "Las redes no dicen quién compartió una publicación: solo entregan el total."
+msgstr "Networks don't say who shared a post: they only provide the total."
+
+msgid "Meta no entregó las vistas: a esta cuenta le falta el permiso instagram_manage_insights. Vuelve a conectarla en Conectar redes aceptando todos los permisos."
+msgstr "Meta didn't provide the views: this account is missing the instagram_manage_insights permission. Reconnect it in Connect networks accepting all permissions."
+
+msgid "Meta no entregó las vistas: a esta página le falta el permiso read_insights. Vuelve a conectarla en Conectar redes aceptando todos los permisos."
+msgstr "Meta didn't provide the views: this page is missing the read_insights permission. Reconnect it in Connect networks accepting all permissions."
+
+msgid "La red no entregó las vistas de esta publicación en sus fotos diarias."
+msgstr "The network didn't provide this post's views in its daily snapshots."
+
+msgid "Esta cuenta no tiene guardada su conexión con Meta. Vuelve a conectarla en Conectar redes."
+msgstr "This account doesn't have its Meta connection saved. Reconnect it in Connect networks."
+
+msgid "A esta página le falta un permiso de Meta (pages_read_engagement) para ver quién reaccionó. Vuelve a conectarla en Conectar redes aceptando todos los permisos."
+msgstr "This page is missing a Meta permission (pages_read_engagement) to see who reacted. Reconnect it in Connect networks accepting all permissions."
+
+msgid "Meta pide esperar unos minutos antes de seguir. Inténtalo de nuevo en un rato."
+msgstr "Meta asks to wait a few minutes before continuing. Try again in a while."
+
+msgid "Facebook no entregó el detalle de las reacciones. Inténtalo de nuevo en unos minutos."
+msgstr "Facebook didn't provide the reaction details. Try again in a few minutes."
+
+msgid "No pudimos preparar las cifras de esta publicación. Inténtalo de nuevo en unos minutos."
+msgstr "We couldn't prepare this post's figures. Try again in a few minutes."
+
+msgid "Publicación no encontrada."
+msgstr "Post not found."
+
+msgid "No pudimos cargar las cifras. Revisa tu conexión y vuelve a intentarlo."
+msgstr "We couldn't load the figures. Check your connection and try again."
+
+msgid "Cuenta profesional vinculada a una página de Facebook"
+msgstr "Professional account linked to a Facebook Page"
+
+msgid "Pulsa Conectar Instagram"
+msgstr "Press Connect Instagram"
+
+msgid "Entra con el usuario de Facebook que administra esa página, elige la página y la cuenta de Instagram y acepta los permisos (para publicar y subir historias desde el Planificador, también <code>instagram_content_publish</code>)."
+msgstr "Log in with the Facebook user who manages that Page, choose the Page and the Instagram account and accept the permissions (to publish posts and stories from the Planner, also <code>instagram_content_publish</code>)."
+
+msgid "Revisa lo que pasará y confirma"
+msgstr "Review what will happen and confirm"
+
+msgid "De vuelta en MensajerIA marca la cuenta y pulsa Conectar: queda en esta lista, sin copiar tokens."
+msgstr "Back in MensajerIA, select the account and press Connect: it shows up in this list, no tokens to copy."
+
+msgid "Otra forma de conectar (solo administración)"
+msgstr "Another way to connect (administration only)"
+
+msgid "Conectar Instagram"
+msgstr "Connect Instagram"
+
+msgid "Entra con el usuario de Facebook que administra la página que vas a conectar."
+msgstr "Log in with the Facebook user who manages the Page you are going to connect."
+
+msgid "Pulsa Conectar Facebook"
+msgstr "Press Connect Facebook"
+
+msgid "En la ventana de Meta elige tus páginas y acepta los permisos (para publicar y subir historias desde el Planificador, también <code>pages_manage_posts</code>)."
+msgstr "In the Meta window choose your Pages and accept the permissions (to publish posts and stories from the Planner, also <code>pages_manage_posts</code>)."
+
+msgid "De vuelta en MensajerIA marca qué conectar y pulsa Conectar: queda en esta lista, sin copiar tokens."
+msgstr "Back in MensajerIA, select what to connect and press Connect: it shows up in this list, no tokens to copy."
+
+msgid "Conectar Facebook"
+msgstr "Connect Facebook"
+
+msgid "Comprobar conexión"
+msgstr "Check connection"
+
+msgid "Probar conexión"
+msgstr "Test connection"
+
+msgid "Comprobar conectividad"
+msgstr "Check connectivity"
+
+msgid "Con token (avanzado)"
+msgstr "With token (advanced)"
+
+msgid "¿Desconectar %(nombre)s? MensajerIA pedirá a la red que revoque el acceso."
+msgstr "Disconnect %(nombre)s? MensajerIA will ask the network to revoke its access."
+
+msgid "¿Eliminar la cuenta «%(nombre)s»? Sus conversaciones se conservan."
+msgstr "Delete the account “%(nombre)s”? Its conversations are kept."
+
+msgid "Cuota diaria de YouTube de la plataforma"
+msgstr "Platform's daily YouTube quota"
+
+msgid "por hoy no se puede usar más"
+msgstr "no more can be used today"
+
+msgid "quedan pocas"
+msgstr "few left"
+
+#: static/js/whatsapp/planificador.js
+msgid "Consultando tu cuenta de TikTok…"
+msgstr "Checking your TikTok account…"
+
+#: static/js/whatsapp/planificador.js
+msgid "El video dura %s: debe durar de 3 s a 10 min."
+msgstr "The video lasts %s: it must last from 3 s to 10 min."
+
+#: static/js/whatsapp/planificador.js
+msgid "El video pesa más de %s MB: súbelo más liviano."
+msgstr "The video is larger than %s MB: upload a lighter one."
+
+#: static/js/whatsapp/planificador.js
+msgid "Elige la cuenta de TikTok en el paso 2: aquí verás sus opciones."
+msgstr "Choose the TikTok account in step 2: you will see its options here."
+
+#: static/js/whatsapp/planificador.js
+msgid "Elige una sola cuenta de TikTok por pieza: cada cuenta tiene sus propias opciones."
+msgstr "Choose only one TikTok account per piece: each account has its own options."
+
+#: static/js/whatsapp/planificador.js
+msgid "No se pudo consultar TikTok. Vuelve a intentarlo."
+msgstr "TikTok could not be checked. Try again."
+
+#: static/js/whatsapp/planificador.js
+msgid "Para guardar falta:"
+msgstr "To save, you still need to:"
+
+#: static/js/whatsapp/planificador.js
+msgid "Sube el video en MP4, MOV o WebM."
+msgstr "Upload the video as MP4, MOV or WebM."
+
+#: static/js/whatsapp/planificador.js
+msgid "TikTok no deja publicar directo ahora: envíalo como borrador"
+msgstr "TikTok does not allow direct posting right now: send it as a draft"
+
+#: static/js/whatsapp/planificador.js
+msgid "TikTok no deja publicar directo en esta cuenta en este momento: envíalo como borrador o vuelve a intentarlo más tarde."
+msgstr "TikTok does not allow direct posting on this account right now: send it as a draft or try again later."
+
+#: static/js/whatsapp/planificador.js
+msgid "Tu cuenta de TikTok publica videos de hasta %1: este dura %2."
+msgstr "Your TikTok account posts videos of up to %1: this one lasts %2."
+
+#: static/js/whatsapp/planificador.js
+msgid "Vista previa del video elegido: así se publica."
+msgstr "Preview of the chosen video: this is how it is posted."
+
+#: static/js/whatsapp/planificador.js
+msgid "deja una sola cuenta de TikTok"
+msgstr "keep only one TikTok account"
+
+#: static/js/whatsapp/planificador.js
+msgid "elige quién puede verlo en TikTok"
+msgstr "choose who can see it on TikTok"
+
+#: static/js/whatsapp/planificador.js
+msgid "elige una cuenta de TikTok"
+msgstr "choose a TikTok account"
+
+#: static/js/whatsapp/planificador.js
+msgid "espera las opciones de tu cuenta de TikTok"
+msgstr "wait for your TikTok account options"
+
+#: static/js/whatsapp/planificador.js
+msgid "indica si el contenido comercial es de tu marca o de un tercero"
+msgstr "say whether the commercial content is from your brand or a third party"
+
+#: static/js/whatsapp/planificador.js
+msgid "sube tu video"
+msgstr "upload your video"
+
+#: static/js/whatsapp/acciones_publicacion.js
+msgid "No pudimos revisar las campañas. Revisa tu conexión y vuelve a intentarlo."
+msgstr "We couldn't check the campaigns. Check your connection and try again."
+
+#: static/js/whatsapp/acciones_publicacion.js
+msgid "Eliminada"
+msgstr "Deleted"
+
+#: static/js/whatsapp/acciones_publicacion.js
+msgid "Oculta"
+msgstr "Hidden"
+
+#: cumplimiento_redes
+msgid "LinkedIn > Configuración > Privacidad de datos > Servicios permitidos."
+msgstr "LinkedIn > Settings > Data privacy > Permitted services."
+
+#: cumplimiento_redes
+msgid "Cuenta de Google > Seguridad > Apps de terceros con acceso."
+msgstr "Google Account > Security > Third-party apps with account access."
+
+#: cumplimiento_redes
+msgid "TikTok > Perfil > Configuración y privacidad > Seguridad > Apps y servicios."
+msgstr "TikTok > Profile > Settings and privacy > Security > Apps and services."
+
+#: cumplimiento_redes
+msgid "Publicados"
+msgstr "Published"
+
+#: cumplimiento_redes
+msgid "Retenidos para revisión"
+msgstr "Held for review"
+
+#: cumplimiento_redes
+msgid "Probable spam"
+msgstr "Likely spam"
+
+#: cumplimiento_redes
+msgid "Retenido para revisión"
+msgstr "Held for review"
+
+#: cumplimiento_redes
+msgid "Canales de YouTube"
+msgstr "YouTube channels"
+
+#: cumplimiento_redes
+msgid "Conecta tus canales para ver tus videos y Shorts, subir videos y responder comentarios"
+msgstr "Connect your channels to see your videos and Shorts, upload videos and reply to comments"
+
+#: cumplimiento_redes
+msgid "canal"
+msgstr "channel"
+
+#: cumplimiento_redes
+msgid "canales"
+msgstr "channels"
+
+#: cumplimiento_redes
+msgid "páginas"
+msgstr "Pages"
+
+#: cumplimiento_redes
+msgid "cuentas"
+msgstr "accounts"
+
+#: cumplimiento_redes
+msgid "Subir video"
+msgstr "Upload video"
+
+#: cumplimiento_redes
+msgid "Todavía no conectas ningún canal de YouTube."
+msgstr "You haven't connected a YouTube channel yet."
+
+#: cumplimiento_redes
+msgid "Al pulsar \"Conectar\" entras con tu cuenta de Google y eliges el canal. MensajerIA solo pide permiso para administrar tus videos y comentarios de YouTube."
+msgstr "When you press \"Connect\" you sign in with your Google account and choose the channel. MensajerIA only asks for permission to manage your YouTube videos and comments."
+
+#: cumplimiento_redes
+msgid "Páginas de LinkedIn"
+msgstr "LinkedIn Pages"
+
+#: cumplimiento_redes
+msgid "Conecta las páginas de empresa que administras para publicar y responder comentarios"
+msgstr "Connect the company Pages you administer to post and reply to comments"
+
+#: cumplimiento_redes
+msgid "página"
+msgstr "Page"
+
+#: cumplimiento_redes
+msgid "Todavía no conectas ninguna página de LinkedIn."
+msgstr "You haven't connected a LinkedIn Page yet."
+
+#: cumplimiento_redes
+msgid "Al pulsar \"Conectar\" entras con tu usuario de LinkedIn y eliges una página de empresa que administras. LinkedIn no permite leer ni enviar mensajes privados de una página: aquí se publica y se responden comentarios."
+msgstr "When you press \"Connect\" you sign in with your LinkedIn member account and choose a company Page you administer. LinkedIn does not allow reading or sending private messages from a Page: here you post and reply to comments."
+
+#: cumplimiento_redes
+msgid "No encontramos esa cuenta en tu equipo."
+msgstr "We couldn't find that account in your team."
+
+#: cumplimiento_redes
+msgid "Conectaste %(nombre)s."
+msgstr "You connected %(nombre)s."
+
+#: cumplimiento_redes
+msgid "Comentarios de tus %(cuentas)s de %(red)s"
+msgstr "Comments on your %(red)s %(cuentas)s"
+
+#: cumplimiento_redes
+msgid "Respondiste como %(nombre)s. La respuesta ya es pública."
+msgstr "You replied as %(nombre)s. The reply is now public."
+
+#: cumplimiento_redes
+msgid "Solo el responsable de la cuenta o un supervisor puede desconectarla."
+msgstr "Only the account owner or a supervisor can disconnect it."
+
+#: cumplimiento_redes
+msgid "%(nombre)s: la conexión funciona."
+msgstr "%(nombre)s: the connection works."
+
+#: cumplimiento_redes
+msgid "Escribe una respuesta de 1 a %(largo)s caracteres."
+msgstr "Write a reply of 1 to %(largo)s characters."
+
+#: cumplimiento_redes
+msgid "Desconectaste %(nombre)s. MensajerIA borró su acceso a la cuenta y los datos de YouTube que tenía guardados."
+msgstr "You disconnected %(nombre)s. MensajerIA deleted its access to the account and the YouTube data it had stored."
+
+#: cumplimiento_redes
+msgid "Desconectaste %(nombre)s. MensajerIA borró su acceso a la cuenta."
+msgstr "You disconnected %(nombre)s. MensajerIA deleted its access to the account."
+
+#: cumplimiento_redes
+msgid "Para quitar el permiso también en %(red)s: %(donde)s"
+msgstr "To also remove the permission in %(red)s: %(donde)s"
+
+#: cumplimiento_redes
+msgid "No se pudo comprobar la cuenta. Vuelve a intentarlo en unos minutos."
+msgstr "The account couldn't be checked. Try again in a few minutes."
+
+#: cumplimiento_redes
+msgid "Cancelaste la conexión con %(red)s. No se guardó nada."
+msgstr "You canceled the connection with %(red)s. Nothing was saved."
+
+#: cumplimiento_redes
+msgid "%(red)s no autorizó la conexión. Vuelve a intentarlo."
+msgstr "%(red)s did not authorize the connection. Try again."
+
+#: cumplimiento_redes
+msgid "No se pudieron traer los comentarios. Vuelve a intentarlo en unos minutos."
+msgstr "The comments couldn't be loaded. Try again in a few minutes."
+
+#: cumplimiento_redes
+msgid "No se pudo publicar la respuesta. Vuelve a intentarlo en unos minutos."
+msgstr "The reply couldn't be posted. Try again in a few minutes."
+
+#: cumplimiento_redes
+msgid "Privado"
+msgstr "Private"
+
+#: cumplimiento_redes
+msgid "No listado"
+msgstr "Unlisted"
+
+#: cumplimiento_redes
+msgid "Público"
+msgstr "Public"
+
+#: cumplimiento_redes
+msgid "La descripción supera el máximo de YouTube (5.000 bytes)."
+msgstr "The description exceeds YouTube's maximum (5,000 bytes)."
+
+#: cumplimiento_redes
+msgid "Las etiquetas suman más de 500 caracteres o llevan < o >."
+msgstr "The tags add up to more than 500 characters or contain < or >."
+
+#: cumplimiento_redes
+msgid "Elige quién puede ver el video."
+msgstr "Choose who can see the video."
+
+#: cumplimiento_redes
+msgid "Elige el archivo del video."
+msgstr "Choose the video file."
+
+#: cumplimiento_redes
+msgid "Subir video a YouTube"
+msgstr "Upload a video to YouTube"
+
+#: cumplimiento_redes
+msgid "El video se sube a tu canal con lo que decidas aquí"
+msgstr "The video is uploaded to your channel with what you decide here"
+
+#: cumplimiento_redes
+msgid "Escribe un título de 1 a %(largo)s caracteres."
+msgstr "Write a title of 1 to %(largo)s characters."
+
+#: cumplimiento_redes
+msgid "YouTube no admite los signos < ni > en el título."
+msgstr "YouTube does not allow < or > in the title."
+
+#: cumplimiento_redes
+msgid "YouTube no admite los signos < ni > en la descripción."
+msgstr "YouTube does not allow < or > in the description."
+
+#: cumplimiento_redes
+msgid "Indica si el video es para niños."
+msgstr "Say whether the video is made for kids."
+
+#: cumplimiento_redes
+msgid "Indica si el video tiene contenido alterado o sintético realista."
+msgstr "Say whether the video has realistic altered or synthetic content."
+
+#: cumplimiento_redes
+msgid "Indica si el video tiene promoción pagada."
+msgstr "Say whether the video has paid promotion."
+
+#: cumplimiento_redes
+msgid "Formato no admitido. Usa MP4, MOV, M4V, WEBM, AVI, MPG, MKV o 3GP."
+msgstr "Format not supported. Use MP4, MOV, M4V, WEBM, AVI, MPG, MKV or 3GP."
+
+#: cumplimiento_redes
+msgid "Ese enlace de captación no está entre los tuyos."
+msgstr "That lead capture link isn't one of yours."
+
+#: cumplimiento_redes
+msgid "Elige el canal donde se publica."
+msgstr "Choose the channel to post to."
+
+#: cumplimiento_redes
+msgid "No se subió el video."
+msgstr "The video was not uploaded."
+
+#: cumplimiento_redes
+msgid "Video subido a %(nombre)s como %(privacidad)s. YouTube lo está procesando: puede tardar unos minutos en aparecer."
+msgstr "Video uploaded to %(nombre)s as %(privacidad)s. YouTube is processing it: it may take a few minutes to appear."
+
+#: cumplimiento_redes
+msgid "El video debe pesar entre 1 byte y 100 MB."
+msgstr "The video must be between 1 byte and 100 MB."
+
+#: cumplimiento_redes
+msgid "Elige la página de LinkedIn"
+msgstr "Choose the LinkedIn Page"
+
+#: cumplimiento_redes
+msgid "Administras varias páginas: conecta una por vez"
+msgstr "You administer several Pages: connect one at a time"
+
+#: cumplimiento_redes
+msgid "Elige qué quieres publicar."
+msgstr "Choose what you want to post."
+
+#: cumplimiento_redes
+msgid "Publicar en LinkedIn"
+msgstr "Post on LinkedIn"
+
+#: cumplimiento_redes
+msgid "Publica como tu página de empresa"
+msgstr "Post as your company Page"
+
+#: cumplimiento_redes
+msgid "Escribe un texto de 1 a %(largo)s caracteres (con el enlace, si lo agregas)."
+msgstr "Write a text of 1 to %(largo)s characters (including the link, if you add one)."
+
+#: cumplimiento_redes
+msgid "Elige la página donde se publica."
+msgstr "Choose the Page to post to."
+
+#: cumplimiento_redes
+msgid "No se publicó."
+msgstr "It was not posted."
+
+#: cumplimiento_redes
+msgid "Elige una de las páginas de la lista. Vuelve a pulsar \"Conectar\"."
+msgstr "Choose one of the Pages on the list. Press \"Connect\" again."
+
+#: cumplimiento_redes
+msgid "Elige el archivo que acompaña la publicación."
+msgstr "Choose the file that goes with the post."
+
+#: cumplimiento_redes
+msgid "Publicaste en %(nombre)s."
+msgstr "You posted on %(nombre)s."
+
+#: cumplimiento_redes
+msgid "LinkedIn todavía procesa el video: puede tardar unos minutos en verse."
+msgstr "LinkedIn is still processing the video: it may take a few minutes to show."
+
+#: cumplimiento_redes
+msgid "Usa una imagen JPG, PNG o GIF."
+msgstr "Use a JPG, PNG or GIF image."
+
+#: cumplimiento_redes
+msgid "LinkedIn solo acepta videos MP4."
+msgstr "LinkedIn only accepts MP4 videos."
+
+#: cumplimiento_redes
+msgid "La imagen debe pesar hasta %(mb)s MB."
+msgstr "The image must be up to %(mb)s MB."
+
+#: cumplimiento_redes
+msgid "El video debe pesar hasta %(mb)s MB."
+msgstr "The video must be up to %(mb)s MB."
+
+#: cumplimiento_redes
+msgid "%(cuenta)s de %(red)s"
+msgstr "%(red)s %(cuenta)s"
+
+#: cumplimiento_redes
+msgid "Ver comentarios"
+msgstr "See comments"
+
+#: cumplimiento_redes
+msgid "Las respuestas se publican como <b>%(nombre)s</b> y las ve cualquiera en %(red)s."
+msgstr "Replies are posted as <b>%(nombre)s</b> and anyone on %(red)s can see them."
+
+#: cumplimiento_redes
+msgid "YouTube no tiene mensajes privados: solo se responde en público."
+msgstr "YouTube has no private messages: replies are only public."
+
+#: cumplimiento_redes
+msgid "Reconecta para aceptar los permisos nuevos de comentarios."
+msgstr "Reconnect to accept the new comment permissions."
+
+#: cumplimiento_redes
+msgid "LinkedIn ahora pide dos permisos más para leer y responder comentarios; publicar sigue funcionando."
+msgstr "LinkedIn now requires two more permissions to read and reply to comments; posting still works."
+
+#: cumplimiento_redes
+msgid "Esa cuenta no está en tu equipo o ya no está conectada."
+msgstr "That account isn't in your team or is no longer connected."
+
+#: cumplimiento_redes
+msgid "Elige una publicación de la página"
+msgstr "Choose a Page post"
+
+#: cumplimiento_redes
+msgid "Publicación sin texto"
+msgstr "Post without text"
+
+#: cumplimiento_redes
+msgid "La página todavía no tiene publicaciones."
+msgstr "The Page doesn't have any posts yet."
+
+#: cumplimiento_redes
+msgid "Elegir otra publicación"
+msgstr "Choose another post"
+
+#: cumplimiento_redes
+msgid "Ver los comentarios de todo el canal"
+msgstr "See comments from the whole channel"
+
+#: cumplimiento_redes
+msgid "Ver los de este video"
+msgstr "See this video’s comments"
+
+#: cumplimiento_redes
+msgid "Responder como %(nombre)s"
+msgstr "Reply as %(nombre)s"
+
+#: cumplimiento_redes
+msgid "Ver más comentarios"
+msgstr "See more comments"
+
+#: cumplimiento_redes
+msgid "Todavía no hay comentarios aquí."
+msgstr "There are no comments here yet."
+
+#: cumplimiento_redes
+msgid "Mostrar"
+msgstr "Show"
+
+#: cumplimiento_redes
+msgid "La comparten todos los clientes y se renueva a la medianoche del Pacífico. Leer cuesta 1 unidad; responder un comentario, 50."
+msgstr "All clients share it and it resets at midnight Pacific time. Reading costs 1 unit; replying to a comment, 50."
+
+#: cumplimiento_redes
+msgid "Cuota usada"
+msgstr "Quota used"
+
+#: cumplimiento_redes
+msgid "%(usado)s de %(limite)s unidades usadas hoy"
+msgstr "%(usado)s of %(limite)s units used today"
+
+#: cumplimiento_redes
+msgid "Revisada el %(fecha)s"
+msgstr "Checked on %(fecha)s"
+
+#: cumplimiento_redes
+msgid "%(red)s da este acceso hasta el %(fecha)s: antes de esa fecha pulsa \"Reconectar\"."
+msgstr "%(red)s grants this access until %(fecha)s: press \"Reconnect\" before that date."
+
+#: cumplimiento_redes
+msgid "%(red)s da este acceso hasta el %(fecha)s: antes de esa fecha pulsa \"Reconectar\" en el menú de la cuenta."
+msgstr "%(red)s grants this access until %(fecha)s: press \"Reconnect\" in the account menu before that date."
+
+#: cumplimiento_redes
+msgid "¿Desconectar %(nombre)s? MensajerIA pedirá a %(red)s que revoque el acceso."
+msgstr "Disconnect %(nombre)s? MensajerIA will ask %(red)s to revoke access."
+
+#: cumplimiento_redes
+msgid "Conectar %(cuenta)s de %(red)s"
+msgstr "Connect %(red)s %(cuenta)s"
+
+#: cumplimiento_redes
+msgid "Comprobar"
+msgstr "Check"
+
+#: cumplimiento_redes
+msgid "Para subir un video primero conecta tu canal de YouTube."
+msgstr "To upload a video, first connect your YouTube channel."
+
+#: cumplimiento_redes
+msgid "Conectar canal de YouTube"
+msgstr "Connect YouTube channel"
+
+#: cumplimiento_redes
+msgid "La cuota diaria de YouTube de la plataforma va en %(subidas_usado)s de %(subidas_limite)s subidas y %(usado)s de %(limite)s unidades."
+msgstr "The platform's daily YouTube quota is at %(subidas_usado)s of %(subidas_limite)s uploads and %(usado)s of %(limite)s units."
+
+#: cumplimiento_redes
+msgid "Por hoy no se pueden subir más videos: se renueva a la medianoche del Pacífico."
+msgstr "No more videos can be uploaded today: it resets at midnight Pacific time."
+
+#: cumplimiento_redes
+msgid "Quedan pocas: si algo no sube, vuelve a intentarlo mañana."
+msgstr "Only a few left: if something doesn't upload, try again tomorrow."
+
+#: cumplimiento_redes
+msgid "Revisa los campos marcados."
+msgstr "Check the highlighted fields."
+
+#: cumplimiento_redes
+msgid "Subiendo… no cierres esta página"
+msgstr "Uploading… do not close this page"
+
+#: cumplimiento_redes
+msgid "Video y texto"
+msgstr "Video and text"
+
+#: cumplimiento_redes
+msgid "Visibilidad y avisos"
+msgstr "Visibility and disclosures"
+
+#: cumplimiento_redes
+msgid "Falta"
+msgstr "Missing"
+
+#: cumplimiento_redes
+msgid "Canal"
+msgstr "Channel"
+
+#: cumplimiento_redes
+msgid "Elige el canal"
+msgstr "Choose the channel"
+
+#: cumplimiento_redes
+msgid "Archivo del video"
+msgstr "Video file"
+
+#: cumplimiento_redes
+msgid "Hasta 100 MB. Para que sea un Short: vertical o cuadrado y de hasta 3 minutos."
+msgstr "Up to 100 MB. To be a Short: vertical or square and up to 3 minutes."
+
+#: cumplimiento_redes
+msgid "Descripción"
+msgstr "Description"
+
+#: cumplimiento_redes
+msgid "opcional"
+msgstr "optional"
+
+#: cumplimiento_redes
+msgid "Enlace de captación"
+msgstr "Lead capture link"
+
+#: cumplimiento_redes
+msgid "Sin enlace"
+msgstr "No link"
+
+#: cumplimiento_redes
+msgid "Se agrega al final de la descripción. Quien escriba por WhatsApp desde ese enlace queda contado como lead de esta publicación en Enlaces de captación. En los Shorts los enlaces no se pueden pulsar."
+msgstr "It is added at the end of the description. Whoever writes on WhatsApp from that link is counted as a lead of this post in Lead capture links. Links in Shorts are not clickable."
+
+#: cumplimiento_redes
+msgid "Todavía no tienes enlaces de captación: se crean en Publicación > Enlaces de captación."
+msgstr "You don't have lead capture links yet: create them in Publishing > Lead capture links."
+
+#: cumplimiento_redes
+msgid "Etiquetas"
+msgstr "Tags"
+
+#: cumplimiento_redes
+msgid "opcional, separadas por comas"
+msgstr "optional, comma-separated"
+
+#: cumplimiento_redes
+msgid "¿Quién puede verlo?"
+msgstr "Who can see it?"
+
+#: cumplimiento_redes
+msgid "¿Es un video creado para niños?"
+msgstr "Is this video made for kids?"
+
+#: cumplimiento_redes
+msgid "La ley exige declararlo (COPPA). Si es para niños, YouTube desactiva los comentarios."
+msgstr "The law requires declaring it (COPPA). If it is made for kids, YouTube turns comments off."
+
+#: cumplimiento_redes
+msgid "¿Tiene contenido alterado o sintético realista?"
+msgstr "Does it have realistic altered or synthetic content?"
+
+#: cumplimiento_redes
+msgid "Sí, si una persona real dice o hace lo que no hizo, se altera un hecho o lugar real o se muestra una escena realista que no ocurrió (por ejemplo, hecha con IA)."
+msgstr "Yes, if a real person says or does something they didn't, a real event or place is altered, or a realistic scene that didn't happen is shown (for example, made with AI)."
+
+#: cumplimiento_redes
+msgid "¿Tiene promoción pagada?"
+msgstr "Does it have paid promotion?"
+
+#: cumplimiento_redes
+msgid "Patrocinios, avales o productos pagados que aparecen en el video."
+msgstr "Sponsorships, endorsements or paid products that appear in the video."
+
+#: cumplimiento_redes
+msgid "Avisar a los suscriptores del canal"
+msgstr "Notify the channel subscribers"
+
+#: cumplimiento_redes
+msgid "Al subir aceptas los"
+msgstr "By uploading you agree to the"
+
+#: cumplimiento_redes
+msgid "Términos del Servicio de YouTube"
+msgstr "YouTube Terms of Service"
+
+#: cumplimiento_redes
+msgid "se abre en otra pestaña"
+msgstr "opens in a new tab"
+
+#: cumplimiento_redes
+msgid "y la"
+msgstr "and the"
+
+#: cumplimiento_redes
+msgid "Política de Privacidad de Google"
+msgstr "Google Privacy Policy"
+
+#: cumplimiento_redes
+msgid "Puedes quitar el acceso de MensajerIA en la"
+msgstr "You can remove MensajerIA's access in your"
+
+#: cumplimiento_redes
+msgid "configuración de seguridad de tu cuenta de Google"
+msgstr "Google Account security settings"
+
+#: cumplimiento_redes
+msgid "Para publicar primero conecta una página de LinkedIn."
+msgstr "To post, first connect a LinkedIn Page."
+
+#: cumplimiento_redes
+msgid "Conectar página de LinkedIn"
+msgstr "Connect LinkedIn Page"
+
+#: cumplimiento_redes
+msgid "Publicando…"
+msgstr "Posting…"
+
+#: cumplimiento_redes
+msgid "Página"
+msgstr "Page"
+
+#: cumplimiento_redes
+msgid "Elige la página"
+msgstr "Choose the Page"
+
+#: cumplimiento_redes
+msgid "¿Qué publicas?"
+msgstr "What are you posting?"
+
+#: cumplimiento_redes
+msgid "Texto y video"
+msgstr "Text and video"
+
+#: cumplimiento_redes
+msgid "Hasta %(largo)s caracteres. Se publica tal cual lo escribes, como la página."
+msgstr "Up to %(largo)s characters. It is posted exactly as you write it, as the Page."
+
+#: cumplimiento_redes
+msgid "Se agrega al final del texto. Quien escriba por WhatsApp desde ese enlace queda contado como lead de esta publicación en Enlaces de captación."
+msgstr "It is added at the end of the text. Whoever writes on WhatsApp from that link is counted as a lead of this post in Lead capture links."
+
+#: cumplimiento_redes
+msgid "Archivo"
+msgstr "File"
+
+#: cumplimiento_redes
+msgid "Imagen JPG, PNG o GIF de hasta 8 MB, o video MP4 de hasta 100 MB (de 3 segundos a 30 minutos)."
+msgstr "JPG, PNG or GIF image up to 8 MB, or MP4 video up to 100 MB (3 seconds to 30 minutes)."
+
+#: cumplimiento_redes
+msgid "LinkedIn no tiene reels ni historias, y su API no permite mensajes privados de páginas: aquí se publica en el feed de la página y se responden comentarios."
+msgstr "LinkedIn has no reels or stories, and its API doesn't allow private messages from Pages: here you post to the Page feed and reply to comments."
+
+#: cumplimiento_redes
+msgid "¿Qué página quieres conectar?"
+msgstr "Which Page do you want to connect?"
+
+#: cumplimiento_redes
+msgid "Tu usuario de LinkedIn administra estas páginas. Conecta una; para otra, vuelve a pulsar \"Conectar\" después."
+msgstr "Your LinkedIn member account administers these Pages. Connect one; for another, press \"Connect\" again afterwards."
+
+#: cumplimiento_redes
+msgid "Páginas que administras"
+msgstr "Pages you administer"
+
+#: cumplimiento_redes
+msgid "Conectar esta página"
+msgstr "Connect this Page"
+
+#: cumplimiento_redes
+msgid "La red pidió volver a conectar la cuenta. Pulsa \"Reconectar\"."
+msgstr "The network asked to reconnect the account. Press \"Reconnect\"."
+
+#: cumplimiento_redes
+msgid "El enlace de conexión venció o no es válido. Vuelve a pulsar \"Conectar\"."
+msgstr "The connection link expired or is not valid. Press \"Connect\" again."
+
+#: cumplimiento_redes
+msgid "Ese enlace de conexión ya se usó. Vuelve a pulsar \"Conectar\"."
+msgstr "That connection link was already used. Press \"Connect\" again."
+
+#: cumplimiento_redes
+msgid "La plataforma todavía no tiene configurada esta red."
+msgstr "The platform hasn't configured this network yet."
+
+#: cumplimiento_redes
+msgid "La cuota diaria de YouTube que comparte la plataforma está por agotarse. Se renueva a la medianoche del Pacífico; vuelve a intentarlo después."
+msgstr "The platform's shared daily YouTube quota is about to run out. It resets at midnight Pacific time; try again after that."
+
+#: cumplimiento_redes
+msgid "Los comentarios de este video están desactivados."
+msgstr "Comments are turned off for this video."
+
+#: cumplimiento_redes
+msgid "%(n)s respuesta"
+msgid_plural "%(n)s respuestas"
+msgstr[0] "%(n)s reply"
+msgstr[1] "%(n)s replies"
+
+#: cumplimiento_redes
+msgid "Ir al planificador"
+msgstr "Go to the planner"
+
+#: cumplimiento_redes
+msgid "Las de hoy y las del historial guardado, por fecha de publicación"
+msgstr "Today's and the saved history, by publish date"
+
+#: cumplimiento_redes
+msgid "Fecha"
+msgstr "Date"
+
+#: cumplimiento_redes
+msgid "Tienes %(n)s pieza planificada sin publicar."
+msgid_plural "Tienes %(n)s piezas planificadas sin publicar."
+msgstr[0] "You have %(n)s planned piece not yet published."
+msgstr[1] "You have %(n)s planned pieces not yet published."
+
+#: cumplimiento_redes
+msgid "%(n)s necesita arreglo"
+msgid_plural "%(n)s necesitan arreglo"
+msgstr[0] "%(n)s needs fixing"
+msgstr[1] "%(n)s need fixing"
+
+#: cumplimiento_redes
+msgid "%(n)s para revisar"
+msgid_plural "%(n)s para revisar"
+msgstr[0] "%(n)s to review"
+msgstr[1] "%(n)s to review"
+
+#: cumplimiento_redes
+msgid "%(n)s programada"
+msgid_plural "%(n)s programadas"
+msgstr[0] "%(n)s scheduled"
+msgstr[1] "%(n)s scheduled"
+
+#: cumplimiento_redes
+msgid "comentarios por red"
+msgstr "comments by network"
+
+#: cumplimiento_redes
+msgid "YouTube solo permite conservar %(dias)s días de datos: las cifras diarias de YouTube solo cubren los últimos %(dias)s días."
+msgstr "YouTube only allows keeping %(dias)s days of data: daily YouTube figures only cover the last %(dias)s days."
+
+#: cumplimiento_redes
+msgid "La plataforma todavía no tiene aprobado ese permiso en LinkedIn; avisa al administrador."
+msgstr "The platform has not yet been approved for that LinkedIn permission; tell your administrator."
+
+#: bandeja_tres_paneles
+msgid "Cargando…"
+msgstr "Loading…"
+
+#: bandeja_tres_paneles
+msgid "El cliente solo agradeció o se despidió."
+msgstr "The customer only said thanks or goodbye."
+
+#: bandeja_tres_paneles
+msgid "El cliente solo agradeció: puedes cerrar la conversación"
+msgstr "The customer only said thanks: you can close the conversation"
+
+#: bandeja_tres_paneles
+msgid "Ficha del contacto"
+msgstr "Contact card"
+
+#: bandeja_tres_paneles
+msgid "La IA leyó que el cliente solo agradeció o se despidió."
+msgstr "The AI read that the customer only said thanks or goodbye."
+
+#: bandeja_tres_paneles
+msgid "Mantener abierta"
+msgstr "Keep open"
+
+#: bandeja_tres_paneles
+msgid "No pudimos cambiar el asesor."
+msgstr "We could not change the agent."
+
+#: bandeja_tres_paneles
+msgid "No pudimos cargar el historial."
+msgstr "We could not load the history."
+
+#: bandeja_tres_paneles
+msgid "No pudimos cargar la ficha."
+msgstr "We could not load the contact card."
+
+#: bandeja_tres_paneles
+msgid "No pudimos cargar la información. Inténtalo de nuevo."
+msgstr "We could not load the information. Try again."
+
+#: bandeja_tres_paneles
+msgid "No pudimos cargar las notas."
+msgstr "We could not load the notes."
+
+#: bandeja_tres_paneles
+msgid "No pudimos guardar."
+msgstr "We could not save."
+
+#: bandeja_tres_paneles
+msgid "No pudimos guardar. Inténtalo de nuevo."
+msgstr "We could not save. Try again."
+
+#: bandeja_tres_paneles
+msgid "No pudimos mover la oportunidad."
+msgstr "We could not move the opportunity."
+
+#: bandeja_tres_paneles
+msgid "Plegar"
+msgstr "Collapse"
+
+#: bandeja_tres_paneles
+msgid "Solo agradeció"
+msgstr "Only said thanks"
+
+#: bandeja_tres_paneles
+msgid "¿Cerramos la conversación?"
+msgstr "Shall we close the conversation?"

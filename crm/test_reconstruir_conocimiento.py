@@ -407,6 +407,19 @@ class ProcesarAgenteTest(Base):
         self.assertNotIn('Documento grande → FAISS', dato['message'])
         self.assertIn('no se pudo armar FAISS', dato['message'])
 
+    def test_si_se_corto_la_indexacion_dice_el_texto_propio(self):
+        """Revisión 2026-12-08 (lote 3): si FAISS no se armó porque se cortó la indexación con la IA de la plataforma, la
+        pantalla dice el texto propio del corte (reintenta mañana o pide al administrador), no el genérico."""
+        from crm import ia_disponible
+        DetalleAgentesAI(agente=self.agente, tipo=3, descripcion=texto_grande('G')).save(reconstruir=False)
+        with mock.patch('agents_ai.rag.vectorstore.get_provider', side_effect=proveedor_falso(fallan=(2,))), \
+                mock.patch.object(ia_disponible, 'ultimo_corte_de_indexacion',
+                                  return_value=ia_disponible.TEXTO_INDEXACION_DIA) as corte:
+            dato, _ = self.vista({'action': 'procesaragente', 'id': self.agente.id})
+        corte.assert_called_once_with(self.perfil.pk)
+        self.assertIn('no se pudo armar FAISS. ' + ia_disponible.TEXTO_INDEXACION_DIA, dato['message'])
+        self.assertNotIn('Revisa las API Keys', dato['message'])
+
     def test_agente_de_otro_perfil_no_se_procesa(self):
         otro = Usuario.objects.create(username='otro_rc', email='otro_rc@ejemplo.com', is_staff=True)
         perfil_otro = PerfilNegocioIA.objects.create(usuario=otro, nombre_empresa='Otra')

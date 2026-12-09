@@ -1,5 +1,5 @@
-{% load i18n %}<button type="button" class="btn pl-btn {% if h.solo_hora %}btn-primary{% else %}btn-light{% endif %}" data-bs-toggle="modal" data-bs-target="#pl-hora-modal-{{ h.id }}{{ sufijo }}"><i class="fa fa-clock me-2" aria-hidden="true"></i>{% trans "Cambiar fecha y hora" %}</button>
-<div class="modal fade pl-modal-hora" id="pl-hora-modal-{{ h.id }}{{ sufijo }}" tabindex="-1" aria-labelledby="pl-hora-titulo-{{ h.id }}{{ sufijo }}" aria-hidden="true" data-pl-hora="{{ h.id }}">
+{% load i18n %}{% if not solo_modal %}<button type="button" class="btn pl-btn {% if h.solo_hora %}btn-primary{% else %}btn-light{% endif %}" data-bs-toggle="modal" data-bs-target="#pl-hora-modal-{{ h.id }}{{ sufijo }}"><i class="fa fa-clock me-2" aria-hidden="true"></i>{% trans "Cambiar fecha y hora" %}</button>
+{% endif %}<div class="modal fade pl-modal-hora" id="pl-hora-modal-{{ h.id }}{{ sufijo }}" tabindex="-1" aria-labelledby="pl-hora-titulo-{{ h.id }}{{ sufijo }}" aria-hidden="true" data-pl-hora="{{ h.id }}">
     <div class="modal-dialog modal-dialog-centered">
         <form method="post" action="{{ url }}" class="modal-content pl-hora-form">
             {% csrf_token %}

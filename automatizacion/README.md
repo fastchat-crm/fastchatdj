@@ -56,8 +56,34 @@ no vería**: desde qué etapa venía la oportunidad, si el cierre fue manual o p
 cron, con qué clasificación terminó la conversación.
 
 Para emitir un evento nuevo desde un punto único basta con llamar a
-`motor.disparar(evento, contexto)`; si el origen es múltiple, agregar un receptor
-en `signals.py`.
+`motor.disparar(evento, contexto, usuario=<dueño de los datos>)`; si el origen es
+múltiple, agregar un receptor en `signals.py`. **Sin `usuario` no corre nada**
+(ver «Dueño» abajo).
+
+## Dueño: cada automatización solo ve los datos de su organización
+
+- **Dueño de un evento**: el `usuario` de la sesión del contacto
+  (`motor.dueno_de_contacto`: contacto, conversación, tarjeta del pipeline, turno)
+  o, para `registro_creado`, el dueño de la organización de quien creó el objeto
+  personalizado. Nunca `request.user`: un asesor que mueve una tarjeta actúa sobre
+  datos del dueño.
+- **Dueño de una automatización**: `motor.dueno_de_usuario(automatizacion.usuario)`,
+  la misma regla que los colores de la organización (`crm.tema_resolucion.calcular_dueno`):
+  quien tiene sesiones propias es el dueño; un miembro pertenece al dueño de su
+  membresía activa más antigua. Así la automatización que creó un asesor corre con
+  los eventos de su dueño y no con los de otro cliente.
+- `disparar` solo crea ejecuciones de automatizaciones cuyo dueño es el del evento.
+  **Sin dueño no dispara ninguna** (deja un aviso en el log). Antes, sin `usuario`,
+  corrían las de todos los clientes con los contactos de otro.
+- **Acciones**: el contacto (`enviar_whatsapp`, `agregar_etiqueta`) y la conversación
+  (`asignar_asesor`) tienen que ser de una sesión del dueño; la etiqueta se busca
+  entre las creadas por el dueño o su equipo (`equipo_del_dueno`: él y los miembros
+  activos de sus sesiones); `notificar` solo llega a alguien de ese equipo (el editor
+  ofrece un selector con el equipo del dueño de la regla que se edita, que trae
+  `listar_acciones`, también si la abre un superusuario, y el servidor rechaza otro id); `crear_registro` solo
+  usa objetos del equipo.
+- `disparar` abre un punto de guardado (`transaction.atomic()`): un error de base
+  dentro no deja inservible la transacción del webhook o de la petición que lo llamó.
 
 Los valores de un objeto personalizado viajan planos en el contexto, así que una
 condición puede leerlos con notación de punto: `datos.precio`, `datos.titulo`.
@@ -88,6 +114,12 @@ en lugar de romper el envío.
 - **`disparar()` nunca lanza excepción.** Está envuelto en `try/except` porque
   se lo llama desde `cerrar()` y desde el procesamiento de mensajes: un error de
   automatización no puede impedir que se cierre una conversación.
+
+- **`asignar_asesor` usa `crm.helpers_asignacion.auto_asignar_agente`** (motivo
+  `automatizacion`, sin mensaje al cliente): el mismo asignador del chat, con
+  bloqueo de fila, historial y aviso al asesor. Antes guardaba el par
+  `(usuario, carga)` de `candidatos_ordenados` y fallaba siempre. Si ya tiene
+  asesor, no la reasigna.
 
 - **Una acción fallida no cancela la automatización entera.** Se reintenta la
   ejecución desde ese paso, con backoff lineal (10, 20, 30 min) y tope de 3
@@ -124,6 +156,10 @@ Dos cosas que el armador cuida:
 
 Sin condiciones, la automatización corre cada vez que ocurre el evento. Con
 varias, deben cumplirse todas.
+
+## Pruebas
+
+`automatizacion/test_dueno.py` (SQLite en memoria, `correr_pruebas.py automatizacion.test_dueno`).
 
 ## Pendiente
 

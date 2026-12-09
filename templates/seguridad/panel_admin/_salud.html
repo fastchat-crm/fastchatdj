@@ -1,0 +1,28 @@
+<section class="ps-tarjeta pa-salud" aria-labelledby="pa-salud-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-salud-titulo">Salud técnica</h3>
+    </div>
+    <ul class="pa-salud-lista list-unstyled mb-0">
+        <li>
+            <i class="fa fa-database" aria-hidden="true"></i>
+            <span class="pa-salud-texto"><strong>Respaldo de la base</strong>
+                <span class="ps-tenue">{% if s.respaldo.fecha %}Último: {{ s.respaldo.fecha|date:"d/m/Y H:i" }}{% if s.respaldo.tamano %} · {{ s.respaldo.tamano }}{% endif %}{% elif s.respaldo.leido %}No se encontró un respaldo reciente{% else %}No se pudo leer dónde se guardan{% endif %}</span>
+            </span>
+            {% if s.respaldo.reciente %}<span class="ps-estado ps-estado-conectada"><span class="ps-punto" aria-hidden="true"></span>Hecho</span>{% elif s.respaldo.leido %}<span class="ps-estado ps-estado-caida"><span class="ps-punto" aria-hidden="true"></span>Falta</span>{% else %}<span class="ps-estado ps-estado-pendiente"><span class="ps-punto" aria-hidden="true"></span>Sin comprobar</span>{% endif %}
+        </li>
+        <li>
+            <i class="fa fa-clock-rotate-left" aria-hidden="true"></i>
+            <span class="pa-salud-texto"><strong>Importador de historial</strong>
+                <span class="ps-tenue">{% if not s.importador %}No se pudo leer{% else %}{{ s.importaciones_activas }} en curso · {{ s.importaciones_error }} con error{% endif %}</span>
+            </span>
+            {% if s.importador and s.importaciones_error %}{% if s.url_cuentas %}<a class="btn btn-light btn-sm" href="{{ s.url_cuentas }}">Ver cuentas</a>{% else %}<span class="ps-estado ps-estado-caida"><span class="ps-punto" aria-hidden="true"></span>Con error</span>{% endif %}{% elif s.importador %}<span class="ps-estado ps-estado-conectada"><span class="ps-punto" aria-hidden="true"></span>Bien</span>{% endif %}
+        </li>
+        <li>
+            <i class="fab fa-whatsapp" aria-hidden="true"></i>
+            <span class="pa-salud-texto"><strong>Servicio de WhatsApp Web</strong>
+                <span class="ps-tenue">{% if not s.servicios_disponibles %}No se pudo leer su aviso de vida{% elif s.nodo_vivo %}Avisó que está en marcha{% if s.latido %} {{ s.latido }}{% endif %}{% else %}Sin aviso de vida en los últimos minutos{% endif %}</span>
+            </span>
+            {% if s.nodo_vivo %}<span class="ps-estado ps-estado-conectada"><span class="ps-punto" aria-hidden="true"></span>En marcha</span>{% elif s.servicios_disponibles %}<span class="ps-estado ps-estado-caida"><span class="ps-punto" aria-hidden="true"></span>Sin aviso</span>{% else %}<span class="ps-estado ps-estado-pendiente"><span class="ps-punto" aria-hidden="true"></span>Sin comprobar</span>{% endif %}
+        </li>
+    </ul>
+</section>

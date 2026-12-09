@@ -10,6 +10,16 @@ Cierra conversaciones en dos modos:
    (Configuracion.dias_cierre_higienico, default 3; 0 = nunca) se cierra SIN
    despedida — así corren el resumen, el sentimiento y las reglas de fin, y el
    inbox no acumula conversaciones zombie.
+3. CLIENTE AGRADECIÓ (solo cuentas con `cerrar_al_agradecer` encendido): el
+   último mensaje del cliente solo agradece o se despide, nada queda pendiente
+   y pasaron `horas_cierre_agradecimiento` sin mensajes nuevos
+   (`whatsapp.cierre_agradecimiento.cerrar_agradecidas`). Deja la nota interna
+   "Cerrada automáticamente: el cliente agradeció". No llama a la IA.
+4. CLASIFICACIÓN CON IA (último paso, después de todo lo anterior):
+   `clasificar_dudosas` pide a la IA el veredicto de los agradecimientos
+   dudosos de las cuentas con el ajuste encendido (nunca en una petición web),
+   con 15 s por llamada impuestos desde el código, corte al primer error de cada
+   clave y 60 s en total por corrida; un fallo se reintenta a las 2 horas.
 
 La lógica de cierre vive en ConversacionWhatsApp.cerrar() — aquí sólo se
 seleccionan las candidatas y se delega el cierre con los flags del cron.
@@ -112,5 +122,23 @@ if _dias > 0:
         _cerrar_lote(higienicas, f'inactividad de {_dias} día(s) (higiénico, sin despedida)',
                      enviar_despedida=False, respetar_asignacion=False)
 
-if not total_exp and not total_hig:
+from whatsapp.cierre_agradecimiento import cerrar_agradecidas, clasificar_dudosas
+
+total_agr = 0
+try:
+    total_agr = cerrar_agradecidas(registrar=lambda texto, exito=True: logCron(PROCESO, texto, exito=exito))
+except Exception as e:
+    logCron(PROCESO, f'Error en el cierre por agradecimiento: {e}', exito=False)
+
+if not total_exp and not total_hig and not total_agr:
     logCron(PROCESO, 'Sin conversaciones pendientes de cerrar', exito=True)
+
+# ── 4. Clasificación con IA de agradecimientos dudosos: SIEMPRE el último paso,
+# después de todas las despedidas y cierres, con presupuesto total acotado
+# (PRESUPUESTO_IA_SEG) y tiempo máximo propio por llamada: nunca los retrasa.
+try:
+    clasificadas = clasificar_dudosas()
+    if clasificadas:
+        logCron(PROCESO, f'Agradecimientos dudosos clasificados con IA: {clasificadas}', exito=True)
+except Exception as e:
+    logCron(PROCESO, f'Error al clasificar agradecimientos dudosos: {e}', exito=False)

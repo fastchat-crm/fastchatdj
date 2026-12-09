@@ -6,6 +6,10 @@
     {% else %}
         <div class="pl-sin-imagen"><i class="fa fa-film me-2" aria-hidden="true"></i>{% trans "Sin imágenes" %}</div>
     {% endif %}
+{% elif s.video %}
+    <video class="pl-reel-video" src="{{ s.video }}" controls playsinline preload="metadata" aria-label="Video de la pieza {{ s.titulo }}"></video>
+{% elif s.tipo == 'video' %}
+    <div class="pl-sin-imagen"><i class="fa fa-video me-2" aria-hidden="true"></i>{% trans "Falta subir el video" %}</div>
 {% elif s.medios %}
     <div id="pl-carrusel-{{ s.id }}" class="carousel slide pl-vista-carrusel" data-bs-touch="true" data-bs-interval="false" aria-roledescription="carrusel" aria-label="Vista previa del carrusel, {{ s.medios|length }} imágenes">
         <div class="carousel-inner">

@@ -6,7 +6,8 @@
 <link rel="stylesheet" href="/static/stylenew/conversaciones.css?v1.5">
 <link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/historial_cliente.css?v1.0">
-<link rel="stylesheet" href="/static/css/whatsapp/ficha_contacto.css?v1.4">
+<link rel="stylesheet" href="/static/telinput/css/intlTelInput.min.css?v1.0">
+<link rel="stylesheet" href="/static/css/whatsapp/ficha_contacto.css?v1.5">
 <link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
 {% endblock %}
 
@@ -286,9 +287,9 @@
 
 {% block jscript %}
 <script src="/static/js/reconnecting-websocket.min.js"></script>
-<script src="/static/js/forms.js?version=2"></script>
+<script src="/static/js/forms.js?version=4"></script>
 <script src="/static/js/whatsapp/historial_cliente.js?v1.0"></script>
-<script src="/static/js/whatsapp/ficha_contacto.js?v1.4" defer></script>
+<script src="/static/js/whatsapp/ficha_contacto.js?v1.5" defer></script>
 <script>
 $(document).ready(function() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

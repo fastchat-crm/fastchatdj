@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
 from core.funciones import log
-from seguridad.perfiles import destino_seguro
+from seguridad.perfiles import CLAVE_SESION, destino_seguro, perfil_activo, perfiles_de
 from autenticacion.models import Usuario
 
 
@@ -31,12 +31,16 @@ def cambiarSesionView(request):
         return HttpResponseNotFound('Usuario no encontrado.')
     path = destino_seguro(request, path)
     pkUserAnterior = request.user.pk
+    # El perfil activo (Administrador o Normal) se guarda para devolverlo al regresar: logout() vacía la sesión y la
+    # cookie del interruptor no lo sabe si el perfil se activó solo en la sesión (`perfiles.pasar_a_administrativo`).
+    perfil_anterior = perfil_activo(request)
     log(f"Superuser {request.user.username} cambió sesión al usuario {userNuevaSesion.username}",
         request, "change", obj=userNuevaSesion.id)
     logout(request)
     login(request, userNuevaSesion)
     request.session['user_anterior'] = pkUserAnterior
     request.session['url'] = path
+    request.session['perfil_anterior'] = perfil_anterior
     perfil_nueva_sesion = userNuevaSesion.get_perfil_per()
     if perfil_nueva_sesion:
         request.session['perfilprincipal'] = perfil_nueva_sesion.id
@@ -57,7 +61,7 @@ def regresarSesionView(request):
     if userAnteriorSesion is None:
         log(f"Se cerró la sesión de {request.user.username}: el usuario anterior ({anterior[:30]}) no está disponible",
             request, "change", obj=request.user.id)
-        for clave in ('user_anterior', 'url'):
+        for clave in ('user_anterior', 'url', 'perfil_anterior'):
             request.session.pop(clave, None)
         logout(request)
         messages.error(request, 'No se pudo volver a tu usuario porque ya no está disponible. Inicia sesión de nuevo.')
@@ -66,10 +70,13 @@ def regresarSesionView(request):
         path = request.GET['path']
     else:
         path = request.session.get('url', '')
+    perfil_anterior = request.session.get('perfil_anterior')
     log(f"Superusuario {userAnteriorSesion.username} regresó de la sesión de {request.user.username}",
         request, "change", user=userAnteriorSesion, obj=request.user.id)
     logout(request)
     login(request, userAnteriorSesion)
+    if perfil_anterior in perfiles_de(userAnteriorSesion):
+        request.session[CLAVE_SESION] = perfil_anterior
     perfil_anterior_sesion = userAnteriorSesion.get_perfil_per()
     if perfil_anterior_sesion:
         request.session['perfilprincipal'] = perfil_anterior_sesion.id

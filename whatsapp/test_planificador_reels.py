@@ -772,7 +772,7 @@ class PantallaTest(Base):
 
     def test_el_modal_ofrece_el_reel_con_textos_musica_y_casilla(self):
         html = self.entrar().get(URL, {'nueva': '1'}).content.decode()
-        self.assertIn('<option value="reel">Reel</option>', html)
+        self.assertIn('id="pl-tipo-reel" value="reel" data-pl-tipo-nombre="Reel">', html)
         self.assertNotIn('Reel · próximamente', html)
         for esperado in ('id="pl-gancho" name="gancho"', 'id="pl-frase-3" name="frase_3"', 'id="pl-cierre" name="cierre"',
                          'id="pl-musica" name="musica" type="file" accept=".mp3,.m4a"', 'name="derechos_musica"',
@@ -859,8 +859,8 @@ class PantallaTest(Base):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|arrastrá|quitá|armá)\b', texto), ruta)
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador.css?v3.2', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v2.9', plantilla)
+        self.assertIn('/static/css/whatsapp/planificador.css?v3.9', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
 
     def test_el_punto_del_carrusel_mide_44_en_celular(self):
         with open(os.path.join(RAIZ, 'static/css/whatsapp/planificador.css'), encoding='utf-8') as archivo:

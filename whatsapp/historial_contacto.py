@@ -24,7 +24,9 @@ def _digitos(texto):
 
 
 def contactos_relacionados(contacto, usuario):
-    """El contacto y los de otras cuentas con el mismo `meta_user_id` o el mismo teléfono, solo dentro del alcance."""
+    """El contacto y los de otras cuentas con el mismo `meta_user_id` o el mismo teléfono, solo dentro del alcance. El
+    teléfono escrito a mano en la ficha (`telefono_contacto`) no une historiales: lo escribe una persona y puede
+    coincidir con el de otra."""
     criterio = Q(pk=contacto.pk)
     if contacto.meta_user_id:
         criterio |= Q(meta_user_id=contacto.meta_user_id)
@@ -108,22 +110,44 @@ def _notas(relacionados, antes, limite):
 FUENTES_EXTRA.append(_notas)
 
 
-def ficha(contacto, usuario):
-    """Datos de la ficha lateral. No consulta nada fuera del alcance de `usuario`."""
+CONVERSACIONES_RESUMEN = 5
+OPORTUNIDADES_RESUMEN = 3
+
+
+def _resumen_contacto(relacionados):
+    """Últimas conversaciones y oportunidades del contacto y sus cuentas relacionadas, en dos consultas acotadas."""
+    from .models import ConversacionEnPipeline, ConversacionWhatsApp
+    conversaciones = list(ConversacionWhatsApp.objects.filter(status=True, contacto__in=relacionados)
+                          .select_related('contacto__sesion').order_by('-fecha_registro')[:CONVERSACIONES_RESUMEN])
+    oportunidades = list(ConversacionEnPipeline.objects.filter(status=True, conversacion__contacto__in=relacionados)
+                         .select_related('etapa').order_by('-fecha_cambio_etapa')[:OPORTUNIDADES_RESUMEN])
+    return conversaciones, oportunidades
+
+
+def ficha(contacto, usuario, conversacion=None):
+    """Datos de la ficha lateral. No consulta nada fuera del alcance de `usuario`. Con `conversacion` suma lo editable
+    según su rol (`ficha_edicion.permisos`), el cliente del CRM, la bandera y el historial resumido."""
     from agenda.models import Turno
+    from . import ficha_edicion as fe
     from . import notas_actividades as na
-    from .models import ConversacionEnPipeline
+    from .banderas import pais_de_contacto, telefono_visible
+    from .models import ConversacionEnPipeline, EtapaPipeline
+    from .permisos_sesion import etiquetas_del_equipo
     relacionados = list(contactos_relacionados(contacto, usuario))
     card = (ConversacionEnPipeline.objects.filter(status=True, conversacion__contacto__in=relacionados)
             .select_related('etapa', 'etapa__pipeline').order_by('-fecha_cambio_etapa').first())
     citas = list(Turno.objects.filter(status=True, contacto__in=relacionados, inicio__gte=timezone.now() - timedelta(hours=12))
                  .select_related('servicio').order_by('inicio')[:3])
-    return {
+    etiquetas = list(contacto.etiquetas.filter(status=True).order_by('nombre'))
+    datos = {
         'contacto': contacto,
         'nombre': contacto.contacto_nombre or contacto.numero_telefono or contacto.contacto_numero,
         'telefono': contacto.numero_telefono or '',
+        'pais': pais_de_contacto(contacto),
+        'telefono_visible': telefono_visible(contacto),
         'cuentas': [c.sesion.nombre or c.sesion.get_proveedor_display() for c in relacionados],
-        'etiquetas': list(contacto.etiquetas.filter(status=True).values_list('nombre', flat=True)),
+        'etiquetas': [e.nombre for e in etiquetas],
+        'etiquetas_obj': etiquetas,
         'card': card,
         'actividades': na.actividades_pendientes(card) if card else [],
         'semaforo': na.semaforo(min((a.vence_en for a in na.actividades_pendientes(card)), default=None)) if card else None,
@@ -131,3 +155,22 @@ def ficha(contacto, usuario):
         'origen': origen_campana.resumen(contacto),
         'citas': citas,
     }
+    if conversacion is None:
+        return datos
+    puede = fe.permisos(usuario, conversacion)
+    datos['puede'] = puede
+    datos['url_ficha_completa'] = fe.url_ficha_completa(conversacion)
+    datos['conversaciones'], datos['oportunidades'] = _resumen_contacto(relacionados)
+    if puede['editar_contacto']:
+        ids = {e.pk for e in etiquetas}
+        datos['etiquetas_equipo'] = [e for e in etiquetas_del_equipo(usuario).order_by('nombre')[:200] if e.pk not in ids]
+    if puede['cliente']:
+        datos['cliente'] = fe.cliente_del_contacto(contacto, usuario)
+    if puede['pipeline'] and card is not None:
+        datos['etapas'] = list(EtapaPipeline.objects.filter(pipeline_id=card.etapa.pipeline_id, status=True).order_by('orden', 'id'))
+    if puede['asesor']:
+        from .models import PerfilSesionWhatsApp
+        datos['asesores'] = [(p.usuario_id, na.nombre_de(p.usuario)) for p in PerfilSesionWhatsApp.objects
+                             .filter(sesion=contacto.sesion, status=True, usuario__is_active=True)
+                             .select_related('usuario').order_by('usuario__first_name', 'usuario__username')]
+    return datos

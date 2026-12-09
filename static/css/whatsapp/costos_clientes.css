@@ -1,0 +1,28 @@
+.cc .cc-tenue { color: var(--k-texto-suave, #6b7280); }
+.cc .cc-num { font-family: var(--k-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-variant-numeric: tabular-nums; }
+.cc .cc-nota { color: var(--k-texto-suave, #6b7280); }
+.cc .cc-vacio { padding: 2rem 1rem; text-align: center; color: var(--k-texto-suave, #6b7280); }
+.cc .cc-kpi { background: var(--k-superficie, #fff); border: 1px solid var(--k-borde, #e5e7eb); border-radius: 10px; padding: .75rem 1rem; height: 100%; display: flex; flex-direction: column; gap: .15rem; }
+.cc .cc-kpi > span { font-size: .8rem; color: var(--k-texto-suave, #6b7280); }
+.cc .cc-kpi > strong { font-size: 1.35rem; color: var(--k-texto, #111827); }
+.cc .cc-kpi > small { font-size: .78rem; }
+.cc .cc-sube { color: var(--k-rojo, #b91c1c); font-weight: 600; }
+.cc .cc-baja { color: var(--k-verde-texto, #166534); font-weight: 600; }
+.cc .cc-tabla thead th { font-size: .78rem; font-weight: 600; color: var(--k-texto-suave, #6b7280); white-space: nowrap; background: var(--k-lienzo, #f8fafc); text-transform: none; letter-spacing: normal; }
+.cc .cc-tabla td { font-size: .88rem; }
+.cc .cc-orden { background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+.cc .cc-orden.activo { color: var(--k-texto, #111827); text-decoration: underline; }
+.cc .cc-cliente { background: none; border: 0; padding: 0; font-weight: 600; color: #0d6efd; text-align: left; }
+.cc .cc-cliente:hover { text-decoration: underline; }
+.cc .cc-lista { padding-left: 1.1rem; margin: 0; }
+.cc .cc-lista li { margin-bottom: .5rem; }
+.cc .cc-lista-datos { list-style: none; padding: 0; }
+.cc .cc-lista-datos li { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px solid var(--k-borde, #e5e7eb); font-size: .88rem; }
+.cc .cc-lista-datos li:last-child { border-bottom: 0; }
+.cc .form-select, .cc .form-control, .cc .btn { min-height: 38px; }
+@media (max-width: 767.98px) {
+    .cc .form-select, .cc .form-control, .cc .btn { min-height: 44px; }
+    .cc .cc-cliente { min-height: 44px; }
+    .cc .cc-kpi > strong { font-size: 1.1rem; }
+}
+.cc .table-responsive, .cc .table-responsive:has(table) { min-height: 0 !important; }

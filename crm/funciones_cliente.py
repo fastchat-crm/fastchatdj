@@ -86,10 +86,8 @@ def cliente_upsert(conversacion, variables, config, endpoint=None) -> dict:
     ciudad = _str(variables.get('ciudad'))
     telefono = _str(variables.get('telefono'))
     if not telefono and contacto is not None:
-        telefono = (
-            _str(getattr(contacto, 'numero_telefono', ''))
-            or _str(getattr(contacto, 'contacto_numero', ''))
-        )
+        from whatsapp.banderas import telefono_para_mostrar
+        telefono = _str(telefono_para_mostrar(contacto))
     edad = _to_int(variables.get('edad') or variables.get('driver_age'))
     fecha_nac = _parse_fecha_nac(variables.get('fecha_nacimiento'))
     if not fecha_nac and edad is not None and edad >= 0:

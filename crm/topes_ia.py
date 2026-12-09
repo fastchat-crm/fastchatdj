@@ -1,8 +1,8 @@
 """Topes de consumo de la IA: por key (con respaldo) y globales de la plataforma.
 
 `claves_para(agente)` ordena las keys del agente y salta las que superaron su tope del período, siguiendo con su
-`clave_respaldo` (sin ciclos); si el cliente tiene encendida la IA de la plataforma suma al final la clave de uso
-general (`crm/claves_defecto.py`). Una clave global sin cupo en el proveedor queda en pausa hasta fin del período. `evaluar_topes()` aplica los 4 topes globales de `ParametroSistema` (0 = sin límite) y
+`clave_respaldo` (sin ciclos); si el cliente puede usar la IA de la plataforma (encendida por defecto, bajo su tope)
+suma al final la clave de uso general (`crm/claves_defecto.py`). Una clave global sin cupo en el proveedor queda en pausa hasta fin del período. `evaluar_topes()` aplica los 4 topes globales de `ParametroSistema` (0 = sin límite) y
 dice si hay que cortar la IA; `pasar_a_humano()` hace el corte: asigna un asesor, pausa el bot y avisa al
 administrador una sola vez por período. Los consumos se suman desde `ConsumoTokenIA` con caché corta.
 `registrar_error_de_clave()` es el único punto que decide sobre una clave cuando el proveedor falla: clasifica el
@@ -23,6 +23,7 @@ from django.utils.html import escape
 from core.crypto import ClaveNoDescifrada, descifrado_fallido
 from crm import errores_ia
 
+from agents_ai.providers.autorizacion import SinPermisoDePlataforma
 from agents_ai.providers.capacidades import ModeloDeImagenEnChat, no_responde_chat, solo_chat, tipo_de_modelo
 
 logger = logging.getLogger(__name__)
@@ -72,22 +73,34 @@ def _suma_con_cache(clave, consulta):
     return valor
 
 
+ORIGENES_EMBEDDINGS = ('busqueda', 'indexacion')
+
+
 def consumo_de_clave(clave, ahora=None):
+    """Tokens de la clave en el período de su tope, sin los embeddings (`ORIGENES_EMBEDDINGS`): la clave puede responder
+    chats de todas las cuentas y los embeddings tienen sus propios topes (usos y fragmentos). Revisión 2026-12-08
+    (lote 3, ronda 2)."""
     from crm.models import ConsumoTokenIA
     ahora = ahora or datetime.now()
     inicio = inicio_periodo(clave.tope_periodo, ahora)
     return _suma_con_cache(
         f'topes_ia:clave:{clave.id}:{clave.tope_periodo}:{inicio:%Y%m%d}',
-        lambda: ConsumoTokenIA.objects.filter(apikey_id=clave.id, fecha__gte=inicio).aggregate(t=Sum('tokens_total'))['t'])
+        lambda: ConsumoTokenIA.objects.filter(apikey_id=clave.id, fecha__gte=inicio)
+        .exclude(origen__in=ORIGENES_EMBEDDINGS).aggregate(t=Sum('tokens_total'))['t'])
 
 
 def consumo_de_plataforma(periodo, ahora=None):
+    """Tokens de toda la plataforma en el período, para los topes globales (`tope_tokens_diario`/`mensual`) y el aviso de
+    consumo alto. Revisión 2026-12-08 (lote 3, ronda 2): sin los embeddings (`ORIGENES_EMBEDDINGS`, buscar e indexar),
+    que tienen sus propios topes: una indexación grande no corta la IA de todas las cuentas. Salen aparte en los
+    reportes de costo, por su origen."""
     from crm.models import ConsumoTokenIA
     ahora = ahora or datetime.now()
     inicio = inicio_periodo(periodo, ahora)
     return _suma_con_cache(
         f'topes_ia:plataforma:{periodo}:{inicio:%Y%m%d}',
-        lambda: ConsumoTokenIA.objects.filter(fecha__gte=inicio).aggregate(t=Sum('tokens_total'))['t'])
+        lambda: ConsumoTokenIA.objects.filter(fecha__gte=inicio).exclude(origen__in=ORIGENES_EMBEDDINGS)
+        .aggregate(t=Sum('tokens_total'))['t'])
 
 
 def topes_de_ambito(agente, perfil_id=None):
@@ -139,6 +152,55 @@ def _cadena(clave):
         actual = actual.clave_respaldo
 
 
+def filtro_de_plataforma(prefijo=''):
+    """El filtro único de «clave de la plataforma» en la base: sin perfil, global o no (`es_de_la_plataforma` para un
+    objeto). `prefijo` llega a la clave desde otra tabla: `'apikey__'` desde `ConsumoTokenIA` o `AgentesIA`. Lo usan
+    el control (`autorizacion`), los consumos que cuentan para los topes de prueba y por defecto
+    (`claves_defecto._filtro_consumo`), los agentes sin cuenta y el panel. Revisión 2026-12-08 (ronda final)."""
+    return Q(**{f'{prefijo}perfil__isnull': True})
+
+
+def es_de_la_plataforma(clave):
+    """Clave de la plataforma: sin perfil, global o no (Revisión 2026-12-08, ronda 5: una clave sin perfil y sin
+    `es_global` también es de la plataforma, como la ofrece `equipos_marca.claves_de_plataforma`)."""
+    return clave is not None and not getattr(clave, 'perfil_id', None)
+
+
+def _cadena_permitida(clave, dueno=None, cabeza_autorizada=None):
+    """`_cadena(clave)` sin las claves de la plataforma que el cliente no puede usar. Si la cadena empieza en una clave
+    de la plataforma ya autorizada (`cabeza_autorizada`; por defecto, cuando `clave` es de la plataforma: la eligió
+    `ia_disponible` o `clave_general_para_agente`), queda igual. Si no, cada clave de la plataforma de la cadena
+    (también la primera, si un agente la tiene asignada a mano) entra solo si su cliente (`dueno`, o el perfil de
+    `clave`) puede usar la IA de la plataforma (`claves_defecto.puede_usar_plataforma`, una sola consulta por cadena).
+    Así una cuenta por aprobar, apagada o pasada de su tope no responde con la clave de la plataforma como respaldo de
+    una propia."""
+    if cabeza_autorizada is None:
+        cabeza_autorizada = es_de_la_plataforma(clave)
+    if cabeza_autorizada:
+        yield from _cadena(clave)
+        return
+    dueno = dueno or getattr(clave, 'perfil_id', None)
+    permitida = None
+    for candidata in _cadena(clave):
+        if es_de_la_plataforma(candidata):
+            if permitida is None:
+                permitida = _plataforma_permitida(dueno)
+            if not permitida:
+                continue
+        yield candidata
+
+
+def _plataforma_permitida(dueno):
+    """Si las claves de la plataforma asignadas a mano entran en las claves de un agente: con cuenta, si su cuenta puede
+    usar la IA de la plataforma (`claves_defecto.puede_usar_plataforma`); sin cuenta, si el contexto tiene el permiso
+    «sin cuenta» con su reserva abierta (`ia_disponible.sin_cuenta_abierta`, Revisión 2026-12-08, ronda 5)."""
+    if dueno:
+        from crm.claves_defecto import puede_usar_plataforma
+        return puede_usar_plataforma(dueno)
+    from crm.ia_disponible import sin_cuenta_abierta
+    return sin_cuenta_abierta()
+
+
 def _usable(clave, ahora):
     return clave.estado and clave.status and not sin_cupo(clave) and not clave_agotada(clave, ahora)
 
@@ -175,9 +237,10 @@ def _marca_ritmo(clave):
 
 
 def sin_cupo(clave):
-    """True si la clave global quedó en pausa porque el proveedor la rechazó por cupo (marca compartida hasta fin del
-    período). Las claves de los clientes nunca la tienen. Si no se puede leer, False: un error propio no apaga la IA."""
-    if not getattr(clave, 'es_global', False):
+    """True si la clave de la plataforma (sin perfil, global o no; Revisión 2026-12-08, lote 2) quedó en pausa porque
+    el proveedor la rechazó por cupo (marca compartida hasta fin del período). Las claves de los clientes nunca la
+    tienen. Si no se puede leer, False: un error propio no apaga la IA."""
+    if not es_de_la_plataforma(clave):
         return False
     try:
         from whatsapp import estado_compartido
@@ -237,12 +300,15 @@ def registrar_error_de_clave(clave, error, origen='', ahora=None, forzar=None):
     """Único punto que decide sobre una clave cuando el proveedor falla. Clasifica el error y aplica su efecto:
 
     - CREDENCIAL: la clave se desactiva.
-    - CUPO: la global queda en pausa hasta fin de su período (o del día, si el proveedor dice que la cuota es
-      diaria); la de un cliente se desactiva.
+    - CUPO: la de la plataforma (sin perfil, global o no) queda en pausa hasta fin de su período (o del día, si el
+      proveedor dice que la cuota es diaria); la de un cliente se desactiva.
     - RITMO: pausa corta (lo que pida Retry-After, entre 5 s y 5 min; 60 s si no lo dice). La clave sigue activa y
       cede el turno a su respaldo.
     - CONTENIDO y PASAJERO: la clave no se toca.
     - DESCONOCIDO: la clave no se toca; queda anotado en `msgerror` y en el registro para revisarlo.
+    - `SinPermisoDePlataforma` (el control único cortó una clave de la plataforma: tope de la cuenta, IA apagada,
+      topes globales): clase `CORTE_PLATAFORMA`, no es un fallo del proveedor ni un bug; la clave no se toca. El motor
+      de mensajes lo trata como un corte por tope (`corte_de_estado` + `pasar_a_humano`). Revisión 2026-12-08 (ronda 5).
 
     En CREDENCIAL, CUPO y RITMO se avisa una vez por clave y por clase en cada período (`_avisar_de_clave`): de una
     clave global, al administrador; de la clave de un cliente, a su dueño, y al administrador solo cuando se
@@ -250,6 +316,11 @@ def registrar_error_de_clave(clave, error, origen='', ahora=None, forzar=None):
     `ErrorDeClave(clase, efecto, clasificacion, pausa_seg)` con efecto 'desactivada', 'sin_cupo', 'pausa_corta' o
     'sin_cambio'."""
     ahora = ahora or datetime.now()
+    if isinstance(error, SinPermisoDePlataforma):
+        logger.warning('IA: el control de la plataforma cortó la key %s (origen %s); no se llamó al proveedor y la clave '
+                       'no se toca', getattr(clave, 'id', '?'), origen or '-')
+        return ErrorDeClave(CORTE_PLATAFORMA, EFECTO_SIN_CAMBIO,
+                            errores_ia.Clasificacion(CORTE_PLATAFORMA, None, MOTIVO_SIN_PERMISO))
     if isinstance(error, ModeloDeImagenEnChat):
         logger.warning('IA: la guardia de chat cortó la key de imágenes %s (origen %s); no se llamó al proveedor y la '
                        'clave no se toca', getattr(clave, 'id', '?'), origen or '-')
@@ -277,7 +348,7 @@ def _aplicar_error(clave, error, clasificacion, origen, ahora):
     detalle = errores_ia.resumen(clasificacion, error, clave.descripcion)
     logger.warning('IA: error del proveedor. clase=%s http=%s motivo=%s key=%s origen=%s', clase,
                    clasificacion.codigo_http, clasificacion.motivo, clave.id, origen or '-')
-    if clase == errores_ia.CREDENCIAL or (clase == errores_ia.CUPO and not clave.es_global):
+    if clase == errores_ia.CREDENCIAL or (clase == errores_ia.CUPO and not es_de_la_plataforma(clave)):
         _guardar_estado(clave, False, detalle)
         resultado = ErrorDeClave(clase, EFECTO_DESACTIVADA, clasificacion)
         _avisar_de_clave(clave, resultado, origen, ahora)
@@ -354,7 +425,7 @@ def _avisar_de_clave(clave, resultado, origen, ahora):
         donde = ORIGENES.get(origen, origen or 'sin origen')
         nombre = clave.alias or clave.get_proveedor_display()
         datos = {'nombre': escape(nombre), 'id': clave.id, 'donde': escape(donde)}
-        if clave.es_global:
+        if es_de_la_plataforma(clave):
             titulo, cuerpo = AVISOS_DE_CLAVE_GLOBAL[clase]
             _avisar_admin(f'{clase}_{clave.id}', dia, ttl, titulo, cuerpo.format(**datos), URL_CLAVES)
             return
@@ -429,6 +500,9 @@ TEXTO_CUPO_DESACTIVADA = ('La cuenta del proveedor se quedó sin saldo o sin cup
 TEXTO_MODELO = 'El modelo «{modelo}» no existe o no está disponible para esta clave. La clave sigue activa; revisa el modelo.'
 MOTIVO_MODELO_DE_IMAGEN = 'modelo_de_imagen'
 MOTIVO_CLAVE_NO_DESCIFRADA = 'clave_no_descifrada'
+MOTIVO_SIN_PERMISO = 'sin_permiso_de_plataforma'
+CORTE_PLATAFORMA = 'corte_plataforma'
+TITULO_CORTE = 'La IA de la plataforma no está disponible'
 TEXTO_MODELO_DE_IMAGEN = ('Esta clave es de imágenes y no responde chats: no se llamó al proveedor y la clave sigue '
                           'activa. Usa una clave de texto.')
 TEXTO_PERMISO = ('El proveedor negó el permiso para esta petición (HTTP 403). La clave sigue activa; revisa los '
@@ -458,6 +532,8 @@ def sin_respuesta_del_proveedor(resultado):
 def titulo_de_error(resultado):
     """Título corto del resultado de Probar: la clase en palabras simples, con título propio para modelo, permiso
     y la prueba que no llegó al proveedor."""
+    if resultado.clase == CORTE_PLATAFORMA:
+        return TITULO_CORTE
     if resultado.clase == errores_ia.DESCONOCIDO:
         motivo = resultado.clasificacion.motivo
         if motivo == 'modelo':
@@ -484,6 +560,8 @@ def texto_de_error(resultado, modelo='', en_prueba=False):
         return TEXTO_MODELO.format(modelo=modelo or 'configurado')
     if clase == errores_ia.DESCONOCIDO and motivo == MOTIVO_MODELO_DE_IMAGEN:
         return TEXTO_MODELO_DE_IMAGEN
+    if clase == CORTE_PLATAFORMA:
+        return MENSAJE_PLATAFORMA
     if clase == errores_ia.DESCONOCIDO and motivo == 'permiso':
         return TEXTO_PERMISO
     if sin_respuesta_del_proveedor(resultado):
@@ -508,12 +586,13 @@ def clave_disponible(clave, ahora=None, excluir=()):
     video nunca responde un chat, ni como respaldo.
     Una clave en pausa corta de ritmo cede el turno a su respaldo y solo responde si no queda otra. `excluir` son
     los ids ya probados en esta petición: así un fallo pasajero o de ritmo pasa al respaldo sin repetir la misma.
+    Las claves de la plataforma en la cadena de una clave de un cliente siguen `_cadena_permitida`.
     Si el cálculo falla devuelve `clave`."""
     ahora = ahora or datetime.now()
     try:
         tipo = tipo_de_modelo(clave.modelo)
         with transaction.atomic():
-            usables = [c for c in _cadena(clave)
+            usables = [c for c in _cadena_permitida(clave)
                        if c.id not in excluir and tipo_de_modelo(c.modelo) == tipo and _usable(c, ahora)]
         return next((c for c in usables if not en_pausa_de_ritmo(c)), usables[0] if usables else None)
     except Exception as propio:
@@ -522,16 +601,17 @@ def clave_disponible(clave, ahora=None, excluir=()):
 
 
 def _clave_general(agente):
-    """[clave de uso general] si el cliente del agente tiene encendida la IA de la plataforma y hay una clave elegida
-    válida; si no, []. Un error de lectura cuenta como apagada."""
+    """[clave de uso general] si el cliente del agente puede usar la IA de la plataforma (encendida por defecto; no apagada
+    por el administrador ni pasado su tope por defecto) y hay una clave elegida válida; si no, []. Un error de lectura
+    cuenta como apagada."""
     from crm.claves_defecto import clave_general_para_agente
     clave = clave_general_para_agente(agente)
     return [clave] if clave is not None else []
 
 
 def tiene_claves(agente):
-    """Si el agente tiene con qué responder: una key propia activa o, con la IA de la plataforma de su cliente
-    encendida, la de uso general.
+    """Si el agente tiene con qué responder: una key propia activa o, si su cliente puede usar la IA de la plataforma,
+    la de uso general.
     Es la puerta de la IA en los mensajes entrantes (`whatsapp/procesar_mensaje.py`)."""
     return solo_chat(agente.apikey.filter(estado=True, status=True)).exists() or bool(_clave_general(agente))
 
@@ -539,14 +619,19 @@ def tiene_claves(agente):
 def _claves_activas(agente):
     with transaction.atomic():
         propias = list(solo_chat(agente.apikey.filter(estado=True, status=True)).order_by('-es_default', 'id'))
+    if any(es_de_la_plataforma(clave) for clave in propias):
+        if not _plataforma_permitida(getattr(agente, 'perfil_id', None)):
+            propias = [clave for clave in propias if not es_de_la_plataforma(clave)]
     return propias + [clave for clave in _clave_general(agente) if clave not in propias]
 
 
 def claves_para(agente, ahora=None):
     """Keys con las que puede responder el agente, en orden: la "por defecto" primero, luego la más vieja, cada
-    una seguida de su respaldo, y al final la de uso general si su cliente tiene encendida la IA de la plataforma
-    (apagada, nada cambia).
-    Las que superaron su tope se saltan; el respaldo de una agotada sí entra. Las que están en pausa corta de ritmo
+    una seguida de su respaldo, y al final la de uso general si su cliente puede usar la IA de la plataforma
+    (apagada por el administrador o pasado su tope por defecto, nada cambia).
+    Las que superaron su tope se saltan; el respaldo de una agotada sí entra. Una clave de la plataforma asignada al
+    agente o puesta como respaldo de una propia entra solo si el cliente puede usar la IA de la plataforma
+    (`_cadena_permitida`). Las que están en pausa corta de ritmo
     van al final: responden solo si ninguna otra puede.
 
     Si el cálculo falla devuelve las keys activas como antes de los topes: un error propio nunca apaga la IA."""
@@ -562,8 +647,10 @@ def _claves_para(agente, ahora):
     base = (solo_chat(agente.apikey.filter(estado=True, status=True)).select_related('clave_respaldo')
             .order_by('-es_default', 'id'))
     resultado, en_pausa, vistos = [], [], set()
-    for clave in [*base, *_clave_general(agente)]:
-        for candidata in _cadena(clave):
+    general = _clave_general(agente)
+    cadenas = [_cadena_permitida(clave, agente.perfil_id, cabeza_autorizada=False) for clave in base]
+    for cadena in [*cadenas, *[_cadena(clave) for clave in general]]:
+        for candidata in cadena:
             if candidata.id in vistos:
                 continue
             vistos.add(candidata.id)
@@ -597,10 +684,9 @@ def _avisar_admin(codigo, periodo, ttl_seg, titulo, cuerpo, url):
 
 def _parametro(clave):
     """Valor entero del parámetro; 0 (sin límite) si falta, no es un número o es negativo."""
-    from seguridad.models import ParametroSistema
+    from crm.claves_defecto import _parametro as leer
     try:
-        with transaction.atomic():
-            return max(int(ParametroSistema.valor_de(clave, 0) or 0), 0)
+        return max(int(leer(clave, 0) or 0), 0)
     except (TypeError, ValueError):
         logger.warning('Topes IA: el parámetro %s no es un número entero; se toma como 0', clave)
         return 0
@@ -786,16 +872,38 @@ def _avisar_sin_asesor(conversacion, resultado, ttl):
         return False
 
 
+def corte_de_estado(estado, perfil_id=None, ahora=None):
+    """`ResultadoTopes` de un corte del control de la plataforma (`SinPermisoDePlataforma.estado` o el corte de
+    `ia_disponible.permitir_mensajes`) para `pasar_a_humano`: el motivo es el texto del administrador de
+    `ia_disponible` (qué pasó y dónde se arregla) y el período es el día, por cuenta, así el aviso al administrador sale
+    una vez al día por cuenta y causa. Revisión 2026-12-08 (ronda 5)."""
+    from crm import ia_disponible
+    ahora = ahora or datetime.now()
+    causa = getattr(estado, 'causa', '') or 'sin_permiso'
+    if estado is not None and causa == ia_disponible.SIN_CUENTA and getattr(estado, 'detalle', ''):
+        motivo = estado.detalle
+    elif estado is not None and not estado.ok:
+        motivo = ia_disponible.texto(estado, admin=True)
+    else:
+        motivo = 'La IA de la plataforma no tiene permiso para esta cuenta en este momento.'
+    return ResultadoTopes(True, f'plataforma_{causa}', motivo, f'{perfil_id or "sin_cuenta"}:{_id_periodo("dia", ahora)}',
+                          segundos_hasta_fin('dia', ahora))
+
+
 def claves_o_corte(agente, conversacion):
     """Para el motor de WhatsApp: `(claves, corte)`.
 
     Calcula las keys disponibles y evalúa los topes. Si hay que cortar, hace el paso a humano y devuelve
-    `([], corte)`; si no, `(claves, SIN_CORTE)`. A prueba de fallos: ante cualquier error devuelve las keys activas
+    `([], corte)`; si no, `(claves, SIN_CORTE)` y, si entró una clave de la plataforma, deja guardada la verificación
+    de la cuenta del mensaje (`ia_disponible.recordar_sin_corte`). A prueba de fallos: ante cualquier error devuelve las keys activas
     del agente y sin corte, como antes de los topes."""
     try:
         claves = claves_para(agente)
         corte = evaluar_topes(agente=agente, conversacion=conversacion, claves=claves)
         if not corte.cortar:
+            if getattr(agente, 'perfil_id', None) and any(es_de_la_plataforma(clave) for clave in claves):
+                from crm.ia_disponible import recordar_sin_corte
+                recordar_sin_corte(agente.perfil_id)
             return claves, SIN_CORTE
     except Exception:
         logger.exception('Topes IA: falló el cálculo para el agente %s; se usan las keys activas', getattr(agente, 'id', '?'))

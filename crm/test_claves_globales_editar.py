@@ -393,11 +393,10 @@ class EncabezadoYModalTest(TestCase):
         self.assertNotIn('.topbar .app-search {\n        display: none;', css)
         self.assertIn('@media (min-width: 768px) and (max-width: 1199.98px) {\n    .topbar .app-search form .form-control,', css)
 
-    def test_cerrar_gris_interruptor_tactil_y_registrar_clave(self):
+    def test_cerrar_estandar_interruptor_tactil_y_registrar_clave(self):
         css = self.leer('static', 'css', 'crm', 'centro_ia.css')
-        cerrar = css[css.index('#ciaModalKey .btn-close'):]
-        cerrar = cerrar[:cerrar.index('}')]
-        self.assertIn("stroke='%23d1d5db'", cerrar)
+        self.assertNotIn('#ciaModalKey .btn-close', css)
+        self.assertNotIn("stroke='%23d1d5db'", css)
         self.assertNotIn('387561', css)
         etiqueta = css[css.index('.cia-interruptor label {'):]
         self.assertIn('min-height: var(--fc-control-alto, 38px);', etiqueta[:etiqueta.index('}')])
@@ -740,7 +739,8 @@ class ModelosDeVideoTest(Base):
     def test_la_fila_de_video_siempre_sale_con_una_forma_de_asignarla(self):
         html = render_to_string('crm/centro_ia/_claves_plataforma.html', view_centro_ia_claves.contexto())
         bloque = html[html.index('<strong>Video</strong>'):html.index('Vectorizar el conocimiento')]
-        self.assertIn('Sin asignar', bloque)
+        self.assertIn('Sin clave', bloque)
+        self.assertIn('Los clientes verán: «La plataforma todavía no tiene una clave de IA para video.', bloque)
         self.assertIn('Elegir clave', bloque)
         self.assertIn('class="dropdown-item cia-nueva-global"', bloque)
         self.assertIn('Registrar una clave de video', bloque)
@@ -850,7 +850,7 @@ class PantallaTest(Base):
         self.assertIn(f'class="dropdown-item cia-def-usar" data-cambio="general" data-valor="{self.respaldo.pk}"', bloque)
         self.assertIn(f'data-cambio="general" data-valor="{self.general.pk}" disabled', bloque)
         self.assertIn('data-cambio="imagenes" data-valor="">Quitar la asignación', bloque)
-        self.assertEqual(bloque.count('Sin asignar'), 1)
+        self.assertEqual(bloque.count('Sin clave</div>'), 1)
         claves_defecto.guardar(claves_defecto.IMAGENES, '')
         cache.clear()
         html = render_to_string('crm/centro_ia/_claves_plataforma.html', view_centro_ia_claves.contexto())

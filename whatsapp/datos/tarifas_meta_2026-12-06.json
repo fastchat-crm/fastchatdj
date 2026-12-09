@@ -1,0 +1,1437 @@
+{
+ "fuente": "Meta · WhatsApp Business Platform pricing",
+ "url": "https://developers.facebook.com/docs/whatsapp/pricing",
+ "url_alterna": "https://business.whatsapp.com/products/platform-pricing#rates",
+ "fecha_descarga": "2026-12-06",
+ "moneda": "USD",
+ "notas": [
+  "Precio por mensaje de plantilla entregado (modelo por mensaje desde el 1 de julio de 2025).",
+  "Mercado = código de país del destinatario. \"Other\" agrupa los países no listados y no se expande: cárgalos a mano si los necesitas.",
+  "Los niveles por volumen (solo utilidad y autenticación, por mercado y mes) no se cargan: se usa la tarifa de lista.",
+  "Autenticación internacional, servicio y Meta Business Agent se guardan como referencia; el modelo no los representa."
+ ],
+ "tarjetas": [
+  {
+   "vigencia_desde": "2026-10-01",
+   "enlace": "USD list rates (CSV)",
+   "descripcion": "Tarjeta vigente desde el 1 de octubre de 2026",
+   "mercados": [
+    {
+     "mercado": "Argentina",
+     "paises": [
+      "AR"
+     ],
+     "precios": {
+      "MARKETING": "0.0618",
+      "UTILITY": "0.026",
+      "AUTHENTICATION": "0.026",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.026"
+     }
+    },
+    {
+     "mercado": "Bangladesh",
+     "paises": [
+      "BD"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.0037",
+      "AUTHENTICATION": "0.0037",
+      "AUTENTICACION_INTERNACIONAL": "0.096",
+      "SERVICIO": "0.0037"
+     }
+    },
+    {
+     "mercado": "Brazil",
+     "paises": [
+      "BR"
+     ],
+     "precios": {
+      "MARKETING": "0.0625",
+      "UTILITY": "0.0068",
+      "AUTHENTICATION": "0.0068",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0068"
+     }
+    },
+    {
+     "mercado": "Chile",
+     "paises": [
+      "CL"
+     ],
+     "precios": {
+      "MARKETING": "0.0889",
+      "UTILITY": "0.02",
+      "AUTHENTICATION": "0.02",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.02"
+     }
+    },
+    {
+     "mercado": "Colombia",
+     "paises": [
+      "CO"
+     ],
+     "precios": {
+      "MARKETING": "0.0125",
+      "UTILITY": "0.0008",
+      "AUTHENTICATION": "0.0008",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0008"
+     }
+    },
+    {
+     "mercado": "Egypt",
+     "paises": [
+      "EG"
+     ],
+     "precios": {
+      "MARKETING": "0.0644",
+      "UTILITY": "0.0036",
+      "AUTHENTICATION": "0.0036",
+      "AUTENTICACION_INTERNACIONAL": "0.065",
+      "SERVICIO": "0.0036"
+     }
+    },
+    {
+     "mercado": "France",
+     "paises": [
+      "FR"
+     ],
+     "precios": {
+      "MARKETING": "0.0859",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Germany",
+     "paises": [
+      "DE"
+     ],
+     "precios": {
+      "MARKETING": "0.1365",
+      "UTILITY": "0.055",
+      "AUTHENTICATION": "0.055",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.055"
+     }
+    },
+    {
+     "mercado": "Hong Kong",
+     "paises": [
+      "HK"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.026",
+      "AUTHENTICATION": "0.026",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.026"
+     }
+    },
+    {
+     "mercado": "Hungary",
+     "paises": [
+      "HU"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.035",
+      "AUTHENTICATION": "0.035",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.035"
+     }
+    },
+    {
+     "mercado": "India",
+     "paises": [
+      "IN"
+     ],
+     "precios": {
+      "MARKETING": "0.0118",
+      "UTILITY": "0.0014",
+      "AUTHENTICATION": "0.0014",
+      "AUTENTICACION_INTERNACIONAL": "0.0304",
+      "SERVICIO": "0.0014"
+     }
+    },
+    {
+     "mercado": "Indonesia",
+     "paises": [
+      "ID"
+     ],
+     "precios": {
+      "MARKETING": "0.0411",
+      "UTILITY": "0.025",
+      "AUTHENTICATION": "0.025",
+      "AUTENTICACION_INTERNACIONAL": "0.136",
+      "SERVICIO": "0.025"
+     }
+    },
+    {
+     "mercado": "Iraq",
+     "paises": [
+      "IQ"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.0079",
+      "AUTHENTICATION": "0.0079",
+      "AUTENTICACION_INTERNACIONAL": "0.128",
+      "SERVICIO": "0.0079"
+     }
+    },
+    {
+     "mercado": "Israel",
+     "paises": [
+      "IL"
+     ],
+     "precios": {
+      "MARKETING": "0.0353",
+      "UTILITY": "0.0053",
+      "AUTHENTICATION": "0.0053",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0053"
+     }
+    },
+    {
+     "mercado": "Italy",
+     "paises": [
+      "IT"
+     ],
+     "precios": {
+      "MARKETING": "0.0795",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Kazakhstan",
+     "paises": [
+      "KZ"
+     ],
+     "precios": {
+      "MARKETING": "0.0604",
+      "UTILITY": "0.018",
+      "AUTHENTICATION": "0.018",
+      "AUTENTICACION_INTERNACIONAL": "0.16",
+      "SERVICIO": "0.018"
+     }
+    },
+    {
+     "mercado": "Kuwait",
+     "paises": [
+      "KW"
+     ],
+     "precios": {
+      "MARKETING": "0.0792",
+      "UTILITY": "0.044",
+      "AUTHENTICATION": "0.044",
+      "AUTENTICACION_INTERNACIONAL": "0.12",
+      "SERVICIO": "0.044"
+     }
+    },
+    {
+     "mercado": "Malaysia",
+     "paises": [
+      "MY"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.014",
+      "AUTHENTICATION": "0.014",
+      "AUTENTICACION_INTERNACIONAL": "0.0418",
+      "SERVICIO": "0.014"
+     }
+    },
+    {
+     "mercado": "Mexico",
+     "paises": [
+      "MX"
+     ],
+     "precios": {
+      "MARKETING": "0.0397",
+      "UTILITY": "0.0085",
+      "AUTHENTICATION": "0.0085",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0085"
+     }
+    },
+    {
+     "mercado": "Morocco",
+     "paises": [
+      "MA"
+     ],
+     "precios": {
+      "MARKETING": "0.0414",
+      "UTILITY": "0.023",
+      "AUTHENTICATION": "0.023",
+      "AUTENTICACION_INTERNACIONAL": "0.0811",
+      "SERVICIO": "0.023"
+     }
+    },
+    {
+     "mercado": "Netherlands",
+     "paises": [
+      "NL"
+     ],
+     "precios": {
+      "MARKETING": "0.1597",
+      "UTILITY": "0.05",
+      "AUTHENTICATION": "0.05",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.05"
+     }
+    },
+    {
+     "mercado": "Nepal",
+     "paises": [
+      "NP"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.0034",
+      "AUTHENTICATION": "0.0034",
+      "AUTENTICACION_INTERNACIONAL": "0.112",
+      "SERVICIO": "0.0034"
+     }
+    },
+    {
+     "mercado": "Nigeria",
+     "paises": [
+      "NG"
+     ],
+     "precios": {
+      "MARKETING": "0.0516",
+      "UTILITY": "0.0067",
+      "AUTHENTICATION": "0.0067",
+      "AUTENTICACION_INTERNACIONAL": "0.075",
+      "SERVICIO": "0.0067"
+     }
+    },
+    {
+     "mercado": "Oman",
+     "paises": [
+      "OM"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.0247",
+      "AUTHENTICATION": "0.0247",
+      "AUTENTICACION_INTERNACIONAL": "0.06",
+      "SERVICIO": "0.0247"
+     }
+    },
+    {
+     "mercado": "Pakistan",
+     "paises": [
+      "PK"
+     ],
+     "precios": {
+      "MARKETING": "0.0473",
+      "UTILITY": "0.015",
+      "AUTHENTICATION": "0.015",
+      "AUTENTICACION_INTERNACIONAL": "0.075",
+      "SERVICIO": "0.015"
+     }
+    },
+    {
+     "mercado": "Peru",
+     "paises": [
+      "PE"
+     ],
+     "precios": {
+      "MARKETING": "0.0703",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Poland",
+     "paises": [
+      "PL"
+     ],
+     "precios": {
+      "MARKETING": "0.0366",
+      "UTILITY": "0.0122",
+      "AUTHENTICATION": "0.0122",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0122"
+     }
+    },
+    {
+     "mercado": "Qatar",
+     "paises": [
+      "QA"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.012",
+      "AUTHENTICATION": "0.012",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.012"
+     }
+    },
+    {
+     "mercado": "Romania",
+     "paises": [
+      "RO"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.029",
+      "AUTHENTICATION": "0.029",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.029"
+     }
+    },
+    {
+     "mercado": "Russia",
+     "paises": [
+      "RU"
+     ],
+     "precios": {
+      "MARKETING": "0.0802",
+      "UTILITY": "0.04",
+      "AUTHENTICATION": "0.04",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.04"
+     }
+    },
+    {
+     "mercado": "Saudi Arabia",
+     "paises": [
+      "SA"
+     ],
+     "precios": {
+      "MARKETING": "0.0576",
+      "UTILITY": "0.0107",
+      "AUTHENTICATION": "0.0107",
+      "AUTENTICACION_INTERNACIONAL": "0.0598",
+      "SERVICIO": "0.0107"
+     }
+    },
+    {
+     "mercado": "Singapore",
+     "paises": [
+      "SG"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.016",
+      "AUTHENTICATION": "0.016",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.016"
+     }
+    },
+    {
+     "mercado": "South Africa",
+     "paises": [
+      "ZA"
+     ],
+     "precios": {
+      "MARKETING": "0.0379",
+      "UTILITY": "0.0095",
+      "AUTHENTICATION": "0.0095",
+      "AUTENTICACION_INTERNACIONAL": "0.02",
+      "SERVICIO": "0.0095"
+     }
+    },
+    {
+     "mercado": "Spain",
+     "paises": [
+      "ES"
+     ],
+     "precios": {
+      "MARKETING": "0.0707",
+      "UTILITY": "0.02",
+      "AUTHENTICATION": "0.02",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.02"
+     }
+    },
+    {
+     "mercado": "Sri Lanka",
+     "paises": [
+      "LK"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.002",
+      "AUTHENTICATION": "0.002",
+      "AUTENTICACION_INTERNACIONAL": "0.144",
+      "SERVICIO": "0.002"
+     }
+    },
+    {
+     "mercado": "Turkey",
+     "paises": [
+      "TR"
+     ],
+     "precios": {
+      "MARKETING": "0.0109",
+      "UTILITY": "0.0009",
+      "AUTHENTICATION": "0.0009",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0009"
+     }
+    },
+    {
+     "mercado": "Ukraine",
+     "paises": [
+      "UA"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.0298",
+      "AUTHENTICATION": "0.0298",
+      "AUTENTICACION_INTERNACIONAL": "0.0746",
+      "SERVICIO": "0.0298"
+     }
+    },
+    {
+     "mercado": "United Arab Emirates",
+     "paises": [
+      "AE"
+     ],
+     "precios": {
+      "MARKETING": "0.0576",
+      "UTILITY": "0.0157",
+      "AUTHENTICATION": "0.0157",
+      "AUTENTICACION_INTERNACIONAL": "0.051",
+      "SERVICIO": "0.0157"
+     }
+    },
+    {
+     "mercado": "United Kingdom",
+     "paises": [
+      "GB"
+     ],
+     "precios": {
+      "MARKETING": "0.0635",
+      "UTILITY": "0.022",
+      "AUTHENTICATION": "0.022",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.022"
+     }
+    },
+    {
+     "mercado": "North America",
+     "paises": [
+      "CA",
+      "US"
+     ],
+     "precios": {
+      "MARKETING": "0.025",
+      "UTILITY": "0.0034",
+      "AUTHENTICATION": "0.0034",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0034"
+     }
+    },
+    {
+     "mercado": "Rest of Africa",
+     "paises": [
+      "DZ",
+      "AO",
+      "BJ",
+      "BW",
+      "BF",
+      "BI",
+      "CM",
+      "TD",
+      "CG",
+      "ER",
+      "ET",
+      "GA",
+      "GM",
+      "GH",
+      "GW",
+      "CI",
+      "KE",
+      "LS",
+      "LR",
+      "LY",
+      "MG",
+      "MW",
+      "ML",
+      "MR",
+      "MZ",
+      "NA",
+      "NE",
+      "RW",
+      "SN",
+      "SL",
+      "SO",
+      "SS",
+      "SD",
+      "SZ",
+      "TZ",
+      "TG",
+      "TN",
+      "UG",
+      "ZM",
+      "ZW"
+     ],
+     "precios": {
+      "MARKETING": "0.0225",
+      "UTILITY": "0.004",
+      "AUTHENTICATION": "0.004",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.004"
+     }
+    },
+    {
+     "mercado": "Rest of Asia Pacific",
+     "paises": [
+      "AF",
+      "AU",
+      "KH",
+      "CN",
+      "JP",
+      "LA",
+      "MN",
+      "NZ",
+      "PG",
+      "PH",
+      "TW",
+      "TJ",
+      "TH",
+      "TM",
+      "UZ",
+      "VN"
+     ],
+     "precios": {
+      "MARKETING": "0.0842",
+      "UTILITY": "0.0113",
+      "AUTHENTICATION": "0.0113",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0113"
+     }
+    },
+    {
+     "mercado": "Rest of Central & Eastern Europe",
+     "paises": [
+      "AL",
+      "AM",
+      "AZ",
+      "BY",
+      "BG",
+      "HR",
+      "CZ",
+      "GE",
+      "GR",
+      "LV",
+      "LT",
+      "MD",
+      "MK",
+      "RS",
+      "SK",
+      "SI"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.0212",
+      "AUTHENTICATION": "0.0212",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0212"
+     }
+    },
+    {
+     "mercado": "Rest of Latin America",
+     "paises": [
+      "BO",
+      "CR",
+      "DO",
+      "EC",
+      "SV",
+      "GT",
+      "HT",
+      "HN",
+      "JM",
+      "NI",
+      "PA",
+      "PY",
+      "PR",
+      "UY",
+      "VE"
+     ],
+     "precios": {
+      "MARKETING": "0.074",
+      "UTILITY": "0.0113",
+      "AUTHENTICATION": "0.0113",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0113"
+     }
+    },
+    {
+     "mercado": "Rest of Middle East",
+     "paises": [
+      "BH",
+      "JO",
+      "LB",
+      "YE"
+     ],
+     "precios": {
+      "MARKETING": "0.0392",
+      "UTILITY": "0.0091",
+      "AUTHENTICATION": "0.0091",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0091"
+     }
+    },
+    {
+     "mercado": "Rest of Western Europe",
+     "paises": [
+      "AT",
+      "BE",
+      "DK",
+      "FI",
+      "IE",
+      "NO",
+      "PT",
+      "SE",
+      "CH"
+     ],
+     "precios": {
+      "MARKETING": "0.0592",
+      "UTILITY": "0.0171",
+      "AUTHENTICATION": "0.0171",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0171"
+     }
+    },
+    {
+     "mercado": "Other",
+     "paises": [],
+     "precios": {
+      "MARKETING": "0.0604",
+      "UTILITY": "0.0077",
+      "AUTHENTICATION": "0.0077",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0077"
+     }
+    }
+   ]
+  },
+  {
+   "vigencia_desde": "2027-01-01",
+   "enlace": "USD rates effective Jan. 1, 2027 (XLSX)",
+   "descripcion": "Tarjeta anunciada para el 1 de enero de 2027",
+   "mercados": [
+    {
+     "mercado": "Argentina",
+     "paises": [
+      "AR"
+     ],
+     "precios": {
+      "MARKETING": "0.0618",
+      "UTILITY": "0.026",
+      "AUTHENTICATION": "0.026",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.026"
+     }
+    },
+    {
+     "mercado": "Bangladesh",
+     "paises": [
+      "BD"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.0037",
+      "AUTHENTICATION": "0.0037",
+      "AUTENTICACION_INTERNACIONAL": "0.096",
+      "SERVICIO": "0.0037"
+     }
+    },
+    {
+     "mercado": "Brazil",
+     "paises": [
+      "BR"
+     ],
+     "precios": {
+      "MARKETING": "0.0625",
+      "UTILITY": "0.0068",
+      "AUTHENTICATION": "0.0068",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0068"
+     }
+    },
+    {
+     "mercado": "Chile",
+     "paises": [
+      "CL"
+     ],
+     "precios": {
+      "MARKETING": "0.0889",
+      "UTILITY": "0.02",
+      "AUTHENTICATION": "0.02",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.02"
+     }
+    },
+    {
+     "mercado": "Colombia",
+     "paises": [
+      "CO"
+     ],
+     "precios": {
+      "MARKETING": "0.0125",
+      "UTILITY": "0.002",
+      "AUTHENTICATION": "0.002",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.002"
+     }
+    },
+    {
+     "mercado": "Egypt",
+     "paises": [
+      "EG"
+     ],
+     "precios": {
+      "MARKETING": "0.0644",
+      "UTILITY": "0.0036",
+      "AUTHENTICATION": "0.0036",
+      "AUTENTICACION_INTERNACIONAL": "0.065",
+      "SERVICIO": "0.0036"
+     }
+    },
+    {
+     "mercado": "France",
+     "paises": [
+      "FR"
+     ],
+     "precios": {
+      "MARKETING": "0.0859",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Germany",
+     "paises": [
+      "DE"
+     ],
+     "precios": {
+      "MARKETING": "0.1365",
+      "UTILITY": "0.055",
+      "AUTHENTICATION": "0.055",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.055"
+     }
+    },
+    {
+     "mercado": "Hong Kong",
+     "paises": [
+      "HK"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.026",
+      "AUTHENTICATION": "0.026",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.026"
+     }
+    },
+    {
+     "mercado": "Hungary",
+     "paises": [
+      "HU"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.035",
+      "AUTHENTICATION": "0.035",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.035"
+     }
+    },
+    {
+     "mercado": "India",
+     "paises": [
+      "IN"
+     ],
+     "precios": {
+      "MARKETING": "0.009",
+      "UTILITY": "0.0012",
+      "AUTHENTICATION": "0.0012",
+      "AUTENTICACION_INTERNACIONAL": "0.026",
+      "SERVICIO": "0.0012"
+     }
+    },
+    {
+     "mercado": "Indonesia",
+     "paises": [
+      "ID"
+     ],
+     "precios": {
+      "MARKETING": "0.0327",
+      "UTILITY": "0.0199",
+      "AUTHENTICATION": "0.0199",
+      "AUTENTICACION_INTERNACIONAL": "0.1081",
+      "SERVICIO": "0.0199"
+     }
+    },
+    {
+     "mercado": "Iraq",
+     "paises": [
+      "IQ"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.0079",
+      "AUTHENTICATION": "0.0079",
+      "AUTENTICACION_INTERNACIONAL": "0.128",
+      "SERVICIO": "0.0079"
+     }
+    },
+    {
+     "mercado": "Israel",
+     "paises": [
+      "IL"
+     ],
+     "precios": {
+      "MARKETING": "0.0353",
+      "UTILITY": "0.0053",
+      "AUTHENTICATION": "0.0053",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0053"
+     }
+    },
+    {
+     "mercado": "Italy",
+     "paises": [
+      "IT"
+     ],
+     "precios": {
+      "MARKETING": "0.0795",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Kazakhstan",
+     "paises": [
+      "KZ"
+     ],
+     "precios": {
+      "MARKETING": "0.0604",
+      "UTILITY": "0.018",
+      "AUTHENTICATION": "0.018",
+      "AUTENTICACION_INTERNACIONAL": "0.16",
+      "SERVICIO": "0.018"
+     }
+    },
+    {
+     "mercado": "Kuwait",
+     "paises": [
+      "KW"
+     ],
+     "precios": {
+      "MARKETING": "0.0792",
+      "UTILITY": "0.044",
+      "AUTHENTICATION": "0.044",
+      "AUTENTICACION_INTERNACIONAL": "0.12",
+      "SERVICIO": "0.044"
+     }
+    },
+    {
+     "mercado": "Malaysia",
+     "paises": [
+      "MY"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.014",
+      "AUTHENTICATION": "0.014",
+      "AUTENTICACION_INTERNACIONAL": "0.0418",
+      "SERVICIO": "0.014"
+     }
+    },
+    {
+     "mercado": "Mexico",
+     "paises": [
+      "MX"
+     ],
+     "precios": {
+      "MARKETING": "0.0397",
+      "UTILITY": "0.0085",
+      "AUTHENTICATION": "0.0085",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0085"
+     }
+    },
+    {
+     "mercado": "Morocco",
+     "paises": [
+      "MA"
+     ],
+     "precios": {
+      "MARKETING": "0.0414",
+      "UTILITY": "0.023",
+      "AUTHENTICATION": "0.023",
+      "AUTENTICACION_INTERNACIONAL": "0.0811",
+      "SERVICIO": "0.023"
+     }
+    },
+    {
+     "mercado": "Netherlands",
+     "paises": [
+      "NL"
+     ],
+     "precios": {
+      "MARKETING": "0.1597",
+      "UTILITY": "0.05",
+      "AUTHENTICATION": "0.05",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.05"
+     }
+    },
+    {
+     "mercado": "Nepal",
+     "paises": [
+      "NP"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.0034",
+      "AUTHENTICATION": "0.0034",
+      "AUTENTICACION_INTERNACIONAL": "0.112",
+      "SERVICIO": "0.0034"
+     }
+    },
+    {
+     "mercado": "Nigeria",
+     "paises": [
+      "NG"
+     ],
+     "precios": {
+      "MARKETING": "0.0516",
+      "UTILITY": "0.0067",
+      "AUTHENTICATION": "0.0067",
+      "AUTENTICACION_INTERNACIONAL": "0.075",
+      "SERVICIO": "0.0067"
+     }
+    },
+    {
+     "mercado": "Oman",
+     "paises": [
+      "OM"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.0247",
+      "AUTHENTICATION": "0.0247",
+      "AUTENTICACION_INTERNACIONAL": "0.06",
+      "SERVICIO": "0.0247"
+     }
+    },
+    {
+     "mercado": "Pakistan",
+     "paises": [
+      "PK"
+     ],
+     "precios": {
+      "MARKETING": "0.0473",
+      "UTILITY": "0.015",
+      "AUTHENTICATION": "0.015",
+      "AUTENTICACION_INTERNACIONAL": "0.075",
+      "SERVICIO": "0.015"
+     }
+    },
+    {
+     "mercado": "Peru",
+     "paises": [
+      "PE"
+     ],
+     "precios": {
+      "MARKETING": "0.0703",
+      "UTILITY": "0.03",
+      "AUTHENTICATION": "0.03",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.03"
+     }
+    },
+    {
+     "mercado": "Poland",
+     "paises": [
+      "PL"
+     ],
+     "precios": {
+      "MARKETING": "0.0366",
+      "UTILITY": "0.0122",
+      "AUTHENTICATION": "0.0122",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0122"
+     }
+    },
+    {
+     "mercado": "Qatar",
+     "paises": [
+      "QA"
+     ],
+     "precios": {
+      "MARKETING": "0.0341",
+      "UTILITY": "0.012",
+      "AUTHENTICATION": "0.012",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.012"
+     }
+    },
+    {
+     "mercado": "Romania",
+     "paises": [
+      "RO"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.029",
+      "AUTHENTICATION": "0.029",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.029"
+     }
+    },
+    {
+     "mercado": "Russia",
+     "paises": [
+      "RU"
+     ],
+     "precios": {
+      "MARKETING": "0.0802",
+      "UTILITY": "0.04",
+      "AUTHENTICATION": "0.04",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.04"
+     }
+    },
+    {
+     "mercado": "Saudi Arabia",
+     "paises": [
+      "SA"
+     ],
+     "precios": {
+      "MARKETING": "0.0576",
+      "UTILITY": "0.0107",
+      "AUTHENTICATION": "0.0107",
+      "AUTENTICACION_INTERNACIONAL": "0.0598",
+      "SERVICIO": "0.0107"
+     }
+    },
+    {
+     "mercado": "Singapore",
+     "paises": [
+      "SG"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.016",
+      "AUTHENTICATION": "0.016",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.016"
+     }
+    },
+    {
+     "mercado": "South Africa",
+     "paises": [
+      "ZA"
+     ],
+     "precios": {
+      "MARKETING": "0.0379",
+      "UTILITY": "0.0095",
+      "AUTHENTICATION": "0.0095",
+      "AUTENTICACION_INTERNACIONAL": "0.02",
+      "SERVICIO": "0.0095"
+     }
+    },
+    {
+     "mercado": "Spain",
+     "paises": [
+      "ES"
+     ],
+     "precios": {
+      "MARKETING": "0.0707",
+      "UTILITY": "0.02",
+      "AUTHENTICATION": "0.02",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.02"
+     }
+    },
+    {
+     "mercado": "Sri Lanka",
+     "paises": [
+      "LK"
+     ],
+     "precios": {
+      "MARKETING": "0.0732",
+      "UTILITY": "0.002",
+      "AUTHENTICATION": "0.002",
+      "AUTENTICACION_INTERNACIONAL": "0.144",
+      "SERVICIO": "0.002"
+     }
+    },
+    {
+     "mercado": "Turkey",
+     "paises": [
+      "TR"
+     ],
+     "precios": {
+      "MARKETING": "0.0109",
+      "UTILITY": "0.0009",
+      "AUTHENTICATION": "0.0009",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0009"
+     }
+    },
+    {
+     "mercado": "Ukraine",
+     "paises": [
+      "UA"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.0298",
+      "AUTHENTICATION": "0.0298",
+      "AUTENTICACION_INTERNACIONAL": "0.0746",
+      "SERVICIO": "0.0298"
+     }
+    },
+    {
+     "mercado": "United Arab Emirates",
+     "paises": [
+      "AE"
+     ],
+     "precios": {
+      "MARKETING": "0.0576",
+      "UTILITY": "0.0157",
+      "AUTHENTICATION": "0.0157",
+      "AUTENTICACION_INTERNACIONAL": "0.051",
+      "SERVICIO": "0.0157"
+     }
+    },
+    {
+     "mercado": "United Kingdom",
+     "paises": [
+      "GB"
+     ],
+     "precios": {
+      "MARKETING": "0.0635",
+      "UTILITY": "0.022",
+      "AUTHENTICATION": "0.022",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.022"
+     }
+    },
+    {
+     "mercado": "North America",
+     "paises": [
+      "CA",
+      "US"
+     ],
+     "precios": {
+      "MARKETING": "0.025",
+      "UTILITY": "0.0034",
+      "AUTHENTICATION": "0.0034",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0034"
+     }
+    },
+    {
+     "mercado": "Rest of Africa",
+     "paises": [
+      "DZ",
+      "AO",
+      "BJ",
+      "BW",
+      "BF",
+      "BI",
+      "CM",
+      "TD",
+      "CG",
+      "ER",
+      "ET",
+      "GA",
+      "GM",
+      "GH",
+      "GW",
+      "CI",
+      "KE",
+      "LS",
+      "LR",
+      "LY",
+      "MG",
+      "MW",
+      "ML",
+      "MR",
+      "MZ",
+      "NA",
+      "NE",
+      "RW",
+      "SN",
+      "SL",
+      "SO",
+      "SS",
+      "SD",
+      "SZ",
+      "TZ",
+      "TG",
+      "TN",
+      "UG",
+      "ZM",
+      "ZW"
+     ],
+     "precios": {
+      "MARKETING": "0.0225",
+      "UTILITY": "0.004",
+      "AUTHENTICATION": "0.004",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.004"
+     }
+    },
+    {
+     "mercado": "Rest of Asia Pacific",
+     "paises": [
+      "AF",
+      "AU",
+      "KH",
+      "CN",
+      "JP",
+      "LA",
+      "MN",
+      "NZ",
+      "PG",
+      "PH",
+      "TW",
+      "TJ",
+      "TH",
+      "TM",
+      "UZ",
+      "VN"
+     ],
+     "precios": {
+      "MARKETING": "0.0842",
+      "UTILITY": "0.0113",
+      "AUTHENTICATION": "0.0113",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0113"
+     }
+    },
+    {
+     "mercado": "Rest of Central & Eastern Europe",
+     "paises": [
+      "AL",
+      "AM",
+      "AZ",
+      "BY",
+      "BG",
+      "HR",
+      "CZ",
+      "GE",
+      "GR",
+      "LV",
+      "LT",
+      "MD",
+      "MK",
+      "RS",
+      "SK",
+      "SI"
+     ],
+     "precios": {
+      "MARKETING": "0.086",
+      "UTILITY": "0.0212",
+      "AUTHENTICATION": "0.0212",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0212"
+     }
+    },
+    {
+     "mercado": "Rest of Latin America",
+     "paises": [
+      "BO",
+      "CR",
+      "DO",
+      "EC",
+      "SV",
+      "GT",
+      "HT",
+      "HN",
+      "JM",
+      "NI",
+      "PA",
+      "PY",
+      "PR",
+      "UY",
+      "VE"
+     ],
+     "precios": {
+      "MARKETING": "0.074",
+      "UTILITY": "0.0113",
+      "AUTHENTICATION": "0.0113",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0113"
+     }
+    },
+    {
+     "mercado": "Rest of Middle East",
+     "paises": [
+      "BH",
+      "JO",
+      "LB",
+      "YE"
+     ],
+     "precios": {
+      "MARKETING": "0.0392",
+      "UTILITY": "0.0091",
+      "AUTHENTICATION": "0.0091",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0091"
+     }
+    },
+    {
+     "mercado": "Rest of Western Europe",
+     "paises": [
+      "AT",
+      "BE",
+      "DK",
+      "FI",
+      "IE",
+      "NO",
+      "PT",
+      "SE",
+      "CH"
+     ],
+     "precios": {
+      "MARKETING": "0.0592",
+      "UTILITY": "0.0171",
+      "AUTHENTICATION": "0.0171",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0171"
+     }
+    },
+    {
+     "mercado": "Other",
+     "paises": [],
+     "precios": {
+      "MARKETING": "0.0604",
+      "UTILITY": "0.0077",
+      "AUTHENTICATION": "0.0077",
+      "AUTENTICACION_INTERNACIONAL": null,
+      "SERVICIO": "0.0077"
+     }
+    }
+   ]
+  }
+ ]
+}

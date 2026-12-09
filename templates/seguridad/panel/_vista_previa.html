@@ -1,0 +1,20 @@
+<section class="ps-bloque" aria-labelledby="ps-previa-titulo">
+    <div class="ps-seccion-cab">
+        <h3 class="ps-seccion-titulo" id="ps-previa-titulo">Así se verá tu panel</h3>
+        <span class="ps-tenue">Con tus redes conectadas verás aquí tus publicaciones, quién te escribió y tu semana</span>
+    </div>
+    <div class="row g-3" aria-hidden="true">
+        {% for red in panel.conectar.previa %}
+            <div class="col-12 col-md-4{% if not forloop.first %} d-none d-md-block{% endif %}">
+                <div class="ps-fantasma">
+                    <span class="ps-ejemplo">Ejemplo</span>
+                    <div class="ps-fantasma-cab">
+                        <span class="ps-ico ps-ico-grande ps-red-{{ red.clave }}"><i class="{{ red.icono }}"></i></span>
+                        <span class="ps-fantasma-lineas"><span class="ps-linea"></span><span class="ps-linea ps-linea-corta"></span></span>
+                    </div>
+                    <div class="ps-fantasma-cajas"><span></span><span></span><span></span></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>

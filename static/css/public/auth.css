@@ -1,5 +1,19 @@
 @font-face {
     font-family: "Poppins Acceso";
+    font-weight: 400;
+    font-display: swap;
+    src: url("/static/fonts/Poppins/Poppins-Regular.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Poppins Acceso";
+    font-weight: 500;
+    font-display: swap;
+    src: url("/static/fonts/Poppins/Poppins-Medium.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Poppins Acceso";
     font-weight: 600;
     font-display: swap;
     src: url("/static/fonts/Poppins/Poppins-SemiBold.ttf") format("truetype");
@@ -17,7 +31,7 @@
     background: var(--fc-superficie);
     color: var(--fc-texto);
     color-scheme: light;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: "Poppins Acceso", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 0.9375rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -611,19 +625,22 @@
 }
 
 :root {
-    --acceso-primario: #2563eb;
-    --acceso-primario-hover: #1d4ed8;
+    --acceso-primario: #1b2a41;
+    --acceso-primario-hover: #24364f;
     --acceso-primario-texto: #ffffff;
-    --acceso-enlace: #1d4ed8;
-    --acceso-enlace-hover: #1e40af;
-    --acceso-realce: #60a5fa;
+    --acceso-enlace: #137a86;
+    --acceso-enlace-hover: #0e5f68;
+    --acceso-realce: #5bc8d4;
+    --acceso-cta: #6cc04a;
+    --acceso-cta-hover: #5eb03d;
+    --acceso-cta-texto: #1b2a41;
 }
 
 .acceso .acceso-enviar,
 .cabecera .boton-accion {
     background: var(--acceso-primario);
     color: var(--acceso-primario-texto);
-    box-shadow: 0 1px 2px rgba(37, 99, 235, .35);
+    box-shadow: 0 1px 2px rgba(27, 42, 65, .35);
 }
 
 .acceso .acceso-enviar[aria-disabled="true"] {
@@ -651,7 +668,7 @@
 }
 
 .acceso .acceso-control:focus-visible {
-    box-shadow: 0 0 0 1px var(--acceso-primario), 0 0 0 4px rgba(37, 99, 235, .2);
+    box-shadow: 0 0 0 1px var(--acceso-primario), 0 0 0 4px rgba(91, 200, 212, .3);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -667,19 +684,17 @@
 }
 
 .acceso-partida {
-    --acceso-panel: #0f1f4d;
-    --acceso-panel-fondo: url("/static/img/public/acceso_fondo_redes.svg");
-    --acceso-panel-velo: linear-gradient(180deg, rgba(15, 31, 77, .45) 0%, rgba(15, 31, 77, .15) 30%, rgba(15, 31, 77, .55) 62%, rgba(15, 31, 77, .88) 100%), linear-gradient(90deg, rgba(15, 31, 77, .6) 0%, rgba(15, 31, 77, .35) 50%, rgba(15, 31, 77, 0) 85%);
-    --acceso-panel-velo-barra: linear-gradient(90deg, rgba(15, 31, 77, .92) 0%, rgba(15, 31, 77, .78) 55%, rgba(15, 31, 77, .45) 100%);
-    --acceso-panel-borde: rgba(255, 255, 255, .16);
+    --acceso-panel: #1b2a41;
+    --acceso-panel-borde: rgba(255, 255, 255, .1);
     --acceso-panel-texto: #ffffff;
-    --acceso-panel-suave: #c7d2fe;
-    --acceso-marca-ia: #93b4ff;
+    --acceso-panel-suave: #c3ccd9;
+    --acceso-panel-tenue: #9fabbd;
+    --acceso-marca-ia: #5bc8d4;
     --acceso-secundario: #e2e8f0;
     --acceso-secundario-hover: #cbd5e1;
     --acceso-control: 2.5rem;
     display: grid;
-    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     min-height: 100vh;
     min-height: 100dvh;
 }
@@ -713,10 +728,30 @@
     gap: var(--fc-esp-6);
     height: 100vh;
     height: 100dvh;
-    padding: 2.5rem clamp(2rem, 4vw, 3.5rem);
+    padding: 2.75rem clamp(2rem, 4vw, 3.5rem);
     overflow: hidden;
-    background: var(--acceso-panel-velo), var(--acceso-panel-fondo) right top / cover no-repeat, var(--acceso-panel);
+    background: var(--acceso-panel);
     color: var(--acceso-panel-texto);
+}
+
+.acceso-marca-agua {
+    position: absolute;
+    right: -14rem;
+    bottom: -10.5rem;
+    width: 38.75rem;
+    height: 38.75rem;
+    background: url("/static/img/public/mensajeria_marca_agua.webp") center / contain no-repeat;
+    opacity: .035;
+    pointer-events: none;
+}
+
+.acceso-panel > :not(.acceso-marca-agua) {
+    position: relative;
+}
+
+.acceso-panel-firma {
+    color: var(--acceso-panel-tenue);
+    font-size: 0.8125rem;
 }
 
 .acceso-panel :focus-visible {
@@ -740,37 +775,33 @@
 .acceso-marca-logo {
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 9px;
-    background: #ffffff;
 }
 
 .acceso-marca-ia {
     color: var(--acceso-marca-ia);
 }
 
-.acceso-panel-lema {
-    display: none;
-}
-
 .acceso-panel-mensaje {
     display: flex;
     flex-direction: column;
-    gap: 0.875rem;
-    max-width: 30rem;
-    margin-top: auto;
-}
-
-.acceso-vista + .acceso-panel-mensaje {
-    margin-top: 0;
+    gap: 1rem;
+    max-width: 31rem;
+    margin-block: auto;
 }
 
 .acceso-panel-frase {
     font-family: "Poppins Acceso", system-ui, sans-serif;
+    max-width: 10em;
     font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.5rem);
     font-weight: 700;
-    line-height: 1.12;
-    letter-spacing: -0.025em;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
     text-wrap: balance;
+}
+
+.acceso-panel-frase em {
+    color: var(--acceso-realce);
+    font-style: normal;
 }
 
 .acceso-panel-texto {
@@ -781,175 +812,27 @@
 
 .acceso-redes {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--fc-esp-2);
-    margin: 0;
-    padding: 0;
+    margin: 1.75rem 0 0;
+    padding: 1.75rem 0 0;
+    border-top: 1px solid var(--acceso-panel-borde);
     list-style: none;
 }
 
 .acceso-red {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--fc-esp-2);
-    height: 2.125rem;
-    padding: 0 0.875rem 0 0.625rem;
-    border: 1px solid var(--acceso-panel-borde);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, .08);
-    font-size: 0.875rem;
-    font-weight: 500;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.625rem;
+    color: var(--acceso-panel-suave);
+    font-size: 0.8125rem;
 }
 
 .acceso-red .acceso-ico {
-    width: 1.0625rem;
-    height: 1.0625rem;
-}
-
-.acceso-red-wa .acceso-ico {
-    color: #4ade80;
-}
-
-.acceso-red-ig .acceso-ico {
-    color: #f9a8d4;
-}
-
-.acceso-red-ms .acceso-ico {
-    color: #a5b4fc;
-}
-
-.acceso-vista {
-    width: min(100%, 28rem);
-    margin-block: auto;
-    padding: 0.875rem;
-    border: 1px solid var(--acceso-panel-borde);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, .06);
-}
-
-.acceso-vista-barra {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--fc-esp-2);
-    padding: 0 var(--fc-esp-1) var(--fc-esp-3);
-    color: var(--acceso-panel-suave);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.acceso-vista-filtros {
-    display: flex;
-    gap: 0.3rem;
-}
-
-.acceso-vista-filtros span {
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, .1);
-    font-weight: 500;
-}
-
-.acceso-vista-filtros span:first-child {
-    background: #ffffff;
-    color: var(--acceso-panel);
-}
-
-.acceso-chat {
-    display: grid;
-    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--fc-esp-3);
-    padding: 0.625rem var(--fc-esp-3);
-    border-radius: 12px;
-    background: #ffffff;
-    color: #0f172a;
-}
-
-.acceso-chat + .acceso-chat {
-    margin-top: var(--fc-esp-2);
-}
-
-.acceso-chat-av {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 50%;
-    background: #e0e7ff;
-    color: #3730a3;
-    font-size: 0.75rem;
-    font-weight: 700;
-}
-
-.acceso-chat-av .acceso-ico {
-    position: absolute;
-    right: -3px;
-    bottom: -3px;
-    width: 1rem;
-    height: 1rem;
-    padding: 2px;
-    border-radius: 50%;
-    background: #ffffff;
-}
-
-.acceso-chat-av.acceso-red-wa .acceso-ico {
-    color: #15803d;
-}
-
-.acceso-chat-av.acceso-red-ig .acceso-ico {
-    color: #be185d;
-}
-
-.acceso-chat-av.acceso-red-ms .acceso-ico {
-    color: #1d4ed8;
-}
-
-.acceso-chat-texto {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.acceso-chat-titulo {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.acceso-chat-sub {
-    color: #475569;
-    font-size: 0.75rem;
-    line-height: 1.35;
-}
-
-.acceso-chat-sub b {
-    color: #1d4ed8;
-    font-weight: 600;
-}
-
-.acceso-chat-etq {
-    padding: 0.125rem 0.5rem;
-    border-radius: 6px;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.acceso-etq-nuevo {
-    background: #dbeafe;
-    color: #1e40af;
-}
-
-.acceso-etq-cot {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.acceso-etq-venta {
-    background: #dcfce7;
-    color: #166534;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: #ffffff;
 }
 
 .acceso-beneficios {
@@ -992,8 +875,8 @@
     flex-direction: column;
     gap: var(--fc-esp-5);
     min-width: 0;
-    padding: var(--fc-esp-5) clamp(1.5rem, 4vw, 3.5rem);
-    background: var(--fc-superficie-alterna);
+    padding: 2rem clamp(1.5rem, 4vw, 3rem);
+    background: var(--fc-superficie);
 }
 
 .acceso-formulario-cabecera {
@@ -1023,16 +906,26 @@
 
 .acceso-partida .acceso-tarjeta {
     width: 100%;
-    max-width: 27rem;
+    max-width: 25rem;
     margin: auto;
-    padding: var(--fc-esp-6);
-    border: 1px solid var(--fc-borde);
-    border-radius: 16px;
-    background: var(--fc-superficie);
+    padding: 2.5rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.acceso-boton-secundario.acceso-boton-cta {
+    border-radius: var(--fc-radio-pildora);
+    background: var(--acceso-cta);
+    color: var(--acceso-cta-texto);
+    box-shadow: 0 8px 20px -12px rgba(108, 192, 74, .95);
 }
 
 .acceso-partida .acceso-tarjeta-ancha {
     max-width: 44rem;
+    padding: var(--fc-esp-6);
+    border: 1px solid var(--fc-borde);
+    border-radius: 16px;
 }
 
 .acceso-partida .acceso-titulo {
@@ -1121,6 +1014,7 @@
 }
 
 .acceso-partida .acceso-enviar {
+    border-radius: var(--fc-radio-pildora);
     font-size: 0.9375rem;
     font-weight: 600;
 }
@@ -1128,12 +1022,16 @@
 .acceso-partida .acceso-enlaces {
     justify-content: space-between;
     column-gap: var(--fc-esp-4);
+    padding-top: 0;
+    border-top: 0;
     font-size: 0.875rem;
 }
 
 .acceso-partida .acceso-enlaces a {
     min-height: 2.25rem;
     color: var(--acceso-enlace);
+    font-weight: 500;
+    text-decoration: none;
 }
 
 .acceso-pie {
@@ -1162,65 +1060,106 @@
         background: var(--acceso-secundario-hover);
     }
 
+    .acceso-boton-secundario.acceso-boton-cta:hover {
+        background: var(--acceso-cta-hover);
+    }
+
+    .acceso-partida .acceso-enlaces a:hover {
+        text-decoration: underline;
+    }
+
     .acceso-partida .acceso-enlaces a:hover {
         color: var(--acceso-enlace-hover);
     }
 }
 
 @media (max-width: 1100px) {
-    .acceso-partida,
-    .acceso-partida-registro {
-        grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
-    }
-
-    .acceso-vista {
-        display: none;
-    }
-
     .acceso-panel {
         padding-inline: var(--fc-esp-6);
     }
 
-    .acceso-partida .acceso-tarjeta {
-        padding: var(--fc-esp-5);
+    .acceso-red {
+        font-size: 0.75rem;
     }
 }
 
-@media (min-width: 761px) and (max-width: 1024px) {
+@media (max-width: 991.98px) {
+    .acceso-partida,
     .acceso-partida-registro {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto 1fr;
     }
 
-    .acceso-partida-registro .acceso-panel {
-        position: static;
-        flex-direction: row;
-        align-items: center;
-        gap: var(--fc-esp-4);
+    .acceso-panel {
+        position: relative;
         height: auto;
-        padding: var(--fc-esp-2) var(--fc-esp-6);
-        background: var(--acceso-panel-velo-barra), var(--acceso-panel-fondo) right 37% / 34rem auto no-repeat, var(--acceso-panel);
+        gap: 0;
+        padding: 1.75rem 1.5rem 1.875rem;
     }
 
-    .acceso-partida-registro .acceso-panel-mensaje,
-    .acceso-partida-registro .acceso-beneficios {
+    .acceso-marca-agua {
+        top: -3.75rem;
+        right: -7.5rem;
+        bottom: auto;
+        width: 22.5rem;
+        height: 22.5rem;
+    }
+
+    .acceso-panel-mensaje {
+        max-width: none;
+        margin: 2.25rem 0 0;
+        gap: 0.625rem;
+    }
+
+    .acceso-panel-frase {
+        font-size: 1.75rem;
+    }
+
+    .acceso-panel-texto {
+        font-size: 0.9375rem;
+    }
+
+    .acceso-redes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.875rem 0.625rem;
+        margin-top: 0.875rem;
+        padding-top: 1.25rem;
+    }
+
+    .acceso-red {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--fc-esp-2);
+        font-size: 0.8125rem;
+    }
+
+    .acceso-red .acceso-ico {
+        width: 1.0625rem;
+        height: 1.0625rem;
+    }
+
+    .acceso-panel-firma,
+    .acceso-beneficios {
         display: none;
     }
 
-    .acceso-partida-registro .acceso-marca {
-        flex: none;
+    .acceso-formulario {
+        padding: 1.25rem 1rem 1.75rem;
     }
 
-    .acceso-partida-registro .acceso-panel-lema {
-        display: block;
-        min-width: 0;
-        color: var(--acceso-panel-suave);
-        font-size: 0.875rem;
-        line-height: 1.3;
+    .acceso-formulario-cabecera {
+        justify-content: space-between;
     }
 
-    .acceso-partida-registro .acceso-formulario {
-        padding-block: var(--fc-esp-5) var(--fc-esp-6);
+    .acceso-partida .acceso-tarjeta {
+        max-width: 32rem;
+        padding: 1.75rem 0 2.25rem;
+    }
+
+    .acceso-partida .acceso-tarjeta-ancha {
+        max-width: 46rem;
+        padding: var(--fc-esp-5);
     }
 }
 
@@ -1232,28 +1171,9 @@
     .acceso-partida,
     .acceso-partida-registro {
         --acceso-control: 2.75rem;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
-    }
-
-    .acceso-panel {
-        position: static;
-        flex-direction: row;
-        align-items: center;
-        gap: var(--fc-esp-3);
-        height: auto;
-        padding: var(--fc-esp-1) var(--fc-esp-4);
-        background: var(--acceso-panel-velo-barra), var(--acceso-panel-fondo) right 37% / 26rem auto no-repeat, var(--acceso-panel);
-    }
-
-    .acceso-panel-mensaje,
-    .acceso-beneficios,
-    .acceso-vista {
-        display: none;
     }
 
     .acceso-marca {
-        flex: none;
         font-size: 1.0625rem;
     }
 
@@ -1262,42 +1182,10 @@
         height: 2rem;
     }
 
-    .acceso-panel-lema {
-        display: block;
-        min-width: 0;
-        color: var(--acceso-panel-suave);
-        font-size: 0.8125rem;
-        line-height: 1.3;
-    }
-
-    .acceso-partida-registro .acceso-formulario-cabecera {
-        display: none;
-    }
-
-    .acceso-formulario {
-        gap: var(--fc-esp-4);
-        padding: 0 var(--fc-esp-4) var(--fc-esp-5);
-        background: var(--fc-superficie);
-    }
-
-    .acceso-formulario-cabecera {
-        order: 3;
-        justify-content: center;
-        padding-top: var(--fc-esp-3);
-        border-top: 1px solid var(--fc-borde);
-    }
-
-    .acceso-partida .acceso-tarjeta {
-        max-width: 32rem;
-        margin: 0 auto;
+    .acceso-partida .acceso-tarjeta-ancha {
         padding: var(--fc-esp-5) 0 0;
         border: 0;
         border-radius: 0;
-        background: transparent;
-    }
-
-    .acceso-pie {
-        order: 4;
     }
 
     .acceso-pie a {

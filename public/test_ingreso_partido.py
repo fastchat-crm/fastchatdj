@@ -42,11 +42,11 @@ PANTALLAS = {
         'autocompletar': ['autocomplete="username"', 'autocomplete="current-password"'],
     },
     '/register/': {
-        'nombres': ['ciudad', 'csrfmiddlewaretoken', 'documento', 'email', 'first_name', 'last_name', 'telefono',
-                    'terminoscondiciones'],
-        'enlaces': ['/login/', '/terminosycondiciones/', 'href="/"'],
-        'autocompletar': ['autocomplete="email"', 'autocomplete="given-name"', 'autocomplete="family-name"',
-                          'autocomplete="tel-national"'],
+        'nombres': ['csrfmiddlewaretoken', 'email', 'first_name', 'marca_tiempo', 'password1', 'sitio_web',
+                    'telefono', 'terminoscondiciones'],
+        'enlaces': ['/login/', '/terminosycondiciones/', '/privacidad/', 'href="/"'],
+        'autocompletar': ['autocomplete="email"', 'autocomplete="name"', 'autocomplete="tel-national"',
+                          'autocomplete="new-password"'],
     },
     '/restoreusername/': {
         'nombres': ['csrfmiddlewaretoken', 'email'],
@@ -75,17 +75,18 @@ class PantallaPartidaTest(TestCase):
                 self.assertIn(enlace, html, (ruta, enlace))
             for pieza in ('acceso-partida', 'acceso-panel', 'acceso-resumen', 'aria-live="assertive"',
                           'id="ia-ojo"', 'id="i-whatsapp"', '/static/js/public/auth.js', 'install_bar.css?v1.3',
-                          '/static/css/public/auth.css?v1.4', 'Del anuncio al chat, del chat a la venta'):
+                          '/static/css/public/auth.css?v1.6', 'acceso-panel-firma', 'acceso-marca-agua'):
                 self.assertIn(pieza, html, (ruta, pieza))
-            for viejo in ('btn-success', 'marca_original', 'fonts.googleapis', '00cdff', 'landing_v2.css'):
+            for viejo in ('btn-success', 'marca_original', 'fonts.googleapis', '00cdff', 'landing_v2.css',
+                          'acceso_fondo_redes', 'fc-idioma'):
                 self.assertNotIn(viejo, html, (ruta, viejo))
 
-    def test_ingreso_conserva_sysend_ojo_y_bandeja_decorativa(self):
+    def test_ingreso_conserva_sysend_y_ojo_sin_bandeja_decorativa(self):
         html = self.cliente.get('/login/').content.decode()
         self.assertIn('/static/js/sysend.js', html)
         self.assertIn('data-ver-clave', html)
         self.assertIn('data-acceso="login"', html)
-        self.assertIn('class="acceso-vista" aria-hidden="true"', html)
+        self.assertNotIn('acceso-vista', html)
         self.assertIn('¿Aún no tienes cuenta?', html)
         self.assertIn('href="/register/">Crear cuenta', html)
         self.assertIn('¿Olvidaste tu usuario?', html)
@@ -101,23 +102,24 @@ class PantallaPartidaTest(TestCase):
         sin_demo = render_to_string('public/seguridad/sigin.html', {'landing_demo_url': '/register/'}, request=peticion)
         self.assertIn('href="/register/">Crear cuenta', sin_demo)
 
-    def test_registro_banner_beneficios_select2_y_terminos(self):
+    def test_registro_banner_beneficios_y_terminos(self):
         html = self.cliente.get('/register/').content.decode()
-        self.assertIn('Sin contraseña que inventar: te enviamos por correo tu usuario y tu contraseña inicial.', html)
+        self.assertIn('Entras al momento. Después te pediremos confirmar tu correo para conectar tus redes e invitar a '
+                      'tu equipo.', html)
         for beneficio in ('Una sola bandeja', 'El anuncio detrás de cada chat', 'Un pipeline común'):
             self.assertIn(beneficio, html)
-        for pieza in ('/static/select2/select2.min.js', '/static/js/public/registro.js', 'data-buscador',
-                      'id="prefijotel"', 'Cédula, RUC o pasaporte, solo números.', 'Sin el código de país.',
-                      'Escribe el nombre y elígela de la lista.', 'Todos los campos son obligatorios.',
-                      'Acepto los términos y condiciones', 'data-acceso="registro"'):
+        for pieza in ('/static/js/public/registro.js', '/static/css/public/registro.css', 'Todos los campos son obligatorios.',
+                      'Al crear tu cuenta aceptas los', 'data-acceso="registro"', 'Será tu usuario para iniciar sesión.'):
             self.assertIn(pieza, html, pieza)
+        for viejo in ('select2', 'data-buscador', 'id="prefijotel"', 'Cédula, RUC o pasaporte'):
+            self.assertNotIn(viejo, html, viejo)
 
     def test_el_banner_dice_la_verdad_del_flujo(self):
-        vista = leer('public/view_registro.py')
-        self.assertIn("password_ = request.POST['email'].strip(), request.POST['documento'].strip()", vista)
-        self.assertIn('"email/registro_usuario.html"', vista)
+        self.assertIn("'email/registro_usuario.html'", leer('public/registro_seguro.py'))
+        self.assertIn('is_active=True, correo_pendiente=True, is_staff=True', leer('public/view_registro.py'))
         correo = leer('templates/email/registro_usuario.html')
-        self.assertIn('{{ instancia.documento }}', correo)
+        self.assertIn('{{ enlace }}', correo)
+        self.assertNotIn('documento', correo)
 
     def test_ingreso_con_credenciales_malas_devuelve_el_error_que_pinta_el_formulario(self):
         respuesta = self.cliente.post('/login/', {'usuario': 'nadie.ficticio', 'password': 'clave-inventada'})
@@ -128,8 +130,12 @@ class PantallaPartidaTest(TestCase):
         self.assertIn("getElementById('acceso-resumen')", js)
 
     def test_registro_invalido_responde_error_y_el_js_marca_el_campo_sin_borrar_lo_escrito(self):
+        import time
+        from django.core import signing
+        from public import registro_seguro
+        marca = signing.dumps(int(time.time()) - 10, salt=registro_seguro.SAL_TIEMPO)
         datos = {'email': 'ana@ejemplo.test', 'documento': '0999999999', 'first_name': 'Ana', 'last_name': 'Prueba',
-                 'ciudad': '1', 'telefono': '0999999999'}
+                 'ciudad': '1', 'telefono': '0999999999', registro_seguro.CAMPO_TIEMPO: marca}
         respuesta = self.cliente.post('/register/', datos)
         cuerpo = json.loads(respuesta.content)
         self.assertFalse(cuerpo['respuesta'])

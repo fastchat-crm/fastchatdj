@@ -692,6 +692,7 @@
                     </div>
                 </div>
                 <div class="chat-head-right">
+                    {% if ve_ia_infraestructura %}
                     <div class="tok-contador" id="tokContador"
                          title="Tokens y costo estimado. La sesión cuenta desde que abriste esta pantalla.">
                         <div class="tok-bloque">
@@ -722,6 +723,7 @@
                     <i class="fas fa-exclamation-triangle me-1"></i>Sin API Key
                 </span>
                     {% endfor %}
+                    {% endif %}
                 </div>
             </div>
 

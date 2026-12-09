@@ -49,27 +49,9 @@
                                             {% endfor %}
                                         </ul>
                                     {% endif %}
-                                    {% for casilla in cap.casillas %}
-                                        <form method="post" action="{{ ruta }}" class="cx-casilla" data-cx-form data-cx-espera="Guardando…" novalidate>
-                                            {% csrf_token %}
-                                            <input type="hidden" name="action" value="guardar_tramite">
-                                            <input type="hidden" name="red" value="meta">
-                                            <input type="hidden" name="tramite" value="{{ casilla.tramite }}">
-                                            <input type="hidden" name="estado" value="pendiente">
-                                            <div class="form-check" data-cx-campo="estado">
-                                                <input class="form-check-input" type="checkbox" name="estado" value="aprobado" id="cx-casilla-{{ casilla.tramite }}"{% if casilla.marcada %} checked{% endif %}>
-                                                <label class="form-check-label" for="cx-casilla-{{ casilla.tramite }}">{{ casilla.texto }}</label>
-                                            </div>
-                                            <div data-cx-campo="fecha">
-                                                <label class="visually-hidden" for="cx-casilla-{{ casilla.tramite }}-fecha">Fecha: {{ casilla.texto }}</label>
-                                                <input type="date" class="form-control cx-casilla-fecha" id="cx-casilla-{{ casilla.tramite }}-fecha" name="fecha" value="{{ casilla.fecha|date:'Y-m-d' }}" max="{{ hoy }}">
-                                                <div class="small text-danger mt-1" data-cx-error hidden></div>
-                                            </div>
-                                            <button type="submit" class="btn btn-light"><span data-cx-rotulo>Guardar</span></button>
-                                            <span class="cx-casilla-ayuda">{{ casilla.ayuda }}</span>
-                                            <span class="small" data-cx-estado role="status" aria-live="polite"></span>
-                                        </form>
-                                    {% endfor %}
+                                    {% if cap.permisos %}
+                                        <button type="button" class="btn btn-light btn-sm cx-cap-permisos" data-cx-sub="permisos" data-cx-permiso="{{ cap.permisos.0 }}"><i class="fa fa-list-check me-1" aria-hidden="true"></i>{% if cap.permisos|length == 1 %}Validar el permiso{% else %}Validar los {{ cap.permisos|length }} permisos uno por uno{% endif %}</button>
+                                    {% endif %}
                                     {% if cap.detalle %}
                                         <details class="cx-pasos cx-cap-detalle">
                                             <summary>{% if cap.detalle|length == 1 %}Ver la comprobación{% else %}Ver las {{ cap.detalle|length }} comprobaciones{% endif %}</summary>
@@ -90,6 +72,34 @@
                                 </div>
                             </div>
                         {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if red.tramites_meta %}
+        <h4 class="cx-capacidades-titulo">Trámites en Meta</h4>
+        <p class="cx-capacidades-sub">Ninguno se marca a mano: «Comprobar» lo lee de Meta o lo deduce de lo que ya pasó en la plataforma, y dice cuál de las dos cosas hizo. Si Meta no deja leer algo, lo explica.</p>
+        <div class="cx-comprobar-todo d-flex flex-wrap align-items-center gap-2 mb-2">
+            <button type="button" class="btn btn-light" data-cx-comprobar-todo><i class="fa fa-arrows-rotate me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar los {{ red.tramites_meta|length }} trámites</span></button>
+            <span class="small w-100" data-cx-comprobar-avance role="status" aria-live="polite"></span>
+        </div>
+        <ul class="list-group list-group-flush mb-3">
+            {% for item in red.tramites_meta %}
+                <li class="list-group-item px-0 bg-transparent" data-cx-tramite-meta="{{ item.paso }}">
+                    <div class="row g-2">
+                        <div class="col">
+                            <div class="fw-medium">{{ item.texto }}{% if not item.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</div>
+                            {% if item.detalle %}<small class="text-muted text-break d-block">{{ item.detalle }}</small>{% endif %}
+                            {% if item.consola and not item.consola.en_plataforma %}
+                                <a class="btn btn-link btn-sm p-0" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer"
+                                   aria-label="{{ item.texto }}: ver en {{ item.consola.proveedor }} (se abre en otra pestaña)">Ver en {{ item.consola.proveedor }}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></a>
+                            {% endif %}
+                            {% include 'seguridad/conexiones/_paso_comprobar.html' %}
+                        </div>
+                        <div class="col-12 col-sm-auto order-first order-sm-last">
+                            <span class="badge {{ item.insignia }}" data-cx-insignia>{{ item.estado_texto }}</span>
+                        </div>
                     </div>
                 </li>
             {% endfor %}

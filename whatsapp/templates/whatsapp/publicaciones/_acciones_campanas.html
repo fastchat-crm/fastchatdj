@@ -1,0 +1,29 @@
+{% load i18n idioma %}<div data-pa-campanas-listas data-pa-activas="{{ activas|length }}">
+    {% for aviso in avisos %}<p class="alert alert-warning pa-aviso-meta mb-2" role="status"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{{ aviso|traducir }}</p>{% endfor %}
+    {% if no_aplica %}
+        <p class="pa-tenue mb-0">{{ no_aplica|traducir }}</p>
+    {% elif sin_cuenta %}
+        <p class="pa-tenue mb-2">{{ sin_cuenta|traducir }}</p>
+        {% if url_cuentas %}<a class="btn pub-boton-sec btn-sm pa-boton" href="{{ url_cuentas }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Conectar cuenta publicitaria" %}</a>{% endif %}
+    {% elif campanas %}
+        <div class="pa-tabla-caja">
+            <table class="table table-sm align-middle pa-tabla mb-0">
+                <thead><tr><th scope="col">{% trans "Campaña" %}</th><th scope="col">{% trans "Estado" %}</th><th scope="col" class="text-end">{% trans "Gasto registrado" %}</th><th scope="col"><span class="visually-hidden">{% trans "Resultados" %}</span></th></tr></thead>
+                <tbody>
+                    {% for c in campanas %}
+                    <tr>
+                        <td><span class="pa-campana">{{ c.nombre }}</span><span class="pa-tenue pa-anuncios">{% blocktrans trimmed count n=c.anuncios|length %}{{ n }} anuncio{% plural %}{{ n }} anuncios{% endblocktrans %} · {{ c.cuenta_publicitaria }}</span></td>
+                        <td><span class="pa-estado-campana{% if c.activa %} pa-activa{% endif %}">{{ c.estado|traducir }}</span></td>
+                        <td class="text-end">{% if c.gasto_texto %}{{ c.gasto_texto }}{% else %}<span class="pa-tenue">{% trans "Sin dato" %}</span>{% endif %}</td>
+                        <td class="text-end">{% if c.url %}<a class="btn pub-boton-sec btn-sm pa-boton" href="{{ c.url }}">{% trans "Ver resultados" %}</a>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="pa-tenue pa-nota mb-0">{% trans "El gasto es el que guardó MensajerIA de cada anuncio; el detalle por día está en Resultados de pauta." %}</p>
+    {% elif not avisos and not incompleto %}
+        <p class="pa-tenue mb-0">{% trans "Ninguna campaña pagada de tus cuentas publicitarias usa esta publicación." %}</p>
+    {% endif %}
+    <template data-pa="plantilla-aviso">{% if activas %}<p class="mb-1"><strong>{% blocktrans trimmed count n=activas|length %}Una campaña activa usa esta publicación:{% plural %}{{ n }} campañas activas usan esta publicación:{% endblocktrans %}</strong></p><ul class="mb-1">{% for c in activas %}<li>{{ c.nombre }}</li>{% endfor %}</ul><p class="mb-0">{% trans "Si la eliminas, Meta deja de mostrar esos anuncios. Pausa o cambia la campaña antes si no quieres cortarla." %}</p>{% if incompleto %}<p class="mb-0 mt-1">{% trans "No pudimos revisar todos tus anuncios: puede haber más campañas que la usen. Revísalo en tu administrador de anuncios antes de eliminarla." %}</p>{% endif %}{% elif avisos %}<p class="mb-0">{% trans "No pudimos revisar si alguna campaña la usa (mira el aviso de abajo). Revísalo en tu administrador de anuncios antes de eliminarla." %}</p>{% endif %}</template>
+</div>

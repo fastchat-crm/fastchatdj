@@ -94,7 +94,7 @@ class CuentasDelInicioTest(ConCuentas):
 
     def test_ingresar_sigue_la_regla_de_prefijo_de_secure_module(self):
         filas = self.por_nombre(self.cuentas([sesion(1, nombre='Ventas'), sesion(2, 'instagram', nombre='Marca')],
-                                             permitidas={'/whatsapp/'}))
+                                             permitidas={'/conversaciones/whatsapp/'}))
         self.assertEqual(filas['Ventas']['boton']['texto'], 'Ingresar')
         self.assertIsNone(filas['Marca']['boton'])
         self.assertTrue(redes_inicio.puede_abrir({'/whatsapp/conversaciones/'}, '/WhatsApp/Conversaciones/'))
@@ -382,53 +382,39 @@ class TarjetaSinRedesTest(SimpleTestCase):
 
 
 class TarjetaSinRedesPlantillaTest(SimpleTestCase):
-    """La tarjeta "Aún no has enlazado ninguna red" es de cualquier red, sin verde, y no se repite si se ve
-    "Mis cuentas"."""
+    """Desde el panel «A arriba + mosaico de B» (6-dic-2026) la cuenta nueva ve la franja «Conecta tu primera red»
+    (`panel_social.cuenta_nueva`) en vez de la tarjeta "Aún no has enlazado ninguna red", y el panel no repite las
+    cuentas: van en la fila «Tus redes»."""
 
-    def pintar(self, cuentas, tiene_sesiones=False, sin_redes=None):
+    def pintar(self, panel):
         peticion = RequestFactory().get('/panel/')
         peticion.user = SimpleNamespace(first_name='Ana', username='ana', is_authenticated=True, is_superuser=False)
-        return render_to_string('seguridad/index.html', {
-            'request': peticion, 'PERFIL_EXISTE': True, 'tiene_sesiones': tiene_sesiones, 'cuentas': cuentas,
-            'sin_redes': sin_redes, 'canales_resumen': [], 'redes_proximas': (),
-        })
+        return render_to_string('seguridad/index.html', {'request': peticion, 'PERFIL_EXISTE': True, 'panel': panel})
 
-    def test_cuenta_nueva_con_mis_cuentas_no_repite_la_tarjeta(self):
-        html = self.pintar(redes_inicio.cuentas_del_inicio(preparado([]), CONFI),
-                           sin_redes=redes_inicio.tarjeta_sin_redes(preparado([]), CONFI))
-        self.assertIn('Todavía no tienes cuentas conectadas', html)
+    def nueva(self, rutas=None, confi=CONFI_TODAS):
+        from seguridad import panel_social
+        return {'nueva': True, 'saludo': {'texto': 'Hola, Ana', 'fecha': ''}, 'plan': None,
+                'conectar': panel_social.cuenta_nueva(rutas, confi)}
+
+    def test_cuenta_nueva_invita_a_conectar_cualquier_red(self):
+        html = self.pintar(self.nueva())
+        self.assertIn('Conecta tu primera red', html)
+        self.assertEqual(re.findall(r'href="/whatsapp/sesiones/\?(?:conectar|red)=(\w+)"', html),
+                         ['whatsapp', 'facebook', 'instagram', 'tiktok', 'linkedin', 'youtube'])
         self.assertNotIn('Aún no has enlazado', html)
-
-    def test_sin_mis_cuentas_sale_la_tarjeta_de_cualquier_red(self):
-        html = self.pintar(None, sin_redes=redes_inicio.tarjeta_sin_redes(preparado([]), CONFI_TODAS))
-        self.assertIn('Aún no has enlazado ninguna red', html)
-        self.assertIn('Conecta WhatsApp, Facebook, Instagram, TikTok, YouTube o LinkedIn para empezar a recibir conversaciones.', html)
-        self.assertNotIn('muy pronto', html)
-        tarjeta = html.split('class="pp-cta-empty"', 1)[1].split('Aún no has enlazado', 1)[0]
-        self.assertEqual(re.findall(r'pp-cta-red pp-cta-red-(\w+)', tarjeta),
-                         ['whatsapp', 'facebook', 'instagram', 'tiktok', 'youtube', 'linkedin'])
-        self.assertNotIn('pp-cta-red-pronto', tarjeta)
-        self.assertNotIn('Próximamente', tarjeta)
-        self.assertIn('<a href="/whatsapp/sesiones/" class="pp-btn">', html)
-        self.assertIn('Conectar redes', html)
+        self.assertNotIn('Próximamente', html)
         for viejo in ('ningún canal', 'WhatsApp Business o Baileys', 'Enlazar primera sesión'):
             self.assertNotIn(viejo, html)
 
-    def test_sin_permiso_de_conectar_redes_sale_sin_boton(self):
-        html = self.pintar(None, sin_redes=redes_inicio.tarjeta_sin_redes(
-            preparado([], permitidas={'/whatsapp/conversaciones/'}), CONFI))
-        self.assertIn('Aún no has enlazado ninguna red', html)
-        self.assertNotIn('Conectar redes', html)
+    def test_sin_permiso_de_conectar_redes_sale_sin_enlaces(self):
+        html = self.pintar(self.nueva(rutas=('/whatsapp/conversaciones/',)))
+        self.assertIn('Pide al responsable de tu equipo', html)
+        self.assertNotIn('?conectar=', html)
 
-    def test_sin_datos_de_la_tarjeta_usa_el_texto_general_sin_boton(self):
+    def test_sin_datos_del_panel_avisa_sin_romper(self):
         html = self.pintar(None)
-        self.assertIn('Conecta tus redes para empezar a recibir conversaciones.', html)
-        self.assertNotIn('Conectar redes', html)
-
-    def test_con_cuentas_salen_los_indicadores_sin_la_tarjeta(self):
-        html = self.pintar(redes_inicio.cuentas_del_inicio(preparado([sesion(1, nombre='Ventas')]), CONFI), True)
-        self.assertIn('class="pp-kpis"', html)
-        self.assertNotIn('Aún no has enlazado', html)
+        self.assertIn('No pudimos leer tus redes en este momento.', html)
+        self.assertNotIn('Conecta tu primera red', html)
 
     def test_la_tarjeta_usa_el_primario_y_el_verde_solo_en_el_icono_de_whatsapp(self):
         hoja = (Path(settings.BASE_DIR) / 'static/stylenew/panel_principal.css').read_text(encoding='utf-8')
@@ -546,7 +532,10 @@ class MisRedesTest(ConCuentas):
         self.assertEqual((red['total'], red['conectadas'], red['pausadas'], red['caidas']), (3, 1, 1, 1))
 
     def test_accesos_de_cada_red_solo_hacia_lo_permitido(self):
-        permitidas = PERMITIDAS | {'/conversaciones/', '/publicaciones/', '/comentarios/'}
+        raices = PERMITIDAS | {'/conversaciones/', '/publicaciones/', '/comentarios/'}
+        permitidas = raices | {'/publicaciones/instagram/', '/comentarios/instagram/'}
+        solo_raices = self.redes([sesion(1, 'instagram', nombre='Marca')], raices)[0]
+        self.assertEqual([acceso['nombre'] for acceso in solo_raices['accesos']], ['Mensajes', 'Conexión'])
         instagram = self.redes([sesion(1, 'instagram', nombre='Marca')], permitidas)[0]
         self.assertEqual([acceso['nombre'] for acceso in instagram['accesos']],
                          ['Mensajes', 'Publicaciones', 'Reels', 'Videos', 'Historias', 'Comentarios', 'Conexión'])
@@ -554,8 +543,12 @@ class MisRedesTest(ConCuentas):
         self.assertEqual(instagram['previstos'], [])
         whatsapp = self.redes([sesion(1, nombre='Ventas')], permitidas)[0]
         self.assertEqual([acceso['nombre'] for acceso in whatsapp['accesos']], ['Mensajes', 'Conexión'])
-        sin_bandeja = self.redes([sesion(1, 'instagram', nombre='Marca')])[0]
-        self.assertEqual([acceso['nombre'] for acceso in sin_bandeja['accesos']], ['Conexión'])
+        # Sin la entrada del menú, la llave de Instagram (aquí su URL de antes, que vale lo mismo) abre sus mensajes;
+        # sin ninguna llave de mensajes de Instagram, no (lote integrar_permisos_red, 2026-12-08).
+        sin_entrada = self.redes([sesion(1, 'instagram', nombre='Marca')])[0]
+        self.assertEqual([acceso['nombre'] for acceso in sin_entrada['accesos']], ['Mensajes', 'Conexión'])
+        sin_llave = self.redes([sesion(1, 'instagram', nombre='Marca')], PERMITIDAS - {'/instagram/conversaciones/'})[0]
+        self.assertEqual([acceso['nombre'] for acceso in sin_llave['accesos']], ['Conexión'])
 
 
 class MisRedesPlantillaTest(SimpleTestCase):
@@ -582,7 +575,8 @@ class MisRedesPlantillaTest(SimpleTestCase):
 
     def test_un_bloque_por_red_y_sin_repetir_la_red_en_cada_cuenta(self):
         html = self.pintar([sesion(1, nombre='Ventas'), sesion(2, 'instagram', nombre='Marca')], {'whatsapp', 'instagram'},
-                           permitidas=PERMITIDAS | {'/conversaciones/', '/publicaciones/', '/comentarios/'})
+                           permitidas=PERMITIDAS | {'/conversaciones/', '/publicaciones/', '/comentarios/',
+                                                    '/publicaciones/instagram/'})
         self.assertEqual(self.bloques(html), ['whatsapp', 'instagram'])
         self.assertIn('canal-badge canal-baileys">WhatsApp QR</span>', html)
         self.assertNotIn('canal-badge canal-instagram', html)

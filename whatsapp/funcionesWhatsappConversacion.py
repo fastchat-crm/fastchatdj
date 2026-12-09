@@ -1227,7 +1227,7 @@ def reasignacion_masiva_asesor_post(request, sesiones, sesion_seleccionada=None)
                     f'{origen.get_full_name() or origen.username}.'
                 ),
                 destinatario=destino,
-                url='/whatsapp/conversaciones/',
+                url='/conversaciones/',
                 prioridad=2,
                 tipo=3,
             )

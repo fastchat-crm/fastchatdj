@@ -10,8 +10,8 @@ Garantías, las mismas que en `agents_ai/generacion_imagen.py`:
 - No descarga el video: la URL que entrega MiniMax se muestra al administrador si es https de un dominio de MiniMax.
 - La clave nunca aparece en logs ni en los mensajes de `ErrorVideo`.
 - La prueba pide el clip más corto (`DURACION_PRUEBA`) a `RESOLUCION_PRUEBA` y sin audio; 1 segundo de video =
-  `TOKENS_POR_SEGUNDO` tokens de salida, con el precio por segundo en `crm/costos_ia`, y solo se registra consumo si
-  salió el video.
+  `TOKENS_POR_SEGUNDO` tokens de salida, con `unidad='segundo'` y el precio por segundo de
+  `crm/costos_ia.PRECIOS_USD_POR_UNIDAD` congelado en `costo_usd`, y solo se registra consumo si salió el video.
 """
 import logging
 import re
@@ -20,6 +20,7 @@ from urllib.parse import quote, urlsplit
 import requests
 
 from agents_ai.generacion_imagen import _a_entero, _url_base
+from agents_ai.providers.autorizacion import SinPermisoDePlataforma, exigir_clave
 from core.crypto import descifrado_fallido
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ MENSAJES = {
     'parametros': 'MiniMax rechazó los parámetros de la solicitud.',
     'configuracion': 'La clave no sirve para generar video.',
     'clave_no_descifrada': 'La clave no se pudo descifrar.',
+    'sin_permiso': 'La IA de la plataforma no está disponible para esta cuenta ahora.',
     'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
     'respuesta': 'MiniMax devolvió una respuesta que no es válida.',
     'tarea': 'MiniMax no pudo terminar el video.',
@@ -67,7 +69,12 @@ def soporta_prueba(modelo):
 
 
 def tokens_de_video(segundos):
-    return TOKENS_POR_SEGUNDO * int(segundos)
+    from seguridad.models import ParametroSistema
+    try:
+        por_segundo = int(ParametroSistema.valor_de('ia_tokens_por_segundo_video', TOKENS_POR_SEGUNDO) or TOKENS_POR_SEGUNDO)
+    except (TypeError, ValueError):
+        por_segundo = TOKENS_POR_SEGUNDO
+    return (por_segundo if por_segundo > 0 else TOKENS_POR_SEGUNDO) * int(segundos)
 
 
 def costo_estimado_usd(modelo, segundos=DURACION_PRUEBA):
@@ -100,9 +107,13 @@ def _error_de(datos, http):
     return None, None
 
 
-def _pedir(metodo, clave, ruta, **extra):
+def _pedir(metodo, clave, ruta, uso='video', **extra):
     if descifrado_fallido(clave.descripcion):
         raise ErrorVideo('clave_no_descifrada')
+    try:
+        exigir_clave(clave.descripcion, clave, uso=uso)
+    except SinPermisoDePlataforma:
+        raise ErrorVideo('sin_permiso') from None
     try:
         respuesta = requests.request(metodo, f'{_base(clave)}/{ruta}', timeout=TIEMPO_ESPERA, allow_redirects=False,
                                      headers={'Authorization': f'Bearer {clave.descripcion}'}, **extra)
@@ -156,7 +167,7 @@ def consultar_tarea(clave, tarea):
     _exigir_clave_de_video(clave)
     if not ID_VALIDO.match(str(tarea)):
         raise ErrorVideo('parametros')
-    datos = _pedir('GET', clave, f'query/video_generation/{quote(str(tarea), safe="")}')
+    datos = _pedir('GET', clave, f'query/video_generation/{quote(str(tarea), safe="")}', uso='consulta')
     ficha = datos.get('task') if isinstance(datos.get('task'), dict) else {}
     estado = str(ficha.get('status') or '').strip().lower()
     if estado in ('queued', 'running'):
@@ -175,5 +186,6 @@ def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO):
     from crm.models import ConsumoTokenIA
     tokens = tokens_de_video(segundos)
     ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
-                                  modelo=clave.modelo, origen=origen)
+                                  modelo=clave.modelo, origen=origen, accion='generar_video', unidad='segundo',
+                                  unidades=int(segundos))
     verificar_alerta_consumo(clave, tokens)

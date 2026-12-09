@@ -66,7 +66,7 @@ class MigasTest(SimpleTestCase):
 
     def test_nombre_del_menu_manda(self):
         resultado = migas.construir('/whatsapp/sesiones/', MODULOS, 'Ajustes', 'Conectar redes', nombres_menu=NOMBRES_MENU)
-        self.assertEqual(textos(resultado), ['Inicio', 'Ajustes', 'Conectar redes'])
+        self.assertEqual(textos(resultado), ['Inicio', 'Ajustes', 'Conexión de redes sociales'])
 
     def test_no_depende_del_historial_de_la_sesion(self):
         a = migas.construir('/whatsapp/campanas/', MODULOS, 'Seguimiento', 'Campañas')

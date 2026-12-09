@@ -137,10 +137,15 @@ def get_llm_cached(provider: BaseProvider, apikey, model_name, max_output_tokens
                    temperature=0.1, base_url=None, razonamiento=True):
     """Devuelve el LLM del provider reutilizando la instancia si la config no cambió.
 
+    La clave pasa por el control único (`autorizacion.exigir_clave`) ANTES de la caché: una instancia ya construida
+    con una clave de la plataforma no se reutiliza sin permiso vigente.
+
     `razonamiento` va en la clave de caché: si no estuviera, el primer llamador
     en pedir una config fijaría el modo de pensamiento para todos los demás que
     compartan modelo y key.
     """
+    from .autorizacion import exigir_clave
+    exigir_clave(apikey)
     key = (provider.name, _hash_apikey(apikey), model_name, max_output_tokens, float(temperature),
            base_url, bool(razonamiento))
     with _clientes_lock:
@@ -161,20 +166,27 @@ def get_llm_cached(provider: BaseProvider, apikey, model_name, max_output_tokens
 def get_embeddings_cached(provider: BaseProvider, apikey, base_url=None):
     """Devuelve los embeddings del provider reutilizando la instancia por config.
 
+    La clave pasa por el control único antes de la caché, como en `get_llm_cached`. La caché guarda el cliente sin
+    envolver y cada llamada lo devuelve vigilado (`autorizacion.vigilar_embeddings`) con el permiso de ESA llamada: con
+    una clave de la plataforma, indexar cuenta fragmentos.
     Propaga NotImplementedError de providers sin API de embeddings (Claude,
     DeepSeek, Huawei) — el caller decide el fallback.
     """
+    from .autorizacion import EmbeddingsVigilados, exigir_clave, vigilar_embeddings
+    exigir_clave(apikey, uso='embeddings')
     key = (provider.name, _hash_apikey(apikey), base_url)
     with _clientes_lock:
         emb = _emb_cache.get(key)
         if emb is not None:
-            return emb
+            return vigilar_embeddings(emb, apikey)
     emb = provider.get_embeddings(apikey, base_url=base_url)
+    if isinstance(emb, EmbeddingsVigilados):
+        emb = emb._interno
     with _clientes_lock:
         if len(_emb_cache) >= _MAX_CLIENTES_CACHE:
             _emb_cache.clear()
         _emb_cache[key] = emb
-    return emb
+    return vigilar_embeddings(emb, apikey)
 
 
 # Prefijo del label (tal como aparece en MODELOS_DISPONIBLES) → id de proveedor.

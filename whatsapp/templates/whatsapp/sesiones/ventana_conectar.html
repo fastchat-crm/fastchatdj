@@ -1,0 +1,18 @@
+{% load i18n %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{% trans "Conexión lista" %}</title>
+    <link rel="stylesheet" href="/static/css/core/tema_kuntur.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/ventana_conectar.css?v1.0">
+</head>
+<body class="vc-cuerpo" data-destino="{{ destino }}" data-canal="{{ canal }}" data-ventana="{{ ventana }}">
+    <main class="vc-caja">
+        <p class="vc-texto" role="status">{% trans "Listo. Te llevamos de vuelta a MensajerIA…" %}</p>
+        <a class="vc-boton" href="{{ destino }}">{% trans "Continuar" %}</a>
+    </main>
+    <script src="/static/js/whatsapp/ventana_conectar.js?v1.0"></script>
+</body>
+</html>

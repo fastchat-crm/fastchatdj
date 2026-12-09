@@ -32,6 +32,8 @@
                 <section class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="cfg-{{ pestana.id }}" role="tabpanel" aria-labelledby="cfg-tab-{{ pestana.id }}" tabindex="0">
                     {% if pestana.id == 'landing' %}
                         {% include 'seguridad/configuracion/_landing.html' %}
+                    {% elif pestana.id == 'acceso' %}
+                        {% include 'seguridad/configuracion/_acceso.html' %}
                     {% elif pestana.id == 'legal' %}
                         {% include 'seguridad/configuracion/_legal.html' %}
                     {% elif pestana.id == 'colores' %}

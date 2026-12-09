@@ -14,6 +14,7 @@ from unittest import mock
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.template.loader import render_to_string
 
 from seguridad import conexiones as cx
@@ -23,7 +24,8 @@ from seguridad.test_conexiones import RUTA, SinBase, UsuarioFalso, respuesta_htt
 
 ARBOL = Path(settings.BASE_DIR)
 PLANTILLAS_SESIONES = ARBOL / 'whatsapp' / 'templates' / 'whatsapp' / 'sesiones'
-TODAS_ACTIVAS = {'whatsapp_api': True, 'whatsapp_qr': True, 'messenger': True, 'instagram': True, 'tiktok': True}
+TODAS_ACTIVAS = {'whatsapp_api': True, 'whatsapp_qr': True, 'messenger': True, 'instagram': True, 'tiktok': True,
+                 'linkedin': True, 'youtube': True}
 TODAS_LAS_URLS = {'/whatsapp/sesiones/', '/facebook/sesiones/', '/instagram/sesiones/', '/tiktok/sesiones/'}
 NOMBRES = ['WhatsApp API oficial', 'WhatsApp QR (Baileys)', 'Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'YouTube']
 
@@ -53,6 +55,8 @@ class ListaUnicaTest(SinBase):
         for clave in ('whatsapp_api', 'whatsapp_qr'):
             self.assertEqual(dict(redes.POR_CLAVE[clave]['capacidades']), {'conversaciones': redes.SI})
         self.assertEqual(dict(redes.POR_CLAVE['youtube']['capacidades']), {'videos': redes.SI})
+        self.assertEqual(dict(redes.POR_CLAVE['tiktok']['capacidades']),
+                         {'conversaciones': redes.PRONTO, 'publicaciones': redes.SI, 'videos': redes.SI})
         self.assertEqual(dict(redes.POR_CLAVE['instagram']['capacidades']),
                          {'conversaciones': redes.SI, 'publicaciones': redes.SI, 'reels': redes.SI, 'historias': redes.SI})
         self.assertEqual(dict(redes.POR_CLAVE['facebook']['capacidades']),
@@ -117,7 +121,7 @@ class ListaUnicaTest(SinBase):
         self.assertNotIn('btn-outline', (Path(settings.BASE_DIR) / 'whatsapp/templates/whatsapp/sesiones/_elegir_red.html').read_text(encoding='utf-8'))
         tablero = (PLANTILLAS_SESIONES / 'tablero.html').read_text(encoding='utf-8')
         self.assertIn('/static/css/whatsapp/conectar_red.css?v1.3', tablero)
-        self.assertIn('/static/stylenew/sesiones.js?v=19', tablero)
+        self.assertIn('/static/stylenew/sesiones.js?v=20', tablero)
         self.assertIn('/static/js/whatsapp/tour_guiado.js?v1.3', tablero)
 
 
@@ -190,6 +194,13 @@ class PermisosTest(SinBase):
         self.assertEqual(sin_ruta['linkedin']['accion'], redes.PROXIMAMENTE)
         self.assertFalse(any(c['disponible'] for c in sin_ruta['linkedin']['capacidades']))
         self.assertEqual(redes.flujos_permitidos(cliente.values()), {'whatsapp', 'baileys', 'facebook', 'instagram', 'tiktok'})
+        for apagada in ('linkedin', 'youtube'):
+            for administrador in (False, True):
+                tarjeta = por_clave(redes.opciones_conectar({**TODAS_ACTIVAS, apagada: False}, urls, listas,
+                                                            administrador=administrador))[apagada]
+                self.assertEqual((tarjeta['accion'], tarjeta['aviso'], tarjeta['enlace']),
+                                 (redes.NO_DISPONIBLE, redes.AVISO_PLATAFORMA, ''))
+                self.assertEqual(redes.habilitadas_por_el_administrador([tarjeta], {'linkedin', 'youtube'}), [])
 
     def test_la_plataforma_dice_que_redes_oauth_estan_listas(self):
         oauth = [redes.POR_CLAVE['linkedin'], redes.POR_CLAVE['youtube']]
@@ -293,8 +304,9 @@ class BaileysTest(SinBase):
         self.assertEqual(self.get.call_count, 1)
         self.get.reset_mock()
         self.get.side_effect = AssertionError('Llamada de red no esperada')
-        respuesta, cuerpo = self.responder({'action': 'guardar_tramite', 'red': 'linkedin', 'tramite': 'urls_registradas',
-                                            'estado': cx.APROBADO, 'fecha': '', 'nota': ''})
+        self.addCleanup(cache.delete, cx.CACHE_COMENTARIOS_LINKEDIN)
+        respuesta, cuerpo = self.responder({'action': 'permisos_comentarios_linkedin', 'red': 'linkedin',
+                                            'valor': 'no'})
         self.assertEqual(respuesta.status_code, 200)
         self.assertIn('id="cx-pestana-baileys"', cuerpo['pestanas'])
         self.get.assert_not_called()
@@ -332,11 +344,10 @@ class RedesOauthEnElModalTest(SinBase):
         self.assertEqual([(r['clave'], r['url']) for r in redes_modal],
                          [('youtube', '/youtube/sesiones/'), ('linkedin', '')])
 
-    def test_las_tres_pantallas_lo_pintan(self):
+    def test_ninguna_pantalla_por_red_lo_pinta(self):
         raiz = Path(settings.BASE_DIR)
         for app in ('instagram', 'facebook', 'tiktok'):
             plantilla = (raiz / app / 'templates' / app / 'cuentas' / 'listado.html').read_text(encoding='utf-8')
-            self.assertIn('{% for r in redes_oauth_modal %}', plantilla)
-            self.assertIn('{% trans "Próximamente" %}', plantilla)
-            self.assertIn("data['redes_oauth_modal'] = redes_oauth_modal()",
-                          (raiz / app / 'view_cuentas.py').read_text(encoding='utf-8'))
+            self.assertNotIn('redes_oauth_modal', plantilla)
+            self.assertNotIn('Próximamente', plantilla)
+            self.assertNotIn('redes_oauth_modal', (raiz / app / 'view_cuentas.py').read_text(encoding='utf-8'))

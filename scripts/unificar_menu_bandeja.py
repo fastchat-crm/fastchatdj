@@ -1,4 +1,6 @@
-"""Deja en el menú una sola entrada de Conversaciones y una de Comentarios (bandeja única).
+"""OBSOLETO (lote integrar_permisos_red, 2026-12-08): se niega a correr (`OBSOLETO`, al final).
+
+Deja en el menú una sola entrada de Conversaciones y una de Comentarios (bandeja única).
 
 Por defecto solo muestra el plan; no escribe nada.
 
@@ -333,6 +335,9 @@ def _preparar_django():
     django.setup()
 
 
+OBSOLETO = ('OBSOLETO desde el lote integrar_permisos_red (2026-12-08): este script trabaja con las URLs por red de antes, '
+            'que ya no existen como módulo. Las llaves de cada red las maneja scripts/integrar_permisos_red.py y se '
+            'asignan en Roles › URLs › «Redes que ve este rol». No se cambió nada.')
+
 if __name__ == '__main__':
-    _preparar_django()
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(OBSOLETO)

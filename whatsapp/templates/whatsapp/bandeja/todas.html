@@ -1,9 +1,11 @@
 {% extends 'base_chat.html' %}
-{% load humanize %}
+{% load humanize chat_ficha %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/stylenew/conversaciones.css?v2.2">
 <link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
+<link rel="stylesheet" href="/static/telinput/css/intlTelInput.min.css?v1.0">
+<link rel="stylesheet" href="/static/css/whatsapp/ficha_contacto.css?v1.5">
 {% endblock %}
 
 {% block barra_chat %}
@@ -30,7 +32,7 @@
             <form method="get" class="cs-search-wrap" role="search">
                 <i class="fa fa-search cs-search-icon" aria-hidden="true"></i>
                 <input type="search" name="criterio" value="{{ criterio }}" class="cs-search-input" placeholder="Buscar conversación..." aria-label="Buscar conversación">
-                {% if cuenta_actual is not None %}<input type="hidden" name="cuenta" value="{{ cuenta_actual }}">{% endif %}
+                <input type="hidden" name="cuenta" value="{{ cuenta_actual|default_if_none:'' }}">
             </form>
         </div>
         <div class="cs-conv-list">
@@ -48,10 +50,11 @@
                                 <span class="ci-badge badge bg-light text-dark border cs-bandeja-red-{{ fila.red }}"><i class="{{ fila.icono }} me-1" aria-hidden="true"></i>{{ conversacion.contacto.sesion.nombre|default:fila.nombre_red }}</span>
                                 {% if fila.en_pausa %}<span class="ci-badge cs-bandeja-pausa-marca" title="Cuenta en pausa: puedes leer la conversación, pero no responder"><i class="fa fa-pause me-1" aria-hidden="true"></i>En pausa</span>{% endif %}
                                 {% if conversacion.asignado_a %}<span class="ci-badge badge bg-light text-dark border" title="Asignado a {{ conversacion.asignado_a.get_full_name }}"><i class="fa fa-user me-1" aria-hidden="true"></i>{{ conversacion.asignado_a.first_name }}</span>{% endif %}
+                                {% if conversacion.cierre_sugerido %}<span class="ci-badge badge ci-cierre-sugerido" title="El cliente solo agradeció: puedes cerrar la conversación"><i class="fa fa-check-double me-1" aria-hidden="true"></i>Solo agradeció</span>{% endif %}
                                 {% if fila.caducada %}<span class="ci-badge cs-bandeja-caducada" title="El cliente escribió hace más de 24 horas: solo puedes retomarla con una plantilla aprobada"><i class="fa fa-hourglass-end me-1" aria-hidden="true"></i>Caducada · requiere plantilla</span>{% endif %}
                             </div>
                             <div class="ci-row1">
-                                <span class="ci-name">{% if conversacion.contacto.contacto_nombre %}{{ conversacion.contacto.contacto_nombre }}{% else %}{{ conversacion.contacto.contacto_numero }}{% endif %}</span>
+                                <span class="ci-name">{% bandera conversacion.contacto %}{% if conversacion.contacto.contacto_nombre %}{{ conversacion.contacto.contacto_nombre }}{% else %}{{ conversacion.contacto.contacto_numero }}{% endif %}</span>
                                 <span class="ci-time">{% if estado == 'cerradas' %}{{ conversacion.fecha_fin_conversacion|naturaltime }}{% else %}{{ conversacion.contacto.fecha_ultimo_mensaje|naturaltime }}{% endif %}</span>
                             </div>
                             <div class="ci-row2">
@@ -68,9 +71,9 @@
             {% endfor %}
             {% if pagina.has_other_pages %}
             <nav class="d-flex justify-content-between align-items-center p-2" aria-label="Páginas">
-                {% if pagina.has_previous %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.previous_page_number }}{% if cuenta_actual is not None %}&cuenta={{ cuenta_actual }}{% endif %}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Más recientes</a>{% else %}<span></span>{% endif %}
+                {% if pagina.has_previous %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.previous_page_number }}&cuenta={{ cuenta_actual|default_if_none:"" }}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Más recientes</a>{% else %}<span></span>{% endif %}
                 <small class="text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</small>
-                {% if pagina.has_next %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.next_page_number }}{% if cuenta_actual is not None %}&cuenta={{ cuenta_actual }}{% endif %}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Anteriores</a>{% else %}<span></span>{% endif %}
+                {% if pagina.has_next %}<a class="btn btn-sm btn-light border" href="?page={{ pagina.next_page_number }}&cuenta={{ cuenta_actual|default_if_none:"" }}{% if criterio %}&criterio={{ criterio|urlencode }}{% endif %}">Anteriores</a>{% else %}<span></span>{% endif %}
             </nav>
             {% endif %}
         </div>

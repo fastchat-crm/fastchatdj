@@ -327,6 +327,30 @@ def armar(guion, imagenes, musica, salida, carpeta, ejecutar=ejecutar_en_grupo, 
     return round(total, 2)
 
 
+def sondear_video(ruta, ejecutar=subprocess.run):
+    """{'formato', 'duracion', 'ancho', 'alto', 'codec'} del primer video con ffprobe, o None si no se puede leer como
+    video (lo usa el video que sube la persona en el planificador)."""
+    orden = ['ffprobe', '-v', 'error', '-show_entries',
+             'format=format_name,duration:stream=codec_type,codec_name,width,height', '-of', 'json', ruta]
+    try:
+        resultado = ejecutar(orden, timeout=20, capture_output=True, check=False, stdin=subprocess.DEVNULL)
+        datos = json.loads(resultado.stdout or b'{}')
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    videos = [s for s in datos.get('streams') or [] if s.get('codec_type') == 'video']
+    if resultado.returncode != 0 or not videos:
+        return None
+    try:
+        duracion = float((datos.get('format') or {}).get('duration') or 0)
+        ancho, alto = int(videos[0].get('width') or 0), int(videos[0].get('height') or 0)
+    except (TypeError, ValueError):
+        return None
+    if not duracion or not ancho or not alto:
+        return None
+    return {'formato': (datos.get('format') or {}).get('format_name') or '', 'duracion': duracion, 'ancho': ancho,
+            'alto': alto, 'codec': videos[0].get('codec_name') or ''}
+
+
 def sondear_audio(ruta, ejecutar=subprocess.run):
     """(formato, duración en segundos, códec) del audio con ffprobe, o None si no se puede leer como audio."""
     orden = ['ffprobe', '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name',

@@ -6,12 +6,16 @@
 - `/facebook/oauth/elegir/`: "Elige qué conectar" (GET) y la aceptación (POST).
 - `/facebook/oauth/resultado/`: lo que se conectó, una sola vez.
 
+Con `?ventana=<id>` en el inicio (Redes conectadas), el inicio de sesión va en una ventana emergente: la vuelta la
+cierra y la página de origen sigue en "Elige qué conectar" o muestra el aviso (`whatsapp/ventana_conectar.py`).
+
 Cada una corre detrás de `bandeja.con_guardia` con el permiso de la pantalla de origen (`/facebook/sesiones/`,
 `/instagram/sesiones/`, `/whatsapp/sesiones/` o `/whatsapp/campanas/cuentas-publicitarias/`): la misma regla de
 `secure_module` que la conexión manual.
 """
 import logging
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
@@ -21,7 +25,7 @@ from django.views.decorators.debug import sensitive_variables
 from core.funciones import addData
 from seguridad.conexiones import aviso_red_no_habilitada
 from seguridad.estado_meta import marcar_conexion
-from whatsapp import bandeja
+from whatsapp import bandeja, ventana_conectar
 from whatsapp import cuentas_oauth as co
 from seguridad.idioma import con_idioma
 
@@ -37,18 +41,28 @@ TITULOS = {
 
 
 GUARDADAS = ('conectada', 'actualizada')
+RUTAS_DE_CUENTAS = ('/facebook/sesiones/', '/instagram/sesiones/')
+
+
+def _volver(desde):
+    origen = lm.origen(desde)
+    return f"/whatsapp/sesiones/?red={origen['red']}" if origen['ruta'] in RUTAS_DE_CUENTAS else origen['ruta']
 
 
 def _pantalla(request, desde, modo, **contexto):
-    origen = lm.origen(desde)
     data = {'titulo': TITULOS.get(desde, TITULOS['facebook']), 'descripcion': 'Conexión con Meta',
             'ruta': request.path}
     addData(request, data)
-    data.update({'modo': modo, 'desde': desde, 'volver': origen['ruta'], 'para': origen['para'], **contexto})
+    volver = _volver(desde)
+    data.update({'modo': modo, 'desde': desde, 'volver': volver, 'para': lm.origen(desde)['para'], **contexto})
     return render(request, 'facebook/login_meta.html', data)
 
 
 def _error(request, desde, mensaje, reintentar=True):
+    """La pantalla de error; en la ventana emergente, el aviso va a la página de origen (`ventana_conectar`)."""
+    if ventana_conectar.activa(request):
+        messages.error(request, mensaje)
+        return HttpResponseRedirect(_volver(desde))
     from seguridad.perfiles import es_administrador_plataforma
     configurar = mensaje == lm.SIN_CONFIGURAR and es_administrador_plataforma(request.user)
     return _pantalla(request, desde, 'error', mensaje=mensaje, reintentar=reintentar and not configurar,
@@ -64,7 +78,8 @@ def _desde(valor):
 @never_cache
 def oauthInicioView(request):
     desde = _desde(request.GET.get('desde'))
-    return bandeja.con_guardia(request, lm.origen(desde)['ruta'], _inicio, desde)
+    ventana_conectar.marcar(request)
+    return ventana_conectar.entregar(request, bandeja.con_guardia(request, lm.origen(desde)['ruta'], _inicio, desde))
 
 
 def _inicio(request, desde):
@@ -89,7 +104,7 @@ def _inicio(request, desde):
 def oauthCallbackView(request):
     datos = lm.leer_state(str(request.GET.get('state') or ''))
     desde = _desde((datos or {}).get('d'))
-    return bandeja.con_guardia(request, lm.origen(desde)['ruta'], _callback, desde)
+    return ventana_conectar.entregar(request, bandeja.con_guardia(request, lm.origen(desde)['ruta'], _callback, desde))
 
 
 @sensitive_variables('code', 'token')
@@ -196,7 +211,7 @@ def _aceptar(request, datos, cuenta):
 def oauthResultadoView(request):
     resultado = request.session.pop(lm.CLAVE_RESULTADO, None)
     if not isinstance(resultado, dict):
-        return HttpResponseRedirect('/facebook/sesiones/')
+        return HttpResponseRedirect('/whatsapp/sesiones/')
     desde = _desde(resultado.get('desde'))
     filas = [f for f in resultado.get('filas') or [] if isinstance(f, dict)]
     return bandeja.con_guardia(request, lm.origen(desde)['ruta'], _pantalla, desde, 'resultado', filas=filas,

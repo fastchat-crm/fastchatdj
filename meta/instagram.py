@@ -931,6 +931,31 @@ class MessengerService(InstagramService):
         res['codigo_metricas'] = codigo_metricas
         return res
 
+    def posts_en_ventana(self, session_id, desde, hasta, limite=25, timeout=10):
+        """GET /{page_id}/posts entre dos momentos (`since`/`until`, en segundos Unix) con el tipo de cada adjunto
+        (`attachments{type}`: photo, album, video_inline, share…), para reconocer un post sin texto. Devuelve
+        {'success', 'publicaciones': [{id, texto, tipo, fecha, enlace}], 'hay_mas'}; timeout corto, nunca lanza."""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'error': self._ERROR_CONFIG, 'publicaciones': [], 'hay_mas': False}
+        res = self._graph_request('get', f'{config.page_id}/posts', config, timeout=timeout, params={
+            'fields': 'id,message,created_time,permalink_url,attachments{type}', 'limit': limite,
+            'since': int(desde), 'until': int(hasta),
+        })
+        data = res.pop('data') or {}
+        res['publicaciones'], res['hay_mas'] = [], False
+        if res['success']:
+            for post in data.get('data', []):
+                if not isinstance(post, dict):
+                    continue
+                adjuntos = (post.get('attachments') or {}).get('data') or []
+                res['publicaciones'].append({
+                    'id': post.get('id'), 'texto': post.get('message') or '', 'fecha': post.get('created_time') or '',
+                    'tipo': (adjuntos[0].get('type') or '') if adjuntos and isinstance(adjuntos[0], dict) else '',
+                    'enlace': post.get('permalink_url') or ''})
+            res['hay_mas'] = bool((data.get('paging') or {}).get('next'))
+        return res
+
     _CAMPOS_VIDEO = ('id,title,description,created_time,permalink_url,picture,length,'
                      'comments.summary(true).limit(0),reactions.summary(true).limit(0)')
 

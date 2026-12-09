@@ -28,6 +28,11 @@ reels por mes y por cliente, se revisa con su vista previa por fotogramas y, con
 100 MB), se aprueba y sale como reel en Instagram (contenedor `media_type=REELS`) y en Facebook (`/{page_id}/video_reels`):
 https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media y
 https://developers.facebook.com/docs/video-api/guides/reels-publishing
+
+Video: el video que sube la persona (`video_subido`, MP4, MOV o WebM, hasta 90 MB y de 3 s a 10 min) con las opciones
+de TikTok que eligió (`opciones_red['tiktok']`), validadas contra `creator_info` en el servidor; hoy sale solo en TikTok
+(Direct Post: https://developers.tiktok.com/doc/content-posting-api-reference-direct-post y
+https://developers.tiktok.com/doc/content-sharing-guidelines).
 """
 import hashlib
 import io
@@ -46,15 +51,59 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
-PROVEEDOR_RED = {'instagram': 'instagram', 'messenger': 'facebook'}
+PROVEEDOR_RED = {'instagram': 'instagram', 'messenger': 'facebook', 'tiktok': 'tiktok', 'linkedin': 'linkedin',
+                 'youtube': 'youtube'}
 NOMBRE_RED = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'youtube': 'YouTube',
               'tiktok': 'TikTok'}
-ICONO_RED = {'instagram': 'fab fa-instagram', 'facebook': 'fab fa-facebook'}
-TIPOS_HABILITADOS = ('publicacion', 'historia', 'carrusel', 'reel')
-TIPOS_FORMULARIO = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('carrusel', 'Carrusel'), ('reel', 'Reel'))
+ICONO_RED = {'instagram': 'fab fa-instagram', 'facebook': 'fab fa-facebook', 'tiktok': 'fab fa-tiktok',
+             'linkedin': 'fab fa-linkedin', 'youtube': 'fab fa-youtube'}
+TIPOS_HABILITADOS = ('publicacion', 'historia', 'carrusel', 'reel', 'video')
+TIPOS_FORMULARIO = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('carrusel', 'Carrusel'), ('reel', 'Reel'),
+                    ('video', 'Video'))
+REDES_PUBLICACION = ('instagram', 'facebook', 'tiktok', 'linkedin')
 REDES_HISTORIA = ('instagram', 'facebook')
-REDES_CARRUSEL = ('instagram', 'facebook')
+REDES_CARRUSEL = ('instagram', 'facebook', 'tiktok')
+TIPOS_TIKTOK = ('video', 'publicacion', 'carrusel')
+MODOS_TIKTOK = (('directo', 'Publicar directo'), ('borrador', 'Enviar a TikTok como borrador'))
 REDES_REEL = ('instagram', 'facebook')
+REDES_VIDEO = ('tiktok',)
+REDES_OAUTH = ('tiktok', 'linkedin', 'youtube')
+REDES_LI_YT = ('linkedin', 'youtube')
+REDES_VIDEO_PROPIO = ('tiktok', 'linkedin', 'youtube')
+TIPOS_POR_RED_OAUTH = {'linkedin': ('publicacion', 'video'), 'youtube': ('video',)}
+LIMITE_TEXTO_LINKEDIN = 3000
+EXTENSIONES_VIDEO_LINKEDIN = ('mp4',)
+LINKEDIN_VIDEO_BYTES = (75 * 1024, 500 * 1024 * 1024)
+LINKEDIN_VIDEO_SEGUNDOS = (3, 30 * 60)
+YOUTUBE_VIDEO_SEGUNDOS_SIN_VERIFICAR = 15 * 60
+URL_LIMITES_LINKEDIN = 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api'
+URL_LIMITES_YOUTUBE = 'https://support.google.com/youtube/answer/71673'
+TEXTO_LIMITES_VIDEO = ('LinkedIn: MP4 de 75 KB a 500 MB y de 3 s a 30 min. YouTube: hasta 15 min si el canal no está '
+                       'verificado. Aquí, como en TikTok, de 3 s a 10 min y hasta 90 MB.')
+CLAVE_YOUTUBE = 'youtube'
+OPCIONES_SI_NO = (('', 'Elige una opción'), ('si', 'Sí'), ('no', 'No'))
+OPCIONES_PRIVACIDAD_YT = (('', 'Elige una opción'), ('public', 'Público'), ('unlisted', 'No listado'),
+                          ('private', 'Privado'))
+VIDEO_SEGUNDOS = (3, 600)
+MAXIMO_VIDEO_SUBIDO_MB = 90
+PARAMETRO_TIKTOK_AUDITADA = 'tiktok_publicacion_auditada'
+URL_MUSICA_TIKTOK = 'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en'
+URL_MARCA_TIKTOK = 'https://www.tiktok.com/legal/page/global/bc-policy/en'
+TEXTO_TIKTOK_TIPOS = ('TikTok recibe video, una foto o un carrusel de fotos; no recibe historias ni reels armados: elige '
+                      'otro tipo en el paso 1 o quita la cuenta de TikTok.')
+TEXTO_TIKTOK_SIN_IMAGEN = 'TikTok necesita una imagen.'
+TEXTO_MUSICA_TIKTOK = ('¿Quieres ponerle música de TikTok? Envíalo como borrador y termínalo en la app: por API no se '
+                       'puede elegir un sonido de la biblioteca de TikTok.')
+TEXTO_VIDEO_SOLO_TIKTOK = 'Tu propio video sale en TikTok, LinkedIn y YouTube: quita %s.'
+TEXTO_UNA_VIDEO = 'Elige una cuenta de TikTok, LinkedIn o YouTube para tu video.'
+TEXTO_LINKEDIN_MP4 = 'LinkedIn solo acepta video MP4: sube el video en MP4 o quita la cuenta de LinkedIn.'
+TEXTO_UNA_TIKTOK = 'Elige una sola cuenta de TikTok por pieza: cada cuenta tiene sus propias opciones.'
+TEXTO_SIN_VIDEO = 'Sube el video que quieres publicar.'
+TEXTO_EN_TIKTOK = 'TikTok ya recibió este video y lo está procesando: espera a que termine para cambiar la pieza.'
+TEXTO_SIN_AUDITORIA = ('Mientras TikTok no apruebe la auditoría de la app de MensajerIA, el video sale privado (Solo yo) '
+                       'aunque elijas otra opción. No es un error: cuando la aprueben, saldrá con lo que elijas.')
+TEXTO_PROCESO_TIKTOK = ('Después de publicar, TikTok puede tardar unos minutos en procesar el video antes de que se vea '
+                        'en tu perfil.')
 CARRUSEL_MINIMO, CARRUSEL_MAXIMO = 2, 10
 REEL_MINIMO, REEL_MAXIMO = 3, 5
 FRASES_MINIMO, FRASES_MAXIMO = 2, 3
@@ -84,19 +133,21 @@ MAXIMO_JPEG = 8 * 1024 * 1024
 PROPORCION_IG = (0.8, 1.91)
 MAXIMO_PIXELES = 40_000_000
 MAXIMO_TOLERANCIA_MIN = 24 * 60
-TOLERANCIA_MIN = {'publicacion': 180, 'historia': 60, 'reel': 180, 'carrusel': 180}
+TOLERANCIA_MIN = {'publicacion': 180, 'historia': 60, 'reel': 180, 'carrusel': 180, 'video': 180}
 PARAMETRO_TOLERANCIA = {'publicacion': 'planificador_tolerancia_min', 'historia': 'planificador_tolerancia_historia_min',
-                        'reel': 'planificador_tolerancia_min', 'carrusel': 'planificador_tolerancia_min'}
+                        'reel': 'planificador_tolerancia_min', 'carrusel': 'planificador_tolerancia_min',
+                        'video': 'planificador_tolerancia_min'}
 FORMATO_FECHA = '%Y-%m-%dT%H:%M'
 NO_ENCONTRADA = 'No encontramos esa pieza.'
 TEXTO_TIPO_NO_DISPONIBLE = 'Este tipo de pieza todavía no se publica desde el planificador.'
 TEXTO_HISTORIA_SIN_IMAGEN = 'La historia necesita una imagen.'
-AYUDA_TIPO = ('Publicación: sale en el feed. Historia: solo la imagen, vertical 9:16 (1080 × 1920), y se ve 24 horas '
-              'en Instagram y Facebook; el texto y el enlace no se publican. Carrusel: de 2 a 10 imágenes con el texto, '
-              'en Instagram y Facebook. Reel: video vertical de unos 24 segundos armado con 3 a 5 imágenes, tus textos y '
-              'tu música; se arma, se aprueba y sale como reel en Instagram y Facebook.')
-TEXTO_REDES_CARRUSEL = ('El carrusel sale en Instagram y Facebook. LinkedIn, YouTube y TikTok todavía no publican '
-                        'carruseles desde la plataforma.')
+AYUDA_TIPO = ('Publicación: sale en el feed (en TikTok, como publicación de una foto). Historia: solo la imagen, '
+              'vertical 9:16 (1080 × 1920), y se ve 24 horas en Instagram y Facebook; el texto y el enlace no se '
+              'publican. Carrusel: de 2 a 10 imágenes con el texto, en Instagram, Facebook y TikTok. Reel: video vertical '
+              'de unos 24 segundos armado con 3 a 5 imágenes, tus textos y tu música; se arma, se aprueba y sale como '
+              'reel en Instagram y Facebook. Video: subes tu propio video (MP4, MOV o WebM) y hoy sale en TikTok.')
+TEXTO_REDES_CARRUSEL = ('El carrusel sale en Instagram, Facebook y TikTok (en TikTok, como publicación de fotos). '
+                        'LinkedIn y YouTube todavía no publican carruseles desde la plataforma.')
 TEXTO_CARRUSEL_CANTIDAD = 'Un carrusel lleva de 2 a 10 imágenes'
 TEXTO_REEL_CANTIDAD = 'Un reel lleva de 3 a 5 imágenes'
 REEL_SEGUNDOS = (3, 90)
@@ -120,13 +171,16 @@ class SinPermiso(CambioNoPermitido):
 
 
 TEXTO_SOLO_QUIEN_APRUEBA = 'Una pieza aprobada solo la cambia el dueño o un supervisor de cada cuenta destino.'
+TEXTO_SOLO_QUIEN_APRUEBA_RED = 'Lo hace el dueño o un supervisor de la cuenta de esa red.'
 TEXTO_BORRADOR_AJENO = 'Este borrador lo cambia quien lo creó, el dueño o un supervisor de cada cuenta destino.'
 
 
 def cuentas_destino(usuario):
-    """Cuentas de Instagram y Facebook activas que el usuario ve: las únicas a las que puede ir una pieza nueva."""
+    """Cuentas de Instagram, Facebook y TikTok activas que el usuario ve: las únicas a las que puede ir una pieza nueva.
+    De TikTok, solo las conectadas por OAuth (Login Kit): las de mensajes directos (Business Messaging) no publican."""
     from .permisos_sesion import sesiones_visibles
-    return sesiones_visibles(usuario).filter(proveedor__in=list(PROVEEDOR_RED)).order_by('proveedor', 'nombre', 'id')
+    return (sesiones_visibles(usuario).filter(proveedor__in=list(PROVEEDOR_RED))
+            .exclude(proveedor__in=REDES_OAUTH, config_oauth__isnull=True).order_by('proveedor', 'nombre', 'id'))
 
 
 def cuentas_para(usuario, pieza=None):
@@ -136,7 +190,8 @@ def cuentas_para(usuario, pieza=None):
     filtro = Q(pk__in=cuentas_destino(usuario).values('pk'))
     if pieza is not None:
         filtro |= Q(pk__in=[d.sesion_id for d in destinos_de(pieza)], status=True, proveedor__in=list(PROVEEDOR_RED))
-    return SesionWhatsApp.objects.filter(filtro).order_by('proveedor', 'nombre', 'id')
+    return (SesionWhatsApp.objects.filter(filtro).exclude(proveedor__in=REDES_OAUTH, config_oauth__isnull=True)
+            .order_by('proveedor', 'nombre', 'id'))
 
 
 def sesiones_propias(usuario):
@@ -273,6 +328,15 @@ def huella(pieza, destinos=None):
     if pieza.tipo == 'reel':
         contenido.append([[m.imagen.name for m in medios_de(pieza)], textos_reel(pieza),
                           pieza.musica.name if pieza.musica else '', pieza.video.name if pieza.video else ''])
+    if pieza.tipo == 'video':
+        contenido.append([pieza.video_subido.name if pieza.video_subido else '', opciones_tiktok(pieza)])
+    elif opciones_tiktok(pieza):
+        contenido.append(opciones_tiktok(pieza))
+    if isinstance(pieza.opciones_red, dict) and pieza.opciones_red.get(CLAVE_TEXTO_RED):
+        contenido.append(pieza.opciones_red[CLAVE_TEXTO_RED])
+    for clave in (CLAVE_IMAGEN_RED, CLAVE_TEXTO_DESTINO, CLAVE_IMAGEN_DESTINO, CLAVE_YOUTUBE):
+        if isinstance(pieza.opciones_red, dict) and pieza.opciones_red.get(clave):
+            contenido.append(pieza.opciones_red[clave])
     return hashlib.sha256(json.dumps(contenido, ensure_ascii=False).encode('utf-8')).hexdigest()
 
 
@@ -283,6 +347,9 @@ def cuenta_lista(sesion):
         return 'cuenta_eliminada'
     if not sesion.activo or sesion.estado != 'conectado':
         return 'cuenta_desconectada'
+    if sesion.proveedor in REDES_OAUTH:
+        config = getattr(sesion, 'config_oauth', None)
+        return None if config is not None and (config.access_token or config.refresh_token) else 'sin_acceso'
     config = getattr(sesion, 'config_instagram' if sesion.proveedor == 'instagram' else 'config_messenger', None)
     if config is None or not getattr(config, 'access_token', ''):
         return 'sin_acceso'
@@ -321,8 +388,29 @@ def misma_proporcion(medidas):
     return all(abs(ancho / alto - base) <= base * MARGEN_PROPORCION for ancho, alto in medidas)
 
 
-def proporcion_valida_ig(ancho, alto):
-    return bool(alto) and PROPORCION_IG[0] <= ancho / alto <= PROPORCION_IG[1]
+def limites_ig(tipo='publicacion'):
+    """(caracteres, hashtags) de Instagram según su ficha técnica (`fichas_tecnicas`); si no hay, los del código."""
+    from .fichas_tecnicas import ficha
+    datos = ficha('instagram', tipo)
+    if datos is None or not datos.publica_texto:
+        return LIMITE_TEXTO_IG, LIMITE_HASHTAGS_IG
+    return datos.limite_texto, datos.limite_hashtags
+
+
+def proporcion_valida_ig(ancho, alto, tipo='publicacion'):
+    """Proporción aceptada por Instagram para el `tipo` según su ficha técnica (de 4:5 a 1.91:1 en el feed)."""
+    from .fichas_tecnicas import ficha, proporcion_valida
+    datos = ficha('instagram', tipo)
+    if datos is None:
+        return bool(alto) and PROPORCION_IG[0] <= ancho / alto <= PROPORCION_IG[1]
+    return proporcion_valida(datos, ancho, alto)
+
+
+def cantidad_carrusel(red='instagram'):
+    """(mínimo, máximo) de imágenes de un carrusel según la ficha técnica de la red."""
+    from .fichas_tecnicas import ficha
+    datos = ficha(red, 'carrusel')
+    return (datos.imagenes_min, datos.imagenes_max) if datos else (CARRUSEL_MINIMO, CARRUSEL_MAXIMO)
 
 
 def es_vertical_historia(ancho, alto):
@@ -378,12 +466,12 @@ def _revision_publicacion(pieza, destinos, medidas=None):
     texto = pieza.texto or ''
     puntos = []
     if 'instagram' in redes:
-        largo_ok = len(texto) <= LIMITE_TEXTO_IG
+        largo_ok = len(texto) <= limites_ig()[0]
         puntos.append(('ok' if largo_ok else 'error',
-                       f'Texto: {_miles(len(texto))} de {_miles(LIMITE_TEXTO_IG)} caracteres'))
+                       f'Texto: {_miles(len(texto))} de {_miles(limites_ig()[0])} caracteres'))
         hashtags = len(_HASHTAG.findall(texto))
-        if hashtags > LIMITE_HASHTAGS_IG:
-            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {LIMITE_HASHTAGS_IG}'))
+        if hashtags > limites_ig()[1]:
+            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {limites_ig()[1]}'))
     elif texto:
         puntos.append(('ok', f'Texto: {_miles(len(texto))} caracteres'))
     if pieza.imagen:
@@ -409,18 +497,18 @@ def _revision_carrusel(pieza, destinos):
     puntos = []
     ajenas = sorted({NOMBRE_RED.get(d.red, d.red) for d in destinos if d.red not in REDES_CARRUSEL})
     if ajenas:
-        puntos.append(('error', f'El carrusel solo sale en Instagram y Facebook: quita {", ".join(ajenas)}.'))
+        puntos.append(('error', f'El carrusel solo sale en Instagram, Facebook y TikTok: quita {", ".join(ajenas)}.'))
     texto = pieza.texto or ''
     if 'instagram' in redes:
-        puntos.append(('ok' if len(texto) <= LIMITE_TEXTO_IG else 'error',
-                       f'Texto: {_miles(len(texto))} de {_miles(LIMITE_TEXTO_IG)} caracteres'))
+        puntos.append(('ok' if len(texto) <= limites_ig()[0] else 'error',
+                       f'Texto: {_miles(len(texto))} de {_miles(limites_ig()[0])} caracteres'))
         hashtags = len(_HASHTAG.findall(texto))
-        if hashtags > LIMITE_HASHTAGS_IG:
-            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {LIMITE_HASHTAGS_IG}'))
+        if hashtags > limites_ig()[1]:
+            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {limites_ig()[1]}'))
     elif texto:
         puntos.append(('ok', f'Texto: {_miles(len(texto))} caracteres'))
     medios = medios_de(pieza)
-    if not CARRUSEL_MINIMO <= len(medios) <= CARRUSEL_MAXIMO:
+    if not cantidad_carrusel()[0] <= len(medios) <= cantidad_carrusel()[1]:
         puntos.append(('error', f'{TEXTO_CARRUSEL_CANTIDAD}: tiene {len(medios)}.'))
         return puntos
     puntos.append(('ok', f'{len(medios)} imágenes, en el orden de la vista previa; la primera es la portada'))
@@ -502,11 +590,11 @@ def _revision_reel(pieza, destinos):
         puntos.append(('error', f'El reel solo sale en Instagram y Facebook: quita {", ".join(ajenas)}.'))
     texto = pieza.texto or ''
     if 'instagram' in redes:
-        puntos.append(('ok' if len(texto) <= LIMITE_TEXTO_IG else 'error',
-                       f'Texto: {_miles(len(texto))} de {_miles(LIMITE_TEXTO_IG)} caracteres'))
+        puntos.append(('ok' if len(texto) <= limites_ig()[0] else 'error',
+                       f'Texto: {_miles(len(texto))} de {_miles(limites_ig()[0])} caracteres'))
         hashtags = len(_HASHTAG.findall(texto))
-        if hashtags > LIMITE_HASHTAGS_IG:
-            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {LIMITE_HASHTAGS_IG}'))
+        if hashtags > limites_ig()[1]:
+            puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {limites_ig()[1]}'))
     faltan = faltan_guion(pieza)
     puntos.extend(('error', falta) for falta in faltan)
     medios = medios_de(pieza)
@@ -563,6 +651,191 @@ def _revision_video(pieza):
     else:
         puntos.append(('ok', f'{tamano / 1048576:.1f} MB, dentro de los {REEL_MAXIMO_MB} MB'.replace('.', ',', 1)))
     return puntos
+
+
+def opciones_tiktok(pieza):
+    """Lo que la persona eligió para TikTok (privacidad, interacciones, contenido comercial y la cuenta que publica)."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    return opciones.get('tiktok') if isinstance(opciones.get('tiktok'), dict) else {}
+
+
+def datos_video(pieza):
+    """Medidas del video subido (segundos, ancho, alto, extensión, bytes y nombre), guardadas al subirlo."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    return opciones.get('video') if isinstance(opciones.get('video'), dict) else {}
+
+
+def tiktok_auditada():
+    """True si el administrador marcó que TikTok ya aprobó la auditoría de Content Posting (`ParametroSistema`
+    `tiktok_publicacion_auditada` = 1). Sin ella TikTok deja privado (Solo yo) todo lo que se publica."""
+    from seguridad.models import ParametroSistema
+    return str(ParametroSistema.valor_de(PARAMETRO_TIKTOK_AUDITADA, '') or '').strip() == '1'
+
+
+def creador_tiktok(sesion):
+    """`creator_info` de la cuenta de TikTok (privacidad permitida, interacciones, duración máxima, nombre y foto),
+    con el token renovado si hace falta. Lanza `cuentas_oauth.ErrorRed` con un texto propio si TikTok no responde."""
+    from tiktok.api_contenido import ClienteTikTok
+    from .cuentas_oauth import ErrorRed, token_vigente
+    config = getattr(sesion, 'config_oauth', None)
+    if config is None or config.red != 'tiktok':
+        raise ErrorRed('Esta cuenta de TikTok no está conectada: conéctala en Conexiones.', motivo='sin_conexion')
+    token_vigente(config)
+    return ClienteTikTok(config).opciones_de_publicacion()
+
+
+def en_tiktok(destinos):
+    """True si TikTok ya recibió el video de algún destino (tiene su `publish_id`): no se puede cambiar ni detener."""
+    return any(d.red in REDES_VIDEO and d.id_contenedor for d in destinos)
+
+
+def nombre_privacidad(valor):
+    from tiktok.api_contenido import NOMBRE_PRIVACIDAD
+    return NOMBRE_PRIVACIDAD.get(valor, '')
+
+
+def _y(partes):
+    return partes[0] if len(partes) == 1 else ', '.join(partes[:-1]) + ' y ' + partes[-1]
+
+
+def _segundos(valor):
+    return f'{valor // 60} min {valor % 60:02d} s' if valor >= 60 else f'{valor} s'
+
+
+def opciones_youtube(pieza):
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    return opciones.get(CLAVE_YOUTUBE) if isinstance(opciones.get(CLAVE_YOUTUBE), dict) else {}
+
+
+def _revision_youtube(pieza):
+    """Lo que YouTube exige antes de aprobar: título, privacidad elegida y las tres declaraciones (para niños, contenido
+    alterado y promoción pagada), y el aviso de la cuota diaria que comparte la plataforma."""
+    from youtube import cuota
+    datos, puntos = opciones_youtube(pieza), []
+    if not datos.get('titulo') or datos.get('privacidad') not in dict(OPCIONES_PRIVACIDAD_YT) or not all(
+            isinstance(datos.get(c), bool) for c in ('para_ninos', 'sintetico', 'promocion')):
+        puntos.append(('error', 'Completa los datos de YouTube: título, quién puede verlo y las tres declaraciones.'))
+    else:
+        puntos.append(('ok', f'YouTube: «{datos["titulo"]}», {dict(OPCIONES_PRIVACIDAD_YT)[datos["privacidad"]].lower()}.'))
+    por_canal = cuota._ajuste(cuota.TOPES_POR_CUENTA['videos.insert'])
+    puntos.append(('aviso', f'YouTube permite {cuota.limite(cuota.SUBIDAS)} subidas al día para toda la plataforma y '
+                            f'{por_canal} por canal; si se llegó al tope, se intenta de nuevo más tarde sin gastar '
+                            f'intentos.'))
+    return puntos
+
+
+def _revision_video_subido(pieza, destinos):
+    """Lo que TikTok exige del video propio: la red, el video (de 3 s a 10 min, hasta 90 MB), el texto (2.200
+    caracteres) y la privacidad elegida; y el aviso de que, sin la auditoría, sale privado."""
+    from tiktok.api_contenido import LARGO_TITULO
+    puntos = []
+    ajenas = sorted({NOMBRE_RED.get(d.red, d.red) for d in destinos if d.red not in REDES_VIDEO_PROPIO})
+    if ajenas:
+        puntos.append(('error', TEXTO_VIDEO_SOLO_TIKTOK % ', '.join(ajenas)))
+    if any(d.red == 'linkedin' for d in destinos) and datos_video(pieza).get('extension') not in EXTENSIONES_VIDEO_LINKEDIN:
+        puntos.append(('error', TEXTO_LINKEDIN_MP4))
+    if any(d.red == 'youtube' for d in destinos):
+        puntos.extend(_revision_youtube(pieza))
+    datos = datos_video(pieza)
+    if not pieza.video_subido:
+        puntos.append(('error', TEXTO_SIN_VIDEO))
+    else:
+        segundos, minimo, maximo = datos.get('segundos'), *VIDEO_SEGUNDOS
+        if not isinstance(segundos, int) or not minimo <= segundos <= maximo:
+            puntos.append(('error', f'El video debe durar de {minimo} s a {maximo // 60} min: vuelve a subirlo.'))
+        else:
+            medidas = f' · {datos["ancho"]} × {datos["alto"]}' if datos.get('ancho') and datos.get('alto') else ''
+            puntos.append(('ok', f'Video de {_segundos(segundos)}{medidas}'))
+    texto = pieza.texto or ''
+    puntos.append(('ok' if len(texto) <= LARGO_TITULO else 'error',
+                   f'Texto: {_miles(len(texto))} de {_miles(LARGO_TITULO)} caracteres (es la descripción en TikTok)'))
+    return puntos
+
+
+def modo_tiktok(pieza):
+    """'directo' (Direct Post, `video.publish`) o 'borrador' (a la bandeja de la app, `video.upload`)."""
+    return 'borrador' if opciones_tiktok(pieza).get('modo') == 'borrador' else 'directo'
+
+
+def _revision_tiktok(pieza, destinos):
+    """Puntos de TikTok de cualquier tipo: que el tipo lo acepte (video, foto o carrusel de fotos), la imagen de una
+    foto, el largo del texto, la privacidad elegida (en Publicar directo) y el aviso de la auditoría."""
+    if not any(d.red in REDES_VIDEO for d in destinos):
+        return []
+    if pieza.tipo not in TIPOS_TIKTOK:
+        return [('error', TEXTO_TIKTOK_TIPOS)]
+    from tiktok.api_contenido import LARGO_DESCRIPCION_FOTO
+    puntos, opciones = [], opciones_tiktok(pieza)
+    if pieza.tipo == 'publicacion' and not pieza.imagen:
+        puntos.append(('error', TEXTO_TIKTOK_SIN_IMAGEN))
+    if pieza.tipo != 'video' and len(pieza.texto or '') > LARGO_DESCRIPCION_FOTO:
+        puntos.append(('error', f'TikTok acepta hasta {_miles(LARGO_DESCRIPCION_FOTO)} caracteres en una publicación de '
+                                f'fotos.'))
+    if modo_tiktok(pieza) == 'borrador':
+        puntos.append(('ok', 'TikTok: se envía como borrador a la bandeja de la app; ahí le pones música y lo publicas'))
+        return puntos
+    if opciones.get('privacidad'):
+        puntos.append(('ok', f'Quién lo ve en TikTok: {nombre_privacidad(opciones["privacidad"])}'))
+    else:
+        puntos.append(('error', 'Elige quién puede verlo en TikTok: edita la pieza.'))
+    if not tiktok_auditada():
+        puntos.append(('aviso', TEXTO_SIN_AUDITORIA))
+    return puntos
+
+
+def _lineas_tiktok(pieza, destinos):
+    """«Esto es lo que pasará» en TikTok: una línea por cuenta según el modo (directo o borrador) y el tipo (video o
+    fotos), la etiqueta comercial, cuánto tarda y el aviso de la auditoría. Vacío si la pieza no va a TikTok."""
+    opciones = opciones_tiktok(pieza)
+    borrador = modo_tiktok(pieza) == 'borrador'
+    video = pieza.tipo == 'video'
+    segundos = datos_video(pieza).get('segundos')
+    fotos = len(medios_de(pieza)) if pieza.tipo == 'carrusel' else 1
+    que = ((f'tu video de {_segundos(segundos)}' if isinstance(segundos, int) else 'tu video') if video
+           else (f'una publicación de fotos con {fotos} fotos' if fotos > 1 else 'una publicación con tu foto'))
+    lineas = []
+    for destino in destinos:
+        if destino.red not in REDES_VIDEO:
+            continue
+        usuario = f' · @{opciones["usuario"]}' if opciones.get('usuario') else ''
+        cuenta = f'TikTok ({nombre_cuenta(destino.sesion)}{usuario})'
+        if borrador:
+            lineas.append(f'{cuenta}: {que} llega como borrador a la bandeja de la app de TikTok. Toca la notificación en '
+                          f'la app, ponle música de TikTok si quieres y publícalo desde ahí. Aquí quedará «Enviado a TikTok '
+                          f'como borrador».')
+            continue
+        claves = (('comentarios', 'comentarios'), ('duo', 'dúos'), ('stitch', 'stitch')) if video else (
+            ('comentarios', 'comentarios'),)
+        permitidas = [nombre for clave, nombre in claves if opciones.get(clave)]
+        sonido = ('Sale con el audio que trae tu video.' if video else (
+            'TikTok le añade una canción recomendada (puedes cambiarla en la app).' if opciones.get('musica')
+            else 'Sale sin música.'))
+        lineas.append(f'{cuenta}: se publica {que} con el texto como descripción. Quién lo ve: '
+                      + (nombre_privacidad(opciones.get('privacidad')) or 'sin elegir') + '. '
+                      + (f'Permite {_y(permitidas)}.' if permitidas else
+                         ('Sin comentarios, dúos ni stitch.' if video else 'Sin comentarios.')) + f' {sonido}')
+        if opciones.get('contenido_marca'):
+            lineas.append('TikTok lo etiqueta como «Colaboración pagada».')
+        elif opciones.get('marca_propia'):
+            lineas.append('TikTok lo etiqueta como «Contenido promocional».')
+    if not lineas:
+        return []
+    lineas.append(TEXTO_PROCESO_TIKTOK)
+    if not borrador and not tiktok_auditada():
+        lineas.append(TEXTO_SIN_AUDITORIA)
+    return lineas
+
+
+def _que_pasara_video(pieza, destinos):
+    """Lo de TikTok, la hora y cuándo se borra el video del servidor."""
+    lineas = _lineas_tiktok(pieza, destinos)
+    if not lineas:
+        return []
+    if pieza.programada_para:
+        lineas.append(gettext('Sale solo el %(fecha)s a las %(hora)s; si TikTok falla, se reintenta hasta %(tolerancia)s '
+                              'después y nunca sale tarde.') % _datos_salida(pieza))
+    lineas.append(gettext('El video se borra del servidor 30 días después de publicado.'))
+    return lineas
 
 
 def cliente_de(destinos):
@@ -658,6 +931,8 @@ def _que_pasara_reel(pieza, destinos):
 def que_pasara(pieza, destinos):
     """"Esto es lo que pasará" al aprobar un carrusel o un reel con su video: una línea por cuenta, la hora y, en el
     reel, cuándo se borra el MP4. Vacío para otros tipos."""
+    if pieza.tipo == 'video':
+        return _que_pasara_video(pieza, destinos)
     if pieza.tipo == 'reel':
         lineas = _que_pasara_reel(pieza, destinos)
         if not lineas:
@@ -666,6 +941,12 @@ def que_pasara(pieza, destinos):
             lineas.append(gettext('Sale solo el %(fecha)s a las %(hora)s; si Meta falla, se reintenta hasta %(tolerancia)s '
                                   'después y nunca sale tarde.') % _datos_salida(pieza))
         lineas.append(gettext('El video se borra del servidor 30 días después de publicado.'))
+        return lineas
+    if pieza.tipo == 'publicacion':
+        lineas = _lineas_tiktok(pieza, destinos)
+        if lineas and pieza.programada_para:
+            lineas.append(gettext('Sale sola el %(fecha)s a las %(hora)s; si la red falla, se reintenta hasta '
+                                  '%(tolerancia)s después y nunca sale tarde.') % _datos_salida(pieza))
         return lineas
     if pieza.tipo != 'carrusel':
         return []
@@ -679,6 +960,7 @@ def que_pasara(pieza, destinos):
         elif destino.red == 'facebook':
             lineas.append(f'Facebook ({cuenta}): sale una publicación con {cantidad} fotos en este orden y el texto'
                           + (', con el enlace al final.' if pieza.enlace else '.'))
+    lineas.extend(_lineas_tiktok(pieza, destinos))
     if pieza.programada_para:
         lineas.append(gettext('Sale sola el %(fecha)s a las %(hora)s; si Meta falla, se reintenta hasta %(tolerancia)s '
                               'después y nunca sale tarde.') % _datos_salida(pieza))
@@ -705,8 +987,11 @@ def revision(pieza, destinos, medidas=None, ahora=None):
         puntos.extend(_revision_carrusel(pieza, destinos))
     elif pieza.tipo == 'reel':
         puntos.extend(_revision_reel(pieza, destinos))
+    elif pieza.tipo == 'video':
+        puntos.extend(_revision_video_subido(pieza, destinos))
     else:
         puntos.extend(_revision_publicacion(pieza, destinos, medidas))
+    puntos.extend(_revision_tiktok(pieza, destinos))
     for destino in destinos:
         nombre = nombre_cuenta(destino.sesion)
         problema = cuenta_lista(destino.sesion)
@@ -843,6 +1128,63 @@ def validar_musica(archivo):
     return extension, round(datos[1]), visible
 
 
+def _cabecera_video(archivo):
+    """'mp4' (también MOV: los dos son contenedores ISO con `ftyp`), 'webm' (EBML) o ''."""
+    archivo.seek(0)
+    cabeza = archivo.read(12)
+    archivo.seek(0)
+    if cabeza[4:8] == b'ftyp':
+        return 'mp4'
+    if cabeza[:4] == b'\x1a\x45\xdf\xa3':
+        return 'webm'
+    return ''
+
+
+def _sondear_video(archivo, extension):
+    from . import reel as modulo_reel
+    if hasattr(archivo, 'temporary_file_path'):
+        return modulo_reel.sondear_video(archivo.temporary_file_path())
+    with tempfile.NamedTemporaryFile(suffix=f'.{extension}') as temporal:
+        archivo.seek(0)
+        for parte in archivo.chunks():
+            temporal.write(parte)
+        temporal.flush()
+        archivo.seek(0)
+        return modulo_reel.sondear_video(temporal.name)
+
+
+def validar_video(archivo):
+    """Valida en el servidor el video que sube la persona: extensión MP4, MOV o WebM (`TIPOS_VIDEO` de TikTok), hasta
+    `MAXIMO_VIDEO_SUBIDO_MB` (el tope que deja pasar el sitio), cabecera real, que ffprobe lo lea como video y que dure de
+    3 s a 10 min (el máximo de TikTok para apps). Devuelve las medidas para `opciones_red['video']` o lanza
+    ValidationError con un mensaje sin rutas."""
+    from tiktok.api_contenido import TIPOS_VIDEO
+    from .models import PublicacionProgramada
+    nombre = os.path.basename(str(getattr(archivo, 'name', '') or ''))
+    extension = nombre.rsplit('.', 1)[-1].lower() if '.' in nombre else ''
+    if extension not in TIPOS_VIDEO:
+        raise ValidationError('Sube el video en MP4, MOV o WebM.')
+    tamano = getattr(archivo, 'size', 0) or 0
+    if tamano > MAXIMO_VIDEO_SUBIDO_MB * 1024 * 1024:
+        raise ValidationError(f'El video pesa más de {MAXIMO_VIDEO_SUBIDO_MB} MB: súbelo más liviano.')
+    otros = [f.name for f in PublicacionProgramada._meta.fields if f.name != 'video_subido']
+    try:
+        PublicacionProgramada(video_subido=archivo).clean_fields(exclude=otros)
+    except ValidationError as error:
+        raise ValidationError(error.message_dict.get('video_subido') or error.messages)
+    if _cabecera_video(archivo) != ('webm' if extension == 'webm' else 'mp4'):
+        raise ValidationError(f'El archivo no es un video {extension.upper()} válido.')
+    datos = _sondear_video(archivo, extension)
+    if datos is None:
+        raise ValidationError(f'El archivo no es un video {extension.upper()} válido.')
+    segundos = int(round(datos['duracion']))
+    minimo, maximo = VIDEO_SEGUNDOS
+    if not minimo <= segundos <= maximo:
+        raise ValidationError(f'El video dura {_segundos(segundos)}: debe durar de {minimo} s a {maximo // 60} min.')
+    return {'segundos': segundos, 'ancho': datos['ancho'], 'alto': datos['alto'], 'extension': extension,
+            'bytes': tamano, 'nombre': re.sub(r'[\x00-\x1f]', '', nombre)[:80]}
+
+
 def _linea(valor):
     return ' '.join(str(valor or '').split())[:LIMITE_FRASE]
 
@@ -866,9 +1208,28 @@ class PiezaForm(forms.Form):
     musica = forms.FileField(label='Música', required=False)
     derechos_musica = forms.BooleanField(label=TEXTO_DERECHOS, required=False)
     quitar_musica = forms.BooleanField(label='Quitar la música', required=False)
+    video_subido = forms.FileField(label='Video', required=False)
+    tiktok_privacidad = forms.CharField(label='Quién puede verlo en TikTok', required=False, max_length=30)
+    tiktok_comentarios = forms.BooleanField(label='Permitir comentarios', required=False)
+    tiktok_duo = forms.BooleanField(label='Permitir dúos', required=False)
+    tiktok_stitch = forms.BooleanField(label='Permitir stitch', required=False)
+    tiktok_divulgar = forms.BooleanField(label='Revelar contenido comercial', required=False)
+    tiktok_marca_propia = forms.BooleanField(label='Tu marca', required=False)
+    tiktok_contenido_marca = forms.BooleanField(label='Contenido de marca', required=False)
+    tiktok_modo = forms.ChoiceField(label='Cómo se envía a TikTok', required=False, choices=MODOS_TIKTOK)
+    tiktok_musica = forms.BooleanField(label='Añadir música automáticamente', required=False)
+    yt_titulo = forms.CharField(label='Título en YouTube', required=False, max_length=100)
+    yt_etiquetas = forms.CharField(label='Etiquetas de YouTube (separadas por comas)', required=False, max_length=500)
+    yt_privacidad = forms.ChoiceField(label='Quién puede verlo en YouTube', required=False, choices=OPCIONES_PRIVACIDAD_YT)
+    yt_para_ninos = forms.ChoiceField(label='¿Está hecho para niños?', required=False, choices=OPCIONES_SI_NO)
+    yt_sintetico = forms.ChoiceField(label='¿Tiene contenido alterado o sintético realista?', required=False,
+                                     choices=OPCIONES_SI_NO)
+    yt_promocion = forms.ChoiceField(label='¿Tiene promoción pagada?', required=False, choices=OPCIONES_SI_NO)
+    yt_notificar = forms.BooleanField(label='Avisar a los suscriptores', required=False)
 
     def __init__(self, *args, usuario=None, pieza=None, ahora=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.video_nuevo, self.opciones_tiktok, self.opciones_youtube = None, {}, {}
         self.pieza, self.ahora, self.jpeg = pieza, ahora or timezone.now(), None
         self.carrusel, self.carrusel_cambio, self.errores_carrusel = [], False, []
         self.guion_reel, self.musica_nueva, self.usuario = None, None, usuario
@@ -912,6 +1273,21 @@ class PiezaForm(forms.Form):
             medidas = dimensiones(self.pieza)
         else:
             medidas = None
+        if datos.get('tipo') == 'video':
+            self.jpeg = None
+            self._limpiar_video(datos, cuentas, redes, texto)
+            return datos
+        if 'linkedin' in redes and len(texto) > LIMITE_TEXTO_LINKEDIN:
+            self.add_error('texto', f'LinkedIn acepta hasta {_miles(LIMITE_TEXTO_LINKEDIN)} caracteres.')
+        oauth_ajenas = sorted({NOMBRE_RED[r] for r in redes & set(REDES_LI_YT)
+                               if datos.get('tipo') not in TIPOS_POR_RED_OAUTH[r]})
+        if oauth_ajenas:
+            self.add_error('cuentas', f'{_y(oauth_ajenas)} no recibe este tipo: LinkedIn admite publicación y video; '
+                                      f'YouTube, solo video.')
+        if 'tiktok' in redes and datos.get('tipo') not in TIPOS_TIKTOK:
+            self.add_error('cuentas', TEXTO_TIKTOK_TIPOS)
+        elif 'tiktok' in redes:
+            self._limpiar_tiktok(datos, cuentas, texto)
         if datos.get('tipo') == 'carrusel':
             self.jpeg = None
             self._limpiar_carrusel(datos, redes, texto)
@@ -924,18 +1300,132 @@ class PiezaForm(forms.Form):
         if datos.get('tipo') == 'historia':
             if medidas is None:
                 self.add_error('imagen', TEXTO_HISTORIA_SIN_IMAGEN)
+        elif 'tiktok' in redes and medidas is None:
+            self.add_error('imagen', TEXTO_TIKTOK_SIN_IMAGEN)
         elif 'instagram' in redes:
             if medidas is None:
                 self.add_error('imagen', 'Instagram necesita una imagen.')
             elif not proporcion_valida_ig(*medidas):
                 self.add_error('imagen', error_imagen_feed(*medidas))
-            if len(texto) > LIMITE_TEXTO_IG:
-                self.add_error('texto', f'Instagram acepta hasta {_miles(LIMITE_TEXTO_IG)} caracteres.')
-            if len(_HASHTAG.findall(texto)) > LIMITE_HASHTAGS_IG:
-                self.add_error('texto', f'Instagram acepta hasta {LIMITE_HASHTAGS_IG} hashtags.')
+            if len(texto) > limites_ig()[0]:
+                self.add_error('texto', f'Instagram acepta hasta {_miles(limites_ig()[0])} caracteres.')
+            if len(_HASHTAG.findall(texto)) > limites_ig()[1]:
+                self.add_error('texto', f'Instagram acepta hasta {limites_ig()[1]} hashtags.')
         if not texto and medidas is None and not datos.get('enlace') and not self.errors:
             raise forms.ValidationError('Escribe un texto, agrega un enlace o sube una imagen.')
         return datos
+
+    def _limpiar_video(self, datos, cuentas, redes, texto):
+        """Video propio, validado en el servidor: hoy solo TikTok (ninguna otra red), el video (nuevo o el que ya tiene
+        la pieza, de 3 s a 10 min) y el texto de hasta 2.200 caracteres. Las opciones de TikTok, en `_limpiar_tiktok`."""
+        from tiktok.api_contenido import LARGO_TITULO
+        ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in REDES_VIDEO_PROPIO})
+        if ajenas:
+            self.add_error('cuentas', TEXTO_VIDEO_SOLO_TIKTOK % ', '.join(ajenas))
+        if 'tiktok' in redes and len(texto) > LARGO_TITULO:
+            self.add_error('texto', f'TikTok acepta hasta {_miles(LARGO_TITULO)} caracteres.')
+        archivo, medidas = datos.get('video_subido'), None
+        if archivo:
+            try:
+                medidas = validar_video(archivo)
+                self.video_nuevo = (archivo, medidas)
+            except ValidationError as error:
+                self.add_error('video_subido', error.messages)
+        elif self.pieza is not None and self.pieza.tipo == 'video' and self.pieza.video_subido:
+            medidas = datos_video(self.pieza)
+        else:
+            self.add_error('video_subido', TEXTO_SIN_VIDEO)
+        if 'tiktok' in redes:
+            self._limpiar_tiktok(datos, cuentas, texto, medidas)
+        if not redes & set(REDES_VIDEO_PROPIO):
+            self.add_error('cuentas', TEXTO_UNA_VIDEO)
+        if 'linkedin' in redes and medidas and medidas.get('extension') not in EXTENSIONES_VIDEO_LINKEDIN:
+            self.add_error('video_subido', TEXTO_LINKEDIN_MP4)
+        if 'linkedin' in redes and medidas:
+            peso, segundos = medidas.get('bytes') or 0, medidas.get('segundos') or 0
+            if not LINKEDIN_VIDEO_BYTES[0] <= peso <= LINKEDIN_VIDEO_BYTES[1]:
+                self.add_error('video_subido', 'LinkedIn acepta videos de 75 KB a 500 MB.')
+            if not LINKEDIN_VIDEO_SEGUNDOS[0] <= segundos <= LINKEDIN_VIDEO_SEGUNDOS[1]:
+                self.add_error('video_subido', 'LinkedIn acepta videos de 3 s a 30 min.')
+        if 'youtube' in redes and medidas and (medidas.get('segundos') or 0) > YOUTUBE_VIDEO_SEGUNDOS_SIN_VERIFICAR:
+            self.add_error('video_subido', 'YouTube acepta hasta 15 min si el canal no está verificado.')
+        if 'linkedin' in redes and len(texto) > LIMITE_TEXTO_LINKEDIN:
+            self.add_error('texto', f'LinkedIn acepta hasta {_miles(LIMITE_TEXTO_LINKEDIN)} caracteres.')
+        if 'youtube' in redes:
+            self._limpiar_youtube(datos, texto, archivo or (self.pieza.video_subido if self.pieza is not None else None))
+
+    def _limpiar_youtube(self, datos, texto, archivo):
+        """Lo que pide YouTube con las mismas reglas y textos de la pantalla de YouTube (`youtube.views._validar`):
+        título, descripción (el texto de la pieza), etiquetas, privacidad elegida sin valor por defecto y las tres
+        declaraciones obligatorias (para niños, contenido alterado o sintético y promoción pagada)."""
+        from youtube.views import _validar
+        campos = {'titulo': datos.get('yt_titulo'), 'descripcion': texto, 'etiquetas': datos.get('yt_etiquetas'),
+                  'privacidad': datos.get('yt_privacidad'), 'para_ninos': datos.get('yt_para_ninos'),
+                  'sintetico': datos.get('yt_sintetico'), 'promocion': datos.get('yt_promocion'),
+                  'notificar': 'si' if datos.get('yt_notificar') else 'no'}
+        metadatos, errores = _validar(campos, archivo or None)
+        for campo, mensaje in errores.items():
+            self.add_error('texto' if campo == 'descripcion' else 'video_subido' if campo == 'archivo'
+                           else f'yt_{campo}', mensaje)
+        if not errores:
+            self.opciones_youtube = {c: metadatos[c] for c in ('titulo', 'etiquetas', 'privacidad', 'para_ninos',
+                                                               'sintetico', 'promocion', 'notificar')}
+
+    def _limpiar_tiktok(self, datos, cuentas, texto, medidas=None):
+        """Opciones de TikTok contra lo que TikTok dice de la cuenta en este momento (`creator_info`): una sola cuenta;
+        el modo (Publicar directo o Enviar como borrador); en directo, privacidad elegida entre las que devuelve (sin
+        valor por defecto), interacciones que la cuenta permite (dúo y stitch solo en video), contenido comercial
+        completo (y el de marca, nunca privado) y música automática (solo fotos); la duración máxima del video y, en
+        fotos, el texto de hasta 4.000 caracteres. Content Sharing Guidelines:
+        https://developers.tiktok.com/doc/content-sharing-guidelines"""
+        from tiktok.api_contenido import LARGO_DESCRIPCION_FOTO, TEXTO_MARCA_PRIVADA
+        from .cuentas_oauth import ErrorRed
+        tiktoks = [c for c in cuentas if PROVEEDOR_RED.get(c.proveedor) in REDES_VIDEO]
+        if len(tiktoks) != 1:
+            self.add_error('cuentas', TEXTO_UNA_TIKTOK)
+            return
+        video = datos.get('tipo') == 'video'
+        if not video and len(texto) > LARGO_DESCRIPCION_FOTO:
+            self.add_error('texto', f'TikTok acepta hasta {_miles(LARGO_DESCRIPCION_FOTO)} caracteres en una publicación '
+                                    f'de fotos.')
+        try:
+            cuenta = creador_tiktok(tiktoks[0])
+        except ErrorRed as error:
+            self.add_error('cuentas', f'TikTok: {error.mensaje}')
+            return
+        modo = datos.get('tiktok_modo') or 'directo'
+        borrador = modo == 'borrador'
+        if not borrador and not cuenta['privacidad']:
+            self.add_error('cuentas', 'TikTok no deja publicar a esta cuenta en este momento. Vuelve a intentarlo más tarde.')
+            return
+        privacidad = datos.get('tiktok_privacidad') or ''
+        divulgar = not borrador and bool(datos.get('tiktok_divulgar'))
+        marca_propia = divulgar and bool(datos.get('tiktok_marca_propia'))
+        contenido_marca = divulgar and bool(datos.get('tiktok_contenido_marca'))
+        interacciones = (('tiktok_comentarios', 'comentarios_apagados'), ('tiktok_duo', 'duo_apagado'),
+                         ('tiktok_stitch', 'stitch_apagado')) if video else (('tiktok_comentarios', 'comentarios_apagados'),)
+        if not borrador:
+            if privacidad not in cuenta['privacidad']:
+                self.add_error('tiktok_privacidad', 'Elige quién puede verlo en TikTok.')
+            elif contenido_marca and privacidad == 'SELF_ONLY':
+                self.add_error('tiktok_privacidad', TEXTO_MARCA_PRIVADA)
+            for campo, apagado in interacciones:
+                if datos.get(campo) and cuenta[apagado]:
+                    self.add_error(campo, 'Tu cuenta de TikTok no lo permite: cámbialo en la app de TikTok.')
+            if divulgar and not (marca_propia or contenido_marca):
+                self.add_error('tiktok_divulgar', 'Indica si tu contenido te promociona a ti, a un tercero o a ambos.')
+        segundos = (medidas or {}).get('segundos')
+        if video and cuenta['duracion_maxima'] and isinstance(segundos, int) and segundos > cuenta['duracion_maxima']:
+            self.add_error('video_subido', f'Tu cuenta de TikTok publica videos de hasta '
+                                           f'{_segundos(cuenta["duracion_maxima"])}: este dura {_segundos(segundos)}.')
+        elegidas = {campo[7:]: not borrador and bool(datos.get(campo)) for campo, _ in interacciones}
+        self.opciones_tiktok = {
+            'sesion': tiktoks[0].pk, 'modo': modo,
+            'privacidad': privacidad if not borrador and privacidad in cuenta['privacidad'] else '',
+            'comentarios': elegidas.get('comentarios', False), 'duo': elegidas.get('duo', False),
+            'stitch': elegidas.get('stitch', False), 'musica': not video and not borrador and bool(datos.get('tiktok_musica')),
+            'divulgar': divulgar, 'marca_propia': marca_propia, 'contenido_marca': contenido_marca,
+            'nombre': cuenta['nombre'][:150], 'usuario': cuenta['usuario'][:150]}
 
     def _falla(self, texto, reel=False):
         if not self.errores_carrusel:
@@ -975,13 +1465,13 @@ class PiezaForm(forms.Form):
         cantidad = TEXTO_REEL_CANTIDAD if reel else TEXTO_CARRUSEL_CANTIDAD
         ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in (REDES_REEL if reel else REDES_CARRUSEL)})
         if ajenas:
-            self.add_error('cuentas', f'El {"reel" if reel else "carrusel"} solo sale en Instagram y Facebook: quita '
+            self.add_error('cuentas', f'El {"reel solo sale en Instagram y Facebook" if reel else "carrusel solo sale en Instagram, Facebook y TikTok"}: quita '
                                       f'{", ".join(ajenas)}.')
         if 'instagram' in redes:
-            if len(texto) > LIMITE_TEXTO_IG:
-                self.add_error('texto', f'Instagram acepta hasta {_miles(LIMITE_TEXTO_IG)} caracteres.')
-            if len(_HASHTAG.findall(texto)) > LIMITE_HASHTAGS_IG:
-                self.add_error('texto', f'Instagram acepta hasta {LIMITE_HASHTAGS_IG} hashtags.')
+            if len(texto) > limites_ig()[0]:
+                self.add_error('texto', f'Instagram acepta hasta {_miles(limites_ig()[0])} caracteres.')
+            if len(_HASHTAG.findall(texto)) > limites_ig()[1]:
+                self.add_error('texto', f'Instagram acepta hasta {limites_ig()[1]} hashtags.')
         actuales = medios_de(self.pieza) if self.pieza is not None else []
         existentes = {f'm{m.pk}': m for m in actuales}
         nuevos = self.files.getlist('imagenes') if hasattr(self.files, 'getlist') else []
@@ -1045,6 +1535,16 @@ def datos_iniciales(pieza):
         gancho, frases, cierre = textos_reel(pieza)
         datos.update({'gancho': gancho, 'cierre': cierre,
                       **{f'frase_{i}': frase for i, frase in enumerate(frases, 1)}})
+    youtube = opciones_youtube(pieza)
+    if youtube:
+        datos.update({'yt_titulo': youtube.get('titulo'), 'yt_etiquetas': ', '.join(youtube.get('etiquetas') or []),
+                      'yt_privacidad': youtube.get('privacidad'), 'yt_notificar': bool(youtube.get('notificar')),
+                      **{f'yt_{c}': 'si' if youtube.get(c) else 'no' for c in ('para_ninos', 'sintetico', 'promocion')}})
+    opciones = opciones_tiktok(pieza)
+    if opciones:
+        datos.update({f'tiktok_{clave}': opciones.get(clave) for clave in
+                      ('modo', 'privacidad', 'comentarios', 'duo', 'stitch', 'musica', 'divulgar', 'marca_propia',
+                       'contenido_marca')})
     return datos
 
 
@@ -1117,6 +1617,37 @@ def _guardar_reel(form, pieza, usuario, creados):
     return sobrantes
 
 
+def _guardar_video(form, pieza, creados):
+    """Video propio y opciones de TikTok. Un video nuevo reemplaza al anterior (se borra al confirmar); si la pieza deja
+    de ser video, se borran su video y sus opciones. Devuelve los archivos a borrar al confirmar."""
+    opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+    sobrantes = []
+    if form.opciones_tiktok:
+        opciones['tiktok'] = form.opciones_tiktok
+    else:
+        opciones.pop('tiktok', None)
+    if form.opciones_youtube and pieza.tipo == 'video':
+        opciones[CLAVE_YOUTUBE] = form.opciones_youtube
+    else:
+        opciones.pop(CLAVE_YOUTUBE, None)
+    if pieza.tipo != 'video':
+        if pieza.video_subido:
+            sobrantes.append(pieza.video_subido.name)
+        pieza.video_subido = ''
+        opciones.pop('video', None)
+        pieza.opciones_red = opciones
+        return sobrantes
+    if form.video_nuevo:
+        archivo, medidas = form.video_nuevo
+        if pieza.video_subido:
+            sobrantes.append(pieza.video_subido.name)
+        pieza.video_subido.save(f'video.{medidas["extension"]}', archivo, save=False)
+        creados.append(pieza.video_subido.name)
+        opciones['video'] = medidas
+    pieza.opciones_red = opciones
+    return sobrantes
+
+
 def guardar(form, usuario, pieza=None, con_ia=False):
     """Crea o edita la pieza con los datos del formulario. Siempre queda en borrador: lo editado se vuelve a aprobar.
     `con_ia` (se usó un texto o una imagen de la IA) deja la pieza marcada "Hecha con IA" para siempre.
@@ -1145,21 +1676,23 @@ def _guardar(form, usuario, pieza, creados, con_ia=False):
             exigir_tocar(usuario, pieza, destinos)
             if video_en_curso(pieza):
                 raise CambioNoPermitido(TEXTO_VIDEO_ARMANDOSE)
+            if en_tiktok(destinos):
+                raise CambioNoPermitido(TEXTO_EN_TIKTOK)
         contenido_nuevo = (bool(form.jpeg) or (pieza.texto or '') != (datos.get('texto') or '')
-                           or pieza.tipo != datos['tipo'] or form.carrusel_cambio)
+                           or pieza.tipo != datos['tipo'] or form.carrusel_cambio or bool(form.video_nuevo))
         pieza.titulo, pieza.texto, pieza.enlace = datos['titulo'], datos.get('texto') or '', datos.get('enlace') or ''
         pieza.tipo, pieza.programada_para = datos['tipo'], datos['programada_para']
         if form.jpeg:
             anterior = pieza.imagen.name if pieza.imagen else ''
             pieza.imagen.save('imagen.jpg', form.jpeg[0], save=False)
             creados.append(pieza.imagen.name)
-        elif datos['tipo'] in ('carrusel', 'reel') and pieza.imagen:
+        elif datos['tipo'] in ('carrusel', 'reel', 'video') and pieza.imagen:
             anterior, pieza.imagen = pieza.imagen.name, ''
         pieza.estado, pieza.aprobada_por, pieza.aprobada_en = 'borrador', None, None
         pieza.huella_aprobada = pieza.motivo_error = ''
         pieza.generado_con_ia = pieza.generado_con_ia or con_ia
         video_antes = pieza.video.name if pieza.video else ''
-        del_reel = _guardar_reel(form, pieza, usuario, creados)
+        del_reel = _guardar_reel(form, pieza, usuario, creados) + _guardar_video(form, pieza, creados)
         if video_antes and video_antes != (pieza.video.name if pieza.video else ''):
             contenido_nuevo = True
         pieza.save(usuario_id=usuario.id)
@@ -1328,7 +1861,7 @@ def detenible(pieza, destinos):
     """Una pieza aprobada vuelve a borrador mientras ninguna red salió ni se está publicando (también la que espera
     un reintento)."""
     return pieza.estado in ('programada', 'publicando') and not any(d.estado in ('publicando', 'publicada')
-                                                                       for d in destinos)
+                                                                       for d in destinos) and not en_tiktok(destinos)
 
 
 def volver_a_borrador(usuario, pk):
@@ -1356,8 +1889,11 @@ def descartar(usuario, pk):
         destinos = _destinos_vivos(pieza)
         if pieza.estado not in EDITABLES or any(d.estado in ('publicando', 'publicada') for d in destinos):
             raise CambioNoPermitido('Esta pieza ya salió o se está publicando: no se puede descartar.')
+        if en_tiktok(destinos):
+            raise CambioNoPermitido(TEXTO_EN_TIKTOK)
         exigir_tocar(usuario, pieza, destinos)
         imagen = pieza.imagen.name if pieza.imagen else ''
+        por_red = imagenes_propias(pieza)
         if pieza.tipo == 'reel':
             from . import reel_clip
             reel_clip.cerrar_al_descartar(pieza)
@@ -1371,6 +1907,8 @@ def descartar(usuario, pk):
         if imagen:
             almacen = almacen_de_imagenes()
             transaction.on_commit(lambda: almacen.delete(imagen))
+        if por_red:
+            borrar_al_confirmar(por_red)
         if imagenes:
             almacen = almacen_de_imagenes()
             transaction.on_commit(lambda: [almacen.delete(nombre) for nombre in imagenes])
@@ -1467,13 +2005,548 @@ def reintentar(usuario, pk, ahora=None):
         if not puede_aprobar(usuario, pieza, destinos):
             raise SinPermiso('La reintenta el dueño o un supervisor de cada cuenta destino.')
         if ahora > vence_en(pieza):
+            faltan = faltantes(pieza, destinos)
+            if faltan:
+                raise CambioNoPermitido(TEXTO_USA_FALTANTES % _y(sorted({NOMBRE_RED.get(d.red, d.red) for d in faltan})))
             raise CambioNoPermitido('Ya pasó la tolerancia de la hora programada: edítala y elige una nueva hora.')
         if huella(pieza, destinos) != pieza.huella_aprobada:
             raise CambioNoPermitido('La pieza cambió después de aprobarse: edítala y apruébala de nuevo.')
-        for destino in destinos:
-            if destino.estado in ('error', 'revisar'):
+        if any(d.estado == 'publicando' for d in destinos):
+            raise CambioNoPermitido(TEXTO_ESPERA_PUBLICANDO)
+        dudosos = [d for d in fallidos(pieza, destinos) if sin_texto_por_revisar(pieza, d)]
+        if dudosos:
+            raise CambioNoPermitido(TEXTO_REINTENTAR_DUDOSO % _y([_nombre_destino(d) for d in dudosos]))
+        for destino in fallidos(pieza, destinos):
+            if destino.error_codigo not in CODIGOS_SIN_REINTENTO:
                 _reiniciar(destino, usuario.id, conservar_contenedor=True)
-        pieza.estado = 'publicando' if any(d.estado == 'publicada' for d in destinos) else 'programada'
-        pieza.motivo_error = ''
+        _estado_por_destinos(pieza)
         pieza.save(usuario_id=usuario.id)
     return 'La pieza vuelve a la cola: se publica en la próxima pasada.'
+
+
+TEXTO_USA_FALTANTES = ('Ya pasó la tolerancia de la hora programada y la pieza ya salió en otra red, así que no se puede '
+                       'editar: usa «Reintentar ahora» en %s.')
+CLAVE_FALTANTES = 'publicar_faltantes'
+
+
+def faltantes(pieza, destinos):
+    """Destinos con error o por revisar de una pieza con error que ya salió en otra red (para el aviso de
+    «Reintentar» fuera de tolerancia). Vacío si ninguna red salió."""
+    if pieza.estado != 'error' or not any(d.estado in ('publicada', 'enviada') for d in destinos):
+        return []
+    return [d for d in destinos if d.estado in ('error', 'revisar')]
+
+
+def vence_destino(pieza, destino):
+    """Hasta cuándo se publica un destino: la tolerancia de la hora de la pieza o, si alguien pidió «Reintentar ahora»
+    o «Editar y reintentar» para ese destino, la misma tolerancia contada desde ese pedido."""
+    pedido = (pieza.opciones_red or {}).get(CLAVE_FALTANTES) if isinstance(pieza.opciones_red, dict) else None
+    limite = vence_en(pieza)
+    if isinstance(pedido, dict) and destino.pk in (pedido.get('destinos') or []):
+        from datetime import datetime
+        try:
+            desde = datetime.strptime(str(pedido.get('fecha')), '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            return limite
+        if timezone.is_aware(limite):
+            desde = timezone.make_aware(desde)
+        limite = max(limite, desde + tolerancia(pieza.tipo))
+    return limite
+
+
+CLAVE_NO_PUBLICADO = 'no_publicado'
+
+
+def _anotar_no_publicado(opciones, destino, usuario, ahora):
+    """El rastro de una red que se dejó sin publicar: red, cuenta, quién, cuándo y el error que tenía."""
+    persona = (f'{usuario.first_name} {usuario.last_name}'.strip() or usuario.username)[:80]
+    anotados = list(opciones.get(CLAVE_NO_PUBLICADO) or [])
+    anotados.append({'destino': destino.pk, 'red': destino.red, 'cuenta': nombre_cuenta(destino.sesion)[:120],
+                     'usuario': usuario.id, 'persona': persona, 'fecha': ahora.strftime('%Y-%m-%d %H:%M'),
+                     'error': (destino.error_detalle or '')[:300]})
+    opciones[CLAVE_NO_PUBLICADO] = anotados
+
+
+def no_publicados(pieza):
+    """Las redes que alguien decidió dejar sin publicar («Descartar esta red»), para mostrarlas en el detalle y la
+    fila."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    return [n for n in opciones.get(CLAVE_NO_PUBLICADO) or [] if isinstance(n, dict)]
+
+
+CLAVE_TEXTO_RED = 'texto_red'
+AVISO_FORMATO = {
+    'instagram': ('El fallo pudo ser la imagen (proporción o peso): Instagram acepta de 4:5 a 1.91:1 y hasta 8 MB. Si es '
+                  'la imagen, duplica la pieza solo para Instagram y cámbiala ahí.'),
+    'facebook': ('El fallo pudo ser la imagen (formato o peso). Si es la imagen, duplica la pieza solo para Facebook y '
+                 'cámbiala ahí.'),
+    'tiktok': ('El fallo pudo ser la imagen o el video (formato, medidas o duración). Si es eso, duplica la pieza solo '
+               'para TikTok y cámbialo ahí.'),
+}
+
+
+def texto_de_red(pieza, red):
+    """El texto corregido solo para esa red («Editar y reintentar»), o '' si sale el texto de la pieza."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    textos = opciones.get(CLAVE_TEXTO_RED) if isinstance(opciones.get(CLAVE_TEXTO_RED), dict) else {}
+    return str(textos.get(red) or '')
+
+
+def validar_texto_red(red, texto, tipo):
+    """El texto que sale solo en una red: obligatorio (salvo en una historia, que no publica texto) y dentro de los
+    límites de Instagram (caracteres y hashtags de su ficha técnica) y del planificador."""
+    if not texto and tipo != 'historia':
+        raise CambioNoPermitido('Escribe el texto que sale en esa red.')
+    if red == 'instagram':
+        if len(texto) > limites_ig()[0]:
+            raise CambioNoPermitido(f'Instagram acepta hasta {_miles(limites_ig()[0])} caracteres.')
+        if len(_HASHTAG.findall(texto)) > limites_ig()[1]:
+            raise CambioNoPermitido(f'Instagram acepta hasta {limites_ig()[1]} hashtags.')
+    if len(texto) > LIMITE_TEXTO:
+        raise CambioNoPermitido(f'El texto acepta hasta {_miles(LIMITE_TEXTO)} caracteres.')
+
+
+def duplicar_para(usuario, pk, destino_id, ahora=None):
+    """«Duplicar para <red>»: una pieza nueva en borrador con el texto (el corregido para esa red, si hay) y la imagen o
+    las imágenes ya cargadas (copias, así cambiarlas no toca lo publicado) y solo esa cuenta marcada, para la mañana
+    siguiente a las 10:00. Devuelve la pieza nueva. Solo quien ve la pieza y aprueba en esa cuenta."""
+    from .models import DestinoPublicacion, MedioPublicacion, PublicacionProgramada
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        original = buscar(usuario, pk)
+        if original is None:
+            raise CambioNoPermitido(NO_ENCONTRADA)
+        destino = next((d for d in _destinos_vivos(original) if str(d.pk) == str(destino_id)), None)
+        if destino is None or not destino.sesion.status:
+            raise CambioNoPermitido('Esa cuenta ya no está en la pieza.')
+        if not puede_aprobar(usuario, original, [destino]):
+            raise SinPermiso('Lo duplica el dueño o un supervisor de esa cuenta.')
+        red = NOMBRE_RED.get(destino.red, destino.red)
+        nueva = PublicacionProgramada(
+            titulo=f'{original.titulo} (para {red})'[:120], tipo=original.tipo,
+            texto=texto_base_destino(original, destino), enlace=original.enlace,
+            idea_imagen=original.idea_imagen, usuario_creacion_id=usuario.id,
+            programada_para=(ahora + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0),
+            opciones_red={k: v for k, v in (original.opciones_red or {}).items() if k in ('tiktok', 'video')}
+            if destino.red == 'tiktok' else {})
+        creados = []
+        try:
+            propia = imagen_de_destino(original, destino)
+            if propia or original.imagen:
+                with (almacen_de_imagenes().open(propia, 'rb') if propia else original.imagen.open('rb')) as archivo:
+                    nueva.imagen.save('imagen.jpg', ContentFile(archivo.read()), save=False)
+                creados.append(nueva.imagen.name)
+            if original.video_subido:
+                extension = original.video_subido.name.rsplit('.', 1)[-1]
+                with original.video_subido.open('rb') as archivo:
+                    nueva.video_subido.save(f'video.{extension}', ContentFile(archivo.read()), save=False)
+                creados.append(nueva.video_subido.name)
+            nueva.save(usuario_id=usuario.id)
+            for medio in medios_de(original):
+                copia = MedioPublicacion(publicacion=nueva, orden=medio.orden, texto_alternativo=medio.texto_alternativo,
+                                         usuario_creacion_id=usuario.id)
+                with medio.imagen.open('rb') as archivo:
+                    copia.imagen.save('imagen.jpg', ContentFile(archivo.read()), save=False)
+                creados.append(copia.imagen.name)
+                copia.save(usuario_id=usuario.id)
+            DestinoPublicacion(publicacion=nueva, sesion=destino.sesion, red=destino.red,
+                               usuario_creacion_id=usuario.id).save(usuario_id=usuario.id)
+        except Exception:
+            _borrar_archivos(creados)
+            raise
+    return nueva
+
+
+CLAVE_IMAGEN_RED = 'imagen_red'
+CLAVE_TEXTO_DESTINO = 'texto_destino'
+CLAVE_IMAGEN_DESTINO = 'imagen_destino'
+CLAVE_APROBADO_DESTINO = 'aprobado_destino'
+TIPOS_IMAGEN_RED = ('publicacion', 'historia')
+CODIGOS_CONTENIDO = ('formato', 'contenedor', 'sin_imagen', 'permanente')
+CODIGOS_SIN_REINTENTO = ('cuenta_eliminada', 'tipo', 'huella')
+A_TI = 'Te toca a ti'
+A_LA_RED = 'Le toca a la red'
+A_LA_PLATAFORMA = 'Le toca a la plataforma'
+QUE_HACER = {
+    'fuera_de_hora': (A_TI, 'No salió dentro del margen de su hora. Si todavía quieres publicarla en esta red, usa '
+                            '«Reintentar ahora»; si ya no tiene sentido, «Descartar esta red».'),
+    'agotado': (A_LA_RED, 'La red no respondió en los intentos automáticos. Prueba «Reintentar ahora» en unos minutos.'),
+    'formato': (A_TI, 'La red rechazó el contenido (medidas, peso, duración, formato o texto). Usa «Editar y reintentar» '
+                      'para cambiarlo solo en esta red.'),
+    'contenedor': (A_TI, 'La red no pudo procesar la imagen o el video. Usa «Editar y reintentar» para cambiarlo solo en '
+                         'esta red.'),
+    'sin_imagen': (A_TI, 'Falta la imagen o el video que pide esta red. Usa «Editar y reintentar» para subirla solo aquí.'),
+    'permanente': (A_TI, 'Lee lo que respondió la red: si es por el contenido, usa «Editar y reintentar»; si no, '
+                         '«Reintentar ahora».'),
+    'revisar': (A_TI, 'No se confirmó si salió. Mira la cuenta en la red: si ya está publicada, usa «Descartar esta red»; '
+                      'si no, «Reintentar ahora».'),
+    'cuenta_eliminada': (A_TI, 'La cuenta ya no está en la plataforma: usa «Descartar esta red».'),
+    'tipo': (A_TI, 'Esta red no publica este tipo de pieza: usa «Descartar esta red».'),
+    'huella': (A_TI, 'La pieza cambió después de aprobarse: apruébala de nuevo.'),
+}
+PERMISO_NEUTRO = ('Falta un permiso', 'Revisa en Conexiones si hay que reconectar la cuenta o si la app aún no tiene '
+                                     'aprobado el permiso; cuando esté, usa «Reintentar ahora».')
+OTRO_FALLO = (A_TI, 'Lee lo que respondió la red y usa «Reintentar ahora» o «Descartar esta red».')
+PERMISO_CLIENTE = (A_TI, 'Reconecta la cuenta en Conexiones aceptando todos los permisos y después usa «Reintentar '
+                         'ahora».')
+PERMISO_PLATAFORMA = (A_LA_PLATAFORMA, 'La app de la plataforma todavía no tiene aprobado ese permiso en la red: avisa a '
+                                       'tu administrador. Cuando esté aprobado, usa «Reintentar ahora».')
+TEXTO_RED_NO_ESTA = 'Esa red ya no está en la pieza.'
+TEXTO_SIN_FALLO = 'Esa red ya no tiene error: está en la cola, ya salió o alguien la descartó.'
+TEXTO_ESPERA_PUBLICANDO = ('Otra red de esta pieza se está publicando en este momento: espera un minuto y vuelve a '
+                           'intentarlo.')
+TEXTO_EDITAR_SOLO_CONTENIDO = ('«Editar y reintentar» es para cuando la red rechazó el contenido; este fallo no es del '
+                               'contenido: usa «Reintentar ahora».')
+TEXTO_SIN_CAMBIOS = 'No cambiaste el texto ni la imagen: si quieres publicar lo mismo, usa «Reintentar ahora».'
+TEXTO_IMAGEN_NO_POR_RED = ('Esta pieza no lleva una sola imagen: para cambiar sus imágenes o su video solo en esta red, '
+                           'usa «Duplicar para %s».')
+TEXTO_UNICA_RED = 'Es la única red de la pieza: si no quieres publicarla, descarta la pieza completa.'
+TEXTO_CONFIRMAR_REVISADO = ('No se pudo comprobar en la red si ya salió: revisa la cuenta y, si no está, marca «Revisé '
+                            'la página y no salió» antes de reintentar. Si ya salió, usa «Descartar esta red».')
+TEXTO_REINTENTAR_DUDOSO = ('No se sabe si ya salió en %s: usa «Reintentar ahora» en esa red, que primero revisa la '
+                           'página.')
+CLAVE_PERMISOS_RED = 'permisos_red'
+
+
+def imagenes_de_red(pieza):
+    """{red: nombre del archivo} de las imágenes cambiadas solo para una red («Editar y reintentar»)."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    imagenes = opciones.get(CLAVE_IMAGEN_RED)
+    return {str(r): str(n) for r, n in imagenes.items() if n} if isinstance(imagenes, dict) else {}
+
+
+def imagen_de_red(pieza, red):
+    """La imagen cambiada para toda una red (lotes anteriores), o '' si sale la imagen de la pieza."""
+    return imagenes_de_red(pieza).get(red, '') if red else ''
+
+
+def _por_destino(pieza, clave):
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    return opciones.get(clave) if isinstance(opciones.get(clave), dict) else {}
+
+
+def imagen_de_destino(pieza, destino=None, red=None):
+    """La imagen que sale en ese destino: la cambiada solo para él («Editar y reintentar»), la de su red (lotes
+    anteriores) o '' si sale la imagen de la pieza."""
+    propia = str(_por_destino(pieza, CLAVE_IMAGEN_DESTINO).get(str(getattr(destino, 'pk', ''))) or '') if destino else ''
+    return propia or imagen_de_red(pieza, red or getattr(destino, 'red', None))
+
+
+def texto_base_destino(pieza, destino=None, red=None):
+    """El texto que hoy sale en ese destino: el corregido solo para él, el de su red (lotes anteriores) o el de la
+    pieza, sin el enlace que se agrega al publicar en Facebook."""
+    propio = str(_por_destino(pieza, CLAVE_TEXTO_DESTINO).get(str(getattr(destino, 'pk', ''))) or '') if destino else ''
+    return (propio or texto_de_red(pieza, red or getattr(destino, 'red', None)) or pieza.texto or '').strip()
+
+
+def imagenes_propias(pieza):
+    """Todos los archivos de imagen cambiados por red o por destino, para borrarlos con la pieza."""
+    return [n for n in list(imagenes_de_red(pieza).values())
+            + [str(v) for v in _por_destino(pieza, CLAVE_IMAGEN_DESTINO).values()] if n]
+
+
+def borrar_al_confirmar(nombres):
+    """Borra esos archivos del almacén cuando la transacción se confirme (un archivo que ya no está no es un error)."""
+    nombres = [n for n in nombres if n]
+    if nombres:
+        transaction.on_commit(lambda: _borrar_archivos(nombres))
+
+
+def imagen_editable(pieza):
+    """Solo una pieza de una imagen (publicación o historia) cambia su imagen para una red."""
+    return pieza.tipo in TIPOS_IMAGEN_RED and bool(pieza.imagen)
+
+
+def fallidos(pieza, destinos):
+    """Destinos con error o por revisar de una pieza con error o que sigue publicándose en otras redes: los que
+    «Reintentar ahora», «Editar y reintentar» y «Descartar esta red» atienden uno por uno."""
+    if pieza.estado not in ('error', 'publicando'):
+        return []
+    return [d for d in destinos if d.estado in ('error', 'revisar')]
+
+
+def traduccion_permiso(pieza, destino):
+    """La traducción del fallo de permiso de ESTE destino (`opciones_red['permisos_red']`, la anota la tarea con el
+    traductor único `seguridad.fallos_permisos` al fallar), o {} si no hay."""
+    opciones = pieza.opciones_red if isinstance(pieza.opciones_red, dict) else {}
+    anotados = opciones.get(CLAVE_PERMISOS_RED) if isinstance(opciones.get(CLAVE_PERMISOS_RED), dict) else {}
+    dato = anotados.get(str(destino.pk))
+    return dato if isinstance(dato, dict) else {}
+
+
+MAXIMO_VENTANAS_PERMISO = 50
+MAXIMO_FILAS_PERMISO = 500
+
+
+def traducciones_del_intento(destinos):
+    """{id del destino: traducción} para destinos con error de permiso SIN traducción anotada (fallaron antes de que
+    la tarea la guardara, o no se pudo guardar): el `FalloPermisoRed` de ESE intento (misma cuenta, origen «publicar»,
+    red de Meta y fecha entre el último intento − 1 min y el fallo + 1 min), traducido con
+    `seguridad.fallos_permisos.traducir_guardado`. Una sola consulta con un OR por ventana, como mucho
+    `MAXIMO_VENTANAS_PERMISO` destinos y `MAXIMO_FILAS_PERMISO` filas."""
+    margen = timedelta(minutes=1)
+    ventanas = {d.id: ((d.ultimo_intento or d.fallo_en) - margen, (d.fallo_en or d.ultimo_intento) + margen, d.sesion_id)
+                for d in destinos[:MAXIMO_VENTANAS_PERMISO] if (d.ultimo_intento or d.fallo_en)}
+    if not ventanas:
+        return {}
+    from seguridad.fallos_permisos import traducir_guardado
+    from seguridad.models import FalloPermisoRed
+    condicion = Q()
+    for desde, hasta, sesion_id in ventanas.values():
+        condicion |= Q(sesion_id=sesion_id, fecha__gte=desde, fecha__lte=hasta)
+    filas = list(FalloPermisoRed.objects.filter(condicion, origen='publicar', red='meta')
+                 .order_by('-fecha', '-id').values('sesion_id', 'red', 'codigo', 'permiso', 'quien', 'fecha')
+                 [:MAXIMO_FILAS_PERMISO])
+    traducciones = {}
+    for ide, (desde, hasta, sesion_id) in ventanas.items():
+        fila = next((f for f in filas if f['sesion_id'] == sesion_id and desde <= f['fecha'] <= hasta), None)
+        if fila is not None:
+            traducciones[ide] = traducir_guardado(fila)
+    return traducciones
+
+
+def sin_texto_por_revisar(pieza, destino):
+    """Un destino por revisar (no se sabe si salió) que se comprueba en la red antes de reintentarlo y, si no se puede
+    saber, exige que alguien confirme que no salió: Facebook sin texto (no se reconoce por el texto) y cualquier
+    LinkedIn o YouTube (una subida sin confirmar)."""
+    if destino.estado == 'revisar' and destino.red in REDES_LI_YT:
+        return True
+    if destino.estado != 'revisar' or destino.red != 'facebook' or pieza.tipo not in ('publicacion', 'carrusel'):
+        return False
+    from .planificador_publicar import normalizado, texto_para
+    return not normalizado(texto_para(pieza, 'facebook'))
+
+
+def explicar_fallo(destino, traduccion=None):
+    """(a quién le toca, qué hacer) de un destino que falló. En un error de permiso decide el traductor único
+    (`seguridad.fallos_permisos`, con el último fallo guardado de esa cuenta al publicar): si le toca a la plataforma
+    (la app no tiene el permiso aprobado) o a quien conectó la cuenta."""
+    if destino.error_codigo == 'permiso':
+        from seguridad.fallos_permisos import CLIENTE, PLATAFORMA
+        quien = (traduccion or {}).get('quien')
+        return PERMISO_PLATAFORMA if quien == PLATAFORMA else PERMISO_CLIENTE if quien == CLIENTE else PERMISO_NEUTRO
+    return QUE_HACER.get(destino.error_codigo, OTRO_FALLO)
+
+
+def _nombre_destino(destino):
+    return f'{NOMBRE_RED.get(destino.red, destino.red)} ({nombre_cuenta(destino.sesion)})'
+
+
+def que_pasara_reintentar(pieza, destino, destinos, ahora=None):
+    """«Esto es lo que pasará» al reintentar ahora un destino, en una línea. Si ya pasó la hora original, lo dice."""
+    ahora = ahora or timezone.now()
+    salieron = [d for d in destinos if d.estado in ('publicada', 'enviada') and d.pk != destino.pk]
+    linea = ''
+    if ahora > vence_en(pieza):
+        hora = pieza.programada_para
+        linea = f'Estaba programada para el {hora:%d/%m} a las {hora:%H:%M} y esa hora ya pasó: '
+    linea += f'sale ahora solo en {_nombre_destino(destino)}, con el texto y la imagen que se aprobaron'
+    linea = linea[0].upper() + linea[1:]
+    if salieron:
+        linea += f'; en {_y([_nombre_destino(d) for d in salieron])}, donde ya salió, no se vuelve a publicar'
+    if sin_texto_por_revisar(pieza, destino):
+        linea += (f'. Antes se revisa {NOMBRE_RED.get(destino.red, destino.red)}: si ya salió, queda como publicada; '
+                  f'si no se puede saber, solo sale si confirmas que revisaste la cuenta y no salió')
+    elif destino.estado == 'revisar':
+        linea += '. Antes se revisa si ya había salido, para no publicarla dos veces'
+    return linea + '.'
+
+
+def que_pasara_editar(pieza, destino):
+    """«Esto es lo que pasará» al editar y reintentar un destino, en una línea."""
+    return (f'Lo que cambies sale ahora solo en {_nombre_destino(destino)} y ese destino queda aprobado por ti; en las '
+            f'demás cuentas, también las de {NOMBRE_RED.get(destino.red, destino.red)}, no cambia nada.')
+
+
+def que_pasara_descartar(pieza, destino, destinos):
+    """«Esto es lo que pasará» al descartar una red, en una línea."""
+    resto = [d for d in destinos if d.pk != destino.pk]
+    if resto and all(d.estado in ('publicada', 'enviada') for d in resto):
+        despues = f'la pieza queda publicada en {_y([_nombre_destino(d) for d in resto])}'
+    else:
+        despues = 'las demás redes siguen como están'
+    return (f'No se publicará en {_nombre_destino(destino)}; {despues}. Queda anotado quién lo decidió y cuándo, y no se '
+            f'puede deshacer.')
+
+
+def _fallido(usuario, pk, destino_id):
+    """Pieza (bloqueada), sus destinos y el destino que falló, para las acciones por red. Pide el permiso de aprobar
+    sobre la cuenta de esa red (dueño o supervisor), como «Publicar ahora en…». El destino se vuelve a leer con candado: un doble clic o la tarea que publica no lo encuentran dos veces
+    con error."""
+    from .models import DestinoPublicacion
+    pieza = buscar(usuario, pk, bloquear=True)
+    if pieza is None:
+        raise CambioNoPermitido(NO_ENCONTRADA)
+    destinos = _destinos_vivos(pieza)
+    destino = next((d for d in destinos if str(d.pk) == str(destino_id or '').strip()), None)
+    if destino is None:
+        raise CambioNoPermitido(TEXTO_RED_NO_ESTA)
+    if not puede_aprobar(usuario, pieza, [destino]):
+        raise SinPermiso(TEXTO_SOLO_QUIEN_APRUEBA_RED)
+    estado = (DestinoPublicacion.objects.select_for_update().filter(pk=destino.pk, status=True)
+              .values_list('estado', flat=True).first())
+    if estado != destino.estado or destino not in fallidos(pieza, destinos):
+        raise CambioNoPermitido(TEXTO_SIN_FALLO)
+    return pieza, destinos, destino
+
+
+def _con_pedido(opciones, destinos_ids, usuario, ahora):
+    """Anota quién pidió publicar ya esos destinos y cuándo (`opciones_red['publicar_faltantes']`): la tarea les cuenta
+    la tolerancia desde ese momento (`vence_destino`)."""
+    previo = opciones.get(CLAVE_FALTANTES) if isinstance(opciones.get(CLAVE_FALTANTES), dict) else {}
+    ids = sorted({int(i) for i in previo.get('destinos') or [] if str(i).isdigit()} | set(destinos_ids))
+    opciones[CLAVE_FALTANTES] = {'usuario': usuario.id, 'fecha': ahora.strftime('%Y-%m-%d %H:%M:%S'), 'destinos': ids}
+    return opciones
+
+
+def _estado_por_destinos(pieza):
+    """El estado y el motivo de la pieza derivados de sus destinos, con la misma regla de la tarea."""
+    from .planificador_publicar import estado_de
+    pieza.estado, pieza.motivo_error = estado_de(_destinos_vivos(pieza))
+
+
+def reintentar_destino(usuario, pk, destino_id, ahora=None, revisado=False, comprobar=None):
+    """«Reintentar ahora» de UN destino que falló: solo ese vuelve a la cola (conserva el contenedor o la foto ya
+    subida: la tarea concilia y no publica dos veces), con los intentos en cero y la tolerancia contada desde ahora.
+    Los destinos que ya salieron no se tocan. La huella aprobada debe coincidir y ninguna otra red de la pieza puede
+    estar publicándose en ese momento. Un destino de Facebook por revisar y sin texto (`sin_texto_por_revisar`) se
+    comprueba antes en la página (`comprobar`, por defecto `planificador_publicar.comprobar_sin_texto`): si ya salió,
+    queda publicado sin volver a publicar; si no se puede saber, exige `revisado` (la persona confirmó que no salió) y
+    entonces la tarea publica sin volver a buscar. La vista lanza la tarea en seguida."""
+    ahora = ahora or timezone.now()
+    previa = None
+    vista = buscar(usuario, pk)
+    if vista is not None:
+        candidato = next((d for d in _destinos_vivos(vista) if str(d.pk) == str(destino_id or '').strip()), None)
+        if candidato is not None and sin_texto_por_revisar(vista, candidato):
+            if not puede_aprobar(usuario, vista, [candidato]):
+                raise SinPermiso(TEXTO_SOLO_QUIEN_APRUEBA_RED)
+            if comprobar is None:
+                from .planificador_publicar import comprobar_sin_texto as comprobar
+            previa = comprobar(candidato)
+    with transaction.atomic():
+        pieza, destinos, destino = _fallido(usuario, pk, destino_id)
+        if any(d.estado == 'publicando' for d in destinos):
+            raise CambioNoPermitido(TEXTO_ESPERA_PUBLICANDO)
+        if destino.error_codigo in CODIGOS_SIN_REINTENTO:
+            raise CambioNoPermitido(explicar_fallo(destino)[1])
+        if huella(pieza, destinos) != pieza.huella_aprobada:
+            raise CambioNoPermitido('La pieza cambió después de aprobarse: edítala y apruébala de nuevo.')
+        if sin_texto_por_revisar(pieza, destino):
+            previa = previa or ('dudoso',)
+            if previa[0] == 'salio':
+                destino.estado, destino.id_externo = 'publicada', str(previa[1])[:150]
+                destino.enlace_publicado = previa[2] or f'https://www.facebook.com/{previa[1]}'
+                destino.publicada_en, destino.error_codigo, destino.error_detalle = ahora, '', ''
+                destino.save(usuario_id=usuario.id)
+                _estado_por_destinos(pieza)
+                pieza.save(usuario_id=usuario.id)
+                return (f'Ya había salido en {_nombre_destino(destino)}: quedó como publicada y no se volvió a '
+                        f'publicar.')
+            if previa[0] == 'dudoso':
+                if not revisado:
+                    raise CambioNoPermitido(TEXTO_CONFIRMAR_REVISADO)
+                destino.ultimo_intento = None
+        _reiniciar(destino, usuario.id, conservar_contenedor=True)
+        opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+        pieza.opciones_red = _con_pedido(opciones, [destino.pk], usuario, ahora)
+        _estado_por_destinos(pieza)
+        pieza.save(usuario_id=usuario.id)
+    return (f'Listo: {_nombre_destino(destino)} vuelve a la cola y sale en un momento. Donde ya salió no se vuelve a '
+            f'publicar.')
+
+
+def _imagen_para_red(archivo, red, tipo):
+    """La imagen nueva de una red: los validadores del modelo (extensión y 20 MB), JPEG de hasta 1080 px y, en el feed
+    de Instagram, la proporción de su ficha técnica."""
+    from .models import PublicacionProgramada
+    otros = [f.name for f in PublicacionProgramada._meta.fields if f.name != 'imagen']
+    try:
+        PublicacionProgramada(imagen=archivo).clean_fields(exclude=otros)
+        contenido, (ancho, alto) = convertir_jpeg(archivo)
+    except ValidationError as error:
+        raise CambioNoPermitido(' '.join(error.messages))
+    if red == 'instagram' and tipo == 'publicacion' and not proporcion_valida_ig(ancho, alto):
+        raise CambioNoPermitido(error_imagen_feed(ancho, alto))
+    return contenido
+
+
+def editar_destino(usuario, pk, destino_id, texto, imagen=None, ahora=None):
+    """«Editar y reintentar» de UN destino que la red rechazó por el contenido: cambia el texto
+    (`opciones_red['texto_destino'][id]`) y, en una pieza de una imagen, la imagen (`opciones_red['imagen_destino'][id]`)
+    SOLO para ese destino: las demás cuentas, también las de la misma red, no cambian. Quien lo pide aprueba solo ese
+    destino (`opciones_red['aprobado_destino'][id]`: quién y cuándo; la aprobación de la pieza no cambia), la huella se
+    rehace con ese cambio, se descarta el contenedor de ese destino y sale con la tolerancia desde ahora. Para cambiar las imágenes de un
+    carrusel o el video de un reel solo en una red está «Duplicar para <red>»."""
+    from .models import ruta_medio_planificador
+    ahora = ahora or timezone.now()
+    texto = (texto or '').replace('\r\n', '\n').replace('\r', '\n').strip()
+    creados = []
+    try:
+        with transaction.atomic():
+            pieza, destinos, destino = _fallido(usuario, pk, destino_id)
+            red = destino.red
+            if destino.error_codigo not in CODIGOS_CONTENIDO:
+                raise CambioNoPermitido(TEXTO_EDITAR_SOLO_CONTENIDO)
+            if any(d.estado == 'publicando' for d in destinos):
+                raise CambioNoPermitido(TEXTO_ESPERA_PUBLICANDO)
+            if huella(pieza, destinos) != pieza.huella_aprobada:
+                raise CambioNoPermitido('La pieza cambió después de aprobarse: edítala y apruébala de nuevo.')
+            opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+            clave = str(destino.pk)
+            cambia_texto = pieza.tipo != 'historia' and texto != texto_base_destino(pieza, destino)
+            if cambia_texto:
+                validar_texto_red(red, texto, pieza.tipo)
+                opciones[CLAVE_TEXTO_DESTINO] = {**_por_destino(pieza, CLAVE_TEXTO_DESTINO), clave: texto}
+            anterior = ''
+            if imagen is not None:
+                if not imagen_editable(pieza):
+                    raise CambioNoPermitido(TEXTO_IMAGEN_NO_POR_RED % NOMBRE_RED.get(red, red))
+                contenido = _imagen_para_red(imagen, red, pieza.tipo)
+                nombre = almacen_de_imagenes().save(ruta_medio_planificador(pieza, 'imagen.jpg'), contenido)
+                creados.append(nombre)
+                anterior = str(_por_destino(pieza, CLAVE_IMAGEN_DESTINO).get(clave) or '')
+                opciones[CLAVE_IMAGEN_DESTINO] = {**_por_destino(pieza, CLAVE_IMAGEN_DESTINO), clave: nombre}
+            if not cambia_texto and imagen is None:
+                raise CambioNoPermitido(TEXTO_SIN_CAMBIOS)
+            _reiniciar(destino, usuario.id, conservar_contenedor=False)
+            persona = (f'{usuario.first_name} {usuario.last_name}'.strip() or usuario.username)[:80]
+            opciones[CLAVE_APROBADO_DESTINO] = {**_por_destino(pieza, CLAVE_APROBADO_DESTINO), clave: {
+                'usuario': usuario.id, 'persona': persona, 'fecha': ahora.strftime('%Y-%m-%d %H:%M')}}
+            pieza.opciones_red = _con_pedido(opciones, [destino.pk], usuario, ahora)
+            pieza.huella_aprobada = huella(pieza, _destinos_vivos(pieza))
+            _estado_por_destinos(pieza)
+            pieza.save(usuario_id=usuario.id)
+            if anterior:
+                borrar_al_confirmar([anterior])
+    except Exception:
+        _borrar_archivos(creados)
+        raise
+    cambios = _y([c for c, si in (('el texto', cambia_texto), ('la imagen', imagen is not None)) if si])
+    return (f'Listo: {cambios} de {_nombre_destino(destino)} quedó aprobado y sale en un momento. En las demás redes '
+            f'no cambia nada.')
+
+
+def descartar_red(usuario, pk, destino_id, ahora=None):
+    """«Descartar esta red»: UN destino que falló se deja sin publicar (borrado lógico del destino, sin estado ni
+    migración nuevos) con el rastro de quién, cuándo y qué error tenía (`opciones_red['no_publicado']`). La pieza queda
+    con el estado que dan las demás redes: publicada si todas salieron. Si la pieza seguía aprobada, la huella se
+    rehace sin esa cuenta para que la tarea siga con las demás."""
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        pieza, destinos, destino = _fallido(usuario, pk, destino_id)
+        if len(destinos) < 2:
+            raise CambioNoPermitido(TEXTO_UNICA_RED)
+        if any(d.estado == 'publicando' for d in destinos):
+            raise CambioNoPermitido(TEXTO_ESPERA_PUBLICANDO)
+        aprobada = huella(pieza, destinos) == pieza.huella_aprobada
+        opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+        _anotar_no_publicado(opciones, destino, usuario, ahora)
+        destino.status = False
+        destino.save(usuario_id=usuario.id)
+        pieza.opciones_red = opciones
+        if aprobada:
+            pieza.huella_aprobada = huella(pieza, _destinos_vivos(pieza))
+        _estado_por_destinos(pieza)
+        pieza.save(usuario_id=usuario.id)
+    return f'Listo: en {_nombre_destino(destino)} no se publicará. Queda anotado que lo decidiste tú.'

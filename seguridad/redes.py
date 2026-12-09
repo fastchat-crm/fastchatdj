@@ -18,6 +18,10 @@ existe (`vista`) y si la plataforma tiene sus credenciales (`lista`, `conexiones
 ahí sale "Conectar" o "Falta configurar" (solo para el administrador). Solo sin ruta de inicio sale
 "Próximamente". Sus capacidades `SI` se muestran como `PRONTO` mientras su ruta no exista.
 
+TikTok ya publica (fotos, carruseles y videos desde el Planificador, `whatsapp/planificador.py`) y lista sus videos en
+Publicaciones; sus mensajes siguen en beta. LinkedIn y YouTube también tienen interruptor en Configuración del sitio ›
+Canales (`canal_linkedin_activo`, `canal_youtube_activo`): apagado, su tarjeta sale "No disponible".
+
 Desde el modelo de perfiles (propuestas/modelo_perfiles.md, 27-nov-2026) el superusuario sigue viendo todas las redes
 con su estado, pero los demás solo ven las que el administrador habilitó y configuró
 (`habilitadas_por_el_administrador`): una red apagada, sin ruta o sin credenciales de la plataforma no les aparece.
@@ -67,13 +71,13 @@ REDES = (
          (('conversaciones', SI), ('publicaciones', SI), ('reels', SI), ('historias', SI))),
     _red('tiktok', 'tiktok', 'TikTok', 'fab fa-tiktok', ('tiktok',), 'tiktok', 'tiktok', '/tiktok/sesiones/',
          'Tu cuenta de empresa: mensajes, comentarios y videos.',
-         (('conversaciones', PRONTO), ('publicaciones', PRONTO), ('videos', PRONTO)),
+         (('conversaciones', PRONTO), ('publicaciones', SI), ('videos', SI)),
          nota='Los mensajes de TikTok están en beta: TikTok aprueba el acceso.'),
-    _red('linkedin', 'linkedin', 'LinkedIn', 'fab fa-linkedin-in', ('linkedin',), None, None, '/linkedin/sesiones/',
+    _red('linkedin', 'linkedin', 'LinkedIn', 'fab fa-linkedin-in', ('linkedin',), 'linkedin', None, '/linkedin/sesiones/',
          'Publicaciones y comentarios de tu página', (('publicaciones', SI), ('videos', SI)),
          oauth='/linkedin/oauth/inicio/',
          falta='Falta que LinkedIn apruebe la app de la plataforma y el inicio de sesión de tu página.'),
-    _red('youtube', 'youtube', 'YouTube', 'fab fa-youtube', ('youtube',), None, None, '/youtube/sesiones/',
+    _red('youtube', 'youtube', 'YouTube', 'fab fa-youtube', ('youtube',), 'youtube', None, '/youtube/sesiones/',
          'Videos y comentarios de tu canal', (('videos', SI),), oauth='/youtube/oauth/inicio/',
          falta='Falta la verificación de la app en Google y el inicio de sesión de tu canal.'),
 )
@@ -82,13 +86,15 @@ PROXIMAS = tuple(red for red in REDES if red['estado'] == PROXIMAMENTE)
 
 
 def urls_permitidas(usuario):
-    """URL de los módulos activos de los roles del usuario, o None si es superusuario (abre todo). Con `puede_abrir`
-    da la misma regla de `secure_module`."""
+    """URL de los módulos activos de los roles del usuario, con las equivalencias de las llaves por red
+    (`whatsapp.bandeja.con_equivalentes`), o None si es superusuario (abre todo). Con `puede_abrir` da la misma regla de
+    `secure_module`."""
     if getattr(usuario, 'is_superuser', False):
         return None
     from seguridad.models import GroupModulo
-    return list(GroupModulo.objects.filter(
-        group__in=usuario.groups.all(), modulos__status=True).values_list('modulos__url', flat=True))
+    from whatsapp.bandeja import con_equivalentes
+    return list(con_equivalentes(GroupModulo.objects.filter(
+        group__in=usuario.groups.all(), modulos__status=True).values_list('modulos__url', flat=True)))
 
 
 def puede_abrir_ruta(usuario, ruta):
@@ -97,9 +103,11 @@ def puede_abrir_ruta(usuario, ruta):
 
 
 def puede_abrir(permitidas, ruta):
-    """Regla de `secure_module`: alguna URL de módulo permitida es prefijo de la ruta (sin mayúsculas)."""
-    ruta = (ruta or '').lower()
-    return bool(ruta) and any(url and ruta.startswith(url.lower()) for url in permitidas or ())
+    """Regla de `secure_module`: alguna URL de módulo permitida es prefijo de la ruta (sin mayúsculas), con la regla
+    B1 de las llaves por red (`whatsapp.bandeja.puede_abrir`: la entrada del menú no concede una red)."""
+    from whatsapp.bandeja import puede_abrir as puede_abrir_b1
+    rutas = tuple(url.lower() for url in permitidas or () if url)
+    return bool(rutas) and puede_abrir_b1(rutas, ruta)
 
 
 # Credencial de plataforma que necesita cada red para conectarse (`seguridad/conexiones.py`); WhatsApp QR no usa
@@ -126,9 +134,11 @@ def capacidades_de(red, integrada=True):
             for clave, nombre in CAPACIDADES if clave in propias]
 
 
-def _accion_oauth(red, estado, permitidas, administrador):
+def _accion_oauth(red, estado, permitidas, administrador, activa=True):
     if not estado.get('vista'):
         return PROXIMAMENTE, red['falta'], ''
+    if not activa:
+        return NO_DISPONIBLE, AVISO_PLATAFORMA, ''
     if not estado.get('lista') and administrador:
         return FALTA_CONFIGURAR, AVISO_CREDENCIALES.format(nombre=red['nombre']), URL_CREDENCIALES.format(
             clave=red['clave'])
@@ -141,8 +151,8 @@ def opciones_conectar(canales_activos, permitidas, oauth=None, administrador=Fal
     """Una tarjeta por red, en el orden de REDES, para el paso "Conectar una red".
 
     `accion` es `conectar` solo si la red está disponible y el usuario puede abrir la pantalla donde se
-    conecta. Las de siempre exigen además su interruptor de la plataforma (`canales_activos`) y su
-    botón abre un panel del modal (`flujo`). Las de OAuth (`oauth` de cada una: {'vista', 'lista'})
+    conecta. Todas exigen su interruptor de la plataforma (`canales_activos`); el botón de las de siempre
+    abre un panel del modal (`flujo`). Las de OAuth (`oauth` de cada una: {'vista', 'lista'})
     llevan `enlace` a su ruta de inicio; si falta configurarlas, el `administrador` ve
     `falta_configurar` con `configurar` (la pestaña de credenciales) y los demás `conectar` si tienen permiso. Si no,
     `no_disponible` con el motivo en `aviso`. Solo `conectar` y `falta_configurar` llevan botón.
@@ -154,7 +164,8 @@ def opciones_conectar(canales_activos, permitidas, oauth=None, administrador=Fal
         if red['oauth']:
             estado = estados_oauth.get(red['clave']) or {}
             integrada = bool(estado.get('vista'))
-            accion, aviso, configurar = _accion_oauth(red, estado, permitidas, administrador)
+            activa = not red['canal'] or bool(activos.get(red['canal']))
+            accion, aviso, configurar = _accion_oauth(red, estado, permitidas, administrador, activa)
         elif red['estado'] == PROXIMAMENTE:
             accion, aviso = PROXIMAMENTE, red['falta']
         elif not activos.get(red['canal']):

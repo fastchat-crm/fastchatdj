@@ -3,12 +3,13 @@
 Solo el Administrador de la plataforma (`es_administrador_plataforma`) en perfil administrativo, con CSRF y por POST:
 cualquier otro usuario, el anónimo y el superusuario en perfil cliente reciben 403 sin pasar por el inicio de sesión.
 El alcance es el mismo del formulario "Editar clave" (`view_centro_ia._key_del_perfil` con globales): una clave global
-o una del perfil del propio usuario; la de otro cliente da 404. Hasta `MAXIMO_POR_HORA` vistas por usuario y hora
-(`whatsapp.estado_compartido`); al pasarlo, 429 y queda registrado el corte. La clave sale solo en el cuerpo de esta
-respuesta, con Cache-Control: no-store; nunca va al HTML del formulario, al registro ni a los mensajes de error. Cada
-vez que se muestra queda en el registro de auditoría (LogEntry: quién, qué clave y sus 4 últimos caracteres, cuándo) y
-en el registro de la aplicación como evento `centro_ia.ver_clave`. La clave se guarda sin cifrar en
-`ApiKeyIA.descripcion`: no hay nada que descifrar.
+o una del perfil del propio usuario; la de otro cliente da 403 y una que no existe, 404. Hasta `MAXIMO_POR_HORA`
+vistas por usuario y hora (`whatsapp.estado_compartido`); al pasarlo, 429 y queda registrado el corte. La clave sale
+solo en el cuerpo de esta respuesta, con Cache-Control: no-store; nunca va al HTML del formulario, al registro ni a los
+mensajes de error. El modal la muestra en el mismo campo «Clave API» durante 30 segundos y la borra antes de guardar si
+no se editó (`static/js/crm/centro_ia_ver_clave.js`): vacío sigue significando «se conserva». Cada vez que se muestra
+queda en el registro de auditoría (LogEntry: quién, qué clave y sus 4 últimos caracteres, cuándo) y en el registro de
+la aplicación como evento `centro_ia.ver_clave`. `ApiKeyIA.descripcion` la guarda cifrada y la entrega descifrada.
 """
 import logging
 
@@ -76,6 +77,9 @@ def ver_clave_view(request):
         from crm.models import ApiKeyIA
         key = ApiKeyIA.objects.filter(pk=int(texto), perfil__isnull=True, es_global=True, status=True).first()
     if key is None:
+        from crm.models import ApiKeyIA
+        if ApiKeyIA.objects.filter(pk=int(texto), status=True).exists():
+            return _responder({'error': True, 'message': SIN_PERMISO}, 403)
         return _responder({'error': True, 'message': NO_ENCONTRADA}, 404)
     try:
         valor = key.descripcion or ''

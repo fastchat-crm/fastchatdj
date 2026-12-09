@@ -1,0 +1,87 @@
+{% load i18n %}<section class="ar-tarjeta" aria-labelledby="ar-titulo">
+    <div class="ar-cabecera">
+        <h3 class="ar-titulo" id="ar-titulo"><i class="fa fa-comments me-2" aria-hidden="true"></i>Actividad en Instagram y Facebook</h3>
+        <nav class="ar-horas" aria-label="Periodo">
+            {% for h in a.opciones %}<a class="btn {% if h == a.horas %}btn-primary{% else %}btn-light{% endif %} ar-hora" href="?horas={{ h }}#ar-titulo"{% if h == a.horas %} aria-current="true"{% endif %}>{% if h == 6 %}6 horas{% elif h == 24 %}24 horas{% else %}48 horas{% endif %}</a>{% endfor %}
+        </nav>
+    </div>
+    <div class="row g-2 ar-cifras">
+        <div class="col-6 col-lg-3">
+            {% if a.url_comentarios %}<a class="ar-cifra" href="{{ a.url_comentarios }}">{% else %}<div class="ar-cifra">{% endif %}
+                <span class="ar-numero">{{ a.comentarios }}</span>
+                <span class="ar-etiqueta">Comentarios nuevos</span>
+            {% if a.url_comentarios %}</a>{% else %}</div>{% endif %}
+        </div>
+        <div class="col-6 col-lg-3">
+            {% if a.url_sin_responder %}<a class="ar-cifra{% if a.sin_responder %} ar-cifra-alerta{% endif %}" href="{{ a.url_sin_responder }}">{% else %}<div class="ar-cifra{% if a.sin_responder %} ar-cifra-alerta{% endif %}">{% endif %}
+                <span class="ar-numero">{{ a.sin_responder }}</span>
+                <span class="ar-etiqueta">Sin responder</span>
+            {% if a.url_sin_responder %}</a>{% else %}</div>{% endif %}
+        </div>
+        <div class="col-6 col-lg-3">
+            {% if a.url_conversaciones %}<a class="ar-cifra" href="{{ a.url_conversaciones }}">{% else %}<div class="ar-cifra">{% endif %}
+                <span class="ar-numero">{{ a.respuestas_historia }}</span>
+                <span class="ar-etiqueta">Respuestas a historias{% if a.menciones == 1 %} · 1 mención{% elif a.menciones %} · {{ a.menciones }} menciones{% endif %}</span>
+            {% if a.url_conversaciones %}</a>{% else %}</div>{% endif %}
+        </div>
+        <div class="col-6 col-lg-3">
+            {% if a.url_conversaciones %}<a class="ar-cifra" href="{{ a.url_conversaciones }}">{% else %}<div class="ar-cifra">{% endif %}
+                <span class="ar-numero">{{ a.mensajes }}</span>
+                <span class="ar-etiqueta">Mensajes directos{% if a.chats %} en {{ a.chats }} chat{{ a.chats|pluralize }}{% endif %}</span>
+            {% if a.url_conversaciones %}</a>{% else %}</div>{% endif %}
+        </div>
+    </div>
+    <div class="row g-3 mt-1">
+        <div class="col-12 col-xl-5">
+            <h4 class="ar-subtitulo">Últimos comentarios</h4>
+            {% if a.recientes %}
+                <ul class="ar-comentarios">
+                    {% for c in a.recientes %}
+                        <li class="ar-comentario">
+                            <i class="{{ c.icono }} ar-icono" aria-hidden="true"></i>
+                            <div class="ar-comentario-cuerpo">
+                                <span class="ar-autor">{{ c.autor }}</span>{% if c.nuevo %}<span class="ar-nuevo">Sin responder</span>{% endif %}
+                                <span class="ar-texto">{{ c.texto|default:"(sin texto)"|truncatechars:120 }}</span>
+                                <span class="ar-fecha">hace {{ c.fecha|timesince }}</span>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if a.url_comentarios %}<a class="btn btn-light" href="{{ a.url_comentarios }}"><i class="fa fa-arrow-right me-2" aria-hidden="true"></i>Ver todos los comentarios</a>{% endif %}
+            {% else %}
+                <p class="ar-vacio">Nadie comentó en las últimas {{ a.horas }} horas.</p>
+            {% endif %}
+        </div>
+        <div class="col-12 col-xl-7">
+            <h4 class="ar-subtitulo">Publicaciones de la última semana{% if a.publicaciones %} <span class="ar-suma"><i class="fa fa-heart" aria-hidden="true"></i> {{ a.suma.me_gusta }} · <i class="fa fa-comment" aria-hidden="true"></i> {{ a.suma.comentarios }} · <i class="fa fa-share" aria-hidden="true"></i> {{ a.suma.compartidos }}</span>{% endif %}</h4>
+            {% if a.publicaciones %}
+                <ul class="ar-publicaciones">
+                    {% for p in a.publicaciones %}
+                        <li class="ar-publicacion">
+                            {% if p.miniatura %}<span class="ar-mini ar-mini-vacia ar-mini-marco"><img class="ar-mini" src="{{ p.miniatura }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ar-mini><i class="{{ p.icono }} ar-mini-respaldo" aria-hidden="true"></i></span>{% else %}<span class="ar-mini ar-mini-vacia"><i class="{{ p.icono }}" aria-hidden="true"></i></span>{% endif %}
+                            <div class="ar-publicacion-cuerpo">
+                                <span class="ar-publicacion-texto"><i class="{{ p.icono }} me-1" aria-hidden="true"></i>{{ p.texto|default:"Sin texto"|truncatechars:80 }}</span>
+                                <span class="ar-metricas">
+                                    {% if p.me_gusta is not None %}<span title="Me gusta o reacciones"><i class="fa fa-heart" aria-hidden="true"></i> {{ p.me_gusta }}</span>{% endif %}
+                                    {% if p.comentarios is not None %}<span title="Comentarios"><i class="fa fa-comment" aria-hidden="true"></i> {{ p.comentarios }}</span>{% endif %}
+                                    {% if p.compartidos is not None %}<span title="Compartidos"><i class="fa fa-share" aria-hidden="true"></i> {{ p.compartidos }}</span>{% endif %}
+                                    {% if p.alcance is not None %}<span title="Alcance"><i class="fa fa-eye" aria-hidden="true"></i> {{ p.alcance }}</span>{% endif %}
+                                    {% if p.publicada_en %}<span class="ar-fecha">{{ p.publicada_en|date:"D j M, H:i" }}</span>{% endif %}
+                                </span>
+                            </div>
+                            <span class="ar-acciones">
+                                {% if p.url_comentarios %}<a class="btn btn-light btn-sm" href="{{ p.url_comentarios }}"><i class="fa fa-comments me-1" aria-hidden="true"></i>Comentarios</a>{% endif %}
+                                {% if p.url_publicaciones %}<a class="btn btn-light btn-sm" href="{{ p.url_publicaciones }}"><i class="fa fa-images me-1" aria-hidden="true"></i>Ver en Publicaciones</a>{% endif %}
+                                {% if p.enlace %}<a class="btn btn-light btn-sm ar-ver" href="{{ p.enlace }}" target="_blank" rel="noopener noreferrer" aria-label="Ver en {{ p.nombre_red }} (se abre en otra pestaña)" title="Ver en {{ p.nombre_red }}"><i class="{{ p.icono }}" aria-hidden="true"></i></a>{% endif %}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="ar-ayuda">Las cifras se actualizan una vez al día.</p>
+            {% else %}
+                <p class="ar-vacio">No hay publicaciones de los últimos 7 días con métricas todavía. Las cifras se guardan una vez al día.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+<script src="/static/js/seguridad/actividad_redes.js?v1.0" defer></script>

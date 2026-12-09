@@ -9,6 +9,7 @@ from django.utils.dateparse import parse_datetime
 from core.funciones import addData, log, paginador, secure_module
 
 from core.funciones import decrypt_sesion_id
+from crm.permisos_departamento import grupos_agenda_visibles
 
 from .models import (
     ACTIVE_STATUSES,
@@ -34,10 +35,25 @@ SECCIONES_CITAS = ('listado', 'calendario')
 POST_ACTIONS = ('events', 'reschedule', 'create', 'mark_status', 'delete', 'cancel')
 
 
+def _contactos_para_cita(usuario):
+    """Contactos con los que el usuario puede crear una cita: los de las cuentas de su organización que atiende
+    (dueño = `dueno_de`; pausadas incluidas, `sesiones_legibles`). El Administrador de la plataforma, cualquiera. Un
+    contacto de otro cliente responde «no encontrado» y no dispara sus automatizaciones ni sus recordatorios."""
+    from crm.permisos_departamento import dueno_de
+    from seguridad.perfiles import es_administrador_plataforma
+    from whatsapp.models import Contacto
+    from whatsapp.permisos_sesion import sesiones_legibles
+    contactos = Contacto.objects.filter(status=True, sesion__status=True)
+    if es_administrador_plataforma(usuario):
+        return contactos
+    return contactos.filter(sesion__in=sesiones_legibles(usuario), sesion__usuario_id=dueno_de(usuario))
+
+
 @login_required
 @secure_module
 def citasView(request):
-    grupos = GrupoAgenda.objects.filter(status=True).order_by('nombre')
+    grupos = grupos_agenda_visibles(request.user).filter(status=True).order_by('nombre')
+    turnos = Turno.objects.filter(status=True, recurso__grupo_agenda__in=grupos)
 
     grupo_id = request.GET.get('grupo') or request.POST.get('grupo_id')
     grupo_actual = None
@@ -89,7 +105,7 @@ def citasView(request):
                 if action == 'events':
                     desde = parse_datetime(request.POST.get('start') or '')
                     hasta = parse_datetime(request.POST.get('end') or '')
-                    qs = Turno.objects.filter(status=True)
+                    qs = turnos
                     if grupo_actual:
                         qs = qs.filter(recurso__grupo_agenda=grupo_actual)
                     if recurso_actual:
@@ -130,7 +146,7 @@ def citasView(request):
                     nuevo_fin = parse_datetime(request.POST.get('fin') or '')
                     if not nuevo_inicio or not nuevo_fin:
                         return JsonResponse({'error': True, 'message': 'Rango de fecha inválido.'})
-                    turno = Turno.objects.get(pk=pk, status=True)
+                    turno = turnos.get(pk=pk)
                     if turno.estado not in ACTIVE_STATUSES:
                         return JsonResponse({'error': True, 'message': 'Solo se pueden reagendar turnos activos.'})
                     nuevo = Turno(
@@ -154,8 +170,10 @@ def citasView(request):
                     serv_pk = int(request.POST['servicio'])
                     contacto_pk = int(request.POST['contacto'])
                     inicio = parse_datetime(request.POST['inicio'])
-                    rec = Recurso.objects.get(pk=rec_pk, status=True)
-                    serv = Servicio.objects.get(pk=serv_pk, status=True)
+                    rec = Recurso.objects.get(pk=rec_pk, status=True, grupo_agenda__in=grupos)
+                    serv = Servicio.objects.get(pk=serv_pk, status=True, grupo_agenda__in=grupos)
+                    if not _contactos_para_cita(request.user).filter(pk=contacto_pk).exists():
+                        return JsonResponse({'error': True, 'message': 'Contacto no encontrado.'})
                     if rec not in serv.recursos.all():
                         return JsonResponse({'error': True, 'message': 'El recurso no puede ofrecer este servicio.'})
                     fin = inicio + timedelta(minutes=serv.duracion_min)
@@ -182,7 +200,7 @@ def citasView(request):
                     observacion = (request.POST.get('observacion') or '').strip()
                     if nuevo not in dict(APPOINTMENT_STATUS_CHOICES):
                         return JsonResponse({'error': True, 'message': 'Estado inválido.'})
-                    t = Turno.objects.get(pk=pk, status=True)
+                    t = turnos.get(pk=pk)
                     estado_anterior = t.estado
                     t.estado = nuevo
                     if observacion or estado_anterior != nuevo:
@@ -201,7 +219,7 @@ def citasView(request):
                     # Automatizaciones: "cita cumplida" es el disparador típico
                     # del pedido de reseña (esperar N días → enviar WhatsApp).
                     if nuevo == 'fulfilled' and estado_anterior != 'fulfilled':
-                        from automatizacion.motor import disparar
+                        from automatizacion.motor import disparar, dueno_de_contacto
                         from automatizacion.models import EVENTO_CITA_CUMPLIDA
                         disparar(EVENTO_CITA_CUMPLIDA, {
                             'turno_id': t.id,
@@ -209,13 +227,13 @@ def citasView(request):
                             'servicio': str(getattr(t, 'servicio', '') or ''),
                             'recurso': str(getattr(t, 'recurso', '') or ''),
                             'estado_anterior': estado_anterior,
-                        })
+                        }, usuario=dueno_de_contacto(t.contacto))
 
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete':
                     pk = int(request.POST['id'])
-                    t = Turno.objects.get(pk=pk, status=True)
+                    t = turnos.get(pk=pk)
                     t.status = False
                     t.save(request=request)
                     log(f'Turno {t.id} eliminado', request, 'del', obj=t.id)
@@ -234,7 +252,7 @@ def citasView(request):
     seccion = action_param if action_param in SECCIONES_CITAS else 'listado'
     data['seccion'] = seccion
 
-    qs_base = Turno.objects.filter(status=True).select_related(
+    qs_base = turnos.select_related(
         'recurso', 'recurso__grupo_agenda', 'servicio', 'contacto'
     )
     url_vars = f'&action={seccion}'

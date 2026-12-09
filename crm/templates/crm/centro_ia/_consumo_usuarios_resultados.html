@@ -1,0 +1,110 @@
+{% load humanize %}
+<div class="cia-card cia-pu-hoy" data-generado="{{ c.generado|date:'U' }}">
+    <div class="cia-card-body">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-lg-4">
+                <p class="cia-kpi-etiqueta mb-1"><i class="fa fa-sun me-1" aria-hidden="true"></i>Hoy · desde las 00:00 ({{ c.filtros.hoy|date:"d/m/Y" }})</p>
+                <div class="d-flex flex-wrap gap-4">
+                    <div><p class="cia-pu-num">{{ c.hoy.total.tokens|intcomma }}</p><p class="cia-kpi-nota">tokens · {{ c.hoy.total.llamadas|intcomma }} llamada{{ c.hoy.total.llamadas|pluralize }}</p></div>
+                    <div><p class="cia-pu-num">US$ {{ c.hoy.total.costo|floatformat:4 }}</p><p class="cia-kpi-nota">gastado hoy</p></div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-8">
+                <div class="cia-pu-horas" role="list" aria-label="Tokens por hora de hoy">
+                    {% for h in c.hoy.horas %}
+                        <div class="cia-pu-hora" role="listitem" title="{{ h.hora|stringformat:'02d' }}:00 · {{ h.tokens|intcomma }} tokens · US$ {{ h.costo|floatformat:4 }}" aria-label="{{ h.hora|stringformat:'02d' }}:00, {{ h.tokens|intcomma }} tokens, US$ {{ h.costo|floatformat:4 }}">
+                            <span class="cia-pu-barra cia-pu-n{{ h.nivel }}"></span>
+                            <span class="cia-pu-hora-rotulo">{% if h.hora|divisibleby:3 %}{{ h.hora|stringformat:'02d' }}{% endif %}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Llamadas</p><p class="cia-pu-num">{{ c.total.llamadas|intcomma }}</p><p class="cia-kpi-nota">{% if c.filtros.desde == c.filtros.hasta %}el {{ c.filtros.desde|date:"d/m/Y" }}{% else %}del {{ c.filtros.desde|date:"d/m/Y" }} al {{ c.filtros.hasta|date:"d/m/Y" }}{% endif %}</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Tokens de entrada</p><p class="cia-pu-num">{{ c.total.entrada|intcomma }}</p><p class="cia-kpi-nota">lo que se envía al modelo</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Tokens de salida</p><p class="cia-pu-num">{{ c.total.salida|intcomma }}</p><p class="cia-kpi-nota">total {{ c.total.tokens|intcomma }} tokens</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Costo</p><p class="cia-pu-num">US$ {{ c.total.costo|floatformat:4 }}</p><p class="cia-kpi-nota">{% if c.total.estimadas %}{{ c.total.estimadas|intcomma }} llamada{{ c.total.estimadas|pluralize }} sin costo guardado: estimado con los precios de hoy{% else %}costo guardado al momento de cada llamada{% endif %}</p></div></div>
+</div>
+
+<div class="cia-card">
+    <div class="cia-card-head"><div><h6>Por usuario</h6><small>Quién gastó y cuánto. «Sistema» son tareas sin usuario (programadas, webhooks); «Sin dato», llamadas anteriores a este registro.</small></div></div>
+    {% if c.grupos %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 cia-uso-tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Usuario</th>
+                        <th scope="col" class="text-end">Llamadas</th>
+                        <th scope="col" class="text-end">Tokens entrada</th>
+                        <th scope="col" class="text-end">Tokens salida</th>
+                        <th scope="col" class="text-end">Costo (US$)</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Detalle</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for g in c.grupos %}
+                        <tr>
+                            <td class="fw-medium">{{ g.nombre }}</td>
+                            <td class="text-end cia-pu-mono">{{ g.llamadas|intcomma }}</td>
+                            <td class="text-end cia-pu-mono">{{ g.entrada|intcomma }}</td>
+                            <td class="text-end cia-pu-mono">{{ g.salida|intcomma }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ g.costo|floatformat:4 }}{% if g.estimadas %} <span class="badge bg-secondary cia-pu-estimado" title="{{ g.estimadas }} llamada{{ g.estimadas|pluralize }} sin costo guardado">estimado</span>{% endif %}</td>
+                            <td class="text-end"><button type="button" class="btn btn-secondary btn-sm text-nowrap cia-pu-ver" data-usuario="{{ g.clave }}"><i class="fa fa-list me-1" aria-hidden="true"></i>Ver llamadas</button></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted m-3">No hay consumo con estos filtros.</p>
+    {% endif %}
+</div>
+
+<div class="cia-card">
+    <div class="cia-card-head"><div><h6>Llamadas</h6><small>{{ c.pagina.paginator.count|intcomma }} en total, de la más reciente a la más antigua. Sin el texto del prompt ni de la respuesta.</small></div></div>
+    {% if c.detalle %}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 cia-uso-tabla cia-pu-detalle">
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Ventana</th>
+                        <th scope="col">Acción</th>
+                        <th scope="col">Modelo</th>
+                        <th scope="col" class="text-end">Tokens entrada / salida</th>
+                        <th scope="col" class="text-end">Costo (US$)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in c.detalle %}
+                        <tr>
+                            <td class="text-nowrap">{{ d.fecha|date:"d/m/Y H:i:s" }}</td>
+                            <td>{{ d.usuario }}{% if d.marca %}<div class="small text-muted">{{ d.marca }}</div>{% endif %}</td>
+                            <td class="cia-pu-ventana" title="{{ d.ventana }}">{{ d.ventana }}</td>
+                            <td>{{ d.accion }}</td>
+                            <td>{{ d.modelo }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{% if d.unidad == 'imagen' %}{{ d.unidades|floatformat:0 }} {% if d.unidades == 1 %}imagen{% else %}imágenes{% endif %}{% elif d.unidad == 'segundo' %}{{ d.unidades|floatformat:0 }} s de video{% else %}{{ d.entrada|intcomma }} / {{ d.salida|intcomma }}{% endif %}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ d.costo|floatformat:6 }}{% if d.estimado %} <span class="badge bg-secondary cia-pu-estimado">estimado</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if c.pagina.has_other_pages %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3">
+                <span class="small text-muted">Página {{ c.pagina.number }} de {{ c.pagina.paginator.num_pages }}</span>
+                <div class="d-flex gap-2">
+                    {% if c.pagina.has_previous %}<button type="button" class="btn btn-secondary btn-sm cia-pu-pagina" data-pagina="{{ c.pagina.previous_page_number }}"><i class="fa fa-chevron-left me-1" aria-hidden="true"></i>Anterior</button>{% endif %}
+                    {% if c.pagina.has_next %}<button type="button" class="btn btn-secondary btn-sm cia-pu-pagina" data-pagina="{{ c.pagina.next_page_number }}">Siguiente<i class="fa fa-chevron-right ms-1" aria-hidden="true"></i></button>{% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <p class="text-muted m-3">No hay llamadas con estos filtros.</p>
+    {% endif %}
+</div>

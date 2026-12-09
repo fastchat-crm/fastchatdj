@@ -9,8 +9,9 @@
             formulario.dataset.plConfirmado = '1';
             formulario.submit();
         };
+        var pasara = formulario.dataset.plPasara || '';
         if (typeof Swal === 'undefined') {
-            if (window.confirm(formulario.dataset.plConfirmar)) {
+            if (window.confirm(formulario.dataset.plConfirmar + (pasara ? '\n\n' + pasara : ''))) {
                 seguir();
             }
             return;
@@ -18,6 +19,7 @@
         Swal.fire({
             target: formulario.closest('.modal') || 'body',
             titleText: formulario.dataset.plConfirmar,
+            text: pasara,
             type: 'warning',
             showCancelButton: true,
             confirmButtonText: fcT('Sí, continuar'),
@@ -372,7 +374,7 @@
     }
 
     function tipoPieza(formulario) {
-        var tipo = formulario.querySelector('#pl-tipo');
+        var tipo = formulario.querySelector('input[name="tipo"]:checked');
         return tipo ? tipo.value : 'publicacion';
     }
 
@@ -598,7 +600,7 @@
 
     function esReel(contenedor) {
         var formulario = contenedor.closest('form');
-        var tipo = formulario ? formulario.querySelector('#pl-tipo') : null;
+        var tipo = formulario ? formulario.querySelector('input[name="tipo"]:checked') : null;
         return !!tipo && tipo.value === 'reel';
     }
 
@@ -752,13 +754,14 @@
     }
 
     function alternarTipo(formulario) {
-        var tipo = formulario.querySelector('#pl-tipo');
+        var tipo = formulario.querySelector('input[name="tipo"]:checked');
         if (!tipo) {
             return;
         }
         var carrusel = tipo.value === 'carrusel';
         var reel = tipo.value === 'reel';
-        formulario.querySelectorAll('[data-pl-sencilla]').forEach(function (elemento) { elemento.hidden = carrusel || reel; });
+        var video = tipo.value === 'video';
+        formulario.querySelectorAll('[data-pl-sencilla]').forEach(function (elemento) { elemento.hidden = carrusel || reel || video; });
         formulario.querySelectorAll('[data-pl-carrusel]').forEach(function (elemento) { elemento.hidden = !(carrusel || reel); });
         formulario.querySelectorAll('[data-pl-solo-carrusel]').forEach(function (elemento) { elemento.hidden = !carrusel; });
         formulario.querySelectorAll('[data-pl-solo-reel]').forEach(function (elemento) { elemento.hidden = !reel; });
@@ -766,16 +769,22 @@
         if (lista && (carrusel || reel)) {
             pintar(lista);
         }
-        formulario.querySelectorAll('input[name="cuentas"][data-pl-admite-carrusel="0"]').forEach(function (casilla) {
-            casilla.disabled = carrusel;
-            if (carrusel) {
+        formulario.querySelectorAll('input[name="cuentas"][data-pl-tipos]').forEach(function (casilla) {
+            var admite = (' ' + casilla.dataset.plTipos + ' ').indexOf(' ' + tipo.value + ' ') !== -1;
+            var nota = casilla.nextElementSibling ? casilla.nextElementSibling.querySelector('[data-pl-no-admite]') : null;
+            casilla.disabled = !admite;
+            if (!admite) {
                 casilla.checked = false;
             }
+            if (nota) {
+                nota.hidden = admite;
+            }
         });
+        formulario.dispatchEvent(new CustomEvent('pl:tipo', {bubbles: true, detail: tipo.value}));
     }
 
     document.addEventListener('change', function (evento) {
-        if (evento.target.id === 'pl-tipo') {
+        if (evento.target.name === 'tipo' && evento.target.type === 'radio') {
             alternarTipo(evento.target.closest('form'));
             return;
         }
@@ -1356,5 +1365,720 @@
         if (campo) {
             campo.focus();
         }
+    });
+})();
+
+(function () {
+    'use strict';
+
+    function cambio(evento) {
+        var campo = evento.target;
+        var formulario = campo.form;
+        if (!formulario || !formulario.matches('[data-pl-auto]') || campo.tagName !== 'SELECT') {
+            return;
+        }
+        formulario.submit();
+    }
+
+    document.addEventListener('change', cambio);
+    document.querySelectorAll('form[data-pl-auto] .pl-filtros-enviar').forEach(function (boton) {
+        boton.classList.add('visually-hidden');
+    });
+})();
+
+(function () {
+    'use strict';
+    var modal = document.getElementById('pl-modal-pieza');
+    if (!modal) {
+        return;
+    }
+    var NOMBRES = {2: fcT('Siguiente: dónde'), 3: fcT('Siguiente: contenido'), 4: fcT('Siguiente: cuándo')};
+
+    function formulario() {
+        return modal.querySelector('form[data-pl-pasos]');
+    }
+
+    function dosCifras(numero) {
+        return (numero < 10 ? '0' : '') + numero;
+    }
+
+    function fechaLocal(fecha) {
+        return fecha.getFullYear() + '-' + dosCifras(fecha.getMonth() + 1) + '-' + dosCifras(fecha.getDate()) + 'T' + dosCifras(fecha.getHours()) + ':' + dosCifras(fecha.getMinutes());
+    }
+
+    function textoFecha(valor) {
+        if (!valor) {
+            return '—';
+        }
+        var partes = valor.split('T');
+        var dia = partes[0].split('-');
+        return dia[2] + '/' + dia[1] + ' · ' + (partes[1] || '').slice(0, 5);
+    }
+
+    function resumir(form) {
+        var tipo = form.querySelector('input[name="tipo"]:checked');
+        var cuentas = form.querySelectorAll('input[name="cuentas"]:checked').length;
+        var ahora = form.querySelector('#pl-cuando-ahora');
+        var texto = form.querySelector('#pl-texto');
+        var resumenes = {
+            1: tipo ? tipo.dataset.plTipoNombre : '—',
+            2: cuentas === 1 ? fcT('1 cuenta') : fcF('%s cuentas', cuentas),
+            3: form.querySelector('[data-pl-ia-texto]') && form.querySelector('[data-pl-ia-texto]').value === '1' ? fcT('Con IA') : (texto && texto.value.trim() ? fcT('A mano') : '—'),
+            4: ahora && ahora.checked ? fcT('Ahora') : textoFecha((form.querySelector('#pl-fecha') || {}).value)
+        };
+        Object.keys(resumenes).forEach(function (numero) {
+            var caja = form.querySelector('[data-pl-resumen="' + numero + '"]');
+            if (caja) {
+                caja.textContent = resumenes[numero];
+            }
+        });
+        var pie = form.querySelector('[data-pl-pie-resumen]');
+        if (pie) {
+            pie.textContent = (tipo ? tipo.dataset.plTipoNombre : '') + (cuentas ? ' · ' + resumenes[2] : '');
+        }
+    }
+
+    function ir(form, numero) {
+        numero = Math.max(1, Math.min(4, numero));
+        form.dataset.plPaso = String(numero);
+        form.querySelectorAll('[data-pl-paso]').forEach(function (panel) {
+            panel.hidden = panel.dataset.plPaso !== String(numero);
+        });
+        form.querySelectorAll('[data-pl-ir]').forEach(function (boton) {
+            var paso = parseInt(boton.dataset.plIr, 10);
+            boton.classList.toggle('pl-paso-actual', paso === numero);
+            boton.classList.toggle('pl-paso-hecho', paso < numero);
+            if (paso === numero) {
+                boton.setAttribute('aria-current', 'step');
+            } else {
+                boton.removeAttribute('aria-current');
+            }
+        });
+        var atras = form.querySelector('[data-pl-atras]');
+        var siguiente = form.querySelector('[data-pl-siguiente]');
+        atras.hidden = numero === 1;
+        siguiente.hidden = numero === 4;
+        if (numero < 4) {
+            siguiente.querySelector('[data-pl-siguiente-texto]').textContent = NOMBRES[numero + 1];
+        }
+        form.querySelectorAll('[data-pl-guardar]').forEach(function (boton) {
+            boton.hidden = numero !== 4;
+        });
+        cuando(form);
+        resumir(form);
+        var cuerpo = form.querySelector('.modal-body');
+        if (cuerpo) {
+            cuerpo.scrollTop = 0;
+        }
+    }
+
+    function cuando(form) {
+        var ahora = form.querySelector('#pl-cuando-ahora');
+        var elegidoAhora = !!ahora && ahora.checked;
+        var caja = form.querySelector('[data-pl-fecha-caja]');
+        var nota = form.querySelector('[data-pl-ahora-nota]');
+        if (caja) {
+            caja.hidden = elegidoAhora;
+        }
+        if (nota) {
+            nota.hidden = !elegidoAhora;
+        }
+        var revisar = form.querySelector('[data-pl-guardar]:not([name="aprobar"])');
+        if (revisar) {
+            revisar.disabled = elegidoAhora;
+        }
+    }
+
+    function video(form) {
+        var tipo = form.querySelector('input[name="tipo"]:checked');
+        var boton = form.querySelector('[data-pl-ia-video]');
+        if (!boton || !tipo) {
+            return;
+        }
+        var nota = form.querySelector('[data-pl-video-tipo="' + tipo.value + '"]');
+        var habilitada = !!nota && nota.dataset.plVideoOk === '1';
+        boton.disabled = !habilitada;
+        if (!habilitada) {
+            boton.setAttribute('aria-pressed', 'false');
+        }
+        form.querySelectorAll('[data-pl-video-tipo]').forEach(function (parrafo) {
+            parrafo.hidden = parrafo !== nota || (habilitada && boton.getAttribute('aria-pressed') !== 'true');
+        });
+    }
+
+    function iniciar() {
+        var form = formulario();
+        if (!form || form.dataset.plIniciado === '1') {
+            return;
+        }
+        form.dataset.plIniciado = '1';
+        var inicial = parseInt(form.dataset.plPasoInicial, 10) || 1;
+        var servidor = Date.parse(form.dataset.plAhora || '');
+        form.dataset.plDesfase = String(isNaN(servidor) ? 0 : servidor - Date.now());
+        ir(form, inicial);
+        video(form);
+    }
+
+    modal.addEventListener('show.bs.modal', iniciar);
+    if (modal.dataset.plAbierto === '1') {
+        iniciar();
+    }
+
+    modal.addEventListener('click', function (evento) {
+        var form = formulario();
+        if (!form) {
+            return;
+        }
+        var destino = evento.target.closest('[data-pl-ir], [data-pl-siguiente], [data-pl-atras], [data-pl-ia-video]');
+        if (!destino) {
+            return;
+        }
+        var actual = parseInt(form.dataset.plPaso, 10) || 1;
+        if (destino.hasAttribute('data-pl-ir')) {
+            ir(form, parseInt(destino.dataset.plIr, 10));
+        } else if (destino.hasAttribute('data-pl-siguiente')) {
+            ir(form, actual + 1);
+        } else if (destino.hasAttribute('data-pl-atras')) {
+            ir(form, actual - 1);
+        } else {
+            destino.setAttribute('aria-pressed', destino.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+            video(form);
+        }
+    });
+
+    modal.addEventListener('change', function (evento) {
+        var form = formulario();
+        if (!form || !form.dataset.plPaso) {
+            return;
+        }
+        if (evento.target.matches('[data-pl-cuando]')) {
+            cuando(form);
+        }
+        if (evento.target.name === 'tipo') {
+            video(form);
+        }
+        resumir(form);
+    });
+
+    modal.addEventListener('keydown', function (evento) {
+        var form = formulario();
+        if (!form || !form.dataset.plPaso || evento.key !== 'Enter' || evento.target.tagName !== 'INPUT') {
+            return;
+        }
+        if (form.dataset.plPaso !== '4' && evento.target.type !== 'submit') {
+            evento.preventDefault();
+            ir(form, parseInt(form.dataset.plPaso, 10) + 1);
+        }
+    });
+
+    modal.addEventListener('submit', function (evento) {
+        var form = evento.target;
+        var ahora = form.querySelector('#pl-cuando-ahora');
+        var fecha = form.querySelector('#pl-fecha');
+        if (ahora && ahora.checked && fecha) {
+            var momento = new Date(Date.now() + (parseInt(form.dataset.plDesfase, 10) || 0) + 2 * 60000);
+            fecha.value = fechaLocal(momento);
+        }
+    }, true);
+})();
+
+(function () {
+    'use strict';
+    var modal = document.getElementById('pl-modal-pieza');
+    if (!modal) {
+        return;
+    }
+
+    function formulario() {
+        return modal.querySelector('form[data-pl-pasos]');
+    }
+
+    function esVideo(form) {
+        var tipo = form.querySelector('input[name="tipo"]:checked');
+        return !!tipo && tipo.value === 'video';
+    }
+
+    function tipoTiktok(form) {
+        var tipo = form.querySelector('input[name="tipo"]:checked');
+        return !!tipo && ['video', 'publicacion', 'carrusel'].indexOf(tipo.value) !== -1;
+    }
+
+    function borrador(form) {
+        var modo = form.querySelector('[data-pl-tiktok-modo]:checked');
+        return !!modo && modo.value === 'borrador';
+    }
+
+    function modos(form) {
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (!caja) {
+            return;
+        }
+        var video = esVideo(form);
+        var enBorrador = borrador(form);
+        caja.querySelector('[data-pl-tiktok-directo]').hidden = enBorrador;
+        caja.querySelector('[data-pl-tiktok-bandeja]').hidden = !enBorrador;
+        caja.querySelectorAll('[data-pl-tiktok-solo-video]').forEach(function (elemento) {
+            elemento.hidden = !video;
+            if (!video) {
+                elemento.querySelectorAll('input').forEach(function (casilla) { casilla.checked = false; });
+            }
+        });
+        caja.querySelectorAll('[data-pl-tiktok-solo-foto]').forEach(function (elemento) {
+            elemento.hidden = video;
+            if (video) {
+                elemento.querySelectorAll('input').forEach(function (casilla) { casilla.checked = false; });
+            }
+        });
+    }
+
+    function cuentaTiktok(form) {
+        var marcadas = form.querySelectorAll('input[name="cuentas"][data-pl-red="tiktok"]:checked');
+        if (marcadas.length > 1) {
+            return 'varias';
+        }
+        return marcadas.length === 1 ? marcadas[0].value : '';
+    }
+
+    function segundosTexto(segundos) {
+        if (segundos >= 60) {
+            var resto = segundos % 60;
+            return Math.floor(segundos / 60) + ' min ' + (resto < 10 ? '0' : '') + resto + ' s';
+        }
+        return segundos + ' s';
+    }
+
+    function alternar(form) {
+        var video = esVideo(form);
+        form.querySelectorAll('[data-pl-solo-video]').forEach(function (elemento) { elemento.hidden = !video; });
+        form.querySelectorAll('[data-pl-no-video]').forEach(function (elemento) { elemento.hidden = video; });
+        var conTiktok = tipoTiktok(form) && !!cuentaTiktok(form);
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (caja) {
+            caja.hidden = !(video || conTiktok);
+        }
+        form.querySelectorAll('[data-pl-solo-tiktok]').forEach(function (elemento) { elemento.hidden = !conTiktok; });
+        modos(form);
+        cargar(form);
+        validar(form);
+    }
+
+    function opciones(caja, visibles) {
+        caja.querySelector('[data-pl-tiktok-opciones]').hidden = !visibles;
+        if (!visibles) {
+            caja.querySelector('[data-pl-tiktok-cuenta]').hidden = true;
+        }
+    }
+
+    function avisar(caja, texto) {
+        var estado = caja.querySelector('[data-pl-tiktok-estado]');
+        estado.textContent = texto;
+        estado.hidden = !texto;
+    }
+
+    function cargar(form) {
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (!caja) {
+            return;
+        }
+        var cuenta = tipoTiktok(form) ? cuentaTiktok(form) : '';
+        if (cuenta === (caja.dataset.plCuenta || '') && caja.dataset.plConsultada === '1') {
+            return;
+        }
+        caja.dataset.plCuenta = cuenta;
+        caja.dataset.plConsultada = '1';
+        caja.dataset.plListo = '';
+        opciones(caja, false);
+        if (!cuenta) {
+            avisar(caja, fcT('Elige la cuenta de TikTok en el paso 2: aquí verás sus opciones.'));
+            return;
+        }
+        if (cuenta === 'varias') {
+            avisar(caja, fcT('Elige una sola cuenta de TikTok por pieza: cada cuenta tiene sus propias opciones.'));
+            return;
+        }
+        avisar(caja, fcT('Consultando tu cuenta de TikTok…'));
+        fetch(caja.dataset.plTiktokUrl + '?tiktok_creador=' + encodeURIComponent(cuenta), {
+            credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}
+        }).then(function (respuesta) {
+            return respuesta.json();
+        }).then(function (json) {
+            if (caja.dataset.plCuenta !== cuenta) {
+                return;
+            }
+            if (json.error) {
+                caja.dataset.plConsultada = '';
+                avisar(caja, json.message || fcT('No se pudo consultar TikTok. Vuelve a intentarlo.'));
+            } else {
+                pintar(form, caja, json);
+            }
+            validar(form);
+        }).catch(function () {
+            if (caja.dataset.plCuenta === cuenta) {
+                caja.dataset.plConsultada = '';
+                avisar(caja, fcT('No se pudo consultar TikTok. Vuelve a intentarlo.'));
+                validar(form);
+            }
+        });
+    }
+
+    function pintar(form, caja, json) {
+        caja.querySelector('[data-pl-tiktok-nombre]').textContent = json.nombre || '';
+        caja.querySelector('[data-pl-tiktok-usuario]').textContent = json.usuario ? '@' + json.usuario : '';
+        var avatar = caja.querySelector('[data-pl-tiktok-avatar]');
+        var vacio = caja.querySelector('[data-pl-tiktok-sin-avatar]');
+        if (json.avatar) {
+            avatar.src = json.avatar;
+        }
+        avatar.hidden = !json.avatar;
+        vacio.hidden = !!json.avatar;
+        caja.querySelector('[data-pl-tiktok-cuenta]').hidden = false;
+        if (!json.puede_publicar) {
+            avisar(caja, fcT('TikTok no deja publicar directo en esta cuenta en este momento: envíalo como borrador o vuelve a intentarlo más tarde.'));
+        }
+        var lista = caja.querySelector('[data-pl-tiktok-privacidad]');
+        var elegido = lista.value || lista.dataset.plValor || '';
+        while (lista.options.length > 1) {
+            lista.remove(1);
+        }
+        json.privacidad.forEach(function (opcion) {
+            var elemento = document.createElement('option');
+            elemento.value = opcion.valor;
+            elemento.textContent = opcion.texto;
+            elemento.dataset.plTexto = opcion.texto;
+            lista.appendChild(elemento);
+        });
+        lista.value = json.privacidad.some(function (opcion) { return opcion.valor === elegido; }) ? elegido : '';
+        lista.dataset.plValor = '';
+        caja.querySelectorAll('[data-pl-tiktok-interaccion]').forEach(function (casilla) {
+            var permitido = !!json[casilla.dataset.plTiktokInteraccion];
+            casilla.disabled = !permitido;
+            if (!permitido) {
+                casilla.checked = false;
+            }
+            var nota = casilla.parentNode.querySelector('[data-pl-tiktok-apagado]');
+            if (nota) {
+                nota.hidden = permitido;
+            }
+        });
+        caja.dataset.plMaximo = json.duracion_maxima ? String(json.duracion_maxima) : '';
+        caja.querySelector('[data-pl-tiktok-sandbox]').hidden = !!json.auditada;
+        if (json.puede_publicar) {
+            avisar(caja, '');
+        }
+        caja.dataset.plPuede = json.puede_publicar ? '1' : '';
+        opciones(caja, true);
+        caja.dataset.plListo = '1';
+        modos(form);
+        comercial(form);
+    }
+
+    function comercial(form) {
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (!caja) {
+            return;
+        }
+        var divulgar = caja.querySelector('[data-pl-tiktok-divulgar]');
+        var propia = caja.querySelector('#pl-tiktok-marca-propia');
+        var pagada = caja.querySelector('#pl-tiktok-contenido-marca');
+        caja.querySelector('[data-pl-tiktok-marcas]').hidden = !divulgar.checked;
+        if (!divulgar.checked) {
+            propia.checked = false;
+            pagada.checked = false;
+        }
+        var etiqueta = caja.querySelector('[data-pl-tiktok-etiqueta]');
+        etiqueta.textContent = pagada.checked ? etiqueta.dataset.plTextoPagada : (propia.checked ? etiqueta.dataset.plTextoPropia : '');
+        etiqueta.hidden = !etiqueta.textContent;
+        caja.querySelector('[data-pl-tiktok-sin-marca]').hidden = !(divulgar.checked && !propia.checked && !pagada.checked);
+        caja.querySelector('[data-pl-tiktok-solo-marca]').hidden = !pagada.checked;
+        var lista = caja.querySelector('[data-pl-tiktok-privacidad]');
+        Array.prototype.forEach.call(lista.options, function (opcion) {
+            if (opcion.value !== 'SELF_ONLY') {
+                return;
+            }
+            opcion.disabled = pagada.checked;
+            opcion.title = pagada.checked ? lista.dataset.plTextoMarca : '';
+            opcion.textContent = (opcion.dataset.plTexto || opcion.textContent) + (pagada.checked ? ' · ' + lista.dataset.plTextoMarca : '');
+            if (pagada.checked && lista.value === 'SELF_ONLY') {
+                lista.value = '';
+            }
+        });
+    }
+
+    function duracion(form) {
+        var campo = form.querySelector('[data-pl-video]');
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (!campo || !caja) {
+            return '';
+        }
+        var segundos = parseInt(campo.dataset.plSegundos, 10);
+        var aviso = caja.querySelector('[data-pl-tiktok-duracion]');
+        var maximo = parseInt(caja.dataset.plMaximo, 10);
+        var texto = '';
+        if (!isNaN(segundos)) {
+            if (segundos < parseInt(campo.dataset.plMinimoSeg, 10) || segundos > parseInt(campo.dataset.plMaximoSeg, 10)) {
+                texto = fcF('El video dura %s: debe durar de 3 s a 10 min.', segundosTexto(segundos));
+            } else if (!isNaN(maximo) && segundos > maximo) {
+                texto = fcF('Tu cuenta de TikTok publica videos de hasta %1: este dura %2.', segundosTexto(maximo), segundosTexto(segundos));
+            }
+        }
+        aviso.textContent = texto;
+        aviso.hidden = !texto;
+        return texto;
+    }
+
+    function elegirVideo(form, campo) {
+        var error = form.querySelector('[data-pl-video-error]');
+        var previa = form.querySelector('[data-pl-video-previa]');
+        var reproductor = form.querySelector('[data-pl-video-reproductor]');
+        var nota = form.querySelector('[data-pl-video-nota]');
+        var archivo = campo.files && campo.files[0];
+        error.hidden = true;
+        error.textContent = '';
+        delete campo.dataset.plSegundos;
+        if (!archivo) {
+            return;
+        }
+        var extension = (archivo.name.split('.').pop() || '').toLowerCase();
+        var maximo = parseInt(campo.dataset.plMaximoMb, 10);
+        var problema = '';
+        if (['mp4', 'mov', 'webm'].indexOf(extension) === -1) {
+            problema = fcT('Sube el video en MP4, MOV o WebM.');
+        } else if (archivo.size > maximo * 1024 * 1024) {
+            problema = fcF('El video pesa más de %s MB: súbelo más liviano.', maximo);
+        }
+        if (problema) {
+            error.textContent = problema;
+            error.hidden = false;
+            campo.value = '';
+            var nombre = campo.parentNode.querySelector('[data-pl-archivo-nombre]');
+            if (nombre) {
+                nombre.textContent = nombre.dataset.plVacio || '';
+            }
+            return;
+        }
+        if (reproductor.dataset.plObjeto) {
+            URL.revokeObjectURL(reproductor.dataset.plObjeto);
+        }
+        var url = URL.createObjectURL(archivo);
+        reproductor.dataset.plObjeto = url;
+        reproductor.src = url;
+        previa.hidden = false;
+        nota.textContent = fcT('Vista previa del video elegido: así se publica.');
+        reproductor.onloadedmetadata = function () {
+            if (isFinite(reproductor.duration)) {
+                campo.dataset.plSegundos = String(Math.round(reproductor.duration));
+            }
+            validar(form);
+        };
+    }
+
+    function faltan(form) {
+        var lista = [];
+        var campo = form.querySelector('[data-pl-video]');
+        var caja = form.querySelector('[data-pl-tiktok]');
+        var reproductor = form.querySelector('[data-pl-video-reproductor]');
+        if (!campo || !caja) {
+            return lista;
+        }
+        var video = esVideo(form);
+        if (video && !(campo.files && campo.files.length) && !(reproductor && reproductor.getAttribute('src'))) {
+            lista.push(fcT('sube tu video'));
+        }
+        var texto = video ? duracion(form) : '';
+        if (texto) {
+            lista.push(texto);
+        }
+        var cuenta = cuentaTiktok(form);
+        if (!cuenta) {
+            if (video) {
+                lista.push(fcT('elige una cuenta de TikTok'));
+            }
+        } else if (cuenta === 'varias') {
+            lista.push(fcT('deja una sola cuenta de TikTok'));
+        } else if (caja.dataset.plListo !== '1') {
+            lista.push(fcT('espera las opciones de tu cuenta de TikTok'));
+        } else if (!borrador(form)) {
+            if (caja.dataset.plPuede !== '1') {
+                lista.push(fcT('TikTok no deja publicar directo ahora: envíalo como borrador'));
+            }
+            if (!caja.querySelector('[data-pl-tiktok-privacidad]').value) {
+                lista.push(fcT('elige quién puede verlo en TikTok'));
+            }
+            var divulgar = caja.querySelector('[data-pl-tiktok-divulgar]');
+            if (divulgar.checked && !caja.querySelector('[data-pl-tiktok-marca]:checked')) {
+                lista.push(fcT('indica si el contenido comercial es de tu marca o de un tercero'));
+            }
+        }
+        return lista;
+    }
+
+    function validar(form) {
+        var lista = tipoTiktok(form) ? faltan(form) : [];
+        var aviso = form.querySelector('[data-pl-tiktok-falta]');
+        if (aviso) {
+            aviso.textContent = lista.length ? fcT('Para guardar falta:') + ' ' + lista.join('; ') + '.' : '';
+            aviso.hidden = !lista.length;
+        }
+        var ahora = form.querySelector('#pl-cuando-ahora');
+        form.querySelectorAll('[data-pl-guardar]').forEach(function (boton) {
+            boton.disabled = lista.length > 0 || (boton.name !== 'aprobar' && !!ahora && ahora.checked);
+        });
+    }
+
+    function iniciar() {
+        var form = formulario();
+        if (!form) {
+            return;
+        }
+        var caja = form.querySelector('[data-pl-tiktok]');
+        if (caja) {
+            caja.dataset.plConsultada = '';
+        }
+        alternar(form);
+    }
+
+    modal.addEventListener('show.bs.modal', iniciar);
+    if (modal.dataset.plAbierto === '1') {
+        iniciar();
+    }
+
+    modal.addEventListener('change', function (evento) {
+        var form = formulario();
+        if (!form) {
+            return;
+        }
+        var campo = evento.target;
+        if (campo.name === 'tipo') {
+            alternar(form);
+            return;
+        }
+        if (campo.matches('[data-pl-video]')) {
+            elegirVideo(form, campo);
+        } else if (campo.name === 'cuentas') {
+            alternar(form);
+            return;
+        } else if (campo.matches('[data-pl-tiktok-modo]')) {
+            modos(form);
+        } else if (campo.matches('[data-pl-tiktok-divulgar], [data-pl-tiktok-marca]')) {
+            comercial(form);
+        }
+        validar(form);
+    });
+
+    modal.addEventListener('click', function (evento) {
+        if (!evento.target.closest('[data-pl-ir], [data-pl-siguiente], [data-pl-atras]')) {
+            return;
+        }
+        var form = formulario();
+        if (form) {
+            window.setTimeout(function () { validar(form); }, 0);
+        }
+    });
+})();
+
+(function () {
+    'use strict';
+
+    var conBootstrap = !!(window.bootstrap && bootstrap.Modal);
+
+    function alCuerpo(modal) {
+        if (modal.parentNode === document.body) {
+            return;
+        }
+        var previo = document.getElementById(modal.id);
+        if (previo && previo !== modal && previo.parentNode === document.body) {
+            previo.parentNode.removeChild(previo);
+        }
+        document.body.appendChild(modal);
+    }
+
+    function moverTodos(raiz) {
+        (raiz || document).querySelectorAll('.pl-modal-red').forEach(alCuerpo);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { moverTodos(); });
+    } else {
+        moverTodos();
+    }
+
+    document.addEventListener('pl:contenido', function (evento) {
+        moverTodos(evento.target);
+    });
+
+    document.addEventListener('click', function (evento) {
+        var boton = evento.target.closest ? evento.target.closest('[data-bs-target^="#pl-red-modal-"]') : null;
+        if (!boton || !conBootstrap) {
+            return;
+        }
+        var modal = document.querySelector(boton.getAttribute('data-bs-target'));
+        if (!modal) {
+            return;
+        }
+        alCuerpo(modal);
+        var ver = boton.closest('#pl-modal-ver');
+        if (!ver || !ver.classList.contains('show')) {
+            return;
+        }
+        evento.preventDefault();
+        evento.stopPropagation();
+        modal.plDesde = boton;
+        ver.dataset.plCediendo = '1';
+        ver.addEventListener('hidden.bs.modal', function abrir() {
+            ver.removeEventListener('hidden.bs.modal', abrir);
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+        bootstrap.Modal.getOrCreateInstance(ver).hide();
+    }, true);
+
+    document.addEventListener('hidden.bs.modal', function (evento) {
+        var modal = evento.target;
+        if (!modal.classList || !modal.classList.contains('pl-modal-red') || !modal.plDesde) {
+            return;
+        }
+        var desde = modal.plDesde;
+        modal.plDesde = null;
+        if (modal.dataset.plEnviado === '1') {
+            return;
+        }
+        var ver = document.getElementById('pl-modal-ver');
+        if (ver && ver.contains(desde)) {
+            ver.dispatchEvent(new CustomEvent('pl:volver', {detail: desde}));
+        }
+    });
+
+    document.addEventListener('shown.bs.modal', function (evento) {
+        if (!evento.target.classList || !evento.target.classList.contains('pl-modal-red')) {
+            return;
+        }
+        var campo = evento.target.querySelector('textarea, input[type="file"]');
+        if (campo) {
+            campo.focus();
+        }
+    });
+
+    document.addEventListener('submit', function (evento) {
+        var formulario = evento.target;
+        if (!formulario.matches || !formulario.matches('.pl-red-form')) {
+            return;
+        }
+        var modal = formulario.closest('.pl-modal-red');
+        if (modal) {
+            modal.dataset.plEnviado = '1';
+        }
+        window.setTimeout(function () {
+            formulario.querySelectorAll('button[type="submit"]').forEach(function (boton) {
+                boton.disabled = true;
+            });
+        }, 0);
+    });
+
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('.pl-red-form button[type="submit"]').forEach(function (boton) {
+            boton.disabled = false;
+        });
+        document.querySelectorAll('.pl-modal-red').forEach(function (modal) {
+            delete modal.dataset.plEnviado;
+        });
     });
 })();

@@ -42,3 +42,25 @@ de administración (token manual, QR de Baileys, mensaje de prueba) siguen en es
 ## Agregar un texto
 Envolverlo en `{% trans %}` / `{% blocktrans trimmed %}` (o `fcT` / `_()` en JS), agregar el msgid y su traducción al
 `.po` de la app y recompilar el `.mo`. Pruebas: `seguridad/test_idioma.py`.
+
+## Solo español (2026-12-05)
+
+Pedido del dueño: "ahora solo español para todo; solo lo usábamos para los videos para que Facebook nos autorice".
+`seguridad/idioma.MULTIDIOMA = False`: `idioma_pedido` devuelve siempre `es` (aunque la cookie diga `en`) y `con_idioma`
+deja `request.selector_idioma` en False, así el selector no sale en ninguna pantalla. Los catálogos y `TEXTOS_JS` se
+mantienen. Para grabar videos de revisión en inglés ya no hace falta encenderlo: ver § Inglés solo para quien graba.
+Las pruebas de `seguridad/test_idioma.py` lo encienden en `setUpModule`.
+
+## Inglés solo para quien graba (2026-12-07, lote `cumplimiento_redes`)
+
+Google pide el video de verificación de `youtube.force-ssl` en inglés. Sin cambiar lo que ven los clientes,
+`ingles_permitido(request)` deja pasar la cookie `idioma=en` aunque `MULTIDIOMA` siga en False a: un superusuario, o un
+usuario del grupo `GRUPO_REVISION` («Revisión de apps», se crea y se asigna en el admin de Django; el resultado se
+guarda en la petición y solo se consulta si la cookie es `en`). Con la cookie en `en`, `con_idioma` muestra el selector
+para volver al español. Los demás siguen en español y sin selector, y sin consulta extra a la base.
+Para grabar: iniciar sesión con ese usuario, abrir `/idioma/en/` (vuelve a la página de origen) y, al terminar,
+`/idioma/es/`. Pantallas traducidas en este lote (catálogo `whatsapp`, y `public` para el bloque fijo de las páginas
+legales): subir video de YouTube, publicar en LinkedIn y elegir página, comentarios de YouTube y LinkedIn, cuentas OAuth
+y su botón «Conectar», el aviso de vencimiento y el de permisos de la tarjeta, el aviso de 30 días de Resultados (solo con
+`youtube.retencion.BORRAR_CIFRAS_ANTIGUAS` encendida) y los mensajes de esas vistas (incluidos los `ErrorRed` constantes como `RECONECTAR`). Sus vistas de
+`youtube/` y `linkedin/` llevan `@con_idioma`. Los `.mo` se compilan en el script de aplicación con `compilar_mo.py`.

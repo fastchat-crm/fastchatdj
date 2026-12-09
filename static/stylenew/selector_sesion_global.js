@@ -33,6 +33,24 @@
         });
     }
 
+    var CLAVE_CANALES = 'fc_selector_canales';
+
+    function leerCanales() {
+        try {
+            return JSON.parse(window.localStorage.getItem(CLAVE_CANALES) || '{}') || {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    function guardarCanales(activos) {
+        try {
+            window.localStorage.setItem(CLAVE_CANALES, JSON.stringify(activos));
+        } catch (error) {
+            return;
+        }
+    }
+
     function aplicarFiltroCanales() {
         var activos = {};
         menu.querySelectorAll('.wa-canal-chip').forEach(function (chip) {
@@ -41,7 +59,22 @@
         menu.querySelectorAll('li[data-canal]').forEach(function (li) {
             li.style.display = activos[li.dataset.canal] === false ? 'none' : '';
         });
+        return activos;
     }
+
+    (function prepararCanales() {
+        var guardados = leerCanales();
+        menu.querySelectorAll('.wa-canal-chip').forEach(function (chip) {
+            if (!menu.querySelector('li[data-canal="' + chip.dataset.canal + '"]')) {
+                chip.hidden = true;
+                return;
+            }
+            if (guardados[chip.dataset.canal] === false) {
+                chip.classList.remove('active');
+            }
+        });
+        aplicarFiltroCanales();
+    })();
 
     menu.addEventListener('click', function (ev) {
         var chip = ev.target.closest('.wa-canal-chip');
@@ -49,7 +82,7 @@
             ev.preventDefault();
             ev.stopPropagation();
             chip.classList.toggle('active');
-            aplicarFiltroCanales();
+            guardarCanales(aplicarFiltroCanales());
             return;
         }
         var item = ev.target.closest('.wa-sesion-item');

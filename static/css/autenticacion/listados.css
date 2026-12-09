@@ -1,0 +1,164 @@
+.fc-orden {
+    row-gap: 8px;
+}
+
+.fc-orden-titulo {
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--fc-texto, #2b2d3b);
+}
+
+.fc-orden .fc-orden-boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fc-ingreso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--bs-tertiary-bg, #f3f4f6);
+    font-size: .875rem;
+    color: var(--fc-texto, #2b2d3b);
+}
+
+.fc-ingreso i {
+    color: #2563eb;
+}
+
+.fc-ingreso-etiqueta {
+    color: #4b5563;
+}
+
+.fc-ingreso-fecha {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.fc-ingreso-reciente {
+    background: #eff6ff;
+    box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.fc-etiqueta-nuevo {
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.fc-cuenta {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.fc-cuenta-administrador {
+    background: #1e40af;
+}
+
+.fc-cuenta-cliente {
+    background: #6d28d9;
+}
+
+.fc-cuenta-panel {
+    background: #4b5563;
+}
+
+.fc-cuenta-sin-acceso {
+    background: #b45309;
+}
+
+.fc-id {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background: #e5e7eb;
+    color: #1f2937;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.fc-rp-pestanas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+
+.fc-rp-pestanas .nav-link {
+    white-space: nowrap;
+}
+
+.fc-rp-contador {
+    background: #e5e7eb;
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.fc-rp-interruptor {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bs-tertiary-bg, #f3f4f6);
+}
+
+.fc-rp-interruptor .form-switch {
+    padding-left: 3.75em;
+}
+
+.fc-rp-rol-admin .form-check-label {
+    font-weight: 600;
+}
+
+.fc-rp-lista {
+    max-height: 50vh;
+    overflow-y: auto;
+    border: 1px solid var(--bs-border-color, #e5e7eb);
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+.fc-rp-app + .fc-rp-app {
+    border-top: 1px solid var(--bs-border-color, #e5e7eb);
+}
+
+.fc-rp-app summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 2px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fc-rp-permisos {
+    padding: 0 2px 8px;
+}
+
+.fc-rp-codigo {
+    display: block;
+    font-size: .75rem;
+    color: #6b7280;
+    word-break: break-all;
+}
+
+.fc-clave-visible {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .02em;
+}
+
+@media (max-width: 991.98px) {
+    .fc-ingreso {
+        font-size: .9375rem;
+    }
+
+    .fc-rp-app summary {
+        min-height: 44px;
+    }
+
+    .fc-rp-permisos .form-check {
+        min-height: 36px;
+    }
+}

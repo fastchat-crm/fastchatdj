@@ -69,6 +69,8 @@
                     {{ sesion.config_messenger.page_name }}
                 {% elif sesion.es_tiktok and sesion.config_tiktok and sesion.config_tiktok.username %}
                     @{{ sesion.config_tiktok.username }}
+                {% elif sesion.es_tiktok and sesion.config_oauth %}
+                    {{ sesion.config_oauth.cuenta_nombre|default:sesion.nombre }}
                 {% elif sesion.es_messenger %}
                     <span class="muted">{% trans "Pendiente de página" %}</span>
                 {% elif sesion.es_instagram or sesion.es_tiktok %}
@@ -104,46 +106,35 @@
                 {% endif %}
                 {% if sesion.es_youtube %}
                     <div class="kebab-heading">YouTube</div>
-                    <a href="/youtube/sesiones/" class="kebab-item"><i class="fab fa-youtube"></i> {% trans "Gestionar red" %}</a>
-                    <a href="/youtube/comentarios/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                    <a href="/youtube/publicaciones/" class="kebab-item"><i class="fa fa-video"></i> {% trans "Publicar video" %}</a>
+                    <a href="/comentarios/youtube/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
+                    <a href="/publicaciones/youtube/nueva/" class="kebab-item"><i class="fa fa-video"></i> {% trans "Publicar video" %}</a>
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='youtube' url_acciones='/youtube/sesiones/' oauth=True %}
                 {% elif sesion.es_linkedin %}
                     <div class="kebab-heading">LinkedIn</div>
-                    <a href="/linkedin/sesiones/" class="kebab-item"><i class="fab fa-linkedin"></i> {% trans "Gestionar página" %}</a>
-                    <a href="/linkedin/comentarios/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                    <a href="/linkedin/publicaciones/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicar" %}</a>
+                    <a href="/comentarios/linkedin/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
+                    <a href="/publicaciones/linkedin/nueva/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicar" %}</a>
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='linkedin' url_acciones='/linkedin/sesiones/' oauth=True %}
                 {% elif sesion.es_instagram %}
                     <div class="kebab-heading">Instagram</div>
-                    <a href="/instagram/sesiones/" class="kebab-item"><i class="fab fa-instagram"></i> {% trans "Gestionar cuenta" %}</a>
-                    <a href="/instagram/conversaciones/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
-                    <a href="/instagram/comentarios/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                    <a href="/instagram/publicaciones/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
-                    <div class="kebab-sep"></div>
-                    <div class="kebab-heading">{% trans "Acciones de Cuenta" %}</div>
-                    <button type="button" class="kebab-item" data-action="usuarios"><i class="fa fa-users"></i>
-                        {% trans "Usuarios asignables" %}
-                    </button>
+                    <a href="/conversaciones/instagram/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
+                    <a href="/comentarios/instagram/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
+                    <a href="/publicaciones/instagram/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='instagram' url_acciones='/instagram/sesiones/' usuarios=True probar=True token=True %}
                 {% elif sesion.es_messenger %}
                     <div class="kebab-heading">Facebook</div>
-                    <a href="/facebook/sesiones/" class="kebab-item"><i class="fab fa-facebook"></i> {% trans "Gestionar página" %}</a>
-                    <a href="/facebook/conversaciones/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
-                    <a href="/facebook/comentarios/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                    <a href="/facebook/publicaciones/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
-                    <div class="kebab-sep"></div>
-                    <div class="kebab-heading">{% trans "Acciones de Cuenta" %}</div>
-                    <button type="button" class="kebab-item" data-action="usuarios"><i class="fa fa-users"></i>
-                        {% trans "Usuarios asignables" %}
-                    </button>
+                    <a href="/conversaciones/facebook/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
+                    <a href="/comentarios/facebook/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
+                    <a href="/publicaciones/facebook/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='facebook' url_acciones='/facebook/sesiones/' usuarios=True probar=True token=True %}
                 {% elif sesion.es_tiktok %}
                     <div class="kebab-heading">TikTok</div>
-                    <a href="/tiktok/sesiones/" class="kebab-item"><i class="fab fa-tiktok"></i> {% trans "Gestionar cuenta" %}</a>
-                    <a href="/tiktok/conversaciones/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
-                    <a href="/tiktok/comentarios/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                    <div class="kebab-sep"></div>
-                    <div class="kebab-heading">{% trans "Acciones de Cuenta" %}</div>
-                    <button type="button" class="kebab-item" data-action="usuarios"><i class="fa fa-users"></i>
-                        {% trans "Usuarios asignables" %}
-                    </button>
+                    {% if sesion.config_oauth %}
+                        {% include 'whatsapp/sesiones/_acciones_red.html' with red='tiktok' url_acciones='/tiktok/conectar/' usuarios=True oauth=True %}
+                    {% else %}
+                        <a href="/conversaciones/tiktok/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
+                        <a href="/comentarios/tiktok/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
+                        {% include 'whatsapp/sesiones/_acciones_red.html' with red='tiktok' url_acciones='/tiktok/sesiones/' usuarios=True %}
+                    {% endif %}
                 {% else %}
                 <div class="kebab-heading">{% trans "Configuración" %}</div>
                 <button type="button" class="kebab-item" data-action="editar"><i class="fa fa-pen"></i> {% trans "Modificar" %}
@@ -309,7 +300,28 @@
         </div>
         {% if sesion.estado == 'desconectado' and sesion.es_messenger or sesion.estado == 'desconectado' and sesion.es_instagram %}
             <div class="mt-2 mb-2">
-                <a href="/facebook/oauth/inicio/?desde={% if sesion.es_messenger %}facebook{% else %}instagram{% endif %}" class="btn btn-primary"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Volver a conectar" %}</a>
+                <a href="/facebook/oauth/inicio/?desde={% if sesion.es_messenger %}facebook{% else %}instagram{% endif %}" class="btn btn-primary" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Volver a conectar" %}</a>
+            </div>
+        {% endif %}
+        {% if sesion.es_youtube or sesion.es_linkedin or sesion.es_tiktok and sesion.config_oauth %}
+            {% if sesion.config_oauth.access_token and not sesion.config_oauth.refresh_token and sesion.config_oauth.token_expira_en %}
+                <div class="card-subinfo">
+                    <i class="fa fa-clock"></i> {% blocktrans trimmed with red=sesion.config_oauth.get_red_display fecha=sesion.config_oauth.token_expira_en|date:'j M Y' %}{{ red }} da este acceso hasta el {{ fecha }}: antes de esa fecha pulsa "Reconectar" en el menú de la cuenta.{% endblocktrans %}
+                </div>
+            {% endif %}
+            {% if sesion.es_linkedin and sesion.config_oauth.faltan_permisos_comentarios %}
+                <div class="card-error" data-permisos-comentarios><i class="fa fa-triangle-exclamation"></i> {% trans "Reconecta para aceptar los permisos nuevos de comentarios." %}</div>
+                <div class="mt-2 mb-2">
+                    <a href="/linkedin/oauth/inicio/" class="btn btn-primary" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>
+                </div>
+            {% endif %}
+            {% if sesion.config_oauth.ultimo_error %}
+                <div class="card-error"><i class="fa fa-triangle-exclamation"></i> {{ sesion.config_oauth.ultimo_error|truncatechars:180 }}</div>
+            {% endif %}
+        {% endif %}
+        {% if sesion.es_youtube and cuota_youtube %}
+            <div class="card-subinfo">
+                <i class="fa fa-gauge"></i> {% trans "Cuota diaria de YouTube de la plataforma" %}: <b>{{ cuota_youtube.usado }} / {{ cuota_youtube.limite }}</b>{% if cuota_youtube.nivel == 'agotada' %} · {% trans "por hoy no se puede usar más" %}{% elif cuota_youtube.nivel == 'aviso' %} · {% trans "quedan pocas" %}{% endif %}
             </div>
         {% endif %}
         {% if sesion.es_baileys and sesion.config_baileys.error_mensaje %}
@@ -410,46 +422,21 @@
         {% elif sesion.es_meta or sesion.es_baileys or sesion.es_tiktok or sesion.es_linkedin or sesion.es_youtube %}
             {% include 'whatsapp/sesiones/_verificar_cuenta.html' with verificacion=sesion|verificacion_en_cache %}
         {% endif %}
+        {% if sesion.es_instagram or sesion.es_messenger or sesion.es_tiktok or sesion.es_youtube or sesion.es_linkedin %}{% include 'whatsapp/historial/_historial_cuenta.html' %}{% endif %}
     </div>
 
     <div class="card-footer">
-        {% if sesion.es_instagram %}
-            <a href="/instagram/conversaciones/" class="btn-quick">
+        {% if sesion.es_instagram or sesion.es_messenger or sesion.es_tiktok and not sesion.config_oauth %}
+            <a href="/conversaciones/{% if sesion.es_instagram %}instagram{% elif sesion.es_messenger %}facebook{% else %}tiktok{% endif %}/abiertas/?sesion={{ sesion.id|encrypt_id }}" class="btn-quick">
                 <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
             </a>
-            <a href="/instagram/sesiones/" class="btn-quick">
-                <i class="fab fa-instagram"></i> {% trans "Gestionar" %}
-            </a>
-        {% elif sesion.es_messenger %}
-            <a href="/facebook/conversaciones/" class="btn-quick">
-                <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
-            </a>
-            <a href="/facebook/sesiones/" class="btn-quick">
-                <i class="fab fa-facebook"></i> {% trans "Gestionar" %}
+        {% elif sesion.es_youtube or sesion.es_linkedin %}
+            <a href="/comentarios/{% if sesion.es_youtube %}youtube{% else %}linkedin{% endif %}/?cuenta={{ sesion.id }}" class="btn-quick">
+                <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
             </a>
         {% elif sesion.es_tiktok %}
-            <a href="/tiktok/conversaciones/" class="btn-quick">
-                <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
-            </a>
-            <a href="/tiktok/sesiones/" class="btn-quick">
-                <i class="fab fa-tiktok"></i> {% trans "Gestionar" %}
-            </a>
-        {% elif sesion.es_youtube %}
-            <a href="/youtube/comentarios/" class="btn-quick">
-                <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
-            </a>
-            <a href="/youtube/sesiones/" class="btn-quick">
-                <i class="fab fa-youtube"></i> {% trans "Gestionar" %}
-            </a>
-        {% elif sesion.es_linkedin %}
-            <a href="/linkedin/comentarios/" class="btn-quick">
-                <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
-            </a>
-            <a href="/linkedin/sesiones/" class="btn-quick">
-                <i class="fab fa-linkedin"></i> {% trans "Gestionar" %}
-            </a>
         {% else %}
-            <a href="/whatsapp/conversaciones/?sesion={{ sesion.id|encrypt_id }}" class="btn-quick">
+            <a href="/conversaciones/?sesion={{ sesion.id|encrypt_id }}" class="btn-quick">
                 <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
             </a>
         {% endif %}

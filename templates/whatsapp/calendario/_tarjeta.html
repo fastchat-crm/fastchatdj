@@ -1,0 +1,13 @@
+{% load i18n idioma %}<article class="cs-post cs-post-{{ t.estado.color }}{% if t.ia %} cs-post-ia{% endif %}{% if t.ok %} cs-post-ok{% endif %}{% if t.activa %} cs-activa{% endif %}{% if compacta %} cs-post-compacta{% endif %}"{% if t.ventana %} data-cv-url="{{ t.ventana.url }}" data-cv-cuenta="{{ t.ventana.cuenta }}" data-cv-publicacion="{{ t.ventana.publicacion }}"{% endif %}>
+    <a class="cs-post-enlace" href="{{ t.url }}"{% if t.ventana %} data-cv-abrir{% elif t.externo %} target="_blank" rel="noopener noreferrer"{% endif %}{% if t.activa %} aria-current="true"{% endif %}>
+        <span class="cs-post-cab">
+            <span class="cs-post-redes">{% for r in t.redes %}<i class="{{ r.icono }} cs-red-{{ r.clave }}" aria-hidden="true"></i>{% endfor %}<span class="visually-hidden">{% for r in t.redes %}{{ r.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}.</span></span>
+            {% if t.hora %}<span class="cs-mono cs-post-hora">{% if t.fecha_texto %}{{ t.fecha_texto }} · {% endif %}{{ t.hora }}</span>{% else %}<span class="cs-post-hora cs-sin-hora">{% trans "Sin hora" %}</span>{% endif %}
+        </span>
+        {% if t.miniatura and not compacta %}<img class="cs-post-mini" src="{{ t.miniatura }}" alt="" loading="lazy" width="320" height="180">{% endif %}
+        <span class="cs-post-titulo">{{ t.titulo|default:_("Sin texto") }}</span>
+        {% if t.aviso and not compacta %}<span class="cs-post-aviso"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ t.aviso }}</span>{% endif %}
+        {% if t.cifras and not compacta %}<span class="cs-cifras">{% for c in t.cifras %}<span class="cs-cifra" title="{{ c.nombre|traducir }}"><i class="{{ c.icono }}" aria-hidden="true"></i><span class="cs-mono">{{ c.valor }}</span><span class="visually-hidden"> {{ c.nombre|traducir }}</span></span>{% endfor %}</span>{% endif %}
+        <span class="cs-post-est"><span class="cs-etiqueta cs-et-{{ t.estado.color }}">{{ t.estado.texto|traducir }}</span>{% if t.insignia %}<span class="cs-insignia"><i class="fa fa-calendar-check me-1" aria-hidden="true"></i>{{ t.insignia|traducir }}</span>{% endif %}{% if t.aviso and compacta %}<i class="fa fa-triangle-exclamation cs-post-alerta" aria-hidden="true" title="{{ t.aviso }}"></i>{% endif %}</span>
+    </a>
+</article>

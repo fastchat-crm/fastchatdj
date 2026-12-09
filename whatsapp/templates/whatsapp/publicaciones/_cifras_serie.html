@@ -1,0 +1,28 @@
+{% load i18n %}<div class="cif-barras" aria-hidden="true">
+    {% for fila in filas %}<span class="cif-barra cif-nivel-{{ fila.nivel }}{% if fila.valor is None %} cif-barra-vacia{% endif %}" title="{{ fila.fecha|date:'j M' }}: {% if fila.valor is None %}—{% else %}{{ fila.valor }}{% endif %}"></span>{% endfor %}
+</div>
+<div class="table-responsive cif-tabla-envoltura">
+    <table class="table table-sm cif-tabla">
+        <caption class="visually-hidden">{% blocktrans trimmed with nombre=nombre %}{{ nombre }} de cada día{% endblocktrans %}</caption>
+        <thead>
+            <tr>
+                <th scope="col">{% trans "Día" %}</th>
+                <th scope="col" class="text-end">{{ nombre }}</th>
+                <th scope="col" class="text-end">{% trans "Sumó" %}</th>
+                {% if con_alcance %}<th scope="col" class="text-end">{% trans "Alcance" %}</th>{% endif %}
+                {% if con_guardados %}<th scope="col" class="text-end">{% trans "Guardados" %}</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for fila in filas reversed %}
+            <tr>
+                <th scope="row"><time datetime="{{ fila.fecha|date:'Y-m-d' }}">{{ fila.fecha|date:'j M' }}</time></th>
+                <td class="text-end">{% if fila.valor is None %}—{% else %}{{ fila.valor }}{% endif %}</td>
+                <td class="text-end">{% if fila.sumo is None %}—{% elif fila.sumo > 0 %}+{{ fila.sumo }}{% else %}{{ fila.sumo }}{% endif %}</td>
+                {% if con_alcance %}<td class="text-end">{% if fila.alcance is None %}—{% else %}{{ fila.alcance }}{% endif %}</td>{% endif %}
+                {% if con_guardados %}<td class="text-end">{% if fila.guardados is None %}—{% else %}{{ fila.guardados }}{% endif %}</td>{% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

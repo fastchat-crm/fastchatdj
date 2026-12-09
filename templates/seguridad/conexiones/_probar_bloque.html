@@ -1,0 +1,8 @@
+<div class="cx-probar" data-cx-probar-caja>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-secondary" data-cx-probar-bloque="{{ grupo.clave }}" data-cx-probar-red="{{ red.clave }}"><i class="fa fa-plug-circle-check me-1" aria-hidden="true"></i><span data-cx-rotulo>Probar estas credenciales</span></button>
+        <span class="small text-muted">Prueba lo guardado. Solo consulta: no cambia nada en {{ red.nombre }}.</span>
+    </div>
+    <p class="cx-probar-aviso mb-0 mt-2" data-cx-probar-aviso hidden>Guarda primero: se prueba lo guardado, no lo que acabas de escribir.</p>
+    <p class="cx-probar-resultado{% if grupo.prueba %} cx-probar-{{ grupo.prueba.resultado }}{% endif %} mb-0 mt-2" data-cx-probar-resultado role="status" aria-live="polite"{% if not grupo.prueba %} hidden{% endif %}><b data-cx-probar-titulo>{% if grupo.prueba %}{{ grupo.prueba.titulo }}:{% endif %}</b> <span data-cx-probar-texto>{{ grupo.prueba.texto }}</span> <span class="cx-probar-hora" data-cx-probar-hora>{% if grupo.prueba.fecha %}Probado el {{ grupo.prueba.fecha|date:"d/m/Y" }} a las {{ grupo.prueba.fecha|date:"H:i" }}{% if grupo.prueba.vencida %}, antes del último cambio: vuelve a probar{% endif %}.{% endif %}</span></p>
+</div>

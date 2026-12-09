@@ -9,7 +9,7 @@
             <div class="card-body">
         {% endif %}
                 <div class="d-flex flex-wrap align-items-center {% if en_modal %}gap-3 mb-1{% else %}justify-content-between gap-2 mb-2{% endif %}">
-                    <span class="cs-estado cs-{{ s.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ s.estado_nombre|traducir }}{% if s.estado == 'borrador' %}{% if s.reel and s.reel.en_curso %} · {% trans "armando video" %}{% elif s.reel and not s.reel.video %} · {% trans "falta el video" %}{% else %} · {% trans "espera aprobación" %}{% endif %}{% endif %}</span>
+                    <span class="cs-estado cs-{{ s.color }}"><span class="cs-punto" aria-hidden="true"></span>{% if s.parcial %}{{ s.parcial|traducir }}{% else %}{{ s.estado_nombre|traducir }}{% endif %}{% if s.estado == 'borrador' %}{% if s.reel and s.reel.en_curso %} · {% trans "armando video" %}{% elif s.reel and not s.reel.video %} · {% trans "falta el video" %}{% else %} · {% trans "espera aprobación" %}{% endif %}{% endif %}</span>
                     <span class="pl-tipo"><i class="{{ s.tipo_icono }} me-1" aria-hidden="true"></i>{{ s.tipo_nombre|traducir }}</span>
                 </div>
                 <h2 class="{% if en_modal %}modal-title {% endif %}h5 mb-1" id="pl-panel-titulo">{{ s.titulo }}</h2>
@@ -75,6 +75,17 @@
                                 {% endif %}
                             {% endif %}
                         </li>
+                    {% endfor %}
+                    {% for n in s.no_publicados %}
+                        <li>
+                            <i class="fa fa-ban" aria-hidden="true"></i>
+                            <span>{{ n.red }} · {{ n.cuenta }}</span>
+                            <span class="cs-estado cs-gris"><span class="cs-punto" aria-hidden="true"></span>{% trans "No se publicó" %}</span>
+                            <span class="pl-destino-detalle">{% blocktrans trimmed with persona=n.persona fecha=n.fecha %}Lo dejó así {{ persona }} el {{ fecha }}.{% endblocktrans %}</span>
+                        </li>
+                    {% endfor %}
+                    {% for t in s.textos_red %}
+                        <li><i class="fa fa-pen" aria-hidden="true"></i><span class="pl-destino-detalle">{% blocktrans trimmed with red=t.red %}Texto corregido para {{ red }}:{% endblocktrans %} {{ t.texto }}</span></li>
                     {% endfor %}
                 </ul>
                 {% if s.intentos != '—' %}<p class="pl-tenue mb-0"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% blocktrans trimmed with n=s.intentos %}Intentos: {{ n }}{% endblocktrans %}</p>{% endif %}

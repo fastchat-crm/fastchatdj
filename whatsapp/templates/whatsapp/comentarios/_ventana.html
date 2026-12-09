@@ -1,5 +1,5 @@
 {% load i18n %}<div class="modal fade cv-modal" id="cv-ventana" tabindex="-1" aria-labelledby="cv-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-lg-down cv-dialogo">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down cv-dialogo">
         <div class="modal-content cv-contenido">
             <div class="modal-header cv-cabecera">
                 <div class="cv-cabecera-texto">
@@ -10,7 +10,7 @@
             </div>
             <div class="modal-body cv-cuerpo">
                 <div class="row g-0 cv-columnas">
-                    <section class="col-12 col-lg-6 col-xl-7 cv-publicacion" aria-label="{% trans "Publicación" %}">
+                    <section class="col-12 cv-publicacion" aria-label="{% trans "Publicación" %}">
                         <button type="button" class="cv-plegar" data-cv="plegar" aria-expanded="false" aria-controls="cv-detalle">
                             <span class="cv-plegar-miniatura" data-cv="plegar-miniatura" aria-hidden="true"><i class="fa fa-image"></i></span>
                             <span class="cv-plegar-texto">
@@ -30,10 +30,11 @@
                                 <p class="cv-texto-publicacion" data-cv="texto"></p>
                                 <p class="cv-aviso-publicacion" data-cv="aviso-publicacion" hidden></p>
                                 <a class="btn btn-light cv-enlace" data-cv="enlace" target="_blank" rel="noopener noreferrer" hidden><i class="fa fa-arrow-up-right-from-square" aria-hidden="true"></i><span data-cv="enlace-texto">{% trans "Ver en la red" %}</span><span class="visually-hidden"> {% trans "(se abre en otra pestaña)" %}</span></a>
+                                <button type="button" class="btn btn-light cv-enlace" data-pa-desde-ventana hidden><i class="fa fa-sliders" aria-hidden="true"></i><span>{% trans "Gestionar publicación" %}</span></button>
                             </div>
                         </div>
                     </section>
-                    <section class="col-12 col-lg-6 col-xl-5 cv-hilo" aria-label="{% trans "Comentarios" %}">
+                    <section class="col-12 cv-hilo" aria-label="{% trans "Comentarios" %}">
                         <div class="cv-mensajes" data-cv="mensajes" tabindex="0">
                             <div class="cv-estado-hilo" data-cv="cargando" role="status">
                                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>

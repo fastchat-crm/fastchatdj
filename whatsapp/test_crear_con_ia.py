@@ -77,12 +77,17 @@ class CrearConIATest(Pantallas):
         self.assertTrue(crear_con_ia.disponible(self.dueno))
         self.assertFalse(crear_con_ia.disponible(self.asesor))
 
-    def test_sin_tope_mensual_el_aviso_es_claro(self):
-        with mock.patch(GENERAL, return_value=None), mock.patch(LLAMAR) as llamar:
-            from crm.equipos_marca_motor import ErrorMotor
+    def test_apagada_por_el_administrador_el_aviso_es_claro(self):
+        """Regla nueva (2026-12-07): sin tope propio ni fila la IA está encendida; solo la fila «apagada» la corta."""
+        from crm import claves_defecto, ia_disponible
+        from crm.equipos_marca_motor import ErrorMotor
+        claves_defecto.guardar('cliente', 'apagada', self.perfil.pk)
+        with mock.patch(LLAMAR) as llamar:
             with self.assertRaises(ErrorMotor) as caso:
                 crear_con_ia.proponer(self.dueno, [], 'Algo')
-        self.assertEqual(str(caso.exception), 'Pide a tu administrador activar la IA para tu cuenta.')
+        self.assertEqual(str(caso.exception), ia_disponible.TEXTO_APAGADA)
+        self.assertEqual(crear_con_ia.aviso_texto(self.dueno), ia_disponible.TEXTO_APAGADA)
+        self.assertEqual(crear_con_ia.aviso_texto(self.dueno, admin=True), ia_disponible.TEXTO_APAGADA_ADMIN)
         llamar.assert_not_called()
 
     def test_historial_validado_y_limitado(self):

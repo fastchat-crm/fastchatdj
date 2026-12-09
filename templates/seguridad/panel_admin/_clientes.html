@@ -1,0 +1,30 @@
+<section class="ps-tarjeta pa-clientes" id="pa-clientes" aria-labelledby="pa-clientes-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-clientes-titulo">Clientes</h3>
+        {% if c.url %}<a class="ps-enlace" href="{{ c.url }}">Ir a Clientes de la plataforma</a>{% endif %}
+    </div>
+    <div class="pa-cifras">
+        <p class="pa-cifra"><b>{{ c.total }}</b><span>{% if c.total == 1 %}dueño de cuenta activo{% else %}dueños de cuenta activos{% endif %}</span></p>
+        <p class="pa-cifra"><b>{{ c.nuevos }}</b><span>{% if c.nuevos == 1 %}nuevo{% else %}nuevos{% endif %} esta semana</span></p>
+        <p class="pa-cifra"><b>{{ c.activos|default_if_none:"—" }}</b><span>publicaron o usaron la IA en 7 días</span></p>
+    </div>
+    <h4 class="pa-subtitulo">Clientes que necesitan atención{% if c.atencion_total %}<span class="pa-contador">{{ c.atencion_total }}</span>{% endif %}</h4>
+    {% if c.atencion %}
+        <ul class="pa-lista list-unstyled mb-0">
+            {% for f in c.atencion %}
+                <li class="pa-fila">
+                    <span class="pa-fila-nombre"><strong>{{ f.nombre }}</strong><span class="ps-tenue">{% if f.cuentas %}{{ f.conectadas }} de {{ f.cuentas }} {% if f.cuentas == 1 %}cuenta conectada{% else %}cuentas conectadas{% endif %}{% else %}Sin cuentas{% endif %}</span></span>
+                    <span class="pa-motivos">{% for m in f.motivos %}<span class="pa-motivo pa-motivo-{{ m.clave }}">{{ m.texto }}</span>{% endfor %}</span>
+                    {% if f.entrar %}
+                        <form method="post" action="/seguridad/cambiar-sesion/" class="pa-fila-accion">{% csrf_token %}<input type="hidden" name="pk" value="{{ f.entrar.pk }}"><input type="hidden" name="path" value="{{ f.entrar.path }}"><button type="submit" class="btn btn-light btn-sm" aria-label="Entrar como {{ f.nombre }}"><i class="fa fa-right-to-bracket" aria-hidden="true"></i>Entrar como</button></form>
+                    {% elif f.url %}
+                        <a class="btn btn-light btn-sm pa-fila-accion" href="{{ f.url }}" aria-label="Ver {{ f.nombre }} en el resumen">Ver</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+        {% if c.mas %}<p class="ps-nota">Y {{ c.mas }} más.</p>{% endif %}
+    {% else %}
+        <p class="pa-vacio"><i class="fa fa-circle-check" aria-hidden="true"></i>Ningún cliente necesita atención ahora.</p>
+    {% endif %}
+</section>

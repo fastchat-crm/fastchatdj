@@ -3,13 +3,14 @@
 {% block head %}
     <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
     <link rel="stylesheet" href="/static/css/whatsapp/tarjeta_sin_conexion.css?v1.0">
-    <link rel="stylesheet" href="/static/css/facebook/cuentas_listado.css?v1.1">
+    <link rel="stylesheet" href="/static/css/facebook/cuentas_listado.css?v1.2">
     <link rel="stylesheet" href="/static/assets/plugins/intro.js/minified/introjs.min.css">
     <link rel="stylesheet" href="/static/css/whatsapp/tour_guiado.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="conex-page">
+        {% csrf_token %}
 
         <div class="conex-header">
             <div class="conex-header-left">
@@ -126,12 +127,14 @@
                                 <button type="button" class="kebab-item btn-probar" data-id="{{ s.id }}">
                                     <i class="fa fa-plug text-success"></i> {% trans "Probar conexión" %}
                                 </button>
+                                {% if puede_token %}
                                 <button type="button" class="kebab-item btn-edit"
                                         data-id="{{ s.id }}" data-nombre="{{ s.nombre }}"
                                         data-page="{{ s.config_messenger.page_id }}"
                                         data-pagename="{{ s.config_messenger.page_name }}">
                                     <i class="fa fa-pen"></i> {% trans "Modificar" %}
                                 </button>
+                                {% endif %}
                                 <div class="kebab-sep"></div>
                                 <div class="kebab-heading">{% trans "Diagnóstico y auditoría" %}</div>
                                 <button type="button" class="kebab-item btn-diag" data-id="{{ s.id }}">
@@ -147,13 +150,13 @@
                                 </a>
                                 <div class="kebab-sep"></div>
                                 <div class="kebab-heading">{% trans "Red Facebook" %}</div>
-                                <a href="/facebook/conversaciones/" class="kebab-item">
+                                <a href="/conversaciones/facebook/abiertas/" class="kebab-item">
                                     <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
                                 </a>
-                                <a href="/facebook/comentarios/" class="kebab-item">
+                                <a href="/comentarios/facebook/" class="kebab-item">
                                     <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
                                 </a>
-                                <a href="/facebook/publicaciones/" class="kebab-item">
+                                <a href="/publicaciones/facebook/" class="kebab-item">
                                     <i class="fa fa-images"></i> {% trans "Publicaciones" %}
                                 </a>
                                 <div class="kebab-sep"></div>
@@ -187,10 +190,10 @@
                         </div>
                     </div>
                     <div class="card-footer">
-                        <a href="/facebook/conversaciones/" class="btn-quick">
+                        <a href="/conversaciones/facebook/abiertas/" class="btn-quick">
                             <i class="fa fa-comments"></i> {% trans "Conversaciones" %}
                         </a>
-                        <a href="/facebook/comentarios/" class="btn-quick">
+                        <a href="/comentarios/facebook/" class="btn-quick">
                             <i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}
                         </a>
                     </div>
@@ -206,46 +209,16 @@
         {% include 'paginacion.html' %}
     </div>
 
+    {% if puede_token %}
     <div class="conex-modal-backdrop" id="conex-modal" aria-hidden="true">
         <div class="conex-modal" role="dialog" aria-label="{% trans "Conectar cuenta" %}">
             <div class="conex-modal-header">
-                <h4>{% trans "Enlazar una cuenta nueva" %}</h4>
+                <h4>{% trans "Con token (avanzado)" %}</h4>
                 <button type="button" class="conex-modal-close" id="btn-cerrar-modal" aria-label="{% trans "Cerrar" %}">
                     <i class="fa fa-times"></i>
                 </button>
             </div>
             <div class="conex-modal-body">
-                <aside class="conex-sidebar">
-                    <button class="conex-canal" type="button"
-                            onclick="window.location.href='/whatsapp/sesiones/'">
-                        <span class="ic ic-wa"><i class="fab fa-whatsapp"></i></span>
-                        WhatsApp Business
-                    </button>
-                    <button class="conex-canal" type="button"
-                            onclick="window.location.href='/instagram/sesiones/'">
-                        <span class="ic ig-grad"><i class="fab fa-instagram"></i></span>
-                        Instagram
-                    </button>
-                    <button class="conex-canal active" data-canal="facebook">
-                        <span class="ic ic-fb"><i class="fab fa-facebook"></i></span>
-                        Facebook
-                    </button>
-                    <button class="conex-canal" type="button"
-                            onclick="window.location.href='/tiktok/sesiones/'">
-                        <span class="ic ic-tk"><i class="fab fa-tiktok"></i></span>
-                        TikTok
-                    </button>
-                    {% for r in redes_oauth_modal %}
-                    {% if r.url %}<button class="conex-canal" type="button" onclick="window.location.href='{{ r.url }}'">
-                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
-                        {{ r.nombre }}
-                    </button>{% else %}<button class="conex-canal conex-canal-pronto" type="button" disabled aria-disabled="true">
-                        <span class="ic ic-{{ r.clave }}"><i class="{{ r.icono }}"></i></span>
-                        {{ r.nombre }}
-                        <span class="conex-pronto">{% trans "Próximamente" %}</span>
-                    </button>{% endif %}
-                    {% endfor %}
-                </aside>
                 <section class="conex-panel">
                     <div class="pane" data-pane="facebook">
                         <div class="pane-hero">
@@ -355,6 +328,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     <div class="acc-oc-backdrop" id="acc-offcanvas-backdrop" aria-hidden="true"></div>
     <aside class="acc-oc" id="acc-offcanvas" role="dialog" aria-label="{% trans "Acciones de la cuenta" %}" aria-hidden="true">
@@ -383,11 +357,11 @@
             let candidatos = [];
 
             function csrf() {
-                return form.querySelector('[name=csrfmiddlewaretoken]').value;
+                return document.querySelector('[name=csrfmiddlewaretoken]').value;
             }
 
             function abrirModal(titulo) {
-                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || '{{ _("Enlazar una cuenta nueva")|escapejs }}';
+                backdrop.querySelector('.conex-modal-header h4').textContent = titulo || '{{ _("Con token (avanzado)")|escapejs }}';
                 backdrop.classList.add('open');
                 backdrop.setAttribute('aria-hidden', 'false');
             }
@@ -404,15 +378,15 @@
                 form.pk.value = '';
                 form.access_token.required = true;
                 zona.style.display = 'none';
-                abrirModal('{{ _("Enlazar una cuenta nueva")|escapejs }}');
+                abrirModal('{{ _("Con token (avanzado)")|escapejs }}');
             });
-            document.getElementById('btn-cerrar-modal').addEventListener('click', cerrarModal);
-            document.getElementById('btn-cancelar-modal').addEventListener('click', cerrarModal);
-            backdrop.addEventListener('click', (e) => {
+            document.getElementById('btn-cerrar-modal')?.addEventListener('click', cerrarModal);
+            document.getElementById('btn-cancelar-modal')?.addEventListener('click', cerrarModal);
+            backdrop?.addEventListener('click', (e) => {
                 if (e.target === backdrop) cerrarModal();
             });
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && backdrop.classList.contains('open')) cerrarModal();
+                if (e.key === 'Escape' && backdrop && backdrop.classList.contains('open')) cerrarModal();
             });
 
             function abrirAcciones(card) {
@@ -453,7 +427,7 @@
                 if (e.key === 'Escape') cerrarAcciones();
             });
 
-            document.getElementById('btnDetectar').addEventListener('click', async () => {
+            document.getElementById('btnDetectar')?.addEventListener('click', async () => {
                 const token = form.access_token.value.trim();
                 if (!token) {
                     mensajeWarning('{{ _("Pega primero el Access Token.")|escapejs }}');
@@ -494,7 +468,7 @@
                 if (!form.nombre.value && c.page_name) form.nombre.value = 'Facebook ' + c.page_name;
             }
 
-            selectCand.addEventListener('change', () => aplicarCandidato(parseInt(selectCand.value, 10)));
+            selectCand?.addEventListener('change', () => aplicarCandidato(parseInt(selectCand.value, 10)));
 
             function abrirEditar(btn) {
                 form.reset();
@@ -509,7 +483,7 @@
                 abrirModal('{{ _("Editar cuenta de Facebook")|escapejs }}');
             }
 
-            form.addEventListener('submit', async (ev) => {
+            form?.addEventListener('submit', async (ev) => {
                 ev.preventDefault();
                 const fd = new FormData(form);
                 const r = await fetch('', {method: 'POST', body: fd, headers: {'X-Requested-With': 'XMLHttpRequest'}});

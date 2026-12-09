@@ -139,7 +139,9 @@ class EjemploObjetosTest(TestCase):
         from automatizacion.models import (ACCION_ENVIAR_WHATSAPP, EVENTO_REGISTRO_CREADO, AccionAutomatizacion,
                                            Automatizacion, EjecucionAutomatizacion)
         from objetos.models import ObjetoPersonalizado, RegistroPersonalizado
-        regla = Automatizacion.objects.create(usuario=self.otro, nombre='Regla', evento=EVENTO_REGISTRO_CREADO, activo=True)
+        # La regla es del mismo dueño que los registros: una automatización solo corre con eventos de su organización.
+        regla = Automatizacion.objects.create(usuario=self.usuario, nombre='Regla', evento=EVENTO_REGISTRO_CREADO,
+                                              activo=True)
         AccionAutomatizacion.objects.create(automatizacion=regla, tipo=ACCION_ENVIAR_WHATSAPP, parametros={})
         self.aplicar()
         self.assertEqual(EjecucionAutomatizacion.objects.count(), 0)

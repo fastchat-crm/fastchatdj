@@ -435,11 +435,29 @@ def alguna_seccion_en_menu(grupos, modulos_id):
 def entradas_menu(context, modulos):
     """Entradas de una sección del menú agrupadas y rotuladas por red en el perfil normal
     (`seguridad/etapas.presentar_entradas_menu`), con la entrada activa según `ruta_val`. Lee
-    `agrupar_menu_por_red` del contexto: si falta, pinta el menú como siempre en vez de fallar. Con
-    `menu_administrativo` (perfil Administrador) cada sección ya es un subtítulo de Plataforma y no lo repite."""
+    `agrupar_menu_por_red` del contexto: si falta, pinta el menú como siempre en vez de fallar. En el perfil
+    Administrador cada sección es una sección guardada con perfil Administrador, sin subtítulos."""
     from seguridad.etapas import presentar_entradas_menu
     return presentar_entradas_menu(modulos or [], bool(context.get('agrupar_menu_por_red')), context.get('modulos_id'),
-                                   context.get('ruta_val'), not context.get('menu_administrativo'))
+                                   context.get('ruta_val'))
+
+
+@register.simple_tag(takes_context=True)
+def pestanas_contactos(context):
+    """Pestañas comunes de Contactos, Clientes, Segmentos y Etiquetas (`etapas.PESTANAS_CONTACTOS`): enlaces a las
+    pantallas que el rol puede abrir (regla de `secure_module`, como las pestañas de Guías de uso) y la abierta, marcada
+    con `activa`. Con una sola, ninguna: no hay a dónde cambiar."""
+    from seguridad.etapas import PESTANAS_CONTACTOS
+    from seguridad.redes import puede_abrir, urls_permitidas
+    request = context.get('request')
+    if request is None:
+        return []
+    ruta = (context.get('ruta_val') or request.path or '').lower()
+    permitidas = urls_permitidas(request.user)
+    pestanas = [{'url': url, 'nombre': nombre, 'icono': icono, 'activa': ruta.startswith(url)}
+                for url, nombre, icono in PESTANAS_CONTACTOS]
+    pestanas = [p for p in pestanas if p['activa'] or permitidas is None or puede_abrir(permitidas, p['url'])]
+    return pestanas if len(pestanas) > 1 else []
 
 
 @register.filter

@@ -15,6 +15,23 @@ from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrena
 from core.funciones import addData, secure_module, log
 from crm import tema_resolucion
 
+MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de la plataforma: las agrega el administrador.'
+
+
+def _puede_editar_catalogos(usuario):
+    """Industria y Actividad económica son catálogos de toda la plataforma (`PANTALLAS_SOLO_ADMINISTRATIVAS`): desde
+    el Perfil de empresa solo el Administrador les agrega filas; un cliente elige entre las que hay."""
+    from seguridad.perfiles import es_administrador_plataforma
+    return es_administrador_plataforma(usuario)
+
+
+def _del_perfil(modelo, perfil, pk):
+    """Fila activa de `modelo` que pertenece al perfil del usuario; si es de otro perfil o no existe, «no encontrado»."""
+    filtro = modelo.objects.filter(pk=pk, perfil=perfil, status=True).first()
+    if filtro is None:
+        raise ValueError('Registro no encontrado.')
+    return filtro
+
 
 @login_required
 @secure_module
@@ -55,7 +72,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'changeproducto':
-                        filtro = ProductoIA.objects.get(pk=int(request.POST['pk']))
+                        filtro = _del_perfil(ProductoIA, perfil, int(request.POST['pk']))
                         form = ProductoIAForm(request.POST, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
@@ -65,7 +82,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'deleteproducto':
-                        filtro = ProductoIA.objects.get(pk=int(request.POST['id']))
+                        filtro = _del_perfil(ProductoIA, perfil, int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request)
                         log(f"Elimino un producto IA {filtro.__str__()}", request, "del", obj=filtro.id)
@@ -82,7 +99,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'changeservicio':
-                        filtro = ServicioIA.objects.get(pk=int(request.POST['pk']))
+                        filtro = _del_perfil(ServicioIA, perfil, int(request.POST['pk']))
                         form = ServicioIAForm(request.POST, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
@@ -92,7 +109,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'deleteservicio':
-                        filtro = ServicioIA.objects.get(pk=int(request.POST['id']))
+                        filtro = _del_perfil(ServicioIA, perfil, int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request)
                         log(f"Elimino un servicio IA {filtro.__str__()}", request, "del", obj=filtro.id)
@@ -109,7 +126,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'changerespuesta':
-                        filtro = RespuestaEntrenadaIA.objects.get(pk=int(request.POST['pk']))
+                        filtro = _del_perfil(RespuestaEntrenadaIA, perfil, int(request.POST['pk']))
                         form = RespuestaEntrenadaIAForm(request.POST, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
@@ -119,13 +136,15 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'deleterespuesta':
-                        filtro = RespuestaEntrenadaIA.objects.get(pk=int(request.POST['id']))
+                        filtro = _del_perfil(RespuestaEntrenadaIA, perfil, int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request)
                         log(f"Elimino un respuesta IA {filtro.__str__()}", request, "del", obj=filtro.id)
                         messages.success(request, f"Registro Eliminado")
                         res_json = {"error": False}
                     elif action == 'add_new_industria':
+                        if not _puede_editar_catalogos(request.user):
+                            raise PermissionError(MENSAJE_CATALOGO)
                         form = IndustriaForm(request.POST, request=request)
                         if form.is_valid():
                             form.save()
@@ -135,6 +154,8 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'add_new_actividad':
+                        if not _puede_editar_catalogos(request.user):
+                            raise PermissionError(MENSAJE_CATALOGO)
                         form = ActividadEconomicaForm(request.POST, request=request)
                         if form.is_valid():
                             form.save()
@@ -186,7 +207,7 @@ def perfil_empresa(request):
                 elif action == 'changeproducto':
                     try:
                         pk = int(request.GET['id'])
-                        filtro = ProductoIA.objects.get(pk=pk)
+                        filtro = _del_perfil(ProductoIA, perfil, pk)
                         data["filtro"] = filtro
                         data["form"] = ProductoIAForm(instance=filtro)
                         template = get_template("crm/perfil/producto/form.html")
@@ -203,7 +224,7 @@ def perfil_empresa(request):
                 elif action == 'changeservicio':
                     try:
                         pk = int(request.GET['id'])
-                        filtro = ServicioIA.objects.get(pk=pk)
+                        filtro = _del_perfil(ServicioIA, perfil, pk)
                         data["filtro"] = filtro
                         data["form"] = ServicioIAForm(instance=filtro)
                         template = get_template("crm/perfil/servicio/form.html")
@@ -220,13 +241,15 @@ def perfil_empresa(request):
                 elif action == 'changerespuesta':
                     try:
                         pk = int(request.GET['id'])
-                        filtro = RespuestaEntrenadaIA.objects.get(pk=pk)
+                        filtro = _del_perfil(RespuestaEntrenadaIA, perfil, pk)
                         data["filtro"] = filtro
                         data["form"] = RespuestaEntrenadaIAForm(instance=filtro)
                         template = get_template("crm/perfil/respuesta/form.html")
                         return JsonResponse({"result": True, 'data': template.render(data)})
                     except Exception as ex:
                         return JsonResponse({"result": False, 'message': str(ex)})
+                elif action in ('add_new_industria', 'add_new_actividad') and not _puede_editar_catalogos(request.user):
+                    return JsonResponse({"result": False, 'message': MENSAJE_CATALOGO}, status=403)
                 elif action == 'add_new_industria':
                     try:
                         data['titulo'] = f'Formulario de Industria'

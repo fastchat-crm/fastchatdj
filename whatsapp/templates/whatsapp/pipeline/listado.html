@@ -1,177 +1,215 @@
 {% extends 'base.html' %}
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
+    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v3.0">
     <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.1">
 {% endblock %}
 
 {% block content %}
-<div class="pipe-page">
-
-    <div class="pipe-header">
-        <div class="pipe-header-top">
-            <label class="pipe-proceso-label" for="selPipeline"><i class="fa fa-diagram-project me-1"></i>Proceso:</label>
-            <select class="form-select form-select-sm pipe-proceso-select" id="selPipeline" onchange="location='?pipeline='+this.value">
-                {% for p in pipelines %}
-                    <option value="{{ p.id }}" {% if pipeline_actual.id == p.id %}selected{% endif %}>{{ p.nombre }}</option>
-                {% endfor %}
-            </select>
-            <button class="pipe-btn pipe-btn-ai" data-bs-toggle="modal" data-bs-target="#modalGenerarIA">
-                <i class="fa fa-wand-magic-sparkles"></i> Generar con IA
-            </button>
-            <button class="pipe-btn pipe-btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPipeline">
-                <i class="fa fa-plus"></i> Nuevo pipeline
-            </button>
-            <button class="pipe-btn" type="button" data-bs-toggle="modal" data-bs-target="#modalAyudaPipeline" title="¿Qué es el pipeline?">
-                <i class="fa fa-circle-question"></i>
-            </button>
-        </div>
-        <div class="pipe-header-main">
-            <div>
-                <h4 class="pipe-title">
-                    {% if pipeline_actual %}
-                        <span>{{ pipeline_actual.nombre }}</span>
-                        <button class="pipe-title-edit" data-bs-toggle="modal" data-bs-target="#modalEditarPipeline" title="Editar nombre/descripción del proceso">
-                            <i class="fa fa-pen-to-square"></i>
-                        </button>
-                        <button class="pipe-title-edit pipe-title-delete"
-                                onclick="eliminarajax({{ pipeline_actual.id }}, '{{ pipeline_actual.nombre|escapejs }}', 'delete_pipeline')"
-                                title="Eliminar este proceso">
-                            <i class="fa fa-trash"></i>
-                        </button>
-                    {% else %}
-                        Pipeline de ventas
-                    {% endif %}
-                </h4>
-                <div class="pipe-subtitle">{{ pipeline_actual.descripcion|default:"Tablero Kanban · arrastra tarjetas entre etapas" }}</div>
-            </div>
-            <input type="text" id="filtroBusqueda" class="form-control form-control-sm pipe-filtro-input"
-                   placeholder="🔎 Filtrar tarjetas..." oninput="filtrarKanban(this.value)">
-        </div>
-    </div>
+<div class="container-fluid p-0 pub-unificadas pipe-page">
 
     {% if pipeline_actual %}
-    <div class="pipe-mobile-tabs" id="pipeMobileTabs">
+    <section class="card pub-barra mb-3 pipe-barra" aria-label="Proceso de venta y filtros">
+        <div class="card-body">
+            <div class="pub-barra-fila">
+                <div class="pipe-proceso">
+                    <div class="pipe-proceso-campo">
+                        <label class="form-label" for="selPipeline">Proceso de venta</label>
+                        <select class="form-select pub-campo pipe-proceso-select" id="selPipeline" onchange="location='?pipeline='+this.value">
+                            {% for p in pipelines %}
+                                <option value="{{ p.id }}" {% if pipeline_actual.id == p.id %}selected{% endif %}>{{ p.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <ul class="pipe-cifras" aria-label="Resumen del proceso">
+                        <li><strong class="pipe-mono">{{ resumen_pipeline.abiertas }}</strong> abierta{{ resumen_pipeline.abiertas|pluralize }}</li>
+                        <li><strong class="pipe-mono">{% if resumen_pipeline.moneda %}{{ resumen_pipeline.moneda }} {% endif %}{{ resumen_pipeline.valor|floatformat:2 }}</strong> en juego</li>
+                    </ul>
+                </div>
+                <div class="pub-barra-acciones">
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-secondary pub-boton dropdown-toggle w-100" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-diagram-project me-2" aria-hidden="true"></i>Procesos</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button type="button" class="dropdown-item pub-opcion" data-bs-toggle="modal" data-bs-target="#modalEditarPipeline"><i class="fa fa-pen-to-square me-2" aria-hidden="true"></i>Editar este proceso</button></li>
+                            <li><button type="button" class="dropdown-item pub-opcion" data-bs-toggle="modal" data-bs-target="#modalNuevoPipeline"><i class="fa fa-plus me-2" aria-hidden="true"></i>Nuevo proceso</button></li>
+                            <li><button type="button" class="dropdown-item pub-opcion" data-bs-toggle="modal" data-bs-target="#modalGenerarIA"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar un proceso con IA</button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button type="button" class="dropdown-item pub-opcion text-danger" onclick="eliminarajax({{ pipeline_actual.id }}, '{{ pipeline_actual.nombre|escapejs }}', 'delete_pipeline')"><i class="fa fa-trash me-2" aria-hidden="true"></i>Eliminar este proceso</button></li>
+                        </ul>
+                    </div>
+                    <button type="button" class="btn btn-secondary pub-boton btn-ayuda" data-bs-toggle="modal" data-bs-target="#modalAyudaPipeline" aria-label="¿Qué es el pipeline de ventas?" title="¿Qué es el pipeline de ventas?"><i class="fa fa-circle-question" aria-hidden="true"></i></button>
+                    <button type="button" class="btn k-btn-crear pub-boton" data-pipe-nuevo-negocio><i class="fa fa-plus me-2" aria-hidden="true"></i>Añadir oportunidad</button>
+                </div>
+            </div>
+            {% if pipeline_actual.descripcion %}<p class="pipe-descripcion">{{ pipeline_actual.descripcion }}</p>{% endif %}
+            <div class="row g-2 align-items-center pipe-filtros">
+                <div class="col-12 col-lg">
+                    <div class="pub-redes" role="group" aria-label="Filtrar por red">
+                        <button type="button" class="pub-red active" data-pipe-red="" aria-pressed="true">Todas</button>
+                        <button type="button" class="pub-red" data-pipe-red="whatsapp" aria-pressed="false"><i class="fab fa-whatsapp pipe-icono-whatsapp" aria-hidden="true"></i>WhatsApp</button>
+                        <button type="button" class="pub-red" data-pipe-red="instagram" aria-pressed="false"><i class="fab fa-instagram pipe-icono-instagram" aria-hidden="true"></i>Instagram</button>
+                        <button type="button" class="pub-red" data-pipe-red="messenger" aria-pressed="false"><i class="fab fa-facebook pipe-icono-messenger" aria-hidden="true"></i>Facebook</button>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-4 col-xl-3">
+                    <div class="pipe-buscar">
+                        <label class="visually-hidden" for="filtroBusqueda">Buscar en el tablero</label>
+                        <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="search" id="filtroBusqueda" class="form-control pub-campo" placeholder="Buscar contacto o nota" oninput="filtrarKanban(this.value)">
+                    </div>
+                </div>
+            </div>
+            <p class="pipe-filtro-nota">Entran las conversaciones de WhatsApp, Instagram, Facebook y TikTok; los comentarios no.</p>
+        </div>
+    </section>
+
+    {% if not resumen_pipeline.tarjetas %}
+    <div class="pipe-aviso" role="status">
+        <i class="fa fa-lightbulb" aria-hidden="true"></i>
+        <p>Este proceso aún no tiene oportunidades. Añade la primera desde una conversación con "Añadir oportunidad" y arrástrala entre etapas a medida que avanza.</p>
+    </div>
+    {% endif %}
+
+    <div class="pipe-etapas-movil" id="pipeMobileTabs" aria-label="Ir a una etapa">
         {% for col in columnas %}
-            <button class="pipe-mobile-tab" data-target="{{ col.etapa.id }}">{{ col.etapa.nombre }}</button>
+            <button type="button" class="pipe-mobile-tab" data-target="{{ col.etapa.id }}">{{ col.etapa.nombre }} <span class="pipe-mono">{{ col.n }}</span></button>
         {% endfor %}
     </div>
 
     <div class="kanban-wrap" id="kanbanWrap">
         <div class="kanban-board">
             {% for col in columnas %}
-            <div class="kanban-col" data-etapa="{{ col.etapa.id }}" style="--col-color: {{ col.etapa.color }}">
-                <div class="kanban-col-header">
+            <section class="kanban-col" data-etapa="{{ col.etapa.id }}" data-color="{{ col.etapa.color }}" aria-label="Etapa {{ col.etapa.nombre }}">
+                <header class="kanban-col-header">
                     <div class="kanban-col-titlebar">
-                        <span class="kanban-col-name">{{ col.etapa.nombre }}</span>
-                        <span class="kanban-col-count">{{ col.n }}</span>
+                        <h2 class="kanban-col-name mb-0">{{ col.etapa.nombre }}</h2>
+                        <span class="kanban-col-count" title="Oportunidades en esta etapa">{{ col.n }}</span>
                         <div class="kanban-col-actions">
-                            <button class="kanban-col-action"
+                            <button type="button" class="kanban-col-action"
                                     onclick='abrirModalEditarEtapa({{ col.etapa.id }}, {"nombre": "{{ col.etapa.nombre|escapejs }}", "color": "{{ col.etapa.color }}", "probabilidad_cierre": {{ col.etapa.probabilidad_cierre|default:0 }}, "es_ganado": {{ col.etapa.es_ganado|yesno:"true,false" }}, "es_perdido": {{ col.etapa.es_perdido|yesno:"true,false" }}, "orden": {{ col.etapa.orden|default:0 }}})'
-                                    title="Editar etapa">
-                                <i class="fa fa-pen-to-square"></i>
+                                    title="Editar etapa" aria-label="Editar la etapa {{ col.etapa.nombre }}">
+                                <i class="fa fa-pen-to-square" aria-hidden="true"></i>
                             </button>
-                            <button class="kanban-col-action danger"
-                                    onclick="{% if col.n %}alertaWarning('La etapa tiene {{ col.n }} tarjeta(s). Movelas antes de eliminar.'){% else %}eliminarajax({{ col.etapa.id }}, '{{ col.etapa.nombre|escapejs }}', 'delete_etapa'){% endif %}"
-                                    title="Eliminar etapa">
-                                <i class="fa fa-times"></i>
+                            <button type="button" class="kanban-col-action danger"
+                                    onclick="{% if col.n %}alertaWarning('La etapa tiene {{ col.n }} oportunidad{{ col.n|pluralize:"es" }}. Muévelas antes de eliminarla.'){% else %}eliminarajax({{ col.etapa.id }}, '{{ col.etapa.nombre|escapejs }}', 'delete_etapa'){% endif %}"
+                                    title="Eliminar etapa" aria-label="Eliminar la etapa {{ col.etapa.nombre }}">
+                                <i class="fa fa-times" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>
                     <div class="kanban-col-forecast">
-                        <i class="fa fa-chart-line"></i>
-                        <span>Forecast: <span class="pipe-forecast-amount">{{ col.total_valor|floatformat:2 }}</span></span>
+                        <span>{% if col.etapa.es_ganado %}Cierre ganado{% elif col.etapa.es_perdido %}Cierre perdido{% else %}{{ col.etapa.probabilidad_cierre|default:0 }}% de cierre{% endif %}</span>
+                        <span class="pipe-forecast-amount">{{ col.total_valor|floatformat:2 }}</span>
                     </div>
-                </div>
+                </header>
                 <div class="kanban-col-body">
                     {% for card in col.cards %}
                     {% with c=card.conversacion ct=card.conversacion.contacto %}
-                    <div class="kanban-card" draggable="true" data-card="{{ card.id }}" data-conv="{{ c.id }}">
+                    <article class="kanban-card" draggable="true" data-card="{{ card.id }}" data-conv="{{ c.id }}" data-red="{{ card.canal_slug }}">
                         <div class="kanban-card-contact">
-                            <span class="kanban-card-avatar">{{ ct.contacto_nombre|default:ct.contacto_numero|slice:":1" }}</span>
-                            <div style="flex:1; min-width:0;">
-                                <div class="kanban-card-name">{{ ct.contacto_nombre|default:"(sin nombre)" }}</div>
-                                <div class="kanban-card-phone" title="Origen del lead: {{ card.canal_label }}">
-                                    <span class="pipe-canal pipe-canal-{{ card.canal_slug }}"><i class="{{ card.canal_icono }}"></i> {{ card.canal_label }}</span>
+                            <span class="kanban-card-avatar" aria-hidden="true">{{ ct.contacto_nombre|default:ct.contacto_numero|slice:":1" }}</span>
+                            <div class="kanban-card-datos">
+                                <h3 class="kanban-card-name mb-0">{{ ct.contacto_nombre|default:"(sin nombre)" }}</h3>
+                                <div class="kanban-card-phone" title="Origen de la oportunidad: {{ card.canal_label }}">
+                                    <span class="pipe-canal pipe-canal-{{ card.canal_slug }}"><i class="{{ card.canal_icono }} pipe-icono-{{ card.canal_slug }}" aria-hidden="true"></i>{{ card.canal_label }}</span>
                                     <span class="pipe-canal-num">{{ ct.contacto_numero }}</span>
                                 </div>
                             </div>
                             {% if c.conversacion_finalizada %}
-                                <span class="kanban-card-state ended" title="Conversacion finalizada"><i class="fa fa-check"></i> Finalizada</span>
+                                <span class="kanban-card-state ended" title="Conversación finalizada"><i class="fa fa-check" aria-hidden="true"></i>Finalizada</span>
                             {% elif card.lead_vivo %}
-                                <span class="kanban-card-state active" title="Lead activo — ventana de respuesta abierta"><span class="pipe-live-dot"></span> Activa</span>
+                                <span class="kanban-card-state active" title="Ventana de respuesta abierta"><span class="pipe-live-dot" aria-hidden="true"></span>Activa</span>
                             {% else %}
-                                <span class="kanban-card-state ended" title="Conversacion activa pero ventana de respuesta cerrada"><i class="fa fa-clock"></i> En espera</span>
+                                <span class="kanban-card-state ended" title="Conversación abierta, pero la ventana de respuesta está cerrada"><i class="fa fa-clock" aria-hidden="true"></i>En espera</span>
                             {% endif %}
                         </div>
+
+                        {% if card.valor_estimado %}
+                        <p class="kanban-card-monto"><span class="pipe-moneda">{{ card.moneda }}</span><span class="pipe-pill">{{ card.valor_estimado }}</span></p>
+                        {% else %}
+                        <p class="kanban-card-monto sin-monto">Sin monto estimado</p>
+                        {% endif %}
 
                         {% if card.sem %}
                         <div class="pipe-semaforo pipe-semaforo-{{ card.sem.0 }}"><span class="pipe-semaforo-punto" aria-hidden="true"></span><span class="pipe-semaforo-texto">{{ card.sem.1 }}</span>{% if card.proximo_paso %}<span class="pipe-semaforo-fecha">{{ card.proximo_paso|date:"d/m H:i" }}</span>{% endif %}</div>
                         {% endif %}
-                        {% if card.valor_estimado %}
-                        <div class="kanban-card-meta">
-                            <span><i class="fa fa-coins"></i> Valor</span>
-                            <span class="pipe-pill">{{ card.moneda }} {{ card.valor_estimado }}</span>
-                        </div>
-                        {% endif %}
 
-                        <div class="kanban-card-meta-row">
-                            <span title="Quien asignó la tarjeta"><i class="fa fa-user"></i> {{ card.usuario_creacion.get_full_name|default:card.usuario_creacion.username|default:"—" }}</span>
-                            <span title="Fecha de asignación"><i class="fa fa-calendar-plus"></i> {{ card.fecha_registro|date:"d/m H:i" }}</span>
-                            <span title="Último movimiento entre etapas"><i class="fa fa-arrows-up-down"></i> {{ card.fecha_cambio_etapa|date:"d/m H:i" }}</span>
-                        </div>
-
+                        {% if card.nota %}<p class="kanban-card-nota">{{ card.nota|truncatechars:120 }}</p>{% endif %}
                         {% if c.ctwa_clid %}
-                            <div class="kanban-card-ctwa"><i class="fa fa-bullhorn"></i> CTWA: {{ c.campaign_id|default:"—" }}</div>
+                            <div class="kanban-card-ctwa"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Anuncio: {{ c.campaign_id|default:"—" }}</div>
                         {% endif %}
-                        {% if card.nota %}<div class="kanban-card-nota">{{ card.nota|truncatechars:120 }}</div>{% endif %}
 
-                        <div class="kanban-card-actions">
-                            <button type="button" class="kanban-card-action" onclick="pipeVerCard({{ card.id }})" title="Ver conversación completa">
-                                <i class="fa fa-eye"></i> Ver
-                            </button>
-                            <button type="button" class="kanban-card-action" onclick="formModal({{ card.id }}, 'Editar tarjeta #{{ card.id }}', 'editar_card_form')" title="Editar valor, fecha y nota">
-                                <i class="fa fa-pen-to-square"></i> Editar
-                            </button>
-                            <a class="kanban-card-action" href="{{ card.url_ir }}" target="_blank" title="Ir a la conversación">
-                                <i class="fa fa-arrow-up-right-from-square"></i> Ir
-                            </a>
-                            <button type="button" class="kanban-card-action danger" onclick="pipeEliminarCard({{ card.id }})" title="Quitar del pipeline">
-                                <i class="fa fa-times"></i>
-                            </button>
+                        <div class="kanban-card-pie">
+                            {% with asesor=card.usuario_creacion.get_full_name|default:card.usuario_creacion.username|default:"—" %}
+                            <div class="kanban-card-meta-row" title="Asignada por {{ asesor }} el {{ card.fecha_registro|date:'d/m/Y H:i' }}; último cambio de etapa {{ card.fecha_cambio_etapa|date:'d/m/Y H:i' }}">
+                                <span class="kanban-card-asesor" aria-hidden="true">{{ asesor|slice:":1" }}</span>
+                                <span>{{ asesor }} · <span class="pipe-mono">{{ card.fecha_cambio_etapa|date:"d/m" }}</span></span>
+                            </div>
+                            {% endwith %}
+                            <div class="kanban-card-actions">
+                                <button type="button" class="kanban-card-action" onclick="pipeVerCard({{ card.id }})" title="Ver la conversación, las notas y las actividades"><i class="fa fa-eye" aria-hidden="true"></i>Ver</button>
+                                <div class="dropdown">
+                                    <button type="button" class="kanban-card-action" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones de {{ ct.contacto_nombre|default:ct.contacto_numero }}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><button type="button" class="dropdown-item" onclick="formModal({{ card.id }}, 'Editar oportunidad', 'editar_card_form')"><i class="fa fa-pen-to-square me-2" aria-hidden="true"></i>Editar valor, fecha y nota</button></li>
+                                        <li><a class="dropdown-item" href="{{ card.url_ir }}" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Ir a la conversación</a></li>
+                                        <li><button type="button" class="dropdown-item text-danger" onclick="pipeEliminarCard({{ card.id }})"><i class="fa fa-times me-2" aria-hidden="true"></i>Quitar del pipeline</button></li>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    </article>
                     {% endwith %}
                     {% empty %}
-                        <div class="kanban-empty">Sin tarjetas</div>
+                        <div class="kanban-empty"><strong>Sin oportunidades</strong>Arrastra una aquí o añádela desde una conversación.</div>
                     {% endfor %}
                     <div class="pipe-nueva" data-etapa="{{ col.etapa.id }}">
-                        <button type="button" class="btn btn-light w-100 pipe-nueva-boton" data-pipe-nueva="{{ col.etapa.id }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Añadir oportunidad</button>
+                        <button type="button" class="btn btn-secondary btn-sm pipe-nueva-boton" data-pipe-nueva="{{ col.etapa.id }}" aria-label="Añadir oportunidad en {{ col.etapa.nombre }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Añadir aquí</button>
                         <div class="pipe-nueva-panel d-none">
                             <label class="visually-hidden" for="pipe-buscar-{{ col.etapa.id }}">Buscar conversación</label>
-                            <input type="search" id="pipe-buscar-{{ col.etapa.id }}" class="form-control pipe-nueva-buscar" placeholder="Nombre o número del contacto" maxlength="80" autocomplete="off">
+                            <div class="pipe-nueva-filtros">
+                                <label class="visually-hidden" for="pipe-red-{{ col.etapa.id }}">Red</label>
+                                <select id="pipe-red-{{ col.etapa.id }}" class="form-select pipe-nueva-red">
+                                    <option value="">Todas las redes</option>
+                                    <option value="whatsapp">WhatsApp</option>
+                                    <option value="instagram">Instagram</option>
+                                    <option value="messenger">Facebook</option>
+                                </select>
+                                <input type="search" id="pipe-buscar-{{ col.etapa.id }}" class="form-control pipe-nueva-buscar" placeholder="Nombre o número" maxlength="80" autocomplete="off">
+                            </div>
+                            <p class="pipe-nueva-ayuda mb-0">Conversaciones de WhatsApp, Instagram, Facebook y TikTok que aún no están en un pipeline, las más recientes primero.</p>
                             <ul class="list-unstyled pipe-nueva-resultados mb-0"></ul>
                             <p class="pipe-nueva-aviso mb-0" role="status"></p>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
             {% endfor %}
 
             <div class="kanban-col kanban-col-add">
-                <button class="pipe-add-stage-btn" id="pipeAddStageBtn" onclick="pipeMostrarQuickAdd()">
-                    <i class="fa fa-plus"></i> Agregar etapa
+                <button type="button" class="btn btn-secondary" id="pipeAddStageBtn" onclick="pipeMostrarQuickAdd()">
+                    <i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar etapa
                 </button>
-                <input type="text" class="pipe-quick-input d-none" id="pipeQuickInput" placeholder="Nombre de la etapa, Enter para guardar" maxlength="80">
-                <div class="text-center mt-2">
-                    <button class="pipe-btn" data-bs-toggle="modal" data-bs-target="#modalNuevaEtapa" style="width:100%; justify-content:center;">
-                        <i class="fa fa-sliders-h"></i> Opciones avanzadas
-                    </button>
-                </div>
+                <label class="visually-hidden" for="pipeQuickInput">Nombre de la etapa nueva</label>
+                <input type="text" class="form-control pipe-quick-input d-none" id="pipeQuickInput" placeholder="Nombre de la etapa y Enter" maxlength="80">
+                <button type="button" class="btn btn-secondary mt-2" data-bs-toggle="modal" data-bs-target="#modalNuevaEtapa">
+                    <i class="fa fa-sliders-h me-2" aria-hidden="true"></i>Opciones avanzadas
+                </button>
             </div>
         </div>
     </div>
     {% else %}
-    <div class="pipe-intro" style="text-align:center;">No hay pipelines. Crea el primero para empezar.</div>
+    <section class="card pub-vacio pipe-vacio" aria-labelledby="pipe-vacio-titulo">
+        <div class="card-body text-center">
+            <div class="pub-vacio-icono" aria-hidden="true"><i class="fa fa-diagram-project"></i></div>
+            <h2 class="h5 mb-2" id="pipe-vacio-titulo">Todavía no tienes un proceso de venta</h2>
+            <p class="pub-tenue mb-4">Crea las etapas por las que pasa una venta, por ejemplo "Nuevo interesado", "Propuesta" y "Ganado", y lleva ahí cada conversación que pueda terminar en compra.</p>
+            <div class="pipe-vacio-acciones">
+                <button type="button" class="btn k-btn-crear pub-boton" data-bs-toggle="modal" data-bs-target="#modalNuevoPipeline"><i class="fa fa-plus me-2" aria-hidden="true"></i>Crear proceso</button>
+                <button type="button" class="btn btn-secondary pub-boton" data-bs-toggle="modal" data-bs-target="#modalGenerarIA"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar con IA</button>
+            </div>
+        </div>
+    </section>
     {% endif %}
 </div>
 
@@ -196,8 +234,8 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="pipe-btn pipe-btn-primary"><i class="fa fa-save"></i> Guardar</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Guardar</button>
             </div>
         </form>
     </div>
@@ -219,8 +257,8 @@
                     <input type="text" name="descripcion" class="form-control"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="pipe-btn pipe-btn-primary">Crear</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Crear</button>
             </div>
         </form>
     </div>
@@ -235,7 +273,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="pipe-intro" style="margin-bottom: 1rem;">
+                <div class="pipe-modal-nota">
                     <i class="fa fa-circle-info me-1"></i>
                     La IA genera un pipeline completo (nombre + 4-6 etapas con colores, probabilidades y flags).
                     El consumo de tokens queda registrado en CRM → Consumo IA.
@@ -265,13 +303,13 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Cantidad sugerida de etapas</label>
-                    <input type="number" name="n_etapas" min="3" max="8" value="5" class="form-control" style="max-width:100px;">
+                    <input type="number" name="n_etapas" min="3" max="8" value="5" class="form-control pipe-campo-corto">
                     <div class="form-text small">Entre 3 y 8. La IA puede ajustar +/-1 segun el contexto.</div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="pipe-btn pipe-btn-ai" id="btnGenerarIA">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="btnGenerarIA">
                     <i class="fa fa-bolt"></i> Generar pipeline
                 </button>
             </div>
@@ -322,8 +360,8 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="pipe-btn pipe-btn-primary"><i class="fa fa-save"></i> Guardar cambios</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Guardar cambios</button>
             </div>
         </form>
     </div>
@@ -369,7 +407,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn pipe-btn-primary" data-bs-dismiss="modal">Entendido</button>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Entendido</button>
             </div>
         </div>
     </div>
@@ -386,8 +424,8 @@
                 <div class="pipe-conv-loading"><i class="fa fa-spinner fa-spin me-2"></i> Cargando...</div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cerrar</button>
-                <a id="pipeVerCardIr" href="#" class="pipe-btn pipe-btn-primary" target="_blank">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <a id="pipeVerCardIr" href="#" class="btn btn-primary" target="_blank">
                     <i class="fa fa-arrow-up-right-from-square"></i> <span id="pipeVerCardIrTexto">Ir a conversación</span>
                 </a>
             </div>
@@ -413,8 +451,8 @@
                 <div class="form-check"><input type="checkbox" name="es_perdido" value="true" class="form-check-input"> <label class="form-check-label small">Etapa "perdido"</label></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pipe-btn" data-bs-dismiss="modal">Cancelar</button>
-                <button class="pipe-btn pipe-btn-primary">Agregar</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-primary">Agregar</button>
             </div>
         </form>
     </div>
@@ -576,6 +614,10 @@ function pipeAttachDragHandlers(card){
 }
 document.querySelectorAll('.kanban-card').forEach(pipeAttachDragHandlers);
 
+function pipeMeterEnColumna(body, elemento){
+    body.insertBefore(elemento, body.querySelector('.pipe-nueva'));
+}
+
 function pipeActualizarContador(col){
     const visibles = col.querySelectorAll('.kanban-card').length;
     const badge = col.querySelector('.kanban-col-count');
@@ -586,8 +628,8 @@ function pipeActualizarContador(col){
         if(visibles === 0 && !empty){
             const div = document.createElement('div');
             div.className = 'kanban-empty';
-            div.textContent = 'Sin tarjetas';
-            body.appendChild(div);
+            div.textContent = 'Sin oportunidades. Arrastra una aquí o añádela desde una conversación.';
+            pipeMeterEnColumna(body, div);
         } else if(visibles > 0 && empty){
             empty.remove();
         }
@@ -608,7 +650,7 @@ document.querySelectorAll('.kanban-col[data-etapa]').forEach(col => {
         if(colOrigen && colOrigen.dataset.etapa === etapaId) return;
 
         const targetBody = col.querySelector('.kanban-col-body');
-        if(targetBody){ targetBody.appendChild(cardEl); }
+        if(targetBody){ pipeMeterEnColumna(targetBody, cardEl); }
         if(colOrigen) pipeActualizarContador(colOrigen);
         pipeActualizarContador(col);
         cardEl.classList.add('pipe-moving');
@@ -625,13 +667,13 @@ document.querySelectorAll('.kanban-col[data-etapa]').forEach(col => {
             if(j.error){
                 if(typeof alertaWarning === 'function') alertaWarning(j.message || 'No se pudo mover.');
                 else alert(j.message || 'No se pudo mover.');
-                if(colOrigen){ colOrigen.querySelector('.kanban-col-body').appendChild(cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
+                if(colOrigen){ pipeMeterEnColumna(colOrigen.querySelector('.kanban-col-body'), cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
                 return;
             }
-            if(typeof alertaSuccess === 'function') alertaSuccess('Card movida.');
+            if(typeof alertaSuccess === 'function') alertaSuccess('Oportunidad movida.');
         } catch(err){
             cardEl.classList.remove('pipe-moving');
-            if(colOrigen){ colOrigen.querySelector('.kanban-col-body').appendChild(cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
+            if(colOrigen){ pipeMeterEnColumna(colOrigen.querySelector('.kanban-col-body'), cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
             alert('Error de conexion: ' + err.message);
         }
     });
@@ -685,12 +727,12 @@ function pipeRenderVerCard(j){
         ? '<div class="pipe-conv-summary"><div class="pipe-conv-summary-title"><i class="fa fa-lightbulb me-1"></i>Resumen IA</div>' + pipeEscape(conv.resumen) + '</div>'
         : '';
     const notaHtml = card.nota
-        ? '<div class="pipe-conv-summary" style="background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a;"><div class="pipe-conv-summary-title"><i class="fa fa-note-sticky me-1"></i>Observación de la card</div>' + pipeEscape(card.nota) + '</div>'
+        ? '<div class="pipe-conv-summary pipe-conv-nota"><div class="pipe-conv-summary-title"><i class="fa fa-note-sticky me-1"></i>Nota de la oportunidad</div>' + pipeEscape(card.nota) + '</div>'
         : '';
     const fichasHtml = (j.clientes_count > 0)
         ? '<button type="button" class="btn btn-sm btn-primary mb-2" id="pipeFichasToggle">' +
               '<i class="fa fa-id-card me-1"></i>Ver ficha(s) de cliente (' + j.clientes_count + ')</button>' +
-          '<div id="pipeFichasBox" style="display:none; margin-bottom:.75rem;">' + (j.clientes_html || '') + '</div>'
+          '<div id="pipeFichasBox" class="d-none mb-3">' + (j.clientes_html || '') + '</div>'
         : '';
 
     const html =
@@ -704,7 +746,7 @@ function pipeRenderVerCard(j){
         '</div>' +
         '<div class="pipe-conv-meta">' +
             '<div class="pipe-conv-meta-item"><div class="label">Canal</div><div class="value"><i class="' + pipeEscape(conv.canal_icono || 'fa fa-comment') + ' me-1"></i>' + pipeEscape(conv.canal_label || 'WhatsApp') + '</div></div>' +
-            '<div class="pipe-conv-meta-item"><div class="label">Etapa</div><div class="value"><i class="fa fa-flag me-1" style="color:' + pipeEscape(card.etapa_color) + '"></i>' + pipeEscape(card.etapa) + '</div></div>' +
+            '<div class="pipe-conv-meta-item"><div class="label">Etapa</div><div class="value"><i class="fa fa-flag me-1 pipe-color-icono" data-color="' + pipeEscape(card.etapa_color) + '"></i>' + pipeEscape(card.etapa) + '</div></div>' +
             '<div class="pipe-conv-meta-item"><div class="label">Asignó</div><div class="value">' + pipeEscape(card.usuario) + '</div></div>' +
             '<div class="pipe-conv-meta-item"><div class="label">Fecha asignación</div><div class="value">' + pipeEscape(card.fecha_creacion) + '</div></div>' +
             '<div class="pipe-conv-meta-item"><div class="label">Último cambio</div><div class="value">' + pipeEscape(card.fecha_cambio_etapa) + '</div></div>' +
@@ -721,11 +763,12 @@ function pipeRenderVerCard(j){
         pipeRenderComentarios(card.id, j.comentarios || []);
 
     document.getElementById('pipeVerCardBody').innerHTML = html;
+    pipePintarColores(document.getElementById('pipeVerCardBody'));
     const $fichasToggle = document.getElementById('pipeFichasToggle');
     if ($fichasToggle) {
         $fichasToggle.addEventListener('click', function () {
             const box = document.getElementById('pipeFichasBox');
-            if (box) { box.style.display = box.style.display === 'none' ? 'block' : 'none'; }
+            if (box) { box.classList.toggle('d-none'); }
         });
     }
     const $ir = document.getElementById('pipeVerCardIr');
@@ -761,7 +804,7 @@ function pipeRenderComentarios(cardId, comentarios){
             });
             groupsHtml +=
                 '<div class="pipe-comments-group">' +
-                    '<div class="pipe-comments-group-header"><span class="pipe-comments-group-dot" style="--group-color:' + pipeEscape(color) + '"></span>' + pipeEscape(nombre) + '</div>' +
+                    '<div class="pipe-comments-group-header"><span class="pipe-comments-group-dot" data-color="' + pipeEscape(color) + '"></span>' + pipeEscape(nombre) + '</div>' +
                     items +
                 '</div>';
         });
@@ -771,7 +814,7 @@ function pipeRenderComentarios(cardId, comentarios){
     return (
         '<div class="pipe-comments" data-card="' + cardId + '">' +
             '<div class="pipe-comments-title"><i class="fa fa-clock-rotate-left"></i> Historial de comentarios <span class="pipe-comments-count">' + comentarios.length + '</span>' +
-                '<button type="button" class="pipe-btn pipe-btn-primary ms-auto" onclick="formModal(' + cardId + ', \'Nuevo comentario\', \'comentario_card_form\')"><i class="fa fa-plus"></i> Agregar</button>' +
+                '<button type="button" class="btn btn-primary ms-auto" onclick="formModal(' + cardId + ', \'Nuevo comentario\', \'comentario_card_form\')"><i class="fa fa-plus"></i> Agregar</button>' +
             '</div>' +
             '<div class="pipe-comments-timeline" id="pipeComTimeline">' + groupsHtml + '</div>' +
         '</div>'
@@ -884,6 +927,6 @@ async function pipeEliminarCard(cardId){
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/forms.js?version=1"></script>
-    <script src="/static/js/whatsapp/pipeline_oportunidad.js?v1.0"></script>
+    <script src="/static/js/forms.js?version=4"></script>
+    <script src="/static/js/whatsapp/pipeline_oportunidad.js?v1.2"></script>
 {% endblock %}

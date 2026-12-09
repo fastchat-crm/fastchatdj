@@ -1,0 +1,36 @@
+select.acceso-prefijo {
+    max-width: 10rem;
+    min-height: var(--acceso-control, 2.5rem);
+    padding: 0 var(--fc-esp-2) 0 var(--fc-esp-3);
+    font: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+
+select.acceso-prefijo:focus-visible {
+    outline: 2px solid var(--fc-foco);
+    outline-offset: -2px;
+}
+
+.acceso-legal-aviso {
+    margin: var(--fc-esp-4) 0 0;
+    color: var(--fc-texto-suave);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.acceso-legal-aviso a {
+    color: var(--acceso-enlace);
+    font-weight: 600;
+}
+
+@media (max-width: 760px) {
+    select.acceso-prefijo {
+        min-height: 2.75rem;
+        font-size: 1rem;
+    }
+
+    .acceso-legal-aviso {
+        font-size: 0.9375rem;
+    }
+}

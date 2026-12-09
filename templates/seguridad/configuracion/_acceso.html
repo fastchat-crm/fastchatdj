@@ -1,0 +1,15 @@
+<form class="cfg-panel" method="post" action="{{ ruta }}" novalidate data-cfg-form="acceso">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="registro_guardar">
+    <header class="cfg-panel-cabeza">
+        <h2 class="cfg-panel-titulo">Acceso</h2>
+        <p class="cfg-panel-descripcion">Quién puede crear una cuenta desde la página pública. El alta de clientes desde el perfil Administrador y las invitaciones a equipos no cambian.</p>
+    </header>
+    <fieldset class="cfg-fieldset"{% if not puede_editar %} disabled{% endif %}>
+        <legend class="visually-hidden">Acceso</legend>
+        <div class="cfg-panel-cuerpo" data-cfg-cuerpo>
+            {% include 'seguridad/configuracion/_acceso_campos.html' %}
+        </div>
+    </fieldset>
+    {% include 'seguridad/configuracion/_acciones.html' with texto_boton='Guardar cambios' %}
+</form>

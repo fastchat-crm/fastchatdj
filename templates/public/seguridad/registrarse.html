@@ -1,8 +1,8 @@
 {% extends 'public/seguridad/base_auth.html' %}
 {% block title %}Crea tu cuenta · MensajerIA{% endblock %}
-{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Crea tu cuenta · MensajerIA' meta_descripcion='Crea tu cuenta de MensajerIA y entra al panel para atender WhatsApp, Instagram y Messenger desde una sola bandeja.' %}{% endblock %}
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Crea tu cuenta · MensajerIA' meta_descripcion='Crea tu cuenta de MensajerIA y entra al panel para atender y publicar en WhatsApp, Instagram, Facebook, TikTok, LinkedIn y YouTube desde un solo lugar.' %}{% endblock %}
 {% block auth_head %}
-    <link rel="stylesheet" href="/static/select2/select2.min.css?2.5">
+    <link rel="stylesheet" href="/static/css/public/registro.css?v1.0">
 {% endblock %}
 {% block au_partida %} acceso-partida-registro{% endblock %}
 {% block au_panel %}
@@ -31,92 +31,95 @@
 {% endblock %}
 {% block au_ancho %} acceso-tarjeta-ancha{% endblock %}
 {% block au_title %}Crea tu cuenta{% endblock %}
-{% block au_sub %}Completa tus datos y entra al panel.{% endblock %}
+{% block au_sub %}{% if registro_abierto %}Cuatro datos y entras al panel.{% else %}Por ahora no abrimos cuentas nuevas desde esta página.{% endif %}{% endblock %}
 {% block au_banner %}
-    <p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg><span>Sin contraseña que inventar: te enviamos por correo tu usuario y tu contraseña inicial.</span></p>
+    {% if registro_abierto %}
+        <p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg><span>Entras al momento. Después te pediremos confirmar tu correo para conectar tus redes e invitar a tu equipo.</span></p>
+    {% endif %}
 {% endblock %}
 {% block auth_body %}
+    {% if registro_abierto %}
     <form class="acceso-form" action="/register/" method="post" id="frmRegistro" name="frmRegistro" data-acceso="registro"
           data-error-generico="No pudimos crear tu cuenta. Revisa los datos e inténtalo de nuevo en unos minutos.">
         {% csrf_token %}
+        <input type="hidden" name="{{ campo_tiempo }}" value="{{ marca_tiempo }}">
+        <div hidden aria-hidden="true">
+            <label for="id_{{ campo_trampa }}">Sitio web</label>
+            <input type="text" id="id_{{ campo_trampa }}" name="{{ campo_trampa }}" tabindex="-1" autocomplete="off">
+        </div>
         {% if next|slice:":1" == "/" and next|slice:"1:2" != "/" and next|slice:"1:2" != "\\" %}
             <input type="hidden" name="next" value="{{ next }}">
         {% endif %}
+        <input type="hidden" name="terminoscondiciones" value="aceptados">
         <p class="acceso-nota">Todos los campos son obligatorios.</p>
         <div class="row g-3">
             <div class="col-sm-6">
                 <div class="acceso-campo">
                     <label class="acceso-etiqueta" for="id_email">Correo electrónico</label>
                     <input class="acceso-control" type="email" id="id_email" name="email" autocomplete="email"
-                           autocapitalize="none" spellcheck="false" required
+                           autocapitalize="none" spellcheck="false" required aria-describedby="ayuda-email"
                            data-requerido="Escribe tu correo electrónico."
                            data-formato="Escribe un correo válido, como nombre@empresa.com.">
+                    <p class="acceso-ayuda" id="ayuda-email">Será tu usuario para iniciar sesión.</p>
                 </div>
             </div>
             <div class="col-sm-6">
                 <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_documento">Documento de identidad</label>
-                    <input class="acceso-control valnum" type="text" id="id_documento" name="documento"
-                           inputmode="numeric" required aria-describedby="ayuda-documento"
-                           data-requerido="Escribe tu número de documento.">
-                    <p class="acceso-ayuda" id="ayuda-documento">Cédula, RUC o pasaporte, solo números.</p>
-                </div>
-            </div>
-            <div class="col-sm-6">
-                <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_nombres">Nombre</label>
+                    <label class="acceso-etiqueta" for="id_nombres">Nombre y apellido</label>
                     <input class="acceso-control" type="text" id="id_nombres" name="first_name"
-                           autocomplete="given-name" required data-requerido="Escribe tu nombre.">
+                           autocomplete="name" required data-requerido="Escribe tu nombre y apellido.">
                 </div>
             </div>
             <div class="col-sm-6">
                 <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_apellidos">Apellidos</label>
-                    <input class="acceso-control" type="text" id="id_apellidos" name="last_name"
-                           autocomplete="family-name" required data-requerido="Escribe tus apellidos.">
-                </div>
-            </div>
-            <div class="col-sm-6">
-                <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_ciudad" id="etiqueta-ciudad">Ciudad</label>
-                    <select class="acceso-control" id="id_ciudad" name="ciudad" required data-buscador
-                            aria-describedby="ayuda-ciudad" data-requerido="Elige tu ciudad de la lista."></select>
-                    <p class="acceso-ayuda" id="ayuda-ciudad">Escribe el nombre y elígela de la lista.</p>
-                </div>
-            </div>
-            <div class="col-sm-6">
-                <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_telefono">WhatsApp</label>
+                    <label class="acceso-etiqueta" for="id_telefono">Número de WhatsApp</label>
                     <div class="acceso-prefijo-grupo">
-                        <span class="acceso-prefijo" id="prefijotel">(+)</span>
+                        {% if prefijos %}
+                            <select class="acceso-prefijo" id="id_prefijo" name="prefijo" aria-label="Código de país" required>
+                                {% for prefijo, pais in prefijos %}
+                                    <option value="{{ prefijo }}"{% if prefijo == '593' %} selected{% endif %}>{{ pais }} +{{ prefijo }}</option>
+                                {% endfor %}
+                            </select>
+                        {% endif %}
                         <input class="acceso-control valnum" type="tel" id="id_telefono" name="telefono" maxlength="15"
-                               autocomplete="tel-national" required aria-describedby="prefijotel ayuda-telefono"
+                               inputmode="numeric" autocomplete="tel-national" required aria-describedby="ayuda-telefono"
                                data-requerido="Escribe tu número de WhatsApp.">
                     </div>
-                    <p class="acceso-ayuda" id="ayuda-telefono">Sin el código de país.</p>
+                    <p class="acceso-ayuda" id="ayuda-telefono">Elige el código de tu país y escribe el número sin él.</p>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_password1">Contraseña</label>
+                    <div class="acceso-clave">
+                        <input class="acceso-control" type="password" id="id_password1" name="password1" required
+                               minlength="{{ largo_minimo_clave }}" autocomplete="new-password" aria-describedby="ayuda-password1"
+                               data-requerido="Crea tu contraseña." data-corto="Usa al menos {{ largo_minimo_clave }} caracteres.">
+                        <button type="button" class="acceso-ojo" aria-controls="id_password1" aria-pressed="false"
+                                aria-label="Mostrar contraseña" data-ver-clave>
+                            <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
+                        </button>
+                    </div>
+                    <p class="acceso-ayuda" id="ayuda-password1">Al menos {{ largo_minimo_clave }} caracteres. No uses tu correo ni tu nombre.</p>
                 </div>
             </div>
         </div>
-        <div class="acceso-campo acceso-campo-check">
-            <label class="acceso-check" for="id_terminoscondiciones">
-                <input type="checkbox" id="id_terminoscondiciones" name="terminoscondiciones" required
-                       data-requerido="Acepta los términos y condiciones para continuar.">
-                <span>Acepto los términos y condiciones</span>
-            </label>
-            <a class="acceso-legal" href="/terminosycondiciones/" target="_blank" rel="noopener">Leer los términos y condiciones<span class="acceso-oculto"> (se abre en otra pestaña)</span><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-externo"/></svg></a>
-        </div>
+        <p class="acceso-legal-aviso">Al crear tu cuenta aceptas los <a href="/terminosycondiciones/" target="_blank" rel="noopener">términos y condiciones<span class="acceso-oculto"> (se abre en otra pestaña)</span></a> y la <a href="/privacidad/" target="_blank" rel="noopener">política de privacidad<span class="acceso-oculto"> (se abre en otra pestaña)</span></a>.</p>
         <button class="acceso-enviar" type="submit" data-cargando="Creando tu cuenta…">
             <span class="acceso-giro" aria-hidden="true"></span>
             <span data-enviar-texto>Crear cuenta</span>
         </button>
     </form>
+    {% else %}
+        <div class="acceso-form">
+            <p class="acceso-nota">Si quieres una cuenta, escríbenos{% if confi.email %} a <a href="mailto:{{ confi.email }}">{{ confi.email }}</a>{% endif %} con tu nombre y el de tu empresa. Te responderemos con los pasos para entrar.</p>
+            <a class="acceso-enviar" href="/login/">Ir a iniciar sesión</a>
+        </div>
+    {% endif %}
 {% endblock %}
 {% block au_links %}
     <p>¿Ya tienes cuenta? <a href="/login/">Inicia sesión</a></p>
 {% endblock %}
 {% block auth_js %}
-    <script src="/static/landing/assets/js/jquery-3.6.1.min.js"></script>
-    <script src="/static/select2/select2.min.js?2"></script>
-    <script src="/static/select2/i18n/es.js?0.2"></script>
-    <script src="/static/js/public/registro.js?v1.0"></script>
+    <script src="/static/js/public/registro.js?v1.2"></script>
 {% endblock %}

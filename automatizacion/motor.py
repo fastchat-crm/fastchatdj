@@ -2,7 +2,8 @@
 
 Dos puntos de entrada:
 
-    disparar(evento, contexto)   → lo llama el código de dominio cuando pasa algo
+    disparar(evento, contexto, usuario)   → lo llama el código de dominio cuando pasa algo;
+                                            `usuario` es el dueño de los datos del evento
     procesar_pendientes()        → lo llama el cron cada minuto
 
 `disparar` NO ejecuta nada de forma síncrona: crea la ejecución y vuelve. Así un
@@ -101,40 +102,85 @@ def cumple_condiciones(automatizacion, contexto):
 
 
 # ---------------------------------------------------------------------------
+# Dueño (organización) de los datos
+# ---------------------------------------------------------------------------
+
+def dueno_de_usuario(usuario_id):
+    """Id del dueño de la organización de `usuario_id`: él si tiene sesiones propias, si no el dueño de su
+    membresía más antigua (la misma regla que los colores de la organización, `crm.tema_resolucion`)."""
+    from crm.tema_resolucion import calcular_dueno
+    return calcular_dueno(usuario_id) if usuario_id else None
+
+
+def dueno_de_contacto(contacto):
+    """Dueño de la sesión del contacto (`sesion.usuario`), o None si no se puede saber."""
+    return getattr(getattr(contacto, 'sesion', None), 'usuario_id', None)
+
+
+def equipo_del_dueno(dueno_id):
+    """Ids del dueño y de los miembros activos de sus sesiones activas (PerfilSesionWhatsApp)."""
+    from whatsapp.models import PerfilSesionWhatsApp
+    ids = set(
+        PerfilSesionWhatsApp.objects
+        .filter(status=True, sesion__status=True, sesion__usuario_id=dueno_id)
+        .values_list('usuario_id', flat=True)
+    )
+    ids.add(dueno_id)
+    return ids
+
+
+def _dueno_de_accion(accion):
+    return dueno_de_usuario(accion.automatizacion.usuario_id)
+
+
+# ---------------------------------------------------------------------------
 # Disparo
 # ---------------------------------------------------------------------------
 
 def disparar(evento, contexto=None, usuario=None):
-    """Crea una ejecución por cada automatización activa que matchee.
+    """Crea una ejecución por cada automatización activa del dueño de los datos que matchee.
+
+    `usuario` es el dueño de los datos del evento (el `usuario` de la sesión del contacto, o el dueño del objeto
+    personalizado), como objeto o id. Solo corren las automatizaciones cuya organización (`dueno_de_usuario` de
+    su `usuario`) es ese dueño. Sin dueño no corre ninguna: nunca las de todos los clientes.
 
     Nunca lanza: un fallo acá no puede romper el flujo de negocio que lo llamó
     (guardar un contacto, cerrar una conversación). Devuelve cuántas se crearon.
     """
     contexto = contexto or {}
     creadas = 0
+    dueno_id = getattr(usuario, 'pk', usuario)
+    if not dueno_id:
+        logger.warning('Evento %s sin dueño: no se dispara ninguna automatización.', evento)
+        return 0
     try:
-        qs = Automatizacion.objects.filter(evento=evento, activo=True, status=True)
-        if usuario is not None:
-            qs = qs.filter(usuario=usuario)
+        # Punto de guardado: se llama dentro de la transacción del webhook o de la petición (ATOMIC_REQUESTS).
+        # Sin él, un error de base tragado aquí dejaba esa transacción inservible para el código que sigue.
+        with transaction.atomic():
+            qs = Automatizacion.objects.filter(evento=evento, activo=True, status=True,
+                                               usuario_id__in=equipo_del_dueno(dueno_id))
 
-        for automatizacion in qs:
-            if not cumple_condiciones(automatizacion, contexto):
-                continue
-            if not automatizacion.acciones_activas().exists():
-                continue
-            EjecucionAutomatizacion.objects.create(
-                automatizacion=automatizacion,
-                contexto=contexto,
-                estado=ESTADO_PENDIENTE,
-                ejecutar_en=timezone.now(),
-            )
-            Automatizacion.objects.filter(pk=automatizacion.pk).update(
-                total_ejecuciones=F('total_ejecuciones') + 1,
-                ultima_ejecucion=timezone.now(),
-            )
-            creadas += 1
+            for automatizacion in qs:
+                if dueno_de_usuario(automatizacion.usuario_id) != dueno_id:
+                    continue
+                if not cumple_condiciones(automatizacion, contexto):
+                    continue
+                if not automatizacion.acciones_activas().exists():
+                    continue
+                EjecucionAutomatizacion.objects.create(
+                    automatizacion=automatizacion,
+                    contexto=contexto,
+                    estado=ESTADO_PENDIENTE,
+                    ejecutar_en=timezone.now(),
+                )
+                Automatizacion.objects.filter(pk=automatizacion.pk).update(
+                    total_ejecuciones=F('total_ejecuciones') + 1,
+                    ultima_ejecucion=timezone.now(),
+                )
+                creadas += 1
     except Exception as ex:
         logger.exception('No se pudo disparar el evento %s: %s', evento, ex)
+        return 0
     return creadas
 
 
@@ -142,12 +188,13 @@ def disparar(evento, contexto=None, usuario=None):
 # Ejecución de acciones
 # ---------------------------------------------------------------------------
 
-def _contacto_de(contexto):
+def _contacto_de(contexto, dueno_id):
+    """Contacto del evento, solo si es de una sesión del dueño de la automatización."""
     from whatsapp.models import Contacto
     cid = contexto.get('contacto_id')
-    if not cid:
+    if not cid or not dueno_id:
         return None
-    return Contacto.objects.filter(pk=cid, status=True).first()
+    return Contacto.objects.filter(pk=cid, status=True, sesion__usuario_id=dueno_id).first()
 
 
 def _interpolar(texto, contexto):
@@ -164,7 +211,7 @@ def _interpolar(texto, contexto):
 
 
 def _accion_enviar_whatsapp(accion, contexto):
-    contacto = _contacto_de(contexto)
+    contacto = _contacto_de(contexto, _dueno_de_accion(accion))
     if not contacto:
         return False, 'El evento no trae un contacto al que escribirle.'
     texto = _interpolar((accion.parametros or {}).get('mensaje') or '', contexto)
@@ -197,7 +244,8 @@ def _accion_enviar_email(accion, contexto):
 
 
 def _accion_agregar_etiqueta(accion, contexto):
-    contacto = _contacto_de(contexto)
+    dueno_id = _dueno_de_accion(accion)
+    contacto = _contacto_de(contexto, dueno_id)
     if not contacto:
         return False, 'El evento no trae un contacto que etiquetar.'
     nombre = _interpolar((accion.parametros or {}).get('etiqueta') or '', contexto).strip()
@@ -205,7 +253,8 @@ def _accion_agregar_etiqueta(accion, contexto):
         return False, 'No se indicó qué etiqueta agregar.'
 
     from whatsapp.models import EtiquetaContacto
-    etiqueta = EtiquetaContacto.objects.filter(nombre__iexact=nombre, status=True).first()
+    etiqueta = EtiquetaContacto.objects.filter(nombre__iexact=nombre, status=True,
+                                                usuario_creacion_id__in=equipo_del_dueno(dueno_id)).first()
     if not etiqueta:
         return False, f'No existe la etiqueta «{nombre}». Creala primero en Etiquetas.'
     contacto.etiquetas.add(etiqueta)
@@ -218,18 +267,20 @@ def _accion_asignar_asesor(accion, contexto):
         return False, 'El evento no trae una conversación que asignar.'
 
     from whatsapp.models import ConversacionWhatsApp
-    conv = ConversacionWhatsApp.objects.filter(pk=conv_id, status=True).first()
+    conv = ConversacionWhatsApp.objects.filter(pk=conv_id, status=True,
+                                               contacto__sesion__usuario_id=_dueno_de_accion(accion)).first()
     if not conv:
         return False, 'No se encontró la conversación.'
 
-    from crm.helpers_asignacion import candidatos_ordenados
-    candidatos = candidatos_ordenados(conv)
-    if not candidatos:
+    if conv.asignado_a_id:
+        return True, f'Ya estaba asignada a {conv.asignado_a}.'
+    # `candidatos_ordenados` devuelve pares (usuario, carga): se usa el mismo asignador que el handoff del chat,
+    # que además bloquea la fila, deja historial y avisa al asesor. Sin mensaje al cliente, como antes.
+    from crm.helpers_asignacion import auto_asignar_agente
+    asesor = auto_asignar_agente(conv, motivo='automatizacion', avisar_cliente=False)
+    if not asesor:
         return False, 'No hay asesores disponibles.'
-    conv.asignado_a = candidatos[0]
-    conv.ai_activo = False
-    conv.save(update_fields=['asignado_a', 'ai_activo'])
-    return True, f'Asignada a {conv.asignado_a}.'
+    return True, f'Asignada a {asesor}.'
 
 
 def _accion_webhook(accion, contexto):
@@ -256,7 +307,9 @@ def _accion_notificar(accion, contexto):
     try:
         from seguridad.models import Notificacion
         from autenticacion.models import Usuario
-        destino = Usuario.objects.filter(pk=p.get('usuario_id'), is_active=True).first()
+        # Solo el dueño de la automatización o un miembro de su equipo: nunca otro usuario de la plataforma.
+        destino = Usuario.objects.filter(pk__in=equipo_del_dueno(_dueno_de_accion(accion)),
+                                         pk=p.get('usuario_id'), is_active=True).first()
         if not destino:
             return False, 'No se encontró al usuario a notificar.'
         Notificacion.objects.create(
@@ -285,7 +338,8 @@ def _accion_crear_registro(accion, contexto):
     if not slug:
         return False, 'No se indicó a qué objeto agregar el registro.'
 
-    objeto = ObjetoPersonalizado.objects.filter(slug=slug, status=True).first()
+    objeto = ObjetoPersonalizado.objects.filter(
+        slug=slug, status=True, usuario_id__in=equipo_del_dueno(_dueno_de_accion(accion))).first()
     if not objeto:
         return False, f'No existe el objeto «{slug}».'
 

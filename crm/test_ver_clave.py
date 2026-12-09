@@ -110,7 +110,7 @@ class VerClaveTest(BaseClaves):
             self.assertIn('no-store', respuesta['Cache-Control'])
             self.assertIn('private', respuesta['Cache-Control'])
 
-    def test_la_clave_de_otro_cliente_da_404_aunque_sea_administrador(self):
+    def test_la_clave_de_otro_cliente_da_403_aunque_sea_administrador(self):
         propia_cliente = ApiKeyIA.objects.create(perfil=self.perfil_cliente, descripcion='sk-falsa-cliente-4444-zzzz',
                                                  alias='Del cliente', proveedor=3, modelo='gpt-4o-mini')
         no_global = ApiKeyIA.objects.create(perfil=None, es_global=False, descripcion='sk-falsa-sin-dueno-5555-yyyy',
@@ -118,7 +118,9 @@ class VerClaveTest(BaseClaves):
         for clave, secreto in ((self.ajena, SECRETO_OTRO), (propia_cliente, 'sk-falsa-cliente-4444-zzzz'),
                                (no_global, 'sk-falsa-sin-dueno-5555-yyyy')):
             respuesta = self.ver(self.admin, clave.pk)
-            self.assertEqual(respuesta.status_code, 404, clave.alias)
+            self.assertEqual(respuesta.status_code, 403, clave.alias)
+            self.assertEqual(respuesta.json()['error'], True)
+            self.assertIn('no-store', respuesta['Cache-Control'])
             self.assertNotIn(secreto, respuesta.content.decode())
         self.assertFalse(LogEntry.objects.filter(change_message__startswith='Vio la clave').exists())
 
@@ -237,10 +239,11 @@ class VerClaveTest(BaseClaves):
             self.assertIn('data-cia-ver-ojo aria-label="Mostrar clave"', html)
             self.assertIn(f'data-pk="{clave.pk}" data-url="/crm/centro-ia/ver-clave/"', html)
             self.assertIn('<i class="fa fa-eye" aria-hidden="true"></i>', html)
-            self.assertIn('readonly autocomplete="off" spellcheck="false" data-cia-ver-valor>', html)
-            visible = re.search(r'<input[^>]*data-cia-ver-valor[^>]*>', html).group(0)
-            self.assertNotIn('name=', visible)
-            self.assertNotIn('value=', visible)
+            self.assertIn('class="btn btn-secondary d-none" data-cia-ver-copiar>', html)
+            self.assertNotIn('data-cia-ver-valor', html)
+            campo = re.search(r'<input[^>]*name="descripcion"[^>]*>', html).group(0)
+            self.assertIn('type="password"', campo)
+            self.assertNotIn('value=', campo)
             self.assertNotRegex(html, r'btn-outline|00cdff|bg-info|btn-info')
         nueva = admin.post('/crm/centro-ia/claves/', {'action': 'form_key', 'pk': '', 'global': '1'}).json()['html']
         self.assertNotIn('data-cia-ver-ojo', nueva)
@@ -283,14 +286,17 @@ class ArchivosTest(SimpleTestCase):
         self.assertNotIn('.html(', js)
         self.assertNotRegex(js, r'(^|[^:\'"])//|/\*')
         for texto in ("'Mostrar clave'", "'Ocultar clave'", "'fa fa-eye'", "'fa fa-eye-slash'", 'hidden.bs.modal',
-                      "p.valor.value = ''", "'X-CSRFToken'", "method: 'POST'"):
+                      "p.campo.value = ''", "'X-CSRFToken'", "method: 'POST'", 'var SEGUNDOS = 30;',
+                      "if (datos && p.campo.value === datos.valor) { p.campo.value = ''; }", "'#ciaGuardarKey'",
+                      "p.campo.type = 'password';"):
             self.assertIn(texto, js)
         self.assertNotIn('console.', js)
         indice = leer('crm/templates/crm/centro_ia/index.html')
-        self.assertIn('<script src="/static/js/crm/centro_ia_ver_clave.js?v1.0" defer></script>', indice)
+        self.assertIn('<script src="/static/js/crm/centro_ia_ver_clave.js?v1.1" defer></script>', indice)
         formulario = leer('crm/templates/crm/centro_ia/_form_key.html')
         self.assertNotRegex(formulario, r'btn-outline|<style|style="|\{#|<!--')
-        self.assertEqual(formulario.count('class="btn btn-light"'), 2)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.4', indice)
+        self.assertEqual(formulario.count('class="btn btn-secondary'), 2)
+        self.assertNotIn('btn-light', formulario)
+        self.assertIn('/static/css/crm/centro_ia.css?v3.6', indice)
         hoja = leer('static/css/crm/centro_ia.css')
         self.assertIn('.cia-ver-clave .input-group > .btn {\n    min-height: var(--fc-btn-alto, 38px);\n}', hoja)

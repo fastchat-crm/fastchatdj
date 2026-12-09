@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from whatsapp.cuentas_oauth import RECONECTAR, ErrorRed, json_de, pedir
 
-from .oauth import PERMISOS
+from .oauth import RECONECTAR_COMENTARIOS, faltan_permisos_comentarios, permisos_pedidos
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,22 @@ MENSAJES = {
     403: 'LinkedIn no permitió la operación: revisa que sigas siendo administrador de la página.',
     404: 'LinkedIn no encontró lo que pediste.',
     429: 'LinkedIn limitó las consultas por ahora. Vuelve a intentarlo en unos minutos.',
+}
+
+# Permiso que ejercita cada operación (`_llamar`), para «Fallos recientes por permisos»: Community Management API,
+# https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api (Permissions). LinkedIn no
+# ata organizationAcls ni organizations a un scope (su tabla lista r_organization_admin y la guía de migración
+# rw_organization_admin): esa atribución es probable y la pantalla lo dice. `socialActions` y `socialMetadata` usan los
+# `_feed` desde junio de 2023 (comments-api, social-metadata-api y guía de migración de Community Management API).
+PERMISO_DE_OPERACION = {
+    'organizationAcls': 'rw_organization_admin', 'organizations': 'rw_organization_admin',
+    'posts': 'r_organization_social', 'posts.get': 'r_organization_social',
+    'socialMetadata': 'r_organization_social_feed', 'comments': 'r_organization_social_feed',
+    'videos.get': 'w_organization_social', 'images': 'w_organization_social',
+    'images.upload': 'w_organization_social', 'videos': 'w_organization_social',
+    'videos.upload': 'w_organization_social',
+    'posts.create': 'w_organization_social', 'posts.update': 'w_organization_social',
+    'posts.delete': 'w_organization_social', 'comments.create': 'w_organization_social_feed',
 }
 
 
@@ -133,18 +149,32 @@ class ServicioLinkedIn:
         return {'Authorization': f'Bearer {self.config.access_token}', 'LinkedIn-Version': version(),
                 'X-Restli-Protocol-Version': '2.0.0', 'Accept': 'application/json', **(extra or {})}
 
-    def _fallo(self, respuesta, operacion):
+    def _fallo(self, respuesta, operacion, registrar_estados=(401, 403)):
+        """`registrar_estados`: estados que van a «Fallos recientes por permisos». Las lecturas cuyo 403 se ignora (nombres de las
+        páginas, cifras de las publicaciones) solo registran el 401, que sí se propaga."""
+        traduccion = None
+        if respuesta.status_code in (401, 403) and respuesta.status_code in registrar_estados:
+            from seguridad.fallos_permisos import registrar
+            traduccion = registrar('linkedin', json_de(respuesta), respuesta.status_code,
+                                   PERMISO_DE_OPERACION.get(operacion, ''),
+                                   sesion_id=getattr(self.config, 'sesion_id', None),
+                                   concedidos=getattr(self.config, 'scopes', ''))
         if respuesta.status_code == 401:
-            raise ErrorRed(RECONECTAR, estado=401, motivo='no_autorizado', reconectar=True)
-        logger.info('LinkedIn %s respondió %s', operacion, respuesta.status_code)
-        raise ErrorRed(MENSAJES.get(respuesta.status_code, 'LinkedIn no pudo completar la operación. Vuelve a intentarlo.'),
-                       estado=respuesta.status_code, motivo=str(respuesta.status_code))
+            error = ErrorRed(RECONECTAR, estado=401, motivo='no_autorizado', reconectar=True)
+        else:
+            logger.info('LinkedIn %s respondió %s', operacion, respuesta.status_code)
+            error = ErrorRed(MENSAJES.get(respuesta.status_code, 'LinkedIn no pudo completar la operación. Vuelve a '
+                                                                 'intentarlo.'),
+                             estado=respuesta.status_code, motivo=str(respuesta.status_code))
+        error.traduccion = traduccion
+        raise error
 
     def _llamar(self, metodo, ruta, operacion, esperado=(200,), **opciones):
         cabeceras = self._cabeceras(opciones.pop('cabeceras', None))
+        registrar_estados = opciones.pop('registrar_estados', (401, 403))
         respuesta = pedir(metodo, f'{API}/{ruta}', HOSTS, headers=cabeceras, **opciones)
         if respuesta.status_code not in esperado:
-            self._fallo(respuesta, operacion)
+            self._fallo(respuesta, operacion, registrar_estados)
         return respuesta
 
     def paginas(self):
@@ -161,7 +191,8 @@ class ServicioLinkedIn:
         ids = [URN_ORGANIZACION.match(urn).group(1) for urn in urns]
         nombres = {}
         try:
-            detalle = self._llamar('GET', f"organizations?ids=List({','.join(ids)})", 'organizations')
+            detalle = self._llamar('GET', f"organizations?ids=List({','.join(ids)})", 'organizations',
+                                   registrar_estados=(401,))
             for clave, valor in (json_de(detalle).get('results') or {}).items():
                 if isinstance(valor, dict):
                     nombres[str(clave)] = valor
@@ -183,14 +214,25 @@ class ServicioLinkedIn:
                            motivo='sin_pagina', reconectar=True)
         return pagina
 
+    def faltan_permisos_comentarios(self):
+        """Permisos `_feed` que no trae el token de la página (conectada antes de pedirlos): sin ellos LinkedIn niega
+        comentarios, reacciones y cifras, y no se llama para no sumar fallos."""
+        return faltan_permisos_comentarios(getattr(self.config, 'scopes', ''))
+
+    def _sin_permisos_comentarios(self):
+        if self.faltan_permisos_comentarios():
+            raise ErrorRed(RECONECTAR_COMENTARIOS, estado=403, motivo='permisos_comentarios')
+
     def _metricas(self, urns):
-        """{urn: {'reacciones', 'comentarios'}} con una consulta agrupada; vacío si LinkedIn no la entrega."""
+        """{urn: {'reacciones', 'comentarios'}} con una consulta agrupada; vacío si LinkedIn no la entrega o si el
+        token no trae los permisos de comentarios (las cifras quedan sin dato hasta reconectar)."""
         validos = [urn for urn in urns if URN_PUBLICACION.match(urn)]
-        if not validos:
+        if not validos or self.faltan_permisos_comentarios():
             return {}
         lista = ','.join(quote(urn, safe='') for urn in validos)
         try:
-            respuesta = self._llamar('GET', f'socialMetadata?ids=List({lista})', 'socialMetadata')
+            respuesta = self._llamar('GET', f'socialMetadata?ids=List({lista})', 'socialMetadata',
+                                     registrar_estados=(401,))
         except ErrorRed as error:
             if error.reconectar:
                 raise
@@ -285,10 +327,35 @@ class ServicioLinkedIn:
         respuesta = self._llamar('POST', 'posts', 'posts.create', esperado=(201,), json=cuerpo)
         return str(respuesta.headers.get('x-restli-id') or '')
 
+    def texto_actual(self, publicacion_urn):
+        """`commentary` actual de una publicación de la página (Posts API, GET), tal como lo guarda LinkedIn."""
+        if not URN_PUBLICACION.match(str(publicacion_urn or '')):
+            raise ErrorRed('La publicación elegida no es válida.', motivo='publicacion')
+        respuesta = self._llamar('GET', f"posts/{quote(publicacion_urn, safe='')}", 'posts.get')
+        return str(json_de(respuesta).get('commentary') or '')
+
+    def editar_publicacion(self, publicacion_urn, texto):
+        """Cambia el texto de una publicación de la página (Posts API, PARTIAL_UPDATE de `commentary`)."""
+        if not URN_PUBLICACION.match(str(publicacion_urn or '')):
+            raise ErrorRed('La publicación elegida no es válida.', motivo='publicacion')
+        self._llamar('POST', f"posts/{quote(publicacion_urn, safe='')}", 'posts.update', esperado=(200, 204),
+                     cabeceras={'X-RestLi-Method': 'PARTIAL_UPDATE'},
+                     json={'patch': {'$set': {'commentary': texto_linkedin(texto)}}})
+        return True
+
+    def eliminar_publicacion(self, publicacion_urn):
+        """Borra una publicación de la página (Posts API, DELETE). LinkedIn responde 204."""
+        if not URN_PUBLICACION.match(str(publicacion_urn or '')):
+            raise ErrorRed('La publicación elegida no es válida.', motivo='publicacion')
+        self._llamar('DELETE', f"posts/{quote(publicacion_urn, safe='')}", 'posts.delete', esperado=(200, 204),
+                     cabeceras={'X-RestLi-Method': 'DELETE'})
+        return True
+
     def comentarios(self, publicacion_urn=None, pagina=None, limite=20):
         """Comentarios de una publicación de la página, del más reciente al más antiguo."""
         if not URN_PUBLICACION.match(str(publicacion_urn or '')):
             raise ErrorRed('Elige una publicación de la página para ver sus comentarios.', motivo='publicacion')
+        self._sin_permisos_comentarios()
         inicio = int(pagina) if str(pagina or '').isdigit() else 0
         respuesta = self._llamar('GET', f"socialActions/{quote(publicacion_urn, safe='')}/comments?" + urlencode(
             {'start': inicio, 'count': max(1, min(int(limite), 50))}), 'comments')
@@ -317,6 +384,7 @@ class ServicioLinkedIn:
         """Respuesta pública de la página a un comentario de una de sus publicaciones."""
         if not URN_PUBLICACION.match(str(publicacion_urn or '')) or not URN_COMENTARIO.match(str(comentario_urn or '')):
             raise ErrorRed('El comentario elegido no es válido.', motivo='comentario')
+        self._sin_permisos_comentarios()
         self._llamar('POST', f"socialActions/{quote(publicacion_urn, safe='')}/comments", 'comments.create',
                      esperado=(200, 201), json={'actor': self.config.cuenta_id, 'object': publicacion_urn,
                                                 'parentComment': comentario_urn,
@@ -343,7 +411,11 @@ def conectar(request, tokens):
     from whatsapp import estado_compartido
     from whatsapp.view_cuentas_oauth import guardar_y_volver
     concedidos = set(str(tokens.get('scope') or '').replace(',', ' ').split())
-    if concedidos and not concedidos.issuperset(PERMISOS):
+    pedidos = permisos_pedidos()
+    if concedidos and not concedidos.issuperset(pedidos):
+        from seguridad.fallos_permisos import registrar_no_concedido
+        registrar_no_concedido('linkedin', [p for p in pedidos if p not in concedidos],
+                               getattr(getattr(request, 'user', None), 'pk', None))
         raise ErrorRed(FALTA_PERMISO, motivo='permiso')
     temporal = SimpleNamespace(access_token=str(tokens.get('access_token') or ''), cuenta_id='', cuenta_nombre='')
     paginas = ServicioLinkedIn(temporal).paginas()

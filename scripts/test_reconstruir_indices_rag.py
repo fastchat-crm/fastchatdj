@@ -172,6 +172,22 @@ class AplicarTest(Base):
         manifiesto = indice_atomico.leer_manifiesto(self.ruta)
         self.assertEqual((manifiesto['proveedor'], manifiesto['apikey_id']), (2, self.clave.id))
 
+    def test_reconstruye_con_el_permiso_de_la_cuenta_del_agente(self):
+        """Revisión 2026-12-08 (ronda 5, E): la reconstrucción corre con `ia_disponible.autorizar(perfil del agente,
+        CANAL_VECTORIZAR)`, así con la clave de embeddings de la plataforma vale lo mismo que en el cron que vectoriza."""
+        from agents_ai.providers import autorizacion
+        from crm.models import DetalleAgentesAI
+        vistos = []
+
+        def construir(*args, **kwargs):
+            permiso = autorizacion.permiso_actual()
+            vistos.append((permiso.perfil_id, permiso.canal) if permiso else None)
+            return None
+        with mock.patch.object(DetalleAgentesAI, 'construir_indice', side_effect=construir):
+            self.assertEqual(self.correr('--aplicar', '--agente', str(self.agente.id)), 2)
+        self.assertEqual(vistos, [(self.perfil.pk, 'vectorizar')])
+        self.assertIsNone(autorizacion.permiso_actual())
+
     def test_idempotente(self):
         self.correr('--aplicar')
         foto = _foto(self.tmp)

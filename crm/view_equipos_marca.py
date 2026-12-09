@@ -169,7 +169,9 @@ def _probar(request, base):
         return JsonResponse({'error': True, 'message': 'No se encontró ese especialista.'})
     try:
         motor.exigir_largo_pedido(request.POST.get('pedido'))
-        resultado = motor.pedir(especialista, base, motor.MARCA_DE_EJEMPLO, request.POST.get('pedido'), perfil=None)
+        from crm import ia_disponible
+        with ia_disponible.autorizar_administrador(request.user, request):
+            resultado = motor.pedir(especialista, base, motor.MARCA_DE_EJEMPLO, request.POST.get('pedido'), perfil=None)
     except motor.ErrorMotor as ex:
         return JsonResponse({'error': True, 'message': str(ex)})
     log(f'Probó a {especialista["base"].nombre} de la base "{base.nombre}"', request, 'change', obj=base.pk)

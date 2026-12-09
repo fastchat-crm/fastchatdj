@@ -3,7 +3,9 @@
 Sin base de datos ni red: usa la base de pruebas de seguridad/test_conexiones.py (filas en memoria, Meta App
 simulada, `requests.get` bloqueado).
 """
+import json
 import re
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -15,8 +17,7 @@ from django.test import SimpleTestCase
 from core.crypto import encrypt_text
 from seguridad import conexiones as cx
 from seguridad import conexiones_consola as consola
-from seguridad.test_conexiones import (RUTA, SECRETO_META, SECRETO_NEGOCIO, SECRETO_TIKTOK, SinBase,
-                                       tramite)
+from seguridad.test_conexiones import RUTA, SECRETO_META, SECRETO_NEGOCIO, SECRETO_TIKTOK, SinBase
 
 APP_META = '1029384756102938'
 PROYECTO = 'mensajeria-demo-482'
@@ -107,7 +108,8 @@ class CadaPasoTieneEnlaceTest(EnlacesBase):
 
     def test_el_paso_listo_queda_como_enlace_secundario(self):
         self.cargar_todo()
-        self.filas['conexion_tiktok_tramite_urls_registradas'] = tramite(cx.APROBADO)
+        self.filas['conexion_tiktok_comprobacion_pasos'] = json.dumps({'urls_registradas': {
+            'resultado': 'comprobado', 'texto': 'Comprobado.', 'fecha': datetime.now().isoformat(timespec='seconds')}})
         red = cx.red_para_pantalla('tiktok')
         item = next(i for i in red['comprobacion'] if i['tramite'] == 'urls_registradas')
         self.assertEqual((item['estado'], item['estado_texto']), ('ok', 'Listo'))
@@ -233,15 +235,16 @@ class IdentificadorTest(EnlacesBase):
 
 
 class SinSecretosTest(EnlacesBase):
-    def test_ningun_secreto_aparece_en_la_pantalla(self):
+    def test_los_secretos_solo_aparecen_en_sus_campos_de_credenciales(self):
         self.cargar_todo()
         self.fila_meta.system_user_token = 'EAAGtokenDeSistemaDePrueba0000Xy7'
         html = render_to_string('seguridad/conexiones/panel.html',
                                 {**PlantillasTestContexto.contexto_base(), **cx.contexto_pantalla('meta')})
         for secreto in (SECRETO_META, SECRETO_TIKTOK, SECRETO_NEGOCIO, SECRETO_LINKEDIN, SECRETO_GOOGLE,
                         'EAAGtokenDeSistemaDePrueba0000Xy7'):
-            self.assertNotIn(secreto, html)
-            self.assertNotIn(secreto[:12], html)
+            fuera = re.sub(r'value="[^"]*"|<code class="cx-valor">[^<]*</code>|data-cx-copiar="[^"]*"', '', html)
+            self.assertIn(secreto, html)
+            self.assertNotIn(secreto, fuera)
         for href in re.findall(r'href="(https://[^"]+)"', html):
             self.assertNotRegex(urlsplit(href).query, r'(?i)secret|token', href)
         self.assertIn(f'https://developers.facebook.com/apps/{APP_META}/', html)
@@ -314,7 +317,7 @@ class EstiloTest(SimpleTestCase):
         self.assertEqual(cx.INSIGNIA_PASO['falta'], 'bg-warning text-dark')
         plantilla = (Path(settings.BASE_DIR) / 'templates' / 'seguridad' / 'conexiones' / 'panel.html').read_text(
             encoding='utf-8')
-        self.assertIn('/static/css/seguridad/conexiones.css?v2.1', plantilla)
+        self.assertIn('/static/css/seguridad/conexiones.css?v2.4', plantilla)
         red = (Path(settings.BASE_DIR) / 'templates' / 'seguridad' / 'conexiones' / '_red.html').read_text(
             encoding='utf-8')
         self.assertNotIn('class="btn btn-primary btn-sm" href="{{ item.consola.url }}"', red)

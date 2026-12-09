@@ -3,9 +3,11 @@
 Reúne en pestañas (Comentarios, Mensajes, Historias y menciones, Bienvenida) lo que ya existe: las reglas de Instagram y
 Facebook (`ReglaComentario`, con las mismas acciones y alcance de siempre) y, de solo lectura, los flujos de WhatsApp con sus
 palabras clave y los textos de bienvenida de cada cuenta. No agrega tablas. Crear, editar, pausar y borrar pasan por
-`view_reglas_comentarios.reglasComentariosView`, con la red deducida de la cuenta o de la regla. Cada red pide su pantalla por red
-(`/instagram/reglas-comentarios/`, `/facebook/reglas-comentarios/`): la entrada `/respuestas-automaticas/` no concede ninguna, así
-nadie gana redes que su rol no tenía. Ver
+`view_reglas_comentarios.reglasComentariosView`, con la red deducida de la cuenta o de la regla. Cada red pide su llave integrada
+(`/respuestas-automaticas/instagram/`, `/respuestas-automaticas/facebook/`, regla B1 de `bandeja.py`): la entrada
+`/respuestas-automaticas/` no concede ninguna, así nadie gana redes que su rol no tenía. La llave abierta en el navegador lleva a
+esta pantalla con su red elegida (`respuestasAutomaticasRedView`), igual que las URLs por red de antes
+(`/instagram/reglas-comentarios/`, `/facebook/reglas-comentarios/`), que solo redirigen. Ver
 `.ai/docs/instagram_comentarios.md` § Respuestas automáticas unificadas.
 """
 from django.contrib.auth.decorators import login_required
@@ -37,7 +39,7 @@ REDES_SOCIALES = ('instagram', 'messenger', 'tiktok', 'youtube', 'linkedin')
 FILTROS_RED = ('todas', 'instagram', 'facebook', 'whatsapp')
 CHIPS = (('todas', 'Todas', 'fa fa-layer-group'), ('instagram', 'Instagram', 'fab fa-instagram'),
          ('facebook', 'Facebook', 'fab fa-facebook'), ('whatsapp', 'WhatsApp', 'fab fa-whatsapp'))
-RUTA_REGLAS_POR_RED = {'instagram': '/instagram/reglas-comentarios/', 'facebook': '/facebook/reglas-comentarios/'}
+RUTA_REGLAS_POR_RED = {red: bandeja.url_reglas_red(red) for red in bandeja.REDES_REGLAS}
 RUTA_FLUJOS = '/crm/departamentos_chatbots/'
 RUTA_CUENTAS_WHATSAPP = '/whatsapp/sesiones/'
 TEXTOS_BIENVENIDA = (
@@ -48,13 +50,13 @@ TEXTOS_BIENVENIDA = (
 
 
 def redirigir_a_respuestas(request, red):
-    """Las pantallas por red de reglas de comentarios llevan a la pantalla única, con la red elegida y la misma consulta."""
+    """Las URLs de cada red (la llave y la de antes) llevan a la pantalla única, con la red elegida y la misma consulta."""
     consulta = {clave: valor for clave, valor in request.GET.items() if clave != 'red'}
     return HttpResponseRedirect(f'/respuestas-automaticas/?{urlencode({"red": red, **consulta})}')
 
 
 def redes_permitidas(rutas):
-    """Redes (instagram, facebook) cuyas reglas puede ver y editar el rol: las que tienen su pantalla por red."""
+    """Redes (instagram, facebook) cuyas reglas puede ver y editar el rol: las que tienen su llave."""
     return tuple(canal for canal in asistente.CANALES if bandeja.puede_abrir(rutas, RUTA_REGLAS_POR_RED[canal]))
 
 
@@ -279,3 +281,8 @@ def responder(request):
 @secure_module
 def respuestasAutomaticasView(request):
     return responder(request)
+
+
+@login_required
+def respuestasAutomaticasRedView(request, red):
+    return redirigir_a_respuestas(request, red)

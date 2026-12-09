@@ -37,10 +37,11 @@ from .funciones_departamento_chatbot import (
     _build_meta_payload,
     _exportar_flujo_completo,
 )
-from .permisos_departamento import departamentos_visibles, acceso_denegado_departamento
+from .permisos_departamento import departamentos_visibles, acceso_denegado_departamento, endpoints_asignables, \
+    grupos_agenda_visibles
 from seguridad.redireccion import url_interna
 from .models import Industria, ActividadEconomica, DepartamentoChatBot, OpcionDepartamentoChatBot, \
-    EndpointApiChatbot, EstadoFlujoChatbot, ConexionNodoChatbot, con_borradores, _incluir_borradores_flujo
+    EstadoFlujoChatbot, ConexionNodoChatbot, con_borradores, _incluir_borradores_flujo
 from . import borrador_flujo
 from django.contrib import messages
 
@@ -491,7 +492,7 @@ def _vista_departamentos(request):
                 try:
                     data["form"] = Formulario()
                     data["endpoints_json"] = json.dumps(list(
-                        EndpointApiChatbot.objects.filter(status=True).order_by('nombre')
+                        endpoints_asignables(request.user).filter(status=True).order_by('nombre')
                         .values('id', 'nombre', 'base_url')
                     ))
                     if full_page:
@@ -501,7 +502,7 @@ def _vista_departamentos(request):
                             'titulo_pagina': f'Agregar {data["titulo"]}',
                             'ruta_post': request.path,
                             'filtro': None,
-                            'grupos_agenda': GrupoAgenda.objects.filter(status=True).order_by('nombre'),
+                            'grupos_agenda': grupos_agenda_visibles(request.user).filter(status=True).order_by('nombre'),
                         })
                         return render(request, 'crm/departamento_chatbots/form_pagina.html', data)
                     template = get_template("crm/departamento_chatbots/form.html")
@@ -517,7 +518,7 @@ def _vista_departamentos(request):
                     data["form"] = Formulario(instance=filtro)
                     data["opciones_json"] = json.dumps(filtro.obtener_arbol_opciones())
                     data["endpoints_json"] = json.dumps(list(
-                        EndpointApiChatbot.objects.filter(status=True).order_by('nombre')
+                        endpoints_asignables(request.user).filter(status=True).order_by('nombre')
                         .values('id', 'nombre', 'base_url')
                     ))
                     if full_page:
@@ -567,9 +568,9 @@ def _vista_departamentos(request):
                             'arbol_anidado': _serializar_arbol_anidado(filtro),
                             'tipos_nodo_choices': OpcionDepartamentoChatBot.TIPOS_NODO,
                             'validaciones_choices': OpcionDepartamentoChatBot.VALIDACIONES,
-                            'endpoints_disponibles': EndpointApiChatbot.objects.filter(status=True).order_by('nombre'),
+                            'endpoints_disponibles': endpoints_asignables(request.user).filter(status=True).order_by('nombre'),
                             'funciones_metadata': funciones_metadata,
-                            'grupos_agenda': GrupoAgenda.objects.filter(status=True).order_by('nombre'),
+                            'grupos_agenda': grupos_agenda_visibles(request.user).filter(status=True).order_by('nombre'),
                             'reset_triggers_text': '\n'.join(filtro.get_reset_triggers()),
                         })
                         return render(request, 'crm/departamento_chatbots/form_pagina.html', data)
@@ -703,7 +704,9 @@ def _vista_departamentos(request):
                     contexto = {
                         'tipos_nodo_choices': OpcionDepartamentoChatBot.TIPOS_NODO,
                         'validaciones_choices': OpcionDepartamentoChatBot.VALIDACIONES,
-                        'endpoints_disponibles': EndpointApiChatbot.objects.filter(status=True).order_by('nombre'),
+                        'endpoints_disponibles': endpoints_asignables(request.user).filter(status=True).order_by('nombre'),
+                        # El enlace al admin de Django solo sirve al superusuario (auditoría M4).
+                        'es_superusuario': request.user.is_superuser,
                         'funciones_metadata': {
                             cod: {k: v for k, v in meta.items() if k != 'callable'}
                             for cod, meta in FUNCIONES_REGISTRADAS.items()

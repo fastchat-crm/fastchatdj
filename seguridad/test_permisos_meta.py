@@ -4,6 +4,7 @@ debug_token y /me/permissions (simulados) y "Dónde autorizar". Sin llamar a Met
         /home/fastchat/staging_diseno/correr_pruebas.py seguridad.test_permisos_meta
 """
 import json
+import re
 import os
 import subprocess
 from datetime import datetime, timedelta
@@ -299,10 +300,16 @@ class ProbarTest(TestCase):
         for permiso in contexto['opcionales']:
             self.assertNotIn(f'<code class="cx-permiso-nombre">{permiso["nombre"]}</code>', visibles)
         self.assertLess(html.index('pages_manage_posts'), html.index('Concedidos y aprobados por Meta ('))
-        for token in TOKENS.values():
-            self.assertNotIn(token, html)
+        for tipo, token in TOKENS.items():
+            if tipo == 'sistema':
+                fuera = re.sub(r'value="[^"]*"|<code class="cx-valor">[^<]*</code>|data-cx-copiar="[^"]*"', '', html)
+                self.assertNotIn(token, fuera)
+            else:
+                self.assertNotIn(token, html)
         otra = cx._red('linkedin', {}, cx._meta_actual(), 'https://ejemplo.invalid', completa=True)
-        self.assertNotIn(('permisos', 'Permisos'), otra['subpestanas'])
+        self.assertIsNone(otra['permisos'])
+        self.assertEqual([p['corto'] for p in otra['permisos_red']['permisos']],
+                         ['rw_organization_admin', 'r_organization_social', 'w_organization_social'])
 
     def test_chequeos_de_django(self):
         from django.core.checks import run_checks

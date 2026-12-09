@@ -1,16 +1,17 @@
-"""Acciones de las pestañas "Uso y costos" y "Alertas de consumo" del Centro de IA.
+"""Acciones de las pestañas "Uso y costos", "Consumo por usuario" y "Alertas de consumo" del Centro de IA.
 
 Solo las atiende un administrador de la plataforma (además del permiso de la pantalla) y todas llegan por el
 POST con CSRF de `centro_ia_view`. Documentación: .ai/docs/centro_ia_uso_alertas.md.
 """
+import csv
 from datetime import datetime
 
 from django.db.models import Q, Sum
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 
 from core.funciones import log
-from crm import claves_defecto, uso_ia
+from crm import claves_defecto, consumo_usuarios, uso_ia
 from seguridad.perfiles import GRUPO_ADMINISTRACION, es_administrador_plataforma
 
 TOPE_UMBRAL = 2_147_483_647
@@ -27,6 +28,45 @@ def uso_costos(request):
     resumen = uso_ia.resumen_uso(request.POST.get('dias'))
     html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen})
     return JsonResponse({'error': False, 'html': html, 'serie': resumen['serie'], 'dias': resumen['dias']})
+
+
+def consumo_por_usuario(request):
+    if not es_administrador_plataforma(request.user):
+        return _rechazo()
+    datos = consumo_usuarios.resumen(consumo_usuarios.leer_filtros(request.POST))
+    html = render_to_string('crm/centro_ia/_consumo_usuarios.html', {'c': datos}, request=request)
+    return JsonResponse({'error': False, 'html': html})
+
+
+def consumo_por_usuario_vivo(request):
+    """Refresco en vivo (cada `REFRESCO_SEG` s mientras la pestaña está visible): solo los resultados, sin el
+    formulario de filtros, para no pisar lo que el usuario está escribiendo."""
+    if not es_administrador_plataforma(request.user):
+        return _rechazo()
+    datos = consumo_usuarios.resultados(consumo_usuarios.leer_filtros(request.POST))
+    html = render_to_string('crm/centro_ia/_consumo_usuarios_resultados.html', {'c': datos})
+    return JsonResponse({'error': False, 'html': html, 'total': datos['total'], 'hoy': datos['hoy']['total'],
+                         'incluye_hoy': datos['filtros']['incluye_hoy']})
+
+
+def _celda_csv(valor):
+    texto = str(valor)
+    return "'" + texto if texto[:1] in ('=', '+', '-', '@', '\t', '\r') else texto
+
+
+def consumo_por_usuario_csv(request):
+    if not es_administrador_plataforma(request.user):
+        return _rechazo()
+    filtros = consumo_usuarios.leer_filtros(request.POST)
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta['Content-Disposition'] = (
+        f'attachment; filename="consumo_ia_{filtros["desde"]:%Y%m%d}_{filtros["hasta"]:%Y%m%d}.csv"')
+    respuesta.write('\ufeff')
+    escritor = csv.writer(respuesta)
+    for fila in consumo_usuarios.filas_csv(filtros):
+        escritor.writerow([_celda_csv(v) for v in fila])
+    log(f'Exportó el consumo de IA por usuario del {filtros["desde"]} al {filtros["hasta"]}', request, 'add')
+    return respuesta
 
 
 def destinatarios_posibles():

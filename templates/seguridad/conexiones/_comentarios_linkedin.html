@@ -1,0 +1,23 @@
+{% with lc=red.linkedin_comentarios %}
+    <section class="cx-entorno mt-3" aria-labelledby="cx-linkedin-comentarios-titulo" data-cx-comentarios-linkedin>
+        <h6 class="cx-entorno-titulo" id="cx-linkedin-comentarios-titulo">Pedir a LinkedIn los permisos de comentarios (_feed): <span class="cx-entorno-actual">{{ lc.texto }}</span></h6>
+        <p class="small text-muted mb-2">Enciéndelo cuando hayas añadido <code>r_organization_social_feed</code> y <code>w_organization_social_feed</code> en la consola de LinkedIn › Auth. Las páginas ya conectadas tendrán que reconectar para comentarios.</p>
+        <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Guardando…" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="permisos_comentarios_linkedin">
+            <input type="hidden" name="red" value="linkedin">
+            <input type="hidden" name="valor" value="{{ lc.otro }}">
+            <div class="cx-entorno-pasara" data-cx-campo="permisos_comentarios">
+                <p class="fw-semibold mb-1">Si lo {% if lc.activo %}apagas{% else %}enciendes{% endif %}, esto es lo que pasará:</p>
+                <ul class="mb-0">
+                    {% for linea in lc.pasara %}<li>{{ linea }}</li>{% endfor %}
+                </ul>
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <button type="submit" class="btn {% if lc.activo %}btn-secondary{% else %}btn-primary{% endif %}"><i class="fa fa-power-off me-1" aria-hidden="true"></i><span data-cx-rotulo>{{ lc.boton }}</span></button>
+                <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+            </div>
+        </form>
+    </section>
+{% endwith %}

@@ -95,6 +95,15 @@ class Base(TestCase):
         ConexionNodoChatbot.objects.create(nodo_origen=cls.http, nodo_destino=cls.funcion, etiqueta='ok')
         ConexionNodoChatbot.objects.create(nodo_origen=cls.funcion, nodo_destino=cls.handoff, etiqueta='ok')
         cls.enc = get_encrypt(cls.sesion.id)[1]
+        # `@secure_module`: el rol de quien prueba tiene el módulo de departamentos del chatbot.
+        from django.contrib.auth.models import Group
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Flujos l0b')
+        GroupModulo.objects.get_or_create(group=grupo)[0].modulos.add(
+            Modulo.objects.create(url='/crm/departamentos_chatbots/', nombre='Departamentos', orden=1))
+        for usuario in (cls.dueno, cls.asesor, cls.ajeno):
+            usuario.groups.add(grupo)
+        cls.sin_modulo = Usuario.objects.create_user(username='sin_modulo_l0b', password='x', is_staff=True)
 
     def setUp(self):
         self.rf = RequestFactory()
@@ -185,6 +194,13 @@ class Acceso(Base):
         req.user, req.session = self.ajeno, self.session
         self.assertEqual(vista.probar_chatbot_view(req, self.enc).status_code, 302)
 
+    def test_sin_el_modulo_no_entra(self):
+        PerfilSesionWhatsApp.objects.create(sesion=self.sesion, usuario=self.sin_modulo, rol='asesor')
+        resp = self.post(self.sin_modulo, action='send', mensaje='hola')
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(json.loads(resp.content)['sin_seccion'])
+        self.assertIn('@secure_module\ndef probar_chatbot_view', leer('crm/view_prueba_chatbot.py'))
+
     def test_miembro_del_equipo_si(self):
         self.assertEqual(vista._obtener_sesion_para_usuario(self.enc, self.asesor), self.sesion)
         self.assertIsNone(vista._obtener_sesion_para_usuario('basura', self.dueno))
@@ -204,9 +220,10 @@ class MotorReal(TestCase):
     def test_ganchos_del_motor_real_siguen_igual(self):
         motor = motor_mod.MotorFlujo.__new__(motor_mod.MotorFlujo)
         motor.conversation, motor.estado = object(), mock.Mock(variables={'a': 1})
+        nodo = mock.Mock(endpoint=None)
         with mock.patch.object(motor_mod, 'ejecutar_http', return_value=('ok', {}, 200, '')) as http:
-            self.assertEqual(motor._llamar_http('n', {'c': 1}, {}), ('ok', {}, 200, ''))
-        http.assert_called_once_with('n', {'c': 1}, _traza_extra={})
+            self.assertEqual(motor._llamar_http(nodo, {'c': 1}, {}), ('ok', {}, 200, ''))
+        http.assert_called_once_with(nodo, {'c': 1}, _traza_extra={})
         with mock.patch('crm.helpers_asignacion.auto_asignar_agente', return_value='u') as asignar:
             self.assertEqual(motor._auto_asignar('conv', motivo='handoff'), 'u')
         asignar.assert_called_once_with('conv', motivo='handoff')
@@ -214,7 +231,10 @@ class MotorReal(TestCase):
             motor._avisar_excepcion('n', 'c', etapa='http')
         aviso.assert_called_once_with('n', 'c', etapa='http')
         fn = mock.Mock(return_value={'etiqueta': 'ok'})
-        motor._llamar_funcion(fn, mock.Mock(endpoint='e'), {'x': 1})
+        motor.session = mock.Mock(usuario_id=7)
+        with mock.patch('crm.permisos_departamento.endpoint_permitido', return_value=True) as permitido:
+            motor._llamar_funcion(fn, mock.Mock(endpoint='e'), {'x': 1})
+        permitido.assert_called_once_with('e', 7)
         fn.assert_called_once_with(motor.conversation, {'a': 1}, {'x': 1}, endpoint='e')
 
     def test_sin_llamadas_directas_fuera_de_los_ganchos(self):

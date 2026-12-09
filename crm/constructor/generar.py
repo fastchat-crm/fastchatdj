@@ -7,8 +7,8 @@
   crear, cambiar, reutilizar o reactivar. Lo nuevo sale marcado; lo que cambia algo del cliente, desmarcado y con su
   valor anterior.
 
-Con IA solo si el cliente tiene encendida la IA de la plataforma con su tope mensual; si no, "usar solo la plantilla"
-(sin costo). El texto del cliente va en un bloque de datos con delimitador aleatorio (la técnica de
+Con IA solo si `crm.ia_disponible` deja usar la IA de la plataforma al cliente (encendida por defecto, bajo su tope
+propio o el tope por defecto); si no, "usar solo la plantilla" (sin costo). El texto del cliente va en un bloque de datos con delimitador aleatorio (la técnica de
 `equipos_marca_motor.armar_mensaje`); antes de cada llamada se evalúan los topes y el consumo queda con origen
 `constructor` y la marca del cliente. Tope por cliente al mes: preparaciones completas y cambios de parte con IA
 (`ParametroSistema`, 3 y 20 por defecto). Nunca crea `RespuestaRapidaGlobal`. Ver .ai/docs/constructor_ia.md.
@@ -229,43 +229,50 @@ def tokens_del_mes(ahora=None):
             .aggregate(total=Sum('tokens_total'))['total'] or 0)
 
 
-def clave_para(perfil):
-    """(clave, None) si el constructor puede usar IA para el cliente ahora; si no, (None, aviso para el cliente)."""
-    from crm import claves_defecto, topes_ia
-    from crm.equipos_marca_motor import TEXTO_SIN_IA, _texto_del_corte, _texto_sin_clave
-    if claves_defecto.nivel_cliente(perfil.pk) == claves_defecto.APAGADA or not claves_defecto._tiene_tope_mensual(perfil.pk):
-        return None, TEXTO_SIN_IA
+def clave_para(perfil, admin=False):
+    """(clave, None) si el constructor puede usar IA para el cliente ahora; si no, (None, aviso para quien mira: el
+    cliente o, con `admin`, el administrador de la plataforma). Las causas del cliente (apagada, aprobación, tope de
+    prueba, por defecto, propio y diario conjunto, error de lectura) cuentan siempre, también con la clave de la consola
+    y aunque la clave general falte, no sirva o esté en su tope: `ia_disponible.estado` las evalúa antes que las de la
+    clave. Sin clave de la consola, además, todo lo de la clave de uso general."""
+    from crm import claves_defecto, ia_disponible, topes_ia
+    from crm.equipos_marca_motor import _texto_del_corte
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.GENERAL, fresco=True)
+    elegida = _clave_de_la_consola()
+    if estado.causa in ia_disponible.DEL_CLIENTE or (elegida is None and not estado.ok):
+        return None, ia_disponible.texto(estado, admin)
     tope_global = _parametro(PARAM_TOPE_GLOBAL, 0)
     if tope_global and tokens_del_mes() >= tope_global:
         return None, TEXTO_TOPE_GLOBAL
     corte = topes_ia.evaluar_topes(perfil_id=perfil.pk)
     if corte.cortar:
         return None, _texto_del_corte(corte, perfil)
-    elegida = _clave_de_la_consola()
     if elegida is None:
-        clave = claves_defecto.clave_general_para_contenido(perfil.pk)
+        clave = estado.clave
     else:
         clave = topes_ia.clave_disponible(elegida)
         if clave is not None and topes_ia.evaluar_topes(claves=[clave], perfil_id=perfil.pk).cortar:
             clave = None
     if clave is None:
-        return None, _texto_sin_clave(perfil)
+        return None, ia_disponible.texto(ia_disponible.Estado(ia_disponible.CLAVE_NO_SIRVE, claves_defecto.GENERAL),
+                                         admin)
     return clave, None
 
 
 def _llamar(paquete, parte, indicacion, ejemplo, etapas_fijas):
     """(datos, tokens, modelo, clave) de la IA. Lanza `ErrorConstructor` con un aviso para el cliente."""
     from agents_ai.ai_actions.base import IAActionError, IAProveedorError, invocar_json
-    from crm import topes_ia
+    from crm import ia_disponible, topes_ia
     from crm.equipos_marca_motor import _texto_del_fallo
     clave, aviso = clave_para(paquete.perfil)
     if clave is None:
-        raise ErrorConstructor(aviso, plantilla=True)
+        raise ErrorConstructor(aviso, plantilla=True, admin=clave_para(paquete.perfil, admin=True)[1])
     prompt = armar_mensaje(paquete, parte, indicacion, ejemplo, etapas_fijas)
     try:
-        datos, tokens, modelo = invocar_json(prompt, apikey_obj=clave, origen=ORIGEN, max_tokens=MAX_TOKENS_SALIDA,
-                                             temperature=0.4, perfil=paquete.perfil,
-                                             prompt_preview=f'Constructor · {parte} · paquete {paquete.pk}')
+        with ia_disponible.autorizar(paquete.perfil.pk, canal=ia_disponible.CANAL_CONTENIDO):
+            datos, tokens, modelo = invocar_json(prompt, apikey_obj=clave, origen=ORIGEN, max_tokens=MAX_TOKENS_SALIDA,
+                                                 temperature=0.4, perfil=paquete.perfil,
+                                                 prompt_preview=f'Constructor · {parte} · paquete {paquete.pk}')
     except IAProveedorError as ex:
         resultado = topes_ia.registrar_error_de_clave(clave, ex.__cause__ or ex, origen=ORIGEN)
         raise ErrorConstructor(_texto_del_fallo(resultado, paquete.perfil, clave), plantilla=True)
@@ -568,7 +575,7 @@ def preparar(usuario, rubro, fuente, texto='', respuestas=None, cuentas=None, so
     if con_ia:
         _clave, aviso = clave_para(perfil)
         if aviso:
-            raise ErrorConstructor(aviso, plantilla=True)
+            raise ErrorConstructor(aviso, plantilla=True, admin=clave_para(perfil, admin=True)[1])
     reserva = _uso('preparacion') if con_ia else None
     with transaction.atomic():
         if con_ia:

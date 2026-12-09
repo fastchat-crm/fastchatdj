@@ -197,13 +197,12 @@ class PlantillaTest(SimpleTestCase):
         self.assertIn('Falta Config ID de páginas e Instagram.', html)
         self.assertIn('cx-flujo cx-flujo-listo', html)
 
-    def test_secretos_enmascarados_y_ids_neutros(self):
+    def test_secretos_visibles_con_copiar_y_ids_neutros(self):
         html = self.pintar()
-        for secreto in (SECRETO, TOKEN, SECRETO[:-4], TOKEN[:-4]):
-            self.assertNotIn(secreto, html)
-        self.assertIn('Guardado ···20a4', html)
-        self.assertIn('Guardado ···9f1c', html)
-        self.assertIn('<code class="cx-valor">100000000000001</code>', html)
+        for valor in (SECRETO, TOKEN, '100000000000001'):
+            self.assertIn(f'<code class="cx-valor">{valor}</code><button type="button" class="btn btn-light" '
+                          f'data-cx-copiar="{valor}">', html)
+        self.assertNotIn('data-cx-mostrar', html)
         self.assertNotRegex(self.pestana(), r'<code>')
 
     def test_documentacion_discreta_y_boton_relleno(self):
@@ -221,7 +220,7 @@ class PlantillaTest(SimpleTestCase):
                       '.cx-doc-discreto'):
             self.assertIn(f'#cx {clase}', css)
         self.assertIsNone(re.search(r'#[0-9a-fA-F]{3,8}\b|rgba?\(|/\*', css))
-        self.assertIn('conexiones.css?v2.1', (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
+        self.assertIn('conexiones.css?v2.4', (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
 
 
 SECRETO_NUEVO = 'secreto-nuevo-de-ejemplo-para-guardar-7d2e'
@@ -304,10 +303,11 @@ class UnaSolaPantallaTest(TestCase):
         from django.db import connection
         respuesta = self.guardar(self.entrar(self.admin), app_secret=SECRETO_NUEVO, system_user_token=TOKEN_NUEVO)
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
-        texto = respuesta.content.decode()
-        for secreto in (SECRETO_NUEVO, TOKEN_NUEVO, SECRETO_NUEVO[:-4], EXTRA):
-            self.assertNotIn(secreto, texto)
-        self.assertIn('Guardado ···7d2e', respuesta.json()['panel'])
+        cuerpo = respuesta.json()
+        for secreto in (SECRETO_NUEVO, TOKEN_NUEVO):
+            self.assertNotIn(secreto, cuerpo['message'])
+            self.assertIn(f'<code class="cx-valor">{secreto}</code>', cuerpo['panel'])
+        self.assertIn('no-store', respuesta['Cache-Control'])
         self.assertEqual(self.releer().app_secret, SECRETO_NUEVO)
         with connection.cursor() as cursor:
             cursor.execute('SELECT app_secret FROM seguridad_credencialmetaapp WHERE id = %s', [self.credencial.pk])
@@ -344,18 +344,24 @@ class UnaSolaPantallaTest(TestCase):
             self.assertNotIn(SECRETO_NUEVO, respuesta.content.decode())
         self.assertEqual((self.releer().app_id, self.releer().app_secret), ('100000000000001', SECRETO))
 
-    def test_la_pagina_nunca_muestra_un_secreto_completo(self):
-        with override_settings(URL_GENERAL='https://ejemplo.invalid', BASE_URL_PRODUCCION='https://ejemplo.invalid'):
+    def test_el_administrador_ve_los_secretos_en_su_campo_y_queda_registrado(self):
+        with override_settings(URL_GENERAL='https://ejemplo.invalid', BASE_URL_PRODUCCION='https://ejemplo.invalid'), \
+                mock.patch('seguridad.view_conexiones.log') as log:
             respuesta = self.entrar(self.admin).get('/seguridad/conexiones/?red=meta&sub=credenciales')
         self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('no-store', respuesta['Cache-Control'])
         html = respuesta.content.decode()
-        for secreto in (SECRETO, TOKEN, EXTRA, SECRETO[:-4], TOKEN[:-4]):
-            self.assertNotIn(secreto, html)
         self.assertIn('id="cx-meta-datos"', html)
         self.assertIn('name="action" value="guardar_meta"', html)
-        self.assertRegex(html, r'<input type="password" name="app_secret"[^>]*placeholder="Vacío conserva el guardado"')
-        self.assertNotRegex(html, r'name="app_secret"[^>]*value=')
-        self.assertIn('Guardado ···20a4', html)
+        self.assertRegex(html, rf'<input type="text" name="app_secret" value="{SECRETO}"')
+        self.assertRegex(html, rf'<input type="text" name="system_user_token" value="{TOKEN}"')
+        self.assertIn(EXTRA, html)
+        self.assertIn('Solo el administrador de la plataforma los ve aquí.', html)
+        self.assertNotIn('no vuelven a mostrarse', html)
+        mensaje = log.call_args[0][0]
+        self.assertIn('abrió la pantalla con las credenciales visibles', mensaje)
+        for secreto in (SECRETO, TOKEN, EXTRA):
+            self.assertNotIn(secreto, mensaje)
         self.assertIn('Editar credenciales', html)
         self.assertNotIn('Editar en Credenciales Meta App', html)
 
@@ -390,9 +396,9 @@ class UnaSolaPantallaTest(TestCase):
                           filas[nombre], nombre)
         self.assertRegex(filas['app_id'], r'<input type="text" name="app_id" value="100000000000001"')
         self.assertIn(cx.PARA_QUE_META['config_paginas'], filas['config_paginas'])
-        self.assertRegex(filas['app_secret'], r'<input type="password" name="app_secret"[^>]*placeholder="Vacío conserva el guardado"')
-        self.assertIn('<span class="badge bg-success cx-guardado"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado ···20a4</span>',
-                      filas['app_secret'])
+        self.assertRegex(filas['app_secret'], rf'<input type="text" name="app_secret" value="{SECRETO}"[^>]*'
+                                              r'placeholder="Vacío conserva el guardado"')
+        self.assertIn('data-cx-copiar-campo="cx-meta-app_secret"', filas['app_secret'])
         self.assertIn('name="quitar_system_user_token"', filas['system_user_token'])
         self.assertIn('name="quitar_app_secrets_extra"', filas['app_secrets_extra'])
         self.assertIn('cx-solo-edicion', form.split('data-cx-dato="app_secrets_extra"')[0][-120:])
@@ -417,117 +423,29 @@ class UnaSolaPantallaTest(TestCase):
         fila = self.pagina().split('data-cx-dato="config_paginas"')[1].split('</li>')[0]
         self.assertRegex(fila, r'<div class="cx-solo-edicion" data-cx-campo="config_paginas">[\s\S]*data-cx-error hidden')
 
-    def mostrar(self, cliente, campo='app_secret'):
-        return cliente.post('/seguridad/conexiones/', {'action': 'mostrar_meta', 'red': 'meta', 'campo': campo},
-                            HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+    def test_quien_no_administra_no_ve_ningun_secreto(self):
+        for usuario, perfil in ((self.cliente, self.perfiles.CLIENTE), (self.cliente, None),
+                                (self.admin, self.perfiles.CLIENTE)):
+            respuesta = self.entrar(usuario, perfil).get('/seguridad/conexiones/?red=meta&sub=credenciales')
+            self.assertNotEqual(respuesta.status_code, 200, usuario.username)
+            for secreto in (SECRETO, TOKEN, EXTRA):
+                self.assertNotIn(secreto, respuesta.content.decode())
 
-    def test_mostrar_devuelve_el_secreto_solo_al_administrador_y_queda_en_la_auditoria(self):
+    def test_guardar_sin_tocar_los_secretos_visibles_no_cambia_nada(self):
         cliente = self.entrar(self.admin)
         with mock.patch('seguridad.view_conexiones.log') as log:
-            for campo, valor in (('app_secret', SECRETO), ('system_user_token', TOKEN), ('app_secrets_extra', EXTRA)):
-                respuesta = self.mostrar(cliente, campo)
-                self.assertEqual(respuesta.status_code, 200, respuesta.content)
-                self.assertEqual((respuesta.json()['campo'], respuesta.json()['valor']), (campo, valor))
-                self.assertIn('no-store', respuesta['Cache-Control'])
-                self.assertEqual(respuesta['Pragma'], 'no-cache')
-        self.assertEqual(log.call_count, 3)
-        mensajes = [llamada[0][0] for llamada in log.call_args_list]
-        self.assertEqual(mensajes[0], 'Conexiones: vio el secreto «App Secret» de Meta')
-        for mensaje in mensajes:
-            for secreto in (SECRETO, TOKEN, EXTRA):
-                self.assertNotIn(secreto, mensaje)
-        self.assertEqual([llamada[0][2] for llamada in log.call_args_list], ['view'] * 3)
+            respuesta = self.guardar(cliente, app_secret=SECRETO, system_user_token=TOKEN, app_secrets_extra=EXTRA,
+                                     config_paginas=cx.configs_login_meta()['config_paginas'])
+        self.assertEqual(respuesta.json()['message'], 'No había cambios que guardar.')
+        log.assert_not_called()
+        self.assertEqual((self.releer().app_secret, self.releer().system_user_token), (SECRETO, TOKEN))
 
-    def test_mostrar_deja_un_registro_real_de_auditoria_sin_el_valor(self):
-        from django.contrib.admin.models import LogEntry
-        antes = LogEntry.objects.count()
-        self.assertEqual(self.mostrar(self.entrar(self.admin), 'system_user_token').status_code, 200)
-        entrada = LogEntry.objects.order_by('-id').first()
-        self.assertEqual(LogEntry.objects.count(), antes + 1)
-        self.assertEqual(entrada.user_id, self.admin.pk)
-        self.assertIn('System User Token', entrada.change_message)
-        self.assertNotIn(TOKEN, entrada.change_message + entrada.object_repr)
-
-    def test_mostrar_a_un_cliente_un_asesor_o_en_perfil_cliente_es_403(self):
-        from autenticacion.models import Usuario
-        asesor = Usuario.objects.create_user(username='asesor_prueba', password='x', is_staff=True)
-        for usuario, perfil in ((self.cliente, self.perfiles.CLIENTE), (asesor, self.perfiles.ADMINISTRATIVO),
-                                (self.admin, self.perfiles.CLIENTE)):
-            with mock.patch('seguridad.view_conexiones.log') as log:
-                respuesta = self.mostrar(self.entrar(usuario, perfil))
-            self.assertEqual(respuesta.status_code, 403, (usuario.username, perfil, respuesta.content))
-            for secreto in (SECRETO, SECRETO[-8:]):
-                self.assertNotIn(secreto, respuesta.content.decode())
-            log.assert_not_called()
-
-    def test_mostrar_no_expone_el_secreto_del_archivo_del_servidor(self):
-        from seguridad.view_conexiones import SECRETO_DEL_SERVIDOR
-        del_servidor = 'secreto-del-archivo-del-servidor-0000-5e1d'
-        self.credencial.app_id = ''
-        self.credencial.app_secret = ''
-        self.credencial.save()
-        with override_settings(META_APP_ID='700000000000007', META_APP_SECRET=del_servidor):
-            self.assertEqual(cx._meta_actual()[2:], (del_servidor, 'servidor'))
-            respuesta = self.mostrar(self.entrar(self.admin), 'app_secret')
+    def test_ya_no_existe_el_boton_mostrar(self):
+        respuesta = self.entrar(self.admin).post('/seguridad/conexiones/', {'action': 'mostrar_meta', 'red': 'meta',
+                                                                            'campo': 'app_secret'},
+                                                 HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(respuesta.status_code, 400)
-        self.assertEqual(respuesta.json()['message'], SECRETO_DEL_SERVIDOR)
-        self.assertEqual(SECRETO_DEL_SERVIDOR,
-                         'Este secreto viene del archivo del servidor; cárgalo en Credenciales para verlo aquí.')
-        self.assertNotIn(del_servidor, respuesta.content.decode())
-        self.assertNotIn(del_servidor[-8:], respuesta.content.decode())
-
-    def test_mostrar_devuelve_solo_lo_guardado_en_la_base(self):
-        del_servidor = 'secreto-del-archivo-del-servidor-0000-5e1d'
-        self.credencial.app_id = ''
-        self.credencial.save()
-        with override_settings(META_APP_ID='700000000000007', META_APP_SECRET=del_servidor):
-            respuesta = self.mostrar(self.entrar(self.admin), 'app_secret')
-        self.assertEqual(respuesta.json()['valor'], SECRETO)
-        self.assertNotIn(del_servidor, respuesta.content.decode())
-
-    def test_el_valor_mostrado_no_esta_en_una_region_aria_live(self):
-        plantilla = (BASE / 'templates/seguridad/conexiones/_mostrar_secreto.html').read_text(encoding='utf-8')
-        valor = plantilla.split('<div class="cx-secreto-valor"')[1].split('>')[0]
-        self.assertNotIn('aria-live', valor)
-        self.assertNotIn('role="status"', valor)
-        self.assertIn('<span class="visually-hidden" role="status" aria-live="polite" data-cx-secreto-anuncio></span>',
-                      plantilla)
-        js = (BASE / 'static/js/seguridad/conexiones.js').read_text(encoding='utf-8')
-        self.assertIn("caja.querySelector('[data-cx-secreto-anuncio]').textContent = 'Secreto visible';", js)
-
-    def test_mostrar_sin_csrf_es_403(self):
-        respuesta = self.mostrar(self.entrar(self.admin, csrf=True))
-        self.assertEqual(respuesta.status_code, 403)
-        self.assertNotIn(SECRETO, respuesta.content.decode())
-
-    def test_mostrar_un_campo_que_no_es_secreto_o_vacio_y_el_limite(self):
-        cliente = self.entrar(self.admin)
-        for campo in ('app_id', 'config_id', 'otro', ''):
-            self.assertEqual(self.mostrar(cliente, campo).status_code, 400, campo)
-        self.credencial.app_secrets_extra = ''
-        self.credencial.save()
-        self.assertEqual(self.mostrar(cliente, 'app_secrets_extra').json()['message'], 'No hay un valor guardado para mostrar.')
-        with mock.patch('whatsapp.estado_compartido.incr', return_value=11):
-            respuesta = self.mostrar(cliente)
-        self.assertEqual(respuesta.status_code, 429)
-        self.assertNotIn(SECRETO, respuesta.content.decode())
-
-    def test_el_html_inicial_trae_el_boton_mostrar_pero_ningun_secreto(self):
-        html = self.pagina()
-        for secreto in (SECRETO, TOKEN, EXTRA, SECRETO[:-4], TOKEN[:-4]):
-            self.assertNotIn(secreto, html)
-        for campo, lugar in (('app_secret', 'lectura'), ('app_secret', 'edicion'), ('system_user_token', 'lectura'),
-                             ('system_user_token', 'edicion'), ('app_secrets_extra', 'edicion')):
-            self.assertIn(f'aria-controls="cx-secreto-{campo}-{lugar}"', html)
-            caja = html.split(f'id="cx-secreto-{campo}-{lugar}"')[1].split('</div>')[0]
-            self.assertIn('<code class="cx-valor" data-cx-secreto-texto></code>', caja)
-            self.assertIn('hidden>', html.split(f'id="cx-secreto-{campo}-{lugar}"')[1][:80])
-        self.assertIn('<button type="button" class="btn btn-secondary" data-cx-mostrar="app_secret" aria-expanded="false"', html)
-        js = (BASE / 'static/js/seguridad/conexiones.js').read_text(encoding='utf-8')
-        for fragmento in ("action: 'mostrar_meta'", "textContent = respuesta.valor", 'segundos * 1000', 'ocultarSecreto(caja)',
-                          'copiarSecreto(boton)'):
-            self.assertIn(fragmento, js)
-        self.assertNotIn('innerHTML = respuesta.valor', js)
+        self.assertFalse((BASE / 'templates/seguridad/conexiones/_mostrar_secreto.html').exists())
 
     def meta_simulada(self, permisos, verificacion):
         llamadas = []

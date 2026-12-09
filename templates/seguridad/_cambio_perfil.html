@@ -1,7 +1,7 @@
 {% if perfiles_usuario|length > 1 %}
     <form method="post" action="/seguridad/perfil-activo/" class="perfil-cambio">
         {% csrf_token %}
-        <input type="hidden" name="next" value="/panel/">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <span class="perfil-cambio-etiqueta" id="perfil-cambio-etiqueta">Perfil</span>
         <div class="perfil-cambio-opciones" role="group" aria-labelledby="perfil-cambio-etiqueta">
             {% for clave, nombre in perfiles_usuario %}

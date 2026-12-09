@@ -170,7 +170,8 @@ class VueltaTest(SimpleTestCase):
 class SinCredencialesTest(SimpleTestCase):
     def test_al_pulsar_conectar_sin_credenciales_hay_mensaje_y_no_un_500(self):
         req = peticion('/tiktok/oauth/inicio/')
-        with mock.patch('seguridad.conexiones.credenciales_de', return_value={}):
+        with mock.patch('seguridad.conexiones.credenciales_de', return_value={}), \
+                mock.patch('seguridad.conexiones._filas', return_value={}):
             resultado = comunes.oauth_inicio(req, 'tiktok')
         self.assertEqual((resultado.status_code, resultado['Location']), (302, '/tiktok/conectar/'))
         req._messages.add.assert_called()
@@ -179,6 +180,7 @@ class SinCredencialesTest(SimpleTestCase):
     def test_con_credenciales_redirige_a_tiktok_y_guarda_el_state(self):
         req = peticion('/tiktok/oauth/inicio/')
         with mock.patch('seguridad.conexiones.credenciales_de', return_value={'client_key': 'ck', 'client_secret': 'cs'}), \
+                mock.patch('seguridad.conexiones._filas', return_value={}), \
                 mock.patch('seguridad.conexiones.base_publica', return_value=BASE), \
                 mock.patch('seguridad.conexiones.red_habilitada', return_value=True):
             resultado = comunes.oauth_inicio(req, 'tiktok')
@@ -281,7 +283,7 @@ class ClienteTest(SimpleTestCase):
         self.assertEqual(llamadas[-1][0], 'PUT')
         self.assertEqual(llamadas[-1][2], ('open-upload.tiktokapis.com',))
 
-    def test_privacidad_no_permitida_baja_al_primer_nivel_de_la_cuenta(self):
+    def test_privacidad_no_permitida_o_sin_elegir_no_publica(self):
         enviados = {}
 
         def falso(metodo, url, hosts, **opciones):
@@ -292,8 +294,13 @@ class ClienteTest(SimpleTestCase):
                 return self.ok({'publish_id': 'p', 'upload_url': 'https://open-upload.tiktokapis.com/v'})
             return respuesta(200, {})
         with mock.patch('tiktok.api_contenido.pedir', side_effect=falso):
-            self.assertEqual(self.cliente().publicar_video('t', b'12', 2, 'PUBLIC_TO_EVERYONE')['privacidad'], 'SELF_ONLY')
+            for privacidad in ('PUBLIC_TO_EVERYONE', None):
+                with self.assertRaises(co.ErrorRed) as ctx:
+                    self.cliente().publicar_video('t', b'12', 2, privacidad)
+                self.assertEqual(ctx.exception.mensaje, api_contenido.TEXTO_PRIVACIDAD_NO_DISPONIBLE)
+            self.assertEqual(self.cliente().publicar_video('t', b'12', 2, 'SELF_ONLY')['privacidad'], 'SELF_ONLY')
         self.assertEqual(enviados['post_info']['privacy_level'], 'SELF_ONLY')
+        self.assertEqual(enviados['post_info']['disable_comment'], True)
 
     def test_el_host_de_subida_debe_ser_de_tiktok(self):
         def falso(metodo, url, hosts, **opciones):
@@ -301,8 +308,9 @@ class ClienteTest(SimpleTestCase):
                 return self.ok({'privacy_level_options': ['SELF_ONLY']})
             return self.ok({'publish_id': 'p', 'upload_url': 'https://malo.example/subir'})
         with mock.patch('tiktok.api_contenido.pedir', side_effect=falso):
-            with self.assertRaises(co.ErrorRed):
-                self.cliente().publicar_video('t', b'12', 2)
+            with self.assertRaises(co.ErrorRed) as ctx:
+                self.cliente().publicar_video('t', b'12', 2, 'SELF_ONLY')
+        self.assertEqual(ctx.exception.motivo, 'subida')
 
     def test_video_vacio_o_enorme_se_rechaza_sin_llamar_a_tiktok(self):
         with mock.patch('tiktok.api_contenido.pedir') as llamada:
@@ -313,7 +321,7 @@ class ClienteTest(SimpleTestCase):
 
     def test_estado_de_la_publicacion(self):
         with mock.patch('tiktok.api_contenido.pedir', return_value=self.ok({'status': 'PUBLISH_COMPLETE'})):
-            self.assertEqual(self.cliente().estado_publicacion('p1'), {'estado': 'PUBLISH_COMPLETE', 'motivo': ''})
+            self.assertEqual(self.cliente().estado_publicacion('p1'), {'estado': 'PUBLISH_COMPLETE', 'motivo': '', 'id_post': ''})
 
     def test_errores_de_tiktok_salen_con_texto_propio_y_sin_tokens(self):
         casos = (('access_token_invalid', 401, co.RECONECTAR, True), ('scope_not_authorized', 403, None, True),

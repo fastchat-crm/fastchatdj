@@ -1,0 +1,21 @@
+{% if item.comprobable or item.marcable %}
+<div class="cx-paso" data-cx-paso-caja>
+    <div class="cx-acciones d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% if item.comprobable %}
+            <button type="button" class="btn btn-primary" data-cx-comprobar-paso="{{ item.paso }}" data-cx-paso-red="{{ red.clave }}" data-cx-paso-nombre="{{ item.texto }}"
+                    aria-label="Comprobar: {{ item.texto }}"><i class="fa fa-magnifying-glass me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar</span></button>
+        {% elif item.estado == 'ok' %}
+            <button type="button" class="btn btn-secondary" data-cx-marcar-paso="{{ item.paso }}" data-cx-paso-red="{{ red.clave }}" data-cx-hecho="0"
+                    aria-label="Desmarcar: {{ item.texto }}"><i class="fa fa-rotate-left me-1" aria-hidden="true"></i><span data-cx-rotulo>Desmarcar</span></button>
+        {% else %}
+            <button type="button" class="btn btn-primary" data-cx-marcar-paso="{{ item.paso }}" data-cx-paso-red="{{ red.clave }}" data-cx-hecho="1"
+                    aria-label="Marcar como hecho: {{ item.texto }}"><i class="fa fa-check me-1" aria-hidden="true"></i><span data-cx-rotulo>Marcar como hecho</span></button>
+        {% endif %}
+    </div>
+    {% if item.comprobable %}
+        <p class="cx-probar-resultado{% if item.resultado %} cx-paso-{{ item.resultado.resultado }}{% endif %} mb-0 mt-2" data-cx-paso-resultado role="status" aria-live="polite"><b data-cx-paso-titulo>{% if item.resultado %}{{ item.resultado.titulo }}:{% endif %}</b> <span data-cx-paso-texto>{% if item.resultado %}{{ item.resultado.texto }}{% else %}Sin comprobar todavía: pulsa «Comprobar».{% endif %}</span> <span class="cx-probar-hora" data-cx-paso-hora>{% if item.resultado %}{% if item.resultado.resultado == 'sin_comprobar' %}Consultado{% else %}Comprobado{% endif %} por el sistema el {{ item.resultado.fecha|date:"d/m/Y" }} a las {{ item.resultado.fecha|date:"H:i" }}.{% endif %}</span></p>
+    {% else %}
+        <p class="cx-probar-resultado mb-0 mt-2" data-cx-paso-resultado role="status" aria-live="polite">{% if item.estado == 'ok' %}<b>Confirmado a mano</b>{% if item.confirmado %} por {{ item.confirmado.quien|default:"un administrador" }} el {{ item.confirmado.fecha|date:"d/m/Y" }} a las {{ item.confirmado.fecha|date:"H:i" }}{% endif %}. Es la confirmación de una persona, no una comprobación automática: {{ red.nombre }} no deja leer este paso.{% else %}{{ red.nombre }} no deja leer este paso: cuando lo hayas hecho en su consola, márcalo. Queda como confirmación tuya, no como comprobación automática.{% endif %}</p>
+    {% endif %}
+</div>
+{% endif %}

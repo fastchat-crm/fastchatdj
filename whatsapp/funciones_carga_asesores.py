@@ -16,10 +16,12 @@ from .models import (
     ConversacionWhatsApp, MensajeWhatsApp, HistorialAsignacion,
     DisponibilidadAgente,
 )
+from .banderas import telefono_para_mostrar
 
 
 HORAS_VENTANA_ACTIVIDAD = 24
 HORAS_VENTANA_META_CUSTOMER_SERVICE = 24
+
 
 
 def _fmt_duracion(delta):
@@ -233,7 +235,7 @@ def detalle_carga_asesor(sesion, usuario_id, estado):
         cont = c.contacto
         filas.append({
             'contacto': cont.contacto_nombre or cont.numero_telefono or cont.contacto_numero or 'Sin nombre',
-            'telefono': cont.numero_telefono or cont.contacto_numero or cont.from_number or '—',
+            'telefono': telefono_para_mostrar(cont) or cont.from_number or '—',
             'ultimo_msj': _fmt_fecha(c._ult_saliente),
             'tiempo': _tiempo_por_estado(estado, c, es_meta, ahora),
         })

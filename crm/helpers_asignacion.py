@@ -60,9 +60,9 @@ def _link_conversacion(conv) -> str:
         from core.funciones import encrypt_sesion_id
         token = encrypt_sesion_id(conv.id)
         base = getattr(settings, 'URL_GENERAL', '').rstrip('/')
-        return f'{base}/whatsapp/conversaciones/?conv={token}'
+        return f'{base}/conversaciones/?conv={token}'
     except Exception:
-        return '/whatsapp/conversaciones/'
+        return '/conversaciones/'
 
 
 def _resolver_departamento(conversacion):

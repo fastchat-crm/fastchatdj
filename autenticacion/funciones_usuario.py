@@ -34,7 +34,12 @@ def filtros_listado_usuarios(params):
 
     grupoid = [int(x) for x in params.getlist('grupoid') if str(x).strip().isdigit()]
     if grupoid:
-        filtros &= Q(groups__in=grupoid)
+        from django.contrib.auth import get_user_model
+        filtros &= Q(pk__in=get_user_model().objects.filter(groups__in=grupoid).values('pk'))
+
+    from .gestion_listados import q_acceso, q_criterio_id, q_ver_administrativos
+    filtros &= q_acceso(params.get('acceso', ''))
+    filtros &= q_ver_administrativos(params.get('ver', ''))
 
     criterio = (params.get('criterio', '') or '').strip()
     if criterio:
@@ -45,6 +50,7 @@ def filtros_listado_usuarios(params):
             q_obj |= Q(first_name__icontains=palabra)
             q_obj |= Q(last_name__icontains=palabra)
             q_obj |= Q(username__icontains=palabra)
+            q_obj |= q_criterio_id(palabra)
         elif 2 <= len(palabras) <= 4:
             for combo in permutations(palabras, len(palabras)):
                 sub_q = Q()

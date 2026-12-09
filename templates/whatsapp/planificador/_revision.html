@@ -12,6 +12,7 @@
         <ul class="pl-pasara-lista">
             {% for linea in s.que_pasara %}<li>{{ linea }}</li>{% endfor %}
         </ul>
+        {% if s.tiktok and not s.tiktok.borrador %}<p class="pl-tiktok-declaracion">{% trans "Al publicar, aceptas" %} {% if s.tiktok.contenido_marca %}{% trans "la" %} <a href="{{ s.tiktok.url_marca }}" target="_blank" rel="noopener noreferrer">{% trans "Política de Contenido de Marca" %}</a> {% trans "y" %} {% endif %}{% trans "la" %} <a href="{{ s.tiktok.url_musica }}" target="_blank" rel="noopener noreferrer">{% trans "Política de Confirmación de Uso de Música de TikTok" %}</a>.</p>{% endif %}
         <p class="pl-tenue mb-0">{% trans "Nada sale hasta que la apruebes." %}</p>
     </div>
 {% endif %}

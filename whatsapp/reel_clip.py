@@ -55,10 +55,6 @@ ORIGEN_CONSUMO = 'contenido'
 CANDADO = '/run/lock/fastchat-clips-reel.lock'
 GENERANDO, LISTO, ERROR = 'generando', 'listo', 'error'
 MARCA_EN_CURSO = 'clips_en_curso'
-TEXTO_SIN_CLAVE = ('Todavía no se pueden generar videos con IA. Pide al administrador de la plataforma que configure la '
-                   'generación de video.')
-TEXTO_SIN_TOPE = ('Tu cuenta todavía no tiene un tope mensual de IA. Pide al administrador de la plataforma que lo '
-                  'configure para generar videos.')
 TEXTO_TOPE = 'Llegaste al tope de IA de este mes. Pide al administrador que lo amplíe o espera al próximo mes.'
 TEXTO_SIN_PERMISO = 'Solo el dueño de la marca o un supervisor de sus cuentas puede generar videos con IA.'
 TEXTO_FALLO = 'No se pudo generar el clip: la escena queda con su imagen. Vuelve a intentarlo en unos minutos.'
@@ -173,13 +169,15 @@ def tokens_pendientes(clips):
 
 def _pasa_con_pendientes(clave, perfil_id, pendientes):
     """True si el consumo ya registrado más `pendientes` (los clips en curso y el que se pide, que se registran al
-    terminar) pasa el tope de la clave, un tope del cliente o un tope global."""
-    from crm import topes_ia
+    terminar) pasa el tope de la clave, un tope del cliente (el propio o, sin propio, el por defecto) o un tope global."""
+    from crm import claves_defecto, topes_ia
     if clave.tope_tokens and topes_ia.consumo_de_clave(clave) + pendientes > clave.tope_tokens:
         return True
     for tope in topes_ia.topes_de_ambito(None, perfil_id):
         if topes_ia.consumo_de_tope(tope) + pendientes > tope.tope_tokens:
             return True
+    if claves_defecto.supera_tope_por_defecto(perfil_id, pendientes=pendientes):
+        return True
     for periodo, parametro in (('dia', 'tope_tokens_diario'), ('mes', 'tope_tokens_mensual')):
         limite = topes_ia._parametro(parametro)
         if limite and topes_ia.consumo_de_plataforma(periodo) + pendientes > limite:
@@ -187,28 +185,35 @@ def _pasa_con_pendientes(clave, perfil_id, pendientes):
     return False
 
 
-def disponibilidad(usuario, pieza):
+def disponibilidad(usuario, pieza, admin=False):
     """(perfil, clave, aviso) del cliente dueño de la pieza. `aviso` es '' si el usuario puede pedir un clip ahora; si no,
-    el motivo para la persona, sin claves, modelos ni costos. Cuenta los clips de la marca que todavía se generan (su
-    consumo se registra al terminar) y el que se pediría."""
-    from crm import claves_defecto, topes_ia
+    el motivo exacto (`crm.ia_disponible`: sin clave de video, apagada por el administrador, tope de la cuenta...), sin
+    claves, modelos ni costos; con `admin`, la versión del administrador de la plataforma. Cuenta los clips de la marca
+    que todavía se generan (su consumo se registra al terminar) y el que se pediría."""
+    from crm import claves_defecto, ia_disponible, topes_ia
     from crm import equipos_marca as eq
     try:
         cliente_id, perfil = perfil_de_pieza(pieza)
     except Exception:
         logger.exception('Clips del reel: no se pudo leer la marca de la pieza %s', getattr(pieza, 'pk', None))
-        return None, None, TEXTO_SIN_CLAVE
+        return None, None, ia_disponible.TEXTO_LECTURA
     if perfil is None or not eq.puede_ajustar(usuario, perfil):
         return perfil, None, TEXTO_SIN_PERMISO
-    clave = _clave_video()
-    if clave is None:
-        return perfil, None, TEXTO_SIN_CLAVE
-    if claves_defecto.tope_mensual(perfil.pk) is None:
-        return perfil, None, TEXTO_SIN_TOPE
     try:
         pendientes = clips_en_curso_de(cliente_id)
-        if len(pendientes) >= EN_CURSO_POR_MARCA:
-            return perfil, None, TEXTO_MUCHOS_EN_CURSO
+    except Exception:
+        logger.exception('Clips del reel: no se pudieron leer los clips en curso de la marca %s', perfil.pk)
+        return perfil, None, TEXTO_TOPE
+    if len(pendientes) >= EN_CURSO_POR_MARCA:
+        return perfil, None, TEXTO_MUCHOS_EN_CURSO
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.VIDEO, fresco=True)
+    if not estado.ok:
+        return perfil, None, ia_disponible.texto(estado, admin)
+    clave = _clave_video()
+    if clave is None:
+        return perfil, None, ia_disponible.texto(ia_disponible.Estado(ia_disponible.SIN_CLAVE, claves_defecto.VIDEO),
+                                                 admin)
+    try:
         nuevo = tokens_pendientes([{'duracion': duracion_clip(len(planificador.medios_de(pieza)) or 3)}])
         cortado = (topes_ia.clave_agotada(clave)
                    or topes_ia.evaluar_topes(claves=[clave], perfil_id=perfil.pk).cortar
@@ -300,14 +305,17 @@ def pedir(usuario, pk, escena, descripcion):
             raise CambioNoPermitido(f'Un reel lleva hasta {CLIPS_MAXIMO} escenas en video: quita un clip para pedir otro.')
         from autenticacion.models import Usuario
         list(Usuario.objects.select_for_update().filter(pk=planificador.cliente_de(planificador._destinos_vivos(pieza))))
-        perfil, clave, aviso = disponibilidad(usuario, pieza)
+        from seguridad.perfiles import es_administrador_plataforma
+        perfil, clave, aviso = disponibilidad(usuario, pieza, es_administrador_plataforma(usuario))
         if aviso:
             raise CambioNoPermitido(aviso)
         if not estado_compartido.add(f'reel_clip:freno:{pieza.pk}', 1, FRENO_SEG):
             raise CambioNoPermitido(TEXTO_RECIENTE)
         segundos = duracion_clip(len(medios))
         try:
-            tarea = video.crear_tarea(clave, descripcion, segundos, RESOLUCION)
+            from crm import claves_defecto, ia_disponible
+            with ia_disponible.autorizar(perfil.pk, claves_defecto.VIDEO, ia_disponible.CANAL_CONTENIDO):
+                tarea = video.crear_tarea(clave, descripcion, segundos, RESOLUCION)
         except video.ErrorVideo as error:
             estado_compartido.delete(f'reel_clip:freno:{pieza.pk}')
             logger.warning('Clips del reel: la pieza %s no pudo pedir el clip (%s)', pieza.pk, error.categoria)
@@ -441,7 +449,9 @@ def _registrar_consumo(clip):
     try:
         with transaction.atomic():
             ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
-                                          modelo=clip.get('modelo') or clave.modelo, origen=ORIGEN_CONSUMO, **extra)
+                                          modelo=clip.get('modelo') or clave.modelo, origen=ORIGEN_CONSUMO,
+                                          accion='generar_video', unidad='segundo',
+                                          unidades=int(clip.get('duracion') or DURACION_MINIMA), **extra)
             verificar_alerta_consumo(clave, tokens)
     except Exception:
         logger.exception('Clips del reel: no se pudo registrar el consumo de la tarea %s', clip['tarea'])
@@ -543,6 +553,7 @@ def _guardar_mp4(pieza, ruta):
 def procesar_clip(pieza, clip, ahora=None, descargar_clip=None, sondear=None):
     """Una consulta de la tarea del clip. Devuelve 'en_curso', 'listo' o 'error'."""
     from agents_ai import generacion_video as video
+    from crm import claves_defecto, ia_disponible
     from crm.models import ApiKeyIA
     ahora = ahora or time.time()
     vencido = ahora - float(clip.get('inicio') or 0) > ESPERA_MAX_SEG
@@ -551,7 +562,8 @@ def procesar_clip(pieza, clip, ahora=None, descargar_clip=None, sondear=None):
         _cerrar(pieza.pk, clip['id'], {'estado': ERROR, 'motivo': TEXTO_FALLO})
         return ERROR
     try:
-        situacion, enlace = video.consultar_tarea(clave, clip['tarea'])
+        with ia_disponible.autorizar(clip.get('perfil'), claves_defecto.VIDEO, ia_disponible.CANAL_CONTENIDO):
+            situacion, enlace = video.consultar_tarea(clave, clip['tarea'])
     except video.ErrorVideo as error:
         if error.categoria in ('conexion', 'cuota') and not vencido:
             return 'en_curso'

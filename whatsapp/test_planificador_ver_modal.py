@@ -136,7 +136,7 @@ class VerModalTest(TestCase):
         self.assertNotIn('pl-con-detalle', html)
         self.assertNotIn('<aside class="card pl-tarjeta pl-panel"', html)
         self.assertEqual(html.count('id="pl-detalle"'), 1)
-        self.assertIn(f'href="?pestana=tablero&amp;estado=revisar&amp;pieza={pieza.pk}#pl-detalle"', html.split('id="pl-modal-ver"')[0])
+        self.assertIn(f'href="?pestana=tablero&amp;pieza={pieza.pk}#pl-detalle"', html.split('id="pl-modal-ver"')[0])
         self.assertLess(modal.index('pl-ver-medios'), modal.index('value="aprobar"'))
 
     def test_sin_pieza_el_modal_queda_vacio_y_cerrado(self):
@@ -163,7 +163,7 @@ class VerModalTest(TestCase):
         pieza = self.pieza('Brunch de sábado')
         cliente = self.entrar(csrf=True)
         modal = self.modal(cliente.get(URL, {'pestana': 'tablero', 'pieza': pieza.pk}).content.decode())
-        accion = f'action="{URL}?pestana=tablero&amp;estado=revisar&amp;pieza={pieza.pk}"'
+        accion = f'action="{URL}?pestana=tablero&amp;pieza={pieza.pk}"'
         todos = re.findall(r'<form method="post" ' + re.escape(accion) + r'[^>]*>(.*?)</form>', modal, re.S)
         self.assertEqual(sum('value="cambiar_hora"' in f for f in todos), 1)
         formularios = [f for f in todos if 'value="cambiar_hora"' not in f]
@@ -175,8 +175,8 @@ class VerModalTest(TestCase):
         self.assertIn('value="aprobar"', formularios[0])
         self.assertIn('value="descartar"', formularios[1])
         self.assertIn(f'{accion} data-pl-confirmar="¿Descartar la pieza «Brunch de sábado»? No se publicará."', modal)
-        self.assertIn(f'href="?pestana=tablero&amp;estado=revisar&amp;pieza={pieza.pk}&amp;editar={pieza.pk}" data-pl-modal="editar"', modal)
-        self.assertIn(f'href="?pestana=tablero&amp;estado=revisar&amp;pieza={pieza.pk}&amp;editar={pieza.pk}&amp;ia=1" data-pl-modal="editar"', modal)
+        self.assertIn(f'href="?pestana=tablero&amp;pieza={pieza.pk}&amp;editar={pieza.pk}" data-pl-modal="editar"', modal)
+        self.assertIn(f'href="?pestana=tablero&amp;pieza={pieza.pk}&amp;editar={pieza.pk}&amp;ia=1" data-pl-modal="editar"', modal)
         self.assertEqual(cliente.post(f'{URL}?pestana=tablero&pieza={pieza.pk}',
                                       {'action': 'aprobar', 'pieza': pieza.pk, 'pestana': 'tablero'}).status_code, 403)
         token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', formularios[0]).group(1)
@@ -208,13 +208,15 @@ class VerModalTest(TestCase):
         self.assertIn(f'data-fancybox="pl-medios-{pieza.pk}" aria-label="Ampliar la imagen de Historia de temporada">'
                       '<img class="pl-imagen pl-imagen-historia"', modal)
 
-    def test_el_calendario_conserva_su_panel_lateral(self):
+    def test_el_calendario_abre_el_detalle_en_la_ventana(self):
         pieza = self.pieza('Brunch de sábado', imagen=(1080, 1350))
         html = self.entrar().get(URL, {'pestana': 'plan', 'pieza': pieza.pk}).content.decode()
-        self.assertIn('<aside class="card pl-tarjeta pl-panel" aria-labelledby="pl-panel-titulo">', html)
+        self.assertIn('id="pl-modal-ver"', html)
+        self.assertIn(f'data-pl-abierto="1" data-pl-pieza="{pieza.pk}"', html)
         self.assertIn(f'data-fancybox="pl-medios-{pieza.pk}"', html)
-        self.assertNotIn('id="pl-modal-ver"', html)
-        self.assertNotIn('id="pl-detalle"', html)
+        self.assertNotIn('<aside class="card pl-tarjeta pl-panel" aria-labelledby="pl-panel-titulo">', html)
+        sin_pieza = self.entrar().get(URL, {'pestana': 'plan'}).content.decode()
+        self.assertNotIn('id="pl-modal-ver"', sin_pieza)
 
     def test_plantillas_estilos_y_js(self):
         from django.core.checks import run_checks
@@ -230,8 +232,8 @@ class VerModalTest(TestCase):
             self.assertIsNone(re.search(r'(^|\s)//', texto), ruta)
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|cerrá|tocá)\b', texto), ruta)
         plantilla, js = leer(rutas[2]), leer(rutas[4])
-        self.assertIn('/static/css/whatsapp/planificador.css?v3.2', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v2.9', plantilla)
+        self.assertIn('/static/css/whatsapp/planificador.css?v3.9', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
         self.assertIn("Fancybox.bind('#pl-modal-ver [data-fancybox^=\"pl-medios-\"]', opciones(modal))", js)
         self.assertIn("evento.stopPropagation()", js)
         self.assertIn("'#pl-tablero a[href$=\"#pl-detalle\"]'", js)

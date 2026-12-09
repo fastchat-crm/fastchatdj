@@ -657,7 +657,7 @@ class PantallasAdministradorTest(Pantallas):
             self.assertNotRegex(bloque, r'#[0-9a-fA-F]{3,6}', selector)
         for nombre in ('listado.html', 'equipo.html', 'marca.html'):
             with open(os.path.join(raiz, 'templates/crm/equipos_marca', nombre), encoding='utf-8') as archivo:
-                self.assertIn('/static/css/crm/equipos_marca.css?v1.6', archivo.read(), nombre)
+                self.assertIn('/static/css/crm/equipos_marca.css?v1.7', archivo.read(), nombre)
 
 
 class PantallaMarcaTest(Pantallas):
@@ -883,6 +883,7 @@ class ScriptsTest(Pantallas):
         self.assertEqual(etapas.seccion_de_url('/crm/mi-equipo-de-marca/'), etapas.ASISTENTE_IA)
         self.assertEqual(etapas.seccion_de_url('/crm/equipos-marca/'), perfiles.SECCION_ADMINISTRATIVA)
         self.assertEqual(etapas.seccion_de_url('/crm/equipos-marca/equipo/'), perfiles.SECCION_ADMINISTRATIVA)
-        self.assertEqual(etapas.subgrupo_de_url('/crm/equipos-marca/')[1]['nombre'], etapas.subgrupo_de_url('/crm/centro-ia/')[1]['nombre'])
+        from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        self.assertEqual(seccion_de_semilla('/crm/equipos-marca/')['nombre'], seccion_de_semilla('/crm/centro-ia/')['nombre'])
         self.assertTrue(perfiles.es_ruta_administrativa('/crm/equipos-marca/equipo/'))
         self.assertFalse(perfiles.es_ruta_administrativa('/crm/mi-equipo-de-marca/'))

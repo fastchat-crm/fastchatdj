@@ -1,0 +1,31 @@
+<section class="ps-tarjeta ps-escribieron h-100" aria-labelledby="ps-escribieron-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="ps-escribieron-titulo">Te escribieron</h3>
+        {% if c.url_bandeja %}<a class="ps-enlace" href="{{ c.url_bandeja }}">Abrir la bandeja</a>{% endif %}
+    </div>
+    {% if c.carriles %}
+        {% for carril in c.carriles %}
+            <div class="ps-carril ps-marca-{{ carril.red }}">
+                <p class="ps-carril-cab"><span class="ps-ico ps-ico-chico ps-red-{{ carril.red }}" aria-hidden="true"><i class="{{ carril.icono }}"></i></span>{{ carril.nombre }}<span class="ps-contador" title="Conversaciones sin leer">{{ carril.total }}<span class="visually-hidden"> sin leer</span></span></p>
+                <ul class="list-unstyled mb-0">
+                    {% for msj in carril.mensajes %}
+                        <li>
+                            <a class="ps-msj" href="{{ msj.url }}">
+                                <span class="ps-iniciales" aria-hidden="true">{{ msj.iniciales }}</span>
+                                <span class="ps-msj-texto"><b>{{ msj.nombre }}</b><span>{{ msj.texto|truncatechars:80 }}</span></span>
+                                <span class="ps-msj-hora">{{ msj.cuando }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="ps-vacio">
+            <span class="ps-vacio-ico" aria-hidden="true"><i class="fa fa-inbox"></i></span>
+            <h4 class="ps-vacio-titulo">Nadie espera tu respuesta</h4>
+            <p>Cuando un cliente te escriba por WhatsApp, Instagram, Facebook o TikTok, aparece aquí.</p>
+            {% if c.url_bandeja %}<a class="btn btn-light" href="{{ c.url_bandeja }}">Abrir la bandeja</a>{% endif %}
+        </div>
+    {% endif %}
+</section>

@@ -56,6 +56,7 @@ class Base(TestCase):
 
     def setUp(self):
         cache.clear()
+        claves_defecto.fijar_corte()
 
     def global_(self, alias='Plataforma', descripcion=SECRETO, proveedor=7, modelo='deepseek-v4.1-flash', **extra):
         return ApiKeyIA.objects.create(perfil=None, es_global=True, descripcion=descripcion, alias=alias,
@@ -254,25 +255,62 @@ class ClienteTest(Base):
         self.elegir('general', self.general)
         self.tope = self.tope_mes()
 
-    def test_sin_tope_mensual_la_clave_general_deja_de_servir(self):
-        self.nivel('texto')
+    def test_sin_tope_propio_aplica_el_tope_por_defecto(self):
+        """Regla nueva (2026-12-07): sin tope propio ya no se corta la clave general; aplica el tope por defecto, que
+        cuenta solo lo gastado con las claves de la plataforma. El tope propio manda sobre el por defecto."""
         sin_clave = self.agente(nombre='Sin clave')
-        self.assertEqual(topes_ia.claves_para(sin_clave, AHORA), [self.general])
         TopeConsumoIA.objects.filter(pk=self.tope.pk).update(status=False)
-        self.assertEqual(topes_ia.claves_para(sin_clave, AHORA), [])
-        self.assertFalse(topes_ia.tiene_claves(sin_clave))
-        TopeConsumoIA.objects.filter(pk=self.tope.pk).update(status=True, activo=False)
-        self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
-        TopeConsumoIA.objects.filter(pk=self.tope.pk).update(activo=True)
+        self.assertEqual(claves_defecto.tope_del_cliente(self.perfil.pk), (claves_defecto.TOPE_SUGERIDO, 'por_defecto'))
+        self.assertEqual(topes_ia.claves_para(sin_clave, AHORA), [self.general])
+        self.assertTrue(topes_ia.tiene_claves(sin_clave))
+        claves_defecto.guardar('tope', '1000')
+        self.consumo(self.general, 400, agente=sin_clave)
+        self.consumo(self.propia('propia'), 5000, agente=sin_clave)
+        cache.clear()
+        with mock.patch.object(topes_ia, 'datetime') as reloj:
+            reloj.now.return_value = AHORA
+            self.assertEqual(claves_defecto.clave_general_para_agente(sin_clave), self.general)
+            self.consumo(self.general, 700, agente=sin_clave)
+            cache.clear()
+            self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
+            self.assertFalse(topes_ia.tiene_claves(sin_clave))
+            TopeConsumoIA.objects.filter(pk=self.tope.pk).update(status=True)
+            self.assertEqual(claves_defecto.clave_general_para_agente(sin_clave), self.general)
+            TopeConsumoIA.objects.filter(pk=self.tope.pk).update(status=False)
+            claves_defecto.guardar('tope', '0')
+            self.assertEqual(claves_defecto.clave_general_para_agente(sin_clave), self.general)
         with mock.patch.object(claves_defecto, 'tope_mensual', side_effect=RuntimeError('x')), \
                 self.assertLogs('crm.claves_defecto', 'ERROR'):
             self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
-        self.assertEqual(claves_defecto.clave_general_para_agente(sin_clave), self.general)
 
-    def test_apagada_es_identico_a_hoy(self):
-        for nivel in (None, 'apagada', 'otra-cosa'):
-            if nivel is not None:
-                self.nivel(nivel)
+    def test_cliente_inactivo_o_sin_perfil_nunca_usa_la_clave_de_la_plataforma(self):
+        sin_clave = self.agente(nombre='Sin clave')
+        self.assertEqual(claves_defecto.clave_general_para_agente(sin_clave), self.general)
+        self.assertIsNone(claves_defecto.clave_general_para_agente(mock.MagicMock(perfil_id=None)))
+        PerfilNegocioIA.objects.filter(pk=self.perfil.pk).update(status=False)
+        cache.clear()
+        self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
+        PerfilNegocioIA.objects.filter(pk=self.perfil.pk).update(status=True)
+        Usuario.objects.filter(pk=self.comun.pk).update(is_active=False)
+        cache.clear()
+        self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
+        Usuario.objects.filter(pk=self.comun.pk).update(is_active=True)
+        from django.contrib.auth.models import Group
+        from seguridad.invitaciones import GRUPO_INVITADOS
+        Group.objects.get_or_create(name=GRUPO_INVITADOS)[0].user_set.add(self.comun)
+        cache.clear()
+        self.assertIsNone(claves_defecto.clave_general_para_agente(sin_clave))
+        self.assertNotIn(self.perfil.pk, claves_defecto.perfiles_encendidos())
+
+    def test_sin_fila_encendida_y_solo_la_fila_apagada_apaga(self):
+        """Regla nueva (2026-12-07): sin fila, encendida por defecto (antes: apagada)."""
+        sin_fila = self.agente(nombre='Sin fila')
+        self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'completa')
+        self.assertIsNone(claves_defecto.nivel_guardado(self.perfil.pk))
+        self.assertEqual(topes_ia.claves_para(sin_fila, AHORA), [self.general])
+        self.assertTrue(topes_ia.tiene_claves(sin_fila))
+        for nivel in ('apagada', 'otra-cosa'):
+            self.nivel(nivel)
             propia = self.propia(f'propia{nivel}')
             con_clave, sin_clave = self.agente(propia), self.agente(nombre=f'Sin clave {nivel}')
             self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'apagada')
@@ -286,6 +324,7 @@ class ClienteTest(Base):
     def test_texto_y_completa_suman_la_clave_general_solo_a_ese_cliente(self):
         otro = PerfilNegocioIA.objects.create(usuario=crear_usuario('otro_cl', is_staff=True), nombre_empresa='Otro')
         ajeno = self.agente(perfil=otro, nombre='Ajeno')
+        self.nivel('apagada', otro)
         for nivel in ('texto', 'completa'):
             self.nivel(nivel)
             a, b = self.propia(f'a{nivel}'), self.propia(f'b{nivel}', es_default=True)
@@ -361,12 +400,17 @@ class ClienteTest(Base):
 
 
 class ContenidoTest(Base):
-    def test_clave_para_contenido_sin_interruptor_y_con_el_tope_del_cliente(self):
+    def test_clave_para_contenido_encendida_por_defecto_y_con_el_tope_del_cliente(self):
+        """Regla nueva (2026-12-07): sin fila ni tope propio, el contenido usa la clave general (antes: None); la fila
+        «apagada» lo corta."""
         self.assertIsNone(claves_defecto.clave_general_para_contenido(self.perfil.pk))
         general = self.global_('general')
         self.elegir('general', general)
-        self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'apagada')
+        self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'completa')
+        self.assertEqual(claves_defecto.clave_general_para_contenido(self.perfil.pk), general)
+        self.nivel('apagada')
         self.assertIsNone(claves_defecto.clave_general_para_contenido(self.perfil.pk))
+        self.nivel('texto')
         tope = self.tope_mes()
         self.assertEqual(claves_defecto.clave_general_para_contenido(self.perfil.pk), general)
         self.consumo(general, 900, agente=self.agente(nombre='Contenido'))
@@ -587,8 +631,9 @@ class VistaTest(Base):
                  ('general', str(imagen.pk), 'es de imágenes'),
                  ('imagenes', str(self.general.pk), 'no genera imágenes'),
                  ('general', 'x1', 'lista'), ('audio', '1', 'no reconocido'),
-                 ('cliente', 'texto', 'Primero elige'), ('cliente', 'si', 'no válido'),
-                 ('general', '', 'nada que cambiar'), ('cliente', 'apagada', 'nada que cambiar'))
+                 ('cliente', 'si', 'no válido'), ('tope', 'mucho', 'solo números'), ('tope', '-5', 'solo números'),
+                 ('tope', '2.000.000', 'nada que cambiar'), ('general', '', 'nada que cambiar'),
+                 ('cliente', 'completa', 'nada que cambiar'))
         for cambio, valor, motivo in casos:
             estado, r = self.simular(cambio, valor, perfil=self.perfil)
             self.assertTrue(r['error'], (cambio, valor))
@@ -596,7 +641,8 @@ class VistaTest(Base):
         self.assertNotIn(vista.CLAVE_SESION, self.sesion)
         self.assertFalse(r.get('huella'))
 
-    def test_ia_del_cliente_exige_tope_mensual_y_simula_solo_ese_cliente(self):
+    def test_ia_del_cliente_ya_no_exige_tope_y_simula_solo_ese_cliente(self):
+        """Regla nueva (2026-12-07): encender o apagar a un cliente ya no exige tope propio ni clave elegida."""
         from whatsapp.models import SesionWhatsApp
         self.elegir('general', self.general)
         otro = PerfilNegocioIA.objects.create(usuario=crear_usuario('otro_vt', is_staff=True), nombre_empresa='Otro')
@@ -604,28 +650,26 @@ class VistaTest(Base):
             agente = self.agente(perfil=perfil, nombre=f'A{i}')
             SesionWhatsApp.objects.create(nombre=f'S{i}', session_id=f'vt-{i}', proveedor='meta', agente_ia=agente,
                                           modo_bot='ia', estado='conectado')
-        estado, r = self.simular('cliente', 'texto', perfil=self.perfil)
-        self.assertIn('tope mensual', r['message'])
-        self.assertIn('2.000.000', r['message'])
         self.assertEqual(self.simular('cliente', 'texto')[1]['message'], 'No se encontró ese cliente.')
-        self.tope_mes()
         estado, r = self.simular('cliente', 'texto', perfil=self.perfil)
         self.assertFalse(r['error'], r)
         self.assertIn('Cliente Demo', r['titulo'])
         self.assertRegex(r['html'], r'Asistentes activos sin clave propia</th><td><strong>2</strong>')
         self.assertRegex(r['html'], r'Cuentas con IA donde responden</th><td><strong>2</strong>')
-        self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'apagada')
+        self.assertIn('Encendida (por defecto) → <strong>Solo texto', r['html'])
+        self.assertIn('el tope por defecto', r['html'])
+        self.assertIsNone(claves_defecto.nivel_guardado(self.perfil.pk))
         with mock.patch.object(vista, 'log') as auditoria:
             self.assertFalse(self.confirmar(r['huella'])[1]['error'])
         cache.clear()
         self.assertEqual(claves_defecto.nivel_cliente(self.perfil.pk), 'texto')
-        self.assertEqual(claves_defecto.nivel_cliente(otro.pk), 'apagada')
-        self.assertIn('de apagada a solo texto', auditoria.call_args[0][0])
+        self.assertEqual(claves_defecto.nivel_cliente(otro.pk), 'completa')
+        self.assertIn('de completa a solo texto', auditoria.call_args[0][0])
         fila = ParametroSistema.objects.get(clave=f'ia_plataforma_perfil_{self.perfil.pk}')
         self.assertEqual((fila.grupo, fila.editable, fila.valor), ('general', False, 'texto'))
-        TopeConsumoIA.objects.filter(perfil=self.perfil).update(status=False)
         estado, r = self.simular('cliente', 'apagada', perfil=self.perfil)
         self.assertFalse(r['error'])
+        self.assertIn('El administrador desactivó la IA de la plataforma para esta cuenta.', r['html'])
         estado, r = self.simular('general', str(self.otra.pk))
         self.assertIn('Clientes con la IA de la plataforma', r['html'])
 
@@ -704,7 +748,7 @@ class PantallaTest(Base):
         self.assertIn('Claves de la plataforma', html)
         self.assertIn('…wxyz', html)
         self.assertIn('Aún no hay una clave de imágenes', html)
-        self.assertIn('/static/js/crm/centro_ia_claves_defecto.js?v1.1', html)
+        self.assertIn('/static/js/crm/centro_ia_claves_defecto.js?v1.2', html)
         self.assertNotIn('btn-outline', html)
         self.assertIn('Uso general', despues.content.decode())
         self.assertEqual(claves_defecto.clave_elegida('general'), self.general)
@@ -727,7 +771,9 @@ class PantallaTest(Base):
         self.assertIn('id="ciaIaClienteNivel"', html)
         self.assertIn(f'data-perfil="{self.perfil.pk}"', html)
         self.assertIn('data-cia-def-url="/crm/centro-ia/parametros/"', html)
-        self.assertIn('centro_ia_claves_defecto.js?v1.1', html)
+        self.assertIn('centro_ia_claves_defecto.js?v1.2', html)
+        self.assertIn('Encendida (por defecto)', html)
+        self.assertIn('el tope por defecto de la plataforma', html)
         self.assertNotIn(SECRETO, html)
         self.assertNotIn('btn-outline', html)
 

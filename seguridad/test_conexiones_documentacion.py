@@ -64,7 +64,7 @@ def prueba_guardada(resultado, pasos, ok=False):
 class DocumentacionTest(SimpleTestCase):
     def test_cada_campo_y_tramite_tiene_doc_url_https_oficial_y_de_3_a_6_pasos(self):
         filas = todos()
-        self.assertEqual(len(filas), 8 + 4 + 4 + 5 + 2 + 6 + 3 + 9)
+        self.assertEqual(len(filas), 8 + 4 + 4 + 4 + 2 + 5 + 3 + 8 + 2)
         for red, tipo, nombre, doc in filas:
             donde = f'{red} {tipo} {nombre}'
             partes = urlsplit(doc['doc_url'])
@@ -110,7 +110,7 @@ class DocumentacionTest(SimpleTestCase):
         css = (BASE / 'static/css/seguridad/conexiones.css').read_text()
         self.assertIn('#cx .cx-pasos > summary', css)
         self.assertNotRegex(css, r'/\*|00cdff')
-        self.assertIn('/static/css/seguridad/conexiones.css?v2.1',
+        self.assertIn('/static/css/seguridad/conexiones.css?v2.4',
                       (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
 
 
@@ -121,9 +121,14 @@ class ProbarTest(TestCase):
         parche = mock.patch.object(cx, 'credenciales_de', return_value=self.datos)
         parche.start()
         self.addCleanup(parche.stop)
+        red = mock.patch('requests.get', return_value=SimpleNamespace(
+            status_code=302, text='', headers={'Location': 'https://accounts.google.com/v3/signin/identifier'}))
+        self.get = red.start()
+        self.addCleanup(red.stop)
 
     def con_base(self):
-        return override_settings(URL_GENERAL='https://ejemplo.invalid', BASE_URL_PRODUCCION='https://ejemplo.invalid')
+        return override_settings(URL_GENERAL='https://ejemplo.invalid', BASE_URL_PRODUCCION='https://ejemplo.invalid',
+                                 VERIFICACION_DOMINIO_DIR='/nonexistent/verificacion_dominio')
 
     def token(self, error, estado=400, descripcion=''):
         cuerpo = {'error': error, 'error_description': descripcion} if error else {}
@@ -163,17 +168,21 @@ class ProbarTest(TestCase):
         self.assertEqual(con['funciona_texto'], 'Funciona: Sí')
 
     def test_linkedin_sin_cuenta_no_se_puede_afirmar_que_funciona(self):
-        with self.con_base(), self.token('invalid_grant'), mock.patch('requests.get') as get:
+        with self.con_base(), self.token('invalid_grant'):
             correcta, pasos, resultado, extra = cx._probar_oauth('linkedin', {})
-        get.assert_not_called()
-        self.assertEqual((correcta, resultado, pasos[-1]['detalle'], extra), (False, cx.SIN_COMPROBAR, cx.SIN_CUENTA,
-                                                                            {'secreto_comprobado': True}))
+        self.assertEqual(self.get.call_count, 1)
+        self.assertFalse(self.get.call_args[1]['allow_redirects'])
+        self.assertEqual((correcta, resultado, extra), (False, cx.SIN_COMPROBAR, {'secreto_comprobado': True}))
+        self.assertEqual([(p['estado'], p['detalle']) for p in pasos[-2:]],
+                         [('aviso', cx.SIN_CUENTA_OAUTH['linkedin'])] * 2)
+        self.assertIn('Conecta una página de LinkedIn para terminar la comprobación', cx.SIN_CUENTA_OAUTH['linkedin'])
 
     def test_sin_cuenta_conectada_no_se_puede_afirmar_que_funciona(self):
         with self.con_base(), self.token('invalid_grant'):
             correcta, pasos, resultado, _extra = cx._probar_oauth('youtube', {})
         self.assertEqual((correcta, resultado), (False, cx.SIN_COMPROBAR))
-        self.assertEqual(pasos[-1]['detalle'], cx.SIN_CUENTA)
+        self.assertEqual(pasos[3]['detalle'], cx.SIN_CUENTA_OAUTH['youtube'])
+        self.assertIn('Conecta un canal de YouTube para terminar la comprobación', pasos[3]['detalle'])
 
     def test_con_cuenta_conectada_funciona_y_los_errores_van_enmascarados(self):
         from whatsapp.cuentas_oauth import ErrorRed
@@ -195,8 +204,8 @@ class ProbarTest(TestCase):
                 mock.patch('youtube.servicio.ServicioYouTube.comprobar', return_value={'nombre': 'Canal demo'}):
             correcta, pasos, resultado, extra = cx._probar_oauth('youtube', {})
         self.assertEqual((correcta, resultado, extra), (True, cx.SI, {'secreto_comprobado': True}))
-        self.assertIn('Canal demo', pasos[-1]['detalle'])
-        self.assertIn('Se probó con la cuenta «Canal demo», de un cliente.', pasos[-1]['detalle'])
+        self.assertIn('Canal demo', pasos[3]['detalle'])
+        self.assertIn('Se probó con la cuenta «Canal demo», de un cliente.', pasos[3]['detalle'])
         from django.contrib.auth import get_user_model
         jefe = get_user_model().objects.create(username='jefe-demo', is_superuser=True, is_staff=True, is_active=True)
         propia = SesionWhatsApp.objects.create(nombre='Canal propio', session_id='yt-propio', proveedor='youtube',
@@ -206,8 +215,8 @@ class ProbarTest(TestCase):
                 mock.patch('whatsapp.cuentas_oauth.token_vigente', return_value='ya29.propio'), \
                 mock.patch('youtube.servicio.ServicioYouTube.comprobar', return_value={'nombre': 'Canal propio'}):
             correcta, pasos, resultado, extra = cx._probar_oauth('youtube', {})
-        self.assertEqual((resultado, extra), (cx.SI, {'secreto_comprobado': False}))
-        self.assertIn('Se probó con la cuenta «Canal propio» de la administración.', pasos[-1]['detalle'])
+        self.assertEqual((resultado, extra), (cx.SIN_COMPROBAR, {'secreto_comprobado': False}))
+        self.assertIn('Se probó con la cuenta «Canal propio» de la administración.', pasos[3]['detalle'])
         error = ErrorRed('Vuelve a conectar la cuenta. access_token=ya29.secreto', estado=401, reconectar=True)
         with self.con_base(), self.token('invalid_grant'), \
                 mock.patch('whatsapp.cuentas_oauth.token_vigente', side_effect=error):
@@ -265,9 +274,10 @@ class ProbarTest(TestCase):
         for red, texto in cx.PRUEBA_AUTOMATICA.items():
             self.assertNotRegex(texto, jerga, red)
             self.assertLessEqual(len(texto), 400, red)
-        for red in ('meta', 'tiktok'):
-            self.assertIn('que la app está preparada para recibir los mensajes nuevos', cx.PRUEBA_AUTOMATICA[red], red)
-            self.assertNotIn('la app recibe los mensajes', cx.PRUEBA_AUTOMATICA[red], red)
+        self.assertIn('que la app está preparada para recibir los mensajes nuevos', cx.PRUEBA_AUTOMATICA['meta'])
+        self.assertNotIn('la app recibe los mensajes', cx.PRUEBA_AUTOMATICA['meta'])
+        self.assertIn('el Client key y el Client secret de Producción y de Sandbox', cx.PRUEBA_AUTOMATICA['tiktok'])
+        self.assertIn('No publica ni cambia nada en TikTok.', cx.PRUEBA_AUTOMATICA['tiktok'])
         for red in ('linkedin', 'youtube'):
             texto = cx.PRUEBA_AUTOMATICA[red]
             self.assertIn('que el Client ID y el secreto son correctos, sin entrar a ninguna cuenta.', texto, red)

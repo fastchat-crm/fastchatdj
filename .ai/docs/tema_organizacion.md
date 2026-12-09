@@ -202,3 +202,14 @@ cd <árbol> && python /home/fastchat/staging_diseno/correr_pruebas.py seguridad.
 - La derivación v1 (`core/tema_organizacion.derivar_tema`, `css_de_tema`, `BASE`, sus `PALETAS` y `huella`) es del `tokens.css` retirado y ya no la usa la app. Se conserva con sus pruebas porque `tokens.css` sigue en disco (lo carga el landing). Retirarla es una decisión aparte.
 - Cuando exista Empresa (fase 2a), `calcular_dueno` pasa a ser `request.empresa` y el guardado de la organización se muda con `PerfilNegocioIA`.
 - Ver §5 «No toca» y §9 para lo que el dueño puede querer atar también al primario.
+
+## Ventanas (modales) con un solo diseño (2026-12-05)
+
+Decisión del dueño: "que todas las ventanas tengan los mismos diseños" (eligió «todas claras»). La plantilla pintaba
+cada `.modal-header` en oscuro (`#2b2d3b`, `static/assets_riz/css/app.min.css`) y había cabeceras sueltas en azul,
+amarillo, celeste o con degradado. `static/css/core/ventanas.css` (cargada en `base.html`, `base_lite.html` y
+`base_chat.html`, después de la plantilla) deja todas iguales sin tocar cada plantilla: cabecera blanca con borde
+inferior y título oscuro de 1 rem en negrita (gana también sobre `bg-*`, `text-white` y `btn-close-white`, por eso
+usa `!important` en el fondo, el color y el filtro de la X), X de 36 px (44 px en celular), cuerpo de 18 px, pie con
+separación de 8 px, bordes de 12 px y sombra suave. Se quitó el degradado de `.pipe-modal-ai`
+(`pipeline.css?v1.9`). Los botones siguen siendo los de `componentes.css`. Los avisos SweetAlert no cambian.

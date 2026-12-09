@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from django.contrib import messages
@@ -9,7 +8,7 @@ from django.template.loader import render_to_string, get_template
 from django.utils import timezone
 from django.http import JsonResponse
 
-from core.funciones import addData, paginador, secure_module, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
+from core.funciones import addData, paginador, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
 from seguridad.templatetags.templatefunctions import encrypt
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp
 from .services import WhatsAppService, get_whatsapp_service
@@ -43,19 +42,11 @@ from .funcionesWhatsappConversacion import (
     HORAS_VENTANA_META_CUSTOMER_SERVICE,
 )
 from core.errores_usuario import mensaje_de_error
-from seguridad.idioma import con_idioma
-
-
-@con_idioma
-@login_required
-@secure_module
-def conversacionesFinalizadasView(request, *args, **kwargs):
-    return conversacionesFinalizadasSinGuardia(request, *args, **kwargs)
 
 
 def conversacionesFinalizadasSinGuardia(request, canal_fijo=None):
-    """Conversaciones cerradas. Sin `secure_module`: solo la llaman `conversacionesFinalizadasView` y
-    la bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    """Conversaciones cerradas. Sin `secure_module`: solo la llama la bandeja única (`view_bandeja.py`), con su
+    guardia."""
     from .view_conversaciones import PROVEEDORES_WHATSAPP, canal_conversacion_permitido
     branding = branding_inbox(request, canal_fijo)
     data = {

@@ -32,7 +32,6 @@ from seguridad import etapas  # noqa: E402
 from seguridad.models import GroupModulo, Modulo, ModuloGrupo  # noqa: E402
 from whatsapp import comentarios_publicacion as ventana  # noqa: E402
 from whatsapp import publicaciones_unificadas as pub  # noqa: E402
-from whatsapp import view_publicaciones_social  # noqa: E402
 from whatsapp.models import ComentarioSocial, PerfilSesionWhatsApp, SesionWhatsApp  # noqa: E402
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -195,10 +194,6 @@ class Base(TestCase):
 
 
 class PuntoDeLecturaTest(Base):
-    def test_el_servicio_simulado_no_se_queda_en_la_pantalla_por_red(self):
-        self.assertIsNot(view_publicaciones_social.service_por_canal, self.servicio)
-        self.assertNotIsInstance(view_publicaciones_social.service_por_canal, mock.Mock)
-
     def test_devuelve_la_publicacion_y_el_hilo_del_mas_antiguo_al_mas_reciente(self):
         respuesta = self.hilo(self.dueno)
         self.assertEqual(respuesta.status_code, 200)
@@ -262,24 +257,30 @@ class PuntoDeLecturaTest(Base):
 
     def test_alcance_el_de_la_lista_dueno_y_supervisor_si_asesor_no(self):
         self.assertEqual(self.hilo(self.supervisor).status_code, 200)
-        self.assertEqual(self.hilo(self.asesor, '/instagram/comentarios/').status_code, 404)
+        antes = self.hilo(self.asesor, '/instagram/comentarios/')
+        self.assertEqual(antes.status_code, 302)
+        self.assertTrue(antes['Location'].startswith('/comentarios/instagram/?'), antes['Location'])
         self.assertEqual(self.hilo(self.asesor).status_code, 403)
-        lista = self.entrar(self.asesor).get('/instagram/comentarios/')
+        lista = self.entrar(self.asesor).get('/instagram/comentarios/', follow=True)
         self.assertEqual(lista.status_code, 200)
         self.assertNotIn('¿Hacen envíos a Cuenca?', lista.content.decode())
         self.assertNotIn('data-cv-comentario', lista.content.decode())
 
     def test_la_ruta_de_una_red_no_entrega_cuentas_de_otra_y_todas_si(self):
         self.assertEqual(self.hilo(self.dueno, '/comentarios/instagram/', cuenta=self.fb.pk, publicacion='pagina7_p9').status_code, 404)
-        self.assertEqual(self.hilo(self.dueno, '/instagram/comentarios/', cuenta=self.fb.pk, publicacion='pagina7_p9').status_code, 404)
+        antes = self.hilo(self.dueno, '/instagram/comentarios/', cuenta=self.fb.pk, publicacion='pagina7_p9')
+        self.assertEqual(antes.status_code, 302)
+        self.assertTrue(antes['Location'].startswith('/comentarios/instagram/?'), antes['Location'])
         todas = self.hilo(self.dueno, '/comentarios/todas/', cuenta=self.fb.pk, publicacion='pagina7_p9')
         self.assertEqual((todas.status_code, [m['id'] for m in todas.json()['comentarios']]), (200, [self.f2.pk]))
-        directa = self.hilo(self.dueno, '/facebook/comentarios/', cuenta=self.fb.pk, publicacion='pagina7_p9')
+        directa = self.hilo(self.dueno, '/comentarios/facebook/', cuenta=self.fb.pk, publicacion='pagina7_p9')
         self.assertEqual(directa.status_code, 200)
 
     def test_permisos_por_rol_los_de_la_lista(self):
-        for ruta in ('/comentarios/instagram/', '/instagram/comentarios/'):
-            self.assertEqual(self.hilo(self.solo_instagram, ruta).status_code, 200, ruta)
+        self.assertEqual(self.hilo(self.solo_instagram, '/comentarios/instagram/').status_code, 200)
+        antes = self.hilo(self.solo_instagram, '/instagram/comentarios/')
+        self.assertEqual(antes.status_code, 302)
+        self.assertTrue(antes['Location'].startswith('/comentarios/instagram/?'), antes['Location'])
         casos = (
             (self.solo_instagram, '/comentarios/facebook/', self.fb.pk, 'pagina7_p9'),
             (self.solo_instagram, '/facebook/comentarios/', self.fb.pk, 'pagina7_p9'),
@@ -405,8 +406,8 @@ class AccionesDesdeLaVentanaTest(Base):
                          {'error': True, 'message': 'Escribe la respuesta.'})
         self.assertEqual(cliente.post('/comentarios/tiktok/', {'action': 'responder', 'pk': self.t1.pk, 'texto': 'Hola'}).json(),
                          {'error': True, 'message': 'Esta red todavía no permite esta acción.'})
-        self.assertEqual(self.entrar(self.asesor).post('/instagram/comentarios/', {'action': 'ocultar', 'pk': self.c1.pk}).json(),
-                         {'error': True, 'message': 'Comentario no encontrado.'})
+        antes = self.entrar(self.asesor).post('/instagram/comentarios/', {'action': 'ocultar', 'pk': self.c1.pk})
+        self.assertEqual((antes.status_code, antes['Location']), (302, '/comentarios/instagram/'))
         self.assertEqual(self.entrar(self.asesor).post('/comentarios/instagram/', {'action': 'ocultar', 'pk': self.c1.pk}).status_code, 403)
         self.assertEqual(self.servicio.llamadas, [])
         self.assertEqual(ComentarioSocial.objects.get(pk=self.ajeno_c.pk).estado, 'nuevo')
@@ -436,6 +437,8 @@ class MotivoYTextosTest(SimpleTestCase):
             ('responder', {'code': 4}, 'esperar unos minutos'),
             ('responder', {'code': 368}, 'restringió temporalmente'),
             ('responder', {'code': 100, 'message': 'Unsupported post request'}, 'ya no existe en la red'),
+            ('responder', {'code': 100, 'error_subcode': 33, 'message': 'Unsupported post request'}, 'no admite esta acción'),
+            ('ocultar', {'code': 200, 'error_subcode': 33}, 'le falta un permiso de Meta para ocultar comentarios'),
             ('enviar_dm', {'code': 100}, '7 días'),
             ('enviar_dm', {'code': 10, 'error_subcode': 2018278, 'message': 'This message is sent outside of allowed window'}, '7 días'),
             ('enviar_dm', {'code': 551}, '7 días'),
@@ -511,7 +514,7 @@ class NuevosPorPublicacionTest(Base):
         respuesta = cliente.get('/publicaciones/todas/')
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
-        self.assertRegex(html, r'pub-etiqueta-nuevos"><i class="fa fa-comment" aria-hidden="true"></i>2 nuevos<')
+        self.assertRegex(html, r'pub-fila-nuevos"><i class="fa fa-comment" aria-hidden="true"></i>2 nuevos<')
         self.assertIn(f'data-cv-url="/comentarios/instagram/" data-cv-cuenta="{self.ig.pk}" data-cv-publicacion="ig-1"', html)
         self.assertIn(f'data-cv-url="/comentarios/facebook/" data-cv-cuenta="{self.fb.pk}" data-cv-publicacion="pagina7_p9"', html)
         self.assertEqual(html.count('class="pub-media-abrir" data-cv-abrir'), 2)
@@ -527,6 +530,24 @@ class NuevosPorPublicacionTest(Base):
         for publicacion in ('ig-2', 'v1'):
             self.assertIn(f'data-cv-publicacion="{publicacion}"', reels)
         self.assertEqual(reels.count('>1 nuevo<'), 2)
+
+    def test_vistas_y_crecimiento_de_las_fotos_diarias_en_una_sola_consulta(self):
+        from whatsapp.models import MetricaPublicacionDia
+        hoy = AHORA.date()
+        for dias, me_gusta, vistas, alcance in ((6, 1, 50, None), (2, 3, None, 80), (0, 8, 120, None)):
+            MetricaPublicacionDia.objects.create(sesion=self.ig, red='instagram', publicacion_id='ig-1',
+                                                 fecha=hoy - timedelta(days=dias), me_gusta=me_gusta, comentarios=1)
+            MetricaPublicacionDia.objects.filter(publicacion_id='ig-1', fecha=hoy - timedelta(days=dias)).update(
+                vistas=vistas, alcance=alcance)
+        MetricaPublicacionDia.objects.create(sesion=self.fb, red='facebook', publicacion_id='ig-1', fecha=hoy, vistas=999)
+        publicaciones = [pub.normalizar('instagram', self.ig, graph('ig-1'), self.dueno),
+                         pub.normalizar('instagram', self.ig, graph('ig-2', timestamp='2020-01-01T00:00:00+0000'),
+                                        self.dueno)]
+        with self.assertNumQueries(1):
+            pub.anotar_metricas(publicaciones, hoy=hoy)
+        self.assertEqual([(p['vistas'], p['crecimiento']) for p in publicaciones], [(120, 13 - 4), (None, 0)])
+        with self.assertNumQueries(0):
+            pub.anotar_metricas([dict(publicaciones[0], segmento='historias')], hoy=hoy)
 
     def test_segmento_comentarios_segun_el_rol(self):
         todo = ['/instagram/comentarios/', '/facebook/comentarios/', '/tiktok/comentarios/', '/instagram/publicaciones/']
@@ -590,12 +611,17 @@ class BandejaDeComentariosTest(Base):
         vacia = cliente.get('/comentarios/todas/', {'criterio': 'nadie-dijo-esto'}).content.decode()
         self.assertIn('No hay comentarios con estos filtros.', vacia)
 
-    def test_las_urls_de_antes_siguen_abriendo_la_lista_de_su_red(self):
+    def test_las_urls_de_antes_llevan_a_la_lista_de_su_red(self):
         cliente = self.entrar(self.dueno)
         for ruta, propio, de_otra_red in (('/instagram/comentarios/', self.c1, self.f1), ('/facebook/comentarios/', self.f1, self.c1),
                                           ('/tiktok/comentarios/', self.t1, self.c1), ('/comentarios/instagram/', self.c1, self.t1),
                                           ('/comentarios/facebook/', self.f2, self.c1), ('/comentarios/tiktok/', self.t1, self.f1)):
             respuesta = cliente.get(ruta)
+            if not ruta.startswith('/comentarios/'):
+                red = ruta.split('/')[1]
+                self.assertEqual((respuesta.status_code, respuesta['Location']), (302, f'/comentarios/{red}/'), ruta)
+                ruta = f'/comentarios/{red}/'
+                respuesta = cliente.get(ruta)
             self.assertEqual(respuesta.status_code, 200, ruta)
             html = respuesta.content.decode()
             self.assertIn(f'data-cv-comentario="{propio.pk}"', html, ruta)
@@ -622,12 +648,14 @@ class MenuTest(Base):
     def test_comentarios_va_con_publicaciones_en_las_reglas_y_en_la_semilla(self):
         from seguridad.management.commands.seed_modulos import SECCIONES
         for url in ('/comentarios/', '/comentarios/todas/', '/instagram/comentarios/', '/youtube/comentarios/'):
-            self.assertEqual(etapas.seccion_de_url(url), etapas.CONTENIDO, url)
+            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES_Y_PUBLICACIONES, url)
         for url in ('/conversaciones/', '/instagram/reglas-comentarios/', '/facebook/reglas-comentarios/'):
-            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES, url)
-        menu = {s['nombre']: [m[0] for m in s['modulos']] for s in SECCIONES}
-        self.assertEqual(menu[etapas.CONTENIDO][:2], ['/publicaciones/', '/comentarios/'])
-        self.assertNotIn('/comentarios/', menu[etapas.MENSAJES])
+            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES_Y_PUBLICACIONES, url)
+        menu = {s['nombre']: [m[0] for m in sorted(s['modulos'], key=lambda m: m[2])] for s in SECCIONES}
+        # Desde el 2026-12-05 Mensajes y Contenido son una sola sección: Comentarios va al final, después de Publicaciones.
+        self.assertEqual(menu[etapas.MENSAJES_Y_PUBLICACIONES][-1], '/comentarios/')
+        self.assertLess(menu[etapas.MENSAJES_Y_PUBLICACIONES].index('/publicaciones/'),
+                        menu[etapas.MENSAJES_Y_PUBLICACIONES].index('/comentarios/'))
         self.assertTrue(etapas.entrada_visible('/comentarios/', {'tiktok'}))
         self.assertFalse(etapas.entrada_visible('/comentarios/', {'whatsapp'}))
 
@@ -653,7 +681,7 @@ class MenuTest(Base):
         self.assertNotIn(entrada, self.mensajes.modulos.all())
         self.assertIn(entrada, self.contenido.modulos.all())
         self.assertEqual([m.url for m in self.contenido.modulos_activos()], ['/publicaciones/', '/comentarios/'])
-        self.assertEqual(Modulo.objects.get(pk=entrada.pk).orden, 1)
+        self.assertEqual(Modulo.objects.get(pk=entrada.pk).orden, 8)
         self.assertIn(self.modulos['/conversaciones/'], self.mensajes.modulos.all())
         self.assertEqual({rol.pk: sorted(rol.modulos.values_list('id', flat=True)) for rol in GroupModulo.objects.all()}, roles_antes)
         with open(ruta, encoding='utf-8') as archivo:
@@ -704,7 +732,7 @@ class MenuTest(Base):
         entradas = etapas.presentar_entradas_menu(list(self.contenido.modulos_activos()), True, ruta='/comentarios/todas/')
         self.assertEqual([(m.nombre_menu, m.activo_menu) for m in entradas], [('Publicaciones', False), ('Comentarios', True)])
         en_mensajes = etapas.presentar_entradas_menu(list(self.mensajes.modulos_activos()), True, ruta='/comentarios/todas/')
-        self.assertEqual([(m.nombre_menu, m.activo_menu) for m in en_mensajes], [('Conversaciones', False), ('Analytics', False)])
+        self.assertEqual([(m.nombre_menu, m.activo_menu) for m in en_mensajes], [('Conversaciones', False), ('Analítica de mensajes', False)])
         filas = [{'id': m.id, 'url': m.url, 'nombre': m.nombre} for m in self.modulos.values()]
         modulo = migas.modulo_mas_especifico('/comentarios/todas/', [f for f in filas if '/comentarios/todas/'.startswith(f['url'])])
         self.assertEqual(migas.seccion_del_modulo(ModuloGrupo.objects.filter(status=True), modulo), 'Contenido')
@@ -746,16 +774,17 @@ class ReglasDelRepositorioTest(SimpleTestCase):
         self.assertIn('window.history.back()', javascript)
         self.assertIsNone(re.search(r'(?<!iniciar )sesi[oó]n', javascript, re.IGNORECASE))
 
-    def test_la_x_es_clara_y_los_enlaces_tactiles_miden_44_en_celular(self):
+    def test_ventana_clara_y_compacta_y_los_enlaces_tactiles_miden_44_en_celular(self):
         css = leer('static/css/whatsapp/comentarios_ventana.css')
         cerrar = css.split('.cv-cabecera .cv-cerrar {', 1)[1].split('}', 1)[0]
-        self.assertIn('filter: invert(1) grayscale(100%) brightness(200%);', cerrar)
-        self.assertIn('opacity: 1;', cerrar)
-        celular = css.split('@media (max-width: 991.98px) {', 1)[1]
+        self.assertNotIn('invert(1)', cerrar)
+        self.assertIn('background-color: var(--cv-superficie);', css.split('.cv-modal .cv-cabecera {', 1)[1].split('}', 1)[0])
+        self.assertIn('max-width: min(960px, calc(100vw - 32px));', css)
+        celular = css.split('@media (max-width: 575.98px) {', 1)[1]
         enlace = celular.split('.cv-meta-enlace {', 1)[1].split('}', 1)[0]
         self.assertIn('min-height: 44px;', enlace)
         for ruta in ('whatsapp/templates/whatsapp/contactos/listado.html', 'whatsapp/templates/whatsapp/contactos/vacio.html'):
-            self.assertIn('/static/css/whatsapp/publicaciones.css?v1.8', leer(ruta), ruta)
+            self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', leer(ruta), ruta)
 
     def test_botones_del_sistema_publicado_y_versiones_subidas(self):
         ventana_html = leer('whatsapp/templates/whatsapp/comentarios/_ventana.html')
@@ -765,13 +794,61 @@ class ReglasDelRepositorioTest(SimpleTestCase):
                 continue
             self.assertRegex(clase, r'^btn (btn-sm )?btn-(primary|light|danger)\b', clase)
         self.assertIn('{% csrf_token %}', ventana_html)
-        self.assertIn('modal-fullscreen-lg-down', ventana_html)
+        self.assertIn('modal-fullscreen-sm-down', ventana_html)
+        self.assertNotIn('modal-xl', ventana_html)
         self.assertIn('/static/css/whatsapp/comentarios_bandeja.css?v1.0', lista)
-        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.8', lista)
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', lista)
         produccion = ("{% extends 'base.html' %}\n{% load i18n idioma %}\n{% load templatefunctions %}\n{% block head %}\n"
                       '    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_listado.css?v')
         self.assertTrue(lista.startswith(produccion))
-        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.8', leer('whatsapp/templates/whatsapp/publicaciones/listado.html'))
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', leer('whatsapp/templates/whatsapp/publicaciones/listado.html'))
         self.assertIn("{% extends 'base.html' %}", lista)
         css = leer('static/css/whatsapp/publicaciones.css')
-        self.assertIn('.pub-etiqueta-nuevos {\n    right: 12px;\n    background: var(--pub-activo);', css)
+        self.assertIn('.pub-vigencia,\n.pub-fila-nuevos {\n    background: var(--pub-activo);', css)
+
+
+class ResponderEnElHiloTest(SimpleTestCase):
+    """Facebook no deja responder a una respuesta (código 100): la respuesta se publica en el mismo hilo."""
+
+    RECHAZO = {'success': False, 'error': {'code': 100, 'error_subcode': 33, 'message': 'Unsupported post request'}}
+
+    def _responder(self, canal, parent_id, respuestas):
+        from whatsapp import funciones_comentarios
+        servicio = mock.Mock()
+        servicio.responder_comentario.side_effect = [dict(r) for r in respuestas]
+        comentario = mock.Mock(canal=canal, parent_id=parent_id, comment_id='C1')
+        comentario.sesion.session_id = 'sesion-1'
+        with mock.patch.object(funciones_comentarios, 'service_por_canal', return_value=servicio):
+            resultado = funciones_comentarios.responder_comentario(comentario, 'Gracias', None)
+        return resultado, servicio, comentario
+
+    def test_respuesta_a_una_respuesta_de_facebook_va_al_comentario_principal(self):
+        resultado, servicio, comentario = self._responder('facebook', 'P1', [self.RECHAZO, {'success': True, 'reply_id': 'R9'}])
+        self.assertTrue(resultado['success'])
+        self.assertTrue(resultado['en_hilo'])
+        self.assertEqual([llamada.args for llamada in servicio.responder_comentario.call_args_list],
+                         [('sesion-1', 'C1', 'Gracias'), ('sesion-1', 'P1', 'Gracias')])
+        self.assertEqual((comentario.estado, comentario.respuesta_texto), ('respondido', 'Gracias'))
+        comentario.save.assert_called_once()
+
+    def test_si_el_hilo_tambien_falla_no_se_marca_respondido(self):
+        resultado, servicio, comentario = self._responder('facebook', 'P1', [self.RECHAZO, self.RECHAZO])
+        self.assertFalse(resultado['success'])
+        self.assertNotIn('en_hilo', resultado)
+        self.assertEqual(servicio.responder_comentario.call_count, 2)
+        comentario.save.assert_not_called()
+
+    def test_no_reintenta_sin_comentario_principal_ni_en_otra_red_ni_con_otro_error(self):
+        for canal, parent_id, rechazo in (('facebook', '', self.RECHAZO), ('instagram', 'P1', self.RECHAZO),
+                                          ('facebook', 'P1', {'success': False, 'error': {'code': 200}}),
+                                          ('facebook', 'P1', {'success': False, 'error': 'timeout'})):
+            resultado, servicio, comentario = self._responder(canal, parent_id, [rechazo])
+            self.assertFalse(resultado['success'], (canal, parent_id))
+            self.assertEqual(servicio.responder_comentario.call_count, 1, (canal, parent_id, rechazo))
+            comentario.save.assert_not_called()
+
+    def test_comentario_principal_responde_directo(self):
+        resultado, servicio, _comentario = self._responder('facebook', '', [{'success': True, 'reply_id': 'R1'}])
+        self.assertTrue(resultado['success'])
+        self.assertNotIn('en_hilo', resultado)
+        self.assertEqual(servicio.responder_comentario.call_count, 1)

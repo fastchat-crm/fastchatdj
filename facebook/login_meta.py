@@ -339,6 +339,8 @@ def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token):
             setattr(config, nombre_campo, valor)
         config.access_token = token
         config.save()
+    from whatsapp.historial_publicaciones import cuenta_conectada
+    cuenta_conectada(sesion)
     texto = 'Página de Facebook' if proveedor == 'messenger' else 'Cuenta de Instagram'
     log(f'{texto} {"conectada" if nueva else "reconectada"} con Facebook: {sesion.nombre}', request,
         'add' if nueva else 'change', obj=sesion.id)

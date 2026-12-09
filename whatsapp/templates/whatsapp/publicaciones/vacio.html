@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
 {% endblock %}
 
 {% block content %}
@@ -11,7 +11,7 @@
             <div class="card-body text-center">
                 <div class="pub-vacio-icono" aria-hidden="true"><i class="fa fa-images"></i></div>
                 <h2 class="h5 mb-2" id="pub-vacio-titulo">{% if cuenta_no_disponible %}{% trans "Esa cuenta no está entre las tuyas" %}{% elif sin_permiso %}{% trans "Tu rol no tiene acceso a estas publicaciones" %}{% else %}{% trans "Aún no hay publicaciones para mostrar" %}{% endif %}</h2>
-                <p class="pub-tenue mb-4">{% if cuenta_no_disponible %}{% trans "Revisa el enlace o vuelve a tus publicaciones para ver las de tus cuentas." %}{% elif sin_permiso %}{% trans "Tienes cuentas de Instagram o Facebook, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu equipo." %}{% elif puede_conectar %}{% trans "Conecta tu cuenta de Instagram o tu página de Facebook y aquí verás juntas todas sus publicaciones, con sus comentarios y sus reglas." %}{% else %}{% trans "Aquí verás juntas las publicaciones de Instagram y Facebook de las cuentas que administras o supervisas. Todavía no tienes ninguna: pídesela a quien administra tu equipo." %}{% endif %}</p>
+                <p class="pub-tenue mb-4">{% if cuenta_no_disponible %}{% trans "Revisa el enlace o vuelve a tus publicaciones para ver las de tus cuentas." %}{% elif sin_permiso %}{% trans "Tienes cuentas de Instagram, Facebook, TikTok, LinkedIn o YouTube, pero tu rol no puede ver sus publicaciones. Pide acceso a quien administra tu equipo." %}{% elif puede_conectar %}{% trans "Conecta tu cuenta de Instagram, Facebook, TikTok, LinkedIn o YouTube y aquí verás juntas todas sus publicaciones." %}{% else %}{% trans "Aquí verás juntas las publicaciones de Instagram, Facebook, TikTok, LinkedIn y YouTube de las cuentas que administras o supervisas. Todavía no tienes ninguna: pídesela a quien administra tu equipo." %}{% endif %}</p>
                 {% if cuenta_no_disponible %}
                     <a href="/publicaciones/" class="btn btn-primary pub-boton mb-3">{% trans "Ver mis publicaciones" %}</a>
                 {% elif puede_conectar and not sin_permiso %}

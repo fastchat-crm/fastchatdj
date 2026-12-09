@@ -102,7 +102,6 @@ class ConBase(TestCase):
         self.estado = EstadoEnMemoria()
         mock.patch.object(fc, 'estado_compartido', self.estado).start()
         mock.patch.object(vista, 'log').start()
-        mock.patch.object(vista, 'addData').start()
         self.yo = Usuario.objects.create_user(username='yo', password='x', is_staff=True)
         self.sesion = SesionWhatsApp.objects.create(nombre='Marca', session_id='instagram-marca', proveedor='instagram',
                                                     usuario=self.yo, estado='conectado')
@@ -656,7 +655,7 @@ class MigracionTest(TestCase):
 
 class ArchivosTest(SimpleTestCase):
     def test_sin_comentarios_ni_outline_en_lo_nuevo(self):
-        listado = leer('whatsapp/templates/whatsapp/reglas_comentarios/listado.html')
+        listado = leer('whatsapp/templates/whatsapp/respuestas_automaticas/listado.html')
         asistente_html = leer('whatsapp/templates/whatsapp/reglas_comentarios/_asistente.html')
         for texto in (listado, asistente_html):
             self.assertNotIn('<!--', texto)
@@ -672,9 +671,9 @@ class ArchivosTest(SimpleTestCase):
             self.assertNotIn('/*', leer(ruta))
 
     def test_el_formulario_sube_archivos_y_las_versiones_subieron(self):
-        listado = leer('whatsapp/templates/whatsapp/reglas_comentarios/listado.html')
+        listado = leer('whatsapp/templates/whatsapp/respuestas_automaticas/listado.html')
         self.assertIn('enctype="multipart/form-data"', leer('whatsapp/templates/whatsapp/reglas_comentarios/_modal_regla.html'))
-        for version in ('asistente_reglas.css?v1.5', 'asistente_reglas.js?v1.3', 'reglas_comentarios.css?v1.3', 'reglas_comentarios.js?v1.7'):
+        for version in ('asistente_reglas.css?v1.5', 'asistente_reglas.js?v1.3', 'reglas_comentarios.css?v1.3', 'reglas_comentarios.js?v1.9'):
             self.assertIn(version, listado)
 
     def test_nada_de_human_agent(self):

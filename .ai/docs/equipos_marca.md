@@ -98,7 +98,8 @@ usa. Si la base ya existe no toca nada. No va en la migración.
 ## 7. Menú
 
 `etapas.ENTRADA_EQUIPO_MARCA` ("Mi marca y mis agentes", Asistente IA, orden 6) y `etapas.ENTRADA_EQUIPOS_ADMIN` (biblioteca del
-administrador, en el grupo de IA de la plataforma / Configurar IA: su URL `/crm/equipos-marca/` ya está en
+administrador, en IA · Configuración (antes Configurar IA; con Fichas técnicas por red, `/crm/equipos-marca/fichas/`,
+desde el 2026-12-05): su URL `/crm/equipos-marca/` ya está en
 `PANTALLAS_SOLO_ADMINISTRATIVAS` y en el grupo del menú).
 Ninguna ruta cuelga de un permiso existente: `python scripts/agregar_menu_equipos_marca.py` (vista previa, `--aplicar` con
 respaldo en `/home/fastchat/respaldos/menu`, `--revertir RESPALDO`) crea los `Modulo`, los pone en la sección de
@@ -148,3 +149,11 @@ el futuro Constructor con IA: recibe un especialista (un elemento de `especialis
 ## 10. Pruebas
 
 `DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_equipos_marca`
+
+## Fichas técnicas por red (2026-12-05)
+
+Pantalla `/crm/equipos-marca/fichas/` (`crm/view_fichas_tecnicas.py`, plantilla `crm/equipos_marca/fichas.html`,
+mismo permiso que la biblioteca y solo administrador de la plataforma): lista y edita las fichas técnicas por red y
+tipo de pieza (`whatsapp.FichaTecnica`, ver `planificador_contenido.md`). Son la base del equipo orquestado
+(`staging_diseno/propuestas/orquestador_contenido.md`): en el lote 2 cada especialista recibirá
+`fichas_tecnicas.texto_para_ia(red, tipo)`.

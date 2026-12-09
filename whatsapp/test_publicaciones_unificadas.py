@@ -31,7 +31,8 @@ from autenticacion.models import Usuario as UsuarioModelo
 from whatsapp import bandeja
 from whatsapp import publicaciones_unificadas as pub
 from whatsapp import view_publicaciones_unificadas as vista
-from whatsapp.models import ComentarioSocial, HistoriaSocial, ReglaComentario, SesionWhatsApp
+from whatsapp.models import (ComentarioSocial, HistoriaSocial, MetricaPublicacionDia, PublicacionImportada, ReglaComentario,
+                             SesionWhatsApp)
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DUENO, SUPERVISOR, OTRO_EQUIPO = 1, 2, 5
@@ -284,32 +285,36 @@ class CatalogoTest(SinBaseDeDatos):
         self.assertEqual(pub.url_publicaciones('todas', 'publicaciones'), '/publicaciones/todas/')
         self.assertEqual(pub.url_publicaciones('instagram', 'reels', comentarios='', cuenta=11),
                          '/publicaciones/instagram/reels/?cuenta=11')
-        self.assertEqual(pub.url_publicaciones_red('facebook'), '/facebook/publicaciones/')
+        self.assertEqual(pub.url_publicaciones_red('facebook'), '/publicaciones/facebook/')
+        self.assertEqual(pub.url_formulario_red('youtube'), '/publicaciones/youtube/nueva/')
+        self.assertEqual(pub.url_reglas_red('instagram'), '/respuestas-automaticas/instagram/')
 
     def test_la_entrada_es_generica_y_va_en_contenido(self):
         from seguridad import etapas
         for url in ('/publicaciones/', '/publicaciones/todas/reels/', '/publicaciones/instagram/'):
             self.assertIsNone(etapas.red_de_url(url), url)
-            self.assertEqual(etapas.seccion_de_url(url), etapas.CONTENIDO, url)
+            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES_Y_PUBLICACIONES, url)
 
     def test_ruta_de_la_vista(self):
-        patron = re.search(r"re_path\(r'(\^publicaciones/[^']*)', publicacionesUnificadasView\)", leer('fastchatdj/urls.py'))
+        patron = re.search(r"re_path\(r'(\^publicaciones/[^']*)' \+ _redes\('publicaciones'\) \+ r'([^']*)', "
+                           r"publicacionesUnificadasView\)", leer('fastchatdj/urls.py'))
         self.assertIsNotNone(patron)
-        ruta = re.compile(patron.group(1))
+        ruta = re.compile(patron.group(1) + '|'.join((pub.TODAS,) + pub.REDES) + patron.group(2))
         self.assertEqual(ruta.match('publicaciones/').groupdict(), {'red': None, 'segmento': None})
         self.assertEqual(ruta.match('publicaciones/todas/').groupdict(), {'red': 'todas', 'segmento': None})
         for segmento in pub.SEGMENTOS:
             self.assertEqual(ruta.match(f'publicaciones/instagram/{segmento}/').groupdict(),
                              {'red': 'instagram', 'segmento': segmento})
-        for red in ('youtube', 'linkedin'):
+        for red in ('youtube', 'linkedin', 'tiktok'):
             self.assertEqual(ruta.match(f'publicaciones/{red}/videos/').groupdict(), {'red': red, 'segmento': 'videos'})
-        for invalida in ('publicaciones/tiktok/', 'publicaciones/whatsapp/', 'publicaciones/todas/x/',
+        for invalida in ('publicaciones/whatsapp/', 'publicaciones/todas/x/',
                          'publicaciones/reels/'):
             self.assertIsNone(ruta.match(invalida), invalida)
 
 
 class PermisosTest(SinBaseDeDatos):
-    """Regla B1: cada red la concede su pantalla por red de antes; la entrada sola no concede nada."""
+    """Regla B1: cada red la concede su llave integrada (`/publicaciones/<red>/`) o, mientras exista, la URL por red de
+    antes, que equivale a ella; la entrada sola no concede nada."""
 
     def test_redes_abiertas_por_la_pantalla_de_antes(self):
         ambas = ['instagram', 'facebook']
@@ -318,14 +323,15 @@ class PermisosTest(SinBaseDeDatos):
         self.assertEqual(pub.redes_abiertas(('/publicaciones/',), ambas), [])
         self.assertEqual(pub.redes_abiertas((), ambas), [])
         self.assertEqual(pub.redes_abiertas(RUTAS_PUBLICACIONES, ['facebook']), ['facebook'])
+        self.assertEqual(pub.redes_abiertas(('/publicaciones/', '/publicaciones/instagram/'), ambas), ['instagram'])
 
     def test_enlaces_de_cada_tarjeta_solo_a_pantallas_que_el_rol_abre(self):
         propia = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(DUENO))
         ajena = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(SUPERVISOR))
         pub.enlazar([propia, ajena], ('/instagram/publicaciones/', '/instagram/reglas-comentarios/'))
-        self.assertEqual(propia['url_pantalla'], '/instagram/publicaciones/?cuenta=11')
+        self.assertEqual(propia['url_pantalla'], '/publicaciones/instagram/?cuenta=11')
         self.assertEqual(propia['url_comentarios'], '')
-        self.assertEqual(propia['url_reglas'], '/instagram/reglas-comentarios/')
+        self.assertEqual(propia['url_reglas'], '/respuestas-automaticas/?red=instagram')
         self.assertEqual(ajena['url_reglas'], '')
         pub.enlazar([propia], ('/instagram/publicaciones/', '/instagram/comentarios/'))
         self.assertEqual(propia['url_comentarios'], '/comentarios/instagram/?criterio=ig-1&sesion=11')
@@ -347,24 +353,27 @@ class DespachoTest(SinBaseDeDatos):
         self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/publicaciones/todas/?comentarios=nuevos'))
         self.guardia.assert_not_called()
 
+    def test_la_raiz_conserva_el_periodo_y_el_orden(self):
+        respuesta = self.abrir('/publicaciones/', periodo='30', orden='vistas', otro='x')
+        self.assertEqual(respuesta['Location'], '/publicaciones/todas/?periodo=30&orden=vistas')
+
     def test_con_una_red_la_raiz_lleva_a_esa_red_y_todas_vuelve_a_la_raiz(self):
         self.con_cuentas.return_value = ['facebook']
         self.assertEqual(self.abrir('/publicaciones/')['Location'], '/publicaciones/facebook/')
         self.assertEqual(self.abrir('/publicaciones/todas/reels/', 'todas', 'reels')['Location'], '/publicaciones/?segmento=reels')
         self.assertEqual(self.abrir('/publicaciones/?segmento=reels')['Location'], '/publicaciones/facebook/reels/')
         self.assertEqual(self.abrir('/publicaciones/?segmento=otro')['Location'], '/publicaciones/facebook/')
-        self.assertEqual(self.abrir('/publicaciones/instagram/', 'instagram')['Location'], '/publicaciones/')
         self.guardia.assert_not_called()
 
-    def test_todas_y_cada_red_pasan_por_la_guardia_de_la_pantalla_de_antes(self):
+    def test_todas_y_cada_red_pasan_por_la_guardia_de_su_llave(self):
         self.abrir('/publicaciones/todas/', 'todas')
         args, kw = self.guardia.call_args
-        self.assertEqual(args[1:], ('/instagram/publicaciones/', vista._render))
+        self.assertEqual(args[1:], ('/publicaciones/instagram/', vista._render))
         self.assertEqual(kw, {'red': 'todas', 'segmento': 'publicaciones', 'redes': ['instagram', 'facebook'],
                               'abiertas': ['instagram', 'facebook']})
         self.abrir('/publicaciones/facebook/reels/', 'facebook', 'reels')
         args, kw = self.guardia.call_args
-        self.assertEqual((args[1], kw['redes'], kw['segmento']), ('/facebook/publicaciones/', ['facebook'], 'reels'))
+        self.assertEqual((args[1], kw['redes'], kw['segmento']), ('/publicaciones/facebook/', ['facebook'], 'reels'))
 
     def test_b1_un_rol_sin_la_pantalla_de_instagram_no_llega_a_instagram_en_ningun_segmento(self):
         self.rutas.return_value = SOLO_FACEBOOK
@@ -386,12 +395,12 @@ class DespachoTest(SinBaseDeDatos):
         self.assertEqual(self.abrir('/publicaciones/instagram/reels/', 'instagram', 'reels')['Location'],
                          '/publicaciones/?segmento=reels')
 
-    def test_sin_cuentas_pantalla_vacia_detras_de_la_guardia_de_antes(self):
+    def test_sin_cuentas_pantalla_vacia_detras_de_la_guardia_de_la_llave(self):
         self.con_cuentas.return_value = []
         self.rutas.return_value = ('/facebook/publicaciones/',)
         self.abrir('/publicaciones/')
         args, kw = self.guardia.call_args
-        self.assertEqual(args[1:], ('/facebook/publicaciones/', vista._render_vacio))
+        self.assertEqual(args[1:], ('/publicaciones/facebook/', vista._render_vacio))
         self.assertEqual(kw, {'sin_permiso': False, 'cuenta_no_disponible': False})
 
     def test_entrada_estable_por_cuenta(self):
@@ -477,7 +486,8 @@ class RenderTest(SinBaseDeDatos):
         self.assertEqual(sorted(self.pedidas), sorted([INSTAGRAM.session_id, FACEBOOK.session_id]))
         barra = contexto['barra']
         self.assertEqual([(r['clave'], r['activa']) for r in barra['redes']],
-                         [('todas', True), ('instagram', False), ('facebook', False)])
+                         [('todas', True), ('instagram', False), ('facebook', False), ('tiktok', False), ('youtube', False),
+                          ('linkedin', False)])
         self.assertEqual(barra['proximas'], [])
         self.assertEqual([(s['clave'], s['total'], s['proximamente']) for s in barra['segmentos']],
                          [('publicaciones', 4, False), ('reels', 1, False), ('videos', 1, False), ('historias', 0, False)])
@@ -487,7 +497,7 @@ class RenderTest(SinBaseDeDatos):
         self.assertEqual(reels['segmento']['nota'], '')
         self.assertEqual({r['clave']: r['url'] for r in reels['barra']['redes']}, {
             'todas': '/publicaciones/todas/reels/', 'instagram': '/publicaciones/instagram/reels/',
-            'facebook': '/publicaciones/facebook/reels/'})
+            'facebook': '/publicaciones/facebook/reels/', 'tiktok': '', 'youtube': '', 'linkedin': ''})
         _plantilla, videos = self.abrir('/publicaciones/todas/videos/', 'todas', 'videos')
         self.assertEqual([p['id'] for p in videos['publicaciones']], ['ig-4'])
         self.assertEqual(sorted(self.pedidas), sorted([INSTAGRAM.session_id, FACEBOOK.session_id]))
@@ -509,7 +519,10 @@ class RenderTest(SinBaseDeDatos):
         for segmento in pub.SEGMENTOS:
             _plantilla, contexto = self.abrir(f'/publicaciones/facebook/{segmento}/', 'facebook', segmento)
             self.assertEqual({p['red'] for p in contexto['publicaciones']} - {'facebook'}, set())
-            self.assertEqual((contexto['barra']['redes'], contexto['barra']['proximas']), ([], []))
+            self.assertEqual([(r['clave'], r['sin_acceso'], r['url'] == '') for r in contexto['barra']['redes']],
+                             [('instagram', True, True), ('facebook', False, False), ('tiktok', True, True),
+                              ('youtube', True, True), ('linkedin', True, True)])
+            self.assertEqual(contexto['barra']['proximas'], [])
             self.assertEqual([c['id'] for c in contexto['barra']['cuentas']], [FACEBOOK.pk])
             self.assertEqual(self.cuentas_de.call_args.args[1], ['facebook'])
         self.assertEqual(set(self.pedidas), {FACEBOOK.session_id})
@@ -533,8 +546,23 @@ class RenderTest(SinBaseDeDatos):
         self.assertEqual([(s['clave'], s['total']) for s in barra['segmentos'][:3]],
                          [('publicaciones', 1), ('reels', 0), ('videos', 0)])
         self.assertEqual(contexto['consulta_pagina'], 'cuenta=11&comentarios=nuevos&')
-        self.assertEqual(barra['nuevas'][0]['url'], '/instagram/publicaciones/?cuenta=11')
+        self.assertEqual(barra['nuevas'][0]['url'], '/publicaciones/instagram/?cuenta=11')
+        self.assertEqual(barra['formularios'], [])
         self.assertEqual(barra['segmentos'][1]['url'], '/publicaciones/instagram/reels/?cuenta=11&comentarios=nuevos')
+
+    def test_orden_y_periodo_validados_y_en_la_paginacion(self):
+        _plantilla, contexto = self.abrir('/publicaciones/instagram/', 'instagram', orden='x', periodo='5')
+        barra = contexto['barra']
+        self.assertEqual((barra['orden'], barra['periodo'], barra['filtros']), ('recientes', '', {}))
+        self.assertEqual(contexto['consulta_pagina'], '')
+        with mock.patch.object(pub.timezone, 'now', return_value=AHORA):
+            _plantilla, contexto = self.abrir('/publicaciones/instagram/', 'instagram', orden='reacciones', periodo='7')
+        barra = contexto['barra']
+        self.assertEqual(barra['filtros'], {'periodo': '7', 'orden': 'reacciones'})
+        self.assertEqual(contexto['consulta_pagina'], 'periodo=7&orden=reacciones&')
+        self.assertEqual([o['clave'] for o in barra['ordenes'] if o['activa']], ['reacciones'])
+        self.assertEqual([p['clave'] for p in barra['periodos'] if p['activa']], ['7'])
+        self.assertEqual([p['id'] for p in contexto['publicaciones']], ['ig-1', 'ig-3'])
 
     def test_cuenta_ajena_o_de_otra_red_da_la_misma_pantalla_vacia(self):
         for ruta, red, cuenta in (('/publicaciones/facebook/', 'facebook', '11'), ('/publicaciones/todas/', 'todas', '21'),
@@ -591,7 +619,7 @@ class ListadoTest(SinBaseDeDatos):
         self.assertEqual([p['id'] for p in resultado['publicaciones']], ['ig-1', 'ig-3'])
         self.assertEqual(resultado['errores'], [{'cuenta': 'Aurora Página', 'red': 'facebook', 'icono': 'fab fa-facebook',
                                                  'causa': 'No se pudo contactar la API (red o timeout)',
-                                                 'url_cuenta': '/facebook/sesiones/'}])
+                                                 'url_cuenta': '/facebook/sesiones/', 'url_reconectar': ''}])
         self.assertNotIn('SECRETO', repr(self.redis.datos))
 
     def test_causa_de_error_en_espanol(self):
@@ -606,6 +634,122 @@ class ListadoTest(SinBaseDeDatos):
         resultado = pub.listado(self.usuario, ('/instagram/publicaciones/',), [INSTAGRAM])
         self.assertEqual([e['causa'] for e in resultado['errores']], ['No se pudo contactar la API (red o timeout)'])
 
+    def test_periodo_deja_fuera_lo_viejo_y_lo_sin_fecha_tambien_en_los_totales(self):
+        self.consultas_capturadas()
+        self.graph_simulado({INSTAGRAM.session_id: [post('nueva', 2), post('semana', 24 * 6), post('vieja', 24 * 10),
+                                                    post('sin-fecha', 1, timestamp='ayer'),
+                                                    post('reel-viejo', 24 * 40, 'VIDEO', 'REELS')]})
+        with mock.patch.object(pub.timezone, 'now', return_value=AHORA):
+            todo = pub.listado(self.usuario, RUTAS_PUBLICACIONES, [INSTAGRAM])
+            siete = pub.listado(self.usuario, RUTAS_PUBLICACIONES, [INSTAGRAM], dias=7)
+            noventa = pub.listado(self.usuario, RUTAS_PUBLICACIONES, [INSTAGRAM], 'reels', dias=90)
+        self.assertEqual([p['id'] for p in todo['publicaciones']], ['nueva', 'semana', 'vieja', 'sin-fecha'])
+        self.assertEqual([p['id'] for p in siete['publicaciones']], ['nueva', 'semana'])
+        self.assertEqual((siete['totales']['publicaciones'], siete['totales']['reels']), (2, 0))
+        self.assertEqual([p['id'] for p in noventa['publicaciones']], ['reel-viejo'])
+
+    def test_cada_orden(self):
+        publicaciones = [
+            post('a', 1, like_count=5, comments_count=9, shares_count=None),
+            post('b', 2, like_count=50, comments_count=1, shares_count=4),
+            post('c', 3, like_count=None, comments_count=3, shares_count=7),
+            post('d', 4, like_count=50, comments_count=None, shares_count=None),
+        ]
+        filas = [(INSTAGRAM.pk, 'a', AHORA.date(), None, None, None, 30, None),
+                 (INSTAGRAM.pk, 'c', AHORA.date(), None, None, None, None, 70)]
+        self.consultas_capturadas({MetricaPublicacionDia: filas})
+        self.graph_simulado({INSTAGRAM.session_id: publicaciones})
+        esperado = {'recientes': ['a', 'b', 'c', 'd'], 'reacciones': ['b', 'd', 'a', 'c'],
+                    'comentarios': ['a', 'c', 'b', 'd'], 'vistas': ['c', 'a', 'b', 'd'],
+                    'compartidas': ['c', 'b', 'a', 'd'], 'destacando': ['b', 'd', 'a', 'c']}
+        self.assertEqual(set(esperado), set(pub.ORDENES))
+        with mock.patch.object(pub.timezone, 'now', return_value=AHORA):
+            for orden, ids in esperado.items():
+                resultado = pub.listado(self.usuario, RUTAS_PUBLICACIONES, [INSTAGRAM], orden=orden)
+                self.assertEqual([p['id'] for p in resultado['publicaciones']], ids, orden)
+
+    def test_vistas_y_crecimiento_con_una_sola_consulta(self):
+        hoy = AHORA.date()
+        filas = [
+            (INSTAGRAM.pk, 'con-fotos', hoy - timedelta(days=6), 1, 1, 0, 40, None),
+            (INSTAGRAM.pk, 'con-fotos', hoy - timedelta(days=3), 4, 2, 1, None, 90),
+            (INSTAGRAM.pk, 'con-fotos', hoy - timedelta(days=1), 8, 2, 1, None, 95),
+            (INSTAGRAM.pk, 'solo-vieja', hoy - timedelta(days=8), 1, 0, None, None, 25),
+            (FACEBOOK.pk, 'con-fotos', hoy, 0, 0, 0, 999, None),
+        ]
+        capturadas = self.consultas_capturadas({MetricaPublicacionDia: filas})
+        con_fotos = pub.normalizar('instagram', INSTAGRAM, post('con-fotos', 24 * 10, like_count=20, comments_count=5),
+                                   self.usuario)
+        nueva = pub.normalizar('instagram', INSTAGRAM, post('nueva', 5, like_count=6, comments_count=2), self.usuario)
+        vieja = pub.normalizar('instagram', INSTAGRAM, post('solo-vieja', 24 * 9), self.usuario)
+        historia = dict(nueva, segmento='historias', id='h1')
+        with mock.patch.object(pub.timezone, 'now', return_value=AHORA):
+            pub.anotar_metricas([con_fotos, nueva, vieja, historia], hoy=hoy)
+        self.assertEqual(len(capturadas), 1)
+        modelo, sql = capturadas[0]
+        self.assertIs(modelo, MetricaPublicacionDia)
+        self.assertIn(f'"sesion_id" IN ({INSTAGRAM.pk})', sql)
+        self.assertNotIn('h1', sql)
+        self.assertIn(str(hoy - timedelta(days=pub.DIAS_FOTOS)), sql)
+        self.assertEqual((con_fotos['vistas'], con_fotos['crecimiento']), (95, 25 - 7))
+        self.assertEqual((nueva['vistas'], nueva['crecimiento']), (None, 8))
+        self.assertEqual((vieja['vistas'], vieja['crecimiento']), (25, 0))
+        self.assertEqual((historia['vistas'], historia['crecimiento'], historia['destacando']), (None, 0, False))
+        capturadas.clear()
+        pub.anotar_metricas([historia], hoy=hoy)
+        self.assertEqual(capturadas, [])
+
+    def test_todas_salen_con_cifras_aunque_no_haya_fotos(self):
+        normal = pub.normalizar('instagram', INSTAGRAM, post('x', 1), self.usuario)
+        historia = pub.normalizar_historia(INSTAGRAM, SimpleNamespace(
+            red='instagram', tipo='IMAGE', id_externo='h', fecha_publicacion=AHORA, imagen_url='', permalink='',
+            fecha_vencimiento=AHORA + timedelta(hours=24)), self.usuario, AHORA)
+        for publicacion in (normal, historia):
+            self.assertEqual((publicacion['vistas'], publicacion['crecimiento'], publicacion['destacando']), (None, 0, False))
+
+    def test_destacando_solo_las_tres_que_mas_crecen_desde_el_minimo(self):
+        def lista(*crecimientos):
+            return [dict(pub.normalizar('instagram', INSTAGRAM, post(f'p{n}', n), self.usuario), crecimiento=c)
+                    for n, c in enumerate(crecimientos)]
+
+        publicaciones = lista(10, 2, 3, 7, 5, 20)
+        pub.marcar_destacando(publicaciones)
+        self.assertEqual([p['id'] for p in publicaciones if p['destacando']], ['p0', 'p3', 'p5'])
+        publicaciones = lista(2, 3, 1, 0)
+        pub.marcar_destacando(publicaciones)
+        self.assertEqual([p['id'] for p in publicaciones if p['destacando']], ['p1'])
+        publicaciones = lista(2, 2, -4)
+        pub.marcar_destacando(publicaciones)
+        self.assertFalse(any(p['destacando'] for p in publicaciones))
+        self.assertEqual((pub.DIAS_DESTACANDO, pub.MINIMO_DESTACANDO, pub.MAX_DESTACANDO), (3, 3, 3))
+
+    def test_barra_con_orden_periodo_y_columnas(self):
+        def barra(**extra):
+            return pub.barra('todas', 'reels', ['instagram', 'facebook'], ['instagram', 'facebook'], [INSTAGRAM, FACEBOOK],
+                             **extra)
+
+        por_defecto = barra()
+        self.assertEqual((por_defecto['orden'], por_defecto['periodo'], por_defecto['filtros']), ('recientes', '', {}))
+        self.assertEqual([c['clave'] for c in por_defecto['columnas']], ['reacciones', 'comentarios', 'vistas', 'compartidas'])
+        self.assertFalse(any(c['activa'] for c in por_defecto['columnas']))
+        self.assertEqual(por_defecto['columnas'][0]['url'], '/publicaciones/todas/reels/?orden=reacciones')
+        self.assertEqual([p['clave'] for p in por_defecto['periodos']], ['7', '30', '90', 'anio', 'rango'])
+        self.assertEqual([o['clave'] for o in por_defecto['ordenes'] if o['activa']], ['recientes'])
+        puesto = barra(cuenta=INSTAGRAM, solo_nuevos=True, orden='vistas', periodo='30')
+        self.assertEqual(puesto['filtros'], {'cuenta': 11, 'comentarios': 'nuevos', 'periodo': '30', 'orden': 'vistas'})
+        self.assertEqual({r['clave']: r['url'] for r in puesto['redes']}, {
+            'todas': '/publicaciones/todas/reels/?comentarios=nuevos&periodo=30&orden=vistas',
+            'instagram': '/publicaciones/instagram/reels/?comentarios=nuevos&periodo=30&orden=vistas',
+            'facebook': '/publicaciones/facebook/reels/?comentarios=nuevos&periodo=30&orden=vistas'})
+        self.assertEqual([(c['clave'], c['activa']) for c in puesto['columnas'] if c['activa']], [('vistas', True)])
+        self.assertEqual(puesto['columnas'][3]['url'],
+                         '/publicaciones/todas/reels/?cuenta=11&comentarios=nuevos&periodo=30&orden=compartidas')
+        self.assertEqual(puesto['url_actualizar'],
+                         '/publicaciones/todas/reels/?cuenta=11&comentarios=nuevos&periodo=30&orden=vistas&actualizar=1')
+        self.assertIn('periodo=30&orden=vistas', puesto['segmentos'][0]['url'])
+        rara = barra(orden='otro', periodo='15')
+        self.assertEqual((rara['orden'], rara['periodo'], rara['filtros']), ('recientes', '', {}))
+
     def test_reglas_solo_de_cuentas_propias_y_con_su_filtro(self):
         capturadas = self.consultas_capturadas({ReglaComentario: [{'sesion_id': 11, 'media_id': 'ig-1', 'total': 2}]})
         self.graph_simulado({INSTAGRAM.session_id: [post('ig-1', 1), post('ig-2', 2)],
@@ -614,8 +758,10 @@ class ListadoTest(SinBaseDeDatos):
         resultado = pub.listado(self.usuario, rutas, [INSTAGRAM, INSTAGRAM_AJENA])
         por_id = {p['id']: p for p in resultado['publicaciones']}
         self.assertEqual((por_id['ig-1']['reglas'], por_id['ig-1']['url_reglas']),
-                         (2, '/instagram/reglas-comentarios/?criterio=ig-1'))
-        self.assertEqual(por_id['ig-2']['url_reglas'], '/instagram/reglas-comentarios/')
+                         (2, '/respuestas-automaticas/?red=instagram'))
+        self.assertEqual(por_id['ig-2']['url_reglas'], '/respuestas-automaticas/?red=instagram')
+        self.assertEqual(por_id['ig-2']['url_asistente'],
+                         '/respuestas-automaticas/?red=instagram&asistente=1&cuenta=11&publicacion=ig-2')
         self.assertEqual(por_id['aj-1']['url_reglas'], '')
         reglas = [sql for modelo, sql in capturadas if modelo is ReglaComentario]
         self.assertEqual(len(reglas), 1)
@@ -647,9 +793,12 @@ class ConsultasAcotadasTest(SinBaseDeDatos):
                 self.assertEqual(len(resultado['publicaciones']), cantidad * pub.LIMITE_POR_CUENTA)
                 self.assertEqual(sorted(pedidas), sorted(c.session_id for c in cuentas))
                 self.assertEqual(self.configs_pedidas, [sorted(c.pk for c in cuentas)])
-                self.assertEqual([modelo for modelo, _sql in capturadas], [HistoriaSocial, ComentarioSocial, ReglaComentario])
-                self.assertIn('GROUP BY', capturadas[1][1])
-                self.assertIn(f'{cuentas[-1].pk}-{pub.LIMITE_POR_CUENTA - 1}', capturadas[1][1])
+                self.assertEqual([modelo for modelo, _sql in capturadas],
+                                 [PublicacionImportada, HistoriaSocial, ComentarioSocial, ReglaComentario,
+                                  MetricaPublicacionDia])
+                self.assertIn('LIMIT', capturadas[0][1])
+                self.assertIn('GROUP BY', capturadas[2][1])
+                self.assertIn(f'{cuentas[-1].pk}-{pub.LIMITE_POR_CUENTA - 1}', capturadas[2][1])
 
     def test_tope_de_cuentas_y_configuracion_solo_de_las_que_se_piden(self):
         cuentas, pedidas, _capturadas, resultado = self.correr(pub.MAX_CUENTAS + 3)
@@ -764,7 +913,7 @@ class ConsultasAcotadasTest(SinBaseDeDatos):
     def test_consultas_de_cuentas_con_su_alcance(self):
         usuario = UsuarioModelo(pk=DUENO, is_superuser=False)
         sql = str(pub.cuentas_visibles(usuario).query)
-        for fragmento in (f'"usuario_id" = {DUENO}', '= supervisor', '"proveedor" IN (instagram, messenger, youtube, linkedin)'):
+        for fragmento in (f'"usuario_id" = {DUENO}', '= supervisor', '"proveedor" IN (instagram, messenger, tiktok, youtube, linkedin)'):
             self.assertIn(fragmento, sql)
         capturadas = self.consultas_capturadas()
         self.assertEqual(pub.cuentas_de(usuario, ['facebook']), [])
@@ -817,17 +966,10 @@ class PedidoDeSiempreTest(SinBaseDeDatos):
         self.parchear(mock.patch.object(MessengerService, '_config', lambda servicio, session_id: config))
 
     def pantalla_por_red(self, canal):
-        from whatsapp import view_publicaciones_social as pantalla
-        cuentas = mock.MagicMock()
-        cuentas.filter.return_value = cuentas
-        cuentas.order_by.return_value = cuentas
-        cuentas.first.return_value = SimpleNamespace(pk=11, id=11, session_id=f'{canal}-11', nombre='Cuenta')
-        request = self.peticion(f'/{canal}/publicaciones/', Usuario(DUENO, is_superuser=True))
-        with mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None), \
-                mock.patch.object(pantalla, 'addData'), mock.patch.object(pantalla, 'anotar_comentarios_crm'), \
-                mock.patch.object(pantalla, 'sesiones_vista_completa', return_value=cuentas), \
-                mock.patch.object(pantalla, 'render', return_value=HttpResponse('ok')):
-            self.assertEqual(pantalla.publicacionesSocialView(request, canal=canal).status_code, 200)
+        """El pedido de siempre de cada red (`listar_publicaciones` sin campos extra), el que hacía la grilla por red
+        de antes y que siguen usando el reconciliador y el colector."""
+        from whatsapp.funciones_comentarios import service_por_canal
+        self.assertTrue(service_por_canal(canal).listar_publicaciones(f'{canal}-11')['success'])
 
     def test_pantalla_por_red(self):
         self.pantalla_por_red('instagram')
@@ -922,8 +1064,13 @@ class PlantillasTest(SinBaseDeDatos):
         'url_actual': '/publicaciones/todas/', 'url_actualizar': '/publicaciones/todas/?actualizar=1',
         'cuentas': [{'id': 11, 'activa': True, 'texto': 'Instagram · Café Aurora'}],
         'solo_nuevos': False, 'con_nuevos': 2,
-        'nuevas': [{'red': 'instagram', 'nombre': 'Instagram', 'icono': 'fab fa-instagram', 'url': '/instagram/publicaciones/'},
-                   {'red': 'facebook', 'nombre': 'Facebook', 'icono': 'fab fa-facebook', 'url': '/facebook/publicaciones/'}],
+        'periodos': [{'clave': '7', 'nombre': 'Últimos 7 días', 'activa': False},
+                     {'clave': '30', 'nombre': 'Últimos 30 días', 'activa': True}],
+        'ordenes': [{'clave': 'recientes', 'nombre': 'Más recientes', 'activa': False},
+                    {'clave': 'vistas', 'nombre': 'Más vistas', 'activa': True}],
+        'nuevas': [{'red': 'instagram', 'nombre': 'Instagram', 'icono': 'fab fa-instagram', 'url': '/publicaciones/instagram/'},
+                   {'red': 'facebook', 'nombre': 'Facebook', 'icono': 'fab fa-facebook', 'url': '/publicaciones/facebook/'}],
+        'formularios': [],
     }
 
     def render(self, plantilla, contexto):
@@ -936,11 +1083,22 @@ class PlantillasTest(SinBaseDeDatos):
         self.assertIn('<option value="11" selected>Instagram · Café Aurora</option>', html)
         self.assertIn('Con comentarios nuevos (2)', html)
         self.assertIn('data-bandeja-filtro', html)
-        self.assertIn('data-bs-toggle="dropdown"', html)
+        self.assertNotIn('data-bs-toggle="dropdown"', html)
+        self.assertNotIn('Nueva publicación', html)
         self.assertIn('/static/js/whatsapp/bandeja.js?v', html)
-        for nombre in ('cuenta', 'comentarios'):
+        for nombre in ('cuenta', 'periodo', 'orden', 'comentarios'):
             self.assertEqual(html.count(f'name="{nombre}"'), 1, nombre)
+        self.assertIn('<option value="30" selected>Últimos 30 días</option>', html)
+        self.assertIn('<option value="">Cualquier fecha</option>', html)
+        self.assertIn('<option value="vistas" selected>Más vistas</option>', html)
         self.assertNotIn('name="tipo"', html)
+        self.assertNotIn('<label', html)
+        self.assertNotIn('pub-filtrar', html)
+        self.assertEqual(html.count('<select '), 4)
+        self.assertEqual(len(re.findall(r'<select [^>]*class="form-select form-select-sm pub-campo[^"]*" aria-label="[^"]+"', html)), 4)
+        self.assertIn('<noscript><button type="submit"', html)
+        self.assertEqual(html.split('<noscript>')[1].count('type="submit"'), 1)
+        self.assertEqual(html.count('type="submit"'), 1)
         self.assertIn('<span class="pub-red pub-red-proxima"><i class="fab fa-youtube pub-icono-youtube" aria-hidden="true">'
                       '</i><span>YouTube</span><span class="pub-segmento-estado">Próximamente</span></span>', html)
         self.assertNotIn('youtube/', html)
@@ -948,8 +1106,17 @@ class PlantillasTest(SinBaseDeDatos):
         html = self.render('whatsapp/publicaciones/_barra.html', {'barra': una_red})
         self.assertIn('Publicaciones de Facebook', html)
         self.assertNotIn('YouTube', html)
-        self.assertIn('href="/facebook/publicaciones/" class="btn btn-primary pub-boton"', html)
+        self.assertNotIn('Nueva publicación', html)
         self.assertNotIn('pub-redes', html)
+        formulario = {'red': 'youtube', 'icono': 'fab fa-youtube', 'texto': 'Subir video a YouTube',
+                      'url': '/publicaciones/youtube/nueva/?cuenta=5'}
+        html = self.render('whatsapp/publicaciones/_barra.html', {'barra': dict(una_red, formularios=[formulario])})
+        self.assertIn('href="/publicaciones/youtube/nueva/?cuenta=5" class="btn btn-primary pub-boton"', html)
+        self.assertIn('Subir video a YouTube', html)
+        con_planificador = dict(una_red, formularios=[formulario], url_nueva='/publicaciones/planificador/?nueva=1')
+        html = self.render('whatsapp/publicaciones/_barra.html', {'barra': con_planificador})
+        self.assertIn('href="/publicaciones/youtube/nueva/?cuenta=5" class="btn pub-boton-sec pub-boton"', html)
+        self.assertIn('href="/publicaciones/planificador/?nueva=1" class="btn btn-primary pub-boton"', html)
 
     def test_segmentos(self):
         html = self.render('whatsapp/publicaciones/_segmentos.html', {'barra': self.BARRA})
@@ -975,53 +1142,124 @@ class PlantillasTest(SinBaseDeDatos):
                            {'segmento': dict(segmento, proximamente=dict(segmento['proximamente'], redes=redes[1:]))})
         self.assertEqual(re.findall(r'pub-insignia-(\w+)', html), ['facebook'])
 
+    def fila(self, p):
+        return self.render('whatsapp/publicaciones/_tarjeta.html', {'p': p})
+
     def test_tarjeta(self):
         p = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(DUENO))
         p.update(comentarios_crm=4, comentarios_nuevos=2, url_pantalla='/instagram/publicaciones/?cuenta=11',
-                 url_comentarios='/comentarios/instagram/?criterio=ig-1&sesion=11', url_reglas='')
-        html = self.render('whatsapp/publicaciones/_tarjeta.html', {'p': p})
+                 url_comentarios='/comentarios/instagram/?criterio=ig-1&sesion=11', url_reglas='', vistas=1200)
+        html = self.fila(p)
+        self.assertTrue(html.startswith('<article class="pub-fila"'))
         self.assertIn('alt="Imagen de Café Aurora"', html)
+        self.assertIn('loading="lazy"', html)
         self.assertIn('2 nuevos', html)
         self.assertIn('Comentarios (4)', html)
         self.assertIn('class="btn btn-primary pub-boton pub-accion"', html)
         self.assertNotIn('Reglas', html)
         self.assertIn('target="_blank" rel="noopener noreferrer"', html)
-        self.assertIn('Abrir en la pantalla de Instagram', html)
-        self.assertIn('<span class="pub-etiqueta pub-insignia pub-insignia-instagram"><i class="fab fa-instagram" '
-                      'aria-hidden="true"></i>Instagram</span>', html)
-        self.assertLess(html.index('pub-insignia'), html.index('pub-etiqueta-tipo'))
+        self.assertIn('<span class="pub-fila-red pub-insignia pub-insignia-instagram" title="Instagram"><i class="fab fa-instagram" '
+                      'aria-hidden="true"></i><span class="visually-hidden">Instagram</span></span>', html)
         self.assertEqual(html.count('class="pub-texto"'), 1)
+        self.assertEqual(html.count('class="pub-fila-cifra"'), 4)
+        self.assertIn('<span aria-hidden="true">10</span><span class="visually-hidden" id="cifra-11-ig-1-reacciones">10 me gusta</span>', html)
+        self.assertIn('<span class="visually-hidden" id="cifra-11-ig-1-comentarios">2 comentarios</span>', html)
+        self.assertIn('<span class="visually-hidden" id="cifra-11-ig-1-vistas">1200 vistas</span>', html)
+        self.assertIn('<span aria-hidden="true">—</span><span class="visually-hidden" id="cifra-11-ig-1-compartidas">Compartidas: sin dato</span>', html)
+        self.assertNotIn('pub-destacando', html)
         reel = pub.normalizar('instagram', INSTAGRAM, post('r', 1, 'VIDEO', 'REELS', thumbnail_url='https://cdn.ejemplo.com/t.jpg'),
                               Usuario(DUENO))
-        self.assertIn('<i class="fa fa-film" aria-hidden="true"></i>Reel</span>', self.render(
-            'whatsapp/publicaciones/_tarjeta.html', {'p': reel}))
+        self.assertIn('<i class="fa fa-film" aria-hidden="true"></i>Reel</span>', self.fila(reel))
         texto = pub.normalizar('facebook', FACEBOOK, post_fb('fb-2', 1, con_imagen=False), Usuario(DUENO))
-        html = self.render('whatsapp/publicaciones/_tarjeta.html', {'p': texto})
-        self.assertIn('<p class="pub-media-texto">Texto de fb-2</p>', html)
-        self.assertIn('<span class="pub-etiqueta pub-insignia pub-insignia-facebook"><i class="fab fa-facebook" '
-                      'aria-hidden="true"></i>Facebook</span>', html)
-        self.assertNotIn('class="pub-texto', html)
+        html = self.fila(texto)
+        self.assertIn('<p class="pub-texto">Texto de fb-2</p>', html)
+        self.assertIn('pub-insignia-facebook', html)
         self.assertIn('Compartida 1 vez', html)
         self.assertIn('10 reacciones', html)
         self.assertNotIn('<img', html)
-        self.assertIn('Pantalla de Facebook', html)
+        self.assertIn('<span class="pub-fila-sin-imagen"><i class="fa fa-align-left" aria-hidden="true"></i></span>', html)
+        self.assertIn('href="https://www.ejemplo.com/p/fb-2" class="btn pub-boton-sec pub-boton pub-accion" target="_blank"', html)
+        self.assertNotIn('pub-mas', html)
+        sin_texto = pub.normalizar('instagram', INSTAGRAM, post('s', 1, caption=None), Usuario(DUENO))
+        self.assertIn('<p class="pub-texto pub-sin-texto">Sin texto</p>', self.fila(sin_texto))
+
+    def test_destacando_en_la_fila(self):
+        p = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(DUENO))
+        p.update(destacando=True, crecimiento=12)
+        html = self.fila(p)
+        self.assertIn('class="pub-fila pub-fila-destacando"', html)
+        self.assertIn('<span class="pub-marca pub-destacando" title="+12 interacciones en los últimos 3 días">'
+                      '<i class="fa fa-fire" aria-hidden="true"></i>Destacando</span>', html)
+
+    def test_la_fila_de_una_historia_cuenta_las_respuestas_en_comentarios(self):
+        historia = pub.normalizar_historia(INSTAGRAM, SimpleNamespace(
+            red='instagram', tipo='IMAGE', id_externo='h', fecha_publicacion=AHORA, imagen_url='', permalink='',
+            fecha_vencimiento=AHORA - timedelta(hours=1)), Usuario(DUENO), AHORA)
+        historia['respuestas'] = 3
+        html = self.fila(historia)
+        self.assertIn('Vencida', html)
+        self.assertIn('<span class="visually-hidden">3 respuestas por mensaje</span>', html)
+        self.assertNotIn('fa-comment"', html)
+        self.assertEqual(html.count('<span aria-hidden="true">—</span>'), 3)
+        self.assertNotIn('pub-accion', html)
 
     def test_acciones_de_la_tarjeta_en_el_orden_en_que_se_ven(self):
         def acciones(**enlaces):
-            p = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(DUENO))
+            p = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1, **enlaces.pop('graph', {})), Usuario(DUENO))
             p.update(url_pantalla='/instagram/publicaciones/?cuenta=11', **enlaces)
-            html = self.render('whatsapp/publicaciones/_tarjeta.html', {'p': p})
-            pie = html[html.index('class="pub-acciones"'):]
-            return re.findall(r'pub-accion-fila|pub-accion\b|pub-mas', pie)
+            html = self.fila(p)
+            pie = html[html.index('class="pub-fila-acciones"'):]
+            principal = re.findall(r'class="btn [^"]*pub-accion"[^>]*>(?:<i [^>]*></i>)?([^<]+)', pie)
+            menu = re.findall(r'class="dropdown-item pub-opcion"[^>]*><i [^>]*></i>([^<]+)', pie)
+            return principal, menu
 
-        self.assertEqual(acciones(url_comentarios='/c/', url_reglas='/r/'), ['pub-accion', 'pub-mas', 'pub-accion-fila'])
-        self.assertEqual(acciones(url_comentarios='', url_reglas='/r/'), ['pub-accion', 'pub-mas'])
-        self.assertEqual(acciones(url_comentarios='', url_reglas=''), ['pub-accion', 'pub-mas'])
+        self.assertEqual(acciones(url_comentarios='/c/', url_ventana='/comentarios/instagram/', url_reglas='/r/',
+                                  url_asistente='/a/'),
+                         (['Comentarios'], ['Ver sus comentarios en la lista', 'Crear respuesta automática', 'Respuestas automáticas',
+                                            'Ver en Instagram']))
+        self.assertEqual(acciones(url_comentarios='/c/', url_reglas=''), (['Comentarios'], ['Ver en Instagram']))
+        self.assertEqual(acciones(url_comentarios='', url_reglas='/r/', reglas=2),
+                         (['Respuestas automáticas (2)'], ['Ver en Instagram']))
+        self.assertEqual(acciones(url_comentarios='', url_reglas=''), (['Ver en Instagram'], []))
+        self.assertEqual(acciones(url_respuestas='/conversaciones/?conv=x', respuestas=1, url_comentarios='/c/',
+                                  url_reglas='/r/'), (['Ver la respuesta'], ['Respuestas automáticas', 'Ver en Instagram']))
         sin_enlace = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1, permalink=None), Usuario(DUENO))
         sin_enlace['url_pantalla'] = '/instagram/publicaciones/?cuenta=11'
-        html = self.render('whatsapp/publicaciones/_tarjeta.html', {'p': sin_enlace})
+        html = self.fila(sin_enlace)
         self.assertNotIn('pub-mas', html)
-        self.assertIn('Pantalla de Instagram', html)
+        self.assertNotIn('pub-accion', html)
+
+    def test_la_fila_ya_no_ofrece_la_pantalla_por_red(self):
+        self.assertNotIn('url_pantalla', leer('whatsapp/templates/whatsapp/publicaciones/_tarjeta.html'))
+        variantes = [dict(), dict(url_comentarios='/c/', url_ventana='/v/', url_reglas='/r/', url_asistente='/a/'),
+                     dict(url_reglas='/r/'), dict(enlace='')]
+        for enlaces in variantes:
+            for red, cuenta, datos in (('instagram', INSTAGRAM, post('ig-1', 1)), ('facebook', FACEBOOK, post_fb('fb-1', 1))):
+                p = pub.normalizar(red, cuenta, datos, Usuario(DUENO))
+                p.update(url_pantalla=f'/{red}/publicaciones/?cuenta={cuenta.pk}', **enlaces)
+                html = self.fila(p).lower()
+                self.assertNotIn('pantalla de', html, (red, enlaces))
+                self.assertNotIn(f'/{red}/publicaciones/', html, (red, enlaces))
+
+    def test_lista_con_cabecera_que_ordena(self):
+        listado = leer('whatsapp/templates/whatsapp/publicaciones/listado.html')
+        self.assertNotIn('pub-rejilla', listado)
+        self.assertIn('<div class="card pub-lista">', listado)
+        self.assertIn('{% for columna in barra.columnas %}', listado)
+        self.assertIn('aria-sort="descending"', listado)
+        self.assertIn("{% include 'whatsapp/publicaciones/_tarjeta.html' %}", listado)
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', listado)
+        css = leer('static/css/whatsapp/publicaciones.css')
+        self.assertIn('grid-template-columns: 64px 72px minmax(0, 1fr) repeat(4, 100px) auto;', css)
+        self.assertIn('font-variant-numeric: tabular-nums;', css)
+        escritorio = css.split('@media (min-width: 992px) {', 1)[1]
+        self.assertIn('.pub-lista-cabecera {\n        align-items: center;', escritorio)
+        self.assertIn('.pub-lista-cabecera {\n    display: none;\n}', css)
+        for clase in ('.pub-rejilla', '.pub-tarjeta', '.pub-etiqueta', '.pub-metricas', '.pub-media {', '.pub-cuerpo',
+                      '.pub-cabecera', '.pub-accion-fila', '.pub-filtrar'):
+            self.assertNotIn(clase, css, clase)
+        self.assertIn('.pub-insignia {', css)
+        self.assertIn('background: var(--bs-warning-bg-subtle);', css.split('.pub-destacando {', 1)[1].split('}', 1)[0])
 
     def test_reglas_del_repositorio_en_plantillas_y_css(self):
         plantillas = [f'whatsapp/templates/whatsapp/publicaciones/{n}'
@@ -1063,6 +1301,69 @@ class PlantillasTest(SinBaseDeDatos):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FechaYRangoTest(SinBaseDeDatos):
+    """Pedido del dueño (6-dic-2026): la fecha y hora de publicación como dato principal, la lista como línea de tiempo
+    por día y filtrar por un rango de fechas."""
+    BARRA = PlantillasTest.BARRA
+    render = PlantillasTest.render
+    fila = PlantillasTest.fila
+
+    def test_fecha_y_hora_como_columna_y_no_en_la_linea_de_datos(self):
+        from datetime import date
+        hoy = date(2026, 12, 6)
+        filas = [{'fecha': datetime(2026, 12, 6, 16, 45)}, {'fecha': datetime(2026, 12, 5, 9, 5)},
+                 {'fecha': datetime(2026, 12, 4, 8, 0)}, {'fecha': datetime(2025, 11, 30, 23, 10)},
+                 {'fecha': datetime(2026, 12, 1, 0, 0), 'con_hora': False}, {'fecha': None}]
+        pub.anotar_fechas(filas, hoy)
+        self.assertEqual([(f['fecha_dia'], f['fecha_hora'], f['grupo_dia']) for f in filas], [
+            ('Hoy', '16:45', 'Hoy'), ('Ayer', '09:05', 'Ayer'), ('4 dic', '08:00', 'Viernes 4 de diciembre'),
+            ('30 nov 2025', '23:10', 'Domingo 30 de noviembre 2025'), ('1 dic', '', 'Martes 1 de diciembre'),
+            ('', '', 'Sin fecha')])
+        p = pub.normalizar('instagram', INSTAGRAM, post('ig-1', 1), Usuario(DUENO))
+        pub.anotar_fechas([p], hoy)
+        html = self.fila(p)
+        inicio = html.index('<time class="pub-fila-fecha"')
+        self.assertLess(inicio, html.index('class="pub-fila-media"'))
+        self.assertIn(f'<span class="pub-fecha-dia">{p["fecha_dia"]}</span><span class="pub-fecha-hora">{p["fecha_hora"]}</span>', html)
+        self.assertNotIn('pub-dato pub-fecha', html)
+        sin_hora = dict(p, fecha_hora='')
+        self.assertNotIn('pub-fecha-hora', self.fila(sin_hora))
+        listado = leer('whatsapp/templates/whatsapp/publicaciones/listado.html')
+        self.assertLess(listado.index('<span class="pub-lista-fecha">{% trans "Fecha" %}</span>'),
+                        listado.index('<span class="pub-lista-publicacion">'))
+        css = leer('static/css/whatsapp/publicaciones.css')
+        self.assertIn('grid-template-columns: 64px 72px minmax(0, 1fr) repeat(4, 100px) auto;', css)
+        self.assertIn('.pub-fecha-hora {', css)
+
+    def test_separadores_por_dia_solo_en_orden_por_fecha(self):
+        listado = leer('whatsapp/templates/whatsapp/publicaciones/listado.html')
+        self.assertIn('{% if barra.por_fecha %}{% ifchanged p.grupo_dia %}<h3 class="pub-grupo-dia">', listado)
+        barra = pub.barra('todas', 'publicaciones', ['instagram'], ['instagram'], [INSTAGRAM])
+        self.assertTrue(barra['por_fecha'])
+        self.assertEqual(barra['orden'], 'recientes')
+        self.assertFalse(pub.barra('todas', 'publicaciones', ['instagram'], ['instagram'], [INSTAGRAM], orden='vistas')['por_fecha'])
+
+    def test_rango_de_fechas_en_la_url_y_rango_invertido(self):
+        from datetime import date
+        self.assertEqual(pub.leer_rango('2026-12-01', '2026-12-04'), (date(2026, 12, 1), date(2026, 12, 4), ''))
+        self.assertEqual(pub.leer_rango('2026-12-05', '2026-12-01'), (None, None, pub.TEXTO_RANGO_INVERTIDO))
+        self.assertEqual(pub.leer_rango('nada', ''), (None, None, ''))
+        barra = pub.barra('todas', 'publicaciones', ['instagram', 'facebook'], ['instagram', 'facebook'], [INSTAGRAM],
+                          periodo='rango', desde=date(2026, 12, 1), hasta=date(2026, 12, 4))
+        self.assertEqual(barra['filtros'], {'periodo': 'rango', 'desde': '2026-12-01', 'hasta': '2026-12-04'})
+        self.assertIn('periodo=rango&desde=2026-12-01&hasta=2026-12-04', barra['redes'][1]['url'])
+        html = self.render('whatsapp/publicaciones/_barra.html', {'barra': dict(self.BARRA, **{
+            k: barra[k] for k in ('rango', 'desde', 'hasta')}, error_rango=pub.TEXTO_RANGO_INVERTIDO)})
+        for esperado in ('type="date" id="pub-desde" name="desde" value="2026-12-01"', 'name="hasta" value="2026-12-04"',
+                         'aria-invalid="true"', pub.TEXTO_RANGO_INVERTIDO, 'role="alert"'):
+            self.assertIn(esperado, html)
+        self.assertNotIn('name="desde"', self.render('whatsapp/publicaciones/_barra.html', {'barra': self.BARRA}))
+        self.assertIn('desde', vista.CONSULTA_PERMITIDA)
+        publicaciones = [{'fecha': datetime(2026, 12, d, 12, 0)} for d in (1, 3, 5)]
+        filtradas = [p for p in publicaciones if date(2026, 12, 2) <= p['fecha'].date() <= date(2026, 12, 4)]
+        self.assertEqual(len(filtradas), 1)
 
 
 class NuevaPiezaDesdePublicacionesTest(unittest.TestCase):

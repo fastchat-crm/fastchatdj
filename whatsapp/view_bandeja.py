@@ -3,8 +3,8 @@
 Cada una es UNA vista que resuelve la red y el estado y delega en la vista de siempre
 (`conversacionesSinGuardia`, `conversacionesFinalizadasSinGuardia`,
 `conversacionesPendienteReconexionSinGuardia`, `comentariosSinGuardia`) detrás de la guardia de
-`secure_module`, evaluada sobre la pantalla por red de antes que concede esa red y ese estado. La
-entrada `/conversaciones/` (o `/comentarios/`) solo abre el menú y la raíz. Las acciones
+`secure_module`, evaluada sobre la llave integrada que concede esa red y ese estado (regla B1: su propia URL,
+`bandeja.llaves_de_red`). La entrada `/conversaciones/` (o `/comentarios/`) solo abre el menú y la raíz. Las acciones
 (`action=...`) y el AJAX siguen en la vista delegada, con la ruta de la bandeja.
 `/conversaciones/todas/<abiertas|caducadas|cerradas>/` mezcla todas las redes que el rol abre en ese estado;
 cada fila se abre en la bandeja de su red y estado, que responde por el canal de esa conversación. Las cuentas en pausa
@@ -226,13 +226,20 @@ def _fila(conversacion, estado):
 def _render_todas(request, estado, redes):
     valor = (request.GET.get('cuenta') or '').strip()
     cuenta = (decrypt_sesion_id(valor, default=None) or 0) if valor else None
+    cuentas = _cuentas(request.user, redes)
+    if 'cuenta' not in request.GET:
+        cuenta = bandeja.cuenta_del_encabezado(request, cuentas)
     criterio = (request.GET.get('criterio') or '').strip()[:100]
     pagina = _consultar_todas(request.user, estado, bandeja.proveedores_de(redes), cuenta, criterio, request.GET.get('page'))
+    conversaciones = list(pagina.object_list)
+    if estado == 'abiertas':
+        from .cierre_agradecimiento import anotar_lista
+        anotar_lista(conversaciones)
     data = {'titulo': 'Conversaciones', 'modulo': 'Conversaciones', 'ruta': request.path, 'canal_fijo': ''}
     addData(request, data)
     data.update({
         'bandeja': bandeja.barra_todas(request, estado, redes, cuenta), 'pagina': pagina,
-        'filas': [_fila(c, estado) for c in pagina.object_list], 'cuentas': _cuentas(request.user, redes),
+        'filas': [_fila(c, estado) for c in conversaciones], 'cuentas': cuentas,
         'cuenta_actual': cuenta, 'criterio': criterio, 'estado': estado,
     })
     return render(request, 'whatsapp/bandeja/todas.html', data)

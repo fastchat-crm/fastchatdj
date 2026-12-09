@@ -8,6 +8,7 @@ limpieza y un armado real con ffmpeg y un clip sintético (`testsrc`). MiniMax s
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -42,6 +43,10 @@ def setUpModule():
 
 def tearDownModule():
     base.tearDownModule()
+
+
+SIN_CLAVE_VIDEO = ('La plataforma todavía no tiene una clave de IA para video. Avisa al administrador de la '
+                   'plataforma.')
 
 
 def clave_falsa(modelo='MiniMax-H3', pk=7):
@@ -127,37 +132,40 @@ class SistemaTest(ClipBase):
 
 
 class DisponibilidadTest(ClipBase):
-    def test_sin_clave_sin_tope_y_tope_alcanzado_con_la_marca_de_la_pieza(self):
+    def test_sin_clave_apagada_y_tope_alcanzado_con_la_marca_de_la_pieza(self):
+        """Regla nueva (2026-12-07): sin tope propio ya no se bloquea (aplica el tope por defecto) y cada causa dice
+        exactamente qué falta, con la versión del administrador aparte (`crm.ia_disponible`)."""
+        from crm import claves_defecto, ia_disponible
         from crm.models import PerfilNegocioIA
         perfil = PerfilNegocioIA.objects.create(usuario=self.dueno)
         pieza = self.pieza()
         with mock.patch('crm.equipos_marca.marca_del_usuario') as marca_del_que_pide:
             with mock.patch('crm.claves_defecto.clave_elegida', return_value=None):
-                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_SIN_CLAVE)
+                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], SIN_CLAVE_VIDEO)
+                self.assertIn('Configúrala en IA · Configuración › Claves y proveedores',
+                              reel_clip.disponibilidad(self.dueno, pieza, admin=True)[2])
             with mock.patch('crm.claves_defecto.clave_elegida', return_value=clave_falsa('MiniMax-Hailuo')):
-                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_SIN_CLAVE)
-            with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave), \
-                    mock.patch('crm.claves_defecto.tope_mensual', return_value=None):
-                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_SIN_TOPE)
-            with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave), \
-                    mock.patch('crm.claves_defecto.tope_mensual', return_value=object()), \
-                    mock.patch('crm.topes_ia.clave_agotada', return_value=False), \
-                    mock.patch('crm.topes_ia.evaluar_topes', return_value=SimpleNamespace(cortar=True)) as topes:
-                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_TOPE)
-                self.assertEqual(topes.call_args.kwargs['perfil_id'], perfil.pk)
-            with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave), \
-                    mock.patch('crm.claves_defecto.tope_mensual', return_value=object()), \
-                    mock.patch('crm.topes_ia.clave_agotada', return_value=True):
-                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_TOPE)
-            with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave), \
-                    mock.patch('crm.claves_defecto.tope_mensual', return_value=object()), \
-                    mock.patch('crm.topes_ia.clave_agotada', return_value=False), \
-                    mock.patch('crm.topes_ia.evaluar_topes', return_value=SimpleNamespace(cortar=False)):
-                quien, clave, aviso = reel_clip.disponibilidad(self.dueno, pieza)
-                self.assertEqual((quien, clave, aviso), (perfil, self.clave, ''))
-                self.assertEqual(reel_clip.disponibilidad(self.ajeno, pieza)[2], reel_clip.TEXTO_SIN_PERMISO)
+                self.assertIn('La IA de la plataforma para video no está disponible ahora',
+                              reel_clip.disponibilidad(self.dueno, pieza)[2])
+            with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave):
+                claves_defecto.guardar('cliente', 'apagada', perfil.pk)
+                self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], ia_disponible.TEXTO_APAGADA)
+                claves_defecto.guardar('cliente', 'completa', perfil.pk)
+                with mock.patch('crm.claves_defecto.motivo_tope', return_value=('por_defecto', 'mes')):
+                    self.assertRegex(reel_clip.disponibilidad(self.dueno, pieza)[2],
+                                     r'^Tu cuenta llegó a su límite de uso de IA de este mes\. Se reinicia ')
+                with mock.patch('crm.topes_ia.clave_agotada', return_value=True):
+                    self.assertIn('para video llegó a su límite de uso', reel_clip.disponibilidad(self.dueno, pieza)[2])
+                with mock.patch('whatsapp.reel_clip._pasa_con_pendientes', return_value=True):
+                    self.assertEqual(reel_clip.disponibilidad(self.dueno, pieza)[2], reel_clip.TEXTO_TOPE)
+                with mock.patch('crm.topes_ia.clave_agotada', return_value=False), \
+                        mock.patch('crm.topes_ia.evaluar_topes', return_value=SimpleNamespace(cortar=False)) as topes:
+                    quien, clave, aviso = reel_clip.disponibilidad(self.dueno, pieza)
+                    self.assertEqual((quien, clave, aviso), (perfil, self.clave, ''))
+                    self.assertEqual(topes.call_args.kwargs['perfil_id'], perfil.pk)
+                    self.assertEqual(reel_clip.disponibilidad(self.ajeno, pieza)[2], reel_clip.TEXTO_SIN_PERMISO)
             marca_del_que_pide.assert_not_called()
-        for texto in (reel_clip.TEXTO_SIN_CLAVE, reel_clip.TEXTO_SIN_TOPE, reel_clip.TEXTO_TOPE,
+        for texto in (SIN_CLAVE_VIDEO, reel_clip.TEXTO_TOPE,
                       reel_clip.TEXTO_MUCHOS_EN_CURSO):
             self.assertNotIn('MiniMax', texto)
             self.assertNotIn('USD', texto)
@@ -205,10 +213,10 @@ class PedirTest(ClipBase):
             with self.assertRaises(planificador.CambioNoPermitido):
                 reel_clip.pedir(self.dueno, con_video.pk, '2', 'x')
             crear.assert_not_called()
-        with self.disponible(reel_clip.TEXTO_SIN_CLAVE), mock.patch('agents_ai.generacion_video.crear_tarea') as crear:
+        with self.disponible(SIN_CLAVE_VIDEO), mock.patch('agents_ai.generacion_video.crear_tarea') as crear:
             with self.assertRaises(planificador.CambioNoPermitido) as error:
                 reel_clip.pedir(self.dueno, pieza.pk, '2', 'x')
-            self.assertEqual(str(error.exception), reel_clip.TEXTO_SIN_CLAVE)
+            self.assertEqual(str(error.exception), SIN_CLAVE_VIDEO)
             crear.assert_not_called()
         pieza = self.con_clip(pieza, 1, 'listo', archivo='a.mp4')
         pieza = self.con_clip(pieza, 2, 'listo', archivo='b.mp4')
@@ -404,9 +412,9 @@ class PantallaTest(ClipBase):
 
     def test_sin_clave_el_boton_explica_que_falta(self):
         pieza = self.pieza()
-        with self.disponible(reel_clip.TEXTO_SIN_CLAVE):
+        with self.disponible(SIN_CLAVE_VIDEO):
             html = self.html(pieza)
-        self.assertIn(reel_clip.TEXTO_SIN_CLAVE, html)
+        self.assertIn(SIN_CLAVE_VIDEO, html)
         self.assertRegex(html, r'<button type="button" class="btn pl-btn btn-light" disabled aria-describedby="pl-clip-aviso-')
         self.assertNotIn('value="clip_pedir"', html)
 
@@ -507,7 +515,6 @@ class RevisionTest(ClipBase):
         self.con_clip(self.pieza(), 3)
         tercera = self.pieza()
         with mock.patch('crm.claves_defecto.clave_elegida', return_value=self.clave), \
-                mock.patch('crm.claves_defecto.tope_mensual', return_value=object()), \
                 mock.patch('agents_ai.generacion_video.crear_tarea') as crear:
             with self.assertRaises(planificador.CambioNoPermitido) as error:
                 reel_clip.pedir(self.dueno, tercera.pk, '2', 'La taza humea')
@@ -566,7 +573,9 @@ class RevisionTest(ClipBase):
             for pieza in (primera, segunda):
                 clip = reel_clip.clips_de(PublicacionProgramada.objects.get(pk=pieza.pk))[0]
                 self.assertEqual((clip['estado'], clip['motivo']), ('error', reel_clip.TEXTO_DESCARTADA))
-            self.assertEqual(reel_clip.disponibilidad(self.dueno, tercera)[2], reel_clip.TEXTO_TOPE)
+            self.assertRegex(reel_clip.disponibilidad(self.dueno, tercera)[2],
+                             r'^(%s|Tu cuenta llegó a su límite de uso de IA de este mes\. Se reinicia .*)$'
+                             % re.escape(reel_clip.TEXTO_TOPE))
             with mock.patch('agents_ai.generacion_video.crear_tarea') as crear:
                 with self.assertRaises(planificador.CambioNoPermitido):
                     reel_clip.pedir(self.dueno, tercera.pk, '2', 'La taza humea')

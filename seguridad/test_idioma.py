@@ -24,6 +24,26 @@ RUTAS_CLIENTE = ('/whatsapp/sesiones/', '/facebook/sesiones/', '/instagram/sesio
                  '/facebook/publicaciones/', '/whatsapp/plantillas/')
 
 
+class SoloEspanolTest(TestCase):
+    def test_apagado_siempre_espanol_y_sin_selector(self):
+        self.assertFalse(idioma._MULTIDIOMA_ANTES)
+        request = RequestFactory().get('/')
+        request.COOKIES[idioma.COOKIE] = 'en'
+        with mock.patch.object(idioma, 'MULTIDIOMA', False):
+            self.assertEqual(idioma.idioma_pedido(request), 'es')
+            vista = idioma.con_idioma(lambda r: (r.selector_idioma, r.idioma))
+            self.assertEqual(vista(request), (False, 'es'))
+
+
+def setUpModule():
+    idioma._MULTIDIOMA_ANTES = idioma.MULTIDIOMA
+    idioma.MULTIDIOMA = True
+
+
+def tearDownModule():
+    idioma.MULTIDIOMA = idioma._MULTIDIOMA_ANTES
+
+
 class Base(TestCase):
     @classmethod
     def setUpClass(cls):
@@ -98,33 +118,23 @@ class PaginasPublicasTest(Base):
         self.assertIn('Use your MensajerIA username and password.', html)
         self.assertIn('>Log in<', html)
         self.assertNotIn('Inicia sesión', html)
-        self.assertIn('href="/idioma/es/?next=/login/"', html)
-        self.assertIn('fc-idioma-activa" href="/idioma/en/', html)
+        self.assertNotIn('fc-idioma', html)
 
     def test_login_en_espanol_sin_cookie(self):
         html = self.cliente().get('/login/').content.decode()
         self.assertIn('<html lang="es">', html)
         self.assertIn('Usa tu usuario y tu contraseña de MensajerIA.', html)
         self.assertNotIn('Use your MensajerIA username', html)
-        self.assertIn('fc-idioma-activa" href="/idioma/es/', html)
+        self.assertNotIn('fc-idioma', html)
 
-    def test_selector_es_un_dropdown(self):
-        for codigo, actual in (('en', 'EN'), (None, 'ES')):
-            with self.subTest(idioma=codigo):
-                html = self.cliente(codigo).get('/login/').content.decode()
-                self.assertIn('class="dropdown fc-idioma"', html)
-                self.assertIn('class="fc-idioma-boton" data-bs-toggle="dropdown"', html)
-                self.assertIn(f'<span class="fc-idioma-actual">{actual}</span>', html)
-                self.assertIn('class="dropdown-menu dropdown-menu-end fc-idioma-lista"', html)
-                self.assertEqual(html.count('fc-idioma-activa'), 1)
-                self.assertEqual(html.count('class="fc-idioma-check"'), 2)
-                self.assertIn('bootstrap.bundle.min.js', html)
-                self.assertNotIn('style=', html.split('class="dropdown fc-idioma"', 1)[1].split('</div>', 1)[0])
-
-    def test_dropdown_en_paginas_legales(self):
-        html = self.cliente('en').get('/eliminacion-de-datos/').content.decode()
-        self.assertIn('class="dropdown fc-idioma"', html)
-        self.assertIn('bootstrap.bundle.min.js', html)
+    def test_paginas_publicas_sin_selector_de_idioma(self):
+        for ruta in ('/', '/login/', '/eliminacion-de-datos/', '/terminosycondiciones/'):
+            for codigo in ('en', None):
+                with self.subTest(ruta=ruta, idioma=codigo):
+                    html = self.cliente(codigo).get(ruta).content.decode()
+                    self.assertNotIn('fc-idioma', html)
+                    self.assertNotIn('/idioma/es/?next=', html)
+                    self.assertNotIn('/idioma/en/?next=', html)
 
     def test_cookie_desconocida_cuenta_como_espanol(self):
         html = self.cliente('fr').get('/login/').content.decode()
@@ -211,9 +221,8 @@ class PantallasDelClienteTest(Base):
 
     def test_cuentas_de_facebook(self):
         ingles, espanol = self.pagina('/facebook/sesiones/', 'en'), self.pagina('/facebook/sesiones/')
-        self.assertIn('Connect with Facebook', ingles)
-        self.assertIn('How do I connect a Page?', ingles)
-        self.assertIn('Conectar con Facebook', espanol)
+        self.assertIn('Connected networks', ingles)
+        self.assertIn('Redes conectadas', espanol)
 
     def test_bandeja_de_mensajes(self):
         ingles, espanol = self.pagina('/conversaciones/facebook/', 'en'), self.pagina('/conversaciones/facebook/')
@@ -304,10 +313,13 @@ class PlantillasTest(TestCase):
                 self.assertNotIn('btn-outline', css)
                 continue
             self.assertNotIn(prohibido, css)
-        for ruta in ('templates/base.html', 'templates/base_chat.html', 'templates/public/seguridad/base_auth.html',
-                     'templates/public/eliminacion_datos.html', 'templates/public/terminosycondiciones.html'):
+        for ruta in ('templates/base.html', 'templates/base_chat.html'):
             with open(os.path.join(RAIZ, ruta), encoding='utf-8') as archivo:
                 self.assertIn('/static/css/core/selector_idioma.css?v1.2', archivo.read(), ruta)
+        for ruta in ('templates/public/seguridad/base_auth.html', 'templates/public/landing/baselanding.html',
+                     'templates/public/eliminacion_datos.html', 'templates/public/terminosycondiciones.html'):
+            with open(os.path.join(RAIZ, ruta), encoding='utf-8') as archivo:
+                self.assertNotIn('selector_idioma', archivo.read(), ruta)
 
     def test_funciones_js_seguras(self):
         from seguridad.templatetags.idioma import FUNCION_JS

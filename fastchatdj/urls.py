@@ -35,14 +35,20 @@ from seguridad.view_notificaciones import notificacionesView
 from seguridad.idioma import cambiar_idioma_view
 from whatsapp.urls import whatsapp_urls
 from whatsapp.view_enlaces_rastreados import enlaceRastreadoRedirectView
+from whatsapp.bandeja import REDES_REGLAS
 from whatsapp.view_bandeja import bandejaConversacionesView, bandejaComentariosView
-from whatsapp.view_publicaciones_unificadas import publicacionesUnificadasView
-from whatsapp.view_respuestas_automaticas import respuestasAutomaticasView
+from whatsapp.view_publicaciones_unificadas import cifrasPublicacionView, publicacionesUnificadasView
+from whatsapp.view_acciones_publicacion import accionesPublicacionView
+from whatsapp.view_respuestas_automaticas import respuestasAutomaticasRedView, respuestasAutomaticasView
 from whatsapp.view_planificador import planificadorView
+from whatsapp.view_costos_clientes import costosClientesView
+from whatsapp.view_calendario_publicaciones import calendarioPublicacionesView
 from whatsapp.view_resultados import resultadosPautaView, resultadosRedView
 from whatsapp.view_pauta_ia import pautaIaView
 from whatsapp.view_cuentas_publicitarias import cuentasPublicitariasView
 from whatsapp.view_contactos_unificados import contactosUnificadosView
+from youtube.views import nuevaPublicacionView as nuevaPublicacionYouTubeView
+from linkedin.views import nuevaPublicacionView as nuevaPublicacionLinkedInView
 from instagram.urls import instagram_urls
 from facebook.urls import facebook_urls
 from tiktok.urls import tiktok_urls
@@ -160,6 +166,15 @@ urls_sistema = (
     },
 )
 
+
+def _redes(*listas):
+    """`todas|<red>|...` para las rutas únicas: las redes salen de la lista de cada pantalla, nunca escritas aquí."""
+    from whatsapp import bandeja, contactos_unificados, publicaciones_unificadas
+    redes = {'conversaciones': bandeja.REDES, 'comentarios': bandeja.REDES_COMENTARIO + bandeja.REDES_COMENTARIO_EN_VIVO,
+             'publicaciones': publicaciones_unificadas.REDES, 'contactos': contactos_unificados.REDES}
+    return '|'.join((bandeja.TODAS,) + tuple(red for lista in listas for red in redes[lista]))
+
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('health/', health_view, name='health_check'),
@@ -171,19 +186,26 @@ urlpatterns = [
     path('bienvenida/<slug:paso>/', bienvenida_view),
     path('notificaciones/', notificacionesView),
     path('idioma/<str:codigo>/', cambiar_idioma_view),
-    re_path(r'^conversaciones/(?:(?P<red>todas|whatsapp|instagram|facebook|tiktok)/(?:(?P<estado>abiertas|caducadas|por-reconectar|cerradas)/)?)?$', bandejaConversacionesView),
-    re_path(r'^comentarios/(?:(?P<red>todas|instagram|facebook|tiktok|youtube|linkedin)/)?$', bandejaComentariosView),
+    re_path(r'^conversaciones/(?:(?P<red>' + _redes('conversaciones') + r')/(?:(?P<estado>abiertas|caducadas|por-reconectar|cerradas)/)?)?$', bandejaConversacionesView),
+    re_path(r'^comentarios/(?:(?P<red>' + _redes('comentarios') + r')/)?$', bandejaComentariosView),
     path('publicaciones/planificador/', planificadorView),
     path('publicaciones/resultados/', resultadosRedView),
+    path('publicaciones/cifras/', cifrasPublicacionView),
+    path('publicaciones/acciones/', accionesPublicacionView),
+    path('publicaciones/calendario/', calendarioPublicacionesView),
     path('whatsapp/campanas/resultados-pauta/', resultadosPautaView),
     path('seguridad/resultados-redes/', resultadosRedView),
     path('seguridad/resultados-pauta/', resultadosPautaView),
     path('whatsapp/campanas/pauta-ia/', pautaIaView),
     path('whatsapp/campanas/cuentas-publicitarias/', cuentasPublicitariasView),
     path('seguridad/pauta-ia/', pautaIaView),
+    path('seguridad/costos-clientes/', costosClientesView),
     path('respuestas-automaticas/', respuestasAutomaticasView),
-    re_path(r'^publicaciones/(?:(?P<red>todas|instagram|facebook|youtube|linkedin)/(?:(?P<segmento>publicaciones|reels|videos|historias)/)?)?$', publicacionesUnificadasView),
-    re_path(r'^contactos/(?:(?P<red>todas|whatsapp|instagram|facebook|tiktok)/)?$', contactosUnificadosView),
+    re_path(r'^respuestas-automaticas/(?P<red>' + '|'.join(REDES_REGLAS) + r')/$', respuestasAutomaticasRedView),
+    path('publicaciones/youtube/nueva/', nuevaPublicacionYouTubeView),
+    path('publicaciones/linkedin/nueva/', nuevaPublicacionLinkedInView),
+    re_path(r'^publicaciones/(?:(?P<red>' + _redes('publicaciones') + r')/(?:(?P<segmento>publicaciones|reels|videos|historias)/)?)?$', publicacionesUnificadasView),
+    re_path(r'^contactos/(?:(?P<red>' + _redes('contactos') + r')/)?$', contactosUnificadosView),
     path('perfilpanel/', perfilView),
     path('consultas/', consultas, name='Consultas API'),
     path('ajaxrequest/', ConsultasAjax.as_view(), name='Ajax Consultas v1'),
@@ -244,3 +266,5 @@ if db_table_exists(Modulo._meta.db_table):
 
 admin.site.site_header = "{} {}".format("Administración", "fastchatdj")
 admin.site.site_title = "{} {}".format("Administración", "fastchatdj")
+# Los clientes del panel son staff: el admin de Django queda solo para superusuarios (auditoría 2026-12-05, M4).
+admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser

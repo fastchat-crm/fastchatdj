@@ -1,0 +1,92 @@
+<form id="bv-formulario" method="post" enctype="multipart/form-data" novalidate data-bv-maximo="{{ maximo_bytes }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ modo }}">
+    {% if video %}<input type="hidden" name="id" value="{{ video.pk }}">{% endif %}
+    <div class="modal-header">
+        <h5 class="modal-title" id="bv-form-titulo">{{ titulo_ventana }}{% if video %} · {{ video.titulo }}{% endif %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+    </div>
+    <div class="modal-body">
+        <div class="alert alert-danger small d-none" role="alert" id="bv-form-error"></div>
+        {% if modo == 'reemplazar' %}
+            <p class="bv-ayuda">El archivo nuevo queda en otra carpeta y el enlace cambia: copia el nuevo y pégalo donde usabas el anterior. El archivo anterior no se borra del servidor.</p>
+        {% endif %}
+        {% if modo != 'editar' %}
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.archivo.id_for_label }}">Archivo del video</label>
+                {{ form.archivo }}
+                <div class="form-text">MP4, MOV o WebM, hasta {{ maximo_mb }} MB.</div>
+                <div class="invalid-feedback d-block" data-bv-error="archivo"></div>
+            </div>
+        {% endif %}
+        {% if modo != 'reemplazar' %}
+            <div class="row g-3">
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="{{ form.titulo.id_for_label }}">Título</label>
+                    {{ form.titulo }}
+                    <div class="invalid-feedback d-block" data-bv-error="titulo"></div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" for="{{ form.red.id_for_label }}">Red</label>
+                    {{ form.red }}
+                    <div class="invalid-feedback d-block" data-bv-error="red"></div>
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="{{ form.permisos.id_for_label }}">Permisos o producto</label>
+                    {{ form.permisos }}
+                    <datalist id="bv-lista-permisos">
+                        {% for red, lista in sugerencias.items %}{% for permiso in lista %}<option value="{{ permiso }}">{% endfor %}{% endfor %}
+                    </datalist>
+                    <div class="bv-sugerencias" aria-label="Permisos que el sistema ya conoce">
+                        {% for red, lista in sugerencias.items %}
+                            {% if lista %}
+                                <div class="bv-sugerencias-red" data-bv-sugerencias="{{ red }}">
+                                    {% for permiso in lista %}<button type="button" class="bv-chip" data-bv-permiso="{{ permiso }}">{{ permiso }}</button>{% endfor %}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    <div class="invalid-feedback d-block" data-bv-error="permisos"></div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label" for="{{ form.estado.id_for_label }}">Estado</label>
+                    {{ form.estado }}
+                    <div class="invalid-feedback d-block" data-bv-error="estado"></div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="{{ form.descripcion.id_for_label }}">Para qué sirve / qué muestra</label>
+                    {{ form.descripcion }}
+                    <div class="invalid-feedback d-block" data-bv-error="descripcion"></div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="{{ form.donde_se_usa.id_for_label }}">Dónde se usa</label>
+                    {{ form.donde_se_usa }}
+                    <div class="invalid-feedback d-block" data-bv-error="donde_se_usa"></div>
+                </div>
+                <div class="col-12 col-lg-7">
+                    <label class="form-label" for="{{ form.guion.id_for_label }}">Guion <span class="bv-opcional">opcional</span></label>
+                    {{ form.guion }}
+                    <div class="invalid-feedback d-block" data-bv-error="guion"></div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <label class="form-label" for="{{ form.notas_revisor.id_for_label }}">Notas del revisor <span class="bv-opcional">opcional</span></label>
+                    {{ form.notas_revisor }}
+                    <div class="invalid-feedback d-block" data-bv-error="notas_revisor"></div>
+                </div>
+            </div>
+        {% endif %}
+        <div class="progress bv-progreso d-none mt-3" role="progressbar" aria-label="Subida del video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bv-progreso">
+            <div class="progress-bar" id="bv-progreso-barra"></div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        {% if modo == 'subir' %}
+            <button type="submit" class="btn k-btn-crear" id="bv-form-enviar"><i class="fa fa-upload me-1" aria-hidden="true"></i>Subir video</button>
+        {% elif modo == 'reemplazar' %}
+            <button type="submit" class="btn btn-primary" id="bv-form-enviar"><i class="fa fa-arrows-rotate me-1" aria-hidden="true"></i>Reemplazar archivo</button>
+        {% else %}
+            <button type="submit" class="btn btn-primary" id="bv-form-enviar"><i class="fa fa-floppy-disk me-1" aria-hidden="true"></i>Guardar cambios</button>
+        {% endif %}
+    </div>
+</form>

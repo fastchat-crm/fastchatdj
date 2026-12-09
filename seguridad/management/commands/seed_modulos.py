@@ -3,20 +3,23 @@
 Comportamiento (RESET destructivo):
   1. Elimina con `.delete()` TODOS los `GroupModulo`, `ModuloGrupo` y `Modulo`.
   2. Crea desde cero los `Modulo` y `ModuloGrupo` definidos en `SECCIONES`, mas
-     los `Modulo` de `FUERA_DEL_MENU` (con permiso, sin seccion).
+     los `Modulo` de `FUERA_DEL_MENU` (con permiso, sin seccion: las llaves por red y los contactos por red).
   3. Crea (o reutiliza) el grupo `Administrador` y le asigna TODOS los modulos
      via `GroupModulo`.
 
-Las secciones son las del menú por tipo (Mensajes, Contenido, Contactos y ventas,
-Campañas, Conexiones, Asistente IA, Ajustes) y Plataforma, con las mismas reglas
-de `seguridad/etapas.py` y el orden de entradas de la estructura aprobada (lo
-verifican `seguridad/tests.py` y `seguridad/test_menu_por_tipo.py`). Mensajes
-lleva las conversaciones de la bandeja única (`/conversaciones/`), Contenido la vista
-unificada `/publicaciones/` con sus comentarios (`/comentarios/`), Reels, Videos,
-Historias y el Planificador (`/publicaciones/planificador/`), Contactos y ventas
-`/contactos/` y Plataforma las cuatro entradas de Configurar IA
-(`etapas.ENTRADAS_CONFIGURAR_IA`); las bandejas, las publicaciones y los contactos por red de antes
-van en `FUERA_DEL_MENU`: conservan permiso y URL, pero no salen en el menú.
+Las secciones son las del menú por tipo (Mensajes y publicaciones, Analíticas, Planificador,
+Contactos y ventas, Campañas, Asistente IA, Ajustes; 2026-12-05) y las diez del perfil Administrador
+(perfil `administrativo`, prioridad 81-90; lote secciones_admin_2, 2026-12-08), con las mismas
+reglas de `seguridad/etapas.py` y el orden de entradas de la estructura aprobada (lo
+verifican `seguridad/tests.py` y `seguridad/test_menu_por_tipo.py`). Mensajes y publicaciones
+lleva las conversaciones de la bandeja única (`/conversaciones/`), la vista unificada
+`/publicaciones/` con Reels, Videos, Historias y sus comentarios (`/comentarios/`); Analíticas,
+Resultados por red (`/publicaciones/resultados/`), la analítica de mensajes y la supervisión;
+Planificador, la Planificación de contenido (`/publicaciones/planificador/`, primero), las
+cuentas, las guías y los horarios; Contactos y ventas `/contactos/`, e IA · Configuración e IA · Reportes las
+entradas de Configurar IA (`etapas.ENTRADAS_CONFIGURAR_IA`). Mensajes y publicaciones lleva también Respuestas
+automáticas (`/respuestas-automaticas/`). Las llaves por red (regla B1) y los contactos por red van en `FUERA_DEL_MENU`:
+dan permiso, pero no salen en el menú.
 Ver .ai/docs/perfiles.md.
 
 ADVERTENCIA: los demas roles pierden sus URLs asignadas; hay que
@@ -33,11 +36,12 @@ from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from seguridad.etapas import (AJUSTES, ASISTENTE_IA, CAMPANAS, CONEXIONES, CONTACTOS_Y_VENTAS, CONTENIDO,
-                              ENTRADA_EQUIPO_MARCA, ENTRADA_EQUIPOS_ADMIN, ENTRADA_PLANIFICADOR, ENTRADAS_CONFIGURAR_IA, ENTRADAS_CONTENIDO, ICONOS,
-                              MENSAJES)
+from seguridad.etapas import (AJUSTES, ANALITICAS, ASISTENTE_IA, CAMPANAS, CONFIGURAR_IA, CONTACTOS_Y_VENTAS,
+                              ENTRADA_EQUIPO_MARCA, ENTRADA_EQUIPOS_ADMIN, ENTRADA_PLANIFICADOR, ENTRADAS_CONFIGURAR_IA,
+                              ENTRADAS_CONTENIDO, ENTRADAS_PAUTA_IA, ENTRADAS_RESULTADOS, ICONOS, MENSAJES_Y_PUBLICACIONES,
+                              PLANIFICADOR, REPORTES_IA)
 from seguridad.models import Modulo, ModuloGrupo, GroupModulo
-from seguridad.perfiles import GRUPO_ADMINISTRACION, SECCION_ADMINISTRATIVA
+from seguridad.perfiles import ADMINISTRATIVO, CLIENTE, GRUPO_ADMINISTRACION
 
 
 ADMIN_GROUP_NAME = GRUPO_ADMINISTRACION
@@ -45,32 +49,51 @@ ADMIN_GROUP_NAME = GRUPO_ADMINISTRACION
 
 SECCIONES = [
     {
-        'nombre':    MENSAJES,
-        'icono':     ICONOS[MENSAJES],
+        'nombre':    MENSAJES_Y_PUBLICACIONES,
+        'icono':     ICONOS[MENSAJES_Y_PUBLICACIONES],
         'prioridad': 10,
         'modulos': [
             ('/conversaciones/',              'Conversaciones',                   0),
-            ('/instagram/reglas-comentarios/', 'Reglas de comentarios Instagram', 2),
-            ('/facebook/reglas-comentarios/',  'Reglas de comentarios Facebook',  3),
-            ('/whatsapp/analytics/',          'Analytics',                        4),
-            ('/whatsapp/supervision/',        'Supervisión',                      5),
+            ('/respuestas-automaticas/',      'Respuestas automáticas',           2),
+            ('/publicaciones/',               'Publicaciones',                    4),
+            *ENTRADAS_CONTENIDO,
+            ('/comentarios/',                 'Comentarios',                      8),
         ],
     },
     {
-        'nombre':    CONTENIDO,
-        'icono':     ICONOS[CONTENIDO],
+        'nombre':    ANALITICAS,
+        'icono':     ICONOS[ANALITICAS],
         'prioridad': 20,
         'modulos': [
-            ('/publicaciones/',   'Publicaciones',   0),
-            ('/comentarios/',     'Comentarios',     1),
-            *ENTRADAS_CONTENIDO,
+            ENTRADAS_RESULTADOS[0][:3],  # Resultados por red (/publicaciones/resultados/), orden 0
+            ('/whatsapp/analytics/',          'Analítica de mensajes',            1),
+            ('/whatsapp/supervision/',        'Supervisión',                      2),
+        ],
+    },
+    {
+        'nombre':    PLANIFICADOR,
+        'icono':     ICONOS[PLANIFICADOR],
+        'prioridad': 30,
+        'modulos': [
             ENTRADA_PLANIFICADOR,
+            ('/whatsapp/sesiones/',   'Cuentas · WhatsApp',     1),
+            ('/instagram/sesiones/',  'Cuentas · Instagram',    2),
+            ('/facebook/sesiones/',   'Cuentas · Facebook',     2),
+            ('/tiktok/sesiones/',     'Cuentas · TikTok',       2),
+            ('/youtube/sesiones/',    'Cuentas · YouTube',      2),
+            ('/linkedin/sesiones/',   'Cuentas · LinkedIn',     2),
+            ('/whatsapp/centro/',     'Guía de WhatsApp',       3),
+            ('/instagram/centro/',    'Guía de Instagram',      4),
+            ('/facebook/centro/',     'Guía de Facebook',       5),
+            ('/tiktok/centro/',       'Guía de TikTok',         6),
+            ('/crm/centro/',          'Guía del CRM e IA',      7),
+            ('/whatsapp/horarios/',   'Horarios de atención',   7),
         ],
     },
     {
         'nombre':    CONTACTOS_Y_VENTAS,
         'icono':     ICONOS[CONTACTOS_Y_VENTAS],
-        'prioridad': 30,
+        'prioridad': 40,
         'modulos': [
             ('/contactos/',           'Contactos',               0),
             ('/crm/cliente/',         'Clientes',                1),
@@ -83,31 +106,12 @@ SECCIONES = [
     {
         'nombre':    CAMPANAS,
         'icono':     ICONOS[CAMPANAS],
-        'prioridad': 40,
+        'prioridad': 50,
         'modulos': [
             ('/whatsapp/campanas/',            'Campañas masivas',                 0),
             ('/whatsapp/secuencias/',          'Secuencias',                       1),
-            ('/whatsapp/enlaces/',             'Enlaces de captación',             2),
-            ('/whatsapp/plantillas/',          'Plantillas Meta',                  3),
-        ],
-    },
-    {
-        'nombre':    CONEXIONES,
-        'icono':     ICONOS[CONEXIONES],
-        'prioridad': 50,
-        'modulos': [
-            ('/whatsapp/sesiones/',   'Cuentas · WhatsApp',     0),
-            ('/instagram/sesiones/',  'Cuentas · Instagram',    1),
-            ('/facebook/sesiones/',   'Cuentas · Facebook',     1),
-            ('/tiktok/sesiones/',     'Cuentas · TikTok',       1),
-            ('/youtube/sesiones/',    'Cuentas · YouTube',      1),
-            ('/linkedin/sesiones/',   'Cuentas · LinkedIn',     1),
-            ('/whatsapp/centro/',     'Guía de WhatsApp',       2),
-            ('/instagram/centro/',    'Guía de Instagram',      3),
-            ('/facebook/centro/',     'Guía de Facebook',       4),
-            ('/tiktok/centro/',       'Guía de TikTok',         5),
-            ('/crm/centro/',          'Guía del CRM e IA',      6),
-            ('/whatsapp/horarios/',   'Horarios de atención',   6),
+            ('/whatsapp/enlaces/',             'Enlaces a WhatsApp',               2),
+            ('/whatsapp/plantillas/',          'Plantillas de WhatsApp',           3),
         ],
     },
     {
@@ -119,6 +123,7 @@ SECCIONES = [
             ('/crm/entrenamiento/wizard/',    'Crear agente (rápido)',  2),
             ('/crm/rag/',                     'Conocimiento',           3),
             ('/crm/departamentos_chatbots/',  'Flujos de chatbot',       4),
+            ('/crm/endpoints_api/',           'Conexiones con otros sistemas (API)', 4),
             ('/automatizacion/',              'Automatizaciones',       5),
             ENTRADA_EQUIPO_MARCA,
         ],
@@ -133,75 +138,103 @@ SECCIONES = [
             ('/objetos/',               'Objetos personalizados',   2),
         ],
     },
-    {
-        'nombre':    SECCION_ADMINISTRATIVA,
-        'icono':     ICONOS[SECCION_ADMINISTRATIVA],
-        'prioridad': 80,
-        'modulos': [
-            ('/autenticacion/usuario/',           'Administrativos',             0),
-            ('/seguridad/configuracion/',         'Configuración del sitio',     0),
-            ('/seguridad/credencial-meta/',       'Credenciales Meta App',       0),
-            ('/seguridad/resumen-plataforma/',    'Resumen de la plataforma',    0),
-            ('/seguridad/conexiones/',            'Conexiones de la plataforma', 0),
-            ('/crm/centro-ia/',                   'Centro de IA',                1),
-            *ENTRADAS_CONFIGURAR_IA,
-            ENTRADA_EQUIPOS_ADMIN,
-            ('/area-geografica/pais/',            'País',                        0),
-            ('/seguridad/modulogrupo/',           'Secciones del sidebar',       0),
-            ('/autenticacion/personas/',          'Clientes de la plataforma',   1),
-            ('/seguridad/modulo/urls/',           'Mantenimiento URLs',          1),
-            ('/area-geografica/provincia/',       'Provincia',                   1),
-            ('/whatsapp/tarifas/',                'Tarifas Meta',                1),
-            ('/seguridad/terminosycondiciones/',  'Términos y condiciones',      1),
-            ('/seguridad/administracion-mails/',  'Administración de correos',   2),
-            ('/area-geografica/ciudad/',          'Ciudad',                      2),
-            ('/seguridad/empresas/',              'Empresas',                    2),
-            ('/seguridad/arbol-de-url/',          'Árbol de URLs',               2),
-            ('/crm/endpoints_api/',               'Endpoints API',               3),
-            ('/seguridad/webpush-broadcast/',     'Push broadcast',              3),
-            ('/seguridad/grupo/',                 'Roles de usuario',            3),
-            ('/seguridad/documentacion/',         'Documentación',               4),
-            ('/crm/industria/',                   'Industria',                   4),
-            ('/whatsapp/trazas/',                 'Trazas IA',                   4),
-            ('/seguridad/arbol-de-grupos-url/',   'Árbol de grupos',             4),
-            ('/crm/actividad_economica/',         'Actividad económica',         5),
-            ('/seguridad/auditoria/',             'Auditoría',                   5),
-            ('/tiktok/monitoreo/',                'Monitoreo TikTok',            5),
-            ('/seguridad/databasebackup/',        'Backup BD',                   6),
-            ('/facebook/monitoreo/',              'Monitoreo Facebook',          8),
-            ('/instagram/monitoreo/',             'Monitoreo Instagram',        10),
-            ('/whatsapp/monitoreo/',              'Monitoreo WhatsApp',         13),
-        ],
-    },
+    # Secciones del perfil Administrador (lote secciones_admin_2, 2026-12-08: "secciones reales en la BD"). Son los
+    # diez subtítulos que antes tenía Plataforma, con perfil Administrador, prioridad 81-90 y el orden de entradas del
+    # menú aprobado (staging_diseno/propuestas/secciones_admin_bd.md §1.2). Toda URL de estas secciones tiene que estar
+    # cubierta por el piso `perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS` (lo prueba seguridad/test_secciones_admin.py).
+    *(
+        {'nombre': nombre, 'icono': icono, 'prioridad': prioridad, 'perfil': ADMINISTRATIVO, 'modulos': list(modulos)}
+        for nombre, icono, prioridad, modulos in (
+            ('Resumen', 'fa fa-gauge-high', 81, (
+                ('/seguridad/resumen-plataforma/',    'Resumen de la plataforma',    0),
+            )),
+            ('Clientes y usuarios', 'fa fa-users', 82, (
+                ('/autenticacion/personas/',          'Clientes de la plataforma',   0),
+                ('/autenticacion/usuario/',           'Administrativos',             1),
+                ('/seguridad/empresas/',              'Empresas',                    2),
+                ('/seguridad/grupo/',                 'Roles de usuario',            3),
+            )),
+            ('Conexiones de la plataforma', 'fa fa-plug', 83, (
+                ('/seguridad/conexiones/',            'Conexiones de la plataforma', 0),
+                ('/whatsapp/tarifas/',                'Tarifas Meta',                1),
+                ('/seguridad/bodega-videos/',         'Bodega de videos',            2),
+            )),
+            (CONFIGURAR_IA, 'fa fa-microchip', 84, (
+                ('/crm/centro-ia/',                   'Centro de IA',                1),
+                *(e for e in ENTRADAS_CONFIGURAR_IA if not e[0].startswith('/crm/centro-ia/uso/')),
+                ENTRADA_EQUIPOS_ADMIN,
+            )),
+            (REPORTES_IA, 'fa fa-chart-pie', 85, (
+                *(e for e in ENTRADAS_CONFIGURAR_IA if e[0].startswith('/crm/centro-ia/uso/')),
+                ('/whatsapp/trazas/',                 'Trazas IA',                   7),
+            )),
+            ('Monitoreo', 'fa fa-heart-pulse', 86, (
+                ('/whatsapp/monitoreo/',              'Monitoreo WhatsApp',          1),
+                ('/instagram/monitoreo/',             'Monitoreo Instagram',         2),
+                ('/facebook/monitoreo/',              'Monitoreo Facebook',          3),
+                ('/tiktok/monitoreo/',                'Monitoreo TikTok',            4),
+            )),
+            ('Sitio', 'fa fa-globe', 87, (
+                ('/seguridad/configuracion/',         'Configuración del sitio',     0),
+                ('/seguridad/terminosycondiciones/',  'Términos y condiciones',      1),
+                ('/seguridad/administracion-mails/',  'Administración de correos',   2),
+                ('/seguridad/webpush-broadcast/',     'Push broadcast',              3),
+                ('/seguridad/documentacion/',         'Documentación',               4),
+            )),
+            ('Catálogos', 'fa fa-list', 88, (
+                ('/area-geografica/pais/',            'País',                        0),
+                ('/area-geografica/provincia/',       'Provincia',                   1),
+                ('/area-geografica/ciudad/',          'Ciudad',                      2),
+                ('/crm/industria/',                   'Industria',                   4),
+                ('/crm/actividad_economica/',         'Actividad económica',         5),
+            )),
+            ('Técnico', 'fa fa-screwdriver-wrench', 89, (
+                ('/seguridad/modulogrupo/',           'Secciones del sidebar',       0),
+                ('/seguridad/modulo/urls/',           'Mantenimiento URLs',          1),
+                ('/seguridad/arbol-de-url/',          'Árbol de URLs',               2),
+                ('/seguridad/arbol-de-grupos-url/',   'Árbol de grupos',             4),
+                ('/seguridad/databasebackup/',        'Backup BD',                   6),
+                ('/seguridad/auditoria/',             'Auditoría',                   7),
+            )),
+            ('Resultados de clientes', 'fa fa-chart-line', 90, (
+                *(entrada[:3] for entrada in (*ENTRADAS_RESULTADOS, *ENTRADAS_PAUTA_IA) if entrada[3] is None),
+                ('/seguridad/costos-clientes/',       'Costos por cliente',          3),
+            )),
+        )
+    ),
 ]
 
-# Modulo con permiso que no va en ninguna sección del menú: las bandejas, las publicaciones y los contactos por
-# red de antes. Las reemplazan /conversaciones/ y /comentarios/ (bandeja única, Mensajes), /publicaciones/
-# (Contenido) y /contactos/ (Contactos y ventas), pero sus URL siguen vivas (marcadores, notificaciones, enlaces de
-# cada tarjeta) y `secure_module` las protege por prefijo, así que conservan su Modulo y su permiso. Mismas listas
-# que `ANTERIORES` de `scripts/unificar_menu_bandeja.py`, `scripts/unificar_menu_publicaciones.py` y
-# `scripts/unificar_menu_contactos.py`.
+
+def seccion_de_semilla(url):
+    """Sección de Administrador de la semilla donde va `url` (el prefijo más largo entre sus entradas), o None. Función
+    pura: la usan los scripts que necesitan saber en qué sección de Administrador va una pantalla."""
+    url = (url or '').strip().lower()
+    largo, elegida = 0, None
+    for seccion in SECCIONES:
+        if seccion.get('perfil', CLIENTE) != ADMINISTRATIVO:
+            continue
+        for entrada, _nombre, _orden in seccion['modulos']:
+            entrada = entrada.lower()
+            if url.startswith(entrada) and len(entrada) > largo:
+                largo, elegida = len(entrada), seccion
+    return elegida
+
+
+# Modulo con permiso que no va en ninguna sección del menú: las llaves por red de la regla B1 (lote
+# integrar_permisos_red, 2026-12-08: `/conversaciones/<red>/<estado>/`, `/comentarios/<red>/`, `/publicaciones/<red>/`,
+# `/respuestas-automaticas/<red>/`, catálogo `whatsapp.bandeja.llaves_de_red`, con el nombre de
+# `bandeja.nombre_de_llave`) y los contactos por red, que siguen siendo su propia llave porque `/contactos/<red>/` es de
+# solo lectura. Las URLs por red de antes ya no se siembran: solo redirigen. Mismas listas que
+# `scripts/integrar_permisos_red.py` y `ANTERIORES` de `scripts/unificar_menu_contactos.py`.
+def _llaves_de_red():
+    from whatsapp.bandeja import llaves_de_red, nombre_de_llave
+    return [(llave, nombre_de_llave(llave), 0) for llave in llaves_de_red()]
+
+
 FUERA_DEL_MENU = [
-            ('/whatsapp/conversaciones/',                       'Conversaciones · WhatsApp',                      6),
-            ('/instagram/conversaciones/',                      'Conversaciones · Instagram',                     3),
-            ('/facebook/conversaciones/',                       'Conversaciones Facebook',                        3),
-            ('/tiktok/conversaciones/',                         'Conversaciones · TikTok',                        3),
-            ('/whatsapp/conversaciones-finalizadas/',           'Conversaciones cerradas',                       11),
-            ('/instagram/conversaciones-finalizadas/',          'Conversaciones finalizadas Instagram',           4),
-            ('/facebook/conversaciones-finalizadas/',           'Conversaciones finalizadas Facebook',            4),
-            ('/tiktok/conversaciones-finalizadas/',             'Conversaciones finalizadas TikTok',              4),
-            ('/whatsapp/conversaciones-pendiente-reconexion/',  'Pendientes de reconexión',                      12),
-            ('/instagram/conversaciones-pendiente-reconexion/', 'Conversaciones pendiente reconexión Instagram',  6),
-            ('/whatsapp/conversaciones-caducadas/',             'Conversaciones caducadas',                       5),
-            ('/instagram/comentarios/',                         'Comentarios · Instagram',                        7),
-            ('/facebook/comentarios/',                          'Comentarios Facebook',                           5),
-            ('/tiktok/comentarios/',                            'Comentarios · TikTok',                           7),
-            ('/instagram/publicaciones/',                       'Publicaciones Instagram',                        9),
-            ('/facebook/publicaciones/',                        'Publicaciones Facebook',                         9),
-            ('/youtube/comentarios/',                           'Comentarios · YouTube',                          7),
-            ('/linkedin/comentarios/',                          'Comentarios · LinkedIn',                         7),
-            ('/youtube/publicaciones/',                         'Publicaciones · YouTube',                        9),
-            ('/linkedin/publicaciones/',                        'Publicaciones · LinkedIn',                       9),
+            # Credenciales Meta App: una sola pantalla de credenciales en Conexiones de la plataforma; esta solo redirige.
+            ('/seguridad/credencial-meta/',                     'Credenciales Meta App',                          0),
+            *_llaves_de_red(),
             ('/whatsapp/contacto/',                             'Contactos',                                     14),
             ('/facebook/contactos/',                            'Contactos Facebook',                             6),
             ('/instagram/contactos/',                           'Contactos Instagram',                            8),
@@ -271,7 +304,7 @@ class Command(BaseCommand):
         """Crea cada ModuloGrupo del mapa con su M2M exacto."""
         for sec in SECCIONES:
             mg = ModuloGrupo.objects.create(
-                nombre=sec['nombre'], icono=sec['icono'], prioridad=sec['prioridad'],
+                nombre=sec['nombre'], icono=sec['icono'], prioridad=sec['prioridad'], perfil=sec.get('perfil', CLIENTE),
             )
             mg.modulos.set([modulos_por_url[url] for (url, _, _) in sec['modulos']])
         self.stdout.write(f'  Secciones creadas: {len(SECCIONES)}.')

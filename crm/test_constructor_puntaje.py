@@ -134,8 +134,10 @@ class TarjetaTest(SimpleTestCase):
 
     def test_el_inicio_carga_la_tarjeta_y_su_hoja(self):
         inicio = leer('templates/seguridad/index.html')
+        guia = leer('templates/seguridad/_guia_inicio.html')
         self.assertIn('/static/css/seguridad/puntaje_inicio.css?v1.0', inicio)
-        self.assertLess(inicio.index("'seguridad/_guia_inicio.html'"), inicio.index("'seguridad/_puntaje_inicio.html'"))
+        self.assertIn("'seguridad/_guia_inicio.html'", inicio)
+        self.assertLess(guia.index('id="primeros-pasos-detalle"'), guia.index("'seguridad/_puntaje_inicio.html'"))
         self.assertIn("data['puntaje'] = puntaje_del_inicio(inicio, data['guia'])", leer('seguridad/view_index.py'))
         self.assertIn('conectar_senales_puntaje()', leer('crm/apps.py'))
 

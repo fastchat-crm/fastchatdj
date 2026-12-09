@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.3">
+    <link rel="stylesheet" href="/static/css/seguridad/panel_admin.css?v1.3">
+{% endblock %}
+
+{% block content %}
+    {% with p=panel_admin %}
+        <div class="ps pa">
+            <div class="ps-saludo">
+                <div>
+                    <h2 class="ps-saludo-titulo">{{ p.saludo.texto|default:"Hola" }}</h2>
+                    <p class="ps-saludo-fecha">{{ p.saludo.fecha }} · Perfil Administrador</p>
+                </div>
+                {% if p.url_resumen %}
+                    <div class="ps-saludo-acciones">
+                        <a class="btn btn-light" href="{{ p.url_resumen }}"><i class="fa fa-gauge-high" aria-hidden="true"></i>Resumen de la plataforma</a>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if p.ahora %}
+                {% include 'seguridad/panel_admin/_ahora.html' with a=p.ahora %}
+            {% elif not p.accesos %}
+                <p class="ps-tarjeta pa-vacio pa-vacio-aviso" role="status"><i class="fa fa-circle-info" aria-hidden="true"></i>Tu usuario no tiene pantallas administrativas asignadas. Pide acceso a quien administra la plataforma.</p>
+            {% endif %}
+
+            <div class="row g-3 ps-bloque">
+                <div class="col-12 col-xl-7 pa-col-clientes">
+                    {% if p.clientes %}
+                        {% include 'seguridad/panel_admin/_clientes.html' with c=p.clientes %}
+                    {% elif p.ver.clientes %}
+                        {% include 'seguridad/panel_admin/_sin_bloque.html' with titulo='Clientes' %}
+                    {% endif %}
+                </div>
+                <div class="col-12 col-xl-5 pa-columna">
+                    {% if p.accesos %}{% include 'seguridad/panel_admin/_accesos.html' with accesos=p.accesos %}{% endif %}
+                    {% if p.salud %}{% include 'seguridad/panel_admin/_salud.html' with s=p.salud %}{% endif %}
+                </div>
+            </div>
+
+            <div class="row g-3 ps-bloque">
+                <div class="col-12 col-xl-6">
+                    {% if p.ia %}
+                        {% include 'seguridad/panel_admin/_ia.html' with ia=p.ia %}
+                    {% elif p.ver.ia %}
+                        {% include 'seguridad/panel_admin/_sin_bloque.html' with titulo='Consumo de IA' %}
+                    {% endif %}
+                </div>
+                <div class="col-12 col-xl-6">
+                    {% if p.costos %}
+                        {% include 'seguridad/panel_admin/_costos.html' with co=p.costos %}
+                    {% elif p.ver.costos %}
+                        {% include 'seguridad/panel_admin/_sin_bloque.html' with titulo='Costos por cliente' %}
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if p.redes %}
+                {% include 'seguridad/panel_admin/_redes.html' with r=p.redes %}
+            {% elif p.ver.redes %}
+                <div class="ps-bloque">{% include 'seguridad/panel_admin/_sin_bloque.html' with titulo='Redes de la plataforma' %}</div>
+            {% endif %}
+        </div>
+    {% endwith %}
+{% endblock %}

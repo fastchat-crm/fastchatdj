@@ -41,6 +41,18 @@ CANDADO_RENOVAR_SEG = 30
 HUELLA_CODE_SEG = 3600
 TIEMPO_MAXIMO = (3.05, 20)
 LARGO_ERROR = 300
+# YouTube: cuándo dio la persona su consentimiento (cada conexión) y cuándo Google renovó el acceso por última vez, en
+# `ConfigOAuthRed.datos`. Con eso Conexiones › YouTube deduce que la app no está en «Testing»: ahí Google vence la
+# autorización a los 7 días del consentimiento (`seguridad/comprobar_pasos._app_publicada`). Solo fechas, sin secretos.
+MARCA_CONSENTIMIENTO = 'consentimiento'
+MARCA_RENOVACION = 'renovado'
+# TikTok: con qué entorno de TikTok for Developers ('produccion' o 'sandbox') y con qué Client key (sus 4 últimos
+# caracteres, que no son secretos) se canjeó o se renovó por última vez el acceso de la cuenta. Salen del mismo par que
+# se usó en ese canje o renovación (`credenciales`). Un token de renovación solo lo acepta el cliente al que se emitió
+# (RFC 6749 § 6). Con eso Conexiones › TikTok deduce que la app de Producción está aprobada
+# (`seguridad/comprobar_pasos._tiktok_live`). Sin secretos.
+MARCA_ENTORNO = 'entorno'
+MARCA_CLAVE = 'clave_app'
 URL_CONEXIONES = '/seguridad/conexiones/'
 
 FALLO_DE_RED = {
@@ -168,11 +180,14 @@ def json_de(respuesta):
 
 
 def credenciales(red):
-    """Credenciales de plataforma de la red (con el secreto en claro): solo para llamar a la red."""
-    from seguridad.conexiones import credenciales_de
-    datos = credenciales_de(red)
+    """Credenciales de plataforma de la red (con el secreto en claro): solo para llamar a la red. En TikTok llevan
+    además el entorno del par ('produccion' o 'sandbox'), que no es secreto."""
+    from seguridad.conexiones import credenciales_de, credenciales_tiktok_oauth
     if red == 'tiktok':
-        datos = {'client_id': datos.get('client_key', ''), 'client_secret': datos.get('client_secret', '')}
+        par = credenciales_tiktok_oauth()
+        datos = {'client_id': par['client_id'], 'client_secret': par['client_secret'], 'entorno': par['entorno']}
+    else:
+        datos = credenciales_de(red)
     if not (datos.get('client_id') and datos.get('client_secret')):
         raise ErrorRed(SIN_CREDENCIALES, motivo='sin_credenciales')
     return datos
@@ -289,10 +304,17 @@ def guardar_cuenta(request, red, cuenta, tokens):
         config.cuenta_nombre = nombre[:200]
         config.cuenta_usuario = (cuenta.get('usuario') or '')[:150]
         config.datos = cuenta.get('datos') or {}
+        if red == 'youtube' and isinstance(config.datos, dict):
+            config.datos = {**config.datos, MARCA_CONSENTIMIENTO: timezone.now().isoformat(timespec='seconds')}
+        if red == 'tiktok' and isinstance(config.datos, dict):
+            config.datos = {**config.datos, **{marca: tokens[marca] for marca in (MARCA_ENTORNO, MARCA_CLAVE)
+                                               if tokens.get(marca)}}
         aplicar_tokens(config, tokens)
         config.ultimo_error = ''
         config.ultima_sincronizacion = timezone.now()
         config.save()
+    from .historial_publicaciones import cuenta_conectada
+    cuenta_conectada(sesion)
     accion = 'conectada' if nueva else 'reconectada'
     log(f'Cuenta de {NOMBRE_RED[red]} {accion}: {nombre}', request, 'add' if nueva else 'change', obj=sesion.id)
     return sesion
@@ -336,10 +358,51 @@ def marcar_error(config, mensaje, reconectar=False):
         sesion.save()
 
 
+def _datos_guardados(config):
+    """`datos` tal como están en la base (otro proceso pudo sumar claves, como `retencion_desde`), o None."""
+    from .models import ConfigOAuthRed
+    if not getattr(config, 'pk', None):
+        return None
+    return ConfigOAuthRed.objects.filter(pk=config.pk).values_list('datos', flat=True).first()
+
+
+def marcas_de_app(credenciales_red):
+    """TikTok: {MARCA_ENTORNO, MARCA_CLAVE} del par con el que se canjeó o renovó, o {} si no se sabe el entorno o la
+    clave (nunca se anota un entorno por defecto)."""
+    entorno = str(credenciales_red.get('entorno') or '')
+    clave = str(credenciales_red.get('client_id') or '')
+    if entorno not in ('produccion', 'sandbox') or len(clave) < 8:
+        return {}
+    return {MARCA_ENTORNO: entorno, MARCA_CLAVE: clave[-4:]}
+
+
+def _anotar_renovacion(config, marcas=None):
+    """YouTube y TikTok: suma a `datos` la fecha de esta renovación (`MARCA_RENOVACION`) y, en TikTok, el entorno y la
+    clave del par con el que se renovó (`marcas_de_app`; si no se saben, quita los de antes), sobre lo último guardado
+    en la base, para no pisar lo que otro proceso escribió. La
+    lectura va en su propio punto de guardado: si falla (un `DatabaseError` en PostgreSQL deja abortada la transacción),
+    no rompe la transacción de la petición (`ATOMIC_REQUESTS`) y el token renovado se guarda igual. Nunca impide
+    guardar el token renovado: si algo falla, no se anota."""
+    try:
+        en_memoria = config.datos if isinstance(config.datos, dict) else {}
+        with transaction.atomic():
+            guardados = _datos_guardados(config)
+        actuales = {**en_memoria, **(guardados if isinstance(guardados, dict) else {})}
+        if marcas is not None:
+            actuales = {k: v for k, v in actuales.items() if k not in (MARCA_ENTORNO, MARCA_CLAVE)}
+        config.datos = {**actuales, **(marcas or {}), MARCA_RENOVACION: timezone.now().isoformat(timespec='seconds')}
+    except Exception as ex:
+        logger.warning('cuentas_oauth: no se pudo anotar la fecha de renovación (%s)', type(ex).__name__)
+
+
 def token_vigente(config):
     """Token de acceso listo para usar; lo renueva si vence en menos de `MARGEN_RENOVAR_SEG`.
 
-    Escribe en la base: llamarlo en el hilo de la petición, nunca dentro de los hilos de consulta.
+    Escribe en la base: llamarlo en el hilo de la petición, nunca dentro de los hilos de consulta. Guarda los tokens
+    renovados y, solo cuando la red los rechaza para siempre (no hay token de renovación y el de acceso venció, o la
+    renovación responde `invalid_grant`/401: `ErrorRed.reconectar`), guarda el error y deja la sesión en
+    'desconectado'. Un fallo pasajero (tiempo, red caída, 429, 5xx, candado de otra renovación) lanza `ErrorRed` sin
+    marcar nada. Lo usa también «Comprobar» de Conexiones de la plataforma (`seguridad/permisos_redes.py`).
     """
     if _vigente(config):
         return config.access_token
@@ -358,12 +421,15 @@ def token_vigente(config):
     try:
         red = config.red
         try:
-            tokens = modulo(red, 'oauth').renovar(credenciales(red), config.refresh_token)
+            par = credenciales(red)
+            tokens = modulo(red, 'oauth').renovar(par, config.refresh_token)
         except ErrorRed as error:
             if error.reconectar:
                 marcar_error(config, RECONECTAR, reconectar=True)
             raise
         aplicar_tokens(config, tokens)
+        if red in ('youtube', 'tiktok'):
+            _anotar_renovacion(config, marcas_de_app(par) if red == 'tiktok' else None)
         config.ultimo_error = ''
         config.save()
         return config.access_token
@@ -371,10 +437,26 @@ def token_vigente(config):
         estado_compartido.delete(candado)
 
 
+def _borrar_datos_youtube(sesion, motivo, request=None):
+    """Borra lo guardado de YouTube de la cuenta (`youtube/retencion.py`) en su propio punto de guardado. Nunca rompe a
+    quien la llama: si falla, la cuenta ya quedó dada de baja y el cron de retención lo borra la noche siguiente."""
+    try:
+        from youtube.retencion import borrar_de_cuenta
+        with transaction.atomic():
+            return borrar_de_cuenta(sesion, motivo, request)
+    except Exception as ex:
+        logger.warning('No se pudieron borrar los datos de YouTube de la cuenta %s (%s)', sesion.pk, type(ex).__name__)
+        return {}
+
+
 def desconectar(request, sesion):
     """Revoca el acceso ante la red (si la red lo permite), borra los tokens y da de baja la sesión.
 
     La baja es lógica (`status=False`): la cuenta deja de verse y su responsable puede volver a conectarla.
+    En YouTube además borra en el momento lo guardado de la cuenta (publicaciones, cifras, series, importaciones y
+    cachés, `youtube/retencion.py`) y el nombre del canal (Developer Policies III.E.4). Es el único borrado inmediato:
+    un `invalid_grant` de Google solo deja la cuenta «Hay que reconectarla» y la retención la borra si pasan 30 días
+    sin una comprobación correcta.
     Devuelve True si la red confirmó la revocación.
     """
     from core.funciones import log
@@ -396,10 +478,19 @@ def desconectar(request, sesion):
         config.datos = {}
         config.ultimo_error = ''
         config.save()
+    if sesion.proveedor == 'youtube':
+        if config is not None:
+            config.cuenta_nombre = ''
+            config.cuenta_usuario = ''
+            config.save()
+        sesion.nombre = NOMBRE_RED['youtube']
+        sesion.numero = ''
     sesion.estado = 'desconectado'
     sesion.activo = False
     sesion.status = False
     sesion.save()
+    if sesion.proveedor == 'youtube':
+        _borrar_datos_youtube(sesion, 'desconectada por el usuario', request)
     red = NOMBRE_RED.get(sesion.proveedor, sesion.proveedor)
     log(f'Cuenta de {red} desconectada ({"acceso revocado" if revocada else "sin confirmación de la red"})',
         request, 'delete', obj=sesion.id)

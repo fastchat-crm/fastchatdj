@@ -212,7 +212,7 @@ class Esperas(Base):
         self.assertIn('Desde $45.', self.servicio.enviados)
 
     def test_no_reanuda_cuenta_inactiva_o_en_otro_modo(self):
-        for cambio in ({'activo': False}, {'status': False}, {'modo_bot': 'hibrido'}):
+        for cambio in ({'activo': False}, {'status': False}, {'modo_bot': 'ia'}, {'modo_bot': 'ninguno'}):
             SesionWhatsApp.objects.filter(pk=self.sesion.pk).update(activo=True, status=True, modo_bot='tradicional')
             conv, estado = self.primer_turno()
             SesionWhatsApp.objects.filter(pk=self.sesion.pk).update(**cambio)

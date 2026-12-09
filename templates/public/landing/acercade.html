@@ -2,7 +2,7 @@
 
 {% block title %}{{ titulo }} · MensajerIA{% endblock %}
 
-{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Acerca de MensajerIA' meta_descripcion='Qué es MensajerIA, qué canales conecta y cómo vigilamos el estado del servicio: el CRM omnicanal con IA para equipos de marketing y pauta.' %}{% endblock %}
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo='Acerca de MensajerIA' meta_descripcion='Qué es MensajerIA, qué redes conecta y cómo vigilamos el estado del servicio: el CRM omnicanal con IA para equipos de marketing y pauta.' %}{% endblock %}
 
 {% block content %}
 
@@ -15,14 +15,16 @@
 
                 <div class="legal-card">
                     <h2>Qué es MensajerIA</h2>
-                    <p>MensajerIA es un CRM omnicanal con inteligencia artificial para equipos de marketing, comunicación y pauta: reúne WhatsApp, Instagram y Facebook Messenger {% if landing_canales.tiktok.estado|default:'beta' == 'beta' %}, y TikTok en beta,{% endif %} en una sola bandeja, con filtros por red y por cuenta. Suma agentes IA entrenables, flujos visuales, secuencias automáticas, campañas segmentadas, atribución de anuncios con la API oficial y un pipeline que, con tu píxel de Meta conectado, reporta las ventas a Meta.</p>
+                    <p>MensajerIA es un CRM omnicanal con inteligencia artificial para equipos de marketing, comunicación y pauta: reúne WhatsApp, Instagram, Facebook (con Messenger), TikTok, LinkedIn y YouTube en una sola bandeja, con filtros por red y por cuenta. Suma agentes IA entrenables, flujos visuales, secuencias automáticas, campañas segmentadas, atribución de anuncios con la API oficial y un pipeline que, con tu píxel de Meta conectado, reporta las ventas a Meta.</p>
 
-                    <h2>Canales disponibles</h2>
+                    <h2>Redes que conectas</h2>
                     <ul>
                         <li><b>WhatsApp</b>: API oficial de Meta (Cloud API) y conexión por QR en el mismo panel.</li>
                         <li><b>Instagram</b>: mensajes directos, comentarios de publicaciones y reglas que pasan comentarios a mensaje directo.</li>
                         <li><b>Facebook</b>: Messenger y comentarios del feed de tu página.</li>
-                        {% with tiktok=landing_canales.tiktok.estado|default:'beta' %}{% if tiktok == 'beta' %}<li><b>TikTok</b>: Business Messaging (beta). Pre-registro hoy y activación al aprobarse tu cuenta.</li>{% elif tiktok == 'disponible' %}<li><b>TikTok</b>: mensajes de tu cuenta Business.</li>{% endif %}{% endwith %}
+                        <li><b>TikTok</b>: mensajes y comentarios de tu cuenta.</li>
+                        <li><b>LinkedIn</b>: publicaciones y comentarios de tu página.</li>
+                        <li><b>YouTube</b>: videos y comentarios de tu canal.</li>
                     </ul>
 
                     <h2>Estado del servicio</h2>

@@ -20,19 +20,24 @@ NOMBRES = {CLIENTE: 'Normal', ADMINISTRATIVO: 'Administrador'}
 
 # Mismo nombre que crea `seed_modulos` (ADMIN_GROUP_NAME).
 GRUPO_ADMINISTRACION = 'Administrador'
-# Sección del menú cuyas pantallas son todas administrativas.
+# Nombre de la antigua sección única del Administrador. Desde el lote secciones_admin_1 (2026-12-08) las secciones de
+# Administrador se marcan con `ModuloGrupo.perfil`; el nombre queda para los scripts que ya corrieron y la migración 0015.
 SECCION_ADMINISTRATIVA = 'Plataforma'
-# Pantallas que muestran u operan datos de toda la plataforma, estén en la sección que estén.
+# Piso de seguridad (decisión del dueño, 2026-12-08): pantallas que muestran u operan datos de toda la plataforma y que
+# nunca son de cliente, estén en la sección que estén. No arma ningún menú: el menú del Administrador sale de las
+# secciones con perfil Administrador, que pueden sumar rutas a este piso pero nunca quitarle ninguna.
 PANTALLAS_SOLO_ADMINISTRATIVAS = (
     '/seguridad/configuracion/',
     '/seguridad/credencial-meta/',
     '/seguridad/conexiones/',
+    '/seguridad/bodega-videos/',
     '/seguridad/resumen-plataforma/',
     # Resultados por red y de pauta de cualquier cliente (lote P1d/P1e, 2026-12-02): el cliente ve los suyos en
     # /publicaciones/resultados/ y /whatsapp/campanas/resultados-pauta/.
     '/seguridad/resultados-redes/',
     '/seguridad/resultados-pauta/',
     '/seguridad/pauta-ia/',
+    '/seguridad/costos-clientes/',
     '/crm/centro-ia/',
     # Configurar IA (2026-11-27): el Centro de IA por secciones (`etapas.ENTRADAS_CONFIGURAR_IA`). '/crm/centro-ia/' ya
     # las cubre por prefijo; van aparte para que se lean como pantallas solo del administrador.
@@ -52,6 +57,7 @@ PANTALLAS_SOLO_ADMINISTRATIVAS = (
     '/seguridad/databasebackup/',
     '/seguridad/administracion-mails/',
     '/seguridad/webpush-broadcast/',
+    '/seguridad/documentacion/',
     '/autenticacion/usuario/',
     '/autenticacion/personas/',
     '/area-geografica/',
@@ -67,13 +73,14 @@ PANTALLAS_SOLO_ADMINISTRATIVAS = (
     '/instagram/monitoreo/',
     '/facebook/monitoreo/',
     '/tiktok/monitoreo/',
-    # Endpoints y credenciales de API de los flujos: técnicos y hoy sin dueño por equipo.
-    '/crm/endpoints_api/',
 )
 
 INICIO = '/panel/'
-# Inicio del perfil Administrador (2026-11-27): el resumen de la plataforma. En ese perfil `/` y `/panel/` llevan aquí.
-INICIO_ADMINISTRATIVO = '/seguridad/resumen-plataforma/'
+# Inicio del perfil Administrador: desde el 2026-12-07 (pedido del dueño: "2 panel, uno para perfil administrador y otro
+# para perfil cliente") es su propio panel en `/panel/` (`seguridad/panel_admin.py`), que `view_index.index` pinta según
+# el perfil activo. Del 2026-11-27 a esa fecha era el resumen de la plataforma, que sigue en el menú (Resumen).
+INICIO_ADMINISTRATIVO = INICIO
+RESUMEN_PLATAFORMA = '/seguridad/resumen-plataforma/'
 INICIOS = {CLIENTE: INICIO, ADMINISTRATIVO: INICIO_ADMINISTRATIVO}
 RUTAS_INICIO = ('/', INICIO)
 RUTAS_LIBRES = RUTAS_INICIO + ('/perfilpanel/',)
@@ -110,7 +117,7 @@ def perfiles_de(usuario):
 
 
 def inicio_de(perfil):
-    """Inicio de un perfil: el panel en el Normal y el resumen de la plataforma en el Administrador."""
+    """Inicio de un perfil: `/panel/` en los dos; la vista pinta el panel del perfil activo."""
     return INICIOS.get(perfil, INICIO)
 
 
@@ -169,6 +176,12 @@ def es_pagina_completa(request):
     return cabeceras.get('Sec-Fetch-Dest') == 'document' and cabeceras.get('Sec-Fetch-Mode') == 'navigate'
 
 
+def _viene_del_mismo_sitio(request):
+    """Navegación desde una página de la plataforma o escrita en la barra (`Sec-Fetch-Site` same-origin o none).
+    Un enlace desde otro sitio no cambia el perfil en silencio: ve la pantalla para cambiar de perfil (auditoría B1)."""
+    return getattr(request, 'headers', {}).get('Sec-Fetch-Site') in ('same-origin', 'none')
+
+
 def pasar_a_cliente(request):
     """Deja el perfil Normal solo en la sesión, sin tocar la cookie: el cambio que hace abrir una pantalla de cliente
     dura lo que la sesión; el próximo inicio de sesión vuelve a la última elección del interruptor."""
@@ -177,13 +190,27 @@ def pasar_a_cliente(request):
     logger.info('Perfil Normal al abrir una pantalla de cliente: usuario %s, ruta %s', request.user.pk, request.path)
 
 
+def pasar_a_administrativo(request, pantalla):
+    """Quien tiene los dos perfiles y abre una pantalla administrativa desde el perfil Normal (pedido del dueño,
+    2026-12-05: "eso no me gusta" de la pantalla intermedia): el perfil pasa a Administrador solo en la sesión, como
+    `pasar_a_cliente`, la pantalla se abre y un aviso dice qué pasó. Solo en un GET de página completa; lo demás
+    sigue con la pantalla para cambiar de perfil o el 403 JSON. No da acceso nuevo: el usuario ya tiene ese perfil."""
+    from django.contrib import messages
+    request.session[CLAVE_SESION] = ADMINISTRATIVO
+    request._fc_perfil_activo = ADMINISTRATIVO
+    messages.info(request, f'Cambiaste al perfil Administrador para abrir {pantalla}.')
+    logger.info('Perfil Administrador al abrir una pantalla administrativa: usuario %s, ruta %s', request.user.pk,
+                request.path)
+
+
 def rutas_administrativas():
-    """Prefijos administrativos: la lista fija más las URLs de la sección Plataforma (caché 60 s)."""
+    """Prefijos administrativos: el piso (`PANTALLAS_SOLO_ADMINISTRATIVAS`) más las URLs activas de las secciones activas
+    con perfil Administrador (caché 60 s)."""
     rutas = cache.get(CLAVE_CACHE_RUTAS)
     if rutas is None:
         from seguridad.models import Modulo
         de_seccion = Modulo.objects.filter(
-            status=True, modulogrupo__status=True, modulogrupo__nombre=SECCION_ADMINISTRATIVA,
+            status=True, modulogrupo__status=True, modulogrupo__perfil=ADMINISTRATIVO,
         ).values_list('url', flat=True)
         todas = {(url or '').strip().lower() for url in (*PANTALLAS_SOLO_ADMINISTRATIVAS, *de_seccion)}
         rutas = tuple(sorted(todas - {'', '/'}))
@@ -196,14 +223,13 @@ def es_ruta_administrativa(ruta, rutas=None):
     return any(ruta.startswith(prefijo) for prefijo in (rutas_administrativas() if rutas is None else rutas))
 
 
-def modulos_del_menu(perfil, modulos_id, redes=None):
+def modulos_del_menu(perfil, modulos_id):
     """(permitidos, del_menu) con una sola consulta.
 
     `permitidos`: los ids que el perfil deja abrir (todos en administrativo; en cliente, sin los
-    administrativos); es lo que deben usar los permisos. `del_menu`: de esos, los que se pintan en el
-    menú; si se pasa `redes` (claves de `etapas.REDES_MENU`), sin los que `etapas.entrada_visible` oculta
-    con esas redes (los de otra red y los multirred sin ninguna de las suyas). Ocultar del menú no quita
-    el permiso ni bloquea la URL.
+    administrativos); es lo que deben usar los permisos. `del_menu`: los que se pintan en el menú, que desde el
+    2026-12-09 son exactamente los mismos: el menú depende solo del rol, sin ocultar nada por las redes conectadas
+    (reemplaza al «menú por redes» del 2026-11-27; ver .ai/docs/perfiles.md §12).
     """
     if perfil == ADMINISTRATIVO:
         return modulos_id, modulos_id
@@ -211,21 +237,17 @@ def modulos_del_menu(perfil, modulos_id, redes=None):
     if not ids:
         return [], []
     from seguridad.models import Modulo
-    from .etapas import entrada_visible
     rutas = rutas_administrativas()
-    filas = [
-        (pk, url) for pk, url in Modulo.objects.filter(id__in=ids, status=True).values_list('id', 'url')
+    permitidos = [
+        pk for pk, url in Modulo.objects.filter(id__in=ids, status=True).values_list('id', 'url')
         if not es_ruta_administrativa(url, rutas)
     ]
-    permitidos = [pk for pk, _url in filas]
-    if redes is None:
-        return permitidos, permitidos
-    return permitidos, [pk for pk, url in filas if entrada_visible(url, redes)]
+    return permitidos, permitidos
 
 
-def modulos_visibles(perfil, modulos_id, redes=None):
+def modulos_visibles(perfil, modulos_id):
     """Ids de módulo que muestra el menú (ver `modulos_del_menu`)."""
-    return modulos_del_menu(perfil, modulos_id, redes)[1]
+    return modulos_del_menu(perfil, modulos_id)[1]
 
 
 def nombre_de_pantalla(ruta):
@@ -259,9 +281,11 @@ def respuesta_por_perfil(request):
     """None si la ruta se puede abrir en el perfil activo; si no, la respuesta que corresponde.
 
     Perfil cliente en una pantalla administrativa: quien tiene los dos perfiles ve una pantalla para cambiar de
-    perfil; quien solo tiene el cliente vuelve a su inicio con el aviso. POST y AJAX reciben un 403 JSON.
-    Perfil administrativo (2026-11-27, `_en_perfil_administrativo`): `/` y `/panel/` llevan a su inicio y una pantalla
-    de cliente se abre y pasa el perfil a Normal, solo en un GET de página completa.
+    perfil (o pasa a Administrador si es un GET de página completa desde la misma plataforma); quien solo tiene el
+    cliente vuelve a su inicio con el aviso. POST y AJAX: se atienden sin cambiar de perfil si el usuario tiene el
+    perfil administrativo; si no, 403 JSON.
+    Perfil administrativo (2026-11-27, `_en_perfil_administrativo`): `/` y `/panel/` pintan su panel (desde el
+    2026-12-07) y una pantalla de cliente se abre y pasa el perfil a Normal, solo en un GET de página completa.
     """
     usuario = getattr(request, 'user', None)
     if not getattr(usuario, 'is_authenticated', False):
@@ -273,11 +297,17 @@ def respuesta_por_perfil(request):
     tiene_administrativo = ADMINISTRATIVO in perfiles_de(usuario)
     if request.method != 'GET' or getattr(request, 'is_ajax', False):
         if tiene_administrativo:
-            mensaje = 'Esta acción es del perfil administrativo. Cambia de perfil y vuelve a intentarlo.'
-        else:
-            mensaje = 'Esta acción es exclusiva de la administración de la plataforma.'
+            # El perfil es una vista y el permiso es `perfiles_de` (auditoría 2026-12-05, M1): otra pestaña que abrió
+            # una pantalla de cliente devolvió la sesión a Normal y la pestaña administrativa no debe recibir 403.
+            # Se atiende sin cambiar el perfil de la sesión.
+            logger.info('Acción administrativa desde el perfil Normal: usuario %s, ruta %s', usuario.pk, request.path)
+            return None
+        mensaje = 'Esta acción es exclusiva de la administración de la plataforma.'
         return JsonResponse({'error': True, 'result': False, 'message': mensaje, 'to': INICIO}, status=403)
     pantalla = nombre_de_pantalla(request.path)
+    if tiene_administrativo and es_pagina_completa(request) and _viene_del_mismo_sitio(request):
+        pasar_a_administrativo(request, pantalla)
+        return None
     if tiene_administrativo:
         return _pantalla_cambio_de_perfil(request, pantalla)
     logger.info('Ruta administrativa bloqueada en perfil cliente: usuario %s, ruta %s', usuario.pk, request.path)
@@ -293,10 +323,6 @@ def _en_perfil_administrativo(request):
     abre igual en los dos perfiles."""
     if not es_pagina_completa(request):
         return None
-    if request.path in RUTAS_INICIO:
-        # Solo superusuarios: `secure_module` corre sus vistas fuera del try. A los demás, un error en el resumen los
-        # mandaría a "/" y de vuelta al resumen en bucle; siguen viendo el panel en "/" y "/panel/".
-        return HttpResponseRedirect(INICIO_ADMINISTRATIVO) if request.user.is_superuser else None
     if request.path not in RUTAS_LIBRES and not es_ruta_administrativa(request.path):
         pasar_a_cliente(request)
     return None

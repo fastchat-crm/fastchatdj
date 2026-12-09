@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
 {% endblock %}
@@ -17,54 +18,71 @@
     <section class="card mb-3">
         <div class="card-body">
             <form method="get" action="{{ accion }}" class="row g-2 align-items-end">
-                <div class="col-12 col-md-8 col-xl-6">
-                    <label class="form-label" for="cta-cuenta">{{ textos.cuenta|capfirst }} de {{ nombre_red }}</label>
+                <div class="col-12 col-md-{% if moderaciones %}5{% else %}8{% endif %} col-xl-{% if moderaciones %}4{% else %}6{% endif %}">
+                    <label class="form-label" for="cta-cuenta">{% blocktrans trimmed with cuenta=textos.cuenta|capfirst red=nombre_red %}{{ cuenta }} de {{ red }}{% endblocktrans %}</label>
                     <select id="cta-cuenta" name="cuenta" class="form-select cta-campo">
                         {% for c in cuentas %}<option value="{{ c.id }}"{% if c.activa %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
                     </select>
                 </div>
+                {% if moderaciones %}
                 <div class="col-12 col-md-4 col-xl-3">
-                    <button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-filter me-2" aria-hidden="true"></i>Ver comentarios</button>
+                    <label class="form-label" for="cta-estado">{% trans "Mostrar" %}</label>
+                    <select id="cta-estado" name="estado" class="form-select cta-campo">
+                        {% for valor, texto in moderaciones %}<option value="{{ valor }}"{% if moderacion == valor %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+                    </select>
+                    {% if publicacion %}<input type="hidden" name="publicacion" value="{{ publicacion }}">{% endif %}
+                </div>
+                {% endif %}
+                <div class="col-12 col-md-{% if moderaciones %}3{% else %}4{% endif %} col-xl-3">
+                    <button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Ver comentarios" %}</button>
                 </div>
             </form>
-            {% if cuenta %}<p class="small text-muted mb-0 mt-2"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Las respuestas se publican como <b>{{ cuenta.nombre }}</b> y las ve cualquiera en {{ nombre_red }}.{% if red == 'youtube' %} YouTube no tiene mensajes privados: solo se responde en público.{% endif %}</p>{% endif %}
+            {% if cuenta %}<p class="small text-muted mb-0 mt-2"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>{% blocktrans trimmed with nombre=cuenta.nombre red=nombre_red %}Las respuestas se publican como <b>{{ nombre }}</b> y las ve cualquiera en {{ red }}.{% endblocktrans %}{% if red == 'youtube' %} {% trans "YouTube no tiene mensajes privados: solo se responde en público." %}{% endif %}</p>{% endif %}
         </div>
     </section>
+    {% if reconectar_comentarios %}
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert" data-permisos-comentarios>
+        <span class="flex-grow-1"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{% trans "Reconecta para aceptar los permisos nuevos de comentarios." %} {% trans "LinkedIn ahora pide dos permisos más para leer y responder comentarios; publicar sigue funcionando." %}</span>
+        <a href="/linkedin/oauth/inicio/" class="btn btn-primary cta-boton" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>
+    </div>
+    {% endif %}
     {% if cuenta_no_disponible %}
-    <div class="alert alert-light border" role="status">Esa cuenta no está en tu equipo o ya no está conectada.</div>
+    <div class="alert alert-light border" role="status">{% trans "Esa cuenta no está en tu equipo o ya no está conectada." %}</div>
     {% elif error %}
     <div class="alert alert-warning" role="alert"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ error }}</div>
     {% elif red == 'linkedin' and not publicacion %}
     <section class="card">
         <div class="card-body">
-            <h2 class="h6">Elige una publicación de la página</h2>
+            <h2 class="h6">{% trans "Elige una publicación de la página" %}</h2>
             {% if publicaciones %}
             <ul class="list-group list-group-flush">
                 {% for p in publicaciones %}
                 <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2">
-                    <span class="flex-grow-1 text-break cta-extracto">{{ p.texto|default:'Publicación sin texto' }}</span>
-                    {% if p.comentarios is not None %}<span class="badge bg-secondary">{{ p.comentarios }} comentario{{ p.comentarios|pluralize }}</span>{% endif %}
-                    <a class="btn btn-primary cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ p.id|urlencode }}">Ver comentarios</a>
+                    <span class="flex-grow-1 text-break cta-extracto">{% if p.texto %}{{ p.texto }}{% else %}{% trans "Publicación sin texto" %}{% endif %}</span>
+                    {% if p.comentarios is not None %}<span class="badge bg-secondary">{% blocktrans trimmed count n=p.comentarios %}{{ n }} comentario{% plural %}{{ n }} comentarios{% endblocktrans %}</span>{% endif %}
+                    {% if not reconectar_comentarios %}<a class="btn btn-primary cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ p.id|urlencode }}">{% trans "Ver comentarios" %}</a>{% endif %}
                 </li>
                 {% endfor %}
             </ul>
             {% else %}
-            <p class="text-muted mb-0">La página todavía no tiene publicaciones.</p>
+            <p class="text-muted mb-0">{% trans "La página todavía no tiene publicaciones." %}</p>
             {% endif %}
         </div>
     </section>
-    {% else %}
-    {% if publicacion %}<p class="mb-3"><a href="{{ accion }}?cuenta={{ cuenta.pk }}" class="cta-enlace"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>{% if red == 'linkedin' %}Elegir otra publicación{% else %}Ver los comentarios de todo el canal{% endif %}</a></p>{% endif %}
+    {% elif not reconectar_comentarios %}
+    {% if publicacion %}<p class="mb-3"><a href="{{ accion }}?cuenta={{ cuenta.pk }}{% if moderacion %}&amp;estado={{ moderacion }}{% endif %}" class="cta-enlace"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>{% if red == 'linkedin' %}{% trans "Elegir otra publicación" %}{% else %}{% trans "Ver los comentarios de todo el canal" %}{% endif %}</a></p>{% endif %}
     {% if hilos %}
     <ul class="list-unstyled mb-0">
         {% for h in hilos %}
         <li class="card mb-3">
             <article class="card-body">
+                {% if red == 'youtube' and h.video_titulo %}<p class="small mb-1 cta-video" data-video-titulo><i class="fab fa-youtube cta-icono-youtube me-1" aria-hidden="true"></i>{% trans "Video" %}: <span class="fw-semibold text-break">{{ h.video_titulo }}</span> · {% trans "Canal" %}: <span class="text-break">{{ cuenta.nombre }}</span></p>{% endif %}
                 <header class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
                     <span class="fw-semibold text-break">{{ h.autor }}</span>
+                    {% if h.moderacion == 'heldForReview' %}<span class="badge bg-warning text-dark" data-moderacion>{% trans "Retenido para revisión" %}</span>{% elif h.moderacion == 'likelySpam' %}<span class="badge bg-danger" data-moderacion>{% trans "Probable spam" %}</span>{% endif %}
                     {% if h.fecha %}<time class="small text-muted" datetime="{{ h.fecha|date:'c' }}">{{ h.fecha|date:'j M Y, H:i' }}</time>{% endif %}
-                    {% if h.respuestas %}<span class="small text-muted">{{ h.respuestas }} respuesta{{ h.respuestas|pluralize }}</span>{% endif %}
-                    {% if red == 'youtube' and h.video_id and not publicacion %}<a class="small cta-enlace" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ h.video_id|urlencode }}">Ver los de este video</a>{% endif %}
+                    {% if h.respuestas %}<span class="small text-muted">{% blocktrans trimmed count n=h.respuestas %}{{ n }} respuesta{% plural %}{{ n }} respuestas{% endblocktrans %}</span>{% endif %}
+                    {% if red == 'youtube' and h.video_id and not publicacion %}<a class="small cta-enlace" href="{{ accion }}?cuenta={{ cuenta.pk }}&amp;publicacion={{ h.video_id|urlencode }}{% if moderacion %}&amp;estado={{ moderacion }}{% endif %}">{% trans "Ver los de este video" %}</a>{% endif %}
                 </header>
                 <p class="mb-3 cta-texto">{{ h.texto|linebreaksbr }}</p>
                 {% if h.puede_responder %}
@@ -74,10 +92,10 @@
                     <input type="hidden" name="cuenta" value="{{ cuenta.pk }}">
                     <input type="hidden" name="comentario" value="{{ h.id }}">
                     <input type="hidden" name="publicacion" value="{{ publicacion }}">
-                    <label class="form-label small" for="cta-r-{{ forloop.counter }}">Responder como {{ cuenta.nombre }}</label>
+                    <label class="form-label small" for="cta-r-{{ forloop.counter }}">{% blocktrans trimmed with nombre=cuenta.nombre %}Responder como {{ nombre }}{% endblocktrans %}</label>
                     <div class="row g-2">
                         <div class="col-12 col-md-9"><textarea id="cta-r-{{ forloop.counter }}" name="texto" class="form-control cta-campo" rows="2" maxlength="{{ largo_respuesta }}" required></textarea></div>
-                        <div class="col-12 col-md-3"><button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-reply me-2" aria-hidden="true"></i>Responder</button></div>
+                        <div class="col-12 col-md-3"><button type="submit" class="btn btn-primary cta-boton w-100"><i class="fa fa-reply me-2" aria-hidden="true"></i>{% trans "Responder" %}</button></div>
                     </div>
                 </form>
                 {% endif %}
@@ -85,9 +103,9 @@
         </li>
         {% endfor %}
     </ul>
-    {% if siguiente %}<a class="btn btn-light cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}{% if publicacion %}&amp;publicacion={{ publicacion|urlencode }}{% endif %}&amp;pagina={{ siguiente|urlencode }}">Ver más comentarios</a>{% endif %}
+    {% if siguiente %}<a class="btn btn-light cta-boton" href="{{ accion }}?cuenta={{ cuenta.pk }}{% if publicacion %}&amp;publicacion={{ publicacion|urlencode }}{% endif %}{% if moderacion %}&amp;estado={{ moderacion }}{% endif %}&amp;pagina={{ siguiente|urlencode }}">{% trans "Ver más comentarios" %}</a>{% endif %}
     {% else %}
-    <section class="card"><div class="card-body text-center py-4"><p class="mb-0 text-muted">Todavía no hay comentarios aquí.</p></div></section>
+    <section class="card"><div class="card-body text-center py-4"><p class="mb-0 text-muted">{% trans "Todavía no hay comentarios aquí." %}</p></div></section>
     {% endif %}
     {% endif %}
     {% endif %}

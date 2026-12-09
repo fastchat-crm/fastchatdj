@@ -1,24 +1,20 @@
-"""Reglas comentario→DM — CRUD por canal (Instagram y Facebook hoy, TikTok cuando se apruebe)."""
+"""Reglas comentario→DM — CRUD por canal (Instagram y Facebook hoy, TikTok cuando se apruebe). Solo atiende las acciones
+que le pasa Respuestas automáticas (`view_respuestas_automaticas.responder`: POST y `action=publicaciones`); la lista
+por red que pintaba antes era inalcanzable y se borró en el lote integrar_permisos_red (2026-12-08)."""
 import os
 import secrets
 
 from django import forms
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, URLValidator
 from django.db import transaction
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum
-from django.db.models.functions import Coalesce
 from django.http import JsonResponse
-from django.shortcuts import render
 
-from core.funciones import addData, paginador, secure_module, log
+from core.funciones import log
 from . import asistente_reglas as asistente
 from .models import (
     PROVEEDOR_POR_CANAL,
-    ComentarioSocial,
     EnlaceRastreado,
-    EtiquetaContacto,
     ReglaComentario,
     SesionWhatsApp,
 )
@@ -29,8 +25,6 @@ TEXTO_ACEPTACION = 'Antes de activar, revisa «esto es lo que pasará» y acépt
 MAX_BYTES_IMAGEN = 3000 * 1024
 EXTENSIONES_POR_FORMATO = {'JPEG': ('jpg', 'jpeg'), 'PNG': ('png',)}
 TEXTO_IMAGEN = 'La imagen debe ser JPG o PNG de hasta 3 MB.'
-
-NOMBRES_CANAL = {'instagram': 'Instagram', 'facebook': 'Facebook', 'tiktok': 'TikTok'}
 
 
 def _aplicar_campos(regla, request):
@@ -206,35 +200,9 @@ def _publicaciones_asistente(request, canal):
     return JsonResponse({'error': False, 'publicaciones': publicaciones, 'historias': historias})
 
 
-def _datos_asistente(request, canal, sesiones):
-    if canal not in asistente.CANALES:
-        return None
-    pedida = next((s for s in sesiones if str(s.pk) == (request.GET.get('cuenta') or '')), None)
-    return {
-        'plantillas': asistente.plantillas(canal),
-        'limites': asistente.LIMITES_META,
-        'canal': canal,
-        'cuentas': [{'id': s.pk, 'nombre': s.nombre or s.session_id} for s in sesiones],
-        'abrir': request.GET.get('asistente') == '1' and bool(sesiones),
-        'cuenta': pedida.pk if pedida else None,
-        'publicacion': asistente.publicacion_valida(request.GET.get('publicacion')),
-        'url': request.path,
-    }
-
-
 def reglasComentariosView(request, canal='instagram'):
     if request.method == 'GET' and request.GET.get('action') == 'publicaciones':
         return _publicaciones_asistente(request, canal)
-    nombre_canal = NOMBRES_CANAL.get(canal, canal)
-    data = {
-        'titulo': f'Reglas de comentarios {nombre_canal}',
-        'descripcion': 'Automatización comentario→DM: responde y convierte comentarios en conversaciones',
-        'ruta': request.path,
-        'canal': canal,
-        'nombre_canal': nombre_canal,
-    }
-    addData(request, data)
-
     if request.method == 'POST':
         action = request.POST.get('action')
         try:
@@ -342,38 +310,4 @@ def reglasComentariosView(request, canal='instagram'):
         except Exception as ex:
             return JsonResponse({'error': True, 'message': f'Error: {ex}'})
 
-    criterio = (request.GET.get('criterio') or '').strip()
-    qs = ReglaComentario.objects.filter(
-        status=True, canal=canal, sesion__usuario=request.user,
-    ).select_related('sesion', 'etiqueta').prefetch_related('enlaces').annotate(
-        total_clics=Coalesce(Subquery(
-            EnlaceRastreado.objects.filter(regla=OuterRef('pk'), status=True)
-            .values('regla').annotate(t=Sum('clics')).values('t'),
-            output_field=IntegerField()), 0),
-        total_dms=Coalesce(Subquery(
-            ComentarioSocial.objects.filter(regla=OuterRef('pk'), dm_enviado=True)
-            .values('regla').annotate(t=Count('id')).values('t'),
-            output_field=IntegerField()), 0),
-        total_ia=Coalesce(Subquery(
-            ComentarioSocial.objects.filter(regla=OuterRef('pk'), via_regla='ia')
-            .values('regla').annotate(t=Count('id')).values('t'),
-            output_field=IntegerField()), 0),
-    )
-    url_vars = ''
-    if criterio:
-        qs = qs.filter(Q(nombre__icontains=criterio) | Q(keywords__icontains=criterio) | Q(media_id=criterio))
-        data['criterio'] = criterio
-        url_vars += f'&criterio={criterio}'
-    listado = qs.order_by('sesion', 'orden', 'id')
-    data['list_count'] = listado.count()
-    data['url_vars'] = url_vars
-    data['sesiones'] = SesionWhatsApp.objects.filter(
-        usuario=request.user, status=True,
-        proveedor=PROVEEDOR_POR_CANAL.get(canal, canal),
-    ).order_by('nombre')
-    data['datos_asistente'] = _datos_asistente(request, canal, list(data['sesiones']))
-    data['etiquetas_disponibles'] = EtiquetaContacto.objects.filter(
-        status=True, usuario_creacion=request.user,
-    ).order_by('nombre')
-    paginador(request, listado, 50, data, url_vars)
-    return render(request, 'whatsapp/reglas_comentarios/listado.html', data)
+    return JsonResponse({'error': True, 'message': 'Acción no válida.'}, status=400)

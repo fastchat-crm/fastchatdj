@@ -102,7 +102,6 @@ class ConBase(TestCase):
         from whatsapp.models import ConfigInstagram, ConfigMessenger, SesionWhatsApp
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(vista, 'log').start()
-        mock.patch.object(vista, 'addData').start()
         self.yo = Usuario.objects.create_user(username='yo', password='x', is_staff=True)
         self.otro = Usuario.objects.create_user(username='otro', password='x', is_staff=True)
 
@@ -121,9 +120,7 @@ class ConBase(TestCase):
     def post(self, usuario, canal='instagram', **datos):
         request = self.fabrica.post('/instagram/reglas-comentarios/', datos)
         request.user = usuario
-        with mock.patch.object(vista, 'render') as render:
-            render.side_effect = lambda *a, **k: None
-            respuesta = vista.reglasComentariosView(request, canal)
+        respuesta = vista.reglasComentariosView(request, canal)
         return json.loads(respuesta.content)
 
     def get(self, usuario, canal='instagram', **consulta):
@@ -264,11 +261,17 @@ class PublicacionesTest(ConBase):
 
 
 class DatosAsistenteTest(ConBase):
+    """Datos del asistente en Respuestas automáticas (`datos_asistente_unificado`), la única pantalla de reglas desde el
+    lote integrar_permisos_red (la lista por red de `view_reglas_comentarios` era inalcanzable y se borró)."""
+
     def datos(self, canal='instagram', **consulta):
-        request = self.fabrica.get('/instagram/reglas-comentarios/', consulta)
+        from whatsapp.view_respuestas_automaticas import datos_asistente_unificado
+        request = self.fabrica.get('/respuestas-automaticas/', consulta)
         request.user = self.yo
-        sesiones = [self.ig] if canal == 'instagram' else [self.fb]
-        return vista._datos_asistente(request, canal, sesiones)
+        sesiones = [self.ig] if canal == 'instagram' else [self.fb] if canal == 'facebook' else []
+        for sesion in sesiones:
+            sesion.canal_regla = canal
+        return datos_asistente_unificado(request, sesiones)
 
     def test_abre_con_cuenta_y_publicacion_validas(self):
         datos = self.datos(asistente='1', cuenta=str(self.ig.pk), publicacion='123_456')
@@ -282,9 +285,9 @@ class DatosAsistenteTest(ConBase):
     def test_no_aplica_a_tiktok(self):
         self.assertIsNone(self.datos(canal='tiktok'))
 
-    def test_las_cuentas_solo_traen_id_y_nombre(self):
+    def test_las_cuentas_solo_traen_id_nombre_y_red(self):
         datos = self.datos()
-        self.assertEqual(datos['cuentas'], [{'id': self.ig.pk, 'nombre': 'Marca'}])
+        self.assertEqual(datos['cuentas'], [{'id': self.ig.pk, 'nombre': 'Marca', 'canal': 'instagram'}])
 
 
 class TarjetaTest(SimpleTestCase):
@@ -304,7 +307,7 @@ class TarjetaTest(SimpleTestCase):
 
     def test_la_tarjeta_propia_lleva_el_asistente_con_cuenta_y_publicacion(self):
         p = self.enlazar()
-        self.assertEqual(p['url_asistente'], '/instagram/reglas-comentarios/?asistente=1&cuenta=7&publicacion=555')
+        self.assertEqual(p['url_asistente'], '/respuestas-automaticas/?red=instagram&asistente=1&cuenta=7&publicacion=555')
 
     def test_ni_la_ajena_ni_la_historia_lo_llevan(self):
         self.assertEqual(self.enlazar(propia=False)['url_asistente'], '')
@@ -342,14 +345,13 @@ class ArchivosTest(SimpleTestCase):
 
     def test_sin_outline_ni_voseo_en_la_pantalla(self):
         for ruta in ('whatsapp/templates/whatsapp/reglas_comentarios/_asistente.html',
-                     'whatsapp/templates/whatsapp/reglas_comentarios/listado.html',
                      'static/js/whatsapp/asistente_reglas.js', 'whatsapp/asistente_reglas.py'):
             texto = leer(ruta)
             self.assertNotIn('btn-outline', texto, ruta)
             self.assertIsNone(VOSEO.search(texto), ruta)
 
     def test_el_listado_enlaza_la_hoja_y_el_script_con_version(self):
-        html = leer('whatsapp/templates/whatsapp/reglas_comentarios/listado.html')
+        html = leer('whatsapp/templates/whatsapp/respuestas_automaticas/listado.html')
         self.assertIn('/static/css/whatsapp/asistente_reglas.css?v1.5', html)
         self.assertIn('/static/js/whatsapp/asistente_reglas.js?v1.3', html)
         self.assertIn("{% include 'whatsapp/reglas_comentarios/_asistente.html' %}", html)

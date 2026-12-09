@@ -42,9 +42,9 @@
                         {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
                         {% endif %}{% endfor %}
                     </li>
-                    <li class="mb-2">Cuando LinkedIn aprueba el producto, en <b>Auth &gt; OAuth 2.0 scopes</b> aparecen <code>rw_organization_admin</code>, <code>r_organization_social</code> y <code>w_organization_social</code>: son los que pide MensajerIA.</li>
+                    <li class="mb-2">Cuando LinkedIn aprueba el producto, en <b>Auth &gt; OAuth 2.0 scopes</b> aparecen <code>rw_organization_admin</code>, <code>r_organization_social</code> y <code>w_organization_social</code>, que pide siempre MensajerIA, y <code>r_organization_social_feed</code> y <code>w_organization_social_feed</code>, que pide cuando enciendes «Pedir a LinkedIn los permisos de comentarios (_feed)» en la pestaña Credenciales.</li>
                     <li class="mb-2">Copia el <b>Client ID</b> y el <b>Primary Client Secret</b> de la pestaña Auth y pégalos en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="credenciales">pestaña Credenciales</button>.</li>
-                    <li class="mb-0">Marca cada paso hecho en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites">pestaña Trámites</button>: la pestaña Estado muestra lo que falta.</li>
+                    <li class="mb-0">Después de cada paso pulsa «Comprobar» en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">pestaña Estado</button>: lo lee de la red o lo deduce, y muestra lo que falta. Nada se marca a mano.</li>
                 </ol>
             </div>
         </div>
@@ -58,10 +58,12 @@
             <div class="accordion-body pt-0">
                 <dl class="mb-2">
                     <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>rw_organization_admin</code></dt><dd class="col-12 col-md-7 mb-0">Saber qué páginas administra la persona y sus nombres, para que elija una.</dd></div>
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>r_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Ver las publicaciones de la página y sus comentarios.</dd></div>
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>w_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Publicar como la página (texto, imagen o video) y responder comentarios.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>r_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Ver las publicaciones de la página.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>w_organization_social</code></dt><dd class="col-12 col-md-7 mb-0">Publicar como la página (texto, imagen o video), editar y borrar sus publicaciones.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>r_organization_social_feed</code></dt><dd class="col-12 col-md-7 mb-0">Leer los comentarios, las reacciones y las cifras de las publicaciones de la página.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>w_organization_social_feed</code></dt><dd class="col-12 col-md-7 mb-0">Responder comentarios como la página.</dd></div>
                 </dl>
-                <p class="small text-muted mb-0">La documentación de LinkedIn menciona también <code>r_organization_social_feed</code> y <code>w_organization_social_feed</code> para comentarios. Si al probar responder un comentario LinkedIn lo niega, revisa si tu app los tiene en Auth y avisa para agregarlos.</p>
+                <p class="small text-muted mb-0">LinkedIn exige los dos permisos <code>_feed</code> para comentarios, reacciones y cifras desde junio de 2023. Se piden solo con «Pedir a LinkedIn los permisos de comentarios (_feed)» encendido en la pestaña Credenciales: enciéndelo cuando aparezcan en Auth, porque si la app no los tiene LinkedIn rechaza toda conexión. Con él encendido, las páginas conectadas antes muestran «Reconecta para aceptar los permisos nuevos de comentarios» hasta que alguien de su equipo las vuelve a conectar.</p>
             </div>
         </div>
     </div>
@@ -74,7 +76,7 @@
             <div class="accordion-body pt-0">
                 <ul class="ps-3 mb-0">
                     <li class="mb-1">Con el nivel Development la app sirve para construir y probar con tus propias páginas, con límites bajos de uso.</li>
-                    <li class="mb-1">Prueba completa: en el perfil normal, Ajustes &gt; Sesiones · LinkedIn &gt; <b>Conectar</b>, autoriza, elige tu página, publica un texto y responde un comentario. Marca "Comprobación manual hecha".</li>
+                    <li class="mb-1">Prueba completa: en el perfil normal, Ajustes &gt; Sesiones · LinkedIn &gt; <b>Conectar</b>, autoriza, elige tu página, publica un texto y responde un comentario. Después pulsa «Probar conexión».</li>
                     <li class="mb-0">Para conectar páginas de clientes pide el nivel Standard (sección siguiente).</li>
                 </ul>
             </div>

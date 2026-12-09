@@ -157,7 +157,7 @@
                     <li><b>Envío de correo</b>: marca el nodo con <code>config.envia_correo: true</code> y el sistema lo identificará con <span class="dp-flag-pill dp-flag-email"><i class="fa fa-envelope"></i> Envía correo</span>.</li>
                     <li><b>Side-effects con lógica Django</b>: cuando necesites orquestar DB lookup + email + log + webhook externo, usa un nodo <code>funcion</code> apuntando a una función registrada propia (no hace falta crear un proxy HTTP intermedio).</li>
                     <li><b>Handoff humano</b>: tipo <code>handoff</code> pausa la IA. La conv queda abierta para que un asesor responda manualmente.</li>
-                    <li><b>Deep-links a conversaciones</b>: en un correo o CTA puedes generar <code>/whatsapp/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code>. La URL abre la conv si está activa, o redirige a la página de finalizadas si ya cerró.</li>
+                    <li><b>Deep-links a conversaciones</b>: en un correo o CTA puedes generar <code>/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code>. La URL abre la conv si está activa, o redirige a la página de finalizadas si ya cerró.</li>
                 </ul>
             </section>
 
@@ -227,7 +227,7 @@
                 <ul>
                     <li><a href="/crm/departamentos_chatbots/">/crm/departamentos_chatbots/</a> — listar y crear departamentos.</li>
                     <li><a href="/crm/endpoints_api/">/crm/endpoints_api/</a> — registrar endpoints externos para nodos HTTP.</li>
-                    <li><a href="/whatsapp/conversaciones/">/whatsapp/conversaciones/</a> — operar conversaciones en vivo.</li>
+                    <li><a href="/conversaciones/">/conversaciones/</a> — operar conversaciones en vivo.</li>
                     <li><a href="/whatsapp/sesiones/">/whatsapp/sesiones/</a> — gestionar las sesiones de WhatsApp (Baileys / Meta).</li>
                 </ul>
             </section>

@@ -1,0 +1,68 @@
+{% load i18n idioma %}{% if error_red %}
+<div class="cif-estado" role="alert">
+    <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+    <p class="mb-0">{{ error_red|traducir }}</p>
+</div>
+{% else %}
+<div class="cif-publicacion">
+    {% if publicacion.imagen %}<img class="cif-miniatura" src="{{ publicacion.imagen }}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="cif-miniatura cif-sin-imagen" aria-hidden="true"><i class="{{ publicacion.icono_red }}"></i></span>{% endif %}
+    <div class="cif-publicacion-texto">
+        <p class="cif-cuenta mb-0"><i class="{{ publicacion.icono_red }}" aria-hidden="true"></i>{{ publicacion.cuenta_nombre }}{% if publicacion.fecha %}<span class="cif-tenue"> · {{ publicacion.fecha|date:'j M Y' }}</span>{% endif %}</p>
+        <p class="cif-extracto mb-0">{% if publicacion.texto %}{{ publicacion.texto|truncatechars:120 }}{% else %}{% trans "Sin texto" %}{% endif %}</p>
+    </div>
+</div>
+<ul class="nav nav-pills cif-pestanas" role="tablist">
+    <li class="nav-item" role="presentation"><button type="button" class="nav-link cif-pestana{% if pestana == 'reacciones' %} active{% endif %}" id="cif-pestana-reacciones" data-bs-toggle="tab" data-bs-target="#cif-panel-reacciones" role="tab" aria-controls="cif-panel-reacciones" aria-selected="{% if pestana == 'reacciones' %}true{% else %}false{% endif %}"><i class="fa fa-heart" aria-hidden="true"></i>{% trans "Reacciones" %}</button></li>
+    <li class="nav-item" role="presentation"><button type="button" class="nav-link cif-pestana{% if pestana == 'vistas' %} active{% endif %}" id="cif-pestana-vistas" data-bs-toggle="tab" data-bs-target="#cif-panel-vistas" role="tab" aria-controls="cif-panel-vistas" aria-selected="{% if pestana == 'vistas' %}true{% else %}false{% endif %}"><i class="fa fa-eye" aria-hidden="true"></i>{% trans "Vistas" %}</button></li>
+    <li class="nav-item" role="presentation"><button type="button" class="nav-link cif-pestana{% if pestana == 'compartidas' %} active{% endif %}" id="cif-pestana-compartidas" data-bs-toggle="tab" data-bs-target="#cif-panel-compartidas" role="tab" aria-controls="cif-panel-compartidas" aria-selected="{% if pestana == 'compartidas' %}true{% else %}false{% endif %}"><i class="fa fa-share" aria-hidden="true"></i>{% trans "Compartidas" %}</button></li>
+</ul>
+<div class="tab-content cif-paneles">
+    <section class="tab-pane{% if pestana == 'reacciones' %} show active{% endif %}" id="cif-panel-reacciones" role="tabpanel" aria-labelledby="cif-pestana-reacciones" tabindex="0">
+        <p class="cif-total"><strong>{% if reacciones.total is None %}—{% else %}{{ reacciones.total }}{% endif %}</strong><span>{% if red == 'instagram' or red == 'youtube' %}{% trans "me gusta en total" %}{% else %}{% trans "reacciones en total" %}{% endif %}</span></p>
+        {% if reacciones.detalle.error %}
+            <p class="cif-nota cif-nota-error" role="alert"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i><span>{{ reacciones.detalle.error }}</span></p>
+        {% elif reacciones.detalle %}
+            <ul class="cif-tipos">
+                {% for tipo in reacciones.detalle.tipos %}
+                <li class="cif-tipo{% if not tipo.total %} cif-tipo-cero{% endif %}"><i class="{{ tipo.icono }}" aria-hidden="true"></i><span class="cif-tipo-nombre">{{ tipo.nombre|traducir }}</span><strong>{% if tipo.total is None %}—{% else %}{{ tipo.total }}{% endif %}</strong></li>
+                {% endfor %}
+            </ul>
+            <h3 class="cif-subtitulo">{% trans "Quién reaccionó" %}</h3>
+            {% if reacciones.detalle.personas %}
+                <ul class="cif-personas">
+                    {% for persona in reacciones.detalle.personas %}
+                    <li class="cif-persona"><span class="cif-persona-nombre">{{ persona.nombre }}</span><span class="cif-persona-tipo"><i class="{{ persona.icono }}" aria-hidden="true"></i>{{ persona.tipo|traducir }}</span></li>
+                    {% endfor %}
+                </ul>
+                {% if reacciones.detalle.hay_mas %}<p class="cif-tenue cif-pie">{% blocktrans trimmed with n=reacciones.detalle.personas|length total=reacciones.detalle.total %}Mostramos las primeras {{ n }} de {{ total }}.{% endblocktrans %}</p>{% endif %}
+            {% else %}
+                <p class="cif-tenue mb-0">{% trans "Todavía nadie reaccionó a esta publicación." %}</p>
+            {% endif %}
+        {% elif reacciones.nota %}
+            <p class="cif-nota"><i class="fa fa-circle-info" aria-hidden="true"></i><span>{{ reacciones.nota|traducir }}</span></p>
+        {% endif %}
+    </section>
+    <section class="tab-pane{% if pestana == 'vistas' %} show active{% endif %}" id="cif-panel-vistas" role="tabpanel" aria-labelledby="cif-pestana-vistas" tabindex="0">
+        {% if hay_fotos %}
+            <div class="cif-resumen">
+                <p class="cif-total"><strong>{% if vistas.total is None %}—{% else %}{{ vistas.total }}{% endif %}</strong><span>{% trans "vistas" %}</span></p>
+                {% if vistas.alcance is not None %}<p class="cif-dato"><strong>{{ vistas.alcance }}</strong><span>{% trans "alcance" %}</span></p>{% endif %}
+                {% if vistas.guardados is not None %}<p class="cif-dato"><strong>{{ vistas.guardados }}</strong><span>{% trans "guardados" %}</span></p>{% endif %}
+            </div>
+            {% if vistas.nota %}<p class="cif-nota"><i class="fa fa-circle-info" aria-hidden="true"></i><span>{{ vistas.nota|traducir }}</span></p>{% endif %}
+            {% include 'whatsapp/publicaciones/_cifras_serie.html' with filas=vistas.serie nombre=_("Vistas") con_alcance=vistas.con_alcance con_guardados=vistas.con_guardados %}
+        {% else %}
+            <p class="cif-nota"><i class="fa fa-circle-info" aria-hidden="true"></i><span>{% trans "Todavía no hay fotos diarias de esta publicación; se toman una vez al día." %}</span></p>
+        {% endif %}
+    </section>
+    <section class="tab-pane{% if pestana == 'compartidas' %} show active{% endif %}" id="cif-panel-compartidas" role="tabpanel" aria-labelledby="cif-pestana-compartidas" tabindex="0">
+        <p class="cif-total"><strong>{% if compartidas.total is None %}—{% else %}{{ compartidas.total }}{% endif %}</strong><span>{% trans "veces compartida" %}</span></p>
+        <p class="cif-nota"><i class="fa fa-circle-info" aria-hidden="true"></i><span>{{ compartidas.nota|traducir }}</span></p>
+        {% if hay_fotos %}
+            {% include 'whatsapp/publicaciones/_cifras_serie.html' with filas=compartidas.serie nombre=_("Compartidas") con_alcance=False con_guardados=False %}
+        {% else %}
+            <p class="cif-tenue mb-0">{% trans "Todavía no hay fotos diarias de esta publicación; se toman una vez al día." %}</p>
+        {% endif %}
+    </section>
+</div>
+{% endif %}

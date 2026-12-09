@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 pub-unificadas">
+        {% include 'whatsapp/publicaciones/_barra.html' %}
+        <section class="card pub-vacio" aria-labelledby="pub-sin-conectar-titulo">
+            <div class="card-body text-center">
+                <div class="pub-vacio-icono" aria-hidden="true"><i class="{{ icono_red }} pub-icono-{{ red }}"></i></div>
+                <h2 class="h5 mb-2" id="pub-sin-conectar-titulo">{{ conectar.texto|traducir }}</h2>
+                <p class="pub-tenue mb-4">{% blocktrans trimmed with red=nombre_red %}Cuando conectes {{ red }}, aquí verás sus publicaciones junto a las de tus otras redes, con sus cifras y comentarios.{% endblocktrans %}</p>
+                {% if conectar.aviso %}<p class="pub-tenue mb-3"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ conectar.aviso|traducir }}</p>{% endif %}
+                {% if conectar.url %}<a href="{{ conectar.url }}" class="btn btn-primary pub-boton mb-3"><i class="fa fa-plug me-2" aria-hidden="true"></i>{{ conectar.boton|traducir }}</a>{% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

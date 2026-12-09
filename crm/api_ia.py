@@ -48,11 +48,14 @@ from django.views.decorators.csrf import csrf_exempt
 from core.funciones import rate_limit, get_client_ip
 from whatsapp.trazas import registrar as registrar_traza
 
+from crm import ia_disponible
+
 logger = logging.getLogger(__name__)
 
 
 @csrf_exempt
 @rate_limit(limit=60, seconds=60)
+@ia_disponible.con_canal
 def consultar_ia_view(request):
     if request.method != 'POST':
         return JsonResponse(
@@ -110,11 +113,17 @@ def consultar_ia_view(request):
             )
             return _error('No hay agentes asociados a esta API Key.', 'NO_AGENT', 404)
 
-    from crm.topes_ia import clave_disponible, evaluar_topes, pasar_a_humano
+    from crm.topes_ia import _cadena, clave_disponible, es_de_la_plataforma, evaluar_topes, pasar_a_humano
+    if not agente.perfil_id and all(es_de_la_plataforma(clave) for clave in _cadena(apikey_obj)):
+        # Revisión 2026-12-08 (ronda final): un agente sin cuenta solo usa la plataforma en los mensajes entrantes.
+        logger.warning('API IA: el agente sin cuenta %s no responde con la IA de la plataforma en el servicio web',
+                       agente.pk)
+        return _error('El servicio de IA no está disponible en este momento.', 'NO_DISPONIBLE', 503)
     corte = evaluar_topes(agente=agente)
     if corte.cortar:
         pasar_a_humano(corte, None, agente)
         return _error('El servicio de IA no está disponible en este momento.', 'NO_DISPONIBLE', 503)
+    ia_disponible.permitir(agente.perfil_id, canal=ia_disponible.CANAL_API)
     apikey_del_token = apikey_obj
     apikey_obj = clave_disponible(apikey_del_token)
     if apikey_obj is None:
@@ -267,7 +276,7 @@ def _autenticar(request):
 # Procesadores por tipo
 # ══════════════════════════════════════════════════════════════════════
 
-def _procesar_texto(mensaje, agente, apikey_obj, provider, model_name, session_id=None):
+def _procesar_texto(mensaje, agente, apikey_obj, provider, model_name, session_id=None, origen='webservice'):
     from agents_ai.agente_consultor import AgenteConsultor
     from core.constantes import PROMPT_TEMPLATES
 
@@ -306,7 +315,7 @@ def _procesar_texto(mensaje, agente, apikey_obj, provider, model_name, session_i
         'total': getattr(resultado, 'tokens_total', 0) or 0,
     }
 
-    _registrar_consumo(apikey_obj, agente, tokens, model_name, 'webservice', mensaje,
+    _registrar_consumo(apikey_obj, agente, tokens, model_name, origen, mensaje,
                        prompt_full=getattr(resultado, 'prompt_enviado', ''),
                        respuesta_full=getattr(resultado, 'respuesta', ''),
                        mensaje_usuario=mensaje)
@@ -323,8 +332,8 @@ def _procesar_imagen(mensaje, archivo, agente, apikey_obj, provider, model_name)
         return 'Este agente no procesa imágenes por ahora.', {'entrada': 0, 'salida': 0, 'total': 0}
     from agents_ai.providers.capacidades import exigir_modelo_de_chat
     exigir_modelo_de_chat((apikey_obj.modelo or '').strip() or model_name)
-    from core.crypto import exigir_descifrada
-    exigir_descifrada(apikey_obj.descripcion)
+    from agents_ai.providers.autorizacion import exigir_clave
+    exigir_clave(apikey_obj.descripcion, apikey_obj)
 
     b64 = base64.b64encode(archivo.read()).decode('utf-8')
     ct = archivo.content_type or 'image/jpeg'

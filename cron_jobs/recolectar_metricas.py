@@ -9,6 +9,11 @@ Uso (desde la raíz del proyecto, con el venv):
   python cron_jobs/recolectar_metricas.py --pauta                  insights de Meta de los últimos 3 días cerrados y, al
                                                                     final, las alertas de Pauta con IA (sin IA ni Meta)
   python cron_jobs/recolectar_metricas.py --retencion              borra fotos de más de 13 meses y el resto de más de 37
+                                                                    (nunca el historial importado ni sus series diarias,
+                                                                    salvo lo de YouTube de `youtube/retencion.py`)
+  python cron_jobs/recolectar_metricas.py --importadas             cifras y miniatura del historial importado de más de
+                                                                    90 días, cada publicación una vez por semana, por tandas
+                                                                    (YouTube: todo lo guardado, con título y descripción)
   ... --cuenta ID [--cuenta ID ...]                                 solo esas cuentas (SesionWhatsApp)
   ... --vista-previa                                                no llama a ninguna red ni escribe: dice qué haría
 
@@ -20,6 +25,7 @@ Crontab (NO instalado; lo instala el dueño después de la corrida manual):
   30 4 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --organico >> /var/log/fastchat_crons.log 2>&1
   45 4 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --pauta >> /var/log/fastchat_crons.log 2>&1
   30 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --retencion >> /var/log/fastchat_crons.log 2>&1
+  15 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --importadas >> /var/log/fastchat_crons.log 2>&1
 """
 import argparse
 import os
@@ -33,11 +39,12 @@ def leer_argumentos(argv=None):
     lector.add_argument('--organico', action='store_true', help='Fotos de publicaciones de las redes.')
     lector.add_argument('--pauta', action='store_true', help='Insights de Meta de los últimos días cerrados.')
     lector.add_argument('--retencion', action='store_true', help='Borra las métricas viejas.')
+    lector.add_argument('--importadas', action='store_true', help='Cifras del historial importado de más de 90 días.')
     lector.add_argument('--cuenta', type=int, action='append', default=[], help='Solo esta cuenta (se puede repetir).')
     lector.add_argument('--vista-previa', action='store_true', help='No llama a las redes ni escribe.')
     argumentos = lector.parse_args(argv)
-    if not (argumentos.organico or argumentos.pauta or argumentos.retencion):
-        lector.error('Indica --organico, --pauta o --retencion.')
+    if not (argumentos.organico or argumentos.pauta or argumentos.retencion or argumentos.importadas):
+        lector.error('Indica --organico, --pauta, --retencion o --importadas.')
     return argumentos
 
 
@@ -64,7 +71,7 @@ def ejecutar(argumentos, registrar=print):
     """Corre lo pedido y devuelve el código de salida. `registrar(texto, exito)` deja el rastro (logCron en el cron).
     Cada tarea toma su propio candado (`colector_metricas.Candado`): una tarea ocupada no frena a las otras."""
     from whatsapp import colector_metricas as colector
-    tareas = [tarea for tarea in ('organico', 'pauta', 'retencion') if getattr(argumentos, tarea)]
+    tareas = [tarea for tarea in ('organico', 'pauta', 'retencion', 'importadas') if getattr(argumentos, tarea, False)]
     salida = 0
     corrida = colector.Corrida(vista_previa=argumentos.vista_previa)
     for tarea in tareas:
@@ -82,6 +89,17 @@ def ejecutar(argumentos, registrar=print):
                 corrida.pauta(argumentos.cuenta or None)
                 if not argumentos.vista_previa:
                     revisar_hallazgos(argumentos.cuenta or None, corrida.hoy, registrar)
+            elif tarea == 'importadas':
+                from whatsapp import historial_publicaciones as historial
+                filas = historial.refrescar_importadas(vista_previa=argumentos.vista_previa,
+                                                       candado=None if argumentos.vista_previa else candado,
+                                                       cuentas=argumentos.cuenta or None)
+                imprimir(filas)
+                if not argumentos.vista_previa:
+                    avisos = [f for f in filas if f.get('estado') != 'completo']
+                    registrar(f'importadas: cuentas {len(filas)}, publicaciones leídas '
+                              f'{sum(f["leidas"] for f in filas)}, con aviso {len(avisos)}', not avisos)
+                continue
             else:
                 borradas = colector.retencion(vista_previa=argumentos.vista_previa,
                                               candado=None if argumentos.vista_previa else candado)

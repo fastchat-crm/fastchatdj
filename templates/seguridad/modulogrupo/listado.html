@@ -2,6 +2,7 @@
 {% block head %}
     <link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>
     <link rel="stylesheet" href="/static/stylenew/modulogrupo.css">
+    <link rel="stylesheet" href="/static/css/seguridad/modulogrupo_perfil.css?v1.1">
     <link rel="stylesheet" href="/static/iconos_selector.css">
     <link href="/static/assets/plugins/jstree/dist/themes/default/style.min.css" rel="stylesheet"/>
 {% endblock %}
@@ -19,6 +20,15 @@
                             <input type="text" class="form-control border-start-0"
                                    placeholder="Buscar..." name="criterio" value="{{ criterio }}">
                         </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="filtro-perfil">Perfil</label>
+                        <select class="form-select" name="perfil" id="filtro-perfil">
+                            <option value=""{% if not perfil_filtro %} selected{% endif %}>Todos</option>
+                            {% for clave, nombre in perfiles_filtro %}
+                                <option value="{{ clave }}"{% if clave == perfil_filtro %} selected{% endif %}>{{ nombre }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Acciones</label>
@@ -38,6 +48,23 @@
         </div>
     </div>
 
+    <ul class="nav nav-tabs mb-3" role="tablist" aria-label="Pantallas del menú">
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" id="pestana-secciones" data-bs-toggle="tab"
+                    data-bs-target="#panel-secciones" role="tab" aria-controls="panel-secciones" aria-selected="true">
+                Secciones del menú
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="pestana-fuera-menu" data-bs-toggle="tab"
+                    data-bs-target="#panel-fuera-menu" role="tab" aria-controls="panel-fuera-menu" aria-selected="false">
+                Fuera del menú <span class="badge fc-perfil fc-perfil-cuenta ms-1">{{ fuera_del_menu|length }}</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+    <div class="tab-pane fade show active" id="panel-secciones" role="tabpanel" aria-labelledby="pestana-secciones" tabindex="0">
     <div class="row align-items-center mb-3">
         <div class="col-md-12 mb-2 mb-md-0 d-flex gap-2 align-items-center">
             <a href="?action=add&{{ dict_url_vars }}" class="btn btn-success btn-sm">
@@ -59,8 +86,9 @@
                 <table id="tabla" class="table table-hover table-striped">
                     <thead>
                     <tr>
-                        <th class="text-center">Prioridad</th>
-                        <th class="text-center">Nombre</th>
+                        <th class="text-center" data-priority="1">Prioridad</th>
+                        <th class="text-center" data-priority="1">Nombre</th>
+                        <th class="text-center" data-priority="2">Perfil</th>
                         <th class="text-center">Ícono</th>
                         <th class="text-center" style="width: 40%">
                             Modulos
@@ -77,7 +105,12 @@
                                        value="{{ mod.prioridad|default:0 }}"
                                        style="width:65px;margin:0 auto;" min="0">
                             </td>
-                            <td class="text-center">{{ mod.nombre }}</td>
+                            <td class="text-center">{{ mod.nombre }}
+                                <span class="badge fc-perfil fc-perfil-{{ mod.perfil }} fc-perfil-junto ms-1">{{ mod.get_perfil_display }}</span>
+                            </td>
+                            <td class="text-center" data-perfil-seccion="{{ mod.perfil }}">
+                                <span class="badge fc-perfil fc-perfil-{{ mod.perfil }}">{{ mod.get_perfil_display }}</span>
+                            </td>
                             <td class="text-center">
                                 <i class="{{ mod.icono }}"></i>
                             </td>
@@ -93,7 +126,7 @@
                                                     aria-controls="collapse_{{ mod.id }}">
                                                 <span class="fw-medium">
                                                     <i class="fa fa-user me-2"></i>
-                                                    Modulos <b class="ms-1">({{ mod.modulos_ordenados.count }})</b>
+                                                    Modulos <b class="ms-1">({% if perfil_filtro %}{{ mod.pantallas_del_filtro|length }} de {% endif %}{{ mod.pantallas|length }})</b>
                                                 </span>
                                             </button>
                                         </h2>
@@ -102,10 +135,11 @@
                                              aria-labelledby="heading_{{ mod.id }}"
                                              data-bs-parent="#modulos_{{ mod.id }}">
                                             <div class="accordion-body py-2 text-start">
-                                                {% for m in mod.modulos_ordenados %}
+                                                {% for m in mod.pantallas_del_filtro %}
                                                     <a href="{{ m.url }}" target="_blank"
                                                        class="btn btn-default btn-mini mb-1">
                                                         <i class="fa fa-tag me-1"></i> {{ m }}
+                                                        <span class="badge fc-perfil fc-perfil-{{ m.perfil }} ms-1">{{ m.perfil_nombre }}</span>
                                                     </a>
                                                 {% endfor %}
                                             </div>
@@ -162,6 +196,41 @@
                 {% include 'paginacion.html' %}
             </div>
         </div>
+    </div>
+    </div>
+    <div class="tab-pane fade" id="panel-fuera-menu" role="tabpanel" aria-labelledby="pestana-fuera-menu" tabindex="0">
+        <div class="card">
+            <div class="card-body">
+                <p class="text-muted mb-3">Pantallas activas que no aparecen en ninguna sección del menú.</p>
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>URL</th>
+                            <th class="text-center">Perfil</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for pantalla in fuera_del_menu %}
+                            <tr>
+                                <td>{{ pantalla.nombre }}</td>
+                                <td class="text-break">{{ pantalla.url }}</td>
+                                <td class="text-center">
+                                    <span class="badge fc-perfil fc-perfil-{{ pantalla.perfil }}">{{ pantalla.perfil_nombre }}</span>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted">No hay pantallas fuera del menú{% if perfil_filtro %} con este perfil{% endif %}.</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
     </div>
 
     <div class="modal fade modal-modulogrupo" id="modalEditarGrupo" tabindex="-1"
@@ -256,6 +325,34 @@
     <script>
         let jstreeModalInstance = null;
         let iconoSelGrupo = '';
+
+        function confirmarCambioDeSeccion(respuesta, reenviar) {
+            const aviso = $('<div class="text-start"></div>');
+            $('<p class="mb-2"></p>').text('Si guardas, estos roles ganan o pierden pantallas en el perfil Cliente:').appendTo(aviso);
+            const lista = $('<ul class="mb-2 ps-3"></ul>').appendTo(aviso);
+            (respuesta.cambios || []).forEach(function (cambio) {
+                if (cambio.gana.length) $('<li></li>').text('Rol «' + cambio.rol + '» gana: ' + cambio.gana.join(', ')).appendTo(lista);
+                if (cambio.pierde.length) $('<li></li>').text('Rol «' + cambio.rol + '» pierde: ' + cambio.pierde.join(', ')).appendTo(lista);
+            });
+            $('<p class="mb-0 small text-muted"></p>').text('Los permisos de cada rol se cambian en Roles de usuario. ¿Guardar igual?').appendTo(aviso);
+            Swal.fire({
+                title: respuesta.titulo,
+                html: aviso.prop('outerHTML'),
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonText: 'Sí, cambiar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (resultado) {
+                if (resultado.value) reenviar();
+            });
+        }
+
+        function respuestaPorConfirmar(jqXHR) {
+            let respuesta = jqXHR && jqXHR.responseJSON;
+            if (Array.isArray(respuesta)) respuesta = respuesta[0];
+            return jqXHR && jqXHR.status === 409 && respuesta && respuesta.confirmar ? respuesta : null;
+        }
 
         function editarGrupoModal(pk, nombre) {
             const modalEl = document.getElementById('modalEditarGrupo');
@@ -416,10 +513,12 @@
             if (!$form.length) return;
             $form.find('.is-invalid').removeClass('is-invalid');
             $form.find('.invalid-feedback').html('');
+            guardarGrupoModal(new FormData($form[0]));
+        });
 
-            const fd = new FormData($form[0]);
-            const $btn = $(this);
-            const htmlOri = $btn.html();
+        function guardarGrupoModal(fd) {
+            const $btn = $('#btnGuardarGrupoModal');
+            const htmlOri = '<i class="fa fa-save me-1"></i> Guardar';
             $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Guardando...');
             pantallaespera();
 
@@ -456,12 +555,20 @@
                     bootstrap.Modal.getInstance(document.getElementById('modalEditarGrupo')).hide();
                     location.reload();
                 }
-            }).fail(function () {
+            }).fail(function (jqXHR) {
                 setTimeout($.unblockUI, 1);
                 $btn.prop('disabled', false).html(htmlOri);
-                Swal.fire('Error de conexión', '', 'error');
+                const porConfirmar = respuestaPorConfirmar(jqXHR);
+                if (porConfirmar) {
+                    confirmarCambioDeSeccion(porConfirmar, function () {
+                        fd.set('confirmar_cambio', '1');
+                        guardarGrupoModal(fd);
+                    });
+                } else {
+                    Swal.fire('Error de conexión', '', 'error');
+                }
             });
-        });
+        }
 
         function vergrupos(pk, nombre) {
             getPromise('{{ ruta }}', {pk: pk, action: 'ver_grupos'}).then(function (value) {
@@ -506,31 +613,41 @@
                 cancelButtonText: 'Cancelar'
             }).then((result) => {
                 if (result.value) {
-                    pantallaespera();
-                    $.ajax({
-                        type: 'POST',
-                        url: '{{ request.path }}',
-                        async: false,
-                        data: {
-                            csrfmiddlewaretoken: '{{ csrf_token }}',
-                            action: accion,
-                            id: pk,
-                            dict_url_vars: dict_url_vars,
-                        },
-                        dataType: "json",
-                        beforeSend: function () {
-                            pantallaespera();
-                        }
-                    }).done(function (data) {
-                        setTimeout($.unblockUI, 1);
-                        if (data.error === false) {
-                            location.reload();
-                        }
-                    }).fail(function (jqXHR, textStatus, errorThrown) {
-                        setTimeout($.unblockUI, 1);
-                        mensajeWarning('Error en el servidor');
-                    }).always(function () {
+                    enviarEliminar(pk, accion, dict_url_vars, false);
+                }
+            });
+        }
+
+        function enviarEliminar(pk, accion, dict_url_vars, confirmado) {
+            pantallaespera();
+            $.ajax({
+                type: 'POST',
+                url: '{{ request.path }}',
+                data: {
+                    csrfmiddlewaretoken: '{{ csrf_token }}',
+                    action: accion,
+                    id: pk,
+                    dict_url_vars: dict_url_vars,
+                    confirmar_cambio: confirmado ? '1' : '',
+                },
+                dataType: "json"
+            }).done(function (data) {
+                setTimeout($.unblockUI, 1);
+                const valor = Array.isArray(data) ? data[0] : data;
+                if (valor && valor.error === false) {
+                    location.reload();
+                } else if (valor && valor.message) {
+                    Swal.fire('No se pudo eliminar', valor.message, 'error');
+                }
+            }).fail(function (jqXHR) {
+                setTimeout($.unblockUI, 1);
+                const porConfirmar = respuestaPorConfirmar(jqXHR);
+                if (porConfirmar) {
+                    confirmarCambioDeSeccion(porConfirmar, function () {
+                        enviarEliminar(pk, accion, dict_url_vars, true);
                     });
+                } else {
+                    mensajeWarning('Error en el servidor');
                 }
             });
         }

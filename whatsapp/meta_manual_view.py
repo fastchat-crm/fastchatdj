@@ -120,6 +120,12 @@ def _validar_con_graph(waba_id: str, phone_number_id: str, access_token: str,
 @require_POST
 @csrf_protect
 def meta_manual_validar(request):
+    """Misma guardia que el tablero de cuentas (staff, perfil y módulo `/whatsapp/sesiones/`; auditoría M3)."""
+    from .bandeja import con_guardia
+    return con_guardia(request, '/whatsapp/sesiones/', _meta_manual_validar)
+
+
+def _meta_manual_validar(request):
     """Dry-run: valida los IDs + token contra Graph sin persistir nada."""
     aviso = aviso_red_no_habilitada(request.user, 'whatsapp_api')
     if aviso:
@@ -145,6 +151,12 @@ def meta_manual_validar(request):
 @require_POST
 @csrf_protect
 def meta_manual_conectar(request):
+    """Misma guardia que el tablero de cuentas (staff, perfil y módulo `/whatsapp/sesiones/`; auditoría M3)."""
+    from .bandeja import con_guardia
+    return con_guardia(request, '/whatsapp/sesiones/', _meta_manual_conectar)
+
+
+def _meta_manual_conectar(request):
     """Crea SesionWhatsApp(proveedor='meta') + ConfigMeta(alta_manual=True).
 
     Valida primero los IDs contra Graph (mismo dry-run que `meta_manual_validar`).

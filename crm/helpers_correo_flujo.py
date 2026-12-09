@@ -64,12 +64,12 @@ def _emails_de(usuarios):
 
 
 def _link_conversacion(conv) -> str:
-    """URL absoluta `/whatsapp/conversaciones/?conv=<token>` con dominio de
+    """URL absoluta `/conversaciones/?conv=<token>` con dominio de
     settings. Si la conv ya cerró, view_conversaciones redirige sola a la
     página de finalizadas."""
     base = getattr(settings, 'URL_GENERAL', '').rstrip('/')
     token = encrypt_sesion_id(conv.id)
-    return f'{base}/whatsapp/conversaciones/?conv={token}'
+    return f'{base}/conversaciones/?conv={token}'
 
 
 def _crear_notificaciones_internas(usuarios, conv, etiqueta, nodo_nombre,

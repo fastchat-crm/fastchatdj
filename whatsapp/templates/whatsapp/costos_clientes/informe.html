@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/costos_clientes.css?v1.1">
+    {% if not prohibido %}<script src="/static/js/whatsapp/costos_clientes.js?v1.0" defer></script>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="cc">
+    {% if prohibido %}
+        <div class="card"><div class="card-body cc-vacio">Esta pantalla es solo para el superusuario en el perfil Administrador.</div></div>
+    {% else %}
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Costos por cliente</h2>
+            <p class="cc-tenue mb-0">Costo estimado de plantillas de WhatsApp e IA por organización, del {{ informe.desde|date:"d/m/Y" }} al {{ informe.hasta|date:"d/m/Y" }}. Se compara con el {{ informe.previo_desde|date:"d/m/Y" }} al {{ informe.previo_hasta|date:"d/m/Y" }}.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#cc-modal-alcance"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Qué incluye</button>
+            <a class="btn btn-primary" href="{{ ruta }}?action=csv&amp;{{ consulta }}"><i class="fa fa-download me-1" aria-hidden="true"></i>Descargar CSV</a>
+        </div>
+    </div>
+
+    <form class="row g-2 align-items-end mb-3" method="get" action="{{ ruta }}">
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-1" for="cc-rango">Periodo</label>
+            <select class="form-select" id="cc-rango" name="rango">
+                {% for clave, nombre in rangos %}<option value="{{ clave }}"{% if clave == rango %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2 cc-personalizado{% if rango != 'personalizado' %} d-none{% endif %}">
+            <label class="form-label small mb-1" for="cc-desde">Desde</label>
+            <input type="date" class="form-control" id="cc-desde" name="desde" value="{{ informe.desde|date:'Y-m-d' }}">
+        </div>
+        <div class="col-6 col-md-2 cc-personalizado{% if rango != 'personalizado' %} d-none{% endif %}">
+            <label class="form-label small mb-1" for="cc-hasta">Hasta</label>
+            <input type="date" class="form-control" id="cc-hasta" name="hasta" value="{{ informe.hasta|date:'Y-m-d' }}">
+        </div>
+        <div class="col-12 col-md-2">
+            <button type="submit" class="btn btn-primary w-100"><i class="fa fa-filter me-1" aria-hidden="true"></i>Aplicar</button>
+        </div>
+    </form>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3"><div class="cc-kpi"><span>Total estimado</span><strong class="cc-num">${{ informe.totales.total|floatformat:2 }}</strong>
+            <small class="cc-tenue">{% if informe.totales.tendencia is None %}Sin periodo anterior{% else %}<span class="{% if informe.totales.tendencia > 0 %}cc-sube{% else %}cc-baja{% endif %}">{% if informe.totales.tendencia > 0 %}+{% endif %}{{ informe.totales.tendencia }} %</span> vs. anterior{% endif %}</small></div></div>
+        <div class="col-6 col-lg-3"><div class="cc-kpi"><span>Plantillas de WhatsApp</span><strong class="cc-num">${{ informe.totales.wa|floatformat:2 }}</strong><small class="cc-tenue cc-num">{{ informe.totales.envios }} envíos</small></div></div>
+        <div class="col-6 col-lg-3"><div class="cc-kpi"><span>IA</span><strong class="cc-num">${{ informe.totales.ia|floatformat:2 }}</strong><small class="cc-tenue">Solo lo ve el Administrador</small></div></div>
+        <div class="col-6 col-lg-3"><div class="cc-kpi"><span>Clientes con gasto</span><strong class="cc-num">{{ informe.totales.clientes }}</strong><small class="cc-tenue">Organizaciones por dueño</small></div></div>
+    </div>
+
+    <p class="cc-nota small mb-2"><strong>Cifras estimadas.</strong> Plantillas: cada envío por la tarifa de Meta vigente ese día para el país y la categoría (Meta puede facturar distinto por descuentos por volumen y ventanas gratuitas). IA: el costo registrado de cada llamada. No incluye anuncios ni mensajes de servicio.</p>
+    <p class="cc-nota small mb-3">YouTube, TikTok, LinkedIn, Instagram y Messenger no cobran por uso de su API: solo limitan cuotas.</p>
+
+    <div class="card">
+        <div class="card-body p-0">
+            {% if informe.filas %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 cc-tabla" id="cc-tabla">
+                    <thead>
+                        <tr>
+                            <th><button type="button" class="cc-orden" data-orden="nombre" data-tipo="texto">Cliente</button></th>
+                            <th class="text-end"><button type="button" class="cc-orden" data-orden="envios">Envíos</button></th>
+                            <th class="text-end d-none d-lg-table-cell">Marketing</th>
+                            <th class="text-end d-none d-lg-table-cell">Utilidad</th>
+                            <th class="text-end d-none d-lg-table-cell">Autenticación</th>
+                            <th class="text-end d-none d-xl-table-cell">Campaña · Chat · Reconexión</th>
+                            <th class="text-end"><button type="button" class="cc-orden" data-orden="wa">Plantillas</button></th>
+                            <th class="text-end"><button type="button" class="cc-orden" data-orden="ia">IA</button></th>
+                            <th class="text-end"><button type="button" class="cc-orden activo" data-orden="total">Total</button></th>
+                            <th class="text-end d-none d-md-table-cell"><button type="button" class="cc-orden" data-orden="participacion">%</button></th>
+                            <th class="text-end d-none d-md-table-cell"><button type="button" class="cc-orden" data-orden="tendencia">Tendencia</button></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for f in informe.filas %}
+                        <tr data-nombre="{{ f.nombre|lower }}" data-envios="{{ f.envios }}" data-wa="{{ f.wa|stringformat:'f' }}" data-ia="{{ f.ia|stringformat:'f' }}" data-total="{{ f.total|stringformat:'f' }}" data-participacion="{{ f.participacion|stringformat:'f' }}" data-tendencia="{% if f.tendencia is None %}-99999{% else %}{{ f.tendencia|stringformat:'f' }}{% endif %}">
+                            <td>
+                                {% if f.id %}
+                                    <button type="button" class="cc-cliente" data-cliente="{{ f.id }}" data-nombre="{{ f.nombre }}">{{ f.nombre }}</button>
+                                {% else %}
+                                    <span class="cc-tenue">{{ f.nombre }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end cc-num">{{ f.envios }}</td>
+                            <td class="text-end cc-num d-none d-lg-table-cell">${{ f.categorias.MARKETING.total|floatformat:2 }}</td>
+                            <td class="text-end cc-num d-none d-lg-table-cell">${{ f.categorias.UTILITY.total|floatformat:2 }}</td>
+                            <td class="text-end cc-num d-none d-lg-table-cell">${{ f.categorias.AUTHENTICATION.total|floatformat:2 }}</td>
+                            <td class="text-end cc-num cc-tenue d-none d-xl-table-cell">${{ f.origenes.campana.total|floatformat:2 }} · ${{ f.origenes.chat.total|floatformat:2 }} · ${{ f.origenes.reconexion.total|floatformat:2 }}</td>
+                            <td class="text-end cc-num">${{ f.wa|floatformat:2 }}</td>
+                            <td class="text-end cc-num">${{ f.ia|floatformat:2 }}{% if f.ia_imagenes %}<small class="d-block cc-tenue">imágenes ${{ f.ia_imagenes|floatformat:2 }}</small>{% endif %}{% if f.ia_video %}<small class="d-block cc-tenue">video ${{ f.ia_video|floatformat:2 }}</small>{% endif %}</td>
+                            <td class="text-end cc-num fw-bold">${{ f.total|floatformat:2 }}</td>
+                            <td class="text-end cc-num d-none d-md-table-cell">{{ f.participacion }} %</td>
+                            <td class="text-end cc-num d-none d-md-table-cell">{% if f.tendencia is None %}<span class="cc-tenue">Nuevo</span>{% else %}<span class="{% if f.tendencia > 0 %}cc-sube{% else %}cc-baja{% endif %}">{% if f.tendencia > 0 %}+{% endif %}{{ f.tendencia }} %</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+                <div class="cc-vacio">No hay gasto registrado en este periodo ni en el anterior.</div>
+            {% endif %}
+        </div>
+    </div>
+    <p class="cc-tenue small mt-2 mb-0">Toca un cliente para ver el detalle por cuenta.</p>
+
+    <div class="modal fade" id="cc-modal-detalle" tabindex="-1" aria-labelledby="cc-detalle-titulo" aria-hidden="true" data-url="{{ ruta }}?action=detalle&amp;{{ consulta }}">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cc-detalle-titulo">Detalle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="cc-detalle-cuerpo"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="cc-modal-alcance" tabindex="-1" aria-labelledby="cc-alcance-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cc-alcance-titulo">Qué incluye este informe</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="cc-lista">
+                        <li><strong>Plantillas de WhatsApp:</strong> cada envío guarda la tarifa vigente de su país y categoría (Tarifas Meta). Es un estimado: Meta cobra por mensaje entregado y aplica niveles por volumen (utilidad y autenticación), la ventana gratuita de anuncios que abren chat y los primeros 1.000 mensajes de servicio gratis por número al mes.</li>
+                        <li><strong>Por campaña:</strong> el envío no guarda la campaña; el detalle agrupa los envíos de campañas por nombre de plantilla.</li>
+                        <li><strong>IA:</strong> tokens por modelo con los precios de la plataforma. Se cuenta a la marca cuando se usa una clave de la plataforma y, si no, al dueño de la clave. El cliente nunca ve este costo.</li>
+                        <li><strong>No incluye:</strong> los anuncios, que el cliente paga directo a Meta, ni las APIs sin costo por uso.</li>
+                    </ul>
+                    <h6 class="fw-bold mt-3">Redes sin costo por uso</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <tbody>
+                            {% for nombre, icono, nota in redes_sin_costo %}
+                                <tr><td class="text-nowrap"><i class="{{ icono }} me-1" aria-hidden="true"></i>{{ nombre }}</td><td class="small">{{ nota }}</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

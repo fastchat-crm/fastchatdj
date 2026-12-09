@@ -11,7 +11,7 @@ from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
-from core.crypto import EncryptedTextField, descifrado_fallido, huella_apikey as huella_clave
+from core.crypto import EncryptedJSONField, EncryptedTextField, descifrado_fallido, huella_apikey as huella_clave
 from core.constantes import PROMPT_TEMPLATES, PERSONALIDAD_PRESETS, PERSONALIDAD_PRESET_CHOICES
 from core.custom_models import ModeloBase
 from autenticacion.models import Usuario
@@ -1557,15 +1557,64 @@ class ConsumoTokenIA(models.Model):
         blank=True, default='', verbose_name='Mensaje del usuario',
         help_text='Lo que el usuario/cliente envió (sin el andamiaje del prompt).',
     )
+    usuario = models.ForeignKey(
+        'autenticacion.Usuario', on_delete=models.SET_NULL, null=True, blank=True, db_index=True,
+        related_name='consumos_ia', verbose_name='Usuario',
+        help_text='Quien hizo la petición que gastó la IA. Vacío = sistema (tareas programadas, webhooks).')
+    ventana = models.CharField(
+        max_length=200, blank=True, default='', verbose_name='Ventana',
+        help_text='Ruta de la pantalla o endpoint desde donde se pidió, sin parámetros.')
+    accion = models.CharField(
+        max_length=60, blank=True, default='', db_index=True, verbose_name='Acción',
+        help_text='Código corto de lo que se hizo; si no se da, el origen.')
+    costo_usd = models.DecimalField(
+        max_digits=12, decimal_places=6, null=True, blank=True, verbose_name='Costo (US$)',
+        help_text='Costo congelado al guardar con los precios de ese momento (crm/costos_ia.py).')
+    unidades = models.DecimalField(
+        max_digits=12, decimal_places=3, null=True, blank=True, verbose_name='Unidades',
+        help_text='Cantidad de imágenes o segundos de video; vacío en las llamadas por tokens.')
+    unidad = models.CharField(
+        max_length=10, blank=True, default='tokens', verbose_name='Unidad',
+        choices=[('tokens', 'Tokens'), ('imagen', 'Imagen'), ('segundo', 'Segundo de video')])
 
     class Meta:
         verbose_name = 'Consumo de Tokens IA'
         verbose_name_plural = 'Consumos de Tokens IA'
-        indexes = [models.Index(fields=['apikey', 'fecha'])]
+        indexes = [models.Index(fields=['apikey', 'fecha']),
+                   models.Index(fields=['usuario', 'fecha'], name='crm_consumo_usuario_fecha_idx')]
         ordering = ['-fecha']
 
     def __str__(self):
         return f"{self.apikey} — {self.tokens_total} tokens ({self.fecha:%Y-%m-%d})"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self._completar_trazabilidad()
+        super().save(*args, **kwargs)
+
+    def _completar_trazabilidad(self):
+        """Usuario y ventana de la petición en curso (`core.custom_middleware`), acción por defecto y costo congelado.
+        Sin petición (cron, webhook, hilo aparte) el usuario queda vacío. Nunca lanza: el consumo se guarda igual."""
+        try:
+            if not self.accion:
+                self.accion = (self.origen or 'otro')[:60]
+            if self.usuario_id is None or not self.ventana:
+                from core.custom_middleware import get_current_request
+                request = get_current_request()
+                if request is not None:
+                    if not self.ventana:
+                        self.ventana = (getattr(request, 'path', '') or '')[:200]
+                    usuario = getattr(request, 'user', None)
+                    if self.usuario_id is None and usuario is not None and usuario.is_authenticated:
+                        self.usuario_id = usuario.pk
+        except Exception:
+            logger.exception('ConsumoTokenIA: no se pudo leer la petición en curso')
+        try:
+            if self.costo_usd is None:
+                from crm import costos_ia
+                self.costo_usd = Decimal(str(round(costos_ia.costo_desde_consumo(self), 6)))
+        except Exception:
+            logger.exception('ConsumoTokenIA: no se pudo calcular el costo')
 
 
 class AlertaConsumoIA(models.Model):
@@ -1912,9 +1961,8 @@ class OpcionDepartamentoChatBot(ModeloBase):
 class CredencialApiChatbot(ModeloBase):
     """
     Credencial reutilizable entre varios endpoints (estilo n8n Credentials).
-    NOTA: los secretos se guardan en `secretos` (JSON). Si el proyecto añade
-    cifrado a nivel de aplicación, migrar aquí. Por ahora va en claro
-    (`ApiKeyIA.descripcion` ya usa `EncryptedTextField`).
+    `secretos` se guarda cifrado (`EncryptedJSONField`) y nunca vuelve al navegador. `usuario` es el dueño de la
+    organización (`crm.tema_resolucion.calcular_dueno`); vacío = de la plataforma.
     """
     TIPOS_AUTH = [
         ('none',          'Sin autenticación'),
@@ -1926,7 +1974,11 @@ class CredencialApiChatbot(ModeloBase):
     ]
     nombre = models.CharField(max_length=100, verbose_name='Nombre')
     tipo = models.CharField(max_length=20, choices=TIPOS_AUTH, default='none', verbose_name='Tipo de autenticación')
-    secretos = models.JSONField(
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='credenciales_api_chatbot',
+        verbose_name='Dueño', help_text='Dueño de la organización. Vacío = de la plataforma.'
+    )
+    secretos = EncryptedJSONField(
         default=dict, blank=True,
         verbose_name='Secretos (JSON)',
         help_text='Ej Bearer: {"token": "..."}. Basic: {"usuario": "...", "password": "..."}. '
@@ -1945,8 +1997,13 @@ class CredencialApiChatbot(ModeloBase):
 class EndpointApiChatbot(ModeloBase):
     """
     Endpoint HTTP reutilizable. Un nodo tipo `http` apunta a uno de estos
-    y sólo sobre-escribe path/body/query en su `config`.
+    y sólo sobre-escribe path/body/query en su `config`. `usuario` es el dueño de la organización; vacío = de la
+    plataforma (solo el administrador los asigna; ver `crm.permisos_departamento.endpoints_visibles`).
     """
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='endpoints_api_chatbot',
+        verbose_name='Dueño', help_text='Dueño de la organización. Vacío = de la plataforma.'
+    )
     nombre = models.CharField(max_length=120, verbose_name='Nombre')
     base_url = models.CharField(
         max_length=500, verbose_name='Base URL',

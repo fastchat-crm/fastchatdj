@@ -4,7 +4,7 @@
             {% if barra.redes %}
             <nav class="pub-redes" aria-label="{% trans "Redes" %}">
                 {% for red in barra.redes %}
-                <a href="{{ red.url }}" class="pub-red{% if red.activa %} active{% endif %}"{% if red.activa %} aria-current="page"{% endif %}><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span></a>
+                {% if red.url %}<a href="{{ red.url }}" class="pub-red{% if red.activa %} active{% endif %}{% if red.sin_conectar %} pub-red-sin-conectar{% endif %}"{% if red.activa %} aria-current="page"{% endif %}><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span>{% if red.sin_conectar %}<span class="pub-segmento-estado">{% trans "Sin conectar" %}</span>{% endif %}</a>{% else %}<span class="pub-red pub-red-proxima"><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre|traducir }}</span><span class="pub-segmento-estado">{% trans "Sin acceso" %}</span></span>{% endif %}
                 {% endfor %}
                 {% for red in barra.proximas %}
                 <span class="pub-red pub-red-proxima"><i class="{{ red.icono }} pub-icono-{{ red.clave }}" aria-hidden="true"></i><span>{{ red.nombre }}</span><span class="pub-segmento-estado">{% trans "Próximamente" %}</span></span>
@@ -14,44 +14,50 @@
             <p class="pub-red-unica mb-0"><i class="{{ barra.nuevas.0.icono }} pub-icono-{{ barra.nuevas.0.red }}" aria-hidden="true"></i>{% blocktrans trimmed with red=barra.nuevas.0.nombre %}Publicaciones de {{ red }}{% endblocktrans %}</p>
             {% endif %}
             <div class="pub-barra-acciones">
+                <a href="/publicaciones/calendario/" class="btn pub-boton-sec pub-boton"><i class="fa fa-calendar-days me-2" aria-hidden="true"></i>{% trans "Ver en calendario" %}</a>
                 <a href="{{ barra.url_actualizar }}" class="btn pub-boton-sec pub-boton" title="{% trans "Volver a pedir las publicaciones a las redes" %}"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Actualizar" %}</a>
+                {% for formulario in barra.formularios %}
+                <a href="{{ formulario.url }}" class="btn {% if barra.url_nueva %}pub-boton-sec{% else %}btn-primary{% endif %} pub-boton" data-formulario-red="{{ formulario.red }}"><i class="{{ formulario.icono }} me-2" aria-hidden="true"></i>{{ formulario.texto|traducir }}</a>
+                {% endfor %}
                 {% if barra.url_nueva %}
                 <a href="{{ barra.url_nueva }}" class="btn btn-primary pub-boton" title="{% trans "Abre la nueva pieza: eliges el contenido, en qué cuentas sale y cuándo" %}"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</a>
-                {% elif barra.nuevas|length == 1 %}
-                <a href="{{ barra.nuevas.0.url }}" class="btn btn-primary pub-boton"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</a>
-                {% elif barra.nuevas %}
-                <div class="dropdown">
-                    <button type="button" class="btn btn-primary pub-boton dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva publicación" %}</button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        {% for nueva in barra.nuevas %}
-                        <li><a class="dropdown-item pub-opcion" href="{{ nueva.url }}"><i class="{{ nueva.icono }} pub-icono-{{ nueva.red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=nueva.nombre %}En {{ red }}{% endblocktrans %}</a></li>
-                        {% endfor %}
-                    </ul>
-                </div>
                 {% endif %}
             </div>
         </div>
-        <form method="get" action="{{ barra.url_actual }}" class="row g-2 align-items-end" data-bandeja-filtro>
-            <div class="col-12 col-md-6 col-xl-5">
-                <label class="form-label" for="pub-cuenta">{% trans "Cuenta" %}</label>
-                <select id="pub-cuenta" name="cuenta" class="form-select pub-campo">
-                    <option value="">{% trans "Todas las cuentas" %}</option>
-                    {% for cuenta in barra.cuentas %}
-                    <option value="{{ cuenta.id }}"{% if cuenta.activa %} selected{% endif %}>{{ cuenta.texto|traducir }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-12 col-md-6 col-xl-4">
-                <label class="form-label" for="pub-comentarios">{% trans "Comentarios" %}</label>
-                <select id="pub-comentarios" name="comentarios" class="form-select pub-campo">
-                    <option value="">{% trans "Todas" %}</option>
-                    <option value="nuevos"{% if barra.solo_nuevos %} selected{% endif %}>{% blocktrans trimmed with n=barra.con_nuevos %}Con comentarios nuevos ({{ n }}){% endblocktrans %}</option>
-                </select>
-            </div>
-            <div class="col-12 col-xl-auto">
-                <button type="submit" class="btn pub-boton-sec pub-boton pub-filtrar"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
-            </div>
+        <form method="get" action="{{ barra.url_actual }}" class="pub-filtros" data-bandeja-filtro>
+            <select id="pub-cuenta" name="cuenta" class="form-select form-select-sm pub-campo pub-campo-cuenta" aria-label="{% trans "Cuenta" %}">
+                <option value="">{% trans "Todas las cuentas" %}</option>
+                {% for cuenta in barra.cuentas %}
+                <option value="{{ cuenta.id }}"{% if cuenta.activa %} selected{% endif %}>{{ cuenta.texto|traducir }}</option>
+                {% endfor %}
+            </select>
+            <select id="pub-periodo" name="periodo" class="form-select form-select-sm pub-campo" aria-label="{% trans "Periodo" %}">
+                <option value="">{% trans "Cualquier fecha" %}</option>
+                {% for periodo in barra.periodos %}
+                <option value="{{ periodo.clave }}"{% if periodo.activa %} selected{% endif %}>{{ periodo.nombre|traducir }}</option>
+                {% endfor %}
+            </select>
+            {% if barra.rango %}
+            <span class="pub-rango" role="group" aria-label="{% trans "Rango de fechas" %}">
+                <label class="pub-rango-etiqueta" for="pub-desde">{% trans "Desde" %}</label>
+                <input type="date" id="pub-desde" name="desde" value="{{ barra.desde }}" class="form-control form-control-sm pub-campo pub-campo-fecha"{% if barra.error_rango %} aria-invalid="true" aria-describedby="pub-rango-error"{% endif %}>
+                <label class="pub-rango-etiqueta" for="pub-hasta">{% trans "Hasta" %}</label>
+                <input type="date" id="pub-hasta" name="hasta" value="{{ barra.hasta }}" class="form-control form-control-sm pub-campo pub-campo-fecha"{% if barra.error_rango %} aria-invalid="true" aria-describedby="pub-rango-error"{% endif %}>
+                <button type="submit" class="btn btn-primary pub-boton pub-rango-ver">{% trans "Ver" %}</button>
+            </span>
+            {% endif %}
+            <select id="pub-orden" name="orden" class="form-select form-select-sm pub-campo" aria-label="{% trans "Ordenar" %}">
+                {% for orden in barra.ordenes %}
+                <option value="{{ orden.clave }}"{% if orden.activa %} selected{% endif %}>{{ orden.nombre|traducir }}</option>
+                {% endfor %}
+            </select>
+            <select id="pub-comentarios" name="comentarios" class="form-select form-select-sm pub-campo" aria-label="{% trans "Comentarios" %}">
+                <option value="">{% trans "Todos los comentarios" %}</option>
+                <option value="nuevos"{% if barra.solo_nuevos %} selected{% endif %}>{% blocktrans trimmed with n=barra.con_nuevos %}Con comentarios nuevos ({{ n }}){% endblocktrans %}</option>
+            </select>
+            <noscript><button type="submit" class="btn pub-boton-sec pub-boton"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button></noscript>
         </form>
+        {% if barra.error_rango %}<p class="pub-rango-error" id="pub-rango-error" role="alert"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{{ barra.error_rango|traducir }}</p>{% endif %}
     </div>
 </section>
 <script src="/static/js/whatsapp/bandeja.js?v1.0" defer></script>

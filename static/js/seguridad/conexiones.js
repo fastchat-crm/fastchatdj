@@ -11,6 +11,7 @@
     var TONOS = {exito: 'text-success', aviso: 'text-warning', error: 'text-danger'};
     var modalPermisos = document.getElementById('cx-modal-permisos');
     var trasCerrar = null;
+    var fcT = traducido;
 
     function claveValida(texto) {
         return /^[a-z_]+$/.test(String(texto || ''));
@@ -77,7 +78,13 @@
 
     function alCopiar(boton) {
         var rotulo = boton.querySelector('[data-cx-copiar-texto]');
-        copiar(boton.getAttribute('data-cx-copiar') || '').then(function () {
+        var campo = boton.hasAttribute('data-cx-copiar-campo') ? document.getElementById(boton.getAttribute('data-cx-copiar-campo')) : null;
+        var texto = campo ? campo.value : (boton.getAttribute('data-cx-copiar') || '');
+        if (!texto) {
+            anunciar('No hay nada guardado que copiar.');
+            return;
+        }
+        copiar(texto).then(function () {
             boton.classList.replace('btn-light', 'btn-success');
             if (rotulo) {
                 rotulo.textContent = 'Copiado';
@@ -258,7 +265,6 @@
         if (!marco || !panel || typeof respuesta.panel !== 'string' || typeof respuesta.pestanas !== 'string') {
             return null;
         }
-        ocultarSecretos(panel);
         marco.innerHTML = respuesta.pestanas;
         panel.innerHTML = respuesta.panel;
         if (sub) {
@@ -493,98 +499,6 @@
         });
     }
 
-    function ocultarSecreto(caja) {
-        var boton = caja.querySelector('[data-cx-mostrar]');
-        var valor = caja.querySelector('.cx-secreto-valor');
-        var texto = caja.querySelector('[data-cx-secreto-texto]');
-        var icono = caja.querySelector('[data-cx-mostrar-icono]');
-        var rotulo = caja.querySelector('[data-cx-mostrar-rotulo]');
-        var aviso = caja.querySelector('[data-cx-secreto-anuncio]');
-        if (aviso && valor && !valor.hidden) {
-            aviso.textContent = 'Secreto oculto';
-        }
-        window.clearTimeout(caja.cxTemporizador);
-        caja.cxTemporizador = null;
-        if (texto) {
-            texto.textContent = '';
-        }
-        if (valor) {
-            valor.hidden = true;
-        }
-        if (boton) {
-            boton.setAttribute('aria-expanded', 'false');
-        }
-        if (icono) {
-            icono.classList.replace('fa-eye-slash', 'fa-eye');
-        }
-        if (rotulo) {
-            rotulo.textContent = 'Mostrar';
-        }
-    }
-
-    function ocultarSecretos(contenedor) {
-        (contenedor || raiz).querySelectorAll('[data-cx-secreto]').forEach(ocultarSecreto);
-    }
-
-    function mostrarSecreto(boton) {
-        var caja = boton.closest('[data-cx-secreto]');
-        var campo = boton.getAttribute('data-cx-mostrar');
-        var token = raiz.querySelector('input[name="csrfmiddlewaretoken"]');
-        if (!caja || !claveValida(campo) || boton.disabled) {
-            return;
-        }
-        if (boton.getAttribute('aria-expanded') === 'true') {
-            ocultarSecreto(caja);
-            return;
-        }
-        boton.disabled = true;
-        $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 30000, cache: false,
-                data: {action: 'mostrar_meta', red: 'meta', campo: campo, csrfmiddlewaretoken: token ? token.value : ''}}).done(function (respuesta) {
-            var segundos = respuesta && Number(respuesta.segundos) > 0 ? Number(respuesta.segundos) : 60;
-            if (!respuesta || respuesta.error || typeof respuesta.valor !== 'string' || !document.body.contains(caja)) {
-                avisar((respuesta && respuesta.message) || FALLO, 'aviso');
-                return;
-            }
-            caja.querySelector('[data-cx-secreto-texto]').textContent = respuesta.valor;
-            caja.querySelector('.cx-secreto-valor').hidden = false;
-            boton.setAttribute('aria-expanded', 'true');
-            caja.querySelector('[data-cx-mostrar-icono]').classList.replace('fa-eye', 'fa-eye-slash');
-            caja.querySelector('[data-cx-mostrar-rotulo]').textContent = 'Ocultar';
-            caja.querySelector('[data-cx-secreto-anuncio]').textContent = 'Secreto visible';
-            window.clearTimeout(caja.cxTemporizador);
-            caja.cxTemporizador = window.setTimeout(function () {
-                ocultarSecreto(caja);
-            }, segundos * 1000);
-        }).fail(function (xhr) {
-            var respuesta = xhr.responseJSON || {};
-            avisar(typeof respuesta.message === 'string' ? respuesta.message : (xhr.status === 200 || xhr.status === 0 ? SESION : FALLO), 'aviso');
-        }).always(function () {
-            boton.disabled = false;
-        });
-    }
-
-    function copiarSecreto(boton) {
-        var caja = boton.closest('[data-cx-secreto]');
-        var texto = caja ? caja.querySelector('[data-cx-secreto-texto]') : null;
-        var rotulo = boton.querySelector('[data-cx-copiar-secreto-rotulo]');
-        if (!texto || !texto.textContent) {
-            return;
-        }
-        copiar(texto.textContent).then(function () {
-            if (rotulo) {
-                rotulo.textContent = 'Copiado';
-            }
-            anunciar('Copiado al portapapeles');
-            window.setTimeout(function () {
-                if (rotulo) {
-                    rotulo.textContent = 'Copiar';
-                }
-            }, 2000);
-        }, function () {
-            anunciar('No se pudo copiar. Selecciona el texto y cópialo a mano.');
-        });
-    }
-
     function pintarTech(caja, respuesta) {
         var tonos = {listo: 'cx-tech-listo', falta: 'cx-tech-falta'};
         var lista = elemento('ul', 'list-unstyled mb-0 mt-1');
@@ -632,6 +546,392 @@
         });
     }
 
+    function tokenCsrf() {
+        var token = raiz.querySelector('input[name="csrfmiddlewaretoken"]');
+        return token ? token.value : '';
+    }
+
+    function textoDeFallo(xhr) {
+        var respuesta = xhr.responseJSON || {};
+        return typeof respuesta.message === 'string' ? respuesta.message : (xhr.status === 200 || xhr.status === 0 ? SESION : FALLO);
+    }
+
+    function pintarResultado(caja, prefijo, clase, respuesta, hora) {
+        var titulo = caja.querySelector('[data-cx-' + prefijo + '-titulo]');
+        var texto = caja.querySelector('[data-cx-' + prefijo + '-texto]');
+        var cuando = caja.querySelector('[data-cx-' + prefijo + '-hora]');
+        Array.prototype.slice.call(caja.classList).forEach(function (nombre) {
+            if (nombre.indexOf(clase + '-') === 0) {
+                caja.classList.remove(nombre);
+            }
+        });
+        if (/^[a-z_]+$/.test(String(respuesta.resultado || ''))) {
+            caja.classList.add(clase + '-' + respuesta.resultado);
+        }
+        titulo.textContent = respuesta.titulo ? String(respuesta.titulo) + ':' : '';
+        texto.textContent = String(respuesta.texto || respuesta.message || '');
+        cuando.textContent = respuesta.fecha_texto ? hora + ' el ' + String(respuesta.fecha_texto) + '.' : '';
+        caja.hidden = false;
+    }
+
+    function validarPermiso(boton) {
+        var fila = boton.closest('[data-cx-permiso]');
+        var caja = fila ? fila.querySelector('[data-cx-validar-resultado]') : null;
+        var rotulo = boton.querySelector('[data-cx-rotulo]');
+        var permiso = boton.getAttribute('data-cx-validar') || '';
+        if (!caja || boton.disabled || !claveValida(permiso)) {
+            return $.Deferred().resolve({}).promise();
+        }
+        boton.disabled = true;
+        if (rotulo) {
+            rotulo.textContent = 'Validando…';
+        }
+        return $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 30000, cache: false,
+                       data: {action: 'validar_permiso_meta', red: 'meta', permiso: permiso, csrfmiddlewaretoken: tokenCsrf()}}).then(function (respuesta) {
+            if (!respuesta || respuesta.error) {
+                pintarResultado(caja, 'validar', 'cx-validar', {resultado: 'no_se_pudo', titulo: 'No se pudo validar', texto: (respuesta && respuesta.message) || FALLO}, '');
+                return {resultado: 'no_se_pudo'};
+            }
+            pintarResultado(caja, 'validar', 'cx-validar', respuesta, 'Validado');
+            anunciar(permiso + ': ' + String(respuesta.titulo || ''));
+            return respuesta;
+        }, function (xhr) {
+            pintarResultado(caja, 'validar', 'cx-validar', {resultado: 'no_se_pudo', titulo: 'No se pudo validar', texto: textoDeFallo(xhr)}, '');
+            return $.Deferred().resolve({resultado: 'no_se_pudo', detener: xhr.status === 429 || xhr.status === 403}).promise();
+        }).always(function () {
+            boton.disabled = false;
+            if (rotulo) {
+                rotulo.textContent = 'Validar';
+            }
+        });
+    }
+
+    function validarTodos(boton) {
+        var panel = boton.closest('[id^="cx-panel-"]');
+        var avance = panel ? panel.querySelector('[data-cx-validar-avance]') : null;
+        var botones = panel ? Array.prototype.slice.call(panel.querySelectorAll('[data-cx-validar]')) : [];
+        var cuenta = {funciona: 0, error: 0, otros: 0};
+        var indice = 0;
+        if (!botones.length || boton.disabled) {
+            return;
+        }
+        boton.disabled = true;
+        panel.querySelectorAll('details.cx-permisos-opcionales, details.cx-permisos-listos').forEach(function (bloque) {
+            bloque.open = true;
+        });
+        function terminar(texto) {
+            boton.disabled = false;
+            ponerEstado(avance, texto, cuenta.error ? 'aviso' : 'exito');
+            anunciar(texto);
+        }
+        function siguiente() {
+            var actual = botones[indice];
+            if (!actual) {
+                terminar('Listo: ' + cuenta.funciona + ' funcionan, ' + cuenta.error + ' con error de Meta y ' + cuenta.otros + ' sin probar o que se prueban escribiendo.');
+                return;
+            }
+            indice += 1;
+            ponerEstado(avance, 'Validando ' + indice + ' de ' + botones.length + ': ' + actual.getAttribute('data-cx-validar') + '…', '');
+            validarPermiso(actual).then(function (respuesta) {
+                var resultado = (respuesta && respuesta.resultado) || '';
+                if (resultado === 'funciona') {
+                    cuenta.funciona += 1;
+                } else if (resultado === 'error') {
+                    cuenta.error += 1;
+                } else {
+                    cuenta.otros += 1;
+                }
+                if (respuesta && respuesta.detener) {
+                    terminar('Se detuvo en ' + actual.getAttribute('data-cx-validar') + '. Revisa el aviso de esa fila.');
+                    return;
+                }
+                siguiente();
+            });
+        }
+        siguiente();
+    }
+
+    function traducido(texto) {
+        return typeof window.fcT === 'function' ? window.fcT(texto) : texto;
+    }
+
+    function conDatos(texto, a, b) {
+        return typeof window.fcF === 'function' ? window.fcF(texto, a, b) : String(texto).replace(/%(s|1|2)/g, function (m, k) {
+            return String(k === '2' ? b : a);
+        });
+    }
+
+    function pintarDetalle(caja, respuesta) {
+        var detalle = caja.querySelector('[data-cx-cp-detalle]');
+        var partes = {codigo: '', mensaje: '', arregla: '', siguiente: String(respuesta.siguiente || '')};
+        if (!detalle) {
+            return;
+        }
+        if (respuesta.codigo) {
+            partes.codigo = conDatos(fcT('Código de la red: %s.'), String(respuesta.codigo));
+        }
+        if (respuesta.mensaje) {
+            partes.mensaje = conDatos(fcT('Mensaje de la red: «%s».'), String(respuesta.mensaje));
+        }
+        if (respuesta.arregla) {
+            partes.arregla = String(respuesta.arregla) + '.';
+        }
+        Object.keys(partes).forEach(function (clave) {
+            var destino = detalle.querySelector('[data-cx-cp-' + clave + ']');
+            if (destino) {
+                destino.textContent = partes[clave];
+            }
+        });
+        detalle.hidden = !(partes.codigo || partes.siguiente);
+    }
+
+    function comprobarPermiso(boton) {
+        var fila = boton.closest('[data-cx-permiso-red]');
+        var caja = fila ? fila.querySelector('[data-cx-cp-resultado]') : null;
+        var rotulo = boton.querySelector('[data-cx-rotulo]');
+        var red = boton.getAttribute('data-cx-permiso-de') || '';
+        var permiso = boton.getAttribute('data-cx-comprobar-permiso') || '';
+        if (!caja || boton.disabled || !claveValida(red) || !claveValida(permiso)) {
+            return $.Deferred().resolve({}).promise();
+        }
+        boton.disabled = true;
+        if (rotulo) {
+            rotulo.textContent = fcT('Comprobando…');
+        }
+        return $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 30000, cache: false,
+                       data: {action: 'comprobar_permiso', red: red, permiso: permiso, csrfmiddlewaretoken: tokenCsrf()}}).then(function (respuesta) {
+            var insignia = fila.querySelector('[data-cx-cp-estado]');
+            var fuente = fila.querySelector('[data-cx-cp-fuente]');
+            if (!respuesta || respuesta.error) {
+                pintarResultado(caja, 'cp', 'cx-cp', {resultado: 'sin_comprobar', titulo: fcT('No se pudo comprobar'), texto: (respuesta && respuesta.message) || FALLO}, '');
+                pintarDetalle(caja, {});
+                return {resultado: 'sin_comprobar'};
+            }
+            pintarResultado(caja, 'cp', 'cx-cp', respuesta, fcT('Comprobado'));
+            pintarDetalle(caja, respuesta);
+            if (insignia && respuesta.estado_texto && /^bg-[a-z]+$/.test(String(respuesta.insignia || ''))) {
+                insignia.className = 'badge ' + respuesta.insignia;
+                insignia.textContent = String(respuesta.estado_texto);
+            }
+            if (fuente && respuesta.fuente) {
+                fuente.textContent = String(respuesta.fuente);
+            }
+            anunciar(permiso + ': ' + String(respuesta.titulo || ''));
+            return respuesta;
+        }, function (xhr) {
+            pintarResultado(caja, 'cp', 'cx-cp', {resultado: 'sin_comprobar', titulo: fcT('No se pudo comprobar'), texto: textoDeFallo(xhr)}, '');
+            pintarDetalle(caja, {});
+            return $.Deferred().resolve({resultado: 'sin_comprobar', detener: xhr.status === 429 || xhr.status === 403}).promise();
+        }).always(function () {
+            boton.disabled = false;
+            if (rotulo) {
+                rotulo.textContent = fcT('Comprobar');
+            }
+        });
+    }
+
+    function comprobarPermisos(boton) {
+        var panel = boton.closest('[id^="cx-panel-"]');
+        var avance = panel ? panel.querySelector('[data-cx-permisos-avance]') : null;
+        var botones = panel ? Array.prototype.slice.call(panel.querySelectorAll('[data-cx-comprobar-permiso]')) : [];
+        var cuenta = {concedido: 0, no_concedido: 0, sin_comprobar: 0};
+        var indice = 0;
+        if (!botones.length || boton.disabled) {
+            return;
+        }
+        boton.disabled = true;
+        function terminar(texto, tono) {
+            boton.disabled = false;
+            ponerEstado(avance, texto, tono);
+            anunciar(texto);
+        }
+        function siguiente() {
+            var actual = botones[indice];
+            if (!actual) {
+                terminar(conDatos(fcT('Listo: %1 correctos y %2 con fallas o sin comprobar.'), cuenta.concedido, cuenta.no_concedido + cuenta.sin_comprobar),
+                         cuenta.no_concedido || cuenta.sin_comprobar ? 'aviso' : 'exito');
+                return;
+            }
+            indice += 1;
+            ponerEstado(avance, conDatos(fcT('Comprobando %1 de %2…'), indice, botones.length), '');
+            comprobarPermiso(actual).then(function (respuesta) {
+                var clave = (respuesta && respuesta.resultado) || 'sin_comprobar';
+                cuenta[cuenta.hasOwnProperty(clave) ? clave : 'sin_comprobar'] += 1;
+                if (respuesta && respuesta.detener) {
+                    terminar(conDatos(fcT('Se detuvo en el permiso %s: espera unos minutos y vuelve a comprobar.'), indice), 'aviso');
+                    return;
+                }
+                siguiente();
+            });
+        }
+        siguiente();
+    }
+
+    function irAPermiso(panel, permiso) {
+        var fila = panel && claveValida(permiso) ? panel.querySelector('#cx-permiso-' + permiso) : null;
+        var bloque = fila ? fila.closest('details') : null;
+        if (!fila) {
+            return;
+        }
+        if (bloque) {
+            bloque.open = true;
+        }
+        window.setTimeout(function () {
+            llevarA(fila);
+            fila.focus({preventScroll: true});
+        }, 200);
+    }
+
+    function cambiosSinGuardar(form) {
+        if (!form || (form.hasAttribute('data-cx-meta-form') && form.getAttribute('data-cx-modo') !== 'edicion')) {
+            return false;
+        }
+        return Array.prototype.slice.call(form.querySelectorAll('input:not([type="hidden"]), textarea, select')).some(function (control) {
+            if (control.type === 'checkbox' || control.type === 'radio') {
+                return control.checked !== control.defaultChecked;
+            }
+            if (control.tagName === 'SELECT') {
+                return Array.prototype.slice.call(control.options).some(function (opcion) {
+                    return opcion.selected !== opcion.defaultSelected;
+                });
+            }
+            return control.value !== control.defaultValue;
+        });
+    }
+
+    function probarBloque(boton) {
+        var caja = boton.closest('[data-cx-probar-caja]');
+        var resultado = caja ? caja.querySelector('[data-cx-probar-resultado]') : null;
+        var aviso = caja ? caja.querySelector('[data-cx-probar-aviso]') : null;
+        var rotulo = boton.querySelector('[data-cx-rotulo]');
+        var red = boton.getAttribute('data-cx-probar-red') || '';
+        var bloque = boton.getAttribute('data-cx-probar-bloque') || '';
+        if (!resultado || boton.disabled || !claveValida(red) || !claveValida(bloque)) {
+            return;
+        }
+        if (aviso) {
+            aviso.hidden = !cambiosSinGuardar(boton.closest('form'));
+        }
+        boton.disabled = true;
+        if (rotulo) {
+            rotulo.textContent = 'Probando…';
+        }
+        $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 30000, cache: false,
+                data: {action: 'probar_credenciales', red: red, bloque: bloque, csrfmiddlewaretoken: tokenCsrf()}}).done(function (respuesta) {
+            if (!respuesta || respuesta.error) {
+                pintarResultado(resultado, 'probar', 'cx-probar', {resultado: 'sin_comprobar', titulo: 'No se pudo probar', texto: (respuesta && respuesta.message) || FALLO}, '');
+                return;
+            }
+            pintarResultado(resultado, 'probar', 'cx-probar', respuesta, 'Probado');
+        }).fail(function (xhr) {
+            pintarResultado(resultado, 'probar', 'cx-probar', {resultado: 'sin_comprobar', titulo: 'No se pudo probar', texto: textoDeFallo(xhr)}, '');
+        }).always(function () {
+            boton.disabled = false;
+            if (rotulo) {
+                rotulo.textContent = 'Probar estas credenciales';
+            }
+        });
+    }
+
+    var INSIGNIA_PASO = {comprobado: ['Listo', 'bg-success'], no_listo: ['Falta', 'bg-warning text-dark'], sin_comprobar: ['No se pudo comprobar', 'bg-warning text-dark']};
+
+    function comprobarPaso(boton) {
+        var caja = boton.closest('[data-cx-paso-caja]');
+        var resultado = caja ? caja.querySelector('[data-cx-paso-resultado]') : null;
+        var rotulo = boton.querySelector('[data-cx-rotulo]');
+        var red = boton.getAttribute('data-cx-paso-red') || '';
+        var paso = boton.getAttribute('data-cx-comprobar-paso') || '';
+        if (!resultado || boton.disabled || !claveValida(red) || !claveValida(paso)) {
+            return $.Deferred().resolve({}).promise();
+        }
+        boton.disabled = true;
+        if (rotulo) {
+            rotulo.textContent = 'Comprobando…';
+        }
+        return $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 20000, cache: false,
+                       data: {action: 'comprobar_paso', red: red, paso: paso, csrfmiddlewaretoken: tokenCsrf()}}).then(function (respuesta) {
+            var insignia = caja.closest('li') ? caja.closest('li').querySelector('[data-cx-insignia]') : null;
+            if (!respuesta || respuesta.error) {
+                pintarResultado(resultado, 'paso', 'cx-paso', {resultado: 'sin_comprobar', titulo: 'No se pudo comprobar', texto: (respuesta && respuesta.message) || FALLO}, '');
+                return {resultado: 'sin_comprobar'};
+            }
+            pintarResultado(resultado, 'paso', 'cx-paso', respuesta, respuesta.resultado === 'sin_comprobar' ? 'Consultado por el sistema' : 'Comprobado por el sistema');
+            if (insignia && INSIGNIA_PASO[respuesta.resultado]) {
+                insignia.className = 'badge ' + INSIGNIA_PASO[respuesta.resultado][1];
+                insignia.textContent = INSIGNIA_PASO[respuesta.resultado][0];
+            }
+            anunciar(String(boton.getAttribute('data-cx-paso-nombre') || '') + ': ' + String(respuesta.titulo || ''));
+            return respuesta;
+        }, function (xhr) {
+            pintarResultado(resultado, 'paso', 'cx-paso', {resultado: 'sin_comprobar', titulo: 'No se pudo comprobar', texto: textoDeFallo(xhr)}, '');
+            return $.Deferred().resolve({resultado: 'sin_comprobar', detener: xhr.status === 429 || xhr.status === 403}).promise();
+        }).always(function () {
+            boton.disabled = false;
+            if (rotulo) {
+                rotulo.textContent = 'Comprobar';
+            }
+        });
+    }
+
+    function comprobarTodo(boton) {
+        var panel = boton.closest('[id^="cx-panel-"]');
+        var avance = panel ? panel.querySelector('[data-cx-comprobar-avance]') : null;
+        var botones = panel ? Array.prototype.slice.call(panel.querySelectorAll('[data-cx-comprobar-paso]')) : [];
+        var cuenta = {comprobado: 0, no_listo: 0, sin_comprobar: 0};
+        var indice = 0;
+        if (!botones.length || boton.disabled) {
+            return;
+        }
+        boton.disabled = true;
+        function siguiente() {
+            var actual = botones[indice];
+            var texto;
+            if (!actual) {
+                texto = 'Listo: ' + cuenta.comprobado + ' comprobados, ' + cuenta.no_listo + ' sin estar listos y ' + cuenta.sin_comprobar + ' que no se pudieron comprobar.';
+                boton.disabled = false;
+                ponerEstado(avance, texto, cuenta.no_listo || cuenta.sin_comprobar ? 'aviso' : 'exito');
+                anunciar(texto);
+                return;
+            }
+            indice += 1;
+            ponerEstado(avance, 'Comprobando ' + indice + ' de ' + botones.length + ': ' + String(actual.getAttribute('data-cx-paso-nombre') || '') + '…', '');
+            comprobarPaso(actual).then(function (respuesta) {
+                var clave = (respuesta && respuesta.resultado) || 'sin_comprobar';
+                cuenta[cuenta.hasOwnProperty(clave) ? clave : 'sin_comprobar'] += 1;
+                if (respuesta && respuesta.detener) {
+                    boton.disabled = false;
+                    ponerEstado(avance, 'Se detuvo en el paso ' + indice + ': espera unos minutos y vuelve a comprobar.', 'aviso');
+                    return;
+                }
+                siguiente();
+            });
+        }
+        siguiente();
+    }
+
+    function marcarPaso(boton) {
+        var caja = boton.closest('[data-cx-paso-caja]');
+        var resultado = caja ? caja.querySelector('[data-cx-paso-resultado]') : null;
+        var red = boton.getAttribute('data-cx-paso-red') || '';
+        var paso = boton.getAttribute('data-cx-marcar-paso') || '';
+        if (!resultado || boton.disabled || !claveValida(red) || !claveValida(paso)) {
+            return;
+        }
+        boton.disabled = true;
+        $.ajax({url: url, method: 'POST', dataType: 'json', timeout: 20000, cache: false,
+                data: {action: 'marcar_paso', red: red, paso: paso, hecho: boton.getAttribute('data-cx-hecho') || '0', csrfmiddlewaretoken: tokenCsrf()}}).done(function (respuesta) {
+            if (!respuesta || respuesta.error) {
+                ponerEstado(resultado, (respuesta && respuesta.message) || FALLO, 'error');
+                boton.disabled = false;
+                return;
+            }
+            window.location.reload();
+        }).fail(function (xhr) {
+            ponerEstado(resultado, textoDeFallo(xhr), 'error');
+            boton.disabled = false;
+        });
+    }
+
     function modoMeta(boton, editar) {
         var panel = boton.closest('[id^="cx-panel-"]');
         var form = panel ? panel.querySelector('[data-cx-meta-form]') : null;
@@ -651,7 +951,6 @@
                 caja.hidden = true;
             }
         }
-        ocultarSecretos(panel);
         form.setAttribute('data-cx-modo', editar ? 'edicion' : 'lectura');
         abrir.setAttribute('aria-expanded', editar ? 'true' : 'false');
         if (editar) {
@@ -687,16 +986,28 @@
     }
 
     raiz.addEventListener('click', function (evento) {
-        var boton = evento.target.closest('[data-cx-meta-consulta], [data-cx-meta-editar], [data-cx-meta-cancelar], [data-cx-mostrar], [data-cx-copiar-secreto], [data-cx-tech-provider]');
+        var boton = evento.target.closest('[data-cx-meta-consulta], [data-cx-meta-editar], [data-cx-meta-cancelar], [data-cx-tech-provider], [data-cx-validar], [data-cx-validar-todos], [data-cx-probar-bloque], [data-cx-comprobar-paso], [data-cx-comprobar-todo], [data-cx-marcar-paso], [data-cx-comprobar-permiso], [data-cx-comprobar-permisos]');
         if (!boton || !raiz.contains(boton)) {
             return;
         }
-        if (boton.hasAttribute('data-cx-tech-provider')) {
+        if (boton.hasAttribute('data-cx-comprobar-permiso')) {
+            comprobarPermiso(boton);
+        } else if (boton.hasAttribute('data-cx-comprobar-permisos')) {
+            comprobarPermisos(boton);
+        } else if (boton.hasAttribute('data-cx-validar')) {
+            validarPermiso(boton);
+        } else if (boton.hasAttribute('data-cx-validar-todos')) {
+            validarTodos(boton);
+        } else if (boton.hasAttribute('data-cx-comprobar-paso')) {
+            comprobarPaso(boton);
+        } else if (boton.hasAttribute('data-cx-comprobar-todo')) {
+            comprobarTodo(boton);
+        } else if (boton.hasAttribute('data-cx-marcar-paso')) {
+            marcarPaso(boton);
+        } else if (boton.hasAttribute('data-cx-probar-bloque')) {
+            probarBloque(boton);
+        } else if (boton.hasAttribute('data-cx-tech-provider')) {
             comprobarTech(boton);
-        } else if (boton.hasAttribute('data-cx-mostrar')) {
-            mostrarSecreto(boton);
-        } else if (boton.hasAttribute('data-cx-copiar-secreto')) {
-            copiarSecreto(boton);
         } else if (boton.hasAttribute('data-cx-meta-consulta')) {
             consultarMeta(boton);
         } else {
@@ -705,7 +1016,7 @@
     });
 
     raiz.addEventListener('click', function (evento) {
-        var boton = evento.target.closest('[data-cx-copiar], [data-cx-ir], [data-cx-sub], [data-cx-ver-permisos], [data-cx-editar]');
+        var boton = evento.target.closest('[data-cx-copiar], [data-cx-copiar-campo], [data-cx-ir], [data-cx-sub], [data-cx-ver-permisos], [data-cx-editar]');
         var panel;
         if (!boton || !raiz.contains(boton)) {
             return;
@@ -714,7 +1025,7 @@
             editarCampo(boton.closest('[id^="cx-panel-"]'), boton.getAttribute('data-cx-editar'));
         } else if (boton.hasAttribute('data-cx-ver-permisos')) {
             verDetallePermisos();
-        } else if (boton.hasAttribute('data-cx-copiar')) {
+        } else if (boton.hasAttribute('data-cx-copiar') || boton.hasAttribute('data-cx-copiar-campo')) {
             alCopiar(boton);
         } else if (boton.hasAttribute('data-cx-ir')) {
             abrirPestana(boton.getAttribute('data-cx-ir'));
@@ -722,6 +1033,9 @@
             panel = boton.closest('[id^="cx-panel-"]');
             if (panel && claveValida(boton.getAttribute('data-cx-sub'))) {
                 abrirSub(panel, boton.getAttribute('data-cx-sub'), boton.getAttribute('data-cx-tramite') || '');
+                if (boton.hasAttribute('data-cx-permiso')) {
+                    irAPermiso(panel, boton.getAttribute('data-cx-permiso'));
+                }
             }
         }
     });

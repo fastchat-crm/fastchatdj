@@ -19,7 +19,7 @@ Es pantalla administrativa (`perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS`).
 | Colores | (dato en `ParametroSistema`, §1b) | `action=colores_guardar` |
 | Contacto | telefono, email, web, direccion, email_notificacion | igual |
 | Landing | (datos en `ParametroSistema`, §2) | acciones `landing_*` |
-| Canales | los cinco `canal_*_activo` | igual |
+| Canales | los siete `canal_*_activo`: WhatsApp QR, WhatsApp API, Instagram, Messenger, TikTok, LinkedIn y YouTube (los dos últimos desde 2026-12-07, migración `seguridad/0013`, encendidos por defecto) | igual |
 | IA | token_ia, ia_features_activas, tika_activo, tika_url | igual; muestra el estado de Tika al abrir la pestaña |
 | Legal | ninguno: enlaza al editor `/seguridad/terminosycondiciones/` y a `/terminosycondiciones/` y `/privacidad/` | — |
 | Avanzado | dias_cierre_higienico, dias_nuevo | igual |
@@ -109,11 +109,11 @@ filas editables de los grupos que recibe, así que nunca las pisa). Las filas se
 | --- | --- |
 | `landing_imagen_<hueco>` (9) | `{maestra, grande, pequena, ancho, alto, ancho_pequeno, alto_pequeno, alt}` |
 | `landing_demo_url` | `{tipo: ''\|enlace\|whatsapp\|correo, url}`; sin destino el landing dice «Crear cuenta» y va a `/register/` |
-| `landing_canales` | `{whatsapp, instagram, messenger, tiktok, linkedin, youtube, meta_ads: disponible\|beta\|proximamente}`; YouTube nace en «Próximamente» (2026-11-26) |
+| `landing_canales` | `{whatsapp, instagram, messenger, tiktok, linkedin, youtube, meta_ads: disponible\|beta\|proximamente}`; YouTube nace en «Próximamente» (2026-11-26). Desde el landing v3 (2026-12-05) ninguna página pública lo pinta: las seis redes se muestran como integradas |
 | `legal_actualizado` | `{fecha}`: se escribe al guardar un texto legal distinto; la muestra «Última actualización» |
-| `landing_testimonios` | lista de `{id (12 hex), nombre, cargo, empresa, texto, visible, foto: {maestra, archivo} \| null}` |
+| `landing_testimonios` | lista de `{id (12 hex), nombre, cargo, empresa, texto, visible, foto: {maestra, archivo} \| null}`; el landing v3 los pinta entre Planes y Preguntas solo si hay alguno visible |
 
-Sin foto subida, cada hueco muestra su foto de fábrica (`static/img/public/landing/<archivo>.webp` y `-<ancho>.webp`, alt de `imagenes_landing/fotos.json`, pasadas por `landing.html` a `_imagen.html`); la ilustración queda como último recurso. Huecos (contrato del flujo B, `/home/fastchat/staging_diseno/imagenes_landing/prompts.json`): `portada`
+Sin foto subida, cada hueco muestra su foto de fábrica (`static/img/public/landing/<archivo>.webp` y `-<ancho>.webp`, alt de `imagenes_landing/fotos.json`, pasadas por `landing.html` a `_imagen.html` hasta el landing v2; el v3 no pinta fotos, ver §3); la ilustración queda como último recurso. Huecos (contrato del flujo B, `/home/fastchat/staging_diseno/imagenes_landing/prompts.json`): `portada`
 4:5 1280/640; `ejemplo_campana`, `ejemplo_comentario`, `ejemplo_pipeline`, `ejemplo_reporte` 4:3 1200/600;
 `para_comunicadores`, `para_marketing`, `para_agencias`, `para_pauta` 4:5 960/480.
 
@@ -140,8 +140,7 @@ devuelven los valores por defecto del flujo B.
 
 ## 3. Contexto que recibe `landing.html`
 
-El contrato del lado de las plantillas (qué clave usa cada bloque y qué pasa si falta) está en
-`.ai/docs/landing_publico.md`, sección «Contexto».
+El contrato del lado de las plantillas está en `.ai/docs/landing_publico.md`, sección «Contexto».
 
 `public/view_landing.py`, `view_acerade.py`, `view_quienessomos.py` y `view_terminoscondiciones.py` agregan `contexto_landing(confi)`:
 `landing_imagenes[<hueco>]` = `None` o `{src, src_pequena, srcset, ancho, alto, alt, sizes}`;
@@ -150,7 +149,18 @@ El contrato del lado de las plantillas (qué clave usa cada bloque y qué pasa s
 `landing_canales[<canal>]` = `{estado, etiqueta}`. Con sesión, `/?vista=landing` muestra el landing en vez
 del panel (botón "Ver el landing").
 
-Parcial `templates/public/landing/_imagen.html` para el flujo B:
+**Qué pinta el landing v3 «Esencial» (2026-12-05).**
+
+| Dato de Configuración | Se usa | Dónde |
+| --- | --- | --- |
+| Pestaña Landing → destino del botón de demo | Sí | Los 6 botones principales (`_boton_principal.html`) y el texto de la banda final |
+| Pestaña Contacto → `direccion`, `telefono`, `email` | Sí | Barra superior, cada dato solo si está configurado; el correo también en el pie y como respaldo de «Escríbenos» |
+| `landing_whatsapp` (derivado del teléfono) | Sí | «Soporte por WhatsApp» (barra y pie) y «Escríbenos» en la banda final |
+| Pestaña Landing → testimonios | Sí, opcional | Bloque entre Planes y Preguntas, solo con testimonios visibles |
+| Pestaña Landing → fotos (9 huecos) | No | La propuesta A no lleva fotos. Se siguen guardando; `_imagen.html` e `ilustraciones/` quedan sin uso |
+| Pestaña Landing → estado de los canales | No | Ninguna página pública muestra «Beta» ni «Próximamente» |
+
+Parcial `templates/public/landing/_imagen.html` (sin uso desde el landing v3, se conserva para volver a usar fotos):
 `{% include 'public/landing/_imagen.html' with imagen=landing_imagenes.portada ilustracion='public/landing/ilustraciones/portada.html' prioridad=True sizes='...' %}`.
 Con foto pinta `<img>` con `src`, `srcset`, `sizes` (el del include o el del hueco), `width`, `height`, `alt`,
 `decoding="async"` y `fetchpriority="high"` o `loading="lazy"`; sin foto incluye la ilustración. Todo se

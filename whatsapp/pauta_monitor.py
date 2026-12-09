@@ -53,7 +53,12 @@ NUMERO = re.compile(r'(?<![\w.,])\d+(?:[.,]\d+)*')
 
 
 class ErrorLectura(Exception):
-    """Aviso para la persona, en español y sin claves, modelos ni costos."""
+    """Aviso para la persona, en español y sin claves, modelos ni costos. `estado` (`crm.ia_disponible.Estado`), cuando
+    la IA de la plataforma no está disponible para la marca, deja que la vista muestre al administrador su versión."""
+
+    def __init__(self, mensaje='', estado=None):
+        super().__init__(mensaje)
+        self.estado = estado
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -668,7 +673,8 @@ def leer_con_ia(hallazgos, act, hoy):
     except motor.ErrorMotor as error:
         devolver_lectura(act, hoy)
         logger.info('Pauta con IA: la lectura de %s no se hizo (%s)', act, error)
-        raise ErrorLectura(TEXTO_IA_NO_DISPONIBLE)
+        estado = getattr(error, 'estado', None)
+        raise ErrorLectura(str(error) if estado is not None else TEXTO_IA_NO_DISPONIBLE, estado=estado)
     items = items_por_id(resultado.datos, set(ids))
     if not items:
         devolver_lectura(act, hoy)

@@ -17,34 +17,33 @@
         <span class="guia-step-num">1</span>
         <div class="guia-step-body">
             <b>{% trans "Sé administrador de la página" %}</b>
-            <span>{% trans "La cuenta que genera el token debe administrar la página de Facebook que vas a conectar." %}</span>
+            <span>{% trans "Entra con el usuario de Facebook que administra la página que vas a conectar." %}</span>
         </div>
     </div>
     <div class="guia-step">
         <span class="guia-step-num">2</span>
         <div class="guia-step-body">
-            <b>{% trans "Genera el Page Access Token" %}</b>
-            <span>{% trans "Usa el Graph API Explorer de Meta con los permisos de páginas (mensajes, engagement y metadata) y conviértelo en token de larga duración. Para publicar y subir historias desde el Planificador incluye también <code>pages_manage_posts</code>." %}</span>
+            <b>{% trans "Pulsa Conectar Facebook" %}</b>
+            <span>{% trans "En la ventana de Meta elige tus páginas y acepta los permisos (para publicar y subir historias desde el Planificador, también <code>pages_manage_posts</code>)." %}</span>
         </div>
     </div>
     <div class="guia-step">
         <span class="guia-step-num">3</span>
         <div class="guia-step-body">
-            <b>{% trans "Crea la cuenta en Facebook → Cuentas" %}</b>
-            <span>{% trans 'Pega el token y pulsa "Detectar automáticamente": el sistema llena el Page ID y el nombre de la página por ti.' %}</span>
-        </div>
-    </div>
-    <div class="guia-step">
-        <span class="guia-step-num">4</span>
-        <div class="guia-step-body">
-            <b>{% trans "Configura el webhook en tu App de Meta" %}</b>
-            <span>{% trans "Suscribe los campos messages y feed con el verify token que muestra la tarjeta de la página." %}</span>
+            <b>{% trans "Revisa lo que pasará y confirma" %}</b>
+            <span>{% trans "De vuelta en MensajerIA marca qué conectar y pulsa Conectar: queda en esta lista, sin copiar tokens." %}</span>
         </div>
     </div>
 </div>
+{% if ver_meta %}
+    <details class="mt-3 small">
+        <summary>{% trans "Otra forma de conectar (solo administración)" %}</summary>
+        <a href="/facebook/sesiones/?avanzado=1" class="pane-link"><i class="fa fa-key me-1"></i> {% trans "Con token (avanzado)" %}</a>
+    </details>
+{% endif %}
 <div class="pane-actions">
     <button type="button" class="conex-btn conex-btn-light" data-cerrar>{% trans "Volver" %}</button>
-    <a href="/facebook/sesiones/" class="conex-btn conex-btn-primary">
-        <i class="fab fa-facebook me-1"></i> {% trans "Ir a Cuentas de Facebook" %}
+    <a href="/facebook/oauth/inicio/?desde=facebook" class="conex-btn conex-btn-primary" data-conectar-red>
+        <i class="fab fa-facebook me-1"></i> {% trans "Conectar Facebook" %}
     </a>
 </div>

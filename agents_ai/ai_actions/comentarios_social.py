@@ -10,6 +10,8 @@ Barato por diseño: temperatura 0, salida de pocos tokens y caché de 1h por
 (sesión, conjunto de reglas, texto normalizado) — en un post viral se repite
 "info" cientos de veces y solo se paga la primera. Sin API key disponible
 devuelve `(None, 0)` sin error: la IA es opcional, el motor sigue igual.
+La clave de la plataforma solo se usa con el agente de la sesión y el permiso de su cuenta
+(`crm.ia_disponible.autorizar`, canal de comentarios); el consumo se le carga a esa cuenta.
 """
 import hashlib
 import logging
@@ -27,17 +29,21 @@ MAX_CHARS_COMENTARIO = 500
 
 
 def _apikey_de_sesion(sesion):
-    """Key del agente IA de la sesión; si no tiene, la default del perfil o la global."""
+    """(key, agente) para clasificar: la key propia activa del agente IA de la sesión y, si no tiene, la de uso general
+    de la plataforma solo si su cuenta puede usarla (`claves_defecto.clave_general_para_agente`: aprobación, IA
+    apagada, topes de prueba y por defecto). Una sesión sin agente no clasifica con IA: no hay cuenta a la que cargarle
+    el consumo. (None, agente) si no hay key."""
     from agents_ai.providers.capacidades import solo_chat
-    from crm.ia_config import resolver_key_default
+    from crm import claves_defecto, topes_ia
 
     agente = getattr(sesion, 'agente_ia', None)
-    if agente:
-        key = solo_chat(agente.apikey.filter(estado=True, status=True)).order_by('-es_default', '-id').first()
-        if key:
-            return key, agente
-        return resolver_key_default(agente.perfil_id), agente
-    return resolver_key_default(None), None
+    if not agente:
+        return None, None
+    propias = solo_chat(agente.apikey.filter(estado=True, status=True)).order_by('-es_default', '-id')
+    key = next((k for k in propias if not topes_ia.es_de_la_plataforma(k)), None)
+    if key:
+        return key, agente
+    return claves_defecto.clave_general_para_agente(agente), agente
 
 
 def _clave_cache(sesion, reglas, texto_normalizado):
@@ -66,7 +72,7 @@ def clasificar_comentario(texto, reglas, sesion, canal, texto_normalizado=None):
         return por_id.get(regla_id), confianza
 
     apikey, agente = _apikey_de_sesion(sesion)
-    if not apikey:
+    if not apikey or agente is None:
         return None, 0
 
     prompt = get_prompt(
@@ -75,11 +81,13 @@ def clasificar_comentario(texto, reglas, sesion, canal, texto_normalizado=None):
         reglas='\n'.join(f'{r.id}: {r.intencion.strip()}' for r in reglas),
         comentario=texto.replace('"""', '"'),
     )
+    from crm import ia_disponible
     try:
-        data, _tokens, _modelo = invocar_json(
-            prompt, apikey_obj=apikey, origen='comentario', agente=agente,
-            max_tokens=60, temperature=0, prompt_preview=texto[:300],
-        )
+        with ia_disponible.autorizar(agente.perfil_id, canal=ia_disponible.CANAL_COMENTARIOS):
+            data, _tokens, _modelo = invocar_json(
+                prompt, apikey_obj=apikey, origen='comentario', agente=agente,
+                max_tokens=60, temperature=0, prompt_preview=texto[:300], perfil=getattr(agente, 'perfil', None),
+            )
     except IAProveedorError as ex:
         from crm.topes_ia import registrar_error_de_clave
         error_ia = registrar_error_de_clave(apikey, ex, origen='comentarios')

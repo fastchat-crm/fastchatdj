@@ -1,0 +1,21 @@
+<p class="small mb-2">Esto es lo que va a pasar si aceptas. Hasta entonces no cambia nada.</p>
+{% if resumen.encender and resumen.crea %}
+    <table class="table table-sm small align-middle mb-2">
+        <tbody>
+            <tr><th scope="row">Clave nueva</th><td><strong>{{ resumen.alias }}</strong> · {{ resumen.modelo }}</td></tr>
+            <tr><th scope="row">Secreto</th><td>El mismo de {{ resumen.origen.etiqueta }}: se copia en el servidor, no se muestra.</td></tr>
+        </tbody>
+    </table>
+{% endif %}
+{% if resumen.vectorizar %}
+    <table class="table table-sm small align-middle mb-3">
+        <tbody>
+            <tr><th scope="row">Antes</th><td>{{ resumen.antes.etiqueta|default:"Ninguna clave de la plataforma vectoriza" }}</td></tr>
+            <tr><th scope="row">Después</th><td>{% if resumen.encender %}<strong>{{ resumen.despues.etiqueta }}</strong>{% else %}Sin marca: se usa la clave global más reciente de Gemini u OpenAI{% endif %}</td></tr>
+            <tr><th scope="row">Modelo</th><td>{{ resumen.modelo }} (lo fija la base de conocimiento)</td></tr>
+            <tr><th scope="row">A quién afecta</th><td>Solo a los clientes sin clave propia de Gemini u OpenAI. El conocimiento ya vectorizado no cambia hasta que se vuelva a vectorizar.</td></tr>
+        </tbody>
+    </table>
+{% else %}
+    {% include 'crm/centro_ia/_simulacion_clave.html' with resumen=resumen.defecto sin_intro=True %}
+{% endif %}

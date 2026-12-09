@@ -1,0 +1,2 @@
+{% load i18n %}<a class="btn cs-boton cs-boton-sec" href="{{ cal.url_publicado }}"><i class="fa fa-calendar-check me-2" aria-hidden="true"></i>{% trans "Ver lo publicado" %}</a>
+{% if ia_posible %}<a class="btn cs-boton cs-boton-principal" href="?{{ qs_nav }}&amp;pestana=plan&amp;nueva=1&amp;ia=1" data-pl-modal="nueva"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Pedir ideas a la IA" %}</a>{% endif %}

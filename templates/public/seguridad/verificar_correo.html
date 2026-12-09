@@ -1,0 +1,31 @@
+{% extends 'public/seguridad/base_auth.html' %}
+{% block title %}Confirma tu correo · MensajerIA{% endblock %}
+{% block au_title %}{% if token_valido %}Confirma tu <em>correo</em>{% else %}Pide un enlace <em>nuevo</em>{% endif %}{% endblock %}
+{% block au_sub %}{% if token_valido %}{% if otra_cuenta %}Este enlace es de otra cuenta. Cierra sesión e inicia con la cuenta de este correo para confirmarlo.{% elif pide_sesion %}Inicia sesión con la cuenta de este correo para confirmarlo.{% elif cuenta_activa %}Confirma que este correo es tuyo para conectar tus redes e invitar a tu equipo.{% else %}Un paso más: confirma que este correo es tuyo para activar tu cuenta.{% endif %}{% else %}Este enlace no es válido, venció o ya se usó. Cada enlace sirve una sola vez.{% endif %}{% endblock %}
+{% block auth_body %}
+    {% if token_valido and otra_cuenta %}
+        <div class="acceso-form">
+            <a class="acceso-enviar" href="/logout/">Cerrar sesión</a>
+        </div>
+    {% elif token_valido and pide_sesion %}
+        <div class="acceso-form">
+            <a class="acceso-enviar" href="{{ url_entrar }}">Iniciar sesión para confirmar</a>
+        </div>
+    {% elif token_valido %}
+        <form class="acceso-form" action="{{ request.path }}" method="post" id="frm-verificar" data-acceso="nativo">
+            {% csrf_token %}
+            <button class="acceso-enviar" type="submit" data-cargando="{% if cuenta_activa %}Confirmando…{% else %}Activando…{% endif %}">
+                <span class="acceso-giro" aria-hidden="true"></span>
+                <span data-enviar-texto>{% if cuenta_activa %}Confirmar mi correo{% else %}Activar mi cuenta{% endif %}</span>
+            </button>
+        </form>
+    {% else %}
+        <div class="acceso-form">
+            <a class="acceso-enviar" href="/register/revisa-tu-correo/">Pedir un enlace nuevo</a>
+        </div>
+    {% endif %}
+{% endblock %}
+{% block au_links %}
+    {% if cuenta_activa %}<a href="{{ url_recuperar }}">No fui yo: recuperar el acceso a mi correo</a>{% endif %}
+    <a href="/login/">Volver a iniciar sesión</a>
+{% endblock %}

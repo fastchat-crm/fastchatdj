@@ -9,7 +9,7 @@
         <meta name="robots" content="noindex">
         <meta name="description" content="Acceso a MensajerIA.">
     {% endblock %}
-    <meta name="theme-color" content="#0b1736">
+    <meta name="theme-color" content="#1b2a41">
     {% if favicon %}<link rel="icon" href="{{ favicon }}">{% endif %}
     <link rel="stylesheet" href="/static/assets_riz/libs/bootstrap/css/bootstrap-grid.min.css">
     <link rel="stylesheet" href="/static/css/core/tokens.css?v1.0">
@@ -20,8 +20,7 @@
     {% include 'pwa/meta_tags.html' %}
     <link rel="stylesheet" href="/static/css/pwa/install_bar.css?v1.3">
     {% block auth_head %}{% endblock %}
-    <link rel="stylesheet" href="/static/css/public/auth.css?v1.5">
-    {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
+    <link rel="stylesheet" href="/static/css/public/auth.css?v1.6">
     {% textos_idioma %}
     {% if activar_cambio_clave %}
         <script>window.location.href = "/changepass/";</script>
@@ -33,22 +32,22 @@
 <a class="acceso-salto" href="#acceso-titulo">{% trans "Saltar al formulario" %}</a>
 <div class="acceso acceso-partida{% block au_partida %}{% endblock %}">
     <aside class="acceso-panel" aria-label="MensajerIA">
+        <div class="acceso-marca-agua" aria-hidden="true"></div>
         <a class="acceso-marca" href="/">
             <img src="/static/img/public/mensajeria_logo_96.png" alt="" class="acceso-marca-logo" width="36" height="36">
             <span class="acceso-marca-nombre">Mensajer<span class="acceso-marca-ia">IA</span></span>
             <span class="acceso-oculto">{% trans ", ir a la portada" %}</span>
         </a>
-        <p class="acceso-panel-lema">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
         {% block au_panel %}
             <div class="acceso-panel-mensaje">
-                <p class="acceso-panel-frase">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
-                <p class="acceso-panel-texto">{% trans "Atiende WhatsApp, Instagram y Messenger en una sola bandeja y ve qué anuncio trajo cada chat." %}</p>
+                <p class="acceso-panel-frase">Todas tus redes en <em>una sola bandeja.</em></p>
+                <p class="acceso-panel-texto">Chats, comentarios, contenido y ventas de tu equipo en el mismo panel.</p>
                 {% include 'public/seguridad/_redes_acceso.html' %}
             </div>
         {% endblock %}
+        <p class="acceso-panel-firma">Código Base · Ecuador</p>
     </aside>
     <main class="acceso-formulario" id="contenido">
-        {% if request.selector_idioma %}<div class="fc-idioma-acceso">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
         <div class="acceso-formulario-cabecera">
             {% block au_cabecera %}
                 {% if not request.user.is_authenticated %}
@@ -128,8 +127,7 @@
         <p class="acceso-pie">&copy; {% now "Y" %} MensajerIA · <a href="/terminosycondiciones/">{% trans "Términos" %}</a> · <a href="/privacidad/">{% trans "Privacidad" %}</a> · <a href="/eliminacion-de-datos/">{% trans "Eliminación de datos" %}</a></p>
     </main>
 </div>
-<script src="/static/js/public/auth.js?v1.2"></script>
-{% if request.selector_idioma %}<script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>{% endif %}
+<script src="/static/js/public/auth.js?v1.3"></script>
 {% block auth_js %}{% endblock %}
 {% include 'service_worker_unregister.html' %}
 {% include 'pwa/install_bar.html' %}

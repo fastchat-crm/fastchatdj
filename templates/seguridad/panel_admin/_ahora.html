@@ -1,0 +1,21 @@
+<section class="ps-ahora ps-ahora-clara pa-ahora{% if a.tranquilo %} ps-ahora-tranquilo{% endif %}" aria-labelledby="pa-ahora-titulo">
+    <div class="ps-ahora-cab{% if a.tranquilo %} pa-ahora-sola{% endif %}">
+        <div class="ps-ahora-linea">
+            <p class="ps-ceja"><span class="ps-vivo" aria-hidden="true"></span>Ahora en la plataforma</p>
+            <h2 class="ps-ahora-titulo" id="pa-ahora-titulo">{% if a.frase %}<em>{{ a.frase.0 }}</em>{{ a.frase.1 }}{% elif a.incompleto %}<em>No se pudo comprobar todo</em>: sin alertas en lo que sí se leyó{% else %}<em>Todo en orden</em>: nada exige acción hoy{% endif %}</h2>
+        </div>
+        <p class="ps-ahora-hora">Actualizado a las {{ a.hora }}</p>
+    </div>
+    {% if a.cuadros %}
+        <ul class="pa-cuadros list-unstyled">
+            {% for c in a.cuadros %}
+                <li class="pa-cuadro{% if c.urgente %} pa-cuadro-urgente{% endif %}">
+                    {% if c.sin_cifra %}<span class="pa-cuadro-cifra pa-cuadro-icono" aria-hidden="true"><i class="fa fa-triangle-exclamation"></i></span>{% else %}<span class="pa-cuadro-cifra">{{ c.total }}</span>{% endif %}
+                    <span class="pa-cuadro-texto"><b><i class="{{ c.icono }}" aria-hidden="true"></i>{{ c.titulo }}</b>{% if c.nota %}<small title="{{ c.nota }}">{{ c.nota }}</small>{% endif %}</span>
+                    {% if c.url %}<a class="btn btn-sm {% if c.urgente %}btn-danger{% else %}btn-light{% endif %}" href="{{ c.url }}">{{ c.boton }}</a>{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if a.incompleto %}<p class="pa-ahora-nota"><i class="fa fa-circle-info" aria-hidden="true"></i>Una parte del panel no se pudo leer ahora; vuelve a cargar la página en un momento.</p>{% endif %}
+</section>

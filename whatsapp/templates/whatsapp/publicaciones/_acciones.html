@@ -1,0 +1,92 @@
+{% load i18n idioma %}<div class="pa-detalle" data-pa-detalle data-pa-cuenta="{{ p.cuenta_id }}" data-pa-publicacion="{{ p.id }}">
+    <form class="d-none" data-pa="csrf"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf }}"></form>
+    <div class="pa-publicacion">
+        {% if p.imagen %}<img class="pa-miniatura" src="{{ p.imagen }}" alt="" width="72" height="72" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="pa-miniatura pa-sin-imagen" aria-hidden="true"><i class="{{ p.icono_tipo }}"></i></span>{% endif %}
+        <div class="pa-publicacion-texto">
+            <p class="pa-cuenta mb-1"><i class="{{ p.icono_red }} pub-icono-{{ p.red }}" aria-hidden="true"></i>{{ p.nombre_red }} · {{ p.cuenta_nombre }}{% if p.fecha %} <span class="pa-tenue">· {{ p.fecha|date:"j M Y, H:i" }}</span>{% endif %}</p>
+            {% if p.texto %}<p class="pa-extracto mb-0" data-pa="extracto">{{ p.texto }}</p>{% else %}<p class="pa-extracto pa-tenue mb-0" data-pa="extracto">{% trans "Sin texto" %}</p>{% endif %}
+            {% if p.enlace %}<a class="pa-enlace" href="{{ p.enlace }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>{% blocktrans trimmed with red=p.nombre_red %}Ver en {{ red }}{% endblocktrans %}<span class="visually-hidden"> {% trans "(se abre en otra pestaña)" %}</span></a>{% endif %}
+        </div>
+    </div>
+
+    <div class="alert alert-success pa-hecho" data-pa="hecho" role="status" hidden></div>
+    <div class="alert alert-danger pa-error" data-pa="error" role="alert" hidden></div>
+
+    {% if p.eliminada %}
+        <div class="alert alert-secondary pa-marca-estado" role="status"><i class="fa fa-trash me-2" aria-hidden="true"></i>{{ p.eliminada_texto }}. {% trans "El registro se conserva en el CRM." %}</div>
+    {% elif p.oculta %}
+        <div class="alert alert-warning pa-marca-estado" role="status"><i class="fa fa-eye-slash me-2" aria-hidden="true"></i>{% if p.red == 'youtube' %}{% trans "Este video es privado: solo lo ves tú en tu canal." %}{% else %}{% blocktrans trimmed with red=p.nombre_red %}Oculta en {{ red }}: no aparece en la página para el público.{% endblocktrans %}{% endif %}</div>
+    {% endif %}
+
+    <div class="row g-2 pa-acciones">
+        {% with a=acciones.editar %}
+        <div class="col-12 col-md-4">
+            <button type="button" class="btn btn-primary w-100 pa-boton" data-pa-ir="editar"{% if not a.permitida %} disabled aria-describedby="pa-razon-editar"{% endif %}><i class="fa fa-pen me-2" aria-hidden="true"></i>{{ a.nombre|traducir }}</button>
+            {% if not a.permitida %}<p class="pa-razon" id="pa-razon-editar">{{ a.razon|traducir }}</p>{% endif %}
+            {% if reintentar %}<button type="button" class="btn pub-boton-sec btn-sm pa-boton" data-pa-recargar><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Volver a intentar" %}</button>{% endif %}
+        </div>
+        {% endwith %}
+        {% with a=acciones.ocultar %}
+        <div class="col-12 col-md-4">
+            <button type="button" class="btn pub-boton-sec w-100 pa-boton" data-pa-ir="{{ a.accion }}"{% if not a.permitida %} disabled aria-describedby="pa-razon-ocultar"{% endif %}><i class="fa {% if a.accion == 'mostrar' %}fa-eye{% else %}fa-eye-slash{% endif %} me-2" aria-hidden="true"></i>{{ a.nombre|traducir }}</button>
+            {% if not a.permitida %}<p class="pa-razon" id="pa-razon-ocultar">{{ a.razon|traducir }}</p>{% endif %}
+        </div>
+        {% endwith %}
+        {% with a=acciones.eliminar %}
+        <div class="col-12 col-md-4">
+            <button type="button" class="btn btn-danger w-100 pa-boton" data-pa-ir="eliminar"{% if not a.permitida %} disabled aria-describedby="pa-razon-eliminar"{% endif %}><i class="fa fa-trash me-2" aria-hidden="true"></i>{{ a.nombre|traducir }}</button>
+            {% if not a.permitida %}<p class="pa-razon" id="pa-razon-eliminar">{{ a.razon|traducir }}</p>{% endif %}
+        </div>
+        {% endwith %}
+    </div>
+
+    {% if acciones.editar.permitida %}
+    <form class="pa-panel" data-pa-panel="editar" novalidate hidden>
+        <h3 class="pa-panel-titulo">{% trans "Editar el texto" %}</h3>
+        <input type="hidden" name="action" value="editar">
+        <input type="hidden" name="huella_texto" value="{{ huella_texto }}">
+        <input type="hidden" name="huella_titulo" value="{{ huella_titulo }}">
+        {% if es_youtube %}
+        <div class="mb-3">
+            <div class="pa-etiqueta"><label class="form-label mb-0" for="pa-titulo-video">{% trans "Título" %}</label><span class="pa-contador" data-pa-contador="pa-titulo-video" aria-live="polite"></span></div>
+            <input type="text" class="form-control pa-campo" id="pa-titulo-video" name="titulo" value="{{ titulo_editable }}" maxlength="{{ largo_titulo }}" data-pa-maximo="{{ largo_titulo }}" required>
+        </div>
+        {% endif %}
+        <div class="mb-2">
+            <div class="pa-etiqueta"><label class="form-label mb-0" for="pa-texto">{% if es_youtube %}{% trans "Descripción" %}{% else %}{% trans "Texto de la publicación" %}{% endif %}</label><span class="pa-contador" data-pa-contador="pa-texto" aria-live="polite"></span></div>
+            <textarea class="form-control pa-campo pa-area" id="pa-texto" name="texto" rows="9" maxlength="{{ largo }}" data-pa-maximo="{{ largo }}">{{ texto_editable }}</textarea>
+        </div>
+        <p class="pa-tenue pa-nota">{% blocktrans trimmed with red=p.nombre_red %}Al guardar, el cambio se publica en {{ red }} y se actualiza aquí.{% endblocktrans %}{% if es_youtube %} {% trans "Usa 50 unidades de la cuota diaria de YouTube." %}{% endif %}{% if p.red == 'facebook' %} {% trans "Facebook solo deja editar las publicaciones que se hicieron desde MensajerIA." %}{% endif %}</p>
+        <div class="pa-botones">
+            <button type="button" class="btn pub-boton-sec pa-boton" data-pa-cancelar>{% trans "Cancelar" %}</button>
+            <button type="submit" class="btn btn-primary pa-boton" data-pa-enviar><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Guardar" %}</button>
+        </div>
+    </form>
+    {% endif %}
+
+    {% if acciones.eliminar.permitida %}
+    <form class="pa-panel pa-panel-peligro" data-pa-panel="eliminar" novalidate hidden>
+        <h3 class="pa-panel-titulo"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "Esto es lo que pasará" %}</h3>
+        <input type="hidden" name="action" value="eliminar">
+        <ul class="pa-que-pasara">
+            {% for linea in que_pasara %}<li>{{ linea|traducir }}</li>{% endfor %}
+        </ul>
+        <div class="pa-aviso-campanas" data-pa="aviso-campanas" hidden></div>
+        <div class="pa-botones">
+            <button type="button" class="btn pub-boton-sec pa-boton" data-pa-cancelar>{% trans "Cancelar" %}</button>
+            <button type="submit" class="btn btn-danger pa-boton" data-pa-enviar{% if con_campanas %} disabled data-pa-espera-campanas{% endif %}><i class="fa fa-trash me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=p.nombre_red %}Eliminar de {{ red }}{% endblocktrans %}</button>
+        </div>
+        {% if con_campanas %}<p class="pa-tenue pa-nota mb-0" data-pa="espera-campanas">{% trans "Revisando antes si alguna campaña pagada la usa…" %}</p>{% endif %}
+    </form>
+    {% endif %}
+
+    <section class="pa-campanas" aria-labelledby="pa-campanas-titulo" data-pa="campanas"{% if con_campanas %} data-pa-cargar{% endif %}{% if panel == 'campanas' %} data-pa-enfocar{% endif %}>
+        <h3 class="pa-panel-titulo" id="pa-campanas-titulo"><i class="fa fa-bullhorn me-2" aria-hidden="true"></i>{% trans "Campañas que usan esta publicación" %}</h3>
+        {% if con_campanas %}
+            <div class="pa-estado pa-estado-bajo" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>{% trans "Revisando tus campañas en Meta" %}</span></div>
+        {% else %}
+            <p class="pa-tenue mb-0">{% blocktrans trimmed with red=p.nombre_red %}MensajerIA lee campañas pagadas solo de Meta (Facebook e Instagram); {{ red }} no tiene anuncios conectados aquí.{% endblocktrans %}</p>
+        {% endif %}
+    </section>
+    <span hidden data-pa-panel-inicial="{{ panel }}"></span>
+</div>

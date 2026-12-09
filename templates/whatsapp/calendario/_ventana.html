@@ -1,0 +1,56 @@
+{% load i18n idioma %}<section class="cs-ventana cs-vista-{{ cal.vista }}" aria-labelledby="cs-titulo">
+    <div class="cs-cabeza">
+        <div class="cs-nav">
+            <a class="btn cs-flecha" href="{{ cal.anterior }}" aria-label="{% if cal.vista == 'mes' %}{% trans "Mes anterior" %}{% else %}{% trans "Semana anterior" %}{% endif %}"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
+            <a class="btn cs-flecha" href="{{ cal.siguiente }}" aria-label="{% if cal.vista == 'mes' %}{% trans "Mes siguiente" %}{% else %}{% trans "Semana siguiente" %}{% endif %}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
+            <h2 class="cs-titulo" id="cs-titulo"><i class="fa fa-calendar-days" aria-hidden="true"></i>{{ cal_nombre|traducir }} · {{ cal.titulo|traducir }}</h2>
+            {% if not cal.en_hoy %}<a class="btn cs-boton cs-boton-sec" href="{{ cal.hoy }}">{% trans "Hoy" %}</a>{% endif %}
+        </div>
+        <div class="cs-acciones">
+            <div class="cs-cambio" role="group" aria-label="{% trans "Vista del calendario" %}">
+                <a class="cs-cambio-opcion{% if cal.vista == 'semana' %} cs-cambio-activa{% endif %}" href="{{ cal.url_semana }}"{% if cal.vista == 'semana' %} aria-current="page"{% endif %}>{% trans "Semana" %}</a>
+                <a class="cs-cambio-opcion{% if cal.vista == 'mes' %} cs-cambio-activa{% endif %}" href="{{ cal.url_mes }}"{% if cal.vista == 'mes' %} aria-current="page"{% endif %}>{% trans "Mes" %}</a>
+            </div>
+            {% if cal_acciones %}{% include cal_acciones %}{% endif %}
+        </div>
+    </div>
+    {% if cal.vista == 'semana' %}
+        <div class="cs-semana">
+            {% for dia in cal.dias %}
+                <div class="cs-dia{% if dia.fin_de_semana %} cs-finde{% endif %}{% if dia.hoy %} cs-hoy{% endif %}{% if not dia.tarjetas %} cs-dia-vacio{% endif %}">
+                    <h3 class="cs-dia-cab"><span class="cs-dia-nombre">{{ dia.nombre|traducir }}{% if dia.hoy %} <span class="cs-hoy-marca">{% trans "Hoy" %}</span>{% endif %}</span><b class="cs-mono cs-dia-numero">{{ dia.numero }}</b><span class="visually-hidden">{{ dia.titulo|traducir }}</span></h3>
+                    {% for t in dia.tarjetas %}{% include 'whatsapp/calendario/_tarjeta.html' %}{% endfor %}
+                    {% if not dia.tarjetas %}<p class="cs-vacio">{{ cal.texto_vacio|traducir }}</p>{% endif %}
+                    {% if dia.url_nueva %}
+                        <div class="cs-dia-pie">
+                            <a class="cs-nueva" href="{{ dia.url_nueva }}" data-pl-modal="nueva"><i class="fa fa-plus" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans trimmed with dia=dia.titulo %}Nueva pieza el {{ dia }}{% endblocktrans %}</span></a>
+                            {% if dia.url_ia and not dia.tarjetas %}<a class="cs-sugerir" href="{{ dia.url_ia }}" data-pl-modal="nueva"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{% trans "Sugerir con IA" %}</a>{% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="cs-mes" role="table" aria-label="{{ cal.titulo|traducir }}">
+            <div class="cs-mes-cab" role="row">{% for nombre in cal.nombres %}<span role="columnheader">{{ nombre|traducir }}</span>{% endfor %}</div>
+            {% for semana in cal.semanas %}
+                <div class="cs-mes-fila" role="row">
+                    {% for dia in semana %}
+                        <div class="cs-mes-dia{% if not dia.del_mes %} cs-fuera{% endif %}{% if dia.fin_de_semana %} cs-finde{% endif %}{% if dia.hoy %} cs-hoy{% endif %}{% if not dia.tarjetas %} cs-dia-vacio{% endif %}" role="cell">
+                            <h3 class="cs-dia-cab"><span class="cs-dia-nombre">{{ dia.nombre|traducir }}</span>{% if dia.hoy %}<span class="cs-hoy-marca">{% trans "Hoy" %}</span>{% endif %}<b class="cs-mono cs-dia-numero">{{ dia.numero }}</b><span class="visually-hidden">{{ dia.titulo|traducir }}</span></h3>
+                            {% for t in dia.tarjetas %}{% include 'whatsapp/calendario/_tarjeta.html' with compacta=True %}{% endfor %}
+                            {% if dia.url_nueva and dia.del_mes %}<a class="cs-nueva cs-nueva-mes" href="{{ dia.url_nueva }}" data-pl-modal="nueva"><i class="fa fa-plus" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans trimmed with dia=dia.titulo %}Nueva pieza el {{ dia }}{% endblocktrans %}</span></a>{% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+        {% if cal.vacio %}<p class="cs-vacio cs-vacio-mes">{{ cal.texto_vacio_rango|traducir }}</p>{% endif %}
+    {% endif %}
+    {% if cal.propuestas %}
+        <div class="cs-ia-propuesta">
+            <p class="mb-0"><b>{% blocktrans trimmed count n=cal.propuestas with dia=cal.dia_propuestas %}La IA propone {{ n }} publicación para {{ dia }}.{% plural %}La IA propone {{ n }} publicaciones para {{ dia }}.{% endblocktrans %}</b> {{ cal.texto_ia|traducir }}</p>
+            <a class="btn cs-boton cs-boton-principal" href="{{ cal.url_revisar }}">{% trans "Revisar borradores" %}</a>
+        </div>
+    {% endif %}
+</section>

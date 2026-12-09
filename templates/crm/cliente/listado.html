@@ -1,5 +1,10 @@
 {% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/contactos_pestanas.css?v1.0">
+{% endblock %}
 {% block content %}
+
+    {% include 'whatsapp/contactos/_pestanas.html' %}
 
     <div class="card mb-3">
         <div class="card-body">
@@ -142,7 +147,7 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/forms.js?version=4"></script>
     <script>
     function formModal(id, text, action) {
         pantallaespera();

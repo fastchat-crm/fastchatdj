@@ -18,18 +18,15 @@ class UserForm(ModelFormBase):
     class Meta:
         model = Usuario
         fields = ('foto', 'last_name', 'first_name',  'tipo_documento', 'documento',
-                  'groups', 'email', 'telefono', 'sexo', 'fecha_nacimiento', 'pais', 'provincia', 'ciudad','is_superuser', 'is_staff')
+                  'email', 'telefono', 'sexo', 'fecha_nacimiento', 'pais', 'provincia', 'ciudad')
         # widgets = {
             # "password": forms.PasswordInput(),
         # }
-        labels = {"groups": "Roles asignados para este usuario","is_superuser": "¿Establecer como superusuario?", 'is_staff': "¿Establecer como Staff?"}
 
     def __init__(self, *args, **kwargs):
         kwargs['requeridos'] = ('first_name', 'last_name', 'tipo_documento', 'email', 'documento',)
         super(UserForm, self).__init__(*args, **kwargs)
         self.fields['ciudad'].queryset = Ciudad.objects.filter(status=True)
-        self.fields["is_superuser"].required = False
-        self.fields["is_staff"].required = False
 
         # if self.editando:
         #     if self.instance.get_perfil_adm():
@@ -94,11 +91,9 @@ class UserForm(ModelFormBase):
 
     def save(self, **kwargs):
         user = super(UserForm, self).save()
-        # if not self.editando:
-        #     user.set_password(self.cleaned_data["password"])
-        #     user.save()
-        user.is_staff = True
-        user.save()
+        if not self.editando:
+            user.is_staff = True
+            user.save()
         return user
 
 
@@ -110,11 +105,10 @@ class PersonaForm(ModelFormBase):
     class Meta:
         model = Usuario
         fields = ('last_name', 'first_name',  'tipo_documento', 'documento',
-                  'groups', 'email', 'telefono', 'sexo', 'fecha_nacimiento', 'pais', 'provincia', 'ciudad')
+                  'email', 'telefono', 'sexo', 'fecha_nacimiento', 'pais', 'provincia', 'ciudad')
         # widgets = {
             # "password": forms.PasswordInput(),
         # }
-        labels = {"groups": "Roles asignados para este usuario"}
 
     def __init__(self, *args, **kwargs):
         kwargs['requeridos'] = ('first_name', 'last_name', 'tipo_documento', 'email', 'documento',)
@@ -182,11 +176,9 @@ class PersonaForm(ModelFormBase):
 
     def save(self, **kwargs):
         user = super(PersonaForm, self).save()
-        # if not self.editando:
-        #     user.set_password(self.cleaned_data["password"])
-        #     user.save()
-        user.is_staff = True
-        user.save()
+        if not self.editando:
+            user.is_staff = True
+            user.save()
         return user
 
 
@@ -233,7 +225,6 @@ class EditPersonaForm(ModelFormBase):
 
 class ManageProfileForm(FormBase):
     user_is_active = forms.BooleanField(label="¿Usuario Activo?", required=False)
-    user_is_staff = forms.BooleanField(label="¿Staff Activo?", required=False)
     perfil_administrativo = forms.BooleanField(label="¿Perfil Administrativo Activo?", required=False)
     perfil_cliente = forms.BooleanField(label="¿Perfil Cliente Activo?", required=False)
 

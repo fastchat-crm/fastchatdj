@@ -1,0 +1,67 @@
+<form id="ciaPuForm" class="cia-card" method="post" action="{{ request.path }}" data-refresco="{{ c.refresco_seg }}">
+    {% csrf_token %}
+    <input type="hidden" name="pagina" value="{{ c.pagina.number }}">
+    <div class="cia-card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap gap-2 cia-pu-periodos" role="group" aria-label="Período">
+                {% for valor, rotulo in c.periodos %}
+                    <input type="radio" class="btn-check" name="periodo" id="ciaPuPeriodo{{ valor }}" value="{{ valor }}" autocomplete="off"{% if valor == c.filtros.periodo %} checked{% endif %}>
+                    <label class="btn btn-secondary" for="ciaPuPeriodo{{ valor }}">{{ rotulo }}</label>
+                {% endfor %}
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="ciaPuVivo"{% if c.filtros.incluye_hoy %} checked{% endif %}>
+                    <label class="form-check-label fw-medium" for="ciaPuVivo"><span class="cia-pu-punto" aria-hidden="true"></span>En vivo</label>
+                </div>
+                <span class="small text-muted" id="ciaPuActualizado" aria-live="polite">Actualizado hace 0 s</span>
+            </div>
+        </div>
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3 col-xl-2 cia-pu-rango{% if c.filtros.periodo != 'rango' %} d-none{% endif %}">
+                <label for="ciaPuDesde" class="form-label small mb-1">Desde</label>
+                <input type="date" id="ciaPuDesde" name="desde" class="form-control" value="{{ c.filtros.desde|date:'Y-m-d' }}">
+            </div>
+            <div class="col-6 col-md-3 col-xl-2 cia-pu-rango{% if c.filtros.periodo != 'rango' %} d-none{% endif %}">
+                <label for="ciaPuHasta" class="form-label small mb-1">Hasta</label>
+                <input type="date" id="ciaPuHasta" name="hasta" class="form-control" value="{{ c.filtros.hasta|date:'Y-m-d' }}">
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label for="ciaPuUsuario" class="form-label small mb-1">Usuario</label>
+                <select id="ciaPuUsuario" name="usuario" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="sistema"{% if c.filtros.usuario == 'sistema' %} selected{% endif %}>Sistema</option>
+                    <option value="sin_dato"{% if c.filtros.usuario == 'sin_dato' %} selected{% endif %}>Sin dato</option>
+                    {% for u in c.usuarios %}<option value="{{ u.id }}"{% if u.id == c.filtros.usuario %} selected{% endif %}>{{ u.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label for="ciaPuAccion" class="form-label small mb-1">Acción</label>
+                <select id="ciaPuAccion" name="accion" class="form-select">
+                    <option value="">Todas</option>
+                    {% for valor, rotulo in c.acciones %}<option value="{{ valor }}"{% if valor == c.filtros.accion %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label for="ciaPuVentana" class="form-label small mb-1">Ventana</label>
+                <input type="text" id="ciaPuVentana" name="ventana" class="form-control" maxlength="200" value="{{ c.filtros.ventana }}" placeholder="Ej.: /crm/chat-agente/">
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label for="ciaPuMarca" class="form-label small mb-1">Marca</label>
+                <select id="ciaPuMarca" name="marca" class="form-select">
+                    <option value="">Todas</option>
+                    {% for m in c.marcas %}<option value="{{ m.id }}"{% if m.id == c.filtros.marca %} selected{% endif %}>{{ m.nombre|default:'Sin nombre' }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label for="ciaPuModelo" class="form-label small mb-1">Modelo</label>
+                <input type="text" id="ciaPuModelo" name="modelo" class="form-control" maxlength="100" value="{{ c.filtros.modelo }}" placeholder="Ej.: gpt-4o">
+            </div>
+            <div class="col-6 col-md-3 col-xl-2 ms-auto d-flex justify-content-end">
+                <button type="submit" name="action" value="consumo_por_usuario_csv" class="btn btn-secondary text-nowrap"><i class="fa fa-file-csv me-1" aria-hidden="true"></i>Exportar CSV</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div id="ciaPuResultados">{% include 'crm/centro_ia/_consumo_usuarios_resultados.html' %}</div>

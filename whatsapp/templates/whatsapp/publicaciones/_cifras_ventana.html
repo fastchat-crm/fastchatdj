@@ -1,0 +1,17 @@
+{% load i18n %}<div class="modal fade cif-modal" id="cif-ventana" tabindex="-1" aria-labelledby="cif-titulo" aria-hidden="true" data-cifras-url="{{ url_cifras }}">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down cif-dialogo">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="cif-titulo">{% trans "Cifras de la publicación" %}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body cif-cuerpo" data-cifras="cuerpo" aria-live="polite">
+                <div class="cif-estado" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>{% trans "Cargando cifras" %}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/static/js/whatsapp/cifras_publicacion.js?v1.0" defer></script>

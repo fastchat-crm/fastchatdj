@@ -31,7 +31,7 @@ def leer(ruta):
 class SemaforoTest(SimpleTestCase):
     def test_colores_y_textos(self):
         ahora = timezone.now().replace(hour=12, minute=0, second=0, microsecond=0)
-        self.assertEqual(na.semaforo(None, ahora), ('rojo', 'Sin próximo paso'))
+        self.assertEqual(na.semaforo(None, ahora), ('gris', 'Sin próximo paso'))
         self.assertEqual(na.semaforo(ahora - timedelta(minutes=1), ahora), ('rojo', 'Vencida'))
         self.assertEqual(na.semaforo(ahora + timedelta(hours=2), ahora), ('naranja', 'Vence hoy'))
         self.assertEqual(na.semaforo(ahora + timedelta(days=1), ahora), ('verde', 'A tiempo'))
@@ -54,6 +54,11 @@ class ConBase(TestCase):
         self.colega = Usuario.objects.create_user(username='luis', password='x', is_staff=True, first_name='Luis')
         self.ajeno = Usuario.objects.create_user(username='ajeno', password='x', is_staff=True)
         self.sin_staff = Usuario.objects.create_user(username='sinstaff', password='x')
+        from django.contrib.auth.models import Group
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Ficha con pipeline')
+        GroupModulo.objects.get_or_create(group=grupo)[0].modulos.add(Modulo.objects.create(url='/whatsapp/pipeline/', nombre='Pipeline'))
+        self.yo.groups.add(grupo)
         self.wa = SesionWhatsApp.objects.create(nombre='WA', session_id='wa-1', proveedor='meta', usuario=self.yo, estado='conectado', numero='593990000001')
         self.ig = SesionWhatsApp.objects.create(nombre='IG', session_id='ig-1', proveedor='instagram', usuario=self.yo, estado='conectado')
         self.otra = SesionWhatsApp.objects.create(nombre='Otra', session_id='wa-2', proveedor='meta', usuario=self.ajeno, estado='conectado', numero='593990000002')
@@ -228,7 +233,7 @@ class ConBase(TestCase):
         self.assertEqual(len(consultas), 1)
         self.assertIsNone(filas[otra_card.pk])
         self.assertAlmostEqual(filas[self.card.pk].timestamp(), (self.ahora + timedelta(hours=1)).timestamp(), delta=1)
-        self.assertEqual(na.semaforo(filas[otra_card.pk])[0], 'rojo')
+        self.assertEqual(na.semaforo(filas[otra_card.pk])[0], 'gris')
 
     def test_alta_en_el_pipeline_desde_cualquier_red_sin_duplicar(self):
         from whatsapp.models import ConversacionEnPipeline, HistorialEtapaPipeline
@@ -247,7 +252,7 @@ class ConBase(TestCase):
         self.assertIn('Sin próximo paso', html)
         self.assertIn('fch-semaforo-rojo', html)
         ActividadPipeline.objects.create(card=self.card, tipo='llamar', titulo='Llamar a Ana', vence_en=self.ahora + timedelta(days=3), responsable=self.yo)
-        html = self.client.get(f'/whatsapp/ficha-contacto/{self.conv.pk}/').json()['html']
+        html = self.client.get(f'/whatsapp/ficha-contacto/{self.conv.pk}/', {'fresca': '1'}).json()['html']
         for texto in ('A tiempo', 'Llamar a Ana', 'fch-semaforo-verde', 'Hecho'):
             self.assertIn(texto, html)
         NotaInterna.objects.create(conversacion=self.conv, contacto=self.c, texto='Pidió descuento', usuario_creacion=self.yo)
@@ -308,6 +313,7 @@ class ConBase(TestCase):
     def test_el_kanban_ya_usa_los_botones_compartidos_y_el_redactor_los_carga(self):
         from core.funciones import RUTAS_SIN_BOTONES_FC
         self.assertNotIn('/whatsapp/pipeline/', RUTAS_SIN_BOTONES_FC)
+        self.assertNotIn('/crm/pipeline/', RUTAS_SIN_BOTONES_FC)
         listado = leer('whatsapp/templates/whatsapp/conversaciones/listado.html')
         self.assertIn('class="fch-modo fc-botones"', listado)
         self.assertIn("var adjunto = porId('archivo');", leer('static/js/whatsapp/ficha_contacto.js'))
@@ -323,7 +329,7 @@ class ConBase(TestCase):
         self.assertEqual(ConversacionEnPipeline.objects.filter(conversacion=self.conv_ig, etapa=self.e1).count(), 1)
         html = self.client.get('/whatsapp/pipeline/').content.decode()
         self.assertEqual(html.count('data-pipe-nueva='), 2)
-        self.assertIn('pipeline_oportunidad.js?v1.0', html)
+        self.assertIn('pipeline_oportunidad.js?v1.2', html)
 
 
 class ArchivosTest(SimpleTestCase):

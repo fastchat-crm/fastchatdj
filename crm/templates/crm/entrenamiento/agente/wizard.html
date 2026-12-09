@@ -24,7 +24,7 @@
         </li>
         <li class="ws-item" data-step="3">
             <div class="ws-num">3</div>
-            <div class="ws-label">API Key</div>
+            <div class="ws-label">{% if ve_ia_infraestructura %}API Key{% else %}Revisar y crear{% endif %}</div>
         </li>
     </ul>
 
@@ -93,24 +93,24 @@ Aceptamos efectivo, MP y transferencia."></textarea>
 
         {# ── Paso 3 ─────────────────────────────────────────────────── #}
         <div class="wizard-pane" data-pane="3">
-            <h5 class="wp-title">Conecta una API Key</h5>
-            <p class="wp-help">El agente usa Gemini u OpenAI para responder. Si todavía no tienes una, agregala desde el panel principal.</p>
+            {% if ve_ia_infraestructura %}
+            <h5 class="wp-title">API Key (opcional)</h5>
+            <p class="wp-help">Sin una API Key propia, el agente responde con la IA de la plataforma.</p>
 
             <label class="form-label small fw-semibold">API Key</label>
             {% if apikeys %}
-                <select class="form-select" name="apikey_id" id="wizApikey" required>
-                    <option value="">Selecciona una API Key</option>
+                <select class="form-select" name="apikey_id" id="wizApikey">
+                    <option value="">IA de la plataforma</option>
                     {% for k in apikeys %}
                         <option value="{{ k.id }}">{{ k.alias|default:"(sin alias)" }} (proveedor #{{ k.proveedor }})</option>
                     {% endfor %}
                 </select>
             {% else %}
-                <div class="alert alert-warning small mb-2">
-                    <i class="fas fa-exclamation-triangle me-1"></i>
-                    No tienes ninguna API Key todavía.
-                    <a href="/crm/entrenamiento/?accion=addapi" class="alert-link">Crear una ahora</a>
-                    y vuelve a este wizard.
-                </div>
+                <p class="small text-muted mb-2">No tienes API Keys propias: el agente responderá con la IA de la plataforma.</p>
+            {% endif %}
+            {% else %}
+            <h5 class="wp-title">Revisa y crea tu agente</h5>
+            <p class="wp-help">Tu agente usará la IA de la plataforma, que administra el equipo de la plataforma. No necesitas claves.</p>
             {% endif %}
 
             <div class="wizard-summary mt-3">
@@ -124,8 +124,7 @@ Aceptamos efectivo, MP y transferencia."></textarea>
 
             <div class="wizard-actions">
                 <button type="button" class="btn btn-light" data-prev="2"><i class="fas fa-arrow-left me-1"></i> Atrás</button>
-                <button type="submit" class="btn btn-success"
-                        {% if not apikeys %}disabled title="Crea una API Key antes"{% endif %}>
+                <button type="submit" class="btn btn-success">
                     <i class="fas fa-check me-1"></i> Crear agente
                 </button>
             </div>

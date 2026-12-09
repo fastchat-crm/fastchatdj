@@ -1,5 +1,5 @@
 {% load i18n %}{% load templatefunctions chat_ficha %}
-<span class="fch-marca" data-conversacion="{{ conversacion.id }}" hidden></span>
+{% pais_contacto conversacion.contacto as pais %}<span class="fch-marca" data-conversacion="{{ conversacion.id }}" data-pais-iso="{{ pais.iso|default:'' }}" data-pais-nombre="{{ pais.nombre|default:'' }}" hidden></span>
 {% primer_no_leido mensajes conversacion as nuevo_desde %}
 {% for mensaje in mensajes %}
     {% notas_antes mensaje conversacion %}

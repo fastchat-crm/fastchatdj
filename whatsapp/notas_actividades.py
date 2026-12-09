@@ -50,6 +50,12 @@ def crear_nota(usuario, conversacion, texto, ids_menciones=()):
     return nota
 
 
+def nota_del_sistema(conversacion, texto):
+    """Nota sin autor que deja un proceso automático (por ejemplo, el cierre cuando el cliente agradece)."""
+    from .models import NotaInterna
+    return NotaInterna.objects.create(conversacion=conversacion, contacto=conversacion.contacto, texto=texto[:MAXIMO_NOTA])
+
+
 def notas_de(conversacion):
     from .models import NotaInterna
     return list(NotaInterna.objects.filter(status=True, conversacion=conversacion)
@@ -57,10 +63,11 @@ def notas_de(conversacion):
 
 
 def semaforo(vence_en, ahora=None):
-    """(color, texto) del próximo paso. Sin vencimiento: rojo, "Sin próximo paso". El color nunca va solo: lleva texto."""
+    """(color, texto) del próximo paso. Sin vencimiento: gris, "Sin próximo paso" (no es una alerta: rojo queda solo para lo
+    vencido, pedido del dueño del 2026-12-05). El color nunca va solo: lleva texto."""
     ahora = ahora or timezone.now()
     if vence_en is None:
-        return 'rojo', 'Sin próximo paso'
+        return 'gris', 'Sin próximo paso'
     if vence_en < ahora:
         return 'rojo', 'Vencida'
     hoy = timezone.localtime(ahora).date() if timezone.is_aware(ahora) else ahora.date()

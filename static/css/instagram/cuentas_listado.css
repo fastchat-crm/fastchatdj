@@ -32,21 +32,6 @@
     color: #fff;
 }
 
-.conex-canal .ic.ic-wa {
-    background: #d4f5e3;
-    color: #25d366;
-}
-
-.conex-canal .ic.ic-tk {
-    background: #000;
-    color: #fff;
-}
-
-.conex-canal .ic.ic-fb {
-    background: #e7f0fe;
-    color: #1877f2;
-}
-
 #formCuenta .pane-actions {
     display: flex;
     justify-content: flex-end;
@@ -135,29 +120,4 @@
     font-size: .78rem;
     color: #6b7280;
     line-height: 1.4;
-}
-
-.conex-canal .ic.ic-youtube {
-    background: #fde8e8;
-    color: #ff0000;
-}
-
-.conex-canal .ic.ic-linkedin {
-    background: #e6f0f8;
-    color: #0a66c2;
-}
-
-.conex-canal-pronto {
-    opacity: .7;
-    cursor: default;
-}
-
-.conex-pronto {
-    margin-left: auto;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: #f1f3f5;
-    color: #495057;
-    font-size: .6875rem;
-    font-weight: 600;
 }

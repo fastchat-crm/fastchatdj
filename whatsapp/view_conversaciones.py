@@ -2,7 +2,6 @@ import logging
 from urllib.parse import urlencode
 
 from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
 from django.db import models, transaction
 from django.db.models import Q, Sum
 from django.contrib import messages
@@ -11,7 +10,7 @@ from django.utils import timezone
 from django.http import JsonResponse
 
 from autenticacion.models import Usuario
-from core.funciones import addData, paginador, secure_module, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
+from core.funciones import addData, paginador, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
 from seguridad.templatetags.templatefunctions import encrypt
 from .forms import CambiarClasificacionForm, CambiarNombreContactoForm, AsignarAgenteForm
 from .funcionesWhatsappConversacion import (
@@ -47,7 +46,6 @@ from .permisos_sesion import (
     es_vista_completa,
 )
 from core.errores_usuario import mensaje_de_error
-from seguridad.idioma import con_idioma
 
 
 def _clientes_de_conversacion(conv, usuario):
@@ -363,7 +361,7 @@ BRANDING_INBOX_CANAL = {
         'titulo': 'Conversaciones Instagram',
         'nombre': 'Instagram',
         'icono': 'fab fa-instagram',
-        'url_sesiones': '/instagram/sesiones/',
+        'url_sesiones': '/whatsapp/sesiones/?red=instagram',
         'url_conversaciones': '/instagram/conversaciones/',
         'url_finalizadas': '/instagram/conversaciones-finalizadas/',
         'url_pendientes': '/instagram/conversaciones-pendiente-reconexion/',
@@ -376,7 +374,7 @@ BRANDING_INBOX_CANAL = {
         'titulo': 'Conversaciones Messenger',
         'nombre': 'Facebook',
         'icono': 'fab fa-facebook',
-        'url_sesiones': '/facebook/sesiones/',
+        'url_sesiones': '/whatsapp/sesiones/?red=facebook',
         'url_conversaciones': '/facebook/conversaciones/',
         'url_finalizadas': '/facebook/conversaciones-finalizadas/',
         'url_pendientes': '',
@@ -389,7 +387,7 @@ BRANDING_INBOX_CANAL = {
         'titulo': 'Conversaciones TikTok',
         'nombre': 'TikTok',
         'icono': 'fab fa-tiktok',
-        'url_sesiones': '/tiktok/sesiones/',
+        'url_sesiones': '/whatsapp/sesiones/?red=tiktok',
         'url_conversaciones': '/tiktok/conversaciones/',
         'url_finalizadas': '/tiktok/conversaciones-finalizadas/',
         'url_pendientes': '',
@@ -415,24 +413,10 @@ def canal_conversacion_permitido(sesion, canal_fijo):
     return proveedor in PROVEEDORES_WHATSAPP
 
 
-def conversacionesCaducadasView(request):
-    """Vista dedicada /whatsapp/conversaciones-caducadas/: mismas conversaciones
-    activas del inbox pero acotadas a la ventana Meta de 24h ya vencida
-    (`caducada=1` forzado). Comparte layout y template con `conversacionesView`
-    (`base_chat.html` + `listado.html`), con la pestaña Caducadas activa."""
-    return conversacionesView(request, forzar_caducada=True)
-
-
-@con_idioma
-@login_required
-@secure_module
-def conversacionesView(request, *args, **kwargs):
-    return conversacionesSinGuardia(request, *args, **kwargs)
-
-
 def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conversaciones/listado.html', forzar_caducada=False):
-    """Inbox de conversaciones activas. Sin `secure_module`: solo la llaman `conversacionesView` y la
-    bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    """Inbox de conversaciones activas (con `forzar_caducada`, las caducadas de WhatsApp). Sin `secure_module`: solo la
+    llama la bandeja única (`view_bandeja.py`), con su guardia. Las URLs por red de antes solo redirigen
+    (`bandeja.a_la_bandeja_unica`)."""
     branding = branding_inbox(request, canal_fijo)
     titulo = 'Conversaciones caducadas' if forzar_caducada else branding['titulo']
     data = {
@@ -1136,6 +1120,9 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     if form.is_valid():
                         filtro = form.save()
                         asignado = filtro.asignado_a
+                        if not asignado:
+                            from crm.motor_flujo_chatbot import liberar_handoff
+                            liberar_handoff(filtro)
                         log(f"Conversación {filtro.id} asignada a {asignado}", request, "change", obj=filtro.id)
                         # Registrar en historial de asignaciones
                         try:
@@ -1211,6 +1198,9 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
                     filtro.ai_activo = not filtro.ai_activo
                     filtro.save(request)
+                    if filtro.ai_activo:
+                        from crm.motor_flujo_chatbot import liberar_handoff
+                        liberar_handoff(filtro)
                     estado = 'activado' if filtro.ai_activo else 'pausado'
                     log(f"Bot {estado} para conversación {filtro.id}", request, "change", obj=filtro.id)
                     return JsonResponse({'error': False, 'ai_activo': filtro.ai_activo})
@@ -1871,6 +1861,11 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
             else:
                 _c.vence_meta_en = None
                 _c.vence_meta_expirada = False
+        # Cierre sugerido cuando el cliente solo agradeció: reglas en memoria y,
+        # solo para las candidatas, tres consultas fijas (sin N+1 ni IA).
+        if not filtro_caducada:
+            from .cierre_agradecimiento import anotar_lista
+            anotar_lista(conv_list)
 
         return JsonResponse({
             'html': render_to_string('whatsapp/conversaciones/conversaciones_partial.html',

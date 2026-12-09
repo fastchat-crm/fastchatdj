@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.8">
-    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.2">
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_bandeja.css?v1.0">
     <div class="container-fluid p-0 pub-unificadas com-bandeja">
 
@@ -36,6 +36,8 @@
                 </div>
                 <form method="get" action="{{ ventana_url }}" class="row g-2 align-items-end" data-bandeja-filtro>
                     {% if estado %}<input type="hidden" name="estado" value="{{ estado }}">{% endif %}
+                    {% if medios_filtro %}<input type="hidden" name="medios" value="{{ medios_filtro|join:',' }}">
+                    <p class="col-12 com-nota mb-0"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Solo los comentarios de una publicación, en todas sus redes." %} <a href="{{ ventana_url }}">{% trans "Ver todos los comentarios" %}</a></p>{% endif %}
                     <div class="col-12 col-md-5">
                         <label class="form-label" for="com-criterio">{% trans "Buscar" %}</label>
                         <input type="search" id="com-criterio" name="criterio" class="form-control pub-campo" value="{{ criterio|default:'' }}" placeholder="{% trans "Autor o texto del comentario" %}" autocomplete="off">

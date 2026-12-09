@@ -171,5 +171,8 @@
       }
     ]
   },
-  "outputStyle": "default"
+  "outputStyle": "default",
+  "disabledMcpjsonServers": [
+    "whatsapp_business_tools"
+  ]
 }

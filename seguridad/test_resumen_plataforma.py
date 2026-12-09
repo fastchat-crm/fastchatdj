@@ -228,11 +228,12 @@ class AccesoTest(BaseResumen):
 
 
 class MenuTest(TestCase):
-    def test_resumen_es_el_primer_subtitulo_de_plataforma(self):
-        self.assertEqual(etapas.SUBGRUPOS_MENU[0][0], 'Resumen')
-        posicion, subgrupo = etapas.subgrupo_de_url(RUTA)
-        self.assertEqual((posicion, subgrupo['nombre']), (0, 'Resumen'))
-        self.assertEqual(etapas.subgrupo_de_url('/seguridad/conexiones/')[0], 2)
+    def test_resumen_es_la_primera_seccion_del_administrador(self):
+        from seguridad.management.commands.seed_modulos import SECCIONES, seccion_de_semilla
+        admin = [s for s in SECCIONES if s.get('perfil') == perfiles.ADMINISTRATIVO]
+        self.assertEqual(admin[0]['nombre'], 'Resumen')
+        self.assertEqual(seccion_de_semilla(RUTA)['nombre'], 'Resumen')
+        self.assertEqual(seccion_de_semilla('/seguridad/conexiones/'), admin[2])
 
     def test_el_script_del_menu_es_solo_vista_previa_sin_aplicar(self):
         import importlib.util

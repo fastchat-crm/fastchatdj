@@ -130,7 +130,7 @@ class EnlazarPorQrTests(SimpleTestCase):
         self.assertIn('width: 44px;\n        height: 44px;', self.hoja.split('@media (max-width: 991.98px) {', 1)[1])
 
     def test_versiones_y_estilos_publicados(self):
-        self.assertIn('/static/stylenew/sesiones.js?v=19', self.plantilla)
+        self.assertIn('/static/stylenew/sesiones.js?v=20', self.plantilla)
         self.assertIn('/static/css/whatsapp/sesiones_antiban.css?v1.2', self.plantilla)
         self.assertNotIn('/*', self.hoja)
         self.assertNotIn('<style', self.panel)

@@ -158,7 +158,8 @@ class PaginasPublicasTest(Base):
     def test_eliminacion_explica_pasos_plazo_y_lo_que_se_conserva(self):
         html = self.cliente.get('/eliminacion-de-datos/').content.decode()
         for pieza in ('Apps y sitios web', 'quince (15) días', 'Qué se elimina', 'Qué se conserva',
-                      'href="/privacidad/"', 'mailto:hllerenaa1h@gmail.com'):
+                      'href="/privacidad/"', 'mailto:hllerenaa1h@gmail.com', 'Desde Facebook', 'Desde Instagram',
+                      'Desde TikTok', 'Desde LinkedIn', 'Desde YouTube'):
             self.assertIn(pieza, html, pieza)
         self.assertNotIn('[CORREO]', html)
 

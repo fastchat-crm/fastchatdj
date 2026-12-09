@@ -1,5 +1,5 @@
-"""Agrega "Planificador" (/publicaciones/planificador/) al menú lateral, en Contenido. Por defecto solo muestra el
-plan; no escribe nada.
+"""Agrega "Planificación de contenido" (/publicaciones/planificador/) al menú lateral, en la sección Planificador (antes,
+"Planificador" en Contenido). Por defecto solo muestra el plan; no escribe nada.
 
 Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
   python scripts/agregar_menu_planificador.py                       plan, no escribe
@@ -8,9 +8,10 @@ Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
 
 Qué toca, y nada más:
 - `Modulo` con url /publicaciones/planificador/ (`seguridad.etapas.ENTRADA_PLANIFICADOR`): lo crea, o reactiva y
-  renombra el que ya exista, con el orden 4 (después de Historias).
-- Sección del menú (`ModuloGrupo` activa): la misma donde está "Publicaciones" (/publicaciones/); si ninguna la
-  tiene, la sección Contenido. Si la entrada ya estaba en otra sección, se mueve.
+  renombra el que ya exista: "Planificación de contenido", orden 0 (primera entrada de Planificador; 2026-12-05).
+- Sección del menú (`ModuloGrupo` activa): la que le da `seguridad.etapas.seccion_de_url` (Planificador, desde el
+  2026-12-05); si no existe (la crea `scripts/reagrupar_menu_por_tipo.py`), la misma donde está "Publicaciones"
+  (/publicaciones/). Si la entrada ya estaba en otra sección, se mueve.
 - Permisos (`GroupModulo`): los roles que ya tienen /publicaciones/. No da acceso nuevo: `secure_module` compara
   por prefijo y /publicaciones/ ya abre el Planificador; solo lo hace visible en el menú. Si ningún rol tiene
   /publicaciones/, no aplica.
@@ -45,13 +46,13 @@ def entrada():
 
 def plan():
     """Estado actual y destino, sin escribir: dict con modulo, seccion y roles."""
-    from seguridad.etapas import CONTENIDO
+    from seguridad.etapas import seccion_de_url
     from seguridad.models import GroupModulo, Modulo, ModuloGrupo
     url, _nombre, _orden = entrada()
     modulo = Modulo.objects.filter(url=url).order_by('-status', 'id').first()
     secciones = ModuloGrupo.objects.filter(status=True).order_by('prioridad', 'id')
-    seccion = (secciones.filter(modulos__url=URL_HERMANA, modulos__status=True).first()
-               or secciones.filter(nombre=CONTENIDO).first())
+    seccion = (secciones.filter(nombre=seccion_de_url(url)).first()
+               or secciones.filter(modulos__url=URL_HERMANA, modulos__status=True).first())
     roles = list(GroupModulo.objects.filter(modulos__url=URL_HERMANA, modulos__status=True).select_related('group')
                  .distinct().order_by('id'))
     return {'modulo': modulo, 'seccion': seccion, 'roles': roles}
@@ -70,7 +71,7 @@ def mostrar(destino):
             print('Se quita de: ' + ', '.join(otras) + '.')
     seccion = destino['seccion']
     print(f'Sección del menú: {seccion.nombre} (id {seccion.id}).' if seccion else
-          'Sección del menú: NINGUNA (no hay una activa con Publicaciones ni llamada Contenido).')
+          'Sección del menú: NINGUNA (no hay una activa llamada Planificador ni con Publicaciones).')
     if destino['roles']:
         print('Roles: ' + ', '.join(f'{rol.group.name} (id {rol.group_id})' for rol in destino['roles']) + '.')
     else:

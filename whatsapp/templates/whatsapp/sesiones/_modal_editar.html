@@ -47,11 +47,12 @@
                         tradicional
                     </option>
                     <option value="ia" {% if sesion.modo_bot == 'ia' %}selected{% endif %}>Agente IA</option>
+                    <option value="hibrido" {% if sesion.modo_bot == 'hibrido' %}selected{% endif %}>Flujo y después IA</option>
                 </select>
                 <small class="muted d-block mt-1" id="hint-modo-bot"></small>
             </div>
 
-            {# Departamentos (solo visibles si modo = tradicional) #}
+            {# Departamentos (solo visibles si modo = tradicional o hibrido) #}
             <div class="form-row" id="row-departamento">
                 <label>Departamentos del flujo tradicional</label>
                 <select name="departamentos" id="sel-departamentos" multiple class="jselect2" style="width:100%;">
@@ -88,9 +89,9 @@
                 </small>
             </div>
 
-            {# Agente IA (solo visible si modo = ia) #}
+            {# Agente IA (solo visible si modo = ia o hibrido) #}
             <div class="form-row" id="row-agente-ia">
-                <label>Agente IA {% if sesion.modo_bot == 'ia' %}<span class="text-danger">*</span>{% endif %}</label>
+                <label>Agente IA {% if sesion.modo_bot == 'ia' or sesion.modo_bot == 'hibrido' %}<span class="text-danger">*</span>{% endif %}</label>
                 <select name="agente_ia">
                     <option value="">— Sin agente —</option>
                     {% for a in agentes_disponibles %}
@@ -113,11 +114,12 @@
                         'ninguno':     'No se invoca ningún bot. El operador humano contesta todo.',
                         'tradicional': 'Solo se ejecuta el flujo del departamento (botones, opciones).',
                         'ia':          'Solo IA libre. Cada respuesta la genera el LLM del agente.',
+                        'hibrido':     'Primero el flujo del departamento; lo que el flujo no resuelve lo contesta el agente IA.',
                     };
                     function actualizar() {
                         const m = sel.value;
-                        const usaDepto = (m === 'tradicional');
-                        const usaIA    = (m === 'ia');
+                        const usaDepto = (m === 'tradicional' || m === 'hibrido');
+                        const usaIA    = (m === 'ia' || m === 'hibrido');
                         rowDepto.style.display        = usaDepto ? '' : 'none';
                         rowDeptoDefault.style.display = usaDepto ? '' : 'none';
                         rowAgente.style.display       = usaIA    ? '' : 'none';
@@ -238,6 +240,23 @@
                 <input type="number" name="horas_reactivar_bot" min="0" max="720" step="1"
                        value="{{ sesion.horas_reactivar_bot|default_if_none:12 }}">
                 <small class="text-muted">Si el cliente vuelve a escribir después de este tiempo de silencio y el bot estaba apagado porque un asesor lo pausó al atenderlo, se enciende solo. Evita que alguien que reaparece días después quede sin respuesta esperando a un asesor que ya cerró el caso. Por defecto 12 horas; 0 = nunca reactivar.</small>
+            </div>
+
+            <div class="form-row" id="ajuste-cierre-agradecer">
+                <input type="hidden" name="cierre_agradecer_en_formulario" value="1">
+                <label class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="cerrar_al_agradecer" value="on"
+                           {% if sesion.cerrar_al_agradecer %}checked{% endif %}>
+                    Cerrar automáticamente estas conversaciones
+                </label>
+                <small class="text-muted">Cuando el cliente solo agradece o se despide, la bandeja te sugiere cerrar la conversación y tú decides. Si lo enciendes, se cierran solas después del margen sin mensajes nuevos y queda el rastro «Cerrada automáticamente: el cliente agradeció». Nunca se cierran con una pregunta u oferta sin responder, una oportunidad abierta, una cita por confirmar, un mensaje tuyo sin entregar, un asesor asignado o un flujo esperando respuesta.</small>
+            </div>
+
+            <div class="form-row">
+                <label>Margen antes de cerrar (horas)</label>
+                <input type="number" name="horas_cierre_agradecimiento" min="1" max="72" step="1"
+                       value="{{ sesion.horas_cierre_agradecimiento|default:2 }}">
+                <small class="text-muted">Horas sin mensajes nuevos antes del cierre automático. Por defecto 2 horas.</small>
             </div>
 
             {% if sesion.proveedor == 'meta' %}

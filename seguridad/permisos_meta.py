@@ -135,8 +135,9 @@ def _token_de(sesion, tipo):
 
 
 def cuentas_a_probar(maximo=MAXIMO_POR_TIPO):
-    """[{'tipo', 'nombre', 'propia', 'token', 'publicitaria'}]: hasta `maximo` cuentas activas y conectadas de cada
-    tipo, primero las de la administración, y el usuario del sistema de las credenciales de Meta si tiene token."""
+    """[{'tipo', 'nombre', 'propia', 'token', 'publicitaria', 'manual'}]: hasta `maximo` cuentas activas y conectadas
+    de cada tipo, primero las de la administración, y el usuario del sistema de las credenciales de Meta si tiene token.
+    `manual`: número de WhatsApp dado de alta a mano con su token (`ConfigMeta.alta_manual`)."""
     from seguridad.perfiles import es_administrador_plataforma
     from whatsapp.models import SesionWhatsApp
     cuentas = []
@@ -154,13 +155,14 @@ def cuentas_a_probar(maximo=MAXIMO_POR_TIPO):
             config = getattr(sesion, 'config_meta', None) if tipo == 'whatsapp' else None
             cuentas.append({'tipo': tipo, 'nombre': _nombre_cuenta(sesion), 'propia': propia,
                             'token': _token_de(sesion, tipo),
-                            'publicitaria': bool(config and getattr(config, 'ad_account_id', ''))})
+                            'publicitaria': bool(config and getattr(config, 'ad_account_id', '')),
+                            'manual': bool(config and getattr(config, 'alta_manual', False))})
     from seguridad import conexiones
     fila, _app_id, _secreto, _origen = conexiones._meta_actual()
     token = (getattr(fila, 'system_user_token', '') or '').strip() if fila else ''
     if token:
         cuentas.append({'tipo': 'sistema', 'nombre': 'Usuario del sistema', 'propia': True, 'token': token,
-                        'publicitaria': False})
+                        'publicitaria': False, 'manual': False})
     return cuentas
 
 

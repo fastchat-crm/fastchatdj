@@ -230,3 +230,14 @@ class ConexionDesdePauta(Pantalla):
         respuesta = self.client.get('/facebook/oauth/inicio/', {'desde': 'pauta', 'cuenta': sesion.pk})
         destino = parse_qs(urlsplit(respuesta['Location']).query)
         self.assertEqual(destino['redirect_uri'], ['https://mensajeria.ejemplo.com/facebook/oauth/callback/'])
+
+
+def setUpModule():
+    from seguridad import idioma
+    idioma._MULTIDIOMA_PRUEBA = idioma.MULTIDIOMA
+    idioma.MULTIDIOMA = True
+
+
+def tearDownModule():
+    from seguridad import idioma
+    idioma.MULTIDIOMA = idioma._MULTIDIOMA_PRUEBA

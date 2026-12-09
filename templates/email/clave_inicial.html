@@ -1,0 +1,23 @@
+{% extends 'email/emailbase.html' %}
+
+{% block titulo %}{{ sucursal }}{% endblock %}
+{% block content %}
+    <div style="color:#555555; line-height:120%; font-family:Arial,'Helvetica Neue',Helvetica,sans-serif; padding-right:10px; padding-left:10px; padding-top:10px; padding-bottom:10px">
+        <div style="font-size:12px; line-height:14px; color:#555555; font-family:Arial,'Helvetica Neue',Helvetica,sans-serif; text-align:left">
+            <p style="margin:0; font-size:14px; line-height:17px">Hola {{ instancia.first_name }},</p>
+            <p style="margin:0; font-size:14px; line-height:17px"><br></p>
+            <p style="margin:0; font-size:14px; line-height:17px">Te crearon una cuenta en {{ sucursal }}. Tu usuario es <b>{{ instancia.username }}</b>. Para entrar, crea tu contraseña:</p>
+            <p style="margin:0; font-size:14px; line-height:17px"><br></p>
+            <p style="margin:0; font-size:14px; line-height:17px; text-align:center">
+                <a href="{{ enlace }}" style="background-color:#0d6efd; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:6px; font-weight:bold; display:inline-block">Crear mi contraseña</a>
+            </p>
+            <p style="margin:0; font-size:14px; line-height:17px"><br></p>
+            <p style="margin:0; font-size:13px; line-height:17px">
+                El enlace sirve una sola vez y vence en unos días. Si el botón no funciona, copia y pega este enlace en tu navegador:<br>
+                <a href="{{ enlace }}" style="color:#0d6efd; word-break:break-all">{{ enlace }}</a>
+            </p>
+            <p style="margin:0; font-size:14px; line-height:17px"><br></p>
+            <p style="margin:0; font-size:13px; line-height:17px">Si el enlace venció, pide a quien te dio de alta que te envíe otro, o usa «¿Olvidaste tu contraseña?» en la página de inicio de sesión.</p>
+        </div>
+    </div>
+{% endblock %}

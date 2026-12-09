@@ -313,7 +313,22 @@ class HermanaTest(Base):
         self.assertFalse(view_centro_ia_claves.datos_de_tarjetas([ajena])[ajena.pk]['puede_hermana'])
 
 
-class VideoApiTest(Base):
+class ConPermisoDeAdministrador(Base):
+    """Revisión 2026-12-08: estas pruebas llaman directo al cliente de video y al «Probar» con una clave de la plataforma;
+    con el control único eso exige un permiso, aquí el del Administrador de la plataforma (el que da la vista)."""
+
+    def setUp(self):
+        super().setUp()
+        from django.test import RequestFactory
+        from crm import ia_disponible
+        peticion = RequestFactory().get('/')
+        peticion.session = {}
+        permiso = ia_disponible.autorizar_administrador(self.admin, peticion)
+        permiso.__enter__()
+        self.addCleanup(permiso.__exit__, None, None, None)
+
+
+class VideoApiTest(ConPermisoDeAdministrador):
     def test_crear_tarea_pide_el_clip_mas_corto_a_la_api_v2_con_el_modelo_de_la_clave(self):
         clave = self.video()
         llamadas = self.minimax(exito(task_id='tarea-1'))
@@ -442,7 +457,7 @@ class VideoApiTest(Base):
         self.assertNotIn('minimax-hailuo', costos_ia.PRECIOS_USD_POR_MILLON)
 
 
-class PruebaVideoTest(Base):
+class PruebaVideoTest(ConPermisoDeAdministrador):
     def setUp(self):
         super().setUp()
         self.clave = self.video()
@@ -577,7 +592,7 @@ class PruebaVideoTest(Base):
         self.assertTrue(self.clave.estado)
 
 
-class VariosProcesosTest(Base):
+class VariosProcesosTest(ConPermisoDeAdministrador):
     def setUp(self):
         super().setUp()
         self.clave = self.video()
@@ -662,7 +677,7 @@ class VistaProbarTest(Base):
                          (False, False, True, True, ENLACE))
 
 
-class PruebaTextoTest(Base):
+class PruebaTextoTest(ConPermisoDeAdministrador):
     def llm_falso(self, contenido='ok'):
         llm = mock.Mock()
         llm.invoke.return_value = SimpleNamespace(content=contenido, usage_metadata={'input_tokens': 5, 'output_tokens': 2},
@@ -768,7 +783,7 @@ class PantallaTest(Base):
         self.assertNotIn('console.', js)
         indice = leer('crm/templates/crm/centro_ia/index.html')
         self.assertIn('/static/js/crm/centro_ia_varios_usos.js?v1.1', indice)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.4', indice)
+        self.assertIn('/static/css/crm/centro_ia.css?v3.6', indice)
         self.assertIn('ciaPruebaEnlace', indice)
 
     def test_la_confirmacion_de_costo_va_antes_de_llamar(self):

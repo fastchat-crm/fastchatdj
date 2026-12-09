@@ -232,7 +232,9 @@ def generar_texto(usuario, tipo='publicacion'):
     if corte.cortar:
         raise SystemExit(f'La IA está cortada por un tope: {corte.motivo}')
     prompt = prompt_para(contexto, tono, tipo)
-    llm, modelo, _proveedor = build_llm(clave, force_json=False, max_tokens=400, temperature=0.6)
+    from crm import ia_disponible
+    with ia_disponible.autorizar(perfil.id, canal=ia_disponible.CANAL_CONTENIDO):
+        llm, modelo, _proveedor = build_llm(clave, force_json=False, max_tokens=400, temperature=0.6)
     try:
         mensaje = llm.invoke(prompt)
     except Exception as ex:

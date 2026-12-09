@@ -24,13 +24,18 @@ from django.urls import resolve  # noqa: E402
 from seguridad import etapas, migas, perfiles  # noqa: E402
 from seguridad.perfiles import ADMINISTRATIVO, CLIENTE, COOKIE  # noqa: E402
 
-SECCIONES_ADMINISTRADOR = ['Resumen', 'Clientes y usuarios', 'Conexiones de la plataforma', 'Configurar IA',
-                           'Monitoreo', 'Sitio', 'Catálogos', 'Técnico']
-SECCIONES_CLIENTE = [etapas.MENSAJES, etapas.CONTENIDO, etapas.CONTACTOS_Y_VENTAS, etapas.CAMPANAS, etapas.CONEXIONES,
-                     etapas.ASISTENTE_IA, etapas.AJUSTES]
-CONFIGURAR_IA = ['Claves y proveedores', 'Modelos y precios', 'Parámetros y límites', 'Uso y costos']
-RUTAS_IA = [url for url, _nombre, _orden in etapas.ENTRADAS_CONFIGURAR_IA]
-INICIO_ADMIN = '/seguridad/resumen-plataforma/'
+SECCIONES_ADMINISTRADOR = ['Resumen', 'Clientes y usuarios', 'Conexiones de la plataforma', 'IA · Configuración',
+                           'IA · Reportes', 'Monitoreo', 'Sitio', 'Catálogos', 'Técnico', 'Resultados de clientes']
+SECCIONES_CLIENTE = [etapas.MENSAJES_Y_PUBLICACIONES, etapas.ANALITICAS, etapas.PLANIFICADOR, etapas.CONTACTOS_Y_VENTAS,
+                     etapas.CAMPANAS, etapas.ASISTENTE_IA, etapas.AJUSTES]
+# Configurar IA partida en dos (decisión del dueño, 2026-12-05).
+CONFIGURAR_IA = ['Claves y proveedores', 'Modelos y precios', 'Parámetros y límites', 'Equipos de marca',
+                 'Fichas técnicas por red']
+REPORTES_IA = ['Uso y costos', 'Consumo por usuario', 'Alertas de consumo', 'Trazas IA']
+# Entradas del menú de IA (con las `?tab=` y las Fichas) y, de ellas, las pantallas del Centro de IA (`view_centro_ia.SECCIONES`).
+RUTAS_MENU_IA = [url for url, _nombre, _orden in etapas.ENTRADAS_CONFIGURAR_IA]
+RUTAS_IA = [url for url in RUTAS_MENU_IA if url.startswith('/crm/centro-ia/') and '?' not in url]
+INICIO_ADMIN = '/panel/'
 RUTAS = tuple(sorted(set(perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS) | {'/seguridad/documentacion/'}))
 NAVEGACION = {'HTTP_SEC_FETCH_DEST': 'document', 'HTTP_SEC_FETCH_MODE': 'navigate', 'HTTP_SEC_FETCH_SITE': 'same-origin'}
 
@@ -52,20 +57,29 @@ def _semilla():
     return SECCIONES
 
 
-def _modulos_de_la_semilla():
-    """Todas las entradas de seed_modulos (las de cliente y las de Plataforma) en el orden del menú."""
-    modulos, pk = [], 0
+def _secciones_admin_de_la_semilla():
+    """Las secciones de Administrador de seed_modulos como las arma la base: módulos por `orden`, `id`."""
+    secciones, pk = [], 0
     for seccion in _semilla():
-        for url, nombre, orden in sorted(seccion['modulos'], key=lambda m: m[2]):
+        if seccion.get('perfil') != ADMINISTRATIVO:
+            continue
+        modulos = []
+        for url, nombre, orden in seccion['modulos']:
             pk += 1
             modulos.append(SimpleNamespace(id=pk, url=url, nombre=nombre, orden=orden))
-    return modulos
+        secciones.append(SimpleNamespace(nombre=seccion['nombre'], icono=seccion['icono'],
+                                         modulos=sorted(modulos, key=lambda m: (m.orden, m.id))))
+    return secciones
+
+
+def _menu_admin_de_la_semilla(visibles=None):
+    return etapas.armar_secciones_administrativas(_secciones_admin_de_la_semilla(), visibles)
 
 
 def _grupos_cliente():
     grupos, pk = [], 0
     for seccion in _semilla():
-        if seccion['nombre'] == perfiles.SECCION_ADMINISTRATIVA:
+        if seccion.get('perfil') == ADMINISTRATIVO:
             continue
         modulos = []
         for url, nombre, orden in sorted(seccion['modulos'], key=lambda m: m[2]):
@@ -119,10 +133,10 @@ def _menu_lateral(html):
 
 
 class MenuAdministradorTest(SimpleTestCase):
-    """`etapas.secciones_administrativas`: el menú del perfil Administrador, sin base de datos."""
+    """`etapas.armar_secciones_administrativas`: el menú del perfil Administrador, sin base de datos."""
 
-    def secciones(self, modulos=None):
-        return etapas.secciones_administrativas(modulos or _modulos_de_la_semilla(), RUTAS)
+    def secciones(self, visibles=None):
+        return _menu_admin_de_la_semilla(visibles)
 
     def test_solo_administracion_con_las_secciones_en_el_orden_pedido(self):
         secciones = self.secciones()
@@ -135,42 +149,55 @@ class MenuAdministradorTest(SimpleTestCase):
                     '/crm/entrenamiento/', '/crm/perfil_empresa/'):
             self.assertNotIn(url, urls)
 
-    def test_configurar_ia_trae_sus_cuatro_entradas_en_orden_y_esconde_el_centro_completo(self):
-        seccion = next(s for s in self.secciones() if s.nombre == etapas.CONFIGURAR_IA)
-        pintadas = etapas.presentar_entradas_menu(list(seccion.modulos_activos), False, None, None, subgrupos=False)
-        self.assertEqual([m.nombre_menu for m in pintadas if m.url in RUTAS_IA], CONFIGURAR_IA)
-        self.assertEqual([m.url for m in pintadas if m.url in RUTAS_IA], RUTAS_IA)
-        self.assertNotIn('/crm/centro-ia/', [m.url for m in pintadas])
-        self.assertIn('/crm/centro-ia/', [m.url for m in seccion.modulos_activos])
-        self.assertTrue(all(m.red_menu is None for m in pintadas))
+    def test_ia_configuracion_e_ia_reportes_traen_sus_entradas_en_orden_y_esconden_el_centro_completo(self):
+        secciones = {s.nombre: s for s in self.secciones()}
+        for nombre, esperadas in ((etapas.CONFIGURAR_IA, CONFIGURAR_IA), (etapas.REPORTES_IA, REPORTES_IA)):
+            pintadas = etapas.presentar_entradas_menu(list(secciones[nombre].modulos_activos), False, None, None)
+            self.assertEqual([m.nombre_menu for m in pintadas], esperadas, nombre)
+            self.assertTrue(all(m.red_menu is None for m in pintadas))
+        self.assertIn('/crm/centro-ia/', [m.url for m in secciones[etapas.CONFIGURAR_IA].modulos_activos])
+        self.assertNotIn('/crm/centro-ia/', [m.url for s in secciones.values()
+                                             for m in etapas.presentar_entradas_menu(list(s.modulos_activos), False)])
 
     def test_resumen_es_enlace_directo_y_las_demas_secciones_se_despliegan(self):
         secciones = self.secciones()
-        self.assertEqual(secciones[0].enlace, perfiles.INICIO_ADMINISTRATIVO)
+        self.assertEqual(secciones[0].enlace, perfiles.RESUMEN_PLATAFORMA)
         self.assertTrue(all(not s.enlace for s in secciones[1:]))
 
-    def test_seccion_con_solo_entradas_ocultas_no_sale_y_lo_desconocido_va_al_final(self):
-        modulos = [SimpleNamespace(id=1, url='/seguridad/arbol-de-url/', nombre='Árbol de URLs', orden=0),
-                   SimpleNamespace(id=2, url='/crm/centro-ia/', nombre='Centro de IA', orden=1),
-                   SimpleNamespace(id=3, url='/seguridad/documentacion/', nombre='Documentación', orden=0),
-                   SimpleNamespace(id=4, url='/seguridad/otra-cosa/', nombre='Otra cosa', orden=0),
-                   SimpleNamespace(id=5, url='/whatsapp/campanas/', nombre='Campañas masivas', orden=0)]
-        secciones = etapas.secciones_administrativas(modulos, RUTAS + ('/seguridad/otra-cosa/',))
-        self.assertEqual([s.nombre for s in secciones], ['Sitio', etapas.OTRAS_PANTALLAS[0]])
-        self.assertEqual([m.url for m in secciones[-1].modulos_activos], ['/seguridad/otra-cosa/'])
+    def test_seccion_con_solo_entradas_ocultas_no_sale(self):
+        tecnico = SimpleNamespace(nombre='Técnico', icono='fa fa-wrench', modulos=[
+            SimpleNamespace(id=1, url='/seguridad/arbol-de-url/', nombre='Árbol de URLs', orden=0)])
+        sitio = SimpleNamespace(nombre='Sitio', icono='fa fa-globe', modulos=[
+            SimpleNamespace(id=3, url='/seguridad/documentacion/', nombre='Documentación', orden=0),
+            SimpleNamespace(id=4, url='/seguridad/configuracion/', nombre='Configuración', orden=1)])
+        secciones = etapas.armar_secciones_administrativas([tecnico, sitio])
+        self.assertEqual([s.nombre for s in secciones], ['Sitio'])
+        self.assertFalse(hasattr(etapas, 'OTRAS_PANTALLAS'))
 
     def test_resumen_con_otra_entrada_deja_de_ser_enlace(self):
-        modulos = [SimpleNamespace(id=1, url='/seguridad/resumen-plataforma/', nombre='Resumen', orden=0),
-                   SimpleNamespace(id=2, url='/seguridad/resumen-plataforma/extra/', nombre='Extra', orden=1)]
-        self.assertEqual(etapas.secciones_administrativas(modulos, RUTAS)[0].enlace, '')
+        resumen = SimpleNamespace(nombre='Resumen', icono='fa fa-gauge-high', modulos=[
+            SimpleNamespace(id=1, url='/seguridad/resumen-plataforma/', nombre='Resumen', orden=0),
+            SimpleNamespace(id=2, url='/seguridad/resumen-plataforma/extra/', nombre='Extra', orden=1)])
+        self.assertEqual(etapas.armar_secciones_administrativas([resumen])[0].enlace, '')
 
-    def test_las_rutas_de_configurar_ia_son_administrativas_y_de_su_seccion(self):
-        for url in RUTAS_IA:
-            self.assertIn(url, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS)
-            self.assertTrue(perfiles.es_ruta_administrativa(url, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS))
+    def test_las_rutas_de_ia_son_administrativas_y_de_su_seccion(self):
+        from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        for url in RUTAS_MENU_IA:
+            self.assertTrue(perfiles.es_ruta_administrativa(url, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS), url)
             self.assertEqual(etapas.seccion_de_url(url), perfiles.SECCION_ADMINISTRATIVA)
-            self.assertEqual(etapas.subgrupo_de_url(url)[1]['nombre'], etapas.CONFIGURAR_IA)
+            esperada = etapas.REPORTES_IA if url.startswith('/crm/centro-ia/uso/') else etapas.CONFIGURAR_IA
+            self.assertEqual(seccion_de_semilla(url)['nombre'], esperada, url)
+        for url in ('/crm/centro-ia/', '/crm/equipos-marca/', '/crm/centro-ia/ver-clave/'):
+            self.assertEqual(seccion_de_semilla(url)['nombre'], etapas.CONFIGURAR_IA, url)
+        self.assertEqual(seccion_de_semilla('/whatsapp/trazas/')['nombre'], etapas.REPORTES_IA)
         self.assertIn('/crm/centro-ia/', etapas.ENTRADAS_OCULTAS)
+
+    def test_las_entradas_con_pestana_no_dan_acceso_a_ninguna_ruta(self):
+        # `secure_module` compara la ruta pedida por prefijo con la URL del Modulo: una URL con `?` nunca la cubre.
+        for url in RUTAS_MENU_IA:
+            if '?' in url:
+                for ruta in ('/crm/centro-ia/uso/', '/crm/centro-ia/', '/crm/centro-ia/claves/'):
+                    self.assertFalse(ruta.startswith(url), (ruta, url))
 
 
 @override_settings(ROOT_URLCONF='fastchatdj.urls')
@@ -178,7 +205,7 @@ class MenuRenderTest(SimpleTestCase):
     """El menú lateral de templates/base.html en cada perfil."""
 
     def test_administrador_solo_ve_administracion_con_un_rotulo_arriba(self):
-        grupos = etapas.secciones_administrativas(_modulos_de_la_semilla(), RUTAS)
+        grupos = _menu_admin_de_la_semilla()
         menu = _menu_lateral(_html_base(grupos, ADMINISTRATIVO, True))
         self.assertRegex(menu, r'<li class="menu-label pt-0 mt-0">\s*<span>Administración</span>')
         self.assertNotIn('<span>Menu</span>', menu)
@@ -191,9 +218,15 @@ class MenuRenderTest(SimpleTestCase):
             self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
         self.assertRegex(menu, r'<a class="nav-link [^"]*" href="/seguridad/resumen-plataforma/">\s*'
                                r'<i class="fa fa-gauge-high')
-        ia = menu[menu.index('id="sidebarConfigurarIA"'):]
+        ia = menu[menu.index('id="sidebarIA·Configuración"'):]
         ia = ia[:ia.index('</ul>')]
-        self.assertEqual([texto for texto in re.findall(r'>([^<>]+)</a>', ia) if texto in CONFIGURAR_IA], CONFIGURAR_IA)
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', ia), CONFIGURAR_IA)
+        reportes = menu[menu.index('id="sidebarIA·Reportes"'):]
+        reportes = reportes[:reportes.index('</ul>')]
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', reportes), REPORTES_IA)
+        # La URL ya trae `?`: el menú le suma sus parámetros con `&`, no con otro `?` (sería tab="alertas?").
+        self.assertIn('href="/crm/centro-ia/uso/?tab=alertas&amp;', reportes)
+        self.assertNotIn('?tab=alertas?', reportes)
         self.assertNotIn('>Centro de IA</a>', menu)
         self.assertIn('data-buscar="Claves y proveedores"', ia)
 
@@ -208,10 +241,10 @@ class MenuRenderTest(SimpleTestCase):
             self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
 
     def test_la_entrada_activa_y_su_seccion_abierta_en_el_administrador(self):
-        grupos = etapas.secciones_administrativas(_modulos_de_la_semilla(), RUTAS)
+        grupos = _menu_admin_de_la_semilla()
         menu = _menu_lateral(_html_base(grupos, ADMINISTRATIVO, True, ruta='/crm/centro-ia/modelos/',
                                         group=etapas.CONFIGURAR_IA))
-        self.assertIn('class="collapse show"\n                                 id="sidebarConfigurarIA"', menu)
+        self.assertIn('class="collapse show"\n                                 id="sidebarIA·Configuración"', menu)
         self.assertEqual(re.findall(r'<a class="nav-link active"[^>]*>([^<]+)</a>', menu), ['Modelos y precios'])
 
 
@@ -241,7 +274,7 @@ class InterruptorRenderTest(SimpleTestCase):
                 control = self.selector(self.menu_del_avatar(html, plantilla))
                 self.assertIn('Perfil activo</small>', control)
                 self.assertIn('name="csrfmiddlewaretoken" value="token-de-prueba"', control)
-                self.assertNotIn('name="next"', control)
+                self.assertIn(f'<input type="hidden" name="next" value="{ruta}">', control)
                 self.assertNotIn('outline', control)
                 clave = ADMINISTRATIVO if perfil == ADMINISTRATIVO else CLIENTE
                 otra_clave = CLIENTE if perfil == ADMINISTRATIVO else ADMINISTRATIVO
@@ -282,19 +315,22 @@ class InterruptorRenderTest(SimpleTestCase):
 class InicioPorPerfilTest(SimpleTestCase):
     def test_inicio_de_cada_perfil(self):
         self.assertEqual(perfiles.inicio_de(CLIENTE), '/panel/')
-        self.assertEqual(perfiles.inicio_de(ADMINISTRATIVO), '/seguridad/resumen-plataforma/')
+        self.assertEqual(perfiles.inicio_de(ADMINISTRATIVO), '/panel/')
         self.assertEqual(perfiles.inicio_de(None), '/panel/')
 
     @mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-    def test_raiz_y_panel_llevan_al_resumen_en_el_administrador(self, _rutas):
+    def test_raiz_y_panel_pintan_el_panel_del_administrador(self, _rutas):
+        # Desde el 2026-12-07 el inicio del Administrador es su propio panel en /panel/ (seguridad/panel_admin.py): ni
+        # "/" ni "/panel/" redirigen al resumen de la plataforma, y no cambian el perfil.
         for ruta in ('/', '/panel/'):
-            respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, cabeceras=NAVEGACION))
-            self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO_ADMINISTRATIVO), ruta)
+            peticion = _peticion(ruta, cabeceras=NAVEGACION)
+            self.assertIsNone(perfiles.respuesta_por_perfil(peticion), ruta)
+            self.assertEqual(peticion.session[perfiles.CLAVE_SESION], ADMINISTRATIVO, ruta)
             self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, cabeceras=NAVEGACION)), ruta)
             self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, ajax=True, cabeceras=NAVEGACION)), ruta)
             self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, metodo='post')), ruta)
             self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta)), ruta)
-        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(perfiles.INICIO_ADMINISTRATIVO, cabeceras=NAVEGACION)))
+        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(perfiles.RESUMEN_PLATAFORMA, cabeceras=NAVEGACION)))
 
     @mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
     def test_sin_superusuario_no_redirige_para_no_entrar_en_bucle(self, _rutas):
@@ -307,8 +343,9 @@ class InicioPorPerfilTest(SimpleTestCase):
         modulos = [{'id': 1, 'url': '/seguridad/resumen-plataforma/', 'nombre': 'Resumen de la plataforma'},
                    {'id': 2, 'url': '/crm/centro-ia/claves/', 'nombre': 'Claves y proveedores'}]
         inicio = perfiles.inicio_de(ADMINISTRATIVO)
+        self.assertEqual(migas.construir('/panel/', modulos, '', 'Inicio', inicio=inicio), [{'texto': 'Inicio', 'url': ''}])
         self.assertEqual(migas.construir('/seguridad/resumen-plataforma/', modulos, 'Resumen', 'Resumen de la plataforma',
-                                         inicio=inicio), [{'texto': 'Inicio', 'url': ''}])
+                                         inicio=inicio)[0], {'texto': 'Inicio', 'url': '/panel/'})
         resultado = migas.construir('/crm/centro-ia/claves/', modulos, etapas.CONFIGURAR_IA, 'Claves y proveedores',
                                     inicio=inicio)
         self.assertEqual(resultado, [{'texto': 'Inicio', 'url': inicio}, {'texto': etapas.CONFIGURAR_IA, 'url': ''},
@@ -316,7 +353,7 @@ class InicioPorPerfilTest(SimpleTestCase):
         self.assertEqual(migas.construir('/whatsapp/campanas/', [], '', 'Campañas')[0]['url'], '/panel/')
 
     def test_la_seccion_de_la_miga_sale_de_las_secciones_del_administrador(self):
-        secciones = etapas.secciones_administrativas(_modulos_de_la_semilla(), RUTAS)
+        secciones = _menu_admin_de_la_semilla()
         claves = next(m for s in secciones for m in s.modulos_activos if m.url == '/crm/centro-ia/claves/')
         centro = next(m for s in secciones for m in s.modulos_activos if m.url == '/crm/centro-ia/')
         self.assertEqual(migas.seccion_del_modulo(secciones, {'id': claves.id}), etapas.CONFIGURAR_IA)
@@ -326,9 +363,9 @@ class InicioPorPerfilTest(SimpleTestCase):
     @override_settings(ROOT_URLCONF='fastchatdj.urls')
     def test_logo_y_atras_llevan_al_inicio_del_perfil(self):
         html = _html_base([], ADMINISTRATIVO, True, ruta='/crm/centro-ia/claves/')
-        self.assertIn('<a href="/seguridad/resumen-plataforma/" class="logo">', html)
-        self.assertRegex(html, r'href="/seguridad/resumen-plataforma/"\s+class="btn btn-default btn-sm">')
-        html = _html_base([], ADMINISTRATIVO, True, ruta='/seguridad/resumen-plataforma/')
+        self.assertIn('<a href="/panel/" class="logo">', html)
+        self.assertRegex(html, r'href="/panel/"\s+class="btn btn-default btn-sm">')
+        html = _html_base([], ADMINISTRATIVO, True, ruta='/panel/')
         self.assertNotIn('Atrás', html)
         html = _html_base([], CLIENTE, False, ruta='/whatsapp/campanas/')
         self.assertIn('<a href="/panel/" class="logo">', html)
@@ -399,9 +436,11 @@ class AdministradorAbreRutaDeClienteTest(SimpleTestCase):
             solo_normal = UsuarioFalso(superusuario=False)
             respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, usuario=solo_normal))
             self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO), ruta)
-            respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, metodo='post'))
+            respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, metodo='post', usuario=solo_normal))
             self.assertEqual(respuesta.status_code, 403, ruta)
             self.assertTrue(json.loads(respuesta.content)['error'])
+            # Auditoría M1: quien tiene el perfil administrativo no recibe 403 en el Normal (dos pestañas).
+            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, metodo='post')), ruta)
             with mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil', return_value=HttpResponse(status=403)):
                 self.assertEqual(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE)).status_code, 403, ruta)
 
@@ -488,7 +527,7 @@ class MenuConAddDataTest(BaseConUsuarios):
         self.modulos = {}
         for seccion in _semilla():
             grupo = ModuloGrupo.objects.create(nombre=seccion['nombre'], icono=seccion['icono'],
-                                               prioridad=seccion['prioridad'])
+                                               prioridad=seccion['prioridad'], perfil=seccion.get('perfil', CLIENTE))
             for url, nombre, orden in seccion['modulos']:
                 self.modulos[url] = Modulo.objects.create(url=url, nombre=nombre, orden=orden)
                 grupo.modulos.add(self.modulos[url])
@@ -521,22 +560,25 @@ class MenuConAddDataTest(BaseConUsuarios):
 
     def test_normal_como_siempre(self):
         data = self.datos(CLIENTE, ruta='/whatsapp/campanas/')
-        sin_redes_no_hay_contenido = [seccion for seccion in SECCIONES_CLIENTE if seccion != etapas.CONTENIDO]
-        self.assertEqual([g.nombre for g in data['grupos']], sin_redes_no_hay_contenido)
+        # Sin redes no salen las entradas multirred, pero desde el 2026-12-05 cada sección de cliente tiene alguna genérica
+        # (Conversaciones, Analítica de mensajes, Conexión de redes sociales), así que salen todas.
+        self.assertEqual([g.nombre for g in data['grupos']], SECCIONES_CLIENTE)
         self.assertNotIn('menu_administrativo', data)
         self.assertEqual(data['inicio_perfil'], perfiles.INICIO)
         self.assertEqual(data['migas'][0], {'texto': 'Inicio', 'url': perfiles.INICIO})
         administrativas = {m.id for url, m in self.modulos.items() if perfiles.es_ruta_administrativa(url)}
         self.assertFalse(administrativas & set(data['modulos_permitidos_id']))
 
-    def test_en_el_resumen_la_miga_es_solo_inicio(self):
+    def test_en_el_panel_la_miga_es_solo_inicio_y_el_resumen_cuelga_de_el(self):
         data = self.datos(ADMINISTRATIVO, ruta=perfiles.INICIO_ADMINISTRATIVO)
         self.assertEqual(data['migas'], [{'texto': 'Inicio', 'url': ''}])
+        data = self.datos(ADMINISTRATIVO, ruta=perfiles.RESUMEN_PLATAFORMA)
+        self.assertEqual(data['migas'][0], {'texto': 'Inicio', 'url': '/panel/'})
         self.assertEqual(data['group'], 'Resumen')
 
 
 class ConfigurarIATest(BaseConUsuarios):
-    """Las cuatro rutas de Configurar IA: solo administrador, con su título, sus pestañas y el POST con CSRF."""
+    """Las cuatro pantallas de IA · Configuración e IA · Reportes: solo administrador, con su título, sus pestañas y el POST con CSRF."""
 
     def pagina(self, ruta):
         respuesta = _cliente_http(self.jefe, ADMINISTRATIVO).get(ruta)
@@ -557,7 +599,7 @@ class ConfigurarIATest(BaseConUsuarios):
             '/crm/centro-ia/claves/': ('Claves y proveedores', ['ciaClaves', 'ciaVector']),
             '/crm/centro-ia/modelos/': ('Modelos y precios', []),
             '/crm/centro-ia/parametros/': ('Parámetros y límites', ['ciaParams', 'ciaLimites', 'ciaTopes', 'ciaConstructor']),
-            '/crm/centro-ia/uso/': ('Uso y costos', ['ciaUso', 'ciaAlertas', 'ciaOptim']),
+            '/crm/centro-ia/uso/': ('Uso y costos', ['ciaUso', 'ciaPorUsuario', 'ciaAlertas', 'ciaOptim']),
         }
         for ruta, (titulo, pestanas) in casos.items():
             html = self.pagina(ruta)
@@ -591,7 +633,7 @@ class ConfigurarIATest(BaseConUsuarios):
         html = self.pagina('/crm/centro-ia/')
         self.assertIn('<title>Centro de IA |', html)
         self.assertEqual(self.pestanas(html), ['ciaClaves', 'ciaParams', 'ciaLimites', 'ciaVector', 'ciaOptim', 'ciaUso',
-                                               'ciaAlertas', 'ciaPrecios'])
+                                               'ciaPorUsuario', 'ciaAlertas', 'ciaPrecios'])
         self.assertIn('data-parte=""', html)
         self.assertNotIn('Topes por clave', html)
 
@@ -775,7 +817,8 @@ class NormalSinInfraestructuraDeIATest(BaseConUsuarios):
 class ConectarRedesConfiguradasTest(SimpleTestCase):
     """El cliente solo ve las redes que el administrador habilitó y configuró; el superusuario las ve todas."""
 
-    ACTIVAS = {'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': True, 'messenger': True, 'tiktok': True}
+    ACTIVAS = {'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': True, 'messenger': True, 'tiktok': True,
+               'linkedin': True, 'youtube': True}
     URLS = {'/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/',
             '/linkedin/sesiones/', '/youtube/sesiones/'}
 
@@ -818,7 +861,8 @@ class RedHabilitadaTest(SimpleTestCase):
     """`conexiones.red_habilitada`: interruptor de Configuración del sitio (si la red tiene) y credenciales de la
     plataforma (si las usa); ante un error, cerrada. `aviso_red_no_habilitada`: el superusuario siempre puede."""
 
-    ACTIVOS = {'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': False, 'messenger': True, 'tiktok': True}
+    ACTIVOS = {'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': False, 'messenger': True, 'tiktok': True,
+               'linkedin': True, 'youtube': True}
 
     def test_interruptor_y_credenciales_de_cada_red(self):
         from seguridad import conexiones
@@ -829,6 +873,11 @@ class RedHabilitadaTest(SimpleTestCase):
             estado = {red['clave']: conexiones.red_habilitada(red['clave']) for red in REDES}
         self.assertEqual(estado, {'whatsapp_api': True, 'whatsapp_qr': True, 'facebook': True, 'instagram': False,
                                   'tiktok': False, 'linkedin': True, 'youtube': False})
+        with mock.patch('seguridad.models.Configuracion.get_instancia', return_value=None), \
+                mock.patch('whatsapp.view_sesiones.canales_activos', return_value={**self.ACTIVOS, 'linkedin': False}), \
+                mock.patch.object(conexiones, 'red_disponible', return_value=True):
+            self.assertFalse(conexiones.red_habilitada('linkedin'))
+            self.assertTrue(conexiones.red_habilitada('youtube'))
 
     def test_ante_un_error_queda_cerrada_y_el_superusuario_siempre_puede(self):
         from seguridad import conexiones
@@ -937,7 +986,7 @@ class MenuActivoAzulTest(SimpleTestCase):
         base = self.leer('templates/base.html')
         hojas = re.findall(r'href="(/static/css/core/componentes\.css[^"]*|/static/css/core/menu_lateral\.css[^"]*|'
                            r'\{\{ tema_css_url \}\})"', base)
-        self.assertEqual(hojas, ['/static/css/core/componentes.css?v1.3', '/static/css/core/menu_lateral.css?v1.0',
+        self.assertEqual(hojas, ['/static/css/core/componentes.css?v1.3', '/static/css/core/menu_lateral.css?v1.2',
                                  '{{ tema_css_url }}'])
 
     def test_azul_y_contraste_en_claro_y_oscuro(self):

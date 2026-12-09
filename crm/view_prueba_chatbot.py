@@ -7,7 +7,8 @@ no crea contactos, conversaciones ni mensajes, no asigna ni avisa a asesores y n
 (paso actual y variables) vive en la sesión de Django del usuario.
 
 URL: /crm/departamentos_chatbots/prueba/<sesion_enc_id>/ (ID de SesionWhatsApp encriptado con get_encrypt).
-Solo el superusuario, el dueño de la cuenta o un miembro de su equipo en la cuenta (`PerfilSesionWhatsApp`).
+Solo el superusuario, el dueño de la cuenta o un miembro de su equipo en la cuenta (`PerfilSesionWhatsApp`), y con
+el módulo de departamentos del chatbot en su rol (`@secure_module`, la URL cuelga de /crm/departamentos_chatbots/).
 Acciones POST:
     action=send    → mensaje (y boton_id opcional) → JSON con respuestas[] y la traza del flujo
     action=reset   → borra el estado de la prueba guardado en la sesión
@@ -21,7 +22,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 
-from core.funciones import addData, get_decrypt
+from core.funciones import addData, get_decrypt, secure_module
 from crm.motor_simulado import ejecutar_turno_prueba
 from whatsapp.models import SesionWhatsApp
 
@@ -59,6 +60,7 @@ def _resumen_estado(resultado: dict) -> dict:
 
 
 @login_required
+@secure_module
 def probar_chatbot_view(request, sesion_enc_id):
     sesion = _obtener_sesion_para_usuario(sesion_enc_id, request.user)
     if not sesion:

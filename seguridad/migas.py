@@ -2,9 +2,9 @@
 
 Inicio > sección del menú (el `ModuloGrupo` del módulo actual) > módulo actual. En una subpantalla sin módulo propio
 (detalle, ficha, alta) el módulo padre lleva enlace y el título de la página va al final sin enlace. En el inicio del
-perfil solo sale "Inicio", que enlaza al inicio de ese perfil (el panel en el Normal, el resumen de la plataforma en el
-Administrador). Función pura: recibe lo que `addData` ya consultó (módulos cuya URL es prefijo de la ruta y la sección
-visible del módulo), así que no agrega consultas. Documentación: .ai/docs/perfiles.md.
+perfil solo sale "Inicio", que enlaza al inicio de ese perfil (`/panel/`, que pinta el panel del perfil activo).
+Función pura: recibe lo que `addData` ya consultó (módulos cuya URL es prefijo de la ruta y la sección visible del
+módulo), así que no agrega consultas. Documentación: .ai/docs/perfiles.md.
 """
 INICIO_URL = '/panel/'
 RUTAS_INICIO = ('/', INICIO_URL)
@@ -16,10 +16,13 @@ def _miga(texto, url=''):
 
 
 def modulo_mas_especifico(ruta, modulos):
-    """El módulo de URL más larga que es prefijo de `ruta` (o None). Es el que manda para la sección y para el nombre."""
+    """El módulo de URL más larga que es prefijo de `ruta` (o None). Es el que manda para la sección y para el nombre.
+    Las llaves por red (`/conversaciones/<red>/<estado>/`, `/publicaciones/<red>/`...) son solo permiso, no entradas del
+    menú: no cuentan, así manda la entrada de su raíz (`whatsapp.bandeja.es_llave_de_red`)."""
+    from whatsapp.bandeja import es_llave_de_red
     ruta = (ruta or '').lower()
     candidatos = [m for m in (modulos or []) if (m.get('url') or '').strip() not in ('', '/')
-                  and ruta.startswith(m['url'].lower())]
+                  and ruta.startswith(m['url'].lower()) and not es_llave_de_red(m['url'])]
     return max(candidatos, key=lambda m: len(m['url'])) if candidatos else None
 
 

@@ -1,5 +1,5 @@
-"""Pasa "Comentarios" (/comentarios/) a la sección del menú donde está "Publicaciones" (Contenido). Por defecto solo
-muestra el plan; no escribe nada.
+"""Pasa "Comentarios" (/comentarios/) a la sección del menú donde está "Publicaciones" (Mensajes y publicaciones desde
+el 2026-12-05). Por defecto solo muestra el plan; no escribe nada.
 
 Pedido del dueño (2026-11-28): la lista de comentarios "debería estar en el grupo de Publicaciones". La regla ya está
 en el código (`seguridad.etapas.SECCIONES_MENU` y `seed_modulos`); este script la lleva al menú guardado en la base.
@@ -12,8 +12,9 @@ Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
 Qué toca, y nada más:
 - Secciones del menú (`ModuloGrupo`): saca el `Modulo` /comentarios/ de las secciones donde esté y lo pone en la
   sección activa donde está "Publicaciones" (/publicaciones/); si ninguna la tiene, en la sección activa llamada
-  Contenido. Sin ninguna de las dos, no aplica.
-- `Modulo.orden` de /comentarios/: queda en 1, justo después de Publicaciones (0) y antes del Planificador (4).
+  Mensajes y publicaciones. Sin ninguna de las dos, no aplica.
+- `Modulo.orden` de /comentarios/: queda en 8, la última de Mensajes y publicaciones, después de Publicaciones (4) y de
+  Reels, Videos e Historias (2026-12-05).
 No toca permisos (`GroupModulo`): quien abría Comentarios lo sigue abriendo y nadie gana acceso. No crea, renombra ni
 desactiva nada: si /comentarios/ no existe o está inactivo, no aplica (lo crea `scripts/unificar_menu_bandeja.py`). Las
 pantallas de comentarios por red y las reglas de comentarios no se mueven.
@@ -29,7 +30,7 @@ from datetime import datetime
 
 URL = '/comentarios/'
 URL_HERMANA = '/publicaciones/'
-ORDEN = 1
+ORDEN = 8
 DIRECTORIO_RESPALDO = '/home/fastchat/respaldos/menu'
 
 
@@ -44,12 +45,12 @@ def preparar_django():
 
 def plan():
     """Estado actual y destino, sin escribir: dict con modulo, seccion (destino) y actuales (donde está hoy)."""
-    from seguridad.etapas import CONTENIDO
+    from seguridad.etapas import MENSAJES_Y_PUBLICACIONES
     from seguridad.models import Modulo, ModuloGrupo
     modulo = Modulo.objects.filter(url=URL, status=True).order_by('id').first()
     secciones = ModuloGrupo.objects.filter(status=True).order_by('prioridad', 'id')
     seccion = (secciones.filter(modulos__url=URL_HERMANA, modulos__status=True).first()
-               or secciones.filter(nombre=CONTENIDO).first())
+               or secciones.filter(nombre=MENSAJES_Y_PUBLICACIONES).first())
     actuales = list(ModuloGrupo.objects.filter(modulos=modulo).order_by('prioridad', 'id')) if modulo else []
     return {'modulo': modulo, 'seccion': seccion, 'actuales': actuales}
 
@@ -70,7 +71,7 @@ def mostrar(destino):
     print(f'Entrada: "{modulo.nombre}" ({modulo.url}), id {modulo.id}, orden {modulo.orden}.')
     print('Hoy está en: ' + (', '.join(f'{s.nombre} (id {s.id})' for s in destino['actuales']) or 'ninguna sección') + '.')
     if seccion is None:
-        print('Sección destino: NINGUNA (no hay una activa con Publicaciones ni llamada Contenido). No se aplica.')
+        print('Sección destino: NINGUNA (no hay una activa con Publicaciones ni llamada Mensajes y publicaciones). No se aplica.')
         return
     print(f'Sección destino: {seccion.nombre} (id {seccion.id}), la de Publicaciones.')
     if ya_aplicado(destino):

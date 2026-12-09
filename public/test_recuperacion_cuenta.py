@@ -48,6 +48,12 @@ class ConsultaEnMemoria:
     def exists(self):
         return bool(self.filas)
 
+    def __getitem__(self, corte):
+        return self.filas[corte]
+
+    def __iter__(self):
+        return iter(self.filas)
+
 
 class ManagerEnMemoria:
     """Sustituye `Usuario.objects`: filter() compara atributos por igualdad y anota cada consulta."""
@@ -58,7 +64,13 @@ class ManagerEnMemoria:
 
     def filter(self, *condiciones, **campos):
         self.consultas.append(campos)
-        return ConsultaEnMemoria([u for u in self.usuarios if all(getattr(u, k) == v for k, v in campos.items())])
+        return ConsultaEnMemoria([u for u in self.usuarios if all(_coincide(u, k, v) for k, v in campos.items())])
+
+
+def _coincide(usuario, campo, valor):
+    if campo.endswith('__iexact'):
+        return (getattr(usuario, campo[:-len('__iexact')]) or '').lower() == (valor or '').lower()
+    return getattr(usuario, campo) == valor
 
 
 class SinBaseDeDatos(unittest.TestCase):

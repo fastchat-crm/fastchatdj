@@ -9,9 +9,12 @@ from django.utils import timezone
 
 from core.funciones import addData, log, secure_module
 
+from .motor import dueno_de_usuario, equipo_del_dueno
+
 from .models import (
     ACCION_CHOICES,
     ACCION_ESPERAR,
+    ACCION_NOTIFICAR,
     CAMPOS_POR_EVENTO,
     ESTADO_CANCELADA,
     EVENTO_CHOICES,
@@ -233,7 +236,23 @@ def _listar_acciones(request):
         'error': False,
         'nombre': automatizacion.nombre,
         'acciones': [_serializar_accion(a) for a in automatizacion.acciones_activas()],
+        'notificables': _notificables(automatizacion),
     })
+
+
+def _notificables(automatizacion):
+    """Destinatarios posibles de «notificar»: el dueño de la automatización y su equipo (los mismos que acepta
+    `_guardar_accion`), también cuando un superusuario edita la regla de un cliente."""
+    from autenticacion.models import Usuario
+    return [
+        {'id': u.pk, 'nombre': u.get_full_name() or u.username}
+        for u in Usuario.objects.filter(pk__in=_equipo_de(automatizacion), is_active=True)
+        .order_by('first_name', 'username')
+    ]
+
+
+def _equipo_de(automatizacion):
+    return equipo_del_dueno(dueno_de_usuario(automatizacion.usuario_id))
 
 
 def _guardar_accion(request):
@@ -257,6 +276,14 @@ def _guardar_accion(request):
             cantidad = 0
         if cantidad <= 0:
             return JsonResponse({'error': True, 'message': 'La espera tiene que ser mayor a cero.'})
+
+    if tipo == ACCION_NOTIFICAR:
+        try:
+            destino = int(parametros.get('usuario_id') or 0)
+        except (TypeError, ValueError):
+            destino = 0
+        if destino not in _equipo_de(automatizacion):
+            return JsonResponse({'error': True, 'message': 'Elige a una persona de tu equipo para notificar.'})
 
     ultima = automatizacion.acciones_activas().order_by('-orden').first()
     accion = AccionAutomatizacion(

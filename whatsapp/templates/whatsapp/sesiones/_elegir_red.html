@@ -44,7 +44,7 @@
                     <p class="conex-red-aviso">{{ red.aviso|traducir }}</p>
                 {% endif %}
                 {% if red.accion == 'conectar' and red.enlace %}
-                    <a class="btn btn-sm btn-primary conex-red-boton stretched-link" href="{{ red.enlace }}">
+                    <a class="btn btn-sm btn-primary conex-red-boton stretched-link" href="{{ red.enlace }}" data-conectar-red>
                         {% trans "Conectar" %}<span class="visually-hidden"> {{ red.nombre }}</span><i class="fa fa-arrow-right ms-1" aria-hidden="true"></i>
                     </a>
                 {% elif red.accion == 'conectar' %}

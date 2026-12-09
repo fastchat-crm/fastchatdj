@@ -1,6 +1,8 @@
 from django.urls import re_path
 
-from .views import comentariosView, cuentasView, oauthCallbackView, oauthInicioView, publicacionesView
+from whatsapp.bandeja import a_la_bandeja_unica
+
+from .views import cuentasView, oauthCallbackView, oauthInicioView, publicacionesView
 
 youtube_urls = (
     {
@@ -16,7 +18,7 @@ youtube_urls = (
     {
         "nombre": "Comentarios YouTube",
         "url": 'comentarios/',
-        "vista": comentariosView,
+        "vista": a_la_bandeja_unica,
     },
 )
 

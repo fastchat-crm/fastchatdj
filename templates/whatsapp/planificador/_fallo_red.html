@@ -1,0 +1,3 @@
+{% load i18n idioma %}<span class="pl-fallo-meta">{% if d.fallo_en %}{% blocktrans trimmed with fecha=d.fallo_en|date:"d/m/Y H:i" %}Falló el {{ fecha }}{% endblocktrans %} · {% endif %}{% blocktrans trimmed with n=d.intentos_texto %}Intentos: {{ n }}{% endblocktrans %}</span>
+<span class="pl-fallo-quien"><strong>{{ d.quien|traducir }}:</strong> {{ d.hacer|traducir }}{% if d.permiso %} <span class="pl-fallo-permiso">({% blocktrans trimmed with permiso=d.permiso %}permiso: {{ permiso }}{% endblocktrans %})</span>{% endif %}</span>
+{% include 'whatsapp/planificador/_acciones_red.html' %}

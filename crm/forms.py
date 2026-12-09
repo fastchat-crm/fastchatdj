@@ -1,5 +1,8 @@
+import json
+
 from django import forms
 from django.db import models
+from django.db.models import Q
 
 from autenticacion.models import Usuario
 from core.custom_forms import FormModeloBase
@@ -226,7 +229,8 @@ _SWITCH_FIELDS = ('anotar_listas', 'humanizar_timing', 'memoria_rag_activa')
 
 def claves_asignables(usuario):
     """API keys que `usuario` puede asignar a sus agentes, editar o borrar por id: las de su perfil; el superusuario,
-    todas. Las globales no se eligen a mano: entran como respaldo de una key propia (`crm/topes_ia.claves_para`)."""
+    todas. Las globales no se eligen a mano; solo el Administrador las pone como respaldo, y en la cadena de una key de un
+    cliente entran solo si ese cliente puede usar la IA de la plataforma (`crm/topes_ia._cadena_permitida`)."""
     consulta = ApiKeyIA.objects.filter(status=True)
     if getattr(usuario, 'is_superuser', False):
         return consulta
@@ -510,10 +514,14 @@ class ApiKeyIAForm(ModelFormBase):
         return excluidos
 
     def _limitar_respaldos(self):
+        """Respaldos que se pueden elegir: las claves activas de la organización y, solo para el Administrador de la
+        plataforma, las globales. Un cliente nunca pone una clave de la plataforma como respaldo de la suya (lo que
+        llegue por otro camino lo filtra `crm.topes_ia._cadena_permitida`)."""
         from django.db.models import Q
         campo = self.fields['clave_respaldo']
         perfil = PerfilNegocioIA.objects.filter(usuario=self.request.user).first() if getattr(self, 'request', None) else None
-        filtro = Q(es_global=True) | (Q(perfil=perfil) if perfil else Q(pk__in=[]))
+        propias = Q(perfil=perfil) if perfil else Q(pk__in=[])
+        filtro = (Q(es_global=True) | propias) if self._es_administrador() else propias
         consulta = ApiKeyIA.objects.filter(status=True, estado=True).filter(filtro)
         if self.instance.pk:
             consulta = consulta.exclude(pk=self.instance.pk)
@@ -584,9 +592,21 @@ class ApiKeyIAForm(ModelFormBase):
         return cleaned
 
 
+def _ultimos_secretos(secretos):
+    """'guardado ···xxxx' con los 4 últimos caracteres del secreto principal, o '' si no hay nada guardado."""
+    if not isinstance(secretos, dict) or not secretos:
+        return ''
+    valores = [secretos.get(k) for k in ('token', 'password', 'valor')]
+    valores += [v for v in (secretos.get('headers') or {}).values()] if isinstance(secretos.get('headers'), dict) else []
+    valores += list(secretos.values())
+    texto = next((v for v in valores if isinstance(v, str) and v), '')
+    return f'guardado ···{texto[-4:]}' if len(texto) >= 8 else 'guardado ···'
+
+
 class CredencialApiChatbotForm(ModelFormBase):
     """Form de credenciales API (Bearer / Basic / ApiKey / Custom).
-    `secretos` es un JSON libre — el contenido depende de `tipo`.
+    `secretos` es un JSON libre — el contenido depende de `tipo`. Se guardan cifrados y se muestran completos a quien
+    puede editar la credencial (decisión del dueño, 2026-12-07); al editar, vacío conserva los secretos guardados.
     """
     class Meta:
         model = CredencialApiChatbot
@@ -603,14 +623,34 @@ class CredencialApiChatbotForm(ModelFormBase):
         self.fields['nombre'].widget.attrs['col'] = '6'
         self.fields['tipo'].widget.attrs['col'] = '6'
         self.fields['tipo'].widget.attrs['class'] = 'form-control jselect'
-        self.fields['secretos'].widget = forms.Textarea(attrs={
-            'class': 'form-control font-monospace', 'rows': 4, 'col': '12',
-            'placeholder': 'Bearer: {"token": "..."} · Basic: {"usuario": "...", "password": "..."} · '
-                           'ApiKey header: {"nombre_header": "X-API-Key", "valor": "..."}',
-        })
+        self.guardado = _ultimos_secretos(self.instance.secretos) if self.instance.pk else ''
+        self.fields['secretos'] = forms.CharField(
+            required=False, label=self.fields['secretos'].label, help_text=self.fields['secretos'].help_text,
+            widget=forms.Textarea(attrs={
+                'class': 'form-control font-monospace', 'rows': 4, 'col': '12', 'autocomplete': 'off',
+                'placeholder': ('Déjalo vacío para conservar los secretos guardados.' if self.guardado else
+                                'Bearer: {"token": "..."} · Basic: {"usuario": "...", "password": "..."} · '
+                                'ApiKey header: {"nombre_header": "X-API-Key", "valor": "..."}'),
+            }),
+        )
+        guardados = self.instance.secretos if self.instance.pk else None
+        self.initial['secretos'] = (json.dumps(guardados, ensure_ascii=False, indent=2)
+                                    if isinstance(guardados, dict) and guardados else '')
         self.fields['descripcion'].widget = forms.Textarea(attrs={
             'class': 'form-control', 'rows': 2, 'col': '12',
         })
+
+    def clean_secretos(self):
+        texto = (self.cleaned_data.get('secretos') or '').strip()
+        if not texto:
+            return self.instance.secretos if self.instance.pk and isinstance(self.instance.secretos, dict) else {}
+        try:
+            valor = json.loads(texto)
+        except ValueError:
+            raise forms.ValidationError('Escribe los secretos como JSON, por ejemplo {"token": "..."}.')
+        if not isinstance(valor, dict):
+            raise forms.ValidationError('Los secretos deben ser un objeto JSON, por ejemplo {"token": "..."}.')
+        return valor
 
 
 class EndpointApiChatbotForm(ModelFormBase):
@@ -622,9 +662,13 @@ class EndpointApiChatbotForm(ModelFormBase):
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
+        self.dueno_id = kwargs.pop('dueno_id', None)
         super().__init__(*args, **kwargs)
+        # Solo credenciales del mismo dueño que el endpoint; la que ya tiene se conserva (ver `clean`).
+        del_dueno = Q(usuario_id=self.dueno_id) if self.dueno_id else Q(usuario__isnull=True)
+        actual = Q(pk=self.instance.credencial_id) if self.instance.credencial_id else Q(pk__in=[])
         self.fields['credencial'].queryset = CredencialApiChatbot.objects.filter(
-            status=True
+            (Q(status=True) & del_dueno) | actual,
         ).order_by('nombre')
         self.fields['credencial'].required = False
         self.fields['credencial'].empty_label = '— Sin credencial (público) —'
@@ -646,6 +690,23 @@ class EndpointApiChatbotForm(ModelFormBase):
         self.fields['descripcion'].widget = forms.Textarea(attrs={
             'class': 'form-control', 'rows': 2, 'col': '12',
         })
+
+    def clean(self):
+        cleaned = super().clean()
+        credencial = cleaned.get('credencial')
+        if credencial is not None and credencial.usuario_id != self.dueno_id and 'base_url' in self.changed_data:
+            self.add_error('credencial', 'Para cambiar la Base URL elige una credencial de tu organización: '
+                                         'esta no es tuya y no puede viajar a otra dirección.')
+        return cleaned
+
+    def clean_base_url(self):
+        from core.red_segura import DestinoBloqueado, resolver_destino_seguro
+        url = (self.cleaned_data.get('base_url') or '').strip()
+        try:
+            resolver_destino_seguro(url, permitir_sin_resolver=True)
+        except DestinoBloqueado as ex:
+            raise forms.ValidationError(f'Esta dirección no se puede usar: {ex}')
+        return url
 
 
 class ClienteForm(ModelFormBase):

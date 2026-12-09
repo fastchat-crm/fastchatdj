@@ -1,9 +1,2 @@
-{% load i18n idioma %}{% if x.comentarios|length == 1 %}{% with d=x.comentarios.0 %}<a class="btn pl-btn {% if x.estado == 'publicada' %}btn-primary{% else %}btn-light{% endif %}" href="{{ d.comentarios }}" aria-label="Comentarios de {{ x.titulo }} en {{ d.cuenta }}"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}</a>{% endwith %}{% elif x.comentarios %}
-    <div class="dropdown pl-menu">
-        <button type="button" class="btn pl-btn {% if x.estado == 'publicada' %}btn-primary{% else %}btn-light{% endif %} dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Comentarios de {{ x.titulo }}: elige la red"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}</button>
-        <ul class="dropdown-menu">
-            {% for d in x.comentarios %}<li><a class="dropdown-item pl-menu-opcion" href="{{ d.comentarios }}" aria-label="Comentarios de {{ x.titulo }} en {{ d.cuenta }}"><i class="{{ d.icono }} pl-red-{{ d.red }} me-2" aria-hidden="true"></i>{{ d.comentarios_texto|traducir }}</a></li>{% endfor %}
-        </ul>
-    </div>
-{% endif %}
+{% load i18n idioma %}{% if x.comentarios|length == 1 %}{% with d=x.comentarios.0 %}<a class="btn pl-btn {% if x.estado == 'publicada' %}btn-primary{% else %}btn-light{% endif %}" href="{{ d.comentarios }}" aria-label="Comentarios de {{ x.titulo }} en {{ d.cuenta }}"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}</a>{% endwith %}{% elif x.comentarios %}<a class="btn pl-btn {% if x.estado == 'publicada' %}btn-primary{% else %}btn-light{% endif %}" href="{{ x.url_comentarios_todos }}" aria-label="Comentarios de {{ x.titulo }} en todas sus redes"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}</a>{% endif %}
 {% for d in x.enlaces %}<a class="btn btn-light pl-btn pl-btn-icono pl-btn-red" href="{{ d.enlace }}" target="_blank" rel="noopener noreferrer" aria-label="{{ d.enlace_texto }}: {{ x.titulo }} ({{ d.cuenta }}, se abre en otra pestaña)" title="{{ d.enlace_texto|traducir }}"><i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i></a>{% endfor %}

@@ -21,14 +21,14 @@ ANCLA_REDES = '#redes'
 ANCLA_GUIA = '#guia'
 URL_CONEXIONES = '/seguridad/conexiones/'
 URL_CUENTAS_EN_ESPERA = '/autenticacion/personas/'
-URLS_BANDEJA = ('/conversaciones/', '/whatsapp/conversaciones/')
+URLS_BANDEJA = ('/conversaciones/', '/conversaciones/whatsapp/abiertas/')
 URL_CAMPANAS = '/whatsapp/campanas/'
 
 USO_DE_RED = {
     'whatsapp': 'Chats, campañas y plantillas',
     'instagram': 'Mensajes, comentarios y publicaciones',
     'facebook': 'Messenger, comentarios y publicaciones',
-    'tiktok': 'Mensajes y comentarios',
+    'tiktok': 'Mensajes, comentarios y videos',
 }
 ICONO_DE_RED = {'facebook': 'fab fa-facebook-f'}
 REDES_PROXIMAS = tuple({'clave': red['clave'], 'nombre': red['nombre'], 'icono': red['icono'], 'uso': red['resumen']}

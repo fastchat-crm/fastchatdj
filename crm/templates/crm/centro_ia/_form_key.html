@@ -21,19 +21,12 @@
                     <label class="form-label cia-form-label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
                     <div class="input-group">
                         {{ form.descripcion }}
-                        <button type="button" class="btn btn-light" data-cia-ver-ojo aria-label="Mostrar clave" aria-pressed="false" aria-controls="ciaClaveVisible"><i class="fa fa-eye" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn-secondary" data-cia-ver-ojo aria-label="Mostrar clave" aria-pressed="false" aria-controls="{{ form.descripcion.id_for_label }}"><i class="fa fa-eye" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn-secondary d-none" data-cia-ver-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
                     </div>
                     {% if form.descripcion.help_text %}<div class="form-text">{{ form.descripcion.help_text }}</div>{% endif %}
                     <div class="invalid-feedback d-block small" id="ciaErrorKey_{{ form.descripcion.name }}"></div>
-                    <div class="d-none mt-2" data-cia-ver-caja>
-                        <label class="form-label cia-form-label" for="ciaClaveVisible">Clave completa</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control font-monospace" id="ciaClaveVisible" readonly autocomplete="off" spellcheck="false" data-cia-ver-valor>
-                            <button type="button" class="btn btn-light" data-cia-ver-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
-                        </div>
-                        <div class="form-text">Queda en tu portapapeles. Guardar no la cambia si dejas vacío el campo de arriba.</div>
-                    </div>
-                    <div class="small mt-1" data-cia-ver-estado role="status" aria-live="polite"></div>
+                    <div class="small mt-1 cia-ver-estado" data-cia-ver-estado role="status" aria-live="polite"></div>
                 </div>
             {% else %}
                 {% include 'crm/centro_ia/_campo_key.html' with campo=form.descripcion col='' %}
@@ -63,3 +56,4 @@
         </div>
     </section>
 </form>
+{% if usar_para %}{% include 'crm/centro_ia/_usar_para.html' %}{% endif %}

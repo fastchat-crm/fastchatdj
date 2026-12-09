@@ -1,14 +1,12 @@
 from django.urls import re_path
 
+from whatsapp.bandeja import a_la_bandeja_unica
+
 from .view_centro import centroTikTokView
-from .view_comentarios import comentariosTikTokView
-from .view_conversaciones import (
-    conversacionesTikTokView,
-    conversacionesFinalizadasTikTokView,
-)
 from .view_contactos import contactosTikTokView
 from .view_cuentas import cuentasView
 from .view_monitoreo import monitoreoTikTokView
+from .view_publicaciones import publicacionesTikTokView
 from .views_oauth import conectarView, oauthCallbackView, oauthInicioView
 from .webhook_view import tiktok_webhook
 
@@ -26,12 +24,12 @@ tiktok_urls = (
     {
         "nombre": "Conversaciones TikTok",
         "url": 'conversaciones/',
-        "vista": conversacionesTikTokView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones finalizadas TikTok",
         "url": 'conversaciones-finalizadas/',
-        "vista": conversacionesFinalizadasTikTokView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Contactos TikTok",
@@ -41,7 +39,12 @@ tiktok_urls = (
     {
         "nombre": "Comentarios TikTok",
         "url": 'comentarios/',
-        "vista": comentariosTikTokView,
+        "vista": a_la_bandeja_unica,
+    },
+    {
+        "nombre": "Publicaciones TikTok",
+        "url": 'publicaciones/',
+        "vista": publicacionesTikTokView,
     },
     {
         "nombre": "Monitoreo TikTok",

@@ -143,7 +143,7 @@
                         <li><b>Envío de correo</b>: marca el nodo con <code>config.envia_correo = true</code> y el sistema lo identificará con <span class="dp-flag-pill dp-flag-email"><i class="fa fa-envelope"></i> Envía correo</span>. Útil para procesos como "notificar asesor cuando se cotiza".</li>
                         <li><b>Side-effects con lógica Django</b>: cuando necesitas orquestar DB lookup + email + log + webhook externo, usa un nodo <code>funcion</code> apuntando a una función propia registrada — no hace falta crear un proxy HTTP intermedio.</li>
                         <li><b>Handoff humano</b>: tipo <code>handoff</code> pausa la IA y deja la conv abierta para que un asesor responda manualmente.</li>
-                        <li><b>Deep-links</b>: dentro de un correo o CTA puedes generar <code>/whatsapp/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code> — abre la conv si está activa, o la página de finalizadas si ya cerró.</li>
+                        <li><b>Deep-links</b>: dentro de un correo o CTA puedes generar <code>/conversaciones/?conv=&lt;token&gt;</code> con <code>encrypt_sesion_id(conv.id)</code> — abre la conv si está activa, o la página de finalizadas si ya cerró.</li>
                     </ul>
                 </div>
 

@@ -567,13 +567,25 @@ class EfectosTest(Base):
         self.assertEqual(self.al_duenio.call_count, 2)
 
     def test_una_clave_sin_perfil_no_rompe_los_avisos(self):
+        """Revisión 2026-12-08 (lote 2): una clave sin perfil (global o no) es de la plataforma también ante un error:
+        con una credencial rechazada se desactiva y el aviso es el de una clave de la plataforma, al administrador."""
         clave = ApiKeyIA.objects.create(perfil=None, es_global=False, descripcion='sk-falsa-suelta-0000',
                                         alias='Suelta', proveedor=3)
         resultado = topes_ia.registrar_error_de_clave(clave, MUESTRAS[CREDENCIAL](), origen='api', ahora=AHORA)
         self.assertEqual((resultado.efecto, self.estado(clave)), ('desactivada', 'desactivada'))
         self.al_duenio.assert_not_called()
-        self.assertIn('del cliente «sin perfil»', self.avisar.call_args.args[1])
-        self.assertIn('no se le pudo avisar', self.avisar.call_args.args[1])
+        self.assertEqual(self.avisar.call_args.args[0], topes_ia.AVISOS_DE_CLAVE_GLOBAL[CREDENCIAL][0])
+        self.assertIn('«Suelta»', self.avisar.call_args.args[1])
+
+    def test_una_clave_sin_perfil_sin_cupo_queda_en_pausa(self):
+        """Revisión 2026-12-08 (lote 2): sin cupo, una clave sin perfil y no global queda en pausa hasta fin del período
+        como una global (`sin_cupo` la ve); no se desactiva."""
+        clave = ApiKeyIA.objects.create(perfil=None, es_global=False, descripcion='sk-falsa-suelta-cupo',
+                                        alias='Suelta', proveedor=3)
+        resultado = topes_ia.registrar_error_de_clave(clave, MUESTRAS[CUPO](), origen='whatsapp', ahora=AHORA)
+        clave.refresh_from_db()
+        self.assertEqual((resultado.efecto, clave.estado), (topes_ia.EFECTO_SIN_CUPO, True))
+        self.assertTrue(topes_ia.sin_cupo(clave))
 
     def test_la_clave_propia_de_un_administrador_no_duplica_el_aviso(self):
         perfil = PerfilNegocioIA.objects.create(usuario=self.admin, nombre_empresa='Plataforma')
@@ -909,7 +921,7 @@ class WhatsAppTest(Base):
         self.assertEqual(aviso['destinatario'], self.cliente)
         self.assertEqual(aviso['cuerpo'], 'La IA no pudo responder un mensaje de Ana &lt;Demo&gt; (593900000001) y la '
                                           'conversación quedó esperando a una persona.')
-        self.assertIn('/whatsapp/conversaciones/', aviso['url'])
+        self.assertIn('/conversaciones/?conv=', aviso['url'])
         self.avisar.assert_not_called()
         self.derivar_de_verdad(conversacion, candidatos=[])
         self.assertEqual(self.al_duenio.call_count, 1)
@@ -936,8 +948,10 @@ class WhatsAppTest(Base):
         self.avisar.assert_not_called()
 
     def test_el_bucle_de_mensajes_entrantes_usa_la_funcion_y_conserva_el_texto_generico(self):
+        """Revisión 2026-12-08: `process_incoming_message` ahora solo corre `_process_incoming_message` en su propia copia
+        del contexto (el permiso de la IA de la plataforma); el bucle se revisa en esa función."""
         from whatsapp import procesar_mensaje
-        fuente = inspect.getsource(procesar_mensaje.process_incoming_message)
+        fuente = inspect.getsource(procesar_mensaje._process_incoming_message)
         self.assertIn('_decision = _atender_error_de_ia(', fuente)
         self.assertIn("derivada_por_contenido = _decision == 'derivada'", fuente)
         self.assertIn('if not respuesta_enviada and _keys_activas_qs and not derivada_por_contenido:', fuente)
@@ -950,6 +964,13 @@ class WhatsAppTest(Base):
 
 
 class WidgetTest(Base):
+    def setUp(self):
+        """Desde 2026-12-07 el chat web solo usa la clave de la plataforma en cuentas aprobadas: la del agente de estas
+        pruebas lo está (fecha de corte posterior a su alta)."""
+        super().setUp()
+        from crm import claves_defecto
+        claves_defecto.fijar_corte()
+
     def pedir(self, agente, efecto):
         from crm import chat_widget
         peticion = RequestFactory().post('/chat-widget/api/mensaje/', json.dumps(
@@ -1085,11 +1106,14 @@ class ChatDePruebaTest(Base):
 
 class ComentariosTest(Base):
     def clasificar(self, clave, error):
+        """Revisión 2026-12-08 (I2): sin agente ya no se clasifica con IA; la sesión de prueba trae un agente, como en
+        producción."""
         from agents_ai.ai_actions import base, comentarios_social
         modelo = mock.MagicMock()
         modelo.invoke.side_effect = error
         regla = SimpleNamespace(id=1, intencion='pide el precio')
-        with mock.patch.object(comentarios_social, '_apikey_de_sesion', return_value=(clave, None)), \
+        agente = AgentesIA.objects.create(perfil=self.perfil, nombre='Comentarios')
+        with mock.patch.object(comentarios_social, '_apikey_de_sesion', return_value=(clave, agente)), \
                 mock.patch.object(comentarios_social, 'get_prompt', return_value='prompt'), \
                 mock.patch.object(base, 'build_llm', return_value=(modelo, 'modelo', SimpleNamespace(name='x'))):
             return comentarios_social.clasificar_comentario('¿cuánto cuesta?', [regla], SimpleNamespace(id=5),

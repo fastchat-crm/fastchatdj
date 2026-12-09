@@ -28,16 +28,16 @@ TTL_PROCESOS_SEG = 300
 
 CANALES = (
     {'clave': 'whatsapp', 'nombre': 'WhatsApp', 'icono': 'fab fa-whatsapp', 'proveedores': ('baileys', 'meta'),
-     'sesiones': '/whatsapp/sesiones/', 'bandeja': '/whatsapp/conversaciones/',
+     'sesiones': '/whatsapp/sesiones/', 'bandeja': '/conversaciones/whatsapp/abiertas/',
      'campos_config': ('canal_whatsapp_qr_activo', 'canal_whatsapp_api_activo')},
     {'clave': 'instagram', 'nombre': 'Instagram', 'icono': 'fab fa-instagram', 'proveedores': ('instagram',),
-     'sesiones': '/instagram/sesiones/', 'bandeja': '/instagram/conversaciones/',
+     'sesiones': '/instagram/sesiones/', 'bandeja': '/conversaciones/instagram/abiertas/',
      'campos_config': ('canal_instagram_activo',)},
     {'clave': 'facebook', 'nombre': 'Facebook', 'icono': 'fab fa-facebook-messenger', 'proveedores': ('messenger',),
-     'sesiones': '/facebook/sesiones/', 'bandeja': '/facebook/conversaciones/',
+     'sesiones': '/facebook/sesiones/', 'bandeja': '/conversaciones/facebook/abiertas/',
      'campos_config': ('canal_messenger_activo',)},
     {'clave': 'tiktok', 'nombre': 'TikTok', 'icono': 'fab fa-tiktok', 'proveedores': ('tiktok',),
-     'sesiones': '/tiktok/sesiones/', 'bandeja': '/tiktok/conversaciones/',
+     'sesiones': '/tiktok/sesiones/', 'bandeja': '/conversaciones/tiktok/abiertas/',
      'campos_config': ('canal_tiktok_activo',)},
 )
 CANAL_DE_PROVEEDOR = {proveedor: canal for canal in CANALES for proveedor in canal['proveedores']}
@@ -74,12 +74,14 @@ NOMBRES_SERVICIO = {
 
 
 def urls_permitidas(modulos_id):
-    """URLs de los módulos que el menú del usuario ya le muestra (en minúsculas)."""
+    """URLs de los módulos que el menú del usuario ya le muestra (en minúsculas), con las equivalencias de las llaves
+    por red (`whatsapp.bandeja.con_equivalentes`)."""
     from seguridad.models import Modulo
+    from whatsapp.bandeja import con_equivalentes
     ids = [pk for pk in (modulos_id or []) if pk]
     if not ids:
         return set()
-    return {(url or '').lower() for url in Modulo.objects.filter(id__in=ids, status=True).values_list('url', flat=True)}
+    return set(con_equivalentes(Modulo.objects.filter(id__in=ids, status=True).values_list('url', flat=True)))
 
 
 def accesos(lista, permitidas):
@@ -217,7 +219,7 @@ def pendientes_del_equipo(usuario, sesiones, permitidas):
     if sesiones_meta:
         from whatsapp.funcionesWhatsappConversacion import conversaciones_por_caducar_por_sesion
         por_vencer = sum(a['total'] for a in conversaciones_por_caducar_por_sesion(usuario, sesiones_meta))
-    bandeja = '/whatsapp/conversaciones/'
+    bandeja = '/conversaciones/whatsapp/abiertas/'
     return {
         'abiertas': sum(c['abiertas'] for c in lista),
         'sin_asignar': sum(c['sin_asignar'] for c in lista),

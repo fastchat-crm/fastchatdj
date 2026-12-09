@@ -105,8 +105,9 @@ whisper = WhisperModel("small", device="cpu", compute_type="int8")
 print("[boot] Whisper listo")
 
 try:
+    from agents_ai.providers.autorizacion import exigir_clave
     _key, _modelo = cargar_apikey_gemini()
-    genai.configure(api_key=_key)
+    genai.configure(api_key=exigir_clave(_key))
     llm = genai.GenerativeModel(_modelo)
 except Exception as _exc:
     llm = None

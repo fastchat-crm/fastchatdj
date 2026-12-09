@@ -141,21 +141,36 @@ class AvisosRealesTest(Base):
         texto = self.fallo(error_http(429, 'too many requests', **{'retry-after': '30'}), perfil=None)
         self.assertIn('bajar el ritmo', texto)
 
-    def test_sin_ia_encendida_el_aviso_pide_activarla(self):
-        with mock.patch(GENERAL, return_value=None), mock.patch(LLAMAR) as llamar:
+    def test_apagada_por_el_administrador_el_aviso_lo_dice(self):
+        """Regla nueva (2026-12-07): sin fila la IA está encendida; el aviso de «activar la IA» ya no existe y nunca se le
+        pide al administrador que se lo pida a sí mismo."""
+        from django.test import RequestFactory
+        from crm import claves_defecto, ia_disponible
+        claves_defecto.guardar('cliente', 'apagada', self.perfil.pk)
+        with mock.patch(LLAMAR) as llamar:
             with self.assertRaises(motor.ErrorMotor) as caso:
                 motor.pedir(self.especialista(), self.base, motor.MARCA_DE_EJEMPLO, 'Un texto', perfil=self.perfil)
-        self.assertEqual(str(caso.exception), 'Pide a tu administrador activar la IA para tu cuenta.')
+        self.assertEqual(str(caso.exception), ia_disponible.TEXTO_APAGADA)
         llamar.assert_not_called()
+        peticion = RequestFactory().get('/')
+        peticion.session = {}
+        from types import SimpleNamespace
+        peticion.user = SimpleNamespace(is_authenticated=True, is_active=True, is_superuser=True)
+        self.assertEqual(ia_disponible.mensaje(caso.exception, peticion), ia_disponible.TEXTO_APAGADA_ADMIN)
+        peticion.user = SimpleNamespace(is_authenticated=True, is_active=True, is_superuser=False,
+                                        _fc_admin_plataforma=False)
+        self.assertEqual(ia_disponible.mensaje(caso.exception, peticion), ia_disponible.TEXTO_APAGADA)
 
     def test_con_ia_encendida_el_aviso_dice_por_que_no_hay_clave(self):
         TopeConsumoIA.objects.create(perfil=self.perfil, tope_tokens=100000, periodo='mes')
         casos = (
-            ({POR_DEFECTO: None}, motor.TEXTO_IA_NO_DISPONIBLE),
+            ({POR_DEFECTO: None}, 'La plataforma todavía no tiene una clave de IA para uso general. Avisa al administrador '
+                                  'de la plataforma.'),
             ({POR_DEFECTO: self.clave_plataforma, 'crm.topes_ia.sin_cupo': True}, motor.TEXTO_CUPO),
             ({POR_DEFECTO: self.clave_plataforma, 'crm.topes_ia.en_pausa_de_ritmo': True},
              motor.TEXTO_OCUPADA.format(espera='un minuto')),
-            ({POR_DEFECTO: self.clave_plataforma}, motor.TEXTO_TOPE_CLAVE),
+            ({POR_DEFECTO: self.clave_plataforma}, 'La IA de la plataforma para uso general llegó a su límite de uso por '
+                                                    'ahora. Inténtalo más tarde o avisa al administrador de la plataforma.'),
         )
         for parches, esperado in casos:
             with self.subTest(esperado=esperado):
@@ -178,11 +193,13 @@ class AvisosRealesTest(Base):
         with mock.patch(LLAMAR) as llamar:
             with self.assertRaises(motor.ErrorMotor) as caso:
                 motor.pedir(self.especialista(), self.base, motor.MARCA_DE_EJEMPLO, 'Un texto', perfil=self.perfil)
-        self.assertEqual(str(caso.exception), motor.TEXTO_TOPE_MARCA)
+        self.assertRegex(str(caso.exception), r'^Tu cuenta llegó a su límite de uso de IA de este mes\. Se reinicia (mañana|el 1 de '
+                                              r'\w+)\. Si necesitas más, avisa al administrador de la plataforma\.$')
         llamar.assert_not_called()
         from crm import topes_ia
         corte = topes_ia.ResultadoTopes(True, 'tope_diario', topes_ia.TEXTOS['tope_diario'], 'x')
-        self.assertEqual(motor._texto_del_corte(corte, self.perfil), motor.TEXTO_TOPE_PLATAFORMA['tope_diario'])
+        self.assertEqual(motor._texto_del_corte(corte, self.perfil),
+                         'La IA de la plataforma llegó a su límite de uso de hoy. Inténtalo mañana.')
         self.assertEqual(motor._texto_del_corte(corte, None), topes_ia.TEXTOS['tope_diario'])
 
     def test_el_catalogo_de_formatos_va_en_el_sistema_y_no_en_los_datos(self):

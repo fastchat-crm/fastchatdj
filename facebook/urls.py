@@ -1,12 +1,9 @@
 from django.urls import re_path
 
+from whatsapp.bandeja import a_la_bandeja_unica
+
 from .view_centro import centroFacebookView
-from .view_comentarios import comentariosFacebookView
 from .view_reglas import reglasComentariosFacebookView
-from .view_conversaciones import (
-    conversacionesFacebookView,
-    conversacionesFinalizadasFacebookView,
-)
 from .view_contactos import contactosFacebookView
 from .view_cuentas import cuentasView
 from .view_login_meta import oauthCallbackView, oauthElegirView, oauthInicioView, oauthResultadoView
@@ -28,12 +25,12 @@ facebook_urls = (
     {
         "nombre": "Conversaciones Facebook",
         "url": 'conversaciones/',
-        "vista": conversacionesFacebookView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones finalizadas Facebook",
         "url": 'conversaciones-finalizadas/',
-        "vista": conversacionesFinalizadasFacebookView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Contactos Facebook",
@@ -43,7 +40,7 @@ facebook_urls = (
     {
         "nombre": "Comentarios Facebook",
         "url": 'comentarios/',
-        "vista": comentariosFacebookView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Reglas de comentarios Facebook",

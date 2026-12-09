@@ -1,0 +1,1 @@
+<span class="ps-foto ps-fondo-{{ p.red }}">{% if p.imagen %}<img src="{{ p.imagen }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ar-mini>{% endif %}<span class="ps-foto-respaldo"><i class="{{ p.icono }}" aria-hidden="true"></i>{% if p.texto %}<span class="ps-foto-texto">{{ p.texto|truncatechars:90 }}</span>{% endif %}</span></span>

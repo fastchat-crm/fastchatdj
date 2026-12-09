@@ -247,6 +247,14 @@ class Configuracion(ModeloBase):
     canal_tiktok_activo = models.BooleanField(
         default=False, verbose_name='Canal TikTok activo'
     )
+    canal_linkedin_activo = models.BooleanField(
+        default=True, verbose_name='Canal LinkedIn activo',
+        help_text='Si está OFF, LinkedIn sale "No disponible" al conectar una red.'
+    )
+    canal_youtube_activo = models.BooleanField(
+        default=True, verbose_name='Canal YouTube activo',
+        help_text='Si está OFF, YouTube sale "No disponible" al conectar una red.'
+    )
 
     # ── IA del sistema (sirve para features tipo "Crear con IA" globales) ──
     token_ia = models.ForeignKey(
@@ -401,11 +409,17 @@ class GroupModulo(ModeloBase):
         ordering = ('pk',)
 
 
+# Perfil de una sección del menú: las claves de `seguridad.perfiles` (CLIENTE, ADMINISTRATIVO). Las secciones de
+# Administrador arman el menú de ese perfil y suman sus URL a `perfiles.rutas_administrativas`.
+PERFILES_SECCION = (('cliente', 'Cliente'), ('administrativo', 'Administrador'))
+
+
 class ModuloGrupo(ModeloBase):
     nombre = models.CharField(max_length=100)
     icono = models.CharField(max_length=100)
     modulos = models.ManyToManyField(Modulo)
     prioridad = models.IntegerField(null=True, blank=True)
+    perfil = models.CharField('Perfil', max_length=20, choices=PERFILES_SECCION, default='cliente', db_index=True)
 
     def __str__(self):
         return '{} {}'.format(self.nombre, self.prioridad)
@@ -687,3 +701,81 @@ class ParametroSistema(ModeloBase):
         verbose_name = 'Parámetro IA'
         verbose_name_plural = 'Parámetros IA'
         ordering = ['grupo', 'orden', 'clave']
+
+CARPETA_VIDEOS_AUTORIZACION = 'videos_autorizacion'
+EXTENSIONES_VIDEO_AUTORIZACION = ('mp4', 'mov', 'webm')
+MAXIMO_MB_VIDEO_AUTORIZACION = 80
+
+
+def ruta_video_autorizacion(instancia, nombre):
+    """videos_autorizacion/<32 hex al azar>/<nombre saneado>: el enlace se comparte sin sesión, así que la carpeta
+    no se puede adivinar ni enumerar (nginx sirve /media/ sin índice)."""
+    import os
+    import secrets
+    import unicodedata
+    from django.utils.text import slugify
+    base, extension = os.path.splitext(os.path.basename(nombre or ''))
+    base = unicodedata.normalize('NFKD', base).encode('ascii', 'ignore').decode('ascii')
+    base = (slugify(base).replace('-', '_') or 'video')[:80]
+    extension = extension.lower().lstrip('.')
+    if extension not in EXTENSIONES_VIDEO_AUTORIZACION:
+        extension = 'mp4'
+    return f'{CARPETA_VIDEOS_AUTORIZACION}/{secrets.token_hex(16)}/{base}.{extension}'
+
+
+class VideoAutorizacion(ModeloBase):
+    """Video demo o evidencia para la revisión de una red (Meta, TikTok, LinkedIn, YouTube). Ver
+    .ai/docs/bodega_videos.md."""
+    REDES = (('meta', 'Meta'), ('tiktok', 'TikTok'), ('linkedin', 'LinkedIn'), ('youtube', 'YouTube'),
+             ('otro', 'Otro'))
+    ESTADOS = (('ensayo', 'Ensayo'), ('listo', 'Listo para enviar'), ('enviado', 'Enviado'),
+               ('aprobado', 'Aprobado'), ('rechazado', 'Rechazado'), ('reemplazado', 'Reemplazado'))
+    titulo = models.CharField(max_length=200, verbose_name='Título')
+    red = models.CharField(max_length=20, choices=REDES, default='meta', verbose_name='Red')
+    permisos = models.CharField(max_length=500, blank=True, default='', verbose_name='Permisos o producto')
+    descripcion = models.TextField(verbose_name='Para qué sirve')
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='ensayo', verbose_name='Estado')
+    donde_se_usa = models.CharField(max_length=300, blank=True, default='', verbose_name='Dónde se usa')
+    guion = models.TextField(blank=True, default='', verbose_name='Guion')
+    notas_revisor = models.TextField(blank=True, default='', verbose_name='Notas del revisor')
+    archivo = models.FileField(upload_to=ruta_video_autorizacion, max_length=500, verbose_name='Archivo',
+                               validators=[FileExtensionValidator(list(EXTENSIONES_VIDEO_AUTORIZACION)),
+                                           FileMaxSizeInMbValidator(MAXIMO_MB_VIDEO_AUTORIZACION)])
+    nombre_original = models.CharField(max_length=255, blank=True, default='', verbose_name='Nombre original')
+    peso_bytes = models.BigIntegerField(blank=True, null=True, verbose_name='Peso (bytes)')
+    duracion_seg = models.PositiveIntegerField(blank=True, null=True, verbose_name='Duración (segundos)')
+
+    def __str__(self):
+        return self.titulo
+
+    class Meta:
+        verbose_name = 'Video de autorización'
+        verbose_name_plural = 'Videos de autorización'
+        ordering = ['-fecha_registro', '-id']
+
+
+class FalloPermisoRed(models.Model):
+    """Un fallo real de una red por un permiso (Graph 10, 190 y 200–299; scope de TikTok; 401/403 de Google y
+    LinkedIn), para «Fallos recientes por permisos» de Conexiones de la plataforma. Lo escribe
+    `seguridad/fallos_permisos.registrar` desde donde ya se capturan esos errores; el mensaje va sin tokens. Ver
+    .ai/docs/conexiones_plataforma.md § 10 duodecies."""
+    fecha = models.DateTimeField(default=datetime.now, db_index=True, verbose_name='Fecha')
+    red = models.CharField(max_length=20, verbose_name='Red')
+    canal = models.CharField(max_length=20, blank=True, default='', verbose_name='Canal de la cuenta')
+    permiso = models.CharField(max_length=120, blank=True, default='', verbose_name='Permiso')
+    codigo = models.CharField(max_length=60, blank=True, default='', verbose_name='Código de la red')
+    mensaje = models.CharField(max_length=300, blank=True, default='', verbose_name='Mensaje de la red')
+    origen = models.CharField(max_length=40, blank=True, default='', verbose_name='Dónde pasó')
+    sesion_id = models.PositiveIntegerField(blank=True, null=True, verbose_name='Cuenta (id de la sesión)')
+    cuenta = models.CharField(max_length=150, blank=True, default='', verbose_name='Nombre de la cuenta')
+    cliente_id = models.PositiveIntegerField(blank=True, null=True, verbose_name='Cliente (id del usuario)')
+    quien = models.CharField(max_length=20, blank=True, default='', verbose_name='A quién le toca arreglarlo')
+
+    def __str__(self):
+        return f'{self.red} · {self.permiso or "sin permiso"} · {self.fecha:%d/%m/%Y %H:%M}'
+
+    class Meta:
+        verbose_name = 'Fallo de una red por permisos'
+        verbose_name_plural = 'Fallos de las redes por permisos'
+        ordering = ['-fecha', '-id']
+        indexes = [models.Index(fields=['red', 'fecha'], name='seguridad_fallo_red_fecha')]

@@ -82,7 +82,7 @@ class AgregarMenuResultadosTest(TestCase):
         self.assertEqual(list(pauta.modulogrupo_set.all()), [self.seccion_campanas])
         self.assertEqual(list(red_admin.modulogrupo_set.all()), [self.plataforma])
         self.assertEqual((red.nombre, red.orden, pauta.nombre, red_admin.orden, pauta_admin.orden),
-                         ('Resultados por red', 5, 'Resultados de pauta', 0, 1))
+                         ('Resultados por red', 0, 'Resultados de pauta', 0, 1))
         self.assertEqual(set(red.groupmodulo_set.all()), {self.administrador, self.marketing})
         self.assertEqual(set(pauta.groupmodulo_set.all()), {self.administrador, self.marketing})
         self.assertEqual(set(red_admin.groupmodulo_set.all()), {self.administrador})
@@ -106,13 +106,22 @@ class AgregarMenuResultadosTest(TestCase):
         self.seccion_campanas.modulos.add(vieja)
         self.correr('--aplicar')
         vieja.refresh_from_db()
-        self.assertEqual((vieja.status, vieja.nombre, vieja.orden), (True, 'Resultados por red', 5))
+        self.assertEqual((vieja.status, vieja.nombre, vieja.orden), (True, 'Resultados por red', 0))
         self.assertEqual(list(vieja.modulogrupo_set.all()), [self.contenido])
         ruta = os.path.join(self.directorio, os.listdir(self.directorio)[0])
         self.correr('--revertir', ruta)
         vieja.refresh_from_db()
         self.assertEqual((vieja.status, vieja.nombre, vieja.orden), (False, 'Viejo nombre', 9))
         self.assertEqual(list(vieja.modulogrupo_set.all()), [self.seccion_campanas])
+
+    def test_con_la_seccion_analiticas_la_entrada_va_ahi_y_no_junto_a_publicaciones(self):
+        from seguridad.models import ModuloGrupo
+        resultados = ModuloGrupo.objects.create(nombre='Analíticas', icono='fa fa-chart-line', prioridad=20)
+        codigo, salida = self.correr('--aplicar')
+        self.assertEqual(codigo, 0, salida)
+        self.assertEqual(list(self.modulo(RED).modulogrupo_set.all()), [resultados])
+        self.assertEqual(list(self.modulo(PAUTA).modulogrupo_set.all()), [self.seccion_campanas])
+        self.assertIn('Nada que hacer', self.correr('--aplicar')[1])
 
     def test_sin_seccion_no_aplica_nada(self):
         self.plataforma.status = False

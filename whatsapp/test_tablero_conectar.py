@@ -103,13 +103,14 @@ class ConBase(TestCase):
         respuesta = self.pedir(criterio='Ajena')
         self.assertEqual(list(respuesta.context['sesiones']), [])
 
-    def test_cada_tarjeta_lleva_a_su_pantalla_y_no_ofrece_lo_que_no_aplica(self):
+    def test_cada_tarjeta_actua_sobre_su_red_y_no_ofrece_lo_que_no_aplica(self):
         for proveedor, ruta in (('messenger', '/facebook/sesiones/'), ('instagram', '/instagram/sesiones/'),
                                 ('tiktok', '/tiktok/sesiones/'), ('youtube', '/youtube/sesiones/'),
                                 ('linkedin', '/linkedin/sesiones/')):
             respuesta = self.pedir(partial='card', id=self.propias[proveedor].pk)
             html = json.loads(respuesta.content)['html']
-            self.assertIn(f'href="{ruta}"', html, proveedor)
+            self.assertIn(f'data-red-url="{ruta}"', html, proveedor)
+            self.assertNotIn(f'href="{ruta}"', html, proveedor)
             for ausente in ('data-action="eliminar"', 'data-action="disconnect"', 'data-action="editar"',
                             'data-action="baileys-reconnect"'):
                 self.assertNotIn(ausente, html, (proveedor, ausente))
@@ -188,7 +189,7 @@ class ArchivosTest(SimpleTestCase):
     def test_sin_comentarios_nuevos_ni_estilos_en_linea_y_versiones_subidas(self):
         tablero = leer('whatsapp/templates/whatsapp/sesiones/tablero.html')
         self.assertIn('sesiones.css?v2.8', tablero)
-        self.assertIn('sesiones.js?v=19', tablero)
+        self.assertIn('sesiones.js?v=20', tablero)
         self.assertNotIn('conex-red-tab" style', tablero)
         self.assertEqual(leer('whatsapp/templates/whatsapp/sesiones/_card.html').count('style="'), 0)
         self.assertNotIn('{#', leer('whatsapp/templates/whatsapp/sesiones/_card.html').split('Sin asesores')[0].rsplit('card-block-vacio', 1)[-1])

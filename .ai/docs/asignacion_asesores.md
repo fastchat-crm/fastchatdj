@@ -22,6 +22,16 @@ UI para configurar el equipo del número: `whatsapp/view_sesiones.py`
 (acciones `guardar_usuarios` / `eliminar_usuario`) + modal
 `whatsapp/templates/whatsapp/sesiones/_modal_usuarios.html`.
 
+Quién se puede sumar (lote `idor_usuarios_sesion`, 2026-12-09): `guardar_usuarios` y el buscador `buscarpersonas`
+usan `usuarios_asignables`: la administración de la plataforma (`es_administrador_plataforma`) alcanza a cualquier
+cuenta activa; el resto, solo a quienes ya comparten alguna sesión con él (`permisos_sesion.companeros_de_equipo`).
+Para sumar a alguien nuevo está «Tu equipo» (invitación por correo). Los ids llegan como lista JSON y solo valen
+enteros positivos o su texto sin signos, espacios ni ceros a la izquierda (`ids_canonicos`, como mucho 50 por envío; solo mira los primeros 200 elementos y corta al llegar al tope, así una lista enorme no bloquea el proceso);
+un id ajeno, inexistente, inactivo o mal escrito se ignora igual y la respuesta no trae datos de nadie más. El
+documento (en el buscador y en la respuesta de `guardar_usuarios`, y buscar por él) solo lo ve la administración. `cambiar_rol_usuario`, `toggle_asignacion_masiva` y
+`eliminar_usuario` reciben el id de la relación y ya exigen que la sesión sea propia. Pruebas:
+`whatsapp.test_idor_usuarios_sesion`.
+
 ---
 
 ## 2. Fuente única de selección
@@ -117,7 +127,20 @@ depto, `notificar_agente_asignado` omite la línea "Departamento:" y
 
 `crm/motor_flujo_chatbot.py`. Máquina de estados sobre el árbol/DAG de nodos.
 Entry point: `procesar_mensaje_tradicional(session, conversation, contacto,
-texto, boton_id)`. Solo corre si `SesionWhatsApp.modo_bot == 'tradicional'`.
+texto, boton_id)`. Corre si `SesionWhatsApp.modo_bot` está en `MODOS_CON_FLUJO`
+(`'tradicional'` o `'hibrido'`; también `reanudar_flujo_tradicional` y `reiniciar_flujo_tradicional`).
+
+**Modo híbrido** (lote 0 de flujos, F1; antes el motor salía sin hacer nada y todo lo contestaba la IA):
+- Flujo en curso (`nodo_actual`, meta-menú de departamentos o espera): lo atiende el flujo, igual que en
+  tradicional.
+- Sin flujo en curso: arranca el flujo solo (a) el **primer mensaje** del cliente en la conversación
+  (`_es_primer_mensaje`: un solo `MensajeWhatsApp` suyo, el actual), con el ruteo completo (palabras clave,
+  número, departamento de entrada, meta-menú); (b) una **palabra clave** de un departamento de la cuenta o del de
+  entrada (`_departamento_por_palabra_clave`); (c) una palabra de `RESET_KEYWORDS` (`menu`, `inicio`…).
+- Cualquier otro mensaje devuelve `manejado=False` y `procesar_mensaje` lo pasa a la IA (traza
+  `hibrido_fallback_ia`). Al terminar el flujo (`fin`), los mensajes siguientes vuelven a la IA.
+- En curso, un texto que no es opción válida lo sigue tratando el flujo (reintentos), no la IA.
+- El simulador «Probar» no aplica la regla del primer mensaje: siempre corre el ruteo completo.
 
 ```
 ChatBot tradicional
@@ -156,8 +179,27 @@ ChatBot tradicional
   meta-menú.
 - **Estado runtime**: `crm.EstadoFlujoChatbot` (OneToOne por conversación):
   `nodo_actual`, `variables`, `intentos`, `en_handoff`, `finalizado`.
-- **En handoff** (`en_handoff=True`) el motor no responde hasta que un humano
-  libere la conversación.
+- **En handoff** (`en_handoff=True`) el motor no responde mientras el bot esté
+  pausado (`ai_activo=False`, lo deja así toda asignación del handoff).
+- **Liberar el handoff** (lote 0, F2): `liberar_handoff(conversacion)` pone
+  `en_handoff=False` y `finalizado=True` (el próximo mensaje empieza el flujo de
+  nuevo). Lo llaman: el botón Bot al activar (`toggle-bot`), quitar el asesor
+  (`asignar-conversacion` con asesor vacío), `ConversacionWhatsApp.cerrar()`, y en
+  `procesar_mensaje` la reapertura de una «resuelta» y la reactivación por horas
+  (`bot_reactivado_por_inactividad`). Red de seguridad para estados viejos: si el
+  motor recibe un mensaje con `en_handoff=True` y el bot ya activo, libera y
+  reinicia el flujo. «Reiniciar flujo del chatbot» ya lo limpiaba.
+- **Handoff sin asesor** (lote 0, F3): el nodo `handoff` asigna PRIMERO
+  (`auto_asignar_agente`, como `cola` y `_forzar_handoff`). Si no hay a quién
+  asignar: no fija `en_handoff` ni pausa el bot; la conversación queda sin asesor
+  (chip «Sin asesor» de la bandeja); avisa al equipo en línea
+  (`notificar_asesores_depto`) y al dueño de la cuenta (`Notificacion`, «Cliente
+  esperando asesor — Conv #N»); si el nodo tiene salida `sin_asesores` sigue por
+  ella, si no envía `_mensaje_sin_asesores()` (fuera de horario, el
+  `mensaje_fuera_horario` de la cuenta si lo tiene; si no, el aviso fijo
+  `MENSAJE_SIN_ASESORES`) y termina el flujo: el siguiente mensaje lo atiende de
+  nuevo el bot (menú en tradicional, IA en híbrido). Con asesor, el orden es: aviso
+  de asignación al cliente, mensaje del nodo, `en_handoff=True`.
 - **Navegación de menús por texto/número**: al elegir una opción de un menú de
   varias opciones (árbol `opcion_padre`), el motor navega al **hijo elegido**
   puntualmente (no al primero). Lo resuelve `_hijo_menu_elegido` + `_avanzar`

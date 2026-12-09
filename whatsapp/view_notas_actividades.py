@@ -10,6 +10,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from . import notas_actividades as na
+from .ficha_edicion import invalidar as invalidar_ficha
 from .templatetags.chat_ficha import _pintar as pintar_nota
 from .view_ficha_contacto import SIN_ACCESO, _conversacion
 
@@ -50,10 +51,11 @@ def actividad_crear_view(request, card_id):
     if not _personal(request):
         return _error(SIN_ACCESO, 404)
     try:
-        na.crear_actividad(request.user, card_id, request.POST.get('tipo'), request.POST.get('vence_en'), request.POST.get('titulo'),
-                           request.POST.get('responsable'), request.POST.get('turno'))
+        actividad = na.crear_actividad(request.user, card_id, request.POST.get('tipo'), request.POST.get('vence_en'),
+                                       request.POST.get('titulo'), request.POST.get('responsable'), request.POST.get('turno'))
     except na.ErrorDeDatos as ex:
         return _error(str(ex))
+    invalidar_ficha(actividad.card.conversacion.contacto_id)
     return JsonResponse({'error': False})
 
 
@@ -63,9 +65,10 @@ def actividad_hecha_view(request, actividad_id):
     if not _personal(request):
         return _error(SIN_ACCESO, 404)
     try:
-        na.marcar_hecha(request.user, actividad_id)
+        actividad = na.marcar_hecha(request.user, actividad_id)
     except na.ErrorDeDatos as ex:
         return _error(str(ex), 404)
+    invalidar_ficha(actividad.card.conversacion.contacto_id)
     return JsonResponse({'error': False})
 
 
@@ -79,6 +82,7 @@ def alta_pipeline_view(request, conversacion_id):
         na.alta_en_pipeline(request.user, conversacion)
     except na.ErrorDeDatos as ex:
         return _error(str(ex))
+    invalidar_ficha(conversacion.contacto_id)
     return JsonResponse({'error': False})
 
 
@@ -88,14 +92,28 @@ def conversaciones_para_oportunidad_view(request):
     """Conversaciones del equipo que todavía no están en un pipeline, de cualquier red, para "Añadir oportunidad"."""
     if not _personal(request):
         return _error(SIN_ACCESO, 404)
-    from django.db.models import Q
+    from django.db.models import F, Q
+    from django.utils import timezone
     from .permisos_sesion import conversaciones_del_equipo
     texto = (request.GET.get('q') or '').strip()[:80]
     consulta = conversaciones_del_equipo(request.user).filter(status=True, pipelines__isnull=True).select_related('contacto')
     if texto:
         consulta = consulta.filter(Q(contacto__contacto_nombre__icontains=texto) | Q(contacto__contacto_numero__icontains=texto))
+    red = request.GET.get('red') or ''
+    if red == 'whatsapp':
+        consulta = consulta.filter(Q(contacto__canal__in=('', 'whatsapp')) | Q(contacto__canal__isnull=True))
+    elif red in ('instagram', 'messenger', 'tiktok'):
+        consulta = consulta.filter(contacto__canal=red)
     nombres_red = {'whatsapp': 'WhatsApp', 'instagram': 'Instagram', 'messenger': 'Facebook', 'tiktok': 'TikTok'}
-    filas = [{'id': c.pk, 'nombre': c.contacto.contacto_nombre or c.contacto.contacto_numero,
-              'red': nombres_red.get(c.contacto.canal or 'whatsapp', 'Otra red')}
-             for c in consulta.order_by('-fecha_registro')[:10]]
+    iconos_red = {'whatsapp': 'fab fa-whatsapp', 'instagram': 'fab fa-instagram', 'messenger': 'fab fa-facebook',
+                  'tiktok': 'fab fa-tiktok'}
+    filas = []
+    for c in consulta.order_by(F('contacto__fecha_ultimo_mensaje').desc(nulls_last=True), '-fecha_registro')[:15]:
+        canal = c.contacto.canal or 'whatsapp'
+        ultimo = c.contacto.fecha_ultimo_mensaje
+        filas.append({'id': c.pk, 'nombre': c.contacto.contacto_nombre or c.contacto.contacto_numero,
+                      'numero': c.contacto.contacto_numero or '', 'red': nombres_red.get(canal, 'Otra red'),
+                      'icono': iconos_red.get(canal, 'fa fa-comment'),
+                      'ultimo': timezone.localtime(ultimo).strftime('%d/%m %H:%M') if ultimo and timezone.is_aware(ultimo)
+                      else (ultimo.strftime('%d/%m %H:%M') if ultimo else '')})
     return JsonResponse({'error': False, 'conversaciones': filas})

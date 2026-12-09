@@ -1,0 +1,23 @@
+{% with ent=red.tiktok_entorno %}
+    <section class="cx-entorno mt-3" aria-labelledby="cx-tiktok-entorno-titulo">
+        <h6 class="cx-entorno-titulo" id="cx-tiktok-entorno-titulo">Entorno en uso: <span class="cx-entorno-actual cx-entorno-{{ ent.entorno }}">{{ ent.texto }}</span></h6>
+        <p class="small text-muted mb-2">Solo TikTok for Developers tiene un juego de credenciales aparte para pruebas. Meta, YouTube y LinkedIn se prueban con la misma app antes de la aprobación.</p>
+        <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Cambiando el entorno…" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="entorno_tiktok">
+            <input type="hidden" name="red" value="tiktok">
+            <input type="hidden" name="entorno" value="{{ ent.otro }}">
+            <div class="cx-entorno-pasara" data-cx-campo="entorno">
+                <p class="fw-semibold mb-1">Si cambias a {{ ent.otro_texto }}, esto es lo que pasará:</p>
+                <ul class="mb-0">
+                    {% for linea in ent.pasara %}<li>{{ linea }}</li>{% endfor %}
+                </ul>
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <button type="submit" class="btn {% if ent.otro == 'sandbox' %}btn-secondary{% else %}btn-primary{% endif %}"><i class="fa fa-right-left me-1" aria-hidden="true"></i><span data-cx-rotulo>Cambiar a {{ ent.otro_texto }}</span></button>
+                <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+            </div>
+        </form>
+    </section>
+{% endwith %}

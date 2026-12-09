@@ -1698,6 +1698,10 @@
         window.marcarPresetMinSesion();
     };
 
+    if (document.querySelector('.conex-red-tab.active:not([data-red="todas"])')) {
+        aplicarFiltrosTablero();
+    }
+
     if (modal && modal.getAttribute('data-abrir-conectar')) {
         abrirModal(modal.getAttribute('data-abrir-conectar'));
     }

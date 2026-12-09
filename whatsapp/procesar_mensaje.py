@@ -54,11 +54,19 @@ def _atender_error_de_ia(ex, apikey, agente, session, conversation, message, fro
     administrador o al dueño de la key) salen de ese mismo punto, igual que en el widget o el servicio web.
 
     Devuelve 'seguir' (probar la siguiente key), 'derivada' (el filtro de contenido rechazó el texto y la conversación
-    pasó a una persona: `pasar_a_persona` avisa al asesor o, si no hay ninguno, al dueño de la cuenta) o 'cortar'
-    (filtro de contenido sin poder derivar: el cliente recibe el texto genérico).
+    pasó a una persona: `pasar_a_persona` avisa al asesor o, si no hay ninguno, al dueño de la cuenta), 'cortar'
+    (filtro de contenido sin poder derivar: el cliente recibe el texto genérico) o 'corte_plataforma': el control
+    único cortó una clave de la plataforma (`SinPermisoDePlataforma`: tope de la cuenta, IA apagada, topes globales).
+    No es un bug ni un fallo del proveedor: sin aviso de «Bug en pipeline IA»; se prueba la siguiente key y, si ninguna
+    responde, la conversación pasa a un asesor como en un corte por tope (Revisión 2026-12-08, ronda 5).
     Nunca registra la clave ni el texto crudo del proveedor."""
+    from agents_ai.providers.autorizacion import SinPermisoDePlataforma
     from crm import errores_ia
     from crm.topes_ia import EFECTO_SIN_CAMBIO, pasar_a_persona, registrar_error_de_clave
+    if isinstance(ex, SinPermisoDePlataforma):
+        logger.warning("La IA de la plataforma se cortó para el agente %s con la API Key %s (%s); no se llamó al proveedor",
+                       agente.id, apikey.id, getattr(getattr(ex, 'estado', None), 'causa', None) or ex.motivo)
+        return 'corte_plataforma'
     clase, efecto, http = 'propio', EFECTO_SIN_CAMBIO, None
     if en_proveedor:
         error_ia = registrar_error_de_clave(apikey, ex, origen='whatsapp')
@@ -104,7 +112,23 @@ def _atender_error_de_ia(ex, apikey, agente, session, conversation, message, fro
     return 'seguir'
 
 
+def _liberar_handoff(conversation):
+    """El bot vuelve a atender: también se libera el handoff del flujo (si no, el flujo seguía mudo)."""
+    try:
+        from crm.motor_flujo_chatbot import liberar_handoff
+        liberar_handoff(conversation)
+    except Exception:
+        logger.exception('No se pudo liberar el handoff conv=%s', conversation.id)
+
+
 def process_incoming_message(session, event_data, channel_layer):
+    """Corre en su propia copia del contexto (`ia_disponible.con_canal`): el permiso de la IA de la plataforma que se
+    da al responder con el agente no sale de este mensaje."""
+    from crm import ia_disponible
+    return ia_disponible.con_canal(_process_incoming_message)(session, event_data, channel_layer)
+
+
+def _process_incoming_message(session, event_data, channel_layer):
     """
     Procesa un mensaje entrante de WhatsApp
     """
@@ -210,7 +234,7 @@ def process_incoming_message(session, event_data, channel_layer):
                 'canal': contacto.canal or '',
                 'sesion_id': session.id,
                 'sesion': session.nombre or '',
-            })
+            }, usuario=session.usuario_id)
 
         # Determinar el tipo de mensaje y su contenido
         message_type = 'texto'
@@ -429,6 +453,7 @@ def process_incoming_message(session, event_data, channel_layer):
                 if not conversation.ai_activo:
                     conversation.ai_activo = True
                     campos_conv.append('ai_activo')
+                _liberar_handoff(conversation)
                 _traza(
                     etapa='webhook_recibido', sesion=session, conversacion=conversation,
                     numero=from_number, nivel='info',
@@ -457,6 +482,7 @@ def process_incoming_message(session, event_data, channel_layer):
                     if silencio is not None and silencio >= timedelta(hours=horas_reactivar):
                         conversation.ai_activo = True
                         campos_conv.append('ai_activo')
+                        _liberar_handoff(conversation)
                         _traza(
                             etapa='webhook_recibido', sesion=session, conversacion=conversation,
                             numero=from_number, nivel='info',
@@ -600,7 +626,7 @@ def process_incoming_message(session, event_data, channel_layer):
                 or getattr(session, 'numero', None)
                 or 'WhatsApp'
             )
-            _push_url = '/whatsapp/conversaciones/'
+            _push_url = '/conversaciones/'
             _is_new_conv = bool(created)
 
             def _push_to_team():
@@ -1048,8 +1074,19 @@ def process_incoming_message(session, event_data, channel_layer):
                 respuesta_enviada = False
                 derivada_por_contenido = False
                 resultado = None
-                from crm.topes_ia import claves_o_corte
-                _keys_activas_qs, _corte_tope = claves_o_corte(agente, conversation)
+                from crm import ia_disponible
+                from crm.topes_ia import claves_o_corte, corte_de_estado, pasar_a_humano
+                _corte_plataforma = None
+                _reserva_sin_cuenta, _corte_previo = ia_disponible.permitir_mensajes(agente, message_text)
+                if _corte_previo is not None:
+                    _corte_tope = corte_de_estado(_corte_previo, agente.perfil_id)
+                    try:
+                        pasar_a_humano(_corte_tope, conversation, agente)
+                    except Exception:
+                        logger.exception('No se pudo pasar a un asesor la conv=%s tras el corte sin cuenta', conversation.id)
+                    _keys_activas_qs = []
+                else:
+                    _keys_activas_qs, _corte_tope = claves_o_corte(agente, conversation)
                 if not _keys_activas_qs and not _corte_tope.cortar:
                     _traza(
                         etapa='sin_respuesta', sesion=session, conversacion=conversation, mensaje=message,
@@ -1211,17 +1248,34 @@ def process_incoming_message(session, event_data, channel_layer):
                                 verificar_alerta_consumo(apikey, resultado.tokens_total)
                             except Exception:
                                 pass
+                            ia_disponible.anotar_uso(_reserva_sin_cuenta, resultado.tokens_total)
                         break
                     except Exception as ex:
                         _decision = _atender_error_de_ia(
                             ex, apikey, agente, session, conversation, message, from_number,
                             en_proveedor=_en_proveedor, latencia_ms=int((_time.time() - _t0) * 1000),
                         )
+                        if _decision == 'corte_plataforma':
+                            _corte_plataforma = ex
+                            continue
                         if _decision == 'seguir':
                             continue
                         derivada_por_contenido = _decision == 'derivada'
                         break
-                if not respuesta_enviada and _keys_activas_qs and not derivada_por_contenido:
+                if not respuesta_enviada and _corte_plataforma is not None and not derivada_por_contenido:
+                    _corte_tope = corte_de_estado(getattr(_corte_plataforma, 'estado', None), agente.perfil_id)
+                    _traza(
+                        etapa='sin_respuesta', sesion=session, conversacion=conversation, mensaje=message,
+                        numero=from_number, nivel='warning',
+                        detalle={'corte_plataforma': _corte_tope.codigo, 'motivo': _corte_tope.motivo[:300],
+                                 'accion': 'pasa_a_un_asesor'},
+                    )
+                    try:
+                        pasar_a_humano(_corte_tope, conversation, agente)
+                    except Exception:
+                        logger.exception('No se pudo pasar a un asesor la conv=%s tras el corte de la plataforma',
+                                         conversation.id)
+                elif not respuesta_enviada and _keys_activas_qs and not derivada_por_contenido:
                     _traza(
                         etapa='sin_respuesta', sesion=session, conversacion=conversation, mensaje=message,
                         numero=from_number, nivel='error',

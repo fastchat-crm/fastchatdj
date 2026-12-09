@@ -1,4 +1,7 @@
 {% extends 'base.html' %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/autenticacion/listados.css?v1.0">
+{% endblock %}
 
 {% block content %}
 
@@ -13,7 +16,7 @@
                                 <i class="fa fa-search text-muted"></i>
                             </span>
                             <input type="text" class="form-control border-start-0"
-                                   placeholder="Buscar por nombres o apellidos" name="criterio" value="{{ criterio }}">
+                                   placeholder="Nombre, apellido, usuario o ID" name="criterio" value="{{ criterio }}">
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -28,20 +31,25 @@
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Ordenar Por</label>
-                        <div class="input-group">
-                            <select class="form-control select2" name="orderby" id="orderby">
-                                <option value="">TODOS</option>
-                                <option value="1" {% if orderby == '1' %} selected {% endif %}>APELLIDO ASCENDENTE
-                                </option>
-                                <option value="2" {% if orderby == '2' %} selected {% endif %}>APELLIDO DESCENDENTE
-                                </option>
-                                <option value="3" {% if orderby == '3' %} selected {% endif %}>F.CREACIÓN ASCENDENTE
-                                </option>
-                                <option value="4" {% if orderby == '4' %} selected {% endif %}>F.CREACIÓN DESCENDENTE
-                                </option>
-                            </select>
-                        </div>
+                        <label class="form-label" for="fc-filtro-ver">Mostrar</label>
+                        <select class="form-select" name="ver" id="fc-filtro-ver">
+                            {% for valor, texto in opciones_ver %}
+                                <option value="{{ valor }}" {% if ver == valor %}selected{% endif %}>{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="fc-filtro-acceso">Acceso</label>
+                        <select class="form-select" name="acceso" id="fc-filtro-acceso">
+                            <option value="">Todos</option>
+                            {% for valor, texto in filtros_acceso %}
+                                <option value="{{ valor }}" {% if acceso == valor %}selected{% endif %}>{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if orden_explicito %}
+                            <input type="hidden" name="orden" value="{{ orden }}">
+                            <input type="hidden" name="dir" value="{{ dir }}">
+                        {% endif %}
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Estado</label>
@@ -82,6 +90,7 @@
         </div>
     </div>
 
+    <div id="fc-listado-usuarios">
     <div class="row align-items-center mb-3">
         <div class="col-md-12 mb-2 mb-md-0">
             <a href="?action=add&pk=0&{{ dict_url_vars }}" class="btn btn-success">
@@ -90,7 +99,7 @@
             <a href="javascript:void(0)"
                onclick="formModal('', 'Cargar Usuarios Administrativos mediante plantilla excel', 'uploadUsers')"
                class="btn btn-primary me-2"><i class="fa fa-upload"></i> Cargar Usuarios</a>
-            <a href="?action=exportar_excel{{ url_vars }}" class="btn btn-success me-2">
+            <a href="?action=exportar_excel{{ url_vars }}&ver={{ ver }}" class="btn btn-success me-2">
                 <i class="fa fa-file-excel me-1"></i> Exportar Excel
             </a>
             <a href="javascript:void(0)" onclick="cambiarcontrasenaMasivo()" class="btn btn-warning">
@@ -98,6 +107,13 @@
             </a>
         </div>
     </div>
+
+    <nav class="fc-orden d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Ordenar listado">
+        <span class="fc-orden-titulo">Ordenar por</span>
+        {% for c in cabeceras_orden %}
+            <a href="{{ c.href }}" class="btn btn-sm {% if c.activo %}btn-primary{% else %}btn-light{% endif %} fc-orden-boton" aria-label="{{ c.aria }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.etiqueta }}{% if c.activo %}<span aria-hidden="true">{% if c.dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}</a>
+        {% endfor %}
+    </nav>
 
     <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
         {% for l in listado %}
@@ -125,7 +141,7 @@
                                         <i class="fa fa-id-card me-1"></i>{{ l.documento }}
                                     </div>
                                 {% endif %}
-                                <div class="text-muted small">Cod. User {{ l.id }}</div>
+                                <div class="small mt-1"><span class="fc-id">ID {{ l.id }}</span></div>
                             </div>
                             <div class="col-auto">
                                 <div class="dropdown">
@@ -136,33 +152,50 @@
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end"
                                         aria-labelledby="dropdownMenuButton-{{ l.pk }}">
+                                        {% if not l.has_usable_password %}
+                                            <li>
+                                                <a class="dropdown-item" href="javascript:void(0);" data-enlace-clave="{{ l.pk }}">
+                                                    <i class="fas fa-envelope me-2 text-primary"></i> Enlace para crear contraseña
+                                                </a>
+                                            </li>
+                                        {% endif %}
                                         <li>
                                             <a class="dropdown-item"
                                                href="?pk={{ l.pk }}&action=change&{{ dict_url_vars }}">
                                                 <i class="fas fa-edit me-2 text-primary"></i> Editar
                                             </a>
                                         </li>
-                                        {% if not l.es_persona %}
+                                        {% if not es_admin_plataforma and not l.cuenta.es_persona %}
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
-                                                   onclick="crearperfilpersona({{ l.pk }}, '{{ l }}', 'crearperfilpersona', '{{ dict_url_vars }}')">
+                                                   data-fc-accion="crear_perfil" data-action="crearperfilpersona" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}">
                                                     <i class="fas fa-user-plus me-2 text-success"></i> Crear Perfil
                                                     Cliente
                                                 </a>
                                             </li>
                                         {% endif %}
-                                        <li>
-                                            <a class="dropdown-item" href="javascript:void(0);"
-                                               onclick="verModalPostAjax('changegroup', '{{ l.pk }}', 'fas fa-users')">
-                                                <i class="fas fa-users me-2 text-primary"></i> Gestionar Grupos
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a class="dropdown-item" href="javascript:void(0);"
-                                               onclick="verModalPostAjax('permisos_especiales', '{{ l.pk }}', 'fas fa-key')">
-                                                <i class="fas fa-key me-2 text-warning"></i> Permisos especiales
-                                            </a>
-                                        </li>
+                                        {% if es_admin_plataforma %}
+                                            <li>
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   onclick="verModalPostAjax('roles_permisos', '{{ l.pk }}', 'fas fa-user-shield', 'modal-lg')">
+                                                    <i class="fas fa-user-shield me-2 text-primary"></i> Roles y permisos
+                                                </a>
+                                            </li>
+                                            {% if not l.cuenta.cliente_completo and not l.cuenta.es_admin %}
+                                                <li>
+                                                    <a class="dropdown-item" href="javascript:void(0);" data-fc-accion="crear_perfil_cliente" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}" data-conserva="{{ l.cuenta.conserva }}">
+                                                        <i class="fas fa-user-plus me-2 text-primary"></i> Crear perfil Cliente
+                                                    </a>
+                                                </li>
+                                            {% endif %}
+                                            {% if request.user.is_superuser and not l.cuenta.es_admin %}
+                                                <li>
+                                                    <a class="dropdown-item" href="javascript:void(0);" data-fc-accion="crear_perfil_administrador" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}">
+                                                        <i class="fas fa-user-gear me-2 text-danger"></i> Crear perfil Administrador
+                                                    </a>
+                                                </li>
+                                            {% endif %}
+                                        {% endif %}
                                         <li>
                                             <a class="dropdown-item" href="javascript:void(0);"
                                                onclick="verModalPostAjax('manage_profile', '{{ l.pk }}', 'fas fa-users')">
@@ -171,7 +204,7 @@
                                         </li>
                                         <li>
                                             <a class="dropdown-item" href="javascript:void(0);"
-                                               onclick="cambiarcontrasena('{{ l.pk }}','{{ l }}', '{{ dict_url_vars }}')">
+                                               data-fc-accion="cambiar_clave" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}">
                                                 <i class="fas fa-key me-2 text-warning"></i> Cambiar Contraseña
                                             </a>
                                         </li>
@@ -187,14 +220,14 @@
                                         {% if l.is_active %}
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
-                                                   onclick="eliminarajax({{ l.pk }}, '{{ l }}', 'delete', 'Seguro que desea desactivar el acceso por completo a: {{ l }}')">
+                                                   data-fc-accion="desactivar" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}">
                                                     <i class="fas fa-trash me-2 text-danger"></i> Desactivar usuario
                                                 </a>
                                             </li>
                                         {% else %}
                                             <li>
                                                 <a class="dropdown-item" href="javascript:void(0);"
-                                                   onclick="activarusu({{ l.pk }}, '{{ l }}', 'activate', '{{ dict_url_vars }}')">
+                                                   data-fc-accion="activar" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}">
                                                     <i class="fas fa-check-circle me-2 text-success"></i>
                                                     Activar {{ modulo }}
                                                 </a>
@@ -204,6 +237,17 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="fc-ingreso{% if l.date_joined >= limite_nuevo %} fc-ingreso-reciente{% endif %}">
+                            <i class="fa fa-calendar-check" aria-hidden="true"></i>
+                            <span class="fc-ingreso-etiqueta">Fecha de ingreso</span>
+                            <time class="fc-ingreso-fecha" datetime="{{ l.date_joined|date:'c' }}">{{ l.date_joined|date:'d/m/Y H:i' }}</time>
+                            {% if l.date_joined >= limite_nuevo %}<span class="badge fc-etiqueta-nuevo">Nuevo</span>{% endif %}
+                        </div>
+                        {% if es_admin_plataforma and l.cuenta.sin_acceso %}
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-primary btn-sm" data-fc-accion="dar_acceso_cliente" data-pk="{{ l.pk }}" data-nombre="{{ l.datos }}" data-conserva="{{ l.cuenta.conserva }}"><i class="fas fa-door-open me-1" aria-hidden="true"></i>Dar acceso como Cliente</button>
+                            </div>
+                        {% endif %}
                         {% if request.user.is_superuser and l.is_active and l.pk != request.user.pk %}
                             <div class="text-end mt-2">
                                 <form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ l.pk }}"><input type="hidden" name="path" value="{{ request.path }}"><button type="submit" class="btn btn-light btn-sm"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i>Entrar como</button></form>
@@ -222,9 +266,12 @@
                             {% if l.is_staff %}
                                 <span class="badge bg-success">Staff Activo</span>
                             {% endif %}
-                            {% if not l.es_administrativo %}
+                            {% if not l.cuenta.perfil_administrativo %}
                                 <span class="badge bg-danger">Perfil Desactivado</span>
                             {% endif %}
+                            {% for clase, texto in l.cuenta.etiquetas %}
+                                <span class="badge fc-cuenta fc-cuenta-{{ clase }}">{{ texto }}</span>
+                            {% endfor %}
                         </div>
 
                         <hr class="my-2">
@@ -276,10 +323,10 @@
                             {% endif %}
                         </div>
 
-                        {% if l.groups_str %}
+                        {% if l.cuenta.grupos %}
                             <hr class="my-2">
                             <div class="small">
-                                <span class="fw-bold">Grupos:</span> {{ l.groups_str }}
+                                <span class="fw-bold">Roles:</span> {{ l.cuenta.grupos }}
                             </div>
                         {% endif %}
                     </div>
@@ -287,7 +334,7 @@
                         <div class="row g-2 align-items-center small">
                             <div class="col-auto">
                                 <span class="fw-bold">Administrativo:</span>
-                                {% if l.es_administrativo %}
+                                {% if l.cuenta.perfil_administrativo %}
                                     <i class="fas fa-check-circle text-success"></i>
                                 {% else %}
                                     <i class="fas fa-times-circle text-danger"></i>
@@ -295,14 +342,11 @@
                             </div>
                             <div class="col-auto">
                                 <span class="fw-bold">Cliente:</span>
-                                {% if l.es_persona %}
+                                {% if l.cuenta.es_persona %}
                                     <i class="fas fa-check-circle text-success"></i>
                                 {% else %}
                                     <i class="fas fa-times-circle text-danger"></i>
                                 {% endif %}
-                            </div>
-                            <div class="col-12 col-xl text-xl-end text-muted">
-                                <i class="fa fa-calendar me-1"></i>{{ l.fecha_registro|date:'d/M/Y H:i'|safe }}
                             </div>
                         </div>
                     </div>
@@ -324,39 +368,34 @@
             {% include "paginacion.html" %}
         </div>
     </div>
+    </div>
 
-    <!-- Los modales permanecen sin cambios -->
     <div class="modal fade" id="modalChangePassword" tabindex="-1" aria-labelledby="modalChangePasswordLabel"
          aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <form autocomplete="off" id="frmChangePass" method="post" enctype="multipart/form-data">
+                <form autocomplete="off" id="frmCambiarClave" method="post" data-fc-ajax>
                     {% csrf_token %}
-                    <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="">
+                    <input type="hidden" name="pk" value="">
+                    <input type="hidden" name="action" value="change_password">
                     <div class="modal-header">
                         <h5 class="modal-title" id="modalChangePasswordLabel">
-                            <i class="fa fa-key me-2"></i>Nueva Contraseña
+                            <i class="fa fa-key me-2" aria-hidden="true"></i>Nueva contraseña para <span data-fc-nombre></span>
                         </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
                     <div class="modal-body">
-                        <input type="hidden" name="pk" id="pk">
-                        <input type="hidden" name="action" id="action">
-                        <label class="form-label">Nueva Clave:</label>
+                        <div class="alert alert-danger py-2 small d-none" role="alert" data-fc-error></div>
+                        <label class="form-label" for="fc-clave-nueva">Nueva contraseña</label>
                         <div class="input-group">
-                            <input type="password" name="password" class="form-control password" required>
-                            <button type="button" class="btn btn-light togglePassword">
-                                <i class="fas fa-eye"></i>
-                            </button>
+                            <input type="text" name="password" id="fc-clave-nueva" class="form-control fc-clave-visible" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="fc-clave-ayuda">
+                            <button type="button" class="btn btn-light" data-fc-copiar="fc-clave-nueva"><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
                         </div>
+                        <div class="form-text" id="fc-clave-ayuda">Mínimo 8 caracteres, no solo números, que no se parezca a su nombre, usuario, correo o documento y que no sea una contraseña común. La persona deberá cambiarla al entrar.</div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
-                            <i class="fa fa-window-close me-1"></i> Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fa fa-save me-1"></i> Cambiar Clave
-                        </button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa fa-save me-1" aria-hidden="true"></i>Cambiar contraseña</button>
                     </div>
                 </form>
             </div>
@@ -367,7 +406,7 @@
          aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <form autocomplete="off" id="frmPassMasivo" method="post" enctype="multipart/form-data">
+                <form autocomplete="off" id="frmPassMasivo" method="post" data-fc-ajax>
                     {% csrf_token %}
                     <input type="hidden" name="action" value="change_password_masivo">
                     <input type="hidden" name="filtros_qs" id="filtros_qs" value="">
@@ -385,12 +424,11 @@
                             <p class="mb-0">Tu propio usuario queda excluido. Los superusuarios solo pueden ser
                                 modificados por otro superusuario.</p>
                         </div>
-                        <label class="form-label">Nueva contraseña para todos:</label>
+                        <div class="alert alert-danger py-2 small d-none" role="alert" data-fc-error></div>
+                        <label class="form-label" for="fc-clave-masiva">Nueva contraseña para todos</label>
                         <div class="input-group">
-                            <input type="password" name="password" class="form-control password" minlength="6" required>
-                            <button type="button" class="btn btn-secondary togglePassword">
-                                <i class="fas fa-eye"></i>
-                            </button>
+                            <input type="text" name="password" id="fc-clave-masiva" class="form-control fc-clave-visible" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                            <button type="button" class="btn btn-light" data-fc-copiar="fc-clave-masiva"><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -399,70 +437,6 @@
                         </button>
                         <button type="submit" class="btn btn-success">
                             <i class="fa fa-save me-1"></i> Aplicar a {{ list_count }} usuarios
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal fade" id="modalActivar" tabindex="-1" aria-labelledby="modalActivarLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form id="frmActivar" method="post" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="modalActivarLabel">¿Seguro desea activar este registro?</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="alert alert-info mb-0">
-                            <h5><i class="fa fa-info-circle me-1"></i> Atención!</h5>
-                            <p>Estas a punto de activar este registro '<b id="elimNombre"></b>'</p>
-                            <input type="hidden" name="id" id="id">
-                            <input type="hidden" name="action" id="action">
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">
-                            <i class="fa fa-window-close me-1"></i> Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fa fa-save me-1"></i> Activar
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal fade" id="modalCrearPersona" tabindex="-1" aria-labelledby="modalCrearPersonaLabel"
-         aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form id="frmPersona" method="post" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <input type="hidden" id="id_dict_url_vars" name="dict_url_vars" value="">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="modalCrearPersonaLabel">Crear Perfil de Cliente</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="alert alert-info mb-3">
-                            <h5><i class="fa fa-info-circle me-1"></i> Información</h5>
-                            <p>Estás a punto de crear un perfil de cliente para '<b id="personaNombre"></b>'</p>
-                            <input type="hidden" name="id" id="id">
-                            <input type="hidden" name="action" id="action">
-                        </div>
-                        <!-- Aquí puedes añadir campos adicionales si son necesarios -->
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                            <i class="fa fa-times me-1"></i> Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fa fa-user-plus me-1"></i> Crear Perfil
                         </button>
                     </div>
                 </form>
@@ -489,7 +463,9 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/forms.js?version=4"></script>
+    <script src="/static/js/autenticacion/enlace_clave.js?v1.0"></script>
+    <script src="/static/js/autenticacion/listado_acciones.js?v1.1"></script>
     <script>
         function formModal(id, text, action) {
             pantallaespera();
@@ -531,57 +507,11 @@
             }
         });
 
-        // Función para alternar visibilidad de contraseña
-        $(".togglePassword").click(function (e) {
-            e.preventDefault();
-            var type = $(this).parent().parent().find(".password").attr("type");
-            if (type == "password") {
-                $(this).find("i").removeClass("fa-eye").addClass("fa-eye-slash");
-                $(this).parent().parent().find(".password").attr("type", "text");
-            } else if (type == "text") {
-                $(this).find("i").removeClass("fa-eye-slash").addClass("fa-eye");
-                $(this).parent().parent().find(".password").attr("type", "password");
-            }
-        });
-
-        // Las funciones de javascript permanecen sin cambios
-        function cambiarcontrasena(pk, nombre, dict_url_vars = "") {
-            var modalChangePassword = $('#modalChangePassword');
-            modalChangePassword.find(".modal-title").html(`<i class="fa fa-key me-2"></i>Nueva Contraseña para ${nombre}`);
-            modalChangePassword.find("input[name=password]").val('');
-            modalChangePassword.find("input[name=pk]").val(pk.toString());
-            modalChangePassword.find("input[name=action]").val('change_password');
-            modalChangePassword.find('#id_dict_url_vars').val(dict_url_vars);
-
-            // Usar BS5 modal
-            var modal = new bootstrap.Modal(document.getElementById('modalChangePassword'));
-            modal.show();
-        }
-
         function cambiarcontrasenaMasivo() {
             var modalPassMasivo = $('#modalPassMasivo');
             modalPassMasivo.find("input[name=password]").val('');
-            modalPassMasivo.find("#filtros_qs").val(window.location.search);
+            modalPassMasivo.find("#filtros_qs").val(window.location.search + '&ver={{ ver }}');
             var modal = new bootstrap.Modal(document.getElementById('modalPassMasivo'));
-            modal.show();
-        }
-
-        function crearperfilpersona(pk, nombre, accion, dict_url_vars = "") {
-            $('#frmPersona #id').val(pk);
-            $('#frmPersona #personaNombre').html(nombre);
-            $('#frmPersona #action').val(accion);
-            $('#frmPersona #id_dict_url_vars').val(dict_url_vars);
-            var modal = new bootstrap.Modal(document.getElementById('modalCrearPersona'));
-            modal.show();
-        }
-
-        function activarusu(pk, nombre, accion, dict_url_vars = "") {
-            $('#frmActivar #id').val(pk);
-            $('#frmActivar #elimNombre').html(nombre);
-            $('#frmActivar #action').val(accion);
-            $('#frmActivar #id_dict_url_vars').val(dict_url_vars);
-
-            var modal = new bootstrap.Modal(document.getElementById('modalActivar'));
             modal.show();
         }
     </script>

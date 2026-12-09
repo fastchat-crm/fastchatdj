@@ -1,5 +1,5 @@
-"""Tests del menú por redes conectadas (seguridad/etapas.py, perfiles.modulos_del_menu y el menú de
-templates/base.html). No tocan la base de datos (SimpleTestCase): todo son objetos en memoria y mocks.
+"""Tests del menú del perfil normal (seguridad/etapas.py, perfiles.modulos_del_menu y el menú de
+templates/base.html). Desde el 2026-12-09 el menú depende solo del rol: no se oculta nada por las redes conectadas. No tocan la base de datos (SimpleTestCase): todo son objetos en memoria y mocks.
 """
 import re
 from unittest import mock
@@ -34,7 +34,7 @@ def _sesiones_del_equipo(proveedores):
 
 
 class MenuPorRedesTest(SimpleTestCase):
-    """Perfil normal: las entradas de una red solo aparecen si el equipo tiene una cuenta de esa red."""
+    """Perfil normal: el menú muestra todo lo que el rol da (menos lo administrativo), con o sin redes conectadas."""
 
     MODULOS = [
         (1, '/whatsapp/conversaciones/'), (2, '/instagram/comentarios/'), (3, '/facebook/publicaciones/'),
@@ -43,60 +43,39 @@ class MenuPorRedesTest(SimpleTestCase):
     ]
     MULTIRED = [(10, '/conversaciones/'), (11, '/comentarios/'), (12, '/publicaciones/'), (13, '/crm/pipeline/')]
 
-    def _menu(self, perfil, redes, modulos=None):
+    def _menu(self, perfil, modulos=None):
         modulos = modulos or self.MODULOS
         consulta = mock.MagicMock()
         consulta.filter.return_value.values_list.return_value = modulos
         with mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS), \
                 mock.patch('seguridad.models.Modulo.objects', consulta):
-            return perfiles.modulos_del_menu(perfil, [pk for pk, _url in modulos], redes), consulta
+            return perfiles.modulos_del_menu(perfil, [pk for pk, _url in modulos]), consulta
 
-    def test_solo_whatsapp_no_ve_instagram_facebook_ni_tiktok(self):
-        self.assertEqual(self._menu(CLIENTE, {'whatsapp'})[0][1], [1, 5, 6, 8, 9])
+    def test_cliente_sin_redes_ve_todo_lo_que_su_rol_da(self):
+        # Antes (menú por redes) quedaba [5, 6, 8, 9]: ahora ve también lo de cada red y lo multirred.
+        permitidos, del_menu = self._menu(CLIENTE)[0]
+        self.assertEqual(del_menu, [1, 2, 3, 4, 5, 6, 8, 9])
+        self.assertEqual(permitidos, del_menu)
+        self.assertNotIn(7, del_menu)  # /seguridad/configuracion/ es administrativa
 
-    def test_con_instagram_conectado_lo_ve(self):
-        self.assertEqual(self._menu(CLIENTE, {'whatsapp', 'instagram'})[0][1], [1, 2, 5, 6, 8, 9])
-
-    def test_sin_redes_ve_la_entrada_para_conectar(self):
-        del_menu = self._menu(CLIENTE, set())[0][1]
-        self.assertIn(5, del_menu)
-        self.assertEqual(del_menu, [5, 6, 8, 9])
-
-    def test_ocultar_del_menu_no_cambia_lo_permitido(self):
-        (permitidos, del_menu), _consulta = self._menu(CLIENTE, set())
-        self.assertEqual(permitidos, [1, 2, 3, 4, 5, 6, 8, 9])
-        self.assertEqual(del_menu, [5, 6, 8, 9])
+    def test_multirred_se_ven_sin_ninguna_red(self):
+        todos = [pk for pk, _url in self.MULTIRED]
+        self.assertEqual(self._menu(CLIENTE, self.MULTIRED)[0], (todos, todos))
 
     def test_administrador_ve_todo(self):
         ids = [pk for pk, _url in self.MODULOS]
-        self.assertEqual(self._menu(ADMINISTRATIVO, set())[0], (ids, ids))
+        self.assertEqual(self._menu(ADMINISTRATIVO)[0], (ids, ids))
 
-    def test_sin_redes_indicadas_no_filtra_por_red(self):
-        permitidos, del_menu = self._menu(CLIENTE, None)[0]
-        self.assertEqual(permitidos, del_menu)
-        self.assertEqual(del_menu, [1, 2, 3, 4, 5, 6, 8, 9])
-
-    def test_multirred_segun_las_redes_del_equipo(self):
-        casos = (
-            (set(), [10, 13]), ({'whatsapp'}, [10, 13]), ({'tiktok'}, [10, 11, 13]),
-            ({'whatsapp', 'tiktok'}, [10, 11, 13]), ({'facebook'}, [10, 11, 12, 13]),
-            ({'instagram'}, [10, 11, 12, 13]),
-        )
-        for redes, esperado in casos:
-            self.assertEqual(self._menu(CLIENTE, redes, self.MULTIRED)[0][1], esperado, redes)
-
-    def test_multirred_ocultas_conservan_el_permiso_y_el_administrador_las_ve(self):
-        todos = [pk for pk, _url in self.MULTIRED]
-        self.assertEqual(self._menu(CLIENTE, {'whatsapp'}, self.MULTIRED)[0], (todos, [10, 13]))
-        self.assertEqual(self._menu(ADMINISTRATIVO, {'whatsapp'}, self.MULTIRED)[0], (todos, todos))
-        self.assertEqual(self._menu(CLIENTE, None, self.MULTIRED)[0], (todos, todos))
+    def test_modulos_visibles_es_el_menu(self):
+        with mock.patch('seguridad.perfiles.modulos_del_menu', return_value=([1, 2], [1])):
+            self.assertEqual(perfiles.modulos_visibles(CLIENTE, [1, 2]), [1])
 
     def test_entrada_visible(self):
         from seguridad.etapas import entrada_visible
         casos = (
             ('/comentarios/', set(), False), ('/comentarios/', {'whatsapp'}, False),
             ('/comentarios/', {'tiktok'}, True), ('/comentarios/', {'facebook'}, True),
-            ('/comentarios/', {'instagram'}, True), ('/publicaciones/', {'tiktok'}, False),
+            ('/comentarios/', {'instagram'}, True), ('/publicaciones/', {'tiktok'}, True),
             ('/publicaciones/', {'whatsapp'}, False), ('/Publicaciones/', {'instagram'}, True),
             ('/publicaciones/', {'facebook'}, True), ('/conversaciones/', set(), True),
             ('/instagram/publicaciones/', {'facebook'}, False), ('/whatsapp/sesiones/', set(), True),
@@ -106,16 +85,10 @@ class MenuPorRedesTest(SimpleTestCase):
             self.assertIs(entrada_visible(url, redes), esperado, (url, redes))
 
     def test_las_consultas_no_crecen_con_los_modulos(self):
-        from seguridad import etapas
         urls = [url for _pk, url in self.MODULOS + self.MULTIRED]
         for cantidad in (9, 900):
             modulos = [(pk, urls[pk % len(urls)]) for pk in range(1, cantidad + 1)]
-            parche_equipo, parche_sesiones, sesiones = _sesiones_del_equipo(['baileys', 'instagram'])
-            with parche_equipo, parche_sesiones:
-                redes = etapas.redes_visibles(UsuarioFalso())
-            _listas, consulta = self._menu(CLIENTE, redes, modulos)
-            self.assertEqual(sesiones.filter.call_count, 1, cantidad)
-            self.assertEqual(sesiones.filter.return_value.values_list.call_count, 1, cantidad)
+            _listas, consulta = self._menu(CLIENTE, modulos)
             self.assertEqual(consulta.filter.call_count, 1, cantidad)
 
     def test_redes_salen_de_las_cuentas_del_equipo_incluidas_las_pausadas(self):
@@ -174,16 +147,16 @@ class MenuPorRedesTest(SimpleTestCase):
         agrupadas = presentar_entradas_menu(list(modulos), agrupar=True)
         self.assertEqual([m.id for m in agrupadas], [2, 4, 3, 5])
         self.assertEqual([m.nombre_menu for m in agrupadas],
-                         ['Conectar redes', 'Pipeline de ventas', 'Conversaciones', 'Reglas de comentarios'])
+                         ['Conexión de redes sociales', 'Pipeline de ventas', 'Conversaciones', 'Reglas de comentarios'])
         self.assertEqual([m.etiqueta_menu for m in agrupadas],
-                         ['Conectar redes', 'Pipeline de ventas', 'Conversaciones · WhatsApp',
+                         ['Conexión de redes sociales', 'Pipeline de ventas', 'Conversaciones · WhatsApp',
                           'Reglas de comentarios · Facebook'])
         self.assertIn('Sesiones', agrupadas[0].buscar_menu)
         self.assertEqual([(m.red_menu or {}).get('nombre') for m in agrupadas], [None, None, 'WhatsApp', 'Facebook'])
         como_siempre = presentar_entradas_menu(list(modulos), agrupar=False)
         self.assertEqual([m.id for m in como_siempre], [2, 4, 3, 5])
         self.assertEqual([m.nombre_menu for m in como_siempre],
-                         ['Conectar redes', 'Pipeline de ventas', 'Conversaciones · WhatsApp',
+                         ['Conexión de redes sociales', 'Pipeline de ventas', 'Conversaciones · WhatsApp',
                           'Reglas de comentarios Facebook'])
         self.assertEqual([m.red_menu for m in como_siempre], [None, None, None, None])
 
@@ -202,7 +175,7 @@ class MenuPorRedesTest(SimpleTestCase):
         self.assertEqual([m.id for m in como_siempre], [4, 1, 2, 3])
         self.assertEqual([m.red_menu for m in como_siempre], [None] * 4)
         self.assertEqual([m.nombre_menu for m in como_siempre],
-                         ['Conectar redes', 'Conocimiento', 'Guías de uso', 'Reglas de comentarios Instagram'])
+                         ['Conexión de redes sociales', 'Conocimiento', 'Guías de uso', 'Reglas de comentarios Instagram'])
         agrupadas = presentar_entradas_menu(list(ajustes), agrupar=True)
         self.assertEqual([m.id for m in agrupadas], [4, 1, 2, 3])
         self.assertEqual([(m.red_menu or {}).get('nombre') for m in agrupadas], [None, None, None, 'Instagram'])
@@ -212,8 +185,10 @@ class MenuPorRedesTest(SimpleTestCase):
             SimpleNamespace(id=2, url='/autenticacion/personas/', nombre='Clientes'),
             SimpleNamespace(id=3, url='/crm/centro-ia/claves/', nombre='Claves y proveedores'),
         ]
-        self.assertEqual([m.red_menu['nombre'] for m in presentar_entradas_menu(plataforma, agrupar=False)],
-                         ['Clientes y usuarios', 'Configurar IA', 'Catálogos'])
+        # Sin subtítulos de Plataforma (lote secciones_admin_2): sus secciones son de la base y van en su orden.
+        pintadas = presentar_entradas_menu(plataforma, agrupar=False)
+        self.assertEqual([m.id for m in pintadas], [1, 2, 3])
+        self.assertEqual([m.red_menu for m in pintadas], [None] * 3)
 
     def test_sin_permiso_para_conectar_redes_se_ven_las_sesiones_de_cada_red(self):
         from types import SimpleNamespace
@@ -263,13 +238,13 @@ class MenuLateralRenderTest(SimpleTestCase):
 
     def test_agrupado_con_subtitulos_nombres_completos_y_activo(self):
         menu = self._menu(True)
-        self.assertLess(menu.index('Conectar redes'), menu.index('Pipeline de ventas'))
+        self.assertLess(menu.index('Conexión de redes sociales'), menu.index('Pipeline de ventas'))
         self.assertNotIn('data-red-titulo="grupo-', menu)
         self.assertRegex(menu, r'<li class="[^"]*\bmenu-label\b[^"]*" data-red-titulo="whatsapp">')
         self.assertRegex(menu, r'<li class="[^"]*\bmenu-label\b[^"]*" data-red-titulo="instagram">')
         self.assertLess(menu.index('data-red-titulo="whatsapp"'), menu.index('data-red-titulo="instagram"'))
         self.assertIn('aria-label="Conversaciones · Instagram"', menu)
-        self.assertIn('data-buscar="Conectar redes Sesiones · WhatsApp"', menu)
+        self.assertIn('data-buscar="Conexión de redes sociales Sesiones · WhatsApp"', menu)
         enlaces = re.findall(r'<a class="([^"]*)"[^>]*>([^<]*)</a>', menu)
         self.assertEqual([texto for clase, texto in enlaces if 'active' in clase.split()], ['Conversaciones'])
         self.assertIn('aria-label="Conversaciones · Instagram">Conversaciones</a>', menu)
@@ -279,4 +254,4 @@ class MenuLateralRenderTest(SimpleTestCase):
             menu = self._menu(agrupar)
             self.assertNotIn('data-red-titulo=', menu, agrupar)
             self.assertIn('>Conversaciones · Instagram</a>', menu, agrupar)
-            self.assertLess(menu.index('Conectar redes'), menu.index('Pipeline de ventas'), agrupar)
+            self.assertLess(menu.index('Conexión de redes sociales'), menu.index('Pipeline de ventas'), agrupar)

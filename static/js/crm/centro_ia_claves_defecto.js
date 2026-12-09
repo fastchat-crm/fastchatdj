@@ -93,6 +93,22 @@
         });
     });
 
+    document.querySelectorAll('.cia-def-tope').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var entrada = document.getElementById(boton.getAttribute('data-entrada'));
+            simular(boton.getAttribute('data-cambio'), entrada ? entrada.value : '', null);
+        });
+    });
+
+    document.querySelectorAll('.cia-def-aprobar-sel').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var ids = [];
+            document.querySelectorAll('.cia-aprobar-check:checked').forEach(function (casilla) { ids.push(casilla.value); });
+            if (!ids.length) { avisar('Marca al menos una cuenta por aprobar.'); return; }
+            simular(boton.getAttribute('data-cambio'), ids.join(','), null);
+        });
+    });
+
     document.querySelectorAll('.cia-def-reactivar').forEach(function (boton) {
         boton.addEventListener('click', function () {
             Swal.fire({

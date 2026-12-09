@@ -8,6 +8,15 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 
 from core.funciones import addData, secure_module, log
+from seguridad.perfiles import es_administrador_plataforma
+
+MENSAJE_ERROR_IA = 'No se pudo completar la acción con la IA. Si sigue pasando, avisa al administrador de la plataforma.'
+
+
+def _error_para(request, mensaje):
+    """El detalle de un fallo de IA (proveedor, modelo, trozos de la clave) solo lo ve el Administrador de la
+    plataforma; el cliente recibe un mensaje fijo (decisión del dueño: el cliente no ve claves ni modelos)."""
+    return mensaje if es_administrador_plataforma(request.user) else MENSAJE_ERROR_IA
 from .models import RagColeccion, RagFuente, PerfilNegocioIA, ApiKeyIA
 
 
@@ -134,6 +143,8 @@ def ragColeccionView(request):
                         log(f"Colección RAG indexada: {coleccion.nombre} "
                             f"({resultado['indexadas']} fuentes, {resultado['total_chunks']} chunks)",
                             request, "change", obj=coleccion.id)
+                    else:
+                        resultado = {**resultado, 'message': _error_para(request, resultado.get('message', ''))}
                     return JsonResponse(resultado)
 
                 elif action == 'asignar_sesion':
@@ -164,7 +175,7 @@ def ragColeccionView(request):
 
                 return JsonResponse({'error': True, 'message': f'Acción desconocida: {action}'})
         except Exception as ex:
-            return JsonResponse({'error': True, 'message': f'Error: {str(ex)[:300]}'})
+            return JsonResponse({'error': True, 'message': _error_para(request, f'Error: {str(ex)[:300]}')})
 
     if request.GET.get('action') == 'fuentes':
         coleccion = _coleccion_de(request, request.GET['id'])

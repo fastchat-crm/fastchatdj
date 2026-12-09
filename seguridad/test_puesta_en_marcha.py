@@ -89,7 +89,8 @@ def estado_meta_falso(ultima, completas=True, config_id=True, tech_provider=True
     credenciales = {'alguna': completas, 'completas': completas, 'config_id': config_id,
                     'tech_provider': tech_provider, 'config_paginas': True, 'config_anuncios': False}
     filas = {em.LLAVE: json.dumps({'tech_provider': {'verificacion': pmeta.VERIFICADO}, 'config_whatsapp': 'reconocido'}),
-             'conexion_meta_tramite_app_publicada': json.dumps({'estado': 'aprobado', 'fecha': '2026-11-01'})}
+             'conexion_meta_comprobacion_pasos': json.dumps({'app_publicada': {
+                 'resultado': 'comprobado', 'texto': 'Deducción.', 'fecha': '2026-11-01T10:00:00'}})}
     catalogo = [{'nombre': n, 'en_app': 'aprobado' if aprobados else 'sin_aprobar'} for n in pmeta.POR_NOMBRE]
     return em.calcular(filas, credenciales, ultima, {'catalogo': catalogo}, {'avisos': {}, 'activas': {}})
 
@@ -397,7 +398,8 @@ class LecturaTest(ConClaveFicticia, TestCase):
                                               estado=True, modelo='')
         ParametroSistema.objects.create(clave='ia_clave_uso_general', etiqueta='x', valor=str(cls.general.pk),
                                         tipo='entero', editable=False)
-        ParametroSistema.objects.create(clave='ia_plataforma_perfil_41', etiqueta='x', valor='texto')
+        from crm.models import PerfilNegocioIA
+        PerfilNegocioIA.objects.create(usuario=Usuario.objects.create(username='cliente_pm'), nombre_empresa='Cliente')
 
     def calcular(self):
         with mock.patch('requests.get', side_effect=AssertionError('sin llamadas externas')), \
@@ -410,7 +412,7 @@ class LecturaTest(ConClaveFicticia, TestCase):
         filas = por_clave(self.calcular())
         self.assertEqual((filas['tiktok']['estado'], filas['tiktok']['url']),
                          (pm.FALTA, '/seguridad/conexiones/?red=tiktok&sub=datos'))
-        self.assertIn('Faltan 4 trámites', filas['tiktok']['falta'])
+        self.assertIn('Faltan 3 trámites', filas['tiktok']['falta'])
         self.assertIn('La última prueba falló', filas['tiktok']['falta'])
         self.assertEqual(filas['whatsapp_api']['falta'].split('.')[0], 'Faltan las credenciales de la app de Meta')
         self.assertEqual(filas['linkedin']['url'], '/seguridad/conexiones/?red=linkedin&sub=credenciales')
@@ -428,16 +430,19 @@ class LecturaTest(ConClaveFicticia, TestCase):
         self.assertIn('La última prueba falló', fila['falta'])
 
     def test_consultas_acotadas_y_sin_crecer_con_los_clientes(self):
+        """Desde 2026-12-07 contar los clientes con la IA de la plataforma encendida (`perfiles_encendidos`) son cinco
+        consultas fijas (perfiles, filas, invitados y dueños): el límite sube de 16 a 20, sin crecer con los clientes."""
         self.calcular()
         with CaptureQueriesContext(connection) as antes:
             self.calcular()
+        from crm.models import PerfilNegocioIA
         for n in range(30):
-            ParametroSistema.objects.create(clave=f'ia_plataforma_perfil_{100 + n}', etiqueta='x', valor='completa')
+            PerfilNegocioIA.objects.create(usuario=Usuario.objects.create(username=f'cliente_pm_{n}'))
             ApiKeyIA.objects.create(descripcion=f'clave-cliente-{n:012d}', proveedor=1, estado=True, modelo='')
         with CaptureQueriesContext(connection) as despues:
             filas = por_clave(self.calcular())
         consultas = [q['sql'] for q in antes.captured_queries if not q['sql'].upper().startswith(('SAVEPOINT', 'RELEASE'))]
-        self.assertLessEqual(len(consultas), 16, consultas)
+        self.assertLessEqual(len(consultas), 20, consultas)
         self.assertEqual(len(antes.captured_queries), len(despues.captured_queries))
         self.assertEqual(filas['ia_general']['nota'], '31 clientes con la IA de la plataforma encendida.')
 

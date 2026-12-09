@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/cuentas_oauth.css?v1.0">
 {% endblock %}
@@ -22,14 +23,14 @@
         <div class="card-body">
             <div class="row g-2 align-items-center">
                 <div class="col-12 col-md-7">
-                    <h3 class="h6 mb-1" id="cta-cuota-titulo">Cuota diaria de YouTube de la plataforma</h3>
-                    <p class="small text-muted mb-0">La comparten todos los clientes y se renueva a la medianoche del Pacífico. Leer cuesta 1 unidad; responder un comentario, 50.</p>
+                    <h3 class="h6 mb-1" id="cta-cuota-titulo">{% trans "Cuota diaria de YouTube de la plataforma" %}</h3>
+                    <p class="small text-muted mb-0">{% trans "La comparten todos los clientes y se renueva a la medianoche del Pacífico. Leer cuesta 1 unidad; responder un comentario, 50." %}</p>
                 </div>
                 <div class="col-12 col-md-5">
-                    <div class="progress cta-progreso" role="progressbar" aria-label="Cuota usada" aria-valuenow="{{ cuota.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress cta-progreso" role="progressbar" aria-label="{% trans "Cuota usada" %}" aria-valuenow="{{ cuota.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar {% if cuota.nivel == 'agotada' %}bg-danger{% elif cuota.nivel == 'aviso' %}bg-warning{% else %}bg-success{% endif %}" data-ancho="{{ cuota.porcentaje }}"></div>
                     </div>
-                    <p class="small mb-0 mt-1">{{ cuota.usado }} de {{ cuota.limite }} unidades usadas hoy{% if cuota.nivel == 'aviso' %}: quedan pocas{% elif cuota.nivel == 'agotada' %}: por hoy no se puede usar más{% endif %}.</p>
+                    <p class="small mb-0 mt-1">{% blocktrans trimmed with usado=cuota.usado limite=cuota.limite %}{{ usado }} de {{ limite }} unidades usadas hoy{% endblocktrans %}{% if cuota.nivel == 'aviso' %}: {% trans "quedan pocas" %}{% elif cuota.nivel == 'agotada' %}: {% trans "por hoy no se puede usar más" %}{% endif %}.</p>
                 </div>
             </div>
         </div>
@@ -47,24 +48,24 @@
                             <h3 class="h6 mb-1 text-break">{{ c.nombre }}</h3>
                             {% if c.usuario %}<p class="small text-muted mb-1 text-break">{{ c.usuario }}</p>{% endif %}
                             <span class="small fw-semibold"><i class="{{ c.estado_clase }} me-1" aria-hidden="true"></i>{{ c.estado_texto }}</span>
-                            {% if c.revisada %}<span class="small text-muted ms-1">Revisada el {{ c.revisada|date:'j M Y, H:i' }}</span>{% endif %}
+                            {% if c.revisada %}<span class="small text-muted ms-1">{% blocktrans trimmed with fecha=c.revisada|date:'j M Y, H:i' %}Revisada el {{ fecha }}{% endblocktrans %}</span>{% endif %}
                         </div>
                     </div>
-                    {% if c.vence %}<p class="small mb-0 mt-3{% if c.vence_pronto %} text-danger fw-semibold{% else %} text-muted{% endif %}"><i class="fa fa-clock me-1" aria-hidden="true"></i>{{ nombre_red }} da este acceso hasta el {{ c.vence|date:'j M Y' }}: antes de esa fecha pulsa "Reconectar".</p>{% endif %}
+                    {% if c.vence %}<p class="small mb-0 mt-3{% if c.vence_pronto %} text-danger fw-semibold{% else %} text-muted{% endif %}"><i class="fa fa-clock me-1" aria-hidden="true"></i>{% blocktrans trimmed with red=nombre_red fecha=c.vence|date:'j M Y' %}{{ red }} da este acceso hasta el {{ fecha }}: antes de esa fecha pulsa "Reconectar".{% endblocktrans %}</p>{% endif %}
                     {% if c.error %}<div class="alert alert-warning small mt-3 mb-0" role="status">{{ c.error }}</div>{% endif %}
                     <div class="d-flex flex-wrap gap-2 mt-3">
-                        {% if c.url_publicaciones %}<a href="{{ c.url_publicaciones }}" class="btn btn-primary cta-boton"><i class="fa fa-images me-2" aria-hidden="true"></i>Publicaciones</a>{% endif %}
+                        {% if c.url_publicaciones %}<a href="{{ c.url_publicaciones }}" class="btn btn-primary cta-boton"><i class="fa fa-images me-2" aria-hidden="true"></i>{% trans "Publicaciones" %}</a>{% endif %}
                         {% if c.url_publicar %}<a href="{{ c.url_publicar }}" class="btn btn-primary cta-boton"><i class="fa fa-plus me-2" aria-hidden="true"></i>{{ textos.publicar }}</a>{% endif %}
-                        {% if c.url_comentarios %}<a href="{{ c.url_comentarios }}" class="btn btn-primary cta-boton"><i class="fa fa-comments me-2" aria-hidden="true"></i>Comentarios</a>{% endif %}
+                        {% if c.url_comentarios %}<a href="{{ c.url_comentarios }}" class="btn btn-primary cta-boton"><i class="fa fa-comments me-2" aria-hidden="true"></i>{% trans "Comentarios" %}</a>{% endif %}
                         <form method="post" class="d-inline">
                             {% csrf_token %}<input type="hidden" name="action" value="probar"><input type="hidden" name="cuenta" value="{{ c.id }}">
-                            <button type="submit" class="btn btn-light cta-boton"><i class="fa fa-stethoscope me-2" aria-hidden="true"></i>Comprobar</button>
+                            <button type="submit" class="btn btn-light cta-boton"><i class="fa fa-stethoscope me-2" aria-hidden="true"></i>{% trans "Comprobar" %}</button>
                         </form>
                         {% if c.administra %}
-                        {% if c.estado != 'conectado' or c.vence %}{% if conexion.accion == 'conectar' %}<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="fa fa-plug me-2" aria-hidden="true"></i>Reconectar</a>{% endif %}{% endif %}
-                        <form method="post" class="d-inline" data-confirmar="¿Desconectar {{ c.nombre }}? MensajerIA pedirá a {{ nombre_red }} que revoque el acceso.">
+                        {% if c.estado != 'conectado' or c.vence %}{% if conexion.accion == 'conectar' %}<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>{% endif %}{% endif %}
+                        <form method="post" class="d-inline" data-confirmar="{% blocktrans trimmed with nombre=c.nombre red=nombre_red %}¿Desconectar {{ nombre }}? MensajerIA pedirá a {{ red }} que revoque el acceso.{% endblocktrans %}">
                             {% csrf_token %}<input type="hidden" name="action" value="desconectar"><input type="hidden" name="cuenta" value="{{ c.id }}">
-                            <button type="submit" class="btn btn-danger cta-boton"><i class="fa fa-link-slash me-2" aria-hidden="true"></i>Desconectar</button>
+                            <button type="submit" class="btn btn-danger cta-boton"><i class="fa fa-link-slash me-2" aria-hidden="true"></i>{% trans "Desconectar" %}</button>
                         </form>
                         {% endif %}
                     </div>

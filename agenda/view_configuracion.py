@@ -11,6 +11,7 @@ from django.template.loader import get_template
 
 from core.custom_models import FormError
 from core.funciones import addData, log, secure_module
+from crm.permisos_departamento import grupos_agenda_visibles
 
 from .forms import (
     ExcepcionAgendaForm,
@@ -43,13 +44,23 @@ def _parse_time(value):
         return None
 
 
+def _grupos(request):
+    """Grupos de agenda de la organización del usuario (el superusuario, todos): todo pk de grupo, recurso, servicio,
+    excepción u horario se busca dentro de ellos, así uno de otro cliente responde «Registro no encontrado»."""
+    return grupos_agenda_visibles(request.user).filter(status=True)
+
+
+def _recursos(request):
+    return Recurso.objects.filter(grupo_agenda__in=_grupos(request))
+
+
 def _resolver_grupo(request):
     raw = request.POST.get('grupo_id') or request.GET.get('grupo_id') or ''
     raw = str(raw).strip()
     if not raw:
         return None
     try:
-        return GrupoAgenda.objects.get(pk=int(raw), status=True)
+        return _grupos(request).get(pk=int(raw))
     except (GrupoAgenda.DoesNotExist, ValueError):
         return None
 
@@ -84,7 +95,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'change':
-                        filtro = GrupoAgenda.objects.get(pk=int(request.POST['pk']))
+                        filtro = _grupos(request).get(pk=int(request.POST['pk']))
                         form = GrupoAgendaForm(request.POST, request=request, instance=filtro)
                         if form.is_valid():
                             form.save()
@@ -93,7 +104,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'delete':
-                        filtro = GrupoAgenda.objects.get(pk=int(request.POST['id']))
+                        filtro = _grupos(request).get(pk=int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request=request)
                         log(f"Eliminó grupo de agenda {filtro}", request, 'del', obj=filtro.id)
@@ -109,7 +120,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'change':
-                        filtro = Recurso.objects.get(pk=int(request.POST['pk']))
+                        filtro = _recursos(request).get(pk=int(request.POST['pk']))
                         form = RecursoForm(request.POST, request=request, instance=filtro)
                         if form.is_valid():
                             form.save()
@@ -118,7 +129,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'delete':
-                        filtro = Recurso.objects.get(pk=int(request.POST['id']))
+                        filtro = _recursos(request).get(pk=int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request=request)
                         log(f"Eliminó recurso {filtro}", request, 'del', obj=filtro.id)
@@ -128,7 +139,7 @@ def agendaConfiguracionView(request):
                         for pos, pk in enumerate(ids):
                             if not pk:
                                 continue
-                            Recurso.objects.filter(pk=int(pk), status=True).update(orden=pos)
+                            _recursos(request).filter(pk=int(pk), status=True).update(orden=pos)
                         res_json.append({'error': False})
 
                 elif entity == 'servicio':
@@ -142,7 +153,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'change':
-                        filtro = Servicio.objects.get(pk=int(request.POST['pk']))
+                        filtro = Servicio.objects.filter(grupo_agenda__in=_grupos(request)).get(pk=int(request.POST['pk']))
                         form = ServicioForm(request.POST, request=request, instance=filtro)
                         if form.is_valid():
                             form.save()
@@ -151,7 +162,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'delete':
-                        filtro = Servicio.objects.get(pk=int(request.POST['id']))
+                        filtro = Servicio.objects.filter(grupo_agenda__in=_grupos(request)).get(pk=int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request=request)
                         log(f"Eliminó servicio {filtro}", request, 'del', obj=filtro.id)
@@ -161,7 +172,7 @@ def agendaConfiguracionView(request):
                         for pos, pk in enumerate(ids):
                             if not pk:
                                 continue
-                            Servicio.objects.filter(pk=int(pk), status=True).update(orden=pos)
+                            Servicio.objects.filter(pk=int(pk), status=True, grupo_agenda__in=_grupos(request)).update(orden=pos)
                         res_json.append({'error': False})
 
                 elif entity == 'excepcion':
@@ -175,7 +186,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'change':
-                        filtro = ExcepcionAgenda.objects.get(pk=int(request.POST['pk']))
+                        filtro = ExcepcionAgenda.objects.filter(recurso__in=_recursos(request)).get(pk=int(request.POST['pk']))
                         form = ExcepcionAgendaForm(request.POST, request=request, instance=filtro)
                         if form.is_valid():
                             form.save()
@@ -184,7 +195,7 @@ def agendaConfiguracionView(request):
                         else:
                             raise FormError(form)
                     elif action == 'delete':
-                        filtro = ExcepcionAgenda.objects.get(pk=int(request.POST['id']))
+                        filtro = ExcepcionAgenda.objects.filter(recurso__in=_recursos(request)).get(pk=int(request.POST['id']))
                         filtro.status = False
                         filtro.save(request=request)
                         log(f"Eliminó excepción {filtro}", request, 'del', obj=filtro.id)
@@ -193,7 +204,7 @@ def agendaConfiguracionView(request):
                 elif entity == 'horario':
                     if action == 'load':
                         recurso_id = int(request.POST.get('recurso_id') or 0)
-                        rec = Recurso.objects.filter(pk=recurso_id, status=True).first()
+                        rec = _recursos(request).filter(pk=recurso_id, status=True).first()
                         if not rec:
                             return JsonResponse({'error': True, 'message': 'Recurso no encontrado.'})
                         horarios = HorarioLaboral.objects.filter(
@@ -214,7 +225,7 @@ def agendaConfiguracionView(request):
 
                     if action == 'save':
                         recurso_id = int(request.POST.get('recurso_id') or 0)
-                        rec = Recurso.objects.filter(pk=recurso_id, status=True).first()
+                        rec = _recursos(request).filter(pk=recurso_id, status=True).first()
                         if not rec:
                             return JsonResponse({'error': True, 'message': 'Recurso no encontrado.'})
                         raw = request.POST.get('blocks') or '[]'
@@ -267,13 +278,13 @@ def agendaConfiguracionView(request):
         try:
             if entity == 'grupo':
                 if action_param == 'add':
-                    data['form'] = GrupoAgendaForm()
+                    data['form'] = GrupoAgendaForm(request=request)
                     template = get_template('agenda/configuracion/grupo_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
                 if action_param == 'change':
                     data['pk'] = pk = int(request.GET['id'])
-                    data['filtro'] = filtro = GrupoAgenda.objects.get(pk=pk)
-                    data['form'] = GrupoAgendaForm(initial=model_to_dict(filtro), instance=filtro)
+                    data['filtro'] = filtro = _grupos(request).get(pk=pk)
+                    data['form'] = GrupoAgendaForm(initial=model_to_dict(filtro), instance=filtro, request=request)
                     template = get_template('agenda/configuracion/grupo_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
 
@@ -282,13 +293,13 @@ def agendaConfiguracionView(request):
                     initial = {}
                     if grupo:
                         initial['grupo_agenda'] = grupo.id
-                    data['form'] = RecursoForm(initial=initial)
+                    data['form'] = RecursoForm(initial=initial, request=request)
                     template = get_template('agenda/configuracion/recurso_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
                 if action_param == 'change':
                     data['pk'] = pk = int(request.GET['id'])
-                    data['filtro'] = filtro = Recurso.objects.get(pk=pk)
-                    data['form'] = RecursoForm(initial=model_to_dict(filtro), instance=filtro)
+                    data['filtro'] = filtro = _recursos(request).get(pk=pk)
+                    data['form'] = RecursoForm(initial=model_to_dict(filtro), instance=filtro, request=request)
                     template = get_template('agenda/configuracion/recurso_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
 
@@ -300,15 +311,16 @@ def agendaConfiguracionView(request):
                     data['form'] = ServicioForm(
                         initial=initial,
                         grupo_id=(grupo.id if grupo else None),
+                        request=request,
                     )
                     template = get_template('agenda/configuracion/servicio_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
                 if action_param == 'change':
                     data['pk'] = pk = int(request.GET['id'])
-                    data['filtro'] = filtro = Servicio.objects.get(pk=pk)
+                    data['filtro'] = filtro = Servicio.objects.filter(grupo_agenda__in=_grupos(request)).get(pk=pk)
                     initial = model_to_dict(filtro)
                     initial['recursos'] = filtro.recursos.values_list('id', flat=True)
-                    data['form'] = ServicioForm(initial=initial, instance=filtro)
+                    data['form'] = ServicioForm(initial=initial, instance=filtro, request=request)
                     template = get_template('agenda/configuracion/servicio_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
 
@@ -316,13 +328,14 @@ def agendaConfiguracionView(request):
                 if action_param == 'add':
                     data['form'] = ExcepcionAgendaForm(
                         grupo_id=(grupo.id if grupo else None),
+                        request=request,
                     )
                     template = get_template('agenda/configuracion/excepcion_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
                 if action_param == 'change':
                     data['pk'] = pk = int(request.GET['id'])
-                    data['filtro'] = filtro = ExcepcionAgenda.objects.get(pk=pk)
-                    data['form'] = ExcepcionAgendaForm(initial=model_to_dict(filtro), instance=filtro)
+                    data['filtro'] = filtro = ExcepcionAgenda.objects.filter(recurso__in=_recursos(request)).get(pk=pk)
+                    data['form'] = ExcepcionAgendaForm(initial=model_to_dict(filtro), instance=filtro, request=request)
                     template = get_template('agenda/configuracion/excepcion_form.html')
                     return JsonResponse({'result': True, 'data': template.render(data)})
 
@@ -338,7 +351,7 @@ def agendaConfiguracionView(request):
         grupo = _resolver_grupo(request)
         if not grupo:
             data['error_message'] = 'Selecciona un grupo desde el listado principal.'
-            data['agenda_grupos'] = GrupoAgenda.objects.filter(status=True).order_by('nombre')
+            data['agenda_grupos'] = _grupos(request).order_by('nombre')
             return render(request, 'agenda/configuracion/listado.html', data)
 
         criterio = (request.GET.get('criterio') or '').strip()
@@ -400,7 +413,7 @@ def agendaConfiguracionView(request):
             return render(request, 'agenda/configuracion/horario_panel.html', data)
 
     criterio = (request.GET.get('criterio') or '').strip()
-    grupos_qs = GrupoAgenda.objects.filter(status=True).order_by('nombre')
+    grupos_qs = _grupos(request).order_by('nombre')
     if criterio:
         grupos_qs = grupos_qs.filter(
             Q(nombre__icontains=criterio) | Q(descripcion__icontains=criterio)

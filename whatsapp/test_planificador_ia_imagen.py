@@ -36,6 +36,7 @@ GENERAL = 'crm.claves_defecto.clave_general_para_contenido'
 ELEGIDA = 'crm.claves_defecto.clave_elegida'
 LLAMAR = 'crm.equipos_marca_motor._llamar'
 MINIMAX = 'agents_ai.generacion_imagen.solicitar_imagenes'
+SIN_CLAVE_IMAGEN = 'La plataforma todavía no tiene una clave de IA para imágenes. Avisa al administrador de la plataforma.'
 TEXTO = json.dumps({'texto_facebook': 'Pan recién horneado.', 'texto_instagram': 'Pan recién horneado a las 7. Reserva el tuyo.',
                     'hashtags': ['#Pan'], 'llamada_a_la_accion': 'Escríbenos'})
 ARTE = json.dumps({'prompt_imagen': 'Panes sobre madera clara con luz de mañana', 'prompt_a_evitar': 'logos',
@@ -155,17 +156,27 @@ class ImagenConIATest(Pantallas):
         self.sin_clave = True
         with mock.patch(LLAMAR) as llamar, mock.patch(MINIMAX) as minimax:
             datos = self.pedir().json()
-        self.assertEqual(datos['message'], crear_con_ia.TEXTO_SIN_CLAVE_IMAGEN)
+        self.assertEqual(datos['message'], SIN_CLAVE_IMAGEN)
         llamar.assert_not_called()
         minimax.assert_not_called()
         html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        self.assertIn(f'data-pl-ia-sin-imagen="{crear_con_ia.TEXTO_SIN_CLAVE_IMAGEN}"', html)
+        self.assertIn(f'data-pl-ia-sin-imagen="{SIN_CLAVE_IMAGEN}"', html)
+        self.assertRegex(html, r'id="pl-ia-modo-imagen" value="imagen" data-pl-ia-modo disabled>')
+        self.assertRegex(html, r'id="pl-ia-modo-ambos" value="ambos" data-pl-ia-modo disabled>')
+        self.assertIn(f'data-pl-ia-bloqueo="imagen"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{SIN_CLAVE_IMAGEN}', html)
         self.assertNotIn('MiniMax', html)
 
-    def test_sin_tope_mensual_no_genera(self):
+    def test_sin_tope_propio_aplica_el_tope_por_defecto(self):
+        """Regla nueva (2026-12-07): sin tope propio ya no se bloquea; al llegar al tope por defecto, el aviso dice cuándo
+        se reinicia."""
+        from crm import claves_defecto
+        claves_defecto.fijar_corte()
         TopeConsumoIA.objects.filter(perfil=self.perfil).update(activo=False)
+        claves_defecto.guardar('tope', '1000')
+        ConsumoTokenIA.objects.create(apikey=self.clave_imagen, perfil=self.perfil, tokens_total=5000, origen='contenido_imagen')
         with mock.patch(MINIMAX) as minimax:
-            self.assertEqual(self.pedir().json()['message'], crear_con_ia.TEXTO_SIN_TOPE)
+            self.assertRegex(self.pedir().json()['message'], r'^Tu cuenta llegó a su límite de uso de IA de este mes\. '
+                                                             r'Se reinicia ')
         minimax.assert_not_called()
 
     def test_tope_del_mes_alcanzado(self):
@@ -174,7 +185,7 @@ class ImagenConIATest(Pantallas):
         with mock.patch(LLAMAR, return_value=(ARTE, 1, 1)), mock.patch(MINIMAX) as minimax:
             datos = self.pedir().json()
         self.assertTrue(datos['error'])
-        self.assertEqual(datos['message'], crear_con_ia.TEXTO_TOPE_IMAGEN)
+        self.assertRegex(datos['message'], r'^Tu cuenta llegó a su límite de uso de IA de este mes\. Se reinicia ')
         minimax.assert_not_called()
         self.assertEqual(ConsumoTokenIA.objects.count(), 1)
 
@@ -252,7 +263,7 @@ class ImagenConIATest(Pantallas):
         llamar.assert_not_called()
         minimax.assert_not_called()
         self.assertEqual(estado_compartido.get(vueltas), 0)
-        with mock.patch('crm.topes_ia.evaluar_topes', return_value=mock.Mock(cortar=True)), \
+        with mock.patch('agents_ai.generacion_imagen._clave_con_cupo', return_value=None), \
                 mock.patch(LLAMAR, return_value=(ARTE, 1, 1)), mock.patch(MINIMAX) as minimax:
             self.assertEqual(self.pedir(pieza=pieza.pk).json()['message'], crear_con_ia.TEXTO_TOPE_IMAGEN)
         minimax.assert_not_called()
@@ -383,8 +394,8 @@ class ImagenConIATest(Pantallas):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|usá|generá)\b', texto), ruta)
         with open(os.path.join(RAIZ, rutas[1]), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador_ia.css?v1.3', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v2.9', plantilla)
+        self.assertIn('/static/css/whatsapp/planificador_ia.css?v1.5', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
         with open(os.path.join(RAIZ, rutas[3]), encoding='utf-8') as archivo:
             js = archivo.read()
         self.assertIn("Fancybox.bind('#pl-modal-pieza [data-fancybox^=\"pl-ia-\"]', opciones(editor))", js)

@@ -25,6 +25,10 @@ SOLO_ADMINISTRACION = ('La conexión con token es solo para la administración d
 def cuentasView(request):
     if request.method == 'POST':
         return _procesar_accion(request)
+    from whatsapp.view_cuentas_oauth import al_tablero
+    tablero = al_tablero(request, 'facebook')
+    if tablero is not None:
+        return tablero
 
     data = {
         'titulo': 'Sesiones Facebook',
@@ -56,8 +60,6 @@ def cuentasView(request):
     data['puede_token'] = es_administrador_plataforma(request.user)
     data['url_conectar'] = '/facebook/oauth/inicio/?desde=facebook'
     paginador(request, listado, 25, data, url_vars)
-    from seguridad.conexiones import redes_oauth_modal
-    data['redes_oauth_modal'] = redes_oauth_modal()
     return render(request, 'facebook/cuentas/listado.html', data)
 
 
@@ -74,8 +76,7 @@ def _procesar_accion(request):
         aviso = aviso_red_no_habilitada(request.user, 'facebook')
         if aviso:
             return JsonResponse({'error': True, 'message': aviso})
-    if (action in ('autodetectar', 'add') or (action == 'change' and (request.POST.get('access_token') or '').strip())) \
-            and not es_administrador_plataforma(request.user):
+    if action in ('autodetectar', 'add', 'change') and not es_administrador_plataforma(request.user):
         return JsonResponse({'error': True, 'message': SOLO_ADMINISTRACION})
     try:
         if action == 'autodetectar':

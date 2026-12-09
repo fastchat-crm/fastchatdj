@@ -52,7 +52,7 @@ COMO_ACTIVAR_PERMISOS = (
     '"Permisos y funciones": busca cada permiso y pide al menos Acceso estándar '
     '(alcanza para páginas que administras; el Acceso avanzado solo hace '
     'falta para páginas de terceros y requiere App Review). '
-    'Después vuelve a conectar la página desde /facebook/sesiones/ (o /instagram/sesiones/): '
+    'Después vuelve a conectar la página desde Redes conectadas (/whatsapp/sesiones/): '
     'el Page Access Token se emite con los permisos que había al momento de '
     'autorizar y NO se actualiza solo — sin reautorizar, el token viejo sigue sin el permiso.'
 )

@@ -46,21 +46,48 @@ def departamentos_visibles(usuario):
     return DepartamentoChatBot.objects.filter(Q(pk__in=ids) | Q(borrador_de__in=ids))
 
 
+def dueno_de(usuario):
+    """Id del dueño de la organización del usuario (`crm.tema_resolucion.calcular_dueno`)."""
+    from crm.tema_resolucion import calcular_dueno
+    return calcular_dueno(usuario.pk)
+
+
 def endpoints_visibles(usuario):
-    """Endpoints API del equipo, más los de plataforma (creados por superusuario o sin creador)."""
+    """Endpoints API de la organización del usuario (dueño = `calcular_dueno`). El superusuario ve todos. Los de
+    plataforma (sin dueño) no se listan ni se editan desde un cliente."""
     from .models import EndpointApiChatbot
     if _es_superusuario(usuario):
         return EndpointApiChatbot.objects.all()
-    from whatsapp.permisos_sesion import companeros_de_equipo
-    return EndpointApiChatbot.objects.filter(
-        Q(usuario_creacion_id__in=companeros_de_equipo(usuario))
-        | Q(usuario_creacion__isnull=True)
-        | Q(usuario_creacion__is_superuser=True)
-    )
+    return EndpointApiChatbot.objects.filter(usuario_id=dueno_de(usuario))
+
+
+def credenciales_visibles(usuario):
+    """Credenciales API de la organización del usuario; el superusuario ve todas."""
+    from .models import CredencialApiChatbot
+    if _es_superusuario(usuario):
+        return CredencialApiChatbot.objects.all()
+    return CredencialApiChatbot.objects.filter(usuario_id=dueno_de(usuario))
+
+
+def endpoints_asignables(usuario):
+    """Endpoints que el usuario puede poner en un nodo: los de su organización y los de plataforma que ya están en
+    nodos de sus flujos (así editar un flujo no le quita el endpoint que le puso el administrador)."""
+    from .models import EndpointApiChatbot, OpcionDepartamentoChatBot
+    if _es_superusuario(usuario):
+        return EndpointApiChatbot.objects.all()
+    en_uso = OpcionDepartamentoChatBot.todos.filter(
+        departamento__in=departamentos_visibles(usuario), endpoint__usuario__isnull=True,
+    ).values('endpoint_id')
+    return EndpointApiChatbot.objects.filter(Q(usuario_id=dueno_de(usuario)) | Q(pk__in=en_uso))
+
+
+def endpoint_permitido(endpoint, dueno_id):
+    """True si el flujo de la organización `dueno_id` puede usar `endpoint` al ejecutarse: el suyo o uno de plataforma."""
+    return endpoint is not None and endpoint.usuario_id in (None, dueno_id)
 
 
 def endpoints_visibles_request():
-    """`endpoints_visibles` del usuario de la petición actual; sin petición, todos.
+    """`endpoints_asignables` del usuario de la petición actual; sin petición, todos.
 
     Para código sin `request` (p. ej. `sincronizar_opciones`, que procesa el
     árbol JSON del flujo y no pasa por el guard de parámetros).
@@ -71,19 +98,45 @@ def endpoints_visibles_request():
     usuario = getattr(req, 'user', None) if req is not None else None
     if usuario is None or not getattr(usuario, 'is_authenticated', False):
         return EndpointApiChatbot.objects.all()
-    return endpoints_visibles(usuario)
+    return endpoints_asignables(usuario)
+
+
+def equipo_exclusivo_del_dueno(dueno_id):
+    """Ids del dueño y de los miembros activos de sus cuentas que NO atienden cuentas de otro dueño. Un miembro
+    compartido entre dos dueños (un CM en las cuentas de A y de B) queda fuera: lo que crea o lo que tiene a su cargo
+    no puede decidir a qué organización pertenece un dato."""
+    from automatizacion.motor import equipo_del_dueno
+    from whatsapp.models import PerfilSesionWhatsApp, SesionWhatsApp
+    equipo = equipo_del_dueno(dueno_id)
+    compartidos = set(
+        PerfilSesionWhatsApp.objects.filter(status=True, sesion__status=True, usuario_id__in=equipo)
+        .exclude(sesion__usuario_id=dueno_id).values_list('usuario_id', flat=True)
+    )
+    compartidos.update(
+        SesionWhatsApp.objects.filter(status=True, usuario_id__in=equipo).exclude(usuario_id=dueno_id)
+        .values_list('usuario_id', flat=True)
+    )
+    return (set(equipo) - compartidos) | {dueno_id}
 
 
 def grupos_agenda_visibles(usuario):
-    """Grupos de agenda creados por el equipo o con responsable del equipo."""
+    """Grupos de agenda de la organización del usuario: ligados a una cuenta de su dueño (`dueno_de`; el grupo que el
+    administrador le armó y le conectó), o creados o a cargo de alguien de su equipo exclusivo
+    (`equipo_exclusivo_del_dueno`: nunca un miembro compartido con otro dueño). El Administrador de la plataforma
+    (`perfiles.es_administrador_plataforma`) ve todos. Es el alcance de Configuración de agenda y Citas."""
     from agenda.models import GrupoAgenda
-    if _es_superusuario(usuario):
+    from seguridad.perfiles import es_administrador_plataforma
+    if es_administrador_plataforma(usuario):
         return GrupoAgenda.objects.all()
-    from whatsapp.permisos_sesion import companeros_de_equipo
-    equipo = companeros_de_equipo(usuario)
-    return GrupoAgenda.objects.filter(
+    if not getattr(usuario, 'is_authenticated', False):
+        return GrupoAgenda.objects.none()
+    dueno_id = dueno_de(usuario)
+    equipo = equipo_exclusivo_del_dueno(dueno_id)
+    ids = GrupoAgenda.objects.filter(
         Q(usuario_creacion_id__in=equipo) | Q(responsable_id__in=equipo)
-    )
+        | Q(sesiones__usuario_id=dueno_id, sesiones__status=True)
+    ).values('pk')
+    return GrupoAgenda.objects.filter(pk__in=ids)
 
 
 # Acciones donde el parámetro `id` es un NODO (OpcionDepartamentoChatBot) y no
@@ -149,7 +202,7 @@ def acceso_denegado_departamento(request, action):
             return True
 
     endpoints = _ids_enteros(_valores(PARAMS_ENDPOINT))
-    if endpoints and endpoints_visibles(usuario).filter(pk__in=endpoints).count() != len(endpoints):
+    if endpoints and endpoints_asignables(usuario).filter(pk__in=endpoints).count() != len(endpoints):
         return True
 
     grupos = _ids_enteros(_valores(['grupo_agenda_id']))

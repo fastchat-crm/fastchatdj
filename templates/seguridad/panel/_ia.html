@@ -1,0 +1,11 @@
+<section class="ps-tarjeta ps-ia" aria-labelledby="ps-ia-titulo">
+    <span class="ps-ia-ico" aria-hidden="true"><i class="fa fa-wand-magic-sparkles"></i></span>
+    <div class="ps-ia-texto">
+        <h3 class="ps-ia-titulo" id="ps-ia-titulo">La IA te propone {{ plan.ia }} borrador{{ plan.ia|pluralize:"es" }} para revisar</h3>
+        <p>Están en «Para revisar» del Planificador: apruébalos, edítalos o descártalos. Nada se publica hasta que tú lo apruebes.</p>
+    </div>
+    {% if plan.miniaturas_ia %}
+        <span class="ps-ia-miniaturas" aria-hidden="true">{% for url in plan.miniaturas_ia %}<span class="ps-ia-mini"><img src="{{ url }}" alt="" loading="lazy" data-ar-mini></span>{% endfor %}</span>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ plan.url_revisar }}">Revisar borradores</a>
+</section>

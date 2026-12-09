@@ -90,6 +90,9 @@ def _render(request, red, redes, abiertas):
     usuario = request.user
     cuentas = cu.cuentas_de(usuario, redes)
     valor, cuenta_id = _cuenta_pedida(request)
+    if 'cuenta' not in request.GET:
+        cuenta_id = bandeja.cuenta_del_encabezado(request, cuentas)
+        valor = str(cuenta_id) if cuenta_id else ''
     cuenta = next((c for c in cuentas if c.pk == cuenta_id), None) if valor else None
     criterio = (request.GET.get('criterio') or '').strip()[:cu.MAXIMO_BUSQUEDA]
     consulta = cu.contactos_de(usuario, redes, cuenta, criterio)
@@ -112,7 +115,8 @@ def _render(request, red, redes, abiertas):
     data.update({
         'barra': barra, 'pagina': pagina, 'filas': filas, 'total': pagina.paginator.count,
         'cuenta_no_disponible': bool(valor) and cuenta is None,
-        'consulta_pagina': urlencode(barra['filtros']) + '&' if barra['filtros'] else '',
+        'consulta_pagina': (urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
+                           + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''),
         'hay_filtros': bool(barra['filtros']), 'url_sin_filtros': cu.url_contactos(red),
         'nombre_red': cu.NOMBRE_RED[red], 'en_todas': red == cu.TODAS,
     })

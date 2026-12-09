@@ -139,6 +139,30 @@ msgstr ""
 "<strong>From Instagram.</strong> Go to Settings &gt; Apps and websites, choose MensajerIA under active apps and press"
 " Remove."
 
+#: templates/public/eliminacion_datos.html
+msgid ""
+"<strong>Desde TikTok.</strong> Entra en Perfil &gt; Configuración y privacidad &gt; Seguridad &gt; Apps y servicios, "
+"elige MensajerIA y quita su acceso. Para borrar lo que ya guardamos, escríbenos como en el punto 1."
+msgstr ""
+"<strong>From TikTok.</strong> Go to Profile &gt; Settings and privacy &gt; Security &gt; Apps and services, choose "
+"MensajerIA and remove its access. To delete what we already stored, write to us as in step 1."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"<strong>Desde LinkedIn.</strong> Entra en Configuración &gt; Privacidad de datos &gt; Servicios permitidos, elige "
+"MensajerIA y quita su acceso. Para borrar lo que ya guardamos, escríbenos como en el punto 1."
+msgstr ""
+"<strong>From LinkedIn.</strong> Go to Settings &gt; Data privacy &gt; Permitted services, choose MensajerIA and remove "
+"its access. To delete what we already stored, write to us as in step 1."
+
+#: templates/public/eliminacion_datos.html
+msgid ""
+"<strong>Desde YouTube.</strong> Entra en tu Cuenta de Google &gt; Seguridad &gt; Apps de terceros con acceso, elige "
+"MensajerIA y quita su acceso. Para borrar lo que ya guardamos, escríbenos como en el punto 1."
+msgstr ""
+"<strong>From YouTube.</strong> Go to your Google Account &gt; Security &gt; Third-party apps with account access, "
+"choose MensajerIA and remove its access. To delete what we already stored, write to us as in step 1."
+
 #: templates/public/privacidad_texto.html
 msgid "<strong>Eliminación</strong> (artículo 15): pedir que se borren tus datos."
 msgstr "<strong>Erasure</strong> (article 15): to ask for your data to be deleted."
@@ -424,8 +448,8 @@ msgid "La LOPDP te reconoce estos derechos sobre tus datos personales:"
 msgstr "The LOPDP grants you these rights over your personal data:"
 
 #: templates/public/eliminacion_datos.html
-msgid "Las copias de seguridad, hasta que se renuevan en [PLAZO DE RESPALDOS]."
-msgstr "Backups, until they are renewed within [PLAZO DE RESPALDOS]."
+msgid "Las copias de seguridad, hasta que se renuevan en treinta (30) días."
+msgstr "Backups, until they are renewed within thirty (30) days."
 
 #: templates/public/eliminacion_datos.html
 msgid "Lee la <a href=\"/privacidad/\">política de privacidad</a> para conocer qué datos tratamos, para qué y tus derechos."
@@ -762,3 +786,11 @@ msgstr "Forgot your username?"
 msgid "Última actualización: %(fecha)s"
 msgstr "Last updated: %(fecha)s"
 
+
+#: cumplimiento_redes
+msgid "Si conectas YouTube, MensajerIA usa los Servicios de API de YouTube. Se aplica la <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Política de Privacidad de Google</a> y puedes retirar el acceso de MensajerIA en la <a href=\"https://security.google.com/settings/security/permissions\" target=\"_blank\" rel=\"noopener noreferrer\">página de seguridad de tu cuenta de Google</a>."
+msgstr "If you connect YouTube, MensajerIA uses the YouTube API Services. The <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Google Privacy Policy</a> applies, and you can revoke MensajerIA's access on the <a href=\"https://security.google.com/settings/security/permissions\" target=\"_blank\" rel=\"noopener noreferrer\">security page of your Google Account</a>."
+
+#: cumplimiento_redes
+msgid "MensajerIA usa los Servicios de API de YouTube. Si conectas un canal de YouTube, aceptas también los <a href=\"https://www.youtube.com/t/terms\" target=\"_blank\" rel=\"noopener noreferrer\">Términos de Servicio de YouTube</a>."
+msgstr "MensajerIA uses the YouTube API Services. If you connect a YouTube channel, you also agree to the <a href=\"https://www.youtube.com/t/terms\" target=\"_blank\" rel=\"noopener noreferrer\">YouTube Terms of Service</a>."

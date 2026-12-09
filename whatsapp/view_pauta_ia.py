@@ -95,7 +95,8 @@ def _accion(request, sesiones, comun, acts):
         try:
             resultado = pm.leer_con_ia(recientes, act, hoy)
         except pm.ErrorLectura as error:
-            messages.warning(request, str(error))
+            from crm.ia_disponible import mensaje
+            messages.warning(request, mensaje(error, request))
             return _volver(request, act, estado)
         texto = f"La IA explicó {resultado['explicados']} hallazgo{'s' if resultado['explicados'] != 1 else ''}."
         if resultado['descartados']:
@@ -133,9 +134,22 @@ def pauta_ia(request):
             'puede_decidir': not comun['es_admin'], 'umbrales': pm.umbrales(), 'max_lecturas': pm.MAX_LECTURAS_DIA,
             'lecturas_hoy': pm.lecturas_de_hoy(act, hoy) if act else 0,
             'sin_chat': (revision or {}).get('sin_chat') or [],
-            'estado_admin': _estado_admin(acts, hoy) if comun['es_admin'] else []}
+            'estado_admin': _estado_admin(acts, hoy) if comun['es_admin'] else [],
+            'ia_aviso': _aviso_ia(request, sesiones, act) if act and tarjetas and not comun['es_admin'] else ''}
     addData(request, data)
     return render(request, PLANTILLA, data)
+
+
+def _aviso_ia(request, sesiones, act):
+    """'' si se sabe de antemano que la marca puede leer con IA (`crm.ia_disponible`, con la caché corta); si no, la
+    razón exacta para quien mira. El servidor lo vuelve a revisar al leer."""
+    from crm import claves_defecto, ia_disponible
+    hallazgo = hallazgos_visibles(sesiones, act).select_related('sesion').first()
+    perfil = pm.perfil_de(hallazgo.sesion) if hallazgo is not None else None
+    if perfil is None:
+        return ''
+    return ia_disponible.texto(ia_disponible.estado(perfil.pk, claves_defecto.GENERAL),
+                               ia_disponible.es_admin(request.user, request))
 
 
 pautaIaView = login_required(secure_module(pauta_ia))

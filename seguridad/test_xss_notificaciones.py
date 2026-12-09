@@ -155,8 +155,10 @@ class ListadoTest(Base):
 class OrigenesTest(Base):
     def test_automatizacion_escapa_el_mensaje_interpolado(self):
         from automatizacion import motor
+        # La acción es del propio admin: «notificar» solo llega al dueño de la automatización o a su equipo.
         accion = SimpleNamespace(parametros={'mensaje': 'Llegó {{contacto.nombre}}', 'usuario_id': self.admin.pk,
-                                             'titulo': 'Automatización'})
+                                             'titulo': 'Automatización'},
+                                 automatizacion=SimpleNamespace(usuario_id=self.admin.pk))
         with mock.patch.object(motor, '_interpolar', return_value=f'Llegó {MALO}'):
             ok, _texto = motor._accion_notificar(accion, {})
         self.assertTrue(ok)

@@ -2,22 +2,53 @@
 {% block title %}Cambia tu contraseña · MensajerIA{% endblock %}
 {% block au_title %}Cambia tu <em>contraseña</em>{% endblock %}
 {% block au_sub %}Por seguridad, crea una contraseña nueva para la cuenta <b>{{ request.user.username }}</b>. Desde ahora la usarás para iniciar sesión.{% endblock %}
+{% block au_banner %}
+    {% if clave_es_documento %}
+        <p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-aviso"/></svg><span>Tu contraseña actual es tu número de documento y cualquiera que lo conozca podría entrar. Crea una nueva para continuar.</span></p>
+    {% endif %}
+{% endblock %}
 {% block auth_body %}
     <form class="acceso-form" action="{{ request.path }}" method="post" id="frm-restaurar" data-acceso="simple" data-exito="/login/" data-exito-texto="Listo. Tu contraseña quedó cambiada."
           data-error-generico="No pudimos guardar tu contraseña. Inténtalo de nuevo.">
         {% csrf_token %}
         <input type="text" autocomplete="username" value="{{ request.user.username }}" hidden readonly>
+        {% if pide_clave_actual %}
+            <div class="acceso-campo">
+                <label class="acceso-etiqueta" for="passActual">Contraseña actual</label>
+                <div class="acceso-clave">
+                    <input class="acceso-control" type="password" id="passActual" name="passActual" autocomplete="current-password"
+                           required autofocus data-requerido="Escribe tu contraseña actual.">
+                    <button type="button" class="acceso-ojo" aria-controls="passActual" aria-pressed="false"
+                            aria-label="Mostrar contraseña actual" data-ver-clave>
+                        <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
+                    </button>
+                </div>
+            </div>
+        {% endif %}
         <div class="acceso-campo">
             <label class="acceso-etiqueta" for="passNew">Contraseña nueva</label>
             <div class="acceso-clave">
                 <input class="acceso-control" type="password" id="passNew" name="passNew" autocomplete="new-password"
-                       required autofocus aria-describedby="ayuda-clave" data-requerido="Escribe tu contraseña nueva.">
+                       required minlength="{{ largo_minimo_clave }}"{% if not pide_clave_actual %} autofocus{% endif %} aria-describedby="ayuda-clave"
+                       data-requerido="Escribe tu contraseña nueva." data-corto="Usa al menos {{ largo_minimo_clave }} caracteres.">
                 <button type="button" class="acceso-ojo" aria-controls="passNew" aria-pressed="false"
                         aria-label="Mostrar contraseña" data-ver-clave>
                     <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
                 </button>
             </div>
-            <p class="acceso-ayuda" id="ayuda-clave">Te recomendamos 8 caracteres o más, con letras y números.</p>
+            <p class="acceso-ayuda" id="ayuda-clave">Al menos {{ largo_minimo_clave }} caracteres, con letras y números. No uses tu documento, tu correo ni tu nombre.</p>
+        </div>
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="passNew2">Repite la contraseña</label>
+            <div class="acceso-clave">
+                <input class="acceso-control" type="password" id="passNew2" name="passNew2" autocomplete="new-password"
+                       required data-requerido="Repite tu contraseña nueva." data-igual-a="passNew"
+                       data-distinto="Las contraseñas no coinciden.">
+                <button type="button" class="acceso-ojo" aria-controls="passNew2" aria-pressed="false"
+                        aria-label="Mostrar contraseña repetida" data-ver-clave>
+                    <svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-ojo"/></svg>
+                </button>
+            </div>
         </div>
         <button class="acceso-enviar" type="submit" data-cargando="Cambiando contraseña…">
             <span class="acceso-giro" aria-hidden="true"></span>

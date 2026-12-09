@@ -1,0 +1,42 @@
+<section class="ps-ahora ps-ahora-clara{% if a.tranquilo %} ps-ahora-tranquilo{% endif %}" aria-labelledby="ps-ahora-titulo">
+    <div class="ps-ahora-cab">
+        <div class="ps-ahora-linea">
+            <p class="ps-ceja"><span class="ps-vivo" aria-hidden="true"></span>Ahora en tus redes</p>
+            <h2 class="ps-ahora-titulo{% if a.cuadros %} visually-hidden{% endif %}" id="ps-ahora-titulo">{% if a.frase %}<em>{{ a.frase.0 }}</em>{{ a.frase.1 }}{% else %}<em>Todo al día</em>: nadie espera tu respuesta{% endif %}</h2>
+        </div>
+        <p class="ps-ahora-hora">Actualizado a las {{ a.hora }}</p>
+    </div>
+    {% if a.cuadros %}
+        <div class="row g-2 g-lg-3 ps-cuadros">
+            {% for c in a.cuadros %}
+                <div class="col-6 col-xl">
+                    <article class="ps-cuadro{% if c.urgente %} ps-cuadro-urgente{% endif %}">
+                        <p class="ps-cuadro-cab"><i class="{{ c.icono }}" aria-hidden="true"></i>{{ c.titulo }}</p>
+                        <p class="ps-cuadro-cifra">{{ c.total }}</p>
+                        {% if c.desglose %}
+                            <p class="ps-cuadro-redes">
+                                {% for r in c.desglose %}<span><i class="ps-ico ps-ico-mini ps-red-{{ r.red }} {{ r.icono }}" aria-hidden="true"></i><b>{{ r.total }}</b><span class="visually-hidden"> en {{ r.nombre }}</span></span>{% endfor %}
+                            </p>
+                        {% elif c.nota %}
+                            <p class="ps-cuadro-nota">{{ c.nota }}</p>
+                        {% endif %}
+                        <a class="btn btn-sm btn-light {% if c.urgente %}ps-btn-naranja{% else %}ps-btn-turquesa{% endif %}" href="{{ c.url }}">{{ c.boton }}</a>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif a.tranquilo and a.que_hacer %}
+        <div class="ps-tranquilo">
+            <span class="ps-tranquilo-ico" aria-hidden="true"><i class="fa fa-circle-check"></i></span>
+            <p>{{ a.que_hacer.texto }}</p>
+            <a class="btn btn-light ps-btn-turquesa" href="{{ a.que_hacer.url }}">{{ a.que_hacer.boton }}</a>
+        </div>
+    {% endif %}
+    {% for aviso in a.avisos %}
+        <div class="ps-aviso ps-aviso-{{ aviso.tono }}" role="status">
+            {% if aviso.red %}<span class="ps-ico ps-red-{{ aviso.red }}" aria-hidden="true"><i class="{{ aviso.icono }}"></i></span>{% else %}<span class="ps-ico ps-ico-aviso" aria-hidden="true"><i class="{{ aviso.icono }}"></i></span>{% endif %}
+            <p><b>{{ aviso.texto }}</b>{% if aviso.detalle %} {{ aviso.detalle }}{% endif %}</p>
+            {% if aviso.boton.ventana %}<button type="button" class="btn btn-sm {{ aviso.boton.clase }}" data-bs-toggle="modal" data-bs-target="#modalPublicacionesAtender" aria-label="{{ aviso.boton.etiqueta }}">{{ aviso.boton.texto }}</button>{% elif aviso.boton %}<a class="btn btn-sm {{ aviso.boton.clase }}" href="{{ aviso.boton.url }}" aria-label="{{ aviso.boton.etiqueta }}">{{ aviso.boton.texto }}</a>{% elif aviso.nota %}<span class="ps-aviso-nota">{{ aviso.nota }}</span>{% endif %}
+        </div>
+    {% endfor %}
+</section>

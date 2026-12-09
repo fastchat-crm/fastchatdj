@@ -16,6 +16,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from core.funciones import addData
+from public.registro_seguro import PARA_INVITAR, aviso_confirmar, correo_sin_confirmar
 from seguridad.bienvenida import (
     CLAVE_INVITADOS, CLAVE_VOLVER, LISTO, URL_AGENTE_IA, URL_BANDEJA, URL_FLUJOS, URL_PANEL, URL_SALTAR,
     en_lista, marcar_vista, pasos_disponibles, pasos_para_plantilla, siguiente, tarjetas_de_redes, url_paso,
@@ -219,6 +220,9 @@ def _guardar_equipo(request):
     perfil = _perfil(request.user)
     marca = (perfil.nombre_empresa if perfil else '') or getattr(settings, 'NOMBRE_SISTEMA', '') or 'MensajerIA'
     pedido = pedidas(request.POST.getlist('correo'), request.POST.getlist('rol'), dict(ROLES_SESION))
+    if pedido and correo_sin_confirmar(request.user):
+        messages.error(request, aviso_confirmar(PARA_INVITAR))
+        return False
     lista = pedido[:reservar_cupo(request.user.pk, len(pedido))]
     if len(lista) < len(pedido):
         messages.warning(request, f'Puedes invitar hasta {LIMITE_POR_HORA} personas por hora: las que faltan, '
@@ -231,6 +235,7 @@ def _guardar_equipo(request):
         request.session[CLAVE_INVITADOS] = request.session.get(CLAVE_INVITADOS, 0) + len(lista)
         messages.success(request, 'Enviamos las invitaciones. Si un correo ya tenía cuenta, no le llega nada: '
                                   'súmalo desde Sesiones › Equipo.')
+    return True
 
 
 @login_required
@@ -248,8 +253,8 @@ def bienvenida_view(request, paso=''):
     if request.method == 'POST' and paso != LISTO:
         if paso == 'marca' and not _guardar_marca(request):
             return redirect(url_paso(paso))
-        if paso == 'equipo':
-            _guardar_equipo(request)
+        if paso == 'equipo' and not _guardar_equipo(request):
+            return redirect(url_paso(paso))
         destino = siguiente(disponibles, paso)
         if destino == LISTO:
             marcar_vista(request.user)

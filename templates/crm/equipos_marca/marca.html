@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.6">
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
 {% endblock %}
 
 {% block content %}
@@ -185,7 +185,7 @@
                                             <div class="collapse em-probar" id="m-probar-{{ e.rol }}" data-probar data-url="/crm/mi-equipo-de-marca/" data-experto="{{ e.rol }}" data-probar-confirmar="{{ e.base.nombre }} escribirá un borrador con los datos de tu marca. Solo lo verás aquí: no se crea ni se publica nada. Cada prueba usa la IA de tu plan.">
                                                 <label class="form-label" for="m-pedido-{{ e.rol }}">Qué le pides a {{ e.base.nombre }}</label>
                                                 <textarea id="m-pedido-{{ e.rol }}" class="form-control" rows="2" maxlength="{{ max_pedido }}" data-probar-pedido placeholder="Por ejemplo: un texto para Instagram sobre mi producto más vendido"></textarea>
-                                                <div class="em-probar-acciones"><button type="button" class="btn btn-primary btn-sm" data-probar-enviar><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Probar</button><span class="em-tenue"><i class="fa fa-circle-info" aria-hidden="true"></i> Cada prueba usa la IA de tu plan. No crea ninguna publicación.</span></div>
+                                                <div class="em-probar-acciones"><button type="button" class="btn btn-primary btn-sm" data-probar-enviar{% if ia_aviso %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Probar</button><span class="em-tenue"><i class="fa fa-circle-info" aria-hidden="true"></i> {% if ia_aviso %}{{ ia_aviso }}{% else %}Cada prueba usa la IA de tu plan. No crea ninguna publicación.{% endif %}</span></div>
                                                 <div class="em-resultado" data-probar-salida role="status" hidden></div>
                                             </div>
                                         {% endif %}

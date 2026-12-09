@@ -194,7 +194,7 @@ class Paginas(Base):
         self.assertIn('Listo', resultado)
         self.assertIn('@panaderiasol', resultado)
         self.assertNotIn(TOKEN_PAGINA, resultado)
-        self.assertEqual(self.client.get('/facebook/oauth/resultado/')['Location'], '/facebook/sesiones/')
+        self.assertEqual(self.client.get('/facebook/oauth/resultado/')['Location'], '/whatsapp/sesiones/')
         self.assertIsNone(self.client.session.get(lm.CLAVE_PENDIENTE))
 
     def test_nada_se_crea_sin_aceptacion(self):

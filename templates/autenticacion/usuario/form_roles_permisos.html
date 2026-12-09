@@ -1,0 +1,67 @@
+<input type="hidden" name="pk" value="{{ filtro.pk }}">
+<input type="hidden" name="action" value="roles_permisos">
+<div class="alert alert-danger py-2 small d-none" role="alert" data-fc-error></div>
+{% if solo_superusuario %}
+    <div class="alert alert-warning py-2 small mb-2">Es un superusuario: solo otro superusuario puede cambiar sus roles y permisos.</div>
+{% endif %}
+<ul class="nav nav-tabs fc-rp-pestanas" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="fc-rp-tab-roles" data-bs-toggle="tab" data-bs-target="#fc-rp-roles" type="button" role="tab" aria-controls="fc-rp-roles" aria-selected="true">Acceso y roles</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="fc-rp-tab-permisos" data-bs-toggle="tab" data-bs-target="#fc-rp-permisos" type="button" role="tab" aria-controls="fc-rp-permisos" aria-selected="false">Permisos directos <span class="badge fc-rp-contador" data-fc-total-permisos>{{ total_asignados }}</span></button>
+    </li>
+</ul>
+<div class="tab-content pt-3">
+    <div class="tab-pane fade show active" id="fc-rp-roles" role="tabpanel" aria-labelledby="fc-rp-tab-roles">
+        <div class="fc-rp-interruptor mb-3">
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" name="is_staff" id="fc-rp-staff" {% if filtro.is_staff %}checked{% endif %} {% if es_el_mismo and filtro.is_staff %}disabled{% endif %}>
+            <label class="form-check-label" for="fc-rp-staff"><strong>Acceso al panel</strong><span class="d-block small text-muted">Sin esto la cuenta no entra al panel aunque tenga roles.{% if es_el_mismo %} No puedes quitártelo a ti mismo.{% endif %}</span></label>
+            {% if es_el_mismo and filtro.is_staff %}<input type="hidden" name="is_staff" value="on">{% endif %}
+        </div>
+        </div>
+        <fieldset>
+            <legend class="form-label fw-bold fs-6 mb-2">Roles</legend>
+            <div class="row g-2">
+                {% for g in grupos %}
+                    <div class="col-12 col-sm-6">
+                        <div class="form-check fc-rp-rol{% if g.es_admin %} fc-rp-rol-admin{% endif %}">
+                            <input class="form-check-input" type="checkbox" name="grupos" value="{{ g.id }}" id="fc-rp-g{{ g.id }}" {% if g.asignado %}checked{% endif %} {% if g.es_admin and g.asignado and es_el_mismo %}disabled{% endif %}>
+                            <label class="form-check-label" for="fc-rp-g{{ g.id }}">{{ g.nombre }}{% if g.es_admin %} <span class="small text-muted">· administra toda la plataforma</span>{% endif %}</label>
+                            {% if g.es_admin and g.asignado and es_el_mismo %}<input type="hidden" name="grupos" value="{{ g.id }}">{% endif %}
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="col-12 small text-muted">No hay roles creados.</div>
+                {% endfor %}
+            </div>
+        </fieldset>
+    </div>
+    <div class="tab-pane fade" id="fc-rp-permisos" role="tabpanel" aria-labelledby="fc-rp-tab-permisos">
+        <p class="small text-muted mb-2">Permisos puntuales de {{ filtro.nombre_corto }}, además de los que le dan sus roles.{% if sensibles_ocultos %} Los permisos de {{ apps_sensibles }} solo los cambia un superusuario; si ya los tiene, se conservan.{% endif %}</p>
+        <label class="visually-hidden" for="fc-rp-buscar">Buscar permiso</label>
+        <input type="search" class="form-control mb-2" id="fc-rp-buscar" placeholder="Buscar permiso o módulo" autocomplete="off" data-fc-buscar-permiso>
+        <div class="fc-rp-lista">
+            {% for a in apps_permisos %}
+                <details class="fc-rp-app" data-fc-app {% if a.asignados %}open{% endif %}>
+                    <summary><span>{{ a.nombre }}</span> <span class="badge fc-rp-contador">{{ a.asignados }}/{{ a.permisos|length }}</span></summary>
+                    <div class="fc-rp-permisos">
+                        {% for p in a.permisos %}
+                            <div class="form-check" data-fc-permiso data-texto="{{ a.nombre|lower }} {{ p.nombre|lower }} {{ p.codigo|lower }}">
+                                <input class="form-check-input" type="checkbox" name="permisos" value="{{ p.id }}" id="fc-rp-p{{ p.id }}" {% if p.asignado %}checked{% endif %}>
+                                <label class="form-check-label" for="fc-rp-p{{ p.id }}">{{ p.nombre }} <span class="fc-rp-codigo">{{ p.codigo }}</span></label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endfor %}
+            <p class="small text-muted d-none mb-0" data-fc-sin-resultados>Ningún permiso coincide con la búsqueda.</p>
+        </div>
+    </div>
+</div>
+<div class="border-top my-3"></div>
+<div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-primary btn-sm" {% if solo_superusuario %}disabled{% endif %}><i class="fa fa-save me-1" aria-hidden="true"></i>Guardar</button>
+</div>

@@ -235,13 +235,70 @@
 
 {% block jscript %}
     {{ form.media }}
-    <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/forms.js?version=4"></script>
     <link href="/static/assets/plugins/jstree/dist/themes/default/style.min.css" rel="stylesheet"/>
     <script src="/static/assets/plugins/jstree/dist/jstree.min.js"></script>
     <script src="/static/validaciones/funciones.js?v=2.2"></script>
     <script src="/static/js/urlsymodulos/urlsymodulos.js"></script>
     <script src="/static/js/icons/all-icons-translated.json?v1.1"></script>
     <script>
+        function confirmarCambioDeSeccion(respuesta, reenviar) {
+            const aviso = $('<div class="text-start"></div>');
+            $('<p class="mb-2"></p>').text('Si guardas, estos roles ganan o pierden pantallas en el perfil Cliente:').appendTo(aviso);
+            const lista = $('<ul class="mb-2 ps-3"></ul>').appendTo(aviso);
+            (respuesta.cambios || []).forEach(function (cambio) {
+                if (cambio.gana.length) $('<li></li>').text('Rol «' + cambio.rol + '» gana: ' + cambio.gana.join(', ')).appendTo(lista);
+                if (cambio.pierde.length) $('<li></li>').text('Rol «' + cambio.rol + '» pierde: ' + cambio.pierde.join(', ')).appendTo(lista);
+            });
+            $('<p class="mb-0 small text-muted"></p>').text('Los permisos de cada rol se cambian en Roles de usuario. ¿Guardar igual?').appendTo(aviso);
+            Swal.fire({
+                title: respuesta.titulo,
+                html: aviso.prop('outerHTML'),
+                type: 'warning',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonText: 'Sí, cambiar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (resultado) {
+                if (resultado.value) reenviar();
+            });
+        }
+
+        function funcionSiFallaElPost(jqXHR, textStatus, errorThrown, datos) {
+            let respuesta = jqXHR && jqXHR.responseJSON;
+            if (Array.isArray(respuesta)) respuesta = respuesta[0];
+            if (jqXHR && jqXHR.status === 409 && respuesta && respuesta.confirmar) {
+                confirmarCambioDeSeccion(respuesta, function () {
+                    datos.set('confirmar_cambio', '1');
+                    pantallaespera();
+                    $.ajax({
+                        type: 'POST', url: '{{ ruta }}', data: datos, dataType: 'json', cache: false,
+                        contentType: false, processData: false
+                    }).done(function (data) {
+                        $.unblockUI();
+                        const valor = Array.isArray(data) ? data[0] : data;
+                        if (valor && !valor.error) {
+                            location = valor.to || '{{ ruta }}';
+                        } else {
+                            Swal.fire('No se pudo guardar', (valor && valor.message) || '', 'error');
+                        }
+                    }).fail(function () {
+                        $.unblockUI();
+                        Swal.fire('No se pudo guardar', 'Recarga la página e inténtalo de nuevo.', 'error');
+                    });
+                });
+                return;
+            }
+            const motivo = respuesta && typeof respuesta.message === 'string' ? respuesta.message : '';
+            if (motivo) {
+                Swal.fire('No se pudo guardar', motivo, 'error');
+            } else if (jqXHR && jqXHR.status === 0) {
+                Swal.fire('Error de conexión', 'Revisa tu internet e inténtalo de nuevo.', 'error');
+            } else {
+                Swal.fire('No se pudo guardar', 'El servidor respondió con un error (código ' + (jqXHR ? jqXHR.status : '') + '). Recarga la página e inténtalo de nuevo.', 'error');
+            }
+        }
+
         $(document).ready(function () {
             // Inicializar Select2
             $('.select2').select2({

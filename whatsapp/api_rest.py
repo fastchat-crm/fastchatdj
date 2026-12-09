@@ -99,11 +99,13 @@ def api_endpoint(func):
 # Serializers
 # ---------------------------------------------------------------------------
 
+
 def _ser_contacto(c: Contacto) -> dict:
     return {
         'id':               c.id,
         'nombre':           c.contacto_nombre,
         'numero':           c.numero_telefono or c.contacto_numero,
+        'telefono_contacto': c.telefono_contacto or '',
         'canal':            c.canal,
         'external_id':      c.external_id,
         'sesion_id':        c.sesion_id,

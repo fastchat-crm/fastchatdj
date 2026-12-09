@@ -1,0 +1,35 @@
+<section class="ps-tarjeta pa-redes ps-bloque" aria-labelledby="pa-redes-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-redes-titulo">Redes de la plataforma</h3>
+        {% if r.url %}<a class="ps-enlace" href="{{ r.url }}">Conexiones de la plataforma</a>{% endif %}
+    </div>
+    <ul class="row g-2 list-unstyled mb-0">
+        {% for red in r.redes %}
+            <li class="col-12 col-sm-6 col-lg-4 col-xxl-2">
+                <div class="pa-red pa-red-{{ red.estado }}">
+                    <div class="pa-red-cab">
+                        <span class="ps-ico ps-ico-chico ps-red-{{ red.clave }}" aria-hidden="true"><i class="{{ red.icono }}"></i></span>
+                        <strong>{{ red.nombre }}</strong>
+                        {% if red.modo %}<span class="pa-modo">{{ red.modo }}</span>{% endif %}
+                    </div>
+                    <ul class="pa-capacidades list-unstyled mb-0">
+                        {% for c in red.capacidades %}
+                            <li>
+                                <span class="pa-chip pa-chip-{{ c.estado }}">{{ c.estado_texto }}</span>
+                                {% if red.capacidades|length > 1 %}<span class="pa-cap-nombre">{{ c.nombre }}</span>{% endif %}
+                                {% if c.falta %}<span class="pa-cap-falta">{{ c.falta }}</span>{% endif %}
+                            </li>
+                        {% empty %}
+                            <li><span class="pa-cap-falta">Sin estado en la plataforma.</span></li>
+                        {% endfor %}
+                    </ul>
+                    <p class="pa-red-cuentas">{% if red.cuentas.total %}<b>{{ red.cuentas.conectadas }}</b> de {{ red.cuentas.total }} {% if red.cuentas.total == 1 %}cuenta conectada{% else %}cuentas conectadas{% endif %}{% if red.cuentas.problemas %} · <span class="pa-red-problemas">{{ red.cuentas.problemas }} con problema</span>{% endif %}{% else %}Ningún cliente la conectó{% endif %}</p>
+                    {% with primero=red.capacidades.0 %}{% if primero and primero.estado != 'lista' and primero.url %}<a class="btn btn-sm {% if primero.estado == 'falta' %}btn-primary{% else %}btn-light{% endif %}" href="{{ primero.url }}" aria-label="{{ primero.boton }}: {{ primero.nombre }}">{{ primero.boton }}</a>{% elif primero and primero.estado != 'lista' and primero.nota %}<p class="pa-cap-falta mb-0">{{ primero.nota }}</p>{% endif %}{% endwith %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+    {% if r.videos %}
+        <p class="ps-nota pa-videos"><i class="fa fa-film" aria-hidden="true"></i>Videos para la revisión de las apps:{% for v in r.videos %} <span class="pa-video">{{ v.app }}: {{ v.texto }}</span>{% if not forloop.last %} ·{% endif %}{% endfor %}{% if r.url_bodega %} <a class="ps-enlace" href="{{ r.url_bodega }}">Bodega de videos</a>{% endif %}</p>
+    {% endif %}
+</section>

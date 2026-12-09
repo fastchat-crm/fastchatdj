@@ -1,0 +1,34 @@
+<div class="modal fade hist-modal" id="hist-modal" tabindex="-1" aria-labelledby="hist-modal-titulo" aria-hidden="true" data-hist-modal>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="hist-modal-titulo" data-hist-modal-titulo>Traer historial</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="hist-etiqueta mb-2" id="hist-modal-pregunta">¿De qué fechas quieres traer las publicaciones?</p>
+                <div class="hist-atajos" role="group" aria-labelledby="hist-modal-pregunta" data-hist-atajos></div>
+                <div class="row g-2 hist-fechas">
+                    <div class="col-6">
+                        <label class="form-label hist-etiqueta" for="hist-modal-desde">Desde</label>
+                        <input type="date" class="form-control hist-fecha" id="hist-modal-desde" required data-hist-desde>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label hist-etiqueta" for="hist-modal-hasta">Hasta</label>
+                        <input type="date" class="form-control hist-fecha" id="hist-modal-hasta" required data-hist-hasta>
+                    </div>
+                </div>
+                <p class="hist-error mb-0" role="alert" data-hist-error hidden></p>
+                <p class="hist-ayuda mb-0">Como mucho 2 años por vez, hasta hoy.</p>
+                <div class="hist-pasara" role="region" tabindex="0" aria-labelledby="hist-modal-pasara">
+                    <p class="hist-pasara-titulo mb-1" id="hist-modal-pasara">Esto es lo que pasará</p>
+                    <ul class="hist-pasos mb-0" data-hist-pasos></ul>
+                </div>
+            </div>
+            <div class="modal-footer hist-modal-pie">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" data-hist-lanzar><i class="fa fa-check me-2" aria-hidden="true"></i>Traer ahora</button>
+            </div>
+        </div>
+    </div>
+</div>

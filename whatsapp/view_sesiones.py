@@ -40,8 +40,8 @@ from seguridad.redes import (REDES as REDES_DE_LA_PLATAFORMA, flujos_permitidos,
 from autenticacion.models import Usuario
 
 from . import alertas_sesion
-from .permisos_sesion import sesion_propia
-from .models import SesionWhatsApp, ConfigBaileys, ConfigMeta, PerfilSesionWhatsApp, ROLES_SESION
+from .permisos_sesion import companeros_de_equipo, sesion_propia
+from .models import SesionWhatsApp, ConfigBaileys, ConfigMeta, PerfilSesionWhatsApp, ROLES_SESION, MODOS_BOT
 from .services import WhatsAppService
 
 import json
@@ -516,8 +516,15 @@ def _accion_editar(request):
             'message': 'El nombre es obligatorio.',
             'form': [{'nombre': 'El nombre es obligatorio.'}],
         }], safe=False)
+    modo_bot = request.POST.get('modo_bot') or sesion.modo_bot
+    if modo_bot not in dict(MODOS_BOT):
+        return JsonResponse([{
+            'error': True,
+            'message': 'El modo del bot no es válido.',
+            'form': [{'modo_bot': 'Elige uno de la lista.'}],
+        }], safe=False)
     sesion.nombre = nombre
-    sesion.modo_bot = request.POST.get('modo_bot') or sesion.modo_bot
+    sesion.modo_bot = modo_bot
     sesion.language = request.POST.get('language') or sesion.language
     sesion.zona_horaria = (request.POST.get('zona_horaria') or sesion.zona_horaria).strip()
     sesion.mensaje_bienvenida = (request.POST.get('mensaje_bienvenida') or '').strip() or None
@@ -560,6 +567,17 @@ def _accion_editar(request):
                 'form': [{'horas_reactivar_bot': 'Rango permitido: 0 a 720.'}],
             }], safe=False)
         sesion.horas_reactivar_bot = horas_reactivar_val
+    if request.POST.get('cierre_agradecer_en_formulario') == '1':
+        sesion.cerrar_al_agradecer = request.POST.get('cerrar_al_agradecer') in ('on', 'true', '1', 'True')
+    horas_cierre_raw = (request.POST.get('horas_cierre_agradecimiento') or '').strip()
+    if horas_cierre_raw:
+        if not horas_cierre_raw.isdigit() or not 1 <= int(horas_cierre_raw) <= 72:
+            return JsonResponse([{
+                'error': True,
+                'message': 'El margen antes de cerrar debe ser un número entero entre 1 y 72 horas.',
+                'form': [{'horas_cierre_agradecimiento': 'Rango permitido: 1 a 72.'}],
+            }], safe=False)
+        sesion.horas_cierre_agradecimiento = int(horas_cierre_raw)
     min_sesion_raw = (request.POST.get('min_sesion') or '').strip()
     if min_sesion_raw:
         if not min_sesion_raw.isdigit():
@@ -592,11 +610,11 @@ def _accion_editar(request):
         sesion.agente_ia = agente
     elif agente_id == '':
         sesion.agente_ia = None
-    # Departamentos asociados (M2M) — solo aplica a modo tradicional.
-    # Llegan como lista de ids vía multi-select. Si el modo no es tradicional,
-    # ignoramos el cambio para no perder asociaciones por error.
+    # Departamentos asociados (M2M) — aplica a los modos con flujo (tradicional e híbrido).
+    # Llegan como lista de ids vía multi-select. En los otros modos ignoramos
+    # el cambio para no perder asociaciones por error.
     from crm.permisos_departamento import departamentos_visibles
-    if sesion.modo_bot == 'tradicional':
+    if sesion.modo_bot in ('tradicional', 'hibrido'):
         ids_post = request.POST.getlist('departamentos') or []
         ids_validos = [int(x) for x in ids_post if x.isdigit()]
         deptos_qs = departamentos_visibles(request.user).filter(id__in=ids_validos, status=True)
@@ -964,17 +982,63 @@ def _accion_menu_rapido_enviar(request):
     })
 
 
+MAXIMO_USUARIOS_POR_ENVIO = 50
+_ID_CANONICO = re.compile(r'[1-9][0-9]{0,9}')
+
+
+def usuarios_asignables(usuario):
+    """Personas que `usuario` puede sumar a sus sesiones o ver en el buscador: la administración de la plataforma, a
+    cualquier cuenta activa; el resto, solo a quienes ya comparten alguna sesión con él (`companeros_de_equipo`)."""
+    activos = Usuario.objects.filter(status=True, is_active=True)
+    if es_administrador_plataforma(usuario):
+        return activos
+    return activos.filter(pk__in=companeros_de_equipo(usuario))
+
+
+def ids_canonicos(valor):
+    """Ids de usuario de una lista JSON: enteros positivos o su texto sin signos, espacios ni ceros a la izquierda.
+    Lo demás se ignora; sin repetidos y como mucho MAXIMO_USUARIOS_POR_ENVIO. Solo mira los primeros
+    MAXIMO_USUARIOS_POR_ENVIO * 4 elementos y corta al llegar al tope: una lista enorme no cuesta más."""
+    ids, vistos = [], set()
+    if not isinstance(valor, list):
+        return ids
+    for crudo in valor[:MAXIMO_USUARIOS_POR_ENVIO * 4]:
+        if isinstance(crudo, bool):
+            continue
+        if isinstance(crudo, int) and crudo > 0:
+            numero = crudo
+        elif isinstance(crudo, str) and _ID_CANONICO.fullmatch(crudo):
+            numero = int(crudo)
+        else:
+            continue
+        if numero not in vistos:
+            vistos.add(numero)
+            ids.append(numero)
+            if len(ids) >= MAXIMO_USUARIOS_POR_ENVIO:
+                break
+    return ids
+
+
 def _accion_guardar_usuarios(request):
+    """Suma personas a una sesión propia. Un id ajeno al equipo (o que no existe) se ignora igual que uno mal
+    escrito: la respuesta no dice si existe ni devuelve sus datos."""
     try:
         pk = int(request.POST['pk'])
         sesion = SesionWhatsApp.objects.get(pk=pk, usuario=request.user)
-        ids_usuarios = json.loads(request.POST.get('usuarios', '[]'))
+        try:
+            ids_usuarios = ids_canonicos(json.loads(request.POST.get('usuarios', '[]')))
+        except ValueError:
+            ids_usuarios = []
         rol = request.POST.get('rol', 'asesor')
         if rol not in dict(ROLES_SESION):
             rol = 'asesor'
+        administracion = es_administrador_plataforma(request.user)
+        permitidos = {u.pk: u for u in usuarios_asignables(request.user).filter(pk__in=ids_usuarios)}
         usuarios_creados = []
         for uid in ids_usuarios:
-            usuario = Usuario.objects.get(pk=uid)
+            usuario = permitidos.get(uid)
+            if usuario is None:
+                continue
             ya_existe = PerfilSesionWhatsApp.objects.filter(sesion=sesion, usuario=usuario, status=True).exists()
             if not ya_existe:
                 relacion = PerfilSesionWhatsApp.objects.create(sesion=sesion, usuario=usuario, rol=rol)
@@ -984,7 +1048,7 @@ def _accion_guardar_usuarios(request):
                     'rol': relacion.rol,
                     'rol_label': relacion.get_rol_display(),
                     'nombre': usuario.full_name(),
-                    'documento': usuario.documento,
+                    'documento': (usuario.documento or '') if administracion else '',
                     'email': usuario.email,
                     'telcelular': usuario.telcelular,
                     'foto': usuario.foto.url if usuario.foto else '',
@@ -993,6 +1057,32 @@ def _accion_guardar_usuarios(request):
         return JsonResponse({'result': True, 'usuarios': usuarios_creados})
     except Exception as ex:
         return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
+
+
+def _buscar_personas(request):
+    """Buscador del modal de participantes: solo `usuarios_asignables`. El documento (y buscar por él) queda para la
+    administración de la plataforma."""
+    administracion = es_administrador_plataforma(request.user)
+    q = (request.GET.get('q') or '').upper().strip()
+    qs = usuarios_asignables(request.user).order_by('last_name')
+    if q:
+        partes = q.split(' ')
+        if len(partes) == 1:
+            por_documento = Q(documento__icontains=q) if administracion else Q()
+            qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | por_documento).distinct()[:15]
+        elif len(partes) >= 2:
+            qs = qs.filter(
+                Q(last_name__icontains=partes[0]) | Q(first_name__icontains=partes[1])
+            ).distinct()[:15]
+    else:
+        qs = qs[:15]
+    results = [{
+        'id': u.id,
+        'text': u.full_name(),
+        'documento': (u.documento or '') if administracion else '',
+        'foto': u.foto.url if u.foto else '',
+    } for u in qs]
+    return JsonResponse({'results': results, 'total_count': len(results)})
 
 
 def _accion_cambiar_rol_usuario(request):
@@ -1526,6 +1616,8 @@ def canales_activos(confi):
         'instagram':    bool(getattr(confi, 'canal_instagram_activo', False)),
         'messenger':    bool(getattr(confi, 'canal_messenger_activo', False)),
         'tiktok':       bool(getattr(confi, 'canal_tiktok_activo', False)),
+        'linkedin':     bool(getattr(confi, 'canal_linkedin_activo', True)),
+        'youtube':      bool(getattr(confi, 'canal_youtube_activo', True)),
     }
 
 
@@ -1639,27 +1731,7 @@ def sesionesView(request):
             return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
     if accion_get == 'buscarpersonas':
-        q = (request.GET.get('q') or '').upper().strip()
-        qs = Usuario.objects.filter(status=True, is_active=True).order_by('last_name')
-        if q:
-            partes = q.split(' ')
-            if len(partes) == 1:
-                qs = qs.filter(
-                    Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(documento__icontains=q)
-                ).distinct()[:15]
-            elif len(partes) >= 2:
-                qs = qs.filter(
-                    Q(last_name__icontains=partes[0]) | Q(first_name__icontains=partes[1])
-                ).distinct()[:15]
-        else:
-            qs = qs[:15]
-        results = [{
-            'id': u.id,
-            'text': u.full_name(),
-            'documento': u.documento or '',
-            'foto': u.foto.url if u.foto else '',
-        } for u in qs]
-        return JsonResponse({'results': results, 'total_count': len(results)})
+        return _buscar_personas(request)
 
     # GET: tablero
     data = {
@@ -1773,6 +1845,11 @@ def sesionesView(request):
     data['redes_tablero'] = redes_del_tablero(
         SesionWhatsApp.objects.filter(filtros).values_list('proveedor', flat=True)
     )
+    if any(red['clave'] == 'youtube' for red in data['redes_tablero']):
+        from youtube.cuota import uso
+        data['cuota_youtube'] = uso()
+    # ?red=<clave>: la pestaña de esa red ya elegida (las pantallas /<red>/sesiones/ redirigen aquí con su red).
+    data['red_filtro'] = next((red['clave'] for red in data['redes_tablero'] if red['clave'] == request.GET.get('red')), '')
 
     stats = sesiones.aggregate(
         conectadas=Count('id', filter=Q(estado='conectado')),

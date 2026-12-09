@@ -98,13 +98,14 @@ def _ejecutar_funcion_interna(herramienta, kwargs: dict, conversacion=None) -> s
 
     endpoint = None
     if item.get('requiere_endpoint', False):
+        from django.db.models import F, Q
         nombre_ep = (herramienta.url or '').strip()
+        dueno_id = getattr(getattr(getattr(conversacion, 'contacto', None), 'sesion', None), 'usuario_id', None)
+        permitidos = EndpointApiChatbot.objects.filter(Q(usuario__isnull=True) | Q(usuario_id=dueno_id), status=True)
         if nombre_ep:
-            endpoint = EndpointApiChatbot.objects.filter(nombre=nombre_ep, status=True).first()
+            endpoint = permitidos.filter(nombre=nombre_ep).order_by(F('usuario_id').asc(nulls_last=True)).first()
         if endpoint is None:
-            endpoint = EndpointApiChatbot.objects.filter(
-                base_url__icontains='cotimedica/webhook', status=True,
-            ).first()
+            endpoint = permitidos.filter(base_url__icontains='cotimedica/webhook').first()
         if endpoint is None:
             msg = (
                 f'Función {codigo} requiere endpoint pero no encontré ninguno. '

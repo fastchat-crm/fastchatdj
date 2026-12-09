@@ -3,7 +3,7 @@
 
     const STORAGE_KEY = 'sidebar-state';
     const VALID_STATES = ['collapsed', 'default'];
-    const MIN_WIDTH_PERSIST = 768;
+    const MIN_WIDTH_PERSIST = 1200;
 
     function getSavedState() {
         try {
@@ -28,7 +28,7 @@
     }
 
     function shouldPersist() {
-        return window.innerWidth >= MIN_WIDTH_PERSIST;
+        return window.matchMedia('(min-width: ' + MIN_WIDTH_PERSIST + 'px)').matches;
     }
 
     const initialState = getSavedState();

@@ -32,7 +32,13 @@
                 {% if red.clave == 'meta' %}
                     {% include 'seguridad/conexiones/_estado_meta.html' with em=red.estado_meta %}
                 {% else %}
-                <p class="mb-3"><b>{{ red.hechos }} de {{ red.total }}</b> pasos obligatorios listos. {{ red.detalle }}</p>
+                {% include 'seguridad/conexiones/_aviso_sandbox.html' %}
+                <div class="cx-comprobar-todo d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <p class="mb-0 me-auto"><b>{{ red.hechos }} de {{ red.total }}</b> pasos obligatorios listos{% if red.verificados %}: {{ red.verificados.sistema }} comprobado{{ red.verificados.sistema|pluralize }} por el sistema{% if red.verificados.mano %} y {{ red.verificados.mano }} confirmado{{ red.verificados.mano|pluralize }} a mano{% endif %}{% if red.verificados.sin %}; {{ red.verificados.sin }} sin comprobar todavía{% endif %}{% endif %}. {{ red.detalle }}</p>
+                    <button type="button" class="btn btn-primary" data-cx-comprobar-todo><i class="fa fa-arrows-rotate me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar todo</span></button>
+                    <span class="small w-100" data-cx-comprobar-avance role="status" aria-live="polite"></span>
+                </div>
+                {% if red.como_se_prueba %}<p class="small text-muted mb-3"><i class="fa fa-vial me-1" aria-hidden="true"></i>{{ red.como_se_prueba }}</p>{% endif %}
                 {% if not red.flujo_activo %}
                     <div class="alert alert-info small py-2 mb-3">
                         <i class="fa fa-circle-info me-1" aria-hidden="true"></i>Tus clientes todavía no pueden conectar cuentas de {{ red.nombre }}: ese inicio de sesión se activa en la segunda fase. Lo que hagas aquí deja lista la app de la plataforma y no hay que repetirlo.
@@ -69,9 +75,10 @@
                                                aria-label="{{ item.texto }}: ver en {{ item.consola.proveedor }} (se abre en otra pestaña)">Ver en {{ item.consola.proveedor }}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></a>
                                         </div>
                                     {% endif %}
+                                    {% include 'seguridad/conexiones/_paso_comprobar.html' %}
                                 </div>
-                                <div class="col-auto">
-                                    <span class="badge {{ item.insignia }}">{{ item.estado_texto }}</span>
+                                <div class="col-12 col-sm-auto order-first order-sm-last">
+                                    <span class="badge {{ item.insignia }}" data-cx-insignia>{{ item.estado_texto }}</span>
                                 </div>
                             </div>
                         </li>
@@ -108,7 +115,11 @@
                     {% endfor %}
                 </ul>
                 {% if red.clave == 'meta' %}
-                    <p class="small mt-3 mb-0">No hace falta marcarlo: la primera conexión correcta de un cliente lo confirma sola en Estado.</p>
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> lo deduce de la primera conexión correcta de un cliente, porque Meta no deja leer las URL registradas.</p>
+                {% elif red.clave == 'tiktok' %}
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> revisa que el archivo de verificación del dominio esté publicado. Es una comprobación parcial: TikTok no deja leer si dio el dominio por verificado ni el Redirect URI, que se confirma al conectar la primera cuenta.</p>
+                {% elif red.clave == 'linkedin' or red.clave == 'youtube' %}
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> pide a {{ red.nombre }} la pantalla de autorización con esta URL de retorno, sin iniciar sesión{% if red.clave == 'youtube' %}, y revisa que el archivo de verificación del dominio esté publicado{% endif %}.</p>
                 {% else %}
                     <p class="small mt-3 mb-0">Cuando estén registradas en la consola, márcalo en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites" data-cx-tramite="urls_registradas">Trámites</button>.</p>
                 {% endif %}
@@ -117,8 +128,10 @@
 
         <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-credenciales" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-credenciales-pestana" tabindex="0">
             <div class="card-body">
+                {% include 'seguridad/conexiones/_aviso_sandbox.html' %}
+                {% if red.como_se_prueba %}<p class="small text-muted mb-3"><i class="fa fa-vial me-1" aria-hidden="true"></i>{{ red.como_se_prueba }}</p>{% endif %}
                 {% if red.credenciales.editable %}
-                    <p class="small text-muted mb-3">Los secretos se guardan cifrados y no vuelven a mostrarse: solo ves sus últimos 4 caracteres.</p>
+                    <p class="small text-muted mb-3">Los secretos se guardan cifrados. Solo el administrador de la plataforma los ve aquí.</p>
                     <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Guardando…" autocomplete="off" novalidate>
                         {% csrf_token %}
                         <input type="hidden" name="action" value="guardar_credenciales">
@@ -127,24 +140,28 @@
                             <fieldset class="mb-3">
                                 <legend class="fs-14 fw-semibold mb-0">{{ grupo.titulo }}{% if not grupo.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</legend>
                                 <p class="small text-muted mb-2">{{ grupo.descripcion }}</p>
+                                {% if grupo.aviso %}<div class="alert alert-warning small py-2 mb-2" role="alert" data-cx-aviso-clave><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ grupo.aviso }}</div>{% endif %}
                                 <div class="row g-2">
                                     {% for campo in grupo.campos %}
                                         <div class="col-12 col-md-6" data-cx-campo="{{ campo.nombre }}">
                                             <label class="form-label small mb-1" for="cx-{{ red.clave }}-{{ campo.nombre }}">{{ campo.etiqueta }}</label>
-                                            {% if campo.secreto %}
-                                                <input type="password" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
-                                                       maxlength="512" autocomplete="new-password" autocapitalize="off" spellcheck="false"
-                                                       placeholder="{% if campo.guardado and campo.legible %}Vacío conserva el guardado{% else %}Pega el secreto{% endif %}"
-                                                       aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
-                                            {% else %}
-                                                <input type="text" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
-                                                       value="{{ campo.valor }}" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"
-                                                       aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
-                                            {% endif %}
+                                            <div class="input-group">
+                                                {% if campo.secreto %}
+                                                    <input type="text" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
+                                                           value="{{ campo.valor }}" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                                           placeholder="{% if campo.guardado and campo.legible %}Vacío conserva el guardado{% else %}Pega el secreto{% endif %}"
+                                                           aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
+                                                {% else %}
+                                                    <input type="text" class="form-control" id="cx-{{ red.clave }}-{{ campo.nombre }}" name="{{ campo.nombre }}"
+                                                           value="{{ campo.valor }}" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                                           aria-describedby="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
+                                                {% endif %}
+                                                <button type="button" class="btn btn-light" data-cx-copiar-campo="cx-{{ red.clave }}-{{ campo.nombre }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ campo.etiqueta }}</span></button>
+                                            </div>
                                             <div class="form-text" id="cx-{{ red.clave }}-{{ campo.nombre }}-ayuda">
                                                 {% if campo.secreto and campo.guardado %}
                                                     {% if campo.legible %}
-                                                        <span class="text-success"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}.</span> Escribe uno nuevo solo para reemplazarlo.
+                                                        <span class="text-success"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado y cifrado.</span> Para cambiarlo, escribe el nuevo en su lugar.
                                                     {% else %}
                                                         <span class="text-danger"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>El guardado ya no se puede leer: pega el vigente.</span>
                                                     {% endif %}
@@ -156,6 +173,7 @@
                                         </div>
                                     {% endfor %}
                                 </div>
+                                {% if grupo.probable %}{% include 'seguridad/conexiones/_probar_bloque.html' %}{% endif %}
                             </fieldset>
                         {% endfor %}
                         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -163,6 +181,8 @@
                             <span class="small" data-cx-estado role="status" aria-live="polite"></span>
                         </div>
                     </form>
+                    {% if red.tiktok_entorno %}{% include 'seguridad/conexiones/_entorno_tiktok.html' %}{% endif %}
+                    {% if red.linkedin_comentarios %}{% include 'seguridad/conexiones/_comentarios_linkedin.html' %}{% endif %}
                 {% else %}
                     <p class="small text-muted mb-3">Aquí ves qué hay cargado, qué permite conectar y, con "Editar credenciales", las cambias, las validas con Meta o detectas las que faltan.</p>
                     <section class="cx-listo mb-3" aria-labelledby="cx-{{ red.clave }}-listo-titulo">
@@ -192,7 +212,7 @@
                     {% if form_meta %}
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3 cx-acciones">
                             <button type="button" class="btn btn-primary" data-cx-meta-editar aria-expanded="false" aria-controls="cx-meta-datos"><i class="fa fa-pen me-1" aria-hidden="true"></i>Editar credenciales</button>
-                            <span class="small text-muted">Los secretos se guardan cifrados y solo se ven completos con "Mostrar".</span>
+                            <span class="small text-muted">Los secretos se guardan cifrados. Solo el administrador de la plataforma los ve aquí.</span>
                         </div>
                         <form method="post" action="{{ ruta }}" class="cx-editar" id="cx-meta-datos" data-cx-form data-cx-meta-form data-cx-modo="lectura" data-cx-espera="Guardando…" autocomplete="off" novalidate>
                             {% csrf_token %}
@@ -225,11 +245,10 @@
                                         <div class="col-12 col-lg-6 text-break">
                                             {% if campo.guardado %}
                                                 <div class="cx-solo-lectura">
-                                                    {% if campo.secreto %}
+                                                    {% if campo.secreto and not campo.valor %}
                                                         <span class="cx-valor"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}</span>
-                                                        {% if form_meta %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=campo.nombre etiqueta=campo.etiqueta lugar='lectura' %}{% endif %}
                                                     {% else %}
-                                                        <code class="cx-valor">{{ campo.valor }}</code>
+                                                        <div class="cx-campo-fila"><code class="cx-valor">{{ campo.valor }}</code><button type="button" class="btn btn-light" data-cx-copiar="{{ campo.valor }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ campo.etiqueta }}</span></button></div>
                                                     {% endif %}
                                                 </div>
                                             {% endif %}
@@ -237,9 +256,8 @@
                                                 <div class="cx-solo-edicion" data-cx-campo="{{ campo.nombre }}">
                                                     <div class="cx-campo-fila">
                                                         {{ campo.control }}
-                                                        {% if campo.secreto and campo.guardado %}<span class="badge bg-success cx-guardado"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardado{% if campo.ultimos %} ···{{ campo.ultimos }}{% endif %}</span>{% endif %}
+                                                        <button type="button" class="btn btn-light" data-cx-copiar-campo="{{ campo.control.id_for_label }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ campo.etiqueta }}</span></button>
                                                     </div>
-                                                    {% if campo.secreto and campo.guardado %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=campo.nombre etiqueta=campo.etiqueta lugar='edicion' %}{% endif %}
                                                     {% if campo.quitar %}
                                                         <div class="form-check mt-1">
                                                             {{ campo.quitar }}
@@ -262,6 +280,9 @@
                             {% endfor %}
                         {% endfor %}
                     </ul>
+                    {% for grupo in red.credenciales.grupos %}
+                        {% if grupo.probable %}<div class="mb-3">{% include 'seguridad/conexiones/_probar_bloque.html' %}</div>{% endif %}
+                    {% endfor %}
                     {% if form_meta %}
                             <div class="cx-solo-edicion">
                                 <div class="d-flex flex-wrap align-items-center gap-2 cx-acciones">
@@ -284,8 +305,8 @@
             <div class="card-body">
                 <div class="border rounded p-3 mb-2 bg-body-tertiary" data-cx-objetivo>
                     <h6 class="fw-semibold mb-1"><i class="fa fa-bullseye me-1" aria-hidden="true"></i>Objetivo de esta pestaña</h6>
-                    <p class="small mb-2">Llevar el control de las aprobaciones y registros que {{ red.nombre }} exige en su consola para que la app de la plataforma funcione con las cuentas de los clientes. {{ red.nombre }} no deja consultarlos desde aquí, por eso se anotan a mano.</p>
-                    <p class="small mb-2"><b>Cómo se usa:</b> haz el trámite en la consola de {{ red.nombre }} y, cuando cambie su estado, pulsa Actualizar. La lista de comprobación de Estado se arma con esto y cada cambio queda en la auditoría.</p>
+                    <p class="small mb-2">Ver las aprobaciones y registros que {{ red.nombre }} exige en su consola para que la app de la plataforma funcione con las cuentas de los clientes. Ninguno se marca a mano: cada uno tiene «Comprobar» en Estado, que lo lee de {{ red.nombre }} o lo deduce de lo que sí se puede leer y lo dice. Los que {{ red.nombre }} no deja leer de ninguna forma lo explican y no cuentan para «Lista».</p>
+                    <p class="small mb-2"><b>Cómo se usa:</b> haz el trámite en la consola de {{ red.nombre }} con la documentación oficial de cada uno y después pulsa «Comprobar» en Estado.</p>
                     <button type="button" class="btn btn-light btn-sm" data-cx-sub="guia"><i class="fa fa-book-open me-1" aria-hidden="true"></i>Ver cómo se hace cada trámite</button>
                 </div>
                 <ul class="list-group list-group-flush">
@@ -300,6 +321,12 @@
                                         <small class="d-block text-break">{% if tramite.fecha %}<span class="text-muted">Fecha:</span> {{ tramite.fecha|date:"d/m/Y" }}{% endif %}{% if tramite.fecha and tramite.nota %} · {% endif %}{% if tramite.nota %}<span class="text-muted">Nota:</span> {{ tramite.nota }}{% endif %}</small>
                                     {% endif %}
                                 </div>
+                                {% if tramite.automatico %}
+                                <div class="col-12">
+                                    <small class="d-block">No hace falta marcarlo: se comprueba solo con «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button>.</small>
+                                </div>
+                            </div>
+                                {% else %}
                                 <div class="col-auto">
                                     <span class="badge {{ tramite.insignia }}">{{ tramite.estado_texto }}</span>
                                 </div>
@@ -345,6 +372,7 @@
                                     </div>
                                 </form>
                             </div>
+                                {% endif %}
                         </li>
                     {% endfor %}
                 </ul>
@@ -357,6 +385,17 @@
             <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-permisos" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-permisos-pestana" tabindex="0">
                 <div class="card-body">
                     <p class="small text-muted mb-3">Los permisos que usa el código de la plataforma, para qué sirve cada uno, si Meta los aprobó para la app y si las cuentas conectadas los tienen. Las cuentas de tus clientes no tienen un rol en la app, así que todos piden Acceso avanzado. El estado de revisión de cada permiso se lee con el App Token; la etiqueta Acceso estándar o avanzado no está en la API y se ve en App Review &gt; Permissions and Features.</p>
+                    {% if red.permisos %}
+                        <section class="cx-validar-todos mb-3" aria-labelledby="cx-validar-todos-titulo" data-cx-validar-todos-caja>
+                            <h6 class="cx-validar-todos-titulo" id="cx-validar-todos-titulo">Validar uno por uno antes de pedir la aprobación</h6>
+                            <p class="small mb-2">Meta pide al menos una llamada correcta con cada permiso en los 30 días antes de pedir el Acceso avanzado, y puede tardar hasta 2 días en registrarla. «Validar» hace esa llamada solo de lectura con una cuenta conectada (primero las de la administración) o con el usuario del sistema: nunca publica ni envía nada. «Ir a Meta» abre App Review &gt; Permissions and Features de la app; ahí busca el permiso por su nombre, que copias con «Copiar».</p>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <button type="button" class="btn btn-primary" data-cx-validar-todos><i class="fa fa-list-check me-1" aria-hidden="true"></i><span data-cx-rotulo>Validar todos ({{ red.permisos.total_validables }})</span></button>
+                                {% if red.permisos.url_meta %}<a class="btn btn-light" href="{{ red.permisos.url_meta }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Abrir App Review en Meta<span class="visually-hidden"> (se abre en otra pestaña)</span></a>{% endif %}
+                                <span class="small" data-cx-validar-avance role="status" aria-live="polite"></span>
+                            </div>
+                        </section>
+                    {% endif %}
                     <form method="post" action="{{ ruta }}" data-cx-form data-cx-espera="Probando permisos, puede tardar unos segundos…">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="probar_permisos">
@@ -414,6 +453,10 @@
         {% endif %}
 
         {% if red.clave != 'meta' %}
+            {% include 'seguridad/conexiones/_permisos_red.html' %}
+        {% endif %}
+
+        {% if red.clave != 'meta' %}
         <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-prueba" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-prueba-pestana" tabindex="0">
             <div class="card-body">
                 {% if red.prueba.automatica %}
@@ -427,7 +470,7 @@
                             <span class="small" data-cx-estado role="status" aria-live="polite"></span>
                         </div>
                         {% if not red.prueba.disponible %}
-                            <div class="form-text">{% if red.clave == 'tiktok' %}Carga primero el App ID y el Secret de la app de TikTok API for Business.{% else %}Carga primero el identificador y el secreto de la app.{% endif %}</div>
+                            <div class="form-text">{% if red.clave == 'tiktok' %}Carga primero el Client key y el Client secret del entorno en uso (Producción o Sandbox).{% else %}Carga primero el identificador y el secreto de la app.{% endif %}</div>
                         {% endif %}
                     </form>
                     {% with ultima=red.prueba.ultima %}
@@ -472,11 +515,6 @@
                         <li>{{ punto }}</li>
                     {% endfor %}
                 </ol>
-                {% for tramite in red.tramites %}
-                    {% if tramite.clave == 'prueba_manual' %}
-                        <p class="small mt-3 mb-0">Cuando lo hayas revisado, márcalo en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="tramites" data-cx-tramite="prueba_manual">Trámites</button>.</p>
-                    {% endif %}
-                {% endfor %}
             </div>
         </div>
 

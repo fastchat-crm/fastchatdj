@@ -1,0 +1,17 @@
+{% load i18n %}<div class="modal fade pa-modal" id="pa-ventana" tabindex="-1" aria-labelledby="pa-titulo" aria-hidden="true" data-pa-url="{{ url_acciones }}">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down pa-dialogo">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="pa-titulo">{% trans "Gestionar publicación" %}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body pa-cuerpo" data-pa="cuerpo" aria-live="polite">
+                <div class="pa-estado" role="status">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>{% trans "Cargando la publicación" %}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/static/js/whatsapp/acciones_publicacion.js?v1.0" defer></script>

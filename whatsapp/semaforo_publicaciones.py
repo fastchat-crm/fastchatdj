@@ -14,9 +14,10 @@ from .semaforo_campanas import MESES, Semaforo
 
 URL_CONEXIONES = '/whatsapp/sesiones/'
 CODIGOS_CUENTA = ('cuenta_desconectada', 'sin_acceso', 'token_vencido')
-COLOR_DESTINO = {'pendiente': 'gris', 'publicando': 'amarillo', 'publicada': 'verde', 'error': 'rojo', 'revisar': 'rojo'}
+COLOR_DESTINO = {'pendiente': 'gris', 'publicando': 'amarillo', 'publicada': 'verde', 'error': 'rojo', 'revisar': 'rojo',
+                 'enviada': 'verde'}
 NOMBRE_DESTINO = {'pendiente': 'Pendiente', 'publicando': 'Publicando', 'publicada': 'Publicada', 'error': 'Error',
-                  'revisar': 'Revisar'}
+                  'revisar': 'Revisar', 'enviada': 'Enviado a TikTok como borrador'}
 COLOR_ESTADO = {'borrador': 'gris', 'programada': 'verde', 'publicando': 'amarillo', 'publicada': 'verde', 'error': 'rojo'}
 
 
@@ -41,7 +42,7 @@ def nombre_destino(destino, pieza_estado):
 def _progreso(destinos):
     if not destinos:
         return 0
-    return int(round(100 * sum(1 for d in destinos if d.estado == 'publicada') / len(destinos)))
+    return int(round(100 * sum(1 for d in destinos if d.estado in ('publicada', 'enviada')) / len(destinos)))
 
 
 def evaluar(pieza, destinos, ahora):
@@ -55,6 +56,9 @@ def evaluar(pieza, destinos, ahora):
     if estado == 'borrador':
         return resultado('gris', 'Borrador: espera aprobación', 'Revisar y aprobar')
     if estado == 'publicada':
+        if any(d.estado == 'enviada' for d in destinos):
+            return resultado('verde', 'Enviado a TikTok como borrador: termínalo y publícalo desde la app de TikTok'
+                             + ('' if all(d.estado == 'enviada' for d in destinos) else '; en las demás redes ya salió'))
         return resultado('verde', 'Publicada en todas sus redes', 'Ver publicación')
     if estado == 'error':
         motivo = (pieza.motivo_error or '').strip() or 'No se pudo publicar.'

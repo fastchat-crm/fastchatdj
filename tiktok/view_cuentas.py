@@ -1,6 +1,6 @@
-"""Cuentas TikTok: pre-registro y control mientras se aprueba el acceso a la
-Business Messaging API (beta). Al llegar la aprobación, el canal se activa
-sin re-registrar nada."""
+"""Cuentas TikTok antiguas (pre-registradas a mano para Business Messaging, beta): listado, diagnóstico, pausa y
+baja. Ya no se registran cuentas aquí: el único botón, "Conectar TikTok", lleva al inicio de sesión de TikTok
+(`/tiktok/oauth/inicio/`, `whatsapp/cuentas_oauth.estado_conexion`). Ver .ai/docs/tiktok_oauth.md."""
 from urllib.parse import quote
 
 from django.contrib.auth.decorators import login_required
@@ -11,18 +11,20 @@ from django.shortcuts import render
 from core.funciones import addData, log, paginador, secure_module
 from whatsapp.models import SesionWhatsApp
 
-from .funciones_cuentas import guardar_cuenta
-
 
 @login_required
 @secure_module
 def cuentasView(request):
     if request.method == 'POST':
         return _procesar_accion(request)
+    from whatsapp.view_cuentas_oauth import al_tablero
+    tablero = al_tablero(request, 'tiktok')
+    if tablero is not None:
+        return tablero
 
     data = {
         'titulo': 'Sesiones TikTok',
-        'descripcion': 'Pre-registra sesiones TikTok Business para activarlas al aprobar la API',
+        'descripcion': 'Conecta tu cuenta de TikTok con un clic',
         'ruta': request.path,
     }
     addData(request, data)
@@ -46,10 +48,10 @@ def cuentasView(request):
     listado = qs.order_by('nombre')
     data['list_count'] = listado.count()
     data['url_vars'] = url_vars
-    data['webhook_url'] = request.build_absolute_uri('/tiktok/webhook/')
     paginador(request, listado, 25, data, url_vars)
-    from seguridad.conexiones import redes_oauth_modal
-    data['redes_oauth_modal'] = redes_oauth_modal()
+    from whatsapp.bandeja import rutas_del_usuario
+    from whatsapp.cuentas_oauth import estado_conexion
+    data['conexion'] = estado_conexion('tiktok', request.user, rutas_del_usuario(request.user))
     return render(request, 'tiktok/cuentas/listado.html', data)
 
 
@@ -63,23 +65,6 @@ def _sesion_del_usuario(request, pk):
 def _procesar_accion(request):
     action = request.POST.get('action')
     try:
-        if action == 'add':
-            res = guardar_cuenta(request)
-            if not res.get('success'):
-                return JsonResponse({'error': True, 'message': res.get('error')})
-            log('Cuenta TikTok registrada', request, 'add', obj=res['sesion'].id)
-            return JsonResponse({'error': False, 'message': 'Cuenta registrada.', 'reload': True})
-
-        if action == 'change':
-            sesion = _sesion_del_usuario(request, int(request.POST.get('pk', 0)))
-            if not sesion:
-                return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
-            res = guardar_cuenta(request, sesion)
-            if not res.get('success'):
-                return JsonResponse({'error': True, 'message': res.get('error')})
-            log('Cuenta TikTok actualizada', request, 'change', obj=sesion.id)
-            return JsonResponse({'error': False, 'message': 'Cuenta actualizada.', 'reload': True})
-
         if action == 'diagnostico':
             sesion = _sesion_del_usuario(request, int(request.POST.get('pk', 0)))
             if not sesion:

@@ -1,4 +1,6 @@
-"""Da de alta en el menú y en los roles las pantallas de YouTube y LinkedIn. Por defecto solo muestra el plan.
+"""OBSOLETO (lote integrar_permisos_red, 2026-12-08): se niega a correr (`OBSOLETO`, al final).
+
+Da de alta en el menú y en los roles las pantallas de YouTube y LinkedIn. Por defecto solo muestra el plan.
 
 Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado, DESPUÉS de aplicar la migración
 whatsapp 0072 y de reiniciar el servicio con el código nuevo):
@@ -163,5 +165,9 @@ def main():
     print('Revertir: python scripts/agregar_menu_linkedin_youtube.py --revertir ' + ruta)
 
 
+OBSOLETO = ('OBSOLETO desde el lote integrar_permisos_red (2026-12-08): este script trabaja con las URLs por red de antes, '
+            'que ya no existen como módulo. Las llaves de cada red las maneja scripts/integrar_permisos_red.py y se '
+            'asignan en Roles › URLs › «Redes que ve este rol». No se cambió nada.')
+
 if __name__ == '__main__':
-    main()
+    sys.exit(OBSOLETO)

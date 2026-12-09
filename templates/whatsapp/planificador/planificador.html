@@ -3,78 +3,93 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/campanas_semaforo.css?v1.0">
-    <link rel="stylesheet" href="/static/css/whatsapp/planificador.css?v3.2">
-    <link rel="stylesheet" href="/static/css/whatsapp/planificador_ia.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/planificador.css?v3.9">
+    <link rel="stylesheet" href="/static/css/whatsapp/calendario_semana.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/planificador_ia.css?v1.5">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0 pl-planificador">
-        <div class="row align-items-center g-3 mb-3">
-            <div class="col-12 col-lg">
-                <ol class="pl-pasos" aria-label="{% trans "Cómo funciona" %}">
-                    <li><span class="pl-paso-numero" aria-hidden="true">1</span>{% trans "Crea con IA o a mano" %}</li>
-                    <li><span class="pl-paso-numero" aria-hidden="true">2</span>{% trans "Revisa y aprueba" %}</li>
-                    <li><span class="pl-paso-numero" aria-hidden="true">3</span>{% trans "Sale sola a su hora" %}</li>
-                </ol>
-            </div>
-            <div class="col-12 col-lg-auto">
-                <div class="pl-acciones pl-cabecera-acciones mt-0">
-                    <div class="pl-conmutador" role="group" aria-label="{% trans "Cómo ver el contenido" %}">
-                        {% for v in vistas %}<a class="pl-segmento{% if v.clave == pestana %} pl-segmento-activo{% endif %}" href="?{{ v.qs }}"{% if v.clave == pestana %} aria-current="page"{% endif %}><i class="{{ v.icono }} me-2" aria-hidden="true"></i>{{ v.nombre|traducir }}</a>{% endfor %}
-                    </div>
-                    {% if ia_posible %}
-                        <a class="btn pl-btn btn-light" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
+        <div class="pl-cabecera">
+            {% if pestana == 'tablero' %}
+                <nav class="pl-pildoras" aria-label="{% trans "Piezas por estado" %}">
+                    <a class="pl-pildora{% if pildora_todas.activa %} pl-pildora-activa{% endif %}" id="pl-pestana-todas" href="?{{ pildora_todas.qs }}"{% if pildora_todas.activa %} aria-current="page"{% endif %}>{% trans "Todas" %}<span class="pl-pildora-total">{{ pildora_todas.total }}</span></a>
+                    {% for t in pestanas_tablero %}<a class="pl-pildora pl-pildora-{{ t.clave }}{% if t.activa %} pl-pildora-activa{% endif %}" id="pl-pestana-{{ t.clave }}" href="?{{ t.qs }}"{% if t.activa %} aria-current="page"{% endif %}>{% if t.clave == 'arreglar' %}<i class="{{ t.icono }}" aria-hidden="true"></i>{% endif %}{{ t.nombre|traducir }}<span class="pl-pildora-total{% if t.clave == 'arreglar' and t.total %} pl-pestana-alerta{% elif t.clave == 'revisar' and t.total %} pl-pestana-pendiente{% endif %}">{{ t.total }}</span></a>{% endfor %}
+                </nav>
+            {% else %}
+                <h2 class="pl-cabecera-titulo">{% trans "Calendario de contenido" %}</h2>
+            {% endif %}
+            <div class="pl-acciones pl-cabecera-acciones">
+                {% if ia_posible %}
+                    <a class="btn pl-btn btn-light" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
+                    {% if pestana != 'plan' %}
                         <a class="btn pl-btn btn-primary" href="?{{ qs_aqui }}&amp;nueva=1&amp;ia=1" data-pl-modal="nueva"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Crear con IA" %}</a>
-                    {% else %}
-                        <a class="btn pl-btn btn-primary" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
                     {% endif %}
-                </div>
+                {% else %}
+                    <a class="btn pl-btn btn-primary" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="pl-barra">
+            {% if pestana == 'tablero' %}
+                <form class="pl-filtros-form pl-filtros-linea" method="get" action="{{ ruta }}" role="search" aria-label="{% trans "Filtrar la lista" %}" data-pl-auto>
+                    <input type="hidden" name="pestana" value="tablero">
+                    <div class="pl-filtro pl-filtro-buscar">
+                        <label class="form-label visually-hidden" for="pl-buscar">{% trans "Buscar" %}</label>
+                        <i class="fa fa-magnifying-glass pl-filtro-lupa" aria-hidden="true"></i>
+                        <input class="form-control pl-control" id="pl-buscar" name="q" type="search" placeholder="{% trans "Buscar por título o texto" %}" value="{{ filtros.q }}">
+                    </div>
+                    <div class="pl-filtro">
+                        <label class="form-label visually-hidden" for="pl-f-red">{% trans "Red" %}</label>
+                        <select class="form-select pl-control" id="pl-f-red" name="red">
+                            <option value="">{% trans "Todas las redes" %}</option>
+                            {% for clave, nombre in redes_filtro %}<option value="{{ clave }}"{% if filtros.red == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="pl-filtro">
+                        <label class="form-label visually-hidden" for="pl-f-cuenta">{% trans "Cuenta" %}</label>
+                        <select class="form-select pl-control" id="pl-f-cuenta" name="cuenta">
+                            <option value="todas">{% trans "Todas las cuentas" %}</option>
+                            {% for c in cuentas_filtro %}<option value="{{ c.id }}"{% if filtros.cuenta == c.id|stringformat:"s" %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="pl-filtro">
+                        <label class="form-label visually-hidden" for="pl-f-estado">{% trans "Estado" %}</label>
+                        <select class="form-select pl-control" id="pl-f-estado" name="estado">
+                            <option value="">{% trans "Todos los estados" %}</option>
+                            {% for clave, nombre in estados_filtro %}<option value="{{ clave }}"{% if filtros.estado == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="pl-filtro">
+                        <label class="form-label visually-hidden" for="pl-f-tipo">{% trans "Tipo" %}</label>
+                        <select class="form-select pl-control" id="pl-f-tipo" name="tipo">
+                            <option value="">{% trans "Todos los tipos" %}</option>
+                            {% for clave, nombre in tipos_filtro %}<option value="{{ clave }}"{% if filtros.tipo == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-light pl-btn pl-filtros-enviar"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
+                    {% if hay_filtros %}<a class="btn btn-light pl-btn" href="?{{ qs_sin_filtros }}"><i class="fa fa-xmark me-2" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
+                </form>
+            {% endif %}
+            <div class="pl-conmutador" role="group" aria-label="{% trans "Cómo ver el contenido" %}">
+                {% for v in vistas %}<a class="pl-segmento{% if v.clave == pestana %} pl-segmento-activo{% endif %}" href="?{{ v.qs }}"{% if v.clave == pestana %} aria-current="page"{% endif %}><i class="{{ v.icono }} me-2" aria-hidden="true"></i>{{ v.nombre|traducir }}</a>{% endfor %}
             </div>
         </div>
 
         {% if pestana == 'tablero' %}
-            <section id="pl-tablero" class="pl-tablero" aria-label="{% trans "Tablero de contenido" %}">
-                <ul class="nav nav-tabs pl-pestanas" aria-label="{% trans "Qué te toca hacer" %}">
-                    {% for t in pestanas_tablero %}
-                        <li class="nav-item"><a class="nav-link{% if t.activa %} active{% endif %}" id="pl-pestana-{{ t.clave }}" href="?{{ t.qs }}"{% if t.activa %} aria-current="page"{% endif %}><i class="{{ t.icono }}" aria-hidden="true"></i>{{ t.nombre|traducir }}<span class="pl-pestana-total{% if t.clave == 'arreglar' and t.total %} pl-pestana-alerta{% elif t.clave == 'revisar' and t.total %} pl-pestana-pendiente{% endif %}">{{ t.total }}</span></a></li>
-                    {% endfor %}
-                </ul>
-
-                <form class="pl-filtros-form" method="get" action="{{ ruta }}" role="search" aria-label="{% trans "Filtrar el tablero" %}">
-                    <input type="hidden" name="pestana" value="tablero">
-                    <input type="hidden" name="estado" value="{{ filtros.estado }}">
-                    <button type="button" class="btn btn-light pl-btn pl-filtros-abrir d-md-none" data-bs-toggle="collapse" data-bs-target="#pl-filtros-campos" aria-controls="pl-filtros-campos" aria-expanded="{% if hay_filtros %}true{% else %}false{% endif %}"><i class="fa fa-sliders me-2" aria-hidden="true"></i>{% if hay_filtros %}{% trans "Filtros activos" %}{% else %}{% trans "Buscar y filtrar" %}{% endif %}</button>
-                    <div class="row g-2 align-items-end pl-filtros collapse d-md-flex{% if hay_filtros %} show{% endif %}" id="pl-filtros-campos">
-                        <div class="col-12 col-md-6 col-lg-4">
-                            <label class="form-label visually-hidden" for="pl-buscar">{% trans "Buscar" %}</label>
-                            <input class="form-control pl-control" id="pl-buscar" name="q" type="search" placeholder="{% trans "Buscar por título o texto" %}" value="{{ filtros.q }}">
-                        </div>
-                        <div class="col-6 col-md-3 col-lg-2">
-                            <label class="form-label visually-hidden" for="pl-f-red">{% trans "Red" %}</label>
-                            <select class="form-select pl-control" id="pl-f-red" name="red">
-                                <option value="">{% trans "Todas las redes" %}</option>
-                                {% for clave, nombre in redes_filtro %}<option value="{{ clave }}"{% if filtros.red == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-6 col-md-3 col-lg-2">
-                            <label class="form-label visually-hidden" for="pl-f-tipo">{% trans "Tipo" %}</label>
-                            <select class="form-select pl-control" id="pl-f-tipo" name="tipo">
-                                <option value="">{% trans "Todos los tipos" %}</option>
-                                {% for clave, nombre in tipos_filtro %}<option value="{{ clave }}"{% if filtros.tipo == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-12 col-lg-auto">
-                            <div class="pl-filtros-botones">
-                                <button type="submit" class="btn btn-light pl-btn"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
-                                {% if hay_filtros %}<a class="btn btn-light pl-btn" href="?{{ qs_sin_filtros }}"><i class="fa fa-xmark me-2" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </form>
-
+            <section id="pl-tablero" class="pl-tablero pl-agenda-lista" aria-label="{% trans "Agenda de contenido" %}">
                 {% if piezas %}
-                    <div class="pl-lista" aria-labelledby="pl-pestana-{{ filtros.estado }}">
-                        {% for p in piezas %}{% include 'whatsapp/planificador/_tarjeta.html' %}{% endfor %}
+                    <div class="pl-lista">
+                        {% for g in agenda %}
+                            <section class="pl-grupo pl-grupo-{{ g.clave }}" aria-labelledby="pl-grupo-{{ g.clave }}">
+                                <header class="pl-grupo-cabecera">
+                                    <h2 class="pl-grupo-titulo" id="pl-grupo-{{ g.clave }}">{% if g.clave == 'arreglar' %}<i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% endif %}{{ g.nombre|traducir }}</h2>
+                                    {% if g.detalle %}<span class="pl-grupo-detalle">{{ g.detalle|traducir }}</span>{% endif %}
+                                    <span class="pl-grupo-total">{% blocktrans trimmed count n=g.total %}{{ n }} pieza{% plural %}{{ n }} piezas{% endblocktrans %}</span>
+                                </header>
+                                {% for p in g.piezas %}{% include 'whatsapp/planificador/_tarjeta.html' %}{% endfor %}
+                            </section>
+                        {% endfor %}
                     </div>
                 {% elif not hay_piezas and not hay_filtros %}
                     <div class="pl-vacio-tablero">
@@ -82,7 +97,7 @@
                         <p class="mb-0">{% trans "Todavía no hay piezas. Crea la primera con IA o a mano: queda como borrador hasta que la apruebes y sale sola a su hora." %}</p>
                     </div>
                 {% else %}
-                    <p class="pl-vacio pl-vacio-pestana">{% if hay_filtros %}{% trans "Sin piezas con estos filtros." %}{% else %}{{ vacio_pestana|traducir }}{% endif %}</p>
+                    <p class="pl-vacio pl-vacio-pestana">{% if hay_filtros %}{% trans "Sin piezas con estos filtros." %}{% elif vacio_pestana %}{{ vacio_pestana|traducir }}{% else %}{% trans "Nada pendiente en la agenda." %}{% endif %}</p>
                 {% endif %}
                 {% if paginacion and paginacion.paginas > 1 %}
                     <nav class="pl-paginacion" aria-label="{% trans "Páginas" %}">
@@ -97,127 +112,49 @@
             </section>
         {% else %}
             <section id="pl-plan" aria-label="{% trans "Calendario de contenido" %}">
-                <div class="row g-3">
-                    <div class="col-12 col-xl-8">
-                        <div class="card pl-tarjeta">
-                            <div class="card-body">
-                                <form class="pl-filtros-form pl-filtros-calendario" method="get" action="{{ ruta }}" role="search" aria-label="{% trans "Filtrar el calendario" %}">
-                                    <input type="hidden" name="pestana" value="plan">
-                                    <input type="hidden" name="vista" value="{{ vista }}">
-                                    <input type="hidden" name="{{ clave_rango }}" value="{{ valor_rango }}">
-                                    <div class="row g-2 align-items-end">
-                                        <div class="col-12 col-md-6 col-lg-3">
-                                            <label class="form-label visually-hidden" for="pl-cal-buscar">{% trans "Buscar" %}</label>
-                                            <input class="form-control pl-control" id="pl-cal-buscar" name="q" type="search" placeholder="{% trans "Buscar por título o texto" %}" value="{{ filtros_cal.q }}">
-                                        </div>
-                                        <div class="col-6 col-md-3 col-lg-2">
-                                            <label class="form-label visually-hidden" for="pl-cal-ver">{% trans "Estado" %}</label>
-                                            <select class="form-select pl-control" id="pl-cal-ver" name="ver">
-                                                <option value="">{% trans "Todas" %}</option>
-                                                {% for clave, nombre in ver_calendario %}<option value="{{ clave }}"{% if filtros_cal.ver == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="col-6 col-md-3 col-lg-2">
-                                            <label class="form-label visually-hidden" for="pl-cal-red">{% trans "Red" %}</label>
-                                            <select class="form-select pl-control" id="pl-cal-red" name="red">
-                                                <option value="">{% trans "Todas las redes" %}</option>
-                                                {% for clave, nombre in redes_filtro %}<option value="{{ clave }}"{% if filtros_cal.red == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="col-6 col-md-3 col-lg-2">
-                                            <label class="form-label visually-hidden" for="pl-cal-tipo">{% trans "Tipo" %}</label>
-                                            <select class="form-select pl-control" id="pl-cal-tipo" name="tipo">
-                                                <option value="">{% trans "Todos los tipos" %}</option>
-                                                {% for clave, nombre in tipos_filtro %}<option value="{{ clave }}"{% if filtros_cal.tipo == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="col-6 col-md-auto">
-                                            <div class="pl-filtros-botones">
-                                                <button type="submit" class="btn btn-light pl-btn"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
-                                                {% if hay_filtros_cal %}<a class="btn btn-light pl-btn" href="?{{ qs_cal_sin_filtros }}"><i class="fa fa-xmark me-2" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </form>
-                                <div class="row g-2 align-items-center mb-2">
-                                    <div class="col-12 col-md">
-                                        <div class="pl-navegacion">
-                                            <a class="btn btn-light pl-btn pl-btn-icono" href="?{{ qs_anterior }}" aria-label="{% if vista == 'mes' %}{% trans "Mes anterior" %}{% else %}{% trans "Semana anterior" %}{% endif %}"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
-                                            <h2 class="h5 mb-0">{{ titulo_rango|traducir }}</h2>
-                                            <a class="btn btn-light pl-btn pl-btn-icono" href="?{{ qs_siguiente }}" aria-label="{% if vista == 'mes' %}{% trans "Mes siguiente" %}{% else %}{% trans "Semana siguiente" %}{% endif %}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-auto">
-                                        <div class="pl-vista" role="group" aria-label="{% trans "Vista del calendario" %}">
-                                            <a class="btn pl-btn {% if vista == 'mes' %}btn-primary{% else %}btn-light{% endif %}" href="?pestana=plan&amp;vista=mes{% if qs_filtros_cal %}&amp;{{ qs_filtros_cal }}{% endif %}{% if seleccionada %}&amp;pieza={{ seleccionada.id }}{% endif %}"{% if vista == 'mes' %} aria-current="page"{% endif %}>{% trans "Mes" %}</a>
-                                            <a class="btn pl-btn {% if vista == 'semana' %}btn-primary{% else %}btn-light{% endif %}" href="?pestana=plan&amp;vista=semana{% if qs_filtros_cal %}&amp;{{ qs_filtros_cal }}{% endif %}{% if seleccionada %}&amp;pieza={{ seleccionada.id }}{% endif %}"{% if vista == 'semana' %} aria-current="page"{% endif %}>{% trans "Semana" %}</a>
-                                        </div>
-                                    </div>
-                                </div>
-                                <ul class="pl-leyenda" aria-label="{% trans "Colores por estado" %}">
-                                    <li class="cs-gris"><span class="cs-punto" aria-hidden="true"></span>{% trans "Borrador" %}</li>
-                                    <li class="cs-azul"><span class="cs-punto" aria-hidden="true"></span>{% trans "Programada" %}</li>
-                                    <li class="cs-verde"><span class="cs-punto" aria-hidden="true"></span>{% trans "Publicada" %}</li>
-                                    <li class="cs-amarillo"><span class="cs-punto" aria-hidden="true"></span>{% trans "Publicando o en espera" %}</li>
-                                    <li class="cs-rojo"><span class="cs-punto" aria-hidden="true"></span>{% trans "Error" %}</li>
-                                    <li><i class="fab fa-instagram pl-red-instagram" aria-hidden="true"></i>Instagram</li>
-                                    <li><i class="fab fa-facebook pl-red-facebook" aria-hidden="true"></i>Facebook</li>
-                                </ul>
-
-                                {% if vista == 'mes' %}
-                                    <div class="d-none d-lg-block">
-                                        <table class="pl-calendario">
-                                            <caption class="visually-hidden">Piezas de {{ titulo_rango|lower }} por día</caption>
-                                            <thead>
-                                                <tr>{% for d in dias_semana %}<th scope="col">{{ d|traducir }}</th>{% endfor %}</tr>
-                                            </thead>
-                                            <tbody>
-                                                {% for sem in semanas %}
-                                                    <tr>
-                                                        {% for dia in sem %}
-                                                            <td class="{% if not dia.del_mes %}pl-fuera{% endif %}{% if dia.hoy %} pl-hoy{% endif %}">
-                                                                <div class="pl-dia-numero"><span>{{ dia.numero }}</span>{% if dia.hoy %}<span class="pl-hoy-marca">{% trans "Hoy" %}</span>{% endif %}</div>
-                                                                {% for p in dia.piezas %}{% include 'whatsapp/planificador/_chip.html' %}{% endfor %}
-                                                            </td>
-                                                        {% endfor %}
-                                                    </tr>
-                                                {% endfor %}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                {% else %}
-                                    <div class="d-none d-lg-block">
-                                        <table class="pl-calendario pl-semana">
-                                            <caption class="visually-hidden">Piezas de la {{ titulo_rango|lower }}</caption>
-                                            <thead>
-                                                <tr>{% for dia in semanas.0 %}<th scope="col"{% if dia.hoy %} class="pl-hoy-cabecera"{% endif %}>{{ dia.nombre }} {{ dia.numero }}{% if dia.hoy %} · {% trans "Hoy" %}{% endif %}</th>{% endfor %}</tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    {% for dia in semanas.0 %}
-                                                        <td class="{% if dia.hoy %}pl-hoy{% endif %}">
-                                                            {% for p in dia.piezas %}{% include 'whatsapp/planificador/_chip.html' with miniatura=True %}{% empty %}<p class="pl-vacio">{% trans "Sin piezas" %}</p>{% endfor %}
-                                                        </td>
-                                                    {% endfor %}
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                {% endif %}
-                                <div class="d-lg-none pl-agenda">
-                                    {% for sem in semanas %}{% for dia in sem %}{% if dia.piezas %}
-                                        <h3 class="pl-agenda-dia{% if dia.hoy %} pl-agenda-hoy{% endif %}">{{ dia.titulo }}{% if dia.hoy %} · {% trans "Hoy" %}{% endif %}</h3>
-                                        {% for p in dia.piezas %}{% include 'whatsapp/planificador/_chip.html' %}{% endfor %}
-                                    {% endif %}{% endfor %}{% endfor %}
-                                    {% if not hay_en_rango %}<p class="pl-vacio">{% trans "No hay piezas en este periodo." %}</p>{% endif %}
-                                </div>
+                <div class="card pl-tarjeta cs-filtros">
+                    <div class="card-body">
+                        <form class="pl-filtros-form pl-filtros-calendario" method="get" action="{{ ruta }}" role="search" aria-label="{% trans "Filtrar el calendario" %}">
+                    <input type="hidden" name="pestana" value="plan">
+                    <input type="hidden" name="vista" value="{{ vista }}">
+                    <input type="hidden" name="{{ clave_rango }}" value="{{ valor_rango }}">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label class="form-label visually-hidden" for="pl-cal-buscar">{% trans "Buscar" %}</label>
+                            <input class="form-control pl-control" id="pl-cal-buscar" name="q" type="search" placeholder="{% trans "Buscar por título o texto" %}" value="{{ filtros_cal.q }}">
+                        </div>
+                        <div class="col-6 col-md-3 col-lg-2">
+                            <label class="form-label visually-hidden" for="pl-cal-ver">{% trans "Estado" %}</label>
+                            <select class="form-select pl-control" id="pl-cal-ver" name="ver">
+                                <option value="">{% trans "Todas" %}</option>
+                                {% for clave, nombre in ver_calendario %}<option value="{{ clave }}"{% if filtros_cal.ver == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg-2">
+                            <label class="form-label visually-hidden" for="pl-cal-red">{% trans "Red" %}</label>
+                            <select class="form-select pl-control" id="pl-cal-red" name="red">
+                                <option value="">{% trans "Todas las redes" %}</option>
+                                {% for clave, nombre in redes_filtro %}<option value="{{ clave }}"{% if filtros_cal.red == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3 col-lg-2">
+                            <label class="form-label visually-hidden" for="pl-cal-tipo">{% trans "Tipo" %}</label>
+                            <select class="form-select pl-control" id="pl-cal-tipo" name="tipo">
+                                <option value="">{% trans "Todos los tipos" %}</option>
+                                {% for clave, nombre in tipos_filtro %}<option value="{{ clave }}"{% if filtros_cal.tipo == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-auto">
+                            <div class="pl-filtros-botones">
+                                <button type="submit" class="btn btn-light pl-btn"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
+                                {% if hay_filtros_cal %}<a class="btn btn-light pl-btn" href="?{{ qs_cal_sin_filtros }}"><i class="fa fa-xmark me-2" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
                             </div>
                         </div>
                     </div>
-                    <div class="col-12 col-xl-4">
-                        {% include 'whatsapp/planificador/_panel.html' %}
+                </form>
                     </div>
                 </div>
+                {% include 'whatsapp/calendario/_ventana.html' with cal_nombre="Planificador" cal_acciones='whatsapp/calendario/_acciones_planificador.html' %}
             </section>
         {% endif %}
         <div class="modal{% if not form %} fade{% endif %} pl-planificador pl-modal" id="pl-modal-pieza" tabindex="-1" aria-labelledby="pl-form-titulo" aria-hidden="true" data-bs-backdrop="static"{% if form %} data-pl-abierto="1"{% if pieza_form %} data-pl-pieza="{{ pieza_form.pk }}"{% endif %}{% if form.errors %} data-pl-volver="?{% if pestana == 'tablero' %}{{ qs_tablero }}{% if seleccionada %}&amp;pieza={{ seleccionada.id }}{% endif %}{% else %}{{ qs_nav }}&amp;pestana=plan{% if pieza_form %}&amp;pieza={{ pieza_form.pk }}{% endif %}{% endif %}"{% endif %}{% endif %}>
@@ -225,7 +162,7 @@
                 {% if form %}{% include 'whatsapp/planificador/_form.html' %}{% endif %}
             </div>
         </div>
-        {% if pestana == 'tablero' %}
+        {% if pestana == 'tablero' or seleccionada %}
             <div class="modal fade pl-planificador pl-modal pl-modal-ver" id="pl-modal-ver" tabindex="-1" aria-labelledby="pl-panel-titulo" aria-hidden="true"{% if seleccionada %} data-pl-abierto="1" data-pl-pieza="{{ seleccionada.id }}"{% endif %}>
                 <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
                     {% if seleccionada %}{% include 'whatsapp/planificador/_panel.html' with en_modal=True %}{% endif %}
@@ -236,5 +173,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/planificador.js?v2.9"></script>
+    <script src="/static/js/whatsapp/planificador.js?v3.2"></script>
 {% endblock %}

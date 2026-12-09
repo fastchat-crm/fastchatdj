@@ -165,26 +165,43 @@ def widget_mensaje_view(request):
     if not agente:
         return _cors(JsonResponse({'ok': False, 'error': 'Agente no disponible.'}, status=404), request)
     from crm.topes_ia import claves_para, evaluar_topes, pasar_a_humano
+    from crm import ia_disponible
     claves = claves_para(agente)
+    if not claves and not agente.perfil_id and ia_disponible.usa_claves_sin_cuenta(agente):
+        # Revisión 2026-12-08 (ronda final): un agente sin cuenta solo usa la plataforma en los mensajes entrantes.
+        logger.warning('chat-widget: el agente sin cuenta %s no responde con la IA de la plataforma en el chat web',
+                       agente.pk)
+        return _cors(JsonResponse({'ok': True, 'respuesta': ia_disponible.TEXTO_CANAL[ia_disponible.CANAL_WIDGET],
+                                   'session_id': session_id or '', 'sin_ia': True}), request)
     corte = evaluar_topes(agente=agente, claves=claves)
     if corte.cortar:
         pasar_a_humano(corte, None, agente)
         return _cors(JsonResponse({'ok': False, 'error': 'El asistente no está disponible en este momento.'}, status=503), request)
     if not claves:
         return _cors(JsonResponse({'ok': False, 'error': 'Agente sin API Key activa.'}, status=409), request)
-
-    from crm import errores_ia
+    from core.funciones import get_client_ip
+    from crm import errores_ia, ia_disponible
     from crm.topes_ia import MAX_CLAVES_POR_PETICION, MENSAJE_CONTENIDO, registrar_error_de_clave
-    respuesta = tokens = model_name = error_ia = None
+    visitante = get_client_ip(request) or ''
+    respuesta = tokens = model_name = error_ia = sin_ia = None
     for apikey_obj in claves[:MAX_CLAVES_POR_PETICION]:
         try:
             provider, model_name = _proveedor_y_modelo(apikey_obj)
         except ValueError:
             continue
+        reserva = None
+        if ia_disponible.usa_la_plataforma(apikey_obj):
+            sin_ia, reserva = ia_disponible.reservar_canal(agente, ia_disponible.CANAL_WIDGET, visitante,
+                                                           tokens=ia_disponible.reserva_estimada(agente, mensaje))
+            if reserva is None:
+                continue
+        usados = 0
         try:
-            respuesta, tokens = _procesar_texto(
-                mensaje, agente, apikey_obj, provider, model_name, session_id,
-            )
+            with ia_disponible.autorizar(agente.perfil_id, canal=ia_disponible.CANAL_WIDGET, reserva=reserva):
+                respuesta, tokens = _procesar_texto(
+                    mensaje, agente, apikey_obj, provider, model_name, session_id, origen='widget',
+                )
+            usados = (tokens or {}).get('total', 0)
             break
         except Exception as exc:
             error_ia = registrar_error_de_clave(apikey_obj, exc, origen='widget')
@@ -193,6 +210,11 @@ def widget_mensaje_view(request):
                          errores_ia.pila_segura(exc))
             if error_ia.clase == errores_ia.CONTENIDO:
                 break
+        finally:
+            ia_disponible.ajustar_canal(reserva, usados)
+    if respuesta is None and sin_ia and error_ia is None:
+        return _cors(JsonResponse({'ok': True, 'respuesta': sin_ia, 'session_id': session_id or '', 'sin_ia': True}),
+                     request)
     if respuesta is None:
         if error_ia is not None and error_ia.clase == errores_ia.CONTENIDO:
             return _cors(JsonResponse({'ok': False, 'error': MENSAJE_CONTENIDO}, status=422), request)

@@ -83,7 +83,7 @@
                         </tr>
                         <tr>
                             <td><b>Inbox de comentarios</b></td>
-                            <td><a href="/instagram/comentarios/">Instagram → Comentarios</a>, <a href="/facebook/comentarios/">Facebook → Comentarios</a> y <a href="/tiktok/comentarios/">TikTok → Comentarios</a> — los comentarios de publicaciones llegan por el mismo webhook y se moderan en el inbox de cada canal: responder, ocultar o pasar a DM.</td>
+                            <td><a href="/comentarios/instagram/">Instagram → Comentarios</a>, <a href="/comentarios/facebook/">Facebook → Comentarios</a> y <a href="/comentarios/tiktok/">TikTok → Comentarios</a> — los comentarios de publicaciones llegan por el mismo webhook y se moderan en el inbox de cada canal: responder, ocultar o pasar a DM.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -199,17 +199,19 @@
                     <li>Activar el permiso en <b>developers.facebook.com → tu app → Revisión de la app → Permisos y
                         funciones</b>. Alcanza con <b>Acceso estándar</b> para páginas que administras; el
                         <b>Acceso avanzado</b> solo hace falta para páginas de terceros y requiere App Review.</li>
-                    <li><b>Volver a generar el token</b> y <b>reconectar la cuenta</b> desde
-                        <a href="/instagram/sesiones/">Instagram → Sesiones</a> o
-                        <a href="/facebook/sesiones/">Facebook → Sesiones</a>, pegando el token nuevo.</li>
+                    <li><b>Reconectar la cuenta</b> desde <a href="/whatsapp/sesiones/">Redes conectadas</a> con «Volver a
+                        conectar» (o «Conectar Instagram» / «Conectar Facebook») y aceptar el permiso nuevo. Si la
+                        cuenta se conectó con token, la administración genera uno nuevo y lo pega en «Con token
+                        (avanzado)».</li>
                 </ol>
                 <p>Saltarse el paso 2 es la causa más frecuente de «activé el permiso y sigue sin funcionar».</p>
             </section>
 
             <section class="docs-section">
                 <h2>Instagram — registrar la cuenta en la plataforma</h2>
-                <p>Con los datos anteriores, entra a <a href="/instagram/sesiones/">Instagram → Sesiones</a>,
-                    pulsa <b>Nueva conexión</b> y pega el token: el botón <b>Detectar automáticamente</b>
+                <p>El cliente conecta con <b>Conectar Instagram</b> en <a href="/whatsapp/sesiones/?red=instagram">Redes
+                    conectadas</a> (login de Meta, sin tokens). La conexión con token es solo de la administración:
+                    en <a href="/instagram/sesiones/?avanzado=1">Con token (avanzado)</a> pega el token: el botón <b>Detectar automáticamente</b>
                     extrae solo el Page ID, IG User ID y @username. Datos que usa la conexión:</p>
                 <table class="table table-sm small mb-3">
                     <thead><tr><th style="width:220px;">Dato</th><th>De dónde sale</th></tr></thead>
@@ -223,8 +225,8 @@
                     </tbody>
                 </table>
                 <p>Una vez creada la sesión: asigna asesores, agente IA y horarios igual que a cualquier número de
-                    WhatsApp. Los DMs entran a <a href="/instagram/conversaciones/">Instagram → Conversaciones</a> y los
-                    comentarios a <a href="/instagram/comentarios/">Instagram → Comentarios</a>.</p>
+                    WhatsApp. Los DMs entran a <a href="/conversaciones/instagram/abiertas/">Instagram → Conversaciones</a> y los
+                    comentarios a <a href="/comentarios/instagram/">Instagram → Comentarios</a>.</p>
             </section>
 
             <section class="docs-section">
@@ -259,15 +261,17 @@
                 </div>
                 <h5>Registro y webhook</h5>
                 <ol>
-                    <li>Entra a <a href="/facebook/sesiones/">Facebook → Sesiones</a>, pulsa <b>Nueva conexión</b>,
-                        pega el token y usa <b>Detectar automáticamente</b>: llena solo el Page ID y el nombre de la página.</li>
+                    <li>El cliente conecta con <b>Conectar Facebook</b> en <a href="/whatsapp/sesiones/?red=facebook">Redes
+                        conectadas</a>. Con token (solo administración): en
+                        <a href="/facebook/sesiones/?avanzado=1">Con token (avanzado)</a> pega el token y usa
+                        <b>Detectar automáticamente</b>: llena solo el Page ID y el nombre de la página.</li>
                     <li>En la App de Meta (Webhooks → Page) apunta a
                         <code>/facebook/webhook/</code> con el verify token de la tarjeta y suscribe los campos
                         <code>messages</code> (Messenger) y <code>feed</code> (comentarios de publicaciones).</li>
                     <li>Asigna asesores, agente IA y horarios igual que a cualquier sesión. Los DMs entran a
-                        <a href="/facebook/conversaciones/">Facebook → Conversaciones</a>, los comentarios a
-                        <a href="/facebook/comentarios/">Facebook → Comentarios</a> y las
-                        <a href="/facebook/reglas-comentarios/">reglas comentario→DM</a> funcionan igual que en Instagram.</li>
+                        <a href="/conversaciones/facebook/abiertas/">Facebook → Conversaciones</a>, los comentarios a
+                        <a href="/comentarios/facebook/">Facebook → Comentarios</a> y las
+                        <a href="/respuestas-automaticas/?red=facebook">reglas comentario→DM</a> funcionan igual que en Instagram.</li>
                 </ol>
             </section>
 
@@ -294,14 +298,11 @@
                     <li><b>Fase 1 — DMs:</b> conversaciones TikTok en el mismo inbox, con IA y asignación de asesores.</li>
                     <li><b>Fase 2 — Comentarios:</b> los comentarios de videos entran al mismo inbox de comentarios: responder, ocultar y pasar a DM.</li>
                 </ul>
-                <h5>Qué pide el pre-registro</h5>
-                <p>En <a href="/tiktok/sesiones/">TikTok → Sesiones</a> solo <b>Nombre</b> y <b>@username</b> son
-                    obligatorios: alcanza para dejar la sesión creada con sus asesores, IA y horarios. Los demás
-                    campos (<code>business_id</code>, <code>access_token</code>, <code>refresh_token</code>,
-                    <code>client_secret</code>) se completan cuando llegue la aprobación.</p>
-                <p>A diferencia de Instagram y Facebook, <b>guardar la cuenta no prueba la conexión</b>: la API está
-                    en beta y no hay endpoint de perfil contra el cual validar, así que la sesión queda en
-                    <code>pendiente</code> hasta que el canal se active de verdad.</p>
+                <h5>Cómo se conecta hoy</h5>
+                <p>En <a href="/whatsapp/sesiones/?red=tiktok">Redes conectadas</a> pulsa <b>Conectar una red</b> →
+                    <b>TikTok</b> → <b>Conectar TikTok</b>: entras con tu cuenta de TikTok, autorizas y la cuenta
+                    aparece en la lista, sin tokens manuales. Mientras la app de la plataforma esté en sandbox, solo
+                    las cuentas agregadas como «Target users» pueden autorizar.</p>
                 <h5>Qué revisa el diagnóstico de TikTok</h5>
                 <ul>
                     <li>Credenciales cargadas y token OAuth presente.</li>
@@ -313,11 +314,8 @@
                         pero cargalo apenas TikTok lo entregue.</li>
                 </ul>
                 <div class="alert alert-info small">
-                    La plataforma ya tiene todo pre-construido: el webhook
-                    <code>/tiktok/webhook/</code> está activo, el servicio de envío está listo y en
-                    <a href="/tiktok/sesiones/">TikTok → Sesiones</a> puedes pre-registrar tus cuentas Business con
-                    asesores e IA configurados. Al llegar la aprobación de TikTok solo se cargan los tokens OAuth
-                    y el canal queda operativo.
+                    El webhook <code>/tiktok/webhook/</code> y el servicio de envío de mensajes directos están listos:
+                    se activan cuando TikTok apruebe Business Messaging.
                 </div>
             </section>
 
@@ -383,32 +381,32 @@ GET https://graph.facebook.com/v22.0/{page_id}/subscribed_apps
                     <thead><tr><th style="width:260px;">Pantalla</th><th>Qué haces ahí</th></tr></thead>
                     <tbody>
                         <tr>
-                            <td><a href="/instagram/sesiones/">Instagram → Sesiones</a></td>
-                            <td>Conectar sesiones (token + detección automática), probar conexión, suspender o eliminar. Cada cuenta es una sesión: asígnale agente IA, asesores y horarios desde el tablero de sesiones.</td>
+                            <td><a href="/whatsapp/sesiones/?red=instagram">Redes conectadas → Instagram</a></td>
+                            <td>Conectar con «Conectar Instagram» (login de Meta) y, desde el menú de cada tarjeta, probar conexión, comprobar conectividad, pausar o eliminar. Cada cuenta es una sesión: asígnale agente IA, asesores y horarios desde el tablero de sesiones.</td>
                         </tr>
                         <tr>
-                            <td><a href="/instagram/conversaciones/">Instagram → Conversaciones</a></td>
+                            <td><a href="/conversaciones/instagram/abiertas/">Instagram → Conversaciones</a></td>
                             <td>Ver todos los DMs del canal y abrir cualquiera en el chat en vivo (botón "Abrir chat").</td>
                         </tr>
                         <tr>
-                            <td><a href="/instagram/comentarios/">Instagram → Comentarios</a></td>
+                            <td><a href="/comentarios/instagram/">Instagram → Comentarios</a></td>
                             <td>Moderar comentarios de tus posts: responder públicamente, ocultar, o <b>enviar DM privado</b> para convertir al autor en lead (7 días de ventana).</td>
                         </tr>
                         <tr>
-                            <td><a href="/instagram/publicaciones/">Instagram → Publicaciones</a></td>
+                            <td><a href="/publicaciones/instagram/">Instagram → Publicaciones</a></td>
                             <td>Ver tus posts con likes/comentarios y cuántos comentarios nuevos tienes por post en el CRM.</td>
                         </tr>
                         <tr>
-                            <td><a href="/facebook/sesiones/">Facebook → Sesiones</a></td>
-                            <td>Conectar páginas de Facebook (token + detección automática). Messenger y comentarios del feed entran al mismo pipeline.</td>
+                            <td><a href="/whatsapp/sesiones/?red=facebook">Redes conectadas → Facebook</a></td>
+                            <td>Conectar páginas con «Conectar Facebook» (login de Meta); probar, comprobar, pausar o eliminar desde el menú de la tarjeta. Messenger y comentarios del feed entran al mismo pipeline.</td>
                         </tr>
                         <tr>
-                            <td><a href="/facebook/publicaciones/">Facebook → Publicaciones</a></td>
+                            <td><a href="/publicaciones/facebook/">Facebook → Publicaciones</a></td>
                             <td>Ver los posts de la página con likes/comentarios y moderarlos sin salir del panel.</td>
                         </tr>
                         <tr>
-                            <td><a href="/tiktok/sesiones/">TikTok → Sesiones</a></td>
-                            <td>Pre-registrar cuentas Business para dejarlas listas mientras se aprueba la API.</td>
+                            <td><a href="/whatsapp/sesiones/?red=tiktok">Redes conectadas → TikTok</a></td>
+                            <td>Conectar con «Conectar TikTok» (inicio de sesión de TikTok); comprobar, reconectar o desconectar desde el menú de la tarjeta.</td>
                         </tr>
                     </tbody>
                 </table>

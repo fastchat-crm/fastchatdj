@@ -45,9 +45,9 @@ RED_DE_CUENTA = {
 # "Ingresar" lleva a sus publicaciones en la vista unificada, que concede su pantalla por red.
 CANALES_OAUTH = {
     'youtube': {'clave': 'youtube', 'nombre': 'YouTube', 'icono': 'fab fa-youtube', 'sesiones': '/youtube/sesiones/',
-                'bandeja': '/youtube/publicaciones/'},
+                'bandeja': '/publicaciones/youtube/'},
     'linkedin': {'clave': 'linkedin', 'nombre': 'LinkedIn', 'icono': 'fab fa-linkedin',
-                 'sesiones': '/linkedin/sesiones/', 'bandeja': '/linkedin/publicaciones/'},
+                 'sesiones': '/linkedin/sesiones/', 'bandeja': '/publicaciones/linkedin/'},
 }
 BOTON_DE_ESTADO = {
     'desconectado': 'btn-danger', 'error': 'btn-danger', 'pendiente': 'btn-primary', 'pausado': 'btn-light',
@@ -95,9 +95,11 @@ def url_ingresar(red, sesion_pk):
 
 
 def puede_abrir(permitidas, ruta):
-    """Regla de `secure_module`: alguna URL de módulo permitida es prefijo de la ruta (sin mayúsculas)."""
-    ruta = (ruta or '').lower()
-    return any(url and ruta.startswith(url) for url in permitidas)
+    """Regla de `secure_module`: alguna URL de módulo permitida es prefijo de la ruta (sin mayúsculas), con la regla
+    B1 de las llaves por red (`whatsapp.bandeja.puede_abrir`: la entrada del menú no concede una red)."""
+    from whatsapp.bandeja import puede_abrir as puede_abrir_b1
+    rutas = tuple(url for url in permitidas if url)
+    return bool(rutas) and puede_abrir_b1(rutas, ruta)
 
 
 def _detalle(sesion):
@@ -216,7 +218,8 @@ def tarjeta_sin_redes(preparado, confi):
 
 def _redes_de_la_plataforma(confi):
     """La lista de redes del inicio en el orden de las tarjetas de arriba: (conectables, próximas). Las
-    conectables son las activas en la plataforma (todas, si ninguna lo está); las próximas salen de
+    conectables son las activas en la plataforma (todas, si ninguna lo está; LinkedIn y YouTube, si su interruptor
+    de Configuración del sitio › Canales está encendido); las próximas salen de
     `REDES_PROXIMAS`. La usan la tarjeta "Aún no has enlazado ninguna red" y "Conectar otra red"."""
     from seguridad.funciones_inicio import CANALES
     from seguridad.funciones_inicio_v2 import _canal_habilitado
@@ -224,6 +227,8 @@ def _redes_de_la_plataforma(confi):
     conectables = [canal for canal in en_orden if _canal_habilitado(canal, confi)] or en_orden
     from seguridad.redes import POR_CLAVE
     for clave in sorted(CANALES_OAUTH, key=ORDEN_DE_RED.get):
+        if not getattr(confi, f'canal_{clave}_activo', True):
+            continue
         conectables.append({**CANALES_OAUTH[clave], 'icono': (POR_CLAVE.get(clave) or {}).get('icono') or CANALES_OAUTH[clave]['icono']})
     return conectables, list(redes_proximas())
 

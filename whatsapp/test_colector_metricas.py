@@ -600,15 +600,18 @@ class CorridaTest(TestCase):
         MetricaCuentaDia.objects.create(sesion=self.ig, fuente='organico', red='instagram', fecha=viejo)
         MetricaCuentaDia.objects.create(sesion=self.ig, fuente='organico', red='instagram', fecha=date(2023, 10, 1))
         MetricaAnuncioDia.objects.create(sesion=self.wa1, cuenta_publicitaria='act_1', anuncio_id='1', fecha=date(2023, 1, 1))
+        youtube = {f'YouTube {clave}': 0 for clave in ('publicaciones', 'textos_de_fotos', 'cifras_antiguas',
+                                                      'cuentas_de_baja', 'sin_autorizacion', 'primera_vez',
+                                                      'aplazados')}
         self.assertEqual(colector.retencion(hoy=date(2026, 12, 1), vista_previa=True),
-                         {'MetricaPublicacionDia': 7, 'MetricaCuentaDia': 1, 'MetricaAnuncioDia': 1})
+                         {'MetricaPublicacionDia': 7, 'MetricaCuentaDia': 1, 'MetricaAnuncioDia': 1, **youtube})
         self.assertEqual(MetricaPublicacionDia.objects.count(), 8)
         borrados = []
         original = MetricaPublicacionDia.objects.filter
 
         with mock.patch.object(MetricaPublicacionDia.objects, 'filter', side_effect=lambda *a, **k: (borrados.append(k), original(*a, **k))[1]):
             resultado = colector.retencion(hoy=date(2026, 12, 1), tanda=3)
-        self.assertEqual(resultado, {'MetricaPublicacionDia': 7, 'MetricaCuentaDia': 1, 'MetricaAnuncioDia': 1})
+        self.assertEqual(resultado, {'MetricaPublicacionDia': 7, 'MetricaCuentaDia': 1, 'MetricaAnuncioDia': 1, **youtube})
         self.assertEqual(len([k for k in borrados if 'id__in' in k]), 3)
         self.assertEqual(list(MetricaPublicacionDia.objects.values_list('publicacion_id', flat=True)), ['nuevo'])
         self.assertEqual(MetricaCuentaDia.objects.get().fecha, viejo)

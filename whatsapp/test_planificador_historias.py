@@ -215,7 +215,7 @@ class SistemaTest(Base):
         self.assertEqual(cambios, {}, 'El lote de historias no debe pedir una migración de whatsapp')
 
     def test_historia_habilitada_solo_en_instagram_y_facebook(self):
-        self.assertEqual(planificador.TIPOS_HABILITADOS, ('publicacion', 'historia', 'carrusel', 'reel'))
+        self.assertEqual(planificador.TIPOS_HABILITADOS, ('publicacion', 'historia', 'carrusel', 'reel', 'video'))
         self.assertEqual(planificador.REDES_HISTORIA, ('instagram', 'facebook'))
         self.assertEqual(planificador.tolerancia('historia'), timedelta(minutes=60))
 
@@ -315,10 +315,11 @@ class FormularioTest(Base):
         return planificador.PiezaForm(datos or self.datos(), {'imagen': archivo} if archivo else {}, usuario=self.dueno,
                                       pieza=pieza, ahora=AHORA)
 
-    def test_el_formulario_ofrece_los_cuatro_tipos_y_el_reel_pide_sus_imagenes(self):
+    def test_el_formulario_ofrece_los_cinco_tipos_y_el_reel_pide_sus_imagenes(self):
         form = self.form(archivo=subida())
         self.assertEqual(list(form.fields['tipo'].choices), [('publicacion', 'Publicación'), ('historia', 'Historia'),
-                                                             ('carrusel', 'Carrusel'), ('reel', 'Reel')])
+                                                             ('carrusel', 'Carrusel'), ('reel', 'Reel'),
+                                                             ('video', 'Video')])
         self.assertTrue(form.is_valid(), form.errors)
         self.assertIn('el texto y el enlace no se publican', form.fields['tipo'].help_text)
         self.assertEqual(form.tolerancia_historia, '1 hora')
@@ -399,15 +400,15 @@ class PantallaTest(Base):
 
     def test_el_selector_ofrece_historia_y_reel(self):
         html = self.entrar().get(URL, {'nueva': '1'}).content.decode()
-        self.assertIn('<option value="publicacion" selected>Publicación</option>', html)
-        self.assertIn('<option value="historia">Historia</option>', html)
-        self.assertIn('<option value="reel">Reel</option>', html)
+        self.assertIn('id="pl-tipo-publicacion" value="publicacion" data-pl-tipo-nombre="Publicación" checked>', html)
+        self.assertIn('id="pl-tipo-historia" value="historia" data-pl-tipo-nombre="Historia">', html)
+        self.assertIn('id="pl-tipo-reel" value="reel" data-pl-tipo-nombre="Reel">', html)
         self.assertNotIn('Reel · próximamente', html)
         self.assertNotIn('Historia · próximamente', html)
         self.assertIn('id="pl-tipo-ayuda"', html)
         self.assertIn('el texto y el enlace no se publican', html)
         self.assertIn('se reintenta hasta 3 horas después (una historia, hasta 1 hora); luego queda vencida', html)
-        self.assertIn('Una historia la pide vertical, 9:16 (1080 × 1920), y se elige «Historia» en Tipo, en el paso 4.', html)
+        self.assertIn('Una historia la pide vertical, 9:16 (1080 × 1920), y se elige «Historia» en el paso 1.', html)
         from django.template.loader import get_template
         with open(get_template('whatsapp/planificador/_form.html').origin.name, encoding='utf-8') as archivo:
             fuente = archivo.read()
@@ -428,8 +429,8 @@ class PantallaTest(Base):
             self.assertIn(esperado, html)
         self.assertNotIn('disabled><i class="fa fa-check me-2"', html)
         editar = cliente.get(URL, {'pieza': pieza.pk, 'editar': pieza.pk}).content.decode()
-        self.assertIn('<option value="historia" selected>Historia</option>', editar)
-        self.assertIn('<option value="publicacion">Publicación</option>', editar)
+        self.assertIn('id="pl-tipo-historia" value="historia" data-pl-tipo-nombre="Historia" checked>', editar)
+        self.assertIn('id="pl-tipo-publicacion" value="publicacion" data-pl-tipo-nombre="Publicación">', editar)
         self.assertFalse(self.graph.called)
 
     def test_historia_sin_imagen_vuelve_al_formulario_con_el_error(self):
@@ -437,7 +438,7 @@ class PantallaTest(Base):
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
         self.assertIn('La historia necesita una imagen.', html)
-        self.assertIn('<option value="historia" selected>Historia</option>', html)
+        self.assertIn('id="pl-tipo-historia" value="historia" data-pl-tipo-nombre="Historia" checked>', html)
         self.assertEqual(PublicacionProgramada.objects.count(), 0)
 
     def test_nada_sale_sin_aprobacion_y_el_asesor_no_aprueba(self):

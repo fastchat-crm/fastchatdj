@@ -1,6 +1,7 @@
 """Acciones de «Claves por defecto» de Configurar IA: la clave de uso general, la de imágenes, la IA de la plataforma de
-cada cliente (apagada, solo texto o completa), la reactivación de una clave global en pausa y el aviso «Falta el precio
-de este modelo» de Modelos y precios.
+cada cliente (apagada, solo texto o completa; sin elección, encendida por defecto), el tope mensual por defecto de los
+clientes sin tope propio, la reactivación de una clave global en pausa y el aviso «Falta el precio de este modelo» de
+Modelos y precios.
 
 Solo las atiende un administrador de la plataforma y llegan por el POST con CSRF de `centro_ia_view`. Nada cambia sin
 confirmar: `simular_clave_defecto` devuelve «esto es lo que va a pasar» y una huella de un solo uso guardada en la
@@ -21,15 +22,19 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from core.funciones import log
-from crm import claves_defecto, topes_ia, view_centro_ia_hermanas
+from crm import claves_defecto, ia_disponible, topes_ia, view_centro_ia_hermanas, view_centro_ia_usar_para
+from crm.view_centro_ia_usar_para import confirmar_usar_para, simular_usar_para  # noqa: F401
 from seguridad.perfiles import es_administrador_plataforma
 
 logger = logging.getLogger(__name__)
 
-ACCIONES = ('simular_clave_defecto', 'confirmar_clave_defecto', 'reactivar_clave_global')
+ACCIONES = ('simular_clave_defecto', 'confirmar_clave_defecto', 'reactivar_clave_global',
+            *view_centro_ia_usar_para.ACCIONES)
 CLAVE_SESION = 'claves_defecto_simulacion'
 VIGENCIA_SEG = 600
-NOMBRES = claves_defecto.NOMBRE_FUNCION
+NOMBRES = {**claves_defecto.NOMBRE_FUNCION, **claves_defecto.NOMBRE_TOPE,
+           claves_defecto.APROBAR: 'la aprobación para la IA de la plataforma'}
+MAX_APROBAR = 200
 PROVEEDORES_SIN_PRECIO = (5, 8)
 DIAS_SIN_PRECIO = 90
 LIMITE_SIN_PRECIO = 20
@@ -165,8 +170,8 @@ def _hermanas_posibles():
 
 
 def _funciones(cd, hermanas=None):
-    """Una fila por función de «Qué clave se usa en cada cosa»: la clave asignada o «Sin asignar», sus opciones y las claves
-    que se pueden usar también para ella."""
+    """Una fila por función de «Qué clave se usa en cada cosa»: la clave asignada o «Sin clave» (con lo que verán los
+    clientes), sus opciones y las claves que se pueden usar también para ella."""
     datos = {
         claves_defecto.GENERAL: (cd.get('general'), cd.get('opciones_general') or [], cd.get('regla_de_siempre'),
                                  cd.get('general_no_sirve')),
@@ -177,8 +182,10 @@ def _funciones(cd, hermanas=None):
     filas = []
     for clave, nombre, icono, detalle in FUNCIONES_PANTALLA:
         asignada, opciones, regla, no_sirve = datos[clave]
+        verian = '' if asignada or regla else ia_disponible.texto(
+            ia_disponible.Estado(ia_disponible.CLAVE_NO_SIRVE if no_sirve else ia_disponible.SIN_CLAVE, clave))
         filas.append({'cambio': clave, 'nombre': nombre, 'icono': icono, 'detalle': detalle, 'asignada': asignada,
-                      'opciones': opciones, 'regla': regla, 'no_sirve': no_sirve,
+                      'opciones': opciones, 'regla': regla, 'no_sirve': no_sirve, 'verian': verian,
                       'hermanas': (hermanas or {}).get(clave, []),
                       'clientes': cd.get('clientes_encendidos', 0) if clave == claves_defecto.GENERAL else 0})
     return filas
@@ -211,13 +218,16 @@ def _validar(cambio, crudo, perfil_id=None):
             raise ValueError('No se encontró ese cliente.')
         if crudo not in claves_defecto.NIVELES:
             raise ValueError('Valor no válido para la IA de la plataforma.')
-        if crudo != claves_defecto.APAGADA:
-            if claves_defecto.clave_elegida(claves_defecto.GENERAL) is None:
-                raise ValueError('Primero elige una clave de uso general activa en Parámetros y límites.')
-            if claves_defecto.tope_mensual(perfil.pk) is None:
-                raise ValueError('Para encenderla, primero ponle a este cliente un tope mensual en «Topes por cliente y '
-                                 'agente» (sugerencia: 2.000.000 de tokens al mes).')
         return None, perfil
+    if cambio == claves_defecto.APROBAR:
+        ids = _ids_por_aprobar(crudo)
+        if not ids:
+            raise ValueError('Elige al menos una cuenta por aprobar.')
+        return None, None
+    if cambio in claves_defecto.TOPES:
+        if not (crudo.isascii() and crudo.isdigit()) or int(crudo) > claves_defecto.TOPE_MAXIMO:
+            raise ValueError(claves_defecto.ERROR_TOPE[cambio])
+        return None, None
     if cambio not in claves_defecto.FUNCIONES:
         raise ValueError('Cambio no reconocido.')
     if crudo == '':
@@ -232,19 +242,32 @@ def _validar(cambio, crudo, perfil_id=None):
     return clave, None
 
 
+def _ids_por_aprobar(crudo):
+    """Los ids pedidos (separados por comas) que son cuentas por aprobar hoy, sin repetir y ordenados."""
+    pedidos = {int(t) for t in str(crudo or '').split(',')[:MAX_APROBAR] if t.strip().isascii() and t.strip().isdigit()}
+    filas = claves_defecto.clientes_ia().get('filas', [])
+    return sorted(f['id'] for f in filas if f['por_aprobar'] and f['id'] in pedidos)
+
+
 def simular_clave_defecto(request):
     if not es_administrador_plataforma(request.user):
         return _rechazo()
     cambio, crudo = request.POST.get('cambio') or '', (request.POST.get('valor') or '').strip()
+    if cambio in claves_defecto.TOPES:
+        crudo = ''.join(c for c in crudo if c not in '. ,')
     perfil_id = _id(request.POST.get('perfil'))
     try:
         clave, perfil = _validar(cambio, crudo, perfil_id)
     except ValueError as ex:
         return _error(str(ex))
     antes = claves_defecto.valor_actual(cambio, perfil_id)
+    if cambio in claves_defecto.TOPES:
+        crudo = str(int(crudo))
+    if cambio == claves_defecto.APROBAR:
+        crudo = ','.join(str(i) for i in _ids_por_aprobar(crudo))
     if antes == crudo:
         return _error('Ese ya es el valor actual: no hay nada que cambiar.')
-    resumen = claves_defecto.simulacion(cambio, crudo, clave, perfil)
+    resumen = claves_defecto.simulacion(cambio, _valor(cambio, crudo), clave, perfil)
     huella = secrets.token_urlsafe(24)
     request.session[CLAVE_SESION] = {'huella': huella, 'cambio': cambio, 'valor': crudo, 'antes': antes,
                                      'perfil': perfil_id, 'usuario': request.user.id,
@@ -253,9 +276,17 @@ def simular_clave_defecto(request):
                          'html': render_to_string('crm/centro_ia/_simulacion_clave.html', {'resumen': resumen})})
 
 
+def _valor(cambio, crudo):
+    return [int(i) for i in crudo.split(',') if i] if cambio == claves_defecto.APROBAR else crudo
+
+
 def _texto(cambio, valor):
     if cambio == claves_defecto.CLIENTE:
         return claves_defecto.NIVELES.get(valor, valor).lower()
+    if cambio == claves_defecto.APROBAR:
+        return f'las cuentas #{valor.replace(",", ", #")}' if valor else 'ninguna cuenta'
+    if cambio in claves_defecto.TOPES:
+        return claves_defecto.texto_de_tope(cambio, int(valor) if str(valor).isdigit() else 0)
     if not valor:
         return 'sin elegir'
     from crm.models import ApiKeyIA
@@ -280,7 +311,9 @@ def confirmar_clave_defecto(request):
         _clave, perfil = _validar(cambio, valor, perfil_id)
     except ValueError as ex:
         return _error(f'{ex} Vuelve a revisar el cambio.')
-    claves_defecto.guardar(cambio, valor, perfil_id)
+    if cambio == claves_defecto.APROBAR and _ids_por_aprobar(valor) != _valor(cambio, valor):
+        return _error('Alguna de esas cuentas ya no está por aprobar. Vuelve a revisar el cambio.')
+    claves_defecto.guardar(cambio, _valor(cambio, valor), perfil_id)
     if cambio == claves_defecto.CLIENTE:
         nombre = f'la IA de la plataforma del cliente #{perfil.pk} ({claves_defecto.nombre_cliente(perfil)})'
     else:

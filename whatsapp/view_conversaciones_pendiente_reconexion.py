@@ -1,5 +1,4 @@
 from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q, OuterRef, Subquery
 from django.contrib import messages
@@ -7,7 +6,7 @@ from django.template.loader import render_to_string, get_template
 from django.utils import timezone
 from django.http import JsonResponse
 
-from core.funciones import addData, secure_module, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
+from core.funciones import addData, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
 from seguridad.templatetags.templatefunctions import encrypt
 from .models import ConversacionWhatsApp, MensajeWhatsApp
 from .bandeja import barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -31,19 +30,11 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
 )
 from core.errores_usuario import mensaje_de_error
-from seguridad.idioma import con_idioma
-
-
-@con_idioma
-@login_required
-@secure_module
-def conversacionesPendienteReconexionView(request, *args, **kwargs):
-    return conversacionesPendienteReconexionSinGuardia(request, *args, **kwargs)
 
 
 def conversacionesPendienteReconexionSinGuardia(request, canal_fijo=None):
-    """Conversaciones por reconectar. Sin `secure_module`: solo la llaman
-    `conversacionesPendienteReconexionView` y la bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    """Conversaciones por reconectar. Sin `secure_module`: solo la llama la bandeja única (`view_bandeja.py`), con su
+    guardia."""
     from .view_conversaciones import PROVEEDORES_WHATSAPP, canal_conversacion_permitido
     branding = branding_inbox(request, canal_fijo)
     data = {

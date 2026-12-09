@@ -1,0 +1,32 @@
+{% load i18n %}<fieldset class="pl-youtube" data-pl-solo-video{% if form.tipo.value != 'video' %} hidden{% endif %}>
+    <legend class="pl-subtitulo"><i class="fab fa-youtube pl-red-youtube me-2" aria-hidden="true"></i>{% trans "Si eliges una cuenta de YouTube" %}</legend>
+    <p class="pl-ayuda">{% trans "YouTube pide estos datos antes de subir el video. La descripción es el texto de la pieza. Nada sale sin aprobación." %}</p>
+    <p class="pl-ayuda">{{ texto_limites_video }}</p>
+    <div class="row g-3">
+        <div class="col-12 col-md-8 pl-campo{% if form.yt_titulo.errors %} pl-con-error{% endif %}">
+            <label class="form-label" for="{{ form.yt_titulo.id_for_label }}">{{ form.yt_titulo.label }}</label>
+            <input class="form-control pl-control" type="text" id="{{ form.yt_titulo.id_for_label }}" name="yt_titulo" maxlength="100" value="{{ form.yt_titulo.value|default_if_none:'' }}">
+            {% for error in form.yt_titulo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-4 pl-campo{% if form.yt_privacidad.errors %} pl-con-error{% endif %}">
+            <label class="form-label" for="{{ form.yt_privacidad.id_for_label }}">{{ form.yt_privacidad.label }}</label>
+            <select class="form-select pl-control" id="{{ form.yt_privacidad.id_for_label }}" name="yt_privacidad">{% for valor, nombre in form.yt_privacidad.field.choices %}<option value="{{ valor }}"{% if form.yt_privacidad.value == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+            {% for error in form.yt_privacidad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        {% for campo in form %}{% if campo.name == 'yt_para_ninos' or campo.name == 'yt_sintetico' or campo.name == 'yt_promocion' %}
+        <div class="col-12 col-md-4 pl-campo{% if campo.errors %} pl-con-error{% endif %}">
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            <select class="form-select pl-control" id="{{ campo.id_for_label }}" name="{{ campo.name }}">{% for valor, nombre in campo.field.choices %}<option value="{{ valor }}"{% if campo.value == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
+            {% for error in campo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        {% endif %}{% endfor %}
+        <div class="col-12 col-md-8 pl-campo{% if form.yt_etiquetas.errors %} pl-con-error{% endif %}">
+            <label class="form-label" for="{{ form.yt_etiquetas.id_for_label }}">{{ form.yt_etiquetas.label }}</label>
+            <input class="form-control pl-control" type="text" id="{{ form.yt_etiquetas.id_for_label }}" name="yt_etiquetas" maxlength="500" value="{{ form.yt_etiquetas.value|default_if_none:'' }}">
+            {% for error in form.yt_etiquetas.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-4 pl-campo">
+            <label class="pl-red-revisado mt-md-4" for="{{ form.yt_notificar.id_for_label }}"><input class="form-check-input" type="checkbox" id="{{ form.yt_notificar.id_for_label }}" name="yt_notificar" value="on"{% if form.yt_notificar.value %} checked{% endif %}>{{ form.yt_notificar.label }}</label>
+        </div>
+    </div>
+</fieldset>

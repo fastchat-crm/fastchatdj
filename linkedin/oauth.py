@@ -2,10 +2,15 @@
 
 Hosts fijos: `www.linkedin.com` (autorización en el navegador, canje, renovación y revocación). Permisos de
 Community Management API: `rw_organization_admin` (páginas que administra el usuario), `r_organization_social`
-y `w_organization_social` (leer y publicar como la página, comentarios incluidos). LinkedIn no documenta PKCE
-para apps web: el `state` de un solo uso cubre la vuelta. El token de acceso dura 60 días; el de renovación
-(365 días, sin reinicio) solo lo reciben los socios aprobados de Marketing Developer Platform, así que lo normal
-es volver a conectar antes de los 60 días (la pantalla de cuentas muestra la fecha). LinkedIn no documenta un
+y `w_organization_social` (leer y publicar las publicaciones de la página, Posts, Images y Videos API) y
+`r_organization_social_feed` y `w_organization_social_feed` (leer y responder comentarios y leer reacciones y
+cifras: `socialActions` y `socialMetadata` los exigen desde junio de 2023, guía de migración de Community Management
+API y Comments API en learn.microsoft.com). Los dos últimos solo se piden con el interruptor de Conexiones ›
+LinkedIn encendido (`permisos_pedidos`); entonces una página conectada antes debe volver a conectarse para los
+comentarios (`faltan_permisos_comentarios`): LinkedIn no amplía un token ya entregado. LinkedIn
+no documenta PKCE para apps web: el `state` de un solo uso cubre la vuelta. El token de acceso dura 60 días; el de
+renovación (365 días, sin reinicio) solo lo reciben los socios aprobados de Marketing Developer Platform, así que lo
+normal es volver a conectar antes de los 60 días (la pantalla de cuentas muestra la fecha). LinkedIn no documenta un
 endpoint de revocación: al desconectar se borran los tokens y el usuario puede quitar el acceso en LinkedIn,
 Configuración > Privacidad de datos > Servicios permitidos (`URL_SERVICIOS_PERMITIDOS`). Textos de error propios.
 """
@@ -18,8 +23,32 @@ URL_TOKEN = 'https://www.linkedin.com/oauth/v2/accessToken'
 URL_SERVICIOS_PERMITIDOS = 'https://www.linkedin.com/psettings/permitted-services'
 HOSTS = ('www.linkedin.com',)
 PERMISOS = ('rw_organization_admin', 'r_organization_social', 'w_organization_social')
+PERMISOS_COMENTARIOS = ('r_organization_social_feed', 'w_organization_social_feed')
+NO_APROBADO = 'La plataforma todavía no tiene aprobado ese permiso en LinkedIn; avisa al administrador.'
+RECONECTAR_COMENTARIOS = 'Reconecta para aceptar los permisos nuevos de comentarios.'
 RECHAZO_CANJE = 'LinkedIn no aceptó la autorización. Vuelve a pulsar "Conectar".'
 RECHAZO_CREDENCIALES = 'LinkedIn rechazó las credenciales de la plataforma. Avisa al administrador.'
+
+
+def pide_permisos_comentarios():
+    """El interruptor de Conexiones › LinkedIn «Pedir a LinkedIn los permisos de comentarios (_feed)» (apagado por
+    defecto: si la app de LinkedIn no los tiene, pedirlos rompe toda conexión)."""
+    from seguridad.conexiones import permisos_comentarios_linkedin
+    return permisos_comentarios_linkedin()
+
+
+def permisos_pedidos():
+    """Los permisos que se piden al conectar: los de siempre y, con el interruptor encendido, los de comentarios."""
+    return tuple(PERMISOS) + (PERMISOS_COMENTARIOS if pide_permisos_comentarios() else ())
+
+
+def faltan_permisos_comentarios(scopes):
+    """Permisos de comentarios que no trae el token guardado (`ConfigOAuthRed.scopes`). Vacío con el interruptor
+    apagado, si los trae o si no se sabe qué concedió (sin scopes guardados no se inventa la falta)."""
+    concedidos = set(str(scopes or '').replace(',', ' ').split())
+    if not concedidos or not pide_permisos_comentarios():
+        return []
+    return [permiso for permiso in PERMISOS_COMENTARIOS if permiso not in concedidos]
 
 
 def usar_pkce():
@@ -32,7 +61,7 @@ def url_autorizacion(credenciales, url_retorno, state, _reto=''):
         'client_id': credenciales['client_id'],
         'redirect_uri': url_retorno,
         'state': state,
-        'scope': ' '.join(PERMISOS),
+        'scope': ' '.join(permisos_pedidos()),
     })
 
 

@@ -9,10 +9,12 @@ GET: `pestana`, `vista` (mes|semana), `mes` (AAAA-MM), `semana` (AAAA-MM-DD), `p
 revisión antes de publicar), `nueva=1` o `editar=<id>` (formulario en la ventana modal `#pl-modal-pieza`), `estado`,
 `red`, `tipo`, `q` y `pagina` del tablero. El formulario se envía con la vista y los filtros en la URL y, al guardar,
 vuelve a ellos. POST (`action`): guardar, aprobar, volver_borrador, descartar, reintentar y armar_reel (pone el video
-del reel en la cola); todos con CSRF y de vuelta con un mensaje. GET `estado_video=<id>` devuelve en JSON el estado del
+del reel en la cola), y por cada red que falló reintentar_red, editar_red y descartar_red; todos con CSRF y de vuelta
+con un mensaje. GET `estado_video=<id>` devuelve en JSON el estado del
 armado del reel (la pantalla lo consulta mientras está en cola). POST `clip_pedir` (escena y descripción, tras "esto es
 lo que pasará") y `clip_quitar` manejan la escena en video con IA (`whatsapp/reel_clip.py`); GET `estado_clips=<id>` dice
-en JSON si un clip se sigue generando (solo lee la pieza: MiniMax lo consulta el cron).
+en JSON si un clip se sigue generando (solo lee la pieza: MiniMax lo consulta el cron). GET `tiktok_creador=<cuenta>`
+devuelve en JSON el `creator_info` de una cuenta de TikTok del usuario (quién publica, privacidad e interacciones).
 POST `ia_proponer` e `ia_imagen` (JSON) proponen texto
 o generan una imagen con IA (`whatsapp/crear_con_ia.py`); GET `ia_imagen=<token>` devuelve esa imagen, solo a quien la
 generó, hasta que se guarda con el borrador (`imagen_ia` en el POST de guardar) o vence. Permiso: `secure_module` por prefijo (quien tiene `/publicaciones/` abre esta ruta). Reglas
@@ -31,24 +33,51 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from core.funciones import addData, log, secure_module
+from crm.ia_disponible import es_admin as es_administrador_ia
+from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
 
 from . import bandeja, crear_con_ia, planificador, reel_clip, semaforo_publicaciones
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, SinPermiso, nombre_cuenta
+from . import calendario_semana
 
 URL = '/publicaciones/planificador/'
 TITULO = 'Planificador de contenido'
 PLANTILLA = 'whatsapp/planificador/planificador.html'
-VISTAS = (('tablero', 'Tablero', 'fa fa-table-columns'), ('plan', 'Calendario', 'fa fa-calendar-days'))
+VISTAS = (('tablero', 'Lista', 'fa fa-list'), ('plan', 'Calendario', 'fa fa-calendar-days'))
 PESTANAS_ANTES = {'piezas': '', 'aprobacion': 'borrador', 'publicadas': 'publicada'}
 PARAMETROS_CALENDARIO = ('pieza', 'editar', 'nueva', 'vista', 'mes', 'semana')
-PESTANAS_TABLERO = (('revisar', 'Para revisar', 'fa fa-list-check'),
-                    ('arreglar', 'Necesitan arreglo', 'fa fa-triangle-exclamation'),
+PESTANAS_TABLERO = (('arreglar', 'Necesitan arreglo', 'fa fa-triangle-exclamation'),
+                    ('revisar', 'Para revisar', 'fa fa-list-check'),
                     ('programada', 'Programadas', 'fa fa-calendar-check'),
                     ('publicando', 'Publicándose', 'fa fa-paper-plane'),
                     ('publicada', 'Publicadas', 'fa fa-circle-check'))
 ESTADO_ANTES = {'borrador': 'revisar', 'error': 'arreglar'}
+GRUPOS_AGENDA = (('arreglar', 'Atrasadas y con error', True), ('hoy', 'Hoy', False), ('manana', 'Mañana', False),
+                 ('semana', 'Esta semana', False), ('despues', 'Más adelante', False), ('publicadas', 'Publicadas', True))
+DIAS_PUBLICADAS = 7
+TODAS_LAS_CUENTAS = 'todas'
+TEXTO_VIDEO_REEL = ('El reel se arma con las imágenes y los textos por escena de abajo. Cuando lo guardes, en su detalle '
+                    'podrás convertir hasta 2 escenas en video con IA; cada clip cuenta para el tope de IA del mes.')
+TEXTO_VIDEO_PENDIENTE = ('Todavía no se puede publicar un video como publicación o historia desde el planificador: '
+                         'elige Reel.')
+TEXTO_VIDEO_CARRUSEL = 'Un carrusel solo lleva imágenes.'
+PASOS_FORM = ((1, 'Qué'), (2, 'Dónde'), (3, 'Contenido'), (4, 'Cuándo'))
+TIPOS_TARJETA = (('publicacion', 'Publicación', 'fa fa-image', 'Imagen y texto en el muro.', '4:5 · 1 imagen'),
+                 ('carrusel', 'Carrusel', 'fa fa-clone', 'De 2 a 10 imágenes con un solo texto.', '4:5 · 2 a 10 imágenes'),
+                 ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
+                  '9:16 · 24 h'),
+                 ('reel', 'Reel', 'fa fa-film', 'Video vertical armado con tus fotos y tus textos.', '9:16 · 24 s'),
+                 ('video', 'Video', 'fa fa-video', 'Sube tu propio video: TikTok, LinkedIn y YouTube.', 'MP4, MOV o WebM'))
+TEXTO_SUBIR_VIDEO = 'Para subir tu propio video, elige «Video» en el paso 1. El reel se arma con tus imágenes y textos.'
+TEXTO_VIDEO_PROPIO = 'Con «Video» subes tu propio video abajo; la IA te ayuda con el texto.'
+TEXTO_TIKTOK_SIN_ID = ('Salió en TikTok. Si es privado o TikTok todavía lo revisa, no hay enlace público: míralo en tu '
+                       'perfil de TikTok.')
+NO_ENCONTRADA_TIKTOK = 'No encontramos esa cuenta de TikTok.'
+TEXTO_TIPOS_RED = ('Qué acepta cada red: Instagram y Facebook, publicación, carrusel, historia y reel; TikTok, video, una '
+                   'foto o un carrusel de fotos (nunca historia ni reel armado); LinkedIn, publicación y video MP4; '
+                   'YouTube, solo video.')
 TEXTO_HORA_PASO = 'La hora ya pasó: elige una nueva.'
 VACIO_PESTANA = {
     'revisar': 'No hay borradores esperando tu aprobación. Crea uno con IA o a mano.',
@@ -64,8 +93,9 @@ DIAS = ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'doming
 MESES = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre',
          'noviembre', 'diciembre')
 ICONO_TIPO = {'publicacion': 'fa fa-images', 'historia': 'fa fa-mobile-screen', 'reel': 'fa fa-film',
-              'carrusel': 'fa fa-clone'}
-TIPOS_FILTRO = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('carrusel', 'Carrusel'), ('reel', 'Reel'))
+              'carrusel': 'fa fa-clone', 'video': 'fa fa-video'}
+TIPOS_FILTRO = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('carrusel', 'Carrusel'), ('reel', 'Reel'),
+                ('video', 'Video'))
 MOTIVO_CORTO = {'fuera_de_hora': 'Vencida', 'cuenta_desconectada': 'Cuenta desconectada', 'sin_acceso': 'Sin acceso',
                 'token_vencido': 'Acceso vencido', 'formato': 'Formato rechazado', 'permiso': 'Falta un permiso',
                 'revisar': 'Revisar a mano', 'agotado': 'Sin respuesta de Meta', 'contenedor': 'Imagen rechazada',
@@ -126,6 +156,8 @@ class FuenteReal:
             consulta = consulta.filter(destinos__status=True, destinos__red=filtros['red'])
         if filtros['q']:
             consulta = consulta.filter(Q(titulo__icontains=filtros['q']) | Q(texto__icontains=filtros['q']))
+        if filtros.get('cuenta') and filtros['cuenta'] != TODAS_LAS_CUENTAS:
+            consulta = consulta.filter(destinos__status=True, destinos__sesion_id=int(filtros['cuenta']))
         return consulta
 
     def columna(self, clave, filtros, ahora, desde=0, cuantas=LIMITE_PAGINA):
@@ -134,8 +166,26 @@ class FuenteReal:
         return planificador.con_medios(list(planificador.con_destinos(consulta).order_by(*orden)[desde:desde + cuantas]))
 
     def conteo(self, filtros, ahora):
+        """Una consulta: el total de cada estado (las píldoras) y de cada grupo de la agenda sin filtro de estado."""
+        conteo = self.filtrada(filtros).order_by().aggregate(**{
+            clave: Count('id', filter=condicion_pestana(clave, ahora), distinct=True) for clave, _, _ in PESTANAS_TABLERO},
+            **{f'g_{clave}': Count('id', filter=condicion_grupo(clave, ahora), distinct=True) for clave, _, _ in GRUPOS_AGENDA})
+        conteo['todas'] = sum(conteo[f'g_{clave}'] for clave, _, _ in GRUPOS_AGENDA)
+        return conteo
+
+    def grupos(self, filtros, ahora):
+        """Total de cada grupo de la agenda con el filtro de estado (una consulta)."""
+        estado = condicion_pestana(filtros['estado'], ahora)
         return self.filtrada(filtros).order_by().aggregate(**{
-            clave: Count('id', filter=condicion_pestana(clave, ahora), distinct=True) for clave, _, _ in PESTANAS_TABLERO})
+            clave: Count('id', filter=condicion_grupo(clave, ahora, todas=False) & estado, distinct=True)
+            for clave, _, _ in GRUPOS_AGENDA})
+
+    def grupo(self, clave, filtros, ahora, desde, hasta, descendente):
+        consulta = self.filtrada(filtros).filter(condicion_grupo(clave, ahora, todas=not filtros['estado']))
+        if filtros['estado']:
+            consulta = consulta.filter(condicion_pestana(filtros['estado'], ahora))
+        orden = ('-programada_para', '-id') if descendente else ('programada_para', 'id')
+        return planificador.con_medios(list(planificador.con_destinos(consulta).order_by(*orden)[desde:hasta]))
 
     def ve_comentarios(self, red):
         if not hasattr(self, '_rutas'):
@@ -180,6 +230,67 @@ def condicion_pestana(clave, ahora):
     if clave == 'arreglar':
         return Q(estado='error') | Q(estado='borrador', programada_para__lte=ahora)
     return Q(estado=clave)
+
+
+def limites_agenda(ahora):
+    """Inicio de mañana, de pasado mañana y del séptimo día: Hoy, Mañana, Esta semana (los 5 días siguientes) y Más
+    adelante."""
+    hoy = datetime.combine(ahora.date(), time.min)
+    return hoy + timedelta(days=1), hoy + timedelta(days=2), hoy + timedelta(days=7)
+
+
+def condicion_grupo(clave, ahora, todas=True):
+    """Qué piezas van en cada grupo de la agenda. Atrasadas y con error es Necesitan arreglo; las que esperan su hora
+    (borradores con la hora por delante, programadas y publicándose) van por el día de su hora, y lo de antes de hoy
+    que sigue esperando va en Hoy; en Todas, Publicadas son las de los últimos `DIAS_PUBLICADAS` días."""
+    if clave == 'arreglar':
+        return condicion_pestana('arreglar', ahora)
+    if clave == 'publicadas':
+        if todas:
+            return Q(estado='publicada', programada_para__gte=ahora - timedelta(days=DIAS_PUBLICADAS))
+        return Q(estado='publicada')
+    manana, pasado, semana = limites_agenda(ahora)
+    espera = Q(estado__in=('programada', 'publicando')) | Q(estado='borrador', programada_para__gt=ahora)
+    rangos = {'hoy': Q(programada_para__lt=manana), 'manana': Q(programada_para__gte=manana, programada_para__lt=pasado),
+              'semana': Q(programada_para__gte=pasado, programada_para__lt=semana), 'despues': Q(programada_para__gte=semana)}
+    return espera & rangos[clave]
+
+
+def grupo_de(pieza, ahora):
+    """El grupo de la agenda de una pieza (la misma regla de `condicion_grupo`, en Python)."""
+    if pieza.estado == 'error' or (pieza.estado == 'borrador' and pieza.programada_para <= ahora):
+        return 'arreglar'
+    if pieza.estado == 'publicada':
+        return 'publicadas'
+    manana, pasado, semana = limites_agenda(ahora)
+    momento = pieza.programada_para
+    if momento < manana:
+        return 'hoy'
+    if momento < pasado:
+        return 'manana'
+    return 'semana' if momento < semana else 'despues'
+
+
+def detalle_grupo(clave, ahora, todas):
+    hoy = ahora.date()
+    if clave == 'arreglar':
+        return 'No salen solas hasta que las corrijas.'
+    if clave == 'hoy':
+        return fecha_larga(hoy)
+    if clave == 'manana':
+        return fecha_larga(hoy + timedelta(days=1))
+    if clave == 'semana':
+        return f'{fecha_larga(hoy + timedelta(days=2))} al {fecha_larga(hoy + timedelta(days=6))}'
+    if clave == 'despues':
+        return f'desde el {fecha_larga(hoy + timedelta(days=7))}'
+    return f'Últimos {DIAS_PUBLICADAS} días' if todas else ''
+
+
+def dia_fila(momento, ahora):
+    """El día de la fila de la agenda: Hoy, Mañana, Ayer o «Sáb 5»."""
+    diferencia = (momento.date() - ahora.date()).days
+    nombres = {0: 'Hoy', 1: 'Mañana', -1: 'Ayer'}
+    return nombres.get(diferencia) or f'{DIAS[momento.weekday()][:3].capitalize()} {momento.day}'
 
 
 def para_atender(usuario, rutas=None, ahora=None, limite=5):
@@ -244,7 +355,11 @@ def _salio(destino, pieza):
 
 
 def _destino(destino, pieza):
+    fallo = destino.estado in ('error', 'revisar')
     return SimpleNamespace(
+        id=destino.pk, error_codigo=destino.error_codigo, fallo=fallo, ultimo_intento=destino.ultimo_intento,
+        fallo_en=(destino.fecha_modificacion or destino.ultimo_intento) if fallo else None,
+        intentos_texto=f'{max(destino.intentos, 1)} de {destino.max_intentos}' if fallo else '',
         red=destino.red, sesion_id=destino.sesion_id, cuenta=nombre_cuenta(destino.sesion), icono=ICONO_RED.get(destino.red, 'fa fa-share-nodes'),
         color=_azul(semaforo_publicaciones.color_destino(destino, pieza.estado), destino.estado == 'pendiente'),
         estado_nombre=semaforo_publicaciones.nombre_destino(destino, pieza.estado), estado=destino.estado,
@@ -252,7 +367,9 @@ def _destino(destino, pieza):
         comentarios='', comentarios_texto='Comentarios', red_nombre=NOMBRE_RED.get(destino.red, destino.red),
         enlace_texto=f'Ver en {NOMBRE_RED.get(destino.red, destino.red)}', publicada_en=destino.publicada_en,
         salio=_salio(destino, pieza), motivo=MOTIVO_CORTO.get(destino.error_codigo, 'Con error') if destino.estado in ('error', 'revisar') else '',
-        detalle=destino.error_detalle if destino.estado in ('error', 'revisar') or destino.error_codigo else '',
+        detalle=destino.error_detalle if destino.estado in ('error', 'revisar') or destino.error_codigo else (
+            TEXTO_TIKTOK_SIN_ID if destino.red in planificador.REDES_VIDEO and _salio(destino, pieza)
+            and not destino.id_externo else ''),
         conectar=(f'{URL_CONECTAR_REDES}?revisar={destino.sesion_id}#cuenta-{destino.sesion_id}'
                   if destino.estado == 'error' and destino.error_codigo == 'permiso' else ''))
 
@@ -279,13 +396,38 @@ def _persona(usuario):
     return (usuario.get_full_name() or usuario.username or '').strip()
 
 
+def _linea_estado(pieza, presentados, vencida, saliendo):
+    """El chip de estado de la tarjeta: (clave de color, texto). Con error dice en qué redes salió y en cuáles falló."""
+    parcial = _resumen_redes(pieza, presentados)
+    if pieza.estado == 'publicada' and parcial:
+        return 'publicada', parcial
+    if pieza.estado == 'publicada':
+        if presentados and all(d.estado == 'enviada' for d in presentados):
+            return 'publicada', 'Enviado a TikTok como borrador'
+        if any(d.estado == 'enviada' for d in presentados):
+            return 'publicada', 'Publicada · TikTok: borrador en la app'
+        return 'publicada', 'Publicada'
+    if pieza.estado == 'publicando' and parcial:
+        return ('error' if any(d.estado in ('error', 'revisar') for d in presentados) else 'publicando'), parcial
+    if pieza.estado == 'publicando' or saliendo:
+        return 'publicando', 'Publicando…'
+    if pieza.estado == 'programada':
+        return 'programada', 'Programada'
+    if pieza.estado == 'error':
+        return 'error', parcial or 'Con error'
+    if vencida:
+        return 'error', 'Necesita arreglo'
+    return 'borrador', 'Para revisar'
+
+
 def _salio_en(pieza, destinos, ahora):
     """Cuándo salió de verdad una publicada (la última red), con el día, la hora y cuánto hace; None si no salió."""
     if pieza.estado != 'publicada':
         return None
-    momentos = [d.publicada_en for d in destinos if d.estado == 'publicada' and d.publicada_en]
+    momentos = [d.publicada_en for d in destinos if d.estado in ('publicada', 'enviada') and d.publicada_en]
     momento = max(momentos) if momentos else pieza.programada_para
-    return SimpleNamespace(dia=fecha_corta(momento), hora=f'{momento:%H:%M}', relativo=cuando_relativo(momento, ahora))
+    return SimpleNamespace(dia=fecha_corta(momento), hora=f'{momento:%H:%M}', relativo=cuando_relativo(momento, ahora),
+                           momento=momento)
 
 
 def presentar(pieza, ahora, seleccion=None, vista_completa=frozenset(), usuario_id=None):
@@ -304,6 +446,11 @@ def presentar(pieza, ahora, seleccion=None, vista_completa=frozenset(), usuario_
         creada += f' · aprobada por {_persona(pieza.aprobada_por)} el {pieza.aprobada_en.day} de ' \
                   f'{MESES[pieza.aprobada_en.month - 1]} a las {pieza.aprobada_en:%H:%M}'
     presentados = [_destino(d, pieza) for d in destinos]
+    fallidos = planificador.fallidos(pieza, destinos)
+    for destino, presentado in zip(destinos, presentados):
+        if destino in fallidos:
+            _con_acciones_red(presentado, destino, pieza, destinos,
+                              vista_completa is None or destino.sesion_id in vista_completa, ahora)
     medios = _medios(pieza)
     return SimpleNamespace(
         id=pieza.pk, titulo=pieza.titulo, texto=pieza.texto, enlace=pieza.enlace, tipo=pieza.tipo,
@@ -319,10 +466,14 @@ def presentar(pieza, ahora, seleccion=None, vista_completa=frozenset(), usuario_
         ia=pieza.generado_con_ia, motivo=pieza.motivo_error,
         motivo_corto=_motivo_corto(pieza, destinos), destinos=presentados, enlaces=[d for d in presentados if d.enlace],
         fallos=[d for d in presentados if d.motivo], medio=_medio_tarjeta(pieza, medios),
+        fallidos=[d for d in presentados if getattr(d, 'acciones', False)],
+        parcial=_resumen_redes(pieza, presentados),
         hay_permiso=any(d.estado == 'error' and d.error_codigo == 'permiso' for d in destinos),
         en_curso=en_curso, solo_hora=False,
         saliendo=pieza.estado in ('programada', 'publicando') and momento <= ahora,
         salio_en=_salio_en(pieza, destinos, ahora),
+        linea_estado=_linea_estado(pieza, presentados, pieza.estado == 'error' or (pieza.estado == 'borrador' and momento <= ahora),
+                                   pieza.estado in ('programada', 'publicando') and momento <= ahora),
         respuestas=0, url_respuestas='',
         comentarios=[],
         redes=sorted({d.red for d in destinos}), activa=pieza.pk == seleccion, intentos=_intentos(destinos),
@@ -330,13 +481,136 @@ def presentar(pieza, ahora, seleccion=None, vista_completa=frozenset(), usuario_
         puede_detener=aprueba and planificador.detenible(pieza, destinos), hay_revisar=any(d.estado == 'revisar' for d in destinos),
         reintentable=pieza.estado == 'error' and ahora <= planificador.vence_en(pieza),
         aprobada_por=_persona(pieza.aprobada_por) if pieza.aprobada_por_id else '', historial=creada,
-        revision=[], bloqueada=False, faltan=[], que_pasara=[], reel=None)
+        revision=[], bloqueada=False, faltan=[], que_pasara=[], reel=None,
+        video=pieza.video_subido.url if pieza.tipo == 'video' and pieza.video_subido else '',
+        tiktok=_tiktok_presentado(pieza, destinos),
+        no_publicados=[SimpleNamespace(red=NOMBRE_RED.get(n.get('red'), n.get('red')), cuenta=n.get('cuenta', ''),
+                                       persona=n.get('persona', ''), fecha=n.get('fecha', ''))
+                       for n in planificador.no_publicados(pieza)],
+        textos_red=[SimpleNamespace(red=NOMBRE_RED.get(r, r), texto=t) for r, t in sorted(
+            ((pieza.opciones_red or {}).get(planificador.CLAVE_TEXTO_RED) or {}).items())
+            if isinstance(pieza.opciones_red, dict)] + [
+            SimpleNamespace(red=f'{NOMBRE_RED.get(d.red, d.red)} ({nombre_cuenta(d.sesion)})', texto=texto)
+            for d in destinos if (texto := planificador._por_destino(pieza, planificador.CLAVE_TEXTO_DESTINO).get(str(d.pk)))])
+
+
+AYUDA_IMAGEN_RED = {
+    ('instagram', 'publicacion'): 'Instagram acepta de 4:5 a 1.91:1. JPG, PNG o WebP de hasta 20 MB.',
+    ('instagram', 'historia'): 'Vertical 9:16 (1080 × 1920) para que no la recorte. JPG, PNG o WebP de hasta 20 MB.',
+    ('facebook', 'historia'): 'Vertical 9:16 (1080 × 1920) para que no la recorte. JPG, PNG o WebP de hasta 20 MB.',
+}
+AYUDA_IMAGEN = 'JPG, PNG o WebP de hasta 20 MB.'
+
+
+def _con_acciones_red(presentado, destino, pieza, destinos, aprueba, ahora):
+    """Lo que la fila y el detalle muestran de un destino que falló: a quién le toca y qué hacer (en un fallo de
+    permiso, con la traducción que la tarea anotó para ESTE destino), «Reintentar ahora», «Editar y reintentar» y
+    «Descartar esta red» con su «esto es lo que pasará» en una línea. `aprueba`: el usuario es dueño o supervisor de
+    la cuenta de esa red; el servidor lo vuelve a exigir en cada POST."""
+    ocupada = any(d.estado == 'publicando' for d in destinos)
+    traduccion = planificador.traduccion_permiso(pieza, destino) if destino.error_codigo == 'permiso' else {}
+    quien, hacer = planificador.explicar_fallo(destino, traduccion)
+    red = NOMBRE_RED.get(destino.red, destino.red)
+    presentado.acciones = True
+    presentado.quien, presentado.hacer, presentado.permiso = quien, hacer, traduccion.get('permiso', '')
+    presentado.sin_traducir = destino.error_codigo == 'permiso' and not traduccion.get('quien')
+    presentado.puede_reintentar = (aprueba and not ocupada
+                                   and destino.error_codigo not in planificador.CODIGOS_SIN_REINTENTO)
+    presentado.confirmar_revisado = planificador.sin_texto_por_revisar(pieza, destino)
+    facebook = presentado.confirmar_revisado and destino.red == 'facebook'
+    config = getattr(destino.sesion, 'config_messenger', None) if facebook else None
+    presentado.url_pagina = f'https://www.facebook.com/{config.page_id}' if getattr(config, 'page_id', '') else ''
+    presentado.puede_editar_red = aprueba and not ocupada and destino.error_codigo in planificador.CODIGOS_CONTENIDO
+    presentado.puede_descartar_red = aprueba and not ocupada and len(destinos) > 1
+    presentado.pasara_reintentar = planificador.que_pasara_reintentar(pieza, destino, destinos, ahora)
+    presentado.pasara_editar = planificador.que_pasara_editar(pieza, destino)
+    presentado.pasara_descartar = planificador.que_pasara_descartar(pieza, destino, destinos)
+    presentado.historia = pieza.tipo == 'historia'
+    presentado.texto_red = planificador.texto_base_destino(pieza, destino)
+    presentado.imagen_red = planificador.imagen_editable(pieza)
+    propia = planificador.imagen_de_destino(pieza, destino)
+    presentado.imagen_actual = (pieza.imagen.storage.url(propia) if propia else pieza.imagen.url) if pieza.imagen else ''
+    presentado.ayuda_imagen = AYUDA_IMAGEN_RED.get((destino.red, pieza.tipo), AYUDA_IMAGEN)
+    presentado.duplicar = not presentado.imagen_red and pieza.tipo in ('carrusel', 'reel', 'video')
+    presentado.aviso = (planificador.AVISO_FORMATO.get(destino.red, '')
+                        if destino.error_codigo in ('formato', 'contenedor') and presentado.duplicar else '')
+    presentado.titulo_reintentar = f'¿Reintentar ahora en {red} ({presentado.cuenta})?'
+    presentado.titulo_descartar = f'¿Descartar {red} ({presentado.cuenta}) de esta pieza?'
+
+
+def con_permisos_del_intento(presentadas):
+    """Destinos con error de permiso sin traducción anotada: la del `FalloPermisoRed` de ese intento
+    (`planificador.traducciones_del_intento`, una consulta para la página); si no aparece, queda el texto neutro."""
+    faltan = [d for p in presentadas for d in getattr(p, 'fallidos', []) if getattr(d, 'sin_traducir', False)]
+    if not faltan:
+        return presentadas
+    traducciones = planificador.traducciones_del_intento(faltan)
+    for d in faltan:
+        if d.id in traducciones:
+            d.quien, d.hacer = planificador.explicar_fallo(SimpleNamespace(error_codigo='permiso'), traducciones[d.id])
+            d.permiso = traducciones[d.id].get('permiso') or ''
+    return presentadas
+
+
+def _resumen_redes(pieza, presentados):
+    """El estado de la pieza derivado de sus redes cuando salió solo en algunas: «Publicada en 2 de 3 · 1 con error»
+    (y «· 1 publicándose») cuenta solo las redes que siguen en la pieza; las que alguien descartó a propósito se nombran
+    aparte y sin alarma («Instagram descartada por Ana el 07/12»). Si lo único que falta son redes descartadas:
+    «Publicada en Facebook · Instagram descartada por Ana el 07/12». '' si no salió en ninguna o salió en todas."""
+    descartadas = planificador.no_publicados(pieza)
+    salieron = [d for d in presentados if d.estado in ('publicada', 'enviada')]
+    if not salieron or (len(salieron) == len(presentados) and not descartadas):
+        return ''
+    if len(salieron) == len(presentados):
+        partes = ['Publicada en ' + planificador._y(sorted({d.red_nombre for d in salieron}))]
+    else:
+        partes = [f'Publicada en {len(salieron)} de {len(presentados)}']
+        con_error = sum(1 for d in presentados if d.estado in ('error', 'revisar'))
+        en_curso = sum(1 for d in presentados if d.estado in ('pendiente', 'publicando'))
+        if con_error:
+            partes.append(f'{con_error} con error')
+        if en_curso:
+            partes.append(f'{en_curso} publicándose')
+    for nota in descartadas:
+        partes.append(_descartada(nota))
+    return ' · '.join(partes)
+
+
+def _descartada(nota):
+    """«Instagram descartada por Ana el 07/12» de una red que alguien dejó sin publicar a propósito."""
+    texto = f'{NOMBRE_RED.get(nota.get("red"), nota.get("red"))} descartada'
+    if nota.get('persona'):
+        texto += f' por {nota["persona"]}'
+    try:
+        texto += f' el {datetime.strptime(str(nota.get("fecha")), "%Y-%m-%d %H:%M"):%d/%m}'
+    except ValueError:
+        pass
+    return texto
+
+
+def _tiktok_presentado(pieza, destinos):
+    """Lo que la pantalla muestra de TikTok en el detalle: quién publica, la privacidad y la declaración de
+    consentimiento que TikTok pide junto al botón de publicar (con la Política de Contenido de Marca si es de marca)."""
+    if pieza.tipo not in planificador.TIPOS_TIKTOK or not any(d.red in planificador.REDES_VIDEO for d in destinos):
+        return None
+    opciones = planificador.opciones_tiktok(pieza)
+    return SimpleNamespace(nombre=opciones.get('nombre') or '', usuario=opciones.get('usuario') or '',
+                           borrador=planificador.modo_tiktok(pieza) == 'borrador',
+                           privacidad=planificador.nombre_privacidad(opciones.get('privacidad')),
+                           contenido_marca=bool(opciones.get('contenido_marca')),
+                           url_musica=planificador.URL_MUSICA_TIKTOK, url_marca=planificador.URL_MARCA_TIKTOK)
 
 
 def _medio_tarjeta(pieza, medios):
     """Qué medio lleva la pieza, para la fila del tablero: la etiqueta ("Imagen", "Carrusel · 4 imágenes",
     "Video · 24 s", "Reel · falta armar el video", "Solo texto") y lo que abre la miniatura en Fancybox."""
     imagenes = [m.url for m in medios] or ([pieza.imagen.url] if pieza.imagen else [])
+    if pieza.tipo == 'video':
+        segundos = planificador.datos_video(pieza).get('segundos')
+        if not pieza.video_subido:
+            return SimpleNamespace(clave='sin_video', etiqueta='Video · falta subirlo', icono='fa fa-video', galeria=[])
+        return SimpleNamespace(clave='video', etiqueta=f'Video{f" · {segundos} s" if segundos else ""}', icono='fa fa-video',
+                               galeria=[SimpleNamespace(url=pieza.video_subido.url, video=True)])
     if pieza.tipo == 'reel' and pieza.video:
         segundos = f' · {pieza.duracion_seg} s' if pieza.duracion_seg else ''
         return SimpleNamespace(clave='video', etiqueta=f'Video{segundos}', icono='fa fa-film',
@@ -414,9 +688,9 @@ def _clips(pieza, medios, fotogramas, abierto, usuario):
                                clip=con_clip.get(n), libre=con_clip.get(n) is None or con_clip[n].estado != 'listo')
                for n, f in sorted(textos.items())]
     lleno = len(listos) >= reel_clip.CLIPS_MAXIMO
-    _perfil, clave, aviso = reel_clip.disponibilidad(usuario, pieza)
-    segundos = reel_clip.duracion_clip(len(medios))
     admin = es_administrador_plataforma(usuario)
+    _perfil, clave, aviso = reel_clip.disponibilidad(usuario, pieza, admin)
+    segundos = reel_clip.duracion_clip(len(medios))
     return SimpleNamespace(
         abierto=True, lista=lista, en_curso=en_curso, puede=not aviso and not en_curso and not lleno, escenas=escenas,
         pasara=reel_clip.que_pasara(segundos, admin, clave) if not aviso else [], aviso=aviso, segundos=segundos,
@@ -470,13 +744,14 @@ def _con_reel(presentada, pieza, ahora, usuario=None):
 
 def _con_comentarios(presentada, fuente, vista_completa):
     """Enlace a los comentarios de cada red donde ya salió: hace falta el id en la red, que la cuenta sea de su vista
-    completa y que su rol abra los comentarios de esa red. Sin consultas por tarjeta (los permisos se leen una vez)."""
+    completa y que su rol abra los comentarios de esa red. LinkedIn y YouTube (comentarios en vivo) no llevan este
+    enlace: su bandeja no filtra por una publicación, así que la pieza solo enlaza a la publicación en la red. Sin consultas por tarjeta (los permisos se leen una vez)."""
     con = []
     if presentada.tipo == 'historia':
         presentada.comentarios = con
         return presentada
     for destino in presentada.destinos:
-        if (destino.salio and destino.id_externo
+        if (destino.salio and destino.id_externo and destino.red not in bandeja.REDES_COMENTARIO_EN_VIVO
                 and (vista_completa is None or destino.sesion_id in vista_completa) and fuente.ve_comentarios(destino.red)):
             destino.comentarios = (f'{bandeja.url_comentarios(destino.red)}?'
                                    f'{urlencode({"criterio": destino.id_externo, "sesion": destino.sesion_id})}')
@@ -485,7 +760,42 @@ def _con_comentarios(presentada, fuente, vista_completa):
         for destino in con:
             destino.comentarios_texto = f'Comentarios en {destino.red_nombre}'
     presentada.comentarios = con
+    presentada.url_comentarios_todos = ''
+    if len(con) > 1:
+        presentada.url_comentarios_todos = (f'{bandeja.url_comentarios(bandeja.TODAS)}?'
+                                            f'{urlencode({"medios": ",".join(sorted(d.id_externo for d in con))})}')
     return presentada
+
+
+def con_metricas(presentadas):
+    """Me gusta, comentarios y vistas de las publicadas, sumados entre sus redes, de la última foto diaria de
+    `MetricaPublicacionDia` (una consulta para la página). `metricas` queda None si todavía no hay foto."""
+    from django.db.models import Max
+    from .models import MetricaPublicacionDia
+    claves = {(d.sesion_id, d.id_externo): p for p in presentadas if p.estado == 'publicada'
+              for d in p.destinos if d.salio and d.id_externo}
+    for p in presentadas:
+        p.metricas = None
+    if not claves:
+        return presentadas
+    base = MetricaPublicacionDia.objects.filter(status=True, sesion_id__in={s for s, _i in claves},
+                                                publicacion_id__in={i for _s, i in claves})
+    ultimas = {(f['sesion_id'], f['publicacion_id']): f['ultima']
+               for f in base.values('sesion_id', 'publicacion_id').annotate(ultima=Max('fecha'))}
+    for fila in base.values('sesion_id', 'publicacion_id', 'fecha', 'me_gusta', 'comentarios', 'vistas', 'alcance'):
+        clave = (fila['sesion_id'], fila['publicacion_id'])
+        if ultimas.get(clave) != fila['fecha'] or clave not in claves:
+            continue
+        pieza = claves[clave]
+        if pieza.metricas is None:
+            pieza.metricas = SimpleNamespace(me_gusta=0, comentarios=0, vistas=0, hay_vistas=False)
+        pieza.metricas.me_gusta += fila['me_gusta'] or 0
+        pieza.metricas.comentarios += fila['comentarios'] or 0
+        vistas = fila['vistas'] if fila['vistas'] is not None else fila['alcance']
+        if vistas is not None:
+            pieza.metricas.vistas += vistas
+            pieza.metricas.hay_vistas = True
+    return presentadas
 
 
 def con_respuestas_historia(presentadas):
@@ -526,7 +836,7 @@ def _con_cuentas(piezas):
     """La conexión de las cuentas de varias piezas en dos consultas (la revisión mira el acceso de cada cuenta)."""
     sesiones = [d.sesion for p in piezas for d in planificador.destinos_de(p)]
     if sesiones:
-        prefetch_related_objects(sesiones, 'config_instagram', 'config_messenger')
+        prefetch_related_objects(sesiones, 'config_instagram', 'config_messenger', 'config_oauth')
 
 
 def _dia(fecha, piezas, hoy, mes=None):
@@ -557,7 +867,9 @@ def _filtros(request, pestana=None):
         estado = ESTADO_ANTES.get(antes, antes)
     red = request.GET.get('red') if request.GET.get('red') in dict(REDES_FILTRO) else ''
     tipo = request.GET.get('tipo') if request.GET.get('tipo') in tipos else ''
-    return {'estado': estado, 'red': red, 'tipo': tipo, 'q': (request.GET.get('q') or '').strip()[:100]}
+    cuenta = (request.GET.get('cuenta') or '').strip()
+    cuenta = cuenta if cuenta == TODAS_LAS_CUENTAS or (cuenta.isdigit() and len(cuenta) <= 12) else ''
+    return {'estado': estado, 'red': red, 'cuenta': cuenta, 'tipo': tipo, 'q': (request.GET.get('q') or '').strip()[:100]}
 
 
 VER_CALENDARIO = (('pendientes', 'Pendientes (borrador o con error)'), ('programadas', 'Programadas'),
@@ -569,7 +881,7 @@ CLAVES_VOLVER_PLAN = ('vista', 'mes', 'semana', 'q', 'red', 'tipo', 'ver')
 
 def _filtros_calendario(request):
     """Filtros del calendario: los del tablero (red, tipo y texto) y qué piezas ver."""
-    filtros = {**_filtros(request), 'estado': ''}
+    filtros = {**_filtros(request), 'estado': '', 'cuenta': ''}
     filtros['ver'] = request.GET.get('ver') if request.GET.get('ver') in ESTADOS_VER else ''
     return filtros
 
@@ -585,27 +897,14 @@ def _qs_tablero(filtros, pagina=1, **cambios):
     """El tablero con sus filtros: a donde vuelve quien edita, aprueba o reintenta desde él."""
     valores = {**filtros, **cambios}
     consulta = {'pestana': 'tablero', **{clave: valor for clave, valor in valores.items() if valor}}
-    if pagina > 1 and valores.get('estado'):
+    if pagina > 1:
         consulta['pagina'] = pagina
     return urlencode(consulta)
 
 
-def _pestana_inicial(conteo):
-    """Sin pestaña elegida, la primera con piezas en el orden de lo que toca hacer."""
-    for clave in ('revisar', 'arreglar', 'programada', 'publicando', 'publicada'):
-        if conteo.get(clave):
-            return clave
-    return 'revisar'
-
-
-def _lista(request, fuente, filtros, total, ahora, vista_completa, yo):
-    """Las piezas de la pestaña elegida, paginadas de a `LIMITE_PAGINA`. Los borradores llevan la revisión, para avisar
-    en la tarjeta qué falta corregir en vez de invitar a aprobar."""
-    clave = filtros['estado']
-    paginas = max(1, -(-total // LIMITE_PAGINA))
-    pagina = min(_pagina(request), paginas)
-    desde = (pagina - 1) * LIMITE_PAGINA
-    crudas = fuente.columna(clave, filtros, ahora, desde, LIMITE_PAGINA)
+def _presentar_lista(crudas, fuente, ahora, vista_completa, yo):
+    """Las piezas de una lista presentadas. Los borradores llevan la revisión, para avisar en la fila qué falta corregir
+    en vez de invitar a aprobar."""
     borradores = [p for p in crudas if p.estado == 'borrador']
     if borradores:
         _con_cuentas(borradores)
@@ -614,13 +913,115 @@ def _lista(request, fuente, filtros, total, ahora, vista_completa, yo):
         presentada = _con_comentarios(presentar(pieza, ahora, None, vista_completa, yo), fuente, vista_completa)
         if pieza.estado == 'borrador' and (presentada.puede_aprobar or presentada.puede_editar):
             _con_revision(presentada, pieza, ahora)
-        piezas.append(presentada)
+        momento = presentada.salio_en.momento if presentada.salio_en else pieza.programada_para
+        presentada.dia_fila = dia_fila(momento, ahora)
+        presentada.hora_fila = f'{momento:%H:%M}'
+        piezas.append(_acciones_fila(presentada))
+    return piezas
+
+
+def _acciones_fila(p):
+    """La acción principal de la fila de la agenda (una por estado) y lo que va en el menú ⋯: las mismas acciones de
+    siempre, con las mismas reglas de permiso."""
+    p.puede_ya = p.estado == 'programada' and p.puede_aprobar and not p.en_curso and not p.saliendo
+    p.puede_hora = (p.vencida and p.puede_editar and not p.en_curso) or p.puede_ya
+    if p.saliendo:
+        principal = 'saliendo'
+    elif p.estado == 'borrador' and p.faltan:
+        principal = 'hora' if p.solo_hora and p.puede_hora else ('corregir' if p.puede_editar else 'ver')
+    elif p.estado == 'borrador':
+        principal = 'revisar' if p.puede_aprobar else 'ver'
+    elif p.estado == 'error' and p.fallidos:
+        principal = 'hora' if p.puede_hora and not p.parcial else 'ver'
+    elif p.estado == 'error':
+        principal = 'reintentar' if p.puede_aprobar and p.reintentable else ('hora' if p.puede_hora else 'ver')
+    elif p.estado == 'programada':
+        principal = 'hora' if p.puede_hora else 'ver'
+    elif p.estado == 'publicada':
+        principal = 'publicada'
+    else:
+        principal = 'ver'
+    p.principal = principal
+    p.menu_ver = principal not in ('ver', 'revisar')
+    p.menu_hora = p.puede_hora and principal != 'hora'
+    p.menu_editar = p.puede_editar and principal != 'corregir'
+    p.con_menu = p.menu_ver or p.menu_hora or p.puede_ya or p.puede_editar
+    return p
+
+
+def _agenda(request, fuente, filtros, conteo, ahora, vista_completa, yo):
+    """La agenda: los grupos de `GRUPOS_AGENDA` en orden (Atrasadas y con error primero), paginada de a `LIMITE_PAGINA`
+    filas en total. Con un estado elegido, solo las piezas de ese estado (y todas las publicadas, no solo las
+    recientes). Una consulta por grupo que entra en la página."""
+    todas = not filtros['estado']
+    totales = ({clave: conteo.get(f'g_{clave}', 0) for clave, _, _ in GRUPOS_AGENDA} if todas
+               else fuente.grupos(filtros, ahora))
+    total = sum(totales.values())
+    paginas = max(1, -(-total // LIMITE_PAGINA))
+    pagina = min(_pagina(request), paginas)
+    desde = (pagina - 1) * LIMITE_PAGINA
+    hasta = desde + LIMITE_PAGINA
+    grupos, piezas, inicio = [], [], 0
+    for clave, nombre, descendente in GRUPOS_AGENDA:
+        fin = inicio + (totales.get(clave) or 0)
+        primero, ultimo = max(desde, inicio), min(hasta, fin)
+        if primero < ultimo:
+            crudas = fuente.grupo(clave, filtros, ahora, primero - inicio, ultimo - inicio, descendente)
+            presentadas = _presentar_lista(crudas, fuente, ahora, vista_completa, yo)
+            for presentada in presentadas:
+                presentada.grupo = clave
+            grupos.append(SimpleNamespace(clave=clave, nombre=nombre, detalle=detalle_grupo(clave, ahora, todas),
+                                          total=fin - inicio, piezas=presentadas))
+            piezas.extend(presentadas)
+        inicio = fin
     con_respuestas_historia(piezas)
+    con_metricas(piezas)
+    con_permisos_del_intento(piezas)
     paginacion = SimpleNamespace(
-        pagina=pagina, paginas=paginas, total=total, desde=desde + 1 if total else 0, hasta=min(desde + LIMITE_PAGINA, total),
+        pagina=pagina, paginas=paginas, total=total, desde=desde + 1 if total else 0, hasta=min(hasta, total),
         anterior=_qs_tablero(filtros, pagina - 1) if pagina > 1 else '',
         siguiente=_qs_tablero(filtros, pagina + 1) if pagina < paginas else '')
-    return piezas, paginacion
+    return grupos, piezas, paginacion
+
+
+def _cuentas_filtro(usuario):
+    return [SimpleNamespace(id=c.id, nombre=nombre_cuenta(c), red=PROVEEDOR_RED[c.proveedor], activo=getattr(c, 'activo', True))
+            for c in planificador.cuentas_destino(usuario)]
+
+
+def _paso_inicial(form, pieza_form):
+    """El paso en que abre el formulario: el primero con un error; al editar, Contenido; si no, Qué."""
+    if form.errors:
+        if form['tipo'].errors:
+            return 1
+        if form['cuentas'].errors:
+            return 2
+        campos = set(form.errors) - {'tipo', 'cuentas', 'programada_para'}
+        if campos or form.non_field_errors() or not form['programada_para'].errors:
+            return 3
+        return 4
+    return 3 if pieza_form is not None else 1
+
+
+def _video_ia(usuario, admin=False):
+    """La opción «Video» de Crear con IA según el tipo: (tipo, habilitada, nota). Solo el reel tiene video, armado con
+    sus imágenes; la escena en video con IA (`reel_clip`) necesita la IA de la plataforma para video
+    (`crm.ia_disponible`, con la caché corta). Si se sabe de antemano que no está (sin clave de video, apagada, tope de
+    la cuenta...), la opción sale deshabilitada con la razón exacta; al administrador, con el enlace para arreglarla."""
+    from crm import claves_defecto, ia_disponible
+    from crm import equipos_marca as eq
+    try:
+        perfil, _rol = eq.marca_del_usuario(usuario)
+        estado = ia_disponible.estado(perfil.pk if perfil is not None else None, claves_defecto.VIDEO)
+    except Exception:
+        estado = ia_disponible.Estado(ia_disponible.LECTURA, claves_defecto.VIDEO)
+    aviso = ia_disponible.aviso(estado, admin)
+    reel = (SimpleNamespace(tipo='reel', habilitada=True, nota=TEXTO_VIDEO_REEL, enlace='') if estado.ok
+            else SimpleNamespace(tipo='reel', habilitada=False, nota=aviso['texto'], enlace=aviso['enlace']))
+    return [SimpleNamespace(tipo='publicacion', habilitada=False, nota=TEXTO_VIDEO_PENDIENTE, enlace=''),
+            SimpleNamespace(tipo='historia', habilitada=False, nota=TEXTO_VIDEO_PENDIENTE, enlace=''),
+            SimpleNamespace(tipo='carrusel', habilitada=False, nota=TEXTO_VIDEO_CARRUSEL, enlace=''), reel,
+            SimpleNamespace(tipo='video', habilitada=False, nota=TEXTO_VIDEO_PROPIO, enlace='')]
 
 
 def _opciones_cuentas(form, cuentas):
@@ -629,7 +1030,16 @@ def _opciones_cuentas(form, cuentas):
     return [SimpleNamespace(id=c.id, nombre=nombre_cuenta(c), red=PROVEEDOR_RED[c.proveedor],
                             icono=ICONO_RED[PROVEEDOR_RED[c.proveedor]], marcada=str(c.id) in marcadas,
                             conectada=planificador.cuenta_lista(c) is None,
-                            carrusel=PROVEEDOR_RED[c.proveedor] in planificador.REDES_CARRUSEL) for c in cuentas]
+                            carrusel=PROVEEDOR_RED[c.proveedor] in planificador.REDES_CARRUSEL,
+                            tipos=' '.join(_tipos_de_red(PROVEEDOR_RED[c.proveedor]))) for c in cuentas]
+
+
+def _tipos_de_red(red):
+    """Los tipos de pieza que la red admite (el paso «Dónde» apaga las cuentas que no admiten el tipo elegido)."""
+    redes = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
+             'carrusel': planificador.REDES_CARRUSEL, 'reel': planificador.REDES_REEL,
+             'video': planificador.REDES_VIDEO_PROPIO}
+    return [tipo for tipo, _ in planificador.TIPOS_FORMULARIO if tipo not in redes or red in redes[tipo]]
 
 
 def _medios_form(form, pieza):
@@ -644,6 +1054,28 @@ def _medios_form(form, pieza):
     return [SimpleNamespace(token=t, url=actuales[t].imagen.url,
                             alt=(form.data.get(f'alt_{t}') if form.is_bound else None) or actuales[t].texto_alternativo)
             for t in orden]
+
+
+def _video_form(form, pieza):
+    """Lo que el paso Contenido pinta del video propio y de TikTok: el video que la pieza ya tiene (para la vista
+    previa), los formatos y el tope, y lo elegido para TikTok (para volver a marcarlo tras un error o al editar). Las
+    opciones de privacidad las llena el navegador con `creator_info` al elegir la cuenta: nunca hay una preseleccionada
+    que la persona no haya elegido."""
+    from tiktok.api_contenido import TIPOS_VIDEO
+    actual = pieza.video_subido.url if pieza is not None and pieza.tipo == 'video' and pieza.video_subido else ''
+    valor = (lambda campo: form[campo].value())
+    return SimpleNamespace(
+        actual=actual, segundos=planificador.datos_video(pieza).get('segundos') if actual else None,
+        extensiones=','.join(f'.{e}' for e in TIPOS_VIDEO), maximo_mb=planificador.MAXIMO_VIDEO_SUBIDO_MB,
+        minimo_seg=planificador.VIDEO_SEGUNDOS[0], maximo_seg=planificador.VIDEO_SEGUNDOS[1],
+        privacidad=valor('tiktok_privacidad') or '', comentarios=bool(valor('tiktok_comentarios')),
+        duo=bool(valor('tiktok_duo')), stitch=bool(valor('tiktok_stitch')), divulgar=bool(valor('tiktok_divulgar')),
+        marca_propia=bool(valor('tiktok_marca_propia')), contenido_marca=bool(valor('tiktok_contenido_marca')),
+        modo=valor('tiktok_modo') or 'directo', musica=bool(valor('tiktok_musica')),
+        texto_musica=planificador.TEXTO_MUSICA_TIKTOK,
+        auditada=planificador.tiktok_auditada(), texto_sin_auditoria=planificador.TEXTO_SIN_AUDITORIA,
+        texto_proceso=planificador.TEXTO_PROCESO_TIKTOK, url_musica=planificador.URL_MUSICA_TIKTOK,
+        url_marca=planificador.URL_MARCA_TIKTOK)
 
 
 def _musica_actual(pieza):
@@ -672,6 +1104,36 @@ def _estado_clips_json(request):
     return JsonResponse({'error': False, 'estado': 'generando' if reel_clip.generando(pieza) else 'terminado'})
 
 
+def _tiktok_creador_json(request):
+    """`creator_info` de una cuenta de TikTok del usuario, en JSON, para el paso Contenido del video (TikTok pide
+    consultarlo al abrir la pantalla de publicar): nombre, usuario y foto de quien publica, las opciones de privacidad
+    (solo las que devuelve), qué interacciones permite la cuenta y la duración máxima. Una cuenta ajena o que no es de
+    TikTok responde igual que una inexistente."""
+    from tiktok.api_contenido import NOMBRE_PRIVACIDAD
+    from .cuentas_oauth import ErrorRed
+    valor = str(request.GET.get('tiktok_creador') or '').strip()
+    sesion = None
+    if valor.isascii() and valor.isdigit() and len(valor) <= 10:
+        sesion = (planificador.cuentas_para(request.user).filter(pk=int(valor), proveedor='tiktok')
+                  .select_related('config_oauth').first())
+    if sesion is None:
+        return JsonResponse({'error': True, 'message': NO_ENCONTRADA_TIKTOK}, status=404)
+    try:
+        cuenta = planificador.creador_tiktok(sesion)
+    except ErrorRed as error:
+        respuesta = JsonResponse({'error': True, 'message': error.mensaje})
+    else:
+        respuesta = JsonResponse({
+            'error': False, 'nombre': cuenta['nombre'] or nombre_cuenta(sesion), 'usuario': cuenta['usuario'],
+            'avatar': cuenta['avatar'] if cuenta['avatar'].startswith('https://') else '',
+            'privacidad': [{'valor': v, 'texto': NOMBRE_PRIVACIDAD[v]} for v in cuenta['privacidad']],
+            'comentarios': not cuenta['comentarios_apagados'], 'duo': not cuenta['duo_apagado'],
+            'stitch': not cuenta['stitch_apagado'], 'duracion_maxima': cuenta['duracion_maxima'],
+            'puede_publicar': bool(cuenta['privacidad']), 'auditada': planificador.tiktok_auditada()})
+    respuesta['Cache-Control'] = 'private, no-store'
+    return respuesta
+
+
 def _valor_fecha(form):
     valor = form['programada_para'].value()
     if isinstance(valor, datetime):
@@ -683,7 +1145,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
     """Todo lo que pinta la pantalla. `fuente` entrega las piezas (`FuenteReal`)."""
     hoy = ahora.date()
     pestana = _pestana(request)
-    vista = 'semana' if request.GET.get('vista') == 'semana' else 'mes'
+    vista = 'mes' if request.GET.get('vista') == 'mes' else 'semana'
     seleccion_texto = request.GET.get('pieza') or (str(pieza_form.pk) if pieza_form is not None else '')
     if vista == 'mes':
         primero = _mes_pedido(request.GET.get('mes'), hoy)
@@ -718,6 +1180,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         panel = _con_revision(presentar(seleccionada, ahora, seleccion, vista_completa, yo), seleccionada, ahora)
         panel = _con_reel(_con_comentarios(panel, fuente, vista_completa), seleccionada, ahora, request.user)
         con_respuestas_historia([panel])
+        con_permisos_del_intento([panel])
     editar = request.GET.get('editar')
     if form is None and editar and seleccionada is None:
         objetivo = fuente.pieza(editar)
@@ -729,17 +1192,21 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         pieza_form = seleccionada
     if form is None and request.GET.get('nueva'):
         inicial = (ahora + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+        inicial = calendario_semana.fecha_nueva(request.GET.get('fecha'), inicial, ahora)
         from .models import PublicacionProgramada
         tipo = request.GET.get('tipo')
         tipo = tipo if tipo in dict(PublicacionProgramada.TIPO_CHOICES) else 'publicacion'
         form = planificador.PiezaForm(initial={'programada_para': inicial, 'tipo': tipo}, usuario=request.user, ahora=ahora)
     cuentas = fuente.cuentas(pieza_form)
-    piezas, paginacion = [], None
+    piezas, paginacion, agenda, cuentas_filtro = [], None, [], []
+    if pestana == 'tablero':
+        cuentas_filtro = _cuentas_filtro(request.user)
+        if 'cuenta' not in request.GET:
+            elegida = bandeja.cuenta_del_encabezado(request, [SimpleNamespace(pk=c.id, activo=c.activo) for c in cuentas_filtro])
+            filtros['cuenta'] = str(elegida) if elegida else ''
     conteo = fuente.conteo(filtros, ahora) if pestana == 'tablero' else {}
     if pestana == 'tablero':
-        if not filtros['estado']:
-            filtros['estado'] = _pestana_inicial(conteo)
-        piezas, paginacion = _lista(request, fuente, filtros, conteo.get(filtros['estado'], 0), ahora, vista_completa, yo)
+        agenda, piezas, paginacion = _agenda(request, fuente, filtros, conteo, ahora, vista_completa, yo)
     qs_tablero = _qs_tablero(filtros, paginacion.pagina if paginacion else 1)
     qs_nav = urlencode({'vista': vista, clave: valor}) + (f'&{qs_filtros_cal}' if qs_filtros_cal else '')
     qs_aqui = qs_tablero if pestana == 'tablero' else f'{qs_nav}&pestana=plan'
@@ -749,8 +1216,9 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         url = URL
     if pestana == 'tablero' and not request.GET.get('pieza'):
         panel = None
-    sin_estado = {**filtros, 'estado': ''}
+    sin_estado = {**filtros, 'estado': '', 'cuenta': '' if filtros['cuenta'] == TODAS_LAS_CUENTAS else filtros['cuenta']}
     ia_disponible = form is not None and crear_con_ia.disponible(request.user)
+    ia_admin = ia_disponible and es_administrador_ia(request.user, request)
     return {
         'titulo': TITULO, 'ruta': URL, 'url': url, 'pestana': pestana, 'vista': vista,
         'qs_tablero': qs_tablero, 'qs_aqui': qs_aqui, 'qs_nav': qs_nav,
@@ -763,9 +1231,13 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'semanas': [[_dia(d, piezas_rango, hoy, mes) for d in dias[i:i + 7]] for i in range(0, len(dias), 7)]
         if pestana == 'plan' else [],
         'piezas_rango': piezas_rango, 'hay_en_rango': bool(piezas_rango),
-        'piezas': piezas, 'paginacion': paginacion, 'hay_piezas': any(conteo.values()),
+        'cal': calendario_semana.del_planificador(piezas_rango, vista, calendario_semana.rango(vista, valor, hoy), hoy, qs_filtros_cal, f'{URL}?pestana=tablero&estado=revisar', vista_completa is None or bool(vista_completa)) if pestana == 'plan' else None,
+        'piezas': piezas, 'agenda': agenda, 'paginacion': paginacion, 'hay_piezas': bool(conteo.get('todas'))
+        or any(conteo.get(c) for c, _, _ in PESTANAS_TABLERO),
+        'cuentas_filtro': cuentas_filtro, 'estados_filtro': [(c, n) for c, n, _ in PESTANAS_TABLERO],
         'filtros': filtros, 'hay_filtros': any(sin_estado.values()), 'hay_filtros_lista': any(sin_estado.values()),
-        'qs_sin_filtros': _qs_tablero({'estado': filtros['estado'], 'red': '', 'tipo': '', 'q': ''}),
+        'qs_sin_filtros': _qs_tablero({'estado': '', 'red': '', 'tipo': '', 'q': '',
+                                       'cuenta': TODAS_LAS_CUENTAS if filtros['cuenta'] else ''}),
         'seleccionada': panel, 'form': form, 'pieza_form': pieza_form,
         'opciones_cuentas': _opciones_cuentas(form, cuentas) if form is not None else [],
         'valor_fecha': _valor_fecha(form) if form is not None else '',
@@ -780,7 +1252,10 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'ia_posible': getattr(fuente, 'vista_completa', None) is None or bool(fuente.vista_completa),
         'ia_disponible': ia_disponible,
         'ia_foco': bool(request.GET.get('ia')),
-        'ia_aviso_imagen': crear_con_ia.aviso_imagen(request.user) if ia_disponible else '',
+        'ia_aviso_imagen': crear_con_ia.aviso_imagen(request.user, ia_admin) if ia_disponible else '',
+        'ia_aviso_texto': crear_con_ia.aviso_texto(request.user, ia_admin) if ia_disponible else '',
+        'ia_no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request))
+        if form is not None and not ia_disponible and request.GET.get('ia') else '',
         'ia_texto_pasara': crear_con_ia.TEXTO_PASARA_IMAGEN,
         'imagen_ia': _imagen_ia_vigente(request) if form is not None else '',
         'pestanas_tablero': [SimpleNamespace(clave=c, nombre=n, icono=i, total=conteo.get(c, 0),
@@ -788,6 +1263,16 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
                                              color=COLOR_ESTADO[c])
                              for c, n, i in PESTANAS_TABLERO
                              if c not in OPCIONALES or conteo.get(c) or filtros['estado'] == c],
+        'pildora_todas': SimpleNamespace(total=conteo.get('todas', 0), activa=not filtros['estado'],
+                                         qs=_qs_tablero(filtros, estado='')),
+        'video_ia': _video_ia(request.user, ia_admin) if ia_disponible else [],
+        'pasos_form': PASOS_FORM,
+        'tipos_form': [SimpleNamespace(valor=v, nombre=n, icono=i, texto=t, medida=m) for v, n, i, t, m in TIPOS_TARJETA],
+        'paso_inicial': _paso_inicial(form, pieza_form) if form is not None else 1,
+        'texto_subir_video': TEXTO_SUBIR_VIDEO,
+        'video_form': _video_form(form, pieza_form) if form is not None else None,
+        'texto_tipos_red': TEXTO_TIPOS_RED, 'texto_limites_video': planificador.TEXTO_LIMITES_VIDEO,
+        'ahora_servidor': ahora.strftime('%Y-%m-%dT%H:%M:%S'),
         'vacio_pestana': VACIO_PESTANA.get(filtros['estado'], ''),
         'vistas': [SimpleNamespace(clave=c, nombre=n, icono=i, qs=qs_tablero if c == 'tablero' else f'{qs_nav}&pestana=plan')
                    for c, n, i in VISTAS],
@@ -841,10 +1326,8 @@ def _proponer_con_ia(request):
     try:
         propuesta = crear_con_ia.proponer(request.user, crear_con_ia.historial_limpio(request.POST.get('historial')),
                                           request.POST.get('mensaje'), request.POST.get('texto_actual') or '')
-    except crear_con_ia.ErrorIA as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
-    except ErrorMotor as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
+    except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
+        return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)})
     log('Pidió una propuesta de contenido a la IA en el planificador', request, 'change', obj=request.user.pk)
     return JsonResponse({'error': False, **propuesta})
 
@@ -874,10 +1357,8 @@ def _generar_imagen_con_ia(request):
             request.user, crear_con_ia.historial_limpio(request.POST.get('historial')), request.POST.get('mensaje'),
             request.POST.get('texto_actual') or '', request.POST.get('tipo') or 'publicacion',
             request.POST.get('modo') or '', pieza)
-    except crear_con_ia.ErrorIA as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
-    except ErrorMotor as ex:
-        return JsonResponse({'error': True, 'message': str(ex)})
+    except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
+        return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)})
     log('Generó una imagen con IA en el planificador', request, 'change', obj=request.user.pk)
     resultado['imagen']['url'] = f'{URL}?{urlencode({"ia_imagen": resultado["imagen"]["token"]})}'
     return JsonResponse({'error': False, **resultado})
@@ -898,6 +1379,38 @@ def _accion_clip(request, accion, pk):
         return _volver(request, pk)
     log(f'{"Pidió un clip de video con IA para" if accion == "clip_pedir" else "Quitó un clip de video de"} la pieza '
         f'{pk} del planificador', request, 'change', obj=pk)
+    messages.success(request, mensaje)
+    return _volver(request, pk)
+
+
+ACCIONES_RED = {'reintentar_red': 'Reintentó ahora', 'editar_red': 'Editó y reintentó',
+                'descartar_red': 'Descartó sin publicar'}
+
+
+def _accion_red(request, accion, pk):
+    """«Reintentar ahora», «Editar y reintentar» y «Descartar esta red» de UN destino que falló (POST con CSRF, mismos
+    permisos que aprobar la pieza). Al reintentar o editar, la tarea se lanza en seguida (`lanzar_publicacion`)."""
+    destino = (request.POST.get('destino') or '').strip()
+    try:
+        if accion == 'reintentar_red':
+            mensaje = planificador.reintentar_destino(request.user, pk, destino,
+                                                      revisado=request.POST.get('revisado') == '1')
+        elif accion == 'editar_red':
+            mensaje = planificador.editar_destino(request.user, pk, destino, request.POST.get('texto_red'),
+                                                  request.FILES.get('imagen_red'))
+        else:
+            mensaje = planificador.descartar_red(request.user, pk, destino)
+    except SinPermiso as ex:
+        return _prohibido(str(ex))
+    except CambioNoPermitido as ex:
+        messages.error(request, str(ex))
+        return HttpResponseRedirect(URL) if str(ex) == planificador.NO_ENCONTRADA else _volver(request, pk)
+    log(f'{ACCIONES_RED[accion]} la red del destino {destino} en la pieza {pk} del planificador', request,
+        'del' if accion == 'descartar_red' else 'change', obj=pk)
+    if accion != 'descartar_red':
+        from django.db import transaction
+        from .planificador_publicar import lanzar_publicacion
+        transaction.on_commit(lanzar_publicacion)
     messages.success(request, mensaje)
     return _volver(request, pk)
 
@@ -976,6 +1489,19 @@ def _post(request):
         messages.success(request, mensaje)
         aprobada = '1' in (request.POST.get('aprobar'), request.POST.get('ya'))
         return _volver(request, None if aprobada else pk, abrir=not aprobada, destino='programada' if aprobada else None)
+    if accion == 'duplicar_para':
+        try:
+            nueva = planificador.duplicar_para(request.user, pk, request.POST.get('destino'))
+        except SinPermiso as ex:
+            return _prohibido(str(ex))
+        except CambioNoPermitido as ex:
+            messages.error(request, str(ex))
+            return HttpResponseRedirect(URL) if str(ex) == planificador.NO_ENCONTRADA else _volver(request, pk)
+        log(f'Duplicó la pieza {pk} del planificador para una red (pieza nueva {nueva.pk})', request, 'add', obj=nueva.pk)
+        messages.success(request, 'Pieza nueva en borrador, solo para esa cuenta: cambia la imagen o el texto y apruébala.')
+        return HttpResponseRedirect(f'{URL}?{urlencode({"pestana": "tablero", "estado": "revisar", "editar": nueva.pk})}')
+    if accion in ACCIONES_RED:
+        return _accion_red(request, accion, pk)
     if accion == 'comprobar_permisos':
         try:
             resultado = planificador.comprobar_permisos(request.user, pk)
@@ -1014,4 +1540,6 @@ def planificadorView(request):
         return _estado_clips_json(request)
     if request.GET.get('ia_imagen'):
         return _imagen_ia(request)
+    if request.GET.get('tiktok_creador'):
+        return _tiktok_creador_json(request)
     return _render(request, FuenteReal(request.user), timezone.now())

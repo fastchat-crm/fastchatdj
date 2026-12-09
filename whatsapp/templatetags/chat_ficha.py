@@ -52,3 +52,29 @@ def notas_restantes(context, conversacion):
 
 def _unir(items):
     return mark_safe(''.join(str(i) for i in items))
+
+
+def _bandera_html(pais):
+    if not pais:
+        return ''
+    return format_html('<span class="iti__flag iti__{} fc-bandera" role="img" aria-label="{}" title="{}"></span>',
+                       pais['iso'], pais['nombre'], pais['nombre'])
+
+
+@register.simple_tag
+def bandera(contacto):
+    """Bandera del país del teléfono del contacto (sprite de `static/telinput`), con el país como texto alternativo; vacío
+    si el número no es un teléfono o su prefijo no es reconocible. Usa `contacto.sesion`, que la lista ya trae."""
+    from whatsapp.banderas import pais_de_contacto
+    return _bandera_html(pais_de_contacto(contacto))
+
+
+@register.simple_tag
+def bandera_pais(pais):
+    return _bandera_html(pais)
+
+
+@register.simple_tag
+def pais_contacto(contacto):
+    from whatsapp.banderas import pais_de_contacto
+    return pais_de_contacto(contacto) or {}

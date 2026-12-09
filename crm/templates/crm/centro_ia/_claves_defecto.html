@@ -1,3 +1,4 @@
+{% load humanize %}
 <div class="cia-card" id="ciaClavesDefecto" data-cia-def-url="{{ request.path }}" data-cia-def-csrf="{{ csrf_token }}">
     <div class="cia-card-head">
         <div>
@@ -41,13 +42,91 @@
                 {% endif %}
             </div>
         </div>
-        <div class="cia-param mb-0">
-            <label>IA de la plataforma para los clientes</label>
-            <div class="form-text">
-                Se enciende cliente por cliente en su ficha (Clientes y usuarios), con un tope mensual obligatorio. Encendida, sus
-                asistentes sin clave propia responden con la clave de uso general y los demás la usan como respaldo.
-                Hoy la tienen encendida <strong>{{ claves_defecto.clientes_encendidos|default:0 }}</strong> clientes.
+        <div class="cia-param" id="ciaTopeDefecto">
+            {% with l=claves_defecto.clientes_ia %}
+            <label for="ciaTopeDefectoValor">Tope mensual por defecto de la IA de la plataforma (tokens al mes)</label>
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <input type="text" inputmode="numeric" id="ciaTopeDefectoValor" value="{{ l.tope_defecto|default_if_none:'' }}" aria-describedby="ciaTopeDefectoAyuda">
+                </div>
+                <div class="col-12 col-sm-auto">
+                    <button type="button" class="btn btn-primary cia-def-tope" data-cambio="tope" data-entrada="ciaTopeDefectoValor">Revisar el cambio</button>
+                </div>
             </div>
+            <div class="form-text" id="ciaTopeDefectoAyuda">
+                Se aplica a cada cliente sin tope mensual propio y cuenta solo lo que gasta con las claves de la plataforma. Al llegar,
+                deja de usarlas hasta el 1 del mes siguiente; sus claves propias siguen igual. 0 = sin tope. Un tope propio en
+                «Topes por cliente y agente» manda sobre este. Sugerido: {{ l.tope_sugerido|intcomma }}.
+                {% if not l.error %}Hoy lo tienen {{ l.bajo_defecto }} cliente{{ l.bajo_defecto|pluralize }}, que gastaron {{ l.consumo_bajo_defecto|intcomma }} tokens este mes{% if l.pasados %}; {{ l.pasados }} ya lo {% if l.pasados == 1 %}alcanzó{% else %}alcanzaron{% endif %}{% endif %}.{% endif %}
+            </div>
+            {% endwith %}
+        </div>
+        <div class="cia-param" id="ciaTopesPrueba">
+            {% with l=claves_defecto.clientes_ia %}
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <label for="ciaTopePruebaValor">Tope mensual de prueba de las cuentas por aprobar (tokens)</label>
+                    <input type="text" inputmode="numeric" id="ciaTopePruebaValor" value="{{ l.tope_prueba|default_if_none:'' }}">
+                </div>
+                <div class="col-12 col-sm-auto">
+                    <button type="button" class="btn btn-primary cia-def-tope" data-cambio="tope_prueba" data-entrada="ciaTopePruebaValor">Revisar el cambio</button>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <label for="ciaTopeDiaPruebaValor">Tope diario de todas las cuentas por aprobar juntas (tokens)</label>
+                    <input type="text" inputmode="numeric" id="ciaTopeDiaPruebaValor" value="{{ l.tope_dia_prueba|default_if_none:'' }}">
+                </div>
+                <div class="col-12 col-sm-auto">
+                    <button type="button" class="btn btn-primary cia-def-tope" data-cambio="tope_dia_prueba" data-entrada="ciaTopeDiaPruebaValor">Revisar el cambio</button>
+                </div>
+            </div>
+            <div class="form-text">
+                Las cuentas creadas después de activar este cambio nacen «por aprobar»: pueden probar la IA hasta su tope de prueba
+                (0 = sin IA hasta aprobarlas) y, entre todas, hasta el tope diario. Al aprobarlas pasan al tope por defecto.
+            </div>
+            {% endwith %}
+        </div>
+        <div class="cia-param mb-0" id="ciaIaPorCliente">
+            {% with l=claves_defecto.clientes_ia %}
+            <label>IA de la plataforma por cliente</label>
+            <div class="form-text mb-2">
+                Encendida por defecto para todos los clientes: sus asistentes sin clave propia responden con la clave de uso general
+                y los demás la usan como respaldo; el contenido, las imágenes y los videos con IA usan las claves de la plataforma.
+                Se apaga cliente por cliente en su ficha (Clientes y usuarios).
+            </div>
+            {% if l.error %}
+                <div class="alert alert-warning small mb-0">No se pudo leer la lista de clientes. Vuelve a cargar la página en unos minutos.</div>
+            {% else %}
+                <p class="small mb-2"><strong>{{ l.por_aprobar }}</strong> por aprobar · <strong>{{ l.por_defecto }}</strong> encendida{{ l.por_defecto|pluralize }} por defecto · <strong>{{ l.encendidas }}</strong> encendida{{ l.encendidas|pluralize }} por el administrador · <strong>{{ l.apagadas }}</strong> apagada{{ l.apagadas|pluralize }} por el administrador</p>
+                {% if l.por_aprobar %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <button type="button" class="btn btn-primary cia-def-aprobar-sel" data-cambio="aprobar">Aprobar las seleccionadas</button>
+                        <span class="small text-muted">Marca las cuentas por aprobar que quieras pasar al tope por defecto.</span>
+                    </div>
+                {% endif %}
+                {% if l.filas %}
+                    <div class="table-responsive">
+                        <table class="cia-tabla">
+                            <thead><tr><th scope="col"><span class="visually-hidden">Elegir</span></th><th scope="col">Cliente</th><th scope="col">IA de la plataforma</th><th scope="col">Tope mensual</th><th scope="col" class="text-end">Gastado este mes con la plataforma</th><th scope="col"><span class="visually-hidden">Acción</span></th></tr></thead>
+                            <tbody>
+                                {% for c in l.filas %}
+                                    <tr>
+                                        <td>{% if c.por_aprobar %}<input class="form-check-input cia-aprobar-check" type="checkbox" value="{{ c.id }}" aria-label="Elegir {{ c.nombre }}">{% endif %}</td>
+                                        <td>{{ c.nombre }}</td>
+                                        <td><span class="cia-badge {% if c.apagada or c.por_aprobar %}cia-badge-propio{% elif c.por_defecto %}cia-badge-default{% else %}cia-badge-embed{% endif %}">{{ c.estado }}</span></td>
+                                        <td>{% if c.tope %}{{ c.tope|intcomma }}{% elif c.tope_origen == 'prueba' %}Sin IA hasta aprobar{% else %}Sin tope{% endif %} <span class="text-muted">({% if c.tope_origen == 'propio' %}propio{% elif c.tope_origen == 'prueba' %}de prueba{% else %}por defecto{% endif %})</span></td>
+                                        <td class="text-end{% if c.pasado %} text-danger fw-semibold{% endif %}">{{ c.usado|intcomma }}{% if c.porcentaje is not None %} <span class="text-muted">({{ c.porcentaje }} %)</span>{% endif %}</td>
+                                        <td class="text-end">{% if c.por_aprobar %}<button type="button" class="btn btn-sm btn-primary cia-def-usar" data-cambio="aprobar" data-valor="{{ c.id }}">Aprobar</button>{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if l.ocultos %}<p class="small text-muted mt-2 mb-0">Y {{ l.ocultos }} cliente{{ l.ocultos|pluralize }} más.</p>{% endif %}
+                {% else %}
+                    <p class="cia-vacio">Todavía no hay clientes.</p>
+                {% endif %}
+            {% endif %}
+            {% endwith %}
         </div>
     </div>
 </div>

@@ -424,8 +424,8 @@
                     {% endfor %}
                 </select>
                 <small class="text-muted">
-                    Define base URL + auth. Crea endpoints desde
-                    <a href="/admin/crm/endpointapichatbot/" target="_blank">admin</a>.
+                    Define base URL + auth.{% if es_superusuario %} Crea endpoints desde
+                    <a href="/admin/crm/endpointapichatbot/" target="_blank">admin</a>.{% endif %}
                 </small>
             </div>
             <div class="col-md-2">

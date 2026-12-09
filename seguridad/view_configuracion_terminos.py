@@ -16,7 +16,7 @@ from seguridad.forms import ConfiguracionTerminosForm
 from seguridad.html_seguro import sanear_html
 from seguridad.landing_config import guardar_politica_privacidad, politica_privacidad, registrar_actualizacion_legal
 from seguridad.models import Configuracion
-from seguridad.view_configuracion import MENSAJE_SIN_PERMISO, puede_editar_configuracion
+from seguridad.view_configuracion import MENSAJE_SIN_PERMISO, puede_editar_configuracion, sin_configuracion
 
 
 def _normalizar(html):
@@ -31,7 +31,7 @@ def privacidad_de_fabrica():
 @secure_module
 def confiTerminos(request):
     if Configuracion.objects.count() == 0:
-        return redirect('/admin/seguridad/configuracion/add/')
+        return sin_configuracion(request)
     confi = Configuracion.get_instancia()
 
     data = {

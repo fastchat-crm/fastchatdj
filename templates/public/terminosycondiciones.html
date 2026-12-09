@@ -5,15 +5,12 @@
 
 {% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=titulo|add:' · MensajerIA' meta_descripcion=titulo|add:' de MensajerIA, el CRM omnicanal con IA para equipos de marketing y pauta.' %}{% endblock %}
 
-{% block head %}{% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}{% endblock %}
-
 {% block content %}
 
 <section class="legal">
     <div class="container-xl">
         <div class="row justify-content-center">
             <div class="col-lg-9 col-xl-8">
-                {% if request.selector_idioma %}<div class="fc-idioma-legal">{% include 'seguridad/_selector_idioma.html' %}</div>{% endif %}
                 <h1 class="legal-title">{{ titulo|traducir }}</h1>
                 <p class="legal-updated">{% blocktrans trimmed with fecha=fecha|date:"d/m/Y" %}Última actualización: {{ fecha }}{% endblocktrans %}</p>
                 <div class="legal-card">
@@ -25,6 +22,15 @@
                         <p class="legal-empty">{% trans "El contenido de esta página está en preparación. Escríbenos si necesitas más información." %}</p>
                     {% endif %}
                 </div>
+                {% if es_privacidad %}{% if privacidad_propia %}
+                <div class="legal-card mt-3" data-legal-youtube>
+                    <p class="mb-0">{% trans 'Si conectas YouTube, MensajerIA usa los Servicios de API de YouTube. Se aplica la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a> y puedes retirar el acceso de MensajerIA en la <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener noreferrer">página de seguridad de tu cuenta de Google</a>.' %}</p>
+                </div>
+                {% endif %}{% else %}
+                <div class="legal-card mt-3" data-legal-youtube>
+                    <p class="mb-0">{% trans 'MensajerIA usa los Servicios de API de YouTube. Si conectas un canal de YouTube, aceptas también los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Términos de Servicio de YouTube</a>.' %}</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>

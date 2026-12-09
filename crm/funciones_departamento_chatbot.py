@@ -1792,8 +1792,8 @@ def _guardar_opcion(request):
         # Endpoint FK
         ep_id = request.POST.get('http_endpoint_id') or ''
         if ep_id.isdigit():
-            from .permisos_departamento import endpoints_visibles
-            ep = endpoints_visibles(request.user).filter(pk=int(ep_id), status=True).first()
+            from .permisos_departamento import endpoints_asignables
+            ep = endpoints_asignables(request.user).filter(pk=int(ep_id), status=True).first()
             if not ep:
                 return JsonResponse({'ok': False, 'error': 'Endpoint no encontrado'})
             opcion.endpoint = ep
@@ -2003,8 +2003,8 @@ def _guardar_opcion(request):
         ep_raw = (request.POST.get('endpoint') or '').strip()
         if ep_raw and ep_raw not in ('0', '', 'null'):
             try:
-                from .permisos_departamento import endpoints_visibles
-                ep = endpoints_visibles(request.user).filter(pk=int(ep_raw), status=True).first()
+                from .permisos_departamento import endpoints_asignables
+                ep = endpoints_asignables(request.user).filter(pk=int(ep_raw), status=True).first()
                 opcion.endpoint = ep
             except (TypeError, ValueError):
                 opcion.endpoint = None

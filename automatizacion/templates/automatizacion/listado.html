@@ -363,12 +363,21 @@ var AUT_CAMPOS = {
            + '<input type="text" class="form-control form-control-sm" data-param="etiqueta" placeholder="Nombre exacto de la etiqueta">',
     asignar_asesor: '<p class="text-muted small mb-0 pt-4">Usa la misma selección por carga y disponibilidad que el handoff del chat.</p>',
     webhook: '<label class="form-label small fw-semibold">URL</label>'
-           + '<input type="url" class="form-control form-control-sm" data-param="url" placeholder="https://">',
-    notificar: '<label class="form-label small fw-semibold">ID de usuario</label>'
-           + '<input type="number" class="form-control form-control-sm" data-param="usuario_id">'
-           + '<label class="form-label small fw-semibold mt-1">Mensaje</label>'
-           + '<textarea class="form-control form-control-sm" data-param="mensaje" rows="2"></textarea>'
+           + '<input type="url" class="form-control form-control-sm" data-param="url" placeholder="https://">'
 };
+
+// Equipo del dueño de la automatización abierta (lo trae `listar_acciones`): el mismo que valida el servidor.
+var AUT_NOTIFICABLES = [];
+
+function autHtmlNotificar() {
+    var opciones = AUT_NOTIFICABLES.map(function (u) {
+        return '<option value="' + autEsc(u.id) + '">' + autEsc(u.nombre) + '</option>';
+    }).join('');
+    return '<label class="form-label small fw-semibold">A quién notificar</label>'
+         + '<select class="form-select form-select-sm" data-param="usuario_id">' + opciones + '</select>'
+         + '<label class="form-label small fw-semibold mt-1">Mensaje</label>'
+         + '<textarea class="form-control form-control-sm" data-param="mensaje" rows="2"></textarea>';
+}
 
 var AUT_OBJETOS = {{ objetos_custom|safe }};
 
@@ -409,6 +418,10 @@ function autPintarParametros() {
         autPintarCamposObjeto();
         return;
     }
+    if (tipo === 'notificar') {
+        $('#accionParametros').html(autHtmlNotificar());
+        return;
+    }
     $('#accionParametros').html(AUT_CAMPOS[tipo] || '');
 }
 
@@ -439,6 +452,8 @@ function autCargarAcciones() {
     autPost({ action: 'listar_acciones', pk: $('#autAccionesId').val() }, function (r) {
         $('#autAccionesNombre').text(r.nombre);
         autRenderAcciones(r.acciones);
+        AUT_NOTIFICABLES = r.notificables || [];
+        if ($('#accionTipo').val() === 'notificar') { autPintarParametros(); }
     });
 }
 

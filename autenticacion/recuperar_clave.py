@@ -16,6 +16,7 @@ from django.utils.timezone import activate
 
 from autenticacion.models import Usuario
 from core.correos_background import enviar_correo_html
+from public.registro_seguro import error_de_clave
 from core.funciones import addData, get_client_ip
 from fastchatdj import settings
 from fastchatdj.settings import LOGIN_URL
@@ -81,12 +82,15 @@ def recuperar(request):
             return redirect(LOGIN_URL)
 
         try:
-            us = Usuario.objects.filter(username=usuario).first()
+            candidatos = list(Usuario.objects.filter(username__iexact=usuario)[:20]) if usuario else []
+            us = next((c for c in candidatos if c.username == usuario), None)
+            if us is None and len(candidatos) == 1:
+                us = candidatos[0]
             # Solo se envía el enlace si TODO coincide; cualquier fallo cae al
             # mismo aviso genérico sin distinguir la causa. NO se cambia la clave
             # aquí: el token de un solo uso se consume al confirmar la nueva clave,
             # así nadie que sepa usuario+email puede dejar a la víctima fuera.
-            if us and us.is_active and email_ingresado and us.email == email_ingresado:
+            if us and us.is_active and email_ingresado and (us.email or '').strip().lower() == email_ingresado.lower():
                 uid = urlsafe_base64_encode(force_bytes(us.pk))
                 token = default_token_generator.make_token(us)
                 # Dirección base configurada, no la del pedido: con build_absolute_uri un
@@ -137,10 +141,9 @@ def reset_confirmar(request, uidb64, token):
         if p1 != p2:
             messages.error(request, 'Las contraseñas no coinciden.')
             return render(request, 'autenticacion/reset_confirmar.html', data)
-        try:
-            password_validation.validate_password(p1, us)
-        except ValidationError as e:
-            messages.error(request, ' '.join(e.messages))
+        error = error_de_clave(p1, us)
+        if error:
+            messages.error(request, error)
             return render(request, 'autenticacion/reset_confirmar.html', data)
 
         # set_password cambia el hash de la clave → el token queda invalidado

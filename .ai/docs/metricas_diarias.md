@@ -35,7 +35,8 @@ mano está en `staging_diseno/lote_metricas_p1a_migracion.sql`.
 - `resumen_por(gastos, chats, ventas, moneda, grupo)`: gasto, chats, ventas, valor (solo en la moneda de la cuenta
   publicitaria; las otras aparte, sin convertir), costo por chat y por venta, `pocos_chats` (< 10) y `pocas_ventas` (< 3),
   por anuncio o por campaña, y `gasto_incompleto` si algún anuncio del grupo trajo chats o ventas sin gasto conocido.
-- `limites_de_retencion(hoy)`: hasta qué día se borra (fotos 13 meses, resto 37).
+- `limites_de_retencion(hoy)`: hasta qué día se borra (fotos 13 meses, resto 37). YouTube suma reglas propias: ver
+  § YouTube, 30 días.
 
 ## Pruebas
 
@@ -101,7 +102,7 @@ Reglas:
 
 | Pantalla | Cliente (perfil Normal) | Administrador |
 |---|---|---|
-| Resultados por red | Contenido › Resultados por red, `/publicaciones/resultados/` | Plataforma › Resultados de clientes, `/seguridad/resultados-redes/` |
+| Resultados por red | Analíticas › Resultados por red, `/publicaciones/resultados/` (en Contenido hasta el 2026-12-05) | Plataforma › Resultados de clientes, `/seguridad/resultados-redes/` |
 | Resultados de pauta | Campañas › Resultados de pauta, `/whatsapp/campanas/resultados-pauta/` | Plataforma › Resultados de clientes, `/seguridad/resultados-pauta/` |
 
 - Alcance: `permisos_sesion.sesiones_de_reportes(usuario, request, cliente_id)`. En perfil Normal, solo las cuentas de
@@ -202,3 +203,38 @@ Meta y ningún método de escritura en `MetaAdsService`.
 - Pruebas: `whatsapp/test_pauta_monitor.py` y `scripts/test_agregar_menu_pauta_ia.py`.
 
 **2026-12-02 (errores de token):** en `colector_metricas._fallo_graph` el motivo de `sin_conexion` (código 190) es la frase de `meta/errores_token.py` según el subcódigo, con "(código 190/464)", en lugar de `MOTIVO_VENCIDA`. El colector no cambia el estado de la cuenta. Ver `.ai/docs/instagram_comentarios.md` § Errores de token de Meta.
+
+**2026-12-06 (historial de publicaciones):** `guardar_organico` también guarda las publicaciones leídas en
+`PublicacionImportada` (`historial_publicaciones.guardar_desde_colector`; `_fila` lleva además `texto` y
+`miniatura_completa`, que no van a `MetricaPublicacionDia`). Nueva tarea `--importadas` (refresco semanal de lo importado
+con más de 90 días). La retención no toca `PublicacionImportada` ni `SerieCuentaDia`. Ver `.ai/docs/historial_publicaciones.md`.
+
+## YouTube, 30 días (2026-12-07, lote `cumplimiento_redes`)
+
+Developer Policies de YouTube (III.E.4, leídas el 2026-12-07): lo que no es estadística (título, descripción,
+miniatura, nombre del canal) se refresca o se borra a los 30 días; las estadísticas leídas con el token del dueño se
+conservan mientras el canal siga autorizado, comprobándolo al menos cada 30 días (III.E.4.b). Por eso las cifras de YouTube (`MetricaPublicacionDia`, `MetricaCuentaDia`) siguen
+la retención general (13 y 37 meses) mientras el canal esté autorizado. `colector_metricas.retencion` suma lo de
+`youtube.retencion.borrar_vencidos`, canal por canal y con los conteos de cada canal en la auditoría, con las claves
+`YouTube publicaciones`, `YouTube textos_de_fotos` (fotos de más de 30 días de un video que ya no se refresca: se vacían
+`texto_corto` y `miniatura`, las cifras quedan), `YouTube cifras_antiguas`, `YouTube cuentas_de_baja` /
+`YouTube sin_autorizacion` (canales borrados enteros: dados de baja, sin tokens, o conectados sin una comprobación
+correcta en 30 días contados desde lo más reciente entre `ConfigOAuthRed.ultima_sincronizacion`, el alta y
+`datos.retencion_desde`, y cuya comprobación de esa misma noche falló; en la vista previa, los que se borrarían si esa
+comprobación falla), `YouTube aplazados` (la cuota no dejó comprobarlos) y `YouTube primera_vez`: la primera noche que
+la retención ve un canal conectado solo lo marca y no borra nada de él. Además de un LogEntry de borrado por canal deja
+otro con los totales de la noche. Una lectura completa de
+`leer_youtube` actualiza la fecha de comprobación (`guardar_organico`) y `leer_youtube` guarda título y descripción para
+que el historial quede refrescado.
+
+`youtube.retencion.BORRAR_CIFRAS_ANTIGUAS` (apagada) es la lectura estricta, para que el dueño la encienda si lo decide:
+borra también las fotos, días y series de YouTube de más de 30 días (`cifras_antiguas`) y solo entonces Resultados avisa
+«YouTube solo permite conservar 30 días de datos: las cifras diarias de YouTube solo cubren los últimos 30 días.» con
+periodos de 30 o 90 días. Apagada, no hay aviso: no se pierde ninguna cifra.
+
+Métricas propias calculadas también con cifras de YouTube (III.E.4.h pide no crear métricas derivadas; decisión del
+dueño, no se cambiaron): lo que sumó cada día a partir de los totales (`metricas_diarias.diferencias`, línea 56, y
+`colector_metricas.guardar_organico`, líneas 604-605); el cambio porcentual frente al periodo anterior y la «Suma de
+alcances por red» (`resultados.resumen_red`, líneas 195 y 199); «Destacando» por crecimiento de interacciones en 3 días
+(`publicaciones_unificadas.anotar_metricas` y `marcar_destacando`, líneas 640-687); y la pieza «mejor» por interacciones
+del panel (`seguridad/panel_social.py`, líneas 438-455).

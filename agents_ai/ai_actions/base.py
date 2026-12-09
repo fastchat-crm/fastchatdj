@@ -44,8 +44,8 @@ def validar_apikey(apikey_obj) -> str:
     clave = (getattr(apikey_obj, 'descripcion', '') or '').strip()
     if not clave:
         raise IAActionError("La API Key IA no tiene clave configurada.")
-    from core.crypto import exigir_descifrada
-    return exigir_descifrada(clave)
+    from agents_ai.providers.autorizacion import exigir_clave
+    return exigir_clave(clave, apikey_obj)
 
 
 # ============================================================================

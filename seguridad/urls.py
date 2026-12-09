@@ -2,6 +2,7 @@ from django.urls import path, re_path
 
 from .cambiar_sesion_view import cambiarSesionView, regresarSesionView
 from .view_arbol_modulogrupo import arbol_modulo_grupo
+from .view_bodega_videos import bodega_videos_view
 from .view_auditoria import auditoria
 from .view_configuracion import configuracion
 from .view_configuracion_terminos import confiTerminos
@@ -35,6 +36,11 @@ seguridad_urls = (
         "nombre": "Conexiones de la plataforma",
         "url": 'conexiones/',
         "vista": conexiones_view,
+    },
+    {
+        "nombre": "Bodega de videos",
+        "url": 'bodega-videos/',
+        "vista": bodega_videos_view,
     },
     {
         "nombre": "Resumen de la plataforma",

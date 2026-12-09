@@ -1,7 +1,8 @@
 from django.urls import re_path
 
-from .views import (comentariosView, cuentasView, oauthCallbackView, oauthInicioView, oauthPaginaView,
-                    publicacionesView)
+from whatsapp.bandeja import a_la_bandeja_unica
+
+from .views import cuentasView, oauthCallbackView, oauthInicioView, oauthPaginaView, publicacionesView
 
 linkedin_urls = (
     {
@@ -17,7 +18,7 @@ linkedin_urls = (
     {
         "nombre": "Comentarios LinkedIn",
         "url": 'comentarios/',
-        "vista": comentariosView,
+        "vista": a_la_bandeja_unica,
     },
 )
 

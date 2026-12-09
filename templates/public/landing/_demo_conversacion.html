@@ -1,0 +1,23 @@
+<div class="ventana conv" role="img" aria-label="Ejemplo de una conversación de WhatsApp que llegó desde un anuncio, con una respuesta sugerida por la IA que el equipo revisa antes de enviar.">
+    <div class="conv-lista">
+        <div class="conv-buscar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-buscar"/></svg>Buscar en todas tus redes</div>
+        <ul class="lista-chat">
+            <li class="lc-activo">{% include 'public/landing/_demo_avatar.html' with ini='MC' n=1 red='whatsapp' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">María Cevallos</span><span class="lc-hora mono">09:44</span></div><div class="lc-texto">Perfecto, ¿y para el sábado?</div></div></li>
+            <li>{% include 'public/landing/_demo_avatar.html' with ini='JR' n=2 red='instagram' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Jorge Ruales</span><span class="lc-hora mono">09:38</span></div><div class="lc-texto">Comentó «precio»</div></div></li>
+            <li>{% include 'public/landing/_demo_avatar.html' with ini='LP' n=3 red='facebook' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Lucía Paredes</span><span class="lc-hora mono">09:21</span></div><div class="lc-texto">¿Entregas en Cumbayá?</div></div></li>
+            <li>{% include 'public/landing/_demo_avatar.html' with ini='SA' n=4 red='tiktok' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Sofía Andrade</span><span class="lc-hora mono">09:05</span></div><div class="lc-texto">¿Abren el domingo?</div></div></li>
+            <li>{% include 'public/landing/_demo_avatar.html' with ini='GT' n=5 red='linkedin' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Grupo Terranova</span><span class="lc-hora mono">08:47</span></div><div class="lc-texto">Coffee break para 60</div></div></li>
+            <li>{% include 'public/landing/_demo_avatar.html' with ini='DM' n=6 red='youtube' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Diego Mora</span><span class="lc-hora mono">08:30</span></div><div class="lc-texto">Receta del cold brew</div></div></li>
+        </ul>
+    </div>
+    <div class="conv-panel">
+        <div class="v-cabeza"><span class="v-titulo">{% include 'public/landing/_demo_avatar.html' with ini='MC' n=1 red='whatsapp' %}<span>María Cevallos<span class="v-sub">WhatsApp · desde un anuncio</span></span></span><span class="v-meta"><span class="etiqueta et-gris"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-usuario"/></svg>Andrea P.</span></span></div>
+        <div class="chat">
+            <div class="burbuja b-cliente">Hola, vi su anuncio. ¿Tienen torta de chocolate para 20 personas?<small class="mono">09:42</small></div>
+            <div class="burbuja b-equipo">¡Hola, María! Sí, la de chocolate y frutos rojos sale para 20. ¿Para qué fecha la necesitas?<small class="mono">09:43</small></div>
+            <div class="burbuja b-cliente">Perfecto, ¿y para el sábado en la tarde?<small class="mono">09:44</small></div>
+            <div class="borrador"><div class="borrador-cab"><span>Borrador de la IA</span><span class="mono">revisa antes de enviar</span></div>Sí, el sábado tenemos cupo hasta las 16:00. Cuesta $ 38,00 y se reserva con el 50 %. ¿Te envío los datos para el abono?<div class="borrador-acciones"><span class="mini-boton mb-navy">Usar respuesta</span><span class="mini-boton mb-gris">Editar</span></div></div>
+        </div>
+        <div class="redactar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-clip"/></svg><span class="campo">Escribe una respuesta…</span><span class="enviar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-enviar"/></svg></span></div>
+    </div>
+</div>

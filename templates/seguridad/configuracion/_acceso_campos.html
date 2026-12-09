@@ -1,0 +1,28 @@
+<section class="cfg-seccion" aria-labelledby="cfg-acceso-registro">
+    <h3 class="cfg-seccion-titulo" id="cfg-acceso-registro">Registro público</h3>
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="form-check form-switch cfg-interruptor">
+                <input class="form-check-input" type="checkbox" role="switch" id="cfg-registro-abierto" name="registro_abierto"{% if registro_abierto %} checked{% endif %} aria-describedby="cfg-registro-ayuda">
+                <label class="form-check-label" for="cfg-registro-abierto">Registro público abierto</label>
+                <p class="cfg-ayuda" id="cfg-registro-ayuda">Ahora está {% if registro_abierto %}<b>abierto</b>{% else %}<b>cerrado</b>{% endif %}.</p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <h4 class="cfg-grupo-titulo">Esto es lo que pasará si queda abierto</h4>
+            <ul class="cfg-ayuda">
+                <li>Cualquiera puede crear una cuenta de cliente en /register/ con su propia contraseña.</li>
+                <li>La cuenta no entra al panel hasta que su dueño abre el enlace que le llega al correo (vence en {{ registro_vigencia_horas }} horas).</li>
+                <li>Hasta {{ registro_altas_ip }} altas por conexión al día. Si el correo o el documento ya tienen cuenta, no se crea otra y se avisa a su dueño por correo.</li>
+            </ul>
+        </div>
+        <div class="col-md-6">
+            <h4 class="cfg-grupo-titulo">Esto es lo que pasará si lo cierras</h4>
+            <ul class="cfg-ayuda">
+                <li>/register/ ya no muestra el formulario: explica que el alta está cerrada y da el correo de la pestaña Contacto para pedir una cuenta.</li>
+                <li>Las cuentas que ya existen siguen entrando igual, y las que esperan confirmar su correo todavía pueden confirmarlo.</li>
+                <li>Tú sigues creando clientes desde el perfil Administrador.</li>
+            </ul>
+        </div>
+    </div>
+</section>

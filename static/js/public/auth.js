@@ -10,8 +10,6 @@
         'Usuario o clave incorrectos': {texto: CREDENCIALES},
         'Este usuario a sido desvinculado del sistema': {texto: fcT('Tu cuenta está desactivada. Pide ayuda al administrador de tu equipo.')},
         'Para continuar, debe aceptar los términos y condiciones & políticas de privacidad.': {texto: 'Acepta los términos y condiciones para continuar.', campo: 'id_terminoscondiciones'},
-        'Correo electrónico ya se encuentra en uso por otro usuario..': {texto: 'Ya existe una cuenta con este correo. Si es tuya, inicia sesión o recupera tu contraseña.', campo: 'id_email'},
-        'Número de identidad ya se encuentra en uso por otro usuario..': {texto: 'Ya existe una cuenta con este documento. Si es tuya, inicia sesión o recupera tu contraseña.', campo: 'id_documento'},
         'Ya se encuentra autenticado, cierre sesión para registrarse.': {texto: 'Ya iniciaste sesión. Cierra sesión para crear otra cuenta.'}
     };
     var SIN_CORREO = /no esta asociado|no existe usuarios asociados|usuario esta deshabilitado/i;
@@ -267,13 +265,16 @@
         }
     }
 
-    function errorDelServidor(texto) {
+    function errorDelServidor(texto, campo, visible) {
         var conocido = RESPUESTAS[texto];
         var errorCorreo = formulario.getAttribute('data-error-correo');
         var generico = formulario.getAttribute('data-error-generico');
         var control = null;
         var mensaje = generico || texto || CONEXION;
-        if (conocido) {
+        if (visible && texto) {
+            mensaje = texto;
+            control = campo ? document.getElementById(campo) : null;
+        } else if (conocido) {
             mensaje = conocido.texto;
             control = conocido.campo ? document.getElementById(conocido.campo) : null;
         } else if (errorCorreo && SIN_CORREO.test(texto || '')) {
@@ -361,6 +362,10 @@
                 entrar(datos);
                 return;
             }
+            if (rutaLocal(datos.pendiente)) {
+                window.location = rutaLocal(datos.pendiente);
+                return;
+            }
             ocupado(false);
             errorDelServidor(datos.error);
             return;
@@ -371,7 +376,7 @@
                 return;
             }
             ocupado(false);
-            errorDelServidor(datos.mensaje);
+            errorDelServidor(datos.mensaje, datos.campo, datos.visible);
             return;
         }
         if (datos.resp === true) {
@@ -388,7 +393,7 @@
             return;
         }
         ocupado(false);
-        errorDelServidor(datos.error);
+        errorDelServidor(datos.error, datos.campo, Boolean(datos.campo));
     }
 
     function cookie(nombre) {

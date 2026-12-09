@@ -85,6 +85,12 @@ def tramite(estado, dias=1, nota=''):
                        'actualizado': datetime.now().isoformat(timespec='seconds')})
 
 
+def sin_panel(cuerpo):
+    """La respuesta de una acción sin el HTML repintado: desde el 2026-12-06 la pestaña Credenciales muestra los secretos
+    al administrador (decisión del dueño), así que el panel los trae; el resto de la respuesta nunca."""
+    return {clave: valor for clave, valor in cuerpo.items() if clave not in ('panel', 'general', 'pestanas')}
+
+
 def respuesta_http(estado, cuerpo):
     return SimpleNamespace(status_code=estado, json=lambda: cuerpo)
 
@@ -115,6 +121,9 @@ class SinBase(unittest.TestCase):
         self.parchear(mock.patch.object(cx, '_meta_actual', side_effect=lambda: self.meta))
         self.parchear(mock.patch.object(cx, '_ruta_activa', side_effect=lambda ruta: ruta in RUTAS_ACTIVAS))
         self.parchear(mock.patch.object(cx, 'cuentas_activas_meta', return_value={}))
+        self.parchear(mock.patch.object(cx, 'cuentas_tiktok_conectadas', return_value=0))
+        self.parchear(mock.patch('seguridad.permisos_redes._cuentas_guardadas', return_value=[]))
+        self.parchear(mock.patch.object(cx, '_fallos_recientes', return_value={'redes': [], 'total': 0, 'dias': 7}))
         self.parchear(mock.patch('seguridad.estado_meta.evidencia_local', return_value={}))
         self.parchear(mock.patch.object(cx, 'freno_de_prueba', return_value=True))
         self.parchear(mock.patch.object(cx, '_numeros_baileys', return_value=0))
@@ -255,10 +264,10 @@ class CredencialesTest(SinBase):
         self.assertTrue(guardado.startswith('gAAAAA'))
         self.assertNotIn(SECRETO_TIKTOK, guardado)
         self.assertEqual(self.filas['conexion_tiktok_client_key'], 'awdemo7k2m9x4q1z8c')
-        texto = json.dumps(cuerpo, ensure_ascii=False)
+        texto = json.dumps(sin_panel(cuerpo), ensure_ascii=False)
         self.assertNotIn(SECRETO_TIKTOK, texto)
-        self.assertNotIn(guardado, texto)
-        self.assertIn('···Q7xz', cuerpo['panel'])
+        self.assertNotIn(guardado, json.dumps(cuerpo, ensure_ascii=False))
+        self.assertIn(f'value="{SECRETO_TIKTOK}"', cuerpo['panel'])
         self.assertIn('name="csrfmiddlewaretoken"', cuerpo['panel'])
         for parcial in ('pestanas', 'panel', 'general'):
             self.assertIn(parcial, cuerpo)
@@ -328,7 +337,24 @@ class CredencialesTest(SinBase):
 
 
 class TramitesTest(SinBase):
+    def test_ningun_tramite_se_guarda_a_mano(self):
+        ayer = (date.today() - timedelta(days=1)).isoformat()
+        for red, definicion in cx._DEFINICION.items():
+            for definido in definicion['tramites']:
+                respuesta, cuerpo = self.responder({'action': 'guardar_tramite', 'red': red,
+                                                    'tramite': definido['clave'], 'estado': cx.APROBADO,
+                                                    'fecha': ayer, 'nota': 'hecho'})
+                self.assertEqual(respuesta.status_code, 400, (red, definido['clave']))
+                self.assertEqual(cuerpo['campos'], {'tramite': 'Este trámite se comprueba con el botón «Comprobar» de '
+                                                               'Estado.'})
+        self.assertEqual(self.filas, {})
+
+    def manual(self):
+        """Las validaciones de `guardar_tramite` para un trámite que no tuviera «Comprobar» (hoy no queda ninguno)."""
+        self.parchear(mock.patch('seguridad.comprobar_pasos.funcion', return_value=None))
+
     def test_guardar_tramite_con_fecha_y_nota_limpia(self):
+        self.manual()
         ayer = (date.today() - timedelta(days=1)).isoformat()
         respuesta, cuerpo = self.responder({'action': 'guardar_tramite', 'red': 'meta',
                                             'tramite': 'verificacion_negocio',
@@ -337,9 +363,9 @@ class TramitesTest(SinBase):
         dato = json.loads(self.filas['conexion_meta_tramite_verificacion_negocio'])
         self.assertEqual((dato['estado'], dato['fecha'], dato['nota']), (cx.APROBADO, ayer, 'Caso 1845 ok'))
         self.assertIn('Verificación del negocio aprobada', self.log.call_args[0][0])
-        self.assertIn('Tú confirmaste:', cuerpo['panel'])
 
     def test_validaciones(self):
+        self.manual()
         manana = (date.today() + timedelta(days=1)).isoformat()
         casos = (
             ({'tramite': 'otro', 'estado': cx.APROBADO}, {'tramite'}),
@@ -355,11 +381,17 @@ class TramitesTest(SinBase):
         self.assertEqual(self.filas, {})
 
     def test_pendiente_borra_la_fecha_y_aprobado_sin_fecha_usa_hoy(self):
-        cx.guardar_tramite('youtube', 'api_habilitada', cx.APROBADO, '', '')
-        self.assertEqual(json.loads(self.filas['conexion_youtube_tramite_api_habilitada'])['fecha'],
-                         date.today().isoformat())
-        cx.guardar_tramite('youtube', 'api_habilitada', cx.PENDIENTE, '2025-01-01', '')
-        self.assertEqual(json.loads(self.filas['conexion_youtube_tramite_api_habilitada'])['fecha'], '')
+        with mock.patch('seguridad.comprobar_pasos.funcion', return_value=None):
+            cx.guardar_tramite('tiktok', 'revision_app', cx.APROBADO, '', '')
+            self.assertEqual(json.loads(self.filas['conexion_tiktok_tramite_revision_app'])['fecha'],
+                             date.today().isoformat())
+            cx.guardar_tramite('tiktok', 'revision_app', cx.PENDIENTE, '2025-01-01', '')
+            self.assertEqual(json.loads(self.filas['conexion_tiktok_tramite_revision_app'])['fecha'], '')
+        for red, tramite in (('youtube', 'api_habilitada'), ('linkedin', 'nivel_estandar'), ('tiktok', 'urls_registradas'),
+                             ('tiktok', 'auditoria_publicacion'), ('meta', 'acceso_avanzado')):
+            with self.assertRaises(cx.ErrorDeValidacion):
+                cx.guardar_tramite(red, tramite, cx.APROBADO, '', '')
+            self.assertNotIn(f'conexion_{red}_tramite_{tramite}', self.filas)
 
 
 class UrlsTest(SinBase):
@@ -428,7 +460,7 @@ class ProbarTest(SinBase):
         self.assertTrue(resultado['ok'])
         self.assertEqual([paso['estado'] for paso in resultado['pasos']], ['ok', 'ok', 'ok', 'aviso'])
         self.assertIn('ruta anterior', resultado['pasos'][2]['detalle'])
-        self.assertNotIn(SECRETO_META, json.dumps(cuerpo, ensure_ascii=False))
+        self.assertNotIn(SECRETO_META, json.dumps(sin_panel(cuerpo), ensure_ascii=False))
         self.assertIn('data-cx-capacidad="whatsapp"', cuerpo['panel'])
         self.assertIn('Meta acepta la app y el webhook apunta a este sitio.', cuerpo['panel'])
 
@@ -448,25 +480,17 @@ class ProbarTest(SinBase):
             resultado = json.loads(self.filas['conexion_meta_prueba'])
             self.assertFalse(resultado['ok'])
             self.assertIn(texto, resultado['pasos'][0]['detalle'])
-            self.assertNotIn(SECRETO_META, self.filas['conexion_meta_prueba'] + json.dumps(cuerpo))
+            self.assertNotIn(SECRETO_META, self.filas['conexion_meta_prueba'] + json.dumps(sin_panel(cuerpo)))
 
-    def test_tiktok_usa_la_app_de_mensajeria(self):
-        _respuesta, cuerpo = self.probar('tiktok')
-        self.assertIn('App ID y el Secret', json.loads(self.filas['conexion_tiktok_prueba'])['pasos'][0]['detalle'])
-        self.get.assert_not_called()
+    def test_tiktok_prueba_la_app_principal_y_no_la_de_mensajeria(self):
         self.filas.update({'conexion_tiktok_business_app_id': '7123456789',
                            'conexion_tiktok_business_secret': encrypt_text(SECRETO_NEGOCIO)})
-        self.get.side_effect = None
-        self.get.return_value = respuesta_http(200, {'code': 0, 'data': {'callback_url': BASE + '/tiktok/webhook/'}})
         _respuesta, cuerpo = self.probar('tiktok')
-        self.assertEqual(self.get.call_args[0][0], cx.URL_TIKTOK_WEBHOOK)
-        self.assertEqual(self.get.call_args[1]['params']['secret'], SECRETO_NEGOCIO)
         resultado = json.loads(self.filas['conexion_tiktok_prueba'])
-        self.assertEqual([paso['estado'] for paso in resultado['pasos']], ['ok', 'ok'])
-        self.assertNotIn(SECRETO_NEGOCIO, self.filas['conexion_tiktok_prueba'] + json.dumps(cuerpo))
-        self.get.return_value = respuesta_http(200, {'code': 40001, 'message': 'bad secret'})
-        self.probar('tiktok')
-        self.assertIn('código 40001', json.loads(self.filas['conexion_tiktok_prueba'])['pasos'][0]['detalle'])
+        self.assertEqual(resultado['resultado'], cx.NO)
+        self.assertIn('Client key y el Client secret de Producción', resultado['pasos'][0]['detalle'])
+        self.get.assert_not_called()
+        self.assertNotIn(SECRETO_NEGOCIO, self.filas['conexion_tiktok_prueba'] + json.dumps(sin_panel(cuerpo)))
 
     def test_linkedin_y_youtube_sin_credenciales_dicen_que_no_funciona_sin_llamar_a_la_red(self):
         for red in ('linkedin', 'youtube'):
@@ -552,15 +576,15 @@ class PlantillasTest(SinBase):
         self.cargar_tiktok()
         html = render_to_string('seguridad/conexiones/panel.html',
                                 {**self.contexto_base(), **cx.contexto_pantalla('tiktok')})
-        self.assertEqual(len(re.findall(r'data-cx-red="', html)), len(cx.REDES) + 2)
+        self.assertEqual(len(re.findall(r'data-cx-red="', html)), len(cx.REDES) + 3)
+        self.assertIn('id="cx-panel-fallos"', html)
         self.assertRegex(html, r'class="nav-link[^"]*\bactive" id="cx-pestana-tiktok"')
         self.assertNotRegex(html, r'class="nav-link[^"]*\bactive" id="cx-pestana-meta"')
         self.assertRegex(html, r'class="tab-pane fade show active" id="cx-panel-tiktok"')
         self.assertIn('/static/js/seguridad/conexiones.js', html)
         self.assertIn('/static/css/seguridad/conexiones.css', html)
-        self.assertNotIn(SECRETO_TIKTOK, html)
+        self.assertIn(f'value="{SECRETO_TIKTOK}"', html)
         self.assertNotIn(self.filas['conexion_tiktok_client_secret'], html)
-        self.assertIn('···Q7xz', html)
 
     def test_fallo_de_lectura_muestra_aviso(self):
         html = render_to_string('seguridad/conexiones/panel.html', {**self.contexto_base(), 'fallo_lectura': True,
@@ -584,7 +608,7 @@ class PlantillasTest(SinBase):
                 self.assertNotIn(prohibido, texto, archivo.name)
             for etiqueta in re.findall(r'<a [^>]*target="_blank"[^>]*>', texto):
                 self.assertIn('rel="noopener noreferrer"', etiqueta, archivo.name)
-                self.assertRegex(etiqueta, r'href="(https://|\{\{ (red\.consola|item\.consola\.url|doc\.doc_url|ultima\.doc_url|pm\.consola\.url|pm\.doc_verificacion|pm\.doc_niveles|pm\.doc_revision|enlace\.url) \}\}")',
+                self.assertRegex(etiqueta, r'href="(https://|\{\{ (red\.consola|item\.consola\.url|doc\.doc_url|ultima\.doc_url|pm\.consola\.url|pm\.doc_verificacion|pm\.doc_niveles|pm\.doc_revision|pm\.url_meta|red\.permisos\.url_meta|enlace\.url) \}\}")',
                                  archivo.name)
         self.assertTrue(all(red['consola'].startswith('https://') for red in cx._DEFINICION.values()))
         css = (ESTATICOS / 'css' / 'seguridad' / 'conexiones.css').read_text(encoding='utf-8')
@@ -611,9 +635,9 @@ class PestanasInternasTest(SinBase):
         return render_to_string('seguridad/conexiones/_red.html',
                                 {'red': cx.red_para_pantalla(clave), 'ruta': RUTA, 'hoy': date.today().isoformat()})
 
-    def test_cada_red_tiene_sus_seis_pestanas_y_empieza_en_estado(self):
+    def test_cada_red_tiene_sus_pestanas_y_empieza_en_estado(self):
         claves = [clave for clave, _nombre in cx.SUBPESTANAS]
-        self.assertEqual(claves, ['estado', 'datos', 'credenciales', 'tramites', 'prueba', 'guia'])
+        self.assertEqual(claves, ['estado', 'datos', 'credenciales', 'permisos', 'tramites', 'prueba', 'guia'])
         self.assertEqual([c for c, _n in cx.SUBPESTANAS_META], ['estado', 'credenciales', 'permisos', 'datos', 'guia'])
         for red in cx.REDES:
             html = self.pintar(red)
@@ -633,7 +657,8 @@ class PestanasInternasTest(SinBase):
         self.assertEqual(destinos['Credenciales cargadas'], 'credenciales')
         self.assertEqual(destinos['Redirect URI y propiedades de URL registrados'], 'datos')
         self.assertEqual(destinos['Revisión de la app aprobada'], 'tramites')
-        self.assertEqual(destinos['Comprobación manual hecha'], 'prueba')
+        self.assertNotIn('Comprobación manual hecha', destinos)
+        self.assertEqual(destinos['Acceso a Business Messaging API aprobado'], 'credenciales')
         self.assertEqual(destinos['Última comprobación correcta'], 'prueba')
         html = self.pintar('tiktok')
         pendientes = [item for item in red['comprobacion'] if item['estado'] != 'ok']
@@ -641,7 +666,7 @@ class PestanasInternasTest(SinBase):
         for item in pendientes:
             self.assertIn(f'aria-label="{item["texto"]}: ir a {item["destino_texto"]}"', html)
             self.assertIn(f'id="cx-tiktok-sub-{item["destino"]}"', html)
-            if item['tramite']:
+            if item['tramite'] and not item['comprobable']:
                 self.assertIn(f'id="cx-tramite-tiktok-{item["tramite"]}"', html)
 
     def test_todos_los_destinos_existen(self):

@@ -7,7 +7,9 @@ post-creación.
 Pasos:
     1. Nombre + personalidad_preset (radio cards).
     2. Contexto del negocio (textarea libre — se guarda como contexto_estatico).
-    3. ApiKey (selección o creación rápida) y crear.
+    3. Revisar y crear. El agente responde con la IA de la plataforma (`crm.topes_ia.claves_para`, clave de uso
+       general). Solo el Administrador de la plataforma ve y puede elegir una API Key propia; el cliente no ve
+       claves ni modelos (decisión del dueño), y una `apikey_id` que mande a mano se ignora.
 """
 import logging
 
@@ -19,6 +21,7 @@ from django.shortcuts import redirect, render
 from core.constantes import PERSONALIDAD_PRESETS
 from core.funciones import addData, secure_module, get_encrypt
 from crm.models import AgentesIA, ApiKeyIA, PerfilNegocioIA
+from seguridad.perfiles import es_administrador_plataforma
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +35,13 @@ def agente_wizard_view(request):
         messages.error(request, 'Configura tu perfil de empresa antes de crear un agente.')
         return redirect('/crm/perfil_empresa/')
 
+    ve_ia = es_administrador_plataforma(request.user)
+
     if request.method == 'POST':
         nombre = (request.POST.get('nombre') or '').strip()
         preset = (request.POST.get('personalidad_preset') or 'amable').strip()
         contexto = (request.POST.get('contexto_negocio') or '').strip()
-        apikey_id = request.POST.get('apikey_id') or ''
+        apikey_id = (request.POST.get('apikey_id') or '') if ve_ia else ''
 
         errores = {}
         if not nombre:
@@ -51,8 +56,6 @@ def agente_wizard_view(request):
             apikey_obj = solo_chat(claves_asignables(request.user)).filter(pk=apikey_id).first() if str(apikey_id).isdigit() else None
             if not apikey_obj:
                 errores['apikey'] = 'La API Key seleccionada no existe.'
-        else:
-            errores['apikey'] = 'Necesitas al menos una API Key para que el agente responda.'
 
         if errores:
             return JsonResponse({'result': False, 'errores': errores}, status=400)
@@ -74,7 +77,8 @@ def agente_wizard_view(request):
         )
         # save() del modelo aplica el preset y rellena los 5 campos persona.
         agente.save()
-        agente.apikey.add(apikey_obj)
+        if apikey_obj:
+            agente.apikey.add(apikey_obj)
 
         ok_enc, enc = get_encrypt(agente.id)
         chat_url = f'/crm/entrenamiento/chat/{enc}/' if ok_enc else ''
@@ -98,11 +102,13 @@ def agente_wizard_view(request):
 
     # GET — render wizard
     from agents_ai.providers.capacidades import solo_chat
-    apikeys = list(solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).values('id', 'alias', 'proveedor'))
+    apikeys = (list(solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).values('id', 'alias', 'proveedor'))
+               if ve_ia else [])
     data = {
         'titulo': 'Crear Agente IA — modo rápido',
         'personalidad_presets': PERSONALIDAD_PRESETS,
         'apikeys': apikeys,
+        've_ia_infraestructura': ve_ia,
     }
     addData(request, data)
     return render(request, 'crm/entrenamiento/agente/wizard.html', data)

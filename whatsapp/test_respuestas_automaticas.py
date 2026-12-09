@@ -49,7 +49,6 @@ class ConBase(TestCase):
         from whatsapp.models import ConfigInstagram, ConfigMessenger, SesionWhatsApp
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(vista_reglas, 'log').start()
-        mock.patch.object(vista_reglas, 'addData').start()
         if self.todas_las_redes:
             mock.patch.object(ra.bandeja, 'rutas_del_usuario', return_value=None).start()
         self.yo = Usuario.objects.create_user(username='yo', password='x', is_staff=True)
@@ -95,8 +94,8 @@ class PantallaTest(ConBase):
 
     def test_la_url_existe_y_pide_sesion(self):
         self.assertIs(resolve('/respuestas-automaticas/').func, ra.respuestasAutomaticasView)
-        from seguridad.etapas import SECCIONES_MENU
-        self.assertIn('/respuestas-automaticas/', dict((n, u) for n, _i, u in SECCIONES_MENU)['Mensajes'])
+        from seguridad.etapas import MENSAJES_Y_PUBLICACIONES, SECCIONES_MENU
+        self.assertIn('/respuestas-automaticas/', dict((n, u) for n, _i, u in SECCIONES_MENU)[MENSAJES_Y_PUBLICACIONES])
         respuesta = self.client.get('/respuestas-automaticas/')
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn('login', respuesta['Location'])
@@ -157,7 +156,7 @@ class PantallaTest(ConBase):
 
     def test_las_plantillas_compilan(self):
         for nombre in ('respuestas_automaticas/listado.html', 'reglas_comentarios/_fila_regla.html', 'reglas_comentarios/_modal_regla.html',
-                       'reglas_comentarios/_asistente.html', 'reglas_comentarios/listado.html'):
+                       'reglas_comentarios/_asistente.html'):
             get_template('whatsapp/' + nombre)
 
     def test_contadores_y_textos_vacios_sin_datos(self):
@@ -318,8 +317,8 @@ class PermisoPorRedTest(ConBase):
         for extra in ({}, {'sesion_id': str(self.fb.pk)}):
             for datos in self.acciones_sobre_instagram(**extra):
                 respuesta = self.client.post('/facebook/reglas-comentarios/', datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-                self.assertEqual(respuesta.status_code, 200, datos['action'])
-                self.assertEqual(json.loads(respuesta.content), {'error': True, 'message': 'Regla no encontrada.'}, datos['action'])
+                self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/respuestas-automaticas/?red=facebook'),
+                                 datos['action'])
         self.sigue_intacta()
 
     def test_la_red_permitida_sigue_funcionando(self):
@@ -328,13 +327,19 @@ class PermisoPorRedTest(ConBase):
         self.assertEqual(json.loads(respuesta.content)['activa'], True)
 
     def test_la_misma_regla_que_la_pantalla_por_red(self):
-        self.assertEqual(self.client.post('/instagram/reglas-comentarios/', {'action': 'toggle_activa', 'id': str(self.regla_ig.pk)},
-                                          HTTP_X_REQUESTED_WITH='XMLHttpRequest').status_code, 403)
+        antes = self.client.post('/instagram/reglas-comentarios/', {'action': 'toggle_activa', 'id': str(self.regla_ig.pk)},
+                                 HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual((antes.status_code, antes['Location']), (302, '/respuestas-automaticas/?red=instagram'))
+        self.assertEqual(self.enviar(action='toggle_activa', id=str(self.regla_ig.pk), acepto='1').status_code, 403)
+        self.sigue_intacta()
 
 
 class RedireccionTest(ConBase):
+    """Desde el lote integrar_permisos_red las URLs por red de antes solo redirigen, en cualquier método: las acciones van
+    a `/respuestas-automaticas/`."""
     def ir(self, vista, metodo='get', **datos):
-        return vista.responder(self.pedir(metodo, ruta='/instagram/reglas-comentarios/', **datos))
+        funcion = getattr(vista, 'reglasComentariosInstagramView', None) or vista.reglasComentariosFacebookView
+        return funcion(self.pedir(metodo, ruta='/instagram/reglas-comentarios/', **datos))
 
     def test_las_urls_antiguas_llevan_a_la_pantalla_unica_con_la_consulta(self):
         from facebook import view_reglas as vista_facebook
@@ -344,13 +349,14 @@ class RedireccionTest(ConBase):
         self.assertEqual(respuesta['Location'], '/respuestas-automaticas/?red=instagram&asistente=1&cuenta=3&publicacion=555')
         self.assertEqual(self.ir(vista_facebook)['Location'], '/respuestas-automaticas/?red=facebook')
 
-    def test_las_acciones_de_las_urls_antiguas_siguen_funcionando(self):
+    def test_las_acciones_de_las_urls_antiguas_solo_redirigen(self):
         from instagram import view_reglas as vista_instagram
         respuesta = self.ir(vista_instagram, action='publicaciones', sesion_id='no')
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertTrue(json.loads(respuesta.content)['error'])
+        self.assertEqual((respuesta.status_code, respuesta['Location']),
+                         (302, '/respuestas-automaticas/?red=instagram&action=publicaciones&sesion_id=no'))
         respuesta = self.ir(vista_instagram, 'post', action='delete', id='999')
-        self.assertEqual(json.loads(respuesta.content), {'error': True, 'message': 'Regla no encontrada.'})
+        self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/respuestas-automaticas/?red=instagram'))
+        self.assertEqual(self.post(action='delete', id='999'), {'error': True, 'message': 'Cuenta no encontrada.'})
 
     def test_cada_url_antigua_solo_toca_reglas_de_su_red(self):
         from facebook import view_reglas as vista_facebook
@@ -362,11 +368,12 @@ class RedireccionTest(ConBase):
                               {'action': 'toggle_activa', 'id': str(ajena.pk), 'acepto': '1'},
                               {'action': 'delete', 'id': str(ajena.pk)}):
                     respuesta = self.ir(vista, 'post', **datos, **extra)
-                    self.assertEqual(json.loads(respuesta.content), {'error': True, 'message': 'Regla no encontrada.'}, (vista.__name__, datos['action']))
+                    self.assertEqual(respuesta.status_code, 302, (vista.__name__, datos['action']))
+                    self.assertTrue(respuesta['Location'].startswith('/respuestas-automaticas/?red='), (vista.__name__, datos['action']))
         for regla, nombre in ((regla_ig, 'IG'), (regla_fb, 'FB')):
             regla.refresh_from_db()
             self.assertEqual((regla.nombre, regla.activa, regla.status), (nombre, False, True))
-        self.assertEqual(json.loads(self.ir(vista_facebook, 'post', action='toggle_activa', id=str(regla_fb.pk), acepto='1').content)['activa'], True)
+        self.assertEqual(self.post(action='toggle_activa', id=str(regla_fb.pk), acepto='1')['activa'], True)
 
     def test_las_tarjetas_de_publicaciones_siguen_apuntando_a_una_url_viva(self):
         self.assertEqual(resolve('/instagram/reglas-comentarios/').url_name or 'viva', resolve('/instagram/reglas-comentarios/').url_name or 'viva')

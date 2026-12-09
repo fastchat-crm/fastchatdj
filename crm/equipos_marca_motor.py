@@ -21,7 +21,7 @@ from core import tema_organizacion as colores
 from . import equipos_marca as eq
 from . import equipos_marca_claves as claves
 from . import equipos_marca_identidad as identidad
-from . import claves_defecto, errores_ia, formatos_redes, topes_ia
+from . import claves_defecto, errores_ia, formatos_redes, ia_disponible, topes_ia
 
 logger = logging.getLogger(__name__)
 
@@ -36,19 +36,13 @@ MAX_PRUEBAS_POR_HORA = 10
 VENTANA_FUGA = 60
 TEXTO_SIN_CLAVE = 'Por ahora no hay una clave de IA disponible. Avisa al administrador de la plataforma.'
 TEXTO_SIN_RESPUESTA = 'El servicio de IA no respondió. Inténtalo de nuevo en unos minutos.'
-TEXTO_SIN_IA = 'Pide a tu administrador activar la IA para tu cuenta.'
 TEXTO_CORTADA = 'La respuesta quedó cortada por ser muy larga. Pide menos piezas o un texto más corto.'
 TEXTO_VACIA = 'El servicio de IA devolvió una respuesta vacía. Inténtalo de nuevo en unos minutos.'
 TEXTO_MODELO_IMAGEN = 'Este agente tiene un modelo de imágenes y no puede escribir texto. Avisa al administrador.'
 TEXTO_CLAVE_AVISO = 'El servicio de IA rechazó el acceso de la plataforma. Pide a tu administrador revisarlo.'
 TEXTO_OCUPADA = 'El servicio de IA recibió demasiados pedidos seguidos. Espera {espera} y vuelve a intentarlo.'
 TEXTO_CONTENIDO = 'El proveedor no aceptó este texto. Cámbialo e inténtalo de nuevo.'
-TEXTO_CUPO = 'La IA de la plataforma se quedó sin saldo por ahora. Avisa a tu administrador.'
-TEXTO_IA_NO_DISPONIBLE = 'La IA de la plataforma no está disponible ahora. Avisa a tu administrador para que la revise.'
-TEXTO_TOPE_CLAVE = 'La IA de la plataforma llegó a su límite de uso por ahora. Inténtalo más tarde o avisa a tu administrador.'
-TEXTO_TOPE_MARCA = 'Tu cuenta llegó a su límite de uso de IA de este período. Pide a tu administrador ampliarlo.'
-TEXTO_TOPE_PLATAFORMA = {'tope_diario': 'La IA de la plataforma llegó a su límite de uso de hoy. Inténtalo mañana.',
-                         'tope_mensual': 'La IA de la plataforma llegó a su límite de uso de este mes. Avisa a tu administrador.'}
+TEXTO_CUPO = ia_disponible.texto(ia_disponible.Estado(ia_disponible.SIN_CUPO, claves_defecto.GENERAL))
 TEXTO_CONFIGURACION = 'Este agente no está bien configurado en la plataforma. Avisa a tu administrador.'
 TEXTO_NO_RECONOCIDO = 'El servicio de IA devolvió un error que no reconocemos. Inténtalo de nuevo y, si se repite, avisa a tu administrador.'
 TEXTO_PEDIDO_LARGO = 'El pedido puede tener hasta {maximo} caracteres y el tuyo tiene {largo}. Acórtalo y vuelve a probar.'
@@ -61,7 +55,12 @@ DELIMITADOR = re.compile(r'<<<|>>>')
 
 
 class ErrorMotor(Exception):
-    """Aviso para la persona, en español y sin texto técnico."""
+    """Aviso para la persona, en español y sin texto técnico. `estado` (`crm.ia_disponible.Estado`) y `admin` dejan que la
+    vista muestre al administrador de la plataforma su versión (`ia_disponible.mensaje`)."""
+
+    def __init__(self, mensaje='', estado=None, admin=''):
+        super().__init__(mensaje)
+        self.estado, self.admin = estado, admin
 
 
 @dataclass
@@ -381,6 +380,8 @@ def _texto_del_fallo(resultado, perfil, clave, modelo=''):
     if perfil is None:
         return f'«{etiqueta_clave(clave)}»: {topes_ia.texto_de_error(resultado, modelo)}'
     clase, motivo = resultado.clase, resultado.clasificacion.motivo
+    if clase == topes_ia.CORTE_PLATAFORMA:
+        return topes_ia.MENSAJE_PLATAFORMA
     if clase == errores_ia.CREDENCIAL:
         return TEXTO_CLAVE_AVISO
     if clase == errores_ia.CUPO:
@@ -399,27 +400,26 @@ def _texto_del_fallo(resultado, perfil, clave, modelo=''):
 def _texto_del_corte(corte, perfil):
     if perfil is None:
         return corte.motivo or 'Se llegó al tope de uso de IA de la plataforma.'
-    if corte.codigo in TEXTO_TOPE_PLATAFORMA:
-        return TEXTO_TOPE_PLATAFORMA[corte.codigo]
-    return TEXTO_TOPE_MARCA
+    return ia_disponible.texto(ia_disponible.estado_de_corte(corte))
+
+
+def _error_sin_clave(perfil):
+    """Por qué una marca no tiene clave de uso general (`crm.ia_disponible`): apagada por el administrador, sin clave, la
+    clave sin saldo o en su tope, topes globales o el tope de la cuenta. Si todo eso está en orden pero no quedó clave, la
+    clave está en pausa de ritmo o en su límite de uso."""
+    if perfil is None:
+        return ErrorMotor(TEXTO_SIN_CLAVE)
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.GENERAL, fresco=True)
+    if estado.ok:
+        general = claves_defecto.clave_por_defecto(claves_defecto.GENERAL)
+        if general is not None and topes_ia.en_pausa_de_ritmo(general):
+            return ErrorMotor(TEXTO_OCUPADA.format(espera=_espera(0)))
+        estado = ia_disponible.Estado(ia_disponible.TOPE_CLAVE, claves_defecto.GENERAL)
+    return ErrorMotor(ia_disponible.texto(estado), estado=estado)
 
 
 def _texto_sin_clave(perfil):
-    """Por qué una marca no tiene clave: sin IA encendida (sin tope mensual), sin clave general activa, la clave general sin
-    saldo o en pausa de ritmo, o en su propio tope."""
-    if perfil is None:
-        return TEXTO_SIN_CLAVE
-    if not claves_defecto._tiene_tope_mensual(perfil.pk):
-        return TEXTO_SIN_IA
-    general = claves_defecto.clave_por_defecto(claves_defecto.GENERAL)
-    from agents_ai.providers.capacidades import no_responde_chat
-    if general is None or no_responde_chat(general.modelo):
-        return TEXTO_IA_NO_DISPONIBLE
-    if topes_ia.sin_cupo(general):
-        return TEXTO_CUPO
-    if topes_ia.en_pausa_de_ritmo(general):
-        return TEXTO_OCUPADA.format(espera=_espera(0))
-    return TEXTO_TOPE_CLAVE
+    return str(_error_sin_clave(perfil))
 
 
 def etiqueta_clave(clave):
@@ -440,6 +440,16 @@ def _registrar(clave, modelo, perfil, experto, pedido, entrada, salida):
         logger.exception('Equipos de marca: no se pudo registrar el consumo')
 
 
+def _permiso_de_ia(perfil):
+    """El permiso de la IA de la plataforma para la marca `perfil` (canal de contenido). Sin marca (las pruebas del
+    administrador) no da ninguno: lo da la vista, solo a un Administrador de la plataforma
+    (`ia_disponible.autorizar_administrador`)."""
+    import contextlib
+    if perfil is None:
+        return contextlib.nullcontext()
+    return ia_disponible.autorizar(perfil.pk, claves_defecto.GENERAL, ia_disponible.CANAL_CONTENIDO)
+
+
 def pedir(especialista, base, marca, pedido, perfil=None):
     """Pide algo a un especialista y devuelve un `Resultado` con el JSON validado, o lanza `ErrorMotor`.
 
@@ -451,19 +461,24 @@ def pedir(especialista, base, marca, pedido, perfil=None):
         raise ErrorMotor('Escribe el pedido para el especialista.')
     if not especialista['activo']:
         raise ErrorMotor(f'{experto.nombre} está apagado.')
+    if perfil is not None:
+        estado = ia_disponible.estado(perfil.pk, claves_defecto.GENERAL, fresco=True)
+        if not estado.ok:
+            raise ErrorMotor(ia_disponible.texto(estado), estado=estado)
     corte = topes_ia.evaluar_topes(perfil_id=perfil.pk if perfil is not None else None)
     if corte.cortar:
         raise ErrorMotor(_texto_del_corte(corte, perfil))
     clave = claves.clave_para(experto, perfil)
     if clave is None:
-        raise ErrorMotor(_texto_sin_clave(perfil))
+        raise _error_sin_clave(perfil)
     modelo = modelo_para(experto, clave)
     sistema, usuario = armar_mensaje(especialista, base, marca, pedido)
     total_entrada = total_salida = 0
     ultimo = TEXTO_FORMATO
     for intento in range(2):
         try:
-            texto, entrada, salida = _llamar(clave, modelo, experto, sistema, usuario)
+            with _permiso_de_ia(perfil):
+                texto, entrada, salida = _llamar(clave, modelo, experto, sistema, usuario)
         except Exception as ex:
             if type(ex).__name__ == 'ModeloDeImagenEnChat':
                 logger.error('Equipos de marca: el modelo %s es de imágenes y no responde chats (%s)', modelo, experto.rol)
@@ -472,7 +487,8 @@ def pedir(especialista, base, marca, pedido, perfil=None):
             logger.error('Equipos de marca: falló la llamada al modelo (%s, %s): %s', experto.rol, modelo,
                          errores_ia.texto_seguro(ex, getattr(clave, 'descripcion', '')))
             _registrar(clave, modelo, perfil, experto, pedido, 0, 0)
-            raise ErrorMotor(_texto_del_fallo(resultado, perfil, clave, modelo))
+            raise ErrorMotor(_texto_del_fallo(resultado, perfil, clave, modelo),
+                             admin=_texto_del_fallo(resultado, None, clave, modelo))
         total_entrada, total_salida = total_entrada + entrada, total_salida + salida
         _registrar(clave, modelo, perfil, experto, pedido, entrada, salida)
         if copia_el_sistema(texto, texto_protegido(especialista, base)):

@@ -68,7 +68,8 @@ def permisos(sin_aprobar=(), sin_dato=()):
 def filas(verificacion=pmeta.VERIFICADO, config='reconocido', live=True, **extra):
     datos = {em.LLAVE: json.dumps({'tech_provider': {'verificacion': verificacion}, 'config_whatsapp': config})}
     if live:
-        datos['conexion_meta_tramite_app_publicada'] = json.dumps({'estado': 'aprobado', 'fecha': '2026-11-15'})
+        datos['conexion_meta_comprobacion_pasos'] = json.dumps({'app_publicada': {
+            'resultado': 'comprobado', 'texto': 'Deducción.', 'fecha': '2026-11-15T10:00:00'}})
     datos.update(extra)
     return datos
 
@@ -113,7 +114,9 @@ class CalcularTest(SimpleTestCase):
         self.assertEqual(caps['un_clic']['accion']['tipo'], 'consola')
         self.assertIn({'fuente': 'meta', 'texto': 'sin aprobar', 'tono': 'mal', 'momento': None,
                        'codigo': 'whatsapp_business_management'}, caps['un_clic']['evidencias'])
-        self.assertEqual([c['tramite'] for c in caps['un_clic']['casillas']], ['app_publicada'])
+        self.assertNotIn('casillas', caps['un_clic'])
+        self.assertIn(('nada', 'App publicada: sin comprobar. Pulsa «Comprobar» en los trámites de Meta.'),
+                      caps['un_clic']['detalle'])
         self.assertEqual((caps['paginas']['estado'], caps['paginas']['accion']['destino']),
                          (em.NO_FUNCIONA, 'config_paginas'))
         self.assertTrue(caps['paginas']['accion']['primaria'])
@@ -157,7 +160,7 @@ class CalcularTest(SimpleTestCase):
         resultado = em.calcular(filas(), credenciales(), vieja, permisos(), local(), CONSOLAS)
         self.assertTrue(resultado['vencida'])
 
-    def test_verificacion_sin_token_vuelve_a_la_casilla(self):
+    def test_verificacion_sin_token_pide_el_dato_y_comprobar(self):
         con_negocio = credenciales(grupos=[{'campos': [{'nombre': 'business_id', 'guardado': True}]}])
         resultado = em.calcular(filas(verificacion=pmeta.SIN_COMPROBAR), con_negocio, prueba(), permisos(), local(),
                                 CONSOLAS)
@@ -166,18 +169,55 @@ class CalcularTest(SimpleTestCase):
         sin_negocio = em.calcular(filas(verificacion=pmeta.SIN_COMPROBAR), credenciales(), prueba(), permisos(),
                                   local(), CONSOLAS)
         self.assertEqual(capacidades(sin_negocio)['un_clic']['accion']['destino'], 'business_id')
-        self.assertEqual([c['tramite'] for c in un_clic['casillas']], ['verificacion_negocio', 'app_publicada'])
+        self.assertIn('pulsa «Comprobar» en «Verificación del negocio aprobada»', un_clic['motivo'])
+        self.assertNotIn('casillas', un_clic)
         marcada = filas(verificacion=pmeta.SIN_COMPROBAR, conexion_meta_tramite_verificacion_negocio=json.dumps(
             {'estado': 'aprobado', 'fecha': '2026-10-12'}))
         un_clic = capacidades(em.calcular(marcada, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
-        self.assertEqual(un_clic['estado'], em.LISTO)
-        self.assertIn('tu', [e['fuente'] for e in un_clic['evidencias']])
+        self.assertEqual(un_clic['estado'], em.PENDIENTE)
+        self.assertNotIn('tu', [e['fuente'] for e in un_clic['evidencias']])
+        self.assertIn('Verificación del negocio: confirmada a mano antes, sin comprobar.',
+                      ' '.join(t for _, t in un_clic['detalle']))
+        viejas = filas(live=False, conexion_meta_tramite_app_publicada=json.dumps({'estado': 'aprobado',
+                                                                                 'fecha': '2026-10-12'}))
+        un_clic = capacidades(em.calcular(viejas, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        self.assertEqual(un_clic['estado'], em.PENDIENTE)
+        self.assertIn('App publicada: confirmada a mano antes', ' '.join(t for _, t in un_clic['detalle']))
 
     def test_la_conexion_de_un_cliente_confirma_la_app_publicada(self):
         datos = filas(live=False, conexion_meta_ultimo_un_clic='2026-11-28T10:00:00')
         un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
-        self.assertEqual((un_clic['estado'], un_clic['casillas']), (em.LISTO, []))
+        self.assertEqual(un_clic['estado'], em.LISTO)
         self.assertIn('28/11/2026', un_clic['motivo'])
+
+    def test_comprobar_reemplaza_las_casillas_de_un_clic(self):
+        from seguridad import comprobar_pasos as cp
+        hoy = datetime.now().isoformat(timespec='seconds')
+        pasos = {'verificacion_negocio': {'resultado': cp.COMPROBADO, 'texto': 'ok', 'fecha': hoy},
+                 'app_publicada': {'resultado': cp.COMPROBADO, 'texto': 'ok', 'fecha': hoy}}
+        datos = filas(verificacion=pmeta.SIN_COMPROBAR, live=False,
+                      conexion_meta_comprobacion_pasos=json.dumps(pasos))
+        un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        self.assertEqual(un_clic['estado'], em.LISTO)
+        self.assertIn('conectó una cuenta alguien sin rol en la app', [e['texto'] for e in un_clic['evidencias']])
+        self.assertNotIn('tu', [e['fuente'] for e in un_clic['evidencias']])
+        pasos['verificacion_negocio']['resultado'] = cp.NO_LISTO
+        pasos['app_publicada']['resultado'] = cp.SIN_COMPROBAR
+        datos = filas(verificacion=pmeta.SIN_COMPROBAR, live=False,
+                      conexion_meta_comprobacion_pasos=json.dumps(pasos))
+        un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        self.assertEqual((un_clic['estado'], un_clic['motivo']),
+                         (em.PENDIENTE, 'Meta todavía no verificó el negocio dueño de la app.'))
+        pasos['verificacion_negocio']['resultado'] = cp.COMPROBADO
+        datos = filas(live=False, conexion_meta_comprobacion_pasos=json.dumps(pasos))
+        un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        self.assertEqual(un_clic['estado'], em.PENDIENTE)
+        self.assertIn('pulsa «Comprobar» en «App en modo Live», abajo', un_clic['motivo'])
+        mas_nueva = {em.LLAVE: json.dumps({'tech_provider': {'verificacion': pmeta.VERIFICADO}, 'config_whatsapp':
+                                           'reconocido', 'fecha': (datetime.now() + timedelta(minutes=1)).isoformat()})}
+        datos = {**datos, **mas_nueva}
+        un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        self.assertIn(('ok', 'Meta dice que el negocio está verificado.'), un_clic['detalle'])
 
     def test_un_clic_listo_salvo_el_interruptor(self):
         un_clic = capacidades(em.calcular(filas(), credenciales(tech_provider=False), prueba(), permisos(), local(),
@@ -331,12 +371,15 @@ class ComprobarTodoTest(base.SinBase):
             self.assertEqual(self.filas[em.LLAVE], anterior)
             self.assertIn('conexion_meta_prueba', self.filas)
 
-    def test_un_estado_desconocido_vuelve_a_la_casilla(self):
+    def test_un_estado_desconocido_pide_comprobar(self):
         self.verificacion = 'algo_nuevo_de_meta'
         em.comprobar_todo()
         self.assertEqual(json.loads(self.filas[em.LLAVE])['tech_provider']['verificacion'], pmeta.SIN_COMPROBAR)
-        un_clic = capacidades(cx.red_para_pantalla('meta')['estado_meta'])['un_clic']
-        self.assertIn('verificacion_negocio', [c['tramite'] for c in un_clic['casillas']])
+        red = cx.red_para_pantalla('meta')
+        un_clic = capacidades(red['estado_meta'])['un_clic']
+        self.assertIn('Verificación del negocio: sin leer. Pulsa «Comprobar»', ' '.join(t for _, t in un_clic['detalle']))
+        self.assertEqual([t['paso'] for t in red['tramites_meta'] if t['comprobable']],
+                         ['urls_registradas', 'verificacion_negocio', 'acceso_avanzado', 'app_publicada'])
 
     def test_sin_token_no_pregunta_la_verificacion(self):
         self.fila_meta.system_user_token = ''
@@ -397,29 +440,18 @@ class VistaTest(base.SinBase):
         self.assertEqual(respuesta.status_code, 400)
         self.comprobar.assert_not_called()
 
-    def test_la_casilla_guarda_con_fecha(self):
+    def test_las_casillas_ya_no_guardan(self):
         ayer = (date.today() - timedelta(days=1)).isoformat()
-        respuesta = base.vista.conexiones_view(self.peticion('post', {
-            'action': 'guardar_tramite', 'red': 'meta', 'tramite': 'app_publicada', 'estado': ['pendiente', 'aprobado'],
-            'fecha': ayer}, ajax=True))
-        cuerpo = json.loads(respuesta.content)
-        self.assertEqual(respuesta.status_code, 200, cuerpo)
-        dato = json.loads(self.filas['conexion_meta_tramite_app_publicada'])
-        self.assertEqual((dato['estado'], dato['fecha']), (cx.APROBADO, ayer))
-        self.assertIn('Tú confirmaste:', cuerpo['panel'])
-        base.vista.conexiones_view(self.peticion('post', {
-            'action': 'guardar_tramite', 'red': 'meta', 'tramite': 'app_publicada', 'estado': 'pendiente'}, ajax=True))
-        self.assertEqual(json.loads(self.filas['conexion_meta_tramite_app_publicada'])['estado'], cx.PENDIENTE)
-
-    def test_la_casilla_conserva_la_nota_y_dice_guardado(self):
         self.filas['conexion_meta_tramite_verificacion_negocio'] = base.tramite(cx.PENDIENTE, nota='Caso 1845')
-        respuesta = base.vista.conexiones_view(self.peticion('post', {
-            'action': 'guardar_tramite', 'red': 'meta', 'tramite': 'verificacion_negocio',
-            'estado': ['pendiente', 'aprobado']}, ajax=True))
-        cuerpo = json.loads(respuesta.content)
-        self.assertEqual((respuesta.status_code, cuerpo['message']), (200, 'Guardado.'))
-        dato = json.loads(self.filas['conexion_meta_tramite_verificacion_negocio'])
-        self.assertEqual((dato['estado'], dato['nota']), (cx.APROBADO, 'Caso 1845'))
+        antes = dict(self.filas)
+        for tramite in ('app_publicada', 'verificacion_negocio'):
+            respuesta = base.vista.conexiones_view(self.peticion('post', {
+                'action': 'guardar_tramite', 'red': 'meta', 'tramite': tramite, 'estado': ['pendiente', 'aprobado'],
+                'fecha': ayer}, ajax=True))
+            cuerpo = json.loads(respuesta.content)
+            self.assertEqual(respuesta.status_code, 400, cuerpo)
+            self.assertIn('Comprobar', cuerpo['campos']['tramite'])
+        self.assertEqual(self.filas, antes)
 
     def test_comprobar_todo_no_corre_dentro_de_la_transaccion_de_la_vista(self):
         dentro = []
@@ -459,7 +491,8 @@ class PlantillaTest(SimpleTestCase):
                       'sin aprobar</span>', html)
         self.assertIn('MensajerIA vio:', html)
         self.assertRegex(html, r'<span class="cx-ev-cuando">· hace \d')
-        self.assertIn('name="tramite" value="app_publicada"', html)
+        self.assertNotIn('name="tramite"', html)
+        self.assertNotIn('guardar_tramite', html)
         self.assertIn('name="action" value="comprobar_meta"', html)
         self.assertIn('Comprobar todo ahora', html)
         for etiqueta in re.findall(r'<a [^>]*target="_blank"[^>]*>', html):

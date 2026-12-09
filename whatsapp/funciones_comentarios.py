@@ -178,6 +178,8 @@ def sincronizar_comentarios_publicacion(sesion, canal, media_id):
     if not res.get('success'):
         error_crudo = res.get('error')
         logger.warning('Sync de comentarios %s media %s: %s', canal, media_id, error_crudo)
+        from seguridad.fallos_permisos import registrar
+        registrar('meta', error_crudo, sesion_id=sesion.pk, origen='comentarios')
         if es_error_token(error_crudo):
             marcar_reconexion(sesion, error_crudo)
             return 0, texto_error_token(error_crudo)
@@ -819,14 +821,29 @@ def reconciliar_comentarios_sesion(sesion, canal, horas=24, max_publicaciones=10
     return procesados, ''
 
 
+def _facebook_no_deja_responder_a_la_respuesta(comentario, res):
+    """Facebook solo admite respuestas sobre el comentario principal: al responder a una respuesta (un comentario con
+    `parent_id`) Graph devuelve el código 100 («does not support this operation»)."""
+    error = res.get('error')
+    return (comentario.canal == 'facebook' and bool(comentario.parent_id) and not res.get('success')
+            and isinstance(error, dict) and error.get('code') == 100)
+
+
 def responder_comentario(comentario, texto, usuario):
-    """Respuesta pública al comentario vía Graph API y actualiza estado local."""
+    """Respuesta pública al comentario vía Graph API y actualiza estado local.
+
+    En Facebook, si el comentario es una respuesta dentro de un hilo y Graph no deja responderle directamente, la
+    respuesta se publica en el mismo hilo (sobre el comentario principal) y el resultado lleva `en_hilo=True`."""
     service = service_por_canal(comentario.canal)
     if service is None:
         return _error_canal_no_soportado(comentario.canal)
     res = service.responder_comentario(
         comentario.sesion.session_id, comentario.comment_id, texto
     )
+    if _facebook_no_deja_responder_a_la_respuesta(comentario, res):
+        res = service.responder_comentario(comentario.sesion.session_id, comentario.parent_id, texto)
+        if res.get('success'):
+            res['en_hilo'] = True
     if res.get('success'):
         comentario.respuesta_texto = texto
         comentario.estado = 'respondido'
@@ -856,9 +873,9 @@ def ocultar_comentario(comentario, ocultar=True):
 def enviar_dm_comentario(comentario, texto, usuario):
     """Private reply: envía un DM al autor del comentario (ventana Meta de 7 días).
 
-    Cuando el autor responda el DM, el webhook de Instagram crea el
-    Contacto/Conversación por el pipeline normal; aquí solo se marca el envío
-    y se intenta vincular la conversación si el contacto ya existe.
+    Si sale, deja el envío en Conversaciones: crea (o reutiliza) el contacto con el id que da Meta, igual que el
+    webhook cuando la persona escribe, abre su conversación y guarda el mensaje enviado. Así se ve que se envió y
+    se le puede hacer seguimiento antes de que responda (pedido del dueño del 2026-12-05).
     """
     service = service_por_canal(comentario.canal)
     if service is None:
@@ -869,19 +886,54 @@ def enviar_dm_comentario(comentario, texto, usuario):
     if res.get('success'):
         comentario.dm_enviado = True
         comentario.save()
-        _vincular_conversacion(comentario, res.get('recipient_id'))
+        _vincular_conversacion(comentario, res.get('recipient_id'), texto, usuario, res.get('message_id'))
     return res
 
 
-def _vincular_conversacion(comentario, recipient_id):
+CANAL_CONTACTO = {'instagram': 'instagram', 'facebook': 'messenger'}
+
+
+def _contacto_del_autor(comentario, recipient_id):
+    """El contacto del autor con el id de Meta: el que ya existe o uno nuevo con los mismos datos que crea el webhook
+    (`from_number` `<id>@s.whatsapp.net`, `external_id` y el canal de la red)."""
+    contacto = Contacto.objects.filter(sesion=comentario.sesion, external_id=str(recipient_id), status=True).first()
+    if contacto:
+        return contacto
+    contacto, _nuevo = Contacto.objects.get_or_create(sesion=comentario.sesion,
+                                                      from_number=f'{recipient_id}@s.whatsapp.net')
+    cambios = []
+    for campo, valor in (('contacto_numero', str(recipient_id)), ('external_id', str(recipient_id)),
+                         ('canal', CANAL_CONTACTO.get(comentario.canal, comentario.canal)),
+                         ('contacto_nombre', comentario.autor_username or '')):
+        if valor and not getattr(contacto, campo):
+            setattr(contacto, campo, valor)
+            cambios.append(campo)
+    if contacto.canal == 'whatsapp' and comentario.canal in CANAL_CONTACTO:
+        contacto.canal = CANAL_CONTACTO[comentario.canal]
+        cambios.append('canal')
+    if cambios:
+        contacto.save()
+    return contacto
+
+
+def _vincular_conversacion(comentario, recipient_id, texto='', usuario=None, mensaje_id=None):
     if not recipient_id:
         return
-    contacto = Contacto.objects.filter(
-        sesion=comentario.sesion, external_id=str(recipient_id), status=True
-    ).first()
-    if not contacto:
+    from django.db import transaction
+    try:
+        with transaction.atomic():
+            contacto = _contacto_del_autor(comentario, recipient_id)
+            conversacion, _creada = ConversacionWhatsApp.obtener_o_crear_activa(contacto)
+            if texto:
+                ahora = timezone.now()
+                MensajeWhatsApp.objects.create(
+                    conversacion=conversacion, remitente=comentario.sesion.numero or '', mensaje=texto, tipo='texto',
+                    fecha=ahora, leido=True, fecha_leido=ahora, agente=usuario if getattr(usuario, 'pk', None) else None,
+                    es_automatico=usuario is None, estado_envio='enviado', mensaje_id_externo=mensaje_id or None)
+                Contacto.objects.filter(pk=contacto.pk).update(fecha_ultimo_mensaje=ahora)
+    except Exception:
+        logger.exception('No se pudo dejar en Conversaciones el mensaje directo del comentario %s', comentario.pk)
         return
-    conversacion = contacto.conversaciones.filter(status=True).order_by('-id').first()
     if conversacion:
         comentario.conversacion = conversacion
         comentario.save()

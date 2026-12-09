@@ -1,6 +1,9 @@
 {% extends 'base.html' %}
 {% load templatefunctions %}
 {% block atras %}/seguridad/grupo/{% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/grupourls.css?v1.2">
+{% endblock %}
 {% block content %}
 
     <div class="row justify-content-center">
@@ -36,13 +39,28 @@
                                                 {{ field.label }}
                                                 <label style="cursor: pointer;" class="ms-2">
                                                     <input type="checkbox" class="form-check-input select-all-modules" id="selectAllModules">
-                                                    <span class="ms-1">Todos los módulos</span>
+                                                    <span class="ms-1">Todos los módulos del menú</span>
                                                 </label>
                                             </label>
-                                            <div id="id_{{ field.name }}" class="border rounded p-3">
+                                            <div class="gru-buscador mb-2">
+                                                <label class="visually-hidden" for="gruBuscar">Buscar pantalla por nombre o URL</label>
+                                                <div class="input-group">
+                                                    <span class="input-group-text"><i class="fa fa-search" aria-hidden="true"></i></span>
+                                                    <input type="search" class="form-control" id="gruBuscar" placeholder="Buscar pantalla por nombre o URL" autocomplete="off" aria-describedby="gruBuscarEstado">
+                                                </div>
+                                                <div class="small text-muted mt-1" id="gruBuscarEstado" aria-live="polite"></div>
+                                            </div>
+                                            <ul class="nav nav-tabs gru-pestanas" role="tablist" aria-label="Módulos del rol">
+                                                <li class="nav-item" role="presentation"><button class="nav-link active" id="gru-tab-menu" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#gru-menu" aria-controls="gru-menu" aria-selected="true">Menú<span class="badge bg-primary ms-1 gru-cuenta d-none" data-panel="gru-menu"></span></button></li>
+                                                {% if redes_del_rol %}<li class="nav-item" role="presentation"><button class="nav-link" id="gru-tab-redes" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#gru-redes" aria-controls="gru-redes" aria-selected="false" tabindex="-1">Redes que ve este rol<span class="badge bg-primary ms-1 gru-cuenta d-none" data-panel="gru-redes"></span></button></li>{% endif %}
+                                                {% if otras_sin_seccion %}<li class="nav-item" role="presentation"><button class="nav-link" id="gru-tab-otras" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#gru-otras" aria-controls="gru-otras" aria-selected="false" tabindex="-1">Otras pantallas sin sección <span class="badge bg-secondary ms-1">{{ otras_sin_seccion|length }}</span><span class="badge bg-primary ms-1 gru-cuenta d-none" data-panel="gru-otras"></span></button></li>{% endif %}
+                                            </ul>
+                                            <div class="tab-content">
+                                            <div id="gru-menu" class="tab-pane fade show active" role="tabpanel" aria-labelledby="gru-tab-menu" tabindex="0">
+                                            <div id="id_{{ field.name }}" class="border border-top-0 rounded-bottom p-3">
                                                 <div class="row">
                                                     {% for m in modulos_agrupados %}
-                                                        <div class="col-12 mb-3">
+                                                        <div class="col-12 mb-3 gru-seccion">
                                                             <div class="fw-bold mb-2 border-bottom pb-1">
                                                                 <i class="{{ m.icono }} me-1"></i>{{ m.nombre }}
                                                                 <label style="cursor: pointer;" class="ms-2 small">
@@ -53,7 +71,7 @@
                                                             </div>
                                                             <div class="row g-2">
                                                                 {% for u in m.modulos.all %}
-                                                                    <div class="col-lg-4 col-md-6">
+                                                                    <div class="col-lg-4 col-md-6 gru-item">
                                                                         <div class="form-check">
                                                                             <input type="checkbox"
                                                                                    class="form-check-input module-checkbox group-{{ forloop.parentloop.counter }}"
@@ -75,6 +93,56 @@
                                                         </div>
                                                     {% endfor %}
                                                 </div>
+                                            </div>
+                                            </div>
+                                            {% if redes_del_rol %}
+                                            <div id="gru-redes" class="tab-pane fade" role="tabpanel" aria-labelledby="gru-tab-redes" tabindex="0">
+                                                <div class="border border-top-0 rounded-bottom p-3">
+                                                    <p class="text-muted small mb-3">Cada casilla deja ver esa red en su pantalla. La entrada del menú (Conversaciones, Comentarios, Publicaciones, Respuestas automáticas) no da ninguna red por sí sola.</p>
+                                                    {% for tipo in redes_del_rol %}
+                                                        <div class="gru-tipo gru-seccion mb-3">
+                                                            <div class="fw-bold mb-2 border-bottom pb-1">{{ tipo.tipo }}</div>
+                                                            <div class="row g-2">
+                                                                {% for casilla in tipo.casillas %}
+                                                                    <div class="col-6 col-md-4 col-lg-2 gru-item">
+                                                                        {% if casilla.modulo %}
+                                                                            <input type="hidden" name="pintados" value="{{ casilla.modulo.id }}">
+                                                                            <div class="form-check">
+                                                                                <input type="checkbox" class="form-check-input gru-casilla" name="modulos" value="{{ casilla.modulo.id }}" id="id_red_{{ forloop.parentloop.counter }}_{{ forloop.counter }}"{% if casilla.modulo.id in modulos_seleccionados %} checked{% endif %}{% if ver %} disabled{% endif %}>
+                                                                                <label class="form-check-label" for="id_red_{{ forloop.parentloop.counter }}_{{ forloop.counter }}" title="{{ casilla.url }}"><i class="{{ casilla.icono }} me-1" aria-hidden="true"></i>{{ casilla.nombre }}</label>
+                                                                            </div>
+                                                                        {% else %}
+                                                                            <span class="text-muted small" title="{{ casilla.url }}"><i class="{{ casilla.icono }} me-1" aria-hidden="true"></i>{{ casilla.nombre }} · sin módulo</span>
+                                                                        {% endif %}
+                                                                    </div>
+                                                                {% endfor %}
+                                                            </div>
+                                                        </div>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                            {% endif %}
+                                            {% if otras_sin_seccion %}
+                                            <div id="gru-otras" class="tab-pane fade" role="tabpanel" aria-labelledby="gru-tab-otras" tabindex="0">
+                                                <div class="border border-top-0 rounded-bottom p-3">
+                                                    <p class="text-muted small mb-3">Pantallas activas que no están en ninguna sección del menú: dan permiso aunque no se vean en el menú.</p>
+                                                    <div class="row g-2">
+                                                        {% for u in otras_sin_seccion %}
+                                                            <div class="col-lg-4 col-md-6 gru-item">
+                                                                <input type="hidden" name="pintados" value="{{ u.id }}">
+                                                                <div class="form-check">
+                                                                    <input type="checkbox" class="form-check-input gru-casilla" name="modulos" value="{{ u.id }}" id="id_otra_{{ forloop.counter }}"{% if u.id in modulos_seleccionados %} checked{% endif %}{% if ver %} disabled{% endif %}>
+                                                                    <label class="form-check-label" for="id_otra_{{ forloop.counter }}">
+                                                                        {{ u.nombre }}
+                                                                        <span class="d-block text-muted small"><a href="{{ u.url }}" target="_blank" class="text-primary">{{ u.url }}</a></span>
+                                                                    </label>
+                                                                </div>
+                                                            </div>
+                                                        {% endfor %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {% endif %}
                                             </div>
                                             <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
                                         </div>
@@ -111,18 +179,18 @@
 
 {% block jscript %}
     {{ form.media }}
-    <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/forms.js?version=4"></script>
     <script type="text/javascript">
         $(function() {
             // Seleccionar todos los módulos
             $("#selectAllModules").on("click", function() {
                 const isChecked = $(this).prop("checked");
-                $(".module-checkbox").prop("checked", isChecked);
+                $("#gru-menu .module-checkbox").prop("checked", isChecked);
                 updateGroupCheckboxes();
             });
 
             // Seleccionar módulos por grupo
-            $(".select-group").on("click", function() {
+            $("#gru-menu .select-group").on("click", function() {
                 const isChecked = $(this).prop("checked");
                 const groupId = $(this).data("group");
                 $(`.group-${groupId}`).prop("checked", isChecked);
@@ -130,14 +198,14 @@
             });
 
             // Actualizar estado de checkboxes de grupo cuando cambia un módulo
-            $(".module-checkbox").on("change", function() {
+            $("#gru-menu .module-checkbox").on("change", function() {
                 updateGroupCheckboxes();
                 updateSelectAllModules();
             });
 
             // Función para actualizar checkboxes de grupo
             function updateGroupCheckboxes() {
-                $(".select-group").each(function() {
+                $("#gru-menu .select-group").each(function() {
                     const groupId = $(this).data("group");
                     const totalInGroup = $(`.group-${groupId}`).length;
                     const checkedInGroup = $(`.group-${groupId}:checked`).length;
@@ -149,12 +217,58 @@
 
             // Función para actualizar checkbox "seleccionar todos los módulos"
             function updateSelectAllModules() {
-                const totalModules = $(".module-checkbox").length;
-                const checkedModules = $(".module-checkbox:checked").length;
+                const totalModules = $("#gru-menu .module-checkbox").length;
+                const checkedModules = $("#gru-menu .module-checkbox:checked").length;
 
                 $("#selectAllModules").prop("checked", totalModules === checkedModules);
                 $("#selectAllModules").prop("indeterminate", checkedModules > 0 && checkedModules < totalModules);
             }
+
+            const $gruBuscar = $("#gruBuscar");
+            const gruNormalizar = function(texto) {
+                return (texto || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+            };
+            $(".gru-item").each(function() {
+                const $item = $(this);
+                const titulo = $item.find("[title]").map(function() { return $(this).attr("title"); }).get().join(" ");
+                $item.attr("data-buscar", gruNormalizar($item.text() + " " + titulo));
+            });
+            const gruFiltrar = function() {
+                const termino = gruNormalizar($gruBuscar.val());
+                const palabras = termino ? termino.split(/\s+/) : [];
+                let total = 0;
+                $(".gru-item").each(function() {
+                    const texto = $(this).attr("data-buscar");
+                    const coincide = palabras.every(function(p) { return texto.indexOf(p) !== -1; });
+                    $(this).toggleClass("d-none", !coincide);
+                });
+                $(".gru-seccion").each(function() {
+                    $(this).toggleClass("d-none", palabras.length > 0 && $(this).find(".gru-item:not(.d-none)").length === 0);
+                });
+                $(".gru-cuenta").each(function() {
+                    const cuantos = $("#" + $(this).data("panel")).find(".gru-item:not(.d-none)").length;
+                    total += cuantos;
+                    $(this).text(cuantos).toggleClass("d-none", palabras.length === 0);
+                });
+                if (!palabras.length) {
+                    $("#gruBuscarEstado").text("");
+                } else if (!total) {
+                    $("#gruBuscarEstado").text("No hay pantallas que coincidan con «" + $gruBuscar.val().trim() + "».");
+                } else {
+                    $("#gruBuscarEstado").text(total === 1 ? "1 pantalla coincide." : total + " pantallas coinciden.");
+                    const $activa = $(".gru-pestanas .nav-link.active");
+                    const $panelActivo = $($activa.attr("data-bs-target"));
+                    if ($panelActivo.length && !$panelActivo.find(".gru-item:not(.d-none)").length) {
+                        const $otra = $(".gru-cuenta").filter(function() { return $(this).text() !== "0"; }).first().closest(".nav-link");
+                        if ($otra.length) { bootstrap.Tab.getOrCreateInstance($otra[0]).show(); }
+                    }
+                }
+            };
+            $gruBuscar.on("input search", gruFiltrar);
+            $gruBuscar.on("keydown", function(evento) {
+                if (evento.key === "Enter") { evento.preventDefault(); }
+                if (evento.key === "Escape" && $gruBuscar.val()) { evento.preventDefault(); $gruBuscar.val(""); gruFiltrar(); }
+            });
 
             // Inicializar estado de los checkboxes
             updateGroupCheckboxes();
@@ -208,7 +322,7 @@
                     });
 
                     // Marcar todos los checkboxes (incluidos los módulos)
-                    $("form input[type=checkbox]").prop("checked", true).trigger("change");
+                    $("#gru-menu input[type=checkbox]").prop("checked", true).trigger("change");
 
                     // Actualizar el texto del botón
                     $button.html('<i class="fa fa-times-circle me-1"></i> Desmarcar todos los campos');
@@ -218,7 +332,7 @@
                     $("form input[type=text], form input[type=number], form input[type=email], form input[type=password], form input[type=date], form input[type=time], form select, form textarea").val("").trigger("change");
 
                     // Desmarcar todos los checkboxes (incluidos los módulos)
-                    $("form input[type=checkbox]").prop("checked", false).trigger("change");
+                    $("#gru-menu input[type=checkbox]").prop("checked", false).trigger("change");
 
                     // Actualizar el texto del botón
                     $button.html('<i class="fa fa-check-square me-1"></i> Marcar todos los campos');

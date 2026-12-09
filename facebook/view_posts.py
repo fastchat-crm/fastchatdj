@@ -1,7 +1,10 @@
-"""Publicaciones de Facebook — wrapper de la vista genérica por canal
-(`whatsapp.view_publicaciones_social.publicacionesSocialView`)."""
-from whatsapp.view_publicaciones_social import publicacionesSocialView
+"""`/facebook/publicaciones/`: URL por red de antes de las publicaciones de Facebook. Solo redirige a `/publicaciones/facebook/`,
+con la cuenta si viene; el permiso es esa llave (regla B1 de `whatsapp/bandeja.py`)."""
+from django.contrib.auth.decorators import login_required
+
+from whatsapp.publicaciones_unificadas import redirigir_desde_red
 
 
+@login_required
 def publicacionesView(request):
-    return publicacionesSocialView(request, canal='facebook')
+    return redirigir_desde_red(request, 'facebook')

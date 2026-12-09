@@ -218,12 +218,20 @@ class SoloPlantillaTest(_Base):
         self.assertEqual(resultado['cliente']['cupo'], 'Te quedan 3 preparaciones completas y 20 cambios de parte este mes.')
 
     def test_ia_apagada_pide_plantilla_y_no_crea_nada(self):
+        """Regla nueva (2026-12-07): sin fila la IA está encendida; sin clave de uso general el aviso lo dice, y solo la
+        fila «apagada» del administrador da su propio aviso."""
+        from crm import claves_defecto, ia_disponible
         from crm.models import PaqueteConstructor
         c = crear_cliente('apa')
         with self.assertRaises(ErrorConstructor) as caso:
             generar.preparar(c.dueno, 'tienda', 'texto', texto='Vendemos ropa de niños en Quito por mensaje.')
         self.assertTrue(caso.exception.plantilla)
-        self.assertIn('Pide a tu administrador activar la IA', str(caso.exception))
+        self.assertIn('La plataforma todavía no tiene una clave de IA para uso general.', str(caso.exception))
+        claves_defecto.guardar('cliente', 'apagada', c.perfil.pk)
+        with self.assertRaises(ErrorConstructor) as caso:
+            generar.preparar(c.dueno, 'tienda', 'texto', texto='Vendemos ropa de niños en Quito por mensaje.')
+        self.assertEqual(str(caso.exception), ia_disponible.TEXTO_APAGADA)
+        self.assertEqual(generar.clave_para(c.perfil, admin=True), (None, ia_disponible.TEXTO_APAGADA_ADMIN))
         self.assertFalse(PaqueteConstructor.objects.exists())
 
     def test_etapas_del_administrador_ganan(self):

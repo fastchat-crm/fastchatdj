@@ -11,9 +11,9 @@ estilo n8n). Completamente desacoplado del pipeline de IA:
 El objetivo es que pueda convivir con el agente IA sin interferir:
 - `modo_bot == 'ia'`              → se ignora este motor por completo.
 - `modo_bot == 'tradicional'`    → sólo corre este motor.
-- `modo_bot == 'hibrido'`         → corre primero este motor; si no produce
-                                   respuesta, el webhook puede delegar a IA
-                                   (ver `ResultadoFlujo.fallback_ia`).
+- `modo_bot == 'hibrido'`         → corre primero este motor (flujo en curso, primer
+                                   mensaje, palabra clave o RESET_KEYWORDS); si no lo
+                                   maneja (`manejado=False`), el webhook delega a IA.
 - `modo_bot == 'ninguno'`        → sólo humanos, no se llama.
 
 Entry point:
@@ -114,6 +114,11 @@ _LUA_LIBERAR_CANDADO = "if redis.call('get', KEYS[1]) == ARGV[1] then return red
 RESET_KEYWORDS = frozenset({
     'menu', 'menú', 'inicio', 'atras', 'atrás', 'volver', 'salir', 'cancelar',
 })
+
+# Modos de la cuenta que corren este motor. En 'hibrido' el flujo arranca solo con el primer mensaje de la
+# conversación, una palabra clave de un departamento o una palabra de RESET_KEYWORDS; lo demás lo contesta la IA.
+MODOS_CON_FLUJO = ('tradicional', 'hibrido')
+MENSAJE_SIN_ASESORES = 'En este momento no hay un asesor disponible. Te responderemos apenas se libere uno.'
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -405,7 +410,7 @@ def evaluar_condicion(cond: dict, contexto: dict) -> bool:
 def _aplicar_credencial(cred, headers: dict, query: dict) -> None:
     if cred is None:
         return
-    s = cred.secretos or {}
+    s = cred.secretos if isinstance(cred.secretos, dict) else {}
     tipo = cred.tipo
     if tipo == 'bearer':
         headers['Authorization'] = f"Bearer {s.get('token', '')}"
@@ -558,6 +563,9 @@ class MotorFlujo:
         # True cuando _elegir_departamento determina que hay >1 depto activo y
         # ninguno matcheó → caller debe presentar meta-menú al usuario.
         self.pendiente_seleccion = False
+        # Modo híbrido fuera del primer mensaje: sin flujo en curso, solo una palabra clave arranca un departamento
+        # (si no, el turno queda sin manejar y contesta la IA). Lo fija `_procesar_mensaje_tradicional`.
+        self.solo_palabras_clave = False
         self._hijo_menu_elegido = None
         # Timeline de trazabilidad — lista de dicts consumida por las vistas de prueba.
         # Se popula siempre (overhead despreciable) para permitir debugging en prod.
@@ -617,11 +625,26 @@ class MotorFlujo:
         except Exception:
             logger.exception('Error persistiendo traza chatbot')
 
+    def _endpoint_del_nodo(self, nodo):
+        """`nodo.endpoint` si es de la organización de la sesión o de plataforma; uno de otra organización no se usa."""
+        ep = nodo.endpoint
+        if ep is None:
+            return None
+        from crm.permisos_departamento import endpoint_permitido
+        dueno_id = getattr(self.session, 'usuario_id', None)
+        if endpoint_permitido(ep, dueno_id):
+            return ep
+        logger.warning('Endpoint de otra organización en el nodo %s (endpoint %s, sesión de %s): no se usa',
+                       nodo.pk, ep.pk, dueno_id)
+        return None
+
     def _llamar_http(self, nodo, contexto, traza_extra):
+        if nodo.endpoint is not None and self._endpoint_del_nodo(nodo) is None:
+            return ('error', None, 0, 'Nodo http sin endpoint configurado')
         return ejecutar_http(nodo, contexto, _traza_extra=traza_extra)
 
     def _llamar_funcion(self, fn, nodo, cfg):
-        return fn(self.conversation, (self.estado.variables or {}), cfg, endpoint=nodo.endpoint)
+        return fn(self.conversation, (self.estado.variables or {}), cfg, endpoint=self._endpoint_del_nodo(nodo))
 
     def _auto_asignar(self, conversacion, **kwargs):
         from crm.helpers_asignacion import auto_asignar_agente
@@ -810,14 +833,28 @@ class MotorFlujo:
             .order_by('id')
         )
 
+    @staticmethod
+    def _tiene_palabra_clave(depto, txt) -> bool:
+        palabras = depto.get_palabras_clave()
+        return bool(palabras) and any((np := _normalizar_texto(p)) and np in txt for p in palabras)
+
+    def _departamento_por_palabra_clave(self):
+        """Modo híbrido sin flujo en curso: solo una palabra clave de un departamento de la cuenta (o del de
+        entrada) arranca el flujo. Sin coincidencia devuelve None y contesta la IA."""
+        txt = _normalizar_texto(self.texto)
+        deptos = self._departamentos_activos()
+        dd = getattr(self.session, 'departamento_default', None)
+        if dd and dd.status and dd.activo_tradicional and not dd.borrador_de_id and dd not in deptos:
+            deptos.append(dd)
+        return next((d for d in deptos if self._tiene_palabra_clave(d, txt)), None)
+
     def _elegir_departamento(self):
         deptos = self._departamentos_activos()
         txt = _normalizar_texto(self.texto)
 
         # 1) palabras clave (sin tildes ni mayúsculas, para no fallar por acentos)
         for d in deptos:
-            palabras = d.get_palabras_clave()
-            if palabras and any((np := _normalizar_texto(p)) and np in txt for p in palabras):
+            if self._tiene_palabra_clave(d, txt):
                 return d
 
         # 2) selector numérico (compat con el menú clásico de departamentos)
@@ -1049,7 +1086,10 @@ class MotorFlujo:
 
         # 1) Primer turno de la conversación → elegir depto + nodo inicio
         if not self.estado.nodo_actual:
-            depto = self._elegir_departamento()
+            if self.solo_palabras_clave and self.texto.lower().strip() not in RESET_KEYWORDS:
+                depto = self._departamento_por_palabra_clave()
+            else:
+                depto = self._elegir_departamento()
             if not depto:
                 # Ambigüedad: hay >1 depto y ninguno matcheó → presentar meta-menú.
                 if self.pendiente_seleccion:
@@ -1268,8 +1308,7 @@ class MotorFlujo:
             self._trace('handoff_sin_asesor',
                         f'Handoff solicitado ({motivo}) pero no hay asesor disponible', False,
                         {'motivo': motivo})
-            aviso = 'En este momento no hay un asesor disponible. Te responderemos apenas se libere uno.'
-            self.enviar(aviso)
+            self.enviar(self._mensaje_sin_asesores())
             return
         if msg:
             self.enviar(msg)
@@ -1278,6 +1317,55 @@ class MotorFlujo:
         self.estado.save()
         self._trace('handoff_auto', f'Handoff automático ({motivo})', True,
                     {'motivo': motivo, 'agente': getattr(agente, 'username', '')})
+
+    def _mensaje_sin_asesores(self) -> str:
+        """Fuera del horario de atención, el `mensaje_fuera_horario` de la cuenta si lo tiene; si no, el aviso fijo."""
+        propio = (getattr(self.session, 'mensaje_fuera_horario', '') or '').strip()
+        if propio:
+            try:
+                from whatsapp.services_horarios import dentro_de_horario
+                if not dentro_de_horario(self.session, momento=self._ahora_horario()):
+                    return propio
+            except Exception:
+                logger.exception('No se pudo evaluar el horario conv#%s', self.conversation.id)
+        return MENSAJE_SIN_ASESORES
+
+    def _handoff_sin_asesor(self, nodo):
+        """Nodo handoff sin asesor que pueda tomarla: no se fija `en_handoff` (el cliente quedaría sin bot ni
+        persona). La conversación queda sin asesor en la bandeja («Sin asesor»), se avisa al equipo en línea y al
+        dueño de la cuenta, y el flujo sigue por la salida `sin_asesores` si existe; si no, el cliente recibe el
+        aviso y el flujo termina: su próximo mensaje lo atiende de nuevo el bot (menú o IA)."""
+        self._trace('handoff_sin_asesor', 'Pidió un asesor pero no hay ninguno disponible', False,
+                    {'nodo_id': nodo.id})
+        self._avisar_sin_asesores(nodo)
+        if nodo.salidas.filter(status=True, etiqueta='sin_asesores').exists():
+            return 'sin_asesores'
+        self.enviar(self._mensaje_sin_asesores())
+        self.finalizado = True
+        self.estado.finalizado = True
+        self.estado.save()
+        return ''
+
+    def _avisar_sin_asesores(self, nodo):
+        if self.skip_side_effects:
+            self._trace('side_effect_skipped', 'Aviso de «sin asesores» OMITIDO (dry-run)', True, {'nodo_id': nodo.id})
+            return
+        aviso = 'Un cliente pidió un asesor y no había nadie disponible: quedó sin asesor en la bandeja.'
+        try:
+            from crm.helpers_correo_flujo import notificar_asesores_depto
+            notificar_asesores_depto(conv=self.conversation, nodo=nodo, mensaje_custom=aviso)
+        except Exception:
+            logger.exception('No se pudo avisar al equipo (sin asesores) conv#%s', self.conversation.id)
+        dueno = getattr(self.session, 'usuario', None)
+        if dueno is None:
+            return
+        try:
+            from core.funciones import notificacion
+            from crm.helpers_asignacion import _link_conversacion
+            notificacion(titulo=f'Cliente esperando asesor — Conv #{self.conversation.id}', cuerpo=aviso,
+                         destinatario=dueno, url=_link_conversacion(self.conversation), prioridad=1, tipo=1)
+        except Exception:
+            logger.exception('No se pudo avisar al dueño (sin asesores) conv#%s', self.conversation.id)
 
     # ── Presentación de nodos de input ───────────────────────────────
 
@@ -1899,18 +1987,22 @@ class MotorFlujo:
             return ''
 
         if tipo == 'handoff':
+            # Asignar primero (como el nodo cola y `_forzar_handoff`): sin asesor no se apaga el bot.
+            agente = None
+            try:
+                agente = self._auto_asignar(
+                    self.conversation, motivo='handoff', avisar_si_ya_asignado=True,
+                )
+            except Exception:
+                logger.exception('Auto-asignación fallida en handoff conv=%s', self.conversation.id)
+            if not agente:
+                return self._handoff_sin_asesor(nodo)
             mensaje = cfg.get('mensaje') or nodo.respuesta or self.session.mensaje_handoff or ''
             if mensaje:
                 self.enviar(mensaje)
             self.handoff = True
             self.estado.en_handoff = True
             self.estado.save()
-            try:
-                self._auto_asignar(
-                    self.conversation, motivo='handoff', avisar_si_ya_asignado=True,
-                )
-            except Exception:
-                logger.exception('Auto-asignación fallida en handoff conv=%s', self.conversation.id)
             self._trace('handoff', 'Transferido a agente humano', True, {'nodo_id': nodo.id})
             return ''
 
@@ -1988,7 +2080,7 @@ def procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_i
     hasta 1 s (lo que dura enviar los pasos pendientes de una espera); si no se libera, procesa igual y lo deja
     registrado: perder o demorar el mensaje del cliente es peor que un posible mensaje fuera de orden, y el webhook
     no debe retener un worker."""
-    if (session.modo_bot or 'ia') != 'tradicional':
+    if (session.modo_bot or 'ia') not in MODOS_CON_FLUJO:
         return ResultadoFlujo(manejado=False)
     with candado_conversacion(conversation.id, esperar=CANDADO_ESPERA_WEBHOOK_SEG) as tomado:
         if not tomado:
@@ -2000,9 +2092,12 @@ def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_
     """
     Procesa un mensaje entrante usando el flujo tradicional de la sesión.
 
-    Se debe invocar SOLO cuando session.modo_bot == 'tradicional'.
+    Se debe invocar SOLO cuando session.modo_bot está en MODOS_CON_FLUJO ('tradicional' o 'hibrido').
     El webhook es responsable de decidir la llamada — este módulo nunca se
-    activa solo (cero interferencia con el pipeline IA).
+    activa solo (cero interferencia con el pipeline IA). En 'hibrido', sin flujo
+    en curso, solo el primer mensaje de la conversación, una palabra clave de un
+    departamento o una de RESET_KEYWORDS arrancan el flujo; si no, devuelve
+    manejado=False y el webhook pasa el mensaje a la IA.
 
     Args:
         boton_id: Si el cliente tocó un botón Meta (interactive), el webhook
@@ -2014,7 +2109,8 @@ def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_
     from crm.models import EstadoFlujoChatbot
     from whatsapp.services import get_whatsapp_service
 
-    if (session.modo_bot or 'ia') != 'tradicional':
+    modo = session.modo_bot or 'ia'
+    if modo not in MODOS_CON_FLUJO:
         return ResultadoFlujo(manejado=False)
 
     # get_or_create es race-safe para la creación (EstadoFlujoChatbot.conversacion
@@ -2032,9 +2128,15 @@ def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_
         estado.departamento = None
         estado.save()
 
-    # Ya está en handoff humano: el motor no responde hasta que humanos lo liberen.
+    # Ya está en handoff humano: el motor no responde hasta que humanos lo liberen. Un handoff deja el bot
+    # pausado (`ai_activo=False`); si llega aquí con el bot activo es que alguien lo reactivó (botón Bot, quitar
+    # el asesor, reapertura, reactivación por horas) sin liberar el handoff: se libera y el flujo vuelve a empezar.
     if estado.en_handoff:
-        return ResultadoFlujo(manejado=False, handoff=True)
+        if not conversation.ai_activo:
+            return ResultadoFlujo(manejado=False, handoff=True)
+        logger.info('Handoff liberado: el bot ya estaba reactivado conv#%s', conversation.id)
+        estado.reset()
+        estado.save()
 
     # El cliente escribió durante una espera: se envía ya lo que estaba programado y luego se
     # procesa su mensaje, para no cambiar el orden de la conversación.
@@ -2056,6 +2158,7 @@ def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_
 
     motor = MotorFlujo(session, conversation, contacto, texto, estado,
                       get_whatsapp_service(session), boton_id=boton_id)
+    motor.solo_palabras_clave = modo == 'hibrido' and not _es_primer_mensaje(conversation, contacto)
     try:
         motor.ejecutar()
     except Exception as e:
@@ -2076,6 +2179,22 @@ def _procesar_mensaje_tradicional(session, conversation, contacto, texto, boton_
     )
 
 
+def _es_primer_mensaje(conversation, contacto) -> bool:
+    """True si el mensaje que se procesa es el único del cliente en la conversación (ya está guardado)."""
+    from whatsapp.models import MensajeWhatsApp
+    return MensajeWhatsApp.objects.filter(conversacion=conversation, remitente=contacto.from_number).count() <= 1
+
+
+def liberar_handoff(conversacion) -> bool:
+    """Libera el handoff del flujo cuando el bot vuelve a atender: botón Bot, quitar el asesor, cierre de la
+    conversación, reapertura por el cliente y reactivación por horas. Deja el flujo terminado para que el próximo
+    mensaje empiece de nuevo (como `fix_chatbots`). Devuelve True si había un handoff."""
+    from crm.models import EstadoFlujoChatbot
+    from django.utils import timezone as _tz
+    return bool(EstadoFlujoChatbot.objects.filter(conversacion_id=conversacion.pk, en_handoff=True).update(
+        en_handoff=False, finalizado=True, reanudar_en=None, actualizado=_tz.now()))
+
+
 def reclamar_espera(estado) -> bool:
     """Toma una espera vencida o interrumpida para un solo proceso: el servicio de reanudación y el webhook
     compiten por la misma fila y solo uno la reclama."""
@@ -2089,15 +2208,15 @@ def reanudar_flujo_tradicional(estado) -> ResultadoFlujo:
     """Sigue un flujo que quedó en espera. Lo llama `crm.reanudar_flujos` cuando vence `reanudar_en`, con el candado
     de la conversación ya tomado.
 
-    Solo con `modo_bot == 'tradicional'`, igual que `procesar_mensaje_tradicional`: una espera solo se programa desde
-    ese motor, y si la cuenta cambió de modo mientras tanto no se reanuda. Tampoco si la cuenta está inactiva o
+    Solo con `modo_bot` en MODOS_CON_FLUJO, igual que `procesar_mensaje_tradicional`: una espera solo se programa desde
+    ese motor, y si la cuenta pasó a 'ia' o 'ninguno' mientras tanto no se reanuda. Tampoco si la cuenta está inactiva o
     dada de baja."""
     from whatsapp.services import get_whatsapp_service
     conversation = estado.conversacion
     contacto = conversation.contacto
     session = contacto.sesion
     if (estado.en_handoff or estado.finalizado or not estado.nodo_actual_id or conversation.conversacion_finalizada
-            or not conversation.ai_activo or (session.modo_bot or 'ia') != 'tradicional'
+            or not conversation.ai_activo or (session.modo_bot or 'ia') not in MODOS_CON_FLUJO
             or not session.status or not getattr(session, 'activo', True)
             or (estado.departamento_id and estado.departamento.borrador_de_id)):
         return ResultadoFlujo(manejado=False)
@@ -2130,7 +2249,7 @@ def reiniciar_flujo_tradicional(conversation, depto=None) -> ResultadoFlujo:
     from whatsapp.services import get_whatsapp_service
 
     session = conversation.sesion
-    if (session.modo_bot or 'ia') not in ('tradicional', 'hibrido'):
+    if (session.modo_bot or 'ia') not in MODOS_CON_FLUJO:
         return ResultadoFlujo(manejado=False, error='La sesión no tiene flujo de chatbot.')
 
     contacto = conversation.contacto

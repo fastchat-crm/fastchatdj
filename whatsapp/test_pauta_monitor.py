@@ -391,6 +391,8 @@ class BaseDeDatosTest(TestCase):
         mock.patch.object(motor, 'datos_de_marca', return_value=motor.MARCA_DE_EJEMPLO).start()
         mock.patch.object(topes_ia, 'evaluar_topes', return_value=SimpleNamespace(cortar=False)).start()
         mock.patch.object(claves, 'clave_para', return_value=SimpleNamespace(pk=7, proveedor=1, descripcion='x', modelo='')).start()
+        from crm import ia_disponible
+        mock.patch.object(ia_disponible, 'estado', return_value=ia_disponible.Estado('', 'general')).start()
         mock.patch.object(motor, 'modelo_para', return_value='deepseek-chat').start()
         mock.patch.object(motor, 'etiqueta_clave', return_value='Clave general').start()
         mock.patch.object(motor, '_registrar').start()
@@ -526,4 +528,5 @@ class BaseDeDatosTest(TestCase):
         self.assertEqual(etapas.seccion_de_url(vista.URL_CLIENTE), etapas.CAMPANAS)
         self.assertTrue(es_ruta_administrativa(vista.URL_ADMIN, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
         self.assertFalse(es_ruta_administrativa(vista.URL_CLIENTE, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
-        self.assertEqual(etapas.subgrupo_de_url(vista.URL_ADMIN)[1]['nombre'], 'Resultados de clientes')
+        from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        self.assertEqual(seccion_de_semilla(vista.URL_ADMIN)['nombre'], 'Resultados de clientes')

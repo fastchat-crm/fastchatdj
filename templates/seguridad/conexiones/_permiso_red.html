@@ -1,0 +1,54 @@
+<li class="list-group-item px-0 bg-transparent cx-permiso" id="cx-permiso-{{ red.clave }}-{{ permiso.clave }}" data-cx-permiso-red="{{ permiso.clave }}" tabindex="-1">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <code class="cx-permiso-nombre">{{ permiso.corto }}</code>
+        <span class="badge {{ permiso.insignia }}" data-cx-cp-estado>{{ permiso.estado_texto }}</span>
+        {% if permiso.fallos %}<button type="button" class="btn btn-link btn-sm p-0 cx-permiso-fallos" data-cx-ir="fallos">{{ permiso.fallos }} fallo{{ permiso.fallos|pluralize }} en 7 días</button>{% endif %}
+    </div>
+    <p class="small mb-1 mt-1">{{ permiso.uso }}{% if permiso.nombre != permiso.corto %} <span class="text-muted">Nombre completo: {{ permiso.nombre }}.</span>{% endif %}</p>
+    <p class="small text-muted mb-1"><b>De dónde sale:</b> <span data-cx-cp-fuente>{{ permiso.fuente }}</span></p>
+    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-1">
+        <li class="cx-chip{% if permiso.revision %} cx-chip-rev-{{ permiso.revision.estado }}{% endif %}">Revisión de la app: {% if pr.sandbox and not permiso.revision %}no aplica en Sandbox{% elif permiso.revision %}{{ permiso.revision.texto }}{% if permiso.revision.fecha %} el {{ permiso.revision.fecha|date:"d/m/Y" }}{% endif %} (marcado a mano){% else %}sin marcar{% endif %}</li>
+        {% if permiso.lectura %}<li class="cx-chip">Se comprueba al {{ permiso.lectura }}</li>{% elif permiso.solo_escribiendo %}<li class="cx-chip">Se comprueba con los permisos del token</li>{% endif %}
+    </ul>
+    <div class="cx-validar">
+        <div class="cx-validar-resultado{% if permiso.comprobacion %} cx-cp-{{ permiso.comprobacion.resultado }}{% endif %} mb-0" data-cx-cp-resultado{% if not permiso.comprobacion %} hidden{% endif %}>
+            <p class="mb-0"><b data-cx-cp-titulo>{% if permiso.comprobacion %}{{ permiso.comprobacion.titulo }}:{% endif %}</b> <span data-cx-cp-texto>{{ permiso.comprobacion.texto }}</span> <span class="cx-validar-hora" data-cx-cp-hora>{% if permiso.comprobacion %}Comprobado el {{ permiso.comprobacion.fecha|date:"d/m/Y" }} a las {{ permiso.comprobacion.fecha|date:"H:i" }}{% if permiso.comprobacion.quien %} por {{ permiso.comprobacion.quien }}{% endif %}.{% endif %}</span></p>
+            <p class="mb-0 mt-1" data-cx-cp-detalle{% if not permiso.comprobacion.codigo and not permiso.comprobacion.siguiente %} hidden{% endif %}><span data-cx-cp-codigo>{% if permiso.comprobacion.codigo %}Código de la red: <code>{{ permiso.comprobacion.codigo }}</code>.{% endif %}</span> <span data-cx-cp-mensaje>{% if permiso.comprobacion.mensaje %}Mensaje de la red: «{{ permiso.comprobacion.mensaje }}».{% endif %}</span> <b data-cx-cp-arregla>{% if permiso.comprobacion.arregla %}{{ permiso.comprobacion.arregla }}.{% endif %}</b> <span data-cx-cp-siguiente>{{ permiso.comprobacion.siguiente }}</span></p>
+        </div>
+        <div class="cx-validar-acciones">
+            <button type="button" class="btn btn-light" data-cx-comprobar-permiso="{{ permiso.clave }}" data-cx-permiso-de="{{ red.clave }}"><i class="fa fa-magnifying-glass me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar</span><span class="visually-hidden"> {{ permiso.corto }}</span></button>
+            <button type="button" class="btn btn-light" data-cx-copiar="{{ permiso.nombre }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ permiso.corto }}</span></button>
+        </div>
+    </div>
+    <details class="cx-pasos cx-revision-permiso">
+        <summary>Marcar la revisión de la app a mano</summary>
+        <p class="small text-muted mb-2">{{ red.nombre }} no deja leer por API si aprobó este permiso para la app: míralo en {{ pr.donde_revision }} y anótalo aquí con la fecha.</p>
+        <form method="post" action="{{ ruta }}" class="cx-revision-form" data-cx-form data-cx-espera="Guardando…" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="revision_permiso">
+            <input type="hidden" name="red" value="{{ red.clave }}">
+            <input type="hidden" name="permiso" value="{{ permiso.clave }}">
+            <div data-cx-campo="estado">
+                <label class="form-label small mb-1" for="cx-rev-{{ red.clave }}-{{ permiso.clave }}-estado">Estado</label>
+                <select class="form-select" id="cx-rev-{{ red.clave }}-{{ permiso.clave }}-estado" name="estado">
+                    {% for valor, texto in pr.opciones_revision %}<option value="{{ valor }}"{% if valor == permiso.revision_estado %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+                </select>
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div data-cx-campo="fecha">
+                <label class="form-label small mb-1" for="cx-rev-{{ red.clave }}-{{ permiso.clave }}-fecha">Fecha</label>
+                <input type="date" class="form-control" id="cx-rev-{{ red.clave }}-{{ permiso.clave }}-fecha" name="fecha" value="{{ permiso.revision_fecha|date:'Y-m-d' }}" max="{{ hoy }}">
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div class="cx-revision-nota" data-cx-campo="nota">
+                <label class="form-label small mb-1" for="cx-rev-{{ red.clave }}-{{ permiso.clave }}-nota">Nota</label>
+                <input type="text" class="form-control" id="cx-rev-{{ red.clave }}-{{ permiso.clave }}-nota" name="nota" value="{{ permiso.revision_nota }}" maxlength="{{ largo_nota }}">
+                <div class="small text-danger mt-1" data-cx-error hidden></div>
+            </div>
+            <div class="cx-revision-guardar">
+                <button type="submit" class="btn btn-primary"><span data-cx-rotulo>Guardar</span></button>
+                <span class="small" data-cx-estado role="status" aria-live="polite"></span>
+            </div>
+        </form>
+    </details>
+</li>

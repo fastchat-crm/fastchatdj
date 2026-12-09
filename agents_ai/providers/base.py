@@ -65,14 +65,18 @@ def _con_base_url_segura(metodo, posicion):
     return envoltura
 
 
-def _con_clave_descifrada(metodo):
-    """Envuelve `get_llm` y `get_embeddings`: si la clave sigue cifrada (no se descifró) lanza `ClaveNoDescifrada` sin
-    construir el cliente ni llamar al proveedor."""
+def _con_clave_descifrada(metodo, nombre='apikey', uso='chat'):
+    """Envuelve `get_llm`, `get_embeddings` y `list_models`: pasa la clave por el control único
+    (`autorizacion.exigir_clave`): si sigue cifrada lanza `ClaveNoDescifrada` y si es de la plataforma sin permiso
+    vigente, `SinPermisoDePlataforma`, sin construir el cliente ni llamar al proveedor. Los embeddings de una clave de
+    la plataforma salen vigilados (`autorizacion.vigilar_embeddings`: indexar cuenta fragmentos)."""
     @functools.wraps(metodo)
     def con_guardia(self, *args, **kwargs):
-        from core.crypto import exigir_descifrada
-        exigir_descifrada(kwargs['apikey'] if 'apikey' in kwargs else (args[0] if args else None))
-        return metodo(self, *args, **kwargs)
+        from .autorizacion import exigir_clave, vigilar_embeddings
+        clave = kwargs[nombre] if nombre in kwargs else (args[0] if args else None)
+        exigir_clave(clave, uso=uso)
+        resultado = metodo(self, *args, **kwargs)
+        return vigilar_embeddings(resultado, clave) if uso == 'embeddings' else resultado
     return con_guardia
 
 
@@ -83,14 +87,19 @@ class BaseProvider(ABC):
 
     def __init_subclass__(cls, **kwargs):
         """Todo `get_llm` concreto pasa por la guardia de chat (`capacidades.exigir_modelo_de_chat`). Los pocos sitios
-        que construyen el cliente a mano la llaman también (ver `capacidades.exigir_modelo_de_chat`)."""
+        que construyen el cliente a mano la llaman también (ver `capacidades.exigir_modelo_de_chat`). `get_llm`,
+        `get_embeddings` y `list_models` pasan además por el control único de las claves de la plataforma
+        (`autorizacion.exigir_clave`)."""
         super().__init_subclass__(**kwargs)
         propio = cls.__dict__.get('get_llm')
         if propio is not None and not getattr(propio, '__isabstractmethod__', False):
             cls.get_llm = _con_base_url_segura(_con_clave_descifrada(_con_guardia_de_chat(propio)), 5)
         embeddings = cls.__dict__.get('get_embeddings')
         if embeddings is not None and not getattr(embeddings, '__isabstractmethod__', False):
-            cls.get_embeddings = _con_base_url_segura(_con_clave_descifrada(embeddings), 2)
+            cls.get_embeddings = _con_base_url_segura(_con_clave_descifrada(embeddings, uso='embeddings'), 2)
+        modelos = cls.__dict__.get('list_models')
+        if modelos is not None and not getattr(modelos, '__isabstractmethod__', False):
+            cls.list_models = _con_clave_descifrada(modelos, 'api_key', 'modelos')
 
     @abstractmethod
     def default_model(self) -> str:

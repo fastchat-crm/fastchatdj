@@ -1,13 +1,9 @@
 from django.urls import re_path
 
+from whatsapp.bandeja import a_la_bandeja_unica
+
 from .view_centro import centroInstagramView
-from .view_comentarios import comentariosInstagramView
 from .view_reglas import reglasComentariosInstagramView
-from .view_conversaciones import (
-    conversacionesInstagramView,
-    conversacionesFinalizadasInstagramView,
-    conversacionesPendienteReconexionInstagramView,
-)
 from .view_contactos import contactosInstagramView
 from .view_cuentas import cuentasView
 from .view_monitoreo import monitoreoInstagramView
@@ -28,17 +24,17 @@ instagram_urls = (
     {
         "nombre": "Conversaciones Instagram",
         "url": 'conversaciones/',
-        "vista": conversacionesInstagramView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones finalizadas Instagram",
         "url": 'conversaciones-finalizadas/',
-        "vista": conversacionesFinalizadasInstagramView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones pendiente reconexión Instagram",
         "url": 'conversaciones-pendiente-reconexion/',
-        "vista": conversacionesPendienteReconexionInstagramView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Contactos Instagram",
@@ -48,7 +44,7 @@ instagram_urls = (
     {
         "nombre": "Comentarios Instagram",
         "url": 'comentarios/',
-        "vista": comentariosInstagramView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Reglas de comentarios Instagram",

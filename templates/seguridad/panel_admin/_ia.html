@@ -1,0 +1,64 @@
+<section class="ps-tarjeta pa-ia" aria-labelledby="pa-ia-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-ia-titulo">Consumo de IA</h3>
+        {% if ia.url %}<a class="ps-enlace" href="{{ ia.url }}">Consumo por usuario</a>{% endif %}
+    </div>
+    {% if ia.dinero %}
+        <div class="pa-cifras">
+            <p class="pa-cifra"><b>{{ ia.hoy }}</b><span>hoy · {{ ia.llamadas_hoy }} {% if ia.llamadas_hoy == 1 %}llamada{% else %}llamadas{% endif %}</span></p>
+            <p class="pa-cifra"><b>{{ ia.mes }}</b><span>en el mes</span></p>
+        </div>
+    {% endif %}
+    {% for e in ia.errores %}
+        <p class="pa-alerta"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i><span><b>{{ e.nombre }}</b>: {{ e.texto }}</span></p>
+    {% endfor %}
+    {% if ia.fallos %}
+        <p class="pa-alerta pa-alerta-aviso"><i class="fa fa-robot" aria-hidden="true"></i><span>{{ ia.fallos }} {% if ia.fallos == 1 %}llamada al modelo falló{% else %}llamadas al modelo fallaron{% endif %} en las últimas 24 h.{% if ia.url_fallos %} <a href="{{ ia.url_fallos }}">Ver trazas</a>{% endif %}</span></p>
+    {% endif %}
+    {% if ia.topes %}
+        <h4 class="pa-subtitulo">Topes de la plataforma</h4>
+        <ul class="pa-barras list-unstyled">
+            {% for t in ia.topes %}
+                <li class="pa-barra-fila">
+                    <span class="pa-barra-nombre">{{ t.texto }}</span>
+                    <span class="pa-barra"><span class="pa-barra-relleno pa-ancho-{{ t.ancho }}{% if t.porcentaje >= 100 %} pa-barra-peligro{% elif t.porcentaje >= 80 %} pa-barra-aviso{% endif %}"></span></span>
+                    <span class="pa-barra-valor">{{ t.porcentaje }} %<small>{{ t.uso_texto }} de {{ t.tope_texto }} tokens</small></span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if ia.top %}
+        <h4 class="pa-subtitulo">Clientes que más gastan en el mes</h4>
+        <ul class="pa-barras list-unstyled">
+            {% for f in ia.top %}
+                <li class="pa-barra-fila">
+                    <span class="pa-barra-nombre">{{ f.nombre }}</span>
+                    <span class="pa-barra"><span class="pa-barra-relleno pa-ancho-{{ f.ancho }}"></span></span>
+                    <span class="pa-barra-valor">{{ f.valor }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if ia.funciones %}
+        <h4 class="pa-subtitulo">Por función en el mes</h4>
+        <ul class="pa-barras list-unstyled">
+            {% for f in ia.funciones %}
+                <li class="pa-barra-fila">
+                    <span class="pa-barra-nombre">{{ f.nombre }}</span>
+                    <span class="pa-barra"><span class="pa-barra-relleno pa-barra-funcion pa-ancho-{{ f.ancho }}"></span></span>
+                    <span class="pa-barra-valor">{{ f.valor }}<small>{{ f.llamadas }} {% if f.llamadas == 1 %}llamada{% else %}llamadas{% endif %}</small></span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if not ia.top and not ia.funciones and ia.dinero %}
+        <p class="pa-vacio"><i class="fa fa-circle-info" aria-hidden="true"></i>Todavía no hay consumo de IA este mes.</p>
+    {% endif %}
+    {% if ia.claves %}
+        <ul class="pa-claves list-unstyled mb-0">
+            {% for c in ia.claves %}
+                <li><i class="{{ c.icono }}" aria-hidden="true"></i><span>{{ c.nombre }}</span><span class="pa-chip pa-chip-{{ c.estado }}">{{ c.estado_texto }}</span></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</section>

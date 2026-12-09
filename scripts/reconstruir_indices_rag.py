@@ -18,7 +18,8 @@ Qué revisa por agente activo:
   conservan tal cual y la vista previa los cuenta. Solo actualiza
   `vectorstore_path`; el contexto estático no se toca (puede ser un resumen del reproceso o un cambio del auditor).
   Cada reconstrucción llama al modelo de embeddings de la key del agente (costo bajo, pero
-  de pago).
+  de pago), con el permiso de la cuenta del agente (`ia_disponible.autorizar(..., CANAL_VECTORIZAR)`): con la key de
+  la plataforma vale lo mismo que en el cron que vectoriza.
 - Memoria (`agente_<id>_memoria`) y fuentes API (`agente_api_<id>`): solo se listan. La memoria guarda recuerdos
   sueltos que no se fragmentan; las fuentes API se rehacen solas al vencer su caché.
 - Contexto estático: avisa si todavía contiene el texto de un detalle de texto desactivado (no lo cambia; se corrige
@@ -200,8 +201,10 @@ def ejecutar(argv, salida=print):
         detalles_archivo = agente.detalleagentesai_set.filter(status=True, tipo=2, archivo__isnull=False)
         detalles_texto = (agente.detalleagentesai_set.filter(status=True, tipo=3)
                           .exclude(descripcion__isnull=True).exclude(descripcion=''))
-        nueva = DetalleAgentesAI.construir_indice(agente, detalles_archivo, detalles_texto,
-                                                  extras=estado['conservar'])
+        from crm import ia_disponible
+        with ia_disponible.autorizar(agente.perfil_id, canal=ia_disponible.CANAL_VECTORIZAR):
+            nueva = DetalleAgentesAI.construir_indice(agente, detalles_archivo, detalles_texto,
+                                                      extras=estado['conservar'])
         if not nueva:
             salida('    ERROR: no se pudo reconstruir (ver errores de entrenamiento del agente); el índice anterior '
                    'sigue publicado.')

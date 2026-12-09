@@ -101,14 +101,16 @@ def _actualizar_perfil_contacto(conv, ag, log_fn=None) -> bool:
     # Los embeddings caen a Gemini cuando el provider no los expone (Claude/Ollama).
     try:
         from agents_ai.agente_resumidor import AgenteResumidor
-        resumidor = AgenteResumidor(
-            provider=apikey.proveedor,
-            apikey=apikey.descripcion,
-            conversacion=conv,
-            apikey_obj=apikey,
-            agente_obj=ag,
-        )
-        resumen = (resumidor.resumir() or '').strip()
+        from crm import ia_disponible
+        with ia_disponible.autorizar(ag.perfil_id, canal=ia_disponible.CANAL_MENSAJES):
+            resumidor = AgenteResumidor(
+                provider=apikey.proveedor,
+                apikey=apikey.descripcion,
+                conversacion=conv,
+                apikey_obj=apikey,
+                agente_obj=ag,
+            )
+            resumen = (resumidor.resumir() or '').strip()
         if not resumen:
             return False
         perfil, _creado = PerfilContacto.objects.get_or_create(contacto_id=conv.contacto_id)

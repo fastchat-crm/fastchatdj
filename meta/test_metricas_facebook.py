@@ -210,32 +210,33 @@ class MetricasFacebookTest(SimpleTestCase):
         self.assertEqual(errores, [])
 
 
-class PlantillaMetricasTest(SimpleTestCase):
-    def pintar(self, **metricas):
-        p = {'vistas': None, 'alcance': None, 'clics': None, **metricas}
-        return ' '.join(render_to_string('facebook/publicaciones/_metricas_insights.html', {'p': p}).split())
+class MetricasEnLaVistaUnificadaTest(SimpleTestCase):
+    """Las métricas de Facebook que mostraba la grilla por red de antes, ahora en `/publicaciones/facebook/`: vistas (o,
+    si Meta no las da, el alcance) en la columna de vistas y los clics en la tarjeta, del mismo pedido (sin llamadas
+    extra por publicación)."""
 
-    def test_cada_metrica_solo_si_llego(self):
-        self.assertEqual(self.pintar(), '')
-        solo_vistas = self.pintar(vistas=910)
-        self.assertIn('910 vistas', solo_vistas)
-        self.assertNotIn('alcance', solo_vistas.replace('Métricas de alcance', ''))
-        self.assertNotIn('clics', solo_vistas)
-        self.assertNotIn('·', solo_vistas)
-        solo_alcance = self.pintar(alcance=630)
-        self.assertIn('630 alcance', solo_alcance)
-        self.assertNotIn('vistas', solo_alcance)
-        self.assertNotIn('·', solo_alcance)
-        todas = self.pintar(vistas=910, alcance=630, clics=12)
-        self.assertEqual(todas.count('·'), 2)
-        self.assertIn('12 clics', todas)
-        self.assertIn('0 vistas', self.pintar(vistas=0))
+    def tarjeta(self, **metricas):
+        from types import SimpleNamespace
+        from whatsapp import publicaciones_unificadas as pub
+        cuenta = SimpleNamespace(pk=1, nombre='Pagina', numero='', usuario_id=1, zona_horaria='')
+        cruda = {'id': '100_1', 'media_type': 'TEXT', 'caption': 'Hola', 'timestamp': '2026-12-01T10:00:00+0000',
+                 'like_count': 1, 'comments_count': 0, 'shares_count': 0, 'vistas': None, 'alcance': None, 'clics': None,
+                 **metricas}
+        return pub.normalizar('facebook', cuenta, cruda, SimpleNamespace(pk=1))
 
-    def test_sin_celeste_y_la_grilla_usa_el_parcial(self):
-        self.assertNotIn('text-info', self.pintar(vistas=1, alcance=1, clics=1))
-        ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            'facebook', 'templates', 'facebook', 'publicaciones', 'listado.html')
-        with open(ruta, encoding='utf-8') as archivo:
-            texto = archivo.read()
-        self.assertIn("{% include 'facebook/publicaciones/_metricas_insights.html' %}", texto)
-        self.assertNotIn('p.impresiones', texto)
+    def pintar(self, publicacion):
+        return ' '.join(render_to_string('whatsapp/publicaciones/_tarjeta.html', {'p': publicacion}).split())
+
+    def test_vistas_o_alcance_y_clics(self):
+        self.assertEqual((self.tarjeta()['vistas'], self.tarjeta()['clics']), (None, None))
+        self.assertEqual(self.tarjeta(vistas=910, alcance=630)['vistas'], 910)
+        self.assertEqual(self.tarjeta(alcance=630)['vistas'], 630)
+        self.assertEqual(self.tarjeta(clics=12)['clics'], 12)
+        self.assertEqual(self.tarjeta(vistas=0)['vistas'], 0)
+
+    def test_la_tarjeta_pinta_los_clics_solo_si_llegaron(self):
+        self.assertIn('Clics: 12', self.pintar(self.tarjeta(clics=12)))
+        self.assertIn('data-clics', self.pintar(self.tarjeta(clics=0)))
+        self.assertNotIn('data-clics', self.pintar(self.tarjeta()))
+        self.assertNotIn('text-info', self.pintar(self.tarjeta(vistas=1, clics=1)))
+

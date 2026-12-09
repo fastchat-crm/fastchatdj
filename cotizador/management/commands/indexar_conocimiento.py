@@ -16,6 +16,7 @@ import zipfile
 
 from django.core.management.base import BaseCommand, CommandError
 
+from crm import ia_disponible
 from crm.models import PerfilNegocioIA, ApiKeyIA, AgentesIA
 from cotizador.models import Cobertura, Plan
 from agents_ai import weaviate_rag as W
@@ -85,6 +86,7 @@ class Command(BaseCommand):
         parser.add_argument('--gemini-key-id', type=int,
                             help='ID de ApiKeyIA Gemini para embeddings (si no, toma la primera del perfil)')
 
+    @ia_disponible.con_canal
     def handle(self, *args, **opts):
         try:
             empresa = PerfilNegocioIA.objects.get(id=opts['perfil_id'])
@@ -111,6 +113,7 @@ class Command(BaseCommand):
         else:
             from crm.ia_config import resolver_key_embeddings
             gem = resolver_key_embeddings(empresa.id)
+        ia_disponible.permitir(empresa.id, canal=ia_disponible.CANAL_VECTORIZAR)
         if not gem:
             raise CommandError(
                 'No hay una API key para embeddings en este perfil. Marcá una en el Centro de IA '

@@ -1,6 +1,7 @@
 """Pruebas del traductor de errores de token de Meta (`meta/errores_token.py`) y de su uso en las publicaciones de
-Facebook e Instagram, la sincronización de comentarios, las tarjetas de Conexiones, la vista unificada, el colector de
-métricas y el Planificador. Base SQLite en memoria y Meta simulada: ninguna llamada sale a la red.
+Facebook e Instagram (`/publicaciones/<red>/`, `publicaciones_unificadas.al_fallar_meta`; hasta el lote
+integrar_permisos_red lo hacía la grilla por red), la sincronización de comentarios, las tarjetas de Conexiones, el
+colector de métricas y el Planificador. Base SQLite en memoria y Meta simulada: ninguna llamada sale a la red.
 
     DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria /home/fastchat/fastchatdj/venv/bin/python \\
         /home/fastchat/staging_diseno/correr_pruebas.py meta.test_errores_token
@@ -42,10 +43,14 @@ def setUpModule():
     from django.test.runner import DiscoverRunner
     ejecutor = DiscoverRunner(verbosity=0, interactive=False)
     _entorno['ejecutor'], _entorno['bases'] = ejecutor, ejecutor.setup_databases()
+    from seguridad import idioma
+    _entorno['multidioma'], idioma.MULTIDIOMA = idioma.MULTIDIOMA, True
 
 
 def tearDownModule():
     _entorno['ejecutor'].teardown_databases(_entorno['bases'])
+    from seguridad import idioma
+    idioma.MULTIDIOMA = _entorno['multidioma']
 
 
 class RedisFalso:
@@ -151,8 +156,8 @@ class Base(TestCase):
         grupo = Group.objects.create(name='Clientes')
         rol = GroupModulo.objects.get_or_create(group=grupo)[0]
         cls.modulos = {}
-        for orden, url in enumerate(('/facebook/publicaciones/', '/instagram/publicaciones/', '/facebook/sesiones/',
-                                     '/instagram/sesiones/', '/whatsapp/sesiones/')):
+        for orden, url in enumerate(('/publicaciones/', '/publicaciones/facebook/', '/publicaciones/instagram/',
+                                     '/facebook/sesiones/', '/instagram/sesiones/', '/whatsapp/sesiones/')):
             cls.modulos[url] = Modulo.objects.create(url=url, nombre=url, orden=orden)
             rol.modulos.add(cls.modulos[url])
         cls.rol = rol
@@ -167,7 +172,9 @@ class Base(TestCase):
         self.servicio = mock.Mock()
         self.servicio.listar_publicaciones.return_value = {'success': False, 'status': 400, 'data': {},
                                                            'error': error_meta(464)}
-        parche = mock.patch('whatsapp.view_publicaciones_social.service_por_canal', return_value=self.servicio)
+        for metodo in ('listar_reels', 'listar_videos'):
+            getattr(self.servicio, metodo).return_value = {'success': True, 'publicaciones': []}
+        parche = mock.patch('whatsapp.funciones_comentarios.service_por_canal', return_value=self.servicio)
         parche.start()
         self.addCleanup(parche.stop)
         self.cliente = Client()
@@ -177,6 +184,10 @@ class Base(TestCase):
         return SesionWhatsApp.objects.get(pk=sesion.pk).estado
 
     def abrir(self, ruta, cuenta):
+        """La vista unificada de la red con esa cuenta, sin lo guardado en la caché de la red (la grilla de antes pedía
+        a Meta en cada carga)."""
+        red = pub.RED_DE_PROVEEDOR[cuenta.proveedor]
+        estado_compartido.delete(pub.clave_cache(red, SesionWhatsApp.objects.get(pk=cuenta.pk)))
         respuesta = self.cliente.get(ruta, {'cuenta': cuenta.pk})
         self.assertEqual(respuesta.status_code, 200)
         return respuesta.content.decode()
@@ -184,20 +195,20 @@ class Base(TestCase):
 
 class PublicacionesTest(Base):
     def test_facebook_464_texto_claro_boton_y_estado(self):
-        html = self.abrir('/facebook/publicaciones/', self.fb)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertIn('su perfil de Facebook no está confirmado o está en revisión', html)
         self.assertIn('(código 190/464)', html)
         for crudo in ('OAuthException', 'fbtrace', TRAZA, 'Error validating', 'Sessions for the user', "{&#x27;"):
             self.assertNotIn(crudo, html, crudo)
-        self.assertIn('href="/facebook/oauth/inicio/?desde=facebook" class="btn btn-primary"', html)
-        self.assertIn('daddy_fischer90 · Volver a conectar', html)
+        self.assertIn('href="/facebook/oauth/inicio/?desde=facebook" class="btn btn-sm btn-primary pub-aviso-boton"', html)
+        self.assertIn('Volver a conectar', html)
         self.assertEqual(self.estado(self.fb), 'desconectado')
 
     def test_instagram_cada_subcodigo_con_su_texto_y_su_flujo(self):
         for subcodigo, esperado in ESPERADOS.items():
             SesionWhatsApp.objects.filter(pk=self.ig.pk).update(estado='conectado')
             self.servicio.listar_publicaciones.return_value = {'success': False, 'error': error_meta(subcodigo)}
-            html = self.abrir('/instagram/publicaciones/', self.ig)
+            html = self.abrir('/publicaciones/instagram/', self.ig)
             self.assertIn(esperado, html, subcodigo)
             self.assertIn(f'(código 190/{subcodigo})', html)
             self.assertNotIn('OAuthException', html)
@@ -208,45 +219,45 @@ class PublicacionesTest(Base):
     def test_otro_error_texto_generico_sin_boton_y_sin_cambiar_estado(self):
         self.servicio.listar_publicaciones.return_value = {
             'success': False, 'error': {'code': 4, 'message': 'Application request limit reached', 'fbtrace_id': TRAZA}}
-        html = self.abrir('/facebook/publicaciones/', self.fb)
-        self.assertIn('Meta no entregó las publicaciones en este momento', html)
-        self.assertIn('(código 4)', html)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
+        self.assertIn('Límite de solicitudes alcanzado', html)
         self.assertNotIn('Application request limit', html)
         self.assertNotIn('/facebook/oauth/inicio/', html)
         self.assertEqual(self.estado(self.fb), 'conectado')
 
     def test_102_texto_claro_sin_cambiar_estado(self):
         self.servicio.listar_publicaciones.return_value = {'success': False, 'error': {'code': 102, 'message': 'x'}}
-        html = self.abrir('/facebook/publicaciones/', self.fb)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertIn('ya no es válida', html)
         self.assertEqual(self.estado(self.fb), 'conectado')
 
     def test_sin_permiso_de_conexiones_no_hay_boton_pero_si_el_aviso(self):
         self.rol.modulos.remove(self.modulos['/facebook/sesiones/'])
-        html = self.abrir('/facebook/publicaciones/', self.fb)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertIn('(código 190/464)', html)
         self.assertNotIn('/facebook/oauth/inicio/', html)
 
     def test_un_estado_que_no_es_conectado_no_se_pisa(self):
         SesionWhatsApp.objects.filter(pk=self.fb.pk).update(estado='error')
-        self.abrir('/facebook/publicaciones/', self.fb)
+        self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'error')
 
     def test_en_ingles(self):
         self.cliente.cookies['idioma'] = 'en'
-        html = self.abrir('/facebook/publicaciones/', self.fb)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertIn('Facebook does not accept the session', html)
         self.assertIn('(code 190/464)', html)
         self.assertIn('Reconnect', html)
 
-    def test_publicar_rechazado_sin_error_crudo(self):
-        self.servicio.publicar_post.return_value = {'success': False, 'error': error_meta(463)}
-        respuesta = self.cliente.post('/facebook/publicaciones/', {'action': 'publicar_post', 'cuenta': self.fb.pk,
-                                                                   'mensaje': 'Hola'})
-        mensaje = respuesta.json()['message']
-        self.assertIn('venció', mensaje)
-        self.assertNotIn('OAuthException', mensaje)
-        self.assertNotIn(TRAZA, mensaje)
+    def test_una_carga_desde_la_cache_no_vuelve_a_registrar_el_fallo(self):
+        from seguridad.models import FalloPermisoRed
+        self.servicio.listar_publicaciones.return_value = {'success': False, 'error': {
+            'code': 200, 'message': '(#200) Requires pages_read_engagement permission', 'fbtrace_id': TRAZA}}
+        self.abrir('/publicaciones/facebook/', self.fb)
+        registrados = FalloPermisoRed.objects.count()
+        self.assertEqual(self.cliente.get('/publicaciones/facebook/', {'cuenta': self.fb.pk}).status_code, 200)
+        self.assertEqual(FalloPermisoRed.objects.count(), registrados)
+        self.assertEqual(self.servicio.listar_publicaciones.call_count, 1)
 
 
 class MarcarReconexionTest(Base):
@@ -280,11 +291,11 @@ class VueltaAConectadoTest(Base):
         self.assertNotIn('"T"', marca)
         self.assertEqual(len(__import__('json').loads(marca)['huella']), 16)
 
-    def test_464_resuelto_en_facebook_la_grilla_la_devuelve_a_conectado(self):
-        self.abrir('/facebook/publicaciones/', self.fb)
+    def test_464_resuelto_en_facebook_la_vista_unificada_la_devuelve_a_conectado(self):
+        self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'desconectado')
         self.servicio.listar_publicaciones.return_value = {'success': True, 'publicaciones': []}
-        html = self.abrir('/facebook/publicaciones/', self.fb)
+        html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'conectado')
         self.assertIsNone(self.marca(self.fb))
         self.assertNotIn('Volver a conectar', html)
@@ -299,22 +310,34 @@ class VueltaAConectadoTest(Base):
             self.assertEqual(funciones_comentarios.sincronizar_comentarios_publicacion(sesion, 'instagram', 'm1'), (0, ''))
         self.assertEqual(self.estado(self.ig), 'conectado')
 
+    def test_una_respuesta_de_la_cache_no_la_devuelve_a_conectado(self):
+        import time
+        et.marcar_reconexion(self.fb, error_meta(464))
+        fb = SesionWhatsApp.objects.get(pk=self.fb.pk)
+        estado_compartido.set(pub.clave_cache('facebook', fb), {'publicaciones': [], 'en': time.time()}, 300)
+        self.assertEqual(self.cliente.get('/publicaciones/facebook/', {'cuenta': self.fb.pk}).status_code, 200)
+        self.assertEqual(self.estado(self.fb), 'desconectado')
+        self.servicio.listar_publicaciones.assert_not_called()
+        self.servicio.listar_publicaciones.return_value = {'success': True, 'publicaciones': []}
+        self.abrir('/publicaciones/facebook/', self.fb)
+        self.assertEqual(self.estado(self.fb), 'conectado')
+
     def test_sin_la_marca_de_esta_regla_no_vuelve(self):
         SesionWhatsApp.objects.filter(pk=self.fb.pk).update(estado='desconectado')
         self.servicio.listar_publicaciones.return_value = {'success': True, 'publicaciones': []}
-        self.abrir('/facebook/publicaciones/', self.fb)
+        self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'desconectado')
 
     def test_con_otro_token_no_vuelve_por_esta_regla(self):
         et.marcar_reconexion(self.fb, error_meta(464))
         ConfigMessenger.objects.filter(sesion=self.fb).update(access_token='OTRO')
         self.servicio.listar_publicaciones.return_value = {'success': True, 'publicaciones': []}
-        self.abrir('/facebook/publicaciones/', self.fb)
+        self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'desconectado')
 
     def test_si_meta_sigue_rechazando_no_vuelve(self):
-        self.abrir('/facebook/publicaciones/', self.fb)
-        self.abrir('/facebook/publicaciones/', self.fb)
+        self.abrir('/publicaciones/facebook/', self.fb)
+        self.abrir('/publicaciones/facebook/', self.fb)
         self.assertEqual(self.estado(self.fb), 'desconectado')
         self.assertIsNotNone(self.marca(self.fb))
 
@@ -338,13 +361,13 @@ class TarjetasTest(Base):
     def test_tarjeta_de_facebook_e_instagram_dicen_volver_a_conectar(self):
         SesionWhatsApp.objects.filter(pk__in=(self.fb.pk, self.ig.pk)).update(estado='desconectado')
         for ruta, flujo in (('/facebook/sesiones/', 'facebook'), ('/instagram/sesiones/', 'instagram')):
-            html = self.cliente.get(ruta).content.decode()
+            html = self.cliente.get(ruta, follow=True).content.decode()
             self.assertIn(f'href="/facebook/oauth/inicio/?desde={flujo}" class="btn btn-primary"', html, ruta)
             self.assertNotIn('> Desconectado', html, ruta)
             self.assertIn('<span class="conex-toggle-label">Activa, sin conexión</span>', html, ruta)
 
     def test_tarjeta_conectada_sin_boton(self):
-        html = self.cliente.get('/facebook/sesiones/').content.decode()
+        html = self.cliente.get('/facebook/sesiones/', follow=True).content.decode()
         self.assertNotIn('class="btn btn-primary"><i class="fa fa-plug me-2" aria-hidden="true"></i>Volver a conectar', html)
         self.assertIn('<span class="conex-toggle-label">Activa</span>', html)
 
@@ -376,21 +399,18 @@ class OtrosUsosTest(Base):
         self.assertNotIn('OAuthException', error)
         self.assertEqual(self.estado(self.fb), 'desconectado')
 
-    def test_codigo_desconocido_el_modal_no_recibe_el_message_de_meta(self):
+    def test_codigo_desconocido_la_sincronizacion_no_devuelve_el_message_de_meta(self):
         crudo = 'Frase cruda de Meta (#1) An unknown error occurred'
         servicio = mock.Mock()
         servicio.listar_comentarios_publicacion.return_value = {
             'success': False, 'error': {'code': 1, 'message': crudo, 'type': 'OAuthException', 'fbtrace_id': TRAZA}}
         with mock.patch.object(funciones_comentarios, 'service_por_canal', return_value=servicio):
-            respuesta = self.cliente.get('/facebook/publicaciones/', {'action': 'comentarios_post', 'media_id': 'p1',
-                                                                      'cuenta': self.fb.pk})
-        datos = respuesta.json()
-        for texto in (datos['error_sync'], datos['data']):
-            self.assertNotIn('Frase cruda', texto)
-            self.assertNotIn('unknown error', texto)
-            self.assertNotIn(TRAZA, texto)
-            self.assertNotIn('OAuthException', texto)
-        self.assertIn('Meta rechazó la consulta (código 1)', datos['error_sync'])
+            _creados, error = funciones_comentarios.sincronizar_comentarios_publicacion(self.fb, 'facebook', 'p1')
+        self.assertNotIn('Frase cruda', error)
+        self.assertNotIn('unknown error', error)
+        self.assertNotIn(TRAZA, error)
+        self.assertNotIn('OAuthException', error)
+        self.assertIn('Meta rechazó la consulta (código 1)', error)
         self.assertEqual(self.estado(self.fb), 'conectado')
 
     def test_causa_graph_nunca_devuelve_el_message(self):

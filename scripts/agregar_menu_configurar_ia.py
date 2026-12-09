@@ -1,6 +1,12 @@
-"""Agrega al menú lateral las cuatro entradas de Configurar IA (Claves y proveedores, Modelos y precios, Parámetros y
-límites, Uso y costos: `seguridad.etapas.ENTRADAS_CONFIGURAR_IA`), en la sección Plataforma y para el rol
-Administrador. Por defecto solo muestra el plan; no escribe nada.
+"""Agrega al menú lateral las entradas de IA · Configuración e IA · Reportes (antes Configurar IA:
+`seguridad.etapas.ENTRADAS_CONFIGURAR_IA`), en la sección Plataforma y para el rol Administrador. Por defecto solo
+muestra el plan; no escribe nada.
+
+Desde el 2026-12-05 (decisión del dueño) la tupla suma Consumo por usuario y Alertas de consumo (pestañas de
+/crm/centro-ia/uso/, con `?tab=`) y Fichas técnicas por red (/crm/equipos-marca/fichas/). Una entrada `?tab=` solo se
+agrega si la pantalla ya tiene esa pestaña (`crm.view_centro_ia.SECCIONES`): Consumo por usuario espera al lote de
+consumo; volver a correr el script después de desplegarlo la agrega. Una entrada fuera de /crm/centro-ia/ (las Fichas)
+solo va a los roles que ya la abren por prefijo (/crm/equipos-marca/): nadie gana acceso.
 
 Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
   python scripts/agregar_menu_configurar_ia.py                       plan, no escribe
@@ -12,10 +18,11 @@ Qué toca, y nada más:
 - Sección del menú (`ModuloGrupo` activa): la llamada Plataforma; si no hay, la que tiene el Centro de IA
   (/crm/centro-ia/). Si una entrada ya estaba en otra sección, se mueve.
 - Permisos (`GroupModulo`): el rol Administrador (se crea su fila si no existía) y los roles que ya tienen el Centro de
-  IA (/crm/centro-ia/), para que nadie que lo veía en el menú se quede sin Configurar IA. No da acceso nuevo: las
-  cuatro rutas son administrativas (`perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS`) y /crm/centro-ia/ ya las cubre por
-  prefijo.
-En el perfil Administrador aparecen como la sección "Configurar IA" (cada subtítulo de Plataforma es una sección) y el
+  IA (/crm/centro-ia/), para que nadie que lo veía en el menú se quede sin ellas. No da acceso nuevo: las rutas de
+  /crm/centro-ia/ son administrativas (`perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS`) y /crm/centro-ia/ ya las cubre por
+  prefijo; las entradas `?tab=` no cubren ninguna ruta.
+En el perfil Administrador aparecen como las secciones "IA · Configuración" e "IA · Reportes" (cada subtítulo de
+Plataforma es una sección; `etapas.SUBGRUPOS_MENU`) y el
 Centro de IA completo sale del menú por código (`etapas.ENTRADAS_OCULTAS`), así que conviene correrlo justo después de
 desplegar el código. No borra filas: revertir quita las entradas de la sección y del rol y desactiva (status=False) las
 que creó. El respaldo va a DIRECTORIO_RESPALDO (se crea si no existe); se escribe antes de tocar nada y solo se marca
@@ -40,9 +47,31 @@ def preparar_django():
     django.setup()
 
 
+def pestana_disponible(url):
+    """False si `url` pide con `?tab=` una pestaña que su pantalla del Centro de IA todavía no tiene."""
+    from urllib.parse import parse_qs, urlsplit
+    from crm.view_centro_ia import SECCIONES
+    partes = urlsplit(url)
+    tab = parse_qs(partes.query).get('tab', [None])[0]
+    return tab is None or tab in SECCIONES.get(partes.path, ('', '', '', ()))[3]
+
+
 def entradas():
     from seguridad.etapas import ENTRADAS_CONFIGURAR_IA
-    return ENTRADAS_CONFIGURAR_IA
+    return tuple(entrada for entrada in ENTRADAS_CONFIGURAR_IA if pestana_disponible(entrada[0]))
+
+
+def pendientes():
+    from seguridad.etapas import ENTRADAS_CONFIGURAR_IA
+    return tuple(entrada for entrada in ENTRADAS_CONFIGURAR_IA if not pestana_disponible(entrada[0]))
+
+
+def recibe(rol, url):
+    """Si `rol` recibe la entrada sin ganar acceso: las de /crm/centro-ia/ van al Administrador y a los roles con el
+    Centro de IA (como siempre); las demás, solo a los roles que ya abren esa URL por prefijo (`secure_module`)."""
+    if url.startswith(URL_HERMANA):
+        return True
+    return any(url.startswith((m.url or '').lower()) for m in rol.modulos.filter(status=True))
 
 
 def plan():
@@ -64,6 +93,8 @@ def plan():
 
 
 def mostrar(destino):
+    for url, nombre, _orden in pendientes():
+        print(f'Entrada: {url} ("{nombre}") espera: la pantalla todavía no tiene esa pestaña; no se agrega.')
     for url, nombre, orden in entradas():
         modulo = destino['modulos'][url]
         if modulo is None:
@@ -89,7 +120,7 @@ def mostrar(destino):
 
 
 def ya_aplicado(destino):
-    """True si las cuatro entradas ya están activas, con su nombre y orden, solo en la sección destino y en los roles."""
+    """True si las entradas ya están activas, con su nombre y orden, solo en la sección destino y en los roles."""
     if destino['seccion'] is None or destino['rol'] is None:
         return False
     for url, nombre, orden in entradas():
@@ -98,7 +129,8 @@ def ya_aplicado(destino):
             return False
         if set(modulo.modulogrupo_set.values_list('id', flat=True)) != {destino['seccion'].pk}:
             return False
-        if not all(rol.modulos.filter(pk=modulo.pk).exists() for rol in (destino['rol'], *destino['roles'])):
+        if not all(rol.modulos.filter(pk=modulo.pk).exists() for rol in (destino['rol'], *destino['roles'])
+                   if recibe(rol, url)):
             return False
     return True
 
@@ -153,7 +185,8 @@ def aplicar(destino, directorio=None):
                 otra.modulos.remove(modulo)
             destino['seccion'].modulos.add(modulo)
             for receptor in (rol, *destino['roles']):
-                receptor.modulos.add(modulo)
+                if recibe(receptor, url):
+                    receptor.modulos.add(modulo)
     respaldo['aplicado'] = True
     _escribir(ruta, respaldo)
     return ruta
@@ -209,7 +242,7 @@ def main(argumentos=None):
         return 0
     ruta = aplicar(destino)
     if ruta is None:
-        print('\nNada que hacer: las cuatro entradas ya están en el menú y en los roles. No se escribió nada.')
+        print('\nNada que hacer: las entradas ya están en el menú y en los roles. No se escribió nada.')
         return 0
     print(f'\nAPLICADO. Respaldo: {ruta}')
     print('Revertir: python scripts/agregar_menu_configurar_ia.py --revertir ' + ruta)

@@ -1,9 +1,9 @@
 from django.urls import re_path, path
 
-from .view_conversaciones_finalizadas import conversacionesFinalizadasView
-from .view_conversaciones_pendiente_reconexion import conversacionesPendienteReconexionView
+from .bandeja import a_la_bandeja_unica
 from .view_sesiones import sesionesView, mensajes_rapidos_view
-from .view_ficha_contacto import ficha_contacto_view, historial_contacto_view
+from .view_ficha_contacto import (ficha_contacto_view, historial_contacto_view, ficha_campo_view, cierre_sugerido_view,
+                                  mantener_abierta_view)
 from .view_notas_actividades import (notas_view, actividad_crear_view, actividad_hecha_view, alta_pipeline_view,
                                      conversaciones_para_oportunidad_view)
 from .view_sesion_activa import set_sesion_activa
@@ -19,7 +19,6 @@ from .meta_diagnostico_view import (
 from .meta_webhook_log_view import meta_webhook_log, meta_webhook_log_poll, meta_webhook_log_detalle
 from .meta_webhook_hits_view import meta_webhook_hits, meta_webhook_hits_poll, meta_webhook_hit_detalle
 from .meta_foto_perfil_view import meta_actualizar_foto_perfil
-from .view_conversaciones import conversacionesView, conversacionesCaducadasView
 from .sync_contacts import sync_contacts_view
 from .update_profile_view import update_profile_view
 from .view_contacto import contactoView
@@ -45,6 +44,7 @@ from .view_horarios import horariosView
 from .view_analytics import analyticsView
 from .view_supervision import supervisionView
 from . import api_rest
+from . import view_historial_publicaciones
 
 whatsapp_urls = (
     {
@@ -60,22 +60,22 @@ whatsapp_urls = (
     {
         "nombre": "Conversaciones",
         "url": 'conversaciones/',
-        "vista": conversacionesView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones finalizadas",
         "url": 'conversaciones-finalizadas/',
-        "vista": conversacionesFinalizadasView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones pendiente reconexión",
         "url": 'conversaciones-pendiente-reconexion/',
-        "vista": conversacionesPendienteReconexionView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Conversaciones caducadas",
         "url": 'conversaciones-caducadas/',
-        "vista": conversacionesCaducadasView,
+        "vista": a_la_bandeja_unica,
     },
     {
         "nombre": "Contactos",
@@ -161,11 +161,19 @@ urlpatterns = [
     path('meta/manual/conectar/', meta_manual_conectar, name='whatsapp_meta_manual_conectar'),
     path('meta/test-message/<int:sesion_id>/', meta_test_message, name='whatsapp_meta_test_message'),
     path('sesiones/<int:sesion_id>/mensajes-rapidos/', mensajes_rapidos_view, name='whatsapp_mensajes_rapidos'),
+    path('historial-publicaciones/', view_historial_publicaciones.resumen, name='whatsapp_historial_publicaciones_resumen'),
+    path('historial-publicaciones/<int:sesion_id>/', view_historial_publicaciones.estado,
+         name='whatsapp_historial_publicaciones'),
+    path('historial-publicaciones/<int:sesion_id>/traer/', view_historial_publicaciones.traer,
+         name='whatsapp_historial_publicaciones_traer'),
     path('sesiones/<int:sesion_id>/registrar-numero/', meta_registrar_numero, name='whatsapp_meta_registrar_numero'),
     path('sesiones/<int:sesion_id>/request-code/', meta_request_code, name='whatsapp_meta_request_code'),
     path('sesiones/<int:sesion_id>/verify-code/', meta_verify_code, name='whatsapp_meta_verify_code'),
     path('ficha-contacto/<int:conversacion_id>/', ficha_contacto_view, name='whatsapp_ficha_contacto'),
     path('historial-contacto/<int:conversacion_id>/', historial_contacto_view, name='whatsapp_historial_contacto'),
+    path('ficha-contacto/<int:conversacion_id>/campo/', ficha_campo_view, name='whatsapp_ficha_campo'),
+    path('cierre-sugerido/<int:conversacion_id>/', cierre_sugerido_view, name='whatsapp_cierre_sugerido'),
+    path('cierre-sugerido/<int:conversacion_id>/mantener/', mantener_abierta_view, name='whatsapp_cierre_mantener'),
     path('notas/<int:conversacion_id>/', notas_view, name='whatsapp_notas'),
     path('actividades/<int:card_id>/crear/', actividad_crear_view, name='whatsapp_actividad_crear'),
     path('actividades/<int:actividad_id>/hecha/', actividad_hecha_view, name='whatsapp_actividad_hecha'),

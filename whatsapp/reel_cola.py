@@ -270,13 +270,14 @@ def procesar_cola(ahora=None, segundos=SEGUNDOS_POR_CORRIDA, armar=None, ruta=No
 
 
 def limpiar_videos(ahora=None, lote=LOTE_LIMPIEZA):
-    """Borra el MP4 y la música de los reels publicados hace más de 30 días (la última red que salió) y de los
-    descartados hace más de 24 horas. Un reel en borrador (o con error) conserva su video. Devuelve cuántos
-    archivos borró. Un archivo que ya no existe no es un error."""
+    """Borra el MP4 y la música de los reels (y el video que subió la persona, `video_subido`) publicados hace más de 30
+    días (la última red que salió) y de los descartados hace más de 24 horas. Un borrador (o una pieza con error)
+    conserva su video. Devuelve cuántos archivos borró. Un archivo que ya no existe no es un error."""
     from .models import PublicacionProgramada
     ahora = ahora or timezone.now()
     limite = ahora - timedelta(days=DIAS_PUBLICADO)
-    piezas = (PublicacionProgramada.objects.filter(~Q(video='') | ~Q(musica='') | Q(guion__has_key='clips'))
+    piezas = (PublicacionProgramada.objects.filter(~Q(video='') | ~Q(musica='') | ~Q(video_subido='')
+                                                   | Q(guion__has_key='clips'))
               .annotate(ultima=Max('destinos__publicada_en', filter=Q(destinos__status=True)))
               .filter(Q(status=True, estado='publicada', ultima__lte=limite)
                       | Q(status=False, fecha_modificacion__lte=ahora - timedelta(hours=HORAS_DESCARTADO)))
@@ -284,7 +285,7 @@ def limpiar_videos(ahora=None, lote=LOTE_LIMPIEZA):
     borrados = 0
     for pieza in piezas:
         cambios = {}
-        for campo in ('video', 'musica'):
+        for campo in ('video', 'musica', 'video_subido'):
             archivo = getattr(pieza, campo)
             if not archivo:
                 continue

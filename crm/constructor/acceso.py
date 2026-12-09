@@ -14,11 +14,11 @@ TEXTO_NO_ENCONTRADO = 'No encontramos ese borrador.'
 
 class ErrorConstructor(Exception):
     """Aviso para la persona, en español y sin datos técnicos. `plantilla=True`: se puede seguir con "Usar solo la
-    plantilla"."""
+    plantilla". `admin`: la versión para el administrador de la plataforma (`crm.ia_disponible.mensaje`)."""
 
-    def __init__(self, mensaje, plantilla=False):
+    def __init__(self, mensaje, plantilla=False, admin=''):
         super().__init__(mensaje)
-        self.plantilla = plantilla
+        self.plantilla, self.admin = plantilla, admin
 
 
 class SinPermiso(ErrorConstructor):

@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/seguridad/bodega_videos.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="bv" id="bv" data-url="{{ ruta }}">
+        {% csrf_token %}
+        <div class="bv-barra">
+            <form class="row g-2 align-items-end" method="get" action="{{ ruta }}" id="bv-filtros" role="search">
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label bv-etiqueta" for="bv-filtro-red">Red</label>
+                    <select class="form-select" id="bv-filtro-red" name="red" data-bv-auto>
+                        <option value="">Todas</option>
+                        {% for clave, nombre in redes %}
+                            <option value="{{ clave }}"{% if clave == filtro_red %} selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label bv-etiqueta" for="bv-filtro-estado">Estado</label>
+                    <select class="form-select" id="bv-filtro-estado" name="estado" data-bv-auto>
+                        <option value="">Todos</option>
+                        {% for clave, nombre in estados %}
+                            <option value="{{ clave }}"{% if clave == filtro_estado %} selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-6 col-xl-5">
+                    <label class="form-label bv-etiqueta" for="bv-filtro-texto">Buscar</label>
+                    <div class="input-group">
+                        <input type="search" class="form-control" id="bv-filtro-texto" name="q" value="{{ filtro_texto }}" maxlength="100" placeholder="Título, permiso, descripción o dónde se usa">
+                        <button type="submit" class="btn btn-secondary" aria-label="Buscar"><i class="fa fa-search" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+                <div class="col-12 col-xl-3 text-xl-end">
+                    <button type="button" class="btn k-btn-crear bv-subir" data-bv-form="subir"><i class="fa fa-upload me-1" aria-hidden="true"></i>Subir video</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bv-resumen">
+            <span>{{ filas|length }} video{{ filas|length|pluralize }}{% if filtrado %} con este filtro · <a href="{{ ruta }}">Quitar filtro</a>{% endif %}</span>
+            <a class="bv-enlace-lateral" href="/seguridad/conexiones/"><i class="fa fa-plug me-1" aria-hidden="true"></i>Conexiones de la plataforma</a>
+        </div>
+
+        {% if filas %}
+            <ul class="bv-lista" aria-label="Videos de la bodega">
+                {% for f in filas %}
+                    <li class="bv-fila">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-auto align-self-start align-self-lg-center">
+                                <span class="bv-icono bv-red-{{ f.video.red }}" aria-hidden="true"><i class="{{ f.icono }}"></i></span>
+                            </div>
+                            <div class="col bv-principal">
+                                <div class="bv-titulo">
+                                    <span class="fw-semibold">{{ f.video.titulo }}</span>
+                                    <span class="badge bv-estado bv-estado-{{ f.video.estado }}">{{ f.video.get_estado_display }}</span>
+                                    <span class="bv-red-texto">{{ f.video.get_red_display }}</span>
+                                </div>
+                                {% if f.permisos %}
+                                    <div class="bv-permisos">
+                                        {% for permiso in f.permisos %}<code class="bv-permiso">{{ permiso }}</code>{% endfor %}
+                                    </div>
+                                {% endif %}
+                                <p class="bv-descripcion">{{ f.video.descripcion }}</p>
+                                {% if f.video.donde_se_usa %}
+                                    <p class="bv-donde"><i class="fa fa-location-dot me-1" aria-hidden="true"></i>{{ f.video.donde_se_usa }}</p>
+                                {% endif %}
+                            </div>
+                            <div class="col-12 col-lg-3 bv-datos">
+                                <span><i class="fa fa-calendar me-1" aria-hidden="true"></i>{{ f.video.fecha_registro|date:"d/m/Y H:i" }}</span>
+                                <span>{% if f.duracion %}<i class="fa fa-clock me-1" aria-hidden="true"></i>{{ f.duracion }}{% endif %}{% if f.duracion and f.peso %} · {% endif %}{% if f.peso %}{{ f.peso }}{% endif %}</span>
+                                <span><i class="fa fa-user me-1" aria-hidden="true"></i>{{ f.subio }}</span>
+                            </div>
+                            <div class="col-12 col-lg-auto bv-acciones">
+                                <button type="button" class="btn btn-primary btn-sm" data-bv-ver data-bv-src="{{ f.video.archivo.url }}" data-bv-tipo="{{ f.tipo }}" data-bv-titulo="{{ f.video.titulo }}" data-bv-descripcion="{{ f.video.descripcion }}" data-bv-permisos="{{ f.video.permisos }}" data-bv-guion="{{ f.video.guion }}" data-bv-notas="{{ f.video.notas_revisor }}" data-bv-enlace="{{ f.enlace }}"><i class="fa fa-play me-1" aria-hidden="true"></i>Ver</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-bv-copiar="{{ f.enlace }}"><i class="fa fa-link me-1" aria-hidden="true"></i>Copiar enlace</button>
+                                <a class="btn btn-secondary btn-sm" href="{{ f.video.archivo.url }}" download="{{ f.descarga }}"><i class="fa fa-download me-1" aria-hidden="true"></i>Descargar</a>
+                                <div class="dropdown d-inline-block">
+                                    <button type="button" class="btn btn-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones para {{ f.video.titulo }}">Más</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><button type="button" class="dropdown-item" data-bv-form="editar" data-bv-id="{{ f.video.pk }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>Editar</button></li>
+                                        <li><button type="button" class="dropdown-item" data-bv-form="reemplazar" data-bv-id="{{ f.video.pk }}"><i class="fa fa-arrows-rotate me-2" aria-hidden="true"></i>Reemplazar archivo</button></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><button type="button" class="dropdown-item text-danger" data-bv-baja="{{ f.video.pk }}" data-bv-titulo="{{ f.video.titulo }}"><i class="fa fa-trash me-2" aria-hidden="true"></i>Dar de baja</button></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="bv-vacio">
+                <i class="fa fa-film" aria-hidden="true"></i>
+                {% if filtrado %}
+                    <p>No hay videos con este filtro.</p>
+                    <a class="btn btn-secondary" href="{{ ruta }}">Quitar filtro</a>
+                {% else %}
+                    <p>Todavía no hay videos. Sube el primero: uno por permiso, con su descripción.</p>
+                    <button type="button" class="btn k-btn-crear" data-bv-form="subir"><i class="fa fa-upload me-1" aria-hidden="true"></i>Subir video</button>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="modal fade" id="bv-modal-ver" tabindex="-1" aria-labelledby="bv-ver-titulo" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="bv-ver-titulo">Video</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <video class="bv-reproductor" id="bv-reproductor" controls preload="metadata" playsinline></video>
+                        <p class="bv-ver-descripcion" id="bv-ver-descripcion"></p>
+                        <div class="bv-permisos" id="bv-ver-permisos"></div>
+                        <div class="bv-ver-bloque d-none" id="bv-ver-guion-bloque">
+                            <h6>Guion</h6>
+                            <pre class="bv-guion" id="bv-ver-guion"></pre>
+                        </div>
+                        <div class="bv-ver-bloque d-none" id="bv-ver-notas-bloque">
+                            <h6>Notas del revisor</h6>
+                            <p class="bv-notas" id="bv-ver-notas"></p>
+                        </div>
+                        <label class="form-label bv-etiqueta mt-3" for="bv-ver-enlace">Enlace para la consola de la red o un revisor</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="bv-ver-enlace" readonly>
+                            <button type="button" class="btn btn-secondary" id="bv-ver-copiar"><i class="fa fa-link me-1" aria-hidden="true"></i>Copiar enlace</button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="bv-modal-form" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content" id="bv-modal-form-contenido"></div>
+            </div>
+        </div>
+        <div class="visually-hidden" aria-live="polite" id="bv-anuncio"></div>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/seguridad/bodega_videos.js?v1.0"></script>
+{% endblock %}

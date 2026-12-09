@@ -182,3 +182,9 @@ class TarjetaHistoriaTest(ConBase):
         html = render_to_string('whatsapp/publicaciones/_tarjeta.html', {'p': self.tarjetas()})
         self.assertIn('0 respuestas por mensaje', html)
         self.assertNotIn('Ver la respuesta', html)
+
+
+class IdExternoLargoTest(TestCase):
+    def test_el_id_externo_admite_los_identificadores_largos_de_instagram(self):
+        from whatsapp.models import MensajeWhatsApp
+        self.assertEqual(MensajeWhatsApp._meta.get_field('mensaje_id_externo').max_length, 255)

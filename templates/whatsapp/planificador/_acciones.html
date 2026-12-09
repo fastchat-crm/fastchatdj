@@ -1,4 +1,16 @@
-{% load i18n idioma %}<div class="pl-acciones">
+{% load i18n idioma %}{% if s.fallidos %}<section class="pl-fallos-red" aria-labelledby="pl-fallos-titulo-{{ s.id }}">
+    <h3 class="pl-subtitulo" id="pl-fallos-titulo-{{ s.id }}">{% if s.parcial %}{{ s.parcial|traducir }}{% else %}{% trans "Qué falló, red por red" %}{% endif %}</h3>
+    <ul class="pl-pieza-fallos pl-fallos-detalle">
+        {% for d in s.fallidos %}
+            <li id="pl-fallo-{{ d.id }}-detalle">
+                <span class="pl-fallo-texto"><strong><i class="{{ d.icono }} pl-red-{{ d.red }} me-1" aria-hidden="true"></i>{{ d.red_nombre }} · {{ d.cuenta }}:</strong> {{ d.motivo|traducir }}{% if d.detalle %}<span class="pl-fallo-detalle">{{ d.detalle }}</span>{% endif %}</span>
+                {% include 'whatsapp/planificador/_fallo_red.html' with sufijo='-detalle' %}
+            </li>
+        {% endfor %}
+        {% for d in s.destinos %}{% if d.salio %}<li class="pl-fallo-ok"><i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i><span>{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}En {{ red }} ({{ cuenta }}) sí salió.{% endblocktrans %}</span>{% if d.enlace %}<a class="pl-fallo-enlace pl-fallo-enlace-ok" href="{{ d.enlace }}" target="_blank" rel="noopener noreferrer">{{ d.enlace_texto|traducir }}</a>{% endif %}</li>{% endif %}{% endfor %}
+    </ul>
+</section>
+{% endif %}<div class="pl-acciones">
     {% if s.estado == 'borrador' or s.estado == 'error' %}{% if s.puede_editar and not s.en_curso %}{% include 'whatsapp/planificador/_hora_modal.html' with h=s sufijo='-detalle' pestana_hora=volver %}{% endif %}{% elif s.estado == 'programada' and s.puede_aprobar and not s.en_curso and not s.saliendo %}{% include 'whatsapp/planificador/_hora_modal.html' with h=s sufijo='-detalle' pestana_hora=volver %}{% endif %}
     {% if s.estado == 'borrador' %}
         {% if s.puede_aprobar %}
@@ -42,14 +54,14 @@
         {% endif %}
         {% if s.url_accion %}<a class="btn btn-light pl-btn" href="{{ s.url_accion }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>{% endif %}
     {% elif s.estado == 'error' %}
-        {% if not s.reintentable %}<p class="pl-tenue mb-0">{% trans "Pasó la tolerancia de la hora programada: ya no se reintenta." %}{% if s.puede_editar %} {% trans "Edítala y elige una nueva hora." %}{% endif %}</p>{% endif %}
-        {% if s.puede_aprobar and s.reintentable %}
+        {% if not s.reintentable and not s.fallidos %}<p class="pl-tenue mb-0">{% trans "Pasó la tolerancia de la hora programada: ya no se reintenta." %}{% if s.puede_editar %} {% trans "Edítala y elige una nueva hora." %}{% elif s.enlaces %} {% trans "Como ya salió en otra red, no se puede editar." %}{% endif %}</p>{% endif %}
+        {% if s.puede_aprobar and s.reintentable and s.fallidos|length > 1 %}
             <form method="post" action="{{ url }}"{% if s.hay_revisar %} data-pl-confirmar="{% trans "Antes de reintentar, revisa la cuenta: si ya salió, se publicaría dos veces. ¿Reintentar?" %}"{% endif %}>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="reintentar">
                 <input type="hidden" name="pieza" value="{{ s.id }}">
                 <input type="hidden" name="pestana" value="{{ volver }}">
-                <button type="submit" class="btn pl-btn btn-primary"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Reintentar" %}</button>
+                <button type="submit" class="btn pl-btn btn-primary"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Reintentar todas las redes con error" %}</button>
             </form>
         {% endif %}
         {% if s.url_accion %}<a class="btn btn-light pl-btn" href="{{ s.url_accion }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Reconectar" %}</a>{% endif %}

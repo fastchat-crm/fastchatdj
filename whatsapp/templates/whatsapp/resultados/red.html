@@ -67,6 +67,9 @@
                 {% if not es_admin %}<a class="btn btn-primary btn-sm" href="{{ url_conectar }}">{% trans "Volver a conectar" %}</a>{% endif %}
             </div>
         {% endfor %}
+        {% if aviso_youtube %}
+            <div class="alert alert-light border rr-aviso" role="status" data-aviso-youtube><i class="fab fa-youtube me-1" aria-hidden="true"></i>{{ aviso_youtube }}</div>
+        {% endif %}
 
         {% if es_admin and not cliente %}
             <section class="pp-section rr-vacio"><p class="mb-0">{% trans "Elige un cliente para ver sus resultados." %}</p></section>

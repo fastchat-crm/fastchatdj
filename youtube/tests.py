@@ -175,6 +175,8 @@ class Servicio(SimpleTestCase):
                     'id': 'UgxComentario1', 'snippet': {'authorDisplayName': 'Ana', 'textDisplay': '<b>hola</b>',
                                                         'publishedAt': '2026-11-20T15:04:05Z', 'likeCount': 1}}}}],
                 'nextPageToken': 'SIG'}),
+            ('GET', 'https://www.googleapis.com/youtube/v3/videos'): Respuesta(200, {'items': [
+                {'id': 'abcdefghijk', 'snippet': {'title': 'Lanzamiento de diciembre'}}]}),
             ('POST', 'https://www.googleapis.com/youtube/v3/comments'): Respuesta(200, {'id': 'resp1'}),
         })
         with mock.patch('requests.request', side_effect=red):
@@ -184,9 +186,27 @@ class Servicio(SimpleTestCase):
                 servicio.ServicioYouTube(self.config).responder('<script>', 'x')
         self.assertIn('allThreadsRelatedToChannelId=UCcanal', red.llamadas[0]['url'])
         self.assertIn('textFormat=plainText', red.llamadas[0]['url'])
+        self.assertNotIn('moderationStatus', red.llamadas[0]['url'])
         self.assertEqual(hilos['hilos'][0]['autor'], 'Ana')
-        self.assertEqual(red.llamadas[1]['json'], {'snippet': {'parentId': 'UgxComentario1', 'textOriginal': 'Gracias'}})
-        self.assertEqual(cuota.uso()['usado'], 51)
+        self.assertEqual(hilos['hilos'][0]['video_titulo'], 'Lanzamiento de diciembre')
+        self.assertEqual(hilos['hilos'][0]['moderacion'], '')
+        self.assertIn('videos?part=snippet&id=abcdefghijk', red.llamadas[1]['url'])
+        self.assertEqual(red.llamadas[2]['json'], {'snippet': {'parentId': 'UgxComentario1', 'textOriginal': 'Gracias'}})
+        self.assertEqual(cuota.uso()['usado'], 52)
+
+    def test_comentarios_retenidos_y_sin_titulo_si_youtube_falla(self):
+        red = Red({
+            ('GET', 'https://www.googleapis.com/youtube/v3/commentThreads'): Respuesta(200, {'items': [{'snippet': {
+                'videoId': 'abcdefghijk', 'topLevelComment': {'id': 'UgxRetenido1', 'snippet': {
+                    'authorDisplayName': 'Bot', 'textDisplay': 'gana dinero', 'moderationStatus': 'likelySpam'}}}}]}),
+            ('GET', 'https://www.googleapis.com/youtube/v3/videos'): Respuesta(500, {}),
+        })
+        with mock.patch('requests.request', side_effect=red):
+            hilos = servicio.ServicioYouTube(self.config).comentarios(moderacion='heldForReview')
+            servicio.ServicioYouTube(self.config).comentarios(moderacion='likelySpam')
+        self.assertIn('moderationStatus=heldForReview', red.llamadas[0]['url'])
+        self.assertNotIn('moderationStatus', red.llamadas[2]['url'])
+        self.assertEqual((hilos['hilos'][0]['moderacion'], hilos['hilos'][0]['video_titulo']), ('likelySpam', ''))
 
 
 class OAuthDeGoogle(SimpleTestCase):

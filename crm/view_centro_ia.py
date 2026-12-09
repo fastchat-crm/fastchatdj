@@ -16,7 +16,7 @@ from django.shortcuts import render
 
 from core.funciones import addData, log, secure_module
 from crm import (topes_ia, view_centro_ia_claves, view_centro_ia_constructor, view_centro_ia_hermanas,
-                 view_centro_ia_precios, view_centro_ia_uso, view_centro_ia_ver_clave)
+                 view_centro_ia_precios, view_centro_ia_usar_para, view_centro_ia_uso, view_centro_ia_ver_clave)
 from seguridad.perfiles import es_administrador_plataforma
 from crm.ia_config import (
     CAMPOS_HEREDABLES,
@@ -50,11 +50,12 @@ PESTANAS = {
     'optim': ('ciaOptim', 'fa fa-leaf', 'Optimización'),
     'uso': ('ciaUso', 'fa fa-chart-column', 'Uso y costos'),
     'alertas': ('ciaAlertas', 'fa fa-bell', 'Alertas de consumo'),
+    'por_usuario': ('ciaPorUsuario', 'fa fa-user-clock', 'Consumo por usuario'),
     'precios': ('ciaPrecios', 'fa fa-tags', 'Precios y topes'),
     'constructor': ('ciaConstructor', 'fa fa-wand-magic-sparkles', 'Constructor con IA'),
 }
-PESTANAS_CENTRO = ('claves', 'params', 'limites', 'vector', 'optim', 'uso', 'alertas', 'precios')
-PESTANAS_SOLO_ADMIN = ('uso', 'alertas', 'precios', 'topes', 'constructor')
+PESTANAS_CENTRO = ('claves', 'params', 'limites', 'vector', 'optim', 'uso', 'por_usuario', 'alertas', 'precios')
+PESTANAS_SOLO_ADMIN = ('uso', 'por_usuario', 'alertas', 'precios', 'topes', 'constructor')
 # Configurar IA (2026-11-27): cada entrada del menú del Administrador (`seguridad/etapas.ENTRADAS_CONFIGURAR_IA`) abre
 # esta pantalla con solo sus pestañas, su título y su descripción; /crm/centro-ia/ sigue con todas. Las acciones POST
 # son las mismas: la pantalla se envía a sí misma (`request.path`) y el despachador no cambia.
@@ -72,7 +73,7 @@ SECCIONES = {
         ('params', 'limites', 'topes', 'constructor')),
     '/crm/centro-ia/uso/': (
         'uso', 'Uso y costos', 'El consumo y el costo de toda la plataforma, las alertas y dónde se va el gasto',
-        ('uso', 'alertas', 'optim')),
+        ('uso', 'por_usuario', 'alertas', 'optim')),
 }
 CENTRO_COMPLETO = ('', 'Centro de IA', 'Keys, parámetros generales y vectorización de los agentes', PESTANAS_CENTRO)
 
@@ -292,6 +293,12 @@ def _procesar_accion(request, perfil):
             return _form_key(request, perfil)
         if action == 'uso_costos':
             return view_centro_ia_uso.uso_costos(request)
+        if action == 'consumo_por_usuario':
+            return view_centro_ia_uso.consumo_por_usuario(request)
+        if action == 'consumo_por_usuario_vivo':
+            return view_centro_ia_uso.consumo_por_usuario_vivo(request)
+        if action == 'consumo_por_usuario_csv':
+            return view_centro_ia_uso.consumo_por_usuario_csv(request)
         if action == 'guardar_alerta':
             return view_centro_ia_uso.guardar_alerta(request)
         if action in ACCIONES_PRECIOS:
@@ -467,6 +474,7 @@ def _form_key(request, perfil):
     html = get_template('crm/centro_ia/_form_key.html').render(
         {'form': form, 'key': key, 'request': request, 'global_nueva': global_nueva, 'avanzada_abierta': avanzada,
          'ver_clave': bool(key) and view_centro_ia_ver_clave.puede_ver(request),
+         'usar_para': view_centro_ia_usar_para.contexto(request, key),
          'proveedores_con_conexion': ','.join(str(p) for p in PROVEEDORES_CON_CONEXION)}, request
     )
     return JsonResponse({'error': False, 'html': html, 'pk': key.id if key else ''})
@@ -580,12 +588,22 @@ def _probar_key(request, perfil):
     if not key:
         return JsonResponse({'error': True, 'message': 'No se encontró la API key.'})
     from crm.claves_defecto import genera_video
-    if genera_video(key):
-        from crm import prueba_video
-        return _respuesta_de_prueba(prueba_video.iniciar(key))
-
     from .view_mientrenamiento import _probar_apikey_simple
-    return _respuesta_de_prueba(_probar_apikey_simple(key))
+    with _permiso_de_prueba(request, key):
+        if genera_video(key):
+            from crm import prueba_video
+            return _respuesta_de_prueba(prueba_video.iniciar(key))
+        return _respuesta_de_prueba(_probar_apikey_simple(key))
+
+
+def _permiso_de_prueba(request, key):
+    """«Probar» una clave de la plataforma es del Administrador de la plataforma
+    (`ia_disponible.autorizar_administrador`); una clave del cliente sigue con el permiso de su petición."""
+    import contextlib
+    from crm import ia_disponible
+    if ia_disponible.usa_la_plataforma(key):
+        return ia_disponible.autorizar_administrador(request.user, request)
+    return contextlib.nullcontext()
 
 
 def _probar_video_estado(request, perfil):
@@ -598,7 +616,8 @@ def _probar_video_estado(request, perfil):
     from crm.claves_defecto import genera_video
     if not genera_video(key):
         return JsonResponse({'error': True, 'message': 'Esta clave no es de video.'})
-    return _respuesta_de_prueba(prueba_video.estado(key))
+    with _permiso_de_prueba(request, key):
+        return _respuesta_de_prueba(prueba_video.estado(key))
 
 
 def _respuesta_de_prueba(res):

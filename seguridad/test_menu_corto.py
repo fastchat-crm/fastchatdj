@@ -49,7 +49,8 @@ class EntradasOcultasTest(SimpleTestCase):
             for modulo in modulos:
                 if modulo.url in etapas.GUIAS_DE_RED[1:]:
                     self.assertNotIn(modulo.url, pintadas, modulo.url)
-                elif modulo.url not in etapas.ENTRADAS_OCULTAS and modulo.url not in etapas.SESIONES_POR_RED:
+                elif (modulo.url not in etapas.ENTRADAS_OCULTAS and modulo.url not in etapas.SESIONES_POR_RED
+                      and modulo.url not in etapas.PESTANAS_FUERA_DEL_MENU):
                     self.assertIn(modulo.url, pintadas, modulo.url)
 
     def test_lista_aprobada(self):
@@ -96,8 +97,10 @@ class NombresYSeccionesTest(SimpleTestCase):
             self.assertEqual(pintadas.get(url, nombre), nombre, url)
 
     def test_secciones_nuevas_de_las_entradas_movidas(self):
-        for url in ('/instagram/reglas-comentarios/', '/facebook/reglas-comentarios/', '/whatsapp/analytics/', '/whatsapp/supervision/'):
-            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES, url)
+        for url in ('/instagram/reglas-comentarios/', '/facebook/reglas-comentarios/'):
+            self.assertEqual(etapas.seccion_de_url(url), etapas.MENSAJES_Y_PUBLICACIONES, url)
+        for url in ('/whatsapp/analytics/', '/whatsapp/supervision/'):
+            self.assertEqual(etapas.seccion_de_url(url), etapas.ANALITICAS, url)
         self.assertEqual(etapas.seccion_de_url('/objetos/'), etapas.AJUSTES)
         self.assertEqual(etapas.seccion_de_url('/whatsapp/campanas/'), etapas.CAMPANAS)
 
@@ -111,12 +114,16 @@ class NombresYSeccionesTest(SimpleTestCase):
 
     def test_el_resumen_de_cantidades_del_menu_corto(self):
         secciones, _fuera = _semilla()
-        plataforma = {url for seccion in secciones if seccion['nombre'] == perfiles.SECCION_ADMINISTRATIVA
+        plataforma = {url for seccion in secciones if seccion.get('perfil') == perfiles.ADMINISTRATIVO
                       for url, _n, _o in seccion['modulos']}
         cliente = [m for m in _modulos(True) if m.url not in plataforma]
-        self.assertEqual(len(etapas.presentar_entradas_menu(cliente, True)), 25)
+        # 26 desde el 2026-12-05 (la semilla trae Resultados › Resultados por red); 23 desde el 2026-12-06: Clientes,
+        # Segmentos y Etiquetas se abren como pestañas de Contactos; 24 desde el 2026-12-07: «Conexiones con otros
+        # sistemas (API)» pasa al menú del cliente, en Asistente IA; 23 desde el 2026-12-08: las dos reglas por red
+        # son una sola entrada, Respuestas automáticas (lote integrar_permisos_red).
+        self.assertEqual(len(etapas.presentar_entradas_menu(cliente, True)), 23)
         todas = etapas.presentar_entradas_menu(_modulos(True), False)
-        self.assertEqual(len(todas) - 25, len(plataforma) - len(plataforma & set(etapas.ENTRADAS_OCULTAS)))
+        self.assertEqual(len(todas) - 23, len(plataforma) - len(plataforma & set(etapas.ENTRADAS_OCULTAS)))
 
 
 class BotonAgenteGuiadoTest(SimpleTestCase):
@@ -145,15 +152,18 @@ class VocabularioPrimeraTandaTest(SimpleTestCase):
 
     def test_el_panel_dice_cuentas_conectadas_y_redes(self):
         panel = leer('templates/seguridad/index.html')
-        self.assertIn('Cuentas conectadas', panel)
-        self.assertNotIn('Sesiones conectadas', panel)
-        self.assertIn('Resumen del estado de tus redes y conversaciones en vivo.', panel)
+        redes = leer('templates/seguridad/panel/_redes.html')
+        self.assertIn('Tus redes', redes)
+        self.assertIn('conectadas', redes)
+        self.assertNotIn('Sesiones conectadas', panel + redes)
+        self.assertIn('No pudimos leer tus redes', panel)
         self.assertIn('Tu usuario está listo.', panel)
 
     def test_el_aviso_de_cuentas_pausadas_no_dice_sesiones(self):
-        panel = leer('templates/seguridad/index.html')
-        self.assertNotIn('sesi{%', panel)
-        self.assertIn('cuenta{% if c.pausadas != 1 %}s{% endif %} de {{ c.label }} pausada', panel)
+        for ruta in ('templates/seguridad/index.html', 'templates/seguridad/panel/_redes.html',
+                     'templates/seguridad/panel/_ahora.html'):
+            self.assertNotIn('sesi{%', leer(ruta), ruta)
+        self.assertIn("'pausada': 'En pausa'", leer('seguridad/panel_social.py'))
 
     def test_conectar_cuenta_es_el_verbo(self):
         self.assertIn('Conectar cuenta', leer('whatsapp/templates/whatsapp/sesiones/tablero.html'))
@@ -233,11 +243,11 @@ class BotonGuiadoPorRolTest(SimpleTestCase):
 
 
 class GeneroDelVocabularioTest(SimpleTestCase):
-    def test_enlazar_una_cuenta_nueva_en_los_tres_listados(self):
+    def test_los_tres_listados_sin_la_ventana_enlazar_una_cuenta_nueva(self):
         for relativa in ('instagram/templates/instagram/cuentas/listado.html', 'facebook/templates/facebook/cuentas/listado.html',
                          'tiktok/templates/tiktok/cuentas/listado.html'):
             texto = leer(relativa)
-            self.assertEqual(texto.count('Enlazar una cuenta nueva'), 3, relativa)
+            self.assertEqual(texto.count('Enlazar una cuenta nueva'), 0, relativa)
             self.assertNotIn('nuevo red', texto, relativa)
 
     def test_ninguna_plantilla_de_la_primera_tanda_mezcla_el_genero(self):

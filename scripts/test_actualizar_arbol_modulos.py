@@ -33,8 +33,8 @@ class ActualizarArbolModulosTest(TestCase):
     def setUp(self):
         from seguridad.models import ModuloGrupo
         self.modulos, self.secciones, self.rol = crear_menu_aprobado()
-        self.secciones[etapas.CONTENIDO].modulos.remove(self.modulos['/comentarios/'])
-        self.secciones[etapas.MENSAJES].modulos.add(self.modulos['/comentarios/'])
+        self.secciones[etapas.MENSAJES_Y_PUBLICACIONES].modulos.remove(self.modulos['/comentarios/'])
+        self.secciones[etapas.ANALITICAS].modulos.add(self.modulos['/comentarios/'])
         self.secciones[etapas.AJUSTES].modulos.add(self.modulos['/whatsapp/analytics/'])
         self.modulos['/crm/rag/'].nombre = 'Conocimiento RAG'
         self.modulos['/crm/rag/'].save()
@@ -74,8 +74,8 @@ class ActualizarArbolModulosTest(TestCase):
         codigo, salida = self.correr()
         self.assertEqual(codigo, 0)
         self.assertIn('ESTO ES LO QUE PASARÁ', salida)
-        self.assertIn('Comentarios (/comentarios/): Mensajes -> Contenido', salida)
-        self.assertIn('Analytics (/whatsapp/analytics/): Mensajes, Ajustes -> Mensajes', salida)
+        self.assertIn('Comentarios (/comentarios/): Analíticas -> Mensajes y publicaciones', salida)
+        self.assertIn('Analítica de mensajes (/whatsapp/analytics/): Analíticas, Ajustes -> Analíticas', salida)
         self.assertIn('Conocimiento RAG -> Conocimiento (/crm/rag/)', salida)
         self.assertIn(f'Seguimiento (id {self.vacia.id})', salida)
         self.assertIn('Modo vista previa: no se escribió nada', salida)
@@ -88,8 +88,8 @@ class ActualizarArbolModulosTest(TestCase):
         self.assertEqual(codigo, 0, salida)
         estado = self.estado()
         self.assertEqual(estado['roles'], roles)
-        self.assertIn('/comentarios/', estado['secciones'][self.secciones[etapas.CONTENIDO].id][2])
-        self.assertNotIn('/comentarios/', estado['secciones'][self.secciones[etapas.MENSAJES].id][2])
+        self.assertIn('/comentarios/', estado['secciones'][self.secciones[etapas.MENSAJES_Y_PUBLICACIONES].id][2])
+        self.assertNotIn('/comentarios/', estado['secciones'][self.secciones[etapas.ANALITICAS].id][2])
         self.assertNotIn('/whatsapp/analytics/', estado['secciones'][self.secciones[etapas.AJUSTES].id][2])
         self.assertFalse(estado['secciones'][self.vacia.id][1])
         self.assertIn((self.modulos['/crm/rag/'].id, '/crm/rag/', 'Conocimiento', True, self.modulos['/crm/rag/'].orden),

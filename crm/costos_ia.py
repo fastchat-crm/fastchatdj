@@ -78,6 +78,27 @@ PRECIOS_USD_POR_MILLON = {
     'ollama':             (0.15, 0.45),
 }
 
+# ── PRECIO POR UNIDAD (imágenes y video) ── ⚠️ EDITABLE: USD por imagen o por segundo de video, según `unidad`.
+# Se usan al guardar un `ConsumoTokenIA` con `unidad` 'imagen' o 'segundo' (el costo queda congelado en `costo_usd`).
+# Una fila exacta del modelo en `PrecioModeloIA` manda sobre esta tabla (se cobra por los tokens de salida
+# equivalentes: 1 imagen o 1 segundo = 1.000 tokens). Valores revisados el 2026-12-05:
+# - MiniMax image-01 / image-01-live: 0,0035 por imagen (https://platform.minimax.io/docs/guides/pricing).
+# - MiniMax H3 (API v2, 768P): 0,08 / 0,04 (Lite) / 0,06 (Highspeed) por segundo, misma página.
+# - Hailuo se cobra por video: ESTIMACIÓN de 0,045 por segundo (≈ 0,27 por clip de 6 s a 768P); ajústala a tu tarifa.
+# - Gemini 2.5 Flash Image: ~1.290 tokens de salida a 30 USD/millón ≈ 0,039 por imagen (ai.google.dev/pricing).
+PRECIOS_USD_POR_UNIDAD = {
+    'image-01':                (0.0035, 'imagen'),
+    'image-01-live':           (0.0035, 'imagen'),
+    'gemini-2.5-flash-image':  (0.039,  'imagen'),
+    'gemini-2.0-flash-preview-image-generation': (0.039, 'imagen'),
+    'minimax-h3':              (0.08,   'segundo'),
+    'minimax-h3-lite':         (0.04,   'segundo'),
+    'minimax-h3-highspeed':    (0.06,   'segundo'),
+    'minimax-hailuo':          (0.045,  'segundo'),
+    'hailuo':                  (0.045,  'segundo'),
+}
+UNIDADES_NO_TOKEN = ('imagen', 'segundo')
+
 # Precio por defecto si el modelo no está en la tabla (conservador ~ gpt-4o-mini)
 DEFAULT_USD_POR_MILLON = (0.15, 0.60)
 
@@ -215,8 +236,38 @@ def costo_referencia_usd(tokens_entrada: int, tokens_salida: int,
     return (ti * p_in + to * p_out) / 1_000_000.0
 
 
+def precio_por_unidad(modelo: str, unidad: str):
+    """USD por imagen o por segundo de `modelo` en `PRECIOS_USD_POR_UNIDAD` (exacto o por el prefijo más largo), o
+    None si no está o es de otra unidad."""
+    m = (modelo or '').strip().lower()
+    if not m or unidad not in UNIDADES_NO_TOKEN:
+        return None
+    fila = PRECIOS_USD_POR_UNIDAD.get(m)
+    if fila is None:
+        mejor = None
+        for clave, valor in PRECIOS_USD_POR_UNIDAD.items():
+            if m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
+                mejor = (clave, valor)
+        fila = mejor[1] if mejor else None
+    return fila[0] if fila and fila[1] == unidad else None
+
+
+def costo_unidades(modelo: str, unidad: str, unidades, tokens_entrada: int = 0, tokens_salida: int = 0) -> float:
+    """Costo USD de imágenes o segundos de video. Una fila exacta en `PrecioModeloIA` manda (por tokens); si no, el
+    precio por unidad; si el modelo no tiene, el cálculo por tokens equivalentes."""
+    m = (modelo or '').strip().lower()
+    precio = None if _tarifa_en_base(m, solo_exacto=True) is not None else precio_por_unidad(m, unidad)
+    if precio is None or unidades is None:
+        return costo_usd(modelo, tokens_entrada, tokens_salida)
+    return float(unidades) * precio
+
+
 def costo_desde_consumo(consumo) -> float:
-    """Costo USD real de un registro ConsumoTokenIA."""
+    """Costo USD real de un registro ConsumoTokenIA (por imagen o segundo si el registro lo dice)."""
+    unidad = getattr(consumo, 'unidad', '') or 'tokens'
+    if unidad in UNIDADES_NO_TOKEN:
+        return costo_unidades(getattr(consumo, 'modelo', ''), unidad, getattr(consumo, 'unidades', None),
+                              getattr(consumo, 'tokens_entrada', 0), getattr(consumo, 'tokens_salida', 0))
     return costo_usd(getattr(consumo, 'modelo', ''),
                      getattr(consumo, 'tokens_entrada', 0),
                      getattr(consumo, 'tokens_salida', 0))

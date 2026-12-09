@@ -19,6 +19,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
 import logging
 import re
 
@@ -149,3 +150,33 @@ class EncryptedTextField(models.TextField):
         if value is None:
             return value
         return encrypt_text(str(value))
+
+
+class EncryptedJSONField(models.JSONField):
+    """JSONField que guarda el valor cifrado con Fernet, como un string JSON en la misma columna (sin cambio de tipo).
+
+    - Escritura: `get_prep_value` cifra `json.dumps(valor)`; un token ya cifrado (p. ej. de otra SECRET_KEY) se deja.
+    - Lectura: `from_db_value` descifra el token; una fila vieja en claro (un dict) se devuelve tal cual, y se cifra
+      la próxima vez que se guarde. Si el token no se descifra, devuelve el token: guardar de nuevo no lo pierde.
+    - Como `EncryptedTextField`, no sirve para filtrar por contenido.
+    """
+    description = "JSONField cifrado con Fernet."
+
+    def from_db_value(self, value, expression, connection):
+        valor = super().from_db_value(value, expression, connection)
+        if not _looks_fernet(valor):
+            return valor
+        plano = decrypt_text(valor)
+        if plano == valor:
+            return valor
+        try:
+            return json.loads(plano, cls=self.decoder)
+        except ValueError:
+            logger.warning("EncryptedJSONField: el valor descifrado no es JSON válido.")
+            return valor
+
+    def get_prep_value(self, value):
+        value = super().get_prep_value(value)
+        if value is None or hasattr(value, 'as_sql') or _forma_de_token(value):
+            return value
+        return encrypt_text(json.dumps(value, cls=self.encoder))

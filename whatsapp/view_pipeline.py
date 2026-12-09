@@ -2,7 +2,8 @@
 
 Las cards son conversaciones de cualquier canal (WhatsApp, Instagram,
 Messenger, TikTok — `Contacto.canal`); cada card muestra su canal y el
-deep-link "Ir" abre el inbox del canal correspondiente (`CANAL_PIPELINE`).
+deep-link "Ir" abre la conversación en la bandeja única (`/conversaciones/?conv=<token>`, que la lleva a su red y
+estado).
 Expuesta en `/crm/pipeline/` (ubicación oficial) y `/whatsapp/pipeline/` (alias legado).
 """
 import json
@@ -32,11 +33,11 @@ from . import notas_actividades as na
 logger = logging.getLogger(__name__)
 
 CANAL_PIPELINE = {
-    'whatsapp': {'label': 'WhatsApp', 'icono': 'fab fa-whatsapp', 'inbox': '/whatsapp/conversaciones/'},
-    'instagram': {'label': 'Instagram', 'icono': 'fab fa-instagram', 'inbox': '/instagram/conversaciones/'},
-    'messenger': {'label': 'Messenger', 'icono': 'fab fa-facebook-messenger', 'inbox': '/facebook/conversaciones/'},
-    'tiktok': {'label': 'TikTok', 'icono': 'fab fa-tiktok', 'inbox': '/tiktok/conversaciones/'},
-    'otro': {'label': 'Otro', 'icono': 'fa fa-comment', 'inbox': '/whatsapp/conversaciones/'},
+    'whatsapp': {'label': 'WhatsApp', 'icono': 'fab fa-whatsapp', 'inbox': '/conversaciones/whatsapp/abiertas/'},
+    'instagram': {'label': 'Instagram', 'icono': 'fab fa-instagram', 'inbox': '/conversaciones/instagram/abiertas/'},
+    'messenger': {'label': 'Messenger', 'icono': 'fab fa-facebook-messenger', 'inbox': '/conversaciones/facebook/abiertas/'},
+    'tiktok': {'label': 'TikTok', 'icono': 'fab fa-tiktok', 'inbox': '/conversaciones/tiktok/abiertas/'},
+    'otro': {'label': 'Otro', 'icono': 'fa fa-comment', 'inbox': '/conversaciones/'},
 }
 
 
@@ -46,10 +47,7 @@ def _canal_de_conversacion(conv):
 
 
 def _url_ir_conversacion(conv, token):
-    # Deep-link al inbox del canal de origen; finalizadas solo existen en whatsapp
-    if conv.conversacion_finalizada:
-        return f'/whatsapp/conversaciones-finalizadas/?conv={token}'
-    return f"{CANAL_PIPELINE[_canal_de_conversacion(conv)]['inbox']}?conv={token}"
+    return f'/conversaciones/?conv={token}'
 
 
 def _generar_pipeline_con_ia(request):
@@ -536,5 +534,14 @@ def pipelineView(request):
                 'n': len(cards_qs),
             })
         data['columnas'] = cards_por_etapa
+        abiertas = [ca for col in cards_por_etapa if not (col['etapa'].es_ganado or col['etapa'].es_perdido)
+                    for ca in col['cards']]
+        monedas = {ca.moneda for ca in abiertas if ca.valor_estimado}
+        data['resumen_pipeline'] = {
+            'tarjetas': sum(col['n'] for col in cards_por_etapa),
+            'abiertas': len(abiertas),
+            'valor': sum((ca.valor_estimado or 0) for ca in abiertas),
+            'moneda': monedas.pop() if len(monedas) == 1 else '',
+        }
 
     return render(request, 'whatsapp/pipeline/listado.html', data)

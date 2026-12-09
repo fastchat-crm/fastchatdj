@@ -38,6 +38,7 @@ ID_COMENTARIO = re.compile(r'^[A-Za-z0-9_.-]{10,120}$')
 DURACION = re.compile(r'^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$')
 INICIO_SHORTS_3_MIN = date(2024, 10, 15)
 PRIVACIDADES = ('public', 'unlisted', 'private')
+PROGRAMADO = 'Este video está programado; cámbialo en YouTube Studio.'
 LARGO_TITULO = 100
 LARGO_DESCRIPCION = 5000
 LARGO_ETIQUETAS = 500
@@ -55,11 +56,21 @@ MENSAJES = {
     404: 'YouTube no encontró lo que pediste.',
 }
 MOTIVOS_CUOTA = ('quotaExceeded', 'uploadLimitExceeded', 'dailyLimitExceeded', 'rateLimitExceeded')
+MODERACIONES = ('heldForReview',)
 
 
 def _motivo(cuerpo):
     errores = ((cuerpo.get('error') or {}).get('errors') or []) if isinstance(cuerpo.get('error'), dict) else []
     return str((errores[0] or {}).get('reason') or '') if errores else ''
+
+
+def _registrar_fallo(config, cuerpo, estado):
+    """Un 401 o un 403 por permisos va a «Fallos recientes por permisos» (`seguridad/fallos_permisos.py`). Devuelve la
+    traducción (qué falta, a quién le toca y qué hacer) o None. Nunca lanza."""
+    if estado not in (401, 403):
+        return None
+    from seguridad.fallos_permisos import registrar
+    return registrar('youtube', cuerpo, estado, PERMISOS[0], sesion_id=getattr(config, 'sesion_id', None))
 
 
 def duracion_seg(texto):
@@ -153,6 +164,7 @@ def publicacion(video):
         'like_count': _entero(estadisticas.get('likeCount')),
         'comments_count': _entero(estadisticas.get('commentCount')),
         'privacidad': str((video.get('status') or {}).get('privacyStatus') or ''),
+        'publicar_en': str((video.get('status') or {}).get('publishAt') or ''),
     }
 
 
@@ -172,13 +184,18 @@ class ServicioYouTube:
             if motivo != 'rateLimitExceeded':
                 cuota.marcar_agotada(operacion)
             raise ErrorRed(cuota.MENSAJE_AGOTADA, estado=respuesta.status_code, motivo=motivo)
+        traduccion = _registrar_fallo(self.config, cuerpo, respuesta.status_code)
         if respuesta.status_code == 401:
-            raise ErrorRed(RECONECTAR, estado=401, motivo=motivo or 'no_autorizado', reconectar=True)
+            error = ErrorRed(RECONECTAR, estado=401, motivo=motivo or 'no_autorizado', reconectar=True)
+            error.traduccion = traduccion
+            raise error
         mensaje = MENSAJES.get(respuesta.status_code, 'YouTube no pudo completar la operación. Vuelve a intentarlo.')
         if motivo == 'commentsDisabled':
             mensaje = 'Los comentarios de este video están desactivados.'
         logger.info('YouTube %s respondió %s (%s)', operacion, respuesta.status_code, motivo or 'sin motivo')
-        raise ErrorRed(mensaje, estado=respuesta.status_code, motivo=motivo)
+        error = ErrorRed(mensaje, estado=respuesta.status_code, motivo=motivo)
+        error.traduccion = traduccion
+        raise error
 
     def _get(self, recurso, operacion, parametros):
         cuota.reservar(operacion)
@@ -241,10 +258,16 @@ class ServicioYouTube:
         except cuota.CuotaAgotada as agotada:
             return {'success': False, 'error': agotada.mensaje}
 
-    def comentarios(self, video_id=None, pagina=None, limite=20):
-        """Hilos de comentarios del canal (o de un video), del más reciente al más antiguo, en texto plano."""
+    def comentarios(self, video_id=None, pagina=None, limite=20, moderacion=''):
+        """Hilos de comentarios del canal (o de un video), del más reciente al más antiguo, en texto plano, con el título
+        de su video (`videos.list`, 1 unidad por página; sin título si YouTube no lo entrega). `moderacion`
+        ('heldForReview') trae los retenidos para revisión en vez de los publicados
+        (`commentThreads.list?moderationStatus=`, solo para el dueño del canal; `likelySpam` está obsoleto y YouTube lo
+        devuelve vacío). Cada hilo dice su estado en `moderacion` (YouTube solo lo llena en retenidos o spam)."""
         parametros = {'part': 'snippet', 'maxResults': max(1, min(int(limite), 100)), 'order': 'time',
                       'textFormat': 'plainText'}
+        if moderacion in MODERACIONES:
+            parametros['moderationStatus'] = moderacion
         if video_id:
             if not ID_VIDEO.match(str(video_id)):
                 raise ErrorRed('El video pedido no es válido.', motivo='video')
@@ -268,8 +291,30 @@ class ServicioYouTube:
                 'me_gusta': _entero(datos.get('likeCount')) or 0,
                 'respuestas': _entero(snippet.get('totalReplyCount')) or 0,
                 'puede_responder': bool(snippet.get('canReply', True)),
+                'moderacion': str(datos.get('moderationStatus') or ''),
+                'video_titulo': '',
             })
+        titulos = self.titulos([hilo['video_id'] for hilo in hilos])
+        for hilo in hilos:
+            hilo['video_titulo'] = titulos.get(hilo['video_id'], '')
         return {'hilos': hilos, 'siguiente': str(cuerpo.get('nextPageToken') or '')}
+
+    def titulos(self, ids):
+        """{id: título} de hasta 50 videos (`videos.list` de `snippet`, 1 unidad), leídos en vivo: no se guardan. Si
+        YouTube no responde o la cuota no alcanza, vacío (los comentarios se muestran igual)."""
+        validos = list(dict.fromkeys(vid for vid in ids if ID_VIDEO.match(str(vid or ''))))[:50]
+        if not validos:
+            return {}
+        try:
+            cuerpo = self._get('videos', 'videos.list', {'part': 'snippet', 'id': ','.join(validos)})
+        except ErrorRed as error:
+            if error.reconectar:
+                raise
+            return {}
+        except cuota.CuotaAgotada:
+            return {}
+        return {str(video.get('id') or ''): str((video.get('snippet') or {}).get('title') or '')
+                for video in cuerpo.get('items') or [] if isinstance(video, dict)}
 
     def responder(self, comentario_id, texto, publicacion=''):
         """Respuesta pública a un comentario de primer nivel, como el canal. Cuesta 50 unidades."""
@@ -282,6 +327,63 @@ class ServicioYouTube:
             self._fallo(respuesta, 'comments.insert')
         return str(json_de(respuesta).get('id') or '')
 
+    def video_propio(self, video_id):
+        """`snippet` y `status` de un video del canal (1 unidad), para editarlo sin perder lo que no se toca."""
+        if not ID_VIDEO.match(str(video_id or '')):
+            raise ErrorRed('El video pedido no es válido.', motivo='video')
+        items = self._get('videos', 'videos.list', {'part': 'snippet,status', 'id': video_id}).get('items') or []
+        video = items[0] if items and isinstance(items[0], dict) else None
+        if video is None or str((video.get('snippet') or {}).get('channelId') or '') != self.config.cuenta_id:
+            raise ErrorRed('YouTube no encontró este video en tu canal.', estado=404, motivo='video')
+        return video
+
+    def _actualizar(self, parte, cuerpo):
+        cuota.reservar('videos.update', self.config.sesion_id)
+        respuesta = pedir('PUT', f'{API}/videos?part={parte}', HOSTS, headers=self._cabeceras(), json=cuerpo)
+        if respuesta.status_code != 200:
+            self._fallo(respuesta, 'videos.update')
+        return json_de(respuesta)
+
+    def editar_video(self, video_id, titulo, descripcion=None):
+        """Cambia título y descripción (videos.update, 50 unidades). YouTube borra lo que no se manda en `snippet`:
+        se reenvían la categoría, las etiquetas y los idiomas que ya tenía. Con `descripcion` None se reenvía la que el
+        video tiene en este momento (la recién leída), nunca una copia guardada."""
+        snippet = dict(self.video_propio(video_id).get('snippet') or {})
+        nuevo = {clave: snippet[clave] for clave in ('categoryId', 'tags', 'defaultLanguage', 'defaultAudioLanguage')
+                 if snippet.get(clave)}
+        nuevo.update(title=titulo, description=str(snippet.get('description') or '') if descripcion is None else descripcion)
+        nuevo.setdefault('categoryId', CATEGORIA_POR_DEFECTO)
+        return self._actualizar('snippet', {'id': video_id, 'snippet': nuevo})
+
+    def cambiar_privacidad(self, video_id, privacidad):
+        """Privado (oculto) o público (videos.update de `status`, 50 unidades). YouTube vuelve a sus valores por defecto
+        `embeddable`, `publicStatsViewable` y `license` si no se mandan: se reenvía el estado leído. Devuelve la
+        privacidad que tenía antes, para volver a ella al mostrarlo. Si ya tiene la pedida, no escribe ni gasta las 50
+        unidades; un video programado (privado con `publishAt`) no se toca: se cambia en YouTube Studio."""
+        if privacidad not in PRIVACIDADES:
+            raise ErrorRed('La privacidad pedida no es válida.', motivo='privacidad')
+        estado = dict(self.video_propio(video_id).get('status') or {})
+        if estado.get('publishAt') and estado.get('privacyStatus') == 'private':
+            raise ErrorRed(PROGRAMADO, motivo='programado')
+        if estado.get('privacyStatus') == privacidad:
+            return privacidad
+        nuevo = {clave: estado[clave] for clave in ('embeddable', 'license', 'publicStatsViewable',
+                                                    'selfDeclaredMadeForKids', 'containsSyntheticMedia')
+                 if clave in estado}
+        nuevo['privacyStatus'] = privacidad
+        self._actualizar('status', {'id': video_id, 'status': nuevo})
+        return str(estado.get('privacyStatus') or '')
+
+    def eliminar_video(self, video_id):
+        """Borra el video del canal (videos.delete, 50 unidades). YouTube responde 204 sin cuerpo."""
+        if not ID_VIDEO.match(str(video_id or '')):
+            raise ErrorRed('El video pedido no es válido.', motivo='video')
+        cuota.reservar('videos.delete', self.config.sesion_id)
+        respuesta = pedir('DELETE', f"{API}/videos?{urlencode({'id': video_id})}", HOSTS, headers=self._cabeceras())
+        if respuesta.status_code not in (200, 204):
+            self._fallo(respuesta, 'videos.delete')
+        return True
+
     def subir(self, archivo, metadatos):
         """Sube un video con el protocolo reanudable, en partes de `TAMANO_PARTE`. Devuelve el video creado.
 
@@ -293,6 +395,16 @@ class ServicioYouTube:
         tipo = TIPOS_VIDEO.get(extension, 'application/octet-stream')
         total = int(archivo.size or 0)
         cuota.reservar('videos.insert', self.config.sesion_id)
+        try:
+            return self._subir(archivo, metadatos, tipo, total)
+        except ErrorRed as error:
+            if not getattr(error, 'subida_empezada', True):
+                cuota.devolver('videos.insert', self.config.sesion_id)
+            raise
+
+    def _subir(self, archivo, metadatos, tipo, total):
+        """La subida reanudable. Un `ErrorRed` lleva `subida_empezada`: False si YouTube no llegó a recibir ninguna
+        parte (se puede reintentar y la cuota se devuelve), True si ya se enviaron bytes (el resultado es incierto)."""
         cuerpo = {
             'snippet': {'title': metadatos['titulo'], 'description': metadatos['descripcion'],
                         'tags': metadatos['etiquetas'], 'categoryId': CATEGORIA_POR_DEFECTO},
@@ -302,15 +414,27 @@ class ServicioYouTube:
         }
         parametros = urlencode({'uploadType': 'resumable', 'part': 'snippet,status,paidProductPlacementDetails',
                                 'notifySubscribers': 'true' if metadatos['notificar'] else 'false'})
-        inicio = pedir('POST', f'{SUBIDA}?{parametros}', HOSTS, json=cuerpo, headers={
-            **self._cabeceras(), 'X-Upload-Content-Length': str(total), 'X-Upload-Content-Type': tipo})
-        if inicio.status_code != 200:
-            self._fallo(inicio, 'videos.insert')
-        destino = inicio.headers.get('Location') or ''
-        if (urlsplit(destino).hostname or '') not in HOSTS:
-            raise ErrorRed('YouTube no entregó una dirección de subida válida.', motivo='destino')
+        try:
+            inicio = pedir('POST', f'{SUBIDA}?{parametros}', HOSTS, json=cuerpo, headers={
+                **self._cabeceras(), 'X-Upload-Content-Length': str(total), 'X-Upload-Content-Type': tipo})
+            if inicio.status_code != 200:
+                self._fallo(inicio, 'videos.insert')
+            destino = inicio.headers.get('Location') or ''
+            if (urlsplit(destino).hostname or '') not in HOSTS:
+                raise ErrorRed('YouTube no entregó una dirección de subida válida.', motivo='destino')
+        except ErrorRed as error:
+            error.subida_empezada = False
+            raise
         enviado = 0
         archivo.seek(0)
+        try:
+            return self._partes(archivo, destino, total, tipo)
+        except ErrorRed as error:
+            error.subida_empezada = True
+            raise
+
+    def _partes(self, archivo, destino, total, tipo):
+        enviado = 0
         while enviado < total:
             bloque = archivo.read(TAMANO_PARTE)
             if not bloque:
@@ -361,6 +485,9 @@ def conectar(request, tokens):
     from whatsapp.view_cuentas_oauth import guardar_y_volver
     concedidos = set(str(tokens.get('scope') or '').split())
     if concedidos and not concedidos.issuperset(PERMISOS):
+        from seguridad.fallos_permisos import registrar_no_concedido
+        registrar_no_concedido('youtube', [p for p in PERMISOS if p not in concedidos],
+                               getattr(getattr(request, 'user', None), 'pk', None))
         raise ErrorRed(FALTA_PERMISO, motivo='permiso')
     temporal = SimpleNamespace(access_token=str(tokens.get('access_token') or ''), datos={}, cuenta_id='',
                                sesion_id=None)

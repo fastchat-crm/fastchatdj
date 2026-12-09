@@ -29,6 +29,11 @@ y el video llegan en los lotes 2 a 4 (diseño: `staging_diseno/propuestas/planif
 | `templates/whatsapp/planificador/_reel.html` | Estado del video, vista previa por fotogramas y "esto es lo que pasará al armar" (§ 12) |
 | `whatsapp/test_planificador_reels.py` | Pruebas de los reels (§ 12) |
 | `whatsapp/test_reel_clip.py` | Pruebas de la escena en video con IA, con un armado real de ffmpeg y un clip `testsrc` (§ 12b) |
+| `whatsapp/migrations/0088_video_tiktok.py` | `video_subido` y `opciones_red` de la pieza, tipo `video`, red `tiktok` en los destinos y en `ConfigOAuthRed` (§ Video propio en TikTok) |
+| `templates/whatsapp/planificador/_video_tiktok.html` | Campo del video propio, vista previa y las opciones de TikTok del paso Contenido (§ Video propio en TikTok) |
+| `whatsapp/test_planificador_tiktok.py` | Pruebas del video propio en TikTok (§ Video propio en TikTok) |
+| `templates/whatsapp/planificador/_fallo_red.html`, `_acciones_red.html` | Un destino que falló: cuándo, intentos, a quién le toca y qué hacer, y sus tres acciones con la ventana «Editar y reintentar» (§ Fallo parcial por red) |
+| `whatsapp/test_planificador_por_red.py` | Pruebas del fallo parcial por red (§ Fallo parcial por red) |
 
 ## 2. Modelos
 
@@ -70,6 +75,10 @@ Cada destino lleva su color (`semaforo_publicaciones.color_destino`). `recalcula
 sus destinos después de cada pasada.
 
 ## 4. Pantalla `/publicaciones/planificador/`
+
+Desde el 5-dic-2026 la vista de entrada es la agenda «Lista» y la nueva pieza va por pasos: ver «Lista con agenda y nueva
+pieza por pasos» al final. Lo que sigue describe cómo se llegó ahí; las pestañas del tablero pasaron a ser las píldoras
+de la agenda.
 
 Dos vistas con un conmutador "Tablero | Calendario" (28-nov-2026, pedido del dueño: "esos tabs muestran lo mismo,
 solo es cambio de estados"; reemplazó las pestañas Plan, Piezas, Aprobación y Publicadas). El 3-dic-2026 el dueño dijo
@@ -154,7 +163,8 @@ mismos números, los borradores vencidos salían como "por aprobar" y los errore
   `#pl-modal-ver` Fancybox se abre dentro del modal (`parentEl`), así que Esc cierra primero Fancybox y después el
   modal, y al cerrar el carrusel queda en la imagen vista. Textos de Fancybox en español; sin pies de foto (Fancybox
   los pinta como HTML).
-- **Calendario** (`pestana=plan`): mes o semana con chips por pieza y el panel lateral; debajo de `lg`, agenda por día.
+- **Calendario** (`pestana=plan`): desde el 6-dic-2026, semana (la de entrada) o mes con el calendario de la maqueta del
+  landing; ver «Calendario por semana igual a la maqueta» al final. El detalle abre en el modal `#pl-modal-ver`.
   Mantiene el panel lateral (no usa el modal); sus imágenes también se abren en Fancybox.
 - URL de antes: `pestana=piezas`, `aprobacion` y `publicadas` abren el tablero sin filtro, con Por aprobar o con
   Publicadas; sin `pestana`, `pieza`, `editar`, `nueva`, `vista`, `mes` o `semana` (y un POST a la URL sola) siguen en
@@ -163,7 +173,8 @@ mismos números, los borradores vencidos salían como "por aprobar" y los errore
   `estado`, `red`, `tipo`, `q`, `pagina`. El formulario (nueva o editar) va en la ventana modal `#pl-modal-pieza`; el detalle
   de la pieza (vista previa, redes, revisión, Aprobar, Editar, Descartar) va en el modal `#pl-modal-ver` en el tablero
   y en el panel lateral en el calendario.
-- POST (`action`): `guardar` (multipart), `aprobar`, `volver_borrador`, `descartar`, `reintentar`. Todos con CSRF;
+- POST (`action`): `guardar` (multipart), `aprobar`, `volver_borrador`, `descartar`, `reintentar` y, por destino,
+  `reintentar_red`, `editar_red` (multipart) y `descartar_red` (§ Fallo parcial por red). Todos con CSRF;
   vuelven con un mensaje (Swal del `base.html`) y redirección. Un formulario con errores se vuelve a pintar con 200.
 - Botones siempre rellenos: las acciones principales (Nueva pieza, Aprobar, Reintentar, Guardar borrador y el
   "Mes"/"Semana" activo) con la clase compartida `btn btn-primary` (el primario de la plataforma, azul `#0d6efd` con
@@ -303,7 +314,8 @@ hace más de 30 días, y de las descartadas que aún la tengan; la pieza queda s
 
 ## 6. Menú
 
-Contenido › Planificador (`seguridad/etapas.ENTRADA_PLANIFICADOR`, orden 4, después de Historias). Es multirred
+Planificador › Planificación de contenido (`seguridad/etapas.ENTRADA_PLANIFICADOR`, orden 0: primera entrada de la sección
+Planificador desde el 2026-12-05; antes, Contenido › Planificador, orden 4). Es multirred
 (`ENTRADAS_MULTIRED`) con Instagram y Facebook: un equipo sin ninguna de las dos no lo ve. `seed_modulos` lo crea en
 instalaciones nuevas. En producción se usa `scripts/agregar_menu_planificador.py` (vista previa por defecto;
 `--aplicar` lo crea en la sección de Publicaciones y lo da a los roles que tienen `/publicaciones/`, con respaldo en
@@ -796,3 +808,417 @@ ver", "envía al instante" y, en el calendario, "poner filtros y a los pendiente
   `qs_nav`. Al elegir una pieza pendiente o programada, su detalle trae «Cambiar fecha y hora»; el modal manda
   `pestana=plan` y `volver` (las claves de `CLAVES_VOLVER_PLAN`) para volver al mismo mes o semana con los filtros.
 - **Nueva pieza con tipo:** `?nueva=1&tipo=historia|reel|carrusel` abre el formulario con ese tipo elegido.
+
+### Tarjeta con línea de estado compacta y error completo (5-dic-2026)
+
+Pedido del dueño: "no me gustaba este diseño" (el bloque de color con «PUBLICAR · día · hora · hace…» a la izquierda) y
+"no tengo opción para ver el error". El bloque `pl-pieza-cuando` en columna se quitó: encima del título va
+`pl-pieza-estado`, con un chip (`linea_estado` de `_linea_estado`: Para revisar, Necesita arreglo, Programada,
+Publicando…, Publicada o «Con error · salió en Facebook, falló Instagram») y la fecha en texto (`sáb 5 dic, 14:00 ·
+en 4 h`; en publicadas, la hora real de `salio_en`). La lista pasa a tres columnas (miniatura de 56 px, cuerpo y
+acciones). En cada fallo, si el detalle de Meta pasa de 110 caracteres, «Ver el error completo» lo despliega
+(`<details>` sin JavaScript). `planificador.css?v3.3`.
+
+### Comentarios de todas las redes en un botón y error 9007 de Instagram (5-dic-2026)
+
+- "Comentarios ver todo, no separado": si la pieza salió en varias redes, la tarjeta trae un solo «Comentarios» que
+  abre `/comentarios/todas/?medios=<id1>,<id2>` (`url_comentarios_todos`, ids ordenados). La bandeja de comentarios
+  acepta `medios` (hasta 10 ids de Graph, solo letras, números y `_`) y avisa «Solo los comentarios de una
+  publicación, en todas sus redes» con el enlace para ver todos. Los enlaces por red siguen en «Ver todo».
+- Instagram responde 9007 (subcódigo 2207027, «Media ID is not available») cuando la imagen aún no está lista para
+  publicarse: es temporal. `clasificar` lo trata como `transitorio` (`CODIGOS_TRANSITORIOS`,
+  `SUBCODIGOS_TRANSITORIOS`) y se reintenta con el mismo contenedor, en vez de cerrarlo como «formato rechazado».
+
+### Fichas técnicas por red y tipo, y cifras de las publicadas (5-dic-2026)
+
+Lote 1 del equipo orquestado (`staging_diseno/propuestas/orquestador_contenido.md`). `FichaTecnica` (migración
+`0086_fichas_tecnicas`, carga 8 fichas: Instagram y Facebook × publicación, historia, carrusel y reel) guarda medidas,
+proporción, peso, formatos, límites de texto y hashtags, si el texto o los enlaces se publican, cantidad de imágenes,
+duración y buenas prácticas. `whatsapp/fichas_tecnicas.py`: `ficha(red, tipo)` (caché 5 min, `olvidar()` al editar;
+si no hay tabla o ficha, `PREDETERMINADAS`, los mismos números de antes) y `texto_para_ia(red, tipo)` para los
+especialistas (lote 2). La revisión y el formulario leen de la ficha: `limites_ig()`, `proporcion_valida_ig(…, tipo)`
+y `cantidad_carrusel()` en `planificador.py`. Las edita solo el administrador en `/crm/equipos-marca/fichas/`
+(`crm/view_fichas_tecnicas.py`, botón «Fichas técnicas por red» en Equipos de marca).
+
+Pedido del dueño: "falta poner núm. comentarios, likes y visualizaciones": `con_metricas` suma, entre las redes de cada
+publicada, la última foto diaria de `MetricaPublicacionDia` (me gusta, comentarios y vistas, o alcance si no hay
+vistas); la tarjeta lo muestra bajo el título o «Las cifras llegan con la próxima foto diaria».
+`planificador.css?v3.4`. Pruebas: `whatsapp/test_fichas_tecnicas.py`.
+
+### Lista con agenda y nueva pieza por pasos (5-dic-2026)
+
+El dueño eligió las maquetas «C · Lista con agenda» (pantalla principal) y «A · por pasos» (nueva pieza). Solo se
+cambió la presentación: los formularios, las validaciones, los POST y las reglas de permiso son los de siempre.
+
+- **Lista (agenda)**: `pestana=tablero` sigue siendo la vista de entrada, ahora como agenda (el conmutador dice
+  «Lista | Calendario»). Arriba, píldoras por estado que filtran (`estado`): Todas, Necesitan arreglo, Para revisar,
+  Programadas, Publicándose (solo si hay) y Publicadas, con su número (`condicion_pestana`); la de entrada es Todas
+  (antes se entraba en la primera pestaña con piezas). Debajo, una sola línea de filtros que se aplica al cambiar
+  (`form[data-pl-auto]`): buscar, red, cuenta, estado y tipo, y «Quitar filtros». La cuenta (`cuenta=<id>` o
+  `cuenta=todas`) arranca con la del selector del encabezado (`bandeja.cuenta_del_encabezado` sobre
+  `planificador.cuentas_destino`) cuando la URL no trae `cuenta`; «Todas las cuentas» manda `cuenta=todas` para que
+  el encabezado no vuelva a mandar.
+- **Grupos** (`GRUPOS_AGENDA`, `condicion_grupo` en SQL y `grupo_de` en Python, con la misma regla): «Atrasadas y con
+  error» (Necesitan arreglo: con error o borrador con la hora vencida; la más reciente primero) → «Hoy» (antes de
+  mañana a las 00:00, incluidas las que esperan desde antes) → «Mañana» → «Esta semana» (de pasado mañana a hoy + 6
+  días) → «Más adelante» → «Publicadas» (en Todas, las de los últimos `DIAS_PUBLICADAS` = 7 días; con el filtro
+  Publicadas, todas). Cada grupo dice su fecha o rango y cuántas piezas tiene. La paginación (24 filas) recorre los
+  grupos en ese orden: un conteo para las píldoras y los grupos, y una consulta por grupo que entra en la página.
+- **Fila** (`_tarjeta.html`, `_acciones_fila`): hora y día («Hoy», «Mañana», «Ayer» o «Sáb 5»; en las publicadas, la
+  hora real), miniatura, título (con «IA» si se hizo con IA), texto en una línea, cuentas y medio, el chip de
+  `_linea_estado` con cuánto falta o hace cuánto y quién aprobó o creó, «Ver el error completo» en los fallos, las
+  cifras de `con_metricas` en las publicadas, una acción principal por estado (Revisar y aprobar, Corregir, Cambiar
+  fecha y hora, Reintentar, respuestas o comentarios de la publicada, Ver) y el menú ⋯ (dropdown de Bootstrap) con el
+  resto: Ver o Ver todo, Cambiar fecha y hora, Publicar ahora (con su confirmación), Editar y Editar con IA. Aprobar,
+  Descartar y Volver a borrador siguen en el detalle (`#pl-modal-ver`). El modal de fecha y hora se incluye con
+  `solo_modal=True` (el botón lo pone la fila o el menú).
+- **URL de otras pantallas**: `?pestana=tablero&estado=<arreglar|revisar|programada|publicada>` (Publicaciones y el
+  Panel) abre la agenda con ese estado; `estado=borrador|error` y `pestana=piezas|aprobacion|publicadas` siguen
+  mapeados como antes. El calendario (`pestana=plan`) no cambió.
+- **Nueva pieza por pasos** (`_form.html`, `planificador.js`): los mismos campos en cuatro paneles dentro de
+  `#pl-modal-pieza` con la barra de pasos (Qué, Dónde, Contenido, Cuándo, con un resumen de lo elegido) y
+  Atrás/Siguiente. 1 Qué: el tipo es ahora un grupo de radios (`name="tipo"`, tarjetas con medidas). 2 Dónde: las
+  cuentas como botones con su red; cada una lleva `data-pl-tipos` (los tipos que su red admite según `REDES_*`) y se
+  apaga con «no admite este tipo» si no admite el elegido. 3 Contenido: Crear con IA (Solo texto, Solo imagen, Texto
+  e imagen y Video) y, debajo, «o escríbelo tú» con los campos de siempre. 4 Cuándo: «Ahora» (solo quien aprueba: al
+  enviar pone la hora del servidor + 2 minutos, corrigiendo el reloj del navegador con `data-pl-ahora`, y solo deja
+  «Guardar y aprobar») o «Programar» con la fecha y hora, «Esto es lo que pasará», y «Guardar para revisar» /
+  «Guardar y aprobar» con las reglas de aprobación de siempre. Sin JavaScript se ven los cuatro pasos a la vez. Abre en
+  el primer paso con un error (`_paso_inicial`), en Contenido al editar y en Qué en una pieza nueva; `?nueva=1&tipo=`
+  sigue eligiendo el tipo.
+- **Video** (estado al 5-dic-2026): el único video que el planificador publica es el del reel, que el servidor arma con
+  3 a 5 imágenes y los textos (`reel_cola`); la IA puede convertir hasta 2 escenas en clips con MiniMax
+  (`reel_clip`, clave `claves_defecto` «video») desde el detalle, después de guardar. No existe subir un video propio
+  (no hay campo en `PiezaForm`), ni video en publicación, historia o carrusel (`MedioPublicacion` solo guarda
+  imágenes; `planificador_publicar` solo manda video con `media_type=REELS` en Instagram y `/video_reels` en
+  Facebook). Por eso el botón «Video» de Crear con IA (`_video_ia`) está activo solo con el tipo Reel y la clave de
+  video asignada («Esto es lo que pasará»: los clips se piden en el detalle); sin clave dice «Para generar videos
+  asigna una clave en Configurar IA › Claves por defecto › Video» con el enlace a `/crm/centro-ia/claves/` si el rol
+  lo abre; con publicación o historia, que todavía no se publica video; con carrusel, que solo lleva imágenes. «Subir
+  mi video» sale apagado con el motivo. Desde el 6-dic-2026 el video propio existe (tipo Video, hoy solo TikTok: ver
+  «Video propio en TikTok»). Queda pendiente (backend): ese mismo video en Instagram (REELS con `share_to_feed`),
+  historias de video (Instagram `STORIES` con `video_url`, Facebook `video_stories`) y video de página en Facebook
+  (`/videos`).
+- `planificador.css?v3.5`, `planificador_ia.css?v1.4`, `planificador.js?v3.0`. Pruebas: `whatsapp/test_planificador_agenda.py`.
+
+### Video propio en TikTok (6-dic-2026)
+
+Para la revisión de la app en TikTok for Developers (Login Kit + Content Posting API «Direct Post»): una pieza de tipo
+**Video** con un archivo que sube la persona, publicada en una cuenta de TikTok conectada por OAuth
+(`.ai/docs/tiktok_oauth.md`). Nada sale sin aprobación: se guarda en borrador, se revisa con «Esto es lo que pasará» y
+la aprueba el dueño o un supervisor de la cuenta; después la tarea de siempre (`publicar_pendientes`) la publica.
+
+**Modelo** (`0088_video_tiktok`, a mano, sin ejecutar): `PublicacionProgramada.video_subido` (`ruta_video_subido`:
+`planificador/u<id>/<aaaa>/<mm>/<uuid4>.<mp4|mov|webm>`, `FileExtensionValidator(['mp4','mov','webm'])`,
+`validate_file_size_100mb`) y `opciones_red` (JSON por red: `video` con segundos, ancho, alto, extensión, bytes y nombre;
+`tiktok` con cuenta, privacidad, comentarios, dúo, stitch, divulgar, marca propia, contenido de marca, apodo y usuario).
+El video subido es distinto de `video` (el MP4 que arma la cola de reels): el campo y las opciones no dependen del tipo,
+así que después pueden servir para publicación, historia o reel en Instagram y Facebook. Tipo `video` en
+`TIPO_CHOICES` y red `tiktok` en `DestinoPublicacion.RED_CHOICES`.
+
+**Reglas** (`planificador.py`): `PROVEEDOR_RED`/`ICONO_RED` con `tiktok`; `cuentas_destino` y `cuentas_para` ofrecen solo
+las cuentas de TikTok con `config_oauth` (las de mensajes directos no publican); `REDES_VIDEO = ('tiktok',)` y
+`REDES_PUBLICACION = ('instagram','facebook')`: el paso «Dónde» apaga TikTok en los demás tipos y apaga Instagram y
+Facebook en Video. `cuenta_lista` mira el token de `config_oauth`. La huella de un video suma el archivo y las opciones
+de TikTok. Tolerancia de 3 h como una publicación.
+
+**Formulario** (`PiezaForm._limpiar_video`, en el servidor): una sola cuenta de TikTok y ninguna otra red; video nuevo
+(`validar_video`: extensión, hasta `MAXIMO_VIDEO_SUBIDO_MB` = 90 MB, cabecera `ftyp` o EBML, `reel.sondear_video`
+con ffprobe y de 3 s a 10 min) o el que ya tiene la pieza; texto hasta 2.200 caracteres (descripción en TikTok);
+`creator_info` en vivo (`creador_tiktok`): privacidad elegida entre las que devuelve (sin valor por defecto), dúo,
+comentarios o stitch encendidos solo si la cuenta los permite, contenido comercial con al menos una opción, contenido de
+marca nunca privado y la duración máxima de la cuenta. Un video nuevo reemplaza al anterior; si la pieza deja de ser
+video, se borran su video y sus opciones. Mientras TikTok tiene el video (destino con `publish_id`), la pieza no se
+edita, no vuelve a borrador ni se descarta (`en_tiktok`, `TEXTO_EN_TIKTOK`).
+
+**Pantalla** (paso 1 «Video»; paso 3 `_video_tiktok.html`; JavaScript al final de `planificador.js`):
+
+| Lo que pide TikTok (Content Sharing Guidelines) | Cómo se cumple |
+|---|---|
+| Mostrar quién publica (`creator_info`) | GET `?tiktok_creador=<cuenta>` (`_tiktok_creador_json`, solo cuentas del usuario; ajena = 404) al elegir la cuenta: foto, apodo y @usuario |
+| Si la cuenta no puede publicar ahora, avisar | «TikTok no deja publicar a esta cuenta en este momento…» y no se puede guardar |
+| Duración contra `max_video_post_duration_sec` | En el navegador (duración del video elegido) y en el servidor |
+| Título editable | El campo Texto es la descripción (hashtags y menciones) |
+| Privacidad: solo las opciones de `creator_info`, sin valor por defecto | `<select>` con solo «Elige una opción» hasta que llegan las opciones; nunca se marca una sola; obligatoria |
+| Comentarios, dúo y stitch: apagados por defecto, deshabilitados si la cuenta no los permite | Tres interruptores apagados; deshabilitados con «(tu cuenta no lo permite)» |
+| Contenido comercial: apagado; «Tu marca» / «Contenido de marca»; al menos uno; etiqueta | Interruptor «Revelar contenido comercial», dos casillas, «Indica si tu contenido te promociona a ti, a un tercero o a ambos.», «Tu video se etiquetará como «Contenido promocional» / «Colaboración pagada»» |
+| Contenido de marca no puede ser privado | «Solo yo» se deshabilita con «El contenido de marca no puede ser privado.» |
+| Declaración antes de publicar | «Al publicar, aceptas la Política de Confirmación de Uso de Música de TikTok» (y «la Política de Contenido de Marca y» si es de marca), con sus enlaces, en el paso Contenido y junto a Aprobar |
+| Vista previa | `<video>` del archivo elegido (o del guardado) en el formulario, en el detalle y en la fila |
+| Consentimiento expreso | Nada sale sin «Guardar y aprobar» o «Aprobar»; «Esto es lo que pasará al aprobar» lista cuenta, privacidad, interacciones, etiqueta, hora y que TikTok tarda unos minutos |
+| Avisar que tarda en procesarse | «Después de publicar, TikTok puede tardar unos minutos…» |
+
+Sin la auditoría de TikTok, la revisión, el formulario y «Esto es lo que pasará» avisan (amarillo, no impide aprobar)
+que el video sale privado; con `ParametroSistema` `tiktok_publicacion_auditada` = 1 el aviso se va. Los botones de
+guardar se apagan con «Para guardar el video falta: …» mientras falte algo.
+
+**Publicador** (`planificador_publicar._publicar_tiktok`): cliente con el token renovado (`token_vigente`);
+`publicar_video` con la privacidad y las opciones guardadas (vuelve a consultar `creator_info`; si la privacidad ya no
+está, error sin publicar); el `publish_id` va a `id_contenedor` en cuanto TikTok acepta, antes de subir; después
+`/v2/post/publish/status/fetch/` hasta 6 veces cada 10 s dentro del plazo de la corrida. `PUBLISH_COMPLETE` → publicada
+(id público y enlace `https://www.tiktok.com/@<usuario>/video/<id>` si es público; si es privado o está en moderación,
+sin id: el detalle dice «Salió en TikTok. Si es privado o TikTok todavía lo revisa…»); `FAILED` → error con el motivo
+en español (`api_contenido.FALLOS`; `internal` se reintenta con una subida nueva); en proceso → se revisa en 5 minutos
+sin gastar intento y sin volver a subir (la tolerancia ya no aplica: TikTok tiene el video; 6 h después de la hora
+pasa a revisar). Errores: acceso vencido espera la reconexión sin gastar intento; red, tiempo, límite de tasa, subida
+cortada o 5xx se reintentan (+5 y +15 min); el resto, error con el texto de `api_contenido.MENSAJES`. La conciliación
+de un destino colgado sin `publish_id` lo devuelve a la cola (TikTok no recibió nada); con él, consulta el estado.
+`reel_cola.limpiar_videos` borra el video subido 30 días después de publicado o 24 horas después de descartado.
+
+**Dos formas de enviar y fotos** (pedido del dueño, 6-dic-2026: «¿cómo haríamos con la música que usa TikTok?»). En
+el paso Contenido, con una cuenta de TikTok, se elige (`tiktok_modo`, `opciones_red['tiktok']['modo']`):
+
+- **Publicar directo** (Direct Post, `video.publish`): lo de arriba. El video sale con el audio que trae el archivo: por
+  API no se puede elegir un sonido de la biblioteca de TikTok (ninguna página de Content Posting lo ofrece).
+- **Enviar a TikTok como borrador** (Upload, `video.upload`;
+  https://developers.tiktok.com/doc/content-posting-api-reference-upload-video): `/v2/post/publish/inbox/video/init/`
+  solo con `source_info` (sin texto ni privacidad) y la misma subida por trozos. El video llega a la bandeja de la app
+  de TikTok de la cuenta; la persona toca la notificación, le pone música de TikTok y lo publica ahí. Con
+  `SEND_TO_USER_INBOX` el destino queda en el estado nuevo **`enviada`** («Enviado a TikTok como borrador»; cuenta como
+  terminado para la pieza, que queda publicada con el chip «Enviado a TikTok como borrador» o «Publicada · TikTok:
+  borrador en la app» si otras redes sí salieron). TikTok acepta como mucho 5 envíos pendientes cada 24 h
+  (`spam_risk_too_many_pending_share`). La pantalla dice: «¿Quieres ponerle música de TikTok? Envíalo como borrador y
+  termínalo en la app…».
+
+**Foto y carrusel de fotos en TikTok** (https://developers.tiktok.com/doc/content-posting-api-reference-photo-post):
+los tipos Publicación (1 imagen) y Carrusel (2 a 10) aceptan una cuenta de TikTok junto a Instagram y Facebook.
+`/v2/post/publish/content/init/` con `media_type=PHOTO`, `post_mode` `DIRECT_POST` (`video.publish`) o `MEDIA_UPLOAD`
+(`video.upload`, a la bandeja; exige la app de TikTok 31.8 o más nueva) y `source_info` `PULL_FROM_URL` (el único que
+admite) con `photo_images` (hasta 35 URL) y `photo_cover_index` 0. TikTok descarga cada JPEG de
+`BASE_URL_PRODUCCION` + `/media/planificador/...` (los mismos que ya descarga Meta: https, sin redirección, `/media/`
+público sin listado); la URL debe estar en un dominio o prefijo verificado en URL properties
+(https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide): el prefijo `https://mensajeria.broktech.com.ec/`
+cubre todo `/media/`, siempre que `BASE_URL_PRODUCCION` sea esa dirección. Formatos JPEG o WebP, hasta 1080p y 20 MB por
+foto: `convertir_jpeg` ya entrega JPEG de 1080 px de ancho y menos de 8 MB. En directo: privacidad, comentarios (dúo y
+stitch no aplican a fotos), contenido comercial y **«Añadir música automáticamente»** (`auto_add_music`: TikTok pone una
+canción recomendada que la persona puede cambiar en la app); en borrador, solo la descripción. El texto va como
+`description` (hasta 4.000 caracteres). Historias y reels armados no van a TikTok (`TIPOS_TIKTOK`); el paso «Dónde» lo
+dice («Qué acepta cada red…») y apaga la cuenta. Riesgo conocido: entre la respuesta de `content/init` y guardar el
+`publish_id` no hay subida que cortar; si el proceso muere justo ahí, la conciliación vuelve a la cola y podría
+publicar dos veces (ventana de milisegundos).
+
+**Límites de tamaño**: nginx del sitio deja pasar 100 MB por petición (`client_max_body_size 100M` en
+`sites-enabled/fastchatdj.conf`); por eso el video se limita a 90 MB (deja lugar al resto del formulario) y el
+navegador lo revisa antes de subir. TikTok acepta hasta 4 GB y `api_contenido.MAXIMO_VIDEO` es 500 MB: para subir más
+hay que ampliar nginx y `MAXIMO_VIDEO_SUBIDO_MB` (y el validador del modelo, hoy de 100 MB).
+
+`planificador.css?v3.6`, `planificador.js?v3.1`. Pruebas: `whatsapp/test_planificador_tiktok.py`.
+
+### «Publicar ahora en <redes que faltaron>» (6-dic-2026)
+
+Caso real (pieza 2, 4-dic-2026): salió en Facebook, falló Instagram (9007, hoy transitorio) y 42 h después quedó sin
+salida: «Reintentar» exige la tolerancia y editar o cambiar la hora no se permite porque una red ya salió. Ahora una pieza
+en `error` con al menos un destino publicado (o enviado a TikTok como borrador) y otros en `error`/`revisar`, con la
+tolerancia vencida, trae **«Publicar ahora en <redes>»** (acción principal de la fila, lleva al detalle). El detalle
+muestra «Esto es lo que pasará al publicar ahora en …» (`que_pasara_faltantes`: en qué cuentas sale, que donde ya salió
+no se vuelve a publicar, que sale con el texto y la imagen aprobados y que antes se revisa si ya había salido) y el botón,
+con confirmación. POST `publicar_faltantes` (`planificador.publicar_faltantes`): solo quien aprueba en las cuentas que
+faltan (`puede_aprobar` sobre esos destinos; un asesor recibe 403), la huella aprobada debe coincidir, pone en la cola
+solo esos destinos con `_reiniciar(conservar_contenedor=True)` (la conciliación del contenedor de Instagram evita
+duplicar), deja la pieza en `publicando` y anota en `opciones_red['publicar_faltantes']` quién, cuándo y qué destinos
+(además del registro de `log`). La tarea usa `planificador.vence_destino`: para esos destinos la tolerancia se cuenta
+desde el pedido. «Reintentar» fuera de tolerancia con una red ya publicada ya no dice «edítala y elige una nueva hora»
+sino «usa «Reintentar ahora» en …» (desde el 7-dic-2026, ver «Fallo parcial por red»). Sin ninguna red publicada, todo sigue igual. Pruebas en
+`whatsapp/test_planificador_tiktok.py` (`PublicarFaltantesTest`).
+
+**Las otras dos salidas** (mismo caso, pedidos del dueño del 6-dic-2026), en el mismo bloque del detalle y con los
+mismos permisos:
+
+- **«No publicar en <redes>» (dejar así)** (`planificador.dejar_asi`, POST `dejar_asi`): «Esto es lo que pasará» (queda
+  publicada donde salió, no se borra nada, en las demás no saldrá, sale de «Necesitan arreglo», no se deshace). Sin
+  estado ni migración nuevos: los destinos que fallaron pasan al borrado lógico de siempre (`status=False`) y
+  `opciones_red['no_publicado']` guarda red, cuenta, quién, cuándo y el error que tenían. La pieza queda `publicada`
+  (cuenta en Publicadas, no en «arreglar»); el chip dice «Publicada · no se publicó en Instagram» y el detalle lista «No
+  se publicó · Lo dejó así <persona> el <fecha>». Como ya no hay destinos con error, ninguna acción la reabre.
+- **«Corregir y publicar en <red>»** (`planificador.corregir_red`, POST `corregir_red` con `red` y `texto_red`): cambia
+  solo el texto de esa red en `opciones_red['texto_red']` (`texto_para` y TikTok lo usan; el texto de la pieza, el que
+  salió en la otra red, no cambia), lo aprueba quien lo pide (huella nueva, que incluye los textos por red), descarta el
+  contenedor y pone en la cola solo ese destino con la tolerancia desde ahora. El detalle muestra «Texto corregido para
+  <red>». La imagen no se cambia por red (haría falta un campo de imagen por destino o por red); para eso:
+- **«Duplicar para <red>»** (`planificador.duplicar_para`, POST `duplicar_para` con `destino`): pieza nueva en borrador
+  con el texto (el corregido para esa red, si hay), copias de la imagen, de las imágenes del carrusel o del video, y
+  solo esa cuenta; abre el editor. Si el fallo fue de formato, el bloque avisa que pudo ser la imagen
+  (`AVISO_FORMATO`). Un reel duplicado hay que volver a armarlo.
+
+### Fallo parcial por red: «Reintentar ahora», «Editar y reintentar» y «Descartar esta red» (7-dic-2026)
+
+Pedido: una pieza que sale en unas redes y falla en otras quedaba a medias y se cerraba con el script manual
+`staging_diseno/cerrar_pieza_parcial.py`. Ahora se arregla desde la propia pieza, red por red; **el script ya no hace
+falta** (no se borró: queda como respaldo). Sin migración: todo va en `opciones_red` y en el borrado lógico del destino.
+
+- **Dónde**: en la fila de la lista (debajo de cada red que falló), en el detalle (`#pl-modal-ver`, bloque «Publicada en
+  2 de 3 · 1 con error» o «Qué falló, red por red», arriba de las acciones) y, resumido, en la tarjeta del calendario.
+  Cada destino con `error` o `revisar` de una pieza `error` o `publicando` (`planificador.fallidos`) muestra la red y la
+  cuenta, el motivo corto y el detalle que guardó la tarea (sin tokens), «Falló el <fecha>» (`fecha_modificacion` del
+  destino) e «Intentos: N de M», y **a quién le toca y qué hacer** (`planificador.explicar_fallo`): por código
+  (`QUE_HACER`: formato, contenedor, sin imagen y rechazo → «Te toca a ti… Editar y reintentar»; sin respuesta en los
+  intentos automáticos → «Le toca a la red… Reintentar ahora en unos minutos»; fuera de hora, por revisar, cuenta
+  eliminada, tipo). En un error de permiso decide el **traductor único** `seguridad.fallos_permisos`: al fallar, la
+  tarea guarda la traducción de ESE destino (a quién le toca, permiso y código) en
+  `opciones_red['permisos_red'][<id del destino>]` (`Publicador._anotar_permiso`, con la pieza bloqueada) y la pantalla
+  la lee con `planificador.traduccion_permiso`, sin consultas: le toca a la plataforma (la app no tiene el permiso
+  aprobado: «avisa a tu administrador») o a quien conectó la cuenta («Reconecta la cuenta en Conexiones…»), con el
+  nombre del permiso. Nunca se usa el último fallo de la cuenta, que puede ser de otra pieza. Si el destino no tiene
+  traducción anotada (falló antes de este lote o no se pudo anotar), se busca el `FalloPermisoRed` de ESE intento
+  (misma cuenta, origen «publicar», fecha entre el último intento − 1 min y el fallo + 1 min; una consulta por página,
+  `planificador.traducciones_del_intento`) y, si no aparece, un texto neutro: «Falta un permiso: revisa en Conexiones
+  si hay que reconectar la cuenta o si la app aún no tiene aprobado el permiso», nunca «Te toca a ti».
+  Las redes que salieron muestran «En <red> (<cuenta>) sí salió» con «Ver en <red>» (`enlace_publicado` https).
+- **Estado derivado** (`view_planificador._resumen_redes`): si la pieza salió en algunas redes y no en todas, el chip de
+  la fila, la cabecera del detalle y el aviso de la tarjeta del calendario dicen «Publicada en 2 de 3 · 1 con error» (y
+  «· 1 publicándose»); el total cuenta solo las redes que siguen en la pieza. Una red descartada a propósito se nombra
+  aparte y sin alarma: «Publicada en Facebook · Instagram descartada por Ana el 07/12», en verde (sin «con error» ni
+  rojo) y sin aviso en la tarjeta del calendario; el rojo queda para lo que sigue pendiente de una persona. Sustituye a
+  «Con error · salió en…, falló…» y a «Publicada · no se publicó en…». La regla del estado de la pieza vive en un solo lugar:
+  `planificador_publicar.estado_de(destinos)`, que usan la tarea (`recalcular`) y las tres acciones.
+- **Reintentar ahora** (POST `reintentar_red`, `planificador.reintentar_destino`): solo ese destino vuelve a la cola con
+  los intentos en cero y conservando el contenedor de Instagram o la foto de la historia (la tarea concilia: no publica
+  dos veces); los que ya salieron no se tocan. La tolerancia se cuenta desde el pedido (`opciones_red['publicar_faltantes']`,
+  la misma marca de «Publicar ahora en…», ahora con la unión de los destinos pedidos), así que también sirve fuera de
+  la hora original. La vista lanza la tarea en el acto (`lanzar_publicacion`). No se ofrece para cuenta eliminada, tipo
+  no disponible ni pieza cambiada (`CODIGOS_SIN_REINTENTO`) y se niega mientras otra red de la pieza se está publicando.
+  Confirmación con «Esto es lo que pasará: Sale ahora solo en Instagram (@cuenta)…; en Facebook (…), donde ya salió, no
+  se vuelve a publicar.»; si ya pasó la hora original empieza con «Estaba programada para el dd/mm a las hh:mm y esa
+  hora ya pasó: sale ahora…».
+- **Facebook por revisar y sin texto** (`planificador.sin_texto_por_revisar`: publicación o carrusel cuyo texto para
+  Facebook está vacío): la tarea no lo reconoce por el texto, así que reintentarlo podía publicarlo dos veces. Ahora
+  «Reintentar ahora» primero revisa la página (`planificador_publicar.comprobar_sin_texto` →
+  `Publicador.buscar_sin_texto` → `MessengerService.posts_en_ventana`: los posts de la página entre el intento anterior
+  − 10 min y el intento + 15 min, con `since`/`until`, timeout de 10 s; sin texto, del tipo de la pieza según
+  `attachments{type}` —photo, album o share— y no anotados en otro destino). Uno solo y la ventana completa: queda
+  publicada con ese post y no se vuelve a publicar. Ninguno y la ventana completa: vuelve a la cola. Varios, más
+  páginas de resultados, un tipo desconocido, timeout o error: exige la casilla «Revisé la página y no salió»
+  (`revisado=1`, validada en el servidor; sin ella, `TEXTO_CONFIRMAR_REVISADO`) y, con ella, el destino vuelve a la cola
+  sin el intento anterior, así que la tarea publica sin volver a buscar. La pantalla muestra la casilla (obligatoria),
+  «Abrir la página en Facebook» y «Descartar esta red». La tarea usa la misma búsqueda antes de volver a publicar un
+  Facebook sin texto (si hay varios posibles, pasa a revisar).
+- **Editar y reintentar** (POST multipart `editar_red`, `planificador.editar_destino`; solo si el fallo es de contenido:
+  `CODIGOS_CONTENIDO` = formato, contenedor, sin imagen, rechazo): ventana `.pl-modal-red` con «Qué pasó», el texto solo
+  para ESE destino (`opciones_red['texto_destino'][id]`) y, en publicación o historia, una imagen nueva solo para él
+  (`opciones_red['imagen_destino'][id]`; validadores del modelo, JPEG de 1080 px y la proporción del feed de
+  Instagram). Otra cuenta de la misma red no cambia. `texto_para(pieza, red, destino)` y `url_publica(pieza, red,
+  destino)` los usan al publicar (los `texto_red`/`imagen_red` por red de lotes anteriores se siguen leyendo); la
+  huella los incluye. Quien lo pide aprueba solo ese destino (`opciones_red['aprobado_destino'][id]`: quién y cuándo;
+  la aprobación de la pieza no cambia), se descarta el contenedor de ese destino y sale en el acto. En carrusel, reel y video las imágenes o el video no se cambian por red: la ventana ofrece «Duplicar para <red>».
+  Una imagen por red reemplazada, la pieza descartada o la limpieza de los 30 días (`limpiar_medios`) borran el archivo.
+- **Descartar esta red** (POST `descartar_red`, `planificador.descartar_red`): borrado lógico de ese destino con el
+  rastro de siempre (`opciones_red['no_publicado']`: red, cuenta, quién, cuándo y el error), el estado de la pieza sale
+  de las demás redes (publicada si todas salieron) y, si seguía aprobada, la huella se rehace sin esa cuenta para que la
+  tarea siga con las pendientes. No se descarta la única red de la pieza (se descarta la pieza completa). Confirmación
+  con «Esto es lo que pasará: No se publicará en Instagram (@cuenta); la pieza queda publicada en Facebook… Queda anotado
+  quién lo decidió y cuándo, y no se puede deshacer.»
+- **Permisos y candados**: los de aprobar sobre la cuenta de la red que falló (dueño o supervisor de esa cuenta,
+  `puede_aprobar(usuario, pieza, [destino])`, como el antiguo «Publicar ahora en…»); a un asesor la pantalla no le
+  muestra los botones y el servidor responde 403; una pieza ajena responde como inexistente.
+  Todo por POST con CSRF y registrado con `core.funciones.log` («Reintentó ahora / Editó y reintentó / Descartó sin
+  publicar la red del destino N en la pieza M»). Cada acción bloquea la pieza (`select_for_update`, el mismo orden que
+  la tarea) y vuelve a leer el destino con candado: un doble clic o la tarea que ya lo tomó responden «Esa red ya no
+  tiene error…». Reintentar, editar y descartar esperan si otra red de la pieza se está publicando en ese momento.
+  `recalcular` (la tarea) bloquea la pieza antes de leer los destinos, así que no puede dejar en «error» una pieza a la
+  que alguien acaba de poner un destino en la cola; y, como red de seguridad, cada corrida empieza con
+  `rescatar_atascadas`: una pieza en error o publicada con algún destino pendiente, programada en los últimos 7 días
+  (`DIAS_RESCATE`), vuelve a derivar su estado; la tarea solo la publica dentro de la tolerancia de su destino y, si ya
+  pasó, la deja en error «No salió a tiempo» para que decida una persona. El script de aplicación muestra antes, solo
+  leyendo, cuántas piezas tomaría hoy.
+- **Reintentos automáticos** (ya existían; no cambian): solo los fallos pasajeros se reintentan solos —sin respuesta al
+  crear el contenedor, 5xx, 429, códigos de Graph 1, 2 y 9007 (subcódigo 2207027) o `is_transient`; en TikTok red,
+  tiempo, límite de tasa, subida cortada o 5xx— a los +5 y +15 minutos, con un máximo de 3 intentos
+  (`ESPERAS_REINTENTO`, `max_intentos`); al tercero el destino queda con error «agotado». El cupo o la tasa de Meta (4,
+  9, 17, 32, 613) y el acceso vencido posponen 60 o 15 minutos sin gastar intento. Los fallos de permiso, de contenido
+  (formato) y el resto son error inmediato, sin reintento automático: esos los atiende una persona con las acciones de
+  arriba. Sin respuesta al publicar (timeout) no se reintenta: se concilia.
+- Se retiraron «Publicar ahora en <redes>», «Corregir y publicar en <red>» y «No publicar en <redes>» (§ anterior) con
+  sus POST y funciones (`publicar_faltantes`, `corregir_red`, `dejar_asi`): lo reemplazan las tres acciones por red, y
+  así no queda una segunda vía con otras reglas. `duplicar_para` sigue (lo ofrece «Editar y reintentar»). El
+  «Reintentar» de la pieza entera (en el detalle, «Reintentar todas las redes con error», solo si fallaron dos o más
+  redes y dentro de la tolerancia) aplica las mismas guardias: se niega si una red se está publicando o si hay un
+  Facebook por revisar sin texto, y no reintenta cuenta eliminada, tipo ni pieza cambiada.
+- `planificador.css?v3.8`, `planificador.js?v3.2` (confirmación con `data-pl-pasara` como texto del aviso; la ventana
+  `.pl-modal-red` se mueve al `<body>` y, abierta desde el detalle, cierra el detalle y lo vuelve a abrir al cancelar).
+  Pruebas: `whatsapp/test_planificador_por_red.py`.
+
+**Prueba rota de historias (7-dic-2026)**: `whatsapp.test_planificador_historias` fallaba en producción (2 fallos) y
+`whatsapp.test_planificador_agenda` (1) por la misma causa: comparaban la lista completa de tipos
+(`TIPOS_HABILITADOS`, las opciones del selector y las de «Video» de Crear con IA) escrita antes del lote de TikTok, que
+agregó a propósito el tipo `video` (migración 0088). El código está bien; se corrigieron las pruebas para incluir
+`video`.
+
+### LinkedIn y YouTube como destinos (7-dic-2026)
+
+Una pieza puede ir también a una página de LinkedIn y a un canal de YouTube conectados por OAuth (`config_oauth`,
+`.ai/docs/linkedin_youtube.md`). Migración `0092_destinos_linkedin_youtube` (a mano; depende de `0091_cierre_al_agradecer`):
+solo amplía `DestinoPublicacion.RED_CHOICES`. Script: `staging_diseno/aplicar_planner_linkedin_youtube.sh`.
+
+- **Tipos** (`TIPOS_POR_RED_OAUTH`): LinkedIn, publicación (texto solo o con imagen, hasta 3.000 caracteres) y video
+  (solo MP4, `TEXTO_LINKEDIN_MP4`); YouTube, solo video. El video propio sale en TikTok, LinkedIn y YouTube
+  (`REDES_VIDEO_PROPIO`); `REDES_VIDEO` sigue siendo solo TikTok para lo propio de TikTok. Las cuentas salen de
+  `cuentas_destino` (`REDES_OAUTH`: sin `config_oauth` no se ofrecen) y `cuenta_lista` mira su token.
+- **YouTube pide** (paso Contenido, `_youtube_opciones.html`; validado en el servidor con `youtube.views._validar`, las
+  mismas reglas y textos de la pantalla de YouTube): título, privacidad elegida sin valor por defecto (público, no
+  listado, privado), «¿Está hecho para niños?», «¿Tiene contenido alterado o sintético realista?» y «¿Tiene promoción
+  pagada?» obligatorios, etiquetas y avisar a los suscriptores. La descripción es el texto de la pieza (o el corregido
+  para ese destino). Se guarda en `opciones_red['youtube']` y entra en la huella. La revisión antes de publicar lo exige
+  y avisa la cuota.
+- **Cuota de YouTube**: `ServicioYouTube.subir` reserva `youtube.cuota` (100 subidas diarias de la plataforma,
+  `YOUTUBE_SUBIDAS_DIARIAS`, y el tope por canal, `YOUTUBE_SUBIDAS_POR_CUENTA`; la cuota general de 10.000 unidades).
+  Si se llegó al tope, el destino se pospone 60 min sin gastar intento con el mensaje de `CuotaAgotada`; si pasa la
+  tolerancia, queda «No salió a tiempo». En el Planificador se suma el tope por dueño de subidas
+  (`TOPES_POR_DUENO['videos.insert']`, `YOUTUBE_SUBIDAS_POR_DUENO`, 20 por defecto: todos sus canales juntos). Si
+  YouTube no llegó a recibir ninguna parte (`ErrorRed.subida_empezada` falso: sin sesión de subida o rechazo al
+  pedirla), `subir` devuelve la reserva de la plataforma y del canal (`cuota.devolver`) y el Planificador la del dueño;
+  ese fallo se reintenta solo y sin buscar (el intento no cuenta como «anterior»). Si ya se enviaron bytes, la reserva
+  queda y el destino pasa a revisar, nunca a reintento automático. La búsqueda de YouTube cuenta contra las lecturas
+  del dueño (`lectura`).
+- **Límites de video** (al programar, en `PiezaForm._limpiar_video`, y dichos en el formulario,
+  `TEXTO_LIMITES_VIDEO`): LinkedIn, MP4 de 75 KB a 500 MB y de 3 s a 30 min (`URL_LIMITES_LINKEDIN`); YouTube, hasta
+  15 min si el canal no está verificado (`URL_LIMITES_YOUTUBE`; verificado, 256 GB o 12 h). El Planificador además
+  limita todo video a 3 s–10 min y 90 MB (nginx).
+- **Publicar** (`Publicador._publicar_li_yt`): YouTube con `ServicioYouTube.subir` (enlace `watch?v=<id>`); LinkedIn
+  con `ServicioLinkedIn.publicar` como la página (texto, imagen —la del destino si se cambió— o video; enlace
+  `feed/update/<urn>`). El id que devuelve la red se guarda en el acto. Errores (`_fallo_li_yt`, con el texto seguro de
+  `ErrorRed`): acceso vencido espera la reconexión; red, 429 o 5xx se reintentan (+5 y +15 min, 3 intentos); 403 es
+  permiso, 400/422 formato, el resto rechazo; **subida sin confirmar o cortada por tiempo pasa a revisar** (nunca se
+  repite a ciegas). El interruptor `conexion_linkedin_permisos_comentarios` no se consulta al publicar.
+- **Sin duplicados** (`Publicador.buscar_li_yt`): antes de volver a publicar un destino ya intentado, y al conciliar uno
+  colgado, se buscan los 10 últimos videos del canal (mismo título) o publicaciones de la página (mismo texto, tal cual
+  o escapado para LinkedIn), con fecha entre el intento − 10 min y el intento + 15 min y no anotados en otro destino.
+  Uno solo: queda publicado. Ninguno y la lista cubre la ventana: vuelve a la cola. DUDOSO (pasa a revisar) si hay
+  varios con el mismo título o texto, otra publicación en la ventana que no coincide, la coincidencia ya anotada en
+  otro destino, una fecha que falta, la lista no llega al inicio de la ventana, en YouTube la subida es de hace menos
+  de 30 min (`ESPERA_LISTA_YOUTUBE`: un video nuevo tarda en aparecer), no se pudo consultar o el dueño ya usó sus
+  lecturas. En LinkedIn el texto se compara tal cual, sin las barras de escape y con `%5F`/`%7E` decodificados.
+- **Comentarios**: la fila y el detalle no enlazan «Comentarios» de LinkedIn ni de YouTube (su bandeja es en vivo y no
+  filtra por una publicación); enlazan la publicación en la red («Ver en LinkedIn/YouTube»). «Reintentar ahora» de un LinkedIn o YouTube por revisar hace la misma comprobación y, si no se puede saber,
+  exige «Revisé la página y no salió» (`sin_texto_por_revisar`), como en Facebook sin texto.
+- Todo lo del fallo parcial por red aplica: tres acciones por destino, texto/imagen/aprobación por destino, resumen
+  «Publicada en N de M».
+- **Fuera**: `CANALES_ORIGEN` de LinkedIn y YouTube (ningún punto de entrada crea contactos con ese origen), carrusel o
+  documento en LinkedIn, Shorts aparte, miniaturas, listas y `publishAt` de YouTube.
+
+## Calendario por semana igual a la maqueta (6-dic-2026)
+
+Pedido del dueño con la captura de la maqueta del landing (`templates/public/landing/_demo_planificador.html`, estilos
+en `static/css/public/landing_esencial.css`): «así no se ve el planificador en el sistema; ¡que se vea así!».
+
+- `?pestana=plan` sin `vista` abre la **Semana** (antes, el mes). `vista=mes` sigue. Siete columnas lun–dom (sábado y
+  domingo más tenues), encabezado «Planificador · 8 al 14 de diciembre» con flechas, «Hoy» (solo fuera de la semana
+  actual), el cambio Semana | Mes, «Ver lo publicado» (lleva a `/publicaciones/calendario/` en la misma semana o mes) y
+  «Pedir ideas a la IA» (el «Crear con IA» de siempre: `nueva=1&ia=1`; en el calendario ya no se repite en la cabecera).
+- Tarjeta (`templates/whatsapp/calendario/_tarjeta.html`): íconos de todas las redes de sus destinos (de
+  `seguridad/redes.py`), hora en JetBrains Mono, título (3 líneas como máximo), miniatura si tiene imagen, píldora
+  de estado y el motivo corto si un destino falló. Píldoras (`calendario_semana.ESTADOS_PIEZA`): Borrador IA (turquesa,
+  borde punteado: `generado_con_ia` y aún en borrador), Por aprobar (ámbar: borrador sin aprobar), Hora vencida (rojo:
+  borrador cuya hora pasó), Programada (verde, con la barra verde a la izquierda), Publicando (azul), Publicada (navy) y
+  Con error (rojo). El clic lleva a `?pestana=plan&…&pieza=<id>`, que abre el detalle de siempre en `#pl-modal-ver`.
+- Cada día desde hoy tiene «+» (`nueva=1&fecha=AAAA-MM-DD`: la pieza nueva queda ese día a las 10:00, o a la próxima
+  hora en punto si es hoy; un día pasado se ignora) y, si el día está vacío y el usuario aprueba en alguna cuenta,
+  «Sugerir con IA» (lo mismo con `ia=1`).
+- Franja «La IA propone N publicaciones para el jueves. Se quedan como borrador…» con «Revisar borradores»
+  (`?pestana=tablero&estado=revisar`) solo cuando en el rango hay borradores de la IA sin aprobar.
+- Mes: la misma tarjeta en versión compacta (una línea de título, sin miniatura).
+- Celular (< 768 px): los días se apilan, uno por bloque; entre 768 y 1199 px la semana se desliza de lado dentro de su
+  recuadro. El cuerpo de la página no se desplaza de lado.
+- Código: `whatsapp/calendario_semana.py` (días, tarjetas, franja; lo comparte el Calendario de publicaciones),
+  `templates/whatsapp/calendario/_ventana.html`, `_tarjeta.html`, `_acciones_planificador.html` y
+  `static/css/whatsapp/calendario_semana.css`. Ganchos en `view_planificador.contexto`: `vista` por defecto `semana`,
+  `fecha` en la pieza nueva y la clave `cal`. Pruebas: `whatsapp/test_calendarios.py`.

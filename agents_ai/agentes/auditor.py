@@ -237,8 +237,8 @@ def _invocar_llm(apikey_obj, prompt_text):
     modelo_cfg = (getattr(apikey_obj, 'modelo', '') or '').strip()
     from ..providers.capacidades import exigir_modelo_de_chat
     exigir_modelo_de_chat(modelo_cfg)
-    from core.crypto import exigir_descifrada
-    exigir_descifrada(apikey_obj.descripcion)
+    from agents_ai.providers.autorizacion import exigir_clave
+    exigir_clave(apikey_obj.descripcion, apikey_obj)
     if proveedor == 2:
         if not ChatGoogleGenerativeAI:
             raise RuntimeError("langchain_google_genai no instalado")

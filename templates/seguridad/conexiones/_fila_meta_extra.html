@@ -7,9 +7,8 @@
         <div class="col-12 col-lg-6" data-cx-campo="{{ control.name }}">
             <div class="cx-campo-fila">
                 {{ control }}
-                {% if guardado %}<span class="badge bg-success cx-guardado"><i class="fa fa-lock me-1" aria-hidden="true"></i>Guardados</span>{% endif %}
+                <button type="button" class="btn btn-light" data-cx-copiar-campo="{{ control.id_for_label }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ etiqueta }}</span></button>
             </div>
-            {% if guardado %}{% include 'seguridad/conexiones/_mostrar_secreto.html' with nombre=control.name etiqueta=etiqueta lugar='edicion' %}{% endif %}
             {% if quitar %}
                 <div class="form-check mt-1">
                     {{ quitar }}

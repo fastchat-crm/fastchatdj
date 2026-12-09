@@ -40,11 +40,11 @@ cambian: la migración autorizada no los incluye).
 
 | Ruta | Vista | Permiso |
 |---|---|---|
-| `/youtube/sesiones/`, `/linkedin/sesiones/` | Cuentas del equipo, "Conectar", "Comprobar", "Desconectar" | `secure_module` (módulo propio, sección Conexiones) |
-| `/youtube/oauth/inicio/`, `/linkedin/oauth/inicio/` | Arma el `state` (y PKCE en Google) y redirige a la red | `bandeja.con_guardia` con el permiso de `/<red>/sesiones/` |
+| `/youtube/sesiones/`, `/linkedin/sesiones/` | Desde el 2026-12-06 la navegación redirige a "Redes conectadas" (`/whatsapp/sesiones/?red=<red>`, `.ai/docs/instagram_comentarios.md` § Un solo "Conectar"); siguen atendiendo el POST de "Comprobar" y "Desconectar" de la tarjeta | `secure_module` (módulo propio, sección Conexiones) |
+| `/youtube/oauth/inicio/`, `/linkedin/oauth/inicio/` | Arma el `state` (y PKCE en Google) y redirige a la red. Con `?ventana=<id>` (Redes conectadas) la conexión va en una ventana emergente que la vuelta cierra (`whatsapp/ventana_conectar.py`) | `bandeja.con_guardia` con el permiso de `/<red>/sesiones/` |
 | `/youtube/oauth/callback/`, `/linkedin/oauth/callback/` | Vuelta: valida y guarda | Igual. Son las URL de retorno que se registran en cada consola |
 | `/linkedin/oauth/pagina/` | Elegir página si el usuario administra varias | Igual |
-| `/youtube/publicaciones/`, `/linkedin/publicaciones/` | Subir video / publicar | `secure_module` (fuera del menú, como las de Instagram y Facebook) |
+| `/publicaciones/youtube/nueva/`, `/publicaciones/linkedin/nueva/` | Subir video / publicar (`nuevaPublicacionView`; botón en la barra de `/publicaciones/<red>/` y «Publicar» en Cuentas) | `bandeja.con_guardia` con la llave `/publicaciones/<red>/` (fuera del menú). Las URLs de antes, `/youtube/publicaciones/` y `/linkedin/publicaciones/`, solo redirigen aquí (302, con `?cuenta=` si es un número) |
 | `/youtube/comentarios/`, `/linkedin/comentarios/` | Comentarios en vivo | `secure_module` (fuera del menú) |
 | `/publicaciones/youtube/`, `/publicaciones/linkedin/` | Vista unificada (`whatsapp/publicaciones_unificadas.py`) | La concede la pantalla por red de publicaciones |
 | `/comentarios/youtube/`, `/comentarios/linkedin/` | Bandeja única de comentarios, con su barra | La concede la pantalla por red de comentarios |
@@ -75,9 +75,29 @@ cambian: la migración autorizada no los incluye).
   van siempre a rutas fijas internas: no hay parámetro `next`.
 - **Renovación**: `token_vigente` renueva si faltan menos de 5 minutos, con candado entre procesos; si la red
   responde `invalid_grant`, la cuenta queda "Hay que reconectarla".
+- **Fechas de YouTube para Conexiones** (2026-12-08): `guardar_cuenta` guarda en `ConfigOAuthRed.datos` la fecha del
+  consentimiento (`MARCA_CONSENTIMIENTO`, cada conexión) y `token_vigente` la de cada renovación correcta
+  (`MARCA_RENOVACION`; se une con lo último guardado en la base, como `historial_publicaciones`, y un fallo al anotarla
+  nunca impide guardar el token renovado). Con ellas «Comprobar» de Conexiones › YouTube deduce que la app no está en «Testing»: ahí Google
+  vence la autorización a los 7 días del consentimiento (`.ai/docs/conexiones_plataforma.md` §10 quaterdecies). Solo
+  fechas, sin tokens; LinkedIn no las guarda.
+- **Entorno de TikTok para Conexiones** (2026-12-08, lote tiktok_meta_comprobaciones_v2): `credenciales('tiktok')`
+  devuelve también el entorno del par (`credenciales_tiktok_oauth`, que lee el par y el entorno de la misma lectura de las
+  filas y lanza si falla: nunca un entorno por defecto). La vuelta (`view_cuentas_oauth._oauth_callback`) suma a los
+  tokens `marcas_de_app(credenciales)` y `guardar_cuenta` las guarda en `ConfigOAuthRed.datos`: `MARCA_ENTORNO`
+  (`produccion` o `sandbox`) y `MARCA_CLAVE` (los 4 últimos caracteres del Client key, que no son secretos). `token_vigente`
+  las vuelve a anotar con el par de esa renovación (un token de renovación solo lo acepta el cliente al que se emitió,
+  RFC 6749 § 6); si no se saben, las quita. Con eso «Comprobar» de Conexiones › TikTok deduce que la app de Producción
+  cargada ahora está aprobada (`.ai/docs/conexiones_plataforma.md` §10 quindecies).
+- **Lectura de `datos` al renovar en su punto de guardado** (hallazgo N-1 del lote anterior): `_anotar_renovacion` lee lo
+  guardado (`_datos_guardados`) dentro de `transaction.atomic()`. En PostgreSQL un `DatabaseError` en ese SELECT deja
+  abortada la transacción de la petición (`ATOMIC_REQUESTS=True`) y el `config.save()` del token renovado fallaría; con el
+  punto de guardado se deshace solo esa lectura, no se anota la fecha y el token renovado se guarda igual. Prueba:
+  `whatsapp/test_cuentas_oauth.py` (`test_un_error_de_la_base_al_leer_datos_no_impide_guardar_el_token`).
 - **Desconexión**: revoca ante Google (`oauth2.googleapis.com/revoke`); LinkedIn no documenta revocación, así que
   no se llama a nada y se avisa dónde quitar el permiso (Configuración > Privacidad de datos > Servicios
-  permitidos). En las dos se borran tokens y datos y se da de baja la sesión (`status=False`). La pueden hacer el
+  permitidos). En las dos se borran tokens y datos y se da de baja la sesión (`status=False`). En YouTube además se
+  borra al momento todo lo guardado del canal (ver § Cumplimiento para la revisión). La pueden hacer el
   responsable, un supervisor de la cuenta o un superusuario.
 - **Vencimiento en LinkedIn**: el acceso dura 60 días y el token de renovación solo lo reciben los socios de
   Marketing Developer Platform. Sin renovación, la tarjeta de la página muestra "LinkedIn da este acceso hasta el
@@ -149,8 +169,8 @@ marca (nombre sin "YouTube"), página de inicio y política de privacidad en el 
 
 **LinkedIn** (LinkedIn Developers): app asociada a la página de la empresa y verificada por ella; producto
 Community Management API (Development y luego Standard); en Auth, la URL `https://<dominio>/linkedin/oauth/callback/`
-y los permisos `rw_organization_admin`, `r_organization_social`, `w_organization_social`. Pegar Client ID y
-secreto en Conexiones de la plataforma.
+y los permisos `rw_organization_admin`, `r_organization_social`, `w_organization_social`,
+`r_organization_social_feed` y `w_organization_social_feed`. Pegar Client ID y secreto en Conexiones de la plataforma.
 
 Después de publicar el código: aplicar la migración, reiniciar y correr `scripts/agregar_menu_linkedin_youtube.py
 --aplicar` (§8).
@@ -184,8 +204,7 @@ texto, direcciones de subida ajenas); menú, catálogo, inicio y reglas de plant
 
 ## 10. Por confirmar con las apps aprobadas
 
-- LinkedIn: si los comentarios exigen además `r_organization_social_feed`/`w_organization_social_feed` (la
-  documentación se contradice); forma de `socialMetadata` (si falla, las cifras quedan sin dato); límite real de
+- LinkedIn: forma de `socialMetadata` (si falla, las cifras quedan sin dato); límite real de
   tamaño de video (la documentación dice 500 MB y 5 GB; aquí manda el límite de nginx, 100 MB).
 - YouTube: plazo de la verificación de `youtube.force-ssl`; si `fileDetails` llega en todos los videos del dueño
   (si no, la orientación sale del reproductor).
@@ -200,3 +219,50 @@ YouTube y LinkedIn con `seguridad.conexiones.redes_oauth_modal()`: si `red_dispo
 credenciales), el botón lleva a `/youtube/sesiones/` o `/linkedin/sesiones/`; si no, sale deshabilitado con
 «Próximamente». Estilos `.ic-youtube`, `.ic-linkedin`, `.conex-canal-pronto` y `.conex-pronto` en el
 `cuentas_listado.css` de cada app.
+
+**2026-12-06 (historial de publicaciones):** al final de `cuentas_oauth.guardar_cuenta` se llama a
+`historial_publicaciones.cuenta_conectada(sesion)`, que encola (al confirmar la transacción) la importación del último año
+de la cuenta de TikTok, LinkedIn o YouTube. Ver `.ai/docs/historial_publicaciones.md`.
+
+## Cumplimiento para la revisión de LinkedIn y Google (2026-12-07, lote `cumplimiento_redes`)
+
+Análisis: `/home/fastchat/staging_diseno/propuestas/revision_tiktok_linkedin_youtube.md` §7 y §8.
+
+- **LinkedIn, permisos de comentarios.** Desde junio de 2023 `socialActions` (comentarios) y `socialMetadata`
+  (reacciones y cifras) exigen `r_organization_social_feed` y `w_organization_social_feed`; Posts, Images y Videos API
+  siguen con `r/w_organization_social` (Comments API, Social Metadata API y guía de migración de Community Management
+  API en learn.microsoft.com). Pedirlos con una app que no los tiene hace que LinkedIn rechace TODA conexión
+  (`unauthorized_scope_error`), así que van detrás del interruptor de Conexiones › LinkedIn › Credenciales «Pedir a
+  LinkedIn los permisos de comentarios (_feed)» (`ParametroSistema` `conexion_linkedin_permisos_comentarios`, apagado
+  por defecto, con «esto es lo que pasará» antes de guardar; `seguridad.conexiones.permisos_comentarios_linkedin`).
+  Apagado: se piden `rw_organization_admin`, `r_organization_social`, `w_organization_social`, como siempre, y no hay
+  aviso de reconectar. Encendido: `linkedin.oauth.permisos_pedidos()` suma los dos `_feed`, y una página con el token
+  viejo (`ConfigOAuthRed.scopes` sin los `_feed`; sin scopes guardados no se marca) muestra «Reconecta para aceptar los
+  permisos nuevos de comentarios» en su tarjeta (con «Reconectar») y en Comentarios; su servicio no llama a
+  `socialActions` ni a `socialMetadata` y publicar sigue igual. En los dos casos, `unauthorized_scope_error` en la vuelta
+  muestra «La plataforma todavía no tiene aprobado ese permiso en LinkedIn; avisa al administrador» y queda en Fallos
+  por permisos como «le toca a la plataforma» (`fallos_permisos.registrar_no_aprobado`).
+- **YouTube, 30 días.** `youtube/retencion.py` (`DIAS_DATOS = 30`, único lugar del plazo). Lo no estadístico
+  (título, descripción, miniatura, nombre del canal) se refresca cada semana (`recolectar_metricas.py --importadas`) y
+  se borra si no se refrescó en 30 días; las cifras se conservan mientras el canal siga autorizado. Un canal conectado
+  solo se borra entero si pasan 30 días desde lo más reciente entre su última comprobación correcta, su alta y la
+  primera noche en que la retención lo vio (`ultima_fecha_valida`) Y esa misma noche `--retencion` intentó comprobarlo
+  y falló; si la cuota no dejó intentarlo, se aplaza. La primera noche solo se marca. La lectura estricta (borrar
+  también las cifras de más de 30 días) queda como opción apagada, `BORRAR_CIFRAS_ANTIGUAS`. El script de aplicación
+  muestra `--retencion --vista-previa`. Detalle en `.ai/docs/historial_publicaciones.md` y
+  `.ai/docs/metricas_diarias.md` (con la lista de métricas derivadas para decisión del dueño).
+- **YouTube, desconectar o acceso revocado.** `cuentas_oauth.desconectar` revoca en Google y además borra al momento,
+  en su propio punto de guardado, publicaciones, fotos, días, series, importaciones y cachés del canal y el nombre del
+  canal guardado. Un `invalid_grant` de Google (acceso quitado, app en «Testing» que vence a los 7 días, tope de tokens o
+  6 meses sin uso) solo deja la cuenta «Hay que reconectarla»: la retención la borra a los 30 días si el dueño no
+  reconecta. Conteos en la auditoría (`LogEntry` de borrado, por canal y con los totales de cada noche), nunca
+  contenido.
+- **Comentarios de YouTube.** Cada hilo muestra el título del video (`ServicioYouTube.titulos`, `videos.list` de
+  `snippet`, 1 unidad por página, en vivo y sin guardar) junto al nombre del canal, y el selector «Mostrar» (Publicados,
+  Retenidos para revisión: `commentThreads.list?moderationStatus=heldForReview`; `likelySpam` está obsoleto) con la
+  insignia del estado (también «Probable spam» si YouTube lo marca).
+- **Inglés para grabar.** Pantallas de YouTube y LinkedIn traducidas (catálogo de `whatsapp`) y envueltas en
+  `con_idioma`; ver `.ai/docs/idioma_revision_meta.md` § Inglés solo para quien graba.
+- **Páginas legales.** `/terminosycondiciones/` enlaza los Términos de YouTube fuera del texto editable; `/privacidad/`
+  con política propia agrega el bloque fijo con la Política de Privacidad de Google y la página de seguridad de Google.
+- Pruebas: `whatsapp/test_cumplimiento_redes.py`, `youtube.tests`, `linkedin.tests`.

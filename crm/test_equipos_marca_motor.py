@@ -297,10 +297,14 @@ class PedirTest(Base):
                 motor.pedir(self.especialista(), self.base, motor.MARCA_DE_EJEMPLO, 'Un texto', perfil=self.perfil)
 
     def test_sin_ia_para_la_marca_el_aviso_es_claro_y_no_se_llama_al_modelo(self):
-        with mock.patch(GENERAL, return_value=None), mock.patch(LLAMAR) as llamar:
+        """Regla nueva (2026-12-07): la IA está encendida por defecto; solo la apaga el administrador, y el aviso lo dice."""
+        from crm import claves_defecto, ia_disponible
+        claves_defecto.guardar('cliente', 'apagada', self.perfil.pk)
+        with mock.patch(LLAMAR) as llamar:
             with self.assertRaises(motor.ErrorMotor) as caso:
                 motor.pedir(self.especialista(), self.base, motor.MARCA_DE_EJEMPLO, 'Un texto', perfil=self.perfil)
-        self.assertEqual(str(caso.exception), 'Pide a tu administrador activar la IA para tu cuenta.')
+        self.assertEqual(str(caso.exception), 'El administrador desactivó la IA de la plataforma para esta cuenta.')
+        self.assertEqual(caso.exception.estado.causa, ia_disponible.APAGADA)
         llamar.assert_not_called()
 
     def test_una_respuesta_cortada_se_reintenta_y_si_sigue_da_un_aviso_claro(self):
@@ -389,7 +393,10 @@ class PedirTest(Base):
             self.clave_plataforma.estado = False
             with self.assertRaises(motor.ErrorMotor) as caso:
                 motor.pedir(self.especialista(), self.base, motor.MARCA_DE_EJEMPLO, 'Un texto', perfil=self.perfil)
-            self.assertEqual(str(caso.exception), motor.TEXTO_SIN_IA)
+            from crm import ia_disponible
+            self.assertIn(caso.exception.estado.causa, (ia_disponible.SIN_CLAVE, ia_disponible.CLAVE_NO_SIRVE))
+            self.assertIn('IA para uso general', str(caso.exception))
+            self.assertNotIn('Pide a tu administrador', str(caso.exception))
             ApiKeyIA.objects.filter(es_global=True).update(estado=True)
             self.clave_plataforma.estado = True
             AjusteExpertoMarca.objects.create(marca_equipo=eq.marca_equipo_para_guardar(self.perfil, self.base), rol='redactor', activo=False)

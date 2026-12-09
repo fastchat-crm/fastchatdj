@@ -460,7 +460,9 @@ def ejecutar(argv, secretos):
     for aviso in avisos + avisos_de_configuracion(key):
         print('AVISO: ' + aviso)
     if argumentos.probar:
-        ok, linea = probar(key)
+        from crm import ia_disponible
+        with ia_disponible.autorizar_sistema('script_de_prueba'):
+            ok, linea = probar(key)
         print(linea)
         if not ok:
             print('No se escribió nada.')

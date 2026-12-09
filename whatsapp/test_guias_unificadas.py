@@ -68,42 +68,47 @@ class ReglasDelMenuTest(SimpleTestCase):
         for url in etapas.GUIAS_USO:
             self.assertIsNone(etapas.red_de_url(url), url)
             self.assertTrue(etapas.entrada_visible(url, set()), url)
-            self.assertEqual(etapas.seccion_de_url(url), etapas.CONEXIONES, url)
+            self.assertEqual(etapas.seccion_de_url(url), etapas.PLANIFICADOR, url)
         self.assertEqual(etapas.red_de_url('/whatsapp/plantillas/'), 'whatsapp')
         self.assertEqual(etapas.red_de_url('/instagram/comentarios/'), 'instagram')
 
     def test_perfil_normal_una_entrada_sin_subtitulo_de_red(self):
-        self.assertEqual(_pintadas(_seccion(etapas.CONEXIONES), True),
-                         [('Conectar redes', '/whatsapp/sesiones/', None, False), ('Guías de uso', '/whatsapp/centro/', None, False)])
+        self.assertEqual(_pintadas(_seccion(etapas.PLANIFICADOR), True),
+                         [('Planificación de contenido', '/publicaciones/planificador/', None, False),
+                          ('Conexión de redes sociales', '/whatsapp/sesiones/', None, False), ('Guías de uso', '/whatsapp/centro/', None, False)])
 
     def test_perfil_administrador_la_misma_entrada_y_fuera_de_su_menu_de_administracion(self):
-        self.assertEqual(_pintadas(_seccion(etapas.CONEXIONES), False),
-                         [('Conectar redes', '/whatsapp/sesiones/', None, False), ('Guías de uso', '/whatsapp/centro/', None, False)])
-        todos = [SimpleNamespace(id=pk, url=url, nombre=nombre, orden=orden) for pk, (url, nombre, orden) in enumerate(
-            (m for s in _semilla() for m in s['modulos']), start=1)]
-        administracion = etapas.secciones_administrativas(todos, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS)
+        self.assertEqual(_pintadas(_seccion(etapas.PLANIFICADOR), False),
+                         [('Planificación de contenido', '/publicaciones/planificador/', None, False),
+                          ('Conexión de redes sociales', '/whatsapp/sesiones/', None, False), ('Guías de uso', '/whatsapp/centro/', None, False)])
+        pk = iter(range(1, 1000))
+        secciones = [SimpleNamespace(nombre=s['nombre'], icono=s['icono'], modulos=[
+            SimpleNamespace(id=next(pk), url=url, nombre=nombre, orden=orden) for url, nombre, orden in s['modulos']])
+            for s in _semilla() if s.get('perfil') == perfiles.ADMINISTRATIVO]
+        administracion = etapas.armar_secciones_administrativas(secciones)
+        self.assertTrue(administracion)
         urls = {m.url for s in administracion for m in s.modulos_activos}
         self.assertFalse(urls & set(etapas.GUIAS_USO))
         self.assertNotIn('/whatsapp/secuencias/', urls)
 
     def test_sin_la_guia_de_whatsapp_la_entrada_es_la_primera_que_el_rol_ve(self):
-        modulos = _seccion(etapas.CONEXIONES)
+        modulos = _seccion(etapas.PLANIFICADOR)
         ids = {m.url: m.id for m in modulos}
         visibles = [ids['/tiktok/centro/'], ids['/instagram/centro/'], ids['/crm/centro/']]
         self.assertEqual(_pintadas(modulos, True, visibles), [('Guías de uso', '/instagram/centro/', None, False)])
-        entrada = next(m for m in etapas.presentar_entradas_menu(_seccion(etapas.CONEXIONES), True, visibles)
+        entrada = next(m for m in etapas.presentar_entradas_menu(_seccion(etapas.PLANIFICADOR), True, visibles)
                        if m.url == '/instagram/centro/')
         self.assertEqual(entrada.buscar_menu, 'Guías de uso Guía de Instagram Guía de TikTok')
-        self.assertEqual(_pintadas(_seccion(etapas.CONEXIONES), True, [ids['/crm/centro/']]), [])
-        self.assertEqual(_pintadas(_seccion(etapas.CONEXIONES), True, [ids['/whatsapp/sesiones/']]),
-                         [('Conectar redes', '/whatsapp/sesiones/', None, False)])
+        self.assertEqual(_pintadas(_seccion(etapas.PLANIFICADOR), True, [ids['/crm/centro/']]), [])
+        self.assertEqual(_pintadas(_seccion(etapas.PLANIFICADOR), True, [ids['/whatsapp/sesiones/']]),
+                         [('Conexión de redes sociales', '/whatsapp/sesiones/', None, False)])
 
     def test_la_entrada_queda_marcada_en_las_cinco_guias(self):
         for ruta in etapas.GUIAS_USO:
-            activas = [nombre for nombre, _url, _red, activa in _pintadas(_seccion(etapas.CONEXIONES), True, None, ruta) if activa]
+            activas = [nombre for nombre, _url, _red, activa in _pintadas(_seccion(etapas.PLANIFICADOR), True, None, ruta) if activa]
             self.assertEqual(activas, ['Guías de uso'], ruta)
-        ids = {m.url: m.id for m in _seccion(etapas.CONEXIONES)}
-        solo_tiktok = _pintadas(_seccion(etapas.CONEXIONES), True, [ids['/tiktok/centro/']], '/crm/centro/')
+        ids = {m.url: m.id for m in _seccion(etapas.PLANIFICADOR)}
+        solo_tiktok = _pintadas(_seccion(etapas.PLANIFICADOR), True, [ids['/tiktok/centro/']], '/crm/centro/')
         self.assertEqual(solo_tiktok, [('Guías de uso', '/tiktok/centro/', None, True)])
         asistente = _pintadas(_seccion(etapas.ASISTENTE_IA), True, None, '/crm/centro/')
         self.assertFalse(any(activa for _n, _u, _r, activa in asistente))
@@ -112,18 +117,22 @@ class ReglasDelMenuTest(SimpleTestCase):
     def test_conectar_redes_sigue_primero_aunque_la_guia_venga_antes(self):
         modulos = [SimpleNamespace(id=1, url='/whatsapp/centro/', nombre='Guía de WhatsApp'),
                    SimpleNamespace(id=2, url='/whatsapp/sesiones/', nombre='Cuentas · WhatsApp')]
-        self.assertEqual([m.nombre_menu for m in etapas.presentar_entradas_menu(modulos, True)], ['Conectar redes', 'Guías de uso'])
+        self.assertEqual([m.nombre_menu for m in etapas.presentar_entradas_menu(modulos, True)], ['Conexión de redes sociales', 'Guías de uso'])
+        # La Planificación de contenido va antes que la conexión de redes (decisión del dueño, 2026-12-05).
+        modulos.append(SimpleNamespace(id=3, url='/publicaciones/planificador/', nombre='Planificador'))
+        self.assertEqual([m.nombre_menu for m in etapas.presentar_entradas_menu(modulos, True)],
+                         ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
 
     def test_el_titulo_lo_pone_la_vista_y_las_guias_no_van_en_nombres_menu(self):
         self.assertEqual(view_centro.TITULO, 'Guías de uso')
         self.assertEqual(etapas.NOMBRE_GUIAS_USO, view_centro.TITULO)
-        self.assertEqual(etapas.NOMBRES_MENU, {'/whatsapp/sesiones/': 'Conectar redes'})
+        self.assertEqual(etapas.NOMBRES_MENU['/whatsapp/sesiones/'], 'Conexión de redes sociales')
         for url in etapas.GUIAS_USO:
             self.assertNotIn(url, etapas.NOMBRES_MENU, url)
 
     def test_la_semilla_lleva_las_cinco_guias_en_conexiones_con_sus_nombres(self):
         conexiones = {url: nombre for url, nombre, _orden in next(
-            s for s in _semilla() if s['nombre'] == etapas.CONEXIONES)['modulos']}
+            s for s in _semilla() if s['nombre'] == etapas.PLANIFICADOR)['modulos']}
         for url, nombre in etapas.RENOMBRES_GUIAS.items():
             self.assertEqual(conexiones.get(url), nombre, url)
 
@@ -169,12 +178,16 @@ class TextosYEstiloTest(SimpleTestCase):
         nombres = [m['nombre'] for g in view_centro.GUIAS_CANAL.values() for f in g['fases'] for m in f['modulos']]
         for nombre in ('Cuentas de WhatsApp', 'Cuentas de Instagram', 'Cuentas de Facebook', 'Cuentas de TikTok'):
             self.assertIn(nombre, nombres)
-        self.assertIn('la cuenta se activa sin reconfigurar nada', leer('whatsapp/view_centro.py'))
+        self.assertIn('Los mensajes directos se activan cuando TikTok apruebe', leer('whatsapp/view_centro.py'))
+        tiktok = [m['url'] for f in view_centro.GUIAS_CANAL['tiktok']['fases'] for m in f['modulos']]
+        self.assertIn('/publicaciones/planificador/', tiktok)
+        self.assertIn('/publicaciones/tiktok/videos/', tiktok)
 
     def test_no_cambian_las_url_de_los_modulos_de_las_guias(self):
         urls = {m['nombre']: m['url'] for g in view_centro.GUIAS_CANAL.values() for f in g['fases'] for m in f['modulos']}
         self.assertEqual(urls['Cuentas de WhatsApp'], '/whatsapp/sesiones/')
-        self.assertEqual(urls['Cuentas de TikTok'], '/tiktok/sesiones/')
+        for nombre, red in (('Instagram', 'instagram'), ('Facebook', 'facebook'), ('TikTok', 'tiktok')):
+            self.assertEqual(urls[f'Cuentas de {nombre}'], f'/whatsapp/sesiones/?red={red}')
         self.assertEqual(urls['Secuencias'], '/whatsapp/secuencias/')
 
     def test_los_niveles_tienen_su_insignia(self):
@@ -295,16 +308,16 @@ class PantallaGuiasTest(TestCase):
                 self.assertNotIn('Otras guías', html)
                 self.assertNotIn('alert-info', html[html.index('id="guias"'):html.index('centro.js')])
                 self.assertEqual(respuesta.context['titulo'], 'Guías de uso')
-                self.assertEqual([m['texto'] for m in respuesta.context['migas']], ['Inicio', 'Conexiones', 'Guías de uso'])
-                self.assertEqual(respuesta.context['group'], etapas.CONEXIONES)
+                self.assertEqual([m['texto'] for m in respuesta.context['migas']], ['Inicio', 'Planificador', 'Guías de uso'])
+                self.assertEqual(respuesta.context['group'], etapas.PLANIFICADOR)
 
     def test_perfil_normal_el_menu_tiene_una_entrada_marcada_y_sin_subtitulo(self, _log):
         cliente = _cliente_http(self.jefe, CLIENTE)
         for url in ('/whatsapp/centro/', '/tiktok/centro/', '/crm/centro/'):
             with self.subTest(url=url):
                 html = cliente.get(url).content.decode()
-                conexiones = self.menu(html, 'Conexiones')
-                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Conectar redes', 'Guías de uso'])
+                conexiones = self.menu(html, 'Planificador')
+                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
                 self.assertNotIn('data-red-titulo=', conexiones)
                 self.assertRegex(conexiones, r'<a class="nav-link active"\s+href="/whatsapp/centro/\?[^"]*">Guías de uso</a>')
                 self.assertEqual(conexiones.count('nav-link active'), 1)
@@ -315,8 +328,9 @@ class PantallaGuiasTest(TestCase):
 
     def test_sin_redes_conectadas_la_entrada_sigue_en_el_menu(self, _log):
         html = _cliente_http(self.jefe, CLIENTE).get('/whatsapp/centro/').content.decode()
-        self.assertIn('>Guías de uso</a>', self.menu(html, 'Conexiones'))
-        self.assertIsNone(self.menu(html, 'Contenido'))
+        self.assertIn('>Guías de uso</a>', self.menu(html, 'Planificador'))
+        # El menú depende solo del rol (2026-12-09): sin redes también sale la Planificación de contenido.
+        self.assertIn('/publicaciones/planificador/', self.menu(html, 'Planificador'))
 
     def test_perfil_administrador_su_menu_no_lleva_guias_ni_secuencias(self, _log):
         from django.contrib.sessions.backends.db import SessionStore
@@ -333,7 +347,7 @@ class PantallaGuiasTest(TestCase):
         urls = {m.url for g in data['grupos'] for m in g.modulos_activos}
         self.assertFalse(urls & set(etapas.GUIAS_USO))
         self.assertNotIn('/whatsapp/secuencias/', urls)
-        self.assertNotIn(etapas.CONEXIONES, [g.nombre for g in data['grupos']])
+        self.assertNotIn(etapas.PLANIFICADOR, [g.nombre for g in data['grupos']])
         permitidos = set(data['modulos_permitidos_id'])
         for url in (*etapas.GUIAS_USO, '/whatsapp/secuencias/'):
             self.assertIn(self.modulos[url].id, permitidos, url)
@@ -350,8 +364,8 @@ class PantallaGuiasTest(TestCase):
                 for ajena in ('whatsapp', 'facebook', 'tiktok'):
                     self.assertNotIn(f'guia-panel-{ajena}', html)
                 self.assertNotIn('Guía de TikTok', html)
-                conexiones = self.menu(html, 'Conexiones')
-                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Conectar redes', 'Guías de uso'])
+                conexiones = self.menu(html, 'Planificador')
+                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Conexión de redes sociales', 'Guías de uso'])
                 self.assertRegex(conexiones, r'<a class="nav-link active"\s+href="/instagram/centro/\?[^"]*">Guías de uso</a>')
 
     def test_el_rol_no_abre_las_guias_que_no_tiene(self, _log):
@@ -401,7 +415,7 @@ class PantallaGuiasTest(TestCase):
         self.assertNotIn('role="tablist"', html)
         self.assertIn('<section class="tab-pane fade show active" id="guia-panel-tiktok">', html)
         self.assertIn('Cuentas de TikTok', html)
-        self.assertRegex(self.menu(html, 'Conexiones'), r'<a class="nav-link active"\s+href="/tiktok/centro/\?[^"]*">Guías de uso</a>')
+        self.assertRegex(self.menu(html, 'Planificador'), r'<a class="nav-link active"\s+href="/tiktok/centro/\?[^"]*">Guías de uso</a>')
 
     def test_secuencias_sigue_abriendo_con_su_permiso_y_su_miga(self, _log):
         respuesta = _cliente_http(self.marca, CLIENTE).get('/whatsapp/secuencias/')

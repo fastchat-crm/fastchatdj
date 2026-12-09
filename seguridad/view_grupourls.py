@@ -11,8 +11,42 @@ from core.custom_models import FormError
 from core.funciones import addData, salva_auditoria, merge_values, secure_module, log
 from core.funciones_adicionales import salva_logs
 from seguridad.forms import GroupModuloForm
-from seguridad.models import ModuloGrupo, GroupModulo
+from seguridad.models import Modulo, ModuloGrupo, GroupModulo
 from django.contrib import messages
+
+
+def bloques_del_editor():
+    """Lo que pinta el editor de roles, en pestañas: las secciones activas del menú, "Redes que ve este rol" (las llaves
+    por red de `whatsapp.bandeja.llaves_por_tipo`, por tipo y red) y "Otras pantallas sin sección" (cualquier módulo
+    activo que no esté en las dos anteriores). `fuera_de_secciones` son los ids de las dos últimas pestañas: el
+    formulario los devuelve en `pintados` para decir que se mostraron (`modulos_al_guardar`)."""
+    from whatsapp.bandeja import NOMBRE_RED, ICONO_RED, llaves_por_tipo
+    secciones = list(ModuloGrupo.objects.filter(status=True).prefetch_related('modulos'))
+    en_secciones = {modulo.id for seccion in secciones for modulo in seccion.modulos.all()}
+    tipos = llaves_por_tipo()
+    por_url = {}
+    for modulo in Modulo.objects.filter(status=True, url__in=[llave for _tipo, filas in tipos for _red, llave in filas]).order_by('id'):
+        por_url.setdefault(modulo.url.lower(), modulo)
+    redes, fuera = [], set()
+    for tipo, filas in tipos:
+        casillas = [{'red': red, 'nombre': NOMBRE_RED[red], 'icono': ICONO_RED[red], 'modulo': por_url.get(llave), 'url': llave}
+                    for red, llave in filas]
+        redes.append({'tipo': tipo, 'casillas': casillas})
+        fuera.update(c['modulo'].id for c in casillas if c['modulo'] and c['modulo'].id not in en_secciones)
+    otras = list(Modulo.objects.filter(status=True).exclude(id__in=en_secciones | fuera).order_by('nombre', 'id'))
+    fuera.update(modulo.id for modulo in otras)
+    return {'secciones': secciones, 'redes': redes, 'otras': otras, 'fuera_de_secciones': fuera}
+
+
+def modulos_al_guardar(instancia, elegidos, pintados_fuera):
+    """Módulos del rol al guardar. Lo que el formulario mostró se guarda como viene marcado: los módulos de las secciones
+    activas del menú y, de las pestañas de redes y de otras pantallas, los ids que el formulario devuelve en `pintados`
+    (`pintados_fuera`, cruzados con `bloques_del_editor`). Lo que no mostró se conserva como estaba (un formulario
+    abierto antes de tener esas pestañas, o un módulo inactivo fuera de las secciones): guardar nunca quita en silencio
+    lo que no se ve. Un módulo no mostrado que llega marcado se agrega."""
+    fuera = bloques_del_editor()['fuera_de_secciones'] & set(pintados_fuera)
+    no_mostrados = instancia.modulos.exclude(modulogrupo__status=True).exclude(id__in=fuera)
+    return set(elegidos) | set(no_mostrados)
 
 
 @login_required
@@ -46,8 +80,9 @@ def grupoUrlsView(request, pk, slug_name):
                             with transaction.atomic():
                                 if form.is_valid():
                                     # No guardar directamente, solo actualizar los modulos
-                                    modulos = form.cleaned_data['modulos']
-                                    instancia.modulos.set(modulos)
+                                    pintados = [int(v) for v in request.POST.getlist('pintados') if v.isdigit()]
+                                    instancia.modulos.set(modulos_al_guardar(instancia, form.cleaned_data['modulos'],
+                                                                             pintados))
                                     instancia.save()
 
                                     log(f"Modificó módulos del grupo {instancia}", request, "change", obj=instancia.id)
@@ -95,7 +130,10 @@ def grupoUrlsView(request, pk, slug_name):
                 # form.fields['group'].initial = modulo.group
                 data["form"] = form
                 qs_modulos = form.fields["modulos"].queryset
-                data["modulos_agrupados"] = ModuloGrupo.objects.filter(status=True)
+                bloques = bloques_del_editor()
+                data["modulos_agrupados"] = bloques['secciones']
+                data["redes_del_rol"] = bloques['redes']
+                data["otras_sin_seccion"] = bloques['otras']
                 data["modulos_seleccionados"] = modulos_seleccionados = list(modulo.modulos.all().values_list('id', flat=True))
                 return render(request, 'seguridad/grupourls/form.html', data)
 

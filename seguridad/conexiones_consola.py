@@ -97,9 +97,7 @@ _ENLACES = {
         'revision_app': _destino(_TIKTOK_APPS, 'Manage apps > tu app > App review > Submit for review'),
         'auditoria_publicacion': _destino(_TIKTOK_AUDITORIA, 'Formulario de auditoría de Content Posting API'),
         'mensajeria_beta': _destino(_TIKTOK_NEGOCIO, 'TikTok API for Business > My Apps > App Detail'),
-        'prueba_manual': _destino(_TIKTOK_APPS, 'Manage apps > tu app: estado en Production, Login Kit, URL '
-                                                'properties y Scopes'),
-        'prueba': _destino(_TIKTOK_NEGOCIO, 'TikTok API for Business > My Apps > App Detail > Basic Information'),
+        'prueba': _destino(_TIKTOK_APPS, 'Manage apps > tu app > App details > Credentials'),
         'webhook': _destino(_TIKTOK_NEGOCIO, 'TikTok API for Business > My Apps > App Detail'),
     },
     'linkedin': {
@@ -111,7 +109,6 @@ _ENLACES = {
         'nivel_desarrollo': _destino(_LINKEDIN_APPS, 'My apps > tu app > pestaña Products > Community Management '
                                                      'API > Request access'),
         'permisos_auth': _destino(_LINKEDIN_APPS, 'My apps > tu app > pestaña Auth > OAuth 2.0 scopes'),
-        'prueba_manual': _destino(_LINKEDIN_APPS, 'My apps > tu app: pestañas Auth, Products y Settings'),
         'nivel_estandar': _destino(_LINKEDIN_APPS, 'My apps > tu app > pestaña Products > Community Management '
                                                    'API > Standard tier'),
     },
@@ -125,7 +122,6 @@ _ENLACES = {
         'urls_registradas': _destino(_GOOGLE + 'clients', 'Google Auth Platform > Clients > Authorized redirect URIs '
                                                           '(el dominio va en Branding > Authorized domains)', True),
         'usuarios_prueba': _destino(_GOOGLE + 'audience', 'Google Auth Platform > Audience > Test users', True),
-        'prueba_manual': _destino(_GOOGLE + 'clients', 'Google Auth Platform > Clients, Data Access y Audience', True),
         'app_publicada': _destino(_GOOGLE + 'audience', 'Google Auth Platform > Audience > Publishing status', True),
         'verificacion_app': _destino(_GOOGLE + 'verification', 'Google Auth Platform > Verification Center', True),
         'auditoria_cuota': _destino(_GOOGLE_CUOTA, 'Formulario "YouTube API Services - Audit and Quota Extension"',

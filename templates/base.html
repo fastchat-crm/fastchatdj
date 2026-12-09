@@ -18,7 +18,9 @@
     {% if cargar_iconoir %}<link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>{% endif %}
     <link rel="stylesheet" href="/static/css/core/tokens_compat.css?v1.2">
     <link rel="stylesheet" href="/static/css/core/componentes.css?v1.3">
-    <link rel="stylesheet" href="/static/css/core/menu_lateral.css?v1.0">
+    <link rel="stylesheet" href="/static/css/core/ventanas.css?v1.0">
+    <link rel="stylesheet" href="/static/css/core/menu_lateral.css?v1.2">
+    <link rel="stylesheet" href="/static/css/core/tema_kuntur.css?v1.0">
     {% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}
 
     <link href="/static/assets/plugins/gritter/css/jquery.gritter.css" rel="stylesheet"/>
@@ -34,8 +36,9 @@
     <link rel="stylesheet" href="/static/stylenew/selector_sesion_global.css?v1.4">
     <link rel="stylesheet" href="/static/css/seguridad/selector_perfil.css?v1.2">
     {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
+    {% if request.user.correo_pendiente %}<link rel="stylesheet" href="/static/css/seguridad/aviso_correo.css?v1.0">{% endif %}
     {% textos_idioma %}
-    <script src="/static/stylenew/selector_sesion_global.js?v1.5" defer></script>
+    <script src="/static/stylenew/selector_sesion_global.js?v1.6" defer></script>
     {% block head %}{% endblock %}
     <script>
         {% if activar_cambio_clave %}
@@ -122,9 +125,15 @@
                                 <button type="button" class="wa-canal-chip active" data-canal="tiktok">
                                     <i class="fab fa-tiktok"></i> TikTok
                                 </button>
+                                <button type="button" class="wa-canal-chip active" data-canal="youtube">
+                                    <i class="fab fa-youtube"></i> YouTube
+                                </button>
+                                <button type="button" class="wa-canal-chip active" data-canal="linkedin">
+                                    <i class="fab fa-linkedin"></i> LinkedIn
+                                </button>
                             </li>
                             {% for s in wa_selector_sesiones %}
-                                <li data-canal="{% if s.proveedor == 'instagram' %}instagram{% elif s.proveedor == 'messenger' %}facebook{% elif s.proveedor == 'tiktok' %}tiktok{% else %}whatsapp{% endif %}">
+                                <li data-canal="{% if s.proveedor == 'instagram' %}instagram{% elif s.proveedor == 'messenger' %}facebook{% elif s.proveedor == 'tiktok' %}tiktok{% elif s.proveedor == 'youtube' %}youtube{% elif s.proveedor == 'linkedin' %}linkedin{% else %}whatsapp{% endif %}">
                                     <button type="button"
                                             class="dropdown-item wa-sesion-item {% if wa_selector_activa_id == s.id %}is-active{% endif %} {% if not s.activo %}is-paused{% endif %}"
                                             data-sesion-id="{{ s.id }}">
@@ -323,7 +332,7 @@
                                             {% endif %}{% endifchanged %}
                                             <li class="nav-item"{% if modulo.red_menu %} data-red="{{ modulo.red_menu.clave }}"{% endif %} data-buscar="{{ modulo.buscar_menu }}">
                                                 <a class="nav-link {% if modulo.activo_menu %}active{% endif %}"
-                                                   href="{{ modulo.url }}?{{ dict_url_vars_completo }}"{% if modulo.etiqueta_menu != modulo.nombre_menu %} aria-label="{{ modulo.etiqueta_menu|traducir }}"{% endif %}>{{ modulo.nombre_menu|traducir }}</a>
+                                                   href="{{ modulo.url }}{% if '?' in modulo.url %}&amp;{% else %}?{% endif %}{{ dict_url_vars_completo }}"{% if modulo.etiqueta_menu != modulo.nombre_menu %} aria-label="{{ modulo.etiqueta_menu|traducir }}"{% endif %}>{{ modulo.nombre_menu|traducir }}</a>
                                             </li>
                                         {% endif %}
                                     {% endfor %}
@@ -340,6 +349,7 @@
 </div>
 
 <div class="startbar-overlay d-print-none"></div>
+<button type="button" class="fc-menu-cerrar d-print-none" aria-label="Cerrar el menú" title="Cerrar el menú"><i class="fa fa-xmark" aria-hidden="true"></i></button>
 
 <div class="page-wrapper">
     <div class="page-content">
@@ -351,6 +361,7 @@
                     <a class="fw-semibold text-body text-decoration-underline" href="/seguridad/regresar-sesion/">{% trans "Volver a mi cuenta" %}</a>
                 </div>
             {% endif %}
+            {% if request.user.correo_pendiente and request.user.is_active %}{% include 'seguridad/_aviso_confirmar_correo.html' %}{% endif %}
             <!-- Breadcrumb modernizado -->
             <div class="row mb-2">
                 <div class="col-md-8">
@@ -547,7 +558,8 @@
 <script src="/static/assets_riz/libs/bootstrap/js/bootstrap.bundle.min.js?1"></script>
 <script src="/static/assets_riz/libs/simplebar/simplebar.min.js"></script>
 <script src="/static/assets_riz/js/app.js"></script>
-<script src="/static/assets_riz/js/sidebar-storage.js?v1.2"></script>
+<script src="/static/assets_riz/js/sidebar-storage.js?v1.3"></script>
+<script src="/static/js/core/menu_lateral.js?v1.1"></script>
 <script src="/static/jquery-3.7.1.min.js"></script>
 
 {% include 'datatable.html' %}

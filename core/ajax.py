@@ -9,14 +9,26 @@ from django.http import JsonResponse, HttpResponse
 
 # Acciones que pueden invocarse sin sesión (formularios públicos de registro y
 # catálogos geográficos). El resto expone datos de usuarios (PII) y exige login.
+# `duplicado`, `duplicado-documento` y `consultarcedulaadmin` ya no son públicas (auditoría 2026-12-05, M5):
+# ninguna página sin sesión las usa y permitían enumerar usuarios y cédulas. `duplicado-mail` tampoco (registro
+# seguro, 2026-12-07): el registro responde igual si el correo ya tiene cuenta y esta consulta lo delataba.
 ACCIONES_PUBLICAS = {
     'consultar-prefijo-celular-por-pais',
     'consultar-area-geografica',
-    'duplicado',
-    'duplicado-mail',
-    'duplicado-documento',
-    'consultarcedulaadmin',
 }
+# Públicas que dicen si existe una cuenta: límite por IP sin sesión (registro.js consulta una vez por cambio).
+ACCIONES_LIMITADAS = {'duplicado-mail'}
+# Dicen si una cédula o un usuario tiene cuenta y ninguna plantilla ni JS las usa: solo superusuario (los clientes
+# del panel son staff, así que `is_staff` no protege).
+ACCIONES_SOLO_SUPERUSUARIO = {'consultarcedulaadmin', 'duplicado', 'duplicado-documento'}
+LIMITE_ANONIMO = (20, 60)  # consultas, segundos
+
+
+def _supera_limite(request):
+    from core.funciones import get_client_ip
+    from whatsapp import estado_compartido
+    limite, segundos = LIMITE_ANONIMO
+    return estado_compartido.incr(f'ajax:publica:ip:{get_client_ip(request) or ""}', ttl=segundos) > limite
 
 
 def _puede_ver_dato_de(request, pk):
@@ -37,6 +49,11 @@ class ConsultasAjax(View):
 
             if accion not in ACCIONES_PUBLICAS and not request.user.is_authenticated:
                 return JsonResponse({'state': False, 'error': 'No autorizado.'}, status=403)
+            if accion in ACCIONES_SOLO_SUPERUSUARIO and not request.user.is_superuser:
+                return JsonResponse({'state': False, 'error': 'No autorizado.'}, status=403)
+            if accion in ACCIONES_LIMITADAS and not request.user.is_authenticated and _supera_limite(request):
+                return JsonResponse({'state': False, 'error': 'Demasiadas consultas. Intenta en un momento.'},
+                                    status=429)
 
             if accion == 'consultar-prefijo-celular-por-pais':
                 id = request.GET['id'].lower()

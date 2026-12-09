@@ -1,0 +1,19 @@
+<section class="ps-ahora ps-ahora-nueva" aria-labelledby="ps-nueva-titulo">
+    <p class="ps-ceja"><span class="ps-vivo" aria-hidden="true"></span>{% if guia.total %}Paso 1 de {{ guia.total }}{% else %}Para empezar{% endif %}</p>
+    <h2 class="ps-ahora-titulo" id="ps-nueva-titulo">Conecta tu primera red y aquí verás, <em>cada mañana</em>, quién te escribió y qué falta publicar</h2>
+    <p class="ps-ahora-sub">{% if panel.conectar.puede %}Elige por dónde te escriben más tus clientes. Puedes sumar las demás después.{% else %}Pide al responsable de tu equipo que conecte las redes de tu marca.{% endif %}</p>
+    {% if panel.conectar.tarjetas %}
+        <div class="row g-2 g-lg-3 ps-conectar-fila">
+            {% for t in panel.conectar.tarjetas %}
+                <div class="col-12 col-md-6 col-xl-4">
+                    {% if t.url %}<a class="ps-conectar{% if t.recomendada %} ps-conectar-recomendada{% endif %}" href="{{ t.url }}" aria-label="Conectar {{ t.nombre }}">{% else %}<div class="ps-conectar ps-conectar-sin-enlace">{% endif %}
+                        <span class="ps-ico ps-ico-grande ps-red-{{ t.clave }}" aria-hidden="true"><i class="{{ t.icono }}"></i></span>
+                        <span class="ps-conectar-texto"><strong>{{ t.nombre }}{% if t.recomendada %}<span class="ps-recomendada">Recomendada</span>{% endif %}</strong><span>{{ t.uso }}</span></span>
+                        {% if t.url %}<i class="fa fa-arrow-right ps-conectar-flecha" aria-hidden="true"></i>{% endif %}
+                    {% if t.url %}</a>{% else %}</div>{% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+    {% if panel.conectar.puede %}<p class="ps-ahora-pie"><i class="fa fa-shield-halved" aria-hidden="true"></i>Toma unos minutos. Entras con tu propia cuenta de cada red.</p>{% endif %}
+</section>

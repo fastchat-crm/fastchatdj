@@ -1,0 +1,6 @@
+.tc .tc-num { font-family: var(--k-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-variant-numeric: tabular-nums; }
+.tc .tc-total .tc-num { font-size: 1.15rem; font-weight: 700; }
+.tc .tc-sub { font-size: .78rem; font-weight: 600; color: var(--k-texto-suave, #6b7280); margin-bottom: .25rem; }
+.tc .tc-lista { list-style: none; padding: 0; margin: 0; }
+.tc .tc-lista li { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid var(--k-borde, #e5e7eb); font-size: .88rem; }
+.tc .tc-lista li:last-child { border-bottom: 0; }

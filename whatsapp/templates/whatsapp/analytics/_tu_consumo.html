@@ -1,0 +1,29 @@
+<div class="card mb-3 tc" id="tu-consumo">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+            <h6 class="mb-0"><i class="fab fa-whatsapp me-1" aria-hidden="true"></i>Tu consumo en plantillas de WhatsApp</h6>
+            <span class="tc-total"><span class="tc-num">${{ tu_consumo.total|floatformat:2 }}</span> <small class="text-muted">USD · {{ tu_consumo.envios }} envío{{ tu_consumo.envios|pluralize }}</small></span>
+        </div>
+        {% if tu_consumo.envios %}
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <div class="tc-sub">Por categoría</div>
+                <ul class="tc-lista">
+                    {% for c in tu_consumo.categorias %}<li><span>{{ c.nombre }}</span><span class="tc-num">{{ c.n }} · ${{ c.total|floatformat:2 }}</span></li>{% endfor %}
+                </ul>
+            </div>
+            <div class="col-12 col-md-6">
+                <div class="tc-sub">Por campaña (plantilla enviada)</div>
+                {% if tu_consumo.campanas %}
+                <ul class="tc-lista">
+                    {% for c in tu_consumo.campanas %}<li><span>{{ c.nombre }}</span><span class="tc-num">{{ c.n }} · ${{ c.total|floatformat:2 }}</span></li>{% endfor %}
+                </ul>
+                {% else %}<p class="text-muted small mb-0">Sin envíos de campañas en el periodo.</p>{% endif %}
+            </div>
+        </div>
+        {% else %}
+            <p class="text-muted small mb-0">No enviaste plantillas en este periodo.</p>
+        {% endif %}
+        <p class="text-muted small mt-2 mb-0">Estimado con la tarifa de Meta vigente al enviar. Lo que factura Meta puede variar por descuentos de volumen y ventanas gratuitas; los anuncios se pagan aparte, directo a Meta.</p>
+    </div>
+</div>

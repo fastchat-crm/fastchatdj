@@ -528,7 +528,7 @@ def custom_get_timezone(request, user=None):
     return timezone.now().astimezone(pytz.timezone(TIME_ZONE))
 
 
-RUTAS_SIN_BOTONES_FC = ('/crm/pipeline/', '/publicaciones/planificador/', '/planificador/')
+RUTAS_SIN_BOTONES_FC = ('/publicaciones/planificador/', '/planificador/')
 
 
 def addData(request, data):
@@ -622,38 +622,36 @@ def addData(request, data):
         # ucc.save()
         data['ruta_val'] = request.path
         # Perfil activo y menú según perfil (seguridad/perfiles.py): en perfil cliente
-        # no aparecen la sección Plataforma ni las pantallas solo administrativas.
-        from seguridad.perfiles import (ADMINISTRATIVO, NOMBRES, SECCION_ADMINISTRATIVA, inicio_de, modulos_del_menu,
-                                        perfil_activo, perfiles_de)
+        # no aparecen las secciones de Administrador ni las pantallas solo administrativas.
+        from seguridad.perfiles import (ADMINISTRATIVO, NOMBRES, inicio_de, modulos_del_menu, perfil_activo,
+                                        perfiles_de)
         data['perfil_activo'] = perfil = perfil_activo(request)
         data['perfiles_usuario'] = [(clave, NOMBRES[clave]) for clave in perfiles_de(request.user)]
         data['inicio_perfil'] = inicio_de(perfil)
         if request.user.es_administrativo():
             data['gruposUserLogueado'] = ", ".join(list(request.user.groups.all().values_list('name', flat=True)))
-            # Perfil normal: el menú oculta las redes sin cuentas del equipo y agrupa por red
-            # (seguridad/etapas.py, REDES_MENU); el administrador no agrupa por red. Los permisos
-            # (modulos_permitidos_id) no dependen de las redes: ocultar no quita acceso.
-            from seguridad.etapas import NOMBRES_MENU, redes_visibles
+            # Perfil normal: el menú depende solo del rol (no se oculta nada por las redes conectadas) y agrupa por
+            # red (seguridad/etapas.py, REDES_MENU); el administrador no agrupa por red. Los permisos
+            # (modulos_permitidos_id) son los mismos módulos del rol sin las pantallas administrativas.
+            from seguridad.etapas import NOMBRES_MENU
             normal = perfil != ADMINISTRATIVO
-            redes = redes_visibles(request.user) if normal and not getattr(request, 'is_ajax', False) else None
             data['agrupar_menu_por_red'] = normal
             data['modulos_permitidos_id'], data["modulos_id"] = modulos_del_menu(perfil, list(
-                GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id', flat=True)),
-                redes)
+                GroupModulo.objects.filter(group__in=request.user.groups.all()).values_list('modulos__id', flat=True)))
             modulos_id = data["modulos_id"]
             if request.path in NOMBRES_MENU:
                 data['titulo'] = NOMBRES_MENU[request.path]
             data['grupos'] = ModuloGrupo.objects.filter(status=True, modulos__id__in=modulos_id).order_by(
                 'prioridad').distinct()
             if perfil != ADMINISTRATIVO:
-                data['grupos'] = data['grupos'].exclude(nombre=SECCION_ADMINISTRATIVA)
+                data['grupos'] = data['grupos'].exclude(perfil=ADMINISTRATIVO)
             else:
-                # Perfil Administrador (2026-11-27): solo administración, una sección por subtítulo de Plataforma
-                # (etapas.secciones_administrativas) bajo el rótulo "Administración". Las de cliente no salen del
-                # menú, pero modulos_permitidos_id no cambia: ocultar no quita acceso.
+                # Perfil Administrador (2026-11-27): solo administración, las secciones guardadas con perfil
+                # Administrador (etapas.secciones_administrativas, lote secciones_admin_2) bajo el rótulo
+                # "Administración". Las de cliente no salen del menú, pero modulos_permitidos_id no cambia: ocultar no
+                # quita acceso.
                 from seguridad.etapas import secciones_administrativas
-                data['grupos'] = secciones_administrativas(Modulo.objects.filter(
-                    id__in=modulos_id, status=True, modulogrupo__status=True).distinct().order_by('orden', 'id'))
+                data['grupos'] = secciones_administrativas(modulos_id)
                 data['menu_administrativo'] = True
             data['seccion_administrativa'] = ''
             coincidentes = list(Modulo.objects.annotate(

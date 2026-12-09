@@ -19,7 +19,7 @@ Endpoints cubiertos:
     POST /whatsapp/meta_webhook/               (Meta evento)
     POST /instagram/webhook/                   (Instagram DM)
     POST /facebook/webhook/                     (Messenger)
-    POST /whatsapp/conversaciones/             (saliente: action=send)
+    POST /conversaciones/whatsapp/abiertas/    (saliente: action=send)
 """
 import hashlib
 import hmac
@@ -451,7 +451,7 @@ def messenger_webhook():
 
 
 def saliente_send_text(session_cookie):
-    url = f"{BASE_URL}/whatsapp/conversaciones/"
+    url = f"{BASE_URL}/conversaciones/whatsapp/abiertas/"
     data = {
         "action": "send",
         "pk": "1",
@@ -465,7 +465,7 @@ def saliente_send_text(session_cookie):
 
 
 def saliente_enviar_plantilla_meta(session_cookie):
-    url = f"{BASE_URL}/whatsapp/conversaciones-finalizadas/"
+    url = f"{BASE_URL}/conversaciones/whatsapp/cerradas/"
     data = {
         "action": "enviar_plantilla_meta",
         "pk": "1",

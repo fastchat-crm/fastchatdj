@@ -9,7 +9,26 @@
             <tr><th scope="row">Asistentes activos sin clave propia</th><td><strong>{{ resumen.impacto.sin_clave }}</strong> · {% if resumen.encender %}responden con la clave de uso general{% else %}dejan de responder con la clave de la plataforma{% endif %}</td></tr>
             <tr><th scope="row">Cuentas con IA donde responden</th><td><strong>{{ resumen.impacto.cuentas }}</strong> ({{ resumen.impacto.conectadas }} conectadas)</td></tr>
             <tr><th scope="row">Asistentes con clave propia</th><td><strong>{{ resumen.impacto.con_clave }}</strong> · {% if resumen.encender %}la usan solo como respaldo{% else %}dejan de tenerla como respaldo{% endif %}</td></tr>
-            <tr><th scope="row">Tope mensual del cliente</th><td>{% if resumen.tope %}{{ resumen.tope|intcomma }} tokens{% else %}Sin tope{% endif %}</td></tr>
+            <tr><th scope="row">Tope mensual del cliente</th><td>{% if resumen.tope %}{{ resumen.tope|intcomma }} tokens{% else %}Sin tope{% endif %} ({% if resumen.tope_origen == 'propio' %}propio{% else %}el tope por defecto{% endif %})</td></tr>
+        {% elif resumen.cambio == 'tope' %}
+            {% if resumen.error %}
+                <tr><td colspan="2">No se pudo leer el consumo de los clientes: el cambio se puede aplicar, pero no sabemos a cuántos afecta hoy.</td></tr>
+            {% endif %}
+            <tr><th scope="row">Tope por defecto</th><td>{% if resumen.antes %}{{ resumen.antes|intcomma }} tokens{% else %}Sin tope{% endif %} → <strong>{% if resumen.despues %}{{ resumen.despues|intcomma }} tokens{% else %}Sin tope{% endif %}</strong></td></tr>
+            <tr><th scope="row">Clientes con el tope por defecto</th><td><strong>{{ resumen.clientes }}</strong> (encendidos y sin tope propio)</td></tr>
+            <tr><th scope="row">Lo que gastaron este mes con la plataforma</th><td><strong>{{ resumen.consumo|intcomma }}</strong> tokens entre todos</td></tr>
+            <tr><th scope="row">Clientes que llegan al tope</th><td>Hoy <strong>{{ resumen.pasados_antes }}</strong> · con el cambio <strong>{{ resumen.pasados_despues }}</strong>: dejan de usar las claves de la plataforma hasta el 1 del mes siguiente</td></tr>
+            <tr><th scope="row">Clientes con tope propio</th><td><strong>{{ resumen.con_propio }}</strong> · no cambian</td></tr>
+            {% if resumen.aviso_cero %}<tr class="table-danger"><td colspan="2"><strong>{{ resumen.aviso_cero }}</strong></td></tr>{% endif %}
+        {% elif resumen.cambio == 'tope_prueba' or resumen.cambio == 'tope_dia_prueba' %}
+            <tr><th scope="row">Antes</th><td>{% if resumen.antes %}{{ resumen.antes|intcomma }} tokens{% elif resumen.cambio == 'tope_prueba' %}Sin IA hasta aprobar{% else %}Sin tope{% endif %} → <strong>{% if resumen.despues %}{{ resumen.despues|intcomma }} tokens{% elif resumen.cambio == 'tope_prueba' %}Sin IA hasta aprobar{% else %}Sin tope{% endif %}</strong></td></tr>
+            {% if resumen.aviso_cero %}<tr class="table-danger"><td colspan="2"><strong>{{ resumen.aviso_cero }}</strong></td></tr>{% endif %}
+            <tr><th scope="row">Cuentas por aprobar</th><td><strong>{{ resumen.clientes }}</strong>, que gastaron {{ resumen.consumo|intcomma }} tokens este mes</td></tr>
+            {% if resumen.cambio == 'tope_prueba' %}<tr><th scope="row">Quedan sin IA de la plataforma</th><td><strong>{{ resumen.pasados_despues }}</strong> hasta el 1 del mes siguiente o hasta aprobarlas</td></tr>{% else %}<tr><th scope="row">Gastado hoy entre todas</th><td><strong>{{ resumen.hoy|intcomma }}</strong> tokens</td></tr>{% endif %}
+        {% elif resumen.cambio == 'aprobar' %}
+            <tr><th scope="row">Cuentas</th><td>{{ resumen.clientes|join:", " }}</td></tr>
+            <tr><th scope="row">Tope mensual</th><td>{% if resumen.tope_antes %}{{ resumen.tope_antes|intcomma }}{% else %}Sin IA{% endif %} (de prueba) → <strong>{% if resumen.tope_despues %}{{ resumen.tope_despues|intcomma }} tokens{% else %}sin tope{% endif %}</strong> (por defecto)</td></tr>
+            <tr><th scope="row">Gastado este mes con la plataforma</th><td>{{ resumen.consumo|intcomma }} tokens entre todas</td></tr>
         {% else %}
             <tr><th scope="row">Antes</th><td>{% if resumen.antes %}{{ resumen.antes.etiqueta }}{% else %}Sin elegir{% if resumen.regla_de_siempre %} (se usa {{ resumen.regla_de_siempre.etiqueta }}){% endif %}{% endif %}</td></tr>
             <tr><th scope="row">Después</th><td>{% if resumen.despues %}<strong>{{ resumen.despues.etiqueta }}</strong>{% elif resumen.cambio == 'general' %}Sin elegir: la regla de siempre (la clave global activa, la marcada por defecto primero){% elif resumen.cambio == 'video' %}Sin clave de video{% else %}Sin clave de imágenes{% endif %}</td></tr>
@@ -20,7 +39,7 @@
                     <tr><th scope="row">Asistentes activos sin clave propia</th><td><strong>{{ resumen.impacto.sin_clave }}</strong> · {% if resumen.despues %}pasan a responder con esta clave{% else %}dejan de responder hasta que elijas otra{% endif %}</td></tr>
                     <tr><th scope="row">Cuentas con IA donde responden</th><td><strong>{{ resumen.impacto.cuentas }}</strong> ({{ resumen.impacto.conectadas }} conectadas)</td></tr>
                 {% else %}
-                    <tr><th scope="row">Asistentes de los clientes</th><td>Ninguno: ningún cliente tiene encendida la IA de la plataforma.</td></tr>
+                    <tr><th scope="row">Asistentes de los clientes</th><td>Ninguno: todos los clientes tienen apagada la IA de la plataforma.</td></tr>
                 {% endif %}
             {% elif resumen.cambio == 'video' %}
                 <tr><th scope="row">Funciones</th><td>Hoy ninguna función genera videos: la clave solo se usa en su prueba y queda lista para cuando existan.</td></tr>
@@ -32,7 +51,17 @@
 </table>
 {% if resumen.cambio == 'cliente' and resumen.encender %}
     <div class="alert alert-warning small mb-0">
-        El costo va a la clave de la plataforma y cuenta en el tope mensual del cliente. Siguen los topes globales, por clave
-        y por agente: al superar cualquiera, la conversación pasa a un asesor.
+        El costo va a la clave de la plataforma y cuenta en el tope mensual del cliente (el propio o, si no tiene, el por
+        defecto). Siguen los topes globales, por clave y por agente: al superar cualquiera, la conversación pasa a un asesor.
+    </div>
+{% elif resumen.cambio == 'cliente' %}
+    <div class="alert alert-warning small mb-0">
+        El cliente verá «El administrador desactivó la IA de la plataforma para esta cuenta.» al pedir contenido, imágenes o
+        videos con IA, y sus asistentes sin clave propia dejan de responder con la de la plataforma.
+    </div>
+{% elif resumen.cambio == 'tope' and not resumen.despues %}
+    <div class="alert alert-warning small mb-0">
+        Sin tope por defecto, los clientes sin tope propio solo quedan limitados por los topes globales de la plataforma y
+        los de cada clave.
     </div>
 {% endif %}

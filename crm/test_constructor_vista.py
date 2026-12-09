@@ -90,7 +90,7 @@ class PantallaTest(_Base):
                       'Te quedan 3 preparaciones completas y 20 cambios de parte este mes.',
                       'Cafetería de especialidad en el centro En Quito.', 'Oficinistas del centro'):
             self.assertIn(texto, html)
-        self.assertIn('Pide a tu administrador activar la IA', html)
+        self.assertIn('La plataforma todavía no tiene una clave de IA para uso general.', html)
         self.assertRegex(html, r'name="modo" value="ia" class="btn btn-primary" disabled')
         for pestana in ('revision', 'historial'):
             self.assertEqual(self.entrar(self.c.dueno).get(URL, {'pestana': pestana}).context['pestana'], pestana)
@@ -197,7 +197,7 @@ class DespachadorTest(_Base):
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
         self.assertIn('Ropa de niños en Quito.', html)
-        self.assertIn('Pide a tu administrador activar la IA', html)
+        self.assertIn('La plataforma todavía no tiene una clave de IA para uso general.', html)
         self.assertIn('Usar solo la plantilla', ' '.join(self.mensajes(respuesta)))
         self.assertIsNone(self.borrador())
 

@@ -1,11 +1,11 @@
-{% if bandeja %}
+{% load i18n idioma %}{% if bandeja %}
 {% if bandeja.areas or bandeja.redes %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-bandeja role="navigation" aria-label="{{ bandeja.area }}: comentarios por red">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-bandeja role="navigation" aria-label="{{ bandeja.area|traducir }}: {% trans "comentarios por red" %}">
     {% if bandeja.areas %}
-    <span class="text-muted small fw-semibold">{{ bandeja.area }}</span>
-    <div class="btn-group me-2" role="group" aria-label="{{ bandeja.area }}">
+    <span class="text-muted small fw-semibold">{{ bandeja.area|traducir }}</span>
+    <div class="btn-group me-2" role="group" aria-label="{{ bandeja.area|traducir }}">
         {% for area in bandeja.areas %}
-        <a href="{{ area.url }}" class="btn btn-sm {% if area.activa %}btn-primary{% else %}btn-light{% endif %}"{% if area.activa %} aria-current="page"{% endif %}>{{ area.nombre }}</a>
+        <a href="{{ area.url }}" class="btn btn-sm {% if area.activa %}btn-primary{% else %}btn-light{% endif %}"{% if area.activa %} aria-current="page"{% endif %}>{{ area.nombre|traducir }}</a>
         {% endfor %}
     </div>
     {% endif %}

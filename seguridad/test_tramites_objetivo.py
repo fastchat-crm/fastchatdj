@@ -48,11 +48,20 @@ class ObjetivoTramitesTest(base.SinBase):
             self.assertNotIn('sesión', bloque)
             self.assertNotIn('canal', bloque)
 
-    def test_cada_tramite_sigue_con_su_formulario(self):
+    def test_solo_los_tramites_manuales_tienen_formulario(self):
         for red in CON_TRAMITES:
             pestana = self.pestana(red)
-            for tramite in cx.red_para_pantalla(red)['tramites']:
-                self.assertIn(f'id="cx-tramite-{red}-{tramite["clave"]}"', pestana)
+            tramites = cx.red_para_pantalla(red)['tramites']
+            for tramite in tramites:
+                formulario = f'id="cx-tramite-{red}-{tramite["clave"]}"'
+                if tramite['automatico']:
+                    self.assertNotIn(formulario, pestana)
+                else:
+                    self.assertIn(formulario, pestana)
+            self.assertEqual(pestana.count('No hace falta marcarlo'), sum(t['automatico'] for t in tramites), red)
+        for red in ('linkedin', 'youtube'):
+            self.assertTrue(all(t['automatico'] for t in cx.red_para_pantalla(red)['tramites']), red)
+            self.assertNotIn('se anotan a mano', self.pestana(red))
 
     def test_meta_no_tiene_tramites_ni_prueba(self):
         html = render_to_string('seguridad/conexiones/_red.html',

@@ -637,8 +637,12 @@ class ClasificadorTest(Base):
         self.assertNotIn(CLAVE, self.imagen.msgerror or '')
 
     def test_saldo_en_una_key_global_la_deja_en_pausa_y_no_se_vuelve_a_llamar(self):
+        """Revisión 2026-12-08: una clave de la plataforma solo llega al proveedor con un permiso de `ia_disponible`;
+        aquí, el de la cuenta de la prueba (control único)."""
+        from crm import ia_disponible
         global_ = self.clave('image-01', alias='g', perfil=None, es_global=True)
-        self.assertEqual(self.fallo(global_, 1008).categoria, 'saldo')
+        with ia_disponible.autorizar(self.perfil.pk, 'imagenes', ia_disponible.CANAL_CONTENIDO):
+            self.assertEqual(self.fallo(global_, 1008).categoria, 'saldo')
         self.assertTrue(topes_ia.sin_cupo(global_))
         self.post.reset_mock()
         with self.assertRaises(gi.ErrorImagen) as ctx:
@@ -934,6 +938,8 @@ class ClavesDeImagenSinUsoDeTextoTest(Base):
             self.assertIn("function (r) { $btn.prop('disabled', false).html(original); ciaMostrarPrueba(r, true); },", archivo.read())
 
     def test_la_voz_no_toma_una_key_de_gemini_de_imagenes(self):
+        """Revisión 2026-12-08 (ronda 5): la voz elige la clave de la cuenta del agente (`_cargar_llm(perfil_id)`); sin
+        cuenta solo toma una de la plataforma, así que la prueba pasa la cuenta de sus claves."""
         import sys
         from voz import services
         texto = ApiKeyIA.objects.create(perfil=self.perfil, descripcion=CLAVE, proveedor=2, modelo='gemini-2.5-flash')
@@ -943,7 +949,7 @@ class ClavesDeImagenSinUsoDeTextoTest(Base):
         with mock.patch.dict(sys.modules, {'google': modulo_google, 'google.generativeai': genai}), \
                 mock.patch.object(services, '_llm', None), mock.patch.object(services, '_llm_modelo', None), \
                 mock.patch.dict(os.environ, {'VOZ_APIKEY_ALIAS': ''}):
-            _llm, modelo = services._cargar_llm()
+            _llm, modelo = services._cargar_llm(self.perfil.pk)
         self.assertEqual(modelo, texto.modelo)
         genai.GenerativeModel.assert_called_once_with('gemini-2.5-flash')
 
@@ -1225,9 +1231,13 @@ class RespaldoDeImagenesYGuardiaDeChatTest(Base):
         from agents_ai.agente_consultor import AgenteConsultor
         agente = AgentesIA.objects.create(perfil=self.perfil, nombre='Prueba')
         antes = self.imagen.msgerror
+        from seguridad import perfiles
         peticion = RequestFactory().post('/crm/chat/x/', {'action': 'send', 'mensaje': 'hola'})
         peticion.user = self.usuario
+        # El chat de prueba lleva `secure_module` (lote aislamiento_clientes): se aísla el control de módulos y de perfil.
         with self.sin_cliente_llm(), mock.patch.object(AgenteConsultor, '_get_embeddings', return_value=None), \
+                mock.patch.object(perfiles, 'respuesta_por_perfil', return_value=None), \
+                mock.patch.object(perfiles, 'RUTAS_LIBRES', (peticion.path,)), \
                 mock.patch.object(view_chat_agente, 'get_decrypt', return_value=(None, str(agente.id))), \
                 mock.patch.object(view_chat_agente, 'addData'), \
                 mock.patch.object(AgentesIA, 'apikey_activa', return_value=self.imagen), \

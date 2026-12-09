@@ -1,4 +1,4 @@
-<li class="list-group-item px-0 bg-transparent">
+<li class="list-group-item px-0 bg-transparent cx-permiso" id="cx-permiso-{{ permiso.nombre }}" data-cx-permiso="{{ permiso.nombre }}" tabindex="-1">
     <div class="d-flex flex-wrap align-items-center gap-2">
         <code class="cx-permiso-nombre">{{ permiso.nombre }}</code>
         <span class="badge bg-light text-dark border">{{ permiso.grupo }}</span>
@@ -6,14 +6,20 @@
         {% if permiso.opcional %}<span class="badge bg-light text-dark border">Opcional</span>{% endif %}
     </div>
     <p class="small mb-1 mt-1">{{ permiso.uso }} <span class="text-muted">Lo usan: {{ permiso.funciones_texto }}.</span>{% if permiso.nota %} <span class="text-muted">{{ permiso.nota }}</span>{% endif %}</p>
-    {% if permiso.estados or permiso.en_app %}
-        <ul class="list-unstyled d-flex flex-wrap gap-2 mb-1">
-            {% if permiso.en_app %}<li class="cx-chip cx-chip-app-{{ permiso.en_app }}">En la app: {{ permiso.en_app_texto }}</li>{% endif %}
-            {% for estado in permiso.estados %}
-                <li class="cx-chip cx-chip-{{ estado.estado }}">{{ estado.estado_texto }} · {{ estado.cuenta }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-1">
+        {% if permiso.en_app %}<li class="cx-chip cx-chip-app-{{ permiso.en_app }}">En la app: {{ permiso.en_app_texto }}</li>{% else %}<li class="cx-chip">En la app: sin leer todavía</li>{% endif %}
+        {% for estado in permiso.estados %}
+            <li class="cx-chip cx-chip-{{ estado.estado }}">{{ estado.estado_texto }} · {{ estado.cuenta }}</li>
+        {% endfor %}
+    </ul>
+    <div class="cx-validar">
+        <p class="cx-validar-resultado{% if permiso.validacion %} cx-validar-{{ permiso.validacion.resultado }}{% endif %} mb-0" data-cx-validar-resultado{% if not permiso.validacion %} hidden{% endif %}><b data-cx-validar-titulo>{% if permiso.validacion %}{{ permiso.validacion.titulo }}:{% endif %}</b> <span data-cx-validar-texto>{{ permiso.validacion.texto }}</span> <span class="cx-validar-hora" data-cx-validar-hora>{% if permiso.validacion.fecha %}Validado el {{ permiso.validacion.fecha|date:"d/m/Y" }} a las {{ permiso.validacion.fecha|date:"H:i" }}{% if permiso.validacion.quien %} por {{ permiso.validacion.quien }}{% endif %}.{% endif %}</span></p>
+        <div class="cx-validar-acciones">
+            <button type="button" class="btn btn-light" data-cx-validar="{{ permiso.nombre }}"><i class="fa fa-circle-check me-1" aria-hidden="true"></i><span data-cx-rotulo>Validar</span><span class="visually-hidden"> {{ permiso.nombre }}</span></button>
+            {% if pm.url_meta %}<a class="btn btn-light" href="{{ pm.url_meta }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Ir a Meta<span class="visually-hidden"> para {{ permiso.nombre }} (se abre en otra pestaña)</span></a>{% endif %}
+            <button type="button" class="btn btn-light" data-cx-copiar="{{ permiso.nombre }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span><span class="visually-hidden"> {{ permiso.nombre }}</span></button>
+        </div>
+    </div>
     {% if permiso.pedir_acceso or permiso.rechazado or permiso.reconectar_falta %}
         <details class="cx-pasos cx-autorizar">
             <summary>Dónde autorizar</summary>

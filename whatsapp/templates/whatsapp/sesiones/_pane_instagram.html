@@ -16,35 +16,34 @@
     <div class="guia-step">
         <span class="guia-step-num">1</span>
         <div class="guia-step-body">
-            <b>{% trans "Cuenta Business vinculada a una página de Facebook" %}</b>
+            <b>{% trans "Cuenta profesional vinculada a una página de Facebook" %}</b>
             <span>{% trans "En la app de Instagram cambia a cuenta profesional y vincúlala a tu página desde Meta Business Suite." %}</span>
         </div>
     </div>
     <div class="guia-step">
         <span class="guia-step-num">2</span>
         <div class="guia-step-body">
-            <b>{% trans "Genera el Page Access Token" %}</b>
-            <span>{% trans "Usa el Graph API Explorer de Meta con los permisos de Instagram (mensajes, comentarios y páginas) y conviértelo en token de larga duración. Para publicar y subir historias desde el Planificador incluye también <code>instagram_content_publish</code>." %}</span>
+            <b>{% trans "Pulsa Conectar Instagram" %}</b>
+            <span>{% trans "Entra con el usuario de Facebook que administra esa página, elige la página y la cuenta de Instagram y acepta los permisos (para publicar y subir historias desde el Planificador, también <code>instagram_content_publish</code>)." %}</span>
         </div>
     </div>
     <div class="guia-step">
         <span class="guia-step-num">3</span>
         <div class="guia-step-body">
-            <b>{% trans "Crea la cuenta en Instagram → Cuentas" %}</b>
-            <span>{% trans 'Pega el token y pulsa "Detectar automáticamente": el sistema llena IG User ID, Page ID y @username por ti.' %}</span>
-        </div>
-    </div>
-    <div class="guia-step">
-        <span class="guia-step-num">4</span>
-        <div class="guia-step-body">
-            <b>{% trans "Configura el webhook en tu App de Meta" %}</b>
-            <span>{% trans "Suscribe los campos messages y comments con el verify token que muestra la tarjeta de la cuenta." %}</span>
+            <b>{% trans "Revisa lo que pasará y confirma" %}</b>
+            <span>{% trans "De vuelta en MensajerIA marca la cuenta y pulsa Conectar: queda en esta lista, sin copiar tokens." %}</span>
         </div>
     </div>
 </div>
+{% if ver_meta %}
+    <details class="mt-3 small">
+        <summary>{% trans "Otra forma de conectar (solo administración)" %}</summary>
+        <a href="/instagram/sesiones/?avanzado=1" class="pane-link"><i class="fa fa-key me-1"></i> {% trans "Con token (avanzado)" %}</a>
+    </details>
+{% endif %}
 <div class="pane-actions">
     <button type="button" class="conex-btn conex-btn-light" data-cerrar>{% trans "Volver" %}</button>
-    <a href="/instagram/sesiones/" class="conex-btn conex-btn-primary">
-        <i class="fab fa-instagram me-1"></i> {% trans "Ir a Cuentas de Instagram" %}
+    <a href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-primary" data-conectar-red>
+        <i class="fab fa-instagram me-1"></i> {% trans "Conectar Instagram" %}
     </a>
 </div>

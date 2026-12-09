@@ -9,6 +9,30 @@ from .models import (
 )
 
 
+def alcance_agenda(request):
+    """(grupos, usuarios) que la persona de la petición puede elegir en la agenda: los grupos de su organización
+    (`crm.permisos_departamento.grupos_agenda_visibles`) y las personas del equipo exclusivo de su dueño
+    (`equipo_exclusivo_del_dueno`: nunca alguien que también atiende cuentas de otro dueño); el Administrador de la
+    plataforma, todos. Sin petición o sin sesión, ninguno."""
+    from autenticacion.models import Usuario
+    usuario = getattr(request, 'user', None)
+    if not getattr(usuario, 'is_authenticated', False):
+        return GrupoAgenda.objects.none(), Usuario.objects.none()
+    from crm.permisos_departamento import dueno_de, equipo_exclusivo_del_dueno, grupos_agenda_visibles
+    from seguridad.perfiles import es_administrador_plataforma
+    grupos = grupos_agenda_visibles(usuario).filter(status=True)
+    usuarios = Usuario.objects.filter(is_active=True)
+    if not es_administrador_plataforma(usuario):
+        usuarios = usuarios.filter(pk__in=equipo_exclusivo_del_dueno(dueno_de(usuario)))
+    return grupos, usuarios
+
+
+def _con_actual(queryset, modelo, pk):
+    """El queryset más la fila que el registro ya tiene, para que editarlo no falle por un valor que el
+    administrador puso fuera del alcance."""
+    return (queryset | modelo.objects.filter(pk=pk)).distinct() if pk else queryset
+
+
 class GrupoAgendaForm(forms.ModelForm):
     class Meta:
         model = GrupoAgenda
@@ -29,7 +53,9 @@ class GrupoAgendaForm(forms.ModelForm):
         self.request = kwargs.pop('request', None)
         super().__init__(*args, **kwargs)
         from autenticacion.models import Usuario
-        self.fields['responsable'].queryset = Usuario.objects.filter(is_active=True).order_by('first_name', 'last_name')
+        _grupos, usuarios = alcance_agenda(self.request)
+        self.fields['responsable'].queryset = _con_actual(
+            usuarios, Usuario, self.instance.responsable_id).order_by('first_name', 'last_name')
         self.fields['responsable'].required = False
         self.fields['responsable'].empty_label = '— Ninguno —'
         for field in self.fields.values():
@@ -64,8 +90,10 @@ class RecursoForm(forms.ModelForm):
         self.request = kwargs.pop('request', None)
         super().__init__(*args, **kwargs)
         from autenticacion.models import Usuario
-        self.fields['grupo_agenda'].queryset = GrupoAgenda.objects.filter(status=True).order_by('nombre')
-        self.fields['usuario'].queryset = Usuario.objects.filter(is_active=True).order_by('first_name', 'last_name')
+        grupos, usuarios = alcance_agenda(self.request)
+        self.fields['grupo_agenda'].queryset = grupos.order_by('nombre')
+        self.fields['usuario'].queryset = _con_actual(
+            usuarios, Usuario, self.instance.usuario_id).order_by('first_name', 'last_name')
         self.fields['usuario'].required = False
         self.fields['usuario'].empty_label = '— Ninguno —'
         self.fields['descripcion'].required = False
@@ -107,7 +135,9 @@ class ServicioForm(forms.ModelForm):
         self.request = kwargs.pop('request', None)
         grupo_id = kwargs.pop('grupo_id', None)
         super().__init__(*args, **kwargs)
-        self.fields['grupo_agenda'].queryset = GrupoAgenda.objects.filter(status=True).order_by('nombre')
+        grupos, _usuarios = alcance_agenda(self.request)
+        recursos_visibles = Recurso.objects.filter(status=True, grupo_agenda__in=grupos)
+        self.fields['grupo_agenda'].queryset = grupos.order_by('nombre')
         instance = kwargs.get('instance') or self.instance
         grupo_filtrar = None
         if instance and instance.pk and instance.grupo_agenda_id:
@@ -115,11 +145,11 @@ class ServicioForm(forms.ModelForm):
         elif grupo_id:
             grupo_filtrar = int(grupo_id)
         if grupo_filtrar:
-            self.fields['recursos'].queryset = Recurso.objects.filter(
-                grupo_agenda_id=grupo_filtrar, status=True,
+            self.fields['recursos'].queryset = recursos_visibles.filter(
+                grupo_agenda_id=grupo_filtrar,
             ).order_by('orden', 'nombre')
         else:
-            self.fields['recursos'].queryset = Recurso.objects.filter(status=True).order_by('grupo_agenda', 'orden', 'nombre')
+            self.fields['recursos'].queryset = recursos_visibles.order_by('grupo_agenda', 'orden', 'nombre')
         self.fields['descripcion'].required = False
 
     def save(self, commit=True):
@@ -153,7 +183,8 @@ class ExcepcionAgendaForm(forms.ModelForm):
         self.request = kwargs.pop('request', None)
         grupo_id = kwargs.pop('grupo_id', None)
         super().__init__(*args, **kwargs)
-        recursos_qs = Recurso.objects.filter(status=True).select_related('grupo_agenda')
+        grupos, _usuarios = alcance_agenda(self.request)
+        recursos_qs = Recurso.objects.filter(status=True, grupo_agenda__in=grupos).select_related('grupo_agenda')
         instance = kwargs.get('instance') or self.instance
         grupo_filtrar = None
         if instance and instance.pk and instance.recurso_id:

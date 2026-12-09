@@ -203,7 +203,8 @@ def _fallo_oauth(red, error, llamadas):
 def _fila(publicacion_id, tipo='', publicada_en=None, texto='', enlace='', miniatura='', faltan=(), **metricas):
     return {'publicacion_id': str(publicacion_id)[:150], 'tipo': (tipo or '')[:20], 'publicada_en': publicada_en,
             'texto_corto': ' '.join(str(texto or '').split())[:200], 'enlace': (enlace or '')[:500],
-            'miniatura': (miniatura or '')[:500], 'faltan': list(faltan),
+            'miniatura': (miniatura or '')[:500], 'faltan': list(faltan), 'texto': str(texto or ''),
+            'miniatura_completa': str(miniatura or ''),
             **{clave: metricas.get(clave) for clave in md.METRICAS_PUBLICACION}}
 
 
@@ -238,6 +239,9 @@ def leer_instagram(servicio, session_id, config, hoy, freno=None):
                 faltan = [clave for _, clave in METRICAS_INSIGHTS_IG]
                 estado, motivo = 'sin_permiso', MOTIVO_PERMISO['instagram']
             else:
+                error = r.get('error') if isinstance(r.get('error'), dict) else {}
+                logger.warning('Instagram no entregó las métricas de %s publicaciones: código %s, subcódigo %s',
+                               len(ids[inicio:inicio + 50]), error.get('code'), error.get('error_subcode'))
                 fallo = _fallo_graph('instagram', r.get('error'), 0)
                 freno_nuevo = bool(fallo.get('freno'))
                 estado = 'parcial'
@@ -329,6 +333,8 @@ def leer_tiktok(cliente, hoy):
 def leer_youtube(servicio, hoy):
     """Videos del canal con vistas, me gusta y comentarios (YouTube Data API, `videos.list` con `statistics`). Para
     antes de cada llamada si la cuota compartida llegó al aviso (80 %); `quotaExceeded` y parecidos quedan `parcial`.
+    El texto lleva título y descripción: el historial guardado los reemplaza con esta lectura (refresco de 30 días,
+    `youtube/retencion.py`), y una lectura completa cuenta como comprobación de la autorización del canal.
     La historia por día (YouTube Analytics) llega con el permiso `yt-analytics.readonly` (lote P1c)."""
     from youtube.cuota import CuotaAgotada
     from youtube.servicio import MOTIVOS_CUOTA
@@ -345,7 +351,9 @@ def leer_youtube(servicio, hoy):
             publicada = _fecha_graph((snippet.get('publishedAt') or '').replace('Z', '+0000'))
             if not _reciente(publicada, hoy):
                 continue
-            filas.append(_fila(video['id'], tipo='video', publicada_en=publicada, texto=snippet.get('title'),
+            texto = '\n\n'.join(parte for parte in (str(snippet.get('title') or ''), str(snippet.get('description') or ''))
+                                if parte)
+            filas.append(_fila(video['id'], tipo='video', publicada_en=publicada, texto=texto,
                                enlace=f"https://www.youtube.com/watch?v={video['id']}",
                                vistas=_entero(estadisticas.get('viewCount')), me_gusta=_entero(estadisticas.get('likeCount')),
                                comentarios=_entero(estadisticas.get('commentCount'))))
@@ -550,7 +558,7 @@ def _no_degrada(actual, nuevo_estado):
 
 def _combinar_foto(existente, fila):
     """Valores de la foto de hoy: los nuevos, sin cambiar un valor ya conocido por None ni un texto por vacío."""
-    valores = {clave: valor for clave, valor in fila.items() if clave != 'publicacion_id'}
+    valores = {clave: valor for clave, valor in fila.items() if clave not in ('publicacion_id', 'texto', 'miniatura_completa')}
     if existente is None:
         return valores
     for clave in md.METRICAS_PUBLICACION:
@@ -568,10 +576,13 @@ def _combinar_foto(existente, fila):
 
 def guardar_organico(sesion, red, resultado, hoy):
     """Fotos de las publicaciones (combinadas con la de hoy si ya había) y el día de la cuenta, calculado con todas las
-    fotos de hoy. Un día `completo` no baja de estado."""
+    fotos de hoy. Un día `completo` no baja de estado. Las mismas publicaciones quedan también en el historial guardado
+    (`historial_publicaciones.guardar_desde_colector`: cifras de hoy, texto completo si no había)."""
+    from .historial_publicaciones import guardar_desde_colector
     from .models import MetricaCuentaDia, MetricaPublicacionDia
     ahora = timezone.now()
     with transaction.atomic():
+        guardar_desde_colector(sesion, red, resultado['filas'], ahora)
         for fila in resultado['filas']:
             existente = MetricaPublicacionDia.objects.filter(
                 sesion=sesion, red=red, publicacion_id=fila['publicacion_id'], fecha=hoy).first()
@@ -600,6 +611,9 @@ def guardar_organico(sesion, red, resultado, hoy):
             defaults['estado'] = resultado['estado']
             defaults['motivo'] = (resultado['motivo'] or MOTIVO_RED_PUBLICACIONES.get(red, ''))[:300]
         fila, _ = MetricaCuentaDia.objects.update_or_create(sesion=sesion, fuente='organico', fecha=hoy, defaults=defaults)
+        if red == 'youtube' and resultado['estado'] == 'completo':
+            from .models import ConfigOAuthRed
+            ConfigOAuthRed.objects.filter(sesion=sesion).update(ultima_sincronizacion=ahora)
         return fila
 
 
@@ -799,9 +813,13 @@ class Corrida:
 
 def retencion(hoy=None, tanda=TANDA_BORRADO, vista_previa=False, candado=None):
     """Borra de verdad (autorizado por el dueño el 2026-12-01) las fotos de más de 13 meses y el resto de más de 37,
-    en tandas de `tanda` filas. Devuelve {modelo: filas borradas (o que se borrarían)}."""
+    en tandas de `tanda` filas. YouTube suma lo de su plazo de 30 días (`youtube/retencion.py`, Developer Policies de
+    YouTube): publicaciones sin refrescar, texto y miniatura de fotos viejas y los canales dados de baja o sin
+    autorización comprobada, en `YouTube <clave>`. Devuelve {modelo: filas borradas (o que se borrarían)}."""
+    from youtube import retencion as retencion_youtube
     from .models import MetricaAnuncioDia, MetricaCuentaDia, MetricaPublicacionDia
-    limites = md.limites_de_retencion(hoy or hoy_local())
+    hoy = hoy or hoy_local()
+    limites = md.limites_de_retencion(hoy)
     borradas = {}
     for modelo, limite in ((MetricaPublicacionDia, limites['fotos']), (MetricaCuentaDia, limites['resto']),
                            (MetricaAnuncioDia, limites['resto'])):
@@ -818,6 +836,10 @@ def retencion(hoy=None, tanda=TANDA_BORRADO, vista_previa=False, candado=None):
                 break
             total += modelo.objects.filter(id__in=ids).delete()[0]
         borradas[modelo.__name__] = total
+    if candado is not None and candado.perdido.is_set():
+        raise CandadoPerdido()
+    for clave, total in retencion_youtube.borrar_vencidos(hoy, vista_previa=vista_previa).items():
+        borradas[f'YouTube {clave}'] = total
     return borradas
 
 

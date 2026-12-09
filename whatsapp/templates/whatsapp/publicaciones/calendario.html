@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load i18n idioma %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/calendario_semana.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.2">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid p-0 cs-publicado">
+        <div class="card cs-filtros">
+            <div class="card-body">
+                <nav class="cs-filtro-redes mb-3" aria-label="{% trans "Filtrar por red" %}">
+                    <a class="cs-red-opcion{% if not filtros.red %} cs-red-activa{% endif %}" href="{{ url_todas }}"{% if not filtros.red %} aria-current="page"{% endif %}>{% trans "Todas las redes" %}</a>
+                    {% for r in redes_filtro %}
+                        {% if r.conectada %}
+                            <a class="cs-red-opcion{% if r.activa %} cs-red-activa{% endif %}" href="{{ r.url }}"{% if r.activa %} aria-current="page"{% endif %}><i class="{{ r.icono }}" aria-hidden="true"></i>{{ r.nombre }}</a>
+                        {% else %}
+                            <span class="cs-red-opcion cs-red-apagada"><i class="{{ r.icono }}" aria-hidden="true"></i>{{ r.nombre }} <small>· {% trans "Sin conectar" %}</small></span>
+                        {% endif %}
+                    {% endfor %}
+                </nav>
+                <form class="row g-2 align-items-end" method="get" action="{{ ruta }}" role="search" aria-label="{% trans "Filtrar el calendario" %}">
+                    <input type="hidden" name="vista" value="{{ cal.vista }}">
+                    <input type="hidden" name="{{ clave_rango }}" value="{{ valor_rango }}">
+                    {% if filtros.red %}<input type="hidden" name="red" value="{{ filtros.red }}">{% endif %}
+                    <div class="col-12 col-md-5 col-lg-4">
+                        <label class="form-label" for="cs-cuenta">{% trans "Cuenta" %}</label>
+                        <select class="form-select" id="cs-cuenta" name="cuenta">
+                            <option value="">{% trans "Todas las cuentas" %}</option>
+                            {% for c in cuentas_filtro %}<option value="{{ c.id }}"{% if filtros.cuenta == c.id %} selected{% endif %}>{{ c.nombre }} · {{ c.red }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4 col-lg-3">
+                        <label class="form-label" for="cs-tipo">{% trans "Tipo" %}</label>
+                        <select class="form-select" id="cs-tipo" name="tipo">
+                            <option value="">{% trans "Todos los tipos" %}</option>
+                            {% for clave, nombre in tipos %}<option value="{{ clave }}"{% if filtros.tipo == clave %} selected{% endif %}>{{ nombre|traducir }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-auto d-flex gap-2">
+                        <button type="submit" class="btn cs-boton cs-boton-sec"><i class="fa fa-filter me-2" aria-hidden="true"></i>{% trans "Filtrar" %}</button>
+                        {% if hay_filtros %}<a class="btn cs-boton cs-boton-sec" href="{{ url_sin_filtros }}"><i class="fa fa-xmark me-2" aria-hidden="true"></i>{% trans "Quitar filtros" %}</a>{% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+        <p class="cs-nota"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ nota|traducir }}</p>
+        {% if sin_cuentas %}<p class="cs-nota">{% trans "Todavía no hay cuentas conectadas que puedas ver en este calendario." %}</p>{% endif %}
+        {% include 'whatsapp/calendario/_ventana.html' with cal_nombre="Publicado" cal_acciones='whatsapp/calendario/_acciones_publicado.html' %}
+    </div>
+    {% include 'whatsapp/comentarios/_ventana.html' %}
+{% endblock %}

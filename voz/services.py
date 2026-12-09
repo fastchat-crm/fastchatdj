@@ -10,6 +10,7 @@ import audioop
 import io
 import logging
 import os
+import threading
 import wave
 from pathlib import Path
 from typing import Optional
@@ -23,6 +24,10 @@ _whisper = None
 _piper = None
 _llm = None
 _llm_modelo = ''
+_llm_clave = None
+_CANDADO_LLM = threading.Lock()
+ESPERA_CANDADO_SEG = 25
+TIEMPO_MAXIMO_LLM_SEG = 20
 
 
 def _cargar_whisper():
@@ -56,28 +61,48 @@ def _cargar_piper():
     return _piper
 
 
-def _cargar_llm():
-    global _llm, _llm_modelo
-    if _llm is not None:
-        return _llm, _llm_modelo
+def _elegir_clave(perfil_id=None):
+    """La clave Gemini de la voz, ya pasada por el control único (`exigir_clave`). Revisión 2026-12-08 (ronda 5): nunca la
+    última clave Gemini de cualquier cuenta; con `perfil_id`, la clave propia de esa cuenta o, si no tiene, una de la
+    plataforma (sin perfil); sin cuenta, solo una de la plataforma. `VOZ_APIKEY_ALIAS` filtra por alias. Una de la
+    plataforma necesita el permiso de la cuenta en cada turno. Revisión 2026-12-08 (lote 3): lee la base y verifica
+    FUERA del candado de la voz (`pensar`)."""
+    from django.db.models import F, Q
+    from agents_ai.providers.autorizacion import exigir_clave
+    from agents_ai.providers.capacidades import solo_chat
     from crm.models import ApiKeyIA
-    import google.generativeai as genai
 
     alias = os.getenv('VOZ_APIKEY_ALIAS', '').strip()
-    from agents_ai.providers.capacidades import solo_chat
     qs = solo_chat(ApiKeyIA.objects.filter(proveedor=PROVEEDOR_GEMINI, estado=True, status=True))
+    qs = qs.filter(Q(perfil_id=perfil_id) | Q(perfil__isnull=True)) if perfil_id else qs.filter(perfil__isnull=True)
     if alias:
         qs = qs.filter(alias=alias)
-    obj = qs.order_by('-id').first()
+    obj = qs.order_by(F('perfil_id').asc(nulls_last=True), '-id').first()
     if obj is None:
-        raise RuntimeError('No hay ApiKeyIA Gemini activa (proveedor=2).')
+        raise RuntimeError('No hay ApiKeyIA Gemini activa (proveedor=2) para esta cuenta ni de la plataforma.')
+    exigir_clave(obj.descripcion, obj)
+    return obj
 
-    from core.crypto import exigir_descifrada
-    genai.configure(api_key=exigir_descifrada(obj.descripcion))
+
+def _configurar(obj):
+    """El modelo Gemini configurado con la clave `obj` (ya elegida y verificada por `_elegir_clave`): `genai.configure`
+    es global al proceso, así que se llama dentro del candado de la voz y solo si la clave cambió. Sin base ni red."""
+    global _llm, _llm_modelo, _llm_clave
+    if _llm is not None and _llm_clave is not None and _llm_clave.pk == obj.pk:
+        return _llm, _llm_modelo
+    from agents_ai.providers.autorizacion import exigir_clave
+    import google.generativeai as genai
+    genai.configure(api_key=exigir_clave(obj.descripcion, obj))
+    _llm_clave = obj
     _llm_modelo = obj.modelo or 'gemini-1.5-flash'
     _llm = genai.GenerativeModel(_llm_modelo)
     logger.info('[voz] LLM listo alias=%s modelo=%s', obj.alias, _llm_modelo)
     return _llm, _llm_modelo
+
+
+def _cargar_llm(perfil_id=None):
+    """El modelo Gemini de la voz para la cuenta `perfil_id` (`_elegir_clave` + `_configurar`)."""
+    return _configurar(_elegir_clave(perfil_id))
 
 
 def transcribir_pcm(pcm_bytes: bytes, sample_rate: int = SAMPLE_RATE_TELEFONICO) -> str:
@@ -93,15 +118,16 @@ def transcribir_pcm(pcm_bytes: bytes, sample_rate: int = SAMPLE_RATE_TELEFONICO)
     return ' '.join(s.text for s in segments).strip()
 
 
-def pensar(texto_usuario: str, historial: Optional[list[tuple[str, str]]] = None) -> str:
-    """Prompt minimo para llamada telefonica. Historial = lista (rol, texto)."""
+def pensar(texto_usuario: str, historial: Optional[list[tuple[str, str]]] = None, perfil_id=None) -> str:
+    """Prompt minimo para llamada telefonica. Historial = lista (rol, texto). `perfil_id`: la cuenta del agente de la
+    llamada (elige su clave en `_cargar_llm`). Revisión 2026-12-08 (ronda final): `genai.configure` es global al proceso
+    y `GenerativeModel` de google-generativeai 0.8 no recibe su propia clave, así que elegir y configurar la clave y
+    generar van bajo `_CANDADO_LLM`: dos llamadas a la vez de cuentas distintas no se cruzan la clave. Revisión
+    2026-12-08 (lote 2): nadie espera el candado más de `ESPERA_CANDADO_SEG` (si no lo consigue, la frase neutra) y la
+    llamada al proveedor tiene `TIEMPO_MAXIMO_LLM_SEG`: un proveedor colgado no deja a las demás llamadas esperando.
+    Revisión 2026-12-08 (lote 3): elegir la clave (base y verificación) va antes y fuera del candado; dentro solo quedan
+    configurar (sin base ni red) y generar, con su tiempo máximo."""
     historial = historial or []
-    try:
-        llm, _ = _cargar_llm()
-    except Exception as exc:
-        logger.exception('[voz] LLM no disponible: %s', exc)
-        return 'Disculpa, no puedo procesar tu consulta ahora. Gracias por llamar.'
-
     contexto = '\n'.join(
         f"{'Cliente' if rol == 'cliente' else 'Asistente'}: {t}"
         for rol, t in historial[-6:]
@@ -112,11 +138,27 @@ def pensar(texto_usuario: str, historial: Optional[list[tuple[str, str]]] = None
         f'{contexto}\nCliente: {texto_usuario}\nAsistente:'
     )
     try:
-        resp = llm.generate_content(prompt)
-        return resp.text.strip()
+        clave = _elegir_clave(perfil_id)
     except Exception as exc:
-        logger.exception('[voz] LLM fallo: %s', exc)
-        return 'Disculpa, tuve un problema. Puedes repetir?'
+        logger.exception('[voz] LLM no disponible: %s', exc)
+        return 'Disculpa, no puedo procesar tu consulta ahora. Gracias por llamar.'
+    if not _CANDADO_LLM.acquire(timeout=ESPERA_CANDADO_SEG):
+        logger.error('[voz] el LLM sigue ocupado tras %s s; esta llamada no espera más', ESPERA_CANDADO_SEG)
+        return 'Disculpa, no puedo procesar tu consulta ahora. Gracias por llamar.'
+    try:
+        try:
+            llm, _ = _configurar(clave)
+        except Exception as exc:
+            logger.exception('[voz] LLM no disponible: %s', exc)
+            return 'Disculpa, no puedo procesar tu consulta ahora. Gracias por llamar.'
+        try:
+            resp = llm.generate_content(prompt, request_options={'timeout': TIEMPO_MAXIMO_LLM_SEG})
+            return resp.text.strip()
+        except Exception as exc:
+            logger.exception('[voz] LLM fallo: %s', exc)
+            return 'Disculpa, tuve un problema. Puedes repetir?'
+    finally:
+        _CANDADO_LLM.release()
 
 
 def _piper_a_pcm(texto: str, target_rate: int) -> tuple[bytes, int]:

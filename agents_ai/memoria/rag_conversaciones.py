@@ -127,7 +127,9 @@ def _indexar_texto(agente_id, embeddings, texto: str, metadata: dict, espera_can
     if embeddings is None or not (texto or '').strip():
         return False
     try:
-        vector = embeddings.embed_documents([texto])[0]
+        from agents_ai.providers.autorizacion import indexacion_sin_marcas
+        with indexacion_sin_marcas():
+            vector = embeddings.embed_documents([texto])[0]
     except Exception as exc:
         logger.warning("Embedding de memoria falló para el agente %s: %s", agente_id, exc)
         return False
@@ -181,11 +183,21 @@ def guardar_interaccion(agente_id, embeddings, pregunta: str, respuesta: str,
     )
 
 
+def _guardar_interaccion_en_hilo(*args, **kwargs):
+    """`guardar_interaccion` en el hilo de fondo; al terminar cierra la conexión a la base que abrió ese hilo (la
+    verificación y el registro del consumo escriben en la base). Revisión 2026-12-08 (lote 3, ronda 3)."""
+    from django.db import close_old_connections
+    try:
+        return guardar_interaccion(*args, **kwargs)
+    finally:
+        close_old_connections()
+
+
 def guardar_interaccion_async(agente_id, embeddings, pregunta: str, respuesta: str,
                               conversacion_id: str = None) -> None:
     """Versión en background — no agrega latencia a la respuesta del chat."""
     hilo = threading.Thread(
-        target=guardar_interaccion,
+        target=_guardar_interaccion_en_hilo,
         args=(agente_id, embeddings, pregunta, respuesta),
         kwargs={'conversacion_id': conversacion_id},
         daemon=True,

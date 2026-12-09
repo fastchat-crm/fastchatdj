@@ -3,19 +3,32 @@
 `/conversaciones/<red>/<estado>/` y `/comentarios/<red>/` (`whatsapp/view_bandeja.py`) delegan en
 las vistas de siempre. Este módulo arma el catálogo de redes y estados, sus URLs, quién puede abrir
 cada una y el contexto de la barra común (`whatsapp/bandeja/_barra.html` en el chat y
-`_barra_pagina.html` en comentarios). Las URLs por red de antes siguen funcionando y muestran la misma
-barra. Permisos: `/conversaciones/` y `/comentarios/` son solo la entrada del menú y la raíz; cada red
-y estado lo concede la pantalla por red de antes. Ver .ai/docs/conversaciones.md § Bandeja única.
+`_barra_pagina.html` en comentarios). Las URLs por red de antes (`/<red>/conversaciones*/`, `/<red>/comentarios/`)
+solo redirigen (302, `a_la_bandeja_unica`) a su URL integrada.
+
+Permisos (regla B1, lote integrar_permisos_red del 2026-12-08): cada red, y en conversaciones cada estado, la concede
+su llave integrada, que es su propia URL: `/conversaciones/<red>/<estado>/`, `/comentarios/<red>/`,
+`/publicaciones/<red>/` y `/respuestas-automaticas/<red>/` (`llaves_de_red`). Las entradas del menú
+(`/conversaciones/`, `/comentarios/`, `/publicaciones/`, `/respuestas-automaticas/`, `RAICES`) abren su raíz pero no
+conceden ninguna red (`puede_abrir`, `con_guardia`). Mientras queden módulos con las URLs por red de antes, cada una
+equivale a su llave integrada y al revés (`puede_abrir`; `con_equivalentes` para las listas de URLs), así el código se despliega antes que los datos
+(`scripts/integrar_permisos_red.py`) y las pantallas que aún enlazan o comprueban una URL de antes siguen igual.
+Ver .ai/docs/conversaciones.md § Bandeja única.
 """
 import copy
+from functools import lru_cache
 
 from django.db.models import Count, F, Q
+from django.http import HttpResponseRedirect
 
 from core.funciones import secure_module
 
 AREA = 'Mensajes'
 PREFIJO_CONVERSACIONES = '/conversaciones/'
 PREFIJO_COMENTARIOS = '/comentarios/'
+PREFIJO_PUBLICACIONES = '/publicaciones/'
+PREFIJO_RESPUESTAS = '/respuestas-automaticas/'
+RAICES = (PREFIJO_CONVERSACIONES, PREFIJO_COMENTARIOS, PREFIJO_PUBLICACIONES, PREFIJO_RESPUESTAS)
 
 REDES = ('whatsapp', 'instagram', 'facebook', 'tiktok')
 CANAL_DE_RED = {'whatsapp': None, 'instagram': 'instagram', 'facebook': 'messenger', 'tiktok': 'tiktok'}
@@ -26,6 +39,7 @@ TODAS = 'todas'
 CLAVE_CUENTA_EN_PAUSA = 'bandeja_cuenta_en_pausa'
 REDES_COMENTARIO = ('instagram', 'facebook', 'tiktok')
 REDES_COMENTARIO_EN_VIVO = ('youtube', 'linkedin')
+REDES_REGLAS = ('instagram', 'facebook')
 NOMBRE_RED = {'whatsapp': 'WhatsApp', 'instagram': 'Instagram', 'facebook': 'Facebook', 'tiktok': 'TikTok',
               'youtube': 'YouTube', 'linkedin': 'LinkedIn', TODAS: 'Todas'}
 ICONO_RED = {
@@ -84,8 +98,8 @@ def url_conversaciones(red, estado):
 
 
 def url_conversaciones_red(red, estado):
-    """URL de antes (por red) del estado; '' si la red no lo tiene."""
-    return _branding(red).get(ESTADOS_CONVERSACION[estado]['clave_url']) or ''
+    """Llave de ese estado de la red (regla B1): su URL integrada; '' si la red no lo tiene."""
+    return url_conversaciones(red, estado) if estado in estados_de_red(red) else ''
 
 
 def proveedores_de(redes):
@@ -93,7 +107,7 @@ def proveedores_de(redes):
 
 
 def redes_permitidas(rutas, redes, estado):
-    """Redes de `redes` donde el rol abre ese estado con su pantalla por red de antes (regla B1)."""
+    """Redes de `redes` donde el rol tiene la llave de ese estado (regla B1)."""
     return [red for red in redes if ruta_permiso_conversaciones(rutas, red, estado)]
 
 
@@ -116,8 +130,105 @@ def url_comentarios(red):
 
 
 def url_comentarios_red(red):
-    """URL de antes de los comentarios de la red; 'todas' no tenía. YouTube y LinkedIn también tienen la suya."""
-    return f'/{red}/comentarios/' if red in REDES_COMENTARIO + REDES_COMENTARIO_EN_VIVO else ''
+    """Llave de los comentarios de la red (regla B1): su URL integrada; 'todas' no tiene."""
+    return url_comentarios(red) if red in REDES_COMENTARIO + REDES_COMENTARIO_EN_VIVO else ''
+
+
+def url_reglas_red(red):
+    """Llave de las respuestas automáticas de la red (regla B1); '' si la red no tiene reglas de comentarios."""
+    return f'{PREFIJO_RESPUESTAS}{red}/' if red in REDES_REGLAS else ''
+
+
+@lru_cache(maxsize=None)
+def _llaves():
+    from .publicaciones_unificadas import REDES as REDES_PUBLICACION
+    llaves = {}
+    for red in REDES:
+        branding = _branding(red)
+        for estado in estados_de_red(red):
+            llaves[url_conversaciones(red, estado)] = branding[ESTADOS_CONVERSACION[estado]['clave_url']]
+    for red in REDES_COMENTARIO + REDES_COMENTARIO_EN_VIVO:
+        llaves[url_comentarios(red)] = f'/{red}/comentarios/'
+    for red in REDES_PUBLICACION:
+        llaves[f'{PREFIJO_PUBLICACIONES}{red}/'] = f'/{red}/publicaciones/'
+    for red in REDES_REGLAS:
+        llaves[url_reglas_red(red)] = f'/{red}/reglas-comentarios/'
+    return tuple(llaves.items())
+
+
+def llaves_de_red():
+    """{llave integrada por red: URL por red de antes que reemplaza}. Es el catálogo de la regla B1, del editor de
+    roles y de `scripts/integrar_permisos_red.py`."""
+    return dict(_llaves())
+
+
+NOMBRE_TIPO_LLAVE = {'conversaciones': 'Conversaciones', 'comentarios': 'Comentarios', 'publicaciones': 'Publicaciones',
+                     'respuestas-automaticas': 'Respuestas automáticas'}
+
+
+def nombre_de_llave(llave):
+    """Nombre del `Modulo` de una llave: «Conversaciones · Instagram · Abiertas», «Comentarios · YouTube»,
+    «Respuestas automáticas · Facebook». Lo usan `scripts/integrar_permisos_red.py` y `seed_modulos`."""
+    partes = [parte for parte in llave.split('/') if parte]
+    nombre = f'{NOMBRE_TIPO_LLAVE[partes[0]]} · {NOMBRE_RED[partes[1]]}'
+    return f"{nombre} · {ESTADOS_CONVERSACION[partes[2]]['nombre']}" if len(partes) > 2 else nombre
+
+
+def llaves_por_tipo():
+    """[(tipo, [(red, llave)])]: las llaves por red agrupadas por tipo, para el editor de roles. Contactos usa las URLs
+    por red de siempre (`contactos_unificados.URL_POR_RED`): su pantalla integrada es de solo lectura y el alta, la
+    edición y la importación siguen en la de cada red."""
+    from . import contactos_unificados
+    from .publicaciones_unificadas import REDES as REDES_PUBLICACION
+    llaves = llaves_de_red()
+    tipos = []
+    for estado in ORDEN_ESTADOS:
+        filas = [(red, url_conversaciones(red, estado)) for red in REDES if url_conversaciones(red, estado) in llaves]
+        tipos.append((f"Conversaciones · {ESTADOS_CONVERSACION[estado]['nombre']}", filas))
+    tipos.append(('Comentarios', [(red, url_comentarios_red(red)) for red in REDES_COMENTARIO + REDES_COMENTARIO_EN_VIVO]))
+    tipos.append(('Publicaciones', [(red, f'{PREFIJO_PUBLICACIONES}{red}/') for red in REDES_PUBLICACION]))
+    tipos.append(('Respuestas automáticas', [(red, url_reglas_red(red)) for red in REDES_REGLAS]))
+    tipos.append(('Contactos', list(contactos_unificados.URL_POR_RED.items())))
+    return tipos
+
+
+def es_llave_de_red(ruta):
+    """True si `ruta` es (o cuelga de) una llave integrada por red: `/<raíz>/<red>/...` con la red con nombre propio."""
+    partes = (ruta or '').lower().split('/')
+    return len(partes) > 3 and f'/{partes[1]}/' in RAICES and partes[2] in NOMBRE_RED and partes[2] != TODAS
+
+
+def con_equivalentes(rutas):
+    """`rutas` (en minúsculas) más la otra cara de cada par de `llaves_de_red`: la llave integrada de cada URL por red
+    de antes que tenga el rol y la URL de antes de cada llave integrada. Así el código funciona antes y después del
+    script de datos. TRANSITORIO: cuando no quede ningún `Modulo` con URLs por red de antes, se quita esta función y
+    sus usos (`puede_abrir`, `seguridad.redes.urls_permitidas`, `seguridad.funciones_inicio.urls_permitidas`) y el
+    cambio de ruta de `con_guardia`; ver .ai/docs/conversaciones.md § Llaves de red integradas."""
+    rutas = tuple((ruta or '').lower() for ruta in rutas if ruta)
+    presentes = set(rutas)
+    extra = []
+    for llave, anterior in _llaves():
+        if llave in presentes and anterior not in presentes:
+            extra.append(anterior)
+        elif anterior in presentes and llave not in presentes:
+            extra.append(llave)
+    return rutas + tuple(extra)
+
+
+def ruta_unificada(ruta):
+    """URL integrada que reemplaza a la URL por red `ruta` (conversaciones en cualquier estado, comentarios,
+    publicaciones o reglas); '' si `ruta` no es una de ellas."""
+    ruta = (ruta or '').lower()
+    return next((llave for llave, anterior in _llaves() if ruta and anterior == ruta), '')
+
+
+def a_la_bandeja_unica(request, *args, **kwargs):
+    """Vista de las URLs por red de conversaciones y comentarios: solo redirige (302) a su URL integrada, con la misma
+    consulta, en cualquier método. Decisión del dueño del 2026-12-08 ("Redirigir y borrar de BD"): su módulo se borra y
+    el permiso es la llave integrada, que la bandeja única comprueba (`con_guardia`)."""
+    destino = ruta_unificada(request.path) or PREFIJO_CONVERSACIONES
+    consulta = request.GET.urlencode()
+    return HttpResponseRedirect(f'{destino}?{consulta}' if consulta else destino)
 
 
 def en_bandeja(request):
@@ -166,46 +277,67 @@ def rutas_del_usuario(usuario):
 
 
 def puede_abrir(rutas, ruta):
-    """Regla de `secure_module` sobre `rutas_del_usuario`: algún módulo es prefijo de la ruta."""
+    """Regla de `secure_module` sobre `rutas_del_usuario`: algún módulo es prefijo de la ruta. Regla B1: una ruta por
+    red (`es_llave_de_red`) no la concede la entrada del menú de su raíz (`RAICES`), solo una llave de esa red; la ruta
+    de la red entera (`/conversaciones/instagram/`) la abre cualquier llave que cuelgue de ella. Una llave y su URL por
+    red de antes (`llaves_de_red`) valen lo mismo mientras quede alguno de los dos módulos (`con_equivalentes`)."""
     if rutas is None:
         return True
     ruta = (ruta or '').lower()
-    return bool(ruta) and any(ruta.startswith(prefijo) for prefijo in rutas)
+    if not ruta:
+        return False
+    llave = es_llave_de_red(ruta)
+    return any((ruta.startswith(prefijo) and not (llave and prefijo in RAICES)) or (llave and prefijo.startswith(ruta))
+               for prefijo in con_equivalentes(rutas))
 
 
 def ruta_permiso_conversaciones(rutas, red, estado):
-    """Pantalla por red de antes que concede ver ese estado de la red; None si el rol no la tiene.
+    """Llave que concede ver ese estado de la red; None si el rol no la tiene.
 
     La entrada `/conversaciones/` no cuenta: es solo el menú y la raíz, así nadie gana redes ni
     estados que su rol no tenía.
     """
-    anterior = url_conversaciones_red(red, estado)
-    return anterior if anterior and puede_abrir(rutas, anterior) else None
+    llave = url_conversaciones_red(red, estado)
+    return llave if llave and puede_abrir(rutas, llave) else None
 
 
 def ruta_permiso_comentarios(rutas, red, redes):
     """Igual para comentarios. 'Todas' pide permiso en cada red que mezcla."""
     if red == TODAS:
-        anteriores = [url_comentarios_red(r) for r in redes]
-        return anteriores[0] if anteriores and all(puede_abrir(rutas, a) for a in anteriores) else None
-    anterior = url_comentarios_red(red)
-    return anterior if anterior and puede_abrir(rutas, anterior) else None
+        llaves = [url_comentarios_red(r) for r in redes]
+        return llaves[0] if llaves and all(puede_abrir(rutas, llave) for llave in llaves) else None
+    llave = url_comentarios_red(red)
+    return llave if llave and puede_abrir(rutas, llave) else None
 
 
 def con_guardia(request, ruta_permiso, vista, *args, **kwargs):
     """Corre `vista(request, ...)` detrás de `secure_module`, evaluado sobre `ruta_permiso`.
 
     `secure_module` decide por `request.path`. Aquí recibe una copia de la petición con la ruta que
-    concede el permiso (la unificada o la de la red) y la vista recibe la petición original, así la
-    regla de acceso (staff, perfil, módulos por prefijo) es exactamente la de siempre.
+    concede el permiso (la raíz o la llave de la red) y la vista recibe la petición original, así la
+    regla de acceso (staff, perfil, módulos por prefijo) es exactamente la de siempre. Además, una llave por
+    red pide la llave o su URL de antes (`puede_abrir`): la entrada del menú de su raíz no basta; sin ellas, la página
+    «Sin acceso». Si el rol solo tiene la URL de antes (antes de correr el script de datos), `secure_module` se evalúa
+    sobre esa URL.
     """
-    from seguridad.perfiles import respuesta_por_perfil
+    from seguridad.perfiles import respuesta_por_perfil, respuesta_sin_seccion
     bloqueo = respuesta_por_perfil(request)
     if bloqueo is not None:
         return bloqueo
     copia = copy.copy(request)
     copia.path = ruta_permiso
-    return secure_module(lambda _copia: vista(request, *args, **kwargs))(copia)
+    anterior = dict(_llaves()).get((ruta_permiso or '').lower())
+    if anterior:
+        rutas = rutas_del_usuario(request.user)
+        if rutas is not None and not any(ruta_permiso.lower().startswith(p) for p in rutas) \
+                and any(anterior.startswith(p) for p in rutas):
+            copia.path = anterior
+
+    def protegida(_copia):
+        if es_llave_de_red(ruta_permiso) and not puede_abrir(rutas_del_usuario(request.user), ruta_permiso):
+            return respuesta_sin_seccion(request)
+        return vista(request, *args, **kwargs)
+    return secure_module(protegida)(copia)
 
 
 def redes_conversacion(usuario):
@@ -249,6 +381,34 @@ def cuenta_en_pausa_pedida(request):
             return recordada[0]
         sesion.pop(CLAVE_CUENTA_EN_PAUSA, None)
     return None
+
+
+def cuenta_del_encabezado(request, cuentas):
+    """La cuenta elegida en el selector del encabezado (`session['wa_sesion_id']`) como filtro por defecto de una
+    pantalla, solo si está entre `cuentas` (objetos con `pk` y `activo`, o dicts con `id` y `en_pausa`): si es de otra
+    red o el usuario ya no la ve, None ("Todas"). Una cuenta en pausa no se elige si hay otra activa, como en
+    `sesion_global_vigente`. Solo lee: no cambia la selección del encabezado. Pedido del dueño del 2026-12-05: que
+    cada pantalla arranque con la cuenta marcada arriba."""
+    from core.funciones import WA_SESION_ACTIVA_KEY
+    try:
+        elegida = int(getattr(request, 'session', {}).get(WA_SESION_ACTIVA_KEY) or 0)
+    except (TypeError, ValueError):
+        return None
+    if not elegida:
+        return None
+
+    def datos(cuenta):
+        if isinstance(cuenta, dict):
+            return cuenta.get('id'), not cuenta.get('en_pausa')
+        return cuenta.pk, getattr(cuenta, 'activo', True)
+
+    filas = [datos(c) for c in cuentas]
+    activa = dict(filas).get(elegida)
+    if activa is None:
+        return None
+    if not activa and any(a for _i, a in filas):
+        return None
+    return elegida
 
 
 def sesion_global_vigente(sesiones, sesion_id):
@@ -342,7 +502,7 @@ def destino_conversacion(usuario, conversacion):
 
 
 def abre_conversaciones(rutas):
-    """True si el rol tiene al menos una pantalla de conversaciones por red (lo único que concede)."""
+    """True si el rol tiene al menos una llave de conversaciones por red (lo único que concede)."""
     return any(puede_abrir(rutas, url) for url in (url_conversaciones_red(r, e) for r in REDES for e in estados_de_red(r)) if url)
 
 
@@ -379,7 +539,7 @@ def _contar(items, totales, incluir_activa=True):
 
 
 def barra_conversaciones(request, canal_fijo, estado_actual, totales=None):
-    """Contexto de la barra en las pantallas de conversaciones (bandeja o rutas por red de antes).
+    """Contexto de la barra en las pantallas de conversaciones de la bandeja.
 
     Chips de la barra superior: "Todas" (con dos o más redes) y cada red con sesiones que el usuario
     puede leer, activas o en pausa (más la actual), que su rol abre. Pestañas: los estados de la red actual que su rol abre.
@@ -425,7 +585,7 @@ def barra_conversaciones(request, canal_fijo, estado_actual, totales=None):
 
 
 def barra_comentarios(request, canal_fijo):
-    """Contexto de la barra en las pantallas de comentarios (bandeja o rutas por red de antes).
+    """Contexto de la barra en las pantallas de comentarios de la bandeja.
 
     Los estados (Nuevos, Respondidos, Ocultos) siguen en las tarjetas y el filtro de la pantalla. YouTube y
     LinkedIn van como chips propios (sus comentarios llegan en vivo y no entran en "Todas").

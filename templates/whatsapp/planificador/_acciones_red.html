@@ -1,0 +1,70 @@
+{% load i18n %}<span class="pl-red-acciones">
+    {% if d.puede_reintentar %}<form method="post" action="{{ url }}" data-pl-confirmar="{{ d.titulo_reintentar }}" data-pl-pasara="{% trans "Esto es lo que pasará:" %} {{ d.pasara_reintentar }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reintentar_red">
+        <input type="hidden" name="pieza" value="{{ s.id }}">
+        <input type="hidden" name="destino" value="{{ d.id }}">
+        <input type="hidden" name="pestana" value="{{ volver }}">
+        {% if volver == 'plan' %}<input type="hidden" name="volver" value="{{ qs_aqui }}">{% endif %}
+        {% if d.confirmar_revisado %}<label class="pl-red-revisado" for="pl-revisado-{{ d.id }}{{ sufijo }}"><input class="form-check-input" type="checkbox" id="pl-revisado-{{ d.id }}{{ sufijo }}" name="revisado" value="1" required>{% trans "Revisé la página y no salió" %}</label>{% endif %}
+        <button type="submit" class="btn pl-btn btn-primary" aria-label="{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Reintentar ahora en {{ red }} ({{ cuenta }}){% endblocktrans %}"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Reintentar ahora" %}</button>
+    </form>{% endif %}
+    {% if d.confirmar_revisado and d.url_pagina %}<a class="btn btn-light pl-btn" href="{{ d.url_pagina }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>{% trans "Abrir la página en Facebook" %}</a>{% endif %}
+    {% if d.puede_editar_red %}<button type="button" class="btn btn-light pl-btn" data-bs-toggle="modal" data-bs-target="#pl-red-modal-{{ d.id }}{{ sufijo }}" aria-label="{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Editar y reintentar en {{ red }} ({{ cuenta }}){% endblocktrans %}"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar y reintentar" %}</button>{% endif %}
+    {% if d.puede_descartar_red %}<form method="post" action="{{ url }}" data-pl-confirmar="{{ d.titulo_descartar }}" data-pl-pasara="{% trans "Esto es lo que pasará:" %} {{ d.pasara_descartar }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="descartar_red">
+        <input type="hidden" name="pieza" value="{{ s.id }}">
+        <input type="hidden" name="destino" value="{{ d.id }}">
+        <input type="hidden" name="pestana" value="{{ volver }}">
+        {% if volver == 'plan' %}<input type="hidden" name="volver" value="{{ qs_aqui }}">{% endif %}
+        <button type="submit" class="btn btn-danger pl-btn" aria-label="{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Descartar {{ red }} ({{ cuenta }}) de esta pieza{% endblocktrans %}"><i class="fa fa-ban me-2" aria-hidden="true"></i>{% trans "Descartar esta red" %}</button>
+    </form>{% endif %}
+</span>
+{% if d.puede_editar_red %}<div class="modal fade pl-planificador pl-modal-red" id="pl-red-modal-{{ d.id }}{{ sufijo }}" tabindex="-1" aria-labelledby="pl-red-titulo-{{ d.id }}{{ sufijo }}" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+        <form method="post" action="{{ url }}" enctype="multipart/form-data" class="modal-content pl-red-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="editar_red">
+            <input type="hidden" name="pieza" value="{{ s.id }}">
+            <input type="hidden" name="destino" value="{{ d.id }}">
+            <input type="hidden" name="pestana" value="{{ volver }}">
+            {% if volver == 'plan' %}<input type="hidden" name="volver" value="{{ qs_aqui }}">{% endif %}
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="pl-red-titulo-{{ d.id }}{{ sufijo }}"><i class="{{ d.icono }} pl-red-{{ d.red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Editar y reintentar en {{ red }} · {{ cuenta }}{% endblocktrans %}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Cerrar" %}"></button>
+            </div>
+            <div class="modal-body">
+                <p class="pl-red-pieza">{{ s.titulo }}</p>
+                <div class="pl-red-fallo" role="note"><strong>{% trans "Qué pasó:" %}</strong> {{ d.detalle|default:d.motivo }}</div>
+                {% if d.aviso %}<p class="pl-ayuda pl-ayuda-aviso mb-0"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{{ d.aviso }}</p>{% endif %}
+                <div class="row g-3">
+                    {% if d.imagen_red %}
+                        <div class="col-12 col-md-5">
+                            <p class="pl-hora-etiqueta">{% blocktrans trimmed with red=d.red_nombre %}Imagen que sale hoy en {{ red }}{% endblocktrans %}</p>
+                            {% if d.imagen_actual %}<img class="pl-red-imagen{% if d.historia %} pl-red-imagen-historia{% endif %}" src="{{ d.imagen_actual }}" alt="{% blocktrans trimmed with red=d.red_nombre %}Imagen que sale hoy en {{ red }}{% endblocktrans %}" loading="lazy">{% endif %}
+                            <label class="pl-hora-etiqueta mt-2" for="pl-red-imagen-{{ d.id }}{{ sufijo }}">{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Imagen nueva solo para {{ red }} · {{ cuenta }} (opcional){% endblocktrans %}</label>
+                            <input class="form-control pl-control" type="file" id="pl-red-imagen-{{ d.id }}{{ sufijo }}" name="imagen_red" accept="{{ extensiones }}">
+                            <p class="pl-hora-ayuda">{{ d.ayuda_imagen }}</p>
+                        </div>
+                    {% endif %}
+                    <div class="col-12{% if d.imagen_red %} col-md-7{% endif %}">
+                        {% if d.historia %}
+                            <p class="pl-hora-ayuda mb-0">{% trans "De una historia solo sale la imagen: el texto no se publica." %}</p>
+                        {% else %}
+                            <label class="pl-hora-etiqueta" for="pl-red-texto-{{ d.id }}{{ sufijo }}">{% blocktrans trimmed with red=d.red_nombre cuenta=d.cuenta %}Texto solo para {{ red }} · {{ cuenta }}{% endblocktrans %}</label>
+                            <textarea class="form-control pl-control pl-red-texto" id="pl-red-texto-{{ d.id }}{{ sufijo }}" name="texto_red" rows="7" maxlength="5000">{{ d.texto_red }}</textarea>
+                        {% endif %}
+                        {% if d.duplicar %}<p class="pl-hora-ayuda mt-2 mb-0">{% blocktrans trimmed with red=d.red_nombre %}Las imágenes o el video de esta pieza no se cambian por red: para cambiarlos solo en {{ red }}, usa «Duplicar para {{ red }}» (crea una pieza nueva en borrador solo con esta cuenta).{% endblocktrans %}</p>{% endif %}
+                    </div>
+                </div>
+                <p class="pl-pasara pl-red-pasara mb-0" role="note"><strong>{% trans "Esto es lo que pasará:" %}</strong> {{ d.pasara_editar }}</p>
+            </div>
+            <div class="modal-footer pl-hora-botones">
+                {% if d.duplicar %}<button type="submit" name="action" value="duplicar_para" class="btn btn-light pl-btn" formnovalidate><i class="fa fa-clone me-2" aria-hidden="true"></i>{% blocktrans trimmed with red=d.red_nombre %}Duplicar para {{ red }}{% endblocktrans %}</button>{% endif %}
+                <button type="button" class="btn btn-light pl-btn" data-bs-dismiss="modal">{% trans "Cancelar" %}</button>
+                <button type="submit" class="btn btn-primary pl-btn"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% trans "Guardar y reintentar" %}</button>
+            </div>
+        </form>
+    </div>
+</div>{% endif %}

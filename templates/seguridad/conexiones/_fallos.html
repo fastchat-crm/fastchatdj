@@ -1,0 +1,34 @@
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Fallos recientes por permisos</h5>
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-3">Lo que las redes rechazaron de verdad en los últimos {{ fallos.dias|default:7 }} días por un permiso o un acceso vencido, al publicar, leer comentarios o publicaciones, conectar una cuenta o comprobar un permiso aquí. Cada línea junta un permiso de una red: cuántas veces pasó, cuántas cuentas y clientes afectó, el último mensaje de la red y a quién le toca arreglarlo.</p>
+        {% if fallos is None %}
+            <div class="alert alert-warning small mb-0" role="alert"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>No se pudieron leer los fallos. Vuelve a cargar la pantalla; si sigue igual, revisa el registro de errores del servidor.</div>
+        {% elif not fallos.redes %}
+            <div class="cx-funciona cx-funciona-si mb-0" role="status"><p class="cx-funciona-falta mb-0"><i class="fa fa-circle-check me-1" aria-hidden="true"></i>Sin fallos por permisos en los últimos {{ fallos.dias }} días.</p></div>
+        {% else %}
+            {% for grupo in fallos.redes %}
+                <section class="cx-fallos-red" aria-labelledby="cx-fallos-{{ grupo.clave }}">
+                    <h6 class="cx-fallos-titulo" id="cx-fallos-{{ grupo.clave }}"><i class="{{ grupo.icono }} me-1" aria-hidden="true"></i>{{ grupo.nombre }} <span class="badge bg-danger ms-1">{{ grupo.veces }}</span></h6>
+                    <ul class="list-group list-group-flush cx-permisos">
+                        {% for fallo in grupo.permisos %}
+                            <li class="list-group-item px-0 bg-transparent cx-fallo">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <code class="cx-permiso-nombre">{{ fallo.permiso }}</code>{% if fallo.probable %}<span class="small text-muted">probablemente: LinkedIn no ata esa lectura a un permiso</span>{% endif %}
+                                    <span class="badge {% if fallo.quien == 'plataforma' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{% if fallo.quien == 'plataforma' %}Plataforma{% else %}Cliente{% endif %}</span>
+                                    {% if fallo.codigo %}<span class="cx-chip">Código: {{ fallo.codigo }}</span>{% endif %}
+                                </div>
+                                <p class="small mb-1 mt-1"><b>{% if fallo.veces == 1 %}1 vez{% else %}{{ fallo.veces }} veces{% endif %}</b>{% if fallo.cuentas %} · {{ fallo.cuentas }} cuenta{{ fallo.cuentas|pluralize }}{% if fallo.nombres %} ({{ fallo.nombres|join:", " }}){% endif %}{% endif %}{% if fallo.clientes %} · {{ fallo.clientes }} cliente{{ fallo.clientes|pluralize }} afectado{{ fallo.clientes|pluralize }}{% endif %}. Última: {{ fallo.fecha|date:"d/m/Y" }} a las {{ fallo.fecha|date:"H:i" }}{% if fallo.origen %}, en {{ fallo.origen|lower }}{% endif %}{% if fallo.cliente %}, cuenta de {{ fallo.cliente }}{% endif %}.</p>
+                                {% if fallo.mensaje %}<p class="small mb-1 cx-fallo-mensaje">Mensaje de la red: «{{ fallo.mensaje }}»</p>{% endif %}
+                                {% if fallo.quien_texto %}<p class="small mb-2"><b>{{ fallo.quien_texto }}.</b> {{ fallo.siguiente }}</p>{% endif %}
+                                <a class="btn btn-light btn-sm" href="{{ fallo.enlace }}"><i class="fa fa-arrow-right me-1" aria-hidden="true"></i>{{ fallo.enlace_texto }}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endfor %}
+        {% endif %}
+    </div>
+</div>

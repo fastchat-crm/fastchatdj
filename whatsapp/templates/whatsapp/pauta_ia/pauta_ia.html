@@ -23,8 +23,8 @@
                     <input type="hidden" name="action" value="leer_ia">
                     <input type="hidden" name="cuenta_publicitaria" value="{{ act }}">
                     <input type="hidden" name="estado" value="{{ estado }}">
-                    <button type="submit" class="btn btn-secondary"{% if lecturas_hoy >= max_lecturas %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Leer con IA</button>
-                    <span class="pia-cupo">{{ lecturas_hoy }} de {{ max_lecturas }} lecturas hoy</span>
+                    <button type="submit" class="btn btn-secondary"{% if lecturas_hoy >= max_lecturas or ia_aviso %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Leer con IA</button>
+                    <span class="pia-cupo">{% if ia_aviso %}{{ ia_aviso }}{% else %}{{ lecturas_hoy }} de {{ max_lecturas }} lecturas hoy{% endif %}</span>
                 </form>
             {% endif %}
         </div>

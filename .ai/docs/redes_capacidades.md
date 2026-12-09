@@ -21,7 +21,7 @@ son videos.
 | WhatsApp QR (Baileys) | Sí (no oficial) | No | No | No | No | Disponible, con riesgo de bloqueo |
 | Facebook (Página + Messenger) | Sí | Sí (texto, enlace, foto) | API | API | API (no se muestra aparte) | Disponible |
 | Instagram (profesional) | Sí | Sí (una imagen) | API | API | Dentro de Reels | Disponible |
-| TikTok (empresa) | API (beta) | API (fotos) | No | No | API | Disponible solo como pre-registro |
+| TikTok (empresa) | API (beta) | Sí (foto y carrusel desde el Planificador) | No | No | Sí (video desde el Planificador; lista sus videos en Publicaciones) | Disponible |
 | LinkedIn (página) | No | API | No | No | API | Según credenciales (§3) |
 | YouTube (canal) | No | Piloto cerrado | No | No | API (incluye Shorts) | Según credenciales (§3) |
 
@@ -125,6 +125,9 @@ TikTok queda preparado.
 | `/seguridad/conexiones/`, pestaña **WhatsApp QR (Baileys)** | Nombre, ícono, resumen, nota y capacidades de `whatsapp_qr`. |
 | Inicio (`funciones_inicio_v2.REDES_PROXIMAS`) | Redes próximas (hoy ninguna; LinkedIn y YouTube ya están habilitadas desde 2026-11-27): clave, nombre, ícono y resumen. |
 | Menú (`etapas.REDES_MENU`) e inicio (`funciones_inicio.CANALES`) | Todavía tienen su propia tupla; `seguridad/test_redes.py` comprueba que nombres y proveedores coincidan. |
+| Configuración del sitio › Canales (`canal_*_activo`, `whatsapp/view_sesiones.canales_activos`) | Un interruptor por `canal`; LinkedIn y YouTube también (2026-12-07): apagado, su tarjeta sale "No disponible" y el cliente no la ve. |
+| Rutas únicas de `fastchatdj/urls.py` (`/conversaciones/`, `/comentarios/`, `/publicaciones/`, `/contactos/`) | Las redes de cada expresión salen de la lista de su pantalla (`bandeja.REDES`, `REDES_COMENTARIO(_EN_VIVO)`, `publicaciones_unificadas.REDES`, `contactos_unificados.REDES`). LinkedIn y YouTube no entran en conversaciones ni contactos: no tienen mensajes privados. |
+| Constructor con IA (`crm/constructor/puntaje.URLS_CONECTAR`) | "Conecta una red" lleva a la primera pantalla de cuentas de las seis redes que el rol abre. |
 
 **LinkedIn y YouTube** se conectan por OAuth y su tarjeta sale de datos, no fija. `oauth` en
 `seguridad/redes.py` es la ruta que inicia el inicio de sesión (`/linkedin/oauth/inicio/`,
@@ -137,6 +140,10 @@ y si la plataforma tiene sus credenciales (`lista`, `red_disponible`):
 | No existe | Da igual | Próximamente (lo que falta) | Próximamente | Próximamente |
 | Existe | Faltan | **Conectar** (el error de credenciales se muestra al pulsar y vuelve) | Falta configurar, con botón a `/seguridad/conexiones/?red=<red>&sub=credenciales` | Conectar (si tiene permiso) |
 | Existe | Listas | **Conectar**: enlace a la ruta de OAuth, sin panel en el modal | Conectar | Sin botón: "Pide al responsable" |
+
+Con su interruptor de Configuración del sitio › Canales apagado (`canal_linkedin_activo` o `canal_youtube_activo`), una
+red con ruta sale "No disponible" ("No está activa en la plataforma.") para todos, también para el superusuario, y
+`conexiones.red_habilitada` la da por cerrada.
 
 Mientras la ruta no exista, sus capacidades `SI` se muestran con reloj. El superusuario abre todas las
 pantallas, así que con todo listo siempre ve "Conectar".
@@ -221,7 +228,7 @@ conectar la cuenta" (`/<red>/oauth/inicio/`).
 | WhatsApp API | `GET /{phone-number-id}?fields=verified_name,display_phone_number,quality_rating,code_verification_status,status,health_status`; `GET /{waba-id}?fields=account_review_status`; `GET /{waba-id}/message_templates?status=APPROVED&fields=id&limit=100` | Enviar mensajes (`health_status.can_send_message`; `status` DISCONNECTED, FLAGGED, RESTRICTED o BANNED da No, otro distinto de CONNECTED da aviso; revisión de la cuenta), Plantillas (cuántas aprobadas; "100 o más" si hay otra página), Calidad del número (`quality_rating`) |
 | WhatsApp QR | `WhatsAppService.check_session_status` (servicio Node, `GET /session/<id>`); no cambia el estado de la cuenta | Servicio de WhatsApp QR, Número enlazado (`connected`), Enviar mensajes (`connected` e `isActive`) |
 | TikTok | `ClienteTikTok.perfil()` (`GET /v2/user/info/`) | Ver el perfil `user.info.basic`, Ver los videos `video.list`, Publicar videos `video.publish` |
-| LinkedIn | `ServicioLinkedIn.comprobar()` (`GET /rest/organizationAcls?q=roleAssignee`) | Administrar la página `rw_organization_admin` o `r_organization_admin`, Publicar `w_organization_social`, Comentarios `r_organization_social` y `w_organization_social` (o sus variantes `_feed`) |
+| LinkedIn | `ServicioLinkedIn.comprobar()` (`GET /rest/organizationAcls?q=roleAssignee`) | Administrar la página `rw_organization_admin` o `r_organization_admin`, Publicar `w_organization_social`, Comentarios `r_organization_social_feed` y `w_organization_social_feed` (o las de siempre, `r/w_organization_social`, que ya no bastan para `socialActions` desde junio de 2023) |
 | YouTube | `ServicioYouTube.comprobar()` (`channels.list` con `mine=true`, 1 unidad de cuota) | Ver el canal, Publicar videos (`youtube.upload`, `youtube`, `youtubepartner` o `youtube.force-ssl`), Comentarios `youtube.force-ssl` |
 
 - `whatsapp/verificar_cuenta.py`: `verificacion_de_cuenta(sesion, forzar=False)` y `verificacion_en_cache(sesion)`, con
@@ -254,6 +261,38 @@ conectar la cuenta" (`/<red>/oauth/inicio/`).
   [YouTube channels.list](https://developers.google.com/youtube/v3/docs/channels/list), [videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert),
   [comments.insert](https://developers.google.com/youtube/v3/docs/comments/insert).
 
+## 3e. Acciones sobre publicaciones ya publicadas
+
+Lote `publicaciones_acciones` (2026-12-07). En `/publicaciones/` el menú "Más opciones" de cada fila abre **Gestionar
+publicación** (`/publicaciones/acciones/`): editar el texto, ocultar o mostrar, eliminar y ver qué campañas pagadas la
+usan. Código: `whatsapp/acciones_publicacion.py` (`REGLAS`, colgada de la lista única de `seguridad/redes.py` con
+`capacidades()`), `whatsapp/campanas_publicacion.py`, `whatsapp/view_acciones_publicacion.py`; detalle de pantalla y
+registro en `.ai/docs/publicacion_redes.md` § 8. Fuentes consultadas el 7-dic-2026.
+
+| Red | Editar texto | Ocultar / mostrar | Eliminar | Fuente oficial |
+|---|---|---|---|---|
+| Facebook (Página) | Sí, solo publicaciones hechas con la app de la plataforma ("An app can only update a Page post if the post was made using that app"): `POST /{post-id}` con `message`. Permiso `pages_manage_posts` | Sí, publicaciones del feed: `POST /{post-id}` con `is_hidden` (sale de la página; puede seguir viéndose por enlace). Permiso `pages_manage_posts` | Sí: `DELETE /{post-id}` → `{"success": true}`. Permiso `pages_manage_posts` | [Page Post](https://developers.facebook.com/docs/graph-api/reference/page-post/), [Pages API · Posts](https://developers.facebook.com/docs/pages-api/posts), [pages_manage_posts](https://developers.facebook.com/docs/permissions/reference/pages_manage_posts/) |
+| Facebook (videos y reels) | No: `/{video-id}` solo documenta lectura (sección marcada como retirada después de v3.2) | No | No (mismo motivo) | [Video](https://developers.facebook.com/docs/graph-api/reference/video/), [Page Videos](https://developers.facebook.com/docs/graph-api/reference/page/videos/) |
+| Instagram | No: `POST /{ig-media-id}` solo cambia `comment_enabled` | No (no hay ocultar ni archivar) | La API lo permite desde el 3-dic-2025 (`DELETE /{ig-media-id}`, solo con inicio de sesión de Facebook; publicaciones, reels, historias y carruseles enteros; subcódigo 2207073 = tipo no admitido) con **`instagram_manage_contents`** + `instagram_basic`. **Deshabilitado** mientras `seguridad/conexiones.PERMISOS_LOGIN_PAGINAS` no lo pida (se habilita solo al agregarlo) | [IG Media](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-media), [changelog](https://developers.facebook.com/documentation/instagram-platform/changelog/), [anuncio](https://developers.facebook.com/blog/post/2025/12/03/instragram-api-updates/) |
+| YouTube | Sí: `videos.update` (`part=snippet`, 50 unidades); exige `title` y `categoryId`, borra `description` y `tags` si no se mandan y `defaultAudioLanguage` vuelve a en-US: se lee el video y se reenvía todo | Sí, como privado o público: `videos.update` (`part=status`, 50 unidades); `embeddable`, `publicStatsViewable` y `license` vuelven a su valor por defecto si se omiten: se reenvía el estado leído (y `publishAt` solo si queda privado) | Sí: `videos.delete` (50 unidades, 204). Permisos válidos: `youtube`, `youtubepartner` o `youtube.force-ssl` (el que ya se pide) | [videos.update](https://developers.google.com/youtube/v3/docs/videos/update), [videos.delete](https://developers.google.com/youtube/v3/docs/videos/delete), [cuota](https://developers.google.com/youtube/v3/determine_quota_cost) |
+| LinkedIn (página) | Sí: `POST /rest/posts/{urn}` con `X-RestLi-Method: PARTIAL_UPDATE` y `{"patch": {"$set": {"commentary": …}}}` (204). Permiso `w_organization_social` (rol ADMINISTRATOR, CONTENT_ADMIN o DIRECT_SPONSORED_CONTENT_POSTER) | No (no hay ocultar; `lifecycleState` no se usa para eso) | Sí: `DELETE /rest/posts/{urn}` con `X-RestLi-Method: DELETE` (204, idempotente) | [Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) |
+| TikTok | No: el permiso `video.manage` existe pero no hay endpoint documentado; la Content Posting API solo crea y la Display API solo lee | No | No | [Scopes](https://developers.tiktok.com/docs/en/tiktok-api-scopes), [Direct Post](https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post), [changelog](https://developers.tiktok.com/docs/en/changelog) |
+
+- Lo que la red no permite sale deshabilitado con la razón exacta en una línea (por ejemplo "Instagram no permite editar el
+  pie por API; edítalo en la app de Instagram.") y la fila conserva "Ver en <red>".
+- Si falta el permiso, la red responde 10 o 200-299 y la ventana nombra el permiso (`pages_manage_posts`,
+  `instagram_manage_contents`); en YouTube y LinkedIn un 403 nombra `youtube.force-ssl` o `w_organization_social`.
+- Historias: sin acciones (vencen solas). Las publicaciones de LinkedIn con menciones o hashtags con formato no se editan aquí
+  (se perderían). En LinkedIn el texto se muestra sin los escapes del formato y se vuelve a escapar al guardar.
+- Campañas que la usan (solo Meta): `GET /act_<id>/ads` con `creative{effective_object_story_id, object_story_id,
+  effective_instagram_media_id, source_instagram_media_id}` y permiso `ads_read`
+  ([Ad Creative](https://developers.facebook.com/docs/marketing-api/reference/adcreative)). Desde v22.0 los campos viejos
+  `effective_instagram_story_id` e `instagram_story_id` están en desuso.
+- **Por confirmar**: la frase "Only select developers can perform this operation" sobre borrar en Facebook (una página la
+  trae y la guía no): se trata como permitido y el rechazo de la red se traduce; los endpoints de `video.manage` de
+  TikTok; TikTok for Business no se pudo leer completo. Facebook rechaza editar una publicación no hecha con la app: la
+  ventana lo avisa y el error se traduce a `SOLO_DE_LA_APP`.
+
 ## 4. Cómo se actualiza
 
 1. Cambiar la entrada en `seguridad/redes.py`: `capacidades` con `SI` o `PRONTO`, `resumen`, `nota`,
@@ -281,3 +320,13 @@ conectar la cuenta" (`/<red>/oauth/inicio/`).
   API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api), [TikTok Business
   Messaging](https://business-api.tiktok.com/portal/docs/access-to-business-messaging-api/v1.3), [WhatsApp
   changelog](https://developers.facebook.com/documentation/business-messaging/whatsapp/changelog). Consultas del 27-nov-2026.
+
+## Plazo de los datos de YouTube y permisos de comentarios de LinkedIn (2026-12-07)
+
+- YouTube: títulos, descripciones y miniaturas guardados se refrescan cada semana y se borran si no se refrescaron en 30
+  días; las cifras se conservan mientras el canal siga autorizado (comprobado al menos cada 7 días; sin comprobación en
+  30 días se borra todo el canal); al desconectar en la app se borra al momento; un acceso revocado en Google solo
+  pide reconectar y entra en el plazo de 30 días (`youtube/retencion.py`).
+- LinkedIn: comentarios, reacciones y cifras exigen `r_organization_social_feed` / `w_organization_social_feed`; se
+  piden solo con el interruptor de Conexiones › LinkedIn encendido y entonces las páginas conectadas sin ellos piden
+  reconectar. Ver `.ai/docs/linkedin_youtube.md` § Cumplimiento para la revisión.

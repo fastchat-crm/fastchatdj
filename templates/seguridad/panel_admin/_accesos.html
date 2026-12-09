@@ -1,0 +1,10 @@
+<section class="ps-tarjeta pa-accesos" aria-labelledby="pa-accesos-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-accesos-titulo">Accesos rápidos</h3>
+    </div>
+    <ul class="pa-accesos-lista list-unstyled mb-0">
+        {% for acceso in accesos %}
+            <li><a class="btn btn-light pa-acceso" href="{{ acceso.url }}"><i class="{{ acceso.icono }}" aria-hidden="true"></i><span>{{ acceso.nombre }}</span></a></li>
+        {% endfor %}
+    </ul>
+</section>

@@ -8,7 +8,11 @@ Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
   python scripts/crear_grupo_cliente.py --revertir RESPALDO                               deja todo como estaba
 
 Pantallas: solo las de PANTALLAS_SEGURAS_CLIENTE, la lista blanca que comprobó la revisión de seguridad (filtran los
-datos por el equipo del usuario). Varias pantallas del menú Normal (automatización, agenda, perfil de empresa, flujos,
+datos por el equipo del usuario). Las redes de conversaciones, comentarios y publicaciones van con su llave integrada
+(regla B1 de `whatsapp/bandeja.py`, lote integrar_permisos_red del 2026-12-08: `/conversaciones/<red>/<estado>/`,
+`/comentarios/<red>/`, `/publicaciones/<red>/`), las mismas redes y estados que antes daban las URLs por red, que ya
+no existen como módulo, más `/publicaciones/tiktok/`, que el rol Cliente ya tenía (lo agregó
+`scripts/agregar_permiso_publicaciones_tiktok.py`): así el script no le quita ninguna red. Varias pantallas del menú Normal (automatización, agenda, perfil de empresa, flujos,
 agentes, crear agente, horarios) todavía no filtran por cliente y quedan fuera hasta corregirlas. Cada URL tiene que
 existir como `Modulo` activo y no puede ser administrativa (`perfiles.es_ruta_administrativa`); si no, se avisa y no se
 aplica.
@@ -39,15 +43,17 @@ PANTALLAS_SEGURAS_CLIENTE = (
     '/linkedin/sesiones/',
     '/whatsapp/centro/', '/instagram/centro/', '/facebook/centro/', '/tiktok/centro/',
     '/conversaciones/',
-    '/whatsapp/conversaciones/', '/instagram/conversaciones/', '/facebook/conversaciones/', '/tiktok/conversaciones/',
-    '/whatsapp/conversaciones-finalizadas/', '/instagram/conversaciones-finalizadas/',
-    '/facebook/conversaciones-finalizadas/', '/tiktok/conversaciones-finalizadas/',
-    '/whatsapp/conversaciones-caducadas/',
-    '/whatsapp/conversaciones-pendiente-reconexion/', '/instagram/conversaciones-pendiente-reconexion/',
-    '/comentarios/', '/instagram/comentarios/', '/facebook/comentarios/', '/tiktok/comentarios/',
-    '/youtube/comentarios/', '/linkedin/comentarios/',
+    '/conversaciones/whatsapp/abiertas/', '/conversaciones/instagram/abiertas/', '/conversaciones/facebook/abiertas/',
+    '/conversaciones/tiktok/abiertas/',
+    '/conversaciones/whatsapp/cerradas/', '/conversaciones/instagram/cerradas/', '/conversaciones/facebook/cerradas/',
+    '/conversaciones/tiktok/cerradas/',
+    '/conversaciones/whatsapp/caducadas/',
+    '/conversaciones/whatsapp/por-reconectar/', '/conversaciones/instagram/por-reconectar/',
+    '/comentarios/', '/comentarios/instagram/', '/comentarios/facebook/', '/comentarios/tiktok/', '/comentarios/youtube/',
+    '/comentarios/linkedin/',
     '/publicaciones/', '/publicaciones/planificador/', '/publicaciones/resultados/',
-    '/instagram/publicaciones/', '/facebook/publicaciones/', '/youtube/publicaciones/', '/linkedin/publicaciones/',
+    '/publicaciones/instagram/', '/publicaciones/facebook/', '/publicaciones/tiktok/', '/publicaciones/youtube/',
+    '/publicaciones/linkedin/',
     '/crm/constructor/',
 )
 

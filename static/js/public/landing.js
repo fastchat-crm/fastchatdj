@@ -7,7 +7,7 @@
     if (!menu) {
         return;
     }
-    var escritorio = window.matchMedia('(min-width: 1200px)');
+    var escritorio = window.matchMedia('(min-width: 992px)');
 
     function estaAbierto() {
         return boton.getAttribute('aria-expanded') === 'true';

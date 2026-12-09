@@ -1,0 +1,47 @@
+<section class="cia-form-seccion cia-usar-para" id="ciaUsarPara" data-pk="{{ key.id }}" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}">
+    <h6 class="cia-form-titulo"><i class="fa fa-share-nodes me-2"></i>Usar para</h6>
+    <p class="cia-usar-intro">La misma clave sirve para varias funciones, cada una con su modelo. No hace falta volver a pegarla.</p>
+    {% for f in usar_para.filas %}
+        <div class="cia-usar-fila{% if f.bloqueada %} cia-usar-bloqueada{% endif %}" data-cia-usar-fila data-funcion="{{ f.funcion }}">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-3">
+                <div class="form-check form-switch cia-usar-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="ciaUsar_{{ f.funcion }}" data-cia-usar-switch{% if f.encendida %} checked{% endif %}{% if f.bloqueada %} disabled{% endif %}>
+                    <label class="form-check-label" for="ciaUsar_{{ f.funcion }}"><i class="fa {{ f.icono }} me-1" aria-hidden="true"></i>{{ f.nombre }}</label>
+                </div>
+            </div>
+            <div class="col-12 col-md-5">
+                <select class="form-select" data-cia-usar-modelo aria-label="Modelo para {{ f.nombre|lower }}"{% if f.bloqueada or f.fija %} disabled{% endif %}>
+                    {% for m in f.modelos %}
+                        <option value="{{ m.valor }}"{% if m.valor == f.modelo %} selected{% endif %}>{{ m.texto }}</option>
+                    {% empty %}
+                        <option value="">Sin modelos</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-4 cia-usar-estado">
+                {% if f.sirve %}
+                    <span class="cia-badge cia-badge-default">En uso</span> #{{ f.sirve.id }} · {{ f.sirve.modelo }}
+                {% elif f.bloqueada %}
+                    <i class="fa fa-circle-info me-1" aria-hidden="true"></i>{{ f.motivo }}
+                {% elif f.hoy_misma %}
+                    Ya vectoriza por ser la clave de Gemini más reciente. Enciende para fijarla.
+                {% elif f.hoy %}
+                    Hoy: {{ f.hoy.etiqueta }}
+                {% else %}
+                    Sin clave asignada
+                {% endif %}
+            </div>
+        </div>
+        </div>
+    {% endfor %}
+    <div class="small cia-usar-aviso" data-cia-usar-aviso role="status" aria-live="polite">{{ aviso }}</div>
+    <div class="cia-usar-confirmar d-none" data-cia-usar-confirmar>
+        <h6 class="cia-form-titulo" data-cia-usar-titulo></h6>
+        <div data-cia-usar-resumen></div>
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+            <button type="button" class="btn btn-secondary" data-cia-usar-cancelar>Cancelar</button>
+            <button type="button" class="btn btn-primary" data-cia-usar-aceptar>Aceptar</button>
+        </div>
+    </div>
+</section>

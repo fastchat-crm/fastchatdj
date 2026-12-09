@@ -1,28 +1,36 @@
-{% if guia and not guia.completa %}
+{% if guia and not guia.completa or puntaje and not puntaje.completo %}
     <div class="primeros-pasos-aviso" id="primeros-pasos-aviso">
         <button type="button" class="btn btn-light btn-sm" id="primeros-pasos-mostrar">
-            <i class="fa fa-list-check" aria-hidden="true"></i>Mostrar primeros pasos ({{ guia.hechos }} de {{ guia.total }})
+            <i class="fa fa-list-check" aria-hidden="true"></i>{% if guia and not guia.completa %}Mostrar primeros pasos ({{ guia.hechos }} de {{ guia.total }}){% else %}Mostrar tu configuración{% endif %}
         </button>
     </div>
     <section class="pp-section guia-inicio primeros-pasos" id="guia" data-usuario="{{ request.user.id }}" aria-labelledby="guia-inicio-titulo">
         <div class="primeros-pasos-franja">
-            <div class="primeros-pasos-resumen">
-                <h3 class="primeros-pasos-titulo" id="guia-inicio-titulo"><i class="fa fa-rocket" aria-hidden="true"></i>Primeros pasos</h3>
-                <span class="primeros-pasos-cuenta"><b>{{ guia.hechos }} de {{ guia.total }}</b> ({{ guia.porcentaje }} %)</span>
-                <div class="progress primeros-pasos-barra" role="progressbar" aria-label="Avance de los primeros pasos"
-                     aria-valuemin="0" aria-valuemax="{{ guia.total }}" aria-valuenow="{{ guia.hechos }}"
-                     aria-valuetext="{{ guia.hechos }} de {{ guia.total }} pasos listos">
-                    {% for paso in guia.pasos %}
-                        <div class="progress-bar flex-fill{% if forloop.counter <= guia.hechos %} guia-inicio-lleno{% endif %}"></div>
-                    {% endfor %}
+            {% if guia and not guia.completa %}
+                <div class="primeros-pasos-resumen">
+                    <h3 class="primeros-pasos-titulo" id="guia-inicio-titulo"><i class="fa fa-rocket" aria-hidden="true"></i>Primeros pasos</h3>
+                    <span class="primeros-pasos-cuenta"><b>{{ guia.hechos }} de {{ guia.total }}</b> ({{ guia.porcentaje }} %)</span>
+                    <div class="progress primeros-pasos-barra" role="progressbar" aria-label="Avance de los primeros pasos"
+                         aria-valuemin="0" aria-valuemax="{{ guia.total }}" aria-valuenow="{{ guia.hechos }}"
+                         aria-valuetext="{{ guia.hechos }} de {{ guia.total }} pasos listos">
+                        {% for paso in guia.pasos %}
+                            <div class="progress-bar flex-fill{% if forloop.counter <= guia.hechos %} guia-inicio-lleno{% endif %}"></div>
+                        {% endfor %}
+                    </div>
                 </div>
-            </div>
-            {% if guia.siguiente %}
-                <div class="primeros-pasos-siguiente">
-                    <span class="primeros-pasos-siguiente-texto"><span class="primeros-pasos-tenue">Siguiente:</span> {{ guia.siguiente.titulo }}</span>
-                    <a href="{{ guia.siguiente.accion.url }}" class="btn btn-primary btn-sm">{{ guia.siguiente.accion.texto }}</a>
+                {% if guia.siguiente %}
+                    <div class="primeros-pasos-siguiente">
+                        <span class="primeros-pasos-siguiente-texto"><span class="primeros-pasos-tenue">Siguiente:</span> {{ guia.siguiente.titulo }}</span>
+                        <a href="{{ guia.siguiente.accion.url }}" class="btn btn-primary btn-sm">{{ guia.siguiente.accion.texto }}</a>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="primeros-pasos-resumen">
+                    <h3 class="primeros-pasos-titulo" id="guia-inicio-titulo"><i class="fa fa-gauge-high" aria-hidden="true"></i>Tu configuración</h3>
+                    <span class="primeros-pasos-cuenta"><b>{{ puntaje.total }} de {{ puntaje.maximo }}</b></span>
                 </div>
             {% endif %}
+            {% if puntaje and guia and not guia.completa %}<span class="primeros-pasos-puntaje">Tu configuración <b>{{ puntaje.total }} de {{ puntaje.maximo }}</b></span>{% endif %}
             <div class="primeros-pasos-acciones">
                 <button type="button" class="btn btn-light btn-sm primeros-pasos-ver" id="primeros-pasos-ver" data-bs-toggle="collapse" data-bs-target="#primeros-pasos-detalle" aria-controls="primeros-pasos-detalle" aria-expanded="false">
                     <span class="primeros-pasos-ver-abrir">Ver pasos</span><span class="primeros-pasos-ver-cerrar">Ocultar pasos</span><i class="fa fa-chevron-down" aria-hidden="true"></i>
@@ -32,6 +40,7 @@
         </div>
 
         <div class="collapse" id="primeros-pasos-detalle">
+            {% if guia and not guia.completa %}
             <p class="primeros-pasos-frase">{{ guia.frase }}{% if url_bienvenida %} <a href="{{ url_bienvenida }}" class="pp-section-link">Abrir la bienvenida</a>{% endif %}</p>
             <ul class="nav nav-tabs primeros-pasos-pestanas" role="tablist">
                 <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pp-pendientes" type="button" role="tab" aria-selected="true" aria-controls="pp-pendientes">Pendientes ({{ guia.faltan }})</button></li>
@@ -87,6 +96,8 @@
                     {% if guia.hechos == 0 %}<p class="primeros-pasos-vacio mb-0">Aún no completaste ningún paso.</p>{% endif %}
                 </div>
             </div>
+            {% endif %}
+            {% include 'seguridad/_puntaje_inicio.html' %}
         </div>
     </section>
     <script src="/static/js/seguridad/primeros_pasos.js?v1.1"></script>

@@ -1,0 +1,28 @@
+{% extends 'public/seguridad/base_auth.html' %}
+{% block title %}Revisa tu correo · MensajerIA{% endblock %}
+{% block au_title %}Revisa tu <em>correo</em>{% endblock %}
+{% block au_sub %}{% if sin_correo %}Falta confirmar tu correo{% if correo %} <b>{{ correo }}</b>{% endif %} para activar tu cuenta. {{ sin_correo }}{% else %}Te enviamos un enlace para confirmar tu correo{% if correo %} a <b>{{ correo }}</b>{% endif %}. Ábrelo para activar tu cuenta: vence en {{ vigencia_horas }} horas.{% endif %}{% endblock %}
+{% block au_banner %}
+    {% if not sin_correo %}<p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg><span>Hasta que lo abras no podrás entrar al panel. Si no llega en unos minutos, revisa la carpeta de spam o pide otro enlace.</span></p>{% endif %}
+{% endblock %}
+{% block auth_body %}
+    {% if not sin_correo %}
+    <form class="acceso-form" action="/register/revisa-tu-correo/" method="post" id="frm-reenviar" data-acceso="nativo">
+        {% csrf_token %}
+        <div class="acceso-campo">
+            <label class="acceso-etiqueta" for="id_email">Correo electrónico</label>
+            <input class="acceso-control" type="email" id="id_email" name="email" value="{{ correo }}" autocomplete="email"
+                   autocapitalize="none" spellcheck="false" required maxlength="254"
+                   data-requerido="Escribe tu correo electrónico."
+                   data-formato="Escribe un correo válido, como nombre@empresa.com.">
+        </div>
+        <button class="acceso-enviar" type="submit" data-cargando="Enviando…">
+            <span class="acceso-giro" aria-hidden="true"></span>
+            <span data-enviar-texto>Reenviar el enlace</span>
+        </button>
+    </form>
+    {% endif %}
+{% endblock %}
+{% block au_links %}
+    <a href="/login/">Ya confirmé mi correo: iniciar sesión</a>
+{% endblock %}

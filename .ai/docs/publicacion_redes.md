@@ -11,7 +11,7 @@ Método y límites de esta investigación:
 
 ## 1. Qué existe hoy en fastchat
 
-Vista genérica compartida `publicacionesSocialView(request, canal)` en `whatsapp/view_publicaciones_social.py:34`. Los wrappers `instagram/view_posts.py` y `facebook/view_posts.py` la llaman con `canal='instagram'|'facebook'` (`.ai/docs/instagram_comentarios.md:26-29`). `CONFIG_PUBLICACIONES_CANAL` (`view_publicaciones_social.py:16-30`) solo define instagram y facebook: TikTok y LinkedIn no están.
+Actualización 2026-12-08 (lote integrar_permisos_red): la grilla por red de Instagram y Facebook (`publicacionesSocialView`, `whatsapp/view_publicaciones_social.py`, y sus wrappers `instagram/view_posts.py` y `facebook/view_posts.py`) se borró. `/instagram/publicaciones/` y `/facebook/publicaciones/` solo redirigen a `/publicaciones/<red>/` (`whatsapp/publicaciones_unificadas.py`), que muestra las publicaciones, sus métricas (Facebook: vistas o alcance y clics del mismo pedido) y deja la cuenta en «desconectado» con «Volver a conectar» si Meta rechaza el token. Publicar se hace en el Planificador (`/publicaciones/planificador/`); el formulario rápido de la grilla (`publicar_post`) no se portó. Lo de abajo describe el estado anterior.
 
 | Red | Lo que ya funciona | Evidencia |
 |---|---|---|
@@ -339,6 +339,62 @@ Sin confirmar (resumen):
 - TikTok "direct reply" (comentario a mensaje): formato de petición, cantidad de mensajes y plazo. Permiso exacto de Instagram para respuestas privadas según el modo de login. Nombre del permiso de escritura de comentarios de LinkedIn.
 
 ---
+
+## 8. Acciones sobre publicaciones ya publicadas (lote `publicaciones_acciones`, 2026-12-07)
+
+Qué permite cada red, con fuentes: `.ai/docs/redes_capacidades.md` § 3e.
+
+- **Dónde**: `/publicaciones/` → menú "Más opciones" de la fila: Gestionar publicación, Editar texto, Ocultar o Mostrar
+  (YouTube: Hacer privado o Hacer público), Eliminar y Campañas que la usan. Lo no permitido sale deshabilitado con su razón.
+  La ventana "Publicación y comentarios" tiene el botón "Gestionar publicación" cuando se abrió desde una fila.
+- **Ruta**: `/publicaciones/acciones/` (`whatsapp/view_acciones_publicacion.py`). GET `?cuenta=&publicacion=&panel=` dibuja
+  la ventana (`publicaciones/_acciones.html`); `action=campanas` dibuja el bloque de campañas
+  (`_acciones_campanas.html`); POST con CSRF y `action` = `editar` (`texto`; en YouTube además `titulo`), `ocultar`,
+  `mostrar` o `eliminar` responde JSON `{error, message, publicacion}`.
+- **Permisos**: la cuenta con el alcance de la pantalla (`cifras_publicacion.cuenta_visible`) y la guardia de la pantalla
+  por red de su red; actuar exige `cuentas_oauth.puede_administrar` (dueño, supervisor o superusuario). La publicación debe
+  estar entre las de esa cuenta (en vivo o en el historial guardado): si no, 404 sin detalle.
+- **Editar**: ventana amplia con el texto actual y contador (límites en `LARGO`); al responder bien la red se actualiza el
+  historial (`PublicacionImportada.texto`), la pieza del Planificador si era su único destino (`DestinoPublicacion.id_externo`)
+  y la caché de la pantalla.
+- **Eliminar**: panel "Esto es lo que pasará" (se borra de la red, se pierden comentarios y cifras en la red, en el CRM
+  queda marcada con fecha y usuario). El botón espera a que se revisen las campañas; si alguna activa la usa, la nombra.
+  Nunca se borra el registro local: `PublicacionImportada.eliminada_en` y `eliminada_por` (la fila se crea si no estaba) y la
+  fila de la lista muestra "Eliminada".
+- **Ocultar / mostrar**: sin confirmación; queda en `PublicacionImportada.oculta`.
+- **Campañas que la usan** (`whatsapp/campanas_publicacion.py`): anuncios de las cuentas publicitarias del dueño de la
+  cuenta (su token `ads_read`), caché de 10 minutos por cuenta publicitaria, gasto de `MetricaAnuncioDia` y enlace a
+  Resultados de pauta.
+- **Rastro**: cada intento queda en el registro de acciones (`core.funciones.log` → LogEntry): usuario, acción, id, red,
+  cuenta y respuesta de la red (código y frase), sin tokens.
+- **Editar sin pisar nada**: el editor se llena con el texto que la publicación tiene ahora en la red (`texto_fresco`:
+  YouTube `videos.list`, Facebook `GET /{id}?fields=message,message_tags`, LinkedIn `GET /rest/posts/{urn}`), nunca con
+  una copia guardada; si la lectura falla, "Editar" no se ofrece (razón y "Volver a intentar"). El formulario lleva la
+  huella del texto mostrado: en YouTube, si la descripción no se tocó, se reenvía la recién leída; en Facebook y LinkedIn se
+  vuelve a leer antes de escribir y, si cambió en la red, 409. Menciones de Facebook (`message_tags`) o con formato de
+  LinkedIn: no se edita. YouTube valida `<`, `>` y 5.000 bytes de descripción antes de gastar cuota.
+- **Una acción a la vez** por publicación (candado `publicaciones_acciones:candado:<cuenta>:<id>` en `estado_compartido`,
+  120 s, con un valor propio por petición: solo lo borra quien lo puso; 409 si hay otra en curso). En Facebook, una
+  publicación cuyo id no empieza por `<page_id>_` de la página conectada ahora (cuenta reapuntada a otra página) no se
+  toca: 409 «es de otra página», sin llamar a la red. El rastro se registra apenas responde la red; si después falla el CRM, la respuesta es de
+  éxito con `aviso`.
+- **Ya no existe**: eliminar sobre algo que la red ya no tiene (404 de YouTube o LinkedIn; Graph 100/33 confirmado con un
+  `GET` con el mismo 100/33) marca la fila como eliminada con la nota «ya no estaba en la red». El registro (LogEntry)
+  apunta a la fila del CRM.
+- **YouTube**: "Hacer privado" guarda la privacidad anterior (`privacidad_anterior`) y "Hacer público" / "Volver a no
+  listado" la restaura (y la limpia). Si el video ya es privado no se escribe ni se gasta la actualización; un video
+  programado (privado con `publishAt`) no ofrece ocultar ni mostrar. Editar compara también título y descripción
+  recién leídos con los del editor (409 si cambiaron en YouTube). Topes diarios en `youtube/cuota.py`: por canal
+  (`YOUTUBE_CAMBIOS_POR_CUENTA` 20, `YOUTUBE_BORRADOS_POR_CUENTA` 10) y por dueño, sumando sus canales
+  (`reservar_dueno`: `YOUTUBE_CAMBIOS_POR_DUENO` 20, `YOUTUBE_BORRADOS_POR_DUENO` 10, `YOUTUBE_LECTURAS_POR_DUENO` 150; se devuelven si la llamada falla o no escribe).
+- **Campañas incompletas**: más de `MAX_PAGINAS` páginas de anuncios o un fallo a la mitad dejan el resultado como
+  incompleto (caché de 60 s) y la ventana avisa antes de eliminar.
+- **Migración**: `whatsapp/0090_publicacion_acciones` (escrita a mano; cinco `AddField` en `PublicacionImportada`:
+  `oculta`, `eliminada_en`, `eliminada_por`, `eliminada_nota`, `privacidad_anterior`). Va después del lote «todas las
+  redes» (seguridad 0013); el script se detiene si no está aplicada (`showmigrations`) y, si falla `migrate whatsapp 0090`,
+  deshace el parche y no reinicia.
+- **YouTube**: `youtube/cuota.py` cuenta `videos.update` y `videos.delete` (50 unidades cada una); abrir la ventana de un
+  video lee su título y descripción (1 unidad).
 
 ## 7. Fuentes (consultadas 2026-11-26)
 

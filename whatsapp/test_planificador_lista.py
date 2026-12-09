@@ -114,7 +114,7 @@ class ListaPiezasTest(TestCase):
         for pieza in (publicada, publicando):
             self.assertNotIn(boton_editar(pieza.pk), html, pieza.titulo)
             self.assertIn(f'&amp;pieza={pieza.pk}#pl-detalle"', html)
-        self.assertRegex(html, r'class="btn btn-light pl-btn" href="[^"]*' + re.escape(boton_editar(borrador.pk)))
+        self.assertRegex(html, r'class="dropdown-item" href="[^"]*' + re.escape(boton_editar(borrador.pk)))
 
     def test_editar_no_sale_para_quien_no_puede_tocar_la_pieza(self):
         ajena = self.pieza('Borrador del dueño')
@@ -190,7 +190,7 @@ class ListaPiezasTest(TestCase):
     def test_motivo_corto_en_la_tarjeta_con_error(self):
         self.pieza('Cenas de empresa', 'error', 'error', error_codigo='formato')
         html = self.lista(self.entrar(self.dueno), estado='error')
-        self.assertRegex(html, r'<ul class="pl-pieza-fallos"[^>]*>\s*<li>\s*<span class="pl-fallo-texto"><strong><i [^>]*></i>[^<]*:</strong> Formato rechazado')
+        self.assertRegex(html, r'<ul class="pl-pieza-fallos"[^>]*>\s*<li id="pl-fallo-\d+">\s*<span class="pl-fallo-texto"><strong><i [^>]*></i>[^<]*:</strong> Formato rechazado')
 
     def test_estilos_compactos_y_sin_prohibidos(self):
         from django.core.checks import run_checks
@@ -202,8 +202,8 @@ class ListaPiezasTest(TestCase):
             for prohibido in ('btn-outline', '<style', '{#', '<!--', '/*', '00cdff', 'bg-info', 'btn-info', '--bs-primary'):
                 self.assertNotIn(prohibido, texto, f'{prohibido} en {ruta}')
         plantilla, css, _ = textos
-        self.assertIn('planificador.css?v3.2', plantilla)
-        self.assertIn('planificador.js?v2.9', plantilla)
+        self.assertIn('planificador.css?v3.9', plantilla)
+        self.assertIn('planificador.js?v3.2', plantilla)
         compacto = css.split('@media (min-width: 992px) {\n    .pl-filtros {')[1].split('\n}\n')[0]
         self.assertIn('min-height: 38px;', compacto)
         self.assertIn('font-size: .9375rem;', compacto)

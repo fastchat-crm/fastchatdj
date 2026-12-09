@@ -1,4 +1,4 @@
-{% load i18n idioma %}{% load humanize %}
+{% load i18n idioma %}{% load humanize chat_ficha %}
 <div class="conversacion-item" style="order: -{{ conversacion.order }};" data-id="{{ conversacion.id }}">
     <div class="ci-kebab-wrap">
         <button type="button" class="ci-kebab-btn"
@@ -40,6 +40,9 @@
                     {% if conversacion.iniciada_por_plantilla %}
                         <span class="ci-badge badge bg-info text-dark" title="{% trans "Empezó con una plantilla de reconexión" %}"><i class="fa fa-rotate me-1"></i>{% trans "Por plantilla" %}</span>
                     {% endif %}
+                    {% if conversacion.cierre_sugerido %}
+                        <span class="ci-badge badge ci-cierre-sugerido" title="{% trans "El cliente solo agradeció: puedes cerrar la conversación" %}"><i class="fa fa-check-double me-1" aria-hidden="true"></i>{% trans "Solo agradeció" %}</span>
+                    {% endif %}
                     {% if not show_date and conversacion.atendida_por_meta and conversacion.vence_meta_en and conversacion.sesion.activo %}
                         {% if conversacion.vence_meta_expirada %}
                             <span class="ci-badge meta-countdown meta-caducada bg-danger"
@@ -54,7 +57,7 @@
                 </div>
                 <div class="ci-row1">
                     <span class="ci-name">
-                        {% if conversacion.contacto_nombre %}{{ conversacion.contacto_nombre }}{% else %}{{ conversacion.contacto_numero }}{% endif %}
+                        {% bandera conversacion.contacto %}<span class="ci-name-texto">{% if conversacion.contacto_nombre %}{{ conversacion.contacto_nombre }}{% else %}{{ conversacion.contacto_numero }}{% endif %}</span>
                     </span>
                     <span class="ci-time">
                         {% if show_date and conversacion.fecha_fin_conversacion %}

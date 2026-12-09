@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
+{% endblock %}
+
+{% block content %}
+    <div class="em">
+        <div class="em-barra">
+            <p class="em-tenue mb-0">Las medidas y los límites de cada red y tipo de pieza. Los usan la IA al crear contenido y la revisión antes de aprobar, para todas las marcas.</p>
+            <div class="em-acciones">
+                <a class="btn btn-light" href="/crm/equipos-marca/"><i class="fa fa-arrow-left" aria-hidden="true"></i>Equipos de marca</a>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-12 col-xl-5">
+                <div class="card"><div class="card-body">
+                    <table class="table table-sm align-middle mb-0 em-fichas">
+                        <thead><tr><th scope="col">Red y tipo</th><th scope="col">Medida</th><th scope="col">Texto</th><th scope="col"><span class="visually-hidden">Editar</span></th></tr></thead>
+                        <tbody>
+                            {% for f in fichas %}
+                                <tr{% if elegida and f.pk == elegida.pk %} class="em-ficha-activa"{% endif %}>
+                                    <td><strong>{{ f.get_red_display }}</strong> · {{ f.get_tipo_display }}</td>
+                                    <td>{{ f.ancho }} × {{ f.alto }}</td>
+                                    <td>{% if f.publica_texto %}{{ f.limite_texto }} · {{ f.limite_hashtags }} #{% else %}No se publica{% endif %}</td>
+                                    <td class="text-end"><a class="btn btn-sm btn-light" href="?ficha={{ f.pk }}" aria-label="Editar {{ f }}"><i class="fa fa-pen" aria-hidden="true"></i></a></td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="4" class="em-tenue">Todavía no hay fichas: se cargan con la migración de fichas técnicas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div></div>
+            </div>
+            <div class="col-12 col-xl-7">
+                {% if form %}
+                    <form method="post" class="card"><div class="card-body">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="guardar">
+                        <input type="hidden" name="ficha" value="{{ elegida.pk }}">
+                        <h2 class="h5 mb-3">{{ elegida }}</h2>
+                        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+                        <div class="row g-3">
+                            {% for campo in form %}
+                                <div class="{% if campo.name == 'buenas_practicas' %}col-12{% elif campo.name == 'formatos' %}col-12 col-md-6{% else %}col-6 col-md-3{% endif %}">
+                                    {% if campo.field.widget.input_type == 'checkbox' %}
+                                        <div class="form-check mt-4">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label></div>
+                                    {% else %}
+                                        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+                                    {% endif %}
+                                    {% for error in campo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="em-acciones mt-3">
+                            <a class="btn btn-light" href="/crm/equipos-marca/fichas/">Cancelar</a>
+                            <button type="submit" class="btn btn-primary"><i class="fa fa-check" aria-hidden="true"></i>Guardar ficha</button>
+                        </div>
+                    </div></form>
+                {% else %}
+                    <div class="card"><div class="card-body em-vacio">
+                        <span class="em-icono" aria-hidden="true"><i class="fa fa-ruler-combined"></i></span>
+                        <strong>Elige una ficha para editarla</strong>
+                        <span class="em-tenue">Proporción es ancho entre alto: 0,8 es vertical 4:5 y 1,91 es horizontal. En historias y reels el texto importante va dentro de la imagen.</span>
+                    </div></div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

@@ -22,8 +22,9 @@ from whatsapp.test_cuentas_oauth import base_en_memoria  # noqa: E402
 
 PLATAFORMA = 'Plataforma'
 MOVIDAS = {
-    '/instagram/reglas-comentarios/': ('Campañas', 'Mensajes'), '/facebook/reglas-comentarios/': ('Campañas', 'Mensajes'),
-    '/whatsapp/analytics/': ('Ajustes', 'Mensajes'), '/whatsapp/supervision/': ('Ajustes', 'Mensajes'),
+    '/instagram/reglas-comentarios/': ('Campañas', 'Mensajes y publicaciones'),
+    '/facebook/reglas-comentarios/': ('Campañas', 'Mensajes y publicaciones'),
+    '/whatsapp/analytics/': ('Ajustes', 'Analíticas'), '/whatsapp/supervision/': ('Ajustes', 'Analíticas'),
     '/objetos/': ('Contactos y ventas', 'Ajustes'),
 }
 NOMBRES_ANTES = {
@@ -33,13 +34,34 @@ NOMBRES_ANTES = {
     '/instagram/sesiones/': 'Sesiones · Instagram', '/facebook/sesiones/': 'Sesiones Facebook',
     '/tiktok/sesiones/': 'Sesiones · TikTok', '/youtube/sesiones/': 'Sesiones · YouTube', '/linkedin/sesiones/': 'Sesiones · LinkedIn',
     '/instagram/centro/': 'Centro Instagram', '/facebook/centro/': 'Centro Facebook', '/tiktok/centro/': 'Centro TikTok',
-    '/crm/centro/': 'Centro CRM e IA',
+    '/crm/centro/': 'Centro CRM e IA', '/whatsapp/analytics/': 'Analytics',
 }
 
 
 def _semilla():
+    """La semilla como la ve este script, anterior a las secciones de Administrador (lote secciones_admin_2): lo
+    administrativo en una sola sección Plataforma. Y anterior al lote integrar_permisos_red (2026-12-08): las reglas de
+    comentarios por red en Mensajes y publicaciones, sin Respuestas automáticas, y las URLs por red de antes fuera del
+    menú en vez de sus llaves integradas."""
     from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
-    return SECCIONES, FUERA_DEL_MENU
+    from seguridad.perfiles import ADMINISTRATIVO
+    from whatsapp.bandeja import llaves_de_red
+    llaves = llaves_de_red()
+    plataforma = {'nombre': PLATAFORMA, 'icono': 'fa fa-server', 'prioridad': 80,
+                  'modulos': [m for s in SECCIONES if s.get('perfil') == ADMINISTRATIVO for m in s['modulos']]}
+    secciones = []
+    for seccion in [s for s in SECCIONES if s.get('perfil') != ADMINISTRATIVO] + [plataforma]:
+        modulos = []
+        for url, nombre, orden in seccion['modulos']:
+            if url == '/respuestas-automaticas/':
+                modulos += [('/instagram/reglas-comentarios/', 'Reglas de comentarios Instagram', 2),
+                            ('/facebook/reglas-comentarios/', 'Reglas de comentarios Facebook', 3)]
+            else:
+                modulos.append((url, nombre, orden))
+        secciones.append({**seccion, 'modulos': modulos})
+    fuera = [(llaves.get(url, url), nombre, orden) for url, nombre, orden in FUERA_DEL_MENU
+             if not url.startswith('/respuestas-automaticas/')]
+    return secciones, fuera
 
 
 class MenuCortoTest(TestCase):
@@ -111,9 +133,10 @@ class MenuCortoTest(TestCase):
         self.assertIn('Modo vista previa', texto)
         self.assertEqual(self.estado(), antes)
         self.assertEqual(self.respaldos(), [])
-        for linea in ('Analytics (/whatsapp/analytics/): Ajustes -> Mensajes',
+        for linea in ('Analytics (/whatsapp/analytics/): Ajustes -> Analíticas',
+                      'Analytics -> Analítica de mensajes (/whatsapp/analytics/)',
                       'Objetos personalizados (/objetos/): Contactos y ventas -> Ajustes',
-                      'Reglas de comentarios Instagram (/instagram/reglas-comentarios/): Campañas -> Mensajes',
+                      'Reglas de comentarios Instagram (/instagram/reglas-comentarios/): Campañas -> Mensajes y publicaciones',
                       'Entrenamiento IA -> Agentes de IA (/crm/entrenamiento/)',
                       'Clientes -> Clientes de la plataforma (/autenticacion/personas/)',
                       'SE OCULTAN DEL MENÚ POR CÓDIGO',
@@ -132,9 +155,13 @@ class MenuCortoTest(TestCase):
         menu = self.menu()
         for url, (_origen, destino) in MOVIDAS.items():
             self.assertIn(url, menu[destino])
-        self.assertEqual(menu['Mensajes'], ['/conversaciones/', '/instagram/reglas-comentarios/',
-                                             '/facebook/reglas-comentarios/', '/whatsapp/analytics/', '/whatsapp/supervision/'])
-        self.assertEqual(menu['Contenido'][:2], ['/publicaciones/', '/comentarios/'])
+        # El script ordena con la semilla de hoy, que desde el lote integrar_permisos_red (2026-12-08) ya no tiene las
+        # reglas por red (son Respuestas automáticas): quedan al final de la sección, después de Comentarios.
+        mensajes = menu['Mensajes y publicaciones']
+        self.assertEqual(mensajes[:2], ['/conversaciones/', '/publicaciones/'])
+        self.assertEqual(mensajes[-3:], ['/comentarios/', '/instagram/reglas-comentarios/', '/facebook/reglas-comentarios/'])
+        self.assertEqual(menu['Analíticas'], ['/publicaciones/resultados/', '/whatsapp/analytics/', '/whatsapp/supervision/'])
+        self.assertEqual(menu['Planificador'][:2], ['/publicaciones/planificador/', '/whatsapp/sesiones/'])
         self.assertEqual(menu['Ajustes'], ['/crm/perfil_empresa/', '/agenda/configuracion/', '/objetos/'])
         nombres = {url: nombre for _pk, url, nombre, _s, _o in despues['modulos']}
         for url, nombre in etapas.RENOMBRES_BASE.items():
@@ -143,7 +170,10 @@ class MenuCortoTest(TestCase):
         with open(os.path.join(self.directorio, self.respaldos()[0]), encoding='utf-8') as archivo:
             respaldo = json.load(archivo)
         self.assertTrue(respaldo['aplicado'])
-        self.assertEqual(len(respaldo['renombres']), len(etapas.RENOMBRES_BASE))
+        # Solo las entradas cuyo nombre de antes no es ya el nuevo (Enlaces y Plantillas de WhatsApp ya lo traen).
+        nombres_antes = {url: nombre for _pk, url, nombre, _s, _o in antes['modulos']}
+        self.assertEqual(len(respaldo['renombres']),
+                         sum(nombres_antes[url] != nombre for url, nombre in etapas.RENOMBRES_BASE.items()))
 
     def test_si_ya_esta_aplicado_avisa_y_no_escribe(self):
         self.correr('--aplicar')

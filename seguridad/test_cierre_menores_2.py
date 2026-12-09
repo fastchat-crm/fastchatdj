@@ -63,7 +63,7 @@ class AccesoPublicoSinCelesteTest(SimpleTestCase):
         css = leer('static/css/public/auth.css')
         raiz = bloque(css, ':root')
         primario, texto = variable(raiz, '--acceso-primario'), variable(raiz, '--acceso-primario-texto')
-        self.assertEqual(primario, '#2563eb')
+        self.assertEqual(primario, '#1b2a41')
         self.assertGreaterEqual(contraste(primario, texto), 4.5)
         self.assertGreaterEqual(contraste(variable(raiz, '--acceso-primario-hover'), texto), 4.5)
         for fondo in ('#ffffff', '#f4f6f9'):
@@ -83,7 +83,7 @@ class AccesoPublicoSinCelesteTest(SimpleTestCase):
         self.assertIn('border-color: var(--acceso-primario);', bloque(css, '.acceso .acceso-control:focus'))
         self.assertIn('0 0 0 1px var(--acceso-primario)', bloque(css, '.acceso .acceso-control:focus-visible'))
         self.assertIn('.acceso :focus-visible {\n    outline-color: var(--acceso-primario);\n}', css)
-        self.assertIn('/static/css/public/auth.css?v1.5', leer('templates/public/seguridad/base_auth.html'))
+        self.assertIn('/static/css/public/auth.css?v1.6', leer('templates/public/seguridad/base_auth.html'))
         self.assertNotIn('marca_original', leer('templates/public/seguridad/base_auth.html'))
 
 

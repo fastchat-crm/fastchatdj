@@ -1,0 +1,9 @@
+{% load templatefunctions %}{% pestanas_contactos as pestanas %}{% if pestanas %}
+<nav class="cv-pestanas mb-3" aria-label="Contactos y sus listas">
+    <ul class="nav nav-tabs">
+        {% for p in pestanas %}
+        <li class="nav-item"><a href="{{ p.url }}" class="nav-link fw-medium text-nowrap{% if p.activa %} active{% endif %}"{% if p.activa %} aria-current="page"{% endif %}><i class="{{ p.icono }} me-2" aria-hidden="true"></i>{{ p.nombre }}</a></li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}

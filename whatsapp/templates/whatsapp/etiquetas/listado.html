@@ -1,11 +1,13 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block head %}
-    <link rel="stylesheet" href="{% static 'stylenew/etiquetas.css' %}">
+    <link rel="stylesheet" href="/static/stylenew/etiquetas.css">
+    <link rel="stylesheet" href="/static/css/whatsapp/contactos_pestanas.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0">
+
+        {% include 'whatsapp/contactos/_pestanas.html' %}
 
         {# ===== EXPLICACIÓN DEL MÓDULO ===== #}
         <div class="alert alert-info d-flex align-items-center gap-3 mb-3">

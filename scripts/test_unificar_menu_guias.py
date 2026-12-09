@@ -89,7 +89,7 @@ class UnificarMenuGuiasTest(TestCase):
         self.assertEqual(self.estado(), antes)
         self.assertEqual(self.respaldos(), [])
         for linea in ('Guía de uso -> Guía de WhatsApp (/whatsapp/centro/)', 'Centro Instagram -> Guía de Instagram (/instagram/centro/)',
-                      'Centro CRM e IA -> Guía del CRM e IA (/crm/centro/)', 'sección Asistente IA -> Conexiones; orden 0 -> 6',
+                      'Centro CRM e IA -> Guía del CRM e IA (/crm/centro/)', 'sección Asistente IA -> Planificador; orden 0 -> 7',
                       'No se tocan los permisos por rol'):
             self.assertIn(linea, texto)
 
@@ -107,12 +107,12 @@ class UnificarMenuGuiasTest(TestCase):
         cambiados = {m[1] for m, n in zip(antes['modulos'], despues['modulos']) if m != n}
         self.assertEqual(cambiados, set(NOMBRES_DESPUES))
         secciones = {nombre: urls for (_pk, nombre), (_i, _p, _s, urls) in despues['secciones'].items()}
-        self.assertIn('/crm/centro/', secciones['Conexiones'])
+        self.assertIn('/crm/centro/', secciones['Planificador'])
         self.assertNotIn('/crm/centro/', secciones['Asistente IA'])
         for (clave, valor), (_c, previo) in zip(sorted(despues['secciones'].items()), sorted(antes['secciones'].items())):
-            if clave[1] not in ('Conexiones', 'Asistente IA'):
+            if clave[1] not in ('Planificador', 'Asistente IA'):
                 self.assertEqual(valor, previo, clave)
-        self.assertEqual(self.modulos['/crm/centro/'].__class__.objects.get(url='/crm/centro/').orden, 6)
+        self.assertEqual(self.modulos['/crm/centro/'].__class__.objects.get(url='/crm/centro/').orden, 7)
         self.assertEqual(len(self.respaldos()), 1)
         self.assertTrue(self.respaldos()[0].startswith('menu_guias_respaldo_'))
         with open(os.path.join(self.directorio, self.respaldos()[0]), encoding='utf-8') as archivo:
@@ -153,7 +153,7 @@ class UnificarMenuGuiasTest(TestCase):
         antes = self.estado()
         codigo, texto = self.correr()
         self.assertEqual(codigo, 0)
-        self.assertIn('AVISO: Con el traslado, estos roles verán la sección Conexiones vacía en el menú (tienen la guía del CRM '
+        self.assertIn('AVISO: Con el traslado, estos roles verán la sección Planificador vacía en el menú (tienen la guía del CRM '
                       'e IA y ninguna entrada visible de esa sección): IA y horarios, Solo IA. Sus permisos no cambian', texto)
         self.assertEqual(self.estado(), antes)
         self.assertEqual(self.respaldos(), [])
@@ -218,7 +218,7 @@ class UnificarMenuGuiasTest(TestCase):
 
     def test_sin_seccion_de_destino_avisa_y_solo_renombra(self):
         from seguridad.models import ModuloGrupo
-        conexiones = ModuloGrupo.objects.get(nombre='Conexiones')
+        conexiones = ModuloGrupo.objects.get(nombre='Planificador')
         conexiones.status = False
         conexiones.save()
         codigo, texto = self.correr()
@@ -230,7 +230,7 @@ class UnificarMenuGuiasTest(TestCase):
         self.assertEqual(len(plan['renombres']), 5)
 
     def test_con_la_guia_de_whatsapp_en_otra_seccion_la_del_crm_va_con_ella(self):
-        self.secciones['Conexiones'].modulos.remove(self.modulos['/whatsapp/centro/'])
+        self.secciones['Planificador'].modulos.remove(self.modulos['/whatsapp/centro/'])
         self.secciones['Ajustes'].modulos.add(self.modulos['/whatsapp/centro/'])
         modulos, secciones = script.foto()
         plan = script.calcular_plan(modulos, secciones)

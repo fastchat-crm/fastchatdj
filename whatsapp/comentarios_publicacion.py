@@ -73,7 +73,7 @@ def motivo_claro(accion, error):
         if accion == 'enviar_dm' and (codigo == 551 or sub in (2018278, 2534022) or 'allowed window' in mensaje
                                       or 'already replied' in mensaje):
             return FUERA_DE_PLAZO
-        if codigo in (3, 10, 803) or sub == 33 or (isinstance(codigo, int) and 200 <= codigo < 300):
+        if codigo in (3, 10, 803) or (sub == 33 and codigo != 100) or (isinstance(codigo, int) and 200 <= codigo < 300):
             return (f'A esta cuenta le falta un permiso de Meta para {QUE_HACE.get(accion, "esta acción")}. Vuelve a '
                     'conectarla en Conectar redes aceptando todos los permisos; si ya lo hiciste, pide a quien '
                     'administra la plataforma que revise los permisos de la aplicación en Meta.')
@@ -213,7 +213,7 @@ def _mensaje(comentario, usuario, ahora, autores, url_conversaciones):
     """Un comentario como mensaje del hilo, listo para JSON."""
     url_conversacion = ''
     if comentario.conversacion_id:
-        base = url_conversaciones or f'/{comentario.canal}/conversaciones/'
+        base = url_conversaciones or bandeja.PREFIJO_CONVERSACIONES
         url_conversacion = f"{base}?{urlencode({'conv': encrypt_sesion_id(comentario.conversacion_id)})}"
     return {
         'id': comentario.pk, 'autor': nombre_autor(comentario), 'texto': comentario.texto or '',
@@ -320,7 +320,7 @@ def fila(comentario, previas, ahora, url_conversaciones=''):
     canal = comentario.canal
     url_conversacion = ''
     if comentario.conversacion_id:
-        base = url_conversaciones or f'/{canal}/conversaciones/'
+        base = url_conversaciones or bandeja.PREFIJO_CONVERSACIONES
         url_conversacion = f"{base}?{urlencode({'conv': encrypt_sesion_id(comentario.conversacion_id)})}"
     return {
         'comentario': comentario, 'autor': nombre_autor(comentario), 'hace': hace(comentario.fecha_comentario, ahora),

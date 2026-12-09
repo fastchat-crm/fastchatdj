@@ -1,0 +1,60 @@
+<section class="ps-tarjeta ps-mosaico-tarjeta h-100" aria-labelledby="ps-mosaico-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="ps-mosaico-titulo">Tus últimas publicaciones</h3>
+        {% if m.url %}<a class="ps-enlace" href="{{ m.url }}">Ver todas</a>{% endif %}
+    </div>
+    {% if m.grande %}
+        <ul class="ps-mosaico list-unstyled mb-0">
+            {% with p=m.grande %}
+                <li class="ps-pieza ps-pieza-grande">
+                    {% if p.url %}<a class="ps-pieza-enlace" href="{{ p.url }}"{% if p.externo %} target="_blank" rel="noopener noreferrer"{% endif %} aria-label="{{ p.texto|default:'Publicación'|truncatechars:60 }} en {{ p.nombre_red }}{% if p.externo %} (se abre en otra pestaña){% endif %}">{% else %}<div class="ps-pieza-enlace">{% endif %}
+                        {% include 'seguridad/panel/_foto.html' %}
+                        <span class="ps-pieza-red ps-red-{{ p.red }}" aria-hidden="true"><i class="{{ p.icono }}"></i></span>
+                        {% if p.mejor %}<span class="ps-pieza-mejor"><i class="fa fa-fire" aria-hidden="true"></i>Tu mejor publicación</span>{% elif p.tipo %}<span class="ps-pieza-tipo" aria-hidden="true"><i class="{{ p.tipo }}"></i></span>{% endif %}
+                        <span class="ps-pieza-pie">
+                            {% if p.texto %}<strong>{{ p.texto|truncatechars:70 }}</strong>{% endif %}
+                            <span class="ps-pieza-cifras">
+                                {% if p.me_gusta %}<span title="Me gusta"><i class="fa fa-heart" aria-hidden="true"></i>{{ p.me_gusta }}<span class="visually-hidden"> me gusta</span></span>{% endif %}
+                                {% if p.comentarios %}<span title="Comentarios"><i class="fa fa-comment" aria-hidden="true"></i>{{ p.comentarios }}<span class="visually-hidden"> comentarios</span></span>{% endif %}
+                                {% if p.alcance %}<span title="Alcance"><i class="fa fa-eye" aria-hidden="true"></i>{{ p.alcance }}<span class="visually-hidden"> de alcance</span></span>{% endif %}
+                                {% if p.compartidos %}<span title="Compartidos"><i class="fa fa-share" aria-hidden="true"></i>{{ p.compartidos }}<span class="visually-hidden"> compartidos</span></span>{% endif %}
+                            </span>
+                        </span>
+                    {% if p.url %}</a>{% else %}</div>{% endif %}
+                </li>
+            {% endwith %}
+            {% for p in m.piezas %}
+                <li class="ps-pieza">
+                    {% if p.url %}<a class="ps-pieza-enlace" href="{{ p.url }}"{% if p.externo %} target="_blank" rel="noopener noreferrer"{% endif %} aria-label="{{ p.texto|default:'Publicación'|truncatechars:60 }} en {{ p.nombre_red }}{% if p.externo %} (se abre en otra pestaña){% endif %}">{% else %}<div class="ps-pieza-enlace">{% endif %}
+                        {% include 'seguridad/panel/_foto.html' %}
+                        <span class="ps-pieza-red ps-red-{{ p.red }}" aria-hidden="true"><i class="{{ p.icono }}"></i></span>
+                        {% if p.tipo %}<span class="ps-pieza-tipo" aria-hidden="true"><i class="{{ p.tipo }}"></i></span>{% endif %}
+                        {% if p.me_gusta or p.comentarios or p.alcance %}
+                            <span class="ps-pieza-pie">
+                                <span class="ps-pieza-cifras">
+                                    {% if p.me_gusta %}<span><i class="fa fa-heart" aria-hidden="true"></i>{{ p.me_gusta }}<span class="visually-hidden"> me gusta</span></span>{% elif p.alcance %}<span><i class="fa fa-eye" aria-hidden="true"></i>{{ p.alcance }}<span class="visually-hidden"> de alcance</span></span>{% endif %}
+                                    {% if p.comentarios %}<span><i class="fa fa-comment" aria-hidden="true"></i>{{ p.comentarios }}<span class="visually-hidden"> comentarios</span></span>{% endif %}
+                                </span>
+                            </span>
+                        {% endif %}
+                    {% if p.url %}</a>{% else %}</div>{% endif %}
+                </li>
+            {% endfor %}
+            {% if m.mas %}
+                <li class="ps-pieza ps-pieza-mas">
+                    {% if m.url %}<a class="ps-pieza-enlace" href="{{ m.url }}">{% else %}<div class="ps-pieza-enlace">{% endif %}
+                        <b>+{{ m.mas }}</b><span>publicaci{% if m.mas == 1 %}ón más{% else %}ones más{% endif %} este mes</span>
+                    {% if m.url %}</a>{% else %}</div>{% endif %}
+                </li>
+            {% endif %}
+        </ul>
+        <p class="ps-nota">Las cifras se actualizan una vez al día.</p>
+    {% else %}
+        <div class="ps-vacio">
+            <span class="ps-vacio-ico" aria-hidden="true"><i class="fa fa-images"></i></span>
+            <h4 class="ps-vacio-titulo">Aún no hay cifras de tus publicaciones</h4>
+            <p>Cuando publiques en Instagram, Facebook o TikTok, aquí verás cada publicación con su imagen y cómo le fue. Las cifras se recogen una vez al día.</p>
+            {% if plan %}<a class="btn btn-primary k-btn-crear" href="{{ plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>{% endif %}
+        </div>
+    {% endif %}
+</section>

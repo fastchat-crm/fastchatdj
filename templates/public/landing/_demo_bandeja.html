@@ -1,0 +1,20 @@
+<div class="ventana ventana-heroe" role="img" aria-label="Ejemplo de la bandeja de Café Aurora: chats y comentarios de WhatsApp, Instagram, Facebook, TikTok, LinkedIn y YouTube en una sola lista.">
+    <div class="v-cabeza"><span class="v-titulo">Bandeja · Café Aurora</span><span class="v-meta"><span>Abiertas <b class="mono">12</b></span><span>Sin leer <b class="mono">3</b></span></span></div>
+    <div class="filtros">
+        <span class="filtro filtro-activo">Todas</span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg><span class="mono">5</span></span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-instagram"/></svg><span class="mono">3</span></span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-facebook"/></svg><span class="mono">2</span></span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tiktok"/></svg><span class="mono">1</span></span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-linkedin"/></svg><span class="mono">1</span></span>
+        <span class="filtro"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-youtube"/></svg><span class="mono">0</span></span>
+    </div>
+    <ul class="lista-chat">
+        <li class="lc-activo">{% include 'public/landing/_demo_avatar.html' with ini='MC' n=1 red='whatsapp' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">María Cevallos</span></div><div class="lc-texto">¿Tienen torta de chocolate para 20 personas?</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-verde"></span>09:42</span><span class="etiqueta et-turquesa">Anuncio</span></div></li>
+        <li>{% include 'public/landing/_demo_avatar.html' with ini='JR' n=2 red='instagram' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Jorge Ruales</span></div><div class="lc-texto">Comentó «precio» en tu publicación</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-turquesa"></span>09:38</span></div></li>
+        <li>{% include 'public/landing/_demo_avatar.html' with ini='LP' n=3 red='facebook' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Lucía Paredes</span></div><div class="lc-texto">¿Hacen entregas en Cumbayá?</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-turquesa"></span>09:21</span></div></li>
+        <li>{% include 'public/landing/_demo_avatar.html' with ini='SA' n=4 red='tiktok' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Sofía Andrade</span></div><div class="lc-texto">Vi tu video del brunch, ¿abren el domingo?</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-ambar"></span>09:05</span></div></li>
+        <li>{% include 'public/landing/_demo_avatar.html' with ini='GT' n=5 red='linkedin' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Grupo Terranova</span></div><div class="lc-texto">Cotización de coffee break para 60</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-ambar"></span>08:47</span><span class="etiqueta et-ambar">Cotizando</span></div></li>
+        <li>{% include 'public/landing/_demo_avatar.html' with ini='DM' n=6 red='youtube' %}<div class="lc-cuerpo"><div class="lc-fila"><span class="lc-nombre">Diego Mora</span></div><div class="lc-texto">¿Comparten la receta del cold brew?</div></div><div class="lc-lado"><span class="lc-hora mono"><span class="punto punto-gris"></span>08:30</span><span class="etiqueta et-verde">Respondido</span></div></li>
+    </ul>
+</div>

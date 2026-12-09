@@ -17,32 +17,41 @@ from django.test import SimpleTestCase, TestCase, override_settings  # noqa: E40
 from seguridad import etapas, perfiles  # noqa: E402
 
 ESTRUCTURA = {
-    etapas.MENSAJES: ['/conversaciones/', '/instagram/reglas-comentarios/', '/facebook/reglas-comentarios/',
-                      '/whatsapp/analytics/', '/whatsapp/supervision/'],
-    etapas.CONTENIDO: ['/publicaciones/', '/comentarios/', '/publicaciones/todas/reels/', '/publicaciones/todas/videos/',
-                       '/publicaciones/todas/historias/', '/publicaciones/planificador/'],
+    etapas.MENSAJES_Y_PUBLICACIONES: ['/conversaciones/', '/respuestas-automaticas/',
+                                      '/publicaciones/', '/publicaciones/todas/reels/', '/publicaciones/todas/videos/',
+                                      '/publicaciones/todas/historias/', '/comentarios/'],
+    etapas.ANALITICAS: ['/publicaciones/resultados/', '/whatsapp/analytics/', '/whatsapp/supervision/'],
+    etapas.PLANIFICADOR: ['/publicaciones/planificador/', '/whatsapp/sesiones/', '/whatsapp/centro/', '/instagram/centro/',
+                          '/facebook/centro/', '/tiktok/centro/', '/crm/centro/', '/whatsapp/horarios/'],
     etapas.CONTACTOS_Y_VENTAS: ['/contactos/', '/crm/cliente/', '/crm/pipeline/', '/agenda/citas/', '/whatsapp/segmentos/',
                                 '/whatsapp/etiquetas/'],
     etapas.CAMPANAS: ['/whatsapp/campanas/', '/whatsapp/secuencias/', '/whatsapp/enlaces/', '/whatsapp/plantillas/'],
-    etapas.CONEXIONES: ['/whatsapp/sesiones/', '/whatsapp/centro/', '/instagram/centro/', '/facebook/centro/',
-                        '/tiktok/centro/', '/crm/centro/', '/whatsapp/horarios/'],
     etapas.ASISTENTE_IA: ['/crm/entrenamiento/', '/crm/entrenamiento/wizard/', '/crm/rag/',
-                          '/crm/departamentos_chatbots/', '/automatizacion/', '/crm/mi-equipo-de-marca/'],
+                          '/crm/departamentos_chatbots/', '/crm/endpoints_api/', '/automatizacion/',
+                          '/crm/mi-equipo-de-marca/'],
     etapas.AJUSTES: ['/crm/perfil_empresa/', '/agenda/configuracion/', '/objetos/'],
 }
-SUBTITULOS_PLATAFORMA = ['Resumen', 'Clientes y usuarios', 'Conexiones de la plataforma', 'Configurar IA', 'Monitoreo',
-                         'Sitio', 'Catálogos', 'Técnico']
+SUBTITULOS_PLATAFORMA = ['Resumen', 'Clientes y usuarios', 'Conexiones de la plataforma', 'IA · Configuración',
+                         'IA · Reportes', 'Monitoreo', 'Sitio', 'Catálogos', 'Técnico']
 
 
 def _semilla():
+    """La semilla con las secciones de Administrador juntas en una Plataforma, como se pinta en la ventana entre el
+    código del lote secciones_admin_2 y `scripts/separar_plataforma.py --aplicar` (y como la usan `etapas.ORDEN` y los
+    scripts viejos hasta el lote 4)."""
     from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
-    return SECCIONES, FUERA_DEL_MENU
+    plataforma = {'nombre': perfiles.SECCION_ADMINISTRATIVA, 'icono': 'fa fa-server', 'prioridad': 80,
+                  'modulos': [m for s in SECCIONES if s.get('perfil') == perfiles.ADMINISTRATIVO for m in s['modulos']]}
+    return [s for s in SECCIONES if s.get('perfil') != perfiles.ADMINISTRATIVO] + [plataforma], FUERA_DEL_MENU
 
 
 class SeccionesTest(SimpleTestCase):
     def test_secciones_en_el_orden_aprobado_y_plataforma_al_final(self):
-        self.assertEqual(etapas.ORDEN, ('Mensajes', 'Contenido', 'Contactos y ventas', 'Campañas', 'Conexiones',
-                                        'Asistente IA', 'Ajustes', perfiles.SECCION_ADMINISTRATIVA))
+        # Decisión del dueño, 2026-12-05.
+        self.assertEqual(etapas.ORDEN, ('Mensajes y publicaciones', 'Analíticas', 'Planificador', 'Contactos y ventas',
+                                        'Campañas', 'Asistente IA', 'Ajustes', perfiles.SECCION_ADMINISTRATIVA))
+        self.assertEqual([etapas.ICONOS[n] for n in etapas.ORDEN[:3]],
+                         ['fa fa-comments', 'fa fa-chart-line', 'fa fa-calendar-days'])
         self.assertEqual(set(etapas.ICONOS), set(etapas.ORDEN))
         secciones, _fuera = _semilla()
         self.assertEqual([s['nombre'] for s in secciones], list(etapas.ORDEN))
@@ -54,12 +63,18 @@ class SeccionesTest(SimpleTestCase):
             for url in urls:
                 self.assertEqual(etapas.seccion_de_url(url), seccion, url)
         casos = {
-            '/instagram/sesiones/': etapas.CONEXIONES, '/linkedin/sesiones/': etapas.CONEXIONES,
-            '/whatsapp/conversaciones-finalizadas/': etapas.MENSAJES, '/youtube/comentarios/': etapas.CONTENIDO,
-            '/facebook/publicaciones/': etapas.CONTENIDO, '/publicaciones/instagram/reels/': etapas.CONTENIDO,
+            '/instagram/sesiones/': etapas.PLANIFICADOR, '/linkedin/sesiones/': etapas.PLANIFICADOR,
+            '/whatsapp/conversaciones-finalizadas/': etapas.MENSAJES_Y_PUBLICACIONES, '/youtube/comentarios/': etapas.MENSAJES_Y_PUBLICACIONES,
+            '/facebook/publicaciones/': etapas.MENSAJES_Y_PUBLICACIONES, '/publicaciones/instagram/reels/': etapas.MENSAJES_Y_PUBLICACIONES,
             '/whatsapp/contacto/': etapas.CONTACTOS_Y_VENTAS, '/tiktok/contactos/': etapas.CONTACTOS_Y_VENTAS,
             '/cotizador/': etapas.CONTACTOS_Y_VENTAS, '/cotizador/traza/': perfiles.SECCION_ADMINISTRATIVA,
             '/crm/centro-ia/': perfiles.SECCION_ADMINISTRATIVA, '/seguridad/resumen-plataforma/': perfiles.SECCION_ADMINISTRATIVA,
+            # Analíticas y Planificador van antes en SECCIONES_MENU: '/publicaciones/' no se lleva sus entradas.
+            '/publicaciones/resultados/?red=instagram': etapas.ANALITICAS, '/publicaciones/instagram/': etapas.MENSAJES_Y_PUBLICACIONES,
+            '/publicaciones/planificador/?pieza=3': etapas.PLANIFICADOR, '/publicaciones/todas/': etapas.MENSAJES_Y_PUBLICACIONES,
+            '/whatsapp/campanas/resultados-pauta/': etapas.CAMPANAS,
+            '/seguridad/resultados-redes/': perfiles.SECCION_ADMINISTRATIVA,
+            '/seguridad/resultados-pauta/': perfiles.SECCION_ADMINISTRATIVA,
         }
         for url, seccion in casos.items():
             self.assertEqual(etapas.seccion_de_url(url), seccion, url)
@@ -73,19 +88,19 @@ class SeccionesTest(SimpleTestCase):
                          if url not in etapas.SESIONES_POR_RED]
             self.assertEqual(ordenadas, ESTRUCTURA[seccion['nombre']], seccion['nombre'])
 
-    def test_plataforma_conserva_sus_subtitulos_y_las_secciones_de_cliente_no_tienen(self):
-        # "Resultados de clientes" (lotes P1d/P1e) solo sale en el menú si el rol tiene sus entradas (las agrega
-        # scripts/agregar_menu_resultados.py); el menú de prueba de abajo no las tiene.
+    def test_las_secciones_de_administrador_de_la_semilla_y_las_de_cliente_no_se_cruzan(self):
+        # Desde el lote secciones_admin_2 los antiguos subtítulos de Plataforma son secciones de la base.
+        from seguridad.management.commands.seed_modulos import SECCIONES, seccion_de_semilla
         esperados = SUBTITULOS_PLATAFORMA + ['Resultados de clientes']
-        self.assertEqual([nombre for nombre, _icono, _prefijos in etapas.SUBGRUPOS_MENU], esperados)
-        secciones, _fuera = _semilla()
-        for seccion in secciones:
+        self.assertEqual([s['nombre'] for s in SECCIONES if s.get('perfil') == perfiles.ADMINISTRATIVO], esperados)
+        self.assertFalse(hasattr(etapas, 'SUBGRUPOS_MENU') or hasattr(etapas, 'subgrupo_de_url'))
+        for seccion in SECCIONES:
             for url, _nombre, _orden in seccion['modulos']:
-                subgrupo = etapas.subgrupo_de_url(url)[1]
-                if seccion['nombre'] == perfiles.SECCION_ADMINISTRATIVA:
-                    self.assertIsNotNone(subgrupo, url)
+                destino = seccion_de_semilla(url)
+                if seccion.get('perfil') == perfiles.ADMINISTRATIVO:
+                    self.assertEqual(destino['nombre'], seccion['nombre'], url)
                 else:
-                    self.assertIsNone(subgrupo, url)
+                    self.assertIsNone(destino, url)
 
     def test_reels_videos_e_historias_solo_con_las_redes_que_los_entregan(self):
         from whatsapp.publicaciones_unificadas import SEGMENTOS_DE_RED
@@ -194,30 +209,37 @@ class MenuRenderTest(SimpleTestCase):
         self.assertLess(campanas.index('>Campañas masivas</a>'), campanas.index('>Enlaces a WhatsApp</a>'))
         self.assertIn('>Plantillas de WhatsApp</a>', campanas)
         self.assertNotIn('data-red-titulo=', campanas)
-        mensajes = html[html.index('id="sidebarMensajes"'):]
+        mensajes = html[html.index('id="sidebarMensajesypublicaciones"'):]
         mensajes = mensajes[:mensajes.index('</ul>')]
-        self.assertLess(mensajes.index('data-red-titulo="instagram"'), mensajes.index('data-red-titulo="facebook"'))
-        self.assertIn('aria-label="Reglas de comentarios · Instagram">Reglas de comentarios</a>', mensajes)
-        self.assertIn('>Analytics</a>', mensajes)
-        conexiones = html[html.index('id="sidebarConexiones"'):]
+        # Desde el lote integrar_permisos_red (2026-12-08) las reglas por red son una sola entrada, Respuestas
+        # automáticas, así que la sección ya no lleva subtítulos de red.
+        self.assertNotIn('data-red-titulo=', mensajes)
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', mensajes)[:4],
+                         ['Conversaciones', 'Respuestas automáticas', 'Publicaciones', 'Comentarios'])
+        self.assertNotIn('/whatsapp/analytics/', mensajes)
+        self.assertNotIn('/publicaciones/planificador/', mensajes)
+        analiticas = html[html.index('id="sidebarAnalíticas"'):]
+        analiticas = analiticas[:analiticas.index('</ul>')]
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', analiticas),
+                         ['Resultados por red', 'Analítica de mensajes', 'Supervisión'])
+        conexiones = html[html.index('id="sidebarPlanificador"'):]
         conexiones = conexiones[:conexiones.index('</ul>')]
         enlaces = re.findall(r'>([^<>]+)</a>', conexiones)
-        self.assertEqual(enlaces, ['Conectar redes', 'Guías de uso'])
+        self.assertEqual(enlaces, ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
         self.assertNotIn('/instagram/sesiones/', conexiones)
         self.assertNotIn('data-red-titulo=', conexiones)
         for oculta in ('/instagram/centro/', '/facebook/centro/', '/tiktok/centro/', '/crm/centro/', '/whatsapp/horarios/'):
             self.assertNotIn(oculta, conexiones)
         self.assertNotIn('data-red-titulo="grupo-', conexiones)
 
-    def test_administrador_sin_subtitulos_de_red_y_plataforma_con_los_suyos(self):
+    def test_administrador_sin_subtitulos_de_red_ni_de_plataforma(self):
+        # Los subtítulos de Plataforma ya no existen (lote secciones_admin_2): Plataforma entera se pinta sin ellos.
         html = self._html(self._grupos(True), perfiles.SECCION_ADMINISTRATIVA, False)
-        cliente = html[:html.index('data-menu-titulo')]
-        self.assertNotIn('data-red-titulo=', cliente)
+        self.assertNotIn('data-red-titulo=', html[:html.index('data-menu-titulo')])
         plataforma = html[html.index('id="sidebarPlataforma"'):]
         plataforma = plataforma[:plataforma.index('</ul>')]
-        titulos = re.findall(r'data-red-titulo="(grupo-\d+)">\s*<span><i class="[^"]+" aria-hidden="true"></i>([^<]+)</span>',
-                             plataforma)
-        self.assertEqual([nombre for _clave, nombre in titulos], SUBTITULOS_PLATAFORMA)
+        self.assertNotIn('data-red-titulo=', plataforma)
+        self.assertIn('>Configuración del sitio</a>', plataforma)
 
     def test_en_reels_se_marca_publicaciones_porque_reels_ya_no_esta_en_el_menu(self):
         html = self._html(self._grupos(False), '', True, ruta='/publicaciones/instagram/reels/')
@@ -242,11 +264,12 @@ class MenuSegunPerfilTest(TestCase):
         from seguridad.models import GroupModulo, Modulo, ModuloGrupo
         modulos = {url: Modulo.objects.create(url=url, nombre=url.strip('/'), orden=0) for url in (
             '/conversaciones/', '/whatsapp/campanas/', '/seguridad/configuracion/', '/seguridad/documentacion/')}
-        for nombre, prioridad, urls in ((etapas.MENSAJES, 10, ['/conversaciones/']),
+        for nombre, prioridad, urls in ((etapas.MENSAJES_Y_PUBLICACIONES, 10, ['/conversaciones/']),
                                         (etapas.CAMPANAS, 40, ['/whatsapp/campanas/']),
-                                        (perfiles.SECCION_ADMINISTRATIVA, 80,
-                                         ['/seguridad/configuracion/', '/seguridad/documentacion/'])):
-            seccion = ModuloGrupo.objects.create(nombre=nombre, icono=etapas.ICONOS[nombre], prioridad=prioridad)
+                                        ('Sitio', 87, ['/seguridad/configuracion/', '/seguridad/documentacion/'])):
+            seccion = ModuloGrupo.objects.create(
+                nombre=nombre, icono=etapas.ICONOS.get(nombre, 'fa fa-globe'), prioridad=prioridad,
+                perfil=perfiles.ADMINISTRATIVO if nombre == 'Sitio' else perfiles.CLIENTE)
             seccion.modulos.add(*(modulos[url] for url in urls))
         administradores = Group.objects.create(name=perfiles.GRUPO_ADMINISTRACION)
         GroupModulo.objects.get_or_create(group=administradores)[0].modulos.add(*modulos.values())
@@ -280,7 +303,7 @@ class MenuSegunPerfilTest(TestCase):
         for usuario, perfil in ((self.cliente_sin_rol, perfiles.ADMINISTRATIVO), (self.cliente, perfiles.CLIENTE)):
             data = self._data(usuario, perfil)
             self.assertEqual(data['perfil_activo'], perfiles.CLIENTE)
-            self.assertEqual([g.nombre for g in data['grupos']], [etapas.MENSAJES, etapas.CAMPANAS])
+            self.assertEqual([g.nombre for g in data['grupos']], [etapas.MENSAJES_Y_PUBLICACIONES, etapas.CAMPANAS])
             self.assertEqual(data['seccion_administrativa'], '')
 
     def test_administrador_recibe_solo_administracion_sin_perder_permisos(self):

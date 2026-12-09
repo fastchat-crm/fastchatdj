@@ -26,6 +26,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'fastchatdj.settings')
 
 application = get_wsgi_application()
 
+import logging
 from datetime import timedelta
 
 from django.utils import timezone
@@ -35,6 +36,8 @@ from core.funciones import logCron
 from crm.ia_config import resolver_key_embeddings_str
 from crm.models import AgentesIA
 from whatsapp.models import ConversacionWhatsApp
+
+logger = logging.getLogger(__name__)
 
 # Ventana hacia atrás. Se mira más de un día a propósito: si el cron no corrió
 # una noche, la siguiente recupera lo que quedó sin indexar.
@@ -115,12 +118,21 @@ def procesar():
         try:
             # `reemplazar=False`: se agrega al tenant sin tocar el conocimiento
             # que cargó el usuario en el panel.
-            insertados = weaviate_rag.indexar_documentos(
-                agente.id, api_key, docs, reemplazar=False
-            )
+            from crm import ia_disponible
+            with ia_disponible.autorizar(agente.perfil_id, canal=ia_disponible.CANAL_VECTORIZAR):
+                insertados = weaviate_rag.indexar_documentos(
+                    agente.id, api_key, docs, reemplazar=False
+                )
             total_docs += insertados
             agentes_tocados += 1
         except Exception as ex:
+            from agents_ai.providers.autorizacion import SinPermisoDePlataforma
+            if isinstance(ex, SinPermisoDePlataforma):
+                causa = getattr(getattr(ex, 'estado', None), 'causa', None) or ex.motivo
+                logger.warning('aprender_weaviate: la IA de la plataforma cortó los embeddings del agente %s (%s)',
+                               agente.id, causa)
+                saltados.append(f'{agente.nombre} (IA de la plataforma cortada: {causa})')
+                continue
             saltados.append(f'{agente.nombre} ({str(ex)[:60]})')
 
     return total_docs, agentes_tocados, saltados

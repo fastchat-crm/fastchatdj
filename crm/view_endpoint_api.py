@@ -7,6 +7,11 @@ permite mantener esos endpoints desde la UI del CRM (sin necesidad de admin).
 Las credenciales (`CredencialApiChatbot`) se mantienen también acá, en la
 misma vista, vía sub-acción `?action=credencial_*`. Permite crear una
 credencial sin salir del flujo de creación de endpoint.
+
+Son del cliente (menú Asistente IA › Conexiones con otros sistemas (API)): cada consulta va por
+`endpoints_visibles` / `credenciales_visibles` (la organización del usuario; el superusuario ve todo). Un id ajeno
+responde «no encontrado». Lo que crea un cliente queda a nombre del dueño de su organización; lo que crea el
+superusuario queda de plataforma (`usuario` vacío). Los secretos nunca salen de la vista.
 """
 import json
 import sys
@@ -24,13 +29,21 @@ from core.custom_models import FormError
 from core.funciones import addData, paginador, secure_module, log
 
 from .forms import EndpointApiChatbotForm, CredencialApiChatbotForm
-from .models import EndpointApiChatbot, CredencialApiChatbot, OpcionDepartamentoChatBot
+from .models import EndpointApiChatbot, OpcionDepartamentoChatBot
+from .permisos_departamento import credenciales_visibles, departamentos_visibles, dueno_de, endpoints_visibles
+
+NO_ENCONTRADO = 'No encontrado.'
+
+
+def _dueno_nuevo(usuario):
+    """Dueño de lo que crea `usuario`: su organización; si es superusuario, la plataforma (None)."""
+    return None if usuario.is_superuser else dueno_de(usuario)
 
 
 def _fusionar_duplicados(request):
     """Agrupa credenciales por (nombre, tipo, secretos) y endpoints por
-    (nombre, base_url, credencial_id). En cada grupo deja el de menor pk como
-    canónico, repunta hijos al canónico y soft-deletea el resto.
+    (nombre, base_url, credencial_id), siempre dentro del mismo dueño y solo entre lo que el usuario ve. En cada
+    grupo deja el de menor pk como canónico, repunta hijos al canónico y soft-deletea el resto.
 
     Returns: (credenciales_fusionadas, endpoints_fusionados).
     """
@@ -39,8 +52,8 @@ def _fusionar_duplicados(request):
 
     # ── Credenciales ─────────────────────────────────────────────
     grupos_cred = {}
-    for c in CredencialApiChatbot.objects.filter(status=True).order_by('id'):
-        key = (c.nombre.strip().lower(), c.tipo, json.dumps(c.secretos, sort_keys=True))
+    for c in credenciales_visibles(request.user).filter(status=True).order_by('id'):
+        key = (c.usuario_id, c.nombre.strip().lower(), c.tipo, json.dumps(c.secretos, sort_keys=True))
         grupos_cred.setdefault(key, []).append(c)
 
     for grupo in grupos_cred.values():
@@ -55,8 +68,9 @@ def _fusionar_duplicados(request):
 
     # ── Endpoints ────────────────────────────────────────────────
     grupos_ep = {}
-    for e in EndpointApiChatbot.objects.filter(status=True).order_by('id'):
+    for e in endpoints_visibles(request.user).filter(status=True).order_by('id'):
         key = (
+            e.usuario_id,
             e.nombre.strip().lower(),
             e.base_url.rstrip('/').lower(),
             e.credencial_id or 0,
@@ -86,13 +100,15 @@ def _fusionar_duplicados(request):
 @secure_module
 def endpoint_api_view(request):
     data = {
-        'titulo': 'Endpoints API',
-        'modulo': 'CRM',
+        'titulo': 'Conexiones con otros sistemas (API)',
+        'modulo': 'Asistente IA',
         'ruta': request.path,
         'fecha': str(date.today()),
     }
     model = EndpointApiChatbot
     Formulario = EndpointApiChatbotForm
+    endpoints = endpoints_visibles(request.user)
+    credenciales = credenciales_visibles(request.user)
 
     if request.method == 'POST':
         res_json = []
@@ -100,8 +116,10 @@ def endpoint_api_view(request):
         try:
             with transaction.atomic():
                 if action == 'add':
-                    form = Formulario(request.POST, request=request)
+                    dueno = _dueno_nuevo(request.user)
+                    form = Formulario(request.POST, request=request, dueno_id=dueno)
                     if form.is_valid():
+                        form.instance.usuario_id = dueno
                         form.save()
                         log(f"Creó endpoint API {form.instance}", request, "add",
                             obj=form.instance.id)
@@ -110,8 +128,10 @@ def endpoint_api_view(request):
                         raise FormError(form)
 
                 elif action == 'change':
-                    filtro = model.objects.get(pk=int(request.POST['pk']))
-                    form = Formulario(request.POST, instance=filtro, request=request)
+                    filtro = endpoints.filter(pk=int(request.POST['pk'])).first()
+                    if filtro is None:
+                        return JsonResponse([{'error': True, 'message': NO_ENCONTRADO}], safe=False)
+                    form = Formulario(request.POST, instance=filtro, request=request, dueno_id=filtro.usuario_id)
                     if form.is_valid() and filtro:
                         form.save()
                         log(f"Editó endpoint API {form.instance}", request, "change",
@@ -121,7 +141,9 @@ def endpoint_api_view(request):
                         raise FormError(form)
 
                 elif action == 'delete':
-                    filtro = model.objects.get(pk=int(request.POST['id']))
+                    filtro = endpoints.filter(pk=int(request.POST['id'])).first()
+                    if filtro is None:
+                        return JsonResponse([{'error': True, 'message': NO_ENCONTRADO}], safe=False)
                     force = request.POST.get('force') == '1'
                     n = filtro.nodos.filter(status=True).count()
                     if n and not force:
@@ -141,6 +163,7 @@ def endpoint_api_view(request):
                 elif action == 'credencial_add':
                     form = CredencialApiChatbotForm(request.POST, request=request)
                     if form.is_valid():
+                        form.instance.usuario_id = _dueno_nuevo(request.user)
                         form.save()
                         log(f"Creó credencial API {form.instance}", request, "add",
                             obj=form.instance.id)
@@ -149,7 +172,9 @@ def endpoint_api_view(request):
                         raise FormError(form)
 
                 elif action == 'credencial_change':
-                    cred = CredencialApiChatbot.objects.get(pk=int(request.POST['pk']))
+                    cred = credenciales.filter(pk=int(request.POST['pk'])).first()
+                    if cred is None:
+                        return JsonResponse([{'error': True, 'message': NO_ENCONTRADO}], safe=False)
                     form = CredencialApiChatbotForm(request.POST, instance=cred,
                                                     request=request)
                     if form.is_valid() and cred:
@@ -161,7 +186,9 @@ def endpoint_api_view(request):
                         raise FormError(form)
 
                 elif action == 'credencial_delete':
-                    cred = CredencialApiChatbot.objects.get(pk=int(request.POST['id']))
+                    cred = credenciales.filter(pk=int(request.POST['id'])).first()
+                    if cred is None:
+                        return JsonResponse([{'error': True, 'message': NO_ENCONTRADO}], safe=False)
                     force = request.POST.get('force') == '1'
                     n = cred.endpoints.filter(status=True).count()
                     if n and not force:
@@ -209,7 +236,7 @@ def endpoint_api_view(request):
 
         if action == 'add':
             try:
-                data['form'] = Formulario()
+                data['form'] = Formulario(dueno_id=_dueno_nuevo(request.user))
                 template = get_template('crm/endpoints_api/form.html')
                 return JsonResponse({'result': True, 'data': template.render(data)})
             except Exception as ex:
@@ -218,9 +245,11 @@ def endpoint_api_view(request):
         elif action == 'change':
             try:
                 pk = int(request.GET['id'])
-                filtro = model.objects.get(pk=pk)
+                filtro = endpoints.filter(pk=pk).first()
+                if filtro is None:
+                    return JsonResponse({'result': False, 'message': NO_ENCONTRADO})
                 data['filtro'] = filtro
-                data['form'] = Formulario(instance=filtro)
+                data['form'] = Formulario(instance=filtro, dueno_id=filtro.usuario_id)
                 template = get_template('crm/endpoints_api/form.html')
                 return JsonResponse({'result': True, 'data': template.render(data)})
             except Exception as ex:
@@ -238,7 +267,9 @@ def endpoint_api_view(request):
         elif action == 'credencial_change':
             try:
                 pk = int(request.GET['id'])
-                cred = CredencialApiChatbot.objects.get(pk=pk)
+                cred = credenciales.filter(pk=pk).first()
+                if cred is None:
+                    return JsonResponse({'result': False, 'message': NO_ENCONTRADO})
                 data['filtro'] = cred
                 data['form'] = CredencialApiChatbotForm(instance=cred)
                 data['action'] = 'credencial_change'
@@ -254,8 +285,10 @@ def endpoint_api_view(request):
             # de baja pero siguen referenciando la credencial.
             try:
                 pk = int(request.GET['id'])
-                cred = CredencialApiChatbot.objects.get(pk=pk)
-                eps = cred.endpoints.all().annotate(
+                cred = credenciales.filter(pk=pk).first()
+                if cred is None:
+                    return JsonResponse({'result': False, 'message': NO_ENCONTRADO})
+                eps = endpoints.filter(credencial=cred).annotate(
                     nodos_activos=Count('nodos', filter=Q(nodos__status=True))
                 ).order_by('-status', 'nombre')
                 data_eps = [{
@@ -278,9 +311,14 @@ def endpoint_api_view(request):
         elif action == 'nodos':
             try:
                 pk = int(request.GET['id'])
-                ep = model.objects.get(pk=pk)
+                ep = endpoints.filter(pk=pk).first()
+                if ep is None:
+                    return JsonResponse({'result': False, 'message': NO_ENCONTRADO})
                 tipos = dict(OpcionDepartamentoChatBot.TIPOS_NODO)
-                nodos = ep.nodos.filter(status=True).select_related('departamento').order_by(
+                nodos = ep.nodos.filter(status=True)
+                if not request.user.is_superuser:
+                    nodos = nodos.filter(departamento__in=departamentos_visibles(request.user))
+                nodos = nodos.select_related('departamento').order_by(
                     'departamento__nombre', 'orden', 'id'
                 )
                 data_nodos = [{
@@ -317,7 +355,7 @@ def endpoint_api_view(request):
         url_vars += '&criterio=' + criterio
 
     listado = (
-        model.objects
+        endpoints
         .filter(filtros)
         .select_related('credencial')
         .annotate(nodos_activos=Count('nodos', filter=Q(nodos__status=True)))
@@ -331,7 +369,7 @@ def endpoint_api_view(request):
     #   - endpoints_total: para decidir si el badge es clickeable (permitir
     #     inspeccionar la credencial aunque sus endpoints estén dados de baja).
     data['credenciales'] = (
-        CredencialApiChatbot.objects
+        credenciales
         .filter(status=True)
         .annotate(
             endpoints_activos=Count('endpoints', filter=Q(endpoints__status=True)),

@@ -3,7 +3,7 @@
         <div class="cia-card-head">
             <div>
                 <h6>Qué clave se usa en cada cosa</h6>
-                <small>Antes de cambiarla ves lo que va a pasar.</small>
+                <small>La IA de la plataforma está encendida por defecto para todos los clientes: cada función necesita su clave. Antes de cambiarla ves lo que va a pasar.</small>
             </div>
         </div>
         <div class="cia-card-body py-1">
@@ -23,8 +23,9 @@
                             <div class="cia-funcion-clave"><strong>{{ f.asignada.proveedor }}</strong> · {{ f.asignada.alias|default:"Sin alias" }} · {{ f.asignada.modelo }}{% if f.asignada.ultimos %} · …{{ f.asignada.ultimos }}{% endif %}</div>
                             {% if f.clientes %}<div class="small text-muted">La usan {{ f.clientes }} cliente{{ f.clientes|pluralize }} con IA de la plataforma.</div>{% endif %}
                         {% else %}
-                            <div class="cia-sin-asignar"><i class="fa fa-circle-exclamation me-1"></i>Sin asignar</div>
+                            <div class="cia-sin-asignar"><i class="fa fa-circle-exclamation me-1"></i>Sin clave</div>
                             {% if f.regla %}<div class="small text-muted">Mientras tanto se usa {{ f.regla.etiqueta }}.</div>{% endif %}
+                            {% if f.verian %}<div class="small">Los clientes verán: «{{ f.verian }}»</div>{% endif %}
                         {% endif %}
                         {% if f.no_sirve %}<div class="small text-danger">La clave elegida ya no sirve.</div>{% endif %}
                     </div>

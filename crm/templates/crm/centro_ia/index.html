@@ -3,11 +3,12 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/assets/plugins/switchery/switchery.min.css">
-    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v3.4">
+    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v3.6">
     <script src="/static/assets/plugins/switchery/switchery.min.js"></script>
-    <script src="/static/js/crm/centro_ia_claves_defecto.js?v1.1" defer></script>
+    <script src="/static/js/crm/centro_ia_claves_defecto.js?v1.2" defer></script>
     <script src="/static/js/crm/centro_ia_varios_usos.js?v1.1" defer></script>
-    <script src="/static/js/crm/centro_ia_ver_clave.js?v1.0" defer></script>
+    <script src="/static/js/crm/centro_ia_ver_clave.js?v1.1" defer></script>
+    <script src="/static/js/crm/centro_ia_usar_para.js?v1.0" defer></script>
     <script src="/static/js/crm/centro_ia_constructor.js?v1.0" defer></script>
 {% endblock %}
 
@@ -344,6 +345,14 @@
         </div>
         {% endif %}
 
+        {% if 'por_usuario' in pestanas %}
+        <div class="tab-pane fade{% if tab == 'por_usuario' %} show active{% endif %}" id="ciaPorUsuario" role="tabpanel">
+            <div id="ciaPorUsuarioRoot" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}">
+                <p class="text-muted">Cargando el consumo por usuario…</p>
+            </div>
+        </div>
+        {% endif %}
+
         {% if 'alertas' in pestanas %}
         <div class="tab-pane fade{% if tab == 'alertas' %} show active{% endif %}" id="ciaAlertas" role="tabpanel">
             {% include 'crm/centro_ia/_alertas.html' %}
@@ -442,12 +451,12 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h6 class="modal-title" id="ciaModalKeyTitulo">Registrar API key</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body" id="ciaModalKeyCuerpo"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-sm btn-primary" id="ciaGuardarKey">Guardar</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="ciaGuardarKey">Guardar</button>
             </div>
         </div>
     </div>
@@ -484,6 +493,7 @@
 {% block jscript %}
 <script src="/static/assets_riz/libs/apexcharts/apexcharts.min.js"></script>
 <script src="/static/js/crm/centro_ia_uso.js?v1.1"></script>
+<script src="/static/js/crm/centro_ia_consumo_usuarios.js?v1.0"></script>
 <script src="/static/js/crm/centro_ia_precios.js?v1.1"></script>
 <script>
 function ciaEscHtml(s) {

@@ -5,6 +5,7 @@ Base SQLite en memoria, sin red:
   DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python \\
       /home/fastchat/staging_diseno/correr_pruebas.py crm.test_seguridad_claves_agente
 """
+import json
 import os
 from types import SimpleNamespace
 from unittest import mock
@@ -115,7 +116,9 @@ class ClavesDeAgenteTest(TestCase):
         form.is_valid()
         self.assertIn('apikey', form.errors)
 
-    def test_asistente_de_agentes_rechaza_clave_ajena_y_acepta_propia(self):
+    def test_asistente_de_agentes_nunca_pone_la_clave_que_manda_el_cliente(self):
+        """Desde el lote aislamiento_clientes el cliente no elige claves en el asistente: una `apikey_id` que mande se
+        ignora (ni ajena, ni global, ni propia) y el agente responde con la IA de la plataforma."""
         from crm.view_agente_wizard import agente_wizard_view
         from seguridad import perfiles
 
@@ -128,12 +131,11 @@ class ClavesDeAgenteTest(TestCase):
                     mock.patch.object(perfiles, 'RUTAS_LIBRES', (peticion.path,)):
                 return agente_wizard_view(peticion)
 
-        for usuario, clave in ((self.ana, self.de_beto), (self.ana, self.global_)):
+        for clave in (self.de_beto, self.global_, self.de_ana):
             with self.subTest(clave=clave.alias):
-                respuesta = enviar(usuario, clave)
-                self.assertEqual(respuesta.status_code, 400)
-                self.assertIn(b'apikey', respuesta.content)
-        self.assertFalse(AgentesIA.objects.filter(nombre='Nuevo').exists())
-        respuesta = enviar(self.ana, self.de_ana)
-        self.assertNotEqual(respuesta.status_code, 400)
-        self.assertTrue(AgentesIA.objects.filter(nombre='Nuevo', perfil=self.perfil_ana).exists())
+                with mock.patch('agents_ai.indexador_conocimiento.provisionar_e_indexar_inicial'):
+                    respuesta = enviar(self.ana, clave)
+                self.assertEqual(respuesta.status_code, 200)
+                agente = AgentesIA.objects.get(pk=json.loads(respuesta.content)['agente_id'])
+                self.assertEqual(agente.perfil, self.perfil_ana)
+                self.assertEqual(list(agente.apikey.all()), [])

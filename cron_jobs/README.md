@@ -32,7 +32,8 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `aprender_conversaciones.py` | Minería nocturna: genera FAQs desde chats exitosos + resumen por contacto (gasta tokens LLM) | El bot no aprende solo; todo es curación manual | 1 vez/día 3am |
 | `publicar_programadas.py` | Publica en Facebook e Instagram las piezas aprobadas del Planificador (`/publicaciones/planificador/`) cuando llega su hora y borra las imágenes publicadas hace más de 30 días | Las piezas aprobadas quedan en "programada" y vencen sin salir | Cada minuto (desde el 2026-12-04) |
 | `armar_reels.py` | Arma de a uno, en todo el servidor, los videos de los reels que el cliente puso en cola en el Planificador, y borra los MP4 vencidos (30 días después de publicados, 24 horas después de descartados) | Los reels quedan "en cola" y nunca tienen video | Cada 1 min |
-| `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45 y 05:30 (**no instalado**) |
+| `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 (**no instalado**) |
+| `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min (**no instalado**) |
 | `enviar_correo_prueba.py` | Diagnóstico manual del SMTP | — (no se programa) | Manual |
 
 Regla de dedo: **los 3 primeros son el marketing**, los 5 siguientes son **la higiene
@@ -233,6 +234,25 @@ que el cliente vuelva a escribir (el webhook resetea el flag).
    → cierra SIN despedida, incluso si están asignadas (3 días muertas), para que
    corran resumen + sentimiento + reglas de fin y el inbox no acumule zombies.
    `bloquear_cierre=True` sigue exceptuando.
+3. **Cliente agradeció** (2026-12-07, solo cuentas con `cerrar_al_agradecer`
+   encendido en el modal de editar la cuenta; apagado por defecto): el último
+   mensaje del cliente solo agradece o se despide, no hay pregunta sin responder,
+   oportunidad abierta, cita por confirmar ni mensaje nuestro sin entregar, y
+   pasaron `horas_cierre_agradecimiento` (2 por defecto) sin mensajes nuevos →
+   cierra con la despedida de siempre (sin ella si la cuenta está en pausa) y deja
+   la nota interna "Cerrada automáticamente: el cliente agradeció". Respeta
+   `bloquear_cierre` y "Mantener abierta", y cierra con la conversación bloqueada
+   tras comprobar que no llegó ningún mensaje desde la evaluación (transacción
+   corta; el resumen y la despedida van fuera del bloqueo y un reintento no
+   reenvía la despedida). No toca conversaciones con asesor ni con un flujo
+   esperando respuesta; hasta 50 cierres por corrida; no llama a la IA.
+4. **Clasificación con IA** (último paso, después de todo lo anterior): solo en
+   las cuentas con el ajuste encendido, clasifica los agradecimientos dudosos
+   (único lugar donde corre esa IA): 15 s por llamada impuestos desde el código,
+   corte al primer error de cada clave, 60 s y 100 llamadas por corrida; un fallo
+   se reintenta a las 2 horas. Los pasos 3 y 4 van en try. Lógica en
+   `whatsapp/cierre_agradecimiento.py::cerrar_agradecidas` (ver
+   `.ai/docs/conversaciones.md` § Cierre cuando el cliente agradece).
 
 **Qué hace:** delega el cierre en `ConversacionWhatsApp.cerrar()` (despedida opcional +
 resumen + sentimiento + acciones de fin de conversación). Al cerrar, el resumen también
@@ -440,7 +460,8 @@ Copia a `HistoriaSocial` las historias activas de Instagram y Facebook (Graph la
 ## publicar_programadas.py
 
 Publica las piezas aprobadas del Planificador de contenido (Contenido › Planificador, `/publicaciones/planificador/`) en
-Facebook (feed y fotos) e Instagram (feed, en dos fases: contenedor y `media_publish`). La lógica vive en
+Facebook (feed y fotos), Instagram (feed, en dos fases: contenedor y `media_publish`) y TikTok (video propio por Direct
+Post: sube el video y consulta `/v2/post/publish/status/fetch/` hasta que queda publicado o falla). La lógica vive en
 `whatsapp/planificador_publicar.py`; el script solo la llama y deja el resumen con `logCron`. En cada corrida concilia
 los destinos que quedaron a medias, reserva cada destino con una actualización condicional (nunca publica dos veces),
 respeta la tolerancia (3 h; historias 1 h: después no publica tarde), reintenta a +5 y +15 min (3 intentos), pospone
@@ -501,3 +522,22 @@ con sus cuentas):
 45 4 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --pauta >> /var/log/fastchat_crons.log 2>&1
 30 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --retencion >> /var/log/fastchat_crons.log 2>&1
 ```
+
+## importar_historial.py
+
+Importa en segundo plano el historial de publicaciones de las cuentas de Instagram, Facebook, TikTok, YouTube y LinkedIn
+(se encola solo al conectar una cuenta, o con el botón "Traer historial" de Redes conectadas). La lógica vive en
+`whatsapp/historial_publicaciones.py`; detalle en `.ai/docs/historial_publicaciones.md`. Cada corrida toma hasta 3
+importaciones vencidas y hace una tanda de cada una (2 o 3 páginas, sin hilos, 40 segundos como máximo) con un candado por
+cuenta en Redis; si la red pide esperar queda "en pausa por cupo" con la hora de reanudación; YouTube no usa más de la
+mitad de la cuota diaria compartida. Deja el resumen con `logCron` solo cuando hizo algo. Cada minuto, con candado
+(**NO instalado**; lo instala el dueño):
+
+`* * * * * /usr/bin/flock -n /run/lock/fastchat-importar-historial.lock nice -n 10 /home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/importar_historial.py >> /var/log/fastchat_crons.log 2>&1`
+
+`recolectar_metricas.py --importadas` (2026-12-06): actualiza por tandas las cifras y la miniatura del historial importado
+con más de 90 días (cada publicación una vez por semana, hasta 300 por cuenta y noche). Línea propuesta (**NO instalada**):
+
+`15 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --importadas >> /var/log/fastchat_crons.log 2>&1`
+
+La retención (`--retencion`) no borra el historial importado ni sus series diarias.

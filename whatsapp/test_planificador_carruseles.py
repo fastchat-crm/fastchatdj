@@ -238,7 +238,7 @@ class SistemaTest(Base):
 
     def test_carrusel_habilitado_solo_en_instagram_y_facebook(self):
         self.assertIn('carrusel', planificador.TIPOS_HABILITADOS)
-        self.assertEqual(planificador.REDES_CARRUSEL, ('instagram', 'facebook'))
+        self.assertEqual(planificador.REDES_CARRUSEL, ('instagram', 'facebook', 'tiktok'))
         self.assertEqual((planificador.CARRUSEL_MINIMO, planificador.CARRUSEL_MAXIMO), (2, 10))
         self.assertEqual(planificador.extensiones_carrusel(), ['jpg', 'jpeg', 'png'])
 
@@ -367,7 +367,7 @@ class FormularioTest(Base):
         with mock.patch.object(planificador, 'REDES_CARRUSEL', ('facebook',)):
             form = self.formulario(archivos=[subida('a.jpg'), subida('b.jpg')])
             self.assertFalse(form.is_valid())
-            self.assertIn('El carrusel solo sale en Instagram y Facebook: quita Instagram.', form.errors['cuentas'])
+            self.assertIn('El carrusel solo sale en Instagram, Facebook y TikTok: quita Instagram.', form.errors['cuentas'])
 
 
 class RevisionTest(Base):
@@ -406,7 +406,7 @@ class RevisionTest(Base):
     def test_una_red_que_no_admite_carrusel_bloquea(self):
         pieza = self.pieza(self.ig)
         DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.fb, red='linkedin')
-        self.assertIn('El carrusel solo sale en Instagram y Facebook: quita LinkedIn.',
+        self.assertIn('El carrusel solo sale en Instagram, Facebook y TikTok: quita LinkedIn.',
                       planificador.bloqueantes(self.puntos(pieza)))
 
     def test_esto_es_lo_que_pasara(self):
@@ -471,13 +471,13 @@ class PantallaTest(Base):
 
     def test_el_modal_ofrece_el_carrusel_con_su_lista_ordenable(self):
         html = self.entrar().get(URL, {'nueva': '1'}).content.decode()
-        self.assertIn('<option value="carrusel">Carrusel</option>', html)
+        self.assertIn('id="pl-tipo-carrusel" value="carrusel" data-pl-tipo-nombre="Carrusel">', html)
         self.assertIn('data-pl-carrusel data-pl-maximo="10" hidden', html)
         self.assertIn('name="imagenes" type="file" accept=".jpg,.jpeg,.png" multiple', html)
         self.assertIn('name="orden_medios" id="pl-orden-medios"', html)
         self.assertIn(planificador.TEXTO_REDES_CARRUSEL, html)
         self.assertIn('data-pl-admite-carrusel="1"', html)
-        self.assertIn('Carrusel: de 2 a 10 imágenes con el texto, en Instagram y Facebook.', html)
+        self.assertIn('Carrusel: de 2 a 10 imágenes con el texto, en Instagram, Facebook y TikTok.', html)
 
     def test_guardar_un_carrusel_y_verlo_en_el_panel_con_la_revision(self):
         cliente = self.entrar()
@@ -493,7 +493,7 @@ class PantallaTest(Base):
                          'value="aprobar"', 'Borrador · espera aprobación'):
             self.assertIn(esperado, html)
         editar = cliente.get(URL, {'pieza': pieza.pk, 'editar': pieza.pk}).content.decode()
-        self.assertIn('<option value="carrusel" selected>Carrusel</option>', editar)
+        self.assertIn('id="pl-tipo-carrusel" value="carrusel" data-pl-tipo-nombre="Carrusel" checked>', editar)
         self.assertEqual(editar.count('class="pl-carrusel-item"'), 4)
         self.assertIn('data-pl-mover="-1" aria-label="Mover la imagen 1 antes" disabled', editar)
         self.assertIn('aria-label="Quitar la imagen 4"', editar)
@@ -583,8 +583,8 @@ class PantallaTest(Base):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|arrastrá|quitá)\b', texto), ruta)
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador.css?v3.2', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v2.9', plantilla)
+        self.assertIn('/static/css/whatsapp/planificador.css?v3.9', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
 
 
 class PublicarInstagramTest(Base):
@@ -680,7 +680,7 @@ class PublicarInstagramTest(Base):
             self.correr(graph_ig=ig)
         destino = self.destino(pieza)
         self.assertEqual((destino.estado, destino.error_codigo, destino.error_detalle),
-                         ('error', 'tipo', 'El carrusel solo sale en Instagram y Facebook.'))
+                         ('error', 'tipo', 'El carrusel solo sale en Instagram, Facebook y TikTok.'))
         self.assertEqual([n for n in ig.nombres() if n != 'cupo_publicacion'], [])
 
 
@@ -794,6 +794,9 @@ class ServiciosGraphTest(Base):
         self.assertEqual(pedido.call_count, 2)
         self.assertEqual((resultado['success'], resultado['creation_id'], resultado['fase']), (False, None, 'hijos'))
         self.assertEqual(pp.clasificar(resultado), ('formato', 36003))
+        no_lista = {'success': False, 'status': 400, 'error': {'code': 9007, 'error_subcode': 2207027,
+                                                                'message': 'Media ID is not available'}}
+        self.assertEqual(pp.clasificar(no_lista), ('transitorio', 9007))
         self.assertFalse(InstagramService().crear_contenedor_carrusel('no-existe', ['a', 'b'])['success'])
 
     def test_facebook_sube_fotos_sin_publicar_y_publica_con_attached_media(self):

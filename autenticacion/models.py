@@ -43,6 +43,15 @@ class Usuario(AbstractUser, ModeloBase):
         default=False, verbose_name='Bienvenida vista',
         help_text='True cuando el usuario ya vio el mensaje de bienvenida del primer ingreso.',
     )
+    correo_pendiente = models.BooleanField(
+        default=False, verbose_name='Correo sin confirmar',
+        help_text='True mientras una cuenta del registro público no abre el enlace de su correo. Desde el registro simple '
+                  '(2026-12-09) la cuenta nace activa y solo conectar redes e invitar esperan la confirmación.',
+    )
+    prefijo_telefono = models.CharField(
+        max_length=5, null=True, blank=True, verbose_name='Prefijo del teléfono',
+        help_text='Código de país del teléfono elegido en el registro público, cuando la cuenta no tiene ciudad.',
+    )
     # empresa = models.ForeignKey('seguridad.Empresa', on_delete=models.PROTECT, blank=True, null=True, verbose_name='Empresa')
 
     # TIPO_DOCUMENTO
@@ -163,11 +172,13 @@ class Usuario(AbstractUser, ModeloBase):
             return False, str(ex)
 
     def __str__(self):
-        return "{} {} {}".format(self.documento, self.last_name, self.first_name).title()
+        return " ".join(parte for parte in (self.documento, self.last_name, self.first_name) if parte).title()
 
     def telefono_formateado(self):
         if self.ciudad:
             telf = f'+{self.ciudad.provincia.pais.codigotelefono} {self.telefono}'
+        elif self.prefijo_telefono and self.telefono:
+            telf = f'+{self.prefijo_telefono} {self.telefono}'
         else:
             telf = f'{self.telefono}'
         return telf

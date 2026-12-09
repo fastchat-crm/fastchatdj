@@ -1,0 +1,13 @@
+<div class="card-block hist-cuenta" data-historial-cuenta="{{ sesion.id }}" data-historial-url="/whatsapp/historial-publicaciones/{{ sesion.id }}/">
+    <div class="card-block-label"><span><i class="fa fa-clock-rotate-left" aria-hidden="true"></i> Historial de publicaciones</span></div>
+    <div class="hist-estado" aria-live="polite">
+        <p class="hist-texto mb-0" tabindex="-1" data-hist-texto>Revisando el historial…</p>
+        <div class="progress hist-barra" role="progressbar" aria-label="Avance del historial" aria-valuemin="0" aria-valuemax="100" data-hist-barra hidden>
+            <div class="progress-bar" data-hist-relleno></div>
+        </div>
+        <p class="hist-nota mb-0" data-hist-nota hidden></p>
+    </div>
+    <div class="hist-acciones" data-hist-acciones hidden>
+        <button type="button" class="btn btn-primary" aria-haspopup="dialog" data-hist-abrir><i class="fa fa-download me-2" aria-hidden="true"></i>Traer historial</button>
+    </div>
+</div>

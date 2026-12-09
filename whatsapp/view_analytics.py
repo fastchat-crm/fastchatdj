@@ -13,6 +13,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from core.funciones import addData, secure_module, leer_sesion_id
+from .costos_clientes import consumo_organizacion
 from .permisos_sesion import sesiones_vista_completa
 from .models import (
     Campana,
@@ -106,6 +107,7 @@ def analyticsView(request):
     data['fecha_desde'] = desde_dt.date().isoformat()
     data['fecha_hasta'] = hasta_dt.date().isoformat()
     data['sesion_sel'] = sesion_id
+    data['tu_consumo'] = consumo_organizacion(request.user, desde_dt, hasta_dt, sesion_id)
     data['sesiones'] = sesiones_scope.order_by('nombre')
     if sesion_id:
         data['sesion_actual'] = data['sesiones'].filter(pk=sesion_id).first()

@@ -36,8 +36,9 @@ def etiqueta_agregada(sender, instance, action, pk_set, reverse, **kwargs):
     try:
         from whatsapp.models import EtiquetaContacto
         from .models import EVENTO_ETIQUETA_AGREGADA
-        from .motor import disparar
+        from .motor import disparar, dueno_de_contacto
 
+        dueno_id = dueno_de_contacto(instance)
         etiquetas = EtiquetaContacto.objects.filter(pk__in=pk_set)
         for etiqueta in etiquetas:
             disparar(EVENTO_ETIQUETA_AGREGADA, {
@@ -47,7 +48,7 @@ def etiqueta_agregada(sender, instance, action, pk_set, reverse, **kwargs):
                 'canal': instance.canal or '',
                 'etiqueta': etiqueta.nombre,
                 'etiqueta_id': etiqueta.id,
-            })
+            }, usuario=dueno_id)
     except Exception:
         logger.exception('No se pudo emitir etiqueta_agregada para el contacto %s', instance.pk)
 
@@ -63,7 +64,7 @@ def conversacion_iniciada(sender, instance, created, **kwargs):
 
     try:
         from .models import EVENTO_CONVERSACION_INICIADA
-        from .motor import disparar
+        from .motor import disparar, dueno_de_contacto
         contacto = instance.contacto
         disparar(EVENTO_CONVERSACION_INICIADA, {
             'conversacion_id': instance.id,
@@ -72,7 +73,7 @@ def conversacion_iniciada(sender, instance, created, **kwargs):
             'numero': getattr(contacto, 'contacto_numero', '') or '',
             'canal': getattr(contacto, 'canal', '') or '',
             'sesion_id': getattr(getattr(contacto, 'sesion', None), 'id', None),
-        })
+        }, usuario=dueno_de_contacto(contacto))
     except Exception:
         logger.exception('No se pudo emitir conversacion_iniciada para la conversación %s', instance.pk)
 
@@ -92,7 +93,7 @@ def cita_creada(sender, instance, created, **kwargs):
 
     try:
         from .models import EVENTO_CITA_CREADA
-        from .motor import disparar
+        from .motor import disparar, dueno_de_contacto
         disparar(EVENTO_CITA_CREADA, {
             'turno_id': instance.id,
             'contacto_id': getattr(instance, 'contacto_id', None),
@@ -101,7 +102,7 @@ def cita_creada(sender, instance, created, **kwargs):
             'inicio': instance.inicio.isoformat() if getattr(instance, 'inicio', None) else '',
             'origen': getattr(instance, 'origen', '') or '',
             'reagendado': bool(getattr(instance, 'turno_anterior_id', None)),
-        })
+        }, usuario=dueno_de_contacto(getattr(instance, 'contacto', None)))
     except Exception:
         logger.exception('No se pudo emitir cita_creada para el turno %s', instance.pk)
 
@@ -120,7 +121,7 @@ def registro_creado(sender, instance, created, **kwargs):
 
     try:
         from .models import EVENTO_REGISTRO_CREADO
-        from .motor import disparar
+        from .motor import disparar, dueno_de_usuario
         # Los valores del registro viajan planos dentro del contexto, así que
         # una condición puede leerlos como `datos.precio`.
         disparar(EVENTO_REGISTRO_CREADO, {
@@ -129,6 +130,6 @@ def registro_creado(sender, instance, created, **kwargs):
             'objeto_slug': instance.objeto.slug,
             'titulo': instance.etiqueta_visible(),
             'datos': instance.datos or {},
-        })
+        }, usuario=dueno_de_usuario(instance.objeto.usuario_id))
     except Exception:
         logger.exception('No se pudo emitir registro_creado para el registro %s', instance.pk)

@@ -227,9 +227,9 @@ class SistemaDeBotonesTest(SimpleTestCase):
         self.assertIn('<body{% if botones_fc %} class="fc-botones"{% endif %}>', base)
         self.assertIn('/static/css/core/componentes.css?v1.3', base)
         from core.funciones import RUTAS_SIN_BOTONES_FC
-        for ruta in ('/crm/pipeline/', '/publicaciones/planificador/'):
-            self.assertIn(ruta, RUTAS_SIN_BOTONES_FC)
-        self.assertNotIn('/whatsapp/pipeline/', RUTAS_SIN_BOTONES_FC)
+        self.assertIn('/publicaciones/planificador/', RUTAS_SIN_BOTONES_FC)
+        for ruta in ('/crm/pipeline/', '/whatsapp/pipeline/'):
+            self.assertNotIn(ruta, RUTAS_SIN_BOTONES_FC)
 
     def test_la_hoja_sigue_las_reglas_del_proyecto(self):
         self.assertNotIn('/*', self.css)

@@ -369,23 +369,39 @@ class VozWebConsumer(AsyncWebsocketConsumer):
             return ''
 
     def _responder_con_agente(self, pregunta: str) -> str:
-        """Construye AgenteConsultor una sola vez y lo reutiliza entre turnos.
-        Si algo falla (sin apikey, sin vectorstore cargable, etc.) cae al
-        pipeline generico para no tirar la llamada."""
+        """Construye AgenteConsultor una sola vez y lo reutiliza entre turnos. Revisión 2026-12-08 (ronda 5): cada
+        turno corre con el permiso de la cuenta del agente (`ia_disponible.autorizar`) y vuelve a pasar su clave por
+        el control único (`exigir_clave`), así una llamada larga respeta el tope a mitad de llamada. Si algo falla
+        (sin apikey, sin vectorstore cargable, corte de la plataforma, etc.) cae al pipeline generico con la clave de
+        la misma cuenta, para no tirar la llamada."""
+        from crm import ia_disponible
+        perfil_id = self._perfil_del_agente()
         try:
-            if self._consultor is None:
-                self._consultor = self._build_consultor(self.agente_id)
-            if self._consultor is None:
-                return services.pensar(pregunta, self.historial)
-            consultor, agente_descripcion = self._consultor
-            resultado = consultor.consultar(pregunta, agente_descripcion)
+            with ia_disponible.autorizar(perfil_id, canal=ia_disponible.CANAL_MENSAJES):
+                if self._consultor is None:
+                    self._consultor = self._build_consultor(self.agente_id)
+                if self._consultor is None:
+                    return services.pensar(pregunta, self.historial, perfil_id)
+                consultor, agente_descripcion, _perfil, clave = self._consultor
+                from agents_ai.providers.autorizacion import exigir_clave
+                exigir_clave(clave.descripcion, clave)
+                resultado = consultor.consultar(pregunta, agente_descripcion)
             return (resultado.respuesta or '').strip() or 'Disculpa, no entendi.'
         except Exception as exc:
             logger.exception('[voz-web] agente fallo, fallback: %s', exc)
-            return services.pensar(pregunta, self.historial)
+            with ia_disponible.autorizar(perfil_id, canal=ia_disponible.CANAL_MENSAJES):
+                return services.pensar(pregunta, self.historial, perfil_id)
+
+    def _perfil_del_agente(self):
+        """La cuenta del agente de la llamada (se lee una vez)."""
+        if not hasattr(self, '_perfil_voz'):
+            from crm.models import AgentesIA
+            self._perfil_voz = AgentesIA.objects.filter(pk=self.agente_id).values_list('perfil_id', flat=True).first()
+        return self._perfil_voz
 
     def _build_consultor(self, agente_id: int):
-        """Devuelve (AgenteConsultor, descripcion_agente) o None si no hay apikey."""
+        """Devuelve (AgenteConsultor, descripcion_agente, perfil_id, apikey) o None si no hay apikey. Con una clave de
+        la plataforma, cada turno pasa por el permiso del cliente (`ia_disponible.autorizar` + `exigir_clave`)."""
         import os
         from types import SimpleNamespace
         from django.conf import settings
@@ -429,4 +445,4 @@ class VozWebConsumer(AsyncWebsocketConsumer):
             agente=agente,
             base_url=(getattr(apikey_obj, 'base_url', '') or None),
         )
-        return consultor, (agente.descripcion or '')
+        return consultor, (agente.descripcion or ''), agente.perfil_id, apikey_obj

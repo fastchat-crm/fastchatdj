@@ -111,7 +111,7 @@ def conectar(request, tokens):
     if not identificador:
         raise ErrorRed('TikTok no devolvió los datos de la cuenta. Vuelve a intentarlo.', motivo='sin_cuenta')
     cuenta = {'id': identificador, 'nombre': perfil['nombre'] or 'Cuenta de TikTok', 'usuario': '',
-              'datos': {'avatar': perfil['avatar']}}
+              'datos': {'imagen': perfil['avatar']}}
     return guardar_y_volver(request, 'tiktok', cuenta, tokens)
 
 
@@ -130,8 +130,28 @@ def mensajeria_activa():
         return False
 
 
+def _marca_graph(segundos):
+    """Fecha de TikTok (segundos desde 1970) con el formato de Graph ('2026-12-06T15:04:05+0000'), o ''."""
+    from datetime import datetime, timezone
+    try:
+        return datetime.fromtimestamp(int(segundos), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%S+0000')
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ''
+
+
+def publicacion(video):
+    """Un video de TikTok con el formato de `listar_publicaciones` de Graph (lo que espera `publicaciones_unificadas`)."""
+    return {
+        'id': video['id'], 'media_type': 'VIDEO', 'media_product_type': 'VIDEO',
+        'thumbnail_url': video['portada'], 'permalink': video['enlace'], 'caption': video['titulo'],
+        'timestamp': _marca_graph(video['fecha']), 'like_count': video['me_gusta'],
+        'comments_count': video['comentarios'], 'shares_count': video['compartidos'], 'view_count': video['vistas'],
+    }
+
+
 class ServicioTikTokOAuth:
-    """Lo que la pantalla de cuentas usa de una cuenta conectada por OAuth: comprobar que el token sigue sirviendo."""
+    """Lo que las pantallas usan de una cuenta conectada por OAuth: comprobar que el token sigue sirviendo y la lista de
+    videos para Publicaciones."""
 
     def __init__(self, config):
         from .api_contenido import ClienteTikTok
@@ -144,7 +164,17 @@ class ServicioTikTokOAuth:
             from whatsapp.cuentas_oauth import ErrorRed
             raise ErrorRed('Esta conexión ya no es de la misma cuenta de TikTok. Vuelve a conectarla.',
                            motivo='otra_cuenta', reconectar=True)
-        return {'nombre': perfil['nombre']}
+        return {'nombre': perfil['nombre'], 'imagen': perfil['avatar']}
+
+    def listar_publicaciones(self, session_id=None, limite=25, campos_extra=None):
+        """Mismo contrato que el de Graph: {'success': True, 'publicaciones': [...]} o {'success': False, 'error'}. Una
+        página de `video.list` (hasta 20, el tope de TikTok) con vistas, me gusta, comentarios y compartidos."""
+        from whatsapp.cuentas_oauth import ErrorRed
+        try:
+            lista = self.cliente.videos(cuantos=limite, crudos=True)
+        except ErrorRed as error:
+            return {'success': False, 'error': error.mensaje}
+        return {'success': True, 'publicaciones': [publicacion(v) for v in lista['videos'] if v['id']]}
 
 
 Servicio = ServicioTikTokOAuth

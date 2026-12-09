@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/conectar_red.css?v1.3">
     <link rel="stylesheet" href="/static/css/whatsapp/permisos_cuenta.css?v1.3">
     <link rel="stylesheet" href="/static/css/whatsapp/tarjeta_sin_conexion.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/historial_publicaciones.css?v1.3">
 {% endblock %}
 
 {% block content %}
@@ -71,11 +72,11 @@
 
         {% if redes_tablero|length > 1 %}
         <div class="conex-redes" role="group" aria-label="{% trans "Filtrar por red" %}">
-            <button type="button" class="conex-red-tab active" data-red="todas" data-proveedores="">
+            <button type="button" class="conex-red-tab{% if not red_filtro %} active{% endif %}" data-red="todas" data-proveedores="">
                 <i class="fa fa-layer-group" aria-hidden="true"></i> {% trans "Todas" %} <span class="n">{{ total }}</span>
             </button>
             {% for red in redes_tablero %}
-            <button type="button" class="conex-red-tab" data-red="{{ red.clave }}" data-proveedores="{{ red.proveedores }}">
+            <button type="button" class="conex-red-tab{% if red.clave == red_filtro %} active{% endif %}" data-red="{{ red.clave }}" data-proveedores="{{ red.proveedores }}">
                 <i class="{{ red.icono }}" aria-hidden="true"></i> {{ red.nombre|traducir }} <span class="n">{{ red.total }}</span>
             </button>
             {% endfor %}
@@ -840,11 +841,14 @@
             });
         }
     </script>
-    <script src="/static/stylenew/sesiones.js?v=19"></script>
+    <script src="/static/stylenew/sesiones.js?v=20"></script>
+    <script src="/static/js/whatsapp/cuentas_red.js?v1.1"></script>
     <script src="/static/js/whatsapp/permisos_cuenta.js?v1.3"></script>
+    {% include 'whatsapp/historial/_historial_modal.html' %}
+    <script src="/static/js/whatsapp/historial_publicaciones.js?v1.3"></script>
 {% endblock %}
 {% block jscript %}
-    <script src="/static/js/forms.js?version=1"></script>
+    <script src="/static/js/forms.js?version=4"></script>
     <script src="/static/assets/plugins/intro.js/minified/intro.min.js"></script>
     <script src="/static/js/whatsapp/tour_guiado.js?v1.3"></script>
 {% endblock %}

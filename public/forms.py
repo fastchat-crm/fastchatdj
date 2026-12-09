@@ -58,7 +58,7 @@ class RegistroPersonaForm(ModelFormBase):
     def save(self, **kwargs):
         user = super(RegistroPersonaForm, self).save()
         if not self.editando:
-            user.set_password(self.cleaned_data["documento"])
+            user.set_unusable_password()
             user.save()
         if not user.username:
             user.username = self.cleaned_data['documento']

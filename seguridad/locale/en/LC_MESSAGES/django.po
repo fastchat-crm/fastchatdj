@@ -82,6 +82,14 @@ msgstr "Settings"
 msgid "Analytics"
 msgstr "Analytics"
 
+#: extras.py
+msgid "Analítica de mensajes"
+msgstr "Message analytics"
+
+#: extras.py
+msgid "Analíticas"
+msgstr "Analytics"
+
 #: static/js/whatsapp/tour_guiado.js
 msgid "Anterior"
 msgstr "Previous"
@@ -251,6 +259,10 @@ msgstr "Connect ad account"
 #: extras.py
 msgid "Conectar redes"
 msgstr "Connect networks"
+
+#: extras.py
+msgid "Conexión de redes sociales"
+msgstr "Social network connections"
 
 #: extras.py
 msgid "Conexiones"
@@ -545,6 +557,10 @@ msgstr "Direct message sent"
 msgid "Mensajes"
 msgstr "Messages"
 
+#: extras.py
+msgid "Mensajes y publicaciones"
+msgstr "Messages and posts"
+
 #: templates/base.html
 msgid "Menu"
 msgstr "Menu"
@@ -665,6 +681,10 @@ msgstr "Company profile"
 #: extras.py
 msgid "Pipeline de ventas"
 msgstr "Sales pipeline"
+
+#: extras.py
+msgid "Planificación de contenido"
+msgstr "Content planning"
 
 #: extras.py
 msgid "Planificador"
@@ -992,3 +1012,34 @@ msgstr "Pause %s?"
 msgid "¿Qué red conecto?"
 msgstr "Which network should I connect?"
 
+#: static/js/seguridad/conexiones.js
+msgid "Código de la red: %s."
+msgstr "Network code: %s."
+
+#: static/js/seguridad/conexiones.js
+msgid "Comprobado"
+msgstr "Checked"
+
+#: static/js/seguridad/conexiones.js
+msgid "Comprobando %1 de %2…"
+msgstr "Checking %1 of %2…"
+
+#: static/js/seguridad/conexiones.js
+msgid "Comprobando…"
+msgstr "Checking…"
+
+#: static/js/seguridad/conexiones.js
+msgid "Comprobar"
+msgstr "Check"
+
+#: static/js/seguridad/conexiones.js
+msgid "Listo: %1 correctos y %2 con fallas o sin comprobar."
+msgstr "Done: %1 correct and %2 failing or not checked."
+
+#: static/js/seguridad/conexiones.js
+msgid "Mensaje de la red: «%s»."
+msgstr "Network message: “%s”."
+
+#: static/js/seguridad/conexiones.js
+msgid "Se detuvo en el permiso %s: espera unos minutos y vuelve a comprobar."
+msgstr "Stopped at permission %s: wait a few minutes and check again."

@@ -28,7 +28,8 @@ def crear_menu_aprobado():
     from seguridad.models import GroupModulo, Modulo, ModuloGrupo
     modulos, secciones = {}, {}
     for posicion, seccion in enumerate(SECCIONES, start=1):
-        grupo = ModuloGrupo.objects.create(nombre=seccion['nombre'], icono=seccion['icono'], prioridad=posicion * 10)
+        grupo = ModuloGrupo.objects.create(nombre=seccion['nombre'], icono=seccion['icono'], prioridad=posicion * 10,
+                                           perfil=seccion.get('perfil', 'cliente'))
         secciones[seccion['nombre']] = grupo
         for url, nombre, orden in seccion['modulos']:
             if url not in modulos:
@@ -58,7 +59,8 @@ class ArbolModulosTest(TestCase):
         nombres = [bloque.nombre for bloque in normal]
         self.assertNotIn(SECCION_ADMINISTRATIVA, nombres)
         esperadas = [nombre for nombre, _icono, _fragmentos in etapas.SECCIONES_MENU]
-        self.assertEqual([nombre for nombre in nombres if nombre in esperadas], [n for n in esperadas if n in nombres])
+        # El orden del menú es etapas.ORDEN; el de SECCIONES_MENU solo decide qué regla gana (Resultados va antes que Contenido).
+        self.assertEqual([nombre for nombre in nombres if nombre in esperadas], [n for n in etapas.ORDEN if n in nombres])
         self.assertTrue(set(nombres) <= set(esperadas), nombres)
         for bloque in normal:
             for entrada in bloque.entradas:
@@ -87,12 +89,13 @@ class ArbolModulosTest(TestCase):
         guias = [e for b in normal for e in b.entradas if e.url in etapas.GUIAS_DE_RED and e.visible]
         self.assertEqual([e.nombre_menu for e in guias], [etapas.NOMBRE_GUIAS_USO])
 
-    def test_el_perfil_administrador_va_por_los_subtitulos_de_plataforma(self):
-        _normal, admin = self.arboles()
-        orden = [nombre for nombre, _icono, _prefijos in etapas.SUBGRUPOS_MENU] + [etapas.OTRAS_PANTALLAS[0]]
+    def test_el_perfil_administrador_va_por_sus_secciones_de_la_base(self):
+        from seguridad.management.commands.seed_modulos import SECCIONES
+        from seguridad.perfiles import ADMINISTRATIVO
+        normal, admin = self.arboles()
         nombres = [bloque.nombre for bloque in admin]
-        self.assertTrue(nombres)
-        self.assertEqual(nombres, sorted(nombres, key=orden.index))
+        self.assertEqual(nombres, [s['nombre'] for s in SECCIONES if s.get('perfil') == ADMINISTRATIVO])
+        self.assertFalse(set(nombres) & {bloque.nombre for bloque in normal})
 
     def test_los_modulos_inactivos_no_salen_aunque_sigan_ligados(self):
         from seguridad.models import Modulo
@@ -113,16 +116,16 @@ class ArbolModulosTest(TestCase):
         self.assertTrue(plan['sin_cambios'], plan)
 
     def test_el_plan_detecta_seccion_nombre_y_orden_desfasados(self):
-        self.secciones[etapas.CONTENIDO].modulos.remove(self.modulos['/comentarios/'])
-        self.secciones[etapas.MENSAJES].modulos.add(self.modulos['/comentarios/'])
+        self.secciones[etapas.MENSAJES_Y_PUBLICACIONES].modulos.remove(self.modulos['/comentarios/'])
+        self.secciones[etapas.ANALITICAS].modulos.add(self.modulos['/comentarios/'])
         self.modulos['/crm/rag/'].nombre = 'Conocimiento RAG'
         self.modulos['/crm/rag/'].save()
         plan = arbol_modulos.calcular_plan(*arbol_modulos.foto(), existe=lambda url: url != '/crm/rag/')
-        self.assertEqual([(t['url'], t['destino_nombre']) for t in plan['traslados']], [('/comentarios/', etapas.CONTENIDO)])
+        self.assertEqual([(t['url'], t['destino_nombre']) for t in plan['traslados']], [('/comentarios/', etapas.MENSAJES_Y_PUBLICACIONES)])
         self.assertEqual([(r['antes'], r['despues']) for r in plan['renombres']], [('Conocimiento RAG', 'Conocimiento')])
         self.assertTrue(any('/crm/rag/' in aviso and 'ya no abre' in aviso for aviso in plan['avisos']))
         texto = '\n'.join(arbol_modulos.describir(plan))
-        self.assertIn('Comentarios (/comentarios/): Mensajes -> Contenido', texto)
+        self.assertIn('Comentarios (/comentarios/): Analíticas -> Mensajes y publicaciones', texto)
         self.assertIn('No se tocan los permisos por rol', texto)
 
     def test_la_vista_es_la_misma_y_conserva_su_permiso(self):
@@ -276,33 +279,33 @@ class MoverModuloTest(TestCase):
         self.assertIn('id="am-secciones"', html)
         self.assertIn('Esto es lo que pasará', html)
         self.assertIn('class="btn btn-light am-mover"', html)
-        self.assertIn(f'data-seccion="{self.secciones[etapas.MENSAJES].id}"', html)
+        self.assertIn(f'data-seccion="{self.secciones[etapas.ANALITICAS].id}"', html)
 
     def test_mueve_entre_secciones_con_su_orden_sin_tocar_permisos(self):
         from seguridad.models import GroupModulo, Modulo
         antes = sorted(GroupModulo.objects.get(pk=self.rol.pk).modulos.values_list('id', flat=True))
         modulo = self.modulos['/comentarios/']
-        destino = self.secciones[etapas.MENSAJES]
+        destino = self.secciones[etapas.ANALITICAS]
         respuesta = self.mover({'pk_destino': destino.id, 'pk_modulo': modulo.id, 'orden': 2})
         self.assertRedirects(respuesta, self.URL, fetch_redirect_response=False)
-        self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES})
+        self.assertEqual(self.secciones_de(modulo), {etapas.ANALITICAS})
         self.assertEqual(Modulo.objects.get(pk=modulo.pk).orden, 2)
         self.assertEqual(sorted(GroupModulo.objects.get(pk=self.rol.pk).modulos.values_list('id', flat=True)), antes)
 
     def test_cambia_solo_el_orden_dentro_de_su_seccion(self):
         from seguridad.models import Modulo
         modulo = self.modulos['/comentarios/']
-        seccion = self.secciones[etapas.CONTENIDO]
+        seccion = self.secciones[etapas.MENSAJES_Y_PUBLICACIONES]
         self.mover({'pk_destino': seccion.id, 'pk_modulo': modulo.id, 'orden': 40})
-        self.assertEqual(self.secciones_de(modulo), {etapas.CONTENIDO})
+        self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES_Y_PUBLICACIONES})
         self.assertEqual(Modulo.objects.get(pk=modulo.pk).orden, 40)
 
     def test_sin_csrf_no_cambia_nada(self):
         modulo = self.modulos['/comentarios/']
-        respuesta = self.mover({'pk_destino': self.secciones[etapas.MENSAJES].id, 'pk_modulo': modulo.id, 'orden': 1},
+        respuesta = self.mover({'pk_destino': self.secciones[etapas.ANALITICAS].id, 'pk_modulo': modulo.id, 'orden': 1},
                                token=False)
         self.assertEqual(respuesta.status_code, 403)
-        self.assertEqual(self.secciones_de(modulo), {etapas.CONTENIDO})
+        self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES_Y_PUBLICACIONES})
 
     def test_sin_permiso_de_la_pantalla_no_cambia_nada(self):
         from django.test import Client
@@ -313,9 +316,9 @@ class MoverModuloTest(TestCase):
         otro.force_login(sin_permiso)
         modulo = self.modulos['/comentarios/']
         respuesta = otro.post(self.URL, {'action': 'cambiar_lugar_grupo', 'c_modulos': [json.dumps(
-            {'pk_destino': self.secciones[etapas.MENSAJES].id, 'pk_modulo': modulo.id, 'orden': 1})]})
+            {'pk_destino': self.secciones[etapas.ANALITICAS].id, 'pk_modulo': modulo.id, 'orden': 1})]})
         self.assertNotEqual(respuesta.status_code, 200)
-        self.assertEqual(self.secciones_de(modulo), {etapas.CONTENIDO})
+        self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES_Y_PUBLICACIONES})
 
     def test_modulo_inexistente_o_inactivo_no_cambia_nada(self):
         from seguridad.models import ModuloGrupo
@@ -324,12 +327,12 @@ class MoverModuloTest(TestCase):
         modulo.save()
         rag = self.modulos['/crm/rag/']
         antes_rag = self.secciones_de(rag)
-        destino = self.secciones[etapas.MENSAJES]
+        destino = self.secciones[etapas.ANALITICAS]
         self.mover({'pk_destino': destino.id, 'pk_modulo': modulo.id, 'orden': 1},
                    {'pk_destino': destino.id, 'pk_modulo': 999999, 'orden': 1},
                    {'pk_destino': 999999, 'pk_modulo': rag.id, 'orden': 1})
         self.assertFalse(ModuloGrupo.objects.filter(pk=destino.pk, modulos=modulo).exists())
-        self.assertTrue(ModuloGrupo.objects.filter(pk=self.secciones[etapas.CONTENIDO].pk, modulos=modulo).exists())
+        self.assertTrue(ModuloGrupo.objects.filter(pk=self.secciones[etapas.MENSAJES_Y_PUBLICACIONES].pk, modulos=modulo).exists())
         self.assertEqual(self.secciones_de(rag), antes_rag)
 
     def test_datos_mal_formados_no_rompen_la_pantalla(self):
@@ -340,11 +343,11 @@ class MoverModuloTest(TestCase):
         import json
         from seguridad.models import Modulo
         modulo = self.modulos['/comentarios/']
-        valido = json.dumps({'pk_destino': self.secciones[etapas.MENSAJES].id, 'pk_modulo': modulo.id, 'orden': 7})
+        valido = json.dumps({'pk_destino': self.secciones[etapas.ANALITICAS].id, 'pk_modulo': modulo.id, 'orden': 7})
         respuesta = self.cliente.post(self.URL, {'action': 'cambiar_lugar_grupo', 'c_modulos': [valido, '{roto'],
                                                  'csrfmiddlewaretoken': self.csrf()})
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(self.secciones_de(modulo), {etapas.CONTENIDO})
+        self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES_Y_PUBLICACIONES})
         self.assertNotEqual(Modulo.objects.get(pk=modulo.pk).orden, 7)
 
     def test_mover_a_usa_los_nombres_y_el_orden_del_arbol(self):

@@ -1,0 +1,82 @@
+{% load i18n idioma %}<section class="pl-tiktok" data-pl-tiktok data-pl-tiktok-url="{{ ruta }}" aria-labelledby="pl-tiktok-titulo"{% if form.tipo.value != 'video' %} hidden{% endif %}>
+    <h4 class="pl-tiktok-titulo" id="pl-tiktok-titulo"><i class="fab fa-tiktok me-2" aria-hidden="true"></i>{% trans "Cómo sale en TikTok" %}</h4>
+    <p class="pl-tenue mb-0" data-pl-tiktok-estado role="status" aria-live="polite">{% trans "Elige la cuenta de TikTok en el paso 2: aquí verás sus opciones." %}</p>
+    <div class="pl-tiktok-cuenta" data-pl-tiktok-cuenta hidden>
+        <img class="pl-tiktok-avatar" data-pl-tiktok-avatar alt="" width="44" height="44" referrerpolicy="no-referrer" hidden>
+        <span class="pl-tiktok-avatar pl-tiktok-avatar-vacio" data-pl-tiktok-sin-avatar aria-hidden="true"><i class="fab fa-tiktok"></i></span>
+        <span class="pl-tiktok-quien"><span class="pl-tenue">{% trans "Publica como" %}</span><strong data-pl-tiktok-nombre></strong><span class="pl-tenue" data-pl-tiktok-usuario></span></span>
+    </div>
+    <div class="pl-tiktok-opciones" data-pl-tiktok-opciones hidden>
+        <fieldset class="pl-campo">
+            <legend class="form-label pl-legend">{% trans "¿Cómo lo envías a TikTok?" %}</legend>
+            <div class="row g-2 pl-tiktok-modos" role="radiogroup">
+                <div class="col-12 col-md-6"><input class="btn-check" type="radio" name="tiktok_modo" id="pl-tiktok-modo-directo" value="directo" data-pl-tiktok-modo{% if video_form.modo != 'borrador' %} checked{% endif %}>
+                <label class="pl-tipo-tarjeta pl-tiktok-modo" for="pl-tiktok-modo-directo"><span class="pl-tipo-icono" aria-hidden="true"><i class="fa fa-paper-plane"></i></span><span class="pl-tipo-nombre">{% trans "Publicar directo" %}</span><span class="pl-tipo-texto">{% trans "Sale en tu perfil a su hora, con lo que elijas abajo. El video sale con el audio que trae." %}</span></label></div>
+                <div class="col-12 col-md-6"><input class="btn-check" type="radio" name="tiktok_modo" id="pl-tiktok-modo-borrador" value="borrador" data-pl-tiktok-modo{% if video_form.modo == 'borrador' %} checked{% endif %}>
+                <label class="pl-tipo-tarjeta pl-tiktok-modo" for="pl-tiktok-modo-borrador"><span class="pl-tipo-icono" aria-hidden="true"><i class="fa fa-inbox"></i></span><span class="pl-tipo-nombre">{% trans "Enviar a TikTok como borrador" %}</span><span class="pl-tipo-texto">{% trans "Llega a la bandeja de la app de TikTok: ahí le pones música de TikTok y lo publicas tú." %}</span></label></div>
+            </div>
+            <p class="pl-ayuda mb-0"><i class="fa fa-music me-2" aria-hidden="true"></i>{{ video_form.texto_musica|traducir }}</p>
+        </fieldset>
+        <p class="pl-ayuda pl-tiktok-bandeja" data-pl-tiktok-bandeja{% if video_form.modo != 'borrador' %} hidden{% endif %}><i class="fa fa-inbox me-2" aria-hidden="true"></i>{% trans "A su hora, TikTok te avisa en la app con una notificación: tócala para terminar la publicación (texto, música, quién la ve) y publícala. TikTok acepta hasta 5 borradores sin terminar por día; para fotos, la app debe estar en la versión 31.8 o más nueva." %}</p>
+        <div data-pl-tiktok-directo{% if video_form.modo == 'borrador' %} hidden{% endif %}>
+        <div class="pl-campo">
+            <label class="form-label" for="pl-tiktok-privacidad">{% trans "¿Quién puede verlo?" %}</label>
+            <select class="form-select pl-control{% if form.tiktok_privacidad.errors %} is-invalid{% endif %}" id="pl-tiktok-privacidad" name="tiktok_privacidad" data-pl-tiktok-privacidad data-pl-valor="{{ video_form.privacidad }}" data-pl-texto-marca="{% trans "El contenido de marca no puede ser privado." %}" aria-describedby="pl-tiktok-privacidad-ayuda">
+                <option value="">{% trans "Elige una opción" %}</option>
+            </select>
+            <p class="pl-ayuda" id="pl-tiktok-privacidad-ayuda">{% trans "Solo salen las opciones que tu cuenta de TikTok permite. Elige una: no hay ninguna marcada por defecto." %}</p>
+            {% for error in form.tiktok_privacidad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <fieldset class="pl-campo">
+            <legend class="form-label pl-legend">{% trans "Permitir que otros usuarios" %}</legend>
+            <div class="form-check form-switch pl-interruptor">
+                <input class="form-check-input" type="checkbox" role="switch" id="pl-tiktok-comentarios" name="tiktok_comentarios" value="1" data-pl-tiktok-interaccion="comentarios"{% if video_form.comentarios %} checked{% endif %}>
+                <label class="form-check-label" for="pl-tiktok-comentarios">{% trans "Comenten" %} <span class="pl-tenue" data-pl-tiktok-apagado hidden>{% trans "(tu cuenta no lo permite)" %}</span></label>
+            </div>
+            {% for error in form.tiktok_comentarios.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            <div class="form-check form-switch pl-interruptor" data-pl-tiktok-solo-video>
+                <input class="form-check-input" type="checkbox" role="switch" id="pl-tiktok-duo" name="tiktok_duo" value="1" data-pl-tiktok-interaccion="duo"{% if video_form.duo %} checked{% endif %}>
+                <label class="form-check-label" for="pl-tiktok-duo">{% trans "Hagan un dúo" %} <span class="pl-tenue" data-pl-tiktok-apagado hidden>{% trans "(tu cuenta no lo permite)" %}</span></label>
+            </div>
+            {% for error in form.tiktok_duo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            <div class="form-check form-switch pl-interruptor" data-pl-tiktok-solo-video>
+                <input class="form-check-input" type="checkbox" role="switch" id="pl-tiktok-stitch" name="tiktok_stitch" value="1" data-pl-tiktok-interaccion="stitch"{% if video_form.stitch %} checked{% endif %}>
+                <label class="form-check-label" for="pl-tiktok-stitch">{% trans "Usen partes en un stitch" %} <span class="pl-tenue" data-pl-tiktok-apagado hidden>{% trans "(tu cuenta no lo permite)" %}</span></label>
+            </div>
+            {% for error in form.tiktok_stitch.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            <p class="pl-ayuda mb-0">{% trans "Todas empiezan apagadas: enciende las que quieras permitir." %}</p>
+        </fieldset>
+        <div class="pl-campo" data-pl-tiktok-solo-foto hidden>
+            <div class="form-check form-switch pl-interruptor">
+                <input class="form-check-input" type="checkbox" role="switch" id="pl-tiktok-musica" name="tiktok_musica" value="1" aria-describedby="pl-tiktok-musica-ayuda"{% if video_form.musica %} checked{% endif %}>
+                <label class="form-check-label" for="pl-tiktok-musica">{% trans "Añadir música automáticamente" %}</label>
+            </div>
+            <p class="pl-ayuda mb-0" id="pl-tiktok-musica-ayuda">{% trans "TikTok elige una canción recomendada para tus fotos; puedes cambiarla después en la app." %}</p>
+        </div>
+        <div class="pl-campo pl-tiktok-comercial">
+            <div class="form-check form-switch pl-interruptor">
+                <input class="form-check-input" type="checkbox" role="switch" id="pl-tiktok-divulgar" name="tiktok_divulgar" value="1" data-pl-tiktok-divulgar aria-describedby="pl-tiktok-divulgar-ayuda"{% if video_form.divulgar %} checked{% endif %}>
+                <label class="form-check-label" for="pl-tiktok-divulgar">{% trans "Revelar contenido comercial" %}</label>
+            </div>
+            <p class="pl-ayuda" id="pl-tiktok-divulgar-ayuda">{% trans "Enciéndelo si la publicación promociona una marca, un producto o un servicio a cambio de algo de valor." %}</p>
+            <div class="pl-tiktok-marcas" data-pl-tiktok-marcas{% if not video_form.divulgar %} hidden{% endif %}>
+                <div class="form-check pl-casilla">
+                    <input class="form-check-input" type="checkbox" id="pl-tiktok-marca-propia" name="tiktok_marca_propia" value="1" data-pl-tiktok-marca{% if video_form.marca_propia %} checked{% endif %}>
+                    <label class="form-check-label" for="pl-tiktok-marca-propia">{% trans "Tu marca" %} <span class="pl-tenue">{% trans "· te promocionas a ti o a tu negocio" %}</span></label>
+                </div>
+                <div class="form-check pl-casilla">
+                    <input class="form-check-input" type="checkbox" id="pl-tiktok-contenido-marca" name="tiktok_contenido_marca" value="1" data-pl-tiktok-marca{% if video_form.contenido_marca %} checked{% endif %}>
+                    <label class="form-check-label" for="pl-tiktok-contenido-marca">{% trans "Contenido de marca" %} <span class="pl-tenue">{% trans "· promocionas a otra marca o a un tercero" %}</span></label>
+                </div>
+                <p class="pl-ayuda pl-ayuda-aviso" data-pl-tiktok-sin-marca hidden>{% trans "Indica si tu contenido te promociona a ti, a un tercero o a ambos." %}</p>
+                <p class="pl-ayuda pl-tiktok-etiqueta" data-pl-tiktok-etiqueta data-pl-texto-propia="{% trans "Tu publicación se etiquetará como «Contenido promocional»." %}" data-pl-texto-pagada="{% trans "Tu publicación se etiquetará como «Colaboración pagada»." %}" hidden></p>
+            </div>
+            {% for error in form.tiktok_divulgar.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <p class="pl-ayuda pl-ayuda-aviso" data-pl-tiktok-duracion hidden></p>
+        <p class="pl-ayuda pl-tiktok-sandbox"{% if video_form.auditada %} hidden{% endif %} data-pl-tiktok-sandbox><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ video_form.texto_sin_auditoria|traducir }}</p>
+        <p class="pl-tiktok-declaracion">{% trans "Al publicar, aceptas" %} <span data-pl-tiktok-solo-marca{% if not video_form.contenido_marca %} hidden{% endif %}>{% trans "la" %} <a href="{{ video_form.url_marca }}" target="_blank" rel="noopener noreferrer">{% trans "Política de Contenido de Marca" %}</a> {% trans "y" %} </span>{% trans "la" %} <a href="{{ video_form.url_musica }}" target="_blank" rel="noopener noreferrer">{% trans "Política de Confirmación de Uso de Música de TikTok" %}</a>.</p>
+        </div>
+        <p class="pl-ayuda mb-0"><i class="fa fa-hourglass-half me-2" aria-hidden="true"></i>{{ video_form.texto_proceso|traducir }}</p>
+    </div>
+</section>

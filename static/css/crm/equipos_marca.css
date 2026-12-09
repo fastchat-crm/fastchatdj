@@ -1007,3 +1007,6 @@
     }
 }
 
+.em-fichas .em-ficha-activa td {
+    background: var(--bs-tertiary-bg, #f3f4f6);
+}

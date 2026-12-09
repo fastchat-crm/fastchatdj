@@ -1,7 +1,7 @@
-{% if conexion.accion == 'conectar' %}
-<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="{{ icono_red }} me-2" aria-hidden="true"></i>Conectar {{ textos.cuenta }} de {{ nombre_red }}</a>
+{% load i18n %}{% if conexion.accion == 'conectar' %}
+<a href="{{ conexion.url }}" class="btn btn-primary cta-boton"><i class="{{ icono_red }} me-2" aria-hidden="true"></i>{% blocktrans trimmed with cuenta=textos.cuenta red=nombre_red %}Conectar {{ cuenta }} de {{ red }}{% endblocktrans %}</a>
 {% elif conexion.accion == 'falta_configurar' %}
-<a href="{{ conexion.url }}" class="btn btn-light cta-boton"><i class="fa fa-gear me-2" aria-hidden="true"></i>Falta configurar</a>
+<a href="{{ conexion.url }}" class="btn btn-light cta-boton"><i class="fa fa-gear me-2" aria-hidden="true"></i>{% trans "Falta configurar" %}</a>
 {% else %}
 <span class="btn btn-light cta-boton disabled" aria-disabled="true"><i class="{{ icono_red }} me-2" aria-hidden="true"></i>{{ conexion.texto }}</span>
 {% endif %}

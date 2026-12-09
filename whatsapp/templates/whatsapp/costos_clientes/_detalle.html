@@ -1,0 +1,43 @@
+{% if not detalle %}
+    <p class="cc-vacio mb-0">Elige un cliente.</p>
+{% else %}
+    <p class="cc-tenue small">Del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}. Costos estimados en USD.</p>
+    <h6 class="fw-bold">Plantillas por cuenta</h6>
+    {% if detalle.cuentas %}
+    <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle mb-0 cc-tabla">
+            <thead><tr><th>Cuenta</th><th class="text-end">Envíos</th><th class="text-end">Marketing</th><th class="text-end">Utilidad</th><th class="text-end">Autenticación</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+            {% for c in detalle.cuentas %}
+                <tr>
+                    <td>{{ c.nombre }}{% if c.numero and c.numero != c.nombre %}<small class="d-block cc-tenue cc-num">{{ c.numero }}</small>{% endif %}
+                        <small class="d-block cc-tenue">Campaña ${{ c.origenes.campana.total|floatformat:2 }} · Chat ${{ c.origenes.chat.total|floatformat:2 }} · Reconexión ${{ c.origenes.reconexion.total|floatformat:2 }}</small></td>
+                    <td class="text-end cc-num">{{ c.envios }}</td>
+                    <td class="text-end cc-num">${{ c.categorias.MARKETING.total|floatformat:2 }}</td>
+                    <td class="text-end cc-num">${{ c.categorias.UTILITY.total|floatformat:2 }}</td>
+                    <td class="text-end cc-num">${{ c.categorias.AUTHENTICATION.total|floatformat:2 }}</td>
+                    <td class="text-end cc-num fw-bold">${{ c.wa|floatformat:2 }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="cc-tenue">Sin envíos de plantillas en el periodo.</p>
+    {% endif %}
+    <h6 class="fw-bold">Campañas (por plantilla)</h6>
+    {% if detalle.campanas %}
+    <ul class="cc-lista-datos mb-3">
+        {% for c in detalle.campanas %}<li><span>{{ c.nombre }}</span><span class="cc-num">{{ c.n }} · ${{ c.total|floatformat:2 }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+        <p class="cc-tenue">Sin envíos de campañas en el periodo.</p>
+    {% endif %}
+    <h6 class="fw-bold">IA</h6>
+    <ul class="cc-lista-datos mb-0">
+        <li><span>Costo de IA</span><span class="cc-num">${{ detalle.ia.total|floatformat:2 }}</span></li>
+        <li><span>De ello, imágenes</span><span class="cc-num">${{ detalle.ia.imagenes|floatformat:2 }}</span></li>
+        <li><span>De ello, video</span><span class="cc-num">${{ detalle.ia.video|floatformat:2 }}</span></li>
+        <li><span>Llamadas</span><span class="cc-num">{{ detalle.ia.llamadas }}</span></li>
+    </ul>
+{% endif %}

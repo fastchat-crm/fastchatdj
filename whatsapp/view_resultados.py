@@ -1,6 +1,6 @@
 """Pantallas "Resultados por red" y "Resultados de pauta" (lotes P1d y P1e). Datos en `whatsapp/resultados.py`.
 
-Rutas: el cliente las abre en Contenido (`/publicaciones/resultados/`) y Campañas (`/whatsapp/campanas/resultados-pauta/`);
+Rutas: el cliente las abre en Analíticas (`/publicaciones/resultados/`, en Contenido hasta el 2026-12-05) y Campañas (`/whatsapp/campanas/resultados-pauta/`);
 el Administrador, en Plataforma (`/seguridad/resultados-redes/` y `/seguridad/resultados-pauta/`), con un selector de
 cliente. El alcance siempre sale de `permisos_sesion.sesiones_de_reportes`: en perfil Normal, solo las cuentas propias
 (también para un superusuario); un filtro `cuenta` o `cuenta_publicitaria` ajeno no encuentra nada. Los asesores
@@ -17,6 +17,7 @@ from django.shortcuts import render
 from core.funciones import addData, secure_module
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
+from youtube import retencion as retencion_youtube
 
 from . import resultados as res
 from .permisos_sesion import clientes_con_cuentas, es_solo_asesor, sesiones_de_reportes
@@ -96,7 +97,8 @@ def resultados_red(request):
             'filtros': {'red': red, 'cuenta': cuenta, 'dias': dias, 'orden': orden}, 'dias_permitidos': res.DIAS_PERMITIDOS,
             'ordenes': res.ORDENES, 'sin_cuentas': not organicas,
             'colecta': res.estado_colecta(sesiones) if comun['es_admin'] else [],
-            'grafico': resumen['grafico'], 'texto_rango': f"{res.fecha_larga(resumen['desde'])} al {res.fecha_larga(resumen['hasta'])}"}
+            'grafico': resumen['grafico'], 'texto_rango': f"{res.fecha_larga(resumen['desde'])} al {res.fecha_larga(resumen['hasta'])}",
+            'aviso_youtube': retencion_youtube.aviso_resultados(elegidas, dias)}
     addData(request, data)
     return render(request, PLANTILLA_RED, data)
 

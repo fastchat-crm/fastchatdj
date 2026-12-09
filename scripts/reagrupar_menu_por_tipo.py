@@ -1,5 +1,12 @@
-"""Reagrupa el menú lateral por tipo de cosa (Mensajes, Contenido, Contactos y ventas, Campañas, Conexiones,
-Asistente IA y Ajustes) y deja lo administrativo en Plataforma. Por defecto solo muestra el plan; no escribe nada.
+"""Reagrupa el menú lateral por tipo de cosa (Mensajes y publicaciones, Analíticas, Planificador, Contactos y ventas,
+Campañas, Asistente IA y Ajustes) y deja lo administrativo en Plataforma. Por defecto solo muestra el plan; no escribe nada.
+
+Menú del 2026-12-05 (decisión del dueño): sobre el menú por tipo que ya está en la base, una corrida crea "Mensajes y
+publicaciones" (con lo de Mensajes y lo de Contenido), "Analíticas" (Resultados por red, Analítica de mensajes y
+Supervisión) y "Planificador" (Planificación de contenido primero, después las cuentas, las guías y los horarios de
+Conexiones), y desactiva sin borrar Mensajes, Contenido y Conexiones, que quedan vacías. Las entradas que están en
+`seed_modulos` toman su orden. Los permisos, los nombres guardados y Plataforma no cambian: los rótulos nuevos
+("Planificación de contenido", "Conexión de redes sociales", "Analítica de mensajes") los pinta el código.
 
 Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
   python scripts/reagrupar_menu_por_tipo.py                       plan (no escribe)

@@ -58,7 +58,7 @@ y el asesor puede:
 | `whatsapp/models.py` → `ComentarioSocial` (final del archivo) | Modelo. `canal` (`instagram`/`tiktok`), `comment_id` unique, `estado` (`nuevo`/`respondido`/`oculto`), `dm_enviado`, FK opcional a `ConversacionWhatsApp`, `payload_json` crudo. |
 | `whatsapp/funciones_comentarios.py` | Helpers: `guardar_comentario_instagram` (webhook), `responder_comentario`, `ocultar_comentario`, `enviar_dm_comentario`, `_vincular_conversacion`. Desde 2026-07-14 incluye el motor de reglas: `procesar_reglas_comentario(comentario)` se dispara al final de `guardar_comentario_instagram` — evalúa las `ReglaComentario` activas de la sesión (orden asc, primera que matchea gana; keywords sin tildes/mayúsculas, vacías = todo; `media_id` opcional acota a una publicación) y ejecuta respuesta pública, DM automático y/o etiqueta (si el autor ya es Contacto por `external_id`). |
 | `whatsapp/models.py` → `ReglaComentario` | Regla comentario→DM: sesión, canal, keywords, media_id, respuesta_publica, mensaje_dm, etiqueta FK, activa, orden, usos/ultimo_uso. |
-| `whatsapp/view_reglas_comentarios.py` + `instagram/view_reglas.py` | CRUD de reglas (vista genérica por canal + wrapper IG). UI en `/instagram/reglas-comentarios/`, template `whatsapp/reglas_comentarios/listado.html` + `static/js/whatsapp/reglas_comentarios.js`. Valida que la regla tenga al menos una acción. Acción `cargar_base` (botón «Cargar reglas base», con dropdown de sesión) siembra el juego inicial. |
+| `whatsapp/view_reglas_comentarios.py` | Acciones de reglas (crear, editar, pausar, borrar, cargar base, publicaciones del asistente) que le pasa Respuestas automáticas (`/respuestas-automaticas/`, `view_respuestas_automaticas.responder`). La lista por red que pintaba antes (`reglas_comentarios/listado.html`) era inalcanzable y se borró el 2026-12-08 (lote integrar_permisos_red); `instagram/view_reglas.py` y `facebook/view_reglas.py` solo redirigen. Una acción desconocida responde 400 «Acción no válida.». |
 | `whatsapp/reglas_comentarios_base.py` | **Juego base de 9 reglas listas para editar** (precio, agendar, comprar, información, disponibilidad, envíos, ubicación/horarios, reclamo, cortesía) + las etiquetas que usan (`Interesado`, `Agenda`, `Soporte`). `crear_reglas_base(sesion, canal, request)` es **idempotente**: saltea por nombre, así se puede repulsar el botón sin duplicar ni pisar textos ya editados. **El orden del catálogo es lógica, no cosmética** — ver abajo. |
 | `whatsapp/view_comentarios.py` | Vista función `comentariosView`: GET listado con filtros (criterio/estado/sesión) + POST acciones (`responder`, `ocultar`, `mostrar`, `enviar_dm`). Visibilidad por `sesiones_vista_completa`. |
 | `meta/instagram.py` | Métodos nuevos de `InstagramService`: `responder_comentario`, `ocultar_comentario`, `enviar_dm_desde_comentario`. |
@@ -322,12 +322,12 @@ capa de control** (`instagram/`, `tiktok/`) que NO duplican modelos: reusan
 
 | URL | Vista | Qué hace |
 |---|---|---|
-| `/instagram/sesiones/` (antes `cuentas/`) | `instagram/view_cuentas.py` | Conectar sesión IG: cards estilo tablero WhatsApp + modal con sidebar de canales; acción `autodetectar` (con el token extrae page_id/ig_user_id/username vía `/me/accounts`), probar conexión, activar/suspender, eliminar (soft). Crea `SesionWhatsApp(proveedor='instagram', session_id='instagram-<ig_user_id>')` + `ConfigInstagram`. |
+| `/instagram/sesiones/` (antes `cuentas/`) | `instagram/view_cuentas.py` | Conectar sesión IG: cards estilo tablero WhatsApp y un solo botón, "Conectar con Facebook" (login de Meta). La ventana con token, sin lista de redes desde el 2026-12-06, es solo del administrador de la plataforma; acción `autodetectar` (con el token extrae page_id/ig_user_id/username vía `/me/accounts`), probar conexión, activar/suspender, eliminar (soft). Crea `SesionWhatsApp(proveedor='instagram', session_id='instagram-<ig_user_id>')` + `ConfigInstagram`. |
 | `/instagram/conversaciones/` | `instagram/view_conversaciones.py` | Inbox en vivo acotado a IG con template propio `instagram/conversaciones/listado.html` (2026-07-09; ver `.ai/docs/conversaciones.md` § "Tema y template por canal"). |
 | `/instagram/comentarios/` | wrapper de `whatsapp.view_comentarios.comentariosView(canal_fijo='instagram')` | Inbox comentarios solo IG. |
 | `/instagram/publicaciones/` | `instagram/view_posts.py` | Grilla en vivo (`InstagramService.listar_publicaciones`) con likes/comentarios + conteo de comentarios nuevos en CRM por `media_id`. Modal de moderación tipo post por publicación (`action=comentarios_post`, partial `_comentarios_post.html`): responder/ocultar/mostrar/DM sin salir de la grilla (POST delega en `_procesar_accion` del inbox de comentarios). |
-| `/publicaciones/<todas\|instagram\|facebook>/<segmento>/` | `whatsapp/view_publicaciones_unificadas.py` | Las publicaciones de todas las redes y cuentas en una sola grilla, por segmento (§ Publicaciones en un solo lugar). Solo lectura: publicar y moderar siguen en la pantalla por red. |
-| `/tiktok/sesiones/` (antes `cuentas/`) | `tiktok/view_cuentas.py` | Pre-registro de sesiones (crea `SesionWhatsApp(proveedor='tiktok')` + `ConfigTikTok`); cards estilo tablero + banner de estado beta. |
+| `/publicaciones/<todas\|instagram\|facebook>/<segmento>/` | `whatsapp/view_publicaciones_unificadas.py` | Las publicaciones de todas las redes y cuentas en una lista compacta, por segmento (§ Publicaciones en un solo lugar). Solo lectura: publicar y moderar siguen en la pantalla por red. |
+| `/tiktok/sesiones/` (antes `cuentas/`) | `tiktok/view_cuentas.py` | Cuentas Business antiguas pre-registradas a mano: diagnóstico, pausa y baja, con un solo botón "Conectar TikTok" hacia el OAuth (`/tiktok/oauth/inicio/`). El pre-registro manual y el banner beta se quitaron el 2026-12-06. |
 | `/tiktok/conversaciones/` | `tiktok/view_conversaciones.py` | Inbox en vivo acotado a TikTok con template propio `tiktok/conversaciones/listado.html` (vacío hasta aprobar API). |
 | `/tiktok/comentarios/` | wrapper `canal_fijo='tiktok'` | Inbox comentarios TikTok (fase 2). |
 
@@ -392,9 +392,10 @@ catálogo, datos y permisos en `whatsapp/publicaciones_unificadas.py`):
   ponerlo en la ruta), `reels`, `videos` o `historias`. TikTok no tiene pantalla de publicaciones ni API para
   leerlas: no aparece. YouTube todavía no está integrado: no tiene ruta y solo se ve como chip
   "Próximamente" (ver "YouTube" más abajo). "Todas" con una sola red vuelve a la raíz.
-- Filtros GET: `cuenta=<id>`, `comentarios=nuevos` (con comentarios en estado `nuevo` en el CRM) y `page`
-  (24 por página); `actualizar=1` vuelve a pedir las publicaciones a Meta. Las redirecciones de corrección
-  conservan solo `cuenta` y `comentarios`, y las que pasan por la raíz llevan el segmento como
+- Filtros GET: `cuenta=<id>`, `comentarios=nuevos` (con comentarios en estado `nuevo` en el CRM), `periodo`
+  (`7`, `30` o `90` días), `orden` (§ Lista compacta, más abajo) y `page` (24 por página); `actualizar=1` vuelve a
+  pedir las publicaciones a Meta. Las redirecciones de corrección conservan solo `cuenta`, `comentarios`,
+  `periodo` y `orden`, y las que pasan por la raíz llevan el segmento como
   `?segmento=` (por ejemplo, `/publicaciones/todas/reels/` con una sola red termina en
   `/publicaciones/instagram/reels/`). No hay estados de publicación: el modelo no los tiene.
 - **Entrada estable por cuenta**: `/publicaciones/?cuenta=<id de SesionWhatsApp>` redirige a
@@ -439,7 +440,7 @@ tipo sale solo de lo que entrega Graph:
 
 **YouTube (integrado el 2026-11-27)**. Pedido del dueño: «Y los videos de YouTube cuentan como post». Ya no es
 "próximamente": `youtube` está en `REDES`, `PROVEEDOR_DE_RED` y `CONFIG_DE_RED` (`config_oauth`) y en la ruta, y lo
-concede su pantalla por red `/youtube/publicaciones/` (regla B1). `youtube/servicio.py` responde con el contrato de
+concede su llave `/publicaciones/youtube/` (regla B1). `youtube/servicio.py` responde con el contrato de
 `listar_publicaciones` (`id`, `caption` = título, `media_type` VIDEO, `media_product_type`, `thumbnail_url`,
 `permalink`, `timestamp` sin fracciones, `like_count`, `comments_count`) por 3 unidades de cuota por carga
 (`playlistItems.list`, `videos.list` y, si falta la lista de subidas guardada, `channels.list`).
@@ -452,10 +453,21 @@ concede su pantalla por red `/youtube/publicaciones/` (regla B1). `youtube/servi
 - Una vista solo de YouTube entra por Videos; `/publicaciones/youtube/publicaciones/` (segmento que YouTube no
   tiene ni tendrá) redirige a Videos. Detalle de la integración: `.ai/docs/linkedin_youtube.md`.
 
-**Permisos** (regla B1 de la bandeja): cada red la concede su pantalla por red de siempre
-(`/instagram/publicaciones/`, `/facebook/publicaciones/`): `redes_abiertas` usa `bandeja.puede_abrir`
-sobre `bandeja.rutas_del_usuario`, la misma regla de prefijo de `secure_module`, y la vista corre detrás de
-`bandeja.con_guardia` con la pantalla por red de la primera red que muestra. La entrada `/publicaciones/`
+**Permisos** (regla B1 de la bandeja): cada red la concede su llave integrada `/publicaciones/<red>/`
+(`url_publicaciones_red`; desde el 2026-12-08, ver `.ai/docs/conversaciones.md` § Llaves de red integradas):
+`redes_abiertas` usa `bandeja.puede_abrir` sobre `bandeja.rutas_del_usuario`, la misma regla de prefijo de
+`secure_module` salvo que la entrada `/publicaciones/` no concede ninguna red, y la vista corre detrás de
+`bandeja.con_guardia` con la llave de la primera red que muestra. Las URLs por red de antes (`/<red>/publicaciones/`)
+solo redirigen con 302 (`redirigir_desde_red`, con `?cuenta=` solo si es un número); la grilla por red de Instagram y
+Facebook (`view_publicaciones_social.publicacionesSocialView`) se borró: sus publicaciones, métricas y comentarios
+están aquí, y publicar se hace con «Nueva publicación» (Planificador); su formulario rápido (`publicar_post`) no se portó.
+Lo que hacía al cargar sí: por cada cuenta de Instagram o Facebook (nunca por publicación), con un error de Meta
+`al_fallar_meta` registra el fallo de permisos (solo si el resultado es nuevo, no de la caché), deja la cuenta en
+«desconectado» si el token cayó (código 190, `marcar_reconexion`) y pinta «Volver a conectar» si el rol abre las
+cuentas de la red; con respuesta, `reactivar_si_responde`. El error se guarda en la caché solo como código, subcódigo,
+tipo y mensaje (`error_meta`) y la frase se arma en el idioma de quien mira. Facebook muestra las vistas (o el alcance)
+y los clics que ya trae el mismo pedido (`_vistas`, `clics` en la tarjeta). YouTube y LinkedIn conservan su
+formulario en `/publicaciones/<red>/nueva/` (`FORMULARIOS`, botón en la barra junto a «Nueva publicación»). La entrada `/publicaciones/`
 solo abre el menú y la pantalla vacía. Los segmentos no cambian permisos: en cualquier segmento, una red que
 el rol no abre no se pide a Meta ni aparece en chips, filtros, totales ni "Nueva publicación". Los enlaces
 de cada tarjeta también respetan la regla: Comentarios solo si el rol abre `/<red>/comentarios/` y Reglas
@@ -715,7 +727,7 @@ Una regla aparece en cada pestaña donde actúa. Crear, editar, pausar, borrar y
 
 **Aceptación obligatoria.** Antes de activar una regla se muestra «Esto es lo que pasará» y una casilla; el texto sigue al disparador (comentario, mensaje directo, respuesta a una historia o mención). El servidor la exige (`acepto=1`, `_sin_aceptacion`) al crear una regla activa, reactivar una pausada (botón o edición) y cargar las reglas base; pausar y editar una regla ya activa no la piden. En pantalla: ventana `#modalAceptar` (reglas_comentarios.js) y casilla en el paso 3 del asistente.
 
-**URLs antiguas.** `/instagram/reglas-comentarios/` y `/facebook/reglas-comentarios/` redirigen (GET sin `action`) a `/respuestas-automaticas/?red=…` conservando la consulta (`?asistente=1&cuenta=…&publicacion=…` de las tarjetas de Publicaciones). Sus acciones (POST y `action=publicaciones`) siguen funcionando.
+**URLs antiguas.** `/instagram/reglas-comentarios/` y `/facebook/reglas-comentarios/` solo redirigen (302, cualquier método, 2026-12-08) a `/respuestas-automaticas/?red=…` conservando la consulta (`?asistente=1&cuenta=…&publicacion=…` de las tarjetas de Publicaciones). Las acciones van a `/respuestas-automaticas/`. El permiso de cada red es la llave `/respuestas-automaticas/<red>/` (`RUTA_REGLAS_POR_RED`, `bandeja.url_reglas_red`), que abierta en el navegador también lleva a `?red=<red>` (`respuestasAutomaticasRedView`).
 
 **Menú.** `scripts/unificar_menu_respuestas_automaticas.py` (plan por defecto, `--aplicar` con respaldo JSON, `--revertir`): crea el módulo, lo da a los roles que tenían alguna pantalla de reglas por red (dentro, `redes_permitidas` solo muestra y deja editar las redes cuya pantalla por red tiene el rol; una acción sobre otra red responde 403), saca esas pantallas del menú sin desactivarlas y lo pone en Mensajes. `seguridad/etapas.py` lista `/respuestas-automaticas/` en Mensajes. Pruebas: `whatsapp/test_respuestas_automaticas.py` y `scripts/test_unificar_menu_respuestas_automaticas.py`. Fuera de U1: palabras clave nuevas en WhatsApp, menú de bienvenida de Instagram y Facebook (IG-4).
 
@@ -830,3 +842,172 @@ Pedido del dueño: "nueva publicación ahí mostrar modal cargar y ahí decir d�
 Planificador, la barra muestra un solo botón «Nueva publicación» (`barra['url_nueva']`,
 `publicaciones_unificadas.url_nueva_pieza`) que abre el Planificador con el modal de nueva pieza, donde se eligen las
 cuentas; en Reels o Historias llega con ese tipo elegido. Sin Planificador queda el menú por red de antes.
+
+### Ventana «Publicación y comentarios» clara y compacta (2026-12-05)
+
+Pedido del dueño: "no me gustan los modales" (eligió «modal claro y compacto»). `comentarios/_ventana.html` deja de
+ser `modal-xl` a dos columnas: es una columna de hasta 640 px (`modal-fullscreen-sm-down`), con cabecera blanca solo
+en esta ventana (`.cv-modal .cv-cabecera`; el resto de modales sigue con la cabecera oscura de la plantilla), la
+publicación plegada arriba (miniatura, cuenta y extracto; «Ver publicación» la despliega, el mismo `cv-plegar` que
+antes era solo de celular), los comentarios debajo y la respuesta al pie. La altura se ajusta al contenido hasta
+760 px y la lista se desplaza. En celular ocupa la pantalla y mantiene los 44 px táctiles.
+`comentarios_ventana.css?v1.2`.
+
+### El mensaje directo desde un comentario queda en Conversaciones (2026-12-05)
+
+Pedido del dueño: "mandé un mensaje directo… voy a conversaciones y no está"; "así sabremos si se envió o al menos se
+hizo seguimiento". Antes `enviar_dm_comentario` solo marcaba `dm_enviado` y vinculaba la conversación si el contacto
+ya existía. Ahora, si Meta acepta el envío y devuelve `recipient_id`, `_vincular_conversacion`:
+
+- crea o reutiliza el contacto con los mismos datos que el webhook (`from_number` `<id>@s.whatsapp.net`,
+  `external_id`, canal `instagram` o `messenger`, nombre = usuario del comentario), así cuando la persona responde
+  cae en la misma conversación;
+- abre (o reutiliza) su conversación activa (`obtener_o_crear_activa`) y guarda el mensaje enviado (remitente = la
+  cuenta, `agente` = quien lo mandó o `es_automatico` si salió de una regla, `estado_envio` `enviado`) y sube el
+  contacto arriba en la bandeja (`fecha_ultimo_mensaje`);
+- todo en su propio `atomic()`: si falla, el envío ya hecho no se pierde y solo queda en el log.
+
+Lo que se escribe directo desde la app de Instagram o Facebook llega como eco y se descarta: eso no se ve en el CRM.
+Pruebas: `whatsapp/test_dm_conversacion.py`.
+
+### Panel: enlaces de cada publicación (2026-12-05)
+
+En «Publicaciones de la última semana» del panel cada publicación trae «Comentarios» (la bandeja filtrada por esa
+publicación y cuenta) y «Ver en Publicaciones» (la pantalla de su red con la cuenta elegida), además del enlace a la red.
+
+### Lista compacta, periodo, orden y «Destacando» (2026-12-05)
+
+Pedido del dueño: cambiar la rejilla de tarjetas grandes por una lista compacta. Cada publicación es una fila
+(`publicaciones/_tarjeta.html`, `article.pub-fila`): miniatura de 56 px con el ícono de la red en la esquina (abre la
+ventana «Publicación y comentarios» como antes), el texto en dos líneas y una línea con cuenta · fecha · tipo
+(Vigente/Vencida en historias, «🔥 Destacando» y «N nuevos»). Las cifras van en cuatro columnas alineadas:
+reacciones (o me gusta en Instagram), comentarios (respuestas por mensaje en historias), vistas y compartidas, con
+«—» si la red no da el dato. Acciones: un botón principal (Ver la respuesta, Comentarios, Respuestas automáticas o «Ver en la
+red») y el menú ⋯ con lo demás. Se quitó «Abrir en la pantalla de …» y «Pantalla de …»: la fila ya no ofrece las
+pantallas por red (`url_pantalla` sigue en los datos, sin enlace en la fila). `listado.html` pone una cabecera con
+los nombres de las columnas (oculta en menos de 992 px): Reacciones, Comentarios, Vistas y Compartidas son enlaces
+que ordenan por esa cifra (`barra['columnas']`, la activa con `aria-sort`). En escritorio la lista es una rejilla
+`56px minmax(0,1fr) repeat(4, 84px) auto` y cada fila usa `subgrid`, así las columnas quedan alineadas; en celular las
+cifras van en una línea bajo el texto y las acciones debajo. `publicaciones.css?v1.10`.
+
+- Barra: los chips de red y Actualizar / Nueva publicación en una fila; debajo, un formulario de una fila con
+  selectores pequeños sin etiqueta visible (`aria-label`): Cuenta, Periodo, Ordenar y Comentarios. Se aplican al
+  cambiar (`bandeja.js`); el botón «Filtrar» solo queda dentro de `<noscript>`.
+- Periodo (`pub.PERIODOS`: 7, 30 o 90 días; vacío = cualquier fecha): deja fuera lo publicado antes y lo que no
+  trae fecha, antes de contar los totales de los segmentos.
+- Orden (`pub.ORDENES`): Más recientes (por defecto), Destacando, Más reacciones, Más comentarios, Más vistas y
+  Más compartidas; de mayor a menor, sin dato al final y la fecha como desempate. Un valor desconocido vale «Más
+  recientes». `orden` y `periodo` solo van en la URL si no son los de por defecto y los conservan los chips de
+  red, los segmentos, Actualizar y la paginación (que dice «Anterior / Siguiente» fuera de «Más recientes»).
+- Vistas y «Destacando» (`pub.anotar_metricas`, una consulta a `MetricaPublicacionDia` de los últimos 14 días de
+  esas cuentas y publicaciones): `vistas` es la de la foto diaria más reciente o, si la red no las da, su alcance.
+  `crecimiento` = interacciones de ahora (reacciones + comentarios + compartidas que entrega la red) menos las de la
+  foto más antigua de los últimos `DIAS_DESTACANDO` (3) días; sin esa foto, una publicación de esos 3 días cuenta todo
+  lo que tiene y una más antigua, 0. «Destacando» marca como mucho `MAX_DESTACANDO` (3) publicaciones con el mayor
+  crecimiento, si llega a `MINIMO_DESTACANDO` (3). Las historias no se miden (sus cifras quedan en «—»).
+- Pruebas: `whatsapp/test_publicaciones_unificadas.py` (periodo, cada orden, métricas, Destacando, barra, vista y la
+  fila sin «pantalla de») y `whatsapp/test_comentarios_ventana.py` (métricas en una consulta con base en memoria).
+
+### Cifras clicables, «Cifras de la publicación» y avisos con el botón a la derecha (2026-12-05)
+
+Pedido del dueño: «poderle dar click en los iconos y mostrar la info». En cada fila (menos las historias) las cuatro
+cifras son botones (`.pub-cifra-boton`: cursor de mano, subrayado al pasar, anillo de foco, 38 px en escritorio y 44 en
+celular; `aria-label` «Ver detalle de …» y la cifra como descripción con `aria-describedby`):
+
+- Comentarios abre la ventana «Publicación y comentarios» (`data-cv-abrir`, igual que el botón Comentarios); sin
+  ventana (YouTube, LinkedIn) es un enlace a su lista y, sin permiso de comentarios, queda como dato.
+- Reacciones, Vistas y Compartidas abren la ventana clara «Cifras de la publicación»
+  (`publicaciones/_cifras_ventana.html`, `static/js/whatsapp/cifras_publicacion.js?v1.0`) en la pestaña pulsada. El
+  cuerpo llega dibujado de `GET /publicaciones/cifras/?cuenta=<id>&publicacion=<id>&pestana=<…>`
+  (`view_publicaciones_unificadas.cifrasPublicacionView`, `whatsapp/cifras_publicacion.py`): la cuenta debe estar en
+  `cuentas_visibles` y su red abierta para el rol (`redes_abiertas`), y la petición pasa por
+  `bandeja.con_guardia` con la pantalla por red, igual que la pantalla. Cuenta ajena, inexistente, rara o de una red
+  que el rol no abre, o una publicación que no está entre las de la cuenta (caché de la vista) ni en sus fotos
+  diarias: 404 «Publicación no encontrada.», el mismo en todos los casos.
+- Reacciones: total; en Facebook, cuántas de cada tipo (Me gusta, Me encanta, Me importa, Me divierte, Me asombra,
+  Me entristece, Me enoja) y quiénes reaccionaron (las primeras 25) con una sola llamada
+  `GET /{id}?fields=reactions.limit(25).summary(total_count){name,type},reactions.type(X).limit(0).summary(total_count).as(reaccion_x)…`,
+  guardada 5 minutos en Redis (1 minuto si falló). Instagram, YouTube y LinkedIn solo dan el total y la ventana lo
+  dice. Un error de Meta sale en palabras del usuario (acceso vencido con su código, falta `pages_read_engagement`,
+  esperar unos minutos); nunca el texto crudo ni un 500.
+- Vistas y Compartidas: la evolución de las fotos diarias (`MetricaPublicacionDia`, últimos 14 días) en barras hechas
+  con clases `cif-nivel-0` a `cif-nivel-10` (sin librería) y una tabla Día / cifra / Sumó (+ Alcance y Guardados si
+  hay). Sin fotos: «Todavía no hay fotos diarias de esta publicación; se toman una vez al día». Si las fotos no traen
+  vistas, dice por qué (falta `instagram_manage_insights` o `read_insights` cuando la foto lo anotó en `faltan`).
+  Compartidas aclara que las redes no dicen quién compartió.
+- «Reglas (N)» pasa a «Respuestas automáticas (N)» y lleva a la pantalla única `/respuestas-automaticas/?red=<red>`;
+  «Crear respuesta automática» abre su asistente (`?red=<red>&asistente=1&cuenta=<id>&publicacion=<id>`). Se muestran
+  con el mismo permiso de antes (la ruta `/<red>/reglas-comentarios/` del rol y cuenta propia).
+- Avisos de la lista: «Tienes N piezas planificadas…» con el texto a la izquierda y «Ir al planificador» a la derecha
+  en una línea (debajo en celular); en «No pudimos traer…» cada error va en su fila con «Revisar la cuenta» a la
+  derecha, centrado. Botones de 36 px (44 en celular). `publicaciones.css?v1.10`.
+- Vistas «—» en Instagram (diagnóstico del 2026-12-05): no es un cruce mal hecho; `anotar_metricas` cruza por
+  (cuenta, id del medio) y el colector guarda el mismo id. La corrida del 2026-12-05 dejó la cuenta de Instagram en
+  `parcial` con 3 fotos y 2 llamadas: la llamada de métricas (`insights.metric(views,reach,saved,shares)` por lote)
+  falló con un código distinto de 10/200, así que esas fotos no tienen vistas ni alcance. El colector ahora anota el
+  código y el subcódigo en el log para saber la causa en la próxima corrida.
+- Pruebas: `whatsapp/test_cifras_publicacion.py`.
+
+### Fecha y hora primero, línea de tiempo y rango de fechas (2026-12-06)
+
+Pedido del dueño («fecha y hora de publicación, lo que más priorizar», «poder filtrar por fechas», «ver más
+recientes»). En `whatsapp/publicaciones_unificadas.py` y `whatsapp/templates/whatsapp/publicaciones/`:
+
+- **Columna Fecha** al inicio de cada fila (`_tarjeta.html`, `<time class="pub-fila-fecha">`): el día en grande
+  («Hoy», «Ayer», «4 dic», con el año si no es el actual) y la hora debajo en números tabulares; si la red no entregó la
+  hora (`con_hora` falso), solo el día, nunca «00:00». La calcula `anotar_fechas` (hora local del sitio, como el resto).
+  La fecha ya no va en la línea de datos. Cabecera «Fecha» (`pub-lista-fecha`); la rejilla de escritorio pasa a
+  `64px 72px minmax(0, 1fr) repeat(4, 100px) auto`. En celular la fecha y la hora van arriba de la fila.
+- **Línea de tiempo**: el orden por defecto sigue siendo «Más recientes» (`ORDEN_POR_DEFECTO`); con él
+  (`barra.por_fecha`), la lista lleva un separador por día (`<h3 class="pub-grupo-dia">`: «Hoy», «Ayer», «Viernes 4 de
+  diciembre»). Con otro orden, sin separadores.
+- **Rango de fechas**: el selector de periodo suma «Elegir fechas…» (`periodo=rango`); aparecen «Desde» y «Hasta»
+  (`<input type="date">`, 38 px en escritorio y 44 en celular) con «Ver». `desde` y `hasta` (AAAA-MM-DD) viajan en la
+  URL con los demás filtros (`CONSULTA_PERMITIDA`, chips de red, segmentos, columnas, Actualizar). `leer_rango` los lee;
+  un rango invertido avisa «La fecha «Desde» es posterior a «Hasta»…» (`role="alert"`) y no filtra.
+- `publicaciones.css?v1.11` (también en Comentarios y Contactos, que la cargan). Pruebas:
+  `whatsapp/test_publicaciones_unificadas.py` (`FechaYRangoTest`).
+
+### Todas las redes en la barra y TikTok (2026-12-06)
+
+Pedido del dueño («ya conecté TikTok y no me aparece; debería salirme todas las redes aunque no tenga conectada»). La
+fila de píldoras muestra siempre, en este orden, Instagram, Facebook, TikTok, YouTube y LinkedIn (`pub.REDES`; WhatsApp
+no publica contenido) con su ícono (`barra(..., fijas=...)`, que arma la vista con `redes_permitidas` y
+`redes_con_cuentas`): una red sin cuentas lleva «Sin conectar» (atenuada) y abre `/publicaciones/<red>/` con
+`sin_conectar.html` («Aún no conectas <red>» y «Conectar <red>» hacia `/whatsapp/sesiones/?conectar=<flujo>`, o el
+inicio de sesión en YouTube y LinkedIn; «Falta configurar» al administrador sin credenciales; sin botón y con «Pide al
+responsable…» si no puede conectar, `estado_conectar`); una red que el rol no abre, «Sin acceso» y sin enlace. El
+selector de cuentas sigue listando solo las de la red elegida. TikTok no salía porque no tenía pantalla por red: ahora
+la concede la llave `/publicaciones/tiktok/` (antes `/tiktok/publicaciones/`, que ahora solo redirige; ver `.ai/docs/conversaciones.md` § Llaves de red integradas). Pruebas en
+`whatsapp/test_planificador_tiktok.py` (`PublicacionesTest`).
+
+## Un solo "Conectar" y las cuentas en "Redes conectadas" (2026-12-06)
+
+Pedido del dueño: "tenemos diferentes conectar, cuando debíamos tener una sola" y "esas URLs que te dije que ya no".
+
+- **Entrada única**: la ventana "Conectar una red" del tablero (`/whatsapp/sesiones/`). Instagram y Facebook llevan
+  directo al login de Meta (`/facebook/oauth/inicio/?desde=instagram|facebook`), TikTok a `/tiktok/oauth/inicio/` y
+  LinkedIn/YouTube a su OAuth (paneles `_pane_instagram.html`, `_pane_facebook.html`, `_pane_tiktok.html` y
+  `_elegir_red.html`, con `data-conectar-red`: `static/js/whatsapp/cuentas_red.js` desactiva el enlace al primer clic
+  para que un doble clic no gaste el `state`). Desde el 2026-12-07 ese clic (y "Reconectar" / "Volver a conectar" /
+  "Vuelve a conectar la cuenta" de las tarjetas) abre el inicio de sesión en una **ventana emergente centrada**
+  (`?ventana=<id>`); la vuelta la cierra y la pestaña de origen va al resultado o al paso que falta (elegir página de
+  Facebook o LinkedIn). Si el navegador bloquea la ventana, sigue en la misma pestaña como antes. Ver
+  `whatsapp/ventana_conectar.py`. La conexión con token de Instagram y Facebook queda solo para el
+  administrador de la plataforma, plegada en "Otra forma de conectar (solo administración)".
+- **Pantallas por red**: `/instagram/sesiones/`, `/facebook/sesiones/`, `/tiktok/sesiones/`, `/tiktok/conectar/`,
+  `/youtube/sesiones/` y `/linkedin/sesiones/` redirigen (302) al tablero con `?red=<red>` (y `criterio`):
+  `whatsapp/view_cuentas_oauth.al_tablero`. Solo la navegación (GET sin `action` ni AJAX) y solo si el usuario puede
+  abrir el tablero; el administrador abre la pantalla de la red con `?avanzado=1`. Siguen vivas como destino del POST
+  de las acciones y como permiso (`secure_module`, `con_guardia` de los OAuth).
+- **Tablero**: `?red=<clave>` deja elegida la pestaña de esa red (`red_filtro`, `sesiones.js` v20). Cada tarjeta de
+  red trae en su menú (`_acciones_red.html`) lo que hacía la pantalla de la red: Instagram/Facebook "Probar conexión",
+  "Comprobar conectividad" y "Eliminar cuenta" (JSON a `/<red>/sesiones/`) y, al administrador, "Con token
+  (avanzado)"; TikTok pre-registrada, "Comprobar conectividad" y "Eliminar"; YouTube, LinkedIn y TikTok por OAuth,
+  "Comprobar conexión", "Reconectar" y "Desconectar" (formulario a su pantalla, que vuelve al tablero). La tarjeta
+  muestra el vencimiento del acceso sin renovación, el último error de la red y la cuota diaria de YouTube.
+- Pruebas: `tiktok/test_conectar_unico.py`.
+
+**2026-12-06 (historial en Publicaciones):** `publicaciones_unificadas.listado` junta lo de hoy con el historial guardado
+(`PublicacionImportada`, sin duplicar; manda lo de hoy), la fecha y hora se muestran en la zona de cada cuenta y el
+periodo suma «Este año» (`periodo=anio`). Detalle en `.ai/docs/historial_publicaciones.md` § Publicaciones lee del historial.

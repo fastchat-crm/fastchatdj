@@ -1,0 +1,2 @@
+{% load i18n %}<a class="btn cs-boton cs-boton-sec" href="/publicaciones/"><i class="fa fa-list me-2" aria-hidden="true"></i>{% trans "Ver en lista" %}</a>
+{% if cal.puede_planificar %}<a class="btn cs-boton cs-boton-principal" href="{{ cal.url_planificador }}"><i class="fa fa-calendar-days me-2" aria-hidden="true"></i>{% trans "Ir al Planificador" %}</a>{% endif %}

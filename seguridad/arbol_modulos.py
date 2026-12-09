@@ -4,15 +4,16 @@ con las mismas reglas de `seguridad/etapas.py`, y lo que la base guarda distinto
 Pedido del dueño (2026-11-28: "En grupo URLs módulos, ¿actualizaste con esta configuración de su módulo tipo árbol?"):
 el árbol mostraba la base cruda (secciones por `prioridad`, módulos inactivos incluidos, nombres guardados y las
 entradas ocultas como si salieran), y se desfasó del menú cuando los scripts de menú movieron y crearon entradas. Ahora
-lo arma `presentar_entradas_menu` (perfil Normal, una sección guardada por bloque) y `secciones_administrativas`
-(perfil Administrador, una sección por subtítulo de Plataforma), igual que el menú, así que no se vuelve a desfasar.
+lo arma `presentar_entradas_menu` (perfil Normal, una sección guardada por bloque) y `armar_secciones_administrativas`
+(perfil Administrador, las secciones guardadas con perfil Administrador), igual que el menú, así que no se vuelve a
+desfasar.
 Las diferencias de datos (sección, nombre u orden guardados) las corrige `scripts/actualizar_arbol_modulos.py` con
 `calcular_plan`. Todo trabaja sobre una foto de la base (`foto()`) y no escribe nada.
 """
 from types import SimpleNamespace
 
 from . import etapas
-from .perfiles import PANTALLAS_SOLO_ADMINISTRATIVAS, SECCION_ADMINISTRATIVA, es_ruta_administrativa
+from .perfiles import ADMINISTRATIVO, CLIENTE, PANTALLAS_SOLO_ADMINISTRATIVAS, SECCION_ADMINISTRATIVA, es_ruta_administrativa
 
 
 def _url(texto):
@@ -21,18 +22,19 @@ def _url(texto):
 
 def foto():
     """(modulos, secciones) de la base: {id: {'url', 'nombre', 'status', 'orden'}} y [{'id', 'nombre', 'icono',
-    'prioridad', 'status', 'modulos': [ids]}] por prioridad."""
+    'prioridad', 'status', 'perfil', 'modulos': [ids]}] por prioridad."""
     from seguridad.models import Modulo, ModuloGrupo
     modulos = {m.id: {'url': m.url, 'nombre': m.nombre, 'status': m.status, 'orden': m.orden} for m in Modulo.objects.all()}
     secciones = [{'id': g.id, 'nombre': g.nombre, 'icono': g.icono, 'prioridad': g.prioridad, 'status': g.status,
-                  'modulos': sorted(g.modulos.values_list('id', flat=True))}
+                  'perfil': g.perfil, 'modulos': sorted(g.modulos.values_list('id', flat=True))}
                  for g in ModuloGrupo.objects.order_by('prioridad', 'id').prefetch_related('modulos')]
     return modulos, secciones
 
 
 def nombres_de_regla():
     """{url: nombre} que el código fija para cada módulo: los renombres del menú corto, de las cuentas y de las guías, y
-    las entradas que agregaron los scripts (Reels, Videos, Historias, Planificador, Configurar IA y Equipos de marca)."""
+    las entradas que agregaron los scripts (Reels, Videos, Historias, Planificador y Mi marca). Las de las secciones de
+    Administrador (Configurar IA, Equipos de marca) no: su nombre y su orden los decide la base."""
     nombres = dict(etapas.RENOMBRES_BASE)
     for url, nombre, _orden in _entradas_de_regla():
         nombres.setdefault(url, nombre)
@@ -45,18 +47,21 @@ def ordenes_de_regla():
 
 
 def _entradas_de_regla():
-    return (*etapas.ENTRADAS_CONTENIDO, etapas.ENTRADA_PLANIFICADOR, *etapas.ENTRADAS_CONFIGURAR_IA,
-            etapas.ENTRADA_EQUIPOS_ADMIN, etapas.ENTRADA_EQUIPO_MARCA)
+    return (*etapas.ENTRADAS_CONTENIDO, etapas.ENTRADA_PLANIFICADOR, etapas.ENTRADA_EQUIPO_MARCA)
 
 
 def _activas(secciones):
     return sorted((s for s in secciones if s['status']), key=lambda s: (s['prioridad'] is None, s['prioridad'] or 0, s['id']))
 
 
+def es_de_administrador(seccion):
+    return seccion.get('perfil', CLIENTE) == ADMINISTRATIVO
+
+
 def rutas_de_la_foto(modulos, secciones):
-    """Rutas administrativas como `perfiles.rutas_administrativas`, pero de la foto: las pantallas solo administrativas
-    más las URL activas de la sección Plataforma."""
-    de_plataforma = [modulos[pk]['url'] for s in _activas(secciones) if s['nombre'] == SECCION_ADMINISTRATIVA
+    """Rutas administrativas como `perfiles.rutas_administrativas`, pero de la foto: el piso más las URL activas de
+    las secciones activas con perfil Administrador."""
+    de_plataforma = [modulos[pk]['url'] for s in _activas(secciones) if es_de_administrador(s)
                      for pk in s['modulos'] if pk in modulos and modulos[pk]['status']]
     return tuple(sorted({_url(u) for u in (*PANTALLAS_SOLO_ADMINISTRATIVAS, *de_plataforma)} - {'', '/'}))
 
@@ -70,9 +75,11 @@ def _motivo_oculta(modulo, urls_visibles):
     if url in etapas.ENTRADAS_OCULTAS:
         return 'Oculta del menú'
     if url in etapas.SESIONES_POR_RED and etapas.URL_CONECTAR_REDES in urls_visibles:
-        return 'Se abre desde Conectar redes'
+        return f'Se abre desde {etapas.NOMBRES_MENU[etapas.URL_CONECTAR_REDES]}'
     if url in etapas.GUIAS_USO:
         return 'Pestaña de Guías de uso'
+    if url in etapas.PESTANAS_FUERA_DEL_MENU and etapas.URL_CONTACTOS in urls_visibles:
+        return 'Pestaña de Contactos'
     return 'No sale en el menú'
 
 
@@ -108,43 +115,89 @@ def _ordenados(pks, modulos):
 
 
 def arbol_normal(modulos, secciones, rutas=None, existe=None):
-    """Secciones del perfil Normal: las guardadas activas, sin Plataforma, en su prioridad, con las entradas que pinta
+    """Secciones del perfil Normal: las guardadas activas de cliente, en su prioridad, con las entradas que pinta
     `entradas_menu` de base.html (todas las redes conectadas). Las rutas administrativas no salen en este perfil
     (`perfiles.modulos_del_menu`): se listan al final marcadas."""
     rutas = rutas_de_la_foto(modulos, secciones) if rutas is None else rutas
     bloques = []
     for seccion in _activas(secciones):
-        if seccion['nombre'] == SECCION_ADMINISTRATIVA:
+        if es_de_administrador(seccion):
             continue
         todos = [_objeto(pk, modulos[pk]) for pk in _ordenados(seccion['modulos'], modulos)]
         solo_admin = {modulo.id for modulo in todos if es_ruta_administrativa(modulo.url, rutas)}
         candidatos = [modulo for modulo in todos if modulo.id not in solo_admin]
-        presentados = etapas.presentar_entradas_menu(candidatos, agrupar=True, visibles=None, subgrupos=True)
+        presentados = etapas.presentar_entradas_menu(candidatos, agrupar=True, visibles=None)
         bloques.append(_bloque(seccion['nombre'], seccion['icono'], presentados, todos, solo_admin, existe, seccion['id']))
     return bloques
 
 
 def arbol_administrador(modulos, secciones, rutas=None, existe=None):
-    """Secciones del perfil Administrador: `etapas.secciones_administrativas` sobre los módulos activos de las secciones
-    activas (por `orden`, `id`, como `core.funciones.addData`) y, dentro, lo que pinta `entradas_menu` sin subtítulos."""
-    rutas = rutas_de_la_foto(modulos, secciones) if rutas is None else rutas
-    ids = []
-    for seccion in _activas(secciones):
-        ids += [pk for pk in seccion['modulos'] if pk not in ids]
-    objetos = [_objeto(pk, modulos[pk]) for pk in _ordenados(ids, modulos)]
+    """Secciones del perfil Administrador: `etapas.armar_secciones_administrativas` sobre las secciones activas con perfil
+    Administrador (por `prioridad`, `id`; sus módulos activos por `orden`, `id`, como `core.funciones.addData`) y, dentro,
+    lo que pinta `entradas_menu` sin subtítulos. `rutas` queda por compatibilidad: el perfil de la sección decide."""
+    de_administrador = [SimpleNamespace(nombre=s['nombre'], icono=s['icono'],
+                                        modulos=[_objeto(pk, modulos[pk]) for pk in _ordenados(s['modulos'], modulos)])
+                        for s in _activas(secciones) if es_de_administrador(s)]
     bloques = []
-    for seccion in etapas.secciones_administrativas(objetos, rutas):
+    for seccion in etapas.armar_secciones_administrativas(de_administrador):
         todos = list(seccion.modulos_activos)
         presentados = etapas.presentar_entradas_menu([_objeto(m.id, modulos[m.id]) for m in todos], agrupar=False,
-                                                     visibles=None, subgrupos=False)
+                                                     visibles=None)
         bloques.append(_bloque(seccion.nombre, seccion.icono, presentados, todos, existe=existe))
     return bloques
+
+
+def _estados_por_modulo(modulos, secciones):
+    """Para el perfil Cliente: 0 si el módulo no se abre (inactivo o administrativo), 1 si se abre pero no está en
+    ninguna sección de cliente activa (fuera del menú) y 2 si sale en el menú."""
+    rutas = rutas_de_la_foto(modulos, secciones)
+    en_menu = {pk for s in _activas(secciones) if not es_de_administrador(s) for pk in s['modulos']}
+
+    def estado(pk):
+        datos = modulos.get(pk)
+        if not datos or not datos['status'] or es_ruta_administrativa(datos['url'], rutas):
+            return 0
+        return 2 if pk in en_menu else 1
+    return estado
+
+
+def impacto_de_cambio(antes, despues, roles):
+    """Qué cambia un guardado de Administrar Sidebar (decisiones del dueño, 2026-12-08). Función pura.
+
+    `antes` y `despues`: (modulos, secciones) de `foto()`. `roles`: [(nombre, [ids de módulo])] de los roles que no son
+    Administrador. Devuelve:
+    - 'roles': [{'rol', 'gana': [(nombre, url)], 'pierde': [...]}]: pantallas que el rol, en el perfil Cliente, empieza
+      o deja de abrir o de ver en su menú. Se guarda solo con confirmación explícita.
+    Mover una pantalla entre secciones de cualquier perfil ya no se rechaza (pedido del dueño, 2026-12-09: "quita esos
+    bloqueos innecesarios"); la lista fija de rutas administrativas sigue decidiendo el acceso en `perfiles`.
+    Ordenar, renombrar, cambiar el icono o mover pantallas entre secciones del mismo perfil no da nada aquí."""
+    modulos_a, secciones_a = antes
+    modulos_d, secciones_d = despues
+    estado_a, estado_d = _estados_por_modulo(modulos_a, secciones_a), _estados_por_modulo(modulos_d, secciones_d)
+
+    def pantalla(pk):
+        datos = modulos_d.get(pk) or modulos_a[pk]
+        return datos['nombre'], datos['url']
+    cambios = []
+    for rol, ids in roles:
+        gana, pierde = [], []
+        for pk in sorted(set(ids)):
+            if pk not in modulos_a and pk not in modulos_d:
+                continue
+            a, d = estado_a(pk), estado_d(pk)
+            if d > a:
+                gana.append(pantalla(pk))
+            elif d < a:
+                pierde.append(pantalla(pk))
+        if gana or pierde:
+            cambios.append({'rol': rol, 'gana': gana, 'pierde': pierde})
+    return {'roles': cambios}
 
 
 def url_existe(url):
     from django.urls import Resolver404, resolve
     try:
-        resolve(url or '')
+        resolve((url or '').split('?', 1)[0])  # las entradas `?tab=` (IA · Reportes) abren la ruta sin la consulta
     except Resolver404:
         return False
     return True
@@ -183,13 +236,14 @@ def _orden_de_seed():
 def calcular_plan(modulos, secciones, existe=url_existe, orden_seed=None):
     """Plan puro para que la base quede como dicen las reglas de `etapas` (lo usa `scripts/actualizar_arbol_modulos.py`).
 
-    - traslados: cada módulo activo de una sección activa va a la sección que le da `etapas.seccion_de_url` (lo que hoy
-      está en Plataforma sigue ahí) y sale de las otras secciones activas; las inactivas no se tocan. Si la sección de
+    - traslados: cada módulo activo de una sección activa va a la sección que le da `etapas.seccion_de_url` y sale de
+      las otras secciones activas; las inactivas no se tocan. Una ruta administrativa va en alguna sección de
+      Administrador y la base decide cuál: si ya está en una, no se mueve; si no, queda un aviso. Si la sección de
       destino no existe activa, no se mueve y queda un aviso (este plan no crea secciones). Al moverlo toma el orden de
       `seed_modulos` en su nueva sección, si lo tiene.
     - renombres y ordenes: los nombres y el orden que fija el código (`nombres_de_regla`, `ordenes_de_regla`), solo en
       módulos activos.
-    - desactivar: secciones activas (salvo Plataforma) que quedan sin ningún módulo activo; no salen en el menú.
+    - desactivar: secciones activas de cliente que quedan sin ningún módulo activo; no salen en el menú.
     - avisos (no se arreglan solos): URL sin regla, módulos activos fuera de toda sección activa, módulos inactivos
       ligados a una sección activa y URL que ya no abren ninguna pantalla.
     Nunca toca permisos por rol (GroupModulo) ni URL."""
@@ -218,6 +272,11 @@ def calcular_plan(modulos, secciones, existe=url_existe, orden_seed=None):
         if destino_nombre is None:
             avisar(pk, f"ninguna regla de seguridad/etapas.py la cubre; se queda en {', '.join(s['nombre'] for s in actuales)}")
             continue
+        if destino_nombre == SECCION_ADMINISTRATIVA:
+            if not any(es_de_administrador(s) for s in actuales):
+                avisar(pk, 'es administrativa y no está en ninguna sección de Administrador: muévela desde Administrar '
+                           'Sidebar')
+            continue
         if [s['nombre'] for s in actuales] == [destino_nombre]:
             continue
         destino = por_nombre.get(destino_nombre)
@@ -244,7 +303,7 @@ def calcular_plan(modulos, secciones, existe=url_existe, orden_seed=None):
     for traslado in traslados:
         traslado['orden_despues'] = next((c['despues'] for c in cambios_orden if c['id'] == traslado['id']),
                                          traslado['orden_antes'])
-    desactivar = [{'id': s['id'], 'nombre': s['nombre']} for s in activas if s['nombre'] != SECCION_ADMINISTRATIVA
+    desactivar = [{'id': s['id'], 'nombre': s['nombre']} for s in activas if not es_de_administrador(s)
                   and not any(pk in modulos and modulos[pk]['status'] for pk in miembros[s['id']])]
     ligados = {pk for s in activas for pk in s['modulos']}
     for pk, d in sorted(modulos.items()):

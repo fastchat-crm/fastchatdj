@@ -6,9 +6,9 @@ lado y su hilo al otro, para responder en público, ocultar o escribir al autor 
 en conversación del pipeline normal. `GET ?action=hilo` es el punto de lectura de esa ventana; los POST con
 `action` son las acciones de siempre.
 """
+import re
 from urllib.parse import urlencode
 
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
@@ -16,8 +16,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.funciones import addData, log, secure_module
-from seguridad.idioma import con_idioma
+from core.funciones import addData, log
 
 from . import comentarios_publicacion as ventana
 from . import publicaciones_unificadas as pub
@@ -40,16 +39,9 @@ ESTADOS = (('', 'Todos', 'todos'), ('nuevo', 'Nuevos', 'nuevo'), ('respondido', 
            ('oculto', 'Ocultos', 'oculto'))
 
 
-@con_idioma
-@login_required
-@secure_module
-def comentariosView(request, *args, **kwargs):
-    return comentariosSinGuardia(request, *args, **kwargs)
-
-
 def comentariosSinGuardia(request, canal_fijo=None):
-    """Bandeja de comentarios; sin `canal_fijo` mezcla todas las redes. Sin `secure_module`: solo la
-    llaman `comentariosView` y la bandeja única (`view_bandeja.py`), cada una con su guardia."""
+    """Bandeja de comentarios; sin `canal_fijo` mezcla todas las redes. Sin `secure_module`: solo la llama la bandeja
+    única (`view_bandeja.py`), con su guardia."""
     sesiones = sesiones_vista_completa(request.user)
 
     if request.method == 'POST':
@@ -83,7 +75,18 @@ def comentariosSinGuardia(request, canal_fijo=None):
         )
         data['criterio'] = filtros['criterio'] = criterio
 
+    medios = [m for m in (request.GET.get('medios') or '').split(',') if m.strip()][:10]
+    medios = [m.strip()[:120] for m in medios if re.fullmatch(r'[0-9A-Za-z_]+', m.strip())]
+    if medios:
+        qs = qs.filter(media_id__in=medios)
+        filtros['medios'] = ','.join(medios)
+        data['medios_filtro'] = medios
+
     sesion_id = (request.GET.get('sesion') or '').strip()
+    if 'sesion' not in request.GET and not medios:
+        from .bandeja import cuenta_del_encabezado
+        sesion_id = str(cuenta_del_encabezado(
+            request, [s for s in sesiones if s.proveedor in PROVEEDOR_POR_CANAL.values()]) or '')
     if sesion_id.isascii() and sesion_id.isdigit() and len(sesion_id) <= 10:
         qs = qs.filter(sesion_id=int(sesion_id))
         data['sesion_filtro'] = filtros['sesion'] = int(sesion_id)
@@ -115,6 +118,8 @@ def comentariosSinGuardia(request, canal_fijo=None):
     data['filas'] = [ventana.fila(c, previas, ahora, url_conversaciones) for c in comentarios]
     data['list_count'] = pagina.paginator.count
     data['hay_filtros'] = bool(filtros)
+    if 'sesion' in request.GET and 'sesion' not in filtros:
+        filtros['sesion'] = ''
     data['consulta_pagina'] = urlencode(filtros) + '&' if filtros else ''
     data['sesiones_sociales'] = sesiones.filter(
         proveedor__in=('instagram', 'messenger', 'tiktok')
@@ -155,7 +160,9 @@ def _procesar_accion(request, sesiones):
         if not res.get('success'):
             return JsonResponse({'error': True, 'message': f"{gettext('No se pudo responder.')} {ventana.motivo_claro(action, res.get('error'))}"})
         log(f'Comentario {comentario.comment_id} respondido', request, 'change', obj=comentario.id)
-        return JsonResponse({'error': False, 'message': gettext('Respuesta publicada.'), 'reload': True})
+        mensaje = (gettext('Respuesta publicada en el mismo hilo: Facebook no permite responder directamente a una respuesta.')
+                   if res.get('en_hilo') else gettext('Respuesta publicada.'))
+        return JsonResponse({'error': False, 'message': mensaje, 'reload': True})
 
     if action == 'ocultar':
         res = ocultar_comentario(comentario, True)

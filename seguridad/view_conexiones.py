@@ -40,14 +40,11 @@ PARCIALES = (
 MODAL_PERMISOS = 'seguridad/conexiones/_modal_permisos.html'
 AUTO_ID_META = 'cx-meta-%s'
 CONSULTAS_META = ('validar_meta', 'detectar_meta')
-SECRETOS_META = {'app_secret': 'App Secret', 'system_user_token': 'System User Token',
-                 'app_secrets_extra': 'App Secrets adicionales'}
-SIN_CACHE = 'no-store, no-cache, must-revalidate, max-age=0, private'
-SECRETO_DEL_SERVIDOR = 'Este secreto viene del archivo del servidor; cárgalo en Credenciales para verlo aquí.'
 DETECTABLES_META = ('business_id', 'system_user_id', 'config_id')
 PRUEBAS_POR_VENTANA = 5
-MOSTRAR_POR_VENTANA = 10
-SEGUNDOS_VISIBLE = 60
+VALIDAR_POR_VENTANA = 60
+PROBAR_CREDENCIALES_POR_VENTANA = 10
+COMPROBAR_PERMISOS_POR_VENTANA = 30
 VENTANA_PRUEBAS_SEG = 600
 
 
@@ -62,9 +59,12 @@ def _exigir_administrador(request):
             and perfil_activo(request) == ADMINISTRATIVO):
         return None
     logger.warning('conexiones: acceso rechazado al usuario %s', getattr(usuario, 'pk', None))
+    superusuario = getattr(usuario, 'is_superuser', False) and getattr(usuario, 'is_active', False)
     if request.method != 'GET' or getattr(request, 'is_ajax', False):
+        if superusuario:
+            return _error('Esta acción es del perfil administrativo. Cambia de perfil para hacerla.', 403)
         return _error('No tienes acceso a esta acción.', 403)
-    if getattr(usuario, 'is_superuser', False) and getattr(usuario, 'is_active', False):
+    if superusuario:
         messages.error(request, 'Esa pantalla es del perfil administrativo. Cambia de perfil para abrirla.')
     else:
         messages.error(request, 'No tienes acceso.')
@@ -185,28 +185,6 @@ def _consultar_meta(request, accion):
                                              for o in detectado.get('config_options') or []]})
 
 
-def _mostrar_secreto_meta(request):
-    """Un secreto de Meta descifrado, solo para quien pidió verlo (el administrador, ya comprobado en la vista). Solo lo
-    guardado en `CredencialMetaApp`: lo que viene del archivo del servidor nunca sale por aquí. Queda en la auditoría sin
-    el valor y la respuesta no se guarda en ninguna caché. Nunca va en el HTML de la página."""
-    campo = request.POST.get('campo', '')
-    if campo not in SECRETOS_META:
-        return _error('Ese dato no se puede mostrar.', 400)
-    _confi, credencial = _credencial_meta()
-    valor = (getattr(credencial, campo, '') or '') if credencial is not None and credencial.pk else ''
-    if not valor.strip():
-        _fila, _app_id, secreto_actual, origen = conexiones._meta_actual()
-        if campo == 'app_secret' and origen == 'servidor' and secreto_actual:
-            return _error(SECRETO_DEL_SERVIDOR, 400)
-        return _error('No hay un valor guardado para mostrar.', 400)
-    log(f'Conexiones: vio el secreto «{SECRETOS_META[campo]}» de Meta', request, 'view',
-        obj=getattr(credencial, 'pk', None))
-    respuesta = JsonResponse({'error': False, 'red': 'meta', 'campo': campo, 'valor': valor, 'segundos': SEGUNDOS_VISIBLE})
-    respuesta['Cache-Control'] = SIN_CACHE
-    respuesta['Pragma'] = 'no-cache'
-    return respuesta
-
-
 def _comprobar_tech_provider(request):
     """Fila "Conexión guiada activada (Tech Provider)": si la app ya puede encenderla (`permisos_meta.estado_tech_provider`).
     Solo textos fijos; no guarda nada."""
@@ -217,6 +195,104 @@ def _comprobar_tech_provider(request):
     return JsonResponse({'error': False, 'red': 'meta', 'tono': tono, 'message': resultado['texto'],
                          'estado': resultado['estado'], 'permisos': resultado['permisos'],
                          'verificacion': resultado['verificacion'], 'aviso': resultado['aviso']})
+
+
+def _validar_permiso_meta(request):
+    """Pestaña Permisos: valida UN permiso de Meta con una llamada de solo lectura (`validar_permisos_meta.validar`).
+    Fuera de toda transacción mientras habla con Meta; no repinta (la fila se actualiza en el navegador)."""
+    from seguridad import validar_permisos_meta as vpm
+    nombre = request.POST.get('permiso', '')
+    resultado = vpm.validar(nombre, request.user)
+    log(f"Conexiones: validó el permiso {nombre} de Meta ({vpm.TITULO[resultado['resultado']]})", request, 'view')
+    vista = vpm.vista(resultado)
+    return JsonResponse({'error': False, 'red': 'meta', 'permiso': nombre, 'resultado': vista['resultado'],
+                         'titulo': vista['titulo'], 'texto': vista['texto'],
+                         'fecha_texto': _fecha_y_quien(vista['fecha'], vista['quien'])})
+
+
+def _fecha_y_quien(fecha, quien):
+    return f"{fecha:%d/%m/%Y} a las {fecha:%H:%M}" + (f' por {quien}' if quien else '')
+
+
+def _comprobar_permiso(request):
+    """Pestaña Permisos de TikTok, LinkedIn o YouTube: comprueba UN permiso con lecturas mínimas
+    (`permisos_redes.comprobar`). Fuera de toda transacción mientras habla con la red; no repinta."""
+    from seguridad import permisos_redes as pr
+    red, valor = request.POST.get('red', ''), request.POST.get('permiso', '')
+    permiso, vista = pr.comprobar(red, valor, request.user)
+    log(f"Conexiones: comprobó el permiso {pr.corto(permiso)} de {red} ({vista['titulo']})", request, 'view')
+    estado, fuente = pr.estado_de(vista, [], permiso, None, False)
+    respuesta = {'error': False, 'red': red, 'permiso': valor, 'resultado': vista['resultado'],
+                 'titulo': vista['titulo'], 'texto': vista['texto'], 'codigo': vista['codigo'],
+                 'mensaje': vista['mensaje'], 'arregla': vista['arregla'], 'siguiente': vista['siguiente'],
+                 'fecha_texto': _fecha_y_quien(vista['fecha'], vista['quien'])}
+    if vista['resultado'] != pr.SIN_COMPROBAR:
+        respuesta.update(estado=estado, estado_texto=pr.TEXTO_ESTADO[estado], insignia=pr.INSIGNIA[estado],
+                         fuente=fuente)
+    return JsonResponse(respuesta)
+
+
+def _probar_credenciales(request):
+    """Pestaña Credenciales: prueba lo guardado de un bloque (`probar_credenciales.probar`). Fuera de toda transacción
+    mientras habla con la red; no repinta, así no se pierde lo que se esté escribiendo."""
+    from seguridad import probar_credenciales as pc
+    red, bloque = request.POST.get('red', ''), request.POST.get('bloque', '')
+    resultado = pc.probar(red, bloque)
+    log(f"Conexiones: probó las credenciales «{bloque}» de {red} ({resultado['titulo']})", request, 'view')
+    fecha = conexiones._momento(resultado['fecha'])
+    return JsonResponse({'error': False, 'red': red, 'bloque': bloque, 'resultado': resultado['resultado'],
+                         'titulo': resultado['titulo'], 'texto': resultado['texto'],
+                         'fecha_texto': f'{fecha:%d/%m/%Y} a las {fecha:%H:%M}'})
+
+
+def _comprobar_paso(request):
+    """Pestaña Estado: «Comprobar» de un paso (`comprobar_pasos.comprobar`), de solo lectura y sin repintar."""
+    from seguridad import comprobar_pasos as cp
+    red, paso = request.POST.get('red', ''), request.POST.get('paso', '')
+    resultado = cp.comprobar(red, paso)
+    log(f"Conexiones: comprobó el paso «{paso}» de {red} ({resultado['titulo']})", request, 'view')
+    fecha = conexiones._momento(resultado['fecha'])
+    return JsonResponse({'error': False, 'red': red, 'paso': paso, 'resultado': resultado['resultado'],
+                         'titulo': resultado['titulo'], 'texto': resultado['texto'],
+                         'fecha_texto': f'{fecha:%d/%m/%Y} a las {fecha:%H:%M}'})
+
+
+def _marcar_paso(request):
+    """Pestaña Estado: «Marcar como hecho» o «Desmarcar» de un paso que la red no deja leer."""
+    from seguridad import comprobar_pasos as cp
+    red, paso = request.POST.get('red', ''), request.POST.get('paso', '')
+    hecho = request.POST.get('hecho') == '1'
+    with transaction.atomic():
+        nombre = cp.marcar(red, paso, hecho, request.user)
+    log(f"Conexiones: {'marcó como hecho' if hecho else 'desmarcó'} «{nombre}» de {red}", request, 'change')
+    return JsonResponse({'error': False, 'red': red, 'paso': paso, 'hecho': hecho})
+
+
+def _revision_permiso(request, red):
+    """La revisión de la app para un permiso de TikTok, LinkedIn o YouTube, marcada a mano (la red no la deja leer)."""
+    from seguridad import permisos_redes as pr
+    permiso, texto = pr.guardar_revision(red, request.POST.get('permiso', ''), request.POST.get('estado', ''),
+                                         request.POST.get('fecha', ''), request.POST.get('nota', ''), request.user)
+    log(f'Conexiones: marcó la revisión de {pr.corto(permiso)} de {red} como «{texto}»', request, 'change')
+    return 'Guardado.', 'exito'
+
+
+def _entorno_tiktok(request, red):
+    """Cambia el entorno de TikTok for Developers (Producción o Sandbox) que usa el inicio de sesión de los clientes."""
+    if red != 'tiktok':
+        raise conexiones.ErrorDeValidacion({'red': 'Solo TikTok tiene entorno de Sandbox.'})
+    texto = conexiones.guardar_entorno_tiktok(request.POST.get('entorno', ''))
+    log(f'Conexiones: cambió el entorno de TikTok a {texto}', request, 'change')
+    return f'Entorno de TikTok en uso: {texto}.', ('aviso' if texto == 'Sandbox' else 'exito')
+
+
+def _permisos_comentarios_linkedin(request, red):
+    """Enciende o apaga el pedido de los permisos de comentarios (_feed) en la conexión de LinkedIn."""
+    if red != 'linkedin':
+        raise conexiones.ErrorDeValidacion({'red': 'Solo LinkedIn tiene este interruptor.'})
+    texto = conexiones.guardar_permisos_comentarios_linkedin(request.POST.get('valor', ''))
+    log(f'Conexiones: pedir a LinkedIn los permisos de comentarios (_feed): {texto}', request, 'change')
+    return f'Permisos de comentarios de LinkedIn: {texto.lower()}.', 'exito'
 
 
 def _guardar_tramite(request, red):
@@ -263,30 +339,38 @@ def _comprobar_meta(request, red):
     return 'Meta rechazó la app: revisa la primera línea.', 'aviso'
 
 
-# Acciones que llaman a Meta y guardan en su propio `transaction.atomic()` corto (`estado_meta.comprobar_todo`): la vista
+# Acciones que llaman a la red y guardan al final (`estado_meta.comprobar_todo`, `conexiones.probar_conexion`): la vista
 # no abre una transacción para ellas, así una consulta lenta no deja la base esperando (la vista lleva
 # `non_atomic_requests` para salir de ATOMIC_REQUESTS; las demás acciones siguen en `transaction.atomic()`).
-FUERA_DE_TRANSACCION = ('comprobar_meta',)
+FUERA_DE_TRANSACCION = ('comprobar_meta', 'probar')
+# Pasos de Estado cuyo «Comprobar» corre la prueba completa de «Probar conexión» (`comprobar_pasos._prueba`): llevan el
+# mismo freno por red (`freno_de_prueba`) y por usuario (`_hay_cupo`) que la acción `probar`.
+PASOS_CON_PRUEBA = ('prueba', 'webhook')
 ACCIONES = {
     'comprobar_meta': _comprobar_meta,
+    'entorno_tiktok': _entorno_tiktok,
     'guardar_credenciales': _guardar_credenciales,
     'guardar_meta': _guardar_meta,
     'guardar_tramite': _guardar_tramite,
+    'permisos_comentarios_linkedin': _permisos_comentarios_linkedin,
     'probar': _probar,
     'probar_permisos': _probar_permisos,
+    'revision_permiso': _revision_permiso,
 }
+
+
+def _respuesta_de_consulta(funcion, request, accion):
+    try:
+        return funcion(request)
+    except conexiones.ErrorDeValidacion as ex:
+        return _error('Revisa los datos marcados.', 400, campos=ex.errores)
+    except Exception as ex:
+        logger.error('conexiones: falló la acción %s (%s)', accion, type(ex).__name__)
+        return _error('No se pudo completar la prueba. Vuelve a intentarlo.', 500)
 
 
 def _accion(request):
     accion, red = request.POST.get('action', ''), request.POST.get('red', '')
-    if accion == 'mostrar_meta' and red == 'meta':
-        if not _hay_cupo(request.user, 'meta_secretos', MOSTRAR_POR_VENTANA):
-            return _error('Mostraste varios secretos seguidos. Espera unos minutos antes de volver a mostrarlos.', 429)
-        try:
-            return _mostrar_secreto_meta(request)
-        except Exception as ex:
-            logger.error('conexiones: no se pudo mostrar un secreto de Meta (%s)', type(ex).__name__)
-            return _error('No se pudo mostrar el secreto. Vuelve a intentarlo.', 500)
     if accion == 'tech_provider_meta' and red == 'meta':
         if not _hay_cupo(request.user, 'meta_credenciales'):
             return _error('Hiciste varias consultas seguidas. Espera unos minutos antes de volver a consultar.', 429)
@@ -295,6 +379,39 @@ def _accion(request):
         except Exception as ex:
             logger.error('conexiones: falló la comprobación de Tech Provider (%s)', type(ex).__name__)
             return _error('No se pudo consultar a Meta. Vuelve a intentarlo.', 500)
+    if accion == 'validar_permiso_meta' and red == 'meta':
+        from seguridad import validar_permisos_meta
+        if not validar_permisos_meta.freno(request.POST.get('permiso', '')):
+            return _error('Acabas de validar ese permiso. Espera unos segundos.', 429)
+        if not _hay_cupo(request.user, 'meta_validar', VALIDAR_POR_VENTANA):
+            return _error('Validaste muchos permisos seguidos. Espera unos minutos antes de seguir.', 429)
+        return _respuesta_de_consulta(_validar_permiso_meta, request, 'validar_permiso_meta')
+    if accion == 'comprobar_permiso' and red in conexiones.REDES:
+        from seguridad import permisos_redes
+        if not permisos_redes.freno(red, request.POST.get('permiso', '')):
+            return _error('Acabas de comprobar ese permiso. Espera unos segundos.', 429)
+        if not _hay_cupo(request.user, 'permisos_' + red, COMPROBAR_PERMISOS_POR_VENTANA):
+            return _error('Comprobaste muchos permisos seguidos. Espera unos minutos antes de seguir.', 429)
+        return _respuesta_de_consulta(_comprobar_permiso, request, 'comprobar_permiso')
+    if accion == 'probar_credenciales' and red in conexiones.REDES:
+        if not _hay_cupo(request.user, 'credenciales_' + red, PROBAR_CREDENCIALES_POR_VENTANA):
+            return _error('Hiciste varias pruebas seguidas. Espera unos minutos antes de probar otra vez.', 429)
+        return _respuesta_de_consulta(_probar_credenciales, request, 'probar_credenciales')
+    if accion == 'comprobar_paso' and red in conexiones.REDES:
+        from seguridad import comprobar_pasos
+        if not comprobar_pasos.freno(red, request.POST.get('paso', '')):
+            return _error('Acabas de comprobar este paso. Espera unos segundos antes de volver a comprobar.', 429)
+        if not _hay_cupo(request.user, 'pasos_' + red, VALIDAR_POR_VENTANA):
+            comprobar_pasos.soltar_freno(red, request.POST.get('paso', ''))
+            return _error('Comprobaste muchos pasos seguidos. Espera unos minutos antes de seguir.', 429)
+        if request.POST.get('paso') in PASOS_CON_PRUEBA:
+            if not _hay_cupo(request.user, red):
+                return _error('Hiciste varias pruebas seguidas. Espera unos minutos antes de probar otra vez.', 429)
+            if not conexiones.freno_de_prueba(red):
+                return _error('Acabas de probar esta red. Espera unos segundos antes de volver a probar.', 429)
+        return _respuesta_de_consulta(_comprobar_paso, request, 'comprobar_paso')
+    if accion == 'marcar_paso' and red in conexiones.REDES:
+        return _respuesta_de_consulta(_marcar_paso, request, 'marcar_paso')
     if accion in CONSULTAS_META and red == 'meta':
         if not _hay_cupo(request.user, 'meta_credenciales'):
             return _error('Hiciste varias consultas seguidas. Espera unos minutos antes de volver a consultar.', 429)
@@ -347,6 +464,16 @@ def _accion(request):
     return JsonResponse(respuesta)
 
 
+def _registrar_apertura(request):
+    """La pestaña Credenciales muestra los secretos en claro (decisión del dueño, 2026-12-06): cada vez que se abre la
+    pantalla queda en la auditoría quién la abrió y cuándo, sin ningún valor. Si el registro falla, la pantalla sigue."""
+    try:
+        log('Conexiones: abrió la pantalla con las credenciales visibles de Meta, TikTok, LinkedIn y YouTube', request,
+            'view')
+    except Exception as ex:
+        logger.warning('conexiones: no se pudo registrar la apertura de las credenciales (%s)', type(ex).__name__)
+
+
 def _pantalla(request):
     if request.GET.get('red') == 'meta' and request.GET.get('sub') in conexiones.SUBPESTANAS_RETIRADAS_META:
         return HttpResponseRedirect(conexiones.URL_PANTALLA + '?red=meta')
@@ -354,6 +481,7 @@ def _pantalla(request):
     addData(request, data)
     try:
         data.update(conexiones.contexto_pantalla(request.GET.get('red', '')))
+        _registrar_apertura(request)
         data['form_meta'] = _unir_form_meta(data.get('redes'), _form_meta())
     except Exception as ex:
         logger.error('conexiones: no se pudo armar la pantalla (%s)', type(ex).__name__)

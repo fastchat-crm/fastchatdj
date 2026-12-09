@@ -12,6 +12,7 @@ from core.funciones import addData, paginador, secure_module, log, redirectAfter
 
 from .forms import TarifaPlantillaMetaForm
 from .models import TarifaPlantillaMeta, CATEGORIAS_PLANTILLA
+from .tarifas_oficiales import info_tarjeta
 
 
 CATEGORIA_INFO = {
@@ -26,7 +27,7 @@ CATEGORIA_INFO = {
             'Actualizaciones de cuenta',
         ],
         'ejemplo': 'Tu examen psicosensometrico esta agendado para el 15/05 a las 10:00.',
-        'costo': 'Bajo. Gratis si el cliente escribio en las ultimas 24h (ventana de servicio).',
+        'costo': 'Bajo. Se cobra cada mensaje entregado; desde el 1/10/2026 también dentro de la ventana de 24h. Hay descuentos por volumen.',
         'color': 'success',
     },
     'MARKETING': {
@@ -40,11 +41,11 @@ CATEGORIA_INFO = {
             'Reactivacion de clientes inactivos',
         ],
         'ejemplo': 'Inscribete hoy en el curso de licencia tipo C con 20% de descuento.',
-        'costo': 'Mas alto. Se cobra cada envio, sin importar la ventana de 24h.',
+        'costo': 'Mas alto. Se cobra cada mensaje entregado, sin importar la ventana de 24h.',
         'color': 'warning',
     },
     'AUTHENTICATION': {
-        'titulo': 'Authentication (Autenticacion)',
+        'titulo': 'Authentication (Autenticación)',
         'objetivo': 'Envio de codigos de verificacion (OTP) y 2FA.',
         'fines': [
             'Codigos de un solo uso (OTP)',
@@ -53,7 +54,7 @@ CATEGORIA_INFO = {
             'Confirmacion de transacciones bancarias',
         ],
         'ejemplo': 'Tu codigo de verificacion es 482910. No lo compartas.',
-        'costo': 'Medio. Formato fijo, no permite texto libre adicional.',
+        'costo': 'Bajo o medio. Se cobra cada mensaje entregado; en algunos mercados hay tarifa internacional. Descuentos por volumen.',
         'color': 'info',
     },
 }
@@ -67,6 +68,7 @@ def tarifasView(request):
         'descripcion': 'Costos vigentes por categoria de plantilla y pais',
         'ruta': request.path,
         'categoria_info': CATEGORIA_INFO,
+        'tarjeta_meta': info_tarjeta(),
     }
     addData(request, data)
 

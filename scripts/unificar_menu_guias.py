@@ -1,5 +1,5 @@
 """Guías de uso unificadas (pedido del dueño, 2026-11-28): deja en la base los nombres de las cinco guías y pasa la del
-CRM e IA a la sección de las demás (Conexiones). Por defecto solo muestra el plan; no escribe nada.
+CRM e IA a la sección de las demás (Planificador, antes Conexiones). Por defecto solo muestra el plan; no escribe nada.
 
 Uso (desde la raíz del proyecto, con el venv y /etc/fastchatdj.env cargado):
   python scripts/unificar_menu_guias.py                       plan (no escribe)
@@ -12,8 +12,8 @@ Qué toca, y nada más:
   menú, el título y la miga de pan las cinco dicen "Guías de uso" por código (`etapas.NOMBRE_GUIAS_USO` y
   `whatsapp/view_centro.py`). Los módulos inactivos (`status` False) no se renombran, igual que en `menu_corto.py`.
 - La guía del CRM e IA (/crm/centro/), si está activa y en el menú: pasa a la sección activa donde están las guías de
-  red (la de /whatsapp/centro/ o la primera que tenga otra; si ninguna, la sección Conexiones) con el orden de
-  `seed_modulos`, y sale de las demás secciones. Así, al abrir su pestaña, el menú sigue en Conexiones › Guías de uso.
+  red (la de /whatsapp/centro/ o la primera que tenga otra; si ninguna, la sección Planificador, antes Conexiones) con el orden de
+  `seed_modulos`, y sale de las demás secciones. Así, al abrir su pestaña, el menú sigue en Planificador › Guías de uso.
 El plan avisa de los roles que tienen la guía del CRM e IA y ninguna entrada visible en la sección de destino: después
 del traslado verían esa sección vacía en el menú, porque la guía del CRM e IA no es una entrada (se abre como pestaña).
 Solo cambia lo que ven en el menú; sus permisos siguen iguales.
@@ -77,7 +77,7 @@ def calcular_plan(modulos, secciones, orden_crm=None, roles=None):
     de_red = {url: [pk for pk, datos in sorted(modulos.items()) if datos['status'] and _url(datos['url']) == url]
               for url in etapas.GUIAS_DE_RED}
     destino = next((s for url in etapas.GUIAS_DE_RED for s in activas if set(de_red[url]) & set(s['modulos'])), None)
-    destino = destino or next((s for s in activas if s['nombre'] == etapas.CONEXIONES), None)
+    destino = destino or next((s for s in activas if s['nombre'] == etapas.PLANIFICADOR), None)
     traslados, avisos = [], []
     for pk, datos in sorted(modulos.items()):
         if _url(datos['url']) != GUIA_CRM or not datos['status']:
@@ -88,7 +88,7 @@ def calcular_plan(modulos, secciones, orden_crm=None, roles=None):
             avisos.append(f"La guía del CRM e IA (id {pk}) no está en ninguna sección activa del menú: no se mueve.")
             continue
         if destino is None:
-            avisos.append('No hay una sección activa con las guías de red ni llamada Conexiones: la guía del CRM e IA no se mueve.')
+            avisos.append('No hay una sección activa con las guías de red ni llamada Planificador: la guía del CRM e IA no se mueve.')
             continue
         if actuales != [destino['id']] or datos['orden'] != orden_crm:
             traslados.append({'id': pk, 'secciones_antes': actuales, 'destino': destino['id'], 'destino_nombre': destino['nombre'],

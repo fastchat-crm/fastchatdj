@@ -9,12 +9,33 @@ from django.template.loader import get_template
 
 from area_geografica.models import Provincia, Ciudad
 from core.custom_models import FormError
-from core.funciones import addData, paginador, salva_auditoria, secure_module, redirectAfterPostGet, codnombre, log
+from core.funciones import addData, paginador, salva_auditoria, secure_module, redirectAfterPostGet, codnombre, log, \
+    get_filtros_anteriores
 from core.funciones_adicionales import salva_logs
-from .forms import UserForm, PersonaForm, GrupoUserForm, ManageProfileForm, ChangeUsernameForm
+from .forms import UserForm, PersonaForm, ManageProfileForm, ChangeUsernameForm
 from django.contrib import messages
+from public import registro_seguro
 
+from . import gestion_listados
 from .models import Usuario, PerfilAdministrativo, PerfilPersona
+
+
+
+def _mensaje_clave_inicial(usuario, enviado):
+    if enviado:
+        return 'Se envió el enlace para crear la contraseña a {}.'.format(usuario.email)
+    return 'No se pudo enviar el correo: usa «Enlace para crear contraseña» en el listado para copiar el enlace.'
+
+
+def _accion_enlace_clave(request, usuario):
+    """Reenvía (y devuelve para copiar) el enlace de clave inicial. Solo para cuentas que aún no tienen clave: a una
+    cuenta con clave no se le genera un enlace desde aquí."""
+    if usuario.has_usable_password():
+        return JsonResponse({'error': True, 'message': 'Esta cuenta ya tiene contraseña. Si la olvidó, puede usar «¿Olvidaste tu contraseña?».'})
+    enlace, enviado = registro_seguro.enviar_clave_inicial(usuario)
+    log(f"Envió el enlace de clave inicial a {usuario.username}", request, "change")
+    return JsonResponse({'error': False, 'enlace': enlace if request.user.is_superuser else '', 'enviado': enviado,
+                         'message': _mensaje_clave_inicial(usuario, enviado)})
 
 
 @login_required
@@ -34,6 +55,13 @@ def personasView(request):
     if request.method == 'POST':
         res_json = []
         action = request.POST['action']
+        bloqueo = gestion_listados.bloqueo_por_objetivo(request, action, model)
+        if bloqueo is not None:
+            return bloqueo
+        if action == 'enlace_clave':
+            return _accion_enlace_clave(request, gestion_listados.objetivo(request, 'pk'))
+        if action in gestion_listados.ACCIONES_POST:
+            return gestion_listados.atender_post(request, action, model)
         try:
             with transaction.atomic():
                 if action == 'add':
@@ -44,13 +72,14 @@ def personasView(request):
                             form.instance.ciudad_id = request.POST['ciudad']
                         username_ = codnombre(request.POST['first_name'], request.POST['last_name'])
                         form.instance.username = username_
-                        form.instance.set_password(request.POST["documento"])
+                        form.instance.set_unusable_password()
                         obj = form.save()
                         perfil_ = PerfilPersona(usuario_id=form.instance.id)
                         perfil_.save()
                         log(f"Registro nueva persona {obj.username} - {obj.get_full_name()}", request, "add", obj=form.instance.id)
 
-                        messages.success(request, "Agregado correctamente.")
+                        _, enviado = registro_seguro.enviar_clave_inicial(obj)
+                        messages.success(request, "Agregado correctamente. " + _mensaje_clave_inicial(obj, enviado))
                         res_json.append({'error': False,
                                          "to": redirectAfterPostGet(request)
                                          })
@@ -58,7 +87,7 @@ def personasView(request):
                         raise FormError(form)
                 elif action == 'change':
 
-                    user = model.objects.get(pk=int(request.POST['pk']))
+                    user = gestion_listados.objetivo(request, 'pk')
 
                     form = Formulario(request.POST, request.FILES, instance=user, request=request)
                     if form.is_valid():
@@ -75,36 +104,24 @@ def personasView(request):
                     else:
                         raise FormError(form)
                 elif action == 'crearperfiladm':
-                    user = model.objects.get(pk=int(request.POST['id']))
+                    user = gestion_listados.objetivo(request, 'id')
                     if not user.es_administrativo():
                         if PerfilAdministrativo.objects.filter(usuario=user).exists():
                             perfil_ = PerfilAdministrativo.objects.get(usuario=user)
                             perfil_.status = True
                             perfil_.save(request)
                             log(f"Perfil administrativo habilitado {user.get_full_name()}", request, "add")
-                            messages.success(request, "Perfil administrativo habilitado.")
                         else:
                             perfil_ = PerfilAdministrativo(usuario=user)
                             perfil_.save(request)
                             log(f"Creo perfil administrativo {user.get_full_name()}", request, "add")
-                            messages.success(request, "Perfil administrativo habilitado.")
-                        res_json.append({'error': False, "reload": True})
+                        res_json.append({'error': False, 'message': 'Perfil administrativo habilitado.', "reload": True})
                     else:
                         raise NameError(f"Usuario ya cuenta con perfil administrativo")
-                elif action == 'changegroup':
-                    filtro = model.objects.get(pk=int(request.POST['pk']))
-                    form = GrupoUserForm(request.POST, request.FILES, instance=filtro, request=request)
-                    if form.is_valid() and filtro:
-                        form.save()
-                        log(f"Cambio grupo usuario {filtro.username} - {filtro.get_full_name()}", request, "change")
-                        res_json.append({'error': False, "reload": True})
-                    else:
-                        res_json.append({'error': True,
-                                         "form": [{k: v[0]} for k, v in form.errors.items()],
-                                         "message": "Error en el formulario"
-                                         })
                 elif action == 'delete':
-                    user = model.objects.get(pk=int(request.POST['id']))
+                    user = gestion_listados.objetivo(request, 'id')
+                    if user.pk == request.user.pk:
+                        raise ValueError('No puedes desactivar tu propia cuenta.')
                     user.is_active = False
                     user.status = False
                     user.save(request)
@@ -115,10 +132,9 @@ def personasView(request):
                     cliente.status = False
                     cliente.save(request)
                     log(f"Inhabilito usuario {user.username} - {user.get_full_name()}", request, "del")
-                    messages.success(request, "Inhabilitado correctamente.")
-                    res_json = {"error": False}
+                    res_json = {"error": False, 'message': 'Usuario desactivado.'}
                 elif action == 'deleteperfiladm':
-                    user = model.objects.get(pk=int(request.POST['id']))
+                    user = gestion_listados.objetivo(request, 'id')
                     perfil_ = PerfilAdministrativo.objects.get(usuario=user)
                     perfil_.status = False
                     perfil_.save(request)
@@ -126,32 +142,37 @@ def personasView(request):
                     messages.success(request, "Perfil administrativo inhabilitado.")
                     res_json={"error":False}
                 elif action == 'activate':
-                    user = model.objects.get(pk=int(request.POST['id']))
+                    user = gestion_listados.objetivo(request, 'id')
                     user.is_active = True
                     user.status = True
                     user.save(request)
                     log(f"Habilito persona {user.username} - {user.get_full_name()}", request, "add")
-                    messages.success(request, "Habilitado correctamente.")
-                    res_json.append({'error': False,'reload': True})
+                    res_json.append({'error': False, 'message': 'Usuario activado.', 'reload': True})
                 elif action == 'change_password':
-                    user = model.objects.get(pk=int(request.POST['pk']))
+                    user = gestion_listados.objetivo(request, 'pk')
+                    error = registro_seguro.error_de_clave(request.POST.get("password") or '', user)
+                    if error:
+                        raise ValueError(error)
                     user.set_password(request.POST["password"])
+                    user.cambio_clave = True
                     user.save(request)
                     log(f"Cambio contraseña persona {user.username} - {user.get_full_name()}", request, "change")
-                    messages.success(request, "Contraseña del usuario {} / {} cambiada".format(user.get_full_name(),
-                                                                                               user.username))
-                    return redirect(redirectAfterPostGet(request))
+                    res_json.append({'error': False, 'reload': True,
+                                     'message': "Contraseña de {} ({}) cambiada.".format(user.get_full_name(),
+                                                                                       user.username)})
                 elif action == 'eliminar_foto':
-                    user = model.objects.get(pk=int(request.POST['pk']))
+                    user = gestion_listados.objetivo(request, 'pk')
                     user.foto = ""
                     user.save(request)
                     log(f"Elimino foto {user.username} - {user.get_full_name()}", request, "del")
                     return JsonResponse({'state': True})
                 elif action == 'manage_profile':
-                    user = model.objects.get(pk=int(request.POST['pk']))
+                    user = gestion_listados.objetivo(request, 'pk')
                     form = ManageProfileForm(request.POST)
                     if not form.is_valid():
                         raise FormError(form)
+                    if user.pk == request.user.pk and not form.cleaned_data['user_is_active']:
+                        raise ValueError('No puedes desactivar tu propia cuenta.')
                     user.is_active=form.cleaned_data['user_is_active']
                     user.status = form.cleaned_data['user_is_active']
                     user.save(request)
@@ -162,12 +183,9 @@ def personasView(request):
                     cliente.status = form.cleaned_data['perfil_cliente']
                     cliente.save(request)
                     log(f"Modifico perfil usuario {user.username} - {user.get_full_name()}", request, "change")
-                    messages.success(request, "Modificado correctamente.")
-                    res_json.append({'error': False,
-                                     "to": redirectAfterPostGet(request)
-                                     })
+                    res_json.append({'error': False, 'message': 'Perfiles actualizados.', 'reload': True})
                 elif action == 'change_username':
-                    user = model.objects.get(pk=int(request.POST['pk']))
+                    user = gestion_listados.objetivo(request, 'pk')
                     form = ChangeUsernameForm(request.POST)
                     if not form.is_valid():
                         raise FormError(form)
@@ -176,10 +194,7 @@ def personasView(request):
                     user.username = form.cleaned_data['username']
                     user.save(request)
                     log(f"Modifico nombre de usuario {user.username} - {user.get_full_name()}", request, "change")
-                    messages.success(request, "Modificado correctamente.")
-                    res_json.append({'error': False,
-                                     "reload": True
-                                     })
+                    res_json.append({'error': False, 'message': 'Nombre de usuario cambiado.', "reload": True})
         except ValueError as ex:
             res_json.append({'error': True,
                              "message": str(ex)
@@ -197,6 +212,11 @@ def personasView(request):
     elif request.method == 'GET':
         if 'action' in request.GET:
             data["action"] = action = request.GET['action']
+            bloqueo = gestion_listados.bloqueo_por_objetivo(request, action, model)
+            if bloqueo is not None:
+                return bloqueo
+            if action in gestion_listados.ACCIONES_GET:
+                return gestion_listados.atender_get(request, action, model)
             if action == 'add':
 
                 form = Formulario()
@@ -207,7 +227,7 @@ def personasView(request):
 
             elif action == 'change':
 
-                pk = int(request.GET['pk'])
+                pk = gestion_listados.objetivo(request, 'pk').pk
                 user = model.objects.get(pk=pk)
                 data["pk"] = pk
                 data["object"] = user
@@ -221,17 +241,6 @@ def personasView(request):
                     form.fields['ciudad'].queryset = Ciudad.objects.none()
                 data["form"] = form
                 return render(request, 'autenticacion/personas/form.html', data)
-
-            elif action == 'changegroup':
-                try:
-                    data['id'] = id = int(request.GET['id'])
-                    data['filtro'] = filtro = Usuario.objects.get(pk=id)
-                    form = GrupoUserForm(instance=filtro)
-                    data['form'] = form
-                    template = get_template("autenticacion/usuario/formmodal.html")
-                    return JsonResponse({"result": True, 'data': template.render(data)})
-                except Exception as ex:
-                    pass
 
             elif action == 'ficha':
                 # Ficha de solo lectura del cliente (propuestas/modelo_perfiles.md): sus cuentas por red y su estado
@@ -263,7 +272,7 @@ def personasView(request):
 
             elif action == 'ver':
 
-                pk = int(request.GET['pk'])
+                pk = gestion_listados.objetivo(request, 'pk').pk
                 user = model.objects.get(pk=pk)
                 data["pk"] = pk
                 data["object"] = user
@@ -271,7 +280,7 @@ def personasView(request):
                 return render(request, 'autenticacion/personas/form.html', data)
 
             elif action == 'manage_profile':
-                data['id'] = id = int(request.GET['pk'])
+                data['id'] = id = gestion_listados.objetivo(request, 'pk').pk
                 data['filtro'] = usuario = Usuario.objects.get(pk=id)
                 titulo = f'Gestionar perfiles de {usuario.nombre_corto()}'
                 form = ManageProfileForm()
@@ -283,7 +292,7 @@ def personasView(request):
                 return JsonResponse({"result": True, 'data': template.render(data), 'titulo': titulo})
             elif action =='change_username':
                 try:
-                    data['id'] = id = int(request.GET['pk'])
+                    data['id'] = id = gestion_listados.objetivo(request, 'pk').pk
                     data['filtro'] = usuario = Usuario.objects.get(pk=id)
                     titulo = f'Cambiar nombre de usuario de {usuario.nombre_corto()}'
                     form = ChangeUsernameForm()
@@ -295,20 +304,6 @@ def personasView(request):
 
         status_perfil, criterio, filtros, url_vars = request.GET.get('status_perfil', ''), request.GET.get('criterio', ''), Q(id__gt=0), ''
         id, documento = request.GET.get('id', ''), request.GET.get('documento', '')
-        orderby = request.GET.get('orderby', '')
-
-        order = 'last_name'
-        if orderby:
-            data["orderby"] = orderby
-            url_vars += '&orderby=' + orderby
-            if orderby == '1':
-                order = 'last_name'
-            elif orderby == '2':
-                order = '-last_name'
-            elif orderby == '3':
-                order = 'date_joined'
-            elif orderby == '4':
-                order = '-date_joined'
 
         if id:
             data['id'] = id
@@ -341,6 +336,7 @@ def personasView(request):
                 q_obj |= Q(first_name__icontains=palabra)
                 q_obj |= Q(last_name__icontains=palabra)
                 q_obj |= Q(username__icontains=palabra)
+                q_obj |= gestion_listados.q_criterio_id(palabra)
 
             elif 2 <= len(palabras) <= 4:
                 # Generar todas las combinaciones posibles de los términos
@@ -363,8 +359,14 @@ def personasView(request):
                           Q(last_name__icontains=palabras[2]))
 
             filtros &= q_obj
-        listado = model.objects.filter(filtros).filter(perfilpersona__isnull=False).order_by(order)
+        q_acceso, url_vars = gestion_listados.aplicar_filtro_acceso(request.GET, data, url_vars)
+        listado = model.objects.filter(filtros & q_acceso).filter(perfilpersona__isnull=False).distinct().prefetch_related(
+            'groups', 'perfilpersona_set', 'perfiladministrativo_set')
+        listado, url_vars = gestion_listados.aplicar_orden(request.GET, listado, data, url_vars)
         data["url_vars"] = url_vars
         data["list_count"] = listado.count()
+        data['es_admin_plataforma'] = gestion_listados.es_administrador_plataforma(request.user)
         paginador(request, listado, 20, data, url_vars)
+        gestion_listados.preparar_filas(data['listado'])
+        get_filtros_anteriores(request, data, url_vars + '&page={}'.format(data['page'].number if data['listado'] else 1), en_paginador=True)
         return render(request, 'autenticacion/personas/listado.html', data)

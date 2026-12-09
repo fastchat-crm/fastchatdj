@@ -1,0 +1,27 @@
+<div class="tab-pane fade" id="cx-{{ red.clave }}-sub-permisos" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-permisos-pestana" tabindex="0">
+    <div class="card-body">
+        {% with pr=red.permisos_red %}
+            {% if pr %}
+                <section class="cx-validar-todos mb-3" aria-labelledby="cx-{{ red.clave }}-permisos-titulo">
+                    <h6 class="cx-validar-todos-titulo" id="cx-{{ red.clave }}-permisos-titulo">Permisos que pide la plataforma al conectar una cuenta de {{ red.nombre }}: {{ pr.concedidos }} de {{ pr.total }} concedidos</h6>
+                    <p class="small mb-2">Cada fila dice para qué lo usa MensajerIA, su estado y de dónde sale ese estado: la última comprobación con la red, los permisos que la red entregó al conectar cada cuenta o la revisión de la app que marcas a mano. «Comprobar» hace una lectura mínima con una cuenta conectada (primero las de la administración): nunca publica, envía ni borra nada.{% if red.clave == 'youtube' %} Cada comprobación gasta 1 unidad de la cuota diaria de YouTube.{% endif %}</p>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-primary" data-cx-comprobar-permisos><i class="fa fa-list-check me-1" aria-hidden="true"></i><span data-cx-rotulo>Comprobar todos ({{ pr.total }})</span></button>
+                        {% if red.consola %}<a class="btn btn-light" href="{{ red.consola }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Abrir la consola de {{ red.nombre }}<span class="visually-hidden"> (se abre en otra pestaña)</span></a>{% endif %}
+                        <span class="small" data-cx-permisos-avance role="status" aria-live="polite"></span>
+                    </div>
+                    {% if not pr.cuentas %}<p class="small text-muted mt-2 mb-0">Todavía no hay cuentas de {{ red.nombre }} conectadas: «Comprobar» necesita una. Conéctala en Conectar redes.</p>{% endif %}
+                </section>
+                <ul class="list-group list-group-flush cx-permisos">
+                    {% for permiso in pr.permisos %}
+                        {% include 'seguridad/conexiones/_permiso_red.html' %}
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="alert alert-warning small mb-0" role="alert">
+                    <i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>No se pudieron leer los permisos de {{ red.nombre }}. Vuelve a cargar la pantalla; si sigue igual, revisa el registro de errores del servidor.
+                </div>
+            {% endif %}
+        {% endwith %}
+    </div>
+</div>

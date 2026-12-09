@@ -1,7 +1,0 @@
-{% load i18n %}{% if p.vistas is not None or p.alcance is not None or p.clics is not None %}
-    <div class="post-metricas mb-2" title="{% trans "Métricas de alcance (insights de Meta)" %}">
-        {% if p.vistas is not None %}<i class="fa fa-eye text-primary"></i> {% blocktrans trimmed with n=p.vistas %}{{ n }} vistas{% endblocktrans %}{% endif %}
-        {% if p.alcance is not None %}{% if p.vistas is not None %}&nbsp;·&nbsp;{% endif %}<i class="fa fa-users text-success"></i> {% blocktrans trimmed with n=p.alcance %}{{ n }} alcance{% endblocktrans %}{% endif %}
-        {% if p.clics is not None %}{% if p.vistas is not None or p.alcance is not None %}&nbsp;·&nbsp;{% endif %}<i class="fa fa-hand-pointer"></i> {% blocktrans trimmed with n=p.clics %}{{ n }} clics{% endblocktrans %}{% endif %}
-    </div>
-{% endif %}

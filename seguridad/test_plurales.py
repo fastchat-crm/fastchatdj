@@ -37,18 +37,21 @@ class PluralesTest(SimpleTestCase):
         self.assertEqual(plantilla.render(Context({'n': 2})), 'sesiones')
 
     def test_el_panel_usa_la_forma_correcta(self):
-        with open(os.path.join(RAIZ, 'templates/seguridad/index.html'), encoding='utf-8') as archivo:
+        with open(os.path.join(RAIZ, 'templates/seguridad/panel/_mosaico.html'), encoding='utf-8') as archivo:
             texto = archivo.read()
-        self.assertIn('cuenta{% if c.pausadas != 1 %}s{% endif %}', texto)
-        self.assertIn('conversaci{% if a.total == 1 %}ón{% else %}ones{% endif %}', texto)
+        self.assertIn('publicaci{% if m.mas == 1 %}ón más{% else %}ones más{% endif %}', texto)
+        from seguridad.panel_social import _plural
+        self.assertEqual([_plural(n, 'cliente', 'clientes') for n in (0, 1, 2)], ['clientes', 'cliente', 'clientes'])
 
-    def test_los_dias_del_grafico_del_panel_estan_en_espanol(self):
-        from seguridad.view_index import DIAS_CORTOS
+    def test_los_dias_del_calendario_del_panel_estan_en_espanol(self):
+        from seguridad.panel_social import DIAS_CORTOS, MESES
         self.assertEqual(len(DIAS_CORTOS), 7)
         self.assertEqual(DIAS_CORTOS[0], 'Lun')
         self.assertEqual(DIAS_CORTOS[6], 'Dom')
-        with open(os.path.join(RAIZ, 'seguridad/view_index.py'), encoding='utf-8') as archivo:
-            self.assertNotIn("strftime('%a')", archivo.read())
+        self.assertEqual(MESES[11], 'diciembre')
+        for ruta in ('seguridad/view_index.py', 'seguridad/panel_social.py'):
+            with open(os.path.join(RAIZ, ruta), encoding='utf-8') as archivo:
+                self.assertNotIn("strftime('%a')", archivo.read())
 
 
 class IconosIconoirTest(SimpleTestCase):

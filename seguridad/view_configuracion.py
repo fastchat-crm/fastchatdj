@@ -15,6 +15,7 @@ from core.funciones import addData, salva_auditoria, secure_module, log, remover
     generar_nombre
 from core.funciones_adicionales import salva_logs
 from crm import tema_resolucion
+from public import registro_seguro
 from seguridad import landing_config
 from seguridad.eliminacion_datos import solicitudes_recibidas
 from seguridad.forms import ConfiguracionForm, PESTANAS_CONFIGURACION, PESTANAS_CONFIGURACION_POR_ID, \
@@ -23,6 +24,18 @@ from seguridad.models import Configuracion
 from seguridad.perfiles import ADMINISTRATIVO, perfil_activo
 
 MENSAJE_SIN_PERMISO = 'Solo un superusuario con el perfil administrativo puede cambiar la configuración.'
+MENSAJE_SIN_CONFIGURACION = ('La configuración del sitio todavía no está creada. '
+                             'Pide a la administración de la plataforma que la cree.')
+
+
+def sin_configuracion(request):
+    """Todavía no hay `Configuracion`: el superusuario va a crearla en el admin de Django (el único que entra, auditoría
+    M4); a los demás, un aviso claro en su inicio en vez de mandarlos a un admin que no los deja pasar."""
+    from django.contrib import messages
+    if request.user.is_superuser:
+        return redirect('/admin/seguridad/configuracion/add/')
+    messages.error(request, MENSAJE_SIN_CONFIGURACION)
+    return redirect('/panel/')
 
 
 def puede_editar_configuracion(request):
@@ -109,6 +122,28 @@ def _accion_colores(request):
         return JsonResponse({'error': True, 'message': 'No se pudo guardar. Intenta de nuevo.'})
 
 
+def _contexto_acceso(puede_editar):
+    return {'registro_abierto': registro_seguro.registro_abierto(), 'puede_editar': puede_editar,
+            'registro_vigencia_horas': registro_seguro.VIGENCIA_HORAS, 'registro_altas_ip': registro_seguro.ALTAS_POR_IP_DIA}
+
+
+def _accion_registro(request):
+    """Pestaña Acceso: abre o cierra el registro público (fila `registro_publico_abierto` de ParametroSistema)."""
+    abierto = request.POST.get('registro_abierto') == 'on'
+    try:
+        with transaction.atomic():
+            registro_seguro.guardar_registro_abierto(abierto)
+            log('{} el registro público'.format('Abrió' if abierto else 'Cerró'), request, 'change')
+    except Exception as ex:
+        salva_logs(request, __file__, request.method, 'registro_guardar', type(ex).__name__,
+                   'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
+        return JsonResponse({'error': True, 'message': 'No se pudo guardar. Intenta de nuevo.'})
+    mensaje = ('Listo: el registro público quedó abierto.' if abierto else
+               'Listo: el registro público quedó cerrado. /register/ explica cómo pedir una cuenta.')
+    return JsonResponse({'error': False, 'message': mensaje,
+                         'html': render_to_string('seguridad/configuracion/_acceso_campos.html', _contexto_acceso(True))})
+
+
 def _colores_derivados(request):
     """Vista previa en vivo de la pestaña Colores: avisos, contrastes y muestra. No guarda nada."""
     try:
@@ -124,7 +159,7 @@ def configuracion(request):
     if request.method == 'GET' and request.GET.get('action') == 'colores_derivar':
         return _colores_derivados(request)
     if Configuracion.objects.count() == 0:
-        return redirect('/admin/seguridad/configuracion/add/')
+        return sin_configuracion(request)
     confi = Configuracion.get_instancia()
 
     data = {
@@ -157,6 +192,8 @@ def configuracion(request):
                 return _accion_landing(request, action, confi)
             if action == 'colores_guardar':
                 return _accion_colores(request)
+            if action == 'registro_guardar':
+                return _accion_registro(request)
             try:
                 with transaction.atomic():
                     if action == 'eliminar_icono':
@@ -238,5 +275,6 @@ def configuracion(request):
         data["solicitudes_eliminacion"] = solicitudes_recibidas()
         data["colores"] = tema_resolucion.datos_plataforma()
         data["puede_editar"] = puede_editar
+        data.update(_contexto_acceso(puede_editar))
         return render(request, 'seguridad/configuracion/form.html', data)
     return None

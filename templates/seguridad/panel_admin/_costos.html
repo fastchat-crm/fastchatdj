@@ -1,0 +1,25 @@
+<section class="ps-tarjeta pa-costos" aria-labelledby="pa-costos-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="pa-costos-titulo">Costos por cliente en {{ co.mes }}</h3>
+        {% if co.url %}<a class="ps-enlace" href="{{ co.url }}">Ver costos</a>{% endif %}
+    </div>
+    <div class="pa-cifras">
+        <p class="pa-cifra"><b>{{ co.total }}</b><span>en total (WhatsApp e IA)</span></p>
+        <p class="pa-cifra"><b>{{ co.total_wa }}</b><span>en WhatsApp · {{ co.envios }} {% if co.envios == 1 %}plantilla{% else %}plantillas{% endif %}</span></p>
+    </div>
+    {% if co.top %}
+        <h4 class="pa-subtitulo">Clientes con más gasto en WhatsApp</h4>
+        <ul class="pa-barras list-unstyled mb-0">
+            {% for f in co.top %}
+                <li class="pa-barra-fila">
+                    <span class="pa-barra-nombre">{{ f.nombre }}</span>
+                    <span class="pa-barra"><span class="pa-barra-relleno pa-barra-wa pa-ancho-{{ f.ancho }}"></span></span>
+                    <span class="pa-barra-valor">{{ f.valor }}<small>{{ f.envios }} {% if f.envios == 1 %}plantilla{% else %}plantillas{% endif %}</small></span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="pa-vacio"><i class="fa fa-circle-info" aria-hidden="true"></i>Ningún cliente envió plantillas de WhatsApp con costo este mes.</p>
+    {% endif %}
+    <p class="ps-nota">Estimado con la tarifa de Meta vigente al enviar; Meta puede facturar distinto.</p>
+</section>

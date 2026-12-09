@@ -732,8 +732,8 @@ class PantallaTest(Base):
         plantillas = ''.join(open(ruta, encoding='utf-8').read() for ruta in rutas[:5])
         for principal in ('Nueva pieza', 'Aprobar', 'Reintentar', 'Guardar y aprobar'):
             self.assertRegex(plantillas, r'class="btn pl-btn btn-primary"[^>]*>(<i [^>]*></i>)?(\{% trans ")?' + principal, principal)
-        self.assertIn('class="btn pl-btn {% if ia_posible %}btn-light{% else %}btn-primary{% endif %}"><i class="fa fa-floppy-disk me-2" aria-hidden="true"></i>{% trans "Guardar borrador" %}', plantillas)
-        self.assertIn("{% if vista == 'mes' %}btn-primary{% else %}btn-light{% endif %}", plantillas)
+        self.assertIn('class="btn pl-btn {% if ia_posible %}btn-light{% else %}btn-primary{% endif %}" data-pl-guardar><i class="fa fa-floppy-disk me-2" aria-hidden="true"></i>{% trans "Guardar para revisar" %}', plantillas)
+        self.assertIn("{% include 'whatsapp/calendario/_ventana.html'", plantillas)
         with open(rutas[-1], encoding='utf-8') as archivo:
             javascript = archivo.read()
         self.assertIn('titleText:', javascript)
@@ -746,7 +746,9 @@ class PantallaTest(Base):
         def partes(respuesta):
             html = respuesta.content.decode()
             self.assertEqual(html.count('id="pl-modal-pieza"'), 1)
-            return html.split('id="pl-modal-pieza"')
+            pagina, modal = html.split('id="pl-modal-pieza"')
+            modal, _, ver = modal.partition('id="pl-modal-ver"')
+            return pagina + ver, modal
 
         pagina, modal = partes(cliente.get(URL, {'pieza': pieza.pk}))
         for marca in ('data-bs-backdrop="static"', 'aria-labelledby="pl-form-titulo"', 'tabindex="-1"', 'modal-xl',
@@ -761,20 +763,20 @@ class PantallaTest(Base):
             self.assertIn(marca, pagina, marca)
 
         pagina, modal = partes(cliente.get(URL, {'nueva': '1'}))
-        self.assertIn('Elige una pieza del calendario', pagina)
+        self.assertNotIn('id="pl-modal-ver"', pagina)
         self.assertNotIn('value="guardar"', pagina)
         self.assertNotIn('data-pl-pieza', modal)
         self.assertNotIn('data-pl-volver', modal)
         for marca in ('data-pl-abierto="1"', 'id="pl-form-titulo">Nueva pieza<', 'value="guardar"',
                       'csrfmiddlewaretoken', 'enctype="multipart/form-data"', 'data-bs-dismiss="modal">Cancelar<',
-                      'id="pl-texto-cuenta"', 'id="pl-previa"', 'class="row gx-0 gy-4"',
+                      'id="pl-texto-cuenta"', 'id="pl-previa"', 'data-pl-pasos',
                       f'id="pl-cuenta-{self.ig.pk}" name="cuentas" value="{self.ig.pk}" data-pl-red="instagram"',
                       f'id="pl-cuenta-{self.fb.pk}" name="cuentas" value="{self.fb.pk}" data-pl-red="facebook"',
-                      'aria-label="Cuentas de Instagram"', 'aria-label="Cuentas de Facebook"'):
+                      'data-pl-tipos="publicacion historia carrusel reel"', 'id="pl-sec-redes"'):
             self.assertIn(marca, modal, marca)
-        partes_en_orden = ('id="pl-sec-contenido"', 'id="pl-texto"', 'id="pl-imagen"', '¿En qué redes?',
-                           'id="pl-sec-cuando"', 'id="pl-sec-tipo"', 'class="modal-footer"', 'Guardar borrador',
-                           'data-bs-dismiss="modal">Cancelar<')
+        partes_en_orden = ('id="pl-sec-tipo"', '¿Dónde sale?', 'id="pl-sec-contenido"', 'id="pl-texto"', 'id="pl-imagen"',
+                           'id="pl-sec-cuando"', 'class="modal-footer pl-pie-pasos"', 'data-bs-dismiss="modal">Cancelar<',
+                           '</i>Guardar para revisar')
         orden = [modal.index(marca) for marca in partes_en_orden]
         self.assertEqual(orden, sorted(orden))
 
@@ -794,7 +796,7 @@ class PantallaTest(Base):
         for marca in ('data-pl-abierto="1"', 'Elige al menos una cuenta destino.', 'No se guardó', 'pl-con-error',
                       'value="Menú navideño"'):
             self.assertIn(marca, modal, marca)
-        volver = r'data-pl-volver="\?vista=mes&amp;mes=\d{4}-\d{2}&amp;pestana=plan'
+        volver = r'data-pl-volver="\?vista=semana&amp;semana=\d{4}-\d{2}-\d{2}&amp;pestana=plan'
         self.assertRegex(modal, volver + f'&amp;pieza={pieza.pk}"')
         self.assertEqual(self.recargar(pieza).titulo, 'Brunch')
 
@@ -817,7 +819,7 @@ class PantallaTest(Base):
         cliente = self.entrar(self.dueno)
         html_ajena = cliente.get(URL, {'pieza': ajena.pk, 'editar': ajena.pk}).content.decode()
         self.assertNotIn('Otra marca', html_ajena)
-        self.assertIn('Elige una pieza del calendario', html_ajena)
+        self.assertNotIn('id="pl-modal-ver"', html_ajena)
         respuestas = []
         for pk in (ajena.pk, 999999):
             respuesta = cliente.post(URL, {'action': 'aprobar', 'pieza': pk})
@@ -941,7 +943,7 @@ class MenuTest(TestCase):
         from scripts import agregar_menu_planificador as script
         from seguridad import etapas
         from seguridad.models import GroupModulo, Modulo, ModuloGrupo
-        self.assertEqual(etapas.seccion_de_url('/publicaciones/planificador/'), etapas.CONTENIDO)
+        self.assertEqual(etapas.seccion_de_url('/publicaciones/planificador/'), etapas.PLANIFICADOR)
         self.assertFalse(etapas.entrada_visible('/publicaciones/planificador/', {'whatsapp', 'youtube'}))
         self.assertTrue(etapas.entrada_visible('/publicaciones/planificador/', {'facebook'}))
         publicaciones = Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones')
@@ -959,7 +961,7 @@ class MenuTest(TestCase):
         self.assertIsNone(script.aplicar(script.plan(), directorio))
         self.assertEqual(os.listdir(directorio), [os.path.basename(ruta)])
         entrada = Modulo.objects.get(url='/publicaciones/planificador/')
-        self.assertEqual((entrada.nombre, entrada.orden, entrada.status), ('Planificador', 4, True))
+        self.assertEqual((entrada.nombre, entrada.orden, entrada.status), ('Planificación de contenido', 0, True))
         self.assertIn(entrada, contenido.modulos.all())
         self.assertIn(entrada, rol.modulos.all())
         self.assertNotIn(entrada, otro.modulos.all())

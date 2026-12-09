@@ -25,7 +25,7 @@
     {% if not verificacion.pausada %}
     <div class="pc-acciones">
         <button type="button" class="btn btn-primary" data-verificar-cuenta="{{ sesion.id }}"><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Verificar ahora" %}</button>
-        {% if verificacion.reconectar %}<a class="btn btn-danger" href="{{ verificacion.reconectar }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Vuelve a conectar la cuenta" %}</a>{% endif %}
+        {% if verificacion.reconectar %}<a class="btn btn-danger" href="{{ verificacion.reconectar }}" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Vuelve a conectar la cuenta" %}</a>{% endif %}
     </div>
     {% endif %}
 </div>

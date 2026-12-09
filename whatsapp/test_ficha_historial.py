@@ -43,6 +43,13 @@ class ConBase(TestCase):
         self.yo = Usuario.objects.create_user(username='yo', password='x', is_staff=True)
         self.ajeno = Usuario.objects.create_user(username='ajeno', password='x', is_staff=True)
         self.sin_staff = Usuario.objects.create_user(username='sinstaff', password='x')
+        from django.contrib.auth.models import Group
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Ficha con pipeline y citas')
+        rol = GroupModulo.objects.get_or_create(group=grupo)[0]
+        for orden, ruta in enumerate(('/whatsapp/pipeline/', '/agenda/citas/')):
+            rol.modulos.add(Modulo.objects.create(url=ruta, nombre=ruta, orden=orden))
+        self.yo.groups.add(grupo)
         self.wa = SesionWhatsApp.objects.create(nombre='WA', session_id='wa-1', proveedor='meta', usuario=self.yo, estado='conectado', numero='593990000001')
         self.ig = SesionWhatsApp.objects.create(nombre='IG', session_id='ig-1', proveedor='instagram', usuario=self.yo, estado='conectado')
         self.otra = SesionWhatsApp.objects.create(nombre='Otra', session_id='wa-2', proveedor='meta', usuario=self.ajeno, estado='conectado', numero='593990000002')
@@ -167,8 +174,8 @@ class ArchivosTest(SimpleTestCase):
         self.assertGreaterEqual(js.count('innerHTML = r.html'), 1)
         for plantilla in ('listado', 'listado_expirado', 'listado_pendiente_reconexion'):
             contenido = leer(f'whatsapp/templates/whatsapp/conversaciones/{plantilla}.html')
-            self.assertIn('ficha_contacto.js?v1.4', contenido, plantilla)
-            self.assertIn('ficha_contacto.css?v1.4', contenido, plantilla)
+            self.assertIn('ficha_contacto.js?v1.5', contenido, plantilla)
+            self.assertIn('ficha_contacto.css?v1.5', contenido, plantilla)
             self.assertEqual(contenido.count('id="fch-abrir"'), 1, plantilla)
             self.assertIn('/static/css/core/componentes.css?v1.3', contenido, plantilla)
             self.assertIn('<span class="fc-botones d-inline-block">', contenido, plantilla)

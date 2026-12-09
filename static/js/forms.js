@@ -26,7 +26,11 @@ if ($('head').children('meta[name=formsJsValidator]').length === 0) {
         $('#submit').click(function () {
             $('input[name=_add]').remove();
         });
-        $('form:not(#frmEliminar, #excluirFormAjax, #frmVisita, #frmVisible, #frmEliPrg, #frmRespuesta, #frmGestion, #frmReactivar, #frmEliminarConComentario, #frmQuitarBestseller, #frmHacerBestseller, #frmActivarProducto, #form-enviar-mensaje, [method=GET], [method=get])').submit(function (e) {
+        $('form:not(#frmEliminar, #excluirFormAjax, #frmVisita, #frmVisible, #frmEliPrg, #frmRespuesta, #frmGestion, #frmReactivar, #frmEliminarConComentario, #frmQuitarBestseller, #frmHacerBestseller, #frmActivarProducto, #form-enviar-mensaje, .perfil-menu, [method=GET], [method=get])').submit(function (e) {
+            var destinoForm = $(this).attr('action');
+            if (destinoForm && new URL(destinoForm, window.location.href).pathname !== window.location.pathname) {
+                return;
+            }
             if ($(this).attr('id') !== "excluirFormAjax" && $(this).attr('method').toLowerCase() === "post") {
                 e.preventDefault();
                 if (typeof funcionAntesDeGuardar === 'function') {
@@ -140,7 +144,18 @@ if ($('head').children('meta[name=formsJsValidator]').length === 0) {
                     if (typeof funcionSiFallaElPost === 'function') {
                         funcionSiFallaElPost(jqXHR, textStatus, errorThrown, _form, window.location.toString());
                     } else {
-                        Swal.fire('Error de conexión', '', 'error');
+                        var respuesta = jqXHR && jqXHR.responseJSON;
+                        if (Array.isArray(respuesta)) {
+                            respuesta = respuesta[0];
+                        }
+                        var motivo = respuesta && typeof respuesta.message === 'string' ? respuesta.message : '';
+                        if (motivo) {
+                            Swal.fire('No se pudo guardar', motivo, 'error');
+                        } else if (jqXHR && jqXHR.status === 0) {
+                            Swal.fire('Error de conexión', 'Revisa tu internet e inténtalo de nuevo.', 'error');
+                        } else {
+                            Swal.fire('No se pudo guardar', 'El servidor respondió con un error (código ' + (jqXHR ? jqXHR.status : '') + '). Recarga la página e inténtalo de nuevo.', 'error');
+                        }
                     }
                 }).always(function () {
 

@@ -1,0 +1,35 @@
+<section class="ps-tarjeta ps-semana ps-bloque" aria-labelledby="ps-semana-titulo">
+    <div class="ps-tarjeta-cab ps-tarjeta-cab-envuelve">
+        <h3 class="ps-tarjeta-titulo" id="ps-semana-titulo">Próximos 7 días en el Planificador</h3>
+        {% if plan.en_semana %}<span class="ps-tenue ps-semana-resumen"><b>{{ plan.programadas }}</b> programada{{ plan.programadas|pluralize }} · <b>{{ plan.semana_por_aprobar }}</b> por aprobar{% if plan.semana_ia %} · <b>{{ plan.semana_ia }}</b> de la IA{% endif %}</span>{% endif %}
+        <a class="btn btn-light btn-sm ps-semana-abrir" href="{{ plan.url }}">Abrir el Planificador</a>
+    </div>
+    {% if plan.en_semana %}
+        <ol class="ps-calendario list-unstyled mb-0">
+            {% for dia in plan.dias %}
+                <li class="ps-dia{% if dia.hoy %} ps-dia-hoy{% endif %}">
+                    <p class="ps-dia-cab"><span>{{ dia.corto }}</span><b>{{ dia.numero }}</b></p>
+                    {% for p in dia.piezas %}
+                        <a class="ps-ev ps-marca-{{ p.red|default:'ninguna' }}{% if p.hecha %} ps-ev-hecha{% endif %}" href="{{ p.url }}">
+                            <span class="ps-ev-hora">{% for icono in p.iconos %}<i class="{{ icono }}" aria-hidden="true"></i>{% endfor %}{{ p.hora }}</span>
+                            <span class="ps-ev-titulo">{{ p.titulo }}</span>
+                            {% if p.chip %}<span class="ps-chip ps-chip-{{ p.chip.clase }}">{{ p.chip.texto }}</span>{% endif %}
+                        </a>
+                    {% empty %}
+                        <a class="ps-hueco" href="{{ plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Nada programado<span class="visually-hidden"> el {{ dia.corto }} {{ dia.numero }}. Crear publicación</span></a>
+                    {% endfor %}
+                    {% if dia.mas %}<a class="ps-dia-mas" href="{{ plan.url }}">y {{ dia.mas }} más</a>{% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <div class="ps-vacio ps-vacio-fila">
+            <span class="ps-vacio-ico" aria-hidden="true"><i class="fa fa-calendar"></i></span>
+            <div>
+                <h4 class="ps-vacio-titulo">No tienes nada programado para esta semana</h4>
+                <p>Programa una publicación y aquí verás cada día con lo que sale y lo que falta aprobar.</p>
+            </div>
+            <a class="btn btn-primary k-btn-crear" href="{{ plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
+        </div>
+    {% endif %}
+</section>

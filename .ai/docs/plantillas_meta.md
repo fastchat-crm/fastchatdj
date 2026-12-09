@@ -119,8 +119,108 @@ ninguna fila y el consumo masivo quedaba sin contabilizar.
   Meta cuando la sesión tiene `waba_id`.
 - `/panel/` — botón "Ver consumo por sesión" (SOLO superuser): tabla por sesión
   con número de envíos y total estimado USD.
+- `/seguridad/costos-clientes/` — "Costos por cliente" (solo superusuario en el
+  perfil Administrador): plantillas + IA por organización. Ver § Costos por cliente.
+- `/whatsapp/analytics/` — bloque "Tu consumo" del cliente. Ver § Tu consumo.
 
 **Migración pendiente:** el developer debe correr `makemigrations whatsapp` +
 `migrate` para crear las tablas `EnvioPlantillaMeta` / `TarifaPlantillaMeta` y el
 nuevo `EventoReconexionSesion` (regla del proyecto: Claude no ejecuta comandos de
 manage.py; además las migraciones están gitignoreadas).
+
+## Modelo de cobro de Meta (revisado el 2026-12-06)
+
+Fuente: https://developers.facebook.com/docs/whatsapp/pricing (tarjeta "USD list rates").
+- Cobro **por mensaje de plantilla entregado** desde el 1-jul-2025, según el país del destinatario (mercado) y la
+  categoría: marketing, utilidad y autenticación (más "autenticación internacional" en algunos mercados; ninguno de
+  LatAm).
+- **Servicio**: los primeros 1.000 por número y mes son gratis; se cobra desde el 1-oct-2026.
+- **Utilidad dentro de la ventana de 24 h**: gratis del 1-jul-2025 al 30-sep-2026; se cobra desde el 1-oct-2026.
+- **Ventana de entrada gratuita** desde anuncios Click-to-WhatsApp: la página oficial hoy dice "hasta 7 días" (antes
+  72 h).
+- **Niveles por volumen**: solo utilidad y autenticación, por mercado y mes, por portafolio (Rest of Latin America:
+  lista hasta 100.000 de utilidad al mes, luego -5 %, -10 %…).
+
+## Tarifas oficiales (`whatsapp/tarifas_oficiales.py`, `scripts/cargar_tarifas_meta.py`)
+
+El JSON `whatsapp/datos/tarifas_meta_<fecha>.json` guarda la tarjeta descargada: `fuente`, `url`, `url_alterna`,
+`fecha_descarga`, `moneda`, `notas[]` y `tarjetas[{vigencia_desde, enlace, descripcion, mercados[{mercado,
+paises[ISO2], precios{MARKETING, UTILITY, AUTHENTICATION, AUTENTICACION_INTERNACIONAL|null, SERVICIO}}]}]`. Las
+regiones ya vienen expandidas a países (Ecuador está en "Rest of Latin America"); "Other" (sin países) no se expande.
+El archivo del 2026-12-06 trae la tarjeta vigente (2026-10-01) y la anunciada (2027-01-01: en LatAm solo cambia
+Colombia, utilidad y autenticación de 0,0008 a 0,002; fuera, India e Indonesia).
+
+```
+venv/bin/python scripts/cargar_tarifas_meta.py                 # vista previa, no escribe
+venv/bin/python scripts/cargar_tarifas_meta.py --aplicar       # aplica en una transacción
+venv/bin/python scripts/cargar_tarifas_meta.py --archivo X.json
+```
+
+Crea una `TarifaPlantillaMeta` por país y categoría (3) por tarjeta, con notas "Tarifa oficial de Meta · mercado ·
+fuente · descargada" (ese prefijo marca las filas oficiales). Idempotente: si ya hay una fila con el mismo precio que
+cubre la fecha, no hace nada. Si cambia el precio, cierra la oficial anterior (`vigencia_hasta` = día anterior) y crea
+la nueva. Las manuales no se tocan, salvo la que coincida en país + categoría + `vigencia_desde` ("coincide con una
+manual: se actualizará" en la vista previa). Sobre una base vacía crea 423 filas con la primera tarjeta y 431 con las
+dos (el 2027-01-01 cambian 8 precios: Colombia, India e Indonesia). La cabecera de `/whatsapp/tarifas/` muestra la fuente,
+la fecha de descarga y las vigencias del JSON más reciente, avisa si tiene más de 6 meses y el botón "Cómo
+actualizar" abre los comandos. El botón "Tarjeta oficial" muestra la tarjeta vigente completa por mercado
+(marketing, utilidad, autenticación y servicio) tal como viene en el JSON.
+
+**Limitaciones (sin migración):** el modelo no representa autenticación internacional, servicio, niveles por volumen
+ni ventanas gratuitas; se usa la tarifa de lista. Por eso el costo es un **estimado**.
+
+## Costos por cliente (`whatsapp/costos_clientes.py`, `whatsapp/view_costos_clientes.py`)
+
+`/seguridad/costos-clientes/`, solo superusuario en el perfil Administrador (cualquier otro: 403). Menú: Plataforma ›
+Resultados de clientes, con `scripts/agregar_menu_costos_clientes.py` (vista previa / `--aplicar` / `--revertir`).
+Cliente = organización del dueño de las cuentas (`SesionWhatsApp.usuario`) y su equipo (`duenos_de`, las reglas de
+`calcular_dueno` en lote). Rango: hoy, 7 días, mes actual, mes anterior o personalizado; la tendencia compara con el
+periodo anterior de igual largo. Columnas: envíos y costo de plantillas por categoría y por origen (campaña, chat,
+reconexión), IA (y de ello imágenes y video), total, participación
+y tendencia; orden por total, ordenable; detalle por cuenta en un modal (`?action=detalle&cliente=`); CSV
+(`?action=csv`). Consultas agregadas: su número no depende del número de clientes (prueba con
+`CaptureQueriesContext`).
+
+- **Campaña:** `EnvioPlantillaMeta` no guarda la campaña (el cron `cron_jobs/ejecutar_campanas.py` llama a
+  `registrar_envio_plantilla_masiva` con sesión, plantilla y número), así que el informe y "Tu consumo" muestran el
+  desglose por origen (campaña, chat, reconexión) y por categoría, y "por campaña" agrupa los envíos con origen campaña
+  por `plantilla_nombre`. Para el detalle real por campaña haría falta un campo `campana` (FK a la campaña, nulo) en
+  `EnvioPlantillaMeta` que el cron llene al registrar el envío (lote aparte, con migración).
+- **IA:** `costo_ia_por_cliente(desde, hasta, duenos=None)` es el único punto: suma `ConsumoTokenIA.costo_usd`
+  (congelado al guardar, migración crm 0082) y valora con `crm.costos_ia.costo_usd` las filas anteriores sin él.
+  Atribuye a la marca (`perfil.usuario`), si no al dueño de la clave (`apikey.perfil.usuario`) y, si no, a quien hizo
+  la petición (`usuario`), llevado a su organización. Imágenes: `unidad='imagen'` u origen `contenido_imagen`; video:
+  `unidad='segundo'`. El cliente nunca ve el costo de IA.
+- **No incluye** los anuncios (el cliente los paga directo a Meta) ni las APIs sin costo por uso.
+
+### Redes sin costo por uso (6-dic-2026)
+
+Las notas viven en `costos_clientes.NOTAS_SIN_COSTO`, por clave de `seguridad.etapas.REDES_MENU`:
+
+| Red | Costo | Límites |
+|---|---|---|
+| YouTube Data API v3 | Sin costo | 10.000 unidades/día por proyecto; subir video 100 u.; ampliar con la auditoría gratuita (developers.google.com/youtube/v3/determine_quota_cost) |
+| TikTok | Sin tarifa | Sin auditoría todo se publica privado, máx. 5 usuarios/24 h; ~15 publicaciones/día por creador (developers.tiktok.com/doc/content-posting-api-get-started) |
+| LinkedIn Community Management | Sin tarifa | Development: 500 llamadas/24 h por app, 100 por miembro; Standard por revisión (learn.microsoft.com/en-us/linkedin/marketing/increasing-access) |
+| Instagram (Graph API) | Sin tarifa | Límites BUC; 100 publicaciones/24 h (developers.facebook.com/docs/instagram-platform/content-publishing) |
+| Messenger | Sin tarifa | Ventana de 24 h; Marketing Messages hoy sin costo, con aviso de cobro futuro |
+
+### Mensajes que hoy no registran costo (revisado el 2026-12-06, para un lote aparte)
+
+Solo las plantillas dejan `EnvioPlantillaMeta` con `costo_estimado`: chat (`view_conversaciones.py` →
+`_registrar_envio_plantilla`), reconexión (`funcionesWhatsappConversacion.py`, `_registrar_envio_plantilla`) y
+campañas (`cron_jobs/ejecutar_campanas.py` → `registrar_envio_plantilla_masiva`). Desde el 1-oct-2026 Meta también
+cobra, y hoy no se registran:
+- **Mensajes de servicio** (texto libre, multimedia, respuestas del bot o de la IA dentro de la ventana de 24 h por
+  Cloud API): los primeros 1.000 por número y mes son gratis; los demás se cobran a la tarifa "Service" de la tarjeta
+  (guardada en el JSON como `SERVICIO`, el modelo no la representa).
+- **Plantilla de prueba** desde la sesión (`view_sesiones.py`, `send_template` de `hello_world`): no deja registro.
+- **Ventanas gratuitas** (Click-to-WhatsApp, hasta 7 días) y **niveles por volumen**: el estimado no los descuenta.
+Las sesiones Baileys (canal no oficial) no pagan a Meta.
+
+## Tu consumo (Analítica de mensajes)
+
+`/whatsapp/analytics/` muestra al cliente "Tu consumo en plantillas de WhatsApp" del mismo periodo de la pantalla:
+total, por categoría y por campaña (plantilla), solo de su organización (`calcular_dueno` del usuario y sesiones con
+`usuario` = dueño), aunque pase `?sesion=` de otra. Va en Analítica de mensajes y no en Resultados por red porque las
+plantillas son mensajes y esa pantalla ya tiene el periodo y el filtro por cuenta. Sin costos de IA.

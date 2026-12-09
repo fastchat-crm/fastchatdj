@@ -8,7 +8,8 @@ marca. Garantías:
 - La clave nunca aparece en logs ni en los mensajes de `ErrorImagen`.
 - Con `perfil_id` el consumo queda atribuido a ese cliente (`ConsumoTokenIA.perfil`), también con una key global.
 - Respeta el tope de la key (y su respaldo, que también debe ser de imágenes) y los topes globales; solo registra
-  consumo si salió una imagen: 1 imagen = `TOKENS_POR_IMAGEN` tokens de salida (precio en `crm/costos_ia`).
+  consumo si salió una imagen: 1 imagen = `TOKENS_POR_IMAGEN` tokens de salida, con `unidad='imagen'` y el costo por
+  imagen de `crm/costos_ia.PRECIOS_USD_POR_UNIDAD` congelado en `costo_usd`.
 """
 import base64
 import binascii
@@ -20,6 +21,7 @@ from urllib.parse import urlsplit
 import requests
 
 from agents_ai.providers.capacidades import es_modelo_imagen
+from agents_ai.providers.autorizacion import SinPermisoDePlataforma, exigir_clave
 from core.crypto import descifrado_fallido
 from agents_ai.providers.minimax import HOSTS_MINIMAX, base_permitida
 
@@ -34,6 +36,18 @@ MAX_BYTES_RESPUESTA = 40 * 1024 * 1024
 MAX_LADO_PX = 2048
 TIEMPO_ESPERA = (10, 180)
 TOKENS_POR_IMAGEN = 1000
+PARAMETRO_TOKENS_IMAGEN = 'ia_tokens_por_imagen'
+
+
+def tokens_por_imagen():
+    """Tokens que cuenta cada imagen para los topes: el parámetro `ia_tokens_por_imagen` (Parámetros y límites) o
+    `TOKENS_POR_IMAGEN`. No es su costo en USD, que se guarda aparte."""
+    from seguridad.models import ParametroSistema
+    try:
+        valor = int(ParametroSistema.valor_de(PARAMETRO_TOKENS_IMAGEN, TOKENS_POR_IMAGEN) or TOKENS_POR_IMAGEN)
+        return valor if valor > 0 else TOKENS_POR_IMAGEN
+    except (TypeError, ValueError):
+        return TOKENS_POR_IMAGEN
 ORIGEN_CONSUMO = 'contenido_imagen'
 CATEGORIAS = {1002: 'cuota', 1004: 'autenticacion', 2049: 'autenticacion', 1008: 'saldo', 1026: 'contenido',
               2013: 'parametros'}
@@ -46,6 +60,7 @@ MENSAJES = {
     'tope': 'La key de imágenes llegó a su tope de consumo.',
     'configuracion': 'La key no sirve para generar imágenes.',
     'clave_no_descifrada': 'La clave no se pudo descifrar.',
+    'sin_permiso': 'La IA de la plataforma no está disponible para esta cuenta ahora.',
     'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
     'respuesta': 'MiniMax devolvió una respuesta que no es una imagen válida.',
     'error': 'MiniMax respondió con un error.',
@@ -150,6 +165,10 @@ def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
     if descifrado_fallido(clave.descripcion):
         raise ErrorImagen('clave_no_descifrada')
     try:
+        exigir_clave(clave.descripcion, clave, uso='imagenes')
+    except SinPermisoDePlataforma:
+        raise ErrorImagen('sin_permiso') from None
+    try:
         respuesta = requests.post(_url_endpoint(clave), json=cuerpo, timeout=TIEMPO_ESPERA, allow_redirects=False,
                                   headers={'Authorization': f'Bearer {clave.descripcion}'}, stream=True)
     except requests.RequestException:
@@ -191,10 +210,11 @@ def _clave_con_cupo(clave):
 def registrar_consumo(clave, origen=ORIGEN_CONSUMO, imagenes=1, perfil_id=None):
     from crm.alertas_consumo import verificar_alerta_consumo
     from crm.models import ConsumoTokenIA
-    tokens = TOKENS_POR_IMAGEN * imagenes
+    tokens = tokens_por_imagen() * imagenes
     extra = {'perfil_id': perfil_id} if perfil_id and any(f.name == 'perfil' for f in ConsumoTokenIA._meta.fields) else {}
     ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
-                                  modelo=clave.modelo, origen=origen, **extra)
+                                  modelo=clave.modelo, origen=origen, accion='generar_imagen', unidad='imagen',
+                                  unidades=imagenes, **extra)
     verificar_alerta_consumo(clave, tokens)
 
 
@@ -217,6 +237,16 @@ def _informar_error(clave, error, origen):
         logger.exception('No se pudo registrar el error de imagen de la key %s', getattr(clave, 'id', '?'))
 
 
+def _permiso_del_cliente(perfil_id):
+    """El permiso de la IA de la plataforma del cliente para imágenes (`crm.ia_disponible.autorizar`, canal de
+    contenido). Sin cliente no da ninguno: lo trae quien llama (el «Probar» del Administrador)."""
+    import contextlib
+    if not perfil_id:
+        return contextlib.nullcontext()
+    from crm import claves_defecto, ia_disponible
+    return ia_disponible.autorizar(perfil_id, claves_defecto.IMAGENES, ia_disponible.CANAL_CONTENIDO)
+
+
 def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, origen=ORIGEN_CONSUMO):
     """Lista de JPEG (bytes), de 1 a 9. Lanza `ErrorImagen`. `perfil_id` aplica además los topes de ese cliente y
     atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`."""
@@ -228,7 +258,8 @@ def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, orige
     if corte.cortar:
         raise ErrorImagen('tope')
     try:
-        imagenes = solicitar_imagenes(elegida, prompt, proporcion, n)
+        with _permiso_del_cliente(perfil_id):
+            imagenes = solicitar_imagenes(elegida, prompt, proporcion, n)
     except ErrorImagen as error:
         _informar_error(elegida, error, origen)
         raise

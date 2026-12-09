@@ -151,6 +151,7 @@ MIDDLEWARE = [
     # custom middlewares
     'core.custom_middleware.InitialDataApp',
     'core.custom_middleware.RequestMiddleware',
+    'crm.ia_disponible.MiddlewarePermisoIA',
 ]
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2621440 * 10

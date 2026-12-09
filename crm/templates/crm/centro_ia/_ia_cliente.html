@@ -6,16 +6,17 @@
     <div class="row g-3 align-items-start">
         <div class="col-12 col-md-5">
             <label class="form-label small fw-semibold" for="ciaIaClienteNivel">Sus asistentes responden con la clave de uso general</label>
-            <select id="ciaIaClienteNivel" class="form-select cia-def-select" data-cambio="cliente" data-perfil="{{ ia_cliente.perfil_id }}"{% if not ia_cliente.general and ia_cliente.nivel == 'apagada' %} disabled{% endif %}>
+            <select id="ciaIaClienteNivel" class="form-select cia-def-select" data-cambio="cliente" data-perfil="{{ ia_cliente.perfil_id }}">
                 {% for valor, rotulo in ia_cliente.niveles %}
                     <option value="{{ valor }}"{% if valor == ia_cliente.nivel %} selected{% endif %}>{{ rotulo }}</option>
                 {% endfor %}
             </select>
         </div>
         <div class="col-12 col-md-7 small">
-            <p class="mb-1"><strong>Tope mensual:</strong> {% if ia_cliente.tope %}{{ ia_cliente.tope|intcomma }} tokens{% else %}sin tope. Para encenderla, primero ponle un tope mensual en Configurar IA › Parámetros y límites › Topes por cliente y agente (sugerencia: 2.000.000 de tokens).{% endif %}</p>
+            <p class="mb-1"><strong>Estado:</strong> {{ ia_cliente.estado }}</p>
+            <p class="mb-1"><strong>Tope mensual:</strong> {% if ia_cliente.tope %}{{ ia_cliente.tope|intcomma }} tokens{% elif ia_cliente.tope_origen %}sin tope{% else %}no se pudo leer{% endif %}{% if ia_cliente.tope_origen == 'propio' %} (propio){% elif ia_cliente.tope_origen %} (el tope por defecto de la plataforma; se cambia en IA · Configuración › Parámetros y límites){% endif %}</p>
             <p class="mb-1"><strong>Clave de uso general:</strong> {{ ia_cliente.general.etiqueta|default:"sin elegir" }}</p>
-            <p class="rp-tenue mb-0">Apagada: sus asistentes solo usan sus propias claves. Solo texto y Completa: los que no tienen clave propia responden con la de la plataforma, con cargo a ella y dentro de su tope; hoy hacen lo mismo y Completa queda reservada para visión e imágenes.</p>
+            <p class="rp-tenue mb-0">Encendida por defecto para todos los clientes. Apagada: sus asistentes solo usan sus propias claves y no puede pedir contenido, imágenes ni videos con IA de la plataforma. Solo texto y Completa: los que no tienen clave propia responden con la de la plataforma, con cargo a ella y dentro de su tope; hoy hacen lo mismo y Completa queda reservada para visión e imágenes.</p>
         </div>
     </div>
 </section>

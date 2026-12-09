@@ -84,6 +84,7 @@ class ModalPermisosTest(SinBase):
         self.assertNotRegex(html, r'btn-outline|00cdff|bg-info|btn-info|<style|<!--|\{#')
         for secreto in (TOKEN_FB, TOKEN_IG, SECRETO_META, '1029384756102938|'):
             self.assertNotIn(secreto, html)
+        for secreto in (TOKEN_FB, TOKEN_IG, '1029384756102938|'):
             self.assertNotIn(secreto, cuerpo['panel'])
         self.assertIn('data-cx-resultado', cuerpo['panel'])
 
@@ -181,7 +182,7 @@ class EstaticosModalTest(SinBase):
     def test_panel_carga_la_ventana_y_el_js_nuevo(self):
         panel = (BASE_DIR / 'templates/seguridad/conexiones/panel.html').read_text(encoding='utf-8')
         self.assertIn('id="cx-modal-permisos"', panel)
-        self.assertIn('/static/js/seguridad/conexiones.js?v2.0"', panel)
+        self.assertIn('/static/js/seguridad/conexiones.js?v2.4"', panel)
         js = (BASE_DIR / 'static/js/seguridad/conexiones.js').read_text(encoding='utf-8')
         self.assertIn("typeof respuesta.modal === 'string'", js)
         self.assertIn('bootstrap.Modal', js)
@@ -191,7 +192,7 @@ class EstaticosModalTest(SinBase):
         css = (BASE_DIR / 'static/css/seguridad/conexiones.css').read_text(encoding='utf-8')
         self.assertRegex(css, r'#cx \.cx-modal-pie \{\s+display: grid;')
         self.assertRegex(css, r'#cx \.cx-modal-pie > \.btn \{[^}]*width: 100%;[^}]*min-height: var\(--fc-tactil\);')
-        self.assertIn('/static/css/seguridad/conexiones.css?v2.1"', panel)
+        self.assertIn('/static/css/seguridad/conexiones.css?v2.4"', panel)
         sin_urls = re.sub(r'https?://\S+', '', js)
         self.assertNotRegex(sin_urls, r'(^|\s)//|/\*')
         plantilla = (BASE_DIR / 'templates/seguridad/conexiones/_modal_permisos.html').read_text(encoding='utf-8')

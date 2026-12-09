@@ -7,9 +7,10 @@ Uso (desde la raíz del proyecto, con el venv):
   python scripts/agregar_menu_resultados.py --revertir RESPALDO   deja las entradas como estaban
 
 Qué toca, y nada más (las entradas salen de `seguridad.etapas.ENTRADAS_RESULTADOS`):
-- Cliente: /publicaciones/resultados/ ("Resultados por red", en la sección donde está /publicaciones/, Contenido) y
-  /whatsapp/campanas/resultados-pauta/ ("Resultados de pauta", en la sección donde está /whatsapp/campanas/,
-  Campañas). Permisos (`GroupModulo`): los roles que ya tienen la URL hermana, menos los de asesores (`ROLES_EXCLUIDOS`,
+- Cliente: /publicaciones/resultados/ ("Resultados por red", en la sección Analíticas desde el 2026-12-05) y
+  /whatsapp/campanas/resultados-pauta/ ("Resultados de pauta", en Campañas). La sección es la activa con el nombre que
+  le da `seguridad.etapas.seccion_de_url`; si no existe (la crea `scripts/reagrupar_menu_por_tipo.py`), la sección
+  donde está la URL hermana (/publicaciones/ o /whatsapp/campanas/). Permisos (`GroupModulo`): los roles que ya tienen la URL hermana, menos los de asesores (`ROLES_EXCLUIDOS`,
   por nombre), para que no vean una entrada que les da 403. No dan acceso nuevo: `secure_module` compara por prefijo y
   la hermana ya las abre; la vista deja fuera a los asesores igual.
 - Administrador: /seguridad/resultados-redes/ y /seguridad/resultados-pauta/ en la sección Plataforma (subtítulo
@@ -51,6 +52,7 @@ def plan(lista=None):
     """[{url, nombre, orden, modulo, seccion, roles}] sin escribir. `lista` (mismo formato que ENTRADAS_RESULTADOS) la
     usa `scripts/agregar_menu_pauta_ia.py`; sin ella, las entradas de resultados."""
     from django.contrib.auth.models import Group
+    from seguridad.etapas import seccion_de_url
     from seguridad.models import GroupModulo, Modulo, ModuloGrupo
     from seguridad.perfiles import GRUPO_ADMINISTRACION, SECCION_ADMINISTRATIVA
     secciones = ModuloGrupo.objects.filter(status=True).order_by('prioridad', 'id')
@@ -62,7 +64,8 @@ def plan(lista=None):
             seccion = secciones.filter(nombre=SECCION_ADMINISTRATIVA).first()
             roles = [administrador] if administrador else []
         else:
-            seccion = secciones.filter(modulos__url=hermana, modulos__status=True).first()
+            seccion = (secciones.filter(nombre=seccion_de_url(url)).first()
+                       or secciones.filter(modulos__url=hermana, modulos__status=True).first())
             roles = [rol for rol in GroupModulo.objects.filter(status=True, modulos__url=hermana, modulos__status=True)
                      .select_related('group').distinct().order_by('id') if not ROLES_EXCLUIDOS.search(rol.group.name)]
         destino.append({'url': url, 'nombre': nombre, 'orden': orden, 'hermana': hermana, 'seccion': seccion,

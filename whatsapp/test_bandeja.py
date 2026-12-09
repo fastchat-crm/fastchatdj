@@ -407,13 +407,15 @@ class CatalogoTest(SinBaseDeDatos):
         self.assertEqual(bandeja.red_de_canal('messenger'), 'facebook')
         self.assertEqual(bandeja.red_de_canal('instagram'), 'instagram')
 
-    def test_urls_de_antes_y_de_la_bandeja(self):
-        self.assertEqual(bandeja.url_conversaciones_red('whatsapp', 'caducadas'), '/whatsapp/conversaciones-caducadas/')
-        self.assertEqual(bandeja.url_conversaciones_red('facebook', 'cerradas'), '/facebook/conversaciones-finalizadas/')
+    def test_llaves_y_urls_de_la_bandeja(self):
+        self.assertEqual(bandeja.url_conversaciones_red('whatsapp', 'caducadas'), '/conversaciones/whatsapp/caducadas/')
+        self.assertEqual(bandeja.url_conversaciones_red('facebook', 'cerradas'), '/conversaciones/facebook/cerradas/')
         self.assertEqual(bandeja.url_conversaciones_red('facebook', 'por-reconectar'), '')
         self.assertEqual(bandeja.url_conversaciones('instagram', 'cerradas'), '/conversaciones/instagram/cerradas/')
-        self.assertEqual(bandeja.url_comentarios_red('facebook'), '/facebook/comentarios/')
+        self.assertEqual(bandeja.url_comentarios_red('facebook'), '/comentarios/facebook/')
         self.assertEqual(bandeja.url_comentarios_red('todas'), '')
+        self.assertEqual(bandeja.llaves_de_red()['/conversaciones/whatsapp/caducadas/'], '/whatsapp/conversaciones-caducadas/')
+        self.assertEqual(bandeja.llaves_de_red()['/comentarios/facebook/'], '/facebook/comentarios/')
 
     def test_branding_solo_cambia_dentro_de_la_bandeja(self):
         fuera = bandeja.branding_inbox(self.peticion('/instagram/conversaciones/'), 'instagram')
@@ -422,7 +424,7 @@ class CatalogoTest(SinBaseDeDatos):
         self.assertEqual(dentro['url_conversaciones'], '/conversaciones/instagram/abiertas/')
         self.assertEqual(dentro['url_finalizadas'], '/conversaciones/instagram/cerradas/')
         self.assertEqual(dentro['url_pendientes'], '/conversaciones/instagram/por-reconectar/')
-        self.assertEqual(dentro['url_sesiones'], '/instagram/sesiones/')
+        self.assertEqual(dentro['url_sesiones'], '/whatsapp/sesiones/?red=instagram')
         whatsapp = bandeja.branding_inbox(self.peticion('/conversaciones/whatsapp/caducadas/'), None)
         self.assertEqual(whatsapp['url_caducadas'], '/conversaciones/whatsapp/caducadas/')
         facebook = bandeja.branding_inbox(self.peticion('/conversaciones/facebook/abiertas/'), 'messenger')
@@ -447,9 +449,12 @@ class PermisosTest(SinBaseDeDatos):
         self.assertEqual(bandeja.rutas_del_usuario(Usuario(SIN_EQUIPO, is_staff=False)), ())
 
     def test_conversaciones_con_permisos_de_antes(self):
-        self.assertEqual(bandeja.ruta_permiso_conversaciones(ASESORES, 'whatsapp', 'abiertas'), '/whatsapp/conversaciones/')
+        self.assertEqual(bandeja.ruta_permiso_conversaciones(ASESORES, 'whatsapp', 'abiertas'), '/conversaciones/whatsapp/abiertas/')
         self.assertEqual(bandeja.ruta_permiso_conversaciones(ASESORES, 'whatsapp', 'cerradas'),
-                         '/whatsapp/conversaciones-finalizadas/')
+                         '/conversaciones/whatsapp/cerradas/')
+        llaves = ('/conversaciones/whatsapp/abiertas/', '/conversaciones/whatsapp/cerradas/')
+        self.assertEqual(bandeja.ruta_permiso_conversaciones(llaves, 'whatsapp', 'abiertas'), '/conversaciones/whatsapp/abiertas/')
+        self.assertIsNone(bandeja.ruta_permiso_conversaciones(llaves, 'whatsapp', 'caducadas'))
         self.assertIsNone(bandeja.ruta_permiso_conversaciones(ASESORES, 'whatsapp', 'caducadas'))
         self.assertIsNone(bandeja.ruta_permiso_conversaciones(ASESORES, 'instagram', 'abiertas'))
         for red in bandeja.REDES:
@@ -459,13 +464,15 @@ class PermisosTest(SinBaseDeDatos):
         self.assertIsNone(bandeja.ruta_permiso_conversaciones(con_entrada, 'whatsapp', 'caducadas'))
         self.assertIsNone(bandeja.ruta_permiso_conversaciones(con_entrada, 'whatsapp', 'por-reconectar'))
         self.assertIsNone(bandeja.ruta_permiso_conversaciones(con_entrada, 'instagram', 'abiertas'))
-        self.assertEqual(bandeja.ruta_permiso_conversaciones(con_entrada, 'whatsapp', 'abiertas'), '/whatsapp/conversaciones/')
-        self.assertEqual(bandeja.ruta_permiso_conversaciones(None, 'tiktok', 'cerradas'), '/tiktok/conversaciones-finalizadas/')
+        self.assertEqual(bandeja.ruta_permiso_conversaciones(con_entrada, 'whatsapp', 'abiertas'), '/conversaciones/whatsapp/abiertas/')
+        self.assertEqual(bandeja.ruta_permiso_conversaciones(None, 'tiktok', 'cerradas'), '/conversaciones/tiktok/cerradas/')
 
     def test_comentarios_y_todas(self):
         dos = ('/instagram/comentarios/', '/facebook/comentarios/')
-        self.assertEqual(bandeja.ruta_permiso_comentarios(dos, 'facebook', ['instagram', 'facebook']), '/facebook/comentarios/')
-        self.assertEqual(bandeja.ruta_permiso_comentarios(dos, 'todas', ['instagram', 'facebook']), '/instagram/comentarios/')
+        self.assertEqual(bandeja.ruta_permiso_comentarios(dos, 'facebook', ['instagram', 'facebook']), '/comentarios/facebook/')
+        self.assertEqual(bandeja.ruta_permiso_comentarios(dos, 'todas', ['instagram', 'facebook']), '/comentarios/instagram/')
+        llaves = ('/comentarios/instagram/', '/comentarios/facebook/')
+        self.assertEqual(bandeja.ruta_permiso_comentarios(llaves, 'todas', ['instagram', 'facebook']), '/comentarios/instagram/')
         self.assertIsNone(bandeja.ruta_permiso_comentarios(dos[:1], 'todas', ['instagram', 'facebook']))
         self.assertIsNone(bandeja.ruta_permiso_comentarios(dos, 'tiktok', ['tiktok']))
         for red, redes in (('todas', []), ('todas', ['instagram', 'facebook']), ('instagram', ['instagram'])):
@@ -655,7 +662,7 @@ class DespachoConversacionesTest(SinBaseDeDatos):
         self.redes.return_value = ['whatsapp', 'instagram']
         self.abrir('/conversaciones/todas/abiertas/', 'todas', 'abiertas')
         args, kw = self.guardia.call_args
-        self.assertEqual(args[1:], ('/whatsapp/conversaciones/', view_bandeja._render_todas))
+        self.assertEqual(args[1:], ('/conversaciones/whatsapp/abiertas/', view_bandeja._render_todas))
         self.assertEqual(kw, {'estado': 'abiertas', 'redes': ['whatsapp']})
         self.assertEqual(self.abrir('/conversaciones/todas/caducadas/', 'todas', 'caducadas')['Location'],
                          '/conversaciones/todas/abiertas/')
@@ -683,10 +690,10 @@ class DespachoConversacionesTest(SinBaseDeDatos):
 
     def test_delega_en_la_vista_de_cada_estado_con_la_guardia_unificada(self):
         casos = {
-            ('instagram', 'abiertas'): ('/instagram/conversaciones/', view_bandeja.conversacionesSinGuardia, 'instagram'),
-            ('instagram', 'por-reconectar'): ('/instagram/conversaciones-pendiente-reconexion/',
+            ('instagram', 'abiertas'): ('/conversaciones/instagram/abiertas/', view_bandeja.conversacionesSinGuardia, 'instagram'),
+            ('instagram', 'por-reconectar'): ('/conversaciones/instagram/por-reconectar/',
                                               view_bandeja.conversacionesPendienteReconexionSinGuardia, 'instagram'),
-            ('facebook', 'cerradas'): ('/facebook/conversaciones-finalizadas/', view_bandeja.conversacionesFinalizadasSinGuardia, 'messenger'),
+            ('facebook', 'cerradas'): ('/conversaciones/facebook/cerradas/', view_bandeja.conversacionesFinalizadasSinGuardia, 'messenger'),
         }
         for (red, estado), (permiso, vista, canal) in casos.items():
             self.guardia.reset_mock()
@@ -699,14 +706,14 @@ class DespachoConversacionesTest(SinBaseDeDatos):
         self.redes.return_value = ['whatsapp']
         self.abrir('/conversaciones/whatsapp/caducadas/', 'whatsapp', 'caducadas')
         args, kw = self.guardia.call_args
-        self.assertEqual(args[1:], ('/whatsapp/conversaciones-caducadas/', view_bandeja.conversacionesSinGuardia))
+        self.assertEqual(args[1:], ('/conversaciones/whatsapp/caducadas/', view_bandeja.conversacionesSinGuardia))
         self.assertEqual(kw, {'canal_fijo': None, 'forzar_caducada': True})
 
     def test_todas_caducadas_solo_whatsapp_con_su_permiso_de_caducadas(self):
         self.redes.return_value = ['whatsapp', 'instagram', 'facebook']
         self.abrir('/conversaciones/todas/caducadas/', 'todas', 'caducadas')
         args, kw = self.guardia.call_args
-        self.assertEqual(args[1:], ('/whatsapp/conversaciones-caducadas/', view_bandeja._render_todas))
+        self.assertEqual(args[1:], ('/conversaciones/whatsapp/caducadas/', view_bandeja._render_todas))
         self.assertEqual(kw, {'estado': 'caducadas', 'redes': ['whatsapp']})
         self.redes.return_value = ['instagram', 'facebook']
         self.assertEqual(self.abrir('/conversaciones/todas/caducadas/', 'todas', 'caducadas')['Location'], '/conversaciones/todas/abiertas/')
@@ -727,12 +734,12 @@ class DespachoConversacionesTest(SinBaseDeDatos):
         self.rutas.return_value = ASESORES
         self.redes.return_value = ['whatsapp', 'instagram']
         self.abrir('/conversaciones/whatsapp/cerradas/', 'whatsapp', 'cerradas')
-        self.assertEqual(self.guardia.call_args.args[1], '/whatsapp/conversaciones-finalizadas/')
+        self.assertEqual(self.guardia.call_args.args[1], '/conversaciones/whatsapp/cerradas/')
         respuesta = self.abrir('/conversaciones/whatsapp/caducadas/', 'whatsapp', 'caducadas')
         self.assertEqual(respuesta['Location'], '/conversaciones/whatsapp/abiertas/')
         self.guardia.reset_mock()
         self.abrir('/conversaciones/instagram/abiertas/', 'instagram', 'abiertas')
-        self.assertEqual(self.guardia.call_args.args[1], '/instagram/conversaciones/')
+        self.assertEqual(self.guardia.call_args.args[1], '/conversaciones/instagram/abiertas/')
 
     def test_la_entrada_sola_no_abre_redes_ni_estados(self):
         self.rutas.return_value = ASESORES + ('/conversaciones/',)
@@ -743,7 +750,7 @@ class DespachoConversacionesTest(SinBaseDeDatos):
         self.assertEqual(respuesta['Location'], '/conversaciones/whatsapp/abiertas/')
         self.guardia.assert_not_called()
         self.abrir('/conversaciones/instagram/abiertas/', 'instagram', 'abiertas')
-        self.assertEqual(self.guardia.call_args.args[1], '/instagram/conversaciones/')
+        self.assertEqual(self.guardia.call_args.args[1], '/conversaciones/instagram/abiertas/')
 
     def test_post_o_ajax_fuera_de_lugar_recibe_json_403(self):
         request = self.fabrica.post('/conversaciones/tiktok/abiertas/', data={'action': 'send'})
@@ -761,7 +768,7 @@ class DespachoConversacionesTest(SinBaseDeDatos):
         self.rutas.return_value = ASESORES
         self.abrir('/conversaciones/')
         args, _ = self.guardia.call_args
-        self.assertEqual(args[1:], ('/whatsapp/conversaciones/', view_bandeja._render_sin_canales))
+        self.assertEqual(args[1:], ('/conversaciones/whatsapp/abiertas/', view_bandeja._render_sin_canales))
         self.abrir('/conversaciones/whatsapp/cerradas/', 'whatsapp', 'cerradas')
         self.assertEqual(self.guardia.call_args.args[2], view_bandeja._render_sin_canales)
 
@@ -786,7 +793,7 @@ class DespachoComentariosTest(SinBaseDeDatos):
 
     def test_delega_con_el_canal(self):
         self.abrir('/comentarios/todas/', 'todas')
-        self.assertEqual(self.guardia.call_args.args[1:], ('/instagram/comentarios/', view_bandeja.comentariosSinGuardia))
+        self.assertEqual(self.guardia.call_args.args[1:], ('/comentarios/instagram/', view_bandeja.comentariosSinGuardia))
         self.assertEqual(self.guardia.call_args.kwargs, {'canal_fijo': None})
         self.abrir('/comentarios/facebook/', 'facebook')
         self.assertEqual(self.guardia.call_args.kwargs, {'canal_fijo': 'facebook'})
@@ -796,7 +803,7 @@ class DespachoComentariosTest(SinBaseDeDatos):
         self.assertEqual(self.abrir('/comentarios/', None)['Location'], '/comentarios/facebook/')
         self.assertEqual(self.abrir('/comentarios/instagram/', 'instagram')['Location'], '/comentarios/facebook/')
         self.abrir('/comentarios/facebook/', 'facebook')
-        self.assertEqual(self.guardia.call_args.args[1], '/facebook/comentarios/')
+        self.assertEqual(self.guardia.call_args.args[1], '/comentarios/facebook/')
 
     def test_sin_cuentas_muestra_el_vacio_detras_de_la_guardia(self):
         self.redes.return_value = []
@@ -809,7 +816,7 @@ class DespachoComentariosTest(SinBaseDeDatos):
         self.rutas.return_value = ('/comentarios/',)
         self.assertEqual(self.abrir('/comentarios/facebook/', 'facebook')['Location'], '/comentarios/todas/')
         self.abrir('/comentarios/todas/', 'todas')
-        self.assertEqual(self.guardia.call_args.args[1], '/instagram/comentarios/')
+        self.assertEqual(self.guardia.call_args.args[1], '/comentarios/instagram/')
 
 
 class EnlaceCerradaTest(SinBaseDeDatos):

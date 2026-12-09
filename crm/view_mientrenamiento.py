@@ -323,11 +323,59 @@ def guardar_detalles_agente(agente, detalles_data, archivos):
             except Exception as ex:
                 print(f"Error reconstruyendo el conocimiento del agente {agente.id}: {ex}")
 
+# Acciones de claves, modelos, costos y consumo de IA: solo el Administrador de la plataforma (decisión del dueño: el
+# cliente no ve claves, modelos, precios, costos ni consumo; propuestas/modelo_perfiles.md). El cliente que las pida
+# recibe 403 aunque arme el POST o el GET a mano.
+ACCIONES_IA_INFRAESTRUCTURA = frozenset({
+    'listar_modelos', 'guardar_modelo_key', 'addapikey', 'changeapikey', 'deleteapikey', 'testapikey',
+    'testapikey_masivo', 'reactivarapikey', 'limpiar_error_apikey', 'alerta_consumo_save', 'alerta_consumo_get',
+    'optimizar_defaults_agentes', 'preview_optimizar_agentes', 'consumo_apikey', 'consumo_detalle', 'uso_webservice',
+    'regenerar_ws_token', 'generar_agente_ia',
+})
+MENSAJE_IA_INFRAESTRUCTURA = 'Las claves, los modelos y el consumo de IA los administra la plataforma.'
+MENSAJES_IA_INFRAESTRUCTURA = {
+    'generar_agente_ia': 'Crea tu agente con «Crear agente (rápido)»: responde con la IA de la plataforma, sin claves.',
+}
+SIN_IA_INFRAESTRUCTURA = {'modelo': '', 'provider': '', 'tokens_entrada': 0, 'tokens_salida': 0, 'tokens_total': 0,
+                          'tokens': 0}
+MENSAJE_ERROR_IA = 'No se pudo completar la prueba con la IA. Si sigue pasando, avisa al administrador de la plataforma.'
+
+
+def ve_ia_infraestructura(usuario):
+    """True si el usuario es Administrador de la plataforma (superusuario o grupo Administrador)."""
+    from seguridad.perfiles import es_administrador_plataforma
+    return es_administrador_plataforma(usuario)
+
+
+def _sin_ia_para(request, datos):
+    """`datos` sin tokens, modelo ni proveedor si quien pide no es Administrador de la plataforma."""
+    if not ve_ia_infraestructura(request.user):
+        datos.update({clave: valor for clave, valor in SIN_IA_INFRAESTRUCTURA.items() if clave in datos})
+    return datos
+
+
+def _error_ia(request, mensaje):
+    """El detalle de un fallo de la IA (proveedor, modelo, trozos de la clave) solo para el Administrador."""
+    return mensaje if ve_ia_infraestructura(request.user) else MENSAJE_ERROR_IA
+
+
 def _sin_selector_de_clave(form, request):
     """Perfil Normal sin claves ni modelos (propuestas/modelo_perfiles.md): la pantalla ya no manda el selector de
-    claves. Si no viene en el POST, el campo sale del formulario y el agente conserva las claves que ya tenía."""
-    if 'apikey' not in request.POST:
+    claves. Si no viene en el POST, o quien guarda no es Administrador de la plataforma, el campo sale del formulario
+    y el agente conserva las claves que ya tenía."""
+    if 'apikey' not in request.POST or not ve_ia_infraestructura(request.user):
         form.fields.pop('apikey', None)
+
+
+def _equipo_para_alertas(usuario):
+    """Personas que pueden recibir las alertas de consumo: el equipo exclusivo del dueño de su organización (nunca
+    alguien que también atiende cuentas de otro dueño); el superusuario, todas."""
+    from autenticacion.models import Usuario as UsuarioModel
+    usuarios = UsuarioModel.objects.filter(is_active=True)
+    if getattr(usuario, 'is_superuser', False):
+        return usuarios
+    from crm.permisos_departamento import dueno_de, equipo_exclusivo_del_dueno
+    return usuarios.filter(pk__in=equipo_exclusivo_del_dueno(dueno_de(usuario)))
 
 
 @login_required
@@ -349,6 +397,10 @@ def entrenamiento_ia_view(request):
             res_json = []
             _reindex_pendiente = None
             action = request.POST['action']
+            if action in ACCIONES_IA_INFRAESTRUCTURA and not ve_ia_infraestructura(request.user):
+                return JsonResponse({'error': True, 'result': False,
+                                     'message': MENSAJES_IA_INFRAESTRUCTURA.get(action, MENSAJE_IA_INFRAESTRUCTURA)},
+                                    status=403)
             if action == 'listar_modelos':
                 # Catálogo de modelos EN VIVO desde la API del proveedor (para el
                 # combo del form de API Key). Read-only + E/S de red → se resuelve
@@ -528,7 +580,7 @@ def entrenamiento_ia_view(request):
                             _km = request.POST.get('apikey_modelo_key_id')
                             _mm = (request.POST.get('apikey_modelo') or '').strip()
                             from agents_ai.providers.capacidades import no_responde_chat
-                            if _km and _mm and not no_responde_chat(_mm):
+                            if _km and _mm and not no_responde_chat(_mm) and ve_ia_infraestructura(request.user):
                                 try:
                                     ApiKeyIA.objects.filter(pk=int(_km), perfil=perfil).update(modelo=_mm)
                                 except (ValueError, TypeError):
@@ -597,14 +649,14 @@ def entrenamiento_ia_view(request):
                                 res_json.append({'error': True, 'message': 'El agente no tiene preguntas de evaluación. Agrega al menos una.'})
                             else:
                                 log(f"Evaluación del agente {agente.nombre}: {evaluacion.score}/10", request, "change", obj=agente.id)
-                                res_json.append({
+                                res_json.append(_sin_ia_para(request, {
                                     'error': False,
                                     'score': float(evaluacion.score),
                                     'aprobadas': evaluacion.aprobadas,
                                     'total': evaluacion.total_preguntas,
                                     'tokens': evaluacion.tokens_total,
                                     'resultados': evaluacion.resultados,
-                                })
+                                }))
                     elif action == 'reprocesar_rag':
                         filtro = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
                         apikey_obj = (
@@ -871,8 +923,11 @@ def entrenamiento_ia_view(request):
                             if _resultado['modo'] == 'faiss' and _resultado['faiss_ok']:
                                 _msg_faiss = f"✅ Procesado: {_resultado['chars']:,} chars. Documento grande → FAISS + contexto estático."
                             elif _resultado['modo'] == 'faiss':
+                                from crm.ia_disponible import ultimo_corte_de_indexacion
+                                _corte_ix = ultimo_corte_de_indexacion(perfil.pk)
                                 _msg_faiss = (f"⚠️ Procesado: {_resultado['chars']:,} chars. Documento grande: el contexto estático "
-                                              f"quedó listo, pero no se pudo armar FAISS. Revisa las API Keys con embeddings del agente.")
+                                              f"quedó listo, pero no se pudo armar FAISS. "
+                                              + (_corte_ix or "Revisa las API Keys con embeddings del agente."))
                             else:
                                 _msg_faiss = f"✅ Procesado: {_resultado['chars']:,} chars. Contexto estático listo (sin FAISS)."
 
@@ -910,12 +965,12 @@ def entrenamiento_ia_view(request):
                         })
 
                     elif action == 'agente_regla_fin_accion_delete':
-                        accion = AccionFinConversacion.objects.get(id=request.POST['accion_id'])
+                        accion = AccionFinConversacion.objects.get(id=request.POST['accion_id'],
+                                                                   regla__agente__perfil=perfil)
                         accion.delete()
                         return JsonResponse({'error': False})
 
                     elif action == 'alerta_consumo_save':
-                        from autenticacion.models import Usuario as UsuarioModel
                         pk = int(request.POST['id'])
                         apikey = ApiKeyIA.objects.get(pk=pk, perfil=perfil)
                         alerta, _ = AlertaConsumoIA.objects.get_or_create(apikey=apikey)
@@ -923,7 +978,7 @@ def entrenamiento_ia_view(request):
                         alerta.umbral_mensual = int(request.POST.get('umbral_mensual', 0) or 0)
                         alerta.save()
                         ids_usuarios = json.loads(request.POST.get('notificar_a', '[]'))
-                        alerta.notificar_a.set(UsuarioModel.objects.filter(pk__in=[int(i) for i in ids_usuarios if str(i).isdigit()]))
+                        alerta.notificar_a.set(_equipo_para_alertas(request.user).filter(pk__in=[int(i) for i in ids_usuarios if str(i).isdigit()]))
                         log(f"Alertas de consumo configuradas para ApiKey {apikey}", request, "change", obj=apikey.id)
                         return JsonResponse({'error': False})
 
@@ -946,9 +1001,10 @@ def entrenamiento_ia_view(request):
                         dias = int(request.POST.get('dias', 30) or 30)
                         auditoria = auditor_crm.generar(agente, usuario=request.user, dias=dias)
                         if auditoria.estado == 'error':
-                            res_json = {'error': True, 'message': auditoria.error_mensaje or 'Fallo la auditoria'}
+                            res_json = {'error': True,
+                                        'message': _error_ia(request, auditoria.error_mensaje or 'Fallo la auditoria')}
                         else:
-                            res_json = {
+                            res_json = _sin_ia_para(request, {
                                 'error': False,
                                 'auditoria_id': auditoria.id,
                                 'tokens': auditoria.tokens_usados,
@@ -956,7 +1012,7 @@ def entrenamiento_ia_view(request):
                                 'razonamiento': auditoria.razonamiento,
                                 'sugerencias': auditoria.sugerencias,
                                 'metricas': auditoria.metricas,
-                            }
+                            })
                     elif action == 'auditoria_aplicar':
                         from agents_ai.ai_actions import auditor_crm
                         auditoria = AuditoriaAgenteIA.objects.select_related('agente__perfil').get(
@@ -1265,7 +1321,7 @@ def entrenamiento_ia_view(request):
                                 resultado = consultor.consultar(pregunta, agente.descripcion or '')
                             latencia_ms = int((_tz.now() - t0).total_seconds() * 1000)
                         except Exception as ex:
-                            return JsonResponse({'error': True, 'message': f'Fallo invocando el agente: {ex}'})
+                            return JsonResponse({'error': True, 'message': _error_ia(request, f'Fallo invocando el agente: {ex}')})
 
                         # Registrar consumo (igual que chat real)
                         if resultado.tokens_total > 0:
@@ -1282,7 +1338,7 @@ def entrenamiento_ia_view(request):
                             except Exception:
                                 pass
 
-                        return JsonResponse({
+                        respuesta_prompt = {
                             'error':           False,
                             'prompt_real':     prompt_real,
                             'chars_prompt':    len(prompt_real),
@@ -1299,7 +1355,8 @@ def entrenamiento_ia_view(request):
                             'modelo':          consultor.model_name,
                             'provider':        apikey_obj.proveedor,
                             'tiene_faiss':     bool(vs_path),
-                        })
+                        }
+                        return JsonResponse(_sin_ia_para(request, respuesta_prompt))
 
                     elif action == 'herramienta_simular':
                         from django.utils import timezone as _tz
@@ -1346,7 +1403,7 @@ def entrenamiento_ia_view(request):
                             )
                             resultado = consultor.consultar_con_listas(mensaje, agente.descripcion)
                         except Exception as ex:
-                            return JsonResponse({'error': True, 'message': f'Fallo invocando el agente: {ex}'})
+                            return JsonResponse({'error': True, 'message': _error_ia(request, f'Fallo invocando el agente: {ex}')})
 
                         # Capturar invocaciones de HerramientaAgente disparadas durante este turno
                         logs_qs = _Log.objects.filter(
@@ -1366,12 +1423,12 @@ def entrenamiento_ia_view(request):
                                 'response_preview': (lg.response_body or '')[:400],
                             })
 
-                        return JsonResponse({
+                        return JsonResponse(_sin_ia_para(request, {
                             'error': False,
                             'respuesta': resultado.respuesta,
                             'tokens_total': resultado.tokens_total,
                             'traza': traza,
-                        })
+                        }))
 
                     elif action == 'herramienta_simular_reset':
                         from agents_ai.memoria_django import DjangoChatMessageHistory
@@ -1520,7 +1577,7 @@ def entrenamiento_ia_view(request):
                                 request, "add", obj=agente.id)
                             return JsonResponse({'error': False, **resultado})
                         except Exception as ex:
-                            return JsonResponse({'error': True, 'message': str(ex)})
+                            return JsonResponse({'error': True, 'message': _error_ia(request, str(ex))})
 
                     elif action == 'faq_prioridad':
                         from crm.models import FaqAgente as _FA
@@ -1545,7 +1602,8 @@ def entrenamiento_ia_view(request):
                         except IAActionError as ex:
                             return JsonResponse({'error': True, 'message': str(ex)})
                         except Exception as ex:
-                            return JsonResponse({'error': True, 'message': f'No pude generar la configuración: {ex}'})
+                            return JsonResponse({'error': True,
+                                                 'message': _error_ia(request, f'No pude generar la configuración: {ex}')})
                         return JsonResponse({'error': False, 'config': resultado['config']})
 
             except ValueError as ex:
@@ -1574,6 +1632,8 @@ def entrenamiento_ia_view(request):
         else:
             if 'action' in request.GET:
                 data["action"] = action = request.GET['action']
+                if action in ACCIONES_IA_INFRAESTRUCTURA and not ve_ia_infraestructura(request.user):
+                    return JsonResponse({'result': False, 'error': True, 'message': MENSAJE_IA_INFRAESTRUCTURA}, status=403)
                 if action == 'procedimiento':
                     # Pagina dedicada para crear/editar agente IA (8 tabs, un solo POST).
                     # Reemplaza el viejo modal `?action=changeagente` y `?action=addagente`.
@@ -1641,7 +1701,7 @@ def entrenamiento_ia_view(request):
                         historial = AuditoriaAgenteIA.objects.filter(agente=agente).order_by('-fecha')[:20]
                         data_rows = []
                         for a in historial:
-                            data_rows.append({
+                            data_rows.append(_sin_ia_para(request, {
                                 'id': a.id,
                                 'fecha': a.fecha.strftime('%d/%m/%Y %H:%M'),
                                 'estado': a.get_estado_display(),
@@ -1650,7 +1710,7 @@ def entrenamiento_ia_view(request):
                                 'tokens': a.tokens_usados,
                                 'usuario': str(a.usuario) if a.usuario else '',
                                 'resumen': (a.razonamiento or '')[:150],
-                            })
+                            }))
                         return JsonResponse({'result': True, 'historial': data_rows})
                     except Exception as ex:
                         return JsonResponse({'result': False, 'message': str(ex)})
@@ -1658,7 +1718,7 @@ def entrenamiento_ia_view(request):
                     try:
                         pk = int(request.GET['id'])
                         auditoria = AuditoriaAgenteIA.objects.select_related('agente__perfil').get(pk=pk, agente__perfil=perfil)
-                        return JsonResponse({
+                        return JsonResponse(_sin_ia_para(request, {
                             'result': True,
                             'auditoria_id': auditoria.id,
                             'estado': auditoria.estado,
@@ -1672,9 +1732,9 @@ def entrenamiento_ia_view(request):
                             'fecha': auditoria.fecha.strftime('%d/%m/%Y %H:%M'),
                             'tokens': auditoria.tokens_usados,
                             'modelo': auditoria.modelo_usado or '',
-                        })
+                        }))
                     except Exception as ex:
-                        return JsonResponse({'result': False, 'message': str(ex)})
+                        return JsonResponse({'result': False, 'message': _error_ia(request, str(ex))})
                 elif action == 'vercontexto':
                     try:
                         pk = int(request.GET['id'])
@@ -1870,7 +1930,7 @@ def entrenamiento_ia_view(request):
                         contexto, sin_datos = consultor._construir_contexto(pregunta, "")
                         prompt_final = consultor._formatear_prompt(pregunta, contexto, agente.descripcion or '', "")
 
-                        return JsonResponse({
+                        return JsonResponse(_sin_ia_para(request, {
                             'result':         True,
                             'prompt_real':    prompt_final,
                             'contexto':       contexto,
@@ -1881,9 +1941,9 @@ def entrenamiento_ia_view(request):
                             'modelo':         apikey_obj.modelo or consultor.model_name,
                             'provider':       apikey_obj.proveedor,
                             'tiene_faiss':    bool(vs_path),
-                        })
+                        }))
                     except Exception as ex:
-                        return JsonResponse({'result': False, 'message': f'Error al simular: {ex}'})
+                        return JsonResponse({'result': False, 'message': _error_ia(request, f'Error al simular: {ex}')})
                 if action == 'herramienta_form':
                     try:
                         from crm.forms import HerramientaAgenteForm
@@ -2555,9 +2615,8 @@ def entrenamiento_ia_view(request):
                 ]
             data['agentes'] = agentes
             data['apis'] = perfil.get_apis()
-            # Usuarios para modal de alertas
-            from autenticacion.models import Usuario as UsuarioModel
-            data['usuarios_sistema'] = UsuarioModel.objects.filter(is_active=True).order_by('first_name', 'last_name')
+            # Usuarios para modal de alertas: solo el equipo (el superusuario, todos), nunca los de otros clientes.
+            data['usuarios_sistema'] = _equipo_para_alertas(request.user).order_by('first_name', 'last_name')
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")

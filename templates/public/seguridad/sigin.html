@@ -1,39 +1,11 @@
 {% extends 'public/seguridad/base_auth.html' %}
 {% load i18n %}
 {% block title %}{% trans "Inicia sesión · MensajerIA" %}{% endblock %}
-{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=_('Inicia sesión · MensajerIA') meta_descripcion=_('Entra a MensajerIA y atiende los chats de WhatsApp, Instagram y Messenger desde una sola bandeja.') %}{% endblock %}
+{% block meta %}{% include 'public/landing/_meta.html' with meta_titulo=_('Inicia sesión · MensajerIA') meta_descripcion=_('Entra a MensajerIA y atiende los chats y comentarios de todas tus redes desde una sola bandeja.') %}{% endblock %}
 {% block au_partida %} acceso-partida-ingreso{% endblock %}
-{% block au_panel %}
-    <div class="acceso-vista" aria-hidden="true">
-        <div class="acceso-vista-barra">
-            <span>{% trans "Bandeja" %}</span>
-            <span class="acceso-vista-filtros"><span>{% trans "Todas" %}</span><span>WhatsApp</span><span>Instagram</span><span>Messenger</span></span>
-        </div>
-        <div class="acceso-chat">
-            <span class="acceso-chat-av acceso-red-wa">LM<svg class="acceso-ico"><use href="#i-whatsapp"/></svg></span>
-            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Chat nuevo por WhatsApp" %}</span><span class="acceso-chat-sub">{% trans "Llegó desde el anuncio <b>Promo de temporada</b>" %}</span></span>
-            <span class="acceso-chat-etq acceso-etq-nuevo">{% trans "Nuevo" %}</span>
-        </div>
-        <div class="acceso-chat">
-            <span class="acceso-chat-av acceso-red-ig">JR<svg class="acceso-ico"><use href="#i-instagram"/></svg></span>
-            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Mensaje directo de Instagram" %}</span><span class="acceso-chat-sub">{% trans "Pregunta por precios y envíos" %}</span></span>
-            <span class="acceso-chat-etq acceso-etq-cot">{% trans "Cotización" %}</span>
-        </div>
-        <div class="acceso-chat">
-            <span class="acceso-chat-av acceso-red-ms">SP<svg class="acceso-ico"><use href="#i-messenger"/></svg></span>
-            <span class="acceso-chat-texto"><span class="acceso-chat-titulo">{% trans "Conversación de Messenger" %}</span><span class="acceso-chat-sub">{% trans "Pidió el enlace de pago" %}</span></span>
-            <span class="acceso-chat-etq acceso-etq-venta">{% trans "Venta" %}</span>
-        </div>
-    </div>
-    <div class="acceso-panel-mensaje">
-        <p class="acceso-panel-frase">{% trans "Del anuncio al chat, del chat a la venta." %}</p>
-        <p class="acceso-panel-texto">{% trans "Atiende WhatsApp, Instagram y Messenger en una sola bandeja y ve qué anuncio trajo cada chat." %}</p>
-        {% include 'public/seguridad/_redes_acceso.html' %}
-    </div>
-{% endblock %}
 {% block au_cabecera %}
     <span class="acceso-cabecera-texto">{% trans "¿Aún no tienes cuenta?" %}</span>
-    {% include 'public/landing/_boton_principal.html' with clases='acceso-boton-secundario' %}
+    {% include 'public/landing/_boton_principal.html' with clases='acceso-boton-secundario acceso-boton-cta' %}
 {% endblock %}
 {% block au_title %}{% trans "Inicia sesión" %}{% endblock %}
 {% block au_sub %}{% trans "Usa tu usuario y tu contraseña de MensajerIA." %}{% endblock %}

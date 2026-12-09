@@ -354,6 +354,14 @@ class AgenteConsultor:
                     resultados.append(r)
             resultados.sort(key=lambda r: r.get('distancia') if r.get('distancia') is not None else 9)
         except Exception as exc:
+            from agents_ai.providers.autorizacion import SinPermisoDePlataforma
+            if isinstance(exc, SinPermisoDePlataforma):
+                # Revisión 2026-12-08 (ronda 5): no es un fallo; queda registrado y `ia_disponible` avisa al dueño y
+                # al administrador una vez al día por cuenta.
+                logger.warning("Agente %s responde sin el contexto de su conocimiento: la IA de la plataforma cortó "
+                               "los embeddings (%s)", getattr(self.agente, 'id', '?'),
+                               getattr(getattr(exc, 'estado', None), 'causa', None) or exc.motivo)
+                return ''
             logger.error("Error recuperando de Weaviate: %s", exc)
             return ''
         partes, total = [], 0

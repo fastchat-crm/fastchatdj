@@ -20,6 +20,7 @@ from core.funciones import addData, log, secure_module
 
 from . import equipos_marca as eq
 from . import equipos_marca_identidad as identidad
+from . import claves_defecto, ia_disponible
 from . import equipos_marca_motor as motor
 from .models import ExpertoMarca, MarcaEquipo
 
@@ -59,7 +60,9 @@ def mi_equipo_view(request):
             'puede_ajustar': eq.puede_ajustar(request.user, perfil), 'sin_perfil': perfil is None,
             'tonos': TONOS_SUGERIDOS, 'detalles': ExpertoMarca.DETALLES, 'limite_extra': eq.LIMITE_EXTRA_MARCA,
             'estilos_video': ESTILOS_VIDEO, 'estilos_imagen': ESTILOS_IMAGEN, 'largos': eq.LARGOS,
-            'duraciones': eq.DURACIONES, 'max_pedido': motor.MAX_PEDIDO}
+            'duraciones': eq.DURACIONES, 'max_pedido': motor.MAX_PEDIDO,
+            'ia_aviso': ia_disponible.texto(ia_disponible.estado(perfil.pk, claves_defecto.GENERAL),
+                                            ia_disponible.es_admin(request.user, request)) if perfil is not None else ''}
     if base is not None:
         voz = marca_equipo or MarcaEquipo()
         redes = eq.preferencias_de(marca_equipo, 'publicaciones').get('redes') or {}
@@ -127,7 +130,7 @@ def _post(request, perfil):
         except eq.SinPermisoEquipo as ex:
             return JsonResponse({'error': True, 'message': str(ex)}, status=403)
         except (eq.ErrorEquipo, motor.ErrorMotor) as ex:
-            return JsonResponse({'error': True, 'message': str(ex)})
+            return JsonResponse({'error': True, 'message': ia_disponible.mensaje(ex, request)})
     try:
         if perfil is None:
             raise eq.ErrorEquipo(SIN_PERFIL)

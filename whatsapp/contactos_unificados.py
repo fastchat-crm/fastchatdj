@@ -13,6 +13,7 @@ from django.db.models import Q
 
 from . import bandeja
 from .permisos_sesion import contactos_visibles, sesiones_visibles
+from .banderas import telefono_para_mostrar
 
 PREFIJO = '/contactos/'
 TODAS = bandeja.TODAS
@@ -27,6 +28,7 @@ POR_PAGINA = 21
 MAXIMO_ID = 2 ** 31 - 1
 MAXIMO_BUSQUEDA = 80
 ETIQUETAS_POR_CONTACTO = 3
+
 
 
 def url_contactos(red, **consulta):
@@ -100,7 +102,7 @@ def fila(contacto, red_de_proveedor, etiquetas):
     nombre = contacto.contacto_nombre or contacto.numero_telefono or contacto.contacto_numero
     return {
         'id': contacto.pk, 'nombre': nombre, 'inicial': (nombre or '?').strip()[:1].upper() or '?',
-        'detalle': (contacto.numero_telefono or contacto.contacto_numero) if red == 'whatsapp' else '',
+        'detalle': telefono_para_mostrar(contacto) if red == 'whatsapp' else (getattr(contacto, 'telefono_contacto', '') or ''),
         'red': red, 'red_nombre': NOMBRE_RED[red], 'icono': ICONO_RED[red],
         'cuenta': texto_cuenta(contacto.sesion), 'ultimo_mensaje': contacto.ultimo_mensaje or '',
         'fecha': contacto.fecha_ultimo_mensaje, 'opt_out': contacto.opt_out,

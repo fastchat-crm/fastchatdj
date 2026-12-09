@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/tarifas.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/tarifas.css?v1.3">
 {% endblock %}
 
 {% block content %}
@@ -19,6 +19,71 @@
             </small>
         </div>
     </div>
+
+    {% if tarjeta_meta %}
+    <div class="tarifa-fuente mb-3">
+        <div class="tarifa-fuente-texto">
+            <i class="fa fa-file-invoice-dollar me-1" aria-hidden="true"></i>
+            Fuente: <a href="{{ tarjeta_meta.url }}" target="_blank" rel="noopener">{{ tarjeta_meta.fuente }}</a>
+            · descargada el {{ tarjeta_meta.fecha_descarga|date:"d/m/Y" }}
+            {% if tarjeta_meta.vigente_desde %}· tarjeta vigente desde el {{ tarjeta_meta.vigente_desde|date:"d/m/Y" }}{% endif %}
+            {% if tarjeta_meta.proxima_desde %}· próxima tarjeta desde el {{ tarjeta_meta.proxima_desde|date:"d/m/Y" }}{% endif %}
+            · {{ tarjeta_meta.moneda }}
+            {% if tarjeta_meta.antigua %}<span class="tarifa-fuente-aviso"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Tiene más de 6 meses: revisa si Meta publicó una tarjeta nueva.</span>{% endif %}
+        </div>
+        <div class="tarifa-fuente-botones">
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tarjeta-oficial"><i class="fa fa-table me-1" aria-hidden="true"></i>Tarjeta oficial</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-actualizar-tarifas"><i class="fa fa-terminal me-1" aria-hidden="true"></i>Cómo actualizar</button>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal-tarjeta-oficial" tabindex="-1" aria-labelledby="modal-tarjeta-oficial-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-tarjeta-oficial-titulo">Tarjeta oficial de Meta ({{ tarjeta_meta.moneda }} por mensaje)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Vigente desde el {{ tarjeta_meta.vigente_desde|date:"d/m/Y" }}. Fuente: <a href="{{ tarjeta_meta.url }}" target="_blank" rel="noopener">{{ tarjeta_meta.url }}</a>, descargada el {{ tarjeta_meta.fecha_descarga|date:"d/m/Y" }}. Servicio: los primeros 1.000 mensajes por número al mes son gratis; el sistema todavía no los registra.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 tarifa-tarjeta">
+                            <thead><tr><th>Mercado</th><th class="text-end">Marketing</th><th class="text-end">Utilidad</th><th class="text-end">Autenticación</th><th class="text-end">Servicio</th></tr></thead>
+                            <tbody>
+                            {% for m in tarjeta_meta.mercados %}
+                                <tr><td><span class="fw-semibold">{{ m.mercado }}</span><small class="d-block text-muted">{{ m.paises }}</small></td>{% for p in m.precios %}<td class="text-end tarifa-num">{{ p|default:"—" }}</td>{% endfor %}</tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal-actualizar-tarifas" tabindex="-1" aria-labelledby="modal-actualizar-tarifas-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-actualizar-tarifas-titulo">Cómo actualizar las tarifas de Meta</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <ol class="tarifa-pasos">
+                        <li>Descarga la tarjeta "USD list rates" de <a href="{{ tarjeta_meta.url }}" target="_blank" rel="noopener">la página oficial de precios</a> y pásala a <code>whatsapp/datos/tarifas_meta_AAAA-MM-DD.json</code> con la misma estructura del archivo actual.</li>
+                        <li>Mira la vista previa (no escribe nada):
+                            <pre class="tarifa-comando">cd /home/fastchat/fastchatdj
+venv/bin/python scripts/cargar_tarifas_meta.py</pre></li>
+                        <li>Si el resumen es el esperado, aplica:
+                            <pre class="tarifa-comando">venv/bin/python scripts/cargar_tarifas_meta.py --aplicar</pre></li>
+                        <li>Para otro archivo: <code>--archivo ruta/al/archivo.json</code>.</li>
+                    </ol>
+                    <p class="small text-muted mb-0">Crea una tarifa por país y categoría, cierra la anterior cuando cambia el precio y no toca las que cargaste a mano salvo que coincidan en país, categoría y fecha de vigencia (la vista previa lo avisa). El mercado "Other", la autenticación internacional, los mensajes de servicio y los descuentos por volumen no se cargan.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="row g-3 mb-3">
         {% for code, info in categoria_info.items %}

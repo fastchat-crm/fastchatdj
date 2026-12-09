@@ -502,6 +502,9 @@ class FormularioPorPestanasTest(unittest.TestCase):
         form = ConfiguracionForm(instance=Configuracion(nombre_empresa='X'))
         interruptor = form.fields['canal_tiktok_activo'].widget.attrs
         self.assertEqual((interruptor['class'], interruptor['role']), ('form-check-input', 'switch'))
+        for campo, nombre in (('canal_linkedin_activo', 'LinkedIn'), ('canal_youtube_activo', 'YouTube')):
+            self.assertEqual(form.fields[campo].widget.attrs['role'], 'switch')
+            self.assertEqual(form.fields[campo].label, nombre)
         self.assertNotIn('data-render', interruptor)
         self.assertEqual(form.fields['token_ia'].widget.attrs['class'], 'form-select')
         self.assertEqual(form.fields['nombre_empresa'].label, 'Nombre de la empresa')
@@ -588,6 +591,9 @@ class VistaConfiguracionTest(SinBase):
         self.assertFalse(cuerpo[0]['error'])
         self.assertTrue(self.confi.canal_whatsapp_qr_activo)
         self.assertFalse(self.confi.canal_tiktok_activo)
+        self.assertFalse(self.confi.canal_linkedin_activo)
+        self.assertFalse(self.confi.canal_youtube_activo)
+        self.assertTrue({'canal_linkedin_activo', 'canal_youtube_activo'} <= set(self.guardados[0]['update_fields']))
         self.assertNotIn('nombre_empresa', self.guardados[0]['update_fields'])
 
     def test_error_en_una_pestana_no_guarda_ni_redirige(self):

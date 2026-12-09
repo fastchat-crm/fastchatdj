@@ -453,7 +453,8 @@ class LeerEnPausaTest(ConDatos):
         SesionWhatsApp.objects.filter(pk=self.ventas.pk).update(activo=True)
         self.assertEqual(bandeja.no_leidas_por_red(Usuario.objects.get(pk=self.duena.pk)), {'instagram': 1, 'whatsapp': 4})
         self.assertEqual(self.lista('abiertas', self.ventas).count('<span class="ci-unread">1</span>'), 3)
-        self.assertEqual(self.client.get('/conversaciones/todas/abiertas/').content.decode().count('<span class="ci-unread">'), 4)
+        self.assertEqual(self.client.get('/conversaciones/todas/abiertas/', {'cuenta': ''}).content.decode().count('<span class="ci-unread">'), 4)
+        self.assertEqual(self.client.get('/conversaciones/todas/abiertas/').content.decode().count('<span class="ci-unread">'), 3)
 
     def test_el_aviso_enlaza_a_conectar_redes_solo_si_el_usuario_puede_abrirla(self):
         def aviso(html):
@@ -482,8 +483,10 @@ class EscribirSigueNegadoTest(ConDatos):
 
     def test_responder_con_texto_o_con_adjunto(self):
         total = self.total_mensajes()
-        for ruta in (self.ABIERTAS, '/whatsapp/conversaciones/'):
-            self.negado(self.publicar(ruta, action='send', pk=self.abierta.pk, mensaje='No debe salir'))
+        self.negado(self.publicar(self.ABIERTAS, action='send', pk=self.abierta.pk, mensaje='No debe salir'))
+        anterior = self.client.post('/whatsapp/conversaciones/', {'action': 'send', 'pk': self.abierta.pk,
+                                                                   'mensaje': 'No debe salir'}, **AJAX)
+        self.assertEqual((anterior.status_code, anterior['Location']), (302, self.ABIERTAS))
         adjunto = SimpleUploadedFile('catalogo.pdf', b'%PDF-1.4 inventado', content_type='application/pdf')
         self.negado(self.publicar(self.ABIERTAS, action='send', pk=self.abierta.pk, mensaje='Con adjunto', archivo=adjunto))
         self.assertEqual(self.total_mensajes(), total)
@@ -731,13 +734,15 @@ class AlcancePorUsuarioTest(ConDatos):
         self.assertEqual(entrada.status_code, 200)
         self.assertTrue(entrada.context['bandeja']['sin_redes'])
         self.assertNotIn('Ventas inventada', entrada.content.decode())
-        for ruta in ('/conversaciones/whatsapp/abiertas/', '/whatsapp/conversaciones/'):
-            respuesta = self.client.get(ruta, {'action': 'ver_mensajes', 'pk': self.abierta.pk}, **AJAX)
-            datos = json.loads(respuesta.content)
-            self.assertIs(datos['error'], True, ruta)
-            self.assertNotIn('html', datos, ruta)
-        self.assertNotIn('Mariana Abierta', json.loads(self.client.get(
-            '/whatsapp/conversaciones/', {'load_conversations': '1', 'sesion': self.ventas.pk}, **AJAX).content)['html'])
+        respuesta = self.client.get('/conversaciones/whatsapp/abiertas/', {'action': 'ver_mensajes', 'pk': self.abierta.pk}, **AJAX)
+        datos = json.loads(respuesta.content)
+        self.assertIs(datos['error'], True)
+        self.assertNotIn('html', datos)
+        anterior = self.client.get('/whatsapp/conversaciones/', {'action': 'ver_mensajes', 'pk': self.abierta.pk}, **AJAX)
+        self.assertEqual(anterior.status_code, 302)
+        self.assertTrue(anterior['Location'].startswith('/conversaciones/whatsapp/abiertas/?'))
+        self.assertNotIn('Mariana Abierta', self.client.get(
+            '/conversaciones/whatsapp/abiertas/', {'load_conversations': '1', 'sesion': self.ventas.pk}, **AJAX).content.decode())
         self.assertNotIn(bandeja.CLAVE_CUENTA_EN_PAUSA, self.client.session)
 
 

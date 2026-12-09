@@ -4,6 +4,7 @@ Solo las atiende un administrador de la plataforma (además del permiso de la pa
 `centro_ia_view`. Los precios los lee `crm/costos_ia.py`; los topes, `crm/topes_ia.py`.
 Documentación: .ai/docs/precios_topes_ia.md.
 """
+import logging
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -15,6 +16,7 @@ from core.funciones import log
 from crm import costos_ia, topes_ia
 from seguridad.perfiles import es_administrador_plataforma
 
+logger = logging.getLogger(__name__)
 LIMITE_FILAS = 200
 LIMITE_BUSQUEDA = 15
 PRECIO_MAXIMO = Decimal('10000')
@@ -190,7 +192,29 @@ def guardar_tope(request):
     fila.activo = request.POST.get('activo', 'on') in ('on', 'true', '1')
     fila.save(request=request)
     log(f'Tope de {tope} tokens por {periodo} para {tipo} {objetivo.id}', request, 'change', obj=fila.id)
+    if campo == 'perfil' and periodo == 'mes' and fila.activo and _aprobar_con_tope(objetivo.pk):
+        log(f'Aprobó la cuenta #{objetivo.pk} para la IA de la plataforma al ponerle un tope mensual propio', request,
+            'change', obj=objetivo.pk)
+        return _ok(TEXTO_APROBADA_CON_TOPE)
     return _ok('Tope guardado.')
+
+
+TEXTO_APROBADA_CON_TOPE = ('Tope guardado. La cuenta estaba por aprobar: con su tope mensual propio queda aprobada para '
+                           'la IA de la plataforma.')
+
+
+def _aprobar_con_tope(perfil_id):
+    """Un tope mensual propio en una cuenta por aprobar la aprueba de forma explícita (`claves_defecto.APROBAR`): así su
+    tope es ese en todos los canales, también el chat web, y no queda a medias. True si estaba por aprobar."""
+    from crm import claves_defecto
+    try:
+        if claves_defecto.aprobada(perfil_id):
+            return False
+        claves_defecto.guardar(claves_defecto.APROBAR, [perfil_id])
+        return True
+    except Exception:
+        logger.exception('Topes: no se pudo aprobar la cuenta %s al ponerle un tope mensual propio', perfil_id)
+        return False
 
 
 def eliminar_tope(request):

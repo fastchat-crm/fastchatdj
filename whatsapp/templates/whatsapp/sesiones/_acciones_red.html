@@ -1,0 +1,40 @@
+{% load i18n %}<div class="kebab-sep"></div>
+<div class="kebab-heading">{% trans "Acciones de Cuenta" %}</div>
+{% if usuarios %}
+    <button type="button" class="kebab-item" data-action="usuarios"><i class="fa fa-users"></i>
+        {% trans "Usuarios asignables" %}
+    </button>
+{% endif %}
+{% if oauth %}
+    <button type="button" class="kebab-item" data-red-form="probar" data-red-url="{{ url_acciones }}" data-id="{{ sesion.id }}">
+        <i class="fa fa-stethoscope text-primary"></i> {% trans "Comprobar conexión" %}
+    </button>
+    {% if sesion.estado != 'conectado' or sesion.config_oauth.token_expira_en and not sesion.config_oauth.refresh_token %}
+        <a href="/{{ red }}/oauth/inicio/" class="kebab-item" data-conectar-red><i class="fa fa-plug"></i> {% trans "Reconectar" %}</a>
+    {% endif %}
+{% else %}
+    {% if probar %}
+        <button type="button" class="kebab-item" data-red-accion="probar" data-red-url="{{ url_acciones }}" data-id="{{ sesion.id }}">
+            <i class="fa fa-plug text-success"></i> {% trans "Probar conexión" %}
+        </button>
+    {% endif %}
+    <button type="button" class="kebab-item" data-red-accion="diagnostico" data-red-url="{{ url_acciones }}" data-id="{{ sesion.id }}">
+        <i class="fa fa-stethoscope text-primary"></i> {% trans "Comprobar conectividad" %}
+    </button>
+    {% if token and ver_meta %}
+        <a href="{{ url_acciones }}?avanzado=1" class="kebab-item"><i class="fa fa-key"></i> {% trans "Con token (avanzado)" %}</a>
+    {% endif %}
+{% endif %}
+<div class="kebab-sep"></div>
+<div class="kebab-heading">{% trans "Acciones críticas" %}</div>
+{% if oauth %}
+    <button type="button" class="kebab-item kebab-danger" data-red-form="desconectar" data-red-url="{{ url_acciones }}" data-id="{{ sesion.id }}"
+            data-confirmar="{% blocktrans trimmed with nombre=sesion.nombre %}¿Desconectar {{ nombre }}? MensajerIA pedirá a la red que revoque el acceso.{% endblocktrans %}">
+        <i class="fa fa-link-slash"></i> {% trans "Desconectar" %}
+    </button>
+{% else %}
+    <button type="button" class="kebab-item kebab-danger" data-red-accion="delete" data-red-url="{{ url_acciones }}" data-id="{{ sesion.id }}"
+            data-confirmar="{% blocktrans trimmed with nombre=sesion.nombre %}¿Eliminar la cuenta «{{ nombre }}»? Sus conversaciones se conservan.{% endblocktrans %}">
+        <i class="fa fa-trash"></i> {% trans "Eliminar cuenta" %}
+    </button>
+{% endif %}

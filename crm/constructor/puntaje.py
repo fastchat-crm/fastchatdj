@@ -10,13 +10,16 @@ ningún id, clave, modelo ni costo.
 Lo contado se guarda en caché `TTL_SEG` segundos por usuario, junto con la versión del dueño. Guardar o borrar un
 modelo contado cambia esa versión (`conectar_senales`, desde `crm/apps.py`), así el puntaje se recalcula en la
 siguiente visita. Si la caché falla, se calcula igual. Los enlaces se arman en cada petición con las pantallas que el
-usuario puede abrir.
+usuario puede abrir. "Conecta una red" lleva a la primera pantalla de cuentas que el usuario abre, de las seis redes
+(`seguridad/redes.py`); respuestas rápidas y bienvenida, solo a las de las redes con conversaciones (`URLS_CUENTAS`).
 """
 import logging
 
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Max, Q
+
+from seguridad.redes import REDES
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +28,7 @@ CLAVE_CACHE = 'constructor_puntaje:{}'
 CLAVE_VERSION = 'constructor_puntaje_version:{}'
 MAX_PASOS = 3
 URLS_CUENTAS = ('/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/')
+URLS_CONECTAR = tuple(dict.fromkeys(red['url'] for red in REDES))
 URLS_PIPELINE = ('/crm/pipeline/', '/whatsapp/pipeline/')
 URLS_FLUJOS = ('/crm/departamentos_chatbots/', '/crm/entrenamiento/wizard/', '/crm/entrenamiento/')
 URLS_AUTOMATIZAR = ('/automatizacion/', '/whatsapp/secuencias/')
@@ -39,7 +43,7 @@ PARTES = (
         ('oferta', 1 / 3, 1, 'Agrega un producto o un servicio', ('/crm/perfil_empresa/',), 'Completar el perfil'),
     )),
     ('redes', 'Redes conectadas', 15, (
-        ('conectada', 1, 1, 'Conecta una red', URLS_CUENTAS, 'Conectar una red'),
+        ('conectada', 1, 1, 'Conecta una red', URLS_CONECTAR, 'Conectar una red'),
     )),
     ('pipeline', 'Pipeline de ventas', 10, (
         ('etapas', 1 / 2, 3, 'Arma un pipeline con 3 etapas', URLS_PIPELINE, 'Abrir el pipeline'),

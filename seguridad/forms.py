@@ -21,9 +21,11 @@ PESTANAS_CONFIGURACION = (
      'campos': ('telefono', 'email', 'web', 'direccion', 'email_notificacion')},
     {'id': 'landing', 'nombre': 'Landing', 'descripcion': 'Fotos, botón de demo, canales y testimonios de la página pública.',
      'campos': ()},
+    {'id': 'acceso', 'nombre': 'Acceso', 'descripcion': 'Quién puede crear una cuenta desde la página pública.',
+     'campos': ()},
     {'id': 'canales', 'nombre': 'Canales', 'descripcion': 'Canales que se pueden conectar en la plataforma.',
      'campos': ('canal_whatsapp_qr_activo', 'canal_whatsapp_api_activo', 'canal_instagram_activo',
-                'canal_messenger_activo', 'canal_tiktok_activo')},
+                'canal_messenger_activo', 'canal_tiktok_activo', 'canal_linkedin_activo', 'canal_youtube_activo')},
     {'id': 'ia', 'nombre': 'IA', 'descripcion': 'Clave y servicios que usan las funciones de IA del sistema.',
      'campos': ('token_ia', 'ia_features_activas', 'tika_activo', 'tika_url')},
     {'id': 'legal', 'nombre': 'Legal', 'descripcion': 'Términos y condiciones y política de privacidad.', 'campos': ()},
@@ -53,6 +55,8 @@ ETIQUETAS_CONFIGURACION = {
     'canal_instagram_activo': ('Instagram Direct', ''),
     'canal_messenger_activo': ('Facebook Messenger', ''),
     'canal_tiktok_activo': ('TikTok', ''),
+    'canal_linkedin_activo': ('LinkedIn', 'Necesita las credenciales de la app de LinkedIn en Conexiones de la plataforma.'),
+    'canal_youtube_activo': ('YouTube', 'Necesita las credenciales de la app de Google en Conexiones de la plataforma.'),
     'token_ia': ('API key de IA del sistema', 'La usan las opciones «Crear con IA» del CRM. Sin key, esas opciones quedan desactivadas.'),
     'ia_features_activas': ('Funciones de IA del sistema', 'Interruptor general: apagado, «Crear con IA» no aparece aunque haya key.'),
     'tika_activo': ('Lectura de documentos con Apache Tika', 'Saca el texto de PDF, Word, PowerPoint e imágenes para entrenar a los agentes sin gastar tokens.'),
@@ -214,7 +218,9 @@ class ConfiguracionForm(ModelFormBase):
 
 class CredencialMetaAppForm(ModelFormBase):
     """Credenciales de la Meta App. Lo usa la pestaña Meta de Conexiones de la plataforma (`view_conexiones`). Los
-    secretos nunca se pintan: el campo sale vacío, vacío conserva el guardado y los opcionales se quitan con su casilla."""
+    secretos se pintan en claro en su campo (decisión del dueño, 2026-12-06: "quiero ver directo"; la pantalla es solo del
+    superusuario en perfil Administrador). El mismo valor o vacío conserva el guardado; los opcionales se quitan con su
+    casilla."""
     SECRETOS = ('app_secret', 'system_user_token', 'app_secrets_extra')
     QUITABLES = ('system_user_token', 'app_secrets_extra')
     ATRIBUTOS_FUERA = ('cols', 'rows', 'data-parsley-required', 'data-parsley-required-message')
@@ -255,15 +261,16 @@ class CredencialMetaAppForm(ModelFormBase):
         self._secretos_guardados = {campo: (getattr(self.instance, campo, '') or '') if self.instance.pk else ''
                                     for campo in self.SECRETOS}
         for campo in self.SECRETOS:
-            self.initial[campo] = ''
+            self.initial[campo] = self._secretos_guardados[campo]
             attrs = {k: v for k, v in self.fields[campo].widget.attrs.items() if k not in self.ATRIBUTOS_FUERA}
             attrs['placeholder'] = 'Vacío conserva el guardado' if self._guardado(campo) else 'Pega el secreto'
-            attrs['autocomplete'] = 'new-password'
+            attrs['autocomplete'] = 'off'
+            attrs['spellcheck'] = 'false'
             if campo == 'app_secrets_extra':
                 attrs['rows'] = 2
                 self.fields[campo].widget = forms.Textarea(attrs=attrs)
             else:
-                self.fields[campo].widget = forms.PasswordInput(render_value=False, attrs=attrs)
+                self.fields[campo].widget = forms.TextInput(attrs=attrs)
             self.fields[campo].required = False
             if campo != 'app_secret' or self._guardado(campo):
                 self.fields[campo].label = str(self.fields[campo].label).replace(self.MARCA_OBLIGATORIO, '')
@@ -297,6 +304,8 @@ class CredencialMetaAppForm(ModelFormBase):
         datos = super(CredencialMetaAppForm, self).clean()
         for campo in self.SECRETOS:
             valor = (datos.get(campo) or '').strip()
+            if valor and valor == self._secretos_guardados[campo].strip():
+                valor = ''
             if campo in self.QUITABLES and datos.get(f'quitar_{campo}') and valor:
                 self.add_error(campo, self.QUITAR_Y_NUEVO)
             elif campo in self.QUITABLES and datos.get(f'quitar_{campo}'):
@@ -398,11 +407,18 @@ class ModuloGrupoForm(ModelFormBase):
         exclude = ( 'usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status')
 
     def __init__(self, *args, **kwargs):
-        kwargs["no_requeridos"] = ["modulos"]
+        kwargs["no_requeridos"] = ["modulos", "perfil"]
         super(ModuloGrupoForm, self).__init__(*args, **kwargs)
         self.fields['modulos'].queryset = self.fields['modulos'].queryset.order_by('orden')
         self.fields['modulos'].widget = forms.HiddenInput()
         self.initial["modulos"] = ""
+        self.fields['perfil'].widget.attrs['class'] = 'form-select'
+        self.fields['perfil'].help_text = ('Administrador: la sección sale en el menú del perfil Administrador y sus '
+                                           'pantallas son solo de administración.')
+
+    def clean_perfil(self):
+        """Si el pedido no trae el perfil (un formulario viejo), se conserva el de la sección; en una nueva, Cliente."""
+        return self.cleaned_data.get('perfil') or getattr(self.instance, 'perfil', None) or 'cliente'
 
 
 class GroupModuloForm(ModelFormBase):

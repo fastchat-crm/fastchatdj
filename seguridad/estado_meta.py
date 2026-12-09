@@ -14,7 +14,9 @@ y valido si estamos disponibles para funcionar". Diseño: /home/fastchat/staging
   WhatsApp. Solo GET, con el tiempo máximo y sin redirecciones de `conexiones._consultar`.
   Nunca guarda un token ni el texto de error de Meta: solo estados de una lista cerrada.
 - Lo que Meta no deja leer (la app publicada) se confirma solo con la evidencia de una conexión de un cliente
-  (`marcar_conexion`, que llaman las vueltas de OAuth) o con una casilla con fecha (el trámite `app_publicada`).
+  (`marcar_conexion`, que llaman las vueltas de OAuth) o con «Comprobar» de los trámites de Meta
+  (`comprobar_pasos`, § 10 quindecies): ya no hay casillas para marcar a mano. Una marca guardada antes se muestra
+  como «confirmada a mano antes, sin comprobar» y nunca deja una capacidad lista por sí sola.
 """
 import json
 import logging
@@ -206,13 +208,14 @@ def _accion(texto, icono, tipo, destino, primaria=True):
     return accion
 
 
-def _cap(definicion, estado, motivo, evidencias=(), accion=None, detalle=(), casillas=(), causa=''):
+def _cap(definicion, estado, motivo, evidencias=(), accion=None, detalle=(), causa=''):
     clave, nombre, icono, ayuda, obligatoria = definicion
     estado = estado if obligatoria or estado != PENDIENTE else OPCIONAL
     return {'clave': clave, 'nombre': nombre, 'icono': icono, 'ayuda': ayuda, 'obligatoria': obligatoria,
             'estado': estado, 'estado_texto': TEXTO_ESTADO[estado], 'estado_icono': ICONO_ESTADO[estado],
             'clase': CLASE_ESTADO.get(estado, 'gris'), 'motivo': motivo, 'evidencias': list(evidencias),
-            'accion': accion, 'detalle': list(detalle), 'casillas': list(casillas), 'causa': causa}
+            'accion': accion, 'detalle': list(detalle), 'causa': causa,
+            'permisos': list(PERMISOS.get(clave, ()))}
 
 
 def _plural(n, uno, varios):
@@ -230,9 +233,7 @@ def _permisos(catalogo, clave):
 
 def _evidencias_permisos(clave, aprobados, sin_aprobar):
     if sin_aprobar:
-        return [_evidencia('meta', 'sin aprobar', 'mal', codigo=n) for n in sin_aprobar[:3]] + (
-            [_evidencia('meta', f'{len(sin_aprobar) - 3} permisos más sin aprobar', 'mal')]
-            if len(sin_aprobar) > 3 else [])
+        return [_evidencia('meta', 'sin aprobar', 'mal', codigo=n) for n in sin_aprobar]
     if aprobados:
         total = len(PERMISOS[clave])
         return [_evidencia('meta', f'permisos {NOMBRE_PERMISOS[clave]} aprobados ({len(aprobados)} de {total})',
@@ -267,9 +268,16 @@ def _tramite(filas, clave):
     return {'marcada': False, 'fecha': None}
 
 
-def _casilla(clave, texto, ayuda, tramite):
-    return {'tramite': clave, 'texto': texto, 'ayuda': ayuda, 'marcada': tramite['marcada'],
-            'fecha': tramite['fecha']}
+def _comprobado(filas, paso):
+    """(resultado, fecha) del último «Comprobar» del trámite de Meta (`comprobar_pasos`) si dijo Comprobado o No está
+    listo; (None, None) si no hay uno."""
+    from seguridad import comprobar_pasos as cp, conexiones
+    dato = conexiones._json(filas, cp.llave('meta')).get(paso)
+    dato = dato if isinstance(dato, dict) else {}
+    fecha = conexiones._momento(dato.get('fecha'))
+    if dato.get('resultado') in (cp.COMPROBADO, cp.NO_LISTO) and fecha:
+        return dato['resultado'], fecha
+    return None, None
 
 
 def _whatsapp(credenciales, prueba, local):
@@ -375,9 +383,13 @@ def _un_clic(credenciales, comprobacion, catalogo, filas, consolas):
     else:
         detalle.append(('nada', 'Config ID de WhatsApp cargado; Meta no dejó confirmarlo.'))
     detalle += _detalle_permisos(aprobados, sin_aprobar, sin_dato)
+    from seguridad.comprobar_pasos import COMPROBADO
     negocio = NEGOCIO_DE_VERIFICACION.get((comprobacion.get('tech_provider') or {}).get('verificacion'), '')
+    leido, cuando = _comprobado(filas, 'verificacion_negocio')
+    leido_todo = _fecha(comprobacion.get('fecha'))
+    if leido and (not negocio or not leido_todo or cuando >= leido_todo):
+        negocio = 'verificado' if leido == COMPROBADO else 'no_verificado'
     tramite_negocio = _tramite(filas, 'verificacion_negocio')
-    casillas = []
     if negocio == 'verificado':
         evidencias.append(_evidencia('meta', 'negocio verificado', 'bien'))
         detalle.append(('ok', 'Meta dice que el negocio está verificado.'))
@@ -386,68 +398,66 @@ def _un_clic(credenciales, comprobacion, catalogo, filas, consolas):
                                      else 'negocio sin verificar', 'espera' if negocio == 'pendiente' else 'mal'))
         detalle.append(('espera' if negocio == 'pendiente' else 'mal', 'Meta todavía no verificó el negocio.'))
     elif tramite_negocio['marcada']:
-        evidencias.append(_evidencia('tu', 'negocio verificado', 'bien'))
-        detalle.append(('ok', 'Confirmaste que Meta verificó el negocio.'))
+        detalle.append(('nada', 'Verificación del negocio: confirmada a mano antes, sin comprobar. Pulsa «Comprobar» en '
+                                'los trámites de Meta: no cuenta hasta que Meta la lea.'))
     else:
-        detalle.append(('nada', 'Verificación del negocio: Meta no dejó leerla.'))
-        casillas.append(_casilla('verificacion_negocio', 'Meta verificó el negocio dueño de la app',
-                                 'Se lee sola con el Business Manager ID y el System User Token cargados en '
-                                 'Credenciales. Si Meta no la devuelve, márcalo una vez.', tramite_negocio))
+        detalle.append(('nada', 'Verificación del negocio: sin leer. Pulsa «Comprobar» en los trámites de Meta.'))
     conectado = _fecha(filas.get(LLAVE_UN_CLIC)) or _fecha(filas.get(LLAVE_LOGIN))
+    live, cuando_live = _comprobado(filas, 'app_publicada')
     tramite_live = _tramite(filas, 'app_publicada')
     if conectado:
         evidencias.append(_evidencia('sistema', 'un cliente se conectó solo', 'bien', conectado))
         detalle.append(('ok', f'App publicada: se confirmó sola con la conexión de un cliente del '
                               f'{conectado:%d/%m/%Y}.'))
+    elif live == COMPROBADO:
+        evidencias.append(_evidencia('sistema', 'conectó una cuenta alguien sin rol en la app', 'bien', cuando_live))
+        detalle.append(('ok', f'App publicada (modo Live): lo dedujo «Comprobar» el {cuando_live:%d/%m/%Y}.'))
     elif tramite_live['marcada']:
-        evidencias.append(_evidencia('tu', 'app publicada (modo Live)', 'bien'))
-        detalle.append(('ok', 'Confirmaste que la app está publicada (modo Live).'))
+        detalle.append(('nada', 'App publicada: confirmada a mano antes, sin comprobar. Pulsa «Comprobar» en los '
+                                'trámites de Meta: no cuenta hasta que se deduzca.'))
     else:
-        detalle.append(('nada', 'App publicada: sin confirmar.'))
-    if not conectado:
-        casillas.append(_casilla('app_publicada', 'La app está publicada en Meta (modo Live)',
-                                 'Meta no deja leer esto. Márcalo una vez; se confirma solo cuando un cliente conecte '
-                                 'su número.', tramite_live))
+        detalle.append(('nada', 'App publicada: sin comprobar. Pulsa «Comprobar» en los trámites de Meta.'))
+    publicada = bool(conectado or live == COMPROBADO)
     detalle.append(('ok' if credenciales.get('tech_provider') else 'nada',
                     'La conexión de un clic está encendida.' if credenciales.get('tech_provider')
                     else 'La conexión de un clic está apagada.'))
     if not credenciales.get('config_id'):
         return _cap(definicion, PENDIENTE, 'Falta el Config ID de WhatsApp (Embedded Signup): sin él no se abre la '
                     'ventana de Meta para tus clientes.', evidencias,
-                    _accion('Pegar el Config ID de WhatsApp', 'fa-paste', 'editar', 'config_id'), detalle, casillas)
+                    _accion('Pegar el Config ID de WhatsApp', 'fa-paste', 'editar', 'config_id'), detalle)
     if config == 'no_aparece':
         return _cap(definicion, NO_FUNCIONA, 'Meta no reconoce el Config ID de WhatsApp guardado.', evidencias,
-                    _accion('Corregir el Config ID', 'fa-pen', 'editar', 'config_id'), detalle, casillas)
+                    _accion('Corregir el Config ID', 'fa-pen', 'editar', 'config_id'), detalle)
     if sin_aprobar:
         return _cap(definicion, PENDIENTE, f'Falta que Meta apruebe {_plural(len(sin_aprobar), "permiso", "permisos")} '
                     'para usarlos con números de clientes. Mientras tanto, los números se conectan a mano desde '
-                    'Sesiones.', evidencias, _accion_permisos(consolas.get('acceso_avanzado')), detalle, casillas)
+                    'Sesiones.', evidencias, _accion_permisos(consolas.get('acceso_avanzado')), detalle)
     if sin_dato:
         return _cap(definicion, SIN_COMPROBAR, 'Todavía no se leyeron los permisos de WhatsApp. Pulsa «Comprobar todo '
-                    'ahora».', evidencias, None, detalle, casillas)
+                    'ahora».', evidencias, None, detalle)
     if negocio in ('pendiente', 'no_verificado'):
         consola = consolas.get('verificacion_negocio')
         return _cap(definicion, PENDIENTE, 'Meta todavía no verificó el negocio dueño de la app.', evidencias,
                     _accion('Abrir la verificación en Meta', 'fa-arrow-up-right-from-square', 'consola',
-                            consola['url']) if consola else None, detalle, casillas)
-    if negocio != 'verificado' and not tramite_negocio['marcada']:
+                            consola['url']) if consola else None, detalle)
+    if negocio != 'verificado':
         falta = _falta_para_verificar(credenciales)
         if falta:
             nombre = 'el Business Manager ID' if falta == 'business_id' else 'el System User Token'
-            return _cap(definicion, PENDIENTE, f'No se pudo leer la verificación del negocio: carga {nombre} o '
-                        'confírmala abajo.', evidencias,
-                        _accion(f'Pegar {nombre}', 'fa-paste', 'editar', falta), detalle, casillas)
-        return _cap(definicion, PENDIENTE, 'Meta no devolvió la verificación del negocio: confírmala abajo.',
-                    evidencias, None, detalle, casillas)
-    if not conectado and not tramite_live['marcada']:
-        return _cap(definicion, PENDIENTE, 'Confirma que la app está publicada en Meta (modo Live).', evidencias,
-                    None, detalle, casillas)
+            return _cap(definicion, PENDIENTE, f'No se pudo leer la verificación del negocio: carga {nombre} y '
+                        'pulsa «Comprobar» en «Verificación del negocio aprobada», abajo.', evidencias,
+                        _accion(f'Pegar {nombre}', 'fa-paste', 'editar', falta), detalle)
+        return _cap(definicion, PENDIENTE, 'Meta no devolvió la verificación del negocio: pulsa «Comprobar» en '
+                    '«Verificación del negocio aprobada», abajo.', evidencias, None, detalle)
+    if not publicada:
+        return _cap(definicion, PENDIENTE, 'Falta comprobar que la app está publicada en Meta (modo Live): pulsa '
+                    '«Comprobar» en «App en modo Live», abajo.', evidencias, None, detalle)
     if not credenciales.get('tech_provider'):
         return _cap(definicion, PENDIENTE, 'Todo lo que pide Meta está listo: enciende la conexión de un clic.',
                     evidencias, _accion('Encender la conexión de un clic', 'fa-toggle-on', 'editar',
-                                        'es_tech_provider'), detalle, casillas)
+                                        'es_tech_provider'), detalle)
     motivo = 'Activa.' + (f' El último cliente se conectó solo el {conectado:%d/%m/%Y}.' if conectado else '')
-    return _cap(definicion, LISTO, motivo, evidencias, None, detalle, casillas)
+    return _cap(definicion, LISTO, motivo, evidencias, None, detalle)
 
 
 def _red_social(clave, credenciales, prueba, catalogo, local, consolas):

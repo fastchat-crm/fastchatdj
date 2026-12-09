@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.6">
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
 {% endblock %}
 
 {% block content %}
@@ -9,6 +9,7 @@
         <div class="em-barra">
             <p class="em-tenue mb-0">Son plantillas de especialistas de IA para generar contenido. Cada marca usa una base y la ajusta con su guía de voz; lo que cambies aquí les llega en cuanto lo guardas, sin pisar lo que cada marca personalizó.</p>
             <div class="em-acciones">
+                <a class="btn btn-light" href="/crm/equipos-marca/fichas/"><i class="fa fa-ruler-combined" aria-hidden="true"></i>Fichas técnicas por red</a>
                 <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#em-modal-importar"><i class="fa fa-file-import" aria-hidden="true"></i>Importar</button>
                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#em-modal-nueva"><i class="fa fa-plus" aria-hidden="true"></i>Nueva base</button>
             </div>

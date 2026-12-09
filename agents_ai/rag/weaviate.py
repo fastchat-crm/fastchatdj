@@ -74,8 +74,12 @@ def tenant_de_empresa(empresa_id) -> str:
 # ---------------------------------------------------------------------------
 
 def _embeddings(gemini_api_key: str):
+    """Embeddings de Gemini con la clave que llega; pasa por el control único de las claves de la plataforma y, con una
+    de la plataforma, indexar (`embed_documents`) cuenta fragmentos (`autorizacion.vigilar_embeddings`)."""
+    from agents_ai.providers.autorizacion import exigir_clave, vigilar_embeddings
     from langchain_google_genai import GoogleGenerativeAIEmbeddings
-    return GoogleGenerativeAIEmbeddings(model=EMBED_MODEL, google_api_key=gemini_api_key)
+    clave = exigir_clave(gemini_api_key, uso='embeddings')
+    return vigilar_embeddings(GoogleGenerativeAIEmbeddings(model=EMBED_MODEL, google_api_key=clave), clave)
 
 
 def _embed_en_lotes(emb, textos: list[str], lote: int = 20, pausa: float = 1.2,

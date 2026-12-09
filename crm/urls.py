@@ -8,6 +8,7 @@ from .view_constructor import constructor_view
 from .view_cliente import clienteView
 from .view_endpoint_api import endpoint_api_view
 from .view_equipos_marca import equipo_view as equipo_marca_view, listado_view as equipos_marca_view
+from .view_fichas_tecnicas import fichas_view as fichas_tecnicas_view
 from .view_industria import industriaView
 from .view_mi_equipo_marca import mi_equipo_view
 from .view_mientrenamiento import entrenamiento_ia_view
@@ -102,6 +103,11 @@ crm_urls = (
         "nombre": "Equipos de marca",
         "url": 'equipos-marca/',
         "vista": equipos_marca_view,
+    },
+    {
+        "nombre": "Fichas técnicas por red",
+        "url": 'equipos-marca/fichas/',
+        "vista": fichas_tecnicas_view,
     },
     {
         "nombre": "Equipo de una marca (base)",

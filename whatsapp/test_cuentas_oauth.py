@@ -299,6 +299,96 @@ class ConBase(TestCase):
         self.assertEqual(sesion.estado, 'desconectado')
         self.assertEqual(sesion.config_oauth.ultimo_error, co.RECONECTAR)
 
+    def test_youtube_guarda_la_fecha_del_consentimiento_y_de_cada_renovacion(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        config = self._cuenta(self.dueno).config_oauth
+        self.assertEqual(set(config.datos), {'subidas', co.MARCA_CONSENTIMIENTO})
+        config.token_expira_en = timezone.now() - timedelta(minutes=1)
+        config.save()
+        from whatsapp.models import ConfigOAuthRed
+        ConfigOAuthRed.objects.filter(pk=config.pk).update(datos={**config.datos, 'retencion_desde': '2026-12-01'})
+        red = Red({('POST', 'https://oauth2.googleapis.com/token'): Respuesta(200, {'access_token': 'ya29.nuevo',
+                                                                                    'expires_in': 3599})})
+        with mock.patch('requests.request', side_effect=red):
+            co.token_vigente(config)
+        config.refresh_from_db()
+        self.assertEqual(set(config.datos), {'subidas', 'retencion_desde', co.MARCA_CONSENTIMIENTO,
+                                             co.MARCA_RENOVACION})
+        self.assertEqual(config.access_token, 'ya29.nuevo')
+        self.assertNotIn('ya29', json.dumps(config.datos))
+        linkedin = co.guardar_cuenta(self._request(self.dueno), 'linkedin',
+                                     {'id': 'urn:li:organization:56', 'nombre': 'Página B', 'datos': {}},
+                                     {'access_token': 'AQVacceso', 'expires_in': 3600})
+        self.assertEqual(linkedin.config_oauth.datos, {})
+
+    def test_tiktok_guarda_el_entorno_y_la_clave_del_par_usado_al_conectar_y_al_renovar(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        par = {'client_id': 'awclave1234', 'client_secret': 'secreto-abc-123', 'entorno': 'sandbox'}
+        mock.patch('seguridad.conexiones.credenciales_tiktok_oauth', side_effect=lambda: dict(par)).start()
+        tokens = {'access_token': 'act.acceso-1', 'refresh_token': 'rft.renovar-1', 'expires_in': 86400,
+                  **co.marcas_de_app(co.credenciales('tiktok'))}
+        sesion = co.guardar_cuenta(self._request(self.dueno), 'tiktok', {'id': 'open123', 'nombre': 'Marca', 'datos': {}},
+                                   tokens)
+        config = sesion.config_oauth
+        self.assertEqual(config.datos, {co.MARCA_ENTORNO: 'sandbox', co.MARCA_CLAVE: '1234'})
+        red = Red({('POST', 'https://open.tiktokapis.com/v2/oauth/token/'): Respuesta(200, {
+            'access_token': 'act.nuevo', 'expires_in': 86400, 'refresh_token': 'rft.renovar-2',
+            'refresh_expires_in': 31536000})})
+        par.update(client_id='awotraclave9876', entorno='produccion')
+        config.token_expira_en = timezone.now() - timedelta(minutes=1)
+        config.save()
+        with mock.patch('requests.request', side_effect=red):
+            co.token_vigente(config)
+        config.refresh_from_db()
+        self.assertEqual(config.access_token, 'act.nuevo')
+        self.assertEqual((config.datos[co.MARCA_ENTORNO], config.datos[co.MARCA_CLAVE]), ('produccion', '9876'))
+        self.assertIn(co.MARCA_RENOVACION, config.datos)
+        par.update(entorno='')
+        config.token_expira_en = timezone.now() - timedelta(minutes=1)
+        config.save()
+        with mock.patch('requests.request', side_effect=red):
+            co.token_vigente(config)
+        config.refresh_from_db()
+        self.assertNotIn(co.MARCA_ENTORNO, config.datos)
+        self.assertNotIn(co.MARCA_CLAVE, config.datos)
+        self.assertNotIn('act.', json.dumps(config.datos))
+        self.assertNotIn('rft.', json.dumps(config.datos))
+        self.assertNotIn('secreto', json.dumps(config.datos))
+        self.assertEqual(co.marcas_de_app({'client_id': 'corta', 'entorno': 'produccion'}), {})
+
+    def test_un_error_de_la_base_al_leer_datos_no_impide_guardar_el_token(self):
+        """Hallazgo N-1: en PostgreSQL un `DatabaseError` deja abortada la transacción de la petición
+        (`ATOMIC_REQUESTS`). La lectura de `datos` al renovar va en su propio punto de guardado, así el token renovado se
+        guarda igual. El error se imita con `transaction.set_rollback(True)`, que marca el bloque atómico más interno
+        como lo haría PostgreSQL."""
+        from datetime import timedelta
+        from django.db import DatabaseError, transaction
+        from django.utils import timezone
+        from whatsapp.models import ConfigOAuthRed
+        config = self._cuenta(self.dueno).config_oauth
+        config.token_expira_en = timezone.now() - timedelta(minutes=1)
+        config.save()
+        niveles = []
+
+        def lectura_rota(_config):
+            niveles.append(len(transaction.get_connection().savepoint_ids))
+            transaction.set_rollback(True)
+            raise DatabaseError('la lectura falló')
+
+        red = Red({('POST', 'https://oauth2.googleapis.com/token'): Respuesta(200, {'access_token': 'ya29.nuevo',
+                                                                                    'expires_in': 3599})})
+        with transaction.atomic():
+            fuera = len(transaction.get_connection().savepoint_ids)
+            with mock.patch.object(co, '_datos_guardados', side_effect=lectura_rota), \
+                    mock.patch('requests.request', side_effect=red):
+                self.assertEqual(co.token_vigente(config), 'ya29.nuevo')
+            guardado = ConfigOAuthRed.objects.get(pk=config.pk)
+        self.assertEqual(niveles, [fuera + 1])
+        self.assertEqual(guardado.access_token, 'ya29.nuevo')
+        self.assertNotIn(co.MARCA_RENOVACION, guardado.datos)
+
     def _vuelta_google(self, client, code=None, state=None):
         code = code or f'4/0{self._testMethodName}'
         respuesta = client.get('/youtube/oauth/inicio/')
@@ -340,7 +430,7 @@ class ConBase(TestCase):
         canje = red.llamadas[0]
         self.assertEqual(canje['data']['grant_type'], 'authorization_code')
         self.assertTrue(canje['data']['code_verifier'])
-        pagina = self.client.get('/youtube/sesiones/')
+        pagina = self.client.get('/youtube/sesiones/', follow=True)
         self.assertEqual(pagina.status_code, 200)
         html = pagina.content.decode()
         self.assertIn('Canal Flujo', html)
@@ -377,7 +467,7 @@ class ConBase(TestCase):
         sesion = SesionWhatsApp.objects.get(session_id='youtube-UCcanal123')
         self.assertEqual(sesion.usuario_id, self.dueno.pk)
         self.assertEqual(sesion.config_oauth.access_token, 'ya29.acceso-1')
-        pagina = self.client.get('/youtube/sesiones/').content.decode()
+        pagina = self.client.get('/youtube/sesiones/', follow=True).content.decode()
         self.assertNotIn('Canal A', pagina)
         self.assertIn('ya está conectada en otro equipo', pagina)
 
@@ -404,7 +494,7 @@ class ConBase(TestCase):
     def test_vistas_solo_muestran_y_operan_cuentas_del_equipo(self):
         sesion = self._cuenta(self.dueno)
         self.client.force_login(self.otro)
-        self.assertNotIn('Canal A', self.client.get('/youtube/sesiones/').content.decode())
+        self.assertNotIn('Canal A', self.client.get('/youtube/sesiones/', follow=True).content.decode())
         with mock.patch('requests.request', side_effect=AssertionError('no debe llamar')):
             self.client.post('/youtube/sesiones/', {'action': 'desconectar', 'cuenta': sesion.pk})
             comentarios = self.client.get('/comentarios/youtube/', {'cuenta': sesion.pk}).content.decode()
@@ -417,11 +507,12 @@ class ConBase(TestCase):
         from autenticacion.models import Usuario
         asesor = Usuario.objects.create_user(username='asesor', password='x', is_staff=True)
         self.client.force_login(asesor)
-        for ruta in ('/youtube/sesiones/', '/youtube/oauth/inicio/', '/linkedin/publicaciones/', '/comentarios/linkedin/'):
+        for ruta in ('/youtube/sesiones/', '/youtube/oauth/inicio/', '/publicaciones/linkedin/nueva/', '/comentarios/linkedin/'):
             respuesta = self.client.get(ruta)
             self.assertEqual(respuesta.status_code, 403, ruta)
             self.assertNotIn('Location', respuesta, ruta)
             self.assertIn('Esta sección no está en tu perfil', respuesta.content.decode(), ruta)
+        self.assertEqual(self.client.get('/linkedin/publicaciones/')['Location'], '/publicaciones/linkedin/nueva/')
 
     def test_enlaces_de_captacion_solo_del_usuario(self):
         from whatsapp.models import EnlaceCrecimiento, SesionWhatsApp
@@ -440,7 +531,7 @@ class ConBase(TestCase):
                           {'id': 'urn:li:organization:55', 'nombre': 'Página A', 'usuario': 'pagina-a', 'datos': {}},
                           {'access_token': 'AQVacceso', 'expires_in': 3 * 24 * 3600})
         self.client.force_login(self.dueno)
-        html = self.client.get('/linkedin/sesiones/').content.decode()
+        html = self.client.get('/linkedin/sesiones/', follow=True).content.decode()
         self.assertIn('LinkedIn da este acceso hasta el', html)
         self.assertIn('Reconectar', html)
         self.assertNotIn('AQVacceso', html)
@@ -467,9 +558,9 @@ class MenuYCatalogo(SimpleTestCase):
         self.assertTrue(etapas.entrada_visible('/comentarios/', {'linkedin'}))
         self.assertFalse(etapas.entrada_visible('/publicaciones/', {'whatsapp'}))
         self.assertFalse(etapas.entrada_visible('/youtube/sesiones/', {'instagram'}))
-        self.assertEqual(etapas.seccion_de_url('/youtube/sesiones/'), etapas.CONEXIONES)
-        self.assertEqual(etapas.seccion_de_url('/linkedin/publicaciones/'), etapas.CONTENIDO)
-        self.assertEqual(etapas.seccion_de_url('/youtube/comentarios/'), etapas.CONTENIDO)
+        self.assertEqual(etapas.seccion_de_url('/youtube/sesiones/'), etapas.PLANIFICADOR)
+        self.assertEqual(etapas.seccion_de_url('/linkedin/publicaciones/'), etapas.MENSAJES_Y_PUBLICACIONES)
+        self.assertEqual(etapas.seccion_de_url('/youtube/comentarios/'), etapas.MENSAJES_Y_PUBLICACIONES)
         proveedores = {clave: propios for clave, _n, _i, propios, _p in etapas.REDES_MENU}
         self.assertEqual((proveedores['youtube'], proveedores['linkedin']), (('youtube',), ('linkedin',)))
 
@@ -478,8 +569,9 @@ class MenuYCatalogo(SimpleTestCase):
         from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
         en_secciones = {m[0] for s in SECCIONES for m in s['modulos']}
         fuera = {m[0] for m in FUERA_DEL_MENU}
+        from whatsapp.bandeja import ruta_unificada
         for url, _nombre, _orden, en_menu, _hermanas in ENTRADAS:
-            self.assertIn(url, en_secciones if en_menu else fuera)
+            self.assertIn(url if en_menu else ruta_unificada(url), en_secciones if en_menu else fuera)
         self.assertEqual({url for url, *_r in ENTRADAS if '/oauth/' in url}, set())
 
     def test_proveedores_y_capacidades(self):
@@ -571,7 +663,9 @@ class GuiasDeConexiones(SimpleTestCase):
             for paso in definicion['revision']['video']:
                 self.assertTrue(escape(paso) in html, paso[:40])
             self.assertIn('data-cx-sub="credenciales"', html)
-            self.assertIn('data-cx-sub="tramites"', html)
+            self.assertIn('data-cx-sub="estado"', html)
+            self.assertIn('Nada se marca a mano', html)
+            self.assertNotIn('Comprobación manual hecha', html)
             self.assertIn('enlace de captación', html)
         self.assertIn('youtube.force-ssl', self._html('youtube')[0])
         self.assertIn('Data Manager API', self._html('youtube')[0])
@@ -586,13 +680,14 @@ class GuiasDeConexiones(SimpleTestCase):
         youtube = [t['clave'] for t in cx._DEFINICION['youtube']['tramites']]
         linkedin = [t['clave'] for t in cx._DEFINICION['linkedin']['tramites']]
         for clave in ('api_habilitada', 'marca', 'permiso_youtube', 'urls_registradas', 'usuarios_prueba',
-                      'prueba_manual', 'app_publicada', 'verificacion_app'):
+                      'app_publicada', 'verificacion_app', 'auditoria_cuota'):
             self.assertIn(clave, youtube)
-        for clave in ('urls_registradas', 'app_verificada', 'nivel_desarrollo', 'permisos_auth', 'prueba_manual',
-                      'nivel_estandar'):
+        for clave in ('urls_registradas', 'app_verificada', 'nivel_desarrollo', 'permisos_auth', 'nivel_estandar'):
             self.assertIn(clave, linkedin)
+        self.assertNotIn('prueba_manual', youtube + linkedin)
         obligatorios = {t['clave'] for t in cx._DEFINICION['youtube']['tramites'] if t['obligatorio']}
         self.assertNotIn('usuarios_prueba', obligatorios)
+        self.assertNotIn('verificacion_app', obligatorios)
 
 
 class TextosDePublicaciones(SimpleTestCase):

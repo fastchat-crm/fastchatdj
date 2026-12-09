@@ -2,6 +2,7 @@
 {% block head %}
     <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
     <link rel="stylesheet" href="/static/css/seguridad/bienvenida.css?v1.0">
+    {% if request.user.correo_pendiente %}<link rel="stylesheet" href="/static/css/seguridad/aviso_correo.css?v1.0">{% endif %}
 {% endblock %}
 {% block content %}
     <div class="pi">
@@ -42,6 +43,7 @@
             </div>
         </header>
         <main class="pi-contenedor pi-cuerpo">
+            {% if request.user.correo_pendiente and request.user.is_active %}{% include 'seguridad/_aviso_confirmar_correo.html' %}{% endif %}
             {% if messages %}
                 <div class="pi-mensajes" role="status">
                     {% for mensaje in messages %}

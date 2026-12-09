@@ -39,6 +39,7 @@ from django.db import transaction
 from django.urls import Resolver404, resolve
 
 from seguridad.conexiones_consola import enlace_consola
+from seguridad import comprobar_pasos
 
 logger = logging.getLogger(__name__)
 
@@ -117,12 +118,12 @@ OPCIONES_TRAMITE = {
 }
 ESTADO_DE_TRAMITE = {PENDIENTE: 'falta', EN_REVISION: 'revision', APROBADO: 'ok', RECHAZADO: 'rechazado'}
 TEXTO_PASO = {'ok': 'Listo', 'falta': 'Falta', 'revision': 'En revisión', 'rechazado': 'Rechazado',
-              'aviso': 'Revisar'}
+              'aviso': 'Revisar', 'opcional': 'Opcional'}
 # Clases de `badge` de Bootstrap con las que la plantilla pinta cada estado.
 INSIGNIA_ESTADO = {LISTA: 'bg-success', INCOMPLETA: 'bg-warning text-dark', SIN_CONFIGURAR: 'bg-secondary',
                    FUNCIONA_MANUAL: 'bg-warning text-dark', NO_FUNCIONA: 'bg-danger', POR_COMPROBAR: 'bg-secondary'}
 INSIGNIA_PASO = {'ok': 'bg-success', 'falta': 'bg-warning text-dark', 'revision': 'bg-info',
-                 'rechazado': 'bg-danger', 'aviso': 'bg-warning text-dark'}
+                 'rechazado': 'bg-danger', 'aviso': 'bg-warning text-dark', 'opcional': 'bg-secondary'}
 # Qué permite conectar cada grupo de datos de las credenciales de Meta, según lo que pide el código de cada flujo:
 # `red_disponible` (WhatsApp API, Facebook e Instagram), `whatsapp/meta_oauth_view._creds_listas` (conexión guiada),
 # `facebook/login_meta.credenciales_app` (páginas e Instagram, y anuncios, que sin el suyo usa el de páginas). Una
@@ -159,15 +160,16 @@ ESTADO_FLUJO = {'listo': ('Listo', 'fa-circle-check'), 'falta': ('No disponible'
 # Pestañas internas de cada red (clave, nombre). "Estado" enlaza cada punto pendiente de la lista de
 # comprobación con la pestaña donde se resuelve (`destino` del punto).
 SUBPESTANAS = (('estado', 'Estado'), ('datos', 'Datos para la consola'), ('credenciales', 'Credenciales'),
-               ('tramites', 'Trámites'), ('prueba', 'Probar conexión'), ('guia', 'Guía'))
+               ('permisos', 'Permisos'), ('tramites', 'Trámites'), ('prueba', 'Probar conexión'), ('guia', 'Guía'))
 # Meta no tiene Trámites ni Probar conexión: lo comprueba la pestaña Estado (`seguridad/estado_meta.py`) y lo que Meta
 # no deja leer es una casilla dentro de Estado. Las direcciones viejas (?sub=tramites, ?sub=prueba) llevan a Estado.
 SUBPESTANAS_META = (('estado', 'Estado'), ('credenciales', 'Credenciales'), ('permisos', 'Permisos'),
                     ('datos', 'Datos para la consola'), ('guia', 'Guía'))
 SUBPESTANAS_RETIRADAS_META = ('tramites', 'prueba')
-_NOMBRE_SUBPESTANA = dict(SUBPESTANAS + (('permisos', 'Permisos'),))
+_NOMBRE_SUBPESTANA = dict(SUBPESTANAS)
+PESTANA_FALLOS = 'fallos'
 # Trámites que se resuelven en otra pestaña antes de marcarlos; el resto, en "Trámites".
-_DESTINO_TRAMITE = {'urls_registradas': 'datos', 'prueba_manual': 'prueba'}
+_DESTINO_TRAMITE = {'urls_registradas': 'datos', 'mensajeria_beta': 'credenciales'}
 
 LARGO_NOTA = 300
 LARGO_VISIBLE = 200
@@ -216,10 +218,6 @@ def _dato(clave, etiqueta, donde, ruta=None, tipo='ruta', nota=''):
     return {'clave': clave, 'etiqueta': etiqueta, 'donde': donde, 'ruta': ruta, 'tipo': tipo, 'nota': nota}
 
 
-PRUEBA_MANUAL = _tramite(
-    'prueba_manual', 'Comprobación manual hecha', 'hecho',
-    'Marca la fecha en que revisaste la lista de "Probar conexión" de esta pestaña.')
-
 # Documentación oficial y paso a paso de cada credencial y cada trámite de Conexiones de la plataforma: el único
 # lugar donde viven. Llave: (red, nombre del campo) o (red, 'tramite', clave del trámite). Cada URL se abrió y se
 # confirmó el 2026-11-29 salvo las marcadas `general=True`: son la página general de la consola porque la página
@@ -243,11 +241,8 @@ _TIKTOK_NEGOCIO = 'https://business-api.tiktok.com/portal'
 _LINKEDIN_AUTH = 'https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow'
 _GOOGLE_CLIENTE = 'https://support.google.com/cloud/answer/15549257'
 _GOOGLE_AUDIENCIA = 'https://support.google.com/cloud/answer/15549945'
-_PASOS_PRUEBA_MANUAL = (
-    'Abre la pestaña "Probar conexión" de esta red.',
-    'Revisa en la consola cada punto de "Lo que la prueba no ve".',
-    'Cuando todo esté bien, marca aquí la fecha.',
-)
+_LINKEDIN_REVISION = 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review'
+_COMPROBAR_EN_ESTADO = 'Después pulsa «Comprobar» en la pestaña Estado: no se marca a mano.'
 
 
 def _doc(url, *pasos, general=False):
@@ -319,24 +314,24 @@ DOCUMENTACION = {
         'Copia la URL de retorno y el dominio de "Datos para la consola".',
         'En el panel de la app ve a Facebook Login for Business > Settings.',
         'Pega la URL en "Valid OAuth Redirect URIs" y el dominio en "Allowed domains".',
-        'Guarda los cambios y márcalo aquí como hecho.'),
+        'Guarda los cambios. ' + _COMPROBAR_EN_ESTADO),
     ('meta', 'tramite', 'verificacion_negocio'): _doc(
         'https://developers.facebook.com/docs/development/release/business-verification',
         'En el panel de la app ve a App settings > Basic > Verification.',
         'Pulsa Start verification y elige el portafolio comercial dueño de la app.',
         'Sube los documentos legales del negocio que pide Meta.',
-        'Cuando Meta responda, anota aquí el estado.'),
+        'Carga el Business Manager ID y el System User Token en Credenciales. ' + _COMPROBAR_EN_ESTADO),
     ('meta', 'tramite', 'acceso_avanzado'): _doc(
         'https://developers.facebook.com/docs/graph-api/overview/access-levels/',
         'En el panel de la app ve a App Review > Permissions and Features.',
         'Busca cada permiso que usan tus clientes, por ejemplo whatsapp_business_messaging o pages_manage_posts.',
         'Pulsa Request advanced access y completa el uso, con el video que pide Meta.',
-        'Anota aquí qué permisos quedaron aprobados.'),
+        _COMPROBAR_EN_ESTADO),
     ('meta', 'tramite', 'app_publicada'): _doc(
         'https://developers.facebook.com/docs/development/build-and-test/app-modes/',
         'Revisa que la app tenga política de privacidad, ícono y categoría en App settings > Basic.',
         'En la barra superior del panel, cambia App Mode de Development a Live.',
-        'Confirma el cambio y márcalo aquí como hecho.'),
+        'Confirma el cambio. ' + _COMPROBAR_EN_ESTADO),
     ('tiktok', 'client_key'): _doc(
         _TIKTOK_APP,
         'Entra a developers.tiktok.com e inicia sesión.',
@@ -346,6 +341,17 @@ DOCUMENTACION = {
     ('tiktok', 'client_secret'): _doc(
         _TIKTOK_APP,
         'En App details > Credentials de tu app, muestra el Client secret.',
+        'Cópialo completo.',
+        'Pégalo aquí: se guarda cifrado.'),
+    ('tiktok', 'sandbox_client_key'): _doc(
+        'https://developers.tiktok.com/doc/add-a-sandbox',
+        'En developers.tiktok.com abre tu app y, arriba, cambia de Production a Sandbox (créalo si no existe).',
+        'En Sandbox agrega tus cuentas de prueba en Target users (hasta 10).',
+        'En App details > Credentials del Sandbox copia su Client key: es distinto del de Production.',
+        'Pégalo aquí.'),
+    ('tiktok', 'sandbox_client_secret'): _doc(
+        'https://developers.tiktok.com/doc/add-a-sandbox',
+        'En el Sandbox de tu app, abre App details > Credentials y muestra el Client secret.',
         'Cópialo completo.',
         'Pégalo aquí: se guarda cifrado.'),
     ('tiktok', 'business_app_id'): _doc(
@@ -364,25 +370,24 @@ DOCUMENTACION = {
         'Copia la URL de retorno de "Datos para la consola".',
         'En tu app de TikTok for Developers abre Login Kit y pégala en Redirect URI.',
         'En URL properties, verifica el dominio o el prefijo de URL del sitio.',
-        'Guarda y márcalo aquí como hecho.'),
+        'Guarda. ' + _COMPROBAR_EN_ESTADO),
     ('tiktok', 'tramite', 'revision_app'): _doc(
         'https://developers.tiktok.com/doc/app-review-guidelines',
         'Completa el ícono, la descripción, la política de privacidad y los términos de la app.',
         'Agrega Login Kit y Content Posting API con sus permisos.',
         'Pulsa Submit for review y explica cómo se usa cada permiso.',
-        'Cuando TikTok responda, anota aquí el estado.'),
+        'Cuando TikTok la apruebe, conecta una cuenta con el entorno Producción. ' + _COMPROBAR_EN_ESTADO),
     ('tiktok', 'tramite', 'auditoria_publicacion'): _doc(
         'https://developers.tiktok.com/doc/content-sharing-guidelines',
         'Lee las pautas: sin auditoría, lo que se publica sale en privado.',
         'Revisa que la plataforma cumpla las pautas de contenido de esa página.',
         'Pide la auditoría de Content Posting API desde tu app en TikTok for Developers.',
-        'Cuando TikTok responda, anota aquí el estado.'),
+        'Cuando TikTok responda, publica desde el Planificador una pieza con «Todo el mundo». ' + _COMPROBAR_EN_ESTADO),
     ('tiktok', 'tramite', 'mensajeria_beta'): _doc(
         _TIKTOK_NEGOCIO,
         'Entra al portal de TikTok API for Business.',
         'Pide acceso a Business Messaging API para tu app de mensajería.',
-        'Cuando TikTok apruebe el acceso beta, anota aquí el estado.', general=True),
-    ('tiktok', 'tramite', 'prueba_manual'): _doc(_TIKTOK_APP, *_PASOS_PRUEBA_MANUAL),
+        'Cuando TikTok apruebe el acceso beta, carga el App ID y el Secret. ' + _COMPROBAR_EN_ESTADO, general=True),
     ('linkedin', 'client_id'): _doc(
         _LINKEDIN_AUTH,
         'Entra a linkedin.com/developers/apps y crea la app ligada a la página de tu empresa, o abre la que tienes.',
@@ -398,31 +403,31 @@ DOCUMENTACION = {
         _LINKEDIN_AUTH,
         'Copia la URL de retorno de "Datos para la consola".',
         'En la pestaña Auth, en "Authorized redirect URLs for your app", pulsa el lápiz y agrégala.',
-        'Guarda y márcalo aquí como hecho.'),
+        'Guarda. ' + _COMPROBAR_EN_ESTADO),
     ('linkedin', 'tramite', 'app_verificada'): _doc(
         'https://www.linkedin.com/help/linkedin/answer/a1665329',
         'En la pestaña Settings de la app pulsa Verify.',
         'Copia el enlace de verificación y envíaselo a un super administrador de la página.',
         'El administrador lo abre y lo aprueba: tiene 30 días.',
-        'Anota aquí el estado.'),
+        _COMPROBAR_EN_ESTADO),
     ('linkedin', 'tramite', 'nivel_desarrollo'): _doc(
-        'https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review',
+        _LINKEDIN_REVISION,
         'En la pestaña Products, pide acceso a Community Management API.',
         'Completa el formulario con el uso que darás a la API.',
-        'Cuando LinkedIn apruebe el nivel Development, anota aquí el estado.'),
+        'Cuando LinkedIn lo apruebe, conecta una página en el perfil normal.',
+        _COMPROBAR_EN_ESTADO),
     ('linkedin', 'tramite', 'permisos_auth'): _doc(
         'https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access',
         'Abre la pestaña Auth de tu app.',
         'En "OAuth 2.0 scopes" revisa que estén los permisos de los productos aprobados.',
         'Si falta alguno, pídelo en la pestaña Products.',
-        'Márcalo aquí como hecho.'),
-    ('linkedin', 'tramite', 'prueba_manual'): _doc(_LINKEDIN_AUTH, *_PASOS_PRUEBA_MANUAL),
+        _COMPROBAR_EN_ESTADO),
     ('linkedin', 'tramite', 'nivel_estandar'): _doc(
         'https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access',
         'Usa el nivel Development hasta cumplir los requisitos de LinkedIn.',
         'En la pestaña Products, pide el nivel Standard de Community Management API.',
         'Completa la revisión con el video y los datos que pide.',
-        'Anota aquí el estado.'),
+        'LinkedIn avisa la respuesta por correo: no deja leer el nivel desde aquí.'),
     ('youtube', 'client_id'): _doc(
         _GOOGLE_CLIENTE,
         'En console.cloud.google.com crea o elige el proyecto de la plataforma.',
@@ -445,50 +450,49 @@ DOCUMENTACION = {
         'https://developers.google.com/youtube/registering_an_application',
         'En la consola de Google Cloud, con el proyecto elegido, abre APIs & Services > Library.',
         'Busca "YouTube Data API v3".',
-        'Pulsa Enable y márcalo aquí como hecho.'),
+        'Pulsa Enable. ' + _COMPROBAR_EN_ESTADO),
     ('youtube', 'tramite', 'marca'): _doc(
         'https://support.google.com/cloud/answer/15549049',
         'Ve a Google Auth Platform > Branding.',
         'Completa el nombre de la app, el correo de soporte y el logo.',
         'Agrega la página principal, la política de privacidad, los términos y el dominio en "Authorized domains".',
-        'Guarda y márcalo aquí como hecho.'),
+        'Guarda. ' + _COMPROBAR_EN_ESTADO),
     ('youtube', 'tramite', 'permiso_youtube'): _doc(
         'https://support.google.com/cloud/answer/15549135',
         'Ve a Google Auth Platform > Data Access.',
         'Pulsa "Add or remove scopes".',
         'Agrega https://www.googleapis.com/auth/youtube.force-ssl.',
-        'Guarda y márcalo aquí como hecho.'),
+        'Guarda y conecta un canal. ' + _COMPROBAR_EN_ESTADO),
     ('youtube', 'tramite', 'urls_registradas'): _doc(
         'https://developers.google.com/identity/protocols/oauth2/web-server',
         'Copia las URIs de "Datos para la consola".',
         'En Google Auth Platform > Clients abre tu cliente web.',
         'Pégalas en "Authorized redirect URIs" y guarda.',
-        'Márcalo aquí como hecho.'),
+        _COMPROBAR_EN_ESTADO),
     ('youtube', 'tramite', 'usuarios_prueba'): _doc(
         _GOOGLE_AUDIENCIA,
         'Ve a Google Auth Platform > Audience.',
         'En "Test users" pulsa Add users.',
         'Agrega los correos que probarán la conexión, hasta 100.',
-        'Márcalo aquí como hecho.'),
-    ('youtube', 'tramite', 'prueba_manual'): _doc(
-        'https://developers.google.com/youtube/registering_an_application', *_PASOS_PRUEBA_MANUAL),
+        'Conecta el canal de uno de ellos. ' + _COMPROBAR_EN_ESTADO),
     ('youtube', 'tramite', 'app_publicada'): _doc(
         _GOOGLE_AUDIENCIA,
         'Ve a Google Auth Platform > Audience.',
-        'En "Publishing status" pulsa Publish app.',
-        'Confirma el cambio a "In production" y márcalo aquí como hecho.'),
+        'En "Publishing status" pulsa Publish app y confirma el cambio a "In production".',
+        'Vuelve a conectar los canales: los conectados en «Testing» vencen a los 7 días.',
+        'Pasados 7 días desde esa conexión, pulsa «Comprobar» en Estado.'),
     ('youtube', 'tramite', 'verificacion_app'): _doc(
         'https://support.google.com/cloud/answer/13463073',
         'Ve a Google Auth Platform > Verification Center.',
         'Revisa que la marca, el dominio y los permisos estén completos.',
         'Envía la app a verificación y responde los correos de Google.',
-        'Anota aquí el estado.'),
+        'Google avisa la respuesta por correo y en Verification Center: no deja leerla desde aquí.'),
     ('youtube', 'tramite', 'auditoria_cuota'): _doc(
         'https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits',
         'Revisa en la consola cuánto usas de la cuota diaria de YouTube.',
         'Completa el formulario "YouTube API Services - Audit and Quota Extension".',
         'Responde la auditoría de cumplimiento que pide YouTube.',
-        'Anota aquí el estado.'),
+        'Cuando Google la apruebe, sube YOUTUBE_CUOTA_DIARIA en los ajustes del servidor.'),
 }
 DOCUMENTACION.update({
     ('meta', 'permiso', 'app_review'): _doc(
@@ -521,15 +525,17 @@ _DEFINICION = {
         'tramites': (
             _tramite('urls_registradas', 'URL de retorno y dominios registrados', 'hecho',
                      'Facebook Login for Business > Settings: "Valid OAuth Redirect URIs" y '
-                     '"Allowed domains". Meta no permite leerlo por API.'),
+                     '"Allowed domains". Meta no permite leerlo por API: se deduce de la primera conexión '
+                     'correcta de un cliente.'),
             _tramite('verificacion_negocio', 'Verificación del negocio aprobada', 'revision',
                      'Business Verification del negocio dueño de la app. Empieza en App settings > '
                      'Basic > Verification y se completa en el Business Manager.'),
-            _tramite('acceso_avanzado', 'Acceso avanzado aprobado', 'revision',
+            _tramite('acceso_avanzado', 'Permisos aprobados en App Review', 'revision',
                      'App Review > Permissions and Features > Request advanced access, para cada '
-                     'permiso que usarán tus clientes. Anota en la nota cuáles quedaron aprobados.'),
+                     'permiso que usarán tus clientes. «Comprobar» lee de Meta cuáles están aprobados.'),
             _tramite('app_publicada', 'App en modo Live', 'hecho',
-                     'En modo Development solo conectan las personas con un rol en la app.'),
+                     'En modo Development solo conectan las personas con un rol en la app: por eso se deduce '
+                     'de una cuenta que conectó alguien sin rol.'),
         ),
         'datos': (
             _dato('dominio', 'Dominio de la app', 'App settings > Basic > App domains', tipo='dominio'),
@@ -571,9 +577,13 @@ _DEFINICION = {
         'alcance': 'Inicio de sesión y publicación de videos; mensajes directos con el programa beta.',
         'consola': 'https://developers.tiktok.com/apps/',
         'grupos': (
-            {'clave': 'principal', 'titulo': 'App de TikTok for Developers', 'obligatorio': True,
+            {'clave': 'principal', 'titulo': 'App de TikTok for Developers · Producción', 'obligatorio': True,
              'descripcion': 'Inicio de sesión de tus clientes (Login Kit) y publicación de videos y '
-                            'fotos (Content Posting API).'},
+                            'fotos (Content Posting API). Funciona para cualquier cuenta cuando TikTok aprueba la '
+                            'revisión de la app.'},
+            {'clave': 'sandbox', 'titulo': 'App de TikTok for Developers · Sandbox', 'obligatorio': False,
+             'descripcion': 'El entorno de pruebas de la misma app, con su propio Client key y Client secret. Solo '
+                            'entran las cuentas agregadas como Target users y lo publicado no queda público.'},
             {'clave': 'mensajeria', 'titulo': 'App de TikTok API for Business', 'obligatorio': False,
              'descripcion': 'Mensajes directos y comentarios (Business Messaging API, en beta). Es otro '
                             'portal y otra app; déjalo vacío si aún no tienes acceso.'},
@@ -582,6 +592,10 @@ _DEFINICION = {
             _campo('client_key', 'Client key', 'Manage apps > tu app > App details > Credentials'),
             _campo('client_secret', 'Client secret', 'Manage apps > tu app > App details > Credentials',
                    secreto=True),
+            _campo('sandbox_client_key', 'Client key de Sandbox',
+                   'Manage apps > tu app > Sandbox > App details > Credentials', grupo='sandbox'),
+            _campo('sandbox_client_secret', 'Client secret de Sandbox',
+                   'Manage apps > tu app > Sandbox > App details > Credentials', secreto=True, grupo='sandbox'),
             _campo('business_app_id', 'App ID', 'My Apps > App Detail > Basic Information',
                    grupo='mensajeria'),
             _campo('business_secret', 'Secret', 'My Apps > App Detail > Basic Information', secreto=True,
@@ -598,7 +612,6 @@ _DEFINICION = {
             _tramite('mensajeria_beta', 'Acceso a Business Messaging API aprobado', 'revision',
                      'Programa beta del portal TikTok API for Business: mensajes directos.',
                      obligatorio=False),
-            PRUEBA_MANUAL,
         ),
         'datos': (
             _dato('dominio', 'Dominio para verificar', 'URL properties > Verify properties > Domain',
@@ -617,11 +630,12 @@ _DEFINICION = {
                        'TikTok-Signature).'),
         ),
         'manual': (
-            'En Manage apps, que el estado de la app en Production sea Live.',
-            'En Login Kit, que el Redirect URI sea exactamente el de esta pantalla.',
-            'En URL properties, que el dominio de esta pantalla aparezca verificado.',
-            'Que los permisos (Scopes) aprobados incluyan los que vas a usar: user.info.basic y '
-            'video.publish o video.upload.',
+            'En Manage apps, que el estado de la app en Production sea Live: TikTok no deja leerlo. Cuando lo sea, '
+            'márcalo en Estado («Revisión de la app aprobada»).',
+            'En Login Kit, que el Redirect URI sea exactamente el de esta pantalla: TikTok no deja leerlo y se confirma '
+            'al conectar la primera cuenta.',
+            'En URL properties, que el dominio aparezca verificado: la prueba solo ve que el archivo de verificación '
+            'está publicado en el sitio.',
         ),
         'guia': 'seguridad/conexiones/_guia_tiktok.html',
     },
@@ -644,16 +658,20 @@ _DEFINICION = {
                      'Pestaña Auth > Authorized redirect URLs for your app.'),
             _tramite('app_verificada', 'App verificada por la Página de LinkedIn', 'revision',
                      'Pestaña Settings > Verify. La aprueba un superadministrador de la Página; el '
-                     'enlace vence a los 30 días.'),
+                     'enlace vence a los 30 días. LinkedIn no deja leerlo: se deduce del nivel Development, que lo '
+                     'exige.'),
             _tramite('nivel_desarrollo', 'Community Management API: nivel Development aprobado',
-                     'revision', 'Pestaña Products > Community Management API > Request access.'),
+                     'revision', 'Pestaña Products > Community Management API > Request access. LinkedIn no deja '
+                                 'leer el nivel: se deduce de una página conectada con los permisos de organización.'),
             _tramite('permisos_auth', 'Permisos de la app a la vista en Auth', 'hecho',
-                     'Pestaña Auth > OAuth 2.0 scopes: rw_organization_admin, r_organization_social y '
-                     'w_organization_social. Aparecen cuando LinkedIn aprueba el producto.'),
-            PRUEBA_MANUAL,
+                     'Pestaña Auth > OAuth 2.0 scopes: rw_organization_admin, r_organization_social, '
+                     'w_organization_social y, para comentarios, r_organization_social_feed y '
+                     'w_organization_social_feed (enciende su interruptor en Credenciales cuando aparezcan). '
+                     'Aparecen cuando LinkedIn aprueba el producto.'),
             _tramite('nivel_estandar', 'Community Management API: nivel Standard aprobado', 'revision',
                      'Formulario de Standard tier en My Apps > Products, con el video de demostración de la '
-                     'Guía. Sin él, solo se puede probar con tus propias páginas.'),
+                     'Guía. Sin él, solo se puede probar con tus propias páginas. LinkedIn no deja leer el nivel ni '
+                     'publica los límites de Standard, así que no cuenta para «Lista».', obligatorio=False),
         ),
         'datos': (
             _dato('sitio', 'Sitio web de la organización', 'Formulario de acceso a Community Management API',
@@ -668,10 +686,11 @@ _DEFINICION = {
                        'no responde esa validación.'),
         ),
         'manual': (
-            'En la pestaña Auth, que el Client ID sea el guardado aquí y que la URL de redirección '
-            'esté en "Authorized redirect URLs for your app".',
-            'En la pestaña Products, que Community Management API figure como producto añadido.',
-            'En la pestaña Settings, que la app aparezca verificada por la Página.',
+            'En la pestaña Products, el nivel de Community Management API (Development o Standard): LinkedIn no '
+            'deja leerlo. «Comprobar» en Estado deduce el nivel Development de una página conectada; el Standard no '
+            'se puede deducir.',
+            'En la pestaña Settings, que la app aparezca verificada por la Página: LinkedIn no deja leerlo y se '
+            'deduce del nivel Development, que lo exige.',
             'En el perfil normal, Ajustes > Sesiones · LinkedIn > "Conectar": LinkedIn pide los permisos, '
             'eliges tu página y vuelves con la página conectada. Después publica un texto de prueba y '
             'responde un comentario.',
@@ -680,8 +699,10 @@ _DEFINICION = {
             'uso': ('MensajerIA is a CRM for marketing teams. Page administrators connect their LinkedIn Page with '
                     'OAuth and, from MensajerIA, publish posts as the Page (text, image or video), see the Page '
                     'posts and read and reply to comments on them. rw_organization_admin lists the Pages the '
-                    'member administers so they can choose one; r_organization_social reads the Page posts and '
-                    'comments; w_organization_social publishes posts and replies as the Page. Every action is '
+                    'member administers so they can choose one; r_organization_social reads the Page posts; '
+                    'w_organization_social publishes, edits and deletes posts as the Page; '
+                    'r_organization_social_feed reads the comments and reactions on the Page posts; '
+                    'w_organization_social_feed replies to comments as the Page. Every action is '
                     'started by the user; nothing is posted automatically. Tokens are stored encrypted and are '
                     'deleted when the user disconnects the Page.'),
             'video': (
@@ -733,13 +754,15 @@ _DEFINICION = {
                      '(Authorized domains).'),
             _tramite('usuarios_prueba', 'Usuarios de prueba añadidos (solo en modo de prueba)', 'hecho',
                      'Google Auth Platform > Audience > Test users: hasta 100 cuentas de Google. En modo de prueba '
-                     'el acceso vence a los 7 días.', obligatorio=False),
-            PRUEBA_MANUAL,
+                     'el acceso vence a los 7 días. Se deduce de un canal conectado cuyo acceso funciona.',
+                     obligatorio=False),
             _tramite('app_publicada', 'App publicada en producción', 'hecho',
-                     'Google Auth Platform > Audience > Publishing status: In production.'),
+                     'Google Auth Platform > Audience > Publishing status: In production. Google no deja leerlo: se '
+                     'deduce cuando Google renueva el acceso de un canal conectado hace más de 7 días.'),
             _tramite('verificacion_app', 'Verificación de la app de Google aprobada', 'revision',
                      'Google Auth Platform > Verification Center, con el video y los textos de la Guía. Sin ella '
-                     'sale la pantalla de "app no verificada" y hay un tope de 100 usuarios nuevos.'),
+                     'sale la pantalla de "app no verificada" y hay un tope de 100 usuarios nuevos. Google no deja '
+                     'leerla, así que no cuenta para «Lista».', obligatorio=False),
             _tramite('auditoria_cuota', 'Ampliación de cuota aprobada', 'revision',
                      'Solo si 10.000 unidades o 100 subidas diarias no alcanzan: exige la auditoría de '
                      'cumplimiento de YouTube.', obligatorio=False),
@@ -761,11 +784,11 @@ _DEFINICION = {
                   nota='Subir videos a YouTube no usa webhook: no hay ninguna URL que registrar.'),
         ),
         'manual': (
-            'En API Library, que YouTube Data API v3 aparezca habilitada.',
-            'En Google Auth Platform > Clients, que el cliente web tenga la URI de redirección de '
-            'esta pantalla.',
-            'En Data Access, que esté añadido https://www.googleapis.com/auth/youtube.force-ssl.',
-            'En Audience, el estado de publicación ("Testing" con tus usuarios de prueba o "In production").',
+            'En Audience, el estado de publicación ("Testing" o "In production"): Google no deja leerlo. «Comprobar» '
+            'en Estado lo deduce cuando Google renueva el acceso de un canal conectado hace más de 7 días.',
+            'En Verification Center, el estado de la verificación de la app: Google no deja leerlo.',
+            'En Branding, el nombre, el logo y el correo de soporte: la prueba solo revisa que las páginas públicas '
+            'que pide Google respondan en el sitio.',
             'En el perfil normal, Ajustes > Sesiones · YouTube > "Conectar": Google pide el permiso de YouTube, '
             'eliges el canal y vuelves con el canal conectado. Después mira Publicaciones > YouTube, sube un '
             'video privado y responde un comentario.',
@@ -804,6 +827,10 @@ SUSCRIPCIONES_META = (
 SI, NO, SIN_COMPROBAR = 'si', 'no', 'sin_comprobar'
 TEXTO_FUNCIONA = {SI: 'Funciona: Sí', NO: 'Funciona: No', SIN_COMPROBAR: 'No se pudo comprobar'}
 SIN_CUENTA = 'Para probarla, conecta una cuenta primero.'
+SIN_CUENTA_OAUTH = {'youtube': 'Conecta un canal de YouTube para terminar la comprobación: sin leer un canal no se '
+                               'puede afirmar que funciona.',
+                    'linkedin': 'Conecta una página de LinkedIn para terminar la comprobación: sin leer una página no '
+                                'se puede afirmar que funciona.'}
 SIN_PROBAR = 'Todavía no se probó.'
 FRENO_PRUEBA_SEG = 15
 URL_TOKEN = {'youtube': 'https://oauth2.googleapis.com/token',
@@ -813,15 +840,18 @@ CODIGO_INVENTADO = 'prueba-de-conexion-codigo-invalido'
 PRUEBA_AUTOMATICA = {
     'meta': 'Comprueba con Meta que los datos de la app son correctos y que la app está preparada para recibir los '
             'mensajes nuevos. Solo revisa: no cambia nada en la app.',
-    'tiktok': 'Comprueba con TikTok que los datos de la app de mensajes son correctos y que la app está preparada '
-              'para recibir los mensajes nuevos. Solo revisa la app de mensajes y no cambia nada.',
+    'tiktok': 'Comprueba con TikTok el Client key y el Client secret de Producción y de Sandbox, los permisos que '
+              'TikTok concedió a una cuenta conectada y que esa cuenta puede publicar (solo lee sus opciones), que el '
+              'archivo de verificación del dominio esté publicado y, si cargaste la app de mensajes, que TikTok la '
+              'acepte. No publica ni cambia nada en TikTok.',
     'linkedin': 'Comprueba con LinkedIn que el Client ID y el secreto son correctos, sin entrar a ninguna cuenta. '
-                'Después lee los datos de una cuenta conectada, primero una de la administración; si no puede renovar '
-                'su acceso, esa cuenta queda marcada para que la vuelvas a conectar. No publica nada.',
+                'También la URL de retorno. Después lee una página conectada y sus permisos, primero una de la '
+                'administración; si no puede renovar su acceso, esa cuenta queda marcada para que la vuelvas a '
+                'conectar. No publica nada.',
     'youtube': 'Comprueba con Google que el Client ID y el secreto son correctos, sin entrar a ninguna cuenta. '
-               'Después lee los datos de una cuenta de YouTube conectada, primero una de la administración, y gasta '
-               'una parte mínima del límite diario de YouTube; si no puede renovar su acceso, esa cuenta queda '
-               'marcada para que la vuelvas a conectar. No publica nada.',
+               'También la URL de retorno y el dominio. Después lee una cuenta de YouTube conectada y sus '
+               'permisos, primero una de la administración, y gasta una parte mínima del límite diario de YouTube; si '
+               'no puede renovar su acceso, esa cuenta queda marcada para que la vuelvas a conectar. No publica nada.',
 }
 
 
@@ -955,6 +985,193 @@ def credenciales_de(clave, filas=None):
     return datos
 
 
+COMO_SE_PRUEBA = {
+    'meta': 'Antes de la aprobación se prueba en modo Desarrollo: solo las personas con un rol en la app '
+            '(administradores, desarrolladores o testers) pueden conectarse y dar permisos.',
+    'youtube': 'Antes de la aprobación se prueba con la pantalla de consentimiento en «Testing»: solo entran los '
+               'usuarios de prueba que agregues, y su conexión caduca a los 7 días.',
+    'linkedin': 'Antes de la aprobación se prueba en el nivel «Development», con un límite bajo de llamadas (500 por '
+                'app y 100 por miembro, según LinkedIn).',
+}
+TIKTOK_PRODUCCION, TIKTOK_SANDBOX = 'produccion', 'sandbox'
+TEXTO_ENTORNO_TIKTOK = {TIKTOK_PRODUCCION: 'Producción', TIKTOK_SANDBOX: 'Sandbox'}
+GRUPO_DE_ENTORNO = {TIKTOK_PRODUCCION: 'principal', TIKTOK_SANDBOX: 'sandbox'}
+PREFIJO_ENTORNO = {TIKTOK_PRODUCCION: '', TIKTOK_SANDBOX: 'sandbox_'}
+CLAVE_DE_SANDBOX = ('Este Client key es igual al de Sandbox, así que parece de Sandbox: copia el de Production en TikTok '
+                    'for Developers (Manage apps > tu app > Production > App details > Credentials).')
+
+
+def clave_de_sandbox_en_produccion(filas):
+    """True si el Client key de Producción guardado es igual al de Sandbox: cada entorno tiene su propio par, así que
+    uno de los dos se copió mal (casi siempre el de Sandbox pegado en Producción). Sin secretos."""
+    produccion = (filas.get(_clave('tiktok', 'client_key')) or '').strip()
+    return bool(produccion) and produccion == (filas.get(_clave('tiktok', 'sandbox_client_key')) or '').strip()
+
+
+def entorno_tiktok(filas=None):
+    """'produccion' (por defecto, el comportamiento de siempre) o 'sandbox': el entorno de TikTok for Developers que usa
+    el inicio de sesión de los clientes (`conexion_tiktok_entorno`)."""
+    filas = _filas() if filas is None else filas
+    return TIKTOK_SANDBOX if filas.get(_clave('tiktok', 'entorno')) == TIKTOK_SANDBOX else TIKTOK_PRODUCCION
+
+
+def credenciales_tiktok_oauth(filas=None):
+    """El único lugar que elige el par de TikTok for Developers para OAuth: {'client_id', 'client_secret', 'entorno'}
+    del entorno en uso, CON el secreto en claro. Solo para código del servidor que llama a TikTok
+    (`whatsapp/cuentas_oauth.credenciales`); nunca a una plantilla, una respuesta o un registro. El par y el entorno
+    salen de la misma lectura de las filas: si esa lectura falla, la función lanza y nadie anota un entorno por
+    defecto (`cuentas_oauth.marcas_de_app`)."""
+    filas = _filas() if filas is None else filas
+    datos = credenciales_de('tiktok', filas)
+    entorno = entorno_tiktok(filas)
+    prefijo = PREFIJO_ENTORNO[entorno]
+    return {'client_id': datos.get(prefijo + 'client_key', ''),
+            'client_secret': datos.get(prefijo + 'client_secret', ''), 'entorno': entorno}
+
+
+def _obligatorio(clave, grupo, filas):
+    """En TikTok, el juego de credenciales obligatorio es el del entorno en uso; en las demás redes, el de la
+    definición."""
+    if clave != 'tiktok' or grupo['clave'] not in GRUPO_DE_ENTORNO.values():
+        return grupo['obligatorio']
+    return grupo['clave'] == GRUPO_DE_ENTORNO[entorno_tiktok(filas)]
+
+
+def guardar_entorno_tiktok(entorno):
+    """Cambia el entorno de TikTok for Developers. Exige que ese juego de credenciales esté guardado y legible.
+    Devuelve el texto del entorno."""
+    if entorno not in TEXTO_ENTORNO_TIKTOK:
+        raise ErrorDeValidacion({'entorno': 'Elige Producción o Sandbox.'})
+    filas = _filas()
+    prefijo = PREFIJO_ENTORNO[entorno]
+    llave = filas.get(_clave('tiktok', prefijo + 'client_key'))
+    secreto = filas.get(_clave('tiktok', prefijo + 'client_secret'))
+    if not (llave and secreto and _descifrar(secreto)[1]):
+        raise ErrorDeValidacion({'entorno': f'Primero guarda el Client key y el Client secret de '
+                                            f'{TEXTO_ENTORNO_TIKTOK[entorno]}.'})
+    _guardar_fila(_clave('tiktok', 'entorno'), entorno, 'Conexión TikTok: entorno en uso')
+    return TEXTO_ENTORNO_TIKTOK[entorno]
+
+
+def cuentas_tiktok_conectadas():
+    """Cuántas cuentas de TikTok hay conectadas por OAuth (una consulta); 0 si no se puede leer."""
+    try:
+        from whatsapp.models import ConfigOAuthRed
+        with transaction.atomic():
+            return ConfigOAuthRed.objects.filter(red='tiktok', status=True, sesion__status=True,
+                                                 sesion__activo=True).count()
+    except Exception as ex:
+        logger.info('conexiones: no se pudieron contar las cuentas de TikTok (%s)', type(ex).__name__)
+        return 0
+
+
+def contexto_entorno_tiktok(filas):
+    """Lo que pinta el selector de entorno: el entorno en uso, "esto es lo que pasará" al cambiar y cuántas cuentas de
+    TikTok hay conectadas. Sin secretos (el Client key no lo es, pero tampoco se muestra)."""
+    entorno = entorno_tiktok(filas)
+    conectadas = cuentas_tiktok_conectadas()
+    if conectadas == 1:
+        reconectar = (f'La cuenta de TikTok conectada ahora se conectó con {TEXTO_ENTORNO_TIKTOK[entorno]}: tendrá que '
+                      'volver a conectarse.')
+    elif conectadas:
+        reconectar = (f'Las {conectadas} cuentas de TikTok conectadas ahora se conectaron con '
+                      f'{TEXTO_ENTORNO_TIKTOK[entorno]}: tendrán que volver a conectarse.')
+    else:
+        reconectar = 'Hoy no hay cuentas de TikTok conectadas.'
+    pasara = {
+        TIKTOK_SANDBOX: ['El inicio de sesión de tus clientes con TikTok usará el Client key y el Client secret de '
+                         'Sandbox.', reconectar,
+                         'En Sandbox solo pueden entrar las cuentas agregadas como Target users en TikTok for '
+                         'Developers (hasta 10), y lo que se publique no queda público.'],
+        TIKTOK_PRODUCCION: ['El inicio de sesión de tus clientes con TikTok usará el Client key y el Client secret de '
+                            'Producción.', reconectar,
+                            'Producción funciona para cualquier cuenta solo cuando TikTok aprobó la revisión de la '
+                            'app.'],
+    }
+    otro = TIKTOK_PRODUCCION if entorno == TIKTOK_SANDBOX else TIKTOK_SANDBOX
+    return {'entorno': entorno, 'texto': TEXTO_ENTORNO_TIKTOK[entorno], 'otro': otro,
+            'otro_texto': TEXTO_ENTORNO_TIKTOK[otro], 'pasara': pasara[otro], 'sandbox': entorno == TIKTOK_SANDBOX,
+            'opciones': [(clave, texto) for clave, texto in TEXTO_ENTORNO_TIKTOK.items()]}
+
+
+LINKEDIN_COMENTARIOS = 'permisos_comentarios'
+CACHE_COMENTARIOS_LINKEDIN = 'conexiones:linkedin:permisos_comentarios'
+CACHE_COMENTARIOS_SEG = 60
+TEXTO_COMENTARIOS_LINKEDIN = {True: 'Encendido', False: 'Apagado'}
+
+
+def permisos_comentarios_linkedin(filas=None):
+    """True si la plataforma pide a LinkedIn también `r_organization_social_feed` y `w_organization_social_feed`
+    (`conexion_linkedin_permisos_comentarios` = 'si'). Apagado por defecto: con la app de LinkedIn sin esos permisos,
+    pedirlos rompe toda conexión (`unauthorized_scope_error`). Sin `filas`, caché de un minuto; apagado si no se puede
+    leer."""
+    clave = _clave('linkedin', LINKEDIN_COMENTARIOS)
+    if filas is not None:
+        return filas.get(clave) == 'si'
+    from django.core.cache import cache
+    guardado = cache.get(CACHE_COMENTARIOS_LINKEDIN)
+    if guardado is not None:
+        return guardado == 'si'
+    try:
+        with transaction.atomic():
+            valor = _filas().get(clave) or 'no'
+    except Exception as ex:
+        logger.info('conexiones: no se pudo leer el interruptor de comentarios de LinkedIn (%s)', type(ex).__name__)
+        return False
+    cache.set(CACHE_COMENTARIOS_LINKEDIN, valor, CACHE_COMENTARIOS_SEG)
+    return valor == 'si'
+
+
+def guardar_permisos_comentarios_linkedin(valor):
+    """Enciende ('si') o apaga ('no') el pedido de los permisos de comentarios a LinkedIn. Devuelve el texto."""
+    from django.core.cache import cache
+    if valor not in ('si', 'no'):
+        raise ErrorDeValidacion({'permisos_comentarios': 'Elige encender o apagar.'})
+    _guardar_fila(_clave('linkedin', LINKEDIN_COMENTARIOS), valor,
+                  'Conexión LinkedIn: pedir los permisos de comentarios (_feed)')
+    cache.delete(CACHE_COMENTARIOS_LINKEDIN)
+    return TEXTO_COMENTARIOS_LINKEDIN[valor == 'si']
+
+
+def paginas_linkedin_sin_comentarios():
+    """(conectadas, sin los permisos de comentarios en su token) de las páginas de LinkedIn; (0, 0) si no se puede
+    leer."""
+    try:
+        from seguridad.permisos_redes import _cuentas_guardadas
+        with transaction.atomic():
+            cuentas = _cuentas_guardadas('linkedin')
+    except Exception as ex:
+        logger.info('conexiones: no se pudieron contar las páginas de LinkedIn (%s)', type(ex).__name__)
+        return 0, 0
+    from linkedin.oauth import PERMISOS_COMENTARIOS
+    return len(cuentas), sum(1 for c in cuentas if not set(PERMISOS_COMENTARIOS) <= c['scopes'])
+
+
+def contexto_comentarios_linkedin(filas=None):
+    """Lo que pinta el interruptor «Pedir a LinkedIn los permisos de comentarios (_feed)»: el estado y "esto es lo que
+    pasará" al cambiarlo."""
+    activo = permisos_comentarios_linkedin(filas)
+    _conectadas, conectadas = paginas_linkedin_sin_comentarios()
+    paginas = (f'Las {conectadas} páginas de LinkedIn conectadas sin esos permisos' if conectadas != 1
+               else 'La página de LinkedIn conectada sin esos permisos')
+    if activo:
+        pasara = ['Al conectar o reconectar una página, MensajerIA volverá a pedir solo rw_organization_admin, '
+                  'r_organization_social y w_organization_social.',
+                  'Las tarjetas dejarán de pedir «Reconecta para aceptar los permisos nuevos de comentarios».',
+                  'Si LinkedIn exige los permisos _feed (lo hace para comentarios y cifras desde junio de 2023), los '
+                  'comentarios y las cifras de las páginas pueden fallar; publicar sigue igual.']
+    else:
+        pasara = ['Al conectar o reconectar una página, MensajerIA pedirá además r_organization_social_feed y '
+                  'w_organization_social_feed.',
+                  'Enciéndelo cuando los hayas añadido en la consola de LinkedIn › Auth: si la app no los tiene, '
+                  'LinkedIn rechaza la conexión y el cliente ve «La plataforma todavía no tiene aprobado ese permiso '
+                  'en LinkedIn; avisa al administrador».',
+                  (f'{paginas} tendrán que reconectar para leer y responder comentarios; publicar sigue funcionando.'
+                   if conectadas else 'Hoy no hay páginas de LinkedIn conectadas sin esos permisos.')]
+    return {'activo': activo, 'texto': TEXTO_COMENTARIOS_LINKEDIN[activo], 'otro': 'no' if activo else 'si',
+            'boton': 'Apagar' if activo else 'Encender', 'pasara': pasara}
+
+
 FORMATO_CONFIG_ID = 'El Config ID son solo números (de 5 a 25).'
 CONFIGS_LOGIN = (('config_paginas', 'Config ID de páginas e Instagram'), ('config_anuncios', 'Config ID de anuncios'))
 
@@ -999,6 +1216,9 @@ def red_disponible(clave):
             datos = credenciales_de(clave)
         if clave == 'meta':
             return bool(datos.get('app_id') and datos.get('app_secret'))
+        if clave == 'tiktok':
+            par = credenciales_tiktok_oauth()
+            return bool(par['client_id'] and par['client_secret'])
         obligatorios = [c['nombre'] for c in _DEFINICION.get(clave, {}).get('campos', ())
                         if c['grupo'] == 'principal']
         return bool(obligatorios) and all(datos.get(nombre) for nombre in obligatorios)
@@ -1051,7 +1271,11 @@ def red_habilitada(clave):
 def aviso_red_no_habilitada(usuario, clave):
     """'' si `usuario` puede iniciar la conexión de la red `clave`; si no, el aviso que se le muestra. Lo piden las
     vistas que inician una conexión (OAuth, QR, alta manual o por token): quien no es superusuario solo conecta las
-    redes que el administrador habilitó y configuró (propuestas/modelo_perfiles.md). El superusuario sigue pudiendo."""
+    redes que el administrador habilitó y configuró (propuestas/modelo_perfiles.md). El superusuario sigue pudiendo.
+    Una cuenta del registro simple que aún no confirma su correo no conecta ninguna red (public/registro_seguro.py)."""
+    from public.registro_seguro import PARA_CONECTAR, aviso_confirmar, correo_sin_confirmar
+    if correo_sin_confirmar(usuario):
+        return aviso_confirmar(PARA_CONECTAR)
     if getattr(usuario, 'is_superuser', False) or red_habilitada(clave):
         return ''
     from seguridad.redes import AVISO_NO_HABILITADA, POR_CLAVE
@@ -1097,7 +1321,7 @@ def guardar_credenciales(clave, datos):
         campos = [c for c in definicion['campos'] if c['grupo'] == grupo['clave']]
         recibidos = {c['nombre']: _valor_recibido(datos, c['nombre']) for c in campos}
         guardados = {c['nombre']: filas.get(_clave(clave, c['nombre'])) or '' for c in campos}
-        if not (grupo['obligatorio'] or any(recibidos.values()) or any(guardados.values())):
+        if not (_obligatorio(clave, grupo, filas) or any(recibidos.values()) or any(guardados.values())):
             continue
         for campo in campos:
             nombre, valor = campo['nombre'], recibidos[campo['nombre']]
@@ -1111,6 +1335,8 @@ def guardar_credenciales(clave, datos):
                 errores[nombre] = campo['formato']
             elif campo['secreto'] and valor.startswith('gAAAAA'):
                 errores[nombre] = 'Ese valor parece un secreto ya cifrado. Copia el secreto de la consola.'
+            elif campo['secreto'] and valor == _descifrar(guardados[nombre])[0]:
+                continue
             elif campo['secreto']:
                 nuevos[nombre] = encrypt_text(valor)
             elif valor != guardados[nombre]:
@@ -1122,6 +1348,9 @@ def guardar_credenciales(clave, datos):
         _guardar_fila(_clave(clave, nombre), valor, f"Conexión {definicion['nombre']}: {etiquetas[nombre]}")
     if nuevos and filas.get(_clave(clave, 'prueba')):
         _guardar_fila(_clave(clave, 'prueba'), '', f"Conexión {definicion['nombre']}: última comprobación")
+    if nuevos and filas.get(_clave(clave, 'prueba_credenciales')):
+        _guardar_fila(_clave(clave, 'prueba_credenciales'), '',
+                      f"Conexión {definicion['nombre']}: prueba de credenciales")
     return sorted(nuevos)
 
 
@@ -1132,6 +1361,8 @@ def guardar_tramite(clave, tramite, estado, fecha, nota):
     definido = next((t for t in definicion.get('tramites', ()) if t['clave'] == tramite), None)
     if not definido:
         raise ErrorDeValidacion({'tramite': 'Ese trámite no existe en esta red.'})
+    if comprobar_pasos.funcion(clave, tramite):
+        raise ErrorDeValidacion({'tramite': 'Este trámite se comprueba con el botón «Comprobar» de Estado.'})
     opciones = dict(OPCIONES_TRAMITE[definido['tipo']])
     errores = {}
     if estado not in opciones:
@@ -1246,7 +1477,9 @@ def _probar_meta(filas):
     return True, pasos
 
 
-def _probar_tiktok(filas):
+def _probar_tiktok_mensajeria(filas):
+    """App de TikTok API for Business (mensajes directos, opcional): `GET business/webhook/list/` con el App ID y el
+    Secret. La usan «Probar conexión» de TikTok y «Probar estas credenciales» de ese bloque."""
     datos = credenciales_de('tiktok', filas)
     titulo = 'App ID y Secret de TikTok API for Business'
     if not (datos.get('business_app_id') and datos.get('business_secret')):
@@ -1265,6 +1498,131 @@ def _probar_tiktok(filas):
     pasos.append(_paso_webhook('Webhook de mensajes directos', str(registro.get('callback_url') or '').strip(),
                                None, base_publica(), '/tiktok/webhook/', ('/whatsapp/tiktok_webhook/',), False))
     return True, pasos
+
+
+def _paso_par_tiktok(filas, entorno, en_uso):
+    """(paso, cargado) del Client key y el Client secret de un entorno de TikTok for Developers. Pide un acceso de app
+    (`grant_type=client_credentials`, `probar_credenciales._tiktok_developers`): TikTok lo entrega o responde
+    `invalid_client`. No crea nada y el acceso no se guarda. El par que no está en uso es opcional."""
+    from seguridad import probar_credenciales as pc
+    nombre = TEXTO_ENTORNO_TIKTOK[entorno]
+    titulo = f'Client key y Client secret de {nombre}' + ('' if en_uso else ' (no está en uso)')
+    datos = credenciales_de('tiktok', filas)
+    prefijo = PREFIJO_ENTORNO[entorno]
+    if not (datos.get(prefijo + 'client_key') and datos.get(prefijo + 'client_secret')):
+        if en_uso:
+            return _paso(titulo, 'falta', f'Carga el Client key y el Client secret de {nombre} para probar: es el '
+                                          'entorno en uso.'), False
+        return _paso(titulo, 'opcional', 'Sin configurar. No hace falta mientras no sea el entorno en uso.'), False
+    estado, texto = pc._tiktok_developers(filas, prefijo)
+    return _paso(titulo, {pc.FUNCIONA: 'ok', pc.FALLA: 'falta'}.get(estado, 'aviso'), texto), True
+
+
+def _pasos_cuenta_tiktok():
+    """Permisos concedidos y «Puede publicar» con una cuenta de TikTok conectada (primero una de la administración,
+    `permisos_redes.cuenta_para`). Los permisos salen del `scope` que TikTok entregó con el token y que se guarda al
+    conectar (`ConfigOAuthRed.scopes`): TikTok no tiene una consulta de los permisos de un token. «Puede publicar» lee
+    `creator_info`, la misma consulta de solo lectura del Planificador; antes renueva el acceso si hace falta, como el uso
+    normal. Sin cuenta conectada, los dos pasos quedan en aviso, no en falta."""
+    from seguridad import fallos_permisos, permisos_redes
+    from tiktok.api_contenido import NOMBRE_PRIVACIDAD, ClienteTikTok
+    from tiktok.oauth import PERMISOS
+    from whatsapp.cuentas_oauth import ErrorRed, enmascarar, token_vigente
+    titulo_permisos = 'Permisos concedidos a la cuenta conectada'
+    titulo_publicar = 'Puede publicar (opciones de publicación de la cuenta)'
+    cuenta = permisos_redes.cuenta_para('tiktok')
+    if cuenta is None:
+        return [_paso(titulo_permisos, 'aviso', SIN_CUENTA), _paso(titulo_publicar, 'aviso', SIN_CUENTA)]
+    propia = bool(cuenta.sesion.usuario and permisos_redes._es_admin(cuenta.sesion.usuario))
+    con = (f"Se probó con la cuenta «{_texto(permisos_redes._nombre(cuenta), 80)}»"
+           f"{' de la administración' if propia else ', de un cliente'}.")
+    concedidos = set(str(cuenta.scopes or '').replace(',', ' ').split())
+    faltan = [p for p in PERMISOS if p not in concedidos]
+    if not concedidos:
+        permisos = _paso(titulo_permisos, 'aviso', 'La cuenta no guardó los permisos concedidos al conectarse: vuelve '
+                                                   f'a conectarla para leerlos. {con}')
+    elif faltan:
+        permisos = _paso(titulo_permisos, 'falta', f"TikTok no concedió {', '.join(faltan)}: revisa los permisos "
+                                                   f'(Scopes) de la app y vuelve a conectar la cuenta. {con}')
+    else:
+        permisos = _paso(titulo_permisos, 'ok', f"TikTok concedió {', '.join(PERMISOS)} al conectar. {con}")
+    try:
+        with fallos_permisos.con_origen('comprobacion'):
+            token_vigente(cuenta)
+            opciones = ClienteTikTok(cuenta).opciones_de_publicacion()
+    except ErrorRed as error:
+        estado = 'falta' if error.reconectar or error.estado in (401, 403) else 'aviso'
+        return [permisos, _paso(titulo_publicar, estado, f'{enmascarar(error.mensaje)} {con}')]
+    except Exception as ex:
+        logger.warning('conexiones: falló la consulta de publicación de TikTok (%s)', type(ex).__name__)
+        return [permisos, _paso(titulo_publicar, 'aviso', 'No se pudo completar la consulta. Vuelve a probar en unos '
+                                                          f'minutos. {con}')]
+    niveles = ', '.join(NOMBRE_PRIVACIDAD[n] for n in opciones['privacidad'])
+    if not niveles:
+        return [permisos, _paso(titulo_publicar, 'aviso', f'TikTok no devolvió ninguna opción de privacidad para '
+                                                          f'publicar. {con}')]
+    return [permisos, _paso(titulo_publicar, 'ok', f'TikTok devolvió las opciones de publicación de la cuenta (quién '
+                                                   f'puede verlo: {niveles}). No se publicó nada. {con}')]
+
+
+def _paso_dominio_tiktok(filas):
+    """Comprobación parcial del dominio de URL properties: que el archivo de verificación de TikTok responda en el sitio
+    (`comprobar_pasos._dominio`). TikTok no deja leer si lo dio por verificado: nunca falla la prueba."""
+    from seguridad import comprobar_pasos
+    estado, texto = comprobar_pasos._dominio('tiktok', filas)
+    return _paso('Dominio verificado en URL properties (comprobación parcial)',
+                 'ok' if estado == comprobar_pasos.COMPROBADO else 'aviso',
+                 f'{texto} Comprobación parcial: TikTok no deja leer si dio el dominio por verificado; aquí solo se '
+                 'revisa que su archivo de verificación esté publicado en el sitio.')
+
+
+def _paso_live_tiktok(filas, entorno):
+    """Estado Live de la app (revisión): TikTok no lo deja leer; lo deduce «Comprobar» de «Revisión de la app aprobada»
+    en Estado (`comprobar_pasos._tiktok_live`). Aquí se informa su último resultado, sin otra llamada a TikTok. Una marca
+    manual guardada antes de este cambio se informa como tal. No hace fallar la prueba."""
+    titulo = 'Estado Live de la app (deducción)'
+    if entorno == TIKTOK_SANDBOX:
+        return _paso(titulo, 'opcional', 'No aplica mientras uses Sandbox: Sandbox no pasa por revisión.')
+    comprobado = _json(filas, comprobar_pasos.llave('tiktok')).get('revision_app')
+    comprobado = comprobado if isinstance(comprobado, dict) else {}
+    momento = _momento(comprobado.get('fecha'))
+    if comprobado.get('resultado') in (comprobar_pasos.COMPROBADO, comprobar_pasos.NO_LISTO) and momento:
+        estado = 'ok' if comprobado['resultado'] == comprobar_pasos.COMPROBADO else 'aviso'
+        return _paso(titulo, estado, f"{_texto(comprobado.get('texto'), 300)} (Comprobado el {momento:%d/%m/%Y}.)")
+    dato = _json(filas, _clave('tiktok', 'tramite_revision_app'))
+    if dato.get('estado') == APROBADO:
+        dia = _fecha(dato.get('fecha'))
+        return _paso(titulo, 'aviso', f"Confirmado a mano antes{f' el {dia:%d/%m/%Y}' if dia else ''}, sin comprobar: "
+                                      'pulsa «Comprobar» en Estado («Revisión de la app aprobada»).')
+    return _paso(titulo, 'aviso', 'TikTok no deja leer el estado de la revisión de la app: pulsa «Comprobar» en Estado '
+                                  '(«Revisión de la app aprobada») para deducirlo de una cuenta conectada con Producción.')
+
+
+def _probar_tiktok(filas):
+    """TikTok: (correcta, pasos, resultado, extra). Lo obligatorio es el par del entorno en uso (Producción o Sandbox)
+    y, si hay una cuenta conectada, sus permisos y que pueda publicar. El otro par, el dominio (comprobación parcial),
+    la app de mensajes (opcional) y el estado Live (manual) se informan sin hacer fallar la prueba. Funciona si TikTok
+    aceptó el par en uso y nada obligatorio falta; si TikTok no respondió, no se pudo comprobar."""
+    entorno = entorno_tiktok(filas)
+    otro = TIKTOK_SANDBOX if entorno == TIKTOK_PRODUCCION else TIKTOK_PRODUCCION
+    principal, cargado = _paso_par_tiktok(filas, entorno, True)
+    if not cargado:
+        return False, [principal], NO, {}
+    obligatorios = [principal, *_pasos_cuenta_tiktok()]
+    pasos = [*obligatorios, _paso_par_tiktok(filas, otro, False)[0], _paso_dominio_tiktok(filas)]
+    datos = credenciales_de('tiktok', filas)
+    if datos.get('business_app_id') and datos.get('business_secret'):
+        pasos += [{**paso, 'texto': paso['texto'] + ' (opcional)'} for paso in _probar_tiktok_mensajeria(filas)[1]]
+    else:
+        pasos.append(_paso('App de mensajes de TikTok API for Business (opcional)', 'opcional',
+                           'Sin configurar. Solo hace falta para mensajes directos; carga el App ID y el Secret '
+                           'cuando TikTok te dé acceso a Business Messaging API.'))
+    pasos.append(_paso_live_tiktok(filas, entorno))
+    if any(paso['estado'] == 'falta' for paso in obligatorios):
+        return False, pasos, NO, {}
+    if principal['estado'] != 'ok':
+        return False, pasos, SIN_COMPROBAR, {}
+    return True, pasos, SI, {}
 
 
 def _clase_de_respuesta(clave, estado, cuerpo):
@@ -1323,26 +1681,34 @@ def _paso_secreto(clave, datos):
                                   'la clave secreta no se comprobó.'), False
 
 
-def _paso_cuenta_oauth(clave):
-    """(paso, hay cuenta). Consulta de solo lectura con una cuenta ya conectada (`comprobar()` del servicio de la red).
-    Usa primero una cuenta de la administración y, si no hay, la de un cliente, y lo dice en el texto. Antes renueva su
-    acceso si hace falta: si la red rechaza la renovación, esa cuenta queda marcada para reconectar, como en el uso
-    normal."""
+def cuenta_oauth_para_probar(clave):
+    """(config, texto «Se probó con…») de la cuenta conectada de LinkedIn o YouTube que usan «Probar conexión» y los
+    pasos deducidos de Estado (`comprobar_pasos`): primero una de la administración y, si no hay, la de un cliente.
+    (None, '') si no hay ninguna con token. Sin llamar a la red."""
     from seguridad.perfiles import es_administrador_plataforma
-    from whatsapp.cuentas_oauth import ErrorRed, enmascarar, modulo, token_vigente
     from whatsapp.models import ConfigOAuthRed
-    titulo = 'Consulta de solo lectura con una cuenta conectada'
     candidatas = [c for c in (ConfigOAuthRed.objects.filter(red=clave, status=True, sesion__status=True,
                                                             sesion__activo=True)
                               .select_related('sesion__usuario').order_by('-ultima_sincronizacion', '-pk')[:20])
                   if c.access_token]
     if not candidatas:
-        return _paso(titulo, 'aviso', SIN_CUENTA), False
+        return None, ''
     config = next((c for c in candidatas if c.sesion.usuario and es_administrador_plataforma(c.sesion.usuario)),
                   candidatas[0])
     propia = bool(config.sesion.usuario and es_administrador_plataforma(config.sesion.usuario))
     cuenta = _texto(config.cuenta_nombre or config.sesion.nombre or config.cuenta_id, 80)
-    con = f"Se probó con la cuenta «{cuenta}»{' de la administración' if propia else ', de un cliente'}."
+    return config, f"Se probó con la cuenta «{cuenta}»{' de la administración' if propia else ', de un cliente'}."
+
+
+def _paso_cuenta_oauth(clave, elegida=None):
+    """(paso, hay cuenta). Consulta de solo lectura con una cuenta ya conectada (`comprobar()` del servicio de la red),
+    la de `cuenta_oauth_para_probar`, y lo dice en el texto. Antes renueva su acceso si hace falta: si la red rechaza la
+    renovación, esa cuenta queda marcada para reconectar, como en el uso normal."""
+    from whatsapp.cuentas_oauth import ErrorRed, enmascarar, modulo, token_vigente
+    titulo = 'Consulta de solo lectura con una cuenta conectada'
+    config, con = elegida or cuenta_oauth_para_probar(clave)
+    if config is None:
+        return _paso(titulo, 'aviso', SIN_CUENTA_OAUTH.get(clave, SIN_CUENTA)), False
     try:
         token_vigente(config)
         servicio = modulo(clave, 'servicio')
@@ -1359,23 +1725,67 @@ def _paso_cuenta_oauth(clave):
                                f"«{_texto(datos.get('nombre'), 80)}». {con}"), True
 
 
+def _paso_permisos_oauth(clave, elegida):
+    """Permisos concedidos a la cuenta con la que se probó: el `scope` que la red devolvió con el token y que
+    `cuentas_oauth.aplicar_tokens` guarda en `ConfigOAuthRed.scopes`. Sin llamar a la red. Sin cuenta: aviso."""
+    from whatsapp.cuentas_oauth import modulo
+    titulo = 'Permisos concedidos a la cuenta conectada'
+    config, con = elegida
+    if config is None:
+        return _paso(titulo, 'aviso', SIN_CUENTA_OAUTH.get(clave, SIN_CUENTA))
+    permisos = modulo(clave, 'oauth').PERMISOS
+    nombres = [p.rsplit('/', 1)[-1] for p in permisos]
+    concedidos = set(str(config.scopes or '').replace(',', ' ').split())
+    faltan = [nombre for permiso, nombre in zip(permisos, nombres) if permiso not in concedidos]
+    if not concedidos:
+        return _paso(titulo, 'aviso', 'La cuenta no guardó los permisos concedidos al conectarse: vuelve a conectarla '
+                                      f'para leerlos. {con}')
+    if faltan:
+        return _paso(titulo, 'falta', f"{_DEFINICION[clave]['nombre']} no concedió {', '.join(faltan)}: añádelo en la "
+                                      f'consola y vuelve a conectar la cuenta. {con}')
+    return _paso(titulo, 'ok', f"{_DEFINICION[clave]['nombre']} concedió {', '.join(nombres)} al conectar. {con}")
+
+
+def _paso_retorno_oauth(clave, filas):
+    """URL de retorno registrada: `comprobar_pasos._redirect` pide la pantalla de autorización con nuestro
+    `redirect_uri`, sin seguir redirecciones ni iniciar sesión."""
+    estado, texto = comprobar_pasos._redirect(clave, filas)
+    return _paso('URL de retorno registrada',
+                 {comprobar_pasos.COMPROBADO: 'ok', comprobar_pasos.NO_LISTO: 'falta'}.get(estado, 'aviso'), texto)
+
+
+def _paso_dominio_youtube(filas):
+    """Comprobación parcial del dominio autorizado: que el archivo de verificación de Google responda en el sitio
+    (`comprobar_pasos._dominio`). Google no deja leer los dominios de Branding: nunca falla la prueba."""
+    estado, texto = comprobar_pasos._dominio('youtube', filas)
+    return _paso('Dominio autorizado (comprobación parcial)', 'ok' if estado == comprobar_pasos.COMPROBADO else 'aviso',
+                 f'{texto} Comprobación parcial: Google no deja leer los dominios autorizados de Branding; aquí solo se '
+                 'revisa que su archivo de verificación esté publicado en el sitio.')
+
+
 def _probar_oauth(clave, filas):
-    """LinkedIn y YouTube: (correcta, pasos, resultado, extra). Primero la comprobación indirecta del Client ID y el
-    secreto en el endpoint de token; después la consulta con una cuenta conectada. Funciona si la cuenta responde y
-    nada falla; si el secreto no se pudo comprobar, el Sí lo aclara (`secreto_comprobado`). Sin cuenta conectada no se
-    puede afirmar que funciona."""
+    """LinkedIn y YouTube: (correcta, pasos, resultado, extra). Pasos: el Client ID y el secreto (comprobación
+    indirecta en el endpoint de token), la URL de retorno, una lectura con una cuenta conectada y sus permisos; YouTube
+    suma al final el dominio (comprobación parcial, no hace fallar la prueba). No si algo falta. Sí solo con
+    comprobaciones reales: el secreto comprobado, la URL de retorno aceptada y la cuenta leída. En otro caso (sin
+    cuenta conectada, la red sin responder o el secreto sin comprobar), no se pudo comprobar, y el primer paso en aviso
+    dice qué falta («Conecta un canal de YouTube para terminar la comprobación…»)."""
     datos = credenciales_de(clave, filas)
     titulo = 'Client ID y secreto de la app'
     if not (datos.get('client_id') and datos.get('client_secret')):
         return False, [_paso(titulo, 'falta', 'Carga el Client ID y el secreto para probar.')], NO, {}
-    pasos = [_paso(titulo, 'ok', 'Están cargados.')]
+    cargados = _paso(titulo, 'ok', 'Están cargados.')
     secreto, comprobado = _paso_secreto(clave, datos)
-    cuenta, _hay = _paso_cuenta_oauth(clave)
-    pasos += [secreto, cuenta]
+    retorno = _paso_retorno_oauth(clave, filas)
+    elegida = cuenta_oauth_para_probar(clave)
+    cuenta, _hay = _paso_cuenta_oauth(clave, elegida)
+    permisos = _paso_permisos_oauth(clave, elegida)
+    obligatorios = [cargados, secreto, retorno, cuenta, permisos]
+    pasos = [*obligatorios, *([_paso_dominio_youtube(filas)] if clave == 'youtube' else [])]
     extra = {'secreto_comprobado': comprobado}
-    if any(p['estado'] == 'falta' for p in pasos):
+    if any(p['estado'] == 'falta' for p in obligatorios):
         return False, pasos, NO, extra
-    if cuenta['estado'] == 'ok':
+    if comprobado and retorno['estado'] == 'ok' and cuenta['estado'] == 'ok':
         return True, pasos, SI, extra
     return False, pasos, SIN_COMPROBAR, extra
 
@@ -1549,9 +1959,12 @@ def _credenciales_propias(clave, filas):
             campos.append(vista)
         completo = all(c['guardado'] and c['legible'] for c in campos)
         alguna = alguna or any(c['guardado'] for c in campos)
-        if grupo['obligatorio']:
+        if _obligatorio(clave, grupo, filas):
             completas = completas and completo
-        grupos.append({**grupo, 'campos': campos, 'completo': completo})
+        aviso = CLAVE_DE_SANDBOX if (clave == 'tiktok' and grupo['clave'] == 'principal'
+                                     and clave_de_sandbox_en_produccion(filas)) else ''
+        grupos.append({**grupo, 'obligatorio': _obligatorio(clave, grupo, filas), 'campos': campos,
+                       'completo': completo, 'aviso': aviso})
     return {'editable': True, 'url_edicion': '', 'origen': 'pantalla', 'grupos': grupos, 'alguna': alguna,
             'completas': completas, 'ilegible': ilegible}
 
@@ -1568,6 +1981,7 @@ def _tramites(clave, filas):
             'opciones': opciones,
             'fecha': _fecha(dato.get('fecha')), 'nota': _texto(dato.get('nota'), LARGO_NOTA),
             'actualizado': _momento(dato.get('actualizado')), **documentacion(clave, definido['clave'], tramite=True),
+            'automatico': bool(comprobar_pasos.funcion(clave, definido['clave'])),
         })
     return salida
 
@@ -1603,7 +2017,7 @@ def _doc_de_falla(clave, paso):
     texto = str((paso or {}).get('detalle', '')).lower()
     if 'url de retorno' in texto:
         return documentacion(clave, 'urls_registradas', tramite=True)['doc_url']
-    primera = {'meta': 'app_id', 'tiktok': 'business_app_id', 'linkedin': 'client_id', 'youtube': 'client_id'}
+    primera = {'meta': 'app_id', 'tiktok': 'client_key', 'linkedin': 'client_id', 'youtube': 'client_id'}
     return documentacion(clave, primera.get(clave, ''))['doc_url']
 
 
@@ -1642,7 +2056,7 @@ def _comprobacion(clave, credenciales, tramites, prueba):
                            tramite['obligatorio'], 'manual', _DESTINO_TRAMITE.get(tramite['clave'], 'tramites'),
                            tramite['clave']))
     if clave in _PRUEBAS:
-        obligatoria = clave == 'meta'
+        obligatoria = True
         if not prueba:
             items.append(_item('Última comprobación correcta', 'falta', 'Todavía no se ha probado la conexión.',
                                obligatoria, destino='prueba'))
@@ -1660,7 +2074,7 @@ def _comprobacion(clave, credenciales, tramites, prueba):
                 items.append(_item('Última comprobación correcta', 'ok' if prueba['ok'] else 'falta',
                                    f'Probada el {cuando}.' if prueba['ok'] else f'La prueba del {cuando} falló.',
                                    obligatoria, destino='prueba'))
-            for paso in prueba['pasos'][1:] if clave in ('meta', 'tiktok') else ():
+            for paso in prueba['pasos'][1:] if clave == 'meta' else ():
                 obligatorio = clave == 'meta' and paso['texto'] == SUSCRIPCIONES_META[0][1]
                 items.append(_item(f"{paso['texto']} registrado", paso['estado'], paso['detalle'], obligatorio,
                                    destino='prueba', paso='webhook'))
@@ -1729,13 +2143,18 @@ def terminos_con_ayuda(*textos):
     return [{'termino': termino, 'ayuda': ayuda} for termino, clave, ayuda in AYUDA_TERMINO if clave in junto]
 
 
-def _red(clave, filas, meta, base=None, completa=False):
-    """Estado de una red sin secretos. Con `completa`, todo lo que pinta la pestaña."""
+def _red(clave, filas, meta, base=None, completa=False, fallos=None):
+    """Estado de una red sin secretos. Con `completa`, todo lo que pinta la pestaña (`fallos`: los fallos recientes por
+    permisos, para contar los de cada permiso)."""
     definicion = _DEFINICION[clave]
     credenciales = _credenciales_meta(meta, filas) if clave == 'meta' else _credenciales_propias(clave, filas)
+    _pruebas_de_credenciales(clave, credenciales, filas)
     tramites = _tramites(clave, filas)
     prueba = _ultima_prueba(clave, filas, credenciales.get('modificada'))
     items = _comprobacion(clave, credenciales, tramites, prueba)
+    verificados = None
+    if clave in comprobar_pasos.REDES:
+        verificados = comprobar_pasos.agregar(clave, items, filas)
     estado, detalle, hechos, total = _resumir(items, credenciales)
     identificador = {'meta': meta[1], 'youtube': filas.get(_clave('youtube', 'project_id'), '')}.get(clave, '')
     permisos = _permisos_meta(filas, identificador) if clave == 'meta' else None
@@ -1748,16 +2167,17 @@ def _red(clave, filas, meta, base=None, completa=False):
            'estado_texto': TEXTO_ESTADO[estado], 'estado_ayuda': AYUDA_ESTADO[TEXTO_ESTADO[estado]],
            'insignia': INSIGNIA_ESTADO[estado], 'detalle': detalle,
            'url': f'{URL_PANTALLA}?red={clave}',
-           'hechos': hechos, 'total': total, 'estado_meta': estado_meta}
+           'hechos': hechos, 'total': total, 'estado_meta': estado_meta, 'verificados': verificados}
     if not completa:
         return red
     datos = _datos(clave, base)
+    _revelar_secretos(clave, credenciales, filas, meta)
     for item in items:
         item['consola'] = enlace_consola(clave, item['paso'], identificador)
     general = enlace_consola(clave, 'general', identificador)
+    tramites_meta = _tramites_meta(tramites, filas, identificador) if clave == 'meta' else None
     retorno = next((d for d in datos if d['clave'] == 'oauth'), None)
-    disponible = credenciales['completas'] if clave != 'tiktok' else any(
-        g['clave'] == 'mensajeria' and g['completo'] for g in credenciales['grupos'])
+    disponible = credenciales['completas']
     red.update({
         'alcance': definicion['alcance'], 'consola': general['url'] if general else definicion['consola'],
         'guia': definicion['guia'],
@@ -1765,12 +2185,28 @@ def _red(clave, filas, meta, base=None, completa=False):
         'comprobacion': items, 'datos': datos, 'credenciales': credenciales, 'tramites': tramites,
         'subpestanas': SUBPESTANAS_META if clave == 'meta' else SUBPESTANAS,
         'permisos': permisos,
+        'tramites_meta': tramites_meta,
+        'permisos_red': _permisos_red(clave, filas, fallos),
+        'tiktok_entorno': contexto_entorno_tiktok(filas) if clave == 'tiktok' else None,
+        'linkedin_comentarios': contexto_comentarios_linkedin(filas) if clave == 'linkedin' else None,
+        'como_se_prueba': COMO_SE_PRUEBA.get(clave, ''),
         'flujo_activo': bool(retorno and retorno['activa']),
         'prueba': {'automatica': clave in _PRUEBAS, 'descripcion': PRUEBA_AUTOMATICA.get(clave, ''),
                    'disponible': clave in _PRUEBAS and disponible, 'ultima': prueba,
                    'manual': definicion['manual']},
     })
     return red
+
+
+def _tramites_meta(tramites, filas, app_id):
+    """Los trámites de Meta con su «Comprobar» (`comprobar_pasos`, § 10 quindecies), para la pestaña Estado de Meta: ya
+    no se marcan a mano. Un resultado de «Comprobar» manda sobre una marca guardada antes."""
+    items = [_item(t['nombre'], t['paso'], t['ayuda'], t['obligatorio'], 'automatico', 'estado', t['clave'])
+             for t in tramites]
+    comprobar_pasos.agregar('meta', items, filas)
+    for item in items:
+        item['consola'] = enlace_consola('meta', item['paso'], app_id)
+    return items
 
 
 ESTADO_DE_VEREDICTO = {'si': LISTA, 'casi': FUNCIONA_MANUAL, 'no': NO_FUNCIONA, 'sin_comprobar': POR_COMPROBAR,
@@ -1790,14 +2226,61 @@ def _estado_meta(filas, credenciales, prueba, permisos, meta):
         return None
 
 
+def _revelar_secretos(clave, credenciales, filas, meta):
+    """Decisión del dueño (2026-12-06: "quiero ver directo"): en la pestaña Credenciales cada secreto guardado se ve en
+    claro en su campo, con "Copiar". Solo lo llama `_red(completa=True)`, que pinta esta pantalla, a la que solo entra el
+    superusuario en perfil Administrador; el resumen, el inicio y la Puesta en marcha no reciben el valor. Un secreto
+    que ya no se puede descifrar queda vacío (la plantilla pide pegar el vigente). En Meta, solo lo guardado en la
+    pantalla: un App Secret que viene del archivo del servidor no se muestra."""
+    if clave == 'meta':
+        fila, _app_id, app_secret, origen = meta
+        valores = {'app_secret': app_secret if origen == 'pantalla' else '',
+                   'system_user_token': (getattr(fila, 'system_user_token', '') or '') if fila else ''}
+    else:
+        valores = {c['nombre']: _descifrar(filas.get(_clave(clave, c['nombre'])) or '')[0]
+                   for c in _DEFINICION[clave]['campos'] if c['secreto']}
+    for grupo in credenciales.get('grupos') or []:
+        for campo in grupo['campos']:
+            if campo.get('secreto'):
+                campo['valor'] = valores.get(campo['nombre'], '') if campo.get('legible', True) else ''
+
+
+def _pruebas_de_credenciales(clave, credenciales, filas):
+    """Botón «Probar estas credenciales» de cada bloque (`seguridad/probar_credenciales.py`). Si falla, sin botón."""
+    try:
+        from seguridad.probar_credenciales import agregar
+        agregar(clave, credenciales, filas)
+    except Exception as ex:
+        logger.warning('conexiones: no se pudo leer la prueba de credenciales (%s)', type(ex).__name__)
+
+
 def _permisos_meta(filas, app_id):
     """Pestaña "Permisos" de Meta (`seguridad/permisos_meta.py`). Si falla, la pestaña sale sin datos."""
     try:
         from seguridad.permisos_meta import contexto
-        return contexto(filas, app_id)
+        from seguridad.validar_permisos_meta import agregar
+        return agregar(contexto(filas, app_id), filas, app_id)
     except Exception as ex:
         logger.warning('conexiones: no se pudo armar la pestaña de permisos (%s)', type(ex).__name__)
         return None
+
+
+def _permisos_red(clave, filas, fallos):
+    """Pestaña "Permisos" de TikTok, LinkedIn y YouTube (`seguridad/permisos_redes.py`). Si falla, sin datos."""
+    from seguridad import permisos_redes
+    if clave not in permisos_redes.REDES:
+        return None
+    try:
+        return permisos_redes.contexto(clave, filas, fallos)
+    except Exception as ex:
+        logger.warning('conexiones: no se pudo armar la pestaña de permisos de %s (%s)', clave, type(ex).__name__)
+        return None
+
+
+def _fallos_recientes():
+    """«Fallos recientes por permisos» (`seguridad/fallos_permisos.py`, con caché corta); None si no se pudo leer."""
+    from seguridad import fallos_permisos
+    return fallos_permisos.recientes()
 
 
 def red_para_pantalla(clave):
@@ -1893,10 +2376,11 @@ def contexto_pantalla(activa=''):
     La pestaña de Baileys solo lleva aquí su rótulo; su estado lo agrega la vista al pintar la página.
     """
     (filas, meta), base = _leer(), base_publica()
-    redes = [_red(clave, filas, meta, base, completa=True) for clave in REDES]
+    fallos = _fallos_recientes()
+    redes = [_red(clave, filas, meta, base, completa=True, fallos=fallos) for clave in REDES]
     return {
-        'redes': redes, 'baileys': pestana_baileys(),
-        'activa': activa if activa in REDES or activa in ('guia', PESTANA_BAILEYS) else REDES[0],
+        'redes': redes, 'baileys': pestana_baileys(), 'fallos': fallos,
+        'activa': activa if activa in REDES or activa in ('guia', PESTANA_BAILEYS, PESTANA_FALLOS) else REDES[0],
         'listas': sum(1 for red in redes if red['estado'] == LISTA), 'total': len(redes),
         'base_publica': base, 'ruta': URL_PANTALLA, 'hoy': date.today().isoformat(), 'largo_nota': LARGO_NOTA,
     }

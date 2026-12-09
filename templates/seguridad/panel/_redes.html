@@ -1,0 +1,25 @@
+<section class="ps-tarjeta ps-redes ps-bloque" id="redes" aria-labelledby="ps-redes-titulo">
+    <div class="ps-tarjeta-cab">
+        <h3 class="ps-tarjeta-titulo" id="ps-redes-titulo">Tus redes</h3>
+        <span class="ps-tenue">{{ r.conectadas }} de {{ r.total }} conectadas</span>
+        {% if r.url %}<a class="ps-enlace" href="{{ r.url }}">Administrar cuentas</a>{% endif %}
+    </div>
+    <ul class="row g-2 list-unstyled mb-0">
+        {% for red in r.lista %}
+            <li class="col-6 col-lg-4 col-xxl-2">
+                <div class="ps-red ps-red-estado-{{ red.estado }}">
+                    <span class="ps-ico ps-red-{{ red.clave }}{% if red.estado == 'libre' or red.estado == 'no_disponible' %} ps-ico-apagado{% endif %}" aria-hidden="true"><i class="{{ red.icono }}"></i></span>
+                    <span class="ps-red-texto">
+                        <strong>{{ red.nombre }}</strong>
+                        <span class="ps-red-detalle">{% if red.detalle %}{{ red.detalle }}{% else %}{{ red.estado_texto }}{% endif %}</span>
+                        {% if red.boton %}
+                            <a class="btn btn-sm {{ red.boton.clase }}" href="{{ red.boton.url }}" aria-label="{{ red.boton.etiqueta }}">{{ red.boton.texto }}</a>
+                        {% elif red.detalle %}
+                            <span class="ps-estado ps-estado-{{ red.estado }}"><span class="ps-punto" aria-hidden="true"></span>{{ red.estado_texto }}{% if red.nota %} · {{ red.nota }}{% endif %}</span>
+                        {% endif %}
+                    </span>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+</section>

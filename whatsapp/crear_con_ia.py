@@ -24,16 +24,14 @@ MAX_TEXTO_TURNO = 1500
 TURNOS_AL_MOTOR = 6
 TEXTO_SOLO_QUIEN_APRUEBA = 'Solo el dueño de la marca o un supervisor de sus cuentas puede crear contenido con IA.'
 TEXTO_SIN_EQUIPO = 'Todavía no hay un equipo de contenido disponible. Avisa al administrador de la plataforma.'
+TEXTO_SIN_EQUIPO_ADMIN = 'Todavía no hay un equipo de contenido publicado: publícalo en Plataforma › Equipos de marca.'
+TEXTO_A_MANO = 'Puedes escribirlo a mano.'
 TEXTO_MUCHOS_TURNOS = 'Esta pieza ya tiene muchas vueltas. Usa una versión o empieza una pieza nueva.'
 TEXTO_MUCHOS_POR_HORA = 'Llegaste al máximo de propuestas por hora. Inténtalo más tarde.'
 CONSULTA_IMAGEN = re.compile(r'imagen|foto|ilustraci|dise[nñ]o|color', re.I)
 MODOS = ('texto', 'imagen', 'ambos')
 TTL_IMAGEN = 3600
 TEXTO_PASARA_IMAGEN = 'Se generará 1 imagen con IA; cuenta para el tope de IA del mes.'
-TEXTO_SIN_CLAVE_IMAGEN = ('Todavía no se pueden generar imágenes con IA. Pide al administrador de la plataforma que '
-                          'configure la generación de imágenes.')
-TEXTO_SIN_TOPE = ('Tu cuenta todavía no tiene un tope mensual de IA. Pide al administrador de la plataforma que lo '
-                  'configure para generar imágenes.')
 TEXTO_TOPE_IMAGEN = 'Llegaste al tope de IA de este mes. Pide al administrador que lo amplíe o espera al próximo mes.'
 TEXTO_FALLO_IMAGEN = 'No se pudo generar la imagen. Inténtalo de nuevo en unos minutos.'
 TEXTO_IMAGEN_VENCIDA = 'La imagen generada con IA ya no está disponible: vuelve a generarla o sube una imagen.'
@@ -45,7 +43,12 @@ NOMBRE_PROPORCION = {'9:16': 'vertical 9:16', '4:5': 'vertical 4:5', '1:1': 'cua
 
 
 class ErrorIA(Exception):
-    """Aviso en español para la persona."""
+    """Aviso en español para la persona. `estado` (`crm.ia_disponible.Estado`) deja que la vista muestre al
+    administrador de la plataforma su versión."""
+
+    def __init__(self, mensaje='', estado=None):
+        super().__init__(mensaje)
+        self.estado = estado
 
 
 class ErrorMuchosPorHora(ErrorIA):
@@ -63,6 +66,19 @@ def disponible(usuario):
         return perfil is not None and eq.puede_ajustar(usuario, perfil) and eq.equipo_de(perfil)[1] is not None
     except Exception:
         return False
+
+
+def motivo_no_disponible(usuario, admin=False):
+    """Por qué no aparece Crear con IA (`disponible` dio False): no es dueño ni supervisor de su marca o no hay un equipo
+    de contenido publicado. Con `admin`, la versión del administrador de la plataforma."""
+    from crm import equipos_marca as eq
+    try:
+        perfil, _rol = eq.marca_del_usuario(usuario)
+        if perfil is None or not eq.puede_ajustar(usuario, perfil):
+            return f'{TEXTO_SOLO_QUIEN_APRUEBA} {TEXTO_A_MANO}'
+    except Exception:
+        pass
+    return f'{TEXTO_SIN_EQUIPO_ADMIN if admin else TEXTO_SIN_EQUIPO} {TEXTO_A_MANO}'
 
 
 def historial_limpio(crudo):
@@ -176,22 +192,30 @@ def _prompt(idea, mensaje, marca):
     return '\n'.join(p for p in partes if p)
 
 
-def aviso_imagen(usuario):
-    """'' si el usuario puede pedir una imagen con IA; si no, el aviso para la persona (sin clave de imágenes o sin tope
-    mensual). Los permisos y los demás topes se revisan al generar."""
-    from crm import claves_defecto
+def _aviso(usuario, funcion, admin):
     from crm import equipos_marca as eq
+    from crm import ia_disponible
     try:
         perfil, _rol = eq.marca_del_usuario(usuario)
     except Exception:
-        return TEXTO_SIN_CLAVE_IMAGEN
+        return ia_disponible.TEXTO_LECTURA
     if perfil is None:
         return TEXTO_SOLO_QUIEN_APRUEBA
-    if claves_defecto.clave_elegida(claves_defecto.IMAGENES) is None:
-        return TEXTO_SIN_CLAVE_IMAGEN
-    if claves_defecto.tope_mensual(perfil.pk) is None:
-        return TEXTO_SIN_TOPE
-    return ''
+    return ia_disponible.texto(ia_disponible.estado(perfil.pk, funcion), admin)
+
+
+def aviso_imagen(usuario, admin=False):
+    """'' si se sabe de antemano que el usuario puede pedir una imagen con IA; si no, la razón exacta
+    (`crm.ia_disponible`, con la caché corta): sin clave de imágenes, apagada, tope de la cuenta... Para el
+    administrador de la plataforma (`admin`), su versión. Los permisos y los topes se vuelven a revisar al generar."""
+    from crm import claves_defecto
+    return _aviso(usuario, claves_defecto.IMAGENES, admin)
+
+
+def aviso_texto(usuario, admin=False):
+    """Lo mismo que `aviso_imagen` para el texto (la clave de uso general)."""
+    from crm import claves_defecto
+    return _aviso(usuario, claves_defecto.GENERAL, admin)
 
 
 def _clave_slot(usuario):
@@ -203,7 +227,7 @@ def generar_imagen(usuario, historial, mensaje, texto_actual='', tipo='publicaci
     sin texto) más `imagen`: {token, proporcion}. Nada se guarda en disco: la imagen espera en el estado compartido
     hasta que se use. Lanza `ErrorIA` o `ErrorMotor` (avisos en español, sin clave, modelo ni costo). Un candado por
     marca en el estado compartido evita generaciones en paralelo que pasen juntas el tope del mes."""
-    from crm import claves_defecto
+    from crm import claves_defecto, ia_disponible
     from crm import equipos_marca_motor as motor
     from whatsapp import estado_compartido
     if modo not in ('imagen', 'ambos'):
@@ -212,11 +236,10 @@ def generar_imagen(usuario, historial, mensaje, texto_actual='', tipo='publicaci
     if not mensaje:
         raise ErrorIA('Cuéntale a la IA cómo quieres la imagen.')
     perfil, marca_equipo, base = _marca_y_permiso(usuario, historial)
-    clave = claves_defecto.clave_elegida(claves_defecto.IMAGENES)
-    if clave is None:
-        raise ErrorIA(TEXTO_SIN_CLAVE_IMAGEN)
-    if claves_defecto.tope_mensual(perfil.pk) is None:
-        raise ErrorIA(TEXTO_SIN_TOPE)
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
+    if not estado.ok:
+        raise ErrorIA(ia_disponible.texto(estado), estado=estado)
+    clave = estado.clave
     candado, dueno = f'crear_ia:generando:{perfil.pk}', secrets.token_urlsafe(12)
     if not estado_compartido.add(candado, dueno, ttl=TTL_CANDADO):
         raise ErrorIA(TEXTO_GENERANDO)

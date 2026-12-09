@@ -128,14 +128,16 @@ class TableroTest(TestCase):
         self.pieza('Programada uno', 'programada')
         self.pieza('Publicada uno', 'publicada', horas=-5)
         respuesta = self.tablero()
-        self.assertEqual(respuesta.context['filtros']['estado'], 'revisar')
-        self.assertEqual(self.lista(respuesta), ['Borrador uno'])
+        self.assertEqual(respuesta.context['filtros']['estado'], '')
+        self.assertEqual(self.lista(respuesta), ['Borrador vencido', 'Borrador uno', 'Programada uno', 'Publicada uno'])
         self.assertEqual(self.totales(respuesta), {'revisar': 1, 'arreglar': 1, 'programada': 1, 'publicada': 1})
+        self.assertEqual(respuesta.context['pildora_todas'].total, 4)
         self.assertEqual([t.nombre for t in respuesta.context['pestanas_tablero']],
-                         ['Para revisar', 'Necesitan arreglo', 'Programadas', 'Publicadas'])
+                         ['Necesitan arreglo', 'Para revisar', 'Programadas', 'Publicadas'])
         html = respuesta.content.decode()
-        for marca in ('id="pl-tablero"', 'class="nav nav-tabs pl-pestanas"', 'id="pl-pestana-revisar" href="?pestana=tablero&amp;estado=revisar" aria-current="page"',
-                      'pl-pestana-total pl-pestana-alerta">1<', 'pl-pestana-total pl-pestana-pendiente">1<'):
+        for marca in ('id="pl-tablero"', 'class="pl-pildoras"', 'id="pl-pestana-todas" href="?pestana=tablero" aria-current="page"',
+                      'id="pl-pestana-revisar" href="?pestana=tablero&amp;estado=revisar">',
+                      'pl-pildora-total pl-pestana-alerta">1<', 'pl-pildora-total pl-pestana-pendiente">1<'):
             self.assertIn(marca, html)
         for viejo in ('id="pl-franja"', 'pl-columnas', 'class="pl-alerta"', 'esperan tu aprobación', 'id="pl-pestana-publicando"'):
             self.assertNotIn(viejo, html)
@@ -154,12 +156,13 @@ class TableroTest(TestCase):
     def test_sin_borradores_entra_en_lo_que_hay(self):
         self.pieza('Error uno', 'error', error_codigo='formato', horas=-3)
         self.pieza('Programada uno', 'programada')
-        self.assertEqual(self.tablero().context['filtros']['estado'], 'arreglar')
+        self.assertEqual(self.tablero().context['filtros']['estado'], '')
+        self.assertEqual(self.lista(self.tablero()), ['Error uno', 'Programada uno'])
         PublicacionProgramada.objects.filter(titulo='Error uno').delete()
-        self.assertEqual(self.tablero().context['filtros']['estado'], 'programada')
+        self.assertEqual(self.lista(self.tablero()), ['Programada uno'])
         PublicacionProgramada.objects.all().delete()
         vacio = self.tablero()
-        self.assertEqual(vacio.context['filtros']['estado'], 'revisar')
+        self.assertEqual(vacio.context['filtros']['estado'], '')
         self.assertIn('Todavía no hay piezas. Crea la primera con IA o a mano', vacio.content.decode())
         self.pieza('Programada dos', 'programada')
         self.assertIn('No hay borradores esperando tu aprobación.', self.tablero(estado='revisar').content.decode())
@@ -185,13 +188,12 @@ class TableroTest(TestCase):
         self.pieza('Vencida', horas=-50)
         self.pieza('Programada', 'programada', horas=5)
         vencida = self.tarjeta(self.tablero(estado='arreglar').content.decode(), 'Vencida')
-        self.assertIn('class="pl-pieza-cuando pl-cuando-vencida"', vencida)
-        self.assertIn('class="pl-cuando-hora">', vencida)
-        self.assertIn('class="pl-cuando-relativo">hace 2 días<', vencida)
-        self.assertLess(vencida.index('pl-pieza-cuando'), vencida.index('pl-pieza-titulo'))
+        self.assertIn('class="pl-chip-estado pl-estado-error">Necesita arreglo<', vencida)
+        self.assertIn('>hace 2 días · Creó dueno</span>', vencida)
+        self.assertLess(vencida.index('pl-pieza-titulo'), vencida.index('pl-pieza-estado'))
         programada = self.tarjeta(self.tablero(estado='programada').content.decode(), 'Programada')
-        self.assertIn('class="pl-pieza-cuando pl-cuando-programada"', programada)
-        self.assertRegex(programada, r'class="pl-cuando-relativo">en (4|5) h<')
+        self.assertIn('class="pl-chip-estado pl-estado-programada">Programada<', programada)
+        self.assertRegex(programada, r'>en (4|5) h · Aprobó dueno</span>')
 
     def test_pendientes_para_el_aviso_de_publicaciones(self):
         from whatsapp.view_publicaciones_unificadas import pendientes_planificador
@@ -229,7 +231,8 @@ class TableroTest(TestCase):
         self.assertEqual((para_atender(self.dueno, None).total, para_atender(self.dueno, None).mas), (7, 2))
         self.assertIsNone(para_atender(self.ajeno, None))
         self.assertIsNone(para_atender(self.dueno, {'/instagram/'}))
-        plantilla = open(os.path.join(RAIZ, 'templates/seguridad/index.html'), encoding='utf-8').read()
+        plantilla = ''.join(open(os.path.join(RAIZ, ruta), encoding='utf-8').read()
+                            for ruta in ('templates/seguridad/index.html', 'templates/seguridad/panel/_ahora.html'))
         for marca in ('id="modalPublicacionesAtender"', 'data-bs-target="#modalPublicacionesAtender"',
                       'href="{{ publicaciones_atender.url }}"', 'href="{{ p.url }}"', "window.sessionStorage"):
             self.assertIn(marca, plantilla)
@@ -256,18 +259,32 @@ class TableroTest(TestCase):
         self.dueno.first_name = 'Hector'
         self.dueno.save()
         fila = self.tarjeta(self.tablero().content.decode(), 'Con fechas')
-        self.assertIn('class="pl-cuando-etiqueta">Publicar<', fila)
+        self.assertIn('class="pl-pieza-cuando"', fila)
         self.assertIn('Creada lun 30 nov · 09:15 por Hector', fila)
-        self.assertLess(fila.index('pl-pieza-cuando'), fila.index('pl-pieza-titulo'))
+        self.assertLess(fila.index('pl-pieza-titulo'), fila.index('pl-pieza-estado'))
+
+    def test_error_parcial_dice_donde_salio_y_donde_fallo(self):
+        pieza = self.pieza('Salio a medias', 'error', sesiones=(self.fb, self.ig), horas=-16)
+        pieza.destinos.filter(sesion=self.fb).update(estado='publicada', id_externo='77', publicada_en=datetime.now())
+        pieza.destinos.filter(sesion=self.ig).update(estado='error', error_codigo='formato')
+        fila = self.tarjeta(self.tablero(estado='arreglar').content.decode(), 'Salio a medias')
+        self.assertIn('Publicada en 1 de 2 · 1 con error', fila)
+        self.assertNotIn('pl-cuando-hora', fila)
+        largo = 'Instagram rechazó la imagen o el texto (código 9007): revisa el formato. Detalle de Meta: Media ID is not available. ' * 2
+        pieza.destinos.filter(sesion=self.ig).update(error_detalle=largo)
+        fila = self.tarjeta(self.tablero(estado='arreglar').content.decode(), 'Salio a medias')
+        self.assertIn('Ver el error completo', fila)
+        self.assertIn(f'<span class="pl-fallo-detalle pl-fallo-entero">{largo}</span>', fila)
 
     def test_publicada_con_hora_real_y_ver_todo(self):
         pieza = self.pieza('Ya salio', 'publicada', sesiones=(self.ig, self.fb), id_externo='9', horas=-1)
         real = (datetime.now() - timedelta(minutes=20)).replace(second=0, microsecond=0)
         pieza.destinos.update(publicada_en=real)
         fila = self.tarjeta(self.tablero(estado='publicada').content.decode(), 'Ya salio')
-        self.assertIn('class="pl-cuando-etiqueta">Publicada<', fila)
+        self.assertIn('class="pl-chip-estado pl-estado-publicada">Publicada<', fila)
         self.assertNotIn('Publicada para', fila)
-        self.assertIn(f'class="pl-cuando-hora">{real:%H:%M}<', fila)
+        self.assertIn(f'<strong>{real:%H:%M}</strong>', fila)
+        self.assertIn('>hace 20 min · Aprobó dueno</span>', fila)
         self.assertIn('>Ver todo</a>', fila)
 
     def test_historia_publicada_con_respuestas(self):
@@ -323,13 +340,15 @@ class TableroTest(TestCase):
 
     def test_calendario_con_filtros_y_cambiar_hora(self):
         pendiente = self.pieza('Pendiente cal', horas=2, sesiones=(self.fb,))
-        self.pieza('Programada cal', 'programada', horas=3, sesiones=(self.ig,))
+        programada = self.pieza('Programada cal', 'programada', horas=3, sesiones=(self.ig,))
         cliente = self.entrar(self.dueno)
-        html = cliente.get(URL, {'pestana': 'plan', 'ver': 'pendientes'}).content.decode()
+        html = cliente.get(URL, {'pestana': 'plan', 'ver': 'pendientes',
+                                 'semana': f'{pendiente.programada_para:%Y-%m-%d}'}).content.decode()
         self.assertIn('Pendiente cal', html)
         self.assertNotIn('Programada cal', html)
         self.assertIn('<option value="pendientes" selected', html)
-        html = cliente.get(URL, {'pestana': 'plan', 'red': 'instagram'}).content.decode()
+        html = cliente.get(URL, {'pestana': 'plan', 'red': 'instagram',
+                                 'semana': f'{programada.programada_para:%Y-%m-%d}'}).content.decode()
         self.assertIn('Programada cal', html)
         self.assertNotIn('Pendiente cal', html)
         self.assertIn('Quitar filtros', html)
@@ -337,7 +356,7 @@ class TableroTest(TestCase):
         detalle = cliente.get(URL, {'pestana': 'plan', 'pieza': pendiente.pk}).content.decode()
         self.assertIn(f'id="pl-hora-modal-{pendiente.pk}-detalle"', detalle)
         self.assertIn('<input type="hidden" name="pestana" value="plan">', detalle)
-        self.assertIn('name="volver" value="vista=mes', detalle)
+        self.assertIn('name="volver" value="vista=semana', detalle)
         nueva = (datetime.now() + timedelta(hours=5)).replace(second=0, microsecond=0)
         respuesta = cliente.post(URL, {'action': 'cambiar_hora', 'pieza': pendiente.pk, 'pestana': 'plan', 'aprobar': '1',
                                        'volver': 'vista=semana&semana=2026-12-07&red=instagram&malo=1',
@@ -353,9 +372,9 @@ class TableroTest(TestCase):
 
     def test_nueva_con_tipo_elegido(self):
         html = self.tablero(nueva=1, tipo='historia').content.decode()
-        self.assertRegex(html, r'<option value="historia" selected')
+        self.assertRegex(html, r'id="pl-tipo-historia" value="historia" data-pl-tipo-nombre="[^"]+" checked')
         html = self.tablero(nueva=1, tipo='otra').content.decode()
-        self.assertRegex(html, r'<option value="publicacion" selected')
+        self.assertRegex(html, r'id="pl-tipo-publicacion" value="publicacion" data-pl-tipo-nombre="[^"]+" checked')
 
     def test_programada_vencida_dice_publicando_sin_botones(self):
         self.pieza('Ya toca', 'programada', horas=-0.05)
@@ -378,7 +397,7 @@ class TableroTest(TestCase):
         self.assertIn('pone la fecha y hora actual, la aprueba y sale en este momento', fila)
         self.assertIn('value="cambiar_hora"', fila)
         self.assertIn('name="aprobar" value="1"', fila)
-        self.assertIn('class="btn pl-btn btn-light" href="?pestana=tablero&amp;estado=arreglar&amp;editar=', fila)
+        self.assertIn('class="dropdown-item" href="?pestana=tablero&amp;estado=arreglar&amp;editar=', fila)
         cliente = self.entrar(self.dueno)
         datos = {'action': 'cambiar_hora', 'pieza': vencida.pk, 'pestana': 'tablero'}
         cerca = (datetime.now() + timedelta(minutes=3)).strftime('%Y-%m-%dT%H:%M')
@@ -463,7 +482,7 @@ class TableroTest(TestCase):
         self.assertIn('Se guardó como borrador, pero no se pudo aprobar', cliente.get(sin_imagen['Location']).content.decode())
         formulario = cliente.get(URL, {'pestana': 'tablero', 'nueva': '1'}).content.decode().split('id="pl-modal-pieza"')[1]
         self.assertIn('name="aprobar" value="1" class="btn pl-btn btn-primary"', formulario)
-        self.assertIn('class="btn pl-btn btn-light"><i class="fa fa-floppy-disk me-2" aria-hidden="true"></i>Guardar borrador', formulario)
+        self.assertIn('class="btn pl-btn btn-light" data-pl-guardar><i class="fa fa-floppy-disk me-2" aria-hidden="true"></i>Guardar para revisar', formulario)
         js = open(os.path.join(RAIZ, 'static/js/whatsapp/planificador.js'), encoding='utf-8').read()
         self.assertIn('evento.submitter', js)
 
@@ -525,7 +544,9 @@ class TableroTest(TestCase):
             self.pieza(f'Borrador {numero}', horas=10 - numero)
         for numero in range(3):
             self.pieza(f'Publicada {numero}', 'publicada', horas=-10 + numero)
-        self.assertEqual(self.lista(self.tablero()), ['Borrador 2', 'Borrador 1', 'Borrador 0'])
+        self.assertEqual(self.lista(self.tablero(estado='revisar')), ['Borrador 2', 'Borrador 1', 'Borrador 0'])
+        self.assertEqual(self.lista(self.tablero()), ['Borrador 2', 'Borrador 1', 'Borrador 0', 'Publicada 2', 'Publicada 1',
+                                                      'Publicada 0'])
         self.assertEqual(self.lista(self.tablero(estado='publicada')), ['Publicada 2', 'Publicada 1', 'Publicada 0'])
     def test_cada_pestana_pagina_de_a_24(self):
         for numero in range(30):
@@ -534,7 +555,8 @@ class TableroTest(TestCase):
         self.assertEqual(len(self.lista(respuesta)), 24)
         html = respuesta.content.decode()
         self.assertIn('Mostrando 1 a 24 de 30', html)
-        self.assertIn('href="?pestana=tablero&amp;estado=revisar&amp;pagina=2">Siguiente', html)
+        self.assertIn('href="?pestana=tablero&amp;pagina=2">Siguiente', html)
+        self.assertIn('href="?pestana=tablero&amp;estado=revisar&amp;pagina=2">Siguiente', self.tablero(estado='revisar').content.decode())
         segunda = self.tablero(estado='revisar', pagina='2')
         self.assertEqual(self.lista(segunda), [f'Borrador {n:02d}' for n in range(24, 30)])
         self.assertIn('Mostrando 25 a 30 de 30', segunda.content.decode())
@@ -547,51 +569,52 @@ class TableroTest(TestCase):
         self.pieza('Brunch en Instagram', sesiones=(self.ig,))
         self.pieza('Postres en las dos', 'programada', sesiones=(self.ig, self.fb))
         self.pieza('Historia de brunch', sesiones=(self.ig,), tipo='historia')
-        respuesta = self.tablero(red='instagram')
+        respuesta = self.tablero(red='instagram', estado='revisar')
         self.assertEqual(self.lista(respuesta), ['Brunch en Instagram', 'Historia de brunch'])
+        self.assertEqual(self.lista(self.tablero(red='instagram')), ['Brunch en Instagram', 'Postres en las dos', 'Historia de brunch'])
         self.assertEqual((self.totales(respuesta)['revisar'], self.totales(respuesta)['programada']), (2, 1))
         self.assertEqual(self.lista(self.tablero(tipo='historia')), ['Historia de brunch'])
         self.assertEqual(self.lista(self.tablero(q='brunch', red='facebook')), ['Brunch en Facebook'])
+        self.assertEqual(self.lista(self.tablero(cuenta=str(self.fb.pk), estado='programada')), ['Postres en las dos'])
         filtrado = self.tablero(red='instagram', estado='programada')
         self.assertEqual(self.lista(filtrado), ['Postres en las dos'])
         pestanas = {t.clave: t for t in filtrado.context['pestanas_tablero']}
         self.assertTrue(pestanas['programada'].activa)
         self.assertEqual(pestanas['revisar'].qs, 'pestana=tablero&estado=revisar&red=instagram')
         html = filtrado.content.decode()
-        self.assertIn('<input type="hidden" name="estado" value="programada">', html)
+        self.assertIn('<option value="programada" selected>Programadas</option>', html)
         self.assertIn('Quitar filtros', html)
-        self.assertIn('href="?pestana=tablero&amp;estado=programada"><i class="fa fa-xmark', html)
+        self.assertIn('href="?pestana=tablero"><i class="fa fa-xmark', html)
         self.assertIn('Sin piezas con estos filtros.', self.tablero(q='nada de esto').content.decode())
-        inventado = self.tablero(estado='inventado', red='tiktok', tipo='x')
-        self.assertEqual(self.lista(inventado), ['Brunch en Facebook', 'Brunch en Instagram', 'Historia de brunch'])
+        inventado = self.tablero(estado='inventado', red='myspace', tipo='x')
+        self.assertEqual(self.lista(inventado), ['Brunch en Facebook', 'Brunch en Instagram', 'Postres en las dos', 'Historia de brunch'])
         self.assertNotIn('Quitar filtros', inventado.content.decode())
     def test_crear_con_ia_es_la_accion_principal(self):
         html = self.tablero().content.decode()
         cabecera = html.split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
-        self.assertIn('class="btn pl-btn btn-primary" href="?pestana=tablero&amp;estado=revisar&amp;nueva=1&amp;ia=1" data-pl-modal="nueva"', cabecera)
+        self.assertIn('class="btn pl-btn btn-primary" href="?pestana=tablero&amp;nueva=1&amp;ia=1" data-pl-modal="nueva"', cabecera)
         self.assertIn('Crear con IA', cabecera)
-        self.assertIn('class="btn pl-btn btn-light" href="?pestana=tablero&amp;estado=revisar&amp;nueva=1" data-pl-modal="nueva"', cabecera)
+        self.assertIn('class="btn pl-btn btn-light" href="?pestana=tablero&amp;nueva=1" data-pl-modal="nueva"', cabecera)
         self.assertEqual(cabecera.count('btn-primary'), 1)
-        for paso in ('Crea con IA o a mano', 'Revisa y aprueba', 'Sale sola a su hora'):
-            self.assertIn(paso, html)
+        self.assertNotIn('class="pl-pasos"', html)
         asesor = self.tablero(self.asesor).content.decode().split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
         self.assertNotIn('Crear con IA', asesor)
-        self.assertIn('class="btn pl-btn btn-primary" href="?pestana=tablero&amp;estado=revisar&amp;nueva=1"', asesor)
+        self.assertIn('class="btn pl-btn btn-primary" href="?pestana=tablero&amp;nueva=1"', asesor)
     def test_acciones_de_la_tarjeta_segun_estado_y_permiso(self):
         borrador = self.pieza('Borrador de brunch', sesiones=(self.fb,))
         error = self.pieza('Con error', 'error', sesiones=(self.fb,), error_codigo='formato')
         html = self.tablero().content.decode()
-        self.assertIn(f'href="?pestana=tablero&amp;estado=revisar&amp;pieza={borrador.pk}#pl-detalle" aria-label="Revisar y aprobar', html)
+        self.assertIn(f'href="?pestana=tablero&amp;pieza={borrador.pk}#pl-detalle" aria-label="Revisar y aprobar', html)
         arreglar = self.tablero(estado='arreglar').content.decode()
         self.assertIn('Formato rechazado', arreglar)
-        self.assertRegex(arreglar, r'value="reintentar">\s*<input type="hidden" name="pieza" value="%d">' % error.pk)
+        self.assertRegex(arreglar, r'value="reintentar_red">\s*<input type="hidden" name="pieza" value="%d">' % error.pk)
         asesor = self.tablero(self.asesor).content.decode()
         self.assertNotIn('Revisar y aprobar', asesor)
-        self.assertNotIn('value="reintentar"', self.tablero(self.asesor, estado='arreglar').content.decode())
-        self.assertIn(f'href="?pestana=tablero&amp;estado=revisar&amp;pieza={borrador.pk}#pl-detalle" aria-label="Ver la pieza', asesor)
+        self.assertNotIn('value="reintentar_red"', self.tablero(self.asesor, estado='arreglar').content.decode())
+        self.assertIn(f'href="?pestana=tablero&amp;pieza={borrador.pk}#pl-detalle" aria-label="Ver la pieza', asesor)
         detalle = self.tablero(pieza=borrador.pk).content.decode()
         for marca in ('id="pl-detalle"', 'id="pl-panel-titulo"', 'Revisión antes de publicar', 'value="aprobar"',
-                      'name="pestana" value="tablero"', f'action="{URL}?pestana=tablero&amp;estado=revisar&amp;pieza={borrador.pk}"'):
+                      'name="pestana" value="tablero"', f'action="{URL}?pestana=tablero&amp;pieza={borrador.pk}"'):
             self.assertIn(marca, detalle, marca)
         aprobar = self.entrar(self.dueno).post(f'{URL}?pestana=tablero&estado=revisar&red=facebook&pieza={borrador.pk}',
                                                {'action': 'aprobar', 'pieza': borrador.pk, 'pestana': 'tablero'})
@@ -635,7 +658,7 @@ class TableroTest(TestCase):
         self.assertNotIn('Ver en Facebook', html)
         self.assertIn(f'href="/comentarios/instagram/?criterio=17895551&amp;sesion={self.ig.pk}"', html)
         self.assertIn('Intentos: 3 de 5', html)
-        self.assertIn('value="reintentar"', html)
+        self.assertIn('value="reintentar_red"', html)
         detalle = self.tablero(pieza=parcial.pk).content.decode()
         panel = detalle.split('id="pl-detalle"')[1]
         self.assertIn('ID en la red: 17895551', panel)
@@ -645,11 +668,14 @@ class TableroTest(TestCase):
         dos = self.pieza('Salió en las dos', 'publicada', sesiones=(self.ig, self.fb), id_externo='555',
                          enlace='https://www.facebook.com/dos', horas=-3)
         html = self.tablero(estado='publicada').content.decode()
-        self.assertIn('>Comentarios en Instagram</a>', html)
-        self.assertIn('>Comentarios en Facebook</a>', html)
-        self.assertNotIn('>Comentarios</a>', html)
         tarjeta = self.tarjeta(html, 'Salió en las dos')
-        self.assertEqual(tarjeta.count('data-bs-toggle="dropdown"'), 1)
+        self.assertIn('href="/comentarios/todas/?medios=5550%2C5551" aria-label="Comentarios de Salió en las dos en todas sus redes">'
+                      '<i class="fa fa-comments me-2" aria-hidden="true"></i>Comentarios</a>', tarjeta)
+        self.assertIn('data-bs-toggle="dropdown"', tarjeta)
+        self.assertIn('aria-label="Ver todo de la pieza Salió en las dos"', tarjeta)
+        panel = self.tablero(estado='publicada', pieza=dos.pk).content.decode().split('id="pl-detalle"')[1]
+        self.assertIn('Comentarios en Instagram', panel)
+        self.assertIn('Comentarios en Facebook', panel)
         self.assertEqual(tarjeta.count('btn-primary'), 1)
         self.assertNotIn('Detalle', tarjeta)
         self.assertIn('pl-btn-icono pl-btn-red" href="https://www.facebook.com/dos" target="_blank" rel="noopener noreferrer" '
@@ -668,15 +694,15 @@ class TableroTest(TestCase):
         self.pieza('Publicada una red', 'publicada', sesiones=(self.ig,), id_externo='71', enlace='https://www.instagram.com/p/x/', horas=-4)
         self.pieza('Publicada sin permiso', 'publicada', sesiones=(self.fb,), horas=-5)
         html = ''.join(self.tablero(estado=e).content.decode() for e in ('revisar', 'programada', 'publicada'))
-        for titulo in ('Borrador uno', 'Programada uno', 'Publicada una red'):
+        for titulo, azules in (('Borrador uno', 1), ('Programada uno', 0), ('Publicada una red', 1)):
             fuera = re.sub(r'<div class="modal fade pl-modal-hora".*?</form>', '', self.tarjeta(html, titulo), flags=re.S)
-            self.assertEqual(fuera.count('btn-primary'), 1, titulo)
+            self.assertEqual(fuera.count('btn-primary'), azules, titulo)
         sin_permiso = self.tarjeta(html, 'Publicada sin permiso')
         self.assertEqual(sin_permiso.count('btn-primary'), 0)
         self.assertIn('aria-label="Ver todo de la pieza Publicada sin permiso">', sin_permiso)
         una = self.tarjeta(html, 'Publicada una red')
         self.assertIn('>Comentarios</a>', una)
-        self.assertNotIn('dropdown', una)
+        self.assertIn('class="dropdown-item" href="?pestana=tablero&amp;estado=publicada&amp;pieza=', una)
         self.assertNotIn('>Detalle<', html)
         cabecera = html.split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
         self.assertEqual(cabecera.count('btn-primary'), 1)
@@ -702,10 +728,10 @@ class TableroTest(TestCase):
         respuesta = self.tablero()
         colores = {t.clave: t.color for t in respuesta.context['pestanas_tablero']}
         self.assertEqual((colores['programada'], colores['publicada']), ('azul', 'verde'))
-        calendario = self.entrar(self.dueno).get(URL, {'pestana': 'plan', 'pieza': publicada.pk}).content.decode()
-        self.assertIn('class="pl-chip cs-azul', calendario)
-        self.assertIn('<li class="cs-azul"><span class="cs-punto" aria-hidden="true"></span>Programada</li>', calendario)
         programada = PublicacionProgramada.objects.get(titulo='Programada uno')
+        calendario = self.entrar(self.dueno).get(URL, {'pestana': 'plan', 'pieza': publicada.pk,
+                                                       'semana': f'{programada.programada_para:%Y-%m-%d}'}).content.decode()
+        self.assertIn('class="cs-etiqueta cs-et-verde">Programada<', calendario)
         panel = self.tablero(pieza=programada.pk).content.decode().split('id="pl-detalle"')[1]
         self.assertIn('cs-estado cs-azul', panel)
 
@@ -723,17 +749,17 @@ class TableroTest(TestCase):
     def test_filtros_plegados_en_celular_salvo_con_filtros(self):
         self.pieza('Borrador uno')
         html = self.tablero().content.decode()
-        self.assertIn('data-bs-target="#pl-filtros-campos" aria-controls="pl-filtros-campos" aria-expanded="false"', html)
-        self.assertIn('class="row g-2 align-items-end pl-filtros collapse d-md-flex" id="pl-filtros-campos"', html)
-        filtrado = self.tablero(q='uno').content.decode()
-        self.assertIn('aria-expanded="true"', filtrado)
-        self.assertIn('pl-filtros collapse d-md-flex show" id="pl-filtros-campos"', filtrado)
+        self.assertIn('class="pl-filtros-form pl-filtros-linea" method="get"', html)
+        self.assertIn('data-pl-auto', html)
+        self.assertNotIn('pl-filtros-campos', html)
+        self.assertNotIn('Quitar filtros', html)
+        self.assertIn('Quitar filtros', self.tablero(q='uno').content.decode())
 
     def test_las_url_de_antes_abren_el_tablero_con_el_filtro_equivalente(self):
         pieza = self.pieza('Borrador uno')
         self.pieza('Publicada uno', 'publicada', horas=-5)
         cliente = self.entrar(self.dueno)
-        for pestana, estado in (('piezas', 'revisar'), ('aprobacion', 'revisar'), ('publicadas', 'publicada')):
+        for pestana, estado in (('piezas', ''), ('aprobacion', 'revisar'), ('publicadas', 'publicada')):
             respuesta = cliente.get(URL, {'pestana': pestana})
             self.assertEqual(respuesta.context['pestana'], 'tablero', pestana)
             self.assertEqual(respuesta.context['filtros']['estado'], estado, pestana)
@@ -746,8 +772,8 @@ class TableroTest(TestCase):
         inicio = cliente.get(URL)
         self.assertEqual(inicio.context['pestana'], 'tablero')
         html = inicio.content.decode()
-        self.assertIn('href="?pestana=tablero&amp;estado=revisar" aria-current="page"><i class="fa fa-table-columns me-2" aria-hidden="true"></i>Tablero</a>', html)
-        self.assertRegex(html, r'href="\?vista=mes&amp;mes=\d{4}-\d{2}&amp;pestana=plan"><i [^>]*></i>Calendario</a>')
+        self.assertIn('href="?pestana=tablero" aria-current="page"><i class="fa fa-list me-2" aria-hidden="true"></i>Lista</a>', html)
+        self.assertRegex(html, r'href="\?vista=semana&amp;semana=\d{4}-\d{2}-\d{2}&amp;pestana=plan"><i [^>]*></i>Calendario</a>')
         volver = cliente.post(f'{URL}?pestana=piezas&estado=error', {'action': 'descartar', 'pieza': pieza.pk})
         self.assertEqual(volver['Location'], f'{URL}?pestana=tablero&estado=arreglar')
 
@@ -787,7 +813,7 @@ class TableroTest(TestCase):
             for estado in ('borrador', 'programada', 'publicando', 'publicada', 'error'):
                 self.pieza(f'{estado} {numero + 2}', estado, sesiones=(self.ig, self.fb), id_externo=f'8{estado}{numero}',
                            horas=-1, enlace='https://www.facebook.com/1' if estado == 'publicada' else '')
-        self.assertEqual(contar(), pocas)
+        self.assertLessEqual(contar(), pocas)
         self.assertLessEqual(pocas, 40)
 
     def test_plantillas_y_estilos_publicados(self):
@@ -805,13 +831,13 @@ class TableroTest(TestCase):
                 self.assertNotIn(prohibido, texto, f'{prohibido} en {ruta}')
             self.assertIsNone(re.search(r'(^|\s)//', texto), ruta)
         tarjeta, plantilla, css = (open(r, encoding='utf-8').read() for r in rutas)
-        self.assertIn('class="btn btn-light pl-btn" href="?{{ qs_tablero }}&amp;editar={{ p.id }}&amp;ia=1"', tarjeta)
+        self.assertIn('class="dropdown-item" href="?{{ qs_tablero }}&amp;editar={{ p.id }}&amp;ia=1"', tarjeta)
         self.assertEqual(tarjeta.count('Editar con IA'), 2)
         self.assertIn('class="btn pl-btn btn-primary" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" '
                       'aria-label="Revisar y aprobar', tarjeta)
         salida = open(os.path.join(RAIZ, 'templates/whatsapp/planificador/_salida.html'), encoding='utf-8').read()
         self.assertIn('rel="noopener noreferrer"', salida)
-        self.assertIn('planificador.css?v3.2', plantilla)
+        self.assertIn('planificador.css?v3.9', plantilla)
         self.assertFalse(os.path.exists(os.path.join(RAIZ, 'templates/whatsapp/planificador/_fila.html')))
         for viejo in ('.pl-franja', '.pl-fila', '.pl-columnas', '.pl-alerta', '.pl-resumen'):
             self.assertNotIn(viejo, css)

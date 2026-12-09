@@ -1,18 +1,106 @@
-<div class="fch-ficha-cuerpo">
-    <h3 class="fch-nombre">{{ ficha.nombre }}</h3>
+{% load chat_ficha %}<div class="fch-ficha-cuerpo" data-conversacion="{{ conversacion.id }}" data-campo-url="/whatsapp/ficha-contacto/{{ conversacion.id }}/campo/">
+    {% csrf_token %}
+    <div class="fch-dato" data-campo="nombre">
+        <div class="fch-dato-vista">
+            <h3 class="fch-nombre" data-fch-valor>{{ ficha.nombre }}</h3>
+            {% if ficha.puede.editar_contacto %}<button type="button" class="btn btn-light btn-sm fch-editar" data-fch-editar aria-label="Editar el nombre"><i class="fa fa-pen" aria-hidden="true"></i></button>{% endif %}
+        </div>
+        {% if ficha.puede.editar_contacto %}
+        <form class="fch-dato-form" data-fch-campo="nombre" hidden>
+            <label class="fch-tenue" for="fch-campo-nombre">Nombre</label>
+            <input id="fch-campo-nombre" name="valor" type="text" maxlength="255" class="form-control fch-campo" value="{{ ficha.contacto.contacto_nombre|default:'' }}" required>
+            <div class="fch-dato-botones"><button type="submit" class="btn btn-primary btn-sm">Guardar</button><button type="button" class="btn btn-secondary btn-sm" data-fch-cancelar>Cancelar</button></div>
+            <p class="fch-error" role="alert" hidden></p>
+        </form>
+        {% endif %}
+    </div>
     <ul class="fch-datos list-unstyled">
-        {% if ficha.telefono %}<li><i class="fa fa-phone" aria-hidden="true"></i>{{ ficha.telefono }}</li>{% endif %}
+        <li class="fch-dato" data-campo="telefono">
+            <div class="fch-dato-vista">
+                <i class="fa fa-phone" aria-hidden="true"></i>{% bandera_pais ficha.pais %}<span data-fch-valor>{% if ficha.telefono_visible %}{{ ficha.telefono_visible }}{% else %}<span class="fch-tenue">Sin teléfono</span>{% endif %}</span>
+                {% if ficha.puede.editar_telefono %}<button type="button" class="btn btn-light btn-sm fch-editar" data-fch-editar aria-label="Editar el teléfono"><i class="fa fa-pen" aria-hidden="true"></i></button>{% endif %}
+            </div>
+            {% if ficha.puede.editar_telefono %}
+            <form class="fch-dato-form" data-fch-campo="telefono" hidden>
+                <label class="fch-tenue" for="fch-campo-telefono">Teléfono con código del país</label>
+                <input id="fch-campo-telefono" name="valor" type="tel" inputmode="tel" maxlength="25" class="form-control fch-campo" value="{{ ficha.telefono_visible }}" placeholder="+593 99 123 4567">
+                <div class="fch-dato-botones"><button type="submit" class="btn btn-primary btn-sm">Guardar</button><button type="button" class="btn btn-secondary btn-sm" data-fch-cancelar>Cancelar</button></div>
+                <p class="fch-error" role="alert" hidden></p>
+            </form>
+            {% endif %}
+        </li>
+        {% if ficha.puede.cliente %}
+        <li class="fch-dato" data-campo="correo">
+            {% if ficha.cliente %}
+            <div class="fch-dato-vista">
+                <i class="fa fa-envelope" aria-hidden="true"></i><span data-fch-valor>{% if ficha.cliente.email %}{{ ficha.cliente.email }}{% else %}<span class="fch-tenue">Sin correo</span>{% endif %}</span>
+                <button type="button" class="btn btn-light btn-sm fch-editar" data-fch-editar aria-label="Editar el correo"><i class="fa fa-pen" aria-hidden="true"></i></button>
+            </div>
+            <form class="fch-dato-form" data-fch-campo="correo" hidden>
+                <label class="fch-tenue" for="fch-campo-correo">Correo del cliente</label>
+                <input id="fch-campo-correo" name="valor" type="email" maxlength="254" class="form-control fch-campo" value="{{ ficha.cliente.email }}" placeholder="nombre@empresa.com">
+                <div class="fch-dato-botones"><button type="submit" class="btn btn-primary btn-sm">Guardar</button><button type="button" class="btn btn-secondary btn-sm" data-fch-cancelar>Cancelar</button></div>
+                <p class="fch-error" role="alert" hidden></p>
+            </form>
+            {% else %}
+            <div class="fch-dato-vista">
+                <i class="fa fa-envelope" aria-hidden="true"></i><span class="fch-tenue">El correo se guarda en el cliente del CRM.</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-fch-accion="registrar-cliente">Registrar cliente</button>
+            </div>
+            {% endif %}
+        </li>
+        {% endif %}
         {% for cuenta in ficha.cuentas %}<li><i class="fa fa-link" aria-hidden="true"></i>{{ cuenta }}</li>{% endfor %}
     </ul>
+    {% if ficha.cliente and ficha.puede.cliente %}
+    <p class="fch-rotulo">Cliente del CRM</p>
+    <p class="mb-0"><span class="fch-fuerte">{{ ficha.cliente.nombres }} {{ ficha.cliente.apellidos }}</span> <span class="fch-tenue">· {{ ficha.cliente.cedula }}{% if ficha.cliente.ciudad %} · {{ ficha.cliente.ciudad }}{% endif %}</span></p>
+    {% endif %}
     <p class="fch-rotulo">Etiquetas</p>
-    <p class="fch-chips">{% for e in ficha.etiquetas %}<span class="fch-chip">{{ e }}</span>{% empty %}<span class="fch-tenue">Sin etiquetas</span>{% endfor %}</p>
+    <div class="fch-chips" data-fch-etiquetas>{% for e in ficha.etiquetas_obj %}<span class="fch-chip">{{ e.nombre }}{% if ficha.puede.editar_contacto %}<button type="button" class="fch-chip-quitar" data-fch-quitar="{{ e.id }}" aria-label="Quitar la etiqueta {{ e.nombre }}"><i class="fa fa-xmark" aria-hidden="true"></i></button>{% endif %}</span>{% empty %}<span class="fch-tenue">Sin etiquetas</span>{% endfor %}</div>
+    {% if ficha.puede.editar_contacto %}
+    <form class="fch-dato-form fch-etiqueta-form" data-fch-campo="etiqueta_agregar">
+        <label class="visually-hidden" for="fch-campo-etiqueta">Agregar etiqueta</label>
+        <div class="fch-fila-campo">
+            <input id="fch-campo-etiqueta" name="valor" type="text" maxlength="80" list="fch-etiquetas-equipo" class="form-control fch-campo" placeholder="Agregar etiqueta" required>
+            <button type="submit" class="btn btn-secondary btn-sm">Agregar</button>
+        </div>
+        <datalist id="fch-etiquetas-equipo">{% for e in ficha.etiquetas_equipo %}<option value="{{ e.nombre }}"></option>{% endfor %}</datalist>
+        <p class="fch-error" role="alert" hidden></p>
+    </form>
+    {% endif %}
+    <p class="fch-rotulo">Asesor asignado</p>
+    {% if ficha.puede.asesor %}
+    <form class="fch-asesor" data-fch-asesor data-conversacion="{{ conversacion.id }}">
+        <label class="visually-hidden" for="fch-campo-asesor">Asesor asignado</label>
+        <input type="hidden" name="nota_interna" value="{{ conversacion.nota_interna }}">
+        <select id="fch-campo-asesor" name="asignado_a" class="form-select fch-campo">
+            <option value=""{% if not conversacion.asignado_a_id %} selected{% endif %}>Sin asesor</option>
+            {% for id, nombre in ficha.asesores %}<option value="{{ id }}"{% if conversacion.asignado_a_id == id %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+        <p class="fch-error" role="alert" hidden></p>
+    </form>
+    {% else %}
+    <p class="mb-0">{% if conversacion.asignado_a %}{{ conversacion.asignado_a.get_full_name|default:conversacion.asignado_a.username }}{% else %}<span class="fch-tenue">Sin asesor</span>{% endif %}</p>
+    {% endif %}
+    {% if ficha.puede.pipeline %}
     <p class="fch-rotulo">Pipeline</p>
     {% if ficha.card %}
+    {% if ficha.etapas %}
+    <form class="fch-etapa" data-fch-etapa data-card="{{ ficha.card.id }}">
+        <label class="visually-hidden" for="fch-campo-etapa">Etapa de la oportunidad</label>
+        <div class="fch-fila-campo">
+            <select id="fch-campo-etapa" name="etapa_id" class="form-select fch-campo">{% for etapa in ficha.etapas %}<option value="{{ etapa.id }}"{% if etapa.id == ficha.card.etapa_id %} selected{% endif %}>{{ etapa.nombre }}</option>{% endfor %}</select>
+            <span class="fch-tenue text-nowrap">{{ ficha.card.valor_estimado|floatformat:"-2" }} {{ ficha.card.moneda }}</span>
+        </div>
+        <p class="fch-error" role="alert" hidden></p>
+    </form>
+    {% else %}
     <p class="mb-0"><span class="fch-chip fch-chip-oscuro">{{ ficha.card.etapa.nombre }}</span> <span class="fch-tenue">{{ ficha.card.valor_estimado|floatformat:"-2" }} {{ ficha.card.moneda }}</span></p>
+    {% endif %}
     {% else %}
     <p class="fch-tenue mb-0">Todavía no está en un pipeline.</p>
     {% endif %}
-    {% csrf_token %}
     {% if ficha.card %}
     <p class="fch-rotulo">Próximo paso</p>
     {% for act in ficha.actividades|slice:":1" %}
@@ -35,13 +123,22 @@
             <div class="col-12"><label class="fch-tenue" for="fch-responsable">Responsable</label><select id="fch-responsable" name="responsable" class="form-select fch-campo">{% for id, nombre in ficha.companeros %}<option value="{{ id }}">{{ nombre }}</option>{% endfor %}</select></div>
         </div>
         <p class="fch-error" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary mt-2">Definir próximo paso</button>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">Definir próximo paso</button>
     </form>
     {% else %}
     <p class="fch-rotulo">Próximo paso</p>
     <p class="fch-tenue mb-2">Para dar seguimiento, añade la conversación al pipeline.</p>
-    <button type="button" class="btn btn-primary" data-fch-accion="alta" data-url="/whatsapp/pipeline/alta/{{ conversacion.id }}/">Añadir al pipeline</button>
+    <button type="button" class="btn btn-primary btn-sm" data-fch-accion="alta" data-url="/whatsapp/pipeline/alta/{{ conversacion.id }}/">Añadir al pipeline</button>
     <p class="fch-error" role="alert" hidden></p>
+    {% endif %}
+    {% endif %}
+    {% if ficha.puede.citas %}
+    <p class="fch-rotulo">Citas</p>
+    {% for cita in ficha.citas %}
+    <p class="mb-1"><i class="fa fa-calendar-check me-2" aria-hidden="true"></i><span class="fch-fuerte">{{ cita.servicio.nombre }}</span><span class="fch-tenue d-block">{{ cita.inicio|date:"j M, H:i" }} · {{ cita.get_estado_display }}</span></p>
+    {% empty %}
+    <p class="fch-tenue mb-0">Sin citas próximas.</p>
+    {% endfor %}
     {% endif %}
     <p class="fch-rotulo">Origen de campaña</p>
     {% if ficha.origen.destacados %}
@@ -53,10 +150,14 @@
     {% else %}
     <p class="fch-tenue mb-0">Todavía no sabemos de qué anuncio, enlace o publicación llegó.</p>
     {% endif %}
-    <p class="fch-rotulo">Citas</p>
-    {% for cita in ficha.citas %}
-    <p class="mb-1"><i class="fa fa-calendar-check me-2" aria-hidden="true"></i><span class="fch-fuerte">{{ cita.servicio.nombre }}</span><span class="fch-tenue d-block">{{ cita.inicio|date:"j M, H:i" }} · {{ cita.get_estado_display }}</span></p>
-    {% empty %}
-    <p class="fch-tenue mb-0">Sin citas próximas.</p>
-    {% endfor %}
+    <p class="fch-rotulo">Historial resumido</p>
+    <ul class="list-unstyled fch-resumen">
+        {% for conv in ficha.conversaciones %}
+        <li><span class="fch-fuerte">{{ conv.fecha_registro|date:"j M Y" }}</span> · {% if conv.estado_conversacion == 0 %}Abierta{% else %}Cerrada{% endif %}{% if conv.id == conversacion.id %} · <span class="fch-tenue">esta conversación</span>{% endif %}{% if conv.resumen_conversacion %}<span class="fch-tenue d-block">{{ conv.resumen_conversacion|truncatechars:110 }}</span>{% endif %}</li>
+        {% endfor %}
+        {% if ficha.puede.pipeline %}{% for op in ficha.oportunidades %}
+        <li><i class="fa fa-briefcase me-2" aria-hidden="true"></i><span class="fch-fuerte">{{ op.etapa.nombre }}</span> · {{ op.valor_estimado|floatformat:"-2" }} {{ op.moneda }}{% if op.etapa.es_ganado %} · <span class="fch-tenue">ganada</span>{% elif op.etapa.es_perdido %} · <span class="fch-tenue">perdida</span>{% endif %}</li>
+        {% endfor %}{% endif %}
+    </ul>
+    {% if ficha.puede.editar_contacto %}<a class="btn btn-secondary btn-sm" href="{{ ficha.url_ficha_completa }}">Ver ficha completa</a>{% endif %}
 </div>

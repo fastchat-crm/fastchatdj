@@ -5,47 +5,31 @@
     <div class="pane-hero-body">
         <h5 class="pane-title mb-1">Conectar una cuenta de TikTok</h5>
         <p class="pane-hero-text mb-0">
-            Atiende los DMs y comentarios de tus videos desde el inbox. La Business Messaging
-            API de TikTok está en beta y requiere aprobación previa.
+            Entra con tu cuenta de TikTok y autoriza a MensajerIA a ver tu perfil y tus videos y a publicar videos. No
+            hace falta copiar ningún token.
         </p>
     </div>
 </div>
-<a href="/seguridad/documentacion/?pagina=conectar-instagram-tiktok" class="pane-link">
-    <i class="fa fa-book-open me-1"></i> Ver la guía completa de conexión
-</a>
 <div class="guia-steps">
     <div class="guia-step">
         <span class="guia-step-num">1</span>
         <div class="guia-step-body">
-            <b>Convierte tu cuenta a TikTok Business</b>
-            <span>Desde la app: Configuración → Cuenta → Cambiar a cuenta de empresa. La cuenta no debe estar registrada en EE. UU., EEE, Suiza ni Reino Unido.</span>
+            <b>Pulsa Conectar TikTok</b>
+            <span>Se abre el inicio de sesión de TikTok: entra con la cuenta que quieres conectar.</span>
         </div>
     </div>
     <div class="guia-step">
         <span class="guia-step-num">2</span>
         <div class="guia-step-body">
-            <b>Registra tu app y solicita la beta</b>
-            <span>Crea una app de desarrollador en business-api.tiktok.com/portal y solicita acceso a la Business Messaging API.</span>
-        </div>
-    </div>
-    <div class="guia-step">
-        <span class="guia-step-num">3</span>
-        <div class="guia-step-body">
-            <b>Pre-registra la cuenta en TikTok → Cuentas</b>
-            <span>Guarda el nombre interno y el @username; la cuenta queda pendiente hasta autorizar por OAuth.</span>
-        </div>
-    </div>
-    <div class="guia-step">
-        <span class="guia-step-num">4</span>
-        <div class="guia-step-body">
-            <b>Autoriza por OAuth cuando TikTok apruebe</b>
-            <span>El access token y el refresh token se cargan automáticamente y el webhook se registra vía API.</span>
+            <b>Autoriza a MensajerIA</b>
+            <span>Acepta los permisos; al volver, la cuenta aparece en esta lista.</span>
         </div>
     </div>
 </div>
+<p class="pane-intro">Los mensajes directos de TikTok (Business Messaging) siguen en beta: TikTok aprueba el acceso.</p>
 <div class="pane-actions">
     <button type="button" class="conex-btn conex-btn-light" data-cerrar>Volver</button>
-    <a href="/tiktok/sesiones/" class="conex-btn conex-btn-primary">
-        <i class="fab fa-tiktok me-1"></i> Ir a Cuentas de TikTok
+    <a href="/tiktok/oauth/inicio/" class="conex-btn conex-btn-primary" data-conectar-red>
+        <i class="fab fa-tiktok me-1"></i> Conectar TikTok
     </a>
 </div>

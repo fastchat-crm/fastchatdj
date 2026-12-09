@@ -208,6 +208,25 @@ class BloqueoPorPerfilTest(SimpleTestCase):
         pantalla.assert_called_once_with(request, 'Configuración del sitio')
         self.assertNotIn(perfiles.CLAVE_AVISO, request.session)
 
+    def test_administrador_que_navega_pasa_solo_al_perfil_administrativo(self, _nombre, _rutas):
+        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
+        # Auditoría B1: el cambio automático exige venir de la misma plataforma (o de la barra de direcciones).
+        request.META.update(HTTP_SEC_FETCH_DEST='document', HTTP_SEC_FETCH_MODE='navigate',
+                            HTTP_SEC_FETCH_SITE='same-origin')
+        with mock.patch('django.contrib.messages.info') as aviso, \
+                mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil') as pantalla:
+            self.assertIsNone(perfiles.respuesta_por_perfil(request))
+        pantalla.assert_not_called()
+        self.assertEqual(request.session[perfiles.CLAVE_SESION], ADMINISTRATIVO)
+        self.assertEqual(perfiles.perfil_activo(request), ADMINISTRATIVO)
+        aviso.assert_called_once_with(request, 'Cambiaste al perfil Administrador para abrir Configuración del sitio.')
+
+    def test_cliente_que_navega_no_cambia_de_perfil(self, _nombre, _rutas):
+        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/')
+        request.META.update(HTTP_SEC_FETCH_DEST='document', HTTP_SEC_FETCH_MODE='navigate')
+        self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 302)
+        self.assertNotEqual(request.session.get(perfiles.CLAVE_SESION), ADMINISTRATIVO)
+
     def test_administrador_en_perfil_administrativo_pasa(self, _nombre, _rutas):
         request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/',
                             sesion={perfiles.CLAVE_SESION: ADMINISTRATIVO})
@@ -227,9 +246,13 @@ class BloqueoPorPerfilTest(SimpleTestCase):
         self.assertTrue(json.loads(respuesta.content)['error'])
 
     def test_ajax_recibe_403_json(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
+        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/')
         request.is_ajax = True
         self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 403)
+        # Auditoría M1: quien tiene el perfil administrativo no recibe 403 desde el Normal (dos pestañas).
+        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
+        request.is_ajax = True
+        self.assertIsNone(perfiles.respuesta_por_perfil(request))
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
@@ -336,65 +359,77 @@ class SecureModuleTest(SimpleTestCase):
 
 class EtapasMenuTest(SimpleTestCase):
     def test_seed_modulos_coincide_con_las_reglas_del_menu(self):
-        from seguridad.etapas import CONTACTOS_Y_VENTAS, CONTENIDO, MENSAJES, seccion_de_url
+        from seguridad.etapas import CONTACTOS_Y_VENTAS, MENSAJES_Y_PUBLICACIONES, seccion_de_url
         from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
-        plataforma = next(s for s in SECCIONES if s['nombre'] == perfiles.SECCION_ADMINISTRATIVA)
+        # Las secciones de Administrador (lote secciones_admin_2): `seccion_de_url` da el marcador administrativo.
+        administrativas = [s for s in SECCIONES if s.get('perfil') == perfiles.ADMINISTRATIVO]
         rutas = tuple({u.lower() for u in (*perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS,
-                                           *(m[0] for m in plataforma['modulos']))})
+                                           *(m[0] for s in administrativas for m in s['modulos']))})
         for seccion in SECCIONES:
+            esperada = perfiles.SECCION_ADMINISTRATIVA if seccion in administrativas else seccion['nombre']
             for url, _nombre, _orden in seccion['modulos']:
-                self.assertEqual(seccion_de_url(url, rutas), seccion['nombre'], url)
+                self.assertEqual(seccion_de_url(url, rutas), esperada, url)
         for url, _nombre, _orden in FUERA_DEL_MENU:
-            self.assertIn(seccion_de_url(url, rutas), (MENSAJES, CONTENIDO, CONTACTOS_Y_VENTAS), url)
+            self.assertIn(seccion_de_url(url, rutas), (MENSAJES_Y_PUBLICACIONES, CONTACTOS_Y_VENTAS,
+                                                       perfiles.SECCION_ADMINISTRATIVA), url)
         urls = [m[0] for s in SECCIONES for m in s['modulos']] + [m[0] for m in FUERA_DEL_MENU]
         self.assertEqual(len(urls), len(set(urls)))
 
     def test_conversaciones_en_mensajes_comentarios_con_publicaciones_y_bandejas_por_red_fuera_del_menu(self):
         from scripts.unificar_menu_bandeja import ANTERIORES, COMENTARIOS, CONVERSACIONES, ENTRADAS
-        from seguridad.etapas import CONTENIDO, MENSAJES
+        from seguridad.etapas import MENSAJES_Y_PUBLICACIONES
         from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
-        menu = {s['nombre']: [m[0] for m in s['modulos']] for s in SECCIONES}
-        self.assertIn(ENTRADAS[CONVERSACIONES][0], menu[MENSAJES])
-        self.assertNotIn(ENTRADAS[COMENTARIOS][0], menu[MENSAJES])
-        self.assertEqual(menu[CONTENIDO][:2], ['/publicaciones/', ENTRADAS[COMENTARIOS][0]])
+        menu = {s['nombre']: [m[0] for m in sorted(s['modulos'], key=lambda m: m[2])] for s in SECCIONES}
+        # Desde el 2026-12-05 conversaciones, publicaciones y comentarios están en la misma sección; Comentarios, al final.
+        self.assertEqual(menu[MENSAJES_Y_PUBLICACIONES][0], ENTRADAS[CONVERSACIONES][0])
+        self.assertEqual(menu[MENSAJES_Y_PUBLICACIONES][-1], ENTRADAS[COMENTARIOS][0])
+        from whatsapp.bandeja import ruta_unificada
         anteriores = {url for urls in ANTERIORES.values() for url in urls}
-        self.assertTrue(anteriores <= {m[0] for m in FUERA_DEL_MENU})
-        self.assertFalse(anteriores & {m[0] for s in SECCIONES for m in s['modulos']})
+        sembradas = {m[0] for m in FUERA_DEL_MENU} | {m[0] for s in SECCIONES for m in s['modulos']}
+        # Desde el lote integrar_permisos_red (2026-12-08) se siembran las llaves integradas, no las URLs por red de antes.
+        self.assertTrue({ruta_unificada(url) for url in anteriores} <= {m[0] for m in FUERA_DEL_MENU})
+        self.assertFalse(anteriores & sembradas)
 
     def test_publicaciones_y_contactos_unificados_y_los_por_red_fuera_del_menu(self):
         from scripts.unificar_menu_bandeja import ANTERIORES as BANDEJA
         from scripts.unificar_menu_contactos import ANTERIORES as CONTACTOS, ENTRADA as ENTRADA_CONTACTOS
         from scripts.unificar_menu_publicaciones import ANTERIORES, ENTRADA
-        from seguridad.etapas import CONTACTOS_Y_VENTAS, CONTENIDO
+        from seguridad.etapas import CONTACTOS_Y_VENTAS, MENSAJES_Y_PUBLICACIONES
         from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
-        contenido = [m[0] for s in SECCIONES if s['nombre'] == CONTENIDO for m in s['modulos']]
+        contenido = [m[0] for s in SECCIONES if s['nombre'] == MENSAJES_Y_PUBLICACIONES for m in s['modulos']]
         self.assertIn(ENTRADA[0], contenido)
         contactos = [m[0] for s in SECCIONES if s['nombre'] == CONTACTOS_Y_VENTAS for m in s['modulos']]
         self.assertIn(ENTRADA_CONTACTOS[0], contactos)
         from scripts.agregar_menu_linkedin_youtube import ENTRADAS as OAUTH
+        from whatsapp.bandeja import llaves_de_red, ruta_unificada
         bandeja = {url for urls in BANDEJA.values() for url in urls}
         por_red_oauth = {url for url, _nombre, _orden, en_menu, _hermanas in OAUTH if not en_menu}
-        self.assertEqual({m[0] for m in FUERA_DEL_MENU}, bandeja | set(ANTERIORES) | set(CONTACTOS) | por_red_oauth)
+        # Credenciales Meta App sale del menú (lote secciones_admin_2): solo redirige a Conexiones de la plataforma.
+        # Desde el lote integrar_permisos_red (2026-12-08) se siembran las llaves integradas, no las URLs por red.
+        self.assertEqual({m[0] for m in FUERA_DEL_MENU},
+                         set(llaves_de_red()) | set(CONTACTOS) | {'/seguridad/credencial-meta/'})
+        self.assertTrue({ruta_unificada(url) for url in bandeja | set(ANTERIORES) | por_red_oauth} <= set(llaves_de_red()))
         self.assertFalse((set(ANTERIORES) | set(CONTACTOS)) & {m[0] for s in SECCIONES for m in s['modulos']})
 
     def test_trazas_y_diagnostico_son_administrativos(self):
         from seguridad.etapas import seccion_de_url
         for url in ('/whatsapp/trazas/', '/cotizador/traza/', '/cotizador/api/traza/3/', '/whatsapp/monitoreo/',
                     '/instagram/monitoreo/', '/facebook/monitoreo/', '/tiktok/monitoreo/', '/seguridad/auditoria/',
-                    '/crm/endpoints_api/', '/whatsapp/meta/webhook-hits/'):
+                    '/whatsapp/meta/webhook-hits/'):
             self.assertEqual(seccion_de_url(url), perfiles.SECCION_ADMINISTRATIVA, url)
 
     def test_entradas_del_cliente_por_tipo(self):
         from seguridad import etapas
         casos = {
             '/crm/perfil_empresa/': etapas.AJUSTES, '/whatsapp/segmentos/': etapas.CONTACTOS_Y_VENTAS,
-            '/whatsapp/plantillas/': etapas.CAMPANAS, '/instagram/publicaciones/': etapas.CONTENIDO,
-            '/instagram/reglas-comentarios/': etapas.MENSAJES, '/whatsapp/campanas/': etapas.CAMPANAS,
-            '/conversaciones/': etapas.MENSAJES, '/comentarios/': etapas.CONTENIDO,
-            '/instagram/comentarios/': etapas.CONTENIDO, '/crm/pipeline/': etapas.CONTACTOS_Y_VENTAS,
-            '/whatsapp/analytics/': etapas.MENSAJES, '/whatsapp/supervision/': etapas.MENSAJES,
+            '/whatsapp/plantillas/': etapas.CAMPANAS, '/instagram/publicaciones/': etapas.MENSAJES_Y_PUBLICACIONES,
+            '/instagram/reglas-comentarios/': etapas.MENSAJES_Y_PUBLICACIONES, '/whatsapp/campanas/': etapas.CAMPANAS,
+            '/conversaciones/': etapas.MENSAJES_Y_PUBLICACIONES, '/comentarios/': etapas.MENSAJES_Y_PUBLICACIONES,
+            '/instagram/comentarios/': etapas.MENSAJES_Y_PUBLICACIONES, '/crm/pipeline/': etapas.CONTACTOS_Y_VENTAS,
+            '/whatsapp/analytics/': etapas.ANALITICAS, '/whatsapp/supervision/': etapas.ANALITICAS,
+            '/publicaciones/resultados/': etapas.ANALITICAS,
             '/objetos/': etapas.AJUSTES,
-            '/whatsapp/sesiones/': etapas.CONEXIONES, '/whatsapp/horarios/': etapas.CONEXIONES,
+            '/whatsapp/sesiones/': etapas.PLANIFICADOR, '/whatsapp/horarios/': etapas.PLANIFICADOR,
             '/crm/centro-ia/': perfiles.SECCION_ADMINISTRATIVA, '/automatizacion/': etapas.ASISTENTE_IA,
         }
         for url, seccion in casos.items():
@@ -405,19 +440,19 @@ class EtapasMenuTest(SimpleTestCase):
 class EtapasInicioTest(SimpleTestCase):
     def test_solo_aparecen_las_etapas_con_pantallas_del_usuario(self):
         from seguridad.funciones_inicio import etapas_del_cliente
-        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/whatsapp/conversaciones/', '/crm/cliente/'})
+        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/conversaciones/whatsapp/abiertas/', '/crm/cliente/'})
         self.assertEqual([e['clave'] for e in etapas], ['seguimiento'])
-        self.assertEqual(etapas[0]['accion'], {'texto': 'Responder conversaciones', 'url': '/whatsapp/conversaciones/'})
+        self.assertEqual(etapas[0]['accion'], {'texto': 'Responder conversaciones', 'url': '/conversaciones/whatsapp/abiertas/'})
         self.assertEqual([e['url'] for e in etapas[0]['enlaces']], ['/crm/cliente/'])
 
     def test_la_bandeja_unificada_gana_a_la_de_whatsapp(self):
         from seguridad.funciones_inicio import etapas_del_cliente
-        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/conversaciones/', '/whatsapp/conversaciones/'})
+        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/conversaciones/', '/conversaciones/whatsapp/abiertas/'})
         self.assertEqual(etapas[0]['accion']['url'], '/conversaciones/')
 
     def test_accion_principal_por_defecto_de_cada_etapa(self):
         from seguridad.funciones_inicio import etapas_del_cliente
-        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/whatsapp/segmentos/', '/instagram/publicaciones/'})
+        etapas = etapas_del_cliente(UsuarioFalso(), [], {'/whatsapp/segmentos/', '/publicaciones/instagram/'})
         acciones = {e['clave']: e['accion']['texto'] for e in etapas}
         self.assertEqual(acciones, {'planificacion': 'Definir tu público', 'publicacion': 'Publicar en Instagram'})
 
