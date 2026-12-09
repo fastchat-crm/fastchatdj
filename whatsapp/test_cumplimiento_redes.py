@@ -213,7 +213,7 @@ class ConBase(TestCase):
             PublicacionImportada, MetricaPublicacionDia, MetricaCuentaDia, ImportacionHistorial))
 
     def peticion(self):
-        request = RequestFactory().post('/youtube/sesiones/')
+        request = RequestFactory().post('/whatsapp/sesiones/youtube/')
         request.user = self.dueno
         request.session = SesionFalsa()
         return request

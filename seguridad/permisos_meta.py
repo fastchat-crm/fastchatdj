@@ -4,7 +4,7 @@ Pestaña "Permisos" de Meta en Conexiones de la plataforma (solo administración
 
 - `CATALOGO` sale del código real: los permisos que piden los endpoints que llamamos (`meta/instagram.py`,
   `meta/whatsapp.py`, `whatsapp/services_ads.py`, `meta/validacion.py`) y los que piden las guías de conexión de
-  `/facebook/sesiones/` e `/instagram/sesiones/` (`pages_manage_metadata`, para el webhook de la página).
+  `/whatsapp/sesiones/facebook/` e `/whatsapp/sesiones/instagram/` (`pages_manage_metadata`, para el webhook de la página).
   Cada fila dice para qué lo usamos, qué funciones dependen de él y qué nivel de acceso hace falta: las cuentas de
   los clientes no tienen un rol en la app, así que todo lo que se usa con ellas pide Acceso avanzado.
 - `probar_permisos()` lee con el App Token el estado de revisión de cada permiso en la app (`GET /{app-id}/permissions`,
@@ -48,8 +48,8 @@ SIN_TOKEN = 'La cuenta no tiene guardado su token.'
 
 TIPOS = {
     'whatsapp': {'texto': 'WhatsApp API', 'reconectar': '/whatsapp/sesiones/'},
-    'facebook': {'texto': 'Página de Facebook', 'reconectar': '/facebook/sesiones/'},
-    'instagram': {'texto': 'Cuenta de Instagram', 'reconectar': '/instagram/sesiones/'},
+    'facebook': {'texto': 'Página de Facebook', 'reconectar': '/whatsapp/sesiones/facebook/'},
+    'instagram': {'texto': 'Cuenta de Instagram', 'reconectar': '/whatsapp/sesiones/instagram/'},
     'sistema': {'texto': 'Usuario del sistema (Credenciales de Meta)', 'reconectar': '/seguridad/conexiones/?red=meta&sub=credenciales'},
 }
 PROVEEDOR_A_TIPO = {'meta': 'whatsapp', 'messenger': 'facebook', 'instagram': 'instagram'}

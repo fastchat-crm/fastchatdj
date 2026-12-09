@@ -24,7 +24,7 @@ from seguridad import redes_inicio  # noqa: E402
 YO = 7
 OTRO = 99
 PERMITIDAS = {
-    '/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/',
+    '/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/tiktok/',
     '/whatsapp/conversaciones/', '/instagram/conversaciones/', '/facebook/conversaciones/',
     '/tiktok/conversaciones/',
 }
@@ -116,7 +116,7 @@ class CuentasDelInicioTest(ConCuentas):
     def test_pendiente_del_responsable_termina_de_conectar(self):
         fila = self.cuentas([sesion(1, 'instagram', estado='pendiente', nombre='Marca demo')])['lista'][0]
         self.assertEqual((fila['estado_texto'], fila['estado_clase']), ('Pendiente', 'estado-pendiente'))
-        self.assertEqual(fila['boton'], {'texto': 'Terminar de conectar', 'url': '/instagram/sesiones/',
+        self.assertEqual(fila['boton'], {'texto': 'Terminar de conectar', 'url': '/whatsapp/sesiones/instagram/',
                                          'clase': 'btn-primary'})
 
     def test_pausada_del_responsable_lleva_a_reactivarla(self):
@@ -133,7 +133,7 @@ class CuentasDelInicioTest(ConCuentas):
         self.assertEqual(fila['nota'], '')
 
     def test_usuario_normal_sin_permiso_del_modulo_no_recibe_ese_enlace(self):
-        permitidas = {'/whatsapp/conversaciones/', '/whatsapp/sesiones/'}
+        permitidas = {'/whatsapp/conversaciones/'}
         cuentas = self.cuentas([sesion(1, nombre='Ventas'), sesion(2, 'instagram', nombre='Marca demo'),
                                 sesion(3, 'instagram', estado='desconectado', nombre='Marca caída')], permitidas)
         filas = self.por_nombre(cuentas)
@@ -158,7 +158,8 @@ class CuentasDelInicioTest(ConCuentas):
                 if fila['boton']['texto'] == 'Ingresar':
                     self.assertIn(bandeja[fila['red']], permitidas, (quitar, fila['nombre']))
                 else:
-                    self.assertIn(ruta(fila['boton']['url']), permitidas, (quitar, fila['nombre']))
+                    self.assertTrue(any(ruta(fila['boton']['url']).startswith(url) for url in permitidas),
+                                    (quitar, fila['nombre']))
 
     def test_primero_las_que_piden_atencion_luego_por_red_y_nombre(self):
         cuentas = self.cuentas([
@@ -178,7 +179,7 @@ class CuentasDelInicioTest(ConCuentas):
         cuentas = self.cuentas([])
         self.assertEqual(cuentas['total'], 0)
         self.assertEqual([(red['nombre'], red['url']) for red in cuentas['conectar']], [
-            ('WhatsApp', '/whatsapp/sesiones/'), ('Instagram', '/instagram/sesiones/'), ('Facebook', '/facebook/sesiones/'),
+            ('WhatsApp', '/whatsapp/sesiones/'), ('Instagram', '/whatsapp/sesiones/instagram/'), ('Facebook', '/whatsapp/sesiones/facebook/'),
         ])
         self.assertEqual(cuentas['url_conectar'], '/whatsapp/sesiones/')
 
@@ -442,9 +443,9 @@ class TarjetaSinRedesPlantillaTest(SimpleTestCase):
 
 CANALES_DEF = (
     ('whatsapp', 'WhatsApp', ('baileys', 'meta'), '/whatsapp/conversaciones/', '/whatsapp/sesiones/'),
-    ('facebook', 'Facebook', ('messenger',), '/facebook/conversaciones/', '/facebook/sesiones/'),
-    ('instagram', 'Instagram', ('instagram',), '/instagram/conversaciones/', '/instagram/sesiones/'),
-    ('tiktok', 'TikTok', ('tiktok',), '/tiktok/conversaciones/', '/tiktok/sesiones/'),
+    ('facebook', 'Facebook', ('messenger',), '/facebook/conversaciones/', '/whatsapp/sesiones/facebook/'),
+    ('instagram', 'Instagram', ('instagram',), '/instagram/conversaciones/', '/whatsapp/sesiones/instagram/'),
+    ('tiktok', 'TikTok', ('tiktok',), '/tiktok/conversaciones/', '/whatsapp/sesiones/tiktok/'),
 )
 TODAS = {'whatsapp', 'facebook', 'instagram', 'tiktok'}
 

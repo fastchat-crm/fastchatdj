@@ -2,25 +2,14 @@ from django.urls import re_path
 
 from whatsapp.bandeja import a_la_bandeja_unica
 
-from .view_centro import centroTikTokView
 from .view_contactos import contactosTikTokView
-from .view_cuentas import cuentasView
 from .view_monitoreo import monitoreoTikTokView
 from .view_publicaciones import publicacionesTikTokView
 from .views_oauth import conectarView, oauthCallbackView, oauthInicioView
 from .webhook_view import tiktok_webhook
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 tiktok_urls = (
-    {
-        "nombre": "Centro TikTok",
-        "url": 'centro/',
-        "vista": centroTikTokView,
-    },
-    {
-        "nombre": "Sesiones TikTok",
-        "url": 'sesiones/',
-        "vista": cuentasView,
-    },
     {
         "nombre": "Contactos TikTok",
         "url": 'contactos/',
@@ -45,6 +34,8 @@ for u in tiktok_urls:
 # URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `tiktok_urls` para que el
 # detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
 redirecciones_viejas = (
+    ('sesiones/', a_la_ruta_nueva),
+    ('centro/', a_la_ruta_nueva),
     ('conversaciones/', a_la_bandeja_unica),
     ('conversaciones-finalizadas/', a_la_bandeja_unica),
     ('comentarios/', a_la_bandeja_unica),

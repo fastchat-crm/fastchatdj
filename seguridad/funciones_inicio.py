@@ -31,13 +31,13 @@ CANALES = (
      'sesiones': '/whatsapp/sesiones/', 'bandeja': '/conversaciones/whatsapp/abiertas/',
      'campos_config': ('canal_whatsapp_qr_activo', 'canal_whatsapp_api_activo')},
     {'clave': 'instagram', 'nombre': 'Instagram', 'icono': 'fab fa-instagram', 'proveedores': ('instagram',),
-     'sesiones': '/instagram/sesiones/', 'bandeja': '/conversaciones/instagram/abiertas/',
+     'sesiones': '/whatsapp/sesiones/instagram/', 'bandeja': '/conversaciones/instagram/abiertas/',
      'campos_config': ('canal_instagram_activo',)},
     {'clave': 'facebook', 'nombre': 'Facebook', 'icono': 'fab fa-facebook-messenger', 'proveedores': ('messenger',),
-     'sesiones': '/facebook/sesiones/', 'bandeja': '/conversaciones/facebook/abiertas/',
+     'sesiones': '/whatsapp/sesiones/facebook/', 'bandeja': '/conversaciones/facebook/abiertas/',
      'campos_config': ('canal_messenger_activo',)},
     {'clave': 'tiktok', 'nombre': 'TikTok', 'icono': 'fab fa-tiktok', 'proveedores': ('tiktok',),
-     'sesiones': '/tiktok/sesiones/', 'bandeja': '/conversaciones/tiktok/abiertas/',
+     'sesiones': '/whatsapp/sesiones/tiktok/', 'bandeja': '/conversaciones/tiktok/abiertas/',
      'campos_config': ('canal_tiktok_activo',)},
 )
 CANAL_DE_PROVEEDOR = {proveedor: canal for canal in CANALES for proveedor in canal['proveedores']}

@@ -21,8 +21,7 @@ ESTRUCTURA = {
                                       '/publicaciones/', '/publicaciones/todas/reels/', '/publicaciones/todas/videos/',
                                       '/publicaciones/todas/historias/', '/comentarios/'],
     etapas.ANALITICAS: ['/publicaciones/resultados/', '/whatsapp/analytics/', '/whatsapp/supervision/'],
-    etapas.PLANIFICADOR: ['/publicaciones/planificador/', '/whatsapp/sesiones/', '/whatsapp/centro/', '/instagram/centro/',
-                          '/facebook/centro/', '/tiktok/centro/', '/crm/centro/', '/whatsapp/horarios/'],
+    etapas.PLANIFICADOR: ['/publicaciones/planificador/', '/whatsapp/sesiones/', '/whatsapp/centro/', '/whatsapp/horarios/'],
     etapas.CONTACTOS_Y_VENTAS: ['/contactos/', '/crm/cliente/', '/crm/pipeline/', '/agenda/citas/', '/whatsapp/segmentos/',
                                 '/whatsapp/etiquetas/'],
     etapas.CAMPANAS: ['/whatsapp/campanas/', '/whatsapp/secuencias/', '/whatsapp/enlaces/', '/whatsapp/plantillas/'],
@@ -63,7 +62,7 @@ class SeccionesTest(SimpleTestCase):
             for url in urls:
                 self.assertEqual(etapas.seccion_de_url(url), seccion, url)
         casos = {
-            '/instagram/sesiones/': etapas.PLANIFICADOR, '/linkedin/sesiones/': etapas.PLANIFICADOR,
+            '/whatsapp/sesiones/instagram/': etapas.PLANIFICADOR, '/whatsapp/sesiones/linkedin/': etapas.PLANIFICADOR,
             '/whatsapp/conversaciones-finalizadas/': etapas.MENSAJES_Y_PUBLICACIONES, '/youtube/comentarios/': etapas.MENSAJES_Y_PUBLICACIONES,
             '/facebook/publicaciones/': etapas.MENSAJES_Y_PUBLICACIONES, '/publicaciones/instagram/reels/': etapas.MENSAJES_Y_PUBLICACIONES,
             '/whatsapp/contacto/': etapas.CONTACTOS_Y_VENTAS, '/tiktok/contactos/': etapas.CONTACTOS_Y_VENTAS,
@@ -226,9 +225,9 @@ class MenuRenderTest(SimpleTestCase):
         conexiones = conexiones[:conexiones.index('</ul>')]
         enlaces = re.findall(r'>([^<>]+)</a>', conexiones)
         self.assertEqual(enlaces, ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
-        self.assertNotIn('/instagram/sesiones/', conexiones)
+        self.assertNotIn('/whatsapp/sesiones/instagram/', conexiones)
         self.assertNotIn('data-red-titulo=', conexiones)
-        for oculta in ('/instagram/centro/', '/facebook/centro/', '/tiktok/centro/', '/crm/centro/', '/whatsapp/horarios/'):
+        for oculta in ('/whatsapp/centro/instagram/', '/whatsapp/centro/facebook/', '/whatsapp/centro/tiktok/', '/whatsapp/centro/crm/', '/whatsapp/horarios/'):
             self.assertNotIn(oculta, conexiones)
         self.assertNotIn('data-red-titulo="grupo-', conexiones)
 

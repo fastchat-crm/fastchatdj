@@ -104,9 +104,9 @@ class ConBase(TestCase):
         self.assertEqual(list(respuesta.context['sesiones']), [])
 
     def test_cada_tarjeta_actua_sobre_su_red_y_no_ofrece_lo_que_no_aplica(self):
-        for proveedor, ruta in (('messenger', '/facebook/sesiones/'), ('instagram', '/instagram/sesiones/'),
-                                ('tiktok', '/tiktok/sesiones/'), ('youtube', '/youtube/sesiones/'),
-                                ('linkedin', '/linkedin/sesiones/')):
+        for proveedor, ruta in (('messenger', '/whatsapp/sesiones/facebook/'), ('instagram', '/whatsapp/sesiones/instagram/'),
+                                ('tiktok', '/whatsapp/sesiones/tiktok/'), ('youtube', '/whatsapp/sesiones/youtube/'),
+                                ('linkedin', '/whatsapp/sesiones/linkedin/')):
             respuesta = self.pedir(partial='card', id=self.propias[proveedor].pk)
             html = json.loads(respuesta.content)['html']
             self.assertIn(f'data-red-url="{ruta}"', html, proveedor)
@@ -126,21 +126,21 @@ class ConBase(TestCase):
     def test_los_asesores_asignados_siempre_se_ven_donde_se_asignan_asesores(self):
         for proveedor in ('baileys', 'meta', 'messenger', 'instagram', 'tiktok'):
             html = json.loads(self.pedir(partial='card', id=self.propias[proveedor].pk).content)['html']
-            self.assertIn('Sin asesores', html, proveedor)
-            self.assertIn('class="btn-asignar" data-action="usuarios"', html, proveedor)
-            self.assertNotIn('Asesores asignados', html, proveedor)
+            self.assertIn('card-asesores card-asesores-vacio', html, proveedor)
+            self.assertIn('class="btn-asignar" data-action="usuarios">Asignar</button>', html, proveedor)
+            self.assertNotIn('card-asesores-nombres', html, proveedor)
         for proveedor in ('youtube', 'linkedin'):
             html = json.loads(self.pedir(partial='card', id=self.propias[proveedor].pk).content)['html']
-            self.assertNotIn('Sin asesores', html, proveedor)
+            self.assertNotIn('card-asesores', html, proveedor)
             self.assertNotIn('btn-asignar', html, proveedor)
 
     def test_con_asesores_se_muestra_la_lista_y_no_el_vacio(self):
         from whatsapp.models import PerfilSesionWhatsApp
         PerfilSesionWhatsApp.objects.create(sesion=self.propias['instagram'], usuario=self.otro, rol='asesor')
         html = json.loads(self.pedir(partial='card', id=self.propias['instagram'].pk).content)['html']
-        self.assertIn('Asesores asignados', html)
-        self.assertNotIn('Sin asesores', html)
-        self.assertNotIn('btn-asignar', html)
+        self.assertIn('card-asesores-nombres', html)
+        self.assertNotIn('card-asesores-vacio', html)
+        self.assertIn('class="btn-asignar" data-action="usuarios">Cambiar</button>', html)
 
     def test_el_estado_vacio_no_agrega_consultas_por_tarjeta(self):
         from django.db import connection
@@ -192,7 +192,7 @@ class ArchivosTest(SimpleTestCase):
         self.assertIn('sesiones.js?v=20', tablero)
         self.assertNotIn('conex-red-tab" style', tablero)
         self.assertEqual(leer('whatsapp/templates/whatsapp/sesiones/_card.html').count('style="'), 0)
-        self.assertNotIn('{#', leer('whatsapp/templates/whatsapp/sesiones/_card.html').split('Sin asesores')[0].rsplit('card-block-vacio', 1)[-1])
+        self.assertNotIn('{#', leer('whatsapp/templates/whatsapp/sesiones/_card.html').split('card-asesores', 1)[1].split('{% endwith %}', 1)[0])
         hoja = leer('static/stylenew/sesiones.css')
         bloque = hoja.split('.conex-redes {', 1)[1]
         self.assertNotIn('/*', bloque)

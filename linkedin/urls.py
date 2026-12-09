@@ -2,14 +2,10 @@ from django.urls import re_path
 
 from whatsapp.bandeja import a_la_bandeja_unica
 
-from .views import cuentasView, oauthCallbackView, oauthInicioView, oauthPaginaView, publicacionesView
+from .views import oauthCallbackView, oauthInicioView, oauthPaginaView, publicacionesView
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 linkedin_urls = (
-    {
-        "nombre": "Sesiones LinkedIn",
-        "url": 'sesiones/',
-        "vista": cuentasView,
-    },
 )
 
 urlpatterns = [
@@ -23,6 +19,7 @@ for u in linkedin_urls:
 # URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `linkedin_urls` para que el
 # detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
 redirecciones_viejas = (
+    ('sesiones/', a_la_ruta_nueva),
     ('publicaciones/', publicacionesView),
     ('comentarios/', a_la_bandeja_unica),
 )

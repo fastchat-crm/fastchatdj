@@ -22,7 +22,8 @@ Ver .ai/docs/instagram_comentarios.md § Ventana "Publicación y comentarios".
 import logging
 from urllib.parse import urlencode
 
-from django.db.models import Count, Q
+from django.db.models import BooleanField, Case, Count, DateTimeField, Exists, F, Max, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce, Greatest
 from django.http import JsonResponse
 from django.utils import formats, timezone
 from django.utils.translation import gettext
@@ -314,14 +315,134 @@ def _vista_previa(comentario, previas):
     return normal
 
 
-def fila(comentario, previas, ahora, url_conversaciones=''):
-    """Un comentario como fila de la bandeja: quién, qué, cuándo, su estado y la miniatura de su publicación."""
+ESTADO_EN_LISTA = {'nuevo': 'Sin responder', 'respondido': 'Respondido', 'oculto': 'Oculto'}
+PENDIENTES = Q(estado='nuevo') | Q(volvio=True)
+RESPONDIDOS = Q(estado='respondido', volvio=False)
+
+
+def solo_hilos(qs):
+    """Una fila por hilo: quita las respuestas dentro de un hilo cuyo comentario raíz está guardado (se ven dentro del
+    original, en el último mensaje y el historial). Una respuesta huérfana, sin su raíz guardada, sigue en la lista."""
+    raiz = ComentarioSocial.objects.filter(status=True, comment_id=OuterRef('parent_id'), sesion_id=OuterRef('sesion_id'))
+    return qs.annotate(tiene_raiz=Exists(raiz)).filter(Q(parent_id='') | Q(tiene_raiz=False))
+
+
+def con_ultima_actividad(qs):
+    """Anota en la consulta `ultima_actividad` (lo más reciente del hilo: el comentario, las respuestas del cliente y
+    las de la marca) y `volvio` (respondido, pero el cliente escribió en el hilo después de la última respuesta de la
+    marca), para ordenar, filtrar y contar por hilo en la base y que la paginación siga correcta."""
+    def de_las_hijas(campo):
+        return Subquery(ComentarioSocial.objects.filter(
+            status=True, parent_id=OuterRef('comment_id'), sesion_id=OuterRef('sesion_id'),
+        ).order_by().values('parent_id').annotate(ultima=Max(campo)).values('ultima')[:1], output_field=DateTimeField())
+    base = Coalesce('fecha_comentario', 'fecha_registro')
+    qs = qs.annotate(ultima_hija=de_las_hijas('fecha_comentario'), respuesta_hija=de_las_hijas('respondido_en'))
+    qs = qs.annotate(ultima_marca=Greatest(Coalesce('respondido_en', base), Coalesce('respuesta_hija', base)))
+    return qs.annotate(
+        ultima_actividad=Greatest(base, F('ultima_marca'), Coalesce('ultima_hija', base)),
+        volvio=Case(When(Q(estado='respondido', ultima_hija__gt=F('ultima_marca')), then=Value(True)),
+                    default=Value(False), output_field=BooleanField()),
+    )
+
+
+def orden_por_actividad(qs):
+    return qs.order_by(F('ultima_actividad').desc(nulls_last=True), '-id')
+
+
+def datos_de_pagina(comentarios):
+    """Lo que la lista necesita además de cada comentario, en dos consultas para toda la página:
+    `respuestas` {comment_id: [respuestas en el hilo, la más reciente primero]} y `publicadas`
+    {(id de cuenta, id de publicación): PublicacionImportada} del historial guardado (fecha, texto, miniatura)."""
+    from .models import PublicacionImportada
+    ids = [c.comment_id for c in comentarios if c.comment_id]
+    respuestas = {}
+    if ids:
+        hijos = ComentarioSocial.objects.filter(
+            status=True, parent_id__in=ids, sesion_id__in={c.sesion_id for c in comentarios},
+        ).order_by('-fecha_comentario', '-id')
+        for hijo in hijos:
+            respuestas.setdefault(hijo.parent_id, []).append(hijo)
+    medios = {(c.sesion_id, c.media_id) for c in comentarios if c.media_id}
+    publicadas = {}
+    if medios:
+        for importada in PublicacionImportada.objects.filter(
+                status=True, sesion_id__in={s for s, _m in medios}, publicacion_id__in={m for _s, m in medios}):
+            if (importada.sesion_id, importada.publicacion_id) in medios:
+                publicadas[(importada.sesion_id, importada.publicacion_id)] = importada
+    return {'respuestas': respuestas, 'publicadas': publicadas}
+
+
+def _con_fecha(fecha):
+    """{'fecha_dia', 'fecha_hora'} con el formato de la lista de Publicaciones («Hoy», «Ayer», «4 dic»; «16:45»)."""
+    datos = {'fecha': fecha}
+    pub.anotar_fechas([datos])
+    return datos
+
+
+def ultimo_mensaje(comentario, respuestas, usuario, ahora):
+    """El mensaje más reciente del hilo de un comentario: el comentario, la respuesta de la marca o una respuesta en
+    el hilo. `de` es 'cliente' o 'marca'; `quien` dice quién lo escribió; `es_comentario` si nadie escribió después
+    del comentario; `volvio` si el cliente escribió otra vez después de la respuesta de la marca."""
+    candidatos = [{'de': 'cliente', 'quien': nombre_autor(comentario), 'texto': comentario.texto or '',
+                   'fecha': comentario.fecha_comentario, 'es_comentario': True}]
+    if comentario.respuesta_texto:
+        quien = _quien_respondio(comentario, usuario)
+        candidatos.append({'de': 'marca', 'quien': quien if quien != gettext('Respuesta') else gettext('Tu marca'),
+                           'texto': comentario.respuesta_texto, 'es_comentario': False,
+                           'fecha': comentario.respondido_en or comentario.fecha_comentario})
+    if respuestas:
+        hijo = respuestas[0]
+        candidatos.append({'de': 'cliente', 'quien': nombre_autor(hijo), 'texto': hijo.texto or '',
+                           'fecha': hijo.fecha_comentario, 'es_comentario': False})
+    for hijo in respuestas:
+        if hijo.respuesta_texto:
+            quien = _quien_respondio(hijo, usuario)
+            candidatos.append({'de': 'marca', 'quien': quien if quien != gettext('Respuesta') else gettext('Tu marca'),
+                               'texto': hijo.respuesta_texto, 'es_comentario': False,
+                               'fecha': hijo.respondido_en or hijo.fecha_comentario})
+    ultimo = max(candidatos, key=lambda c: (c['fecha'] is not None, c['fecha'] or ahora))
+    hubo_respuesta = bool(comentario.respuesta_texto or any(h.respuesta_texto for h in respuestas))
+    ultimo['volvio'] = ultimo['de'] == 'cliente' and not ultimo['es_comentario'] and hubo_respuesta
+    ultimo['hace'] = hace(ultimo['fecha'], ahora)
+    ultimo.update({clave: valor for clave, valor in _con_fecha(ultimo['fecha']).items() if clave != 'fecha'})
+    return ultimo
+
+
+def fila(comentario, previas, ahora, url_conversaciones='', usuario=None, pagina=None):
+    """Un comentario como fila de la bandeja: quién, qué, cuándo, su estado, el último mensaje del hilo y la
+    publicación (miniatura, texto, enlace y fecha). `pagina` es lo de `datos_de_pagina`."""
     normal = _vista_previa(comentario, previas)
     canal = comentario.canal
     url_conversacion = ''
     if comentario.conversacion_id:
         base = url_conversaciones or bandeja.PREFIJO_CONVERSACIONES
         url_conversacion = f"{base}?{urlencode({'conv': encrypt_sesion_id(comentario.conversacion_id)})}"
+    pagina = pagina or {}
+    respuestas = (pagina.get('respuestas') or {}).get(comentario.comment_id) or []
+    importada = (pagina.get('publicadas') or {}).get((comentario.sesion_id, comentario.media_id))
+    fecha_publicacion = (normal or {}).get('fecha') or (importada.publicada_en if importada else None)
+    publicada = _con_fecha(fecha_publicacion) if fecha_publicacion else {'fecha_dia': '', 'fecha_hora': ''}
+    llegada = _con_fecha(comentario.fecha_comentario) if comentario.fecha_comentario else {'fecha_dia': '', 'fecha_hora': ''}
+    ultimo = ultimo_mensaje(comentario, respuestas, usuario, ahora)
+    pendiente = comentario.estado == 'nuevo' or bool(getattr(comentario, 'volvio', False)) or (
+        comentario.estado == 'respondido' and ultimo['volvio'])
+    estado = 'nuevo' if pendiente else comentario.estado
+    return {
+        'fecha_dia': llegada['fecha_dia'], 'fecha_hora': llegada['fecha_hora'],
+        'ultimo': ultimo, 'pendiente': pendiente, 'estado_clave': estado,
+        'otra_fecha': bool(ultimo['fecha'] and comentario.fecha_comentario and ultimo['fecha'] != comentario.fecha_comentario),
+        'respuestas_hilo': len(respuestas),
+        'estado_texto': ESTADO_EN_LISTA.get(estado, comentario.get_estado_display()),
+        'publicada_dia': publicada['fecha_dia'], 'publicada_hora': publicada['fecha_hora'],
+        'publicada_en': fecha_publicacion,
+        'enlace_publicacion': (normal or {}).get('enlace') or (importada.enlace if importada else ''),
+        'texto_importado': importada.texto if importada else '',
+        'miniatura_importada': importada.miniatura if importada and str(importada.miniatura or '').startswith(('http', '/media/')) else '',
+        **_fila_base(comentario, normal, canal, ahora, url_conversacion),
+    }
+
+
+def _fila_base(comentario, normal, canal, ahora, url_conversacion):
     return {
         'comentario': comentario, 'autor': nombre_autor(comentario), 'hace': hace(comentario.fecha_comentario, ahora),
         'red': canal, 'nombre_red': bandeja.NOMBRE_RED.get(canal, canal), 'icono_red': bandeja.ICONO_RED.get(canal, 'fa fa-comment'),

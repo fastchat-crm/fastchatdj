@@ -31,7 +31,7 @@ from .servicio import (LARGO_DESCRIPCION, LARGO_ETIQUETAS, LARGO_TITULO, MAXIMO_
 logger = logging.getLogger(__name__)
 
 RED = 'youtube'
-RUTA_PERMISO = '/youtube/sesiones/'
+RUTA_PERMISO = '/whatsapp/sesiones/youtube/'
 OPCIONES_PRIVACIDAD = (('private', gettext_lazy('Privado')), ('unlisted', gettext_lazy('No listado')),
                        ('public', gettext_lazy('Público')))
 SI_NO = (('no', gettext_lazy('No')), ('si', gettext_lazy('Sí')))

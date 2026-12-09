@@ -1,5 +1,5 @@
 """Un solo "Conectar" en las pantallas de cuentas por red (pedido del dueño, 2026-12-06: "tenemos diferentes conectar,
-cuando debíamos tener una sola"). `/tiktok/sesiones/`, `/instagram/sesiones/` y `/facebook/sesiones/` muestran al
+cuando debíamos tener una sola"). `/whatsapp/sesiones/tiktok/`, `/whatsapp/sesiones/instagram/` y `/whatsapp/sesiones/facebook/` muestran al
 cliente un único botón hacia el camino de clics (OAuth de TikTok o login de Meta), sin la ventana "Enlazar una cuenta
 nueva", sin su lista de redes y sin formularios de tokens; quien no tiene el permiso no conecta.
 
@@ -78,7 +78,7 @@ class PlantillasTest(SimpleTestCase):
 
 
 class UnSoloConectarTest(TestCase):
-    PERMISOS = ('/tiktok/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/')
+    PERMISOS = ('/whatsapp/sesiones/tiktok/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/')
 
     @classmethod
     def setUpTestData(cls):
@@ -102,7 +102,7 @@ class UnSoloConectarTest(TestCase):
         self.cliente = _cliente_http(self.dueno)
 
     def test_tiktok_un_boton_al_oauth_y_sin_formulario(self):
-        respuesta = self.cliente.get('/tiktok/sesiones/')
+        respuesta = self.cliente.get('/whatsapp/sesiones/tiktok/')
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
         self.assertEqual([a or b for a, b in _botones_conectar(html)], ['/tiktok/oauth/inicio/'])
@@ -113,7 +113,7 @@ class UnSoloConectarTest(TestCase):
     def test_tiktok_ya_no_registra_cuentas_a_mano(self):
         from whatsapp.models import SesionWhatsApp
         for accion in ('add', 'change'):
-            respuesta = self.cliente.post('/tiktok/sesiones/', {'action': accion, 'nombre': 'Marca', 'username': 'marca',
+            respuesta = self.cliente.post('/whatsapp/sesiones/tiktok/', {'action': accion, 'nombre': 'Marca', 'username': 'marca',
                                                                 'access_token': 'token-prueba', 'pk': '0'})
             self.assertEqual(respuesta.json(), {'error': True, 'message': 'Acción no reconocida.'})
         self.assertFalse(SesionWhatsApp.objects.filter(proveedor='tiktok').exists())
@@ -121,7 +121,7 @@ class UnSoloConectarTest(TestCase):
     def test_instagram_y_facebook_un_boton_al_login_de_meta_y_sin_tokens(self):
         for red in ('instagram', 'facebook'):
             with self.subTest(red=red):
-                html = _sin_scripts(self.cliente.get(f'/{red}/sesiones/').content.decode())
+                html = _sin_scripts(self.cliente.get(f'/whatsapp/sesiones/{red}/').content.decode())
                 self.assertEqual([a or b for a, b in _botones_conectar(html)], [f'/facebook/oauth/inicio/?desde={red}'])
                 self.assertNotIn('id="btn-abrir-modal"', html)
                 for resto in RESTOS_DE_LA_VENTANA_VIEJA:
@@ -130,13 +130,13 @@ class UnSoloConectarTest(TestCase):
     def test_instagram_y_facebook_no_cambian_tokens_ni_datos_desde_el_cliente(self):
         for red, vista in (('instagram', 'instagram.view_cuentas'), ('facebook', 'facebook.view_cuentas')):
             with self.subTest(red=red), mock.patch(f'{vista}.guardar_cuenta') as guardar:
-                respuesta = self.cliente.post(f'/{red}/sesiones/', {'action': 'change', 'pk': '1', 'nombre': 'Otra'})
+                respuesta = self.cliente.post(f'/whatsapp/sesiones/{red}/', {'action': 'change', 'pk': '1', 'nombre': 'Otra'})
                 self.assertTrue(respuesta.json()['error'])
                 self.assertIn('solo para la administración', respuesta.json()['message'])
                 guardar.assert_not_called()
 
     def test_el_administrador_conserva_la_conexion_con_token_sin_lista_de_redes(self):
-        html = _sin_scripts(_cliente_http(self.jefe).get('/instagram/sesiones/', {'avanzado': '1'}).content.decode())
+        html = _sin_scripts(_cliente_http(self.jefe).get('/whatsapp/sesiones/instagram/', {'avanzado': '1'}).content.decode())
         self.assertIn('id="btn-abrir-modal"', html)
         self.assertIn('formCuenta', html)
         self.assertNotIn('conex-sidebar', html)
@@ -144,7 +144,7 @@ class UnSoloConectarTest(TestCase):
 
     def test_sin_el_permiso_no_conecta(self):
         invitado = _cliente_http(self.invitado)
-        respuesta = invitado.get('/tiktok/sesiones/')
+        respuesta = invitado.get('/whatsapp/sesiones/tiktok/')
         self.assertNotIn('/tiktok/oauth/inicio/', respuesta.content.decode())
         respuesta = invitado.get('/tiktok/oauth/inicio/')
         self.assertNotIn('tiktok.com', respuesta.get('Location', ''))
@@ -155,8 +155,8 @@ class PantallasPorRedAlTableroTest(TestCase):
     """Etapa 2a (2026-12-06, "esas URLs que te dije que ya no"): `/<red>/sesiones/` y `/tiktok/conectar/` llevan al
     tablero único filtrado por la red; las acciones de cada cuenta están en el menú de su tarjeta."""
 
-    PERMISOS = ('/whatsapp/sesiones/', '/tiktok/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/',
-                '/youtube/sesiones/', '/linkedin/sesiones/')
+    PERMISOS = ('/whatsapp/sesiones/', '/whatsapp/sesiones/tiktok/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/',
+                '/whatsapp/sesiones/youtube/', '/whatsapp/sesiones/linkedin/')
 
     @classmethod
     def setUpTestData(cls):
@@ -184,36 +184,36 @@ class PantallasPorRedAlTableroTest(TestCase):
         self.cliente = _cliente_http(self.dueno)
 
     def test_las_pantallas_por_red_redirigen_al_tablero_con_su_red(self):
-        for ruta, red in (('/instagram/sesiones/', 'instagram'), ('/facebook/sesiones/', 'facebook'),
-                          ('/tiktok/sesiones/', 'tiktok'), ('/tiktok/conectar/', 'tiktok'),
-                          ('/youtube/sesiones/', 'youtube'), ('/linkedin/sesiones/', 'linkedin')):
+        for ruta, red in (('/whatsapp/sesiones/instagram/', 'instagram'), ('/whatsapp/sesiones/facebook/', 'facebook'),
+                          ('/whatsapp/sesiones/tiktok/', 'tiktok'), ('/tiktok/conectar/', 'tiktok'),
+                          ('/whatsapp/sesiones/youtube/', 'youtube'), ('/whatsapp/sesiones/linkedin/', 'linkedin')):
             with self.subTest(ruta=ruta):
                 respuesta = self.cliente.get(ruta, {'criterio': 'café'})
                 self.assertEqual(respuesta.status_code, 302)
                 self.assertEqual(respuesta['Location'], f'/whatsapp/sesiones/?red={red}&criterio=caf%C3%A9')
 
     def test_post_y_ajax_siguen_en_la_pantalla_de_la_red(self):
-        respuesta = self.cliente.post('/instagram/sesiones/', {'action': 'diagnostico', 'pk': '999999'})
+        respuesta = self.cliente.post('/whatsapp/sesiones/instagram/', {'action': 'diagnostico', 'pk': '999999'})
         self.assertEqual(respuesta.json(), {'error': True, 'message': 'Cuenta no encontrada.'})
-        respuesta = self.cliente.get('/instagram/sesiones/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        respuesta = self.cliente.get('/whatsapp/sesiones/instagram/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(respuesta.status_code, 200)
 
     def test_el_administrador_abre_la_pantalla_avanzada(self):
         jefe = _cliente_http(self.jefe)
-        self.assertEqual(jefe.get('/instagram/sesiones/').status_code, 302)
-        html = _sin_scripts(jefe.get('/instagram/sesiones/', {'avanzado': '1'}).content.decode())
+        self.assertEqual(jefe.get('/whatsapp/sesiones/instagram/').status_code, 302)
+        html = _sin_scripts(jefe.get('/whatsapp/sesiones/instagram/', {'avanzado': '1'}).content.decode())
         self.assertIn('id="btn-abrir-modal"', html)
-        self.assertEqual(self.cliente.get('/instagram/sesiones/', {'avanzado': '1'}).status_code, 302)
+        self.assertEqual(self.cliente.get('/whatsapp/sesiones/instagram/', {'avanzado': '1'}).status_code, 302)
 
     def test_el_tablero_elige_la_red_y_las_tarjetas_traen_las_acciones(self):
         html = self.cliente.get('/whatsapp/sesiones/', {'red': 'instagram'}).content.decode()
         self.assertRegex(html, r'class="conex-red-tab active" data-red="instagram"')
         self.assertNotRegex(html, r'class="conex-red-tab active" data-red="todas"')
         for accion in ('probar', 'diagnostico', 'delete'):
-            self.assertIn(f'data-red-accion="{accion}" data-red-url="/instagram/sesiones/" data-id="{self.ig.pk}"', html)
-        self.assertIn(f'data-red-accion="diagnostico" data-red-url="/tiktok/sesiones/" data-id="{self.tk.pk}"', html)
+            self.assertIn(f'data-red-accion="{accion}" data-red-url="/whatsapp/sesiones/instagram/" data-id="{self.ig.pk}"', html)
+        self.assertIn(f'data-red-accion="diagnostico" data-red-url="/whatsapp/sesiones/tiktok/" data-id="{self.tk.pk}"', html)
         self.assertNotIn('?avanzado=1', html)
-        for vieja in ('href="/instagram/sesiones/"', 'href="/tiktok/sesiones/"', 'href="/facebook/sesiones/"'):
+        for vieja in ('href="/whatsapp/sesiones/instagram/"', 'href="/whatsapp/sesiones/tiktok/"', 'href="/whatsapp/sesiones/facebook/"'):
             self.assertNotIn(vieja, html)
         self.assertIn('/static/js/whatsapp/cuentas_red.js', html)
 
@@ -226,7 +226,7 @@ class PantallasPorRedAlTableroTest(TestCase):
         self.assertIn('href="/tiktok/oauth/inicio/" class="conex-btn conex-btn-primary" data-conectar-red', html)
         for viejo in ('Pre-registra', 'Genera el Page Access Token', 'Ir a Cuentas de'):
             self.assertNotIn(viejo, html)
-        self.assertIn('/instagram/sesiones/?avanzado=1', html)
+        self.assertIn('/whatsapp/sesiones/instagram/?avanzado=1', html)
 
 
 class BandejasPorRedALaUnicaTest(SimpleTestCase):
@@ -245,7 +245,7 @@ class BandejasPorRedALaUnicaTest(SimpleTestCase):
             '/tiktok/conversaciones/': '/conversaciones/tiktok/abiertas/',
             '/instagram/comentarios/': '/comentarios/instagram/', '/youtube/comentarios/': '/comentarios/youtube/',
             '/linkedin/comentarios/': '/comentarios/linkedin/', '/tiktok/comentarios/': '/comentarios/tiktok/',
-            '/instagram/sesiones/': '', '/facebook/publicaciones/': '/publicaciones/facebook/',
+            '/whatsapp/sesiones/instagram/': '', '/facebook/publicaciones/': '/publicaciones/facebook/',
             '/instagram/reglas-comentarios/': '/respuestas-automaticas/instagram/', '/whatsapp/contacto/': '',
         }
         for vieja, nueva in casos.items():

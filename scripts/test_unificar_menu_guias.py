@@ -38,7 +38,12 @@ class UnificarMenuGuiasTest(TestCase):
 
     def setUp(self):
         from django.contrib.auth.models import Group
-        from seguridad.management.commands.seed_modulos import SECCIONES
+        from seguridad.semilla_anterior import secciones_anteriores
+        SECCIONES = secciones_anteriores()
+        from unittest import mock as simulacion
+        semilla = simulacion.patch('seguridad.management.commands.seed_modulos.SECCIONES', SECCIONES)
+        semilla.start()
+        self.addCleanup(semilla.stop)
         from seguridad.models import GroupModulo, Modulo, ModuloGrupo
         self.modulos, self.secciones = {}, {}
         for posicion, seccion in enumerate(SECCIONES, start=1):

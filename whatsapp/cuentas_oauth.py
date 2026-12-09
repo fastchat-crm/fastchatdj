@@ -542,7 +542,7 @@ def estado_conexion(red, usuario, rutas):
         return {'accion': 'falta_configurar', 'texto': 'Falta configurar',
                 'url': f'{URL_CONEXIONES}?red={red}&sub=credenciales',
                 'aviso': 'Carga las credenciales de la app en Conexiones de la plataforma.'}
-    if puede_abrir(rutas, f'/{red}/sesiones/'):
+    if puede_abrir(rutas, f'/whatsapp/sesiones/{red}/'):
         return {'accion': 'conectar', 'texto': 'Conectar', 'url': f'/{red}/oauth/inicio/', 'aviso': ''}
     return {'accion': 'sin_permiso', 'texto': 'Sin acceso', 'url': '',
             'aviso': 'Pide al responsable de tu equipo que la conecte.'}

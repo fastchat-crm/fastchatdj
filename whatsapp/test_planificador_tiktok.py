@@ -110,7 +110,7 @@ class Base(TestCase):
         grupo = Group.objects.create(name='Marketing')
         GroupModulo.objects.get_or_create(group=grupo)[0].modulos.add(
             Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones'),
-            Modulo.objects.create(url='/tiktok/sesiones/', nombre='Sesiones TikTok'),
+            Modulo.objects.create(url='/whatsapp/sesiones/tiktok/', nombre='Sesiones TikTok'),
             Modulo.objects.create(url='/tiktok/publicaciones/', nombre='Publicaciones TikTok'),
             Modulo.objects.create(url='/instagram/publicaciones/', nombre='Publicaciones Instagram'),
             Modulo.objects.create(url='/facebook/publicaciones/', nombre='Publicaciones Facebook'))
@@ -580,7 +580,7 @@ class PublicacionesTest(Base):
         from seguridad.models import GroupModulo, Modulo
         grupo = GroupModulo.objects.get(group__name='Marketing')
         grupo.modulos.add(Modulo.objects.create(url='/whatsapp/sesiones/', nombre='Conectar redes'),
-                          Modulo.objects.create(url='/facebook/sesiones/', nombre='Páginas de Facebook'))
+                          Modulo.objects.create(url='/whatsapp/sesiones/facebook/', nombre='Páginas de Facebook'))
         con_permiso = self.entrar().get('/publicaciones/facebook/').content.decode()
         self.assertIn('href="/whatsapp/sesiones/?conectar=facebook"', con_permiso)
         self.assertIn('Conectar Facebook', con_permiso)

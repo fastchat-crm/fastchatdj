@@ -1,10 +1,10 @@
-"""Guías de uso: una sola pantalla con una pestaña por guía (WhatsApp, Instagram, Facebook, TikTok y CRM e IA).
+"""Guía de redes: una sola pantalla con una pestaña por guía (WhatsApp, Instagram, Facebook, TikTok, YouTube, LinkedIn y CRM e IA).
 
 Página de orientación: qué es cada módulo, para qué sirve, cuándo usarlo y en qué orden conviene configurarlo. Cada
-guía conserva su URL y su permiso (`/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/`,
-`/crm/centro/`): las cinco pintan la misma pantalla con su pestaña abierta y solo con las pestañas de las guías que el
-rol puede abrir. En el menú es la entrada "Guías de uso" de Conexiones (`seguridad/etapas.py`, GUIAS_USO). Los wrappers
-por red viven en `instagram/view_centro.py`, `facebook/view_centro.py`, `tiktok/view_centro.py` y `crm/view_centro.py`.
+guía tiene su URL bajo `/whatsapp/centro/` (`/whatsapp/centro/<red>/` y `/whatsapp/centro/crm/`, rutas en whatsapp/urls.py
+desde el 2026-12-09; las viejas `/<red>/centro/` redirigen, whatsapp/rutas_viejas.py): todas pintan la misma pantalla
+con su pestaña abierta, y el módulo único `/whatsapp/centro/` («Guía de redes») da el permiso de todas por prefijo. Los
+wrappers por red viven en `instagram/`, `facebook/`, `tiktok/`, `youtube/`, `linkedin/` y `crm/view_centro.py`.
 """
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
@@ -280,6 +280,71 @@ GUIAS_CANAL = {
             },
         ],
     },
+    'youtube': {
+        'titulo': 'Guía de YouTube',
+        'icono': 'fa-brands fa-youtube',
+        'descripcion': 'YouTube: conecta tu cuenta de YouTube con tu usuario de Google, sube videos y responde comentarios desde MensajerIA. YouTube no tiene mensajes privados.',
+        'fases': [
+            {
+                'titulo': '1. Conexión y videos',
+                'descripcion': 'Una cuenta de YouTube por cada ingreso con Google: la eliges en la pantalla de Google, sin tokens.',
+                'modulos': [
+                    {'nombre': 'Conectar YouTube', 'url': '/whatsapp/sesiones/?red=youtube', 'icono': 'fa fa-plug', 'nivel': 'esencial',
+                     'para_que': 'Conectar tu cuenta con «Conectar YouTube»: entras con tu usuario de Google y eliges la cuenta de YouTube.',
+                     'cuando': 'Ahora. Si la cuenta deja de responder, vuelve a conectarla desde su tarjeta.'},
+                    {'nombre': 'Subir un video', 'url': '/publicaciones/youtube/nueva/', 'icono': 'fa fa-video', 'nivel': 'esencial',
+                     'para_que': 'Subir un video de hasta 100 MB con privacidad, «hecho para niños», contenido sintético y promoción pagada, que YouTube exige siempre.',
+                     'cuando': 'Cada vez que publiques un video. Puedes sumar un enlace de captación de WhatsApp al final de la descripción.'},
+                    {'nombre': 'Publicaciones', 'url': '/publicaciones/youtube/', 'icono': 'fa fa-images', 'nivel': 'recomendado',
+                     'para_que': 'Ver tus videos con vistas, me gusta y comentarios: los Shorts salen en Reels y el resto en Videos.',
+                     'cuando': 'Para revisar cómo le va a cada video.'},
+                ],
+            },
+            {
+                'titulo': '2. Comentarios y límites',
+                'descripcion': 'Los comentarios se leen en vivo de YouTube al abrir la pantalla; no se guardan.',
+                'modulos': [
+                    {'nombre': 'Comentarios', 'url': '/comentarios/youtube/', 'icono': 'fa fa-comment-dots', 'nivel': 'recomendado',
+                     'para_que': 'Leer los comentarios de tu cuenta y de cada video y responder en público como la cuenta.',
+                     'cuando': 'A diario, para no dejar preguntas sin respuesta.'},
+                    {'nombre': 'Cuota diaria de YouTube', 'url': '/whatsapp/sesiones/?red=youtube', 'icono': 'fa fa-gauge-high', 'nivel': 'avanzado',
+                     'para_que': 'YouTube da un cupo diario compartido: leer gasta poco y responder o subir gasta más. La tarjeta de la cuenta muestra el uso del día.',
+                     'cuando': 'Si una respuesta o una subida no sale, revisa el cupo: se renueva cada día (hora del Pacífico).'},
+                ],
+            },
+        ],
+    },
+    'linkedin': {
+        'titulo': 'Guía de LinkedIn',
+        'icono': 'fa-brands fa-linkedin',
+        'descripcion': 'LinkedIn: conecta la página de empresa que administras, publica y responde comentarios como la página. LinkedIn no permite leer mensajes privados de una página.',
+        'fases': [
+            {
+                'titulo': '1. Conexión y publicaciones',
+                'descripcion': 'Entras con tu usuario de LinkedIn; si administras varias páginas, eliges una por vez.',
+                'modulos': [
+                    {'nombre': 'Conectar LinkedIn', 'url': '/whatsapp/sesiones/?red=linkedin', 'icono': 'fa fa-plug', 'nivel': 'esencial',
+                     'para_que': 'Conectar tu página de empresa con «Conectar LinkedIn», sin tokens. El acceso dura 60 días: después, vuelve a conectarla.',
+                     'cuando': 'Ahora, y cada vez que la tarjeta pida reconectar.'},
+                    {'nombre': 'Publicar', 'url': '/publicaciones/linkedin/nueva/', 'icono': 'fa fa-pen-to-square', 'nivel': 'esencial',
+                     'para_que': 'Publicar texto de hasta 3.000 caracteres, con una imagen o un video MP4, en el feed de tu página.',
+                     'cuando': 'Cada vez que tengas una novedad. Puedes sumar un enlace de captación de WhatsApp al final.'},
+                    {'nombre': 'Publicaciones', 'url': '/publicaciones/linkedin/', 'icono': 'fa fa-images', 'nivel': 'recomendado',
+                     'para_que': 'Ver las publicaciones de tu página con sus cifras; los videos salen en Videos.',
+                     'cuando': 'Para revisar qué publicaciones funcionan mejor.'},
+                ],
+            },
+            {
+                'titulo': '2. Comentarios',
+                'descripcion': 'Los comentarios se leen en vivo de LinkedIn al abrir la pantalla.',
+                'modulos': [
+                    {'nombre': 'Comentarios', 'url': '/comentarios/linkedin/', 'icono': 'fa fa-comment-dots', 'nivel': 'recomendado',
+                     'para_que': 'Leer los comentarios de cada publicación y responder en público como la página. Quien comenta sale como «Miembro de LinkedIn».',
+                     'cuando': 'A diario. Si la página se conectó antes de pedir los permisos de comentarios, la tarjeta pide reconectarla.'},
+                ],
+            },
+        ],
+    },
     'crm': {
         'titulo': 'Guía del CRM e IA',
         'icono': 'fa fa-brain',
@@ -348,10 +413,12 @@ GUIAS_CANAL = {
 # `seguridad.etapas.GUIAS_USO` (verificado en whatsapp/test_guias_unificadas.py).
 PESTANAS = (
     ('whatsapp', 'WhatsApp', '/whatsapp/centro/', 'fab fa-whatsapp'),
-    ('instagram', 'Instagram', '/instagram/centro/', 'fab fa-instagram'),
-    ('facebook', 'Facebook', '/facebook/centro/', 'fab fa-facebook'),
-    ('tiktok', 'TikTok', '/tiktok/centro/', 'fab fa-tiktok'),
-    ('crm', 'CRM e IA', '/crm/centro/', 'fa fa-brain'),
+    ('instagram', 'Instagram', '/whatsapp/centro/instagram/', 'fab fa-instagram'),
+    ('facebook', 'Facebook', '/whatsapp/centro/facebook/', 'fab fa-facebook'),
+    ('tiktok', 'TikTok', '/whatsapp/centro/tiktok/', 'fab fa-tiktok'),
+    ('youtube', 'YouTube', '/whatsapp/centro/youtube/', 'fab fa-youtube'),
+    ('linkedin', 'LinkedIn', '/whatsapp/centro/linkedin/', 'fab fa-linkedin'),
+    ('crm', 'CRM e IA', '/whatsapp/centro/crm/', 'fa fa-brain'),
 )
 
 
@@ -379,7 +446,8 @@ def _render_centro(request, canal):
     }
     addData(request, data)
     if len(data.get('migas') or []) > 1:
-        data['migas'][-1] = {'texto': TITULO, 'url': ''}
+        previas = [miga for miga in data['migas'][:-1] if not (miga.get('url') or '').startswith('/whatsapp/centro/')]
+        data['migas'] = previas + [{'texto': TITULO, 'url': ''}]
     return render(request, 'whatsapp/centro/centro.html', data)
 
 

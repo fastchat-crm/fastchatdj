@@ -1,6 +1,6 @@
-{% load i18n idioma %}<div class="card-block pc-permisos" data-permisos-cuenta="{{ sesion.id }}">
-    <div class="card-block-label"><span><i class="fa fa-key" aria-hidden="true"></i> {% trans "Funciones de la cuenta" %}</span></div>
-    {% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=permisos %}
+{% load i18n idioma %}<details class="card-block pc-permisos card-plegable" data-permisos-cuenta="{{ sesion.id }}"{% if permisos.funciona == 'no' or permisos.hay_faltantes or permisos and not permisos.verificado %} open{% endif %}>
+    <summary class="card-plegable-resumen"><i class="fa fa-chevron-right card-plegable-flecha" aria-hidden="true"></i>{% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=permisos %}</summary>
+    <div class="card-plegable-cuerpo">
     {% if permisos %}
     <ul class="pc-funciones list-unstyled mb-0">
         {% for f in permisos.funciones %}
@@ -23,4 +23,5 @@
         <button type="button" class="btn btn-primary" data-verificar-permisos="{{ sesion.id }}"><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Verificar ahora" %}</button>
         {% if permisos.hay_faltantes and permisos.enlace and ver_meta %}<a class="btn btn-light" href="{{ permisos.enlace.url }}" target="_blank" rel="noopener" title="{{ permisos.enlace.ruta }}" aria-label="Activar los permisos que faltan: abrir en {{ permisos.enlace.proveedor }} (se abre en otra pestaña)"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Abrir en {{ permisos.enlace.proveedor }}</a>{% endif %}
     </div>
-</div>
+    </div>
+</details>

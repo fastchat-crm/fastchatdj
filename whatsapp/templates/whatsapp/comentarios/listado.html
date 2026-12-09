@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.2">
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_bandeja.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_tabla.css?v1.1">
     <div class="container-fluid p-0 pub-unificadas com-bandeja">
 
         {% if barra.segmentos %}
@@ -66,7 +67,7 @@
         <div class="pub-resumen com-resumen">
             <div>
                 <h2 class="h5 mb-0">{% blocktrans trimmed count n=list_count %}{{ n }} comentario{% plural %}{{ n }} comentarios{% endblocktrans %}</h2>
-                <p class="pub-tenue mb-0">{% trans "En orden de llegada. Abre uno para ver su publicación y responder sin salir de aquí." %}</p>
+                <p class="pub-tenue mb-0">{% trans "En orden de llegada. Abre uno para ver su publicación, el historial del hilo y responder sin salir de aquí." %}</p>
             </div>
             <nav aria-label="{% trans "Estado de los comentarios" %}">
                 <ul class="nav nav-pills com-estados">
@@ -78,31 +79,62 @@
         </div>
 
         {% if filas %}
-            <section class="card com-lista" aria-label="{% trans "Comentarios" %}">
-                <ul class="com-filas">
+            <section class="card pub-lista com-tabla" aria-label="{% trans "Comentarios" %}">
+                <div class="pub-lista-cabecera com-tabla-cabecera" aria-hidden="true">
+                    <span>{% trans "Fecha y hora" %}</span>
+                    <span>{% trans "Comentario y último mensaje" %}</span>
+                    <span>{% trans "Publicación" %}</span>
+                    <span>{% trans "Estado" %}</span>
+                    <span></span>
+                </div>
+                <ul class="com-filas com-tabla-filas">
                     {% for f in filas %}
-                    <li class="com-fila{% if f.comentario.estado == 'nuevo' %} com-fila-nueva{% endif %}" data-cv-url="{{ ventana_url }}" data-cv-cuenta="{{ f.comentario.sesion_id }}" data-cv-publicacion="{{ f.comentario.media_id }}" data-cv-comentario="{{ f.comentario.id }}">
-                        <div class="com-miniatura">
-                            <div class="com-miniatura-imagen{% if not f.miniatura %} com-miniatura-vacia{% endif %}">
-                                {% if f.miniatura %}<img src="{{ f.miniatura }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<i class="{{ f.icono_red }}" aria-hidden="true"></i>{% endif %}
-                                {% if f.es_video and f.miniatura %}<span class="com-miniatura-video"><i class="fa fa-play" aria-hidden="true"></i></span>{% endif %}
-                            </div>
-                            {% if f.miniatura %}<span class="com-miniatura-red"><i class="{{ f.icono_red }} pub-icono-{{ f.red }}" aria-hidden="true"></i></span>{% endif %}
-                        </div>
-                        <div class="com-fila-cuerpo">
-                            <div class="com-fila-cabecera">
-                                {% if f.comentario.estado == 'nuevo' %}<span class="com-punto" aria-hidden="true"></span>{% endif %}
-                                <a href="{{ f.url_publicacion }}" class="com-autor stretched-link" data-cv-abrir>{{ f.autor }}<span class="visually-hidden">{% trans ": abrir la publicación y sus comentarios" %}</span></a>
-                                <span class="com-cuenta">{% blocktrans trimmed with cuenta=f.comentario.sesion.nombre|default:f.nombre_red red=f.nombre_red %}en {{ cuenta }} · {{ red }}{% endblocktrans %}</span>
-                                {% if f.comentario.fecha_comentario %}<time class="com-hora" datetime="{{ f.comentario.fecha_comentario|date:'c' }}" title="{{ f.comentario.fecha_comentario|date:'j \d\e F \d\e Y, H:i' }}">{{ f.hace }}</time>{% endif %}
-                            </div>
+                    <li class="pub-fila com-tfila{% if f.pendiente %} com-tfila-nueva{% endif %}" data-cv-url="{{ ventana_url }}" data-cv-cuenta="{{ f.comentario.sesion_id }}" data-cv-publicacion="{{ f.comentario.media_id }}" data-cv-comentario="{{ f.comentario.id }}">
+                        {% if f.ultimo.fecha %}<div class="pub-fila-fecha com-tfecha"><time datetime="{{ f.ultimo.fecha|date:'c' }}" title="{{ f.ultimo.fecha|date:'j \d\e F \d\e Y, H:i' }}"><span class="pub-fecha-dia">{{ f.ultimo.fecha_dia|traducir }}</span> <span class="pub-fecha-hora">{{ f.ultimo.fecha_hora }}</span></time>{% if f.otra_fecha and f.fecha_dia %}<span class="com-tfecha-original">{% blocktrans trimmed with dia=f.fecha_dia|traducir hora=f.fecha_hora %}Comentó {{ dia }} {{ hora }}{% endblocktrans %}</span>{% endif %}</div>{% else %}<span class="pub-fila-fecha com-tfecha pub-tenue">—</span>{% endif %}
+                        <div class="com-tcomentario">
+                            <p class="com-tautor">
+                                {% if f.pendiente %}<span class="com-punto" aria-hidden="true"></span>{% endif %}
+                                <a href="{{ f.url_publicacion }}" class="com-autor" data-cv-abrir>{{ f.autor }}<span class="visually-hidden">{% trans ": abrir la publicación y sus comentarios" %}</span></a>
+                                <span class="com-tred"><i class="{{ f.icono_red }} pub-icono-{{ f.red }}" aria-hidden="true"></i>{{ f.nombre_red }} · {{ f.comentario.sesion.nombre|default:f.nombre_red }}</span>
+                            </p>
                             <p class="com-extracto">{{ f.comentario.texto|default:_('(sin texto)') }}</p>
-                            {% if f.comentario.respuesta_texto %}<p class="com-respuesta"><i class="fa fa-reply me-1" aria-hidden="true"></i><span class="visually-hidden">{% trans "Respuesta:" %} </span>{{ f.comentario.respuesta_texto }}</p>{% endif %}
-                            <div class="com-fila-pie">
-                                <span class="cv-insignia cv-insignia-{{ f.comentario.estado }}">{{ f.comentario.get_estado_display|traducir }}</span>
+                            {% if f.ultimo.es_comentario %}
+                            {% if f.comentario.estado == 'nuevo' %}<p class="com-ultimo com-ultimo-cliente"><i class="fa fa-hourglass-half" aria-hidden="true"></i><span class="com-ultimo-quien">{% trans "Esperando tu respuesta" %}</span><span class="com-ultimo-hora">{% blocktrans trimmed with hace=f.hace %}desde {{ hace }}{% endblocktrans %}</span></p>{% endif %}
+                            {% else %}
+                            <p class="com-ultimo com-ultimo-{{ f.ultimo.de }}">
+                                <i class="fa {% if f.ultimo.de == 'marca' %}fa-reply{% else %}fa-user{% endif %}" aria-hidden="true"></i>
+                                <span class="com-ultimo-rotulo">{% if f.ultimo.volvio %}{% trans "El cliente volvió a escribir:" %}{% else %}{% trans "Último mensaje:" %}{% endif %}</span>
+                                <span class="com-ultimo-quien">{% if f.ultimo.de == 'marca' %}{{ f.ultimo.quien|traducir }}{% else %}{{ f.ultimo.quien }} <span class="com-ultimo-rol">({% trans "cliente" %})</span>{% endif %}</span>
+                                {% if f.ultimo.fecha %}<time class="com-ultimo-hora" datetime="{{ f.ultimo.fecha|date:'c' }}" title="{{ f.ultimo.fecha|date:'j \d\e F \d\e Y, H:i' }}">{{ f.ultimo.fecha_dia|traducir }} {{ f.ultimo.fecha_hora }}</time>{% endif %}
+                                {% if f.ultimo.texto %}<span class="com-ultimo-texto">{{ f.ultimo.texto }}</span>{% endif %}
+                            </p>
+                            {% endif %}
+                            {% if f.respuestas_hilo or f.comentario.dm_enviado or f.url_conversacion %}
+                            <p class="com-tdatos">
+                                {% if f.respuestas_hilo %}<span class="com-dato"><i class="fa fa-comments me-1" aria-hidden="true"></i>{% blocktrans trimmed count n=f.respuestas_hilo %}{{ n }} respuesta en el hilo{% plural %}{{ n }} respuestas en el hilo{% endblocktrans %}</span>{% endif %}
                                 {% if f.comentario.dm_enviado %}<span class="com-dato"><i class="fa fa-paper-plane me-1" aria-hidden="true"></i>{% trans "Mensaje directo enviado" %}</span>{% endif %}
                                 {% if f.url_conversacion %}<a href="{{ f.url_conversacion }}" class="com-enlace">{% trans "Ver conversación" %}</a>{% endif %}
+                            </p>
+                            {% endif %}
+                        </div>
+                        <div class="com-tpublicacion">
+                            <div class="com-miniatura">
+                                <div class="com-miniatura-imagen{% if not f.miniatura and not f.miniatura_importada %} com-miniatura-vacia{% endif %}">
+                                    {% if f.miniatura or f.miniatura_importada %}<img src="{{ f.miniatura|default:f.miniatura_importada }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<i class="{{ f.icono_red }}" aria-hidden="true"></i>{% endif %}
+                                    {% if f.es_video and f.miniatura %}<span class="com-miniatura-video"><i class="fa fa-play" aria-hidden="true"></i></span>{% endif %}
+                                </div>
                             </div>
+                            <div class="com-tpublicacion-texto">
+                                <p class="com-tpub-extracto">{{ f.texto_publicacion|default:f.texto_importado|default:f.nombre_tipo|traducir }}</p>
+                                <p class="com-tpub-fecha">{% if f.publicada_dia %}<i class="fa fa-calendar me-1" aria-hidden="true"></i>{% trans "Publicada" %} <time datetime="{{ f.publicada_en|date:'c' }}">{{ f.publicada_dia|traducir }}{% if f.publicada_hora %} {{ f.publicada_hora }}{% endif %}</time>{% else %}{% trans "Fecha de publicación no disponible" %}{% endif %}</p>
+                                {% if f.enlace_publicacion %}<a href="{{ f.enlace_publicacion }}" class="com-enlace" target="_blank" rel="noopener noreferrer">{% blocktrans trimmed with red=f.nombre_red %}Ver en {{ red }}{% endblocktrans %}<span class="visually-hidden"> {% trans "(se abre en otra pestaña)" %}</span></a>{% endif %}
+                            </div>
+                        </div>
+                        <div class="com-testado">
+                            <span class="cv-insignia cv-insignia-{{ f.estado_clave }}">{{ f.estado_texto|traducir }}</span>
+                        </div>
+                        <div class="com-taccion">
+                            {% if f.pendiente %}<button type="button" class="btn btn-primary com-tboton" data-cv-abrir><i class="fa fa-reply" aria-hidden="true"></i>{% trans "Responder" %}</button>{% else %}<button type="button" class="btn btn-light com-tboton" data-cv-abrir><i class="fa fa-clock-rotate-left" aria-hidden="true"></i>{% trans "Ver historial" %}</button>{% endif %}
                         </div>
                     </li>
                     {% endfor %}

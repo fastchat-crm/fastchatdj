@@ -19,7 +19,7 @@ from whatsapp.test_cuentas_oauth import EstadoEnMemoria, base_en_memoria
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ETIQUETAS_SIN_PROCESAR = ('{{ _(', '{% trans', '{% blocktrans', '|escapejs }}', '|traducir')
 APPS_CON_CATALOGO = ('seguridad', 'public', 'whatsapp', 'facebook', 'instagram', 'pwa')
-RUTAS_CLIENTE = ('/whatsapp/sesiones/', '/facebook/sesiones/', '/instagram/sesiones/', '/conversaciones/',
+RUTAS_CLIENTE = ('/whatsapp/sesiones/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/conversaciones/',
                  '/facebook/conversaciones/', '/comentarios/', '/facebook/comentarios/', '/publicaciones/',
                  '/facebook/publicaciones/', '/whatsapp/plantillas/')
 
@@ -220,7 +220,7 @@ class PantallasDelClienteTest(Base):
         self.assertNotIn('Connected networks', espanol)
 
     def test_cuentas_de_facebook(self):
-        ingles, espanol = self.pagina('/facebook/sesiones/', 'en'), self.pagina('/facebook/sesiones/')
+        ingles, espanol = self.pagina('/whatsapp/sesiones/facebook/', 'en'), self.pagina('/whatsapp/sesiones/facebook/')
         self.assertIn('Connected networks', ingles)
         self.assertIn('Redes conectadas', espanol)
 
@@ -248,7 +248,7 @@ class PantallasDelClienteTest(Base):
         self.assertIn('<html lang="es"', html)
 
     def test_ninguna_pantalla_decorada_deja_etiquetas_sin_procesar(self):
-        rutas = ('/whatsapp/sesiones/', '/facebook/sesiones/', '/instagram/sesiones/', '/conversaciones/facebook/',
+        rutas = ('/whatsapp/sesiones/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/conversaciones/facebook/',
                  '/facebook/conversaciones/', '/comentarios/facebook/', '/facebook/comentarios/', '/publicaciones/facebook/',
                  '/facebook/publicaciones/', '/whatsapp/plantillas/', '/whatsapp/plantillas/?action=add')
         for ruta in rutas:

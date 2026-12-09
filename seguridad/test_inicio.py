@@ -18,7 +18,7 @@ from seguridad import funciones_inicio_v2 as inicio  # noqa: E402
 YO = 7
 OTRO = 99
 PANTALLAS = {
-    '/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/',
+    '/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/tiktok/',
     '/crm/perfil_empresa/', '/crm/centro-ia/', '/crm/entrenamiento/wizard/', '/crm/entrenamiento/',
     '/crm/departamentos_chatbots/', '/automatizacion/', '/whatsapp/contacto/', '/whatsapp/etiquetas/',
     '/whatsapp/campanas/', '/whatsapp/secuencias/', '/whatsapp/plantillas/', '/instagram/publicaciones/',
@@ -192,7 +192,7 @@ class GuiaPuestaEnMarchaTest(SimpleTestCase):
         self.assertEqual(guia['pasos'][1]['accion'], {'texto': 'Crear etiquetas', 'url': '/whatsapp/etiquetas/'})
 
     def test_todos_los_botones_llevan_a_pantallas_del_menu(self):
-        permitidas = {'/instagram/sesiones/', '/crm/departamentos_chatbots/', '/whatsapp/secuencias/'}
+        permitidas = {'/whatsapp/sesiones/instagram/', '/crm/departamentos_chatbots/', '/whatsapp/secuencias/'}
         guia = self.guia(permitidas=permitidas)
         for paso in guia['pasos']:
             self.assertIn(paso['accion']['url'], permitidas, paso['clave'])
@@ -202,7 +202,7 @@ class GuiaPuestaEnMarchaTest(SimpleTestCase):
         self.assertEqual(por_clave(guia['pasos'])['difusion']['accion']['texto'], 'Crear una secuencia')
 
     def test_red_apagada_en_la_plataforma_no_se_ofrece_para_conectar(self):
-        guia = self.guia(permitidas={'/tiktok/sesiones/'})
+        guia = self.guia(permitidas={'/whatsapp/sesiones/tiktok/'})
         self.assertEqual(guia['pasos'], [])
 
     def test_canal_hecho_con_una_cuenta_conectada(self):
@@ -214,7 +214,7 @@ class GuiaPuestaEnMarchaTest(SimpleTestCase):
     def test_canal_en_curso_si_la_cuenta_no_termino_de_conectar(self):
         paso = por_clave(self.guia([sesion(proveedor='instagram', estado='pendiente')])['pasos'])['canal']
         self.assertEqual(paso['estado'], 'en_curso')
-        self.assertEqual(paso['accion'], {'texto': 'Terminar de conectar', 'url': '/instagram/sesiones/'})
+        self.assertEqual(paso['accion'], {'texto': 'Terminar de conectar', 'url': '/whatsapp/sesiones/instagram/'})
 
     def test_canal_pausado_no_cuenta_como_conectado(self):
         paso = por_clave(self.guia([sesion(activo=False)])['pasos'])['canal']
@@ -263,14 +263,14 @@ class GuiaPuestaEnMarchaTest(SimpleTestCase):
         self.assertNotIn('difusion', por_clave(guia['pasos']))
 
     def test_equipo_necesita_un_tablero_de_sesiones(self):
-        guia = self.guia(permitidas=PANTALLAS - {'/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/',
-                                                 '/tiktok/sesiones/'})
+        guia = self.guia(permitidas=PANTALLAS - {'/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/',
+                                                 '/whatsapp/sesiones/tiktok/'})
         self.assertNotIn('equipo', por_clave(guia['pasos']))
         self.assertNotIn('canal', por_clave(guia['pasos']))
 
     def test_equipo_lleva_al_tablero_de_una_red_con_cuentas(self):
         paso = por_clave(self.guia([sesion(proveedor='instagram')])['pasos'])['equipo']
-        self.assertEqual(paso['accion'], {'texto': 'Sumar a mi equipo', 'url': '/instagram/sesiones/'})
+        self.assertEqual(paso['accion'], {'texto': 'Sumar a mi equipo', 'url': '/whatsapp/sesiones/instagram/'})
 
     def test_equipo_hecho_con_miembros_y_reparto(self):
         sesiones = [sesion(1, reparto=True), sesion(2)]

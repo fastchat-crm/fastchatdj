@@ -614,12 +614,12 @@ class ListadoTest(SinBaseDeDatos):
         self.consultas_capturadas()
         self.graph_simulado({INSTAGRAM.session_id: GRAPH[INSTAGRAM.session_id],
                              FACEBOOK.session_id: {'success': False, 'error': 'HTTPSConnectionPool: /posts?access_token=SECRETO'}})
-        rutas = ('/instagram/publicaciones/', '/facebook/publicaciones/', '/facebook/sesiones/')
+        rutas = ('/instagram/publicaciones/', '/facebook/publicaciones/', '/whatsapp/sesiones/facebook/')
         resultado = pub.listado(self.usuario, rutas, [INSTAGRAM, FACEBOOK])
         self.assertEqual([p['id'] for p in resultado['publicaciones']], ['ig-1', 'ig-3'])
         self.assertEqual(resultado['errores'], [{'cuenta': 'Aurora Página', 'red': 'facebook', 'icono': 'fab fa-facebook',
                                                  'causa': 'No se pudo contactar la API (red o timeout)',
-                                                 'url_cuenta': '/facebook/sesiones/', 'url_reconectar': ''}])
+                                                 'url_cuenta': '/whatsapp/sesiones/facebook/', 'url_reconectar': ''}])
         self.assertNotIn('SECRETO', repr(self.redis.datos))
 
     def test_causa_de_error_en_espanol(self):

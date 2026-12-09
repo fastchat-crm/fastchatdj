@@ -819,8 +819,8 @@ class ConectarRedesConfiguradasTest(SimpleTestCase):
 
     ACTIVAS = {'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': True, 'messenger': True, 'tiktok': True,
                'linkedin': True, 'youtube': True}
-    URLS = {'/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/',
-            '/linkedin/sesiones/', '/youtube/sesiones/'}
+    URLS = {'/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/tiktok/',
+            '/whatsapp/sesiones/linkedin/', '/whatsapp/sesiones/youtube/'}
 
     def claves(self, tarjetas):
         return [tarjeta['clave'] for tarjeta in tarjetas]
@@ -832,7 +832,7 @@ class ConectarRedesConfiguradasTest(SimpleTestCase):
         self.assertEqual(self.claves(redes.habilitadas_por_el_administrador(tarjetas, {'meta', 'linkedin'})),
                          ['whatsapp_api', 'whatsapp_qr', 'instagram', 'linkedin'])
         self.assertEqual(self.claves(redes.habilitadas_por_el_administrador(tarjetas, set())), ['whatsapp_qr'])
-        sin_permiso = redes.opciones_conectar(self.ACTIVAS, {'/whatsapp/sesiones/'}, oauth)
+        sin_permiso = redes.opciones_conectar(self.ACTIVAS, {'/conversaciones/'}, oauth)
         visibles = {t['clave']: t for t in redes.habilitadas_por_el_administrador(sin_permiso, {'meta'})}
         self.assertEqual(visibles['instagram']['aviso'], redes.AVISO_PERMISO)
 
@@ -895,8 +895,8 @@ class ConectarRedesEnElServidorTest(BaseConUsuarios):
     """Cada vista que inicia una conexión (OAuth, QR, alta manual o por token) rechaza en el servidor, con su aviso de
     siempre y sin iniciar nada, la red que el administrador no habilitó o no configuró; el superusuario sigue pudiendo."""
 
-    PERMISOS = ('/whatsapp/', '/facebook/sesiones/', '/instagram/sesiones/', '/tiktok/sesiones/', '/linkedin/sesiones/',
-                '/youtube/sesiones/')
+    PERMISOS = ('/whatsapp/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/tiktok/', '/whatsapp/sesiones/linkedin/',
+                '/whatsapp/sesiones/youtube/')
 
     def setUp(self):
         super().setUp()
@@ -918,8 +918,8 @@ class ConectarRedesEnElServidorTest(BaseConUsuarios):
 
     def test_tiktok_linkedin_y_youtube_no_salen_a_la_red(self):
         credenciales = {'client_id': 'id-prueba', 'client_key': 'ck-prueba', 'client_secret': 'secreto-prueba'}
-        for red, nombre, volver in (('tiktok', 'TikTok', '/tiktok/conectar/'), ('linkedin', 'LinkedIn', '/linkedin/sesiones/'),
-                                    ('youtube', 'YouTube', '/youtube/sesiones/')):
+        for red, nombre, volver in (('tiktok', 'TikTok', '/tiktok/conectar/'), ('linkedin', 'LinkedIn', '/whatsapp/sesiones/linkedin/'),
+                                    ('youtube', 'YouTube', '/whatsapp/sesiones/youtube/')):
             with self.subTest(red=red), \
                     mock.patch('seguridad.conexiones.credenciales_de', return_value=credenciales), \
                     mock.patch('seguridad.conexiones.base_publica', return_value='https://mensajeria.ejemplo.com'):
@@ -964,11 +964,11 @@ class ConectarRedesEnElServidorTest(BaseConUsuarios):
                     mock.patch(f'{app}.view_cuentas.guardar_cuenta', return_value={'success': False, 'error': 'x'}) as guardar, \
                     mock.patch(f'{app}.view_cuentas.autodetectar_desde_token') as detectar:
                 for accion in ('autodetectar', 'add'):
-                    respuesta = self.normal.post(f'/{app}/sesiones/', {'action': accion, 'access_token': 'token'}).json()
+                    respuesta = self.normal.post(f'/whatsapp/sesiones/{app}/', {'action': accion, 'access_token': 'token'}).json()
                     self.assertEqual(respuesta, {'error': True, 'message': f'{nombre} no está activa en la plataforma.'})
                 guardar.assert_not_called()
                 detectar.assert_not_called()
-                self.assertEqual(self.superusuario.post(f'/{app}/sesiones/', {'action': 'add'}).json()['message'], 'x')
+                self.assertEqual(self.superusuario.post(f'/whatsapp/sesiones/{app}/', {'action': 'add'}).json()['message'], 'x')
                 guardar.assert_called_once()
 
 

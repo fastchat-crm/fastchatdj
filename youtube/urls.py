@@ -2,14 +2,10 @@ from django.urls import re_path
 
 from whatsapp.bandeja import a_la_bandeja_unica
 
-from .views import cuentasView, oauthCallbackView, oauthInicioView, publicacionesView
+from .views import oauthCallbackView, oauthInicioView, publicacionesView
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 youtube_urls = (
-    {
-        "nombre": "Sesiones YouTube",
-        "url": 'sesiones/',
-        "vista": cuentasView,
-    },
 )
 
 urlpatterns = [
@@ -22,6 +18,7 @@ for u in youtube_urls:
 # URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `youtube_urls` para que el
 # detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
 redirecciones_viejas = (
+    ('sesiones/', a_la_ruta_nueva),
     ('publicaciones/', publicacionesView),
     ('comentarios/', a_la_bandeja_unica),
 )

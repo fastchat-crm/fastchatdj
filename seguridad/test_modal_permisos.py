@@ -72,8 +72,8 @@ class ModalPermisosTest(SinBase):
         self.assertIn(pmeta.POR_NOMBRE['instagram_manage_comments']['uso'], html)
         self.assertIn('Pide el Acceso avanzado en App Review &gt; Permissions and Features.', html)
         self.assertIn('Meta ya lo aprobó, pero @tienda_cliente no lo tiene: '
-                      '<a href="/instagram/sesiones/">reconecta la cuenta</a> y acepta el permiso.', html)
-        self.assertIn('Café Demo no lo aceptó al conectar: <a href="/facebook/sesiones/">reconecta la cuenta</a> '
+                      '<a href="/whatsapp/sesiones/instagram/">reconecta la cuenta</a> y acepta el permiso.', html)
+        self.assertIn('Café Demo no lo aceptó al conectar: <a href="/whatsapp/sesiones/facebook/">reconecta la cuenta</a> '
                       'y acéptalo.', html)
         bloque = html.split('<code class="cx-permiso-nombre">pages_messaging</code>')
         self.assertEqual(len(bloque), 1, 'un permiso listo no sale como pendiente')
@@ -159,7 +159,7 @@ class ModalPermisosTest(SinBase):
         self.assertIn(f'<li><b>Tienda Luna</b> (Página de Facebook, de un cliente): {pmeta.SIN_TOKEN}</li>', html)
         self.assertNotIn('..', html)
         self.assertIn('No se pudo comprobar en Tienda Luna: revisa su aviso, '
-                      '<a href="/facebook/sesiones/">reconecta la cuenta</a> si hace falta y vuelve a probar.', html)
+                      '<a href="/whatsapp/sesiones/facebook/">reconecta la cuenta</a> si hace falta y vuelve a probar.', html)
 
     def test_errores_y_429_siguen_sin_ventana(self):
         self.probar()

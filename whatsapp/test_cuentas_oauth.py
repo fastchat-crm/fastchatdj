@@ -193,13 +193,13 @@ class EstadoDelBoton(SimpleTestCase):
             return co.estado_conexion('youtube', usuario, rutas)
 
     def test_conectar_falta_configurar_y_sin_acceso_sin_credenciales(self):
-        self.assertEqual(self._estado(True, ('/youtube/sesiones/',))['accion'], 'conectar')
-        self.assertEqual(self._estado(True, ('/youtube/sesiones/',))['url'], '/youtube/oauth/inicio/')
+        self.assertEqual(self._estado(True, ('/whatsapp/sesiones/youtube/',))['accion'], 'conectar')
+        self.assertEqual(self._estado(True, ('/whatsapp/sesiones/youtube/',))['url'], '/youtube/oauth/inicio/')
         self.assertEqual(self._estado(True, ())['accion'], 'sin_permiso')
         falta = self._estado(False, None, admin=True)
         self.assertEqual((falta['accion'], falta['texto']), ('falta_configurar', 'Falta configurar'))
         self.assertEqual(falta['url'], '/seguridad/conexiones/?red=youtube&sub=credenciales')
-        normal = self._estado(False, ('/youtube/sesiones/',))
+        normal = self._estado(False, ('/whatsapp/sesiones/youtube/',))
         self.assertEqual((normal['accion'], normal['texto'], normal['url']), ('conectar', 'Conectar', '/youtube/oauth/inicio/'))
         self.assertEqual(self._estado(False, ())['accion'], 'sin_permiso')
 
@@ -424,13 +424,13 @@ class ConBase(TestCase):
             logging.getLogger('whatsapp.cuentas_oauth').debug('marca')
             logging.getLogger('youtube.servicio').debug('marca')
         registro = SimpleNamespace(output=registro_whatsapp.output + registro_youtube.output)
-        self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/youtube/sesiones/'))
+        self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/whatsapp/sesiones/youtube/'))
         sesion = SesionWhatsApp.objects.get(session_id='youtube-UCcanal123')
         self.assertEqual(sesion.usuario_id, self.dueno.pk)
         canje = red.llamadas[0]
         self.assertEqual(canje['data']['grant_type'], 'authorization_code')
         self.assertTrue(canje['data']['code_verifier'])
-        pagina = self.client.get('/youtube/sesiones/', follow=True)
+        pagina = self.client.get('/whatsapp/sesiones/youtube/', follow=True)
         self.assertEqual(pagina.status_code, 200)
         html = pagina.content.decode()
         self.assertIn('Canal Flujo', html)
@@ -443,7 +443,7 @@ class ConBase(TestCase):
         red = self._red_google()
         with mock.patch('requests.request', side_effect=red):
             respuesta = self._vuelta_google(self.client, state='manipulado')
-        self.assertEqual(respuesta['Location'], '/youtube/sesiones/')
+        self.assertEqual(respuesta['Location'], '/whatsapp/sesiones/youtube/')
         self.assertEqual(red.llamadas, [])
         from whatsapp.models import SesionWhatsApp
         self.assertFalse(SesionWhatsApp.objects.filter(proveedor='youtube').exists())
@@ -467,7 +467,7 @@ class ConBase(TestCase):
         sesion = SesionWhatsApp.objects.get(session_id='youtube-UCcanal123')
         self.assertEqual(sesion.usuario_id, self.dueno.pk)
         self.assertEqual(sesion.config_oauth.access_token, 'ya29.acceso-1')
-        pagina = self.client.get('/youtube/sesiones/', follow=True).content.decode()
+        pagina = self.client.get('/whatsapp/sesiones/youtube/', follow=True).content.decode()
         self.assertNotIn('Canal A', pagina)
         self.assertIn('ya está conectada en otro equipo', pagina)
 
@@ -494,9 +494,9 @@ class ConBase(TestCase):
     def test_vistas_solo_muestran_y_operan_cuentas_del_equipo(self):
         sesion = self._cuenta(self.dueno)
         self.client.force_login(self.otro)
-        self.assertNotIn('Canal A', self.client.get('/youtube/sesiones/', follow=True).content.decode())
+        self.assertNotIn('Canal A', self.client.get('/whatsapp/sesiones/youtube/', follow=True).content.decode())
         with mock.patch('requests.request', side_effect=AssertionError('no debe llamar')):
-            self.client.post('/youtube/sesiones/', {'action': 'desconectar', 'cuenta': sesion.pk})
+            self.client.post('/whatsapp/sesiones/youtube/', {'action': 'desconectar', 'cuenta': sesion.pk})
             comentarios = self.client.get('/comentarios/youtube/', {'cuenta': sesion.pk}).content.decode()
         sesion.refresh_from_db()
         self.assertTrue(sesion.status)
@@ -507,7 +507,7 @@ class ConBase(TestCase):
         from autenticacion.models import Usuario
         asesor = Usuario.objects.create_user(username='asesor', password='x', is_staff=True)
         self.client.force_login(asesor)
-        for ruta in ('/youtube/sesiones/', '/youtube/oauth/inicio/', '/publicaciones/linkedin/nueva/', '/comentarios/linkedin/'):
+        for ruta in ('/whatsapp/sesiones/youtube/', '/youtube/oauth/inicio/', '/publicaciones/linkedin/nueva/', '/comentarios/linkedin/'):
             respuesta = self.client.get(ruta)
             self.assertEqual(respuesta.status_code, 403, ruta)
             self.assertNotIn('Location', respuesta, ruta)
@@ -531,7 +531,7 @@ class ConBase(TestCase):
                           {'id': 'urn:li:organization:55', 'nombre': 'Página A', 'usuario': 'pagina-a', 'datos': {}},
                           {'access_token': 'AQVacceso', 'expires_in': 3 * 24 * 3600})
         self.client.force_login(self.dueno)
-        html = self.client.get('/linkedin/sesiones/', follow=True).content.decode()
+        html = self.client.get('/whatsapp/sesiones/linkedin/', follow=True).content.decode()
         self.assertIn('LinkedIn da este acceso hasta el', html)
         self.assertIn('Reconectar', html)
         self.assertNotIn('AQVacceso', html)
@@ -546,7 +546,7 @@ class ConBase(TestCase):
         self.client.force_login(self.dueno)
         mock.patch('seguridad.conexiones.credenciales_de', return_value={'client_id': '', 'client_secret': ''}).start()
         respuesta = self.client.get('/linkedin/oauth/inicio/')
-        self.assertEqual(respuesta['Location'], '/linkedin/sesiones/')
+        self.assertEqual(respuesta['Location'], '/whatsapp/sesiones/linkedin/')
 
 
 class MenuYCatalogo(SimpleTestCase):
@@ -570,7 +570,11 @@ class MenuYCatalogo(SimpleTestCase):
         en_secciones = {m[0] for s in SECCIONES for m in s['modulos']}
         fuera = {m[0] for m in FUERA_DEL_MENU}
         from whatsapp.bandeja import ruta_unificada
+        from whatsapp.rutas_viejas import RUTA_NUEVA
         for url, _nombre, _orden, en_menu, _hermanas in ENTRADAS:
+            if url in RUTA_NUEVA:
+                self.assertIn('/whatsapp/sesiones/', en_secciones)
+                continue
             self.assertIn(url if en_menu else ruta_unificada(url), en_secciones if en_menu else fuera)
         self.assertEqual({url for url, *_r in ENTRADAS if '/oauth/' in url}, set())
 
@@ -613,7 +617,7 @@ class MenuYCatalogo(SimpleTestCase):
 
 
 class InicioMisCuentas(SimpleTestCase):
-    def _preparado(self, sesiones=(), permitidas=('/youtube/sesiones/', '/linkedin/sesiones/'), superusuario=False):
+    def _preparado(self, sesiones=(), permitidas=('/whatsapp/sesiones/youtube/', '/whatsapp/sesiones/linkedin/'), superusuario=False):
         usuario = SimpleNamespace(pk=1, is_authenticated=True, is_active=True, is_superuser=superusuario,
                                   _fc_admin_plataforma=superusuario)
         return {'usuario': usuario, 'sesiones': list(sesiones), 'permitidas': set(permitidas)}
@@ -637,7 +641,7 @@ class InicioMisCuentas(SimpleTestCase):
                                 numero='@canala', usuario_id=1, ultima_conexion=None)
         fila = [('whatsapp', 'WhatsApp', ('baileys', 'meta'), '', ''), ('youtube', 'YouTube', ('youtube',), '', '')]
         self.assertEqual([c[0] for c in canales_de_la_fila(fila, {'redes': {'youtube'}})], ['youtube'])
-        fila = _cuenta(canal, self._preparado()['usuario'], {'/youtube/sesiones/', '/youtube/publicaciones/'})
+        fila = _cuenta(canal, self._preparado()['usuario'], {'/whatsapp/sesiones/youtube/', '/youtube/publicaciones/'})
         self.assertEqual((fila['red'], fila['red_texto'], fila['detalle']), ('youtube', 'YouTube', '@canala'))
         self.assertEqual(fila['boton']['url'], '/publicaciones/youtube/?cuenta=5')
 

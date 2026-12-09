@@ -30,7 +30,7 @@ from . import servicio as li
 logger = logging.getLogger(__name__)
 
 RED = 'linkedin'
-RUTA_PERMISO = '/linkedin/sesiones/'
+RUTA_PERMISO = '/whatsapp/sesiones/linkedin/'
 
 
 @con_idioma

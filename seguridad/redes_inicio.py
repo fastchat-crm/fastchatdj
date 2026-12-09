@@ -44,10 +44,10 @@ RED_DE_CUENTA = {
 # YouTube y LinkedIn (cuentas por OAuth, whatsapp/cuentas_oauth.py): no tienen bandeja de conversaciones;
 # "Ingresar" lleva a sus publicaciones en la vista unificada, que concede su pantalla por red.
 CANALES_OAUTH = {
-    'youtube': {'clave': 'youtube', 'nombre': 'YouTube', 'icono': 'fab fa-youtube', 'sesiones': '/youtube/sesiones/',
+    'youtube': {'clave': 'youtube', 'nombre': 'YouTube', 'icono': 'fab fa-youtube', 'sesiones': '/whatsapp/sesiones/youtube/',
                 'bandeja': '/publicaciones/youtube/'},
     'linkedin': {'clave': 'linkedin', 'nombre': 'LinkedIn', 'icono': 'fab fa-linkedin',
-                 'sesiones': '/linkedin/sesiones/', 'bandeja': '/publicaciones/linkedin/'},
+                 'sesiones': '/whatsapp/sesiones/linkedin/', 'bandeja': '/publicaciones/linkedin/'},
 }
 BOTON_DE_ESTADO = {
     'desconectado': 'btn-danger', 'error': 'btn-danger', 'pendiente': 'btn-primary', 'pausado': 'btn-light',

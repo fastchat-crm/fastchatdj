@@ -2,25 +2,14 @@ from django.urls import re_path
 
 from whatsapp.bandeja import a_la_bandeja_unica
 
-from .view_centro import centroInstagramView
 from .view_reglas import reglasComentariosInstagramView
 from .view_contactos import contactosInstagramView
-from .view_cuentas import cuentasView
 from .view_monitoreo import monitoreoInstagramView
 from .view_posts import publicacionesView
 from .webhook_view import instagram_webhook
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 instagram_urls = (
-    {
-        "nombre": "Centro Instagram",
-        "url": 'centro/',
-        "vista": centroInstagramView,
-    },
-    {
-        "nombre": "Sesiones Instagram",
-        "url": 'sesiones/',
-        "vista": cuentasView,
-    },
     {
         "nombre": "Contactos Instagram",
         "url": 'contactos/',
@@ -42,6 +31,8 @@ for u in instagram_urls:
 # URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `instagram_urls` para que el
 # detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
 redirecciones_viejas = (
+    ('sesiones/', a_la_ruta_nueva),
+    ('centro/', a_la_ruta_nueva),
     ('conversaciones/', a_la_bandeja_unica),
     ('conversaciones-finalizadas/', a_la_bandeja_unica),
     ('conversaciones-pendiente-reconexion/', a_la_bandeja_unica),

@@ -702,6 +702,31 @@ estado (Todos, Nuevos, Respondidos, Ocultos con su total) y filas tipo conversac
 autor, extracto, hora relativa, estado). Las miniaturas salen de la misma caché de publicaciones, por cuenta y sin
 consultas por fila; la lista espera como mucho `PLAZO_MINIATURAS` segundos y sin miniatura muestra el icono de la red.
 
+**Lista como tabla, con último mensaje y publicación (2026-12-09)**, pedido del dueño («el mismo diseño que en
+publicaciones con la columna de fecha y hora, identificar mejor el último mensaje, ver la trazabilidad e historial de la
+conversación, y la publicación y fecha de la publicación»). Columnas en escritorio: **Fecha y hora** (del último
+mensaje del hilo, con el formato de Publicaciones: «Hoy», «Ayer», «4 dic» y la hora), **Comentario y último mensaje**,
+**Publicación** (miniatura, texto, «Publicada <fecha>» y «Ver en <red>»), **Estado** («Sin responder», «Respondido»,
+«Oculto») y el botón «Responder» (azul, si está sin responder) o «Ver historial», que abren la ventana con el hilo
+completo (quién respondió y cuándo, respuesta automática, mensaje directo). En celular, la fila se apila.
+- `comentarios_publicacion.datos_de_pagina(comentarios)`: dos consultas por página, las respuestas en el hilo
+  (`parent_id`) y `PublicacionImportada` del historial guardado, que da la fecha, el texto y la miniatura cuando la
+  publicación no está en la vista en vivo.
+- `ultimo_mensaje(...)`: el más reciente entre el comentario, la respuesta de la marca y la última respuesta en el hilo.
+  Sin nada después del comentario, la fila dice «Esperando tu respuesta desde hace…»; si el cliente escribió después
+  de la respuesta de la marca, «El cliente volvió a escribir». Una respuesta sin autor conocido sale como «Tu marca».
+- Una fila por hilo (`solo_hilos`): las respuestas dentro de un hilo cuyo comentario raíz está guardado no son filas
+  propias; se ven en el último mensaje y el historial del original. Una respuesta huérfana (sin su raíz guardada)
+  sigue en la lista. Contadores y filtros cuentan por hilo.
+- Orden y estado en la consulta (`con_ultima_actividad`): anota `ultima_actividad` (Greatest del comentario, las
+  respuestas de la marca, también las dadas dentro del hilo, y la última respuesta del cliente, con Coalesce) y `volvio`
+  (respondido, pero el cliente escribió en el hilo después de la última respuesta de la marca). La lista se ordena por `ultima_actividad` (`orden_por_actividad`) y la paginación sigue en la
+  base. «Nuevos» cuenta y filtra `PENDIENTES` (nuevos o `volvio`) y «Respondidos» `RESPONDIDOS` (sin `volvio`); un
+  respondido al que el cliente volvió a escribir sale «Sin responder» con el botón «Responder». La columna Fecha y hora
+  muestra la del último mensaje y, si es otra, «Comentó <fecha>» en pequeño.
+- Estilos en `static/css/whatsapp/comentarios_tabla.css`; la fila reutiliza `pub-lista`, `pub-fila`, `pub-fila-fecha`
+  de Publicaciones. Pruebas: `UltimoMensajeTest` y `BandejaDeComentariosTest` en `whatsapp/test_comentarios_ventana.py`.
+
 **Menú**: `/comentarios/` pasa de Mensajes a Contenido, después de Publicaciones (`seguridad.etapas.SECCIONES_MENU`,
 `seed_modulos`). En producción lo mueve `scripts/mover_menu_comentarios.py` (vista previa por defecto, `--aplicar`
 con respaldo en `/home/fastchat/respaldos/menu/` y transacción, `--revertir`, idempotente); no toca permisos. Las
@@ -982,6 +1007,8 @@ la concede la llave `/publicaciones/tiktok/` (antes `/tiktok/publicaciones/`, qu
 `whatsapp/test_planificador_tiktok.py` (`PublicacionesTest`).
 
 ## Un solo "Conectar" y las cuentas en "Redes conectadas" (2026-12-06)
+
+> **2026-12-09 («Conexión y guía únicas»):** las pantallas `/<red>/sesiones/` viven ahora en `/whatsapp/sesiones/<red>/` (rutas en `whatsapp/urls.py`, fuera del diccionario) y las acciones de cada tarjeta (`url_acciones` de `_card.html`) apuntan ahí; el permiso es el módulo único `/whatsapp/sesiones/` («Conexión de redes sociales») por prefijo. `/<red>/sesiones/` redirige con 302 (GET) o 307 (otros métodos) desde `whatsapp/rutas_viejas.py`. Los módulos por red se desactivan con `scripts/quitar_modulos_por_red.py`, que antes da el módulo único a los roles que no lo tenían. Donde abajo dice `/<red>/sesiones/`, léase la ruta nueva.
 
 Pedido del dueño: "tenemos diferentes conectar, cuando debíamos tener una sola" y "esas URLs que te dije que ya no".
 

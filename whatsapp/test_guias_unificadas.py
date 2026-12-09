@@ -21,7 +21,7 @@ from seguridad.perfiles import ADMINISTRATIVO, CLIENTE  # noqa: E402
 from whatsapp import view_centro  # noqa: E402
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLAVES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'crm']
+CLAVES = ['whatsapp', 'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'crm']
 _entorno = {}
 
 
@@ -41,8 +41,8 @@ def leer(relativa):
 
 
 def _semilla():
-    from seguridad.management.commands.seed_modulos import SECCIONES
-    return SECCIONES
+    from seguridad.semilla_anterior import secciones_anteriores
+    return secciones_anteriores()
 
 
 def _seccion(nombre):
@@ -59,7 +59,8 @@ def _pintadas(modulos, agrupar, visibles=None, ruta=None):
 
 class ReglasDelMenuTest(SimpleTestCase):
     def test_las_pestanas_son_las_guias_del_menu_en_el_mismo_orden(self):
-        self.assertEqual([url for _clave, _nombre, url, _icono in view_centro.PESTANAS], list(etapas.GUIAS_USO))
+        self.assertEqual([url for _clave, _nombre, url, _icono in view_centro.PESTANAS],
+                         ['/whatsapp/centro/', *(f'/whatsapp/centro/{clave}/' for clave in CLAVES[1:])])
         self.assertEqual([clave for clave, _nombre, _url, _icono in view_centro.PESTANAS], CLAVES)
         self.assertEqual(set(view_centro.GUIAS_CANAL), set(CLAVES))
         self.assertEqual(set(etapas.RENOMBRES_GUIAS), set(etapas.GUIAS_USO))
@@ -252,7 +253,7 @@ def _cliente_http(usuario, perfil):
 class PantallaGuiasTest(TestCase):
     """La pantalla de verdad: `secure_module`, `addData`, el menú de `base.html` y las pestañas por rol."""
 
-    PERMISOS_MARCA = ('/whatsapp/sesiones/', '/instagram/centro/', '/crm/centro/', '/whatsapp/campanas/', '/whatsapp/secuencias/')
+    PERMISOS_MARCA = ('/whatsapp/sesiones/', '/whatsapp/campanas/', '/whatsapp/secuencias/')
 
     @classmethod
     def setUpTestData(cls):
@@ -313,7 +314,7 @@ class PantallaGuiasTest(TestCase):
 
     def test_perfil_normal_el_menu_tiene_una_entrada_marcada_y_sin_subtitulo(self, _log):
         cliente = _cliente_http(self.jefe, CLIENTE)
-        for url in ('/whatsapp/centro/', '/tiktok/centro/', '/crm/centro/'):
+        for url in ('/whatsapp/centro/', '/whatsapp/centro/tiktok/', '/whatsapp/centro/crm/'):
             with self.subTest(url=url):
                 html = cliente.get(url).content.decode()
                 conexiones = self.menu(html, 'Planificador')
@@ -352,25 +353,21 @@ class PantallaGuiasTest(TestCase):
         for url in (*etapas.GUIAS_USO, '/whatsapp/secuencias/'):
             self.assertIn(self.modulos[url].id, permitidos, url)
 
-    def test_el_rol_solo_ve_las_pestanas_de_las_guias_que_puede_abrir(self, _log):
-        cliente = _cliente_http(self.marca, CLIENTE)
-        for url, clave in (('/instagram/centro/', 'instagram'), ('/crm/centro/', 'crm')):
+    def test_la_guia_de_redes_da_todas_las_pestanas(self, _log):
+        con_guia = self._usuario_con('con_guia', 'Solo la guía', ['/whatsapp/centro/'])
+        cliente = _cliente_http(con_guia, CLIENTE)
+        for url, clave in (('/whatsapp/centro/instagram/', 'instagram'), ('/whatsapp/centro/crm/', 'crm'),
+                           ('/whatsapp/centro/youtube/', 'youtube')):
             with self.subTest(url=url):
                 respuesta = cliente.get(url)
                 self.assertEqual(respuesta.status_code, 200)
                 html = respuesta.content.decode()
-                self.assertEqual(self.pestanas(html), ['instagram', 'crm'])
+                self.assertEqual(self.pestanas(html), CLAVES)
                 self.assertEqual(self.activa(html), [clave])
-                for ajena in ('whatsapp', 'facebook', 'tiktok'):
-                    self.assertNotIn(f'guia-panel-{ajena}', html)
-                self.assertNotIn('Guía de TikTok', html)
-                conexiones = self.menu(html, 'Planificador')
-                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Conexión de redes sociales', 'Guías de uso'])
-                self.assertRegex(conexiones, r'<a class="nav-link active"\s+href="/instagram/centro/\?[^"]*">Guías de uso</a>')
 
-    def test_el_rol_no_abre_las_guias_que_no_tiene(self, _log):
+    def test_sin_la_guia_de_redes_no_abre_ninguna_guia(self, _log):
         cliente = _cliente_http(self.marca, CLIENTE)
-        for url in ('/whatsapp/centro/', '/facebook/centro/', '/tiktok/centro/'):
+        for url in ('/whatsapp/centro/', '/whatsapp/centro/facebook/', '/whatsapp/centro/tiktok/'):
             with self.subTest(url=url):
                 respuesta = cliente.get(url)
                 self.assertEqual(respuesta.status_code, 403)
@@ -379,7 +376,7 @@ class PantallaGuiasTest(TestCase):
 
     def test_el_aviso_403_conserva_su_titulo(self, _log):
         cliente = _cliente_http(self.marca, CLIENTE)
-        for url in ('/whatsapp/centro/', '/facebook/centro/', '/tiktok/centro/'):
+        for url in ('/whatsapp/centro/', '/whatsapp/centro/facebook/', '/whatsapp/centro/tiktok/'):
             with self.subTest(url=url):
                 respuesta = cliente.get(url)
                 self.assertEqual(respuesta.status_code, 403)
@@ -391,7 +388,7 @@ class PantallaGuiasTest(TestCase):
                 self.assertIn('Esta sección no está en tu perfil', html)
                 self.assertNotIn('Guías de uso', [m['texto'] for m in respuesta.context['migas']])
         sin_guias = self._usuario_con('sin_guias', 'Solo campañas', ['/whatsapp/campanas/'])
-        respuesta = _cliente_http(sin_guias, CLIENTE).get('/crm/centro/')
+        respuesta = _cliente_http(sin_guias, CLIENTE).get('/whatsapp/centro/crm/')
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(respuesta.context['titulo'], 'Sección fuera de tu perfil')
 
@@ -406,16 +403,14 @@ class PantallaGuiasTest(TestCase):
         nuevo.groups.add(grupo)
         return nuevo
 
-    def test_con_una_sola_guia_no_hay_pestanas(self, _log):
-        sola = self._usuario_con('sola_guias', 'Solo TikTok', ['/tiktok/centro/'])
-        respuesta = _cliente_http(sola, CLIENTE).get('/tiktok/centro/')
-        self.assertEqual(respuesta.status_code, 200)
-        html = respuesta.content.decode()
-        self.assertEqual(self.pestanas(html), [])
-        self.assertNotIn('role="tablist"', html)
-        self.assertIn('<section class="tab-pane fade show active" id="guia-panel-tiktok">', html)
-        self.assertIn('Cuentas de TikTok', html)
-        self.assertRegex(self.menu(html, 'Planificador'), r'<a class="nav-link active"\s+href="/tiktok/centro/\?[^"]*">Guías de uso</a>')
+    def test_las_urls_viejas_redirigen_a_su_pestana(self, _log):
+        cliente = _cliente_http(self.jefe, CLIENTE)
+        for vieja, nueva in (('/tiktok/centro/', '/whatsapp/centro/tiktok/'), ('/crm/centro/', '/whatsapp/centro/crm/'),
+                             ('/instagram/sesiones/', '/whatsapp/sesiones/instagram/')):
+            with self.subTest(url=vieja):
+                respuesta = cliente.get(vieja + '?a=1')
+                self.assertEqual((respuesta.status_code, respuesta['Location']), (302, nueva + '?a=1'))
+                self.assertEqual(cliente.post(vieja).status_code, 307)
 
     def test_secuencias_sigue_abriendo_con_su_permiso_y_su_miga(self, _log):
         respuesta = _cliente_http(self.marca, CLIENTE).get('/whatsapp/secuencias/')

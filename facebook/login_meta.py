@@ -51,8 +51,8 @@ MAXIMO_PAGINAS_GRAPH = 5
 CAMPOS_SUSCRIPCION = 'messages,messaging_postbacks,feed'
 
 ORIGENES = {
-    'facebook': {'para': 'paginas', 'red': 'facebook', 'ruta': '/facebook/sesiones/'},
-    'instagram': {'para': 'paginas', 'red': 'instagram', 'ruta': '/instagram/sesiones/'},
+    'facebook': {'para': 'paginas', 'red': 'facebook', 'ruta': '/whatsapp/sesiones/facebook/'},
+    'instagram': {'para': 'paginas', 'red': 'instagram', 'ruta': '/whatsapp/sesiones/instagram/'},
     'anuncios': {'para': 'anuncios', 'red': 'whatsapp_api', 'ruta': '/whatsapp/sesiones/'},
     'pauta': {'para': 'anuncios', 'red': 'whatsapp_api', 'ruta': '/whatsapp/campanas/cuentas-publicitarias/'},
 }

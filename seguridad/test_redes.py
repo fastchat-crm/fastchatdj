@@ -26,7 +26,7 @@ ARBOL = Path(settings.BASE_DIR)
 PLANTILLAS_SESIONES = ARBOL / 'whatsapp' / 'templates' / 'whatsapp' / 'sesiones'
 TODAS_ACTIVAS = {'whatsapp_api': True, 'whatsapp_qr': True, 'messenger': True, 'instagram': True, 'tiktok': True,
                  'linkedin': True, 'youtube': True}
-TODAS_LAS_URLS = {'/whatsapp/sesiones/', '/facebook/sesiones/', '/instagram/sesiones/', '/tiktok/sesiones/'}
+TODAS_LAS_URLS = {'/whatsapp/sesiones/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/tiktok/'}
 NOMBRES = ['WhatsApp API oficial', 'WhatsApp QR (Baileys)', 'Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'YouTube']
 
 
@@ -145,15 +145,17 @@ class PermisosTest(SinBase):
         self.assertEqual(tarjetas['instagram']['accion'], redes.CONECTAR)
         self.assertEqual(redes.opciones_conectar(None, TODAS_LAS_URLS)[0]['accion'], redes.NO_DISPONIBLE)
 
-    def test_sin_permiso_a_la_pantalla_de_la_red_no_tiene_boton(self):
-        tarjetas = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, {'/whatsapp/sesiones/', '/facebook/'}))
-        self.assertEqual(tarjetas['facebook']['accion'], redes.CONECTAR)
-        for clave in ('instagram', 'tiktok'):
-            self.assertEqual((tarjetas[clave]['accion'], tarjetas[clave]['aviso']),
-                             (redes.NO_DISPONIBLE, redes.AVISO_PERMISO))
+    def test_conexion_de_redes_da_todas_las_redes_y_sin_ella_ninguna(self):
+        tarjetas = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, {'/whatsapp/sesiones/'}))
+        for clave in ('facebook', 'instagram', 'tiktok'):
+            self.assertEqual(tarjetas[clave]['accion'], redes.CONECTAR, clave)
+        sin_permiso = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, {'/conversaciones/'}))
+        for clave in ('facebook', 'instagram', 'tiktok'):
+            self.assertEqual((sin_permiso[clave]['accion'], sin_permiso[clave]['aviso']),
+                             (redes.NO_DISPONIBLE, redes.AVISO_PERMISO), clave)
         self.assertFalse(redes.puede_abrir({'/INSTAGRAM/'}, ''))
-        self.assertTrue(redes.puede_abrir({'/INSTAGRAM/'}, '/instagram/sesiones/'))
-        self.assertFalse(redes.puede_abrir(None, '/instagram/sesiones/'))
+        self.assertTrue(redes.puede_abrir({'/WHATSAPP/SESIONES/'}, '/whatsapp/sesiones/instagram/'))
+        self.assertFalse(redes.puede_abrir(None, '/whatsapp/sesiones/instagram/'))
 
     def test_la_vista_usa_los_modulos_permitidos_y_el_superusuario_abre_todo(self):
         from whatsapp import view_sesiones
@@ -163,13 +165,13 @@ class PermisosTest(SinBase):
             'linkedin': {'vista': True, 'lista': True}, 'youtube': {'vista': True, 'lista': True}}))
         self.parchear(mock.patch.object(view_sesiones, 'redes_configuradas',
                                         return_value={'meta', 'tiktok', 'linkedin', 'youtube'}))
-        with mock.patch.object(view_sesiones, 'urls_permitidas', return_value={'/instagram/sesiones/'}) as urls:
+        with mock.patch.object(view_sesiones, 'urls_permitidas', return_value={'/whatsapp/sesiones/'}) as urls:
             tarjetas = por_clave(view_sesiones._redes_para_conectar(normal, datos))
         self.assertEqual([r['clave'] for r in view_sesiones.listas_para_conectar.call_args[0][0]], ['linkedin', 'youtube'])
         urls.assert_called_once_with([3, 4])
         self.assertEqual(tarjetas['instagram']['accion'], redes.CONECTAR)
         self.assertEqual(tarjetas['whatsapp_api']['accion'], redes.CONECTAR)
-        self.assertEqual(tarjetas['facebook']['accion'], redes.NO_DISPONIBLE)
+        self.assertEqual(tarjetas['facebook']['accion'], redes.CONECTAR)
         jefe = SimpleNamespace(user=SimpleNamespace(is_superuser=True))
         with mock.patch.object(view_sesiones, 'urls_permitidas') as urls:
             tarjetas = view_sesiones._redes_para_conectar(jefe, datos)
@@ -178,7 +180,7 @@ class PermisosTest(SinBase):
 
     def test_linkedin_y_youtube_segun_su_ruta_y_sus_credenciales(self):
         listas = {'linkedin': {'vista': True, 'lista': True}, 'youtube': {'vista': True, 'lista': False}}
-        urls = TODAS_LAS_URLS | {'/linkedin/sesiones/', '/youtube/sesiones/'}
+        urls = TODAS_LAS_URLS | {'/whatsapp/sesiones/linkedin/', '/whatsapp/sesiones/youtube/'}
         cliente = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, urls, listas))
         self.assertEqual((cliente['linkedin']['accion'], cliente['linkedin']['enlace']), (redes.CONECTAR, '/linkedin/oauth/inicio/'))
         self.assertTrue(all(c['disponible'] for c in cliente['linkedin']['capacidades']))
@@ -187,7 +189,7 @@ class PermisosTest(SinBase):
         jefe = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, urls, listas, administrador=True))
         self.assertEqual((jefe['youtube']['accion'], jefe['youtube']['configurar']),
                          (redes.FALTA_CONFIGURAR, '/seguridad/conexiones/?red=youtube&sub=credenciales'))
-        sin_permiso = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, TODAS_LAS_URLS, listas))
+        sin_permiso = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, {'/conversaciones/'}, listas))
         self.assertEqual((sin_permiso['linkedin']['accion'], sin_permiso['linkedin']['enlace']), (redes.NO_DISPONIBLE, ''))
         sin_ruta = por_clave(redes.opciones_conectar(TODAS_ACTIVAS, urls, {'linkedin': {'vista': False, 'lista': True}},
                                                      administrador=True))
@@ -216,7 +218,7 @@ class PermisosTest(SinBase):
 
     def test_las_tarjetas_de_oauth_enlazan_su_inicio_o_su_configuracion(self):
         listas = {'linkedin': {'vista': True, 'lista': True}, 'youtube': {'vista': True, 'lista': False}}
-        tarjetas = redes.opciones_conectar(TODAS_ACTIVAS, TODAS_LAS_URLS | {'/linkedin/sesiones/'}, listas, administrador=True)
+        tarjetas = redes.opciones_conectar(TODAS_ACTIVAS, TODAS_LAS_URLS | {'/whatsapp/sesiones/linkedin/'}, listas, administrador=True)
         html = render_to_string('whatsapp/sesiones/_elegir_red.html', {'redes_conectar': tarjetas})
         self.assertIn('href="/linkedin/oauth/inicio/"', html)
         self.assertIn('href="/seguridad/conexiones/?red=youtube&amp;sub=credenciales"', html)
@@ -225,7 +227,7 @@ class PermisosTest(SinBase):
         self.assertEqual(re.findall(r'data-elegir-red="([a-z]+)"', html), ['whatsapp', 'baileys', 'facebook', 'instagram', 'tiktok'])
 
     def test_la_tarjeta_pinta_boton_solo_si_se_puede_conectar(self):
-        tarjetas = redes.opciones_conectar({**TODAS_ACTIVAS, 'tiktok': False}, TODAS_LAS_URLS - {'/facebook/sesiones/'})
+        tarjetas = redes.opciones_conectar({**TODAS_ACTIVAS, 'tiktok': False, 'messenger': False}, TODAS_LAS_URLS)
         html = render_to_string('whatsapp/sesiones/_elegir_red.html', {'redes_conectar': tarjetas})
         self.assertEqual(re.findall(r'data-red="([a-z_]+)"', html), [t['clave'] for t in redes.REDES])
         self.assertEqual(re.findall(r'data-elegir-red="([a-z]+)"', html), ['whatsapp', 'baileys', 'instagram'])
@@ -233,8 +235,10 @@ class PermisosTest(SinBase):
             self.assertIn(f'<h5 class="conex-red-nombre">{nombre}</h5>', html)
         self.assertEqual(html.count('border">Próximamente</span>'), 2)
         self.assertEqual(html.count('border">No disponible</span>'), 2)
-        self.assertIn(redes.AVISO_PERMISO, html)
         self.assertIn(redes.AVISO_PLATAFORMA, html)
+        sin_permiso = render_to_string('whatsapp/sesiones/_elegir_red.html', {
+            'redes_conectar': redes.opciones_conectar(TODAS_ACTIVAS, {'/conversaciones/'})})
+        self.assertIn(redes.AVISO_PERMISO, sin_permiso)
         self.assertIn(redes.POR_CLAVE['youtube']['falta'], html)
         self.assertIn('Conectar<span class="visually-hidden"> Instagram</span>', html)
         self.assertEqual(html.count('(próximamente)</span>'),
@@ -342,7 +346,7 @@ class RedesOauthEnElModalTest(SinBase):
         with mock.patch.object(cx, 'red_disponible', side_effect=lambda clave: clave == 'youtube'):
             redes_modal = cx.redes_oauth_modal()
         self.assertEqual([(r['clave'], r['url']) for r in redes_modal],
-                         [('youtube', '/youtube/sesiones/'), ('linkedin', '')])
+                         [('youtube', '/whatsapp/sesiones/youtube/'), ('linkedin', '')])
 
     def test_ninguna_pantalla_por_red_lo_pinta(self):
         raiz = Path(settings.BASE_DIR)

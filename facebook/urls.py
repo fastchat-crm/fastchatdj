@@ -2,26 +2,15 @@ from django.urls import re_path
 
 from whatsapp.bandeja import a_la_bandeja_unica
 
-from .view_centro import centroFacebookView
 from .view_reglas import reglasComentariosFacebookView
 from .view_contactos import contactosFacebookView
-from .view_cuentas import cuentasView
 from .view_login_meta import oauthCallbackView, oauthElegirView, oauthInicioView, oauthResultadoView
 from .view_monitoreo import monitoreoFacebookView
 from .view_posts import publicacionesView
 from .webhook_view import messenger_webhook
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 facebook_urls = (
-    {
-        "nombre": "Centro Facebook",
-        "url": 'centro/',
-        "vista": centroFacebookView,
-    },
-    {
-        "nombre": "Sesiones Facebook",
-        "url": 'sesiones/',
-        "vista": cuentasView,
-    },
     {
         "nombre": "Contactos Facebook",
         "url": 'contactos/',
@@ -47,6 +36,8 @@ for u in facebook_urls:
 # URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `facebook_urls` para que el
 # detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
 redirecciones_viejas = (
+    ('sesiones/', a_la_ruta_nueva),
+    ('centro/', a_la_ruta_nueva),
     ('conversaciones/', a_la_bandeja_unica),
     ('conversaciones-finalizadas/', a_la_bandeja_unica),
     ('comentarios/', a_la_bandeja_unica),

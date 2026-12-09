@@ -185,7 +185,7 @@ def url_respuestas(red, **consulta):
 
 
 def url_cuentas_red(red):
-    return f'/{red}/sesiones/'
+    return f'/whatsapp/sesiones/{red}/'
 
 
 def redes_abiertas(rutas, redes):

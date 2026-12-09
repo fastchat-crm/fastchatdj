@@ -40,7 +40,7 @@ cambian: la migración autorizada no los incluye).
 
 | Ruta | Vista | Permiso |
 |---|---|---|
-| `/youtube/sesiones/`, `/linkedin/sesiones/` | Desde el 2026-12-06 la navegación redirige a "Redes conectadas" (`/whatsapp/sesiones/?red=<red>`, `.ai/docs/instagram_comentarios.md` § Un solo "Conectar"); siguen atendiendo el POST de "Comprobar" y "Desconectar" de la tarjeta | `secure_module` (módulo propio, sección Conexiones) |
+| `/whatsapp/sesiones/youtube/`, `/whatsapp/sesiones/linkedin/` (antes `/youtube/sesiones/` y `/linkedin/sesiones/`, que desde el 2026-12-09 solo redirigen; permiso del módulo único `/whatsapp/sesiones/`) | Desde el 2026-12-06 la navegación redirige a "Redes conectadas" (`/whatsapp/sesiones/?red=<red>`, `.ai/docs/instagram_comentarios.md` § Un solo "Conectar"); siguen atendiendo el POST de "Comprobar" y "Desconectar" de la tarjeta | `secure_module` (módulo propio, sección Conexiones) |
 | `/youtube/oauth/inicio/`, `/linkedin/oauth/inicio/` | Arma el `state` (y PKCE en Google) y redirige a la red. Con `?ventana=<id>` (Redes conectadas) la conexión va en una ventana emergente que la vuelta cierra (`whatsapp/ventana_conectar.py`) | `bandeja.con_guardia` con el permiso de `/<red>/sesiones/` |
 | `/youtube/oauth/callback/`, `/linkedin/oauth/callback/` | Vuelta: valida y guarda | Igual. Son las URL de retorno que se registran en cada consola |
 | `/linkedin/oauth/pagina/` | Elegir página si el usuario administra varias | Igual |
@@ -176,6 +176,8 @@ Después de publicar el código: aplicar la migración, reiniciar y correr `scri
 --aplicar` (§8).
 
 ## 8. Menú y roles
+
+> **2026-12-09 («Conexión y guía únicas»):** las cuentas de YouTube y LinkedIn cuelgan de `/whatsapp/sesiones/<red>/` y su guía de `/whatsapp/centro/<red>/` (pestañas nuevas de la Guía de redes, `GUIAS_CANAL['youtube']` y `['linkedin']`). Los módulos `/youtube/sesiones/` y `/linkedin/sesiones/` se desactivan con `scripts/quitar_modulos_por_red.py`; lo que sigue describe cómo se crearon.
 
 `scripts/agregar_menu_linkedin_youtube.py` (plan, `--aplicar`, `--revertir RESPALDO`, respaldo en
 `/home/fastchat/respaldos/menu/`): crea o reactiva los módulos `/youtube/sesiones/` y `/linkedin/sesiones/` (en la

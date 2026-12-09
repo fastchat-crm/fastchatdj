@@ -1,6 +1,6 @@
-{% load i18n idioma %}<p class="pc-funciona pc-funciona-{{ resultado.funciona|default:'pendiente' }}" role="status">
+{% load i18n idioma %}<span class="pc-funciona pc-funciona-{{ resultado.funciona|default:'pendiente' }}" role="status">
     <i class="fa {% if resultado.funciona == 'si' %}fa-circle-check{% elif resultado.funciona == 'no' %}fa-circle-xmark{% else %}fa-circle-question{% endif %}" aria-hidden="true"></i>
     <span class="pc-funciona-etiqueta">{% trans "Funciona:" %}</span>
     <strong>{% if resultado.funciona == 'si' %}{% trans "Sí" %}{% elif resultado.funciona == 'no' %}{% trans "No" %}{% elif resultado.funciona == 'sin_comprobar' %}{% trans "No se pudo comprobar" %}{% else %}{% trans "Sin comprobar todavía" %}{% endif %}</strong>
     {% if resultado.en %}<span class="pc-funciona-hora">{% blocktrans trimmed with hora=resultado.en|date:"H:i" %}a las {{ hora }}{% endblocktrans %}</span>{% endif %}
-</p>
+</span>

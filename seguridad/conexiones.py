@@ -1228,8 +1228,8 @@ def red_disponible(clave):
 
 
 REDES_OAUTH_MODAL = (
-    ('youtube', 'YouTube', 'fab fa-youtube', '/youtube/sesiones/'),
-    ('linkedin', 'LinkedIn', 'fab fa-linkedin', '/linkedin/sesiones/'),
+    ('youtube', 'YouTube', 'fab fa-youtube', '/whatsapp/sesiones/youtube/'),
+    ('linkedin', 'LinkedIn', 'fab fa-linkedin', '/whatsapp/sesiones/linkedin/'),
 )
 
 

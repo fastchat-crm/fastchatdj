@@ -1,6 +1,6 @@
-{% load i18n idioma %}<div class="card-block pc-permisos" data-permisos-cuenta="{{ sesion.id }}">
-    <div class="card-block-label"><span><i class="fa fa-key" aria-hidden="true"></i> {% trans "Funciones de la cuenta" %}</span></div>
-    {% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=verificacion %}
+{% load i18n idioma %}<details class="card-block pc-permisos card-plegable" data-permisos-cuenta="{{ sesion.id }}"{% if verificacion.reconectar or verificacion.funciona == 'no' or verificacion and not verificacion.verificado and not verificacion.pausada %} open{% endif %}>
+    <summary class="card-plegable-resumen"><i class="fa fa-chevron-right card-plegable-flecha" aria-hidden="true"></i>{% include 'whatsapp/sesiones/_funciona_cuenta.html' with resultado=verificacion %}</summary>
+    <div class="card-plegable-cuerpo">
     {% if verificacion and not verificacion.pausada %}
     <ul class="pc-funciones list-unstyled mb-0">
         {% for f in verificacion.funciones %}
@@ -28,4 +28,5 @@
         {% if verificacion.reconectar %}<a class="btn btn-danger" href="{{ verificacion.reconectar }}" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Vuelve a conectar la cuenta" %}</a>{% endif %}
     </div>
     {% endif %}
-</div>
+    </div>
+</details>

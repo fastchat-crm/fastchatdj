@@ -47,7 +47,9 @@ def _semilla():
     administrativo en una sola sección Plataforma. Y anterior al lote integrar_permisos_red (2026-12-08): las reglas de
     comentarios por red en Mensajes y publicaciones, sin Respuestas automáticas, y las URLs por red de antes fuera del
     menú en vez de sus llaves integradas."""
-    from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
+    from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU
+    from seguridad.semilla_anterior import secciones_anteriores
+    SECCIONES = secciones_anteriores()
     from seguridad.perfiles import ADMINISTRATIVO
     from whatsapp.bandeja import llaves_de_red
     llaves = llaves_de_red()

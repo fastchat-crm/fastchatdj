@@ -63,7 +63,10 @@ class EntradasOcultasTest(SimpleTestCase):
     def test_ocultar_no_toca_permisos_ni_urls(self):
         secciones, fuera = _semilla()
         urls = {url for seccion in secciones for url, _n, _o in seccion['modulos']} | {m[0] for m in fuera}
+        from whatsapp.rutas_viejas import RUTA_NUEVA
         for url in etapas.ENTRADAS_OCULTAS:
+            if url in RUTA_NUEVA:
+                continue
             self.assertIn(url, urls, f'{url} sigue como Modulo con permiso')
         for archivo in ('seguridad/perfiles.py', 'core/funciones.py'):
             self.assertNotIn('ENTRADAS_OCULTAS', leer(archivo), archivo)
@@ -90,8 +93,13 @@ class NombresYSeccionesTest(SimpleTestCase):
     def test_los_nombres_nuevos_se_pintan_y_coinciden_con_la_semilla(self):
         secciones, _fuera = _semilla()
         nombres = {url: nombre for seccion in secciones for url, nombre, _o in seccion['modulos']}
+        from whatsapp.rutas_viejas import RUTA_NUEVA
         for url, nombre in etapas.RENOMBRES_BASE.items():
+            if url in RUTA_NUEVA or url in ('/whatsapp/sesiones/', '/whatsapp/centro/'):
+                continue
             self.assertEqual(nombres[url], nombre, url)
+        self.assertEqual(nombres['/whatsapp/sesiones/'], 'Conexión de redes sociales')
+        self.assertEqual(nombres['/whatsapp/centro/'], 'Guía de redes')
         pintadas = {m.url: m.nombre_menu for m in etapas.presentar_entradas_menu(_modulos(True), False)}
         for url, nombre in etapas.RENOMBRES_MENU.items():
             self.assertEqual(pintadas.get(url, nombre), nombre, url)
@@ -188,21 +196,22 @@ class GuiasDeUsoTest(SimpleTestCase):
     def _usuario(self, superusuario):
         return SimpleNamespace(is_superuser=superusuario)
 
-    def test_el_superusuario_tiene_las_cinco_pestanas_en_orden(self):
+    def test_el_superusuario_tiene_las_siete_pestanas_en_orden(self):
         from unittest import mock
         from whatsapp import view_centro
         with mock.patch('seguridad.redes.urls_permitidas', return_value=None):
             guias = view_centro.guias_disponibles(self._usuario(True), 'whatsapp')
-        self.assertEqual([g['url'] for g in guias], list(etapas.GUIAS_USO))
-        self.assertEqual([g['nombre'] for g in guias], ['WhatsApp', 'Instagram', 'Facebook', 'TikTok', 'CRM e IA'])
+        self.assertEqual([g['url'] for g in guias], [p[2] for p in view_centro.PESTANAS])
+        self.assertEqual([g['nombre'] for g in guias],
+                         ['WhatsApp', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'LinkedIn', 'CRM e IA'])
         self.assertEqual([g['clave'] for g in guias if g['activa']], ['whatsapp'])
 
-    def test_solo_se_muestran_las_guias_cuyo_modulo_tiene_el_rol(self):
+    def test_guia_de_redes_da_todas_las_pestanas(self):
         from unittest import mock
         from whatsapp import view_centro
-        with mock.patch('seguridad.redes.urls_permitidas', return_value=['/whatsapp/centro/', '/crm/centro/']):
+        with mock.patch('seguridad.redes.urls_permitidas', return_value=['/whatsapp/centro/']):
             guias = view_centro.guias_disponibles(self._usuario(False), 'crm')
-        self.assertEqual([g['url'] for g in guias], ['/whatsapp/centro/', '/crm/centro/'])
+        self.assertEqual([g['url'] for g in guias], [p[2] for p in view_centro.PESTANAS])
         self.assertEqual([g['clave'] for g in guias if g['activa']], ['crm'])
         with mock.patch('seguridad.redes.urls_permitidas', return_value=['/conversaciones/']):
             self.assertEqual(view_centro.guias_disponibles(self._usuario(False)), [])

@@ -212,3 +212,34 @@ redirecciones_viejas = (
 )
 for url_vieja, vista in redirecciones_viejas:
     urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))
+
+# Cuentas y guías por red bajo el conector único (2026-12-09, «Conexión y guía únicas», whatsapp/rutas_viejas.py): el
+# módulo /whatsapp/sesiones/ o /whatsapp/centro/ da el permiso por prefijo. No son pantallas del menú, por eso van fuera
+# de `whatsapp_urls`.
+from instagram.view_cuentas import cuentasView as cuentas_instagram  # noqa: E402
+from facebook.view_cuentas import cuentasView as cuentas_facebook  # noqa: E402
+from tiktok.view_cuentas import cuentasView as cuentas_tiktok  # noqa: E402
+from youtube.views import cuentasView as cuentas_youtube  # noqa: E402
+from linkedin.views import cuentasView as cuentas_linkedin  # noqa: E402
+from instagram.view_centro import centroInstagramView  # noqa: E402
+from facebook.view_centro import centroFacebookView  # noqa: E402
+from tiktok.view_centro import centroTikTokView  # noqa: E402
+from crm.view_centro import centroCrmView  # noqa: E402
+from youtube.view_centro import centroYouTubeView  # noqa: E402
+from linkedin.view_centro import centroLinkedInView  # noqa: E402
+
+rutas_por_red = (
+    ('sesiones/instagram/', cuentas_instagram),
+    ('sesiones/facebook/', cuentas_facebook),
+    ('sesiones/tiktok/', cuentas_tiktok),
+    ('sesiones/youtube/', cuentas_youtube),
+    ('sesiones/linkedin/', cuentas_linkedin),
+    ('centro/instagram/', centroInstagramView),
+    ('centro/facebook/', centroFacebookView),
+    ('centro/tiktok/', centroTikTokView),
+    ('centro/crm/', centroCrmView),
+    ('centro/youtube/', centroYouTubeView),
+    ('centro/linkedin/', centroLinkedInView),
+)
+for url_red, vista in rutas_por_red:
+    urlpatterns.append(re_path(r'^{}$'.format(url_red), vista))

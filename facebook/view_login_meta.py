@@ -9,8 +9,8 @@
 Con `?ventana=<id>` en el inicio (Redes conectadas), el inicio de sesión va en una ventana emergente: la vuelta la
 cierra y la página de origen sigue en "Elige qué conectar" o muestra el aviso (`whatsapp/ventana_conectar.py`).
 
-Cada una corre detrás de `bandeja.con_guardia` con el permiso de la pantalla de origen (`/facebook/sesiones/`,
-`/instagram/sesiones/`, `/whatsapp/sesiones/` o `/whatsapp/campanas/cuentas-publicitarias/`): la misma regla de
+Cada una corre detrás de `bandeja.con_guardia` con el permiso de la pantalla de origen (`/whatsapp/sesiones/facebook/`,
+`/whatsapp/sesiones/instagram/`, `/whatsapp/sesiones/` o `/whatsapp/campanas/cuentas-publicitarias/`): la misma regla de
 `secure_module` que la conexión manual.
 """
 import logging
@@ -41,7 +41,7 @@ TITULOS = {
 
 
 GUARDADAS = ('conectada', 'actualizada')
-RUTAS_DE_CUENTAS = ('/facebook/sesiones/', '/instagram/sesiones/')
+RUTAS_DE_CUENTAS = ('/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/')
 
 
 def _volver(desde):

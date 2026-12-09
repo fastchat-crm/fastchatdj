@@ -570,7 +570,7 @@ class BandejaDeComentariosTest(Base):
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
         orden = [int(pk) for pk in re.findall(r'data-cv-comentario="(\d+)"', html)]
-        self.assertEqual(orden, [c.pk for c in (self.c5, self.t1, self.c4, self.f1, self.c3, self.c2, self.c1, self.f2)])
+        self.assertEqual(orden, [c.pk for c in (self.c5, self.t1, self.c1, self.f1, self.c3, self.c2, self.f2)])
         self.assertNotIn('Dato privado', html)
         self.assertIn(f'data-cv-url="/comentarios/todas/" data-cv-cuenta="{self.ig.pk}" data-cv-publicacion="ig-1" '
                       f'data-cv-comentario="{self.c1.pk}"', html)
@@ -578,14 +578,17 @@ class BandejaDeComentariosTest(Base):
         self.assertIn('<img src="https://cdn.ejemplo.com/v1.jpg" alt=""', html)
         self.assertIn('@maria.lopez<span class="visually-hidden">: abrir la publicación y sus comentarios</span>', html)
         self.assertIn('Rosa Vera<span', html)
-        self.assertIn('cv-insignia cv-insignia-nuevo">Nuevo<', html)
+        self.assertIn('cv-insignia cv-insignia-nuevo">Sin responder<', html)
         self.assertIn('cv-insignia cv-insignia-oculto">Oculto<', html)
         self.assertIn('Mensaje directo enviado', html)
+        self.assertIn('<span>Fecha y hora</span>', html)
+        self.assertIn('Esperando tu respuesta', html)
+        self.assertIn('/static/css/whatsapp/comentarios_tabla.css?v1.1', html)
         self.assertRegex(html, r'href="/publicaciones/todas/"[^>]*><i class="fa fa-images" aria-hidden="true"></i><span>Publicaciones</span></a>')
         self.assertRegex(html, r'pub-segmento active" href="/comentarios/todas/" aria-current="page">'
                                r'<i class="fa fa-comments" aria-hidden="true"></i><span>Comentarios</span></a>')
         self.assertEqual(re.findall(r'com-estado(?: active)?" href="([^"]+)"[^>]*>(\w+)<span class="com-estado-total">(\d+)<', html),
-                         [('/comentarios/todas/', 'Todos', '8'), ('/comentarios/todas/?estado=nuevo', 'Nuevos', '5'),
+                         [('/comentarios/todas/', 'Todos', '7'), ('/comentarios/todas/?estado=nuevo', 'Nuevos', '4'),
                           ('/comentarios/todas/?estado=respondido', 'Respondidos', '2'),
                           ('/comentarios/todas/?estado=oculto', 'Ocultos', '1')])
         self.assertIn('id="cv-ventana"', html)
@@ -594,6 +597,40 @@ class BandejaDeComentariosTest(Base):
         for viejo in ('<table', 'Canal', 'alert-info', 'text-primary', 'text-success', 'bg-info', 'modalRespuesta', 'DM enviado',
                       'un DM', 'inbox'):
             self.assertNotIn(viejo, pantalla, viejo)
+
+    def test_si_el_cliente_vuelve_a_escribir_queda_sin_responder_y_sube_por_su_ultimo_mensaje(self):
+        hijo = self.comentario(self.ig, 'ig-1', 'pedro_ruiz', 'No me llegó nada', 5, parent_id=self.c2.comment_id)
+        cliente = self.entrar(self.dueno)
+        html = cliente.get('/comentarios/todas/').content.decode()
+        orden = [int(pk) for pk in re.findall(r'data-cv-comentario="(\d+)"', html)]
+        self.assertEqual(orden[:2], [self.c2.pk, self.c5.pk])
+        self.assertNotIn(hijo.pk, orden)
+        fila = html[html.index(f'data-cv-comentario="{self.c2.pk}"'):]
+        fila = fila[:fila.index('</li>')]
+        self.assertIn('cv-insignia cv-insignia-nuevo">Sin responder<', fila)
+        self.assertIn('El cliente volvió a escribir:', fila)
+        self.assertIn('class="btn btn-primary com-tboton"', fila)
+        self.assertIn('Comentó', fila)
+        self.assertEqual(re.findall(r'com-estado(?: active)?" href="[^"]+"[^>]*>(\w+)<span class="com-estado-total">(\d+)<', html),
+                         [('Todos', '7'), ('Nuevos', '5'), ('Respondidos', '1'), ('Ocultos', '1')])
+        pendientes = cliente.get('/comentarios/todas/?estado=nuevo').content.decode()
+        self.assertIn(f'data-cv-comentario="{self.c2.pk}"', pendientes)
+        respondidos = cliente.get('/comentarios/todas/?estado=respondido').content.decode()
+        self.assertEqual([int(pk) for pk in re.findall(r'data-cv-comentario="(\d+)"', respondidos)], [self.f2.pk])
+
+    def test_una_respuesta_del_hilo_no_es_fila_propia_pero_una_huerfana_si(self):
+        cliente = self.entrar(self.dueno)
+        html = cliente.get('/comentarios/todas/').content.decode()
+        orden = [int(pk) for pk in re.findall(r'data-cv-comentario="(\d+)"', html)]
+        self.assertNotIn(self.c4.pk, orden)
+        fila = html[html.index(f'data-cv-comentario="{self.c1.pk}"'):]
+        self.assertIn('Yo también quiero saber', fila[:fila.index('</li>')])
+        huerfana = self.comentario(self.ig, 'ig-1', 'sin.raiz', 'Respuesta a un comentario que no guardamos', 1,
+                                   parent_id='raiz-que-no-existe')
+        html = cliente.get('/comentarios/todas/?estado=nuevo').content.decode()
+        orden = [int(pk) for pk in re.findall(r'data-cv-comentario="(\d+)"', html)]
+        self.assertEqual(orden[0], huerfana.pk)
+        self.assertNotIn(self.c4.pk, orden)
 
     def test_filtros_por_estado_cuenta_y_texto(self):
         cliente = self.entrar(self.dueno)
@@ -605,7 +642,7 @@ class BandejaDeComentariosTest(Base):
         self.assertEqual(filas(estado='respondido'), [self.c2.pk, self.f2.pk])
         self.assertEqual(filas(sesion=self.fb.pk), [self.f1.pk, self.f2.pk])
         self.assertEqual(filas(criterio='envíos'), [self.c1.pk])
-        self.assertEqual(filas(criterio='ig-1', sesion=self.ig.pk, estado='nuevo'), [self.c4.pk, self.c1.pk])
+        self.assertEqual(filas(criterio='ig-1', sesion=self.ig.pk, estado='nuevo'), [self.c1.pk])
         self.assertEqual(filas(sesion=self.otra.pk), [])
         self.assertEqual(filas(estado='inventado'), filas())
         vacia = cliente.get('/comentarios/todas/', {'criterio': 'nadie-dijo-esto'}).content.decode()
@@ -640,7 +677,7 @@ class BandejaDeComentariosTest(Base):
             self.comentario(self.ig, 'ig-1', f'autor{i}', f'Otro comentario {i}', 400 + i)
         with CaptureQueriesContext(connection) as muchas:
             html = cliente.get('/comentarios/instagram/').content.decode()
-        self.assertEqual(html.count('data-cv-comentario='), 25)
+        self.assertEqual(html.count('data-cv-comentario='), 24)
         self.assertLessEqual(len(muchas), len(pocas) + 1)
 
 
@@ -805,6 +842,23 @@ class ReglasDelRepositorioTest(SimpleTestCase):
         self.assertIn("{% extends 'base.html' %}", lista)
         css = leer('static/css/whatsapp/publicaciones.css')
         self.assertIn('.pub-vigencia,\n.pub-fila-nuevos {\n    background: var(--pub-activo);', css)
+
+
+class UltimoMensajeTest(SimpleTestCase):
+    def test_dice_quien_escribio_lo_ultimo_y_si_el_cliente_volvio(self):
+        ahora = AHORA
+        comentario = ComentarioSocial(comment_id='u1', autor_username='ana', texto='¿Precio?',
+                                      fecha_comentario=ahora - timedelta(hours=1), estado='nuevo')
+        ultimo = ventana.ultimo_mensaje(comentario, [], None, ahora)
+        self.assertEqual((ultimo['de'], ultimo['es_comentario'], ultimo['volvio']), ('cliente', True, False))
+        comentario.respuesta_texto, comentario.respondido_en = 'Te escribimos', ahora - timedelta(minutes=30)
+        ultimo = ventana.ultimo_mensaje(comentario, [], None, ahora)
+        self.assertEqual((ultimo['de'], ultimo['quien'], ultimo['texto']), ('marca', 'Tu marca', 'Te escribimos'))
+        hijo = ComentarioSocial(comment_id='u2', parent_id='u1', autor_username='ana', texto='Gracias',
+                                fecha_comentario=ahora - timedelta(minutes=5))
+        ultimo = ventana.ultimo_mensaje(comentario, [hijo], None, ahora)
+        self.assertEqual((ultimo['de'], ultimo['texto'], ultimo['volvio']), ('cliente', 'Gracias', True))
+        self.assertTrue(ultimo['fecha_dia'])
 
 
 class ResponderEnElHiloTest(SimpleTestCase):

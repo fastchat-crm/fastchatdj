@@ -59,6 +59,16 @@
                 {% endif %}
             </div>
             <div class="card-num">
+                {% if sesion.es_meta %}<span class="card-red card-red-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</span>
+                {% elif sesion.es_baileys %}<span class="card-red card-red-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp QR</span>
+                {% elif sesion.es_instagram %}<span class="card-red card-red-instagram"><i class="fab fa-instagram" aria-hidden="true"></i> Instagram</span>
+                {% elif sesion.es_messenger %}<span class="card-red card-red-facebook"><i class="fab fa-facebook" aria-hidden="true"></i> Facebook</span>
+                {% elif sesion.es_tiktok %}<span class="card-red card-red-tiktok"><i class="fab fa-tiktok" aria-hidden="true"></i> TikTok</span>
+                {% elif sesion.es_youtube %}<span class="card-red card-red-youtube"><i class="fab fa-youtube" aria-hidden="true"></i> YouTube</span>
+                {% elif sesion.es_linkedin %}<span class="card-red card-red-linkedin"><i class="fab fa-linkedin" aria-hidden="true"></i> LinkedIn</span>
+                {% else %}<span class="card-red">{{ sesion.proveedor }}</span>{% endif %}
+                <span class="card-sep" aria-hidden="true">·</span>
+                <span class="card-cuenta">
                 {% if sesion.es_youtube or sesion.es_linkedin %}
                     {% if sesion.numero %}{{ sesion.numero }}{% else %}<span class="muted">Cuenta conectada</span>{% endif %}
                 {% elif sesion.es_meta and sesion.config_meta and sesion.config_meta.display_phone_number %}
@@ -80,15 +90,9 @@
                 {% else %}
                     <span class="muted">{% trans "Pendiente de número" %}</span>
                 {% endif %}
+                </span>
             </div>
         </div>
-
-        <label class="conex-toggle" title="{% if sesion.activo %}{% trans "Pausar la cuenta (corta procesamiento de mensajes y consumo de API)" %}{% else %}{% trans "Reactivar la cuenta" %}{% endif %}">
-            <input type="checkbox" class="conex-toggle-input" data-action="toggle-activo"
-                   {% if sesion.activo %}checked{% endif %}>
-            <span class="conex-toggle-slider"></span>
-            <span class="conex-toggle-label">{% if sesion.activo and sesion.estado == 'desconectado' and sesion.es_messenger or sesion.activo and sesion.estado == 'desconectado' and sesion.es_instagram %}{% trans "Activa, sin conexión" %}{% elif sesion.activo %}{% trans "Activa" %}{% else %}{% trans "Pausada" %}{% endif %}</span>
-        </label>
 
         <div class="card-kebab-wrap">
             <button type="button" class="btn-kebab" aria-label="{% trans "Opciones" %}" data-kebab-toggle>
@@ -108,24 +112,24 @@
                     <div class="kebab-heading">YouTube</div>
                     <a href="/comentarios/youtube/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
                     <a href="/publicaciones/youtube/nueva/" class="kebab-item"><i class="fa fa-video"></i> {% trans "Publicar video" %}</a>
-                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='youtube' url_acciones='/youtube/sesiones/' oauth=True %}
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='youtube' url_acciones='/whatsapp/sesiones/youtube/' oauth=True %}
                 {% elif sesion.es_linkedin %}
                     <div class="kebab-heading">LinkedIn</div>
                     <a href="/comentarios/linkedin/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
                     <a href="/publicaciones/linkedin/nueva/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicar" %}</a>
-                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='linkedin' url_acciones='/linkedin/sesiones/' oauth=True %}
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='linkedin' url_acciones='/whatsapp/sesiones/linkedin/' oauth=True %}
                 {% elif sesion.es_instagram %}
                     <div class="kebab-heading">Instagram</div>
                     <a href="/conversaciones/instagram/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
                     <a href="/comentarios/instagram/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
                     <a href="/publicaciones/instagram/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
-                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='instagram' url_acciones='/instagram/sesiones/' usuarios=True probar=True token=True %}
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='instagram' url_acciones='/whatsapp/sesiones/instagram/' usuarios=True probar=True token=True %}
                 {% elif sesion.es_messenger %}
                     <div class="kebab-heading">Facebook</div>
                     <a href="/conversaciones/facebook/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
                     <a href="/comentarios/facebook/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
                     <a href="/publicaciones/facebook/" class="kebab-item"><i class="fa fa-images"></i> {% trans "Publicaciones" %}</a>
-                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='facebook' url_acciones='/facebook/sesiones/' usuarios=True probar=True token=True %}
+                    {% include 'whatsapp/sesiones/_acciones_red.html' with red='facebook' url_acciones='/whatsapp/sesiones/facebook/' usuarios=True probar=True token=True %}
                 {% elif sesion.es_tiktok %}
                     <div class="kebab-heading">TikTok</div>
                     {% if sesion.config_oauth %}
@@ -133,7 +137,7 @@
                     {% else %}
                         <a href="/conversaciones/tiktok/abiertas/" class="kebab-item"><i class="fa fa-comments"></i> {% trans "Conversaciones" %}</a>
                         <a href="/comentarios/tiktok/" class="kebab-item"><i class="fa fa-comment-dots"></i> {% trans "Comentarios" %}</a>
-                        {% include 'whatsapp/sesiones/_acciones_red.html' with red='tiktok' url_acciones='/tiktok/sesiones/' usuarios=True %}
+                        {% include 'whatsapp/sesiones/_acciones_red.html' with red='tiktok' url_acciones='/whatsapp/sesiones/tiktok/' usuarios=True %}
                     {% endif %}
                 {% else %}
                 <div class="kebab-heading">{% trans "Configuración" %}</div>
@@ -242,27 +246,16 @@
 
     <div class="card-body">
         <div class="card-tags">
-            {% if sesion.es_meta %}
-                <span class="canal-badge canal-wa-oficial"><i class="fab fa-whatsapp"></i> WhatsApp Cloud</span>
-            {% elif sesion.es_baileys %}
-                <span class="canal-badge canal-baileys"><i class="fab fa-whatsapp"></i> Baileys</span>
-            {% elif sesion.es_instagram %}
-                <span class="canal-badge canal-instagram"><i class="fab fa-instagram"></i> Instagram</span>
-            {% elif sesion.es_messenger %}
-                <span class="canal-badge canal-facebook"><i class="fab fa-facebook"></i> Facebook</span>
-            {% elif sesion.es_tiktok %}
-                <span class="canal-badge canal-tiktok"><i class="fab fa-tiktok"></i> TikTok</span>
-            {% elif sesion.es_youtube %}
-                <span class="canal-badge canal-youtube"><i class="fab fa-youtube"></i> YouTube</span>
-            {% elif sesion.es_linkedin %}
-                <span class="canal-badge canal-linkedin"><i class="fab fa-linkedin"></i> LinkedIn</span>
-            {% else %}
-                <span class="canal-badge">{{ sesion.proveedor }}</span>
-            {% endif %}
-
             <span class="estado-badge estado-{{ sesion.estado }}">
         <span class="dot"></span> {% if sesion.estado == 'desconectado' and sesion.es_messenger or sesion.estado == 'desconectado' and sesion.es_instagram %}{% trans "Volver a conectar" %}{% else %}{{ sesion.get_estado_display|default:sesion.estado|traducir }}{% endif %}
       </span>
+
+            {% if sesion.activo and sesion.estado == 'desconectado' and sesion.es_messenger or sesion.activo and sesion.estado == 'desconectado' and sesion.es_instagram %}{% trans "Activa, sin conexión" as estado_toggle %}{% elif sesion.activo %}{% trans "Activa" as estado_toggle %}{% else %}{% trans "Pausada" as estado_toggle %}{% endif %}
+            <label class="conex-toggle" title="{{ estado_toggle }} · {% if sesion.activo %}{% trans "Pausar la cuenta (corta procesamiento de mensajes y consumo de API)" %}{% else %}{% trans "Reactivar la cuenta" %}{% endif %}">
+                <input type="checkbox" class="conex-toggle-input" data-action="toggle-activo" aria-label="{{ estado_toggle }}"
+                       {% if sesion.activo %}checked{% endif %}>
+                <span class="conex-toggle-slider"></span>
+            </label>
 
             {% if sesion.es_meta and sesion.config_meta %}
                 {% if sesion.config_meta.quality_rating and sesion.config_meta.quality_rating != 'UNKNOWN' %}
@@ -374,46 +367,19 @@
         {% endif %}
 
         {% with usuarios=sesion.usuarios_asignados %}
-            {% if not usuarios.total and not sesion.es_youtube and not sesion.es_linkedin %}
-                <div class="card-block card-block-vacio">
-                    <div class="card-block-label">
-                        <span><i class="fa fa-users"></i> {% trans "Sin asesores" %}</span>
-                        <button type="button" class="btn-asignar" data-action="usuarios">
-                            <i class="fa fa-user-plus"></i> {% trans "Asignar" %}
-                        </button>
-                    </div>
-                </div>
-            {% elif usuarios.total and not sesion.es_youtube and not sesion.es_linkedin %}
-                <div class="card-block">
-                    <div class="card-block-label">
-                        <span><i class="fa fa-users"></i> {% trans "Asesores asignados" %}</span>
-                        <span class="asesor-counts">
-                            <span class="asesor-count asesor-count-sup" title="{% trans "Supervisores que atienden" %}">
-                                <i class="fa fa-user-shield"></i>{{ usuarios.supervisores|length }}
-                            </span>
-                            <span class="asesor-count asesor-count-ag" title="{% trans "Agentes que atienden" %}">
-                                <i class="fa fa-headset"></i>{{ usuarios.agentes|length }}
-                            </span>
-                        </span>
-                    </div>
-                    <div class="card-chips">
-                        {% for p in usuarios.visibles %}
-                            {% if p.rol == 'supervisor' %}
-                                <span class="user-chip user-chip-supervisor" title="Supervisor: {{ p.usuario.full_name|default:p.usuario.username }}">
-                                    <i class="fa fa-user-shield"></i> {{ p.usuario.full_name|default:p.usuario.username }}
-                                </span>
-                            {% else %}
-                                <span class="user-chip user-chip-agente" title="Agente: {{ p.usuario.full_name|default:p.usuario.username }}">
-                                    <i class="fa fa-headset"></i> {{ p.usuario.full_name|default:p.usuario.username }}
-                                </span>
-                            {% endif %}
-                        {% endfor %}
-                        {% if usuarios.extra %}
-                            <span class="user-chip user-chip-extra" title="{{ usuarios.extra_titulo }}">
-                                +{{ usuarios.extra }} más
-                            </span>
-                        {% endif %}
-                    </div>
+            {% if not sesion.es_youtube and not sesion.es_linkedin %}
+                <div class="card-asesores{% if not usuarios.total %} card-asesores-vacio{% endif %}">
+                    <i class="fa fa-users" aria-hidden="true"></i>
+                    <span>{% trans "Asesores:" %}</span>
+                    {% if usuarios.total %}
+                        <span class="card-asesores-nombres" title="{% blocktrans trimmed with s=usuarios.supervisores|length a=usuarios.agentes|length %}Supervisores: {{ s }} · Agentes: {{ a }}{% endblocktrans %}">{% for p in usuarios.visibles %}{{ p.usuario.full_name|default:p.usuario.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if usuarios.extra %} +{{ usuarios.extra }}{% endif %}</span>
+                        <span class="card-asesores-sep" aria-hidden="true">·</span>
+                        <button type="button" class="btn-asignar" data-action="usuarios">{% trans "Cambiar" %}</button>
+                    {% else %}
+                        <strong>{% trans "ninguno" %}</strong>
+                        <span class="card-asesores-sep" aria-hidden="true">·</span>
+                        <button type="button" class="btn-asignar" data-action="usuarios">{% trans "Asignar" %}</button>
+                    {% endif %}
                 </div>
             {% endif %}
         {% endwith %}

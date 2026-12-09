@@ -380,7 +380,7 @@ class TarjetasDeRedesTest(SimpleTestCase):
 
     def tarjetas(self, conectadas=(), permitidas=None):
         permitidas = permitidas if permitidas is not None else {
-            SESIONES, '/facebook/sesiones/', '/instagram/sesiones/', '/tiktok/sesiones/'}
+            SESIONES, '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/tiktok/'}
         return {t['red']: t for t in bienvenida.tarjetas_de_redes(opciones_conectar(self.ACTIVOS, permitidas), conectadas)}
 
     def test_seis_tarjetas_y_whatsapp_junta_api_y_qr(self):

@@ -1,0 +1,56 @@
+.conex-card .card-top {
+    align-items: flex-start;
+}
+
+.conex-card .card-nombre {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.conex-card .card-num {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    margin-top: .2rem;
+}
+
+.card-red {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    flex-shrink: 0;
+    font-weight: 700;
+    color: #374151;
+}
+
+.card-red-whatsapp { color: #15803d; }
+.card-red-instagram { color: #c13584; }
+.card-red-facebook { color: #0a5dc2; }
+.card-red-tiktok { color: #111827; }
+.card-red-youtube { color: #c4302b; }
+.card-red-linkedin { color: #0a66c2; }
+
+.card-sep {
+    color: #9ca3af;
+    flex-shrink: 0;
+}
+
+.card-cuenta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.conex-card .card-tags .conex-toggle {
+    order: 99;
+    margin-left: auto;
+    margin-right: 0;
+}

@@ -1848,7 +1848,7 @@ def sesionesView(request):
     if any(red['clave'] == 'youtube' for red in data['redes_tablero']):
         from youtube.cuota import uso
         data['cuota_youtube'] = uso()
-    # ?red=<clave>: la pestaña de esa red ya elegida (las pantallas /<red>/sesiones/ redirigen aquí con su red).
+    # ?red=<clave>: la pestaña de esa red ya elegida (las pantallas /whatsapp/sesiones/<red>/ redirigen aquí con su red).
     data['red_filtro'] = next((red['clave'] for red in data['redes_tablero'] if red['clave'] == request.GET.get('red')), '')
 
     stats = sesiones.aggregate(

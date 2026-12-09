@@ -157,7 +157,7 @@ class Base(TestCase):
         rol = GroupModulo.objects.get_or_create(group=grupo)[0]
         cls.modulos = {}
         for orden, url in enumerate(('/publicaciones/', '/publicaciones/facebook/', '/publicaciones/instagram/',
-                                     '/facebook/sesiones/', '/instagram/sesiones/', '/whatsapp/sesiones/')):
+                                     '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/')):
             cls.modulos[url] = Modulo.objects.create(url=url, nombre=url, orden=orden)
             rol.modulos.add(cls.modulos[url])
         cls.rol = rol
@@ -232,7 +232,8 @@ class PublicacionesTest(Base):
         self.assertEqual(self.estado(self.fb), 'conectado')
 
     def test_sin_permiso_de_conexiones_no_hay_boton_pero_si_el_aviso(self):
-        self.rol.modulos.remove(self.modulos['/facebook/sesiones/'])
+        self.rol.modulos.remove(*(self.modulos[url] for url in ('/whatsapp/sesiones/', '/whatsapp/sesiones/facebook/')
+                                  if url in self.modulos))
         html = self.abrir('/publicaciones/facebook/', self.fb)
         self.assertIn('(código 190/464)', html)
         self.assertNotIn('/facebook/oauth/inicio/', html)
@@ -360,16 +361,16 @@ class VueltaAConectadoTest(Base):
 class TarjetasTest(Base):
     def test_tarjeta_de_facebook_e_instagram_dicen_volver_a_conectar(self):
         SesionWhatsApp.objects.filter(pk__in=(self.fb.pk, self.ig.pk)).update(estado='desconectado')
-        for ruta, flujo in (('/facebook/sesiones/', 'facebook'), ('/instagram/sesiones/', 'instagram')):
+        for ruta, flujo in (('/whatsapp/sesiones/facebook/', 'facebook'), ('/whatsapp/sesiones/instagram/', 'instagram')):
             html = self.cliente.get(ruta, follow=True).content.decode()
             self.assertIn(f'href="/facebook/oauth/inicio/?desde={flujo}" class="btn btn-primary"', html, ruta)
             self.assertNotIn('> Desconectado', html, ruta)
-            self.assertIn('<span class="conex-toggle-label">Activa, sin conexión</span>', html, ruta)
+            self.assertIn('aria-label="Activa, sin conexión"', html, ruta)
 
     def test_tarjeta_conectada_sin_boton(self):
-        html = self.cliente.get('/facebook/sesiones/', follow=True).content.decode()
+        html = self.cliente.get('/whatsapp/sesiones/facebook/', follow=True).content.decode()
         self.assertNotIn('class="btn btn-primary"><i class="fa fa-plug me-2" aria-hidden="true"></i>Volver a conectar', html)
-        self.assertIn('<span class="conex-toggle-label">Activa</span>', html)
+        self.assertIn('aria-label="Activa"', html)
 
     def test_tarjeta_de_conectar_redes(self):
         from django.template.loader import get_template

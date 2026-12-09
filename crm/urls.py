@@ -16,18 +16,13 @@ from .view_departamento_chatbot import departamentoChatbotsView
 from .view_perfilempresa import perfil_empresa
 from .view_prueba_chatbot import probar_chatbot_view
 from .view_rag import ragColeccionView
-from .view_centro import centroCrmView
 from .view_centro_ia import centro_ia_view
 from .view_centro_ia_ver_clave import ver_clave_view
 from .view_tema_organizacion import tema_css_view, tema_muestra_view, tema_muestra_css_view
 from whatsapp.view_pipeline import pipelineView
+from whatsapp.rutas_viejas import a_la_ruta_nueva
 
 crm_urls = (
-    {
-        "nombre": "Centro CRM e IA",
-        "url": 'centro/',
-        "vista": centroCrmView,
-    },
     {
         "nombre": "Centro de IA",
         "url": 'centro-ia/',
@@ -135,6 +130,13 @@ urlpatterns = []
 
 for u in crm_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs de antes que pasaron al conector único (whatsapp/rutas_viejas.py): solo redirigen.
+redirecciones_viejas = (
+    ('centro/', a_la_ruta_nueva),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))
 
 # Chat de prueba para un agente IA (ID encriptado en la URL)
 urlpatterns.append(

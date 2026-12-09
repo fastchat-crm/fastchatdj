@@ -352,7 +352,7 @@ class PermisosTest(SimpleTestCase):
         from django.http import HttpResponse
         with mock.patch('whatsapp.bandeja.con_guardia', return_value=HttpResponse('ok')) as guardia:
             self.assertEqual(views_oauth.conectarView(req).content, b'ok')
-        self.assertEqual(guardia.call_args[0][1], '/tiktok/sesiones/')
+        self.assertEqual(guardia.call_args[0][1], '/whatsapp/sesiones/tiktok/')
 
     def test_mensajeria_apagada_sin_bandera_o_sin_credenciales(self):
         with mock.patch('seguridad.conexiones.credenciales_de', return_value={'business_app_id': 'a', 'business_secret': 's'}), \

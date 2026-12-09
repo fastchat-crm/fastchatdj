@@ -91,9 +91,10 @@ def comentariosSinGuardia(request, canal_fijo=None):
         qs = qs.filter(sesion_id=int(sesion_id))
         data['sesion_filtro'] = filtros['sesion'] = int(sesion_id)
 
+    qs = ventana.con_ultima_actividad(ventana.solo_hilos(qs))
     conteos = qs.aggregate(
-        todos=Count('id'), nuevo=Count('id', filter=Q(estado='nuevo')),
-        respondido=Count('id', filter=Q(estado='respondido')), oculto=Count('id', filter=Q(estado='oculto')),
+        todos=Count('id'), nuevo=Count('id', filter=ventana.PENDIENTES),
+        respondido=Count('id', filter=ventana.RESPONDIDOS), oculto=Count('id', filter=Q(estado='oculto')),
     )
     estado = (request.GET.get('estado') or '').strip()
     if estado not in [clave for clave, _nombre, _total in ESTADOS]:
@@ -105,17 +106,18 @@ def comentariosSinGuardia(request, canal_fijo=None):
         for clave, nombre, total in ESTADOS
     ]
     if estado:
-        qs = qs.filter(estado=estado)
+        qs = qs.filter({'nuevo': ventana.PENDIENTES, 'respondido': ventana.RESPONDIDOS}.get(estado, Q(estado=estado)))
         filtros['estado'] = estado
 
-    pagina = Paginator(qs.order_by('-fecha_comentario', '-id'), POR_PAGINA).get_page(request.GET.get('page'))
+    pagina = Paginator(ventana.orden_por_actividad(qs), POR_PAGINA).get_page(request.GET.get('page'))
     comentarios = list(pagina.object_list)
     rutas = rutas_del_usuario(request.user)
     url_conversaciones = PREFIJO_CONVERSACIONES if abre_conversaciones(rutas) else ''
     ahora = timezone.now()
     previas = ventana.vistas_previas(request.user, comentarios)
     data['pagina'] = pagina
-    data['filas'] = [ventana.fila(c, previas, ahora, url_conversaciones) for c in comentarios]
+    de_la_pagina = ventana.datos_de_pagina(comentarios)
+    data['filas'] = [ventana.fila(c, previas, ahora, url_conversaciones, request.user, de_la_pagina) for c in comentarios]
     data['list_count'] = pagina.paginator.count
     data['hay_filtros'] = bool(filtros)
     if 'sesion' in request.GET and 'sesion' not in filtros:

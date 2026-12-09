@@ -15,9 +15,9 @@ Rutas de montaje: `whatsapp/` → `/whatsapp/`, `crm/` → `/crm/`, `agenda/` �
 
 ## whatsapp/ — motor central de mensajería multicanal
 
-### Guías de uso (`/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/`, `/crm/centro/`, `view_centro.py`)
-- Una sola pantalla con una pestaña por guía (WhatsApp, Instagram, Facebook, TikTok y CRM e IA), en el menú como Conexiones › Guías de uso. Cada URL abre su pestaña y solo salen las pestañas de las guías que el rol puede abrir (`guias_disponibles`, misma regla de `secure_module`). Reglas del menú en `.ai/docs/perfiles.md` §8; plantilla `whatsapp/centro/centro.html`, estilos `static/css/whatsapp/centro.css`, cambio de URL al cambiar de pestaña en `static/js/whatsapp/centro.js`.
-- Cada guía: cards de cada módulo con qué hace, cuándo usarlo, nivel (esencial/recomendado/avanzado) y orden por fases (conexión → automatización → audiencia/marketing → operación → medición). Contenido estático en `GUIAS_CANAL`; wrappers en `instagram/view_centro.py`, `facebook/view_centro.py`, `tiktok/view_centro.py` y `crm/view_centro.py` (Centro CRM e IA: contexto de negocio → IA → flujos → proceso comercial).
+### Guía de redes (`/whatsapp/centro/` y `/whatsapp/centro/<red>/`, `view_centro.py`)
+- Una sola pantalla con una pestaña por guía (WhatsApp, Instagram, Facebook, TikTok, YouTube, LinkedIn y CRM e IA), en el menú como Documentación › Guía de redes. Desde el 2026-12-09 («Conexión y guía únicas») cada pestaña vive en `/whatsapp/centro/<red>/` (y `/whatsapp/centro/crm/`) y el módulo único `/whatsapp/centro/` da el permiso de todas por prefijo; las URLs viejas `/<red>/centro/` y `/crm/centro/` redirigen (`whatsapp/rutas_viejas.py`). Reglas del menú en `.ai/docs/perfiles.md` §8; plantilla `whatsapp/centro/centro.html`, estilos `static/css/whatsapp/centro.css`, cambio de URL al cambiar de pestaña en `static/js/whatsapp/centro.js`.
+- Cada guía: cards de cada módulo con qué hace, cuándo usarlo, nivel (esencial/recomendado/avanzado) y orden por fases (conexión → automatización → audiencia/marketing → operación → medición). Contenido estático en `GUIAS_CANAL`; wrappers en `instagram/`, `facebook/`, `tiktok/`, `youtube/`, `linkedin/` y `crm/view_centro.py` (Centro CRM e IA: contexto de negocio → IA → flujos → proceso comercial).
 - Guía transversal de conexión de redes con URLs internas y requisitos externos por canal: `docs/guia_definitiva_conexion_redes.md`.
 
 ### Sesiones / canales (`/whatsapp/sesiones/`, `view_sesiones.py`)

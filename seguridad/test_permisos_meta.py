@@ -222,7 +222,7 @@ class ProbarTest(TestCase):
         contexto = pmeta.contexto(self.guardado, '123456789012345')
         fila = next(p for p in contexto['catalogo'] if p['nombre'] == 'pages_manage_posts')
         self.assertEqual(fila['rechazado'][0]['estado_texto'], 'Rechazado por el usuario')
-        self.assertEqual(fila['rechazado'][0]['reconectar'], '/facebook/sesiones/')
+        self.assertEqual(fila['rechazado'][0]['reconectar'], '/whatsapp/sesiones/facebook/')
 
     def test_sin_cuentas_ni_usuario_del_sistema_igual_lee_la_app(self):
         cx._meta_actual.return_value = (None, '123456789012345', SECRETO, 'pantalla')

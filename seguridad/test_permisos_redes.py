@@ -524,12 +524,12 @@ class PlantillasTest(base.SinBase):
                                                          'mensaje': '<script>x</script>', 'fecha': datetime(2026, 12, 6, 9, 5),
                                                          'origen': 'Publicar', 'cliente': 'Ana', 'quien': fp.CLIENTE,
                                                          'quien_texto': fp.QUIEN_TEXTO[fp.CLIENTE], 'siguiente': 'Reconecta.',
-                                                         'enlace': '/youtube/sesiones/', 'enlace_texto': 'Abrir la cuenta'}]}]}
+                                                         'enlace': '/whatsapp/sesiones/youtube/', 'enlace_texto': 'Abrir la cuenta'}]}]}
         html = render_to_string('seguridad/conexiones/_fallos.html', {'fallos': fallos})
         self.assertIn('3 veces</b> · 2 cuentas (Canal Sol) · 1 cliente afectado.', html)
         self.assertIn('Última: 06/12/2026 a las 09:05, en publicar, cuenta de Ana.', html)
         self.assertIn('&lt;script&gt;', html)
-        self.assertIn('href="/youtube/sesiones/"', html)
+        self.assertIn('href="/whatsapp/sesiones/youtube/"', html)
         self.assertIn('Le toca al cliente: reconectar su cuenta.', html)
         vacio = render_to_string('seguridad/conexiones/_fallos.html', {'fallos': {'redes': [], 'total': 0, 'dias': 7}})
         self.assertIn('Sin fallos por permisos en los últimos 7 días.', vacio)
@@ -713,7 +713,7 @@ class RegistroTest(TestCase):
         self.assertEqual((youtube['veces'], youtube['cuentas'], youtube['clientes'], youtube['mensaje']),
                          (3, 2, 2, 'último'))
         self.assertEqual((youtube['quien'], youtube['enlace'], youtube['origen']),
-                         (fp.CLIENTE, '/youtube/sesiones/', 'Comentarios'))
+                         (fp.CLIENTE, '/whatsapp/sesiones/youtube/', 'Comentarios'))
         self.assertEqual(set(youtube['nombres']), {'Canal Sol', 'Canal Luna'})
         linkedin = datos['redes'][1]['permisos'][0]
         self.assertEqual((linkedin['quien'], linkedin['enlace']),

@@ -58,8 +58,8 @@ SIGUIENTE_NO_APROBADO = ('Confirma en LinkedIn Developers › tu app › Auth qu
 ORIGEN = {'publicar': 'Publicar', 'comentarios': 'Comentarios', 'publicaciones': 'Publicaciones',
           'conectar': 'Conectar la cuenta', 'operacion': 'Uso de la cuenta',
           'comprobacion': 'Comprobar en Conexiones'}
-CUENTAS = {'messenger': '/facebook/sesiones/', 'instagram': '/instagram/sesiones/', 'meta': '/whatsapp/sesiones/',
-           'tiktok': '/tiktok/sesiones/', 'linkedin': '/linkedin/sesiones/', 'youtube': '/youtube/sesiones/'}
+CUENTAS = {'messenger': '/whatsapp/sesiones/facebook/', 'instagram': '/whatsapp/sesiones/instagram/', 'meta': '/whatsapp/sesiones/',
+           'tiktok': '/whatsapp/sesiones/tiktok/', 'linkedin': '/whatsapp/sesiones/linkedin/', 'youtube': '/whatsapp/sesiones/youtube/'}
 CODIGOS_TOKEN_TIKTOK = ('access_token_invalid',)
 CODIGOS_PERMISO_TIKTOK = ('scope_not_authorized', 'scope_permission_missed')
 CODIGOS_APP_TIKTOK = ('unaudited_client_can_only_post_to_private_accounts',)

@@ -20,7 +20,7 @@ from seguridad import guia_inicio  # noqa: E402
 
 YO = 7
 PANTALLAS = {
-    '/whatsapp/sesiones/', '/instagram/sesiones/', '/facebook/sesiones/', '/tiktok/sesiones/',
+    '/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/tiktok/',
     '/crm/perfil_empresa/', '/crm/centro-ia/', '/crm/entrenamiento/wizard/', '/crm/entrenamiento/',
     '/crm/departamentos_chatbots/', '/automatizacion/', '/whatsapp/contacto/', '/whatsapp/etiquetas/',
     '/whatsapp/campanas/', '/whatsapp/secuencias/', '/whatsapp/conversaciones/',

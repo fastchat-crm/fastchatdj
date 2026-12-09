@@ -1,10 +1,10 @@
 """Pantallas comunes de las cuentas de YouTube, LinkedIn y TikTok conectadas por OAuth.
 
 Las vistas de `youtube/` y `linkedin/` son envoltorios de estas, como las de comentarios de Instagram:
-- `cuentas`: `/<red>/sesiones/` (con `secure_module` en el envoltorio). Lista las cuentas del equipo, el
+- `cuentas`: `/whatsapp/sesiones/<red>/` (con `secure_module` en el envoltorio). Lista las cuentas del equipo, el
   botón "Conectar" (o "Falta configurar" / "Sin acceso") y las acciones `probar` y `desconectar`.
 - `oauth_inicio` y `oauth_callback`: `/<red>/oauth/inicio/` y `/<red>/oauth/callback/`, detrás de
-  `bandeja.con_guardia` con el permiso de `/<red>/sesiones/` (la regla de `secure_module`, sin módulo propio). Con
+  `bandeja.con_guardia` con el permiso de `/whatsapp/sesiones/<red>/` (la regla de `secure_module`, sin módulo propio). Con
   `?ventana=<id>` en el inicio, la vuelta cierra la ventana emergente (`whatsapp/ventana_conectar.py`).
 - `comentarios`: `/<red>/comentarios/` y `/comentarios/<red>/` (bandeja única). Comentarios en vivo desde la
   API de la red (no se guardan) y respuesta pública, con la cuenta autora a la vista.
@@ -83,7 +83,7 @@ URL_TABLERO = '/whatsapp/sesiones/'
 
 
 def al_tablero(request, red):
-    """Redirección de `/<red>/sesiones/` (y `/tiktok/conectar/`) al tablero único filtrado por la red, o None.
+    """Redirección de `/whatsapp/sesiones/<red>/` (y `/tiktok/conectar/`) al tablero único filtrado por la red, o None.
 
     Pedido del dueño (2026-12-06: "esas URLs que te dije que ya no"): las cuentas de cada red se ven y se administran
     en "Redes conectadas" (`/whatsapp/sesiones/?red=<red>`), con las mismas acciones en el menú de cada tarjeta, que
@@ -106,8 +106,8 @@ def al_tablero(request, red):
 
 
 def ruta_cuentas(red):
-    """Pantalla de cuentas de la red. En TikTok la lista antigua de `/tiktok/sesiones/` no muestra las cuentas OAuth."""
-    return '/tiktok/conectar/' if red == 'tiktok' else f'/{red}/sesiones/'
+    """Pantalla de cuentas de la red. En TikTok la lista antigua de `/whatsapp/sesiones/tiktok/` no muestra las cuentas OAuth."""
+    return '/tiktok/conectar/' if red == 'tiktok' else f'/whatsapp/sesiones/{red}/'
 
 
 def _volver(red, **consulta):
