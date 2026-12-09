@@ -61,17 +61,9 @@ def prefijos_disponibles():
     return lista
 
 
-def separar_nombre(texto):
-    """'Nombre y apellido' en un solo campo: la primera mitad de las palabras va a first_name y el resto a
-    last_name (1 → nombre solo; 2 → 1 y 1; 3 → 1 y 2; 4 → 2 y 2)."""
-    palabras = texto.split()
-    corte = max(1, len(palabras) // 2)
-    return ' '.join(palabras[:corte]), ' '.join(palabras[corte:])
-
-
 def _datos_validos(request):
-    """Valida en el servidor los cuatro campos y la aceptación de los términos. Devuelve el dict listo para crear
-    la cuenta o lanza ErrorCampo."""
+    """Valida en el servidor los cinco campos (nombres y apellidos van por separado) y la aceptación de los términos.
+    Devuelve el dict listo para crear la cuenta o lanza ErrorCampo."""
     if 'terminoscondiciones' not in request.POST:
         raise ErrorCampo('Para continuar, debe aceptar los términos y condiciones & políticas de privacidad.')
     correo = _limpio(request, 'email', 254).lower()
@@ -85,10 +77,12 @@ def _datos_validos(request):
         UnicodeUsernameValidator()(correo)
     except ValidationError:
         raise ErrorCampo('Usa un correo con letras, números y solo estos signos: @ . + - _', 'id_email')
-    nombre_completo = ' '.join(_limpio(request, 'first_name', 150).split())
-    if not nombre_completo or len(nombre_completo) > 150:
-        raise ErrorCampo('Escribe tu nombre y apellido (hasta 150 caracteres).', 'id_nombres')
-    nombre, apellido = separar_nombre(nombre_completo)
+    nombre = ' '.join(_limpio(request, 'first_name', 150).split())
+    if not nombre or len(nombre) > 150:
+        raise ErrorCampo('Escribe tus nombres (hasta 150 caracteres).', 'id_nombres')
+    apellido = ' '.join(_limpio(request, 'last_name', 150).split())
+    if not apellido or len(apellido) > 150:
+        raise ErrorCampo('Escribe tus apellidos (hasta 150 caracteres).', 'id_apellidos')
     prefijos = {prefijo for prefijo, _pais in prefijos_disponibles()}
     prefijo = _limpio(request, 'prefijo', 5)
     if (prefijos and prefijo not in prefijos) or (prefijo and not PREFIJO.match(prefijo)):

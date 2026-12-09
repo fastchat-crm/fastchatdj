@@ -23,34 +23,9 @@ facebook_urls = (
         "vista": cuentasView,
     },
     {
-        "nombre": "Conversaciones Facebook",
-        "url": 'conversaciones/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Conversaciones finalizadas Facebook",
-        "url": 'conversaciones-finalizadas/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
         "nombre": "Contactos Facebook",
         "url": 'contactos/',
         "vista": contactosFacebookView,
-    },
-    {
-        "nombre": "Comentarios Facebook",
-        "url": 'comentarios/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Reglas de comentarios Facebook",
-        "url": 'reglas-comentarios/',
-        "vista": reglasComentariosFacebookView,
-    },
-    {
-        "nombre": "Publicaciones Facebook",
-        "url": 'publicaciones/',
-        "vista": publicacionesView,
     },
     {
         "nombre": "Monitoreo Facebook",
@@ -68,3 +43,15 @@ urlpatterns = [
 ]
 for u in facebook_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `facebook_urls` para que el
+# detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
+redirecciones_viejas = (
+    ('conversaciones/', a_la_bandeja_unica),
+    ('conversaciones-finalizadas/', a_la_bandeja_unica),
+    ('comentarios/', a_la_bandeja_unica),
+    ('reglas-comentarios/', reglasComentariosFacebookView),
+    ('publicaciones/', publicacionesView),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))

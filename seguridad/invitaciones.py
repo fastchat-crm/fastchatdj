@@ -104,7 +104,7 @@ def invitar(dueno, correo, rol):
         return EXISTE, None
     with transaction.atomic():
         usuario = Usuario.objects.create_user(username=correo, email=correo, password=None, is_active=True,
-                                              bienvenida_vista=True)
+                                              is_staff=True, bienvenida_vista=True)
         PerfilPersona.objects.create(usuario=usuario)
         grupo = Group.objects.filter(name=GRUPO_INVITADOS).first()
         if grupo:

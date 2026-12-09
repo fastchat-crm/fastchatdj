@@ -176,6 +176,16 @@ def _nombre_cuenta(sesion):
     return (sesion.nombre or '').strip() or _detalle(sesion) or 'Cuenta sin nombre'
 
 
+def _cuenta_del_aviso(sesion):
+    """Nombre de la cuenta caída para el aviso, con su usuario o número si dice algo más: «Marca (@marca.tt)»."""
+    from seguridad.redes_inicio import _detalle
+    nombre = (sesion.nombre or '').strip()
+    detalle = _detalle(sesion)
+    if nombre and detalle and detalle.lstrip('@+').lower() != nombre.lstrip('@+').lower():
+        return f'{nombre} ({detalle})'
+    return nombre or detalle or 'Cuenta sin nombre'
+
+
 def redes(usuario, sesiones, rutas, confi):
     """Las seis redes con su estado (conectada, desconectada, en pausa, sin conectar) y su botón: «Conectar» abre el
     panel de esa red en la pantalla única de conexión y «Reconectar» lleva a la tarjeta de esa cuenta, solo para su
@@ -188,7 +198,8 @@ def redes(usuario, sesiones, rutas, confi):
     for red in REDES:
         cuentas = [s for s in sesiones if RED_DE_PROVEEDOR.get(s.proveedor) == red]
         fila = {'clave': red, 'nombre': NOMBRE_RED[red], 'icono': ICONO_RED[red], 'uso': USO_RED[red],
-                'detalle': '', 'boton': None, 'nota': '', 'desde': '', 'cuentas': len(cuentas)}
+                'detalle': '', 'boton': None, 'nota': '', 'desde': '', 'cuentas': len(cuentas), 'cuenta_caida': '',
+                'otras_caidas': 0}
         if not cuentas:
             fila['estado'] = 'libre' if red in habilitadas else 'no_disponible'
             if red in habilitadas and puede_conectar:
@@ -202,6 +213,8 @@ def redes(usuario, sesiones, rutas, confi):
             if caida is not None:
                 fila['estado'] = 'pendiente' if _estado_cuenta(caida) == 'pendiente' else 'caida'
                 fila['desde'] = caida.ultima_conexion
+                fila['cuenta_caida'] = _cuenta_del_aviso(caida)
+                fila['otras_caidas'] = sum(1 for e in estados if e in ESTADOS_CAIDOS) - 1
             elif all(e == 'pausado' for e in estados):
                 fila['estado'] = 'pausada'
                 principal = cuentas[0]
@@ -537,13 +550,19 @@ def ahora_en_redes(conteos, plan, lista_redes, por_caducar, atender, citas, cali
     avisos = []
     caidas = [r for r in (lista_redes or {}).get('lista', []) if r['estado'] in ('caida', 'pendiente')]
     for red in caidas:
+        quien = f"{red['nombre']} · {red['cuenta_caida']}" if red.get('cuenta_caida') else red['nombre']
         if red['estado'] == 'pendiente':
-            texto = f"{red['nombre']} no terminó de conectarse."
+            texto = f"{quien} no terminó de conectarse."
         else:
             desde = hace(red['desde'], ahora) if red['desde'] else ''
-            texto = f"{red['nombre']} se desconectó {desde}." if desde else f"{red['nombre']} está desconectada."
+            texto = f"{quien} se desconectó {desde}." if desde else f"{quien} está desconectada."
+        detalle = 'Mientras siga así no llegan mensajes ni sale lo programado.' if red['estado'] == 'caida' else ''
+        otras = red.get('otras_caidas') or 0
+        if otras:
+            detalle = (f"{detalle} También {_plural(otras, 'hay otra cuenta', f'hay {otras} cuentas más')} de "
+                       f"{red['nombre']} sin conexión.").strip()
         avisos.append({'tono': 'peligro', 'icono': red['icono'], 'red': red['clave'], 'texto': texto,
-                       'detalle': 'Mientras siga así no llegan mensajes ni sale lo programado.' if red['estado'] == 'caida' else '',
+                       'detalle': detalle,
                        'boton': red['boton'],
                        'nota': red['nota']})
     if atender:

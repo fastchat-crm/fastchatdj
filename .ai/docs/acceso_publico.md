@@ -30,7 +30,7 @@ No usa este shell `templates/public/seguridad/login.html` (sin vista). `static/c
 | Pantalla | Formulario | Campos (name / id) | Envío | Éxito |
 |---|---|---|---|---|
 | Login | `#frm-logear`, POST `/login/` | `usuario`/`username`, `password`/`userpassword`, `next` (oculto, solo si llega `?next=`), CSRF | AJAX con `FormData` + `navegador`, `sistema_operativo`, `tipo_dispositivo`, `ip_cliente_js`, `tamano_pantalla` | `resp` true: con `redirect` limpia `localStorage`, guarda `sessionid`, va a `redirect` y avisa `login_successful` por `sysend`; sin `redirect` va a `/` |
-| Registro | `#frmRegistro`, POST `/register/` | Desde el 2026-12-09 (registro simple): `email`/`id_email`, `first_name`/`id_nombres` («Nombre y apellido»), `prefijo`/`id_prefijo`, `telefono`/`id_telefono`, `password1`/`id_password1`, `terminoscondiciones` (oculto, `aceptados`), `marca_tiempo`, `sitio_web` (trampa), `next`, CSRF | AJAX, respuesta JSON en `text/html` | `respuesta` true: va a `to` (`/panel/` o el `next` local), ya con sesión; con `campo` y `visible`, `auth.js` marca ese campo con el `mensaje` |
+| Registro | `#frmRegistro`, POST `/register/` | Desde el 2026-12-09 (registro simple): `email`/`id_email`, `first_name`/`id_nombres` («Nombres»), `last_name`/`id_apellidos` («Apellidos», separados desde el 2026-12-09 por pedido del dueño), `prefijo`/`id_prefijo`, `telefono`/`id_telefono`, `password1`/`id_password1`, `terminoscondiciones` (oculto, `aceptados`), `marca_tiempo`, `sitio_web` (trampa), `next`, CSRF | AJAX, respuesta JSON en `text/html` | `respuesta` true: va a `to` (`/panel/` o el `next` local), ya con sesión; con `campo` y `visible`, `auth.js` marca ese campo con el `mensaje` |
 | Recuperar usuario | `#frm-restaurar`, POST `request.path` | `email`/`recoverEmail`, CSRF | AJAX | `resp` true: muestra el aviso del servidor 3 s y va a `/` |
 | Cambiar clave | `#frm-restaurar`, POST `request.path` | `passNew`/`passNew`, CSRF | AJAX | `resp` true: va a `/login/` |
 | Recuperar clave (token) | `#frm-login`, POST `{% url 'auth_recuperar' %}` | `usuario`/`id_usuario`, `email`/`id_email`, CSRF, botón `#btnlogin` | Formulario normal (`data-acceso="nativo"`) | La vista redirige a `LOGIN_URL` con el aviso genérico, que el login muestra en la tarjeta |
@@ -185,8 +185,9 @@ Pedido del dueño: «solo correo, nombres y número, sin verificación por corre
   botón y el formulario solo lo envía desde esta versión (campo oculto `terminoscondiciones=aceptados`, que el
   servidor sigue exigiendo).
 - **Alta** (`public/view_registro.py`): `username` = correo en minúsculas (hasta 150 caracteres, el largo de
-  `username`; solo letras, números y `@ . + - _`, el validador de Django); `first_name` = la primera mitad de las
-  palabras y `last_name` el resto (1 → solo nombre; 2 → 1 y 1; 3 → 1 y 2; 4 → 2 y 2); `documento` y `ciudad` nulos;
+  `username`; solo letras, números y `@ . + - _`, el validador de Django); `first_name` = el campo «Nombres» y
+  `last_name` = «Apellidos», los dos obligatorios y de hasta 150 caracteres (antes era un solo campo partido por la
+  mitad); `documento` y `ciudad` nulos;
   `prefijo_telefono` nuevo (`autenticacion/0004`, `CharField` nulo) y `telefono` nacional. La cuenta nace
   `is_active=True`, `is_staff=True` (lo que exige `secure_module` para el panel; el admin de Django sigue solo para
   superusuarios), `correo_pendiente=True`, en el rol **Cliente** buscado por nombre (`registro_seguro.grupo_registro`:

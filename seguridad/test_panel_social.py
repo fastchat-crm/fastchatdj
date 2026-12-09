@@ -60,6 +60,27 @@ class TextosTest(SimpleTestCase):
         self.assertEqual(ps._frase([], [{'nombre': 'TikTok'}]), ('TikTok', ' necesita que la reconectes'))
         self.assertIsNone(ps._frase([], []))
 
+    def test_el_aviso_dice_que_cuenta_se_desconecto(self):
+        from types import SimpleNamespace
+        cuenta = SimpleNamespace(nombre='Fastchat Página', numero='daddy_fischer90', proveedor='instagram')
+        self.assertEqual(ps._cuenta_del_aviso(cuenta), 'Fastchat Página (@daddy_fischer90)')
+        self.assertEqual(ps._cuenta_del_aviso(SimpleNamespace(nombre='marca', numero='@marca', proveedor='instagram')),
+                         'marca')
+        self.assertEqual(ps._cuenta_del_aviso(SimpleNamespace(nombre='', numero='', proveedor='messenger')),
+                         'Cuenta sin nombre')
+        ahora = timezone.now()
+        fila = {'clave': 'facebook', 'nombre': 'Facebook', 'icono': 'fab fa-facebook', 'estado': 'caida',
+                'desde': ahora - timedelta(days=2), 'cuenta_caida': 'Página A', 'otras_caidas': 2, 'boton': None,
+                'nota': ''}
+        aviso = ps.ahora_en_redes(None, None, {'lista': [fila]}, [], None, [], [], (), None, ahora)['avisos'][0]
+        self.assertEqual(aviso['texto'], 'Facebook · Página A se desconectó hace 2 días.')
+        self.assertEqual(aviso['detalle'], 'Mientras siga así no llegan mensajes ni sale lo programado. También hay 2 '
+                                           'cuentas más de Facebook sin conexión.')
+        fila.update(otras_caidas=1, estado='pendiente')
+        aviso = ps.ahora_en_redes(None, None, {'lista': [fila]}, [], None, [], [], (), None, ahora)['avisos'][0]
+        self.assertEqual(aviso['texto'], 'Facebook · Página A no terminó de conectarse.')
+        self.assertEqual(aviso['detalle'], 'También hay otra cuenta de Facebook sin conexión.')
+
     def test_reglas_del_proyecto_en_plantillas_y_hoja(self):
         hoja = leer('static/css/seguridad/panel_social.css')
         self.assertNotIn('/*', hoja)
@@ -182,7 +203,7 @@ class PanelTest(TestCase):
         self.assertEqual(panel['ahora']['frase'], ('2 mensajes', ' esperan tu respuesta'))
         self.assertIn('Ahora en tus redes', html)
         self.assertIn('<em>2 mensajes</em> esperan tu respuesta', html)
-        self.assertIn('TikTok se desconectó hace 3 h.', html)
+        self.assertRegex(html, r'TikTok · marca\.tt \(@n\d+\) se desconectó hace 3 h\.')
         self.assertIn('href="/whatsapp/sesiones/?red=tiktok&amp;criterio=', html)
         self.assertIn('La IA te propone 1 borrador para revisar', html)
         self.assertIn('Nada se publica hasta que tú lo apruebes', html)

@@ -1,4 +1,4 @@
-"""Registro simple (2026-12-09): cuatro campos, `username` = correo, cuenta activa con sesión, rol «Cliente» y
+"""Registro simple (2026-12-09): cinco campos (nombres y apellidos por separado), `username` = correo, cuenta activa con sesión, rol «Cliente» y
 perfil Normal desde el primer momento; conectar redes e invitar esperan a que se confirme el correo. Sin Redis real
 (`_conexion` falla y se usa la caché local) ni correos reales (`send_html_mail` simulado).
 
@@ -30,7 +30,7 @@ class BaseSimple(BaseRegistro):
         Pais.objects.create(nombre='Colombia', codigotelefono='+57')
 
     def datos(self, **cambios):
-        datos = {'email': CORREO, 'first_name': 'Ana María Prueba', 'prefijo': '593', 'telefono': '0991234567',
+        datos = {'email': CORREO, 'first_name': 'Ana', 'last_name': 'María Prueba', 'prefijo': '593', 'telefono': '0991234567',
                  'password1': CLAVE, 'terminoscondiciones': 'aceptados', rs.CAMPO_TIEMPO: marca_vieja(),
                  rs.CAMPO_TRAMPA: ''}
         datos.update(cambios)
@@ -41,18 +41,18 @@ class BaseSimple(BaseRegistro):
 
 
 class AltaSimpleTest(BaseSimple):
-    def test_formulario_con_cuatro_campos_y_aviso_de_terminos(self):
+    def test_formulario_con_cinco_campos_y_aviso_de_terminos(self):
         html = self.cliente.get('/register/').content.decode()
-        for nombre in ('name="email"', 'name="first_name"', 'name="prefijo"', 'name="telefono"', 'name="password1"',
+        for nombre in ('name="email"', 'name="first_name"', 'name="last_name"', 'name="prefijo"', 'name="telefono"', 'name="password1"',
                        'Al crear tu cuenta aceptas', 'href="/terminosycondiciones/"', 'href="/privacidad/"',
                        'name="terminoscondiciones" value="aceptados"', 'Colombia +57', 'value="593" selected',
                        'name="sitio_web"', 'name="marca_tiempo"', 'csrfmiddlewaretoken', 'data-ver-clave'):
             self.assertIn(nombre, html)
-        for quitado in ('name="documento"', 'name="last_name"', 'name="ciudad"', 'name="password2"', 'select2',
+        for quitado in ('name="documento"', 'name="ciudad"', 'name="password2"', 'select2',
                         'type="checkbox"'):
             self.assertNotIn(quitado, html)
 
-    def test_alta_con_cuatro_campos_entra_al_momento(self):
+    def test_alta_con_cinco_campos_entra_al_momento(self):
         cuerpo = self.registrar()
         self.assertEqual(cuerpo, {'respuesta': True, 'to': '/panel/'})
         usuario = self.nuevo()
@@ -90,21 +90,16 @@ class AltaSimpleTest(BaseSimple):
         otro = Client(REMOTE_ADDR='198.51.100.20')
         self.assertEqual(self.registrar(cliente=otro, email='b@ejemplo.test', next='//malo.example/')['to'], '/panel/')
 
-    def test_nombre_en_un_campo(self):
-        from public.view_registro import separar_nombre
-        self.assertEqual(separar_nombre('Ana'), ('Ana', ''))
-        self.assertEqual(separar_nombre('Ana Prueba'), ('Ana', 'Prueba'))
-        self.assertEqual(separar_nombre('Juan Pérez Gómez'), ('Juan', 'Pérez Gómez'))
-        self.assertEqual(separar_nombre('Ana María Pérez Gómez'), ('Ana María', 'Pérez Gómez'))
-        self.registrar(first_name='  Ana  ')
+    def test_nombres_y_apellidos_por_separado(self):
+        self.registrar(first_name='  Ana   María ', last_name=' Pérez  Gómez ')
         usuario = self.nuevo()
-        self.assertEqual((usuario.first_name, usuario.last_name), ('Ana', ''))
-        self.assertEqual(usuario.nombre_corto(), 'Ana ')
+        self.assertEqual((usuario.first_name, usuario.last_name), ('Ana María', 'Pérez Gómez'))
 
     def test_validacion_en_servidor(self):
         casos = (({'email': 'no-es-correo'}, 'id_email'), ({'email': 'a' * 140 + '@ejemplo.test'}, 'id_email'),
                  ({'email': "o'brien@ejemplo.test"}, 'id_email'), ({'first_name': '   '}, 'id_nombres'),
-                 ({'first_name': 'x' * 151}, 'id_nombres'), ({'prefijo': '999'}, 'id_prefijo'),
+                 ({'first_name': 'x' * 151}, 'id_nombres'), ({'last_name': '  '}, 'id_apellidos'),
+                 ({'last_name': 'x' * 151}, 'id_apellidos'), ({'prefijo': '999'}, 'id_prefijo'),
                  ({'prefijo': ''}, 'id_prefijo'), ({'telefono': '12a456'}, 'id_telefono'),
                  ({'telefono': '123'}, 'id_telefono'), ({'password1': ''}, 'id_password1'),
                  ({'password1': 'Ab1'}, 'id_password1'), ({'password1': CORREO}, 'id_password1'),
@@ -129,7 +124,7 @@ class AltaSimpleTest(BaseSimple):
         self.assertIsNone(self.nuevo().prefijo_telefono)
 
     def test_campos_viejos_se_ignoran(self):
-        self.assertTrue(self.registrar(documento='0912345678', last_name='Otra', ciudad='1', password2='x')['respuesta'])
+        self.assertTrue(self.registrar(documento='0912345678', ciudad='1', password2='x')['respuesta'])
         usuario = self.nuevo()
         self.assertIsNone(usuario.documento)
         self.assertEqual(usuario.last_name, 'María Prueba')

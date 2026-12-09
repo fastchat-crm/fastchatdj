@@ -272,7 +272,8 @@ def usuarioView(request):
                                     first_name=nombres,
                                     last_name=apellidos,
                                     telefono=telefono,
-                                    documento=cedula
+                                    documento=cedula,
+                                    is_staff=True
                                 )
                                 creados += 1
                                 transaction.on_commit(lambda nuevo=user: registro_seguro.enviar_clave_inicial(nuevo))

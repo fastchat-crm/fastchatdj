@@ -22,29 +22,9 @@ tiktok_urls = (
         "vista": cuentasView,
     },
     {
-        "nombre": "Conversaciones TikTok",
-        "url": 'conversaciones/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Conversaciones finalizadas TikTok",
-        "url": 'conversaciones-finalizadas/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
         "nombre": "Contactos TikTok",
         "url": 'contactos/',
         "vista": contactosTikTokView,
-    },
-    {
-        "nombre": "Comentarios TikTok",
-        "url": 'comentarios/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Publicaciones TikTok",
-        "url": 'publicaciones/',
-        "vista": publicacionesTikTokView,
     },
     {
         "nombre": "Monitoreo TikTok",
@@ -61,3 +41,14 @@ urlpatterns = [
 ]
 for u in tiktok_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `tiktok_urls` para que el
+# detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
+redirecciones_viejas = (
+    ('conversaciones/', a_la_bandeja_unica),
+    ('conversaciones-finalizadas/', a_la_bandeja_unica),
+    ('comentarios/', a_la_bandeja_unica),
+    ('publicaciones/', publicacionesTikTokView),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))

@@ -1563,6 +1563,11 @@ mapa en `bandeja.ruta_unificada`, que sale de `bandeja.llaves_de_red`). Desde el
 integradas) redirigen con 302 en cualquier método: ya no atienden POST ni AJAX ni conceden el permiso. Pruebas:
 `tiktok/test_conectar_unico.py` (`BandejasPorRedALaUnicaTest`) y `whatsapp/test_integrar_permisos_red.py`.
 
+Desde el 2026-12-09 estas URLs viejas (y las de Publicaciones y Reglas de comentarios por red, y
+`/seguridad/credencial-meta/`) ya no están en las tuplas `<app>_urls`: van en `redirecciones_viejas` de cada
+`urls.py`, solo como `re_path`. Así el detector «Extraer URLs nuevas» de Módulos del sistema no las ofrece como
+pantallas nuevas y los enlaces viejos siguen redirigiendo.
+
 ### Llaves de red integradas (lote integrar_permisos_red, 2026-12-08)
 
 Pedido del dueño: no más URLs por red repetidas; "Redirigir y borrar de BD". La regla B1 (qué redes y estados abre

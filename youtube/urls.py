@@ -10,16 +10,6 @@ youtube_urls = (
         "url": 'sesiones/',
         "vista": cuentasView,
     },
-    {
-        "nombre": "Publicaciones YouTube",
-        "url": 'publicaciones/',
-        "vista": publicacionesView,
-    },
-    {
-        "nombre": "Comentarios YouTube",
-        "url": 'comentarios/',
-        "vista": a_la_bandeja_unica,
-    },
 )
 
 urlpatterns = [
@@ -28,3 +18,12 @@ urlpatterns = [
 ]
 for u in youtube_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `youtube_urls` para que el
+# detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
+redirecciones_viejas = (
+    ('publicaciones/', publicacionesView),
+    ('comentarios/', a_la_bandeja_unica),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))

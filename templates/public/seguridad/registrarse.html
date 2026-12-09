@@ -31,7 +31,7 @@
 {% endblock %}
 {% block au_ancho %} acceso-tarjeta-ancha{% endblock %}
 {% block au_title %}Crea tu cuenta{% endblock %}
-{% block au_sub %}{% if registro_abierto %}Cuatro datos y entras al panel.{% else %}Por ahora no abrimos cuentas nuevas desde esta página.{% endif %}{% endblock %}
+{% block au_sub %}{% if registro_abierto %}Cinco datos y entras al panel.{% else %}Por ahora no abrimos cuentas nuevas desde esta página.{% endif %}{% endblock %}
 {% block au_banner %}
     {% if registro_abierto %}
         <p class="acceso-banner"><svg class="acceso-ico" aria-hidden="true" focusable="false"><use href="#ia-info"/></svg><span>Entras al momento. Después te pediremos confirmar tu correo para conectar tus redes e invitar a tu equipo.</span></p>
@@ -55,19 +55,26 @@
         <div class="row g-3">
             <div class="col-sm-6">
                 <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_nombres">Nombres</label>
+                    <input class="acceso-control" type="text" id="id_nombres" name="first_name" maxlength="150"
+                           autocomplete="given-name" required data-requerido="Escribe tus nombres.">
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
+                    <label class="acceso-etiqueta" for="id_apellidos">Apellidos</label>
+                    <input class="acceso-control" type="text" id="id_apellidos" name="last_name" maxlength="150"
+                           autocomplete="family-name" required data-requerido="Escribe tus apellidos.">
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="acceso-campo">
                     <label class="acceso-etiqueta" for="id_email">Correo electrónico</label>
                     <input class="acceso-control" type="email" id="id_email" name="email" autocomplete="email"
                            autocapitalize="none" spellcheck="false" required aria-describedby="ayuda-email"
                            data-requerido="Escribe tu correo electrónico."
                            data-formato="Escribe un correo válido, como nombre@empresa.com.">
                     <p class="acceso-ayuda" id="ayuda-email">Será tu usuario para iniciar sesión.</p>
-                </div>
-            </div>
-            <div class="col-sm-6">
-                <div class="acceso-campo">
-                    <label class="acceso-etiqueta" for="id_nombres">Nombre y apellido</label>
-                    <input class="acceso-control" type="text" id="id_nombres" name="first_name"
-                           autocomplete="name" required data-requerido="Escribe tu nombre y apellido.">
                 </div>
             </div>
             <div class="col-sm-6">

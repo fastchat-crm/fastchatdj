@@ -28,11 +28,6 @@ seguridad_urls = (
         "vista": configuracion,
     },
     {
-        "nombre": "Credenciales Meta App",
-        "url": 'credencial-meta/',
-        "vista": credencial_meta,
-    },
-    {
         "nombre": "Conexiones de la plataforma",
         "url": 'conexiones/',
         "vista": conexiones_view,
@@ -118,3 +113,11 @@ urlpatterns = [
 
 for u in seguridad_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `seguridad_urls` para que el
+# detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
+redirecciones_viejas = (
+    ('credencial-meta/', credencial_meta),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))

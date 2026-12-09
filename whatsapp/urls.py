@@ -58,26 +58,6 @@ whatsapp_urls = (
         "vista": sesionesView,
     },
     {
-        "nombre": "Conversaciones",
-        "url": 'conversaciones/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Conversaciones finalizadas",
-        "url": 'conversaciones-finalizadas/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Conversaciones pendiente reconexión",
-        "url": 'conversaciones-pendiente-reconexion/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
-        "nombre": "Conversaciones caducadas",
-        "url": 'conversaciones-caducadas/',
-        "vista": a_la_bandeja_unica,
-    },
-    {
         "nombre": "Contactos",
         "url": 'contacto/',
         "vista": contactoView,
@@ -221,3 +201,14 @@ urlpatterns = [
 
 for u in whatsapp_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))
+
+# URLs por red de antes: solo redirigen a la pantalla unificada. Van fuera de `whatsapp_urls` para que el
+# detector de Módulos del sistema no las ofrezca como nuevas; los enlaces viejos siguen funcionando.
+redirecciones_viejas = (
+    ('conversaciones/', a_la_bandeja_unica),
+    ('conversaciones-finalizadas/', a_la_bandeja_unica),
+    ('conversaciones-pendiente-reconexion/', a_la_bandeja_unica),
+    ('conversaciones-caducadas/', a_la_bandeja_unica),
+)
+for url_vieja, vista in redirecciones_viejas:
+    urlpatterns.append(re_path(r'^{}$'.format(url_vieja), vista))

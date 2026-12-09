@@ -252,7 +252,8 @@ class InvitarTest(SimpleTestCase):
         estado, creado = invitaciones.invitar(usuario(pk=7), 'ana@ejemplo.com', 'supervisor')
         self.assertEqual((estado, creado), (invitaciones.CREADA, nuevo))
         self.usuarios.create_user.assert_called_once_with(
-            username='ana@ejemplo.com', email='ana@ejemplo.com', password=None, is_active=True, bienvenida_vista=True)
+            username='ana@ejemplo.com', email='ana@ejemplo.com', password=None, is_active=True, is_staff=True,
+            bienvenida_vista=True)
         self.sesiones.filter.assert_called_once_with(usuario_id=7, status=True)
         self.assertEqual([c.kwargs for c in self.miembros.create.call_args_list],
                          [{'sesion': s, 'usuario': nuevo, 'rol': 'supervisor'} for s in propias])
