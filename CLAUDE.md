@@ -49,6 +49,27 @@ Deep-dive technical references for specific modules live under `.ai/docs/`. **Al
 
 **Doc-sync rule:** whenever you create or modify a file inside `agents_ai/`, `whatsapp/`, `meta/`, `instagram/`, `tiktok/`, `cron_jobs/` or (future) `facebook/`, update the module's `.md` in the same change — the folder's `README.md` and/or the matching doc under `.ai/docs/`. If none exists yet, create it. A code change in those folders is not complete until its doc reflects it. **One `.md` per folder/module** — never one per `.py` file; document each script as a section inside the folder's single `README.md`.
 
+## Forma de programar y guardias automáticas
+
+Traídas de Softar el 2026-12-09. Antes de crear o cambiar un modelo, vista, URL o pantalla se leen las skills
+`fastchat-forma-de-programar` (qué va en cada archivo, patrón `if action`, respuesta JSON única, `log()` en toda
+escritura) y `fastchat-urls-y-menu` (diccionario de URLs; acceso y menú deciden **solo las tablas**: prohibido escribir
+en el código listas de rutas, roles, renombres o entradas ocultas).
+
+Las reglas se comprueban solas; si una guardia te frena, corrige el código, no la rodees:
+
+- **`scripts/validar_estructura.py`** corre al editar (hook `PostToolUse`), en cada commit (`.githooks/pre-commit`) y
+  en `core/test_estructura.py`. Revisa: más de una función en un `view_*.py`, `.delete()`, choices dentro de la clase,
+  `FloatField`, `print`, `except: pass`, `accion` por `action`, modelos sin `ModeloBase`, acción POST que guarda sin
+  `log()`, clave `mensaje`, `{% static %}`, `<style>`, estilos en línea, `btn-outline-*`, comentarios en
+  plantillas/CSS/JS, CSS sin `?v`, degradados, migraciones o secretos en git.
+- **`scripts/estructura_base.json`** es la deuda que existía al activarlo: una cuenta por regla y archivo; un archivo
+  solo falla si supera su cuenta. Un asistente nunca la edita ni corre `--actualizar-base`; la regenera el dueño.
+- **`scripts/guardia_ia.py`** (hook `PreToolUse`) niega leer o tocar secretos, editar o escribir migraciones, `git push`
+  forzado, `reset --hard`, `--no-verify`, cambiar `core.hooksPath` y `runserver`/`makemigrations`/`migrate`/`flush`;
+  pide aprobación humana para tocar las propias guardias.
+- Cada clon activa los hooks de git una vez: `git config core.hooksPath .githooks`.
+
 ## Server & Background Jobs
 
 - **Do not run the server yourself.** The developer uses PyCharm, or `restart_daphne.bat <port>` (Windows) / `restart_daphne.sh <port>` (Bash). Default port 8000.
@@ -57,11 +78,11 @@ Deep-dive technical references for specific modules live under `.ai/docs/`. **Al
 
 ## Ajax Dispatch Convention
 
-Most list/CRUD actions go through `core.ajax.ConsultasAjax` at `/ajaxrequest/<accion>` or `/ajaxrequest/<accion>/<pk>`. New CRUD logic should follow this pattern (an `accion` branch in the relevant view or in `ConsultasAjax`) rather than introducing one-off endpoints.
+`core.ajax.ConsultasAjax` (`/ajaxrequest/<accion>`) atiende solo consultas compartidas entre pantallas. El CRUD de una pantalla va en su vista, por `action` (skill `fastchat-forma-de-programar`), no en un endpoint aparte.
 
 ## How to Verify Your Changes
 
-1. Run `pycheck` for indentation and syntax validation
+1. `python scripts/validar_estructura.py` — sintaxis y reglas de estructura; debe terminar sin violaciones nuevas
 2. The developer runs the server manually via PyCharm and reviews results
 3. If corrections are needed, the developer will communicate them explicitly
 
@@ -156,6 +177,7 @@ Un solo sistema de botones en `static/css/core/componentes.css` (clase `fc-boton
 
 Skills de Claude Code en `.claude/skills/<nombre>/SKILL.md` (adaptadas el 2026-11-26). Las guías de `.ai/skills/` y `.ai/agents/` siguen vigentes.
 
+- `fastchat-forma-de-programar` y `fastchat-urls-y-menu` — cómo se programa y cómo se registran URLs, módulos y menú (ver «Forma de programar y guardias automáticas»).
 - `impecable` — referencia para todo trabajo de UI (rediseño, pulido, auditoría) e incluye el checklist del restyle de la landing.
 - `frontend-design` — fijar la dirección visual de una pantalla nueva antes de escribir CSS.
 - `web-design-guidelines` — revisar plantillas/CSS y devolver hallazgos `archivo:línea`.

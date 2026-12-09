@@ -32,3 +32,4 @@ venv
 cotizador/data/
 # Logs de la aplicación (handler rotativo en settings.LOGGING)
 logs/
+/.omc/
