@@ -43,6 +43,8 @@ CHIPS = (('todas', 'Todas', 'fa fa-layer-group'), ('instagram', 'Instagram', 'fa
          ('facebook', 'Facebook', 'fab fa-facebook'), ('whatsapp', 'WhatsApp', 'fab fa-whatsapp'))
 RUTA_REGLAS_POR_RED = {red: bandeja.url_reglas_red(red) for red in bandeja.REDES_REGLAS}
 RUTA_FLUJOS = '/crm/departamentos_chatbots/'
+POR_PAGINA_REGLAS = 20
+PESTANAS = ('comentarios', 'mensajes', 'historias', 'bienvenida')
 RUTA_CUENTAS_WHATSAPP = '/whatsapp/sesiones/'
 TEXTOS_BIENVENIDA = (
     ('mensaje_bienvenida', 'Saludo de bienvenida', 'Primer mensaje de una persona nueva'),
@@ -194,30 +196,66 @@ def contexto_pantalla(request):
     redes = redes_permitidas(rutas)
     chips = [{'clave': c, 'nombre': n, 'icono': i} for c, n, i in CHIPS if c not in asistente.CANALES or c in redes]
     red = request.GET.get('red') if request.GET.get('red') in {c['clave'] for c in chips} else 'todas'
+    pestana_pedida = request.GET.get('pestana') if request.GET.get('pestana') in PESTANAS else ''
+    for chip in chips:
+        chip['url'] = '?' + urlencode({'red': chip['clave'], **({'pestana': pestana_pedida} if pestana_pedida else {})})
     sesiones = sesiones_sociales(request.user, redes)
-    historias = set(HistoriaSocial.objects.filter(sesion__in=sesiones, status=True).values_list('id_externo', flat=True))
-    reglas = list(consulta_reglas(request.user, redes))
     ahora = timezone.now()
-    for regla in reglas:
-        reglas_publicacion.describir(regla, historias, ahora)
-    pestanas = clasificar(reglas, historias)
-    contexto_pub = reglas_publicacion.contexto_publicacion(request.user, request.GET.get('pub'), sesiones, reglas,
+    token = request.GET.get('pub')
+    datos_pub = reglas_publicacion.leer_token(token) if token else None
+    if token:
+        reglas = list(consulta_reglas(request.user, redes).filter(sesion_id=datos_pub['cuenta'], canal=datos_pub['red'])
+                      ) if datos_pub else []
+        historias = set(HistoriaSocial.objects.filter(sesion__in=sesiones, status=True, id_externo__in=sorted(
+            {r.media_id for r in reglas if r.media_id})).values_list('id_externo', flat=True))
+        for regla in reglas:
+            reglas_publicacion.describir(regla, historias, ahora)
+            regla.de_historia = bool(regla.media_id) and regla.media_id in historias
+        pestanas = {'comentarios': [], 'mensajes': [], 'historias': []}
+    else:
+        ligeras = reglas_publicacion.reglas_ligeras(request.user, [red] if red in asistente.CANALES else
+                                                    ([] if red == 'whatsapp' else redes))
+        historias = set(HistoriaSocial.objects.filter(sesion__in=sesiones, status=True, id_externo__in=sorted(
+            {r.media_id for r in ligeras if r.media_id})).values_list('id_externo', flat=True))
+        pestanas = clasificar(ligeras, historias)
+        reglas = []
+    contexto_pub = reglas_publicacion.contexto_publicacion(request.user, token, sesiones, reglas,
                                                           crear=request.GET.get('crear') == '1')
-    flujos, bienvenida = flujos_whatsapp(request.user, rutas), bienvenida_whatsapp(request.user)
+    paginas, ids = reglas_publicacion.paginar_pestanas(pestanas, request.GET, POR_PAGINA_REGLAS)
+    completas = {r.pk: r for r in consulta_reglas(request.user, redes).filter(pk__in=sorted(ids))} if ids else {}
+    por_pestana = {}
+    for clave, paginacion in paginas.items():
+        de_la_pagina = [completas[pk] for pk in paginacion['pagina'].object_list if pk in completas]
+        for regla in de_la_pagina:
+            reglas_publicacion.describir(regla, historias, ahora)
+            regla.de_historia = bool(regla.media_id) and regla.media_id in historias
+        por_pestana[clave] = {'reglas': de_la_pagina, 'total': len(pestanas[clave]),
+                              'paginacion': paginacion if not token else None}
+    con_whatsapp = red in ('todas', 'whatsapp')
+    flujos = flujos_whatsapp(request.user, rutas) if con_whatsapp else []
+    bienvenida = bienvenida_whatsapp(request.user) if con_whatsapp else []
+    activa = pestana_pedida or PESTANAS[0]
     tipos = [
-        {'clave': 'comentarios', 'nombre': 'Comentarios', 'icono': 'fa fa-comments', 'reglas': pestanas['comentarios'], 'flujos': [], 'textos': [],
+        {'clave': 'comentarios', 'nombre': 'Comentarios', 'icono': 'fa fa-comments', 'flujos': [], 'textos': [],
+         **por_pestana['comentarios'],
          'ayuda': 'Alguien comenta una publicación con una palabra clave: respondemos en público y le escribimos por privado.'},
-        {'clave': 'mensajes', 'nombre': 'Mensajes', 'icono': 'fa fa-inbox', 'reglas': pestanas['mensajes'], 'flujos': flujos, 'textos': [],
+        {'clave': 'mensajes', 'nombre': 'Mensajes', 'icono': 'fa fa-inbox', 'flujos': flujos, 'textos': [],
+         **por_pestana['mensajes'],
          'ayuda': 'Alguien escribe una palabra por mensaje directo y respondemos al momento. En WhatsApp esto vive en los flujos del chatbot.'},
-        {'clave': 'historias', 'nombre': 'Historias y menciones', 'icono': 'fa fa-clock', 'reglas': pestanas['historias'], 'flujos': [], 'textos': [],
+        {'clave': 'historias', 'nombre': 'Historias y menciones', 'icono': 'fa fa-clock', 'flujos': [], 'textos': [],
+         **por_pestana['historias'],
          'ayuda': 'Alguien responde una historia o menciona la cuenta en la suya y le escribimos por privado. Solo Instagram; las historias duran 24 horas.'},
-        {'clave': 'bienvenida', 'nombre': 'Bienvenida', 'icono': 'fa fa-hand', 'reglas': [], 'flujos': [], 'textos': bienvenida,
-         'cuentas_instagram': cuentas_bienvenida(sesiones),
+        {'clave': 'bienvenida', 'nombre': 'Bienvenida', 'icono': 'fa fa-hand', 'reglas': [], 'total': 0, 'paginacion': None,
+         'flujos': [], 'textos': bienvenida,
+         'cuentas_instagram': cuentas_bienvenida(sesiones) if red in ('todas', 'instagram') else [],
          'ayuda': 'Lo que ve una persona al llegar por primera vez, fuera de horario o al despedirse.'},
     ]
+    for tipo in tipos:
+        tipo['activa'] = tipo['clave'] == activa
+        tipo['cuenta'] = tipo['total'] + len(tipo['flujos']) + len(tipo['textos']) + len(tipo.get('cuentas_instagram') or [])
     cuentas = tipos[3]['cuentas_instagram']
     return {
-        'red_inicial': red, 'chips': chips, 'tipos': tipos, 'contexto_pub': contexto_pub,
+        'red_inicial': red, 'chips': chips, 'tipos': tipos, 'contexto_pub': contexto_pub, 'pestana_activa': activa,
         'datos_publicacion': (contexto_pub or {}).get('datos_js'),
         'sesiones': sesiones, 'mostrar_instagram': True, 'con_red': True, 'canal': '',
         'datos_asistente': datos_asistente_unificado(request, sesiones),

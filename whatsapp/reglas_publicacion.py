@@ -167,3 +167,30 @@ def contexto_publicacion(usuario, token, sesiones, reglas, crear=False):
             'crear': bool(crear), 'generales_activas': sum(1 for r in generales if r.activa),
         },
     }
+
+
+def reglas_ligeras(usuario, redes):
+    """Las reglas del usuario en esas redes con solo lo que hace falta para repartirlas en pestañas y contarlas
+    (`clasificar` de Respuestas automáticas), sin sus resultados: una consulta liviana."""
+    from .models import ReglaComentario
+    if not redes:
+        return []
+    return list(ReglaComentario.objects.filter(status=True, canal__in=list(redes), sesion__usuario=usuario)
+                .only('id', 'sesion_id', 'canal', 'media_id', 'orden', 'disparar_por_dm', 'disparar_por_mencion')
+                .order_by('sesion', 'orden', 'id'))
+
+
+def paginar_pestanas(pestanas, parametros, por_pagina):
+    """({pestaña: paginación para `paginacion_botones.html`}, ids de las reglas que se ven). Cada pestaña se pagina
+    por su lado con `pagina_<pestaña>` y sus enlaces la dejan elegida (`pestana`) sin perder la red ni las páginas de
+    las demás. Solo se pagina la lista de ids: los resultados se piden después para esas reglas."""
+    from core.paginacion import consulta_sin_pagina, paginar
+    paginas, ids = {}, set()
+    for clave, reglas in pestanas.items():
+        parametro = f'pagina_{clave}'
+        pagina = paginar([r.pk for r in reglas], parametros.get(parametro), por_pagina)
+        filtros = parametros.copy()
+        filtros['pestana'] = clave
+        paginas[clave] = {'pagina': pagina, 'consulta': consulta_sin_pagina(filtros, parametro), 'parametro': parametro}
+        ids.update(pagina.object_list)
+    return paginas, ids

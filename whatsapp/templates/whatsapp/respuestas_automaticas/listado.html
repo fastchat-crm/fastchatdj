@@ -14,9 +14,9 @@
         <div class="ra-barra">
             <div class="ra-chips" role="group" aria-label="Filtrar por red">
                 {% for c in chips %}
-                    <button type="button" class="btn btn-light ra-chip{% if c.clave == red_inicial %} activo{% endif %}" data-red="{{ c.clave }}" aria-pressed="{% if c.clave == red_inicial %}true{% else %}false{% endif %}">
+                    <a class="btn btn-light ra-chip{% if c.clave == red_inicial %} activo{% endif %}" href="{{ c.url }}" data-red="{{ c.clave }}"{% if c.clave == red_inicial %} aria-current="true"{% endif %}>
                         <i class="{{ c.icono }}" aria-hidden="true"></i>{{ c.nombre }}
-                    </button>
+                    </a>
                 {% endfor %}
             </div>
             <div class="ra-acciones">
@@ -43,10 +43,10 @@
         <ul class="nav nav-tabs ra-pestanas" role="tablist" aria-label="Tipos de respuesta automática">
             {% for t in tipos %}
                 <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link{% if forloop.first %} active{% endif %}" id="ra-tab-{{ t.clave }}" data-bs-toggle="tab"
-                            data-bs-target="#ra-panel-{{ t.clave }}" role="tab" aria-controls="ra-panel-{{ t.clave }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+                    <button type="button" class="nav-link{% if t.activa %} active{% endif %}" id="ra-tab-{{ t.clave }}" data-bs-toggle="tab"
+                            data-bs-target="#ra-panel-{{ t.clave }}" role="tab" aria-controls="ra-panel-{{ t.clave }}" aria-selected="{% if t.activa %}true{% else %}false{% endif %}">
                         <i class="{{ t.icono }}" aria-hidden="true"></i><span>{{ t.nombre }}</span>
-                        <span class="badge ra-cuenta" data-panel="{{ t.clave }}">0</span>
+                        <span class="badge ra-cuenta" data-panel="{{ t.clave }}">{{ t.cuenta }}</span>
                     </button>
                 </li>
             {% endfor %}
@@ -54,12 +54,14 @@
 
         <div class="tab-content">
             {% for t in tipos %}
-                <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="ra-panel-{{ t.clave }}" role="tabpanel" aria-labelledby="ra-tab-{{ t.clave }}" tabindex="0">
+                <div class="tab-pane fade{% if t.activa %} show active{% endif %}" id="ra-panel-{{ t.clave }}" role="tabpanel" aria-labelledby="ra-tab-{{ t.clave }}" tabindex="0">
                     <p class="ra-ayuda">{{ t.ayuda }}</p>
                     {% if t.reglas %}
+                        {% include 'paginacion_botones.html' with p=t.paginacion arriba=True %}
                         <div class="ra-reglas">
                             {% for r in t.reglas %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' with prefijo=t.clave %}{% endfor %}
                         </div>
+                        {% include 'paginacion_botones.html' with p=t.paginacion %}
                     {% endif %}
                     {% if t.flujos %}
                         <div class="card mb-3">
@@ -114,10 +116,9 @@
                     {% if t.clave == 'bienvenida' %}
                         <p class="ra-nota"><i class="fa fa-circle-info" aria-hidden="true"></i> Facebook: las preguntas de arranque y el menú de bienvenida llegan próximamente.</p>
                     {% endif %}
-                    <div class="ra-vacia d-none card"><div class="card-body text-center text-muted">Nada en esta red todavía.</div></div>
                     {% if not t.reglas and not t.flujos and not t.textos and not t.cuentas_instagram %}
                         <div class="ra-sin-datos card"><div class="card-body text-center text-muted">
-                            {% if t.clave == 'bienvenida' %}Todavía no hay textos de bienvenida de WhatsApp. Se configuran en cada cuenta.{% else %}Aún no hay respuestas de este tipo. Crea la primera con «Crear respuesta automática».{% endif %}
+                            {% if red_inicial != 'todas' %}Nada en esta red todavía.{% elif t.clave == 'bienvenida' %}Todavía no hay textos de bienvenida de WhatsApp. Se configuran en cada cuenta.{% else %}Aún no hay respuestas de este tipo. Crea la primera con «Crear respuesta automática».{% endif %}
                         </div></div>
                     {% endif %}
                 </div>
@@ -158,6 +159,6 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/reglas_comentarios.js?v2.0"></script>
     <script src="/static/js/whatsapp/asistente_reglas.js?v1.3"></script>
-    <script src="/static/js/whatsapp/respuestas_automaticas.js?v1.0"></script>
+    <script src="/static/js/whatsapp/respuestas_automaticas.js?v1.1"></script>
     <script src="/static/js/whatsapp/bienvenida_instagram.js?v1.2"></script>
 {% endblock %}
