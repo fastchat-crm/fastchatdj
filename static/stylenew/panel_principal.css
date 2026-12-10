@@ -636,3 +636,8 @@
         gap: 8px;
     }
 }
+
+.ps-logo-sin-perfil {
+    width: 150px;
+    max-width: 100%;
+}

@@ -309,7 +309,7 @@ class DetallesDelPanelTest(SimpleTestCase):
         regla = css.split('.pp-spark-fill {', 1)[1].split('}', 1)[0]
         self.assertIn('var(--fc-btn-primario, #2563eb)', regla)
         self.assertNotIn('--bs-primary', regla)
-        self.assertIn('panel_principal.css?v1.4', leer('templates/seguridad/index.html'))
+        self.assertIn('panel_principal.css?v1.5', leer('templates/seguridad/index.html'))
 
     def test_el_selector_de_cabecera_dice_cuentas(self):
         base = leer('templates/base.html')

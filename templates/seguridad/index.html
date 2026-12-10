@@ -4,7 +4,7 @@
 {% load templatefunctions %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.4">
+    <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.5">
     <link rel="stylesheet" href="/static/stylenew/sesiones.css?v2.8">
     <link rel="stylesheet" href="/static/css/seguridad/redes_inicio.css?v1.5">
     <link rel="stylesheet" href="/static/css/seguridad/guia_inicio.css?v1.0">
@@ -69,12 +69,12 @@
             <div class="col-md-8">
                 <div class="card">
                     <div class="card-body text-center">
-                        <img class="mb-2" src="/media/{{ confi.imagen_landing }}" style="width: 150px">
-                        <h3>{{ confi.titulo }}</h3>
-                        <p class="mb-3">Para comenzar a con tus actividades, necesitas completar tu perfil.</p>
+                        {% if confi.imagen_landing %}<img class="mb-2 ps-logo-sin-perfil" src="/media/{{ confi.imagen_landing }}" alt="{% firstof confi.titulo 'MensajerIA' %}">{% endif %}
+                        <h3>{% firstof confi.titulo 'MensajerIA' %}</h3>
+                        <p class="mb-3">Para comenzar con tus actividades, necesitas completar tu perfil.</p>
                         <a href="javascript:void(0)"
                            onclick="contactWS('{{ confi.telefono_empresa }}', '{{ nombreempresa }}')"
-                           class="btn btn-success"><i class="fab fa-whatsapp"></i> Contactar un asesor</a>
+                           class="btn btn-primary"><i class="fab fa-whatsapp"></i> Contactar un asesor</a>
                         <br><br>
                         <span class="text-muted"><i
                                 class="fa fa-info-circle"></i> No cuenta con perfil administrativo</span>
