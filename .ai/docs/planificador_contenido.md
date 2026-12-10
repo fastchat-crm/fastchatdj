@@ -1475,3 +1475,39 @@ Pedido del dueño: «poder seleccionar yo mismo cada cosa y moverla a mi antojo�
   oculto, desborde y zona insegura, color por elemento, encuadre, formatos y video; vista previa con cajas y guardar y
   reabrir con `libre`) y `whatsapp.test_arte_redes` (zip con nombres y copy, sin imágenes ajenas, topes; horizontal
   generada una vez en 16:9 y usada solo en los horizontales).
+
+## Borradores de Crear con IA (lote 7, 2026-12-10)
+
+Pedido del dueño: «si recargo pierdo y debo volver a gastar; que queden como borradores para editarlo y dejarlo para
+luego». Antes, lo generado vivía solo en el estado compartido (`TTL_IMAGEN`, 1 h) y el estado de la pantalla se perdía
+al recargar.
+
+- **Modelo** `whatsapp.BorradorCrearIA(ModeloBase)`: `usuario`, `perfil` (marca, puede ser nulo), `tipo`
+  (`TIPO_BORRADOR_IA_CHOICES`), `titulo`, `datos` (JSON con el estado de la pantalla: idea, campos del arte, posición,
+  estilo, variantes, copy, hashtags, diseño con `libre` y `encuadre`, cuentas, formatos, copy por red, fecha, `hasta`,
+  calidad, horizontales, vista y `elegido`), `imagenes` (JSON [{token, ruta, tipo, video}]), `miniatura` (JPG de 360 px),
+  `pieza` (al enviar) y `fecha_actividad`. La migración la genera y aplica el dueño.
+- **Guardado automático** (`whatsapp/funciones_borradores_ia.guardar`, acción `guardar_borrador`): la pantalla lo
+  llama 1,5 s después de cada cambio (input/change, editor, paso) y en el acto después de generar textos, variantes,
+  la horizontal o subir una foto o video. Las imágenes nuevas pasan del estado compartido a disco
+  (`media/crear_ia/u<id>/<aaaa>/<mm>/<uuid4>.jpg`) con su mismo token; las que ya no están en pantalla se borran al
+  confirmar la transacción. Máximo `MAX_IMAGENES` (12) y `MAX_DATOS` (60 000 caracteres). No guarda mientras se reabre una
+  pieza ya enviada (`?pieza=`). La URL queda con `?borrador=<id>` (`history.replaceState`) y la barra dice «Borrador
+  guardado hh:mm».
+- **Tokens que no vencen:** `crear_con_ia.imagen_pendiente` y `video_de_variante`, si el token ya no está en el estado
+  compartido, lo buscan en los borradores activos de esa persona (`imagen_guardada` / `variante_guardada`) y lo vuelven a
+  poner como variante (`crear_con_ia.recordar_variante`). Vista previa, adaptar, .zip y enviar siguen funcionando.
+- **Reabrir** (`GET ?borrador=<id>`, `para_reabrir`): vuelve al mismo paso con textos, imagen elegida, tira de variantes,
+  diseño, cuentas, formatos, copy por red y horizontales. Solo el dueño del borrador; otro id no abre nada.
+- **Mis posts** (`funciones_crear_ia.vista_mis_posts`): todo lo hecho con IA, borradores sin enviar y piezas, con
+  píldoras **Todos · Borradores · Por aprobar · Programados · Publicados · Con error** y su número; el filtro va en la URL
+  (`?vista=posts&filtro=borradores|revisar|programados|publicados|error`, lo desconocido es «Todos»). Cada tarjeta lleva
+  su estado como etiqueta. Acción según el estado: borrador → «Continuar» y «Eliminar» (`eliminar_borrador`: baja
+  lógica, borra imágenes y miniatura al confirmar; pide confirmación); pieza por aprobar o programada con imagen base →
+  «Editar en Crear con IA»; publicada, con error o sin imagen base → «Ver en el Planificador». Al enviar, `enlazar_pieza` une el borrador a
+  la pieza, lo saca de la lista y borra sus imágenes (la pieza guarda su propia imagen base).
+- **Limpieza:** `limpiar_vencidos` da de baja los borradores sin enviar y sin actividad en `DIAS_INACTIVO` (30) días, de
+  a 50, desde `cron_jobs/armar_reels.py`. El video base subido (`planificador/video_base/`) no se borra aquí.
+- **Sin migración no se rompe nada:** toda lectura de la tabla va en un savepoint y, si falta, devuelve vacío o None con
+  `logger.warning`; el guardado responde «Los borradores todavía no están activos».
+- Pruebas: `whatsapp.test_borradores_crear_ia`.

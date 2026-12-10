@@ -1,24 +1,25 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.4">
 {% endblock %}
 
 {% block content %}
-    <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-abierta="{{ abierta_json }}"
+    <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-abierta="{{ abierta_json }}" data-ci-borrador="{{ borrador_json }}"
          data-ci-historia="{{ posiciones_historia }}" data-ci-pasara="{{ pasara }}" data-ci-vista-inicial="{{ vista_inicial }}"
          data-ci-planificador="{{ url_planificador }}"{% if aviso_imagen %} data-ci-sin-imagen="{{ aviso_imagen }}"{% endif %}{% if aviso_texto %} data-ci-sin-texto="{{ aviso_texto }}"{% endif %}>
         {% csrf_token %}
         <div class="ci-nav">
             <nav class="ci-nav-pestanas" aria-label="Crear con IA">
                 <button type="button" class="ci-nav-enlace ci-nav-activa" data-ci-ir="crear" aria-current="page">Crear post</button>
-                <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ mis_posts|length }}</span></button>
+                <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ posts.total }}</span></button>
                 {% if url_mi_marca %}
                     <a class="ci-nav-enlace" href="{{ url_mi_marca }}">Mi marca</a>
-                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}?material=1">Material de la empresa <span class="ci-pro">PRO</span></a>
+                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}?material=1">Material de la empresa</a>
                 {% endif %}
             </nav>
             <div class="ci-nav-estado">
+                <span class="ci-guardado" data-ci-guardado role="status" aria-live="polite"></span>
                 <span class="ci-estado{% if imagen_ok %} ci-estado-ok{% else %} ci-estado-falta{% endif %}" title="Imágenes">{{ imagen_estado }}</span>
                 <span class="ci-estado ci-estado-gris" title="Textos">{{ texto_estado }}</span>
                 <a class="btn btn-light btn-sm" href="{{ url_planificador }}"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Planificador</a>
@@ -429,17 +430,33 @@
                 <div class="col"><h1 class="ci-titulo mb-0" id="ci-titulo-posts">Mis posts</h1></div>
                 <div class="col-auto"><a class="btn btn-primary" href="{{ url_crear }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Crear post</a></div>
             </div>
+            <nav class="ci-filtros" aria-label="Filtrar Mis posts">
+                {% for f in posts.filtros %}<a class="ci-pildora{% if f.activo %} ci-pildora-activa{% endif %}" href="{{ f.url }}"{% if f.activo %} aria-current="page"{% endif %}>{{ f.nombre }} <span class="ci-filtro-total">{{ f.total }}</span></a>{% endfor %}
+            </nav>
             <div class="row g-3">
-                {% for p in mis_posts %}
-                    <div class="col-6 col-md-4 col-xl-3">
-                        <a class="ci-post" href="{{ p.url }}">
-                            {% if p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% else %}<span class="ci-post-img ci-post-vacia" aria-hidden="true"><i class="fa fa-image"></i></span>{% endif %}
-                            <span class="ci-post-titulo">{{ p.titulo }}</span>
-                            <span class="ci-tenue">{{ p.tipo }} · {{ p.fecha|date:"d/m/Y H:i" }} · {{ p.estado }}</span>
-                        </a>
+                {% for p in posts.tarjetas %}
+                    <div class="col-6 col-md-4 col-xl-3"{% if p.borrador %} data-ci-borrador-tarjeta="{{ p.id }}"{% endif %}>
+                        <div class="ci-post">
+                            <a class="ci-post-abrir" href="{{ p.url }}">
+                                {% if p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% else %}<span class="ci-post-img ci-post-vacia" aria-hidden="true"><i class="fa {% if p.borrador %}fa-pen-ruler{% else %}fa-image{% endif %}"></i></span>{% endif %}
+                                <span class="ci-etiqueta-estado ci-estado-{{ p.filtro }}">{{ p.estado }}</span>
+                                <span class="ci-post-titulo">{{ p.titulo }}</span>
+                                <span class="ci-tenue">{% if p.borrador %}{{ p.tipo }} · editado hace {{ p.fecha|timesince }}{% else %}{{ p.tipo }} · {{ p.fecha|date:"d/m/Y H:i" }}{% endif %}</span>
+                            </a>
+                            <div class="ci-post-acciones">
+                                {% if p.borrador %}
+                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>Continuar</a>
+                                    <button type="button" class="btn btn-danger btn-sm" data-ci-eliminar-borrador="{{ p.id }}" aria-label="Eliminar el borrador {{ p.titulo }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                                {% elif p.editar %}
+                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Editar en Crear con IA</a>
+                                {% else %}
+                                    <a class="btn btn-light btn-sm" href="{{ p.url }}"><i class="fa fa-calendar me-2" aria-hidden="true"></i>Ver en el Planificador</a>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
                 {% empty %}
-                    <div class="col-12"><p class="ci-bloqueo">Aún no creas posts con IA. Empieza en «Crear post».</p></div>
+                    <div class="col-12"><p class="ci-bloqueo">{% if posts.filtro == 'todos' %}Aún no creas posts con IA. Empieza en «Crear post».{% else %}No hay posts en este filtro.{% endif %}</p></div>
                 {% endfor %}
             </div>
         </section>
@@ -447,5 +464,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.3"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.4"></script>
 {% endblock %}

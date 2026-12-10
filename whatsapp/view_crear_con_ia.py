@@ -7,8 +7,9 @@ título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de us
 letras con la clave de imágenes), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
 imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
-en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red) y `enviar` (guarda la
-pieza en «Por aprobar»). Ninguna acción salvo `enviar` guarda nada. Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
+en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red), `guardar_borrador` y
+`eliminar_borrador` (borradores automáticos, `whatsapp/funciones_borradores_ia.py`; `?borrador=<id>` lo reabre) y
+`enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
 crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
 """
 import json
@@ -25,7 +26,7 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import crear_con_ia, funciones_crear_ia, planificador
+from . import crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
 from .planificador import SinPermiso
 
 
@@ -119,6 +120,19 @@ def crearConIAView(request):
                     nombre = f'arte-{request.POST.get("red") or ""}-{request.POST.get("formato") or ""}.jpg'
                     respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
                 return respuesta
+            if action == 'guardar_borrador':
+                borrador = funciones_borradores_ia.guardar(request.user, request.POST.get('borrador'),
+                                                           request.POST.get('datos'), request.POST.get('tokens'),
+                                                           request.POST.get('elegido') or '')
+                log(f'Guardó el borrador "{borrador.titulo}" en Crear con IA', request, 'change', obj=borrador.pk)
+                return JsonResponse({'error': False, 'borrador': borrador.pk})
+            if action == 'eliminar_borrador':
+                borrador = funciones_borradores_ia.buscar(request.user, request.POST.get('borrador'))
+                if borrador is None:
+                    raise ValueError(funciones_borradores_ia.TEXTO_NO_ENCONTRADO)
+                funciones_borradores_ia.eliminar(request.user, borrador)
+                log(f'Eliminó el borrador "{borrador.titulo}" de Crear con IA', request, 'del', obj=borrador.pk)
+                return JsonResponse([{'error': False, 'message': 'Borrador eliminado.'}], safe=False)
             if action == 'enviar':
                 pieza = None
                 if request.POST.get('pieza'):
@@ -126,6 +140,7 @@ def crearConIAView(request):
                     if pieza is None:
                         raise ValueError(planificador.NO_ENCONTRADA)
                 guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, timezone.now())
+                funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
                 log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la dejó por aprobar '
                     f'({len(redes)} redes adaptadas)', request, 'change' if pieza else 'add', obj=guardada.pk)
                 messages.success(request, 'Listo: tu post quedó «Por aprobar». Sale a su hora cuando el dueño o un '
@@ -157,10 +172,12 @@ def crearConIAView(request):
         respuesta['X-Content-Type-Options'] = 'nosniff'
         return respuesta
     pieza = planificador.buscar(request.user, request.GET.get('pieza')) if request.GET.get('pieza') else None
+    borrador = funciones_borradores_ia.buscar(request.user, request.GET.get('borrador')) if request.GET.get('borrador') else None
     data = {'titulo': 'Crear con IA', 'descripcion': 'Describe tu post, ajusta el arte y elige tus redes',
             'ruta': url, 'vista_inicial': 'posts' if request.GET.get('vista') == 'posts' else 'crear',
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
-            **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza)}
+            **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
+                                          borrador, request.GET.get('filtro') or 'todos')}
     addData(request, data)
     return render(request, 'whatsapp/planificador/crear_con_ia.html', data)

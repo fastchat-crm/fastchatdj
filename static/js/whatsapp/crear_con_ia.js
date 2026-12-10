@@ -8,7 +8,7 @@
     var ESPERA = 300;
     var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
         cajas: {}, libre: null, deshacer: [], elegido: '', encuadre: null, destinoColor: 'color', pocoContraste: [],
-        horizontales: {}, horizontalDe: '', horizontalFallo: ''};
+        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false};
     var ELEMENTOS = ['titulo', 'subtitulo', 'boton', 'precio', 'logo'];
     var NOMBRES = {titulo: 'Título', subtitulo: 'Subtítulo', boton: 'Botón', precio: 'Precio', logo: 'Logo'};
     var TEXTOS_ALINEABLES = ['titulo', 'subtitulo', 'logo'];
@@ -19,6 +19,8 @@
     var formatos = leerJson(raiz.dataset.ciFormatos);
     var temporizador = null;
     var temporizadorCapa = null;
+    var temporizadorBorrador = null;
+    var ESPERA_BORRADOR = 1500;
 
     function leerJson(texto) {
         try {
@@ -140,6 +142,10 @@
             vista = 'crear';
         }
         $$('[data-ci-vista]').forEach(function (seccion) { seccion.hidden = seccion.dataset.ciVista !== vista; });
+        if (vista !== 'posts') {
+            estado.vista = vista;
+            programarGuardado();
+        }
         $$('.ci-nav-pestanas [data-ci-ir]').forEach(function (boton) {
             var activa = boton.dataset.ciIr === vista || (vista !== 'posts' && boton.dataset.ciIr === 'crear');
             boton.classList.toggle('ci-nav-activa', activa);
@@ -270,6 +276,7 @@
             estado.horizontales = {_token: json.token};
             horizontales.forEach(function (par) { estado.horizontales[par[1].clave] = json.token; });
             estado.horizontalDe = claveHorizontal();
+            guardarYa();
         }).catch(function (error) {
             estado.horizontales = {};
             estado.horizontalDe = '';
@@ -305,6 +312,7 @@
     }
 
     function componer() {
+        programarGuardado();
         if ($('[data-ci-vista="arte"]').hidden || (!estado.token && !estado.pieza)) { return; }
         clearTimeout(temporizador);
         temporizador = setTimeout(function () {
@@ -756,6 +764,7 @@
         pedirJson({action: 'ia_textos', idea: idea, tipo: estado.tipo}).then(function (json) {
             if (json.error) { texto('[data-ci-estado-textos]', json.message); return; }
             llenarTextos(json, false);
+            guardarYa();
             texto('[data-ci-textos-nombre]', 'Volver a generar textos');
             texto('[data-ci-estado-textos]', 'Listo: revisa y ajusta los textos. Ahora la imagen.');
         }).catch(function () {
@@ -772,6 +781,7 @@
         pedirJson({action: 'ia_textos', idea: idea, tipo: estado.tipo}).then(function (json) {
             if (json.error) { texto('[data-ci-estado-copy]', json.message); return; }
             llenarTextos(json, true);
+            guardarYa();
             texto('[data-ci-estado-copy]', 'Listo: el título y la imagen no cambiaron.');
         }).catch(function () {
             texto('[data-ci-estado-copy]', 'No se pudo escribir otro copy.');
@@ -809,6 +819,7 @@
             estado.imagenes = json.imagenes || [];
             if (!estado.imagenes.length) { texto('[data-ci-estado-imagen]', 'No llegó ninguna imagen. Inténtalo de nuevo.'); return; }
             estado.token = estado.imagenes[0].token;
+            guardarYa();
             marcar('ci_arte_posicion', marcado('ci_posicion'));
             texto('[data-ci-estado-imagen]', '');
             pintarTira();
@@ -837,6 +848,7 @@
             estado.video = video ? (json.video || '') : estado.video;
             estado.imagenes = estado.imagenes.filter(function (imagen) { return !imagen.propia; });
             estado.imagenes.unshift({token: json.token, url: json.url, propia: true});
+            guardarYa();
             texto('[data-ci-estado-imagen]', '');
             pintarTira();
             mostrarVideo();
@@ -1161,6 +1173,7 @@
         var datos = base();
         datos.action = 'enviar';
         datos.pieza = estado.pieza;
+        datos.borrador = estado.borrador;
         datos.cuentas = cuentas;
         datos.titulo = $('[data-ci-campo="titulo_arte"]').value.trim();
         datos.texto = textoPost();
@@ -1208,6 +1221,158 @@
         } else {
             area.select();
         }
+    }
+
+    function tokensBorrador() {
+        var tokens = [];
+        estado.imagenes.forEach(function (imagen) {
+            if (imagen.token && tokens.indexOf(imagen.token) === -1) { tokens.push(imagen.token); }
+        });
+        if (estado.token && tokens.indexOf(estado.token) === -1) { tokens.push(estado.token); }
+        Object.keys(estado.horizontales || {}).forEach(function (clave) {
+            var token = estado.horizontales[clave];
+            if (typeof token === 'string' && token && tokens.indexOf(token) === -1) { tokens.push(token); }
+        });
+        return tokens;
+    }
+
+    function instantanea() {
+        var campos = {};
+        CAMPOS.concat(['escena']).forEach(function (campo) {
+            var control = $('[data-ci-campo="' + campo + '"]');
+            campos[campo] = control ? control.value : '';
+        });
+        var copias = estado.textosRed || {};
+        $$('[data-ci-copy-red]').forEach(function (caja) { copias[caja.dataset.ciCopyRed] = caja.value; });
+        var calidad = $('[data-ci-calidad]');
+        return {tipo: estado.tipo, vista: estado.vista, idea: $('[data-ci-idea]').value, campos: campos,
+            posicion: marcado('ci_posicion'), estilo: marcado('ci_estilo'), variantes: $('[data-ci-variantes]').value,
+            copy: $('[data-ci-copy]').value, hashtags: $('[data-ci-hashtags]').value, diseno: diseno(),
+            cuentas: $$('[data-ci-cuenta]:checked').map(function (c) { return c.value; }),
+            formatos: estado.formatosElegidos || {}, textos_red: copias, fecha: $('[data-ci-fecha]').value,
+            hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
+            horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe,
+            imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
+                return {token: imagen.token, propia: Boolean(imagen.propia)};
+            })};
+    }
+
+    function hayAlgo() {
+        return Boolean($('[data-ci-idea]').value.trim() || $('[data-ci-campo="titulo_arte"]').value.trim() ||
+            estado.imagenes.length || $('[data-ci-copy]').value.trim());
+    }
+
+    function guardarBorrador() {
+        if (estado.pieza || estado.restaurando || !hayAlgo()) { return; }
+        texto('[data-ci-guardado]', 'Guardando…');
+        pedirJson({action: 'guardar_borrador', borrador: estado.borrador, datos: JSON.stringify(instantanea()),
+            tokens: JSON.stringify(tokensBorrador()), elegido: estado.token}).then(function (json) {
+            if (json.error || !json.borrador) {
+                texto('[data-ci-guardado]', json.message || 'No se pudo guardar el borrador.');
+                return;
+            }
+            estado.borrador = String(json.borrador);
+            if (window.history && window.history.replaceState) {
+                var direccion = new URL(window.location.href);
+                direccion.searchParams.delete('vista');
+                direccion.searchParams.delete('filtro');
+                direccion.searchParams.set('borrador', estado.borrador);
+                window.history.replaceState(null, '', direccion.pathname + direccion.search);
+            }
+            var ahora = new Date();
+            texto('[data-ci-guardado]', 'Borrador guardado ' + String(ahora.getHours()).padStart(2, '0') + ':' +
+                String(ahora.getMinutes()).padStart(2, '0'));
+        }).catch(function () {
+            texto('[data-ci-guardado]', 'No se pudo guardar el borrador.');
+        });
+    }
+
+    function programarGuardado() {
+        if (estado.pieza || estado.restaurando) { return; }
+        clearTimeout(temporizadorBorrador);
+        temporizadorBorrador = setTimeout(guardarBorrador, ESPERA_BORRADOR);
+    }
+
+    function guardarYa() {
+        clearTimeout(temporizadorBorrador);
+        guardarBorrador();
+    }
+
+    function restaurarBorrador() {
+        var guardado = leerJson(raiz.dataset.ciBorrador);
+        if (!guardado.id) { return false; }
+        var datos = guardado.datos || {};
+        estado.restaurando = true;
+        estado.borrador = String(guardado.id);
+        if (datos.tipo) { marcar('ci_tipo', datos.tipo); }
+        segunTipo();
+        $('[data-ci-idea]').value = datos.idea || '';
+        var campos = datos.campos || {};
+        CAMPOS.concat(['escena']).forEach(function (campo) {
+            var control = $('[data-ci-campo="' + campo + '"]');
+            if (control && typeof campos[campo] === 'string') { control.value = campos[campo]; }
+        });
+        if (datos.posicion) { marcar('ci_posicion', datos.posicion); }
+        if (datos.estilo) { marcar('ci_estilo', datos.estilo); }
+        if (datos.variantes) { $('[data-ci-variantes]').value = datos.variantes; }
+        $('[data-ci-copy]').value = datos.copy || '';
+        $('[data-ci-hashtags]').value = datos.hashtags || '';
+        var guardadoDiseno = datos.diseno || {};
+        ['posicion', 'logo', 'color', 'letra', 'fondo'].forEach(function (campo) {
+            if (guardadoDiseno[campo]) { marcar('ci_arte_' + campo, guardadoDiseno[campo]); }
+        });
+        if (guardadoDiseno.zoom) { $('[data-ci-diseno="zoom"]').value = guardadoDiseno.zoom; }
+        estado.libre = guardadoDiseno.libre && typeof guardadoDiseno.libre === 'object' ? guardadoDiseno.libre : null;
+        estado.encuadre = guardadoDiseno.encuadre && typeof guardadoDiseno.encuadre === 'object' ? guardadoDiseno.encuadre : null;
+        var cuentas = (datos.cuentas || []).map(String);
+        $$('[data-ci-cuenta]').forEach(function (cuenta) { cuenta.checked = cuentas.indexOf(cuenta.value) !== -1; });
+        estado.formatosElegidos = datos.formatos || {};
+        estado.textosRed = datos.textos_red || {};
+        if (datos.fecha) { $('[data-ci-fecha]').value = datos.fecha; }
+        if (datos.hasta) { $('[data-ci-hasta]').value = datos.hasta; }
+        var calidad = $('[data-ci-calidad]');
+        if (calidad) { calidad.checked = Boolean(datos.calidad); }
+        var disponibles = {};
+        var propias = {};
+        (datos.imagenes || []).forEach(function (imagen) { if (imagen && imagen.propia) { propias[imagen.token] = true; } });
+        var horizontalesGuardadas = Object.keys(datos.horizontales || {}).map(function (clave) { return datos.horizontales[clave]; });
+        (guardado.imagenes || []).forEach(function (imagen) { disponibles[imagen.token] = imagen; });
+        estado.imagenes = (guardado.imagenes || []).filter(function (imagen) {
+            return horizontalesGuardadas.indexOf(imagen.token) === -1 || (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
+        }).map(function (imagen) {
+            return {token: imagen.token, url: imagen.url, propia: Boolean(imagen.propia || propias[imagen.token])};
+        });
+        estado.token = disponibles[datos.elegido] ? datos.elegido : (estado.imagenes[0] ? estado.imagenes[0].token : '');
+        estado.video = estado.token && disponibles[estado.token] ? disponibles[estado.token].video || '' : '';
+        estado.horizontales = {};
+        Object.keys(datos.horizontales || {}).forEach(function (clave) {
+            if (disponibles[datos.horizontales[clave]]) { estado.horizontales[clave] = datos.horizontales[clave]; }
+        });
+        estado.horizontalDe = Object.keys(estado.horizontales).length ? datos.horizontal_de || '' : '';
+        pintarTira();
+        mostrarVideo();
+        espejar();
+        pasara();
+        var vista = datos.vista === 'arte' || datos.vista === 'redes' ? datos.vista : 'crear';
+        if (vista !== 'crear' && !estado.token) { vista = 'crear'; }
+        ir(vista);
+        estado.restaurando = false;
+        texto('[data-ci-guardado]', 'Borrador recuperado');
+        return true;
+    }
+
+    function eliminarBorrador(boton) {
+        if (!window.confirm('¿Eliminar este borrador? Se borran sus imágenes y no se puede deshacer.')) { return; }
+        boton.disabled = true;
+        pedirJson({action: 'eliminar_borrador', borrador: boton.dataset.ciEliminarBorrador}).then(function (json) {
+            if (json.error) { window.alert(json.message || 'No se pudo eliminar.'); boton.disabled = false; return; }
+            var tarjeta = $('[data-ci-borrador-tarjeta="' + boton.dataset.ciEliminarBorrador + '"]');
+            if (tarjeta) { tarjeta.parentNode.removeChild(tarjeta); }
+            if (String(boton.dataset.ciEliminarBorrador) === estado.borrador) { estado.borrador = ''; }
+        }).catch(function () {
+            window.alert('No se pudo eliminar el borrador.');
+            boton.disabled = false;
+        });
     }
 
     function reabrir() {
@@ -1280,6 +1445,8 @@
             descargarTodo(boton);
         } else if (boton.hasAttribute('data-ci-enviar')) {
             enviar(boton);
+        } else if (boton.dataset.ciEliminarBorrador) {
+            eliminarBorrador(boton);
         } else if (boton.dataset.ciCopyPestana) {
             var red = boton.dataset.ciCopyPestana;
             $$('[data-ci-copy-pestana]').forEach(function (otra) {
@@ -1379,9 +1546,12 @@
         $('[data-ci-capa]').classList.toggle('ci-video-capa-oculta', hasta > 0 && video.currentTime >= hasta);
     });
 
+    raiz.addEventListener('input', programarGuardado);
+    raiz.addEventListener('change', programarGuardado);
+
     pintarMuestras();
     segunTipo();
-    if (!reabrir()) {
+    if (!reabrir() && !restaurarBorrador()) {
         ir(raiz.dataset.ciVistaInicial === 'posts' ? 'posts' : 'crear');
     }
 })();

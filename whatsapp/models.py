@@ -4240,6 +4240,40 @@ class TrabajoVideo(ModeloBase):
         return f'Video de la pieza {self.publicacion_id} ({self.get_estado_display()})'
 
 
+TIPO_BORRADOR_IA_CHOICES = (('publicacion', 'Publicación'), ('historia', 'Historia'), ('video', 'Video'))
+
+
+class BorradorCrearIA(ModeloBase):
+    """Lo que alguien deja a medias en «Crear con IA» (`whatsapp/funciones_borradores_ia.py`): se guarda solo tras cada
+    generación o cambio, para que recargar no pierda lo pagado. `datos` es el estado de la pantalla (idea, textos, diseño,
+    copy, redes y paso); `imagenes`, las imágenes ya pasadas a disco con su token. Al enviar a publicación queda enlazado
+    a la pieza y sale de la lista. Sin actividad en 30 días se da de baja con sus archivos. Ver
+    .ai/docs/planificador_contenido.md § Borradores de Crear con IA."""
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='borradores_crear_ia',
+                                verbose_name='Usuario')
+    perfil = models.ForeignKey('crm.PerfilNegocioIA', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='+', verbose_name='Marca')
+    tipo = models.CharField('Tipo', max_length=12, choices=TIPO_BORRADOR_IA_CHOICES, default='publicacion')
+    titulo = models.CharField('Título', max_length=120, blank=True, default='')
+    datos = models.JSONField('Estado de la pantalla', default=dict, blank=True)
+    imagenes = models.JSONField('Imágenes guardadas', default=list, blank=True)
+    miniatura = models.ImageField('Miniatura', upload_to='crear_ia/miniaturas/%Y/%m', blank=True, null=True,
+                                  validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp']),
+                                              validate_file_size_3mb])
+    pieza = models.ForeignKey(PublicacionProgramada, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='+', verbose_name='Pieza enviada')
+    fecha_actividad = models.DateTimeField('Última actividad', default=timezone.now)
+
+    class Meta:
+        verbose_name = 'Borrador de Crear con IA'
+        verbose_name_plural = 'Borradores de Crear con IA'
+        ordering = ['-fecha_actividad']
+        indexes = [models.Index(fields=['usuario', 'fecha_actividad'], name='whatsapp_borradoria_usuario')]
+
+    def __str__(self):
+        return self.titulo or f'Borrador {self.pk}'
+
+
 class NotaInterna(ModeloBase):
     """Nota del equipo dentro de una conversación, con @menciones. Nunca se envía al cliente: vive en su propia tabla,
     no en `MensajeWhatsApp`, así ningún camino de envío (webhooks, API, campañas, IA) puede tomarla por un mensaje."""

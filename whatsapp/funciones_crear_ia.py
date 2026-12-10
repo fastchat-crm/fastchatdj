@@ -17,7 +17,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
-from . import arte_compositor, bandeja, crear_con_ia, planificador
+from . import arte_compositor, bandeja, crear_con_ia, funciones_borradores_ia, planificador
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
 
 URL_CREAR = '/publicaciones/planificador/crear/'
@@ -45,6 +45,11 @@ TEXTO_SIN_IDEA_TITULO = 'Post creado con IA'
 LIMITE_MIS_POSTS = 24
 NOMBRE_ESTADO = {'borrador': 'Por aprobar', 'programada': 'Programada', 'publicando': 'Publicándose',
                  'publicada': 'Publicada', 'error': 'Con error'}
+FILTROS_POSTS = (('todos', 'Todos'), ('borradores', 'Borradores'), ('revisar', 'Por aprobar'),
+                 ('programados', 'Programados'), ('publicados', 'Publicados'), ('error', 'Con error'))
+FILTRO_DE_ESTADO = {'borrador': 'revisar', 'programada': 'programados', 'publicando': 'programados',
+                    'publicada': 'publicados', 'error': 'error'}
+ESTADO_BORRADOR_IA = 'Borrador'
 
 
 def _estado_proveedor(funcion, aviso):
@@ -85,22 +90,38 @@ def url_reabrir(pieza):
 
 
 def mis_posts(usuario):
-    """Las últimas piezas hechas con «Crear con IA» que el usuario ve, para la pestaña Mis posts."""
+    """Las últimas piezas hechas con «Crear con IA» que el usuario ve, para Mis posts. Una pieza por aprobar o
+    programada con su imagen base se reabre en el editor; las demás (publicadas, con error o sin imagen base) se ven en
+    el Planificador."""
     piezas = (planificador.piezas_visibles(usuario).filter(generado_con_ia=True)
-              .order_by('-fecha_registro', '-id')[:LIMITE_MIS_POSTS * 2])
+              .order_by('-fecha_registro', '-id')[:LIMITE_MIS_POSTS])
     salida = []
     for pieza in piezas:
-        if not url_reabrir(pieza):
-            continue
-        editable = pieza.estado in planificador.EDITABLES
+        reabrir_url = url_reabrir(pieza) if pieza.estado in ('borrador', 'programada') else ''
         salida.append({'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': pieza.imagen.url if pieza.imagen else '',
                        'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
+                       'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
                        'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
-                       'url': url_reabrir(pieza) if editable else
-                       f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'})
-        if len(salida) == LIMITE_MIS_POSTS:
-            break
+                       'editar': bool(reabrir_url),
+                       'url': reabrir_url or f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'})
     return salida
+
+
+def vista_mis_posts(usuario, filtro='todos'):
+    """Mis posts: todo lo hecho con IA (borradores sin enviar y piezas) con píldoras por estado y su número, y las
+    tarjetas del filtro elegido (`?vista=posts&filtro=...`)."""
+    filtro = filtro if filtro in dict(FILTROS_POSTS) else 'todos'
+    tarjetas = [{**b, 'filtro': 'borradores', 'estado': ESTADO_BORRADOR_IA, 'borrador': True, 'imagen': b['miniatura']}
+                for b in funciones_borradores_ia.lista(usuario)] + mis_posts(usuario)
+    cuentas = {clave: 0 for clave, _n in FILTROS_POSTS}
+    for tarjeta in tarjetas:
+        cuentas[tarjeta['filtro']] += 1
+    cuentas['todos'] = len(tarjetas)
+    return {'filtro': filtro, 'total': len(tarjetas),
+            'filtros': [{'clave': c, 'nombre': n, 'total': cuentas[c], 'activo': c == filtro,
+                         'url': f'{URL_CREAR}?vista=posts' + ('' if c == 'todos' else f'&filtro={c}')}
+                        for c, n in FILTROS_POSTS],
+            'tarjetas': [t for t in tarjetas if filtro == 'todos' or t['filtro'] == filtro]}
 
 
 def reabrir(usuario, pieza):
@@ -145,7 +166,7 @@ def resumen_marca(usuario):
     }
 
 
-def contexto(usuario, admin, ahora, pieza=None):
+def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
     """Todo lo que pinta la pantalla: opciones de cada paso, estado de los proveedores, cuentas por red, Mis posts y, si
     se reabre una pieza, lo guardado."""
     from crm import claves_defecto
@@ -179,7 +200,9 @@ def contexto(usuario, admin, ahora, pieza=None):
         'aviso_texto': aviso_texto, 'aviso_imagen': aviso_imagen,
         'pasara': crear_con_ia.TEXTO_PASARA_VARIANTES, 'maximo_variantes': crear_con_ia.MAX_VARIANTES,
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
-        'mis_posts': mis_posts(usuario), 'marca_ia': resumen_marca(usuario),
+        'posts': vista_mis_posts(usuario, filtro), 'marca_ia': resumen_marca(usuario),
+        'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
+                                    and pieza is None else {}, default=str),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),
         'fecha_inicial': (abierta or {}).get('fecha') or inicial.strftime(planificador.FORMATO_FECHA),
         'hora_minima': (ahora + timedelta(minutes=2)).strftime(planificador.FORMATO_FECHA),

@@ -482,7 +482,9 @@ reel de 24 s). En la misma corrida borra los MP4 y la música de los reels publi
 descartados hace más de 24 horas (con sus clips de IA), y las carpetas temporales `reel_*` de más de 1 hora. Antes de la
 cola revisa los clips de video con IA que se están generando (`whatsapp/reel_clip.procesar_clips`, candado propio en
 `/run/lock/fastchat-clips-reel.lock`): una consulta corta a MiniMax por clip, el consumo una sola vez y la descarga del
-MP4 al terminar. Detalle en `.ai/docs/planificador_contenido.md` § 12 y § 12b. Cada minuto (no instalado todavía):
+MP4 al terminar. También da de baja los borradores de «Crear con IA» sin actividad en 30 días y borra sus imágenes
+(`whatsapp/funciones_borradores_ia.limpiar_vencidos`, de a 50 por corrida; si la tabla aún no existe, no hace nada).
+Detalle en `.ai/docs/planificador_contenido.md` § 12 y § 12b. Cada minuto (no instalado todavía):
 
 `* * * * * /home/fastchat/fastchatdj/venv/bin/python /home/fastchat/fastchatdj/cron_jobs/armar_reels.py >> /var/log/fastchat_crons.log 2>&1`
 

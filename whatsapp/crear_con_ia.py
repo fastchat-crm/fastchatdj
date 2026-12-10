@@ -322,11 +322,26 @@ def imagen_pendiente(usuario, token):
     if not isinstance(guardada, dict):
         guardada = estado_compartido.get(_clave_slot(usuario))
     if not isinstance(guardada, dict) or not secrets.compare_digest(str(guardada.get('token') or ''), token):
+        if RE_TOKEN.match(token):
+            from whatsapp import funciones_borradores_ia
+            return funciones_borradores_ia.imagen_guardada(usuario, token)
         return None
     try:
         return base64.b64decode(guardada.get('jpeg') or '', validate=True) or None
     except (binascii.Error, ValueError):
         return None
+
+
+def recordar_variante(usuario, token, jpeg, tipo='publicacion', medidas=(), video=''):
+    """Vuelve a poner una imagen ya guardada en disco (un borrador) como variante con su mismo token y vencimiento, para
+    que el editor, la vista previa y el envío la usen igual que una recién generada."""
+    from whatsapp import estado_compartido
+    if not jpeg or not isinstance(token, str) or not RE_TOKEN.match(token):
+        return
+    datos = {'token': token, 'jpeg': base64.b64encode(jpeg).decode('ascii'), 'tipo': tipo, 'medidas': list(medidas or ())}
+    if video:
+        datos['video'] = video
+    estado_compartido.set(_clave_variante(usuario, token), datos, ttl=TTL_IMAGEN)
 
 
 def olvidar_imagen(usuario, token=''):
@@ -1004,7 +1019,8 @@ def video_de_variante(usuario, token):
         return ''
     guardada = estado_compartido.get(_clave_variante(usuario, token))
     if not isinstance(guardada, dict) or not secrets.compare_digest(str(guardada.get('token') or ''), token):
-        return ''
+        from whatsapp import funciones_borradores_ia
+        guardada = funciones_borradores_ia.variante_guardada(usuario, token) or {}
     ruta = str(guardada.get('video') or '')
     return ruta if ruta.startswith(DIR_VIDEOS_BASE + '/') and '..' not in ruta else ''
 

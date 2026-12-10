@@ -58,15 +58,6 @@
     font-size: .75rem;
 }
 
-.ci-pro {
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: #fff1e0;
-    color: #b45309;
-    font-size: .65rem;
-    font-weight: 800;
-}
-
 .ci-nav-estado {
     display: flex;
     flex-wrap: wrap;
@@ -1300,4 +1291,91 @@
 
 .ci-adaptado-nota-fallo {
     color: #9a3412;
+}
+
+.ci-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.ci-filtros .ci-pildora {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--ci-borde);
+    background: #ffffff;
+    text-decoration: none;
+}
+
+.ci-filtros .ci-pildora-activa {
+    border-color: var(--ci-oscuro);
+    background: var(--ci-oscuro);
+    color: #ffffff;
+}
+
+.ci-filtro-total {
+    margin-left: .25rem;
+    font-weight: 700;
+    opacity: .75;
+}
+
+.ci-post-abrir {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.ci-post-acciones {
+    display: flex;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: .5rem;
+}
+
+.ci-post-acciones .btn-primary,
+.ci-post-acciones .btn-light {
+    flex: 1 1 auto;
+}
+
+.ci-etiqueta-estado {
+    align-self: flex-start;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #eef2f7;
+    color: #374151;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.ci-estado-borradores {
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.ci-estado-revisar {
+    background: #fff7e6;
+    color: #92400e;
+}
+
+.ci-estado-programados {
+    background: #e8f0fe;
+    color: #1d4ed8;
+}
+
+.ci-estado-publicados {
+    background: #e7f6ec;
+    color: #166534;
+}
+
+.ci-estado-error {
+    background: #fdecec;
+    color: #b91c1c;
+}
+
+.ci-guardado {
+    font-size: .75rem;
+    color: #4b5563;
 }
