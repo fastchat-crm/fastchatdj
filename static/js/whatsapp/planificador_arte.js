@@ -102,6 +102,7 @@
                 vistas.set(imagen, url);
                 if (anterior) { URL.revokeObjectURL(anterior); }
                 aviso(contenedor, quitados, sobra);
+                contenedor.dataset.pcSobra = sobra;
                 estado.textContent = '';
             });
         }).catch(function (error) {
@@ -198,6 +199,13 @@
         if (copia && texto && document.activeElement !== copia) { copia.value = texto.value; }
     }
 
+    function pasarSobraAlTexto(contenedor) {
+        var sobra = (contenedor.dataset.pcSobra || '').trim();
+        var texto = textoPieza(contenedor);
+        if (!sobra || !texto || texto.value.indexOf(sobra) !== -1) { return; }
+        escribirTexto(contenedor, (texto.value.trim() ? texto.value.trim() + '\n\n' : '') + sobra);
+    }
+
     function escribirTexto(contenedor, valor) {
         var texto = textoPieza(contenedor);
         if (!texto) { return; }
@@ -278,8 +286,9 @@
             (galeria && !galeria.hidden ? galeria : generar).scrollIntoView({block: 'center'});
         } else {
             guardarDiseno(contenedor);
+            pasarSobraAlTexto(contenedor);
             ajustar(contenedor).querySelector('[data-pc-arte-confirmado]').textContent =
-                'Listo: este arte se guarda con el borrador. Sigue con «Cuándo».';
+                'Listo: este arte se guarda con el borrador. Ahora elige tus redes.';
         }
     });
 

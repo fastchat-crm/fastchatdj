@@ -2475,6 +2475,42 @@ def _imagen_para_red(archivo, red, tipo):
     return contenido
 
 
+def guardar_arte_por_red(usuario, pieza, imagenes, textos):
+    """Paso «Elige tus redes» del Crear con IA: guarda el arte adaptado de cada red (`opciones_red['imagen_red']`, JPEG ya
+    compuesto en el lienzo de su formato) y el copy de cada red (`opciones_red['texto_red']`, solo si difiere del texto
+    de la pieza). Reemplaza lo que había por red y borra los archivos viejos al confirmar. Solo redes que son destino de
+    la pieza; la pieza sigue en borrador («Por aprobar») y la huella de la aprobación los incluye."""
+    from django.core.files.base import ContentFile
+    from .models import ruta_medio_planificador
+    redes_pieza = {d.red for d in destinos_de(pieza)}
+    creados = []
+    try:
+        with transaction.atomic():
+            opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+            nuevas = {}
+            for red, jpeg in (imagenes or {}).items():
+                if red in redes_pieza and jpeg and pieza.tipo in TIPOS_IMAGEN_RED:
+                    nombre = almacen_de_imagenes().save(ruta_medio_planificador(pieza, 'imagen.jpg'), ContentFile(jpeg))
+                    creados.append(nombre)
+                    nuevas[red] = nombre
+            propios = {}
+            for red, texto in (textos or {}).items():
+                texto = (texto or '').replace('\r\n', '\n').replace('\r', '\n').strip()
+                if red in redes_pieza and pieza.tipo != 'historia' and texto and texto != (pieza.texto or '').strip():
+                    validar_texto_red(red, texto, pieza.tipo)
+                    propios[red] = texto
+            viejas = [n for r, n in imagenes_de_red(pieza).items() if n and nuevas.get(r) != n]
+            opciones[CLAVE_IMAGEN_RED] = nuevas
+            opciones[CLAVE_TEXTO_RED] = propios
+            pieza.opciones_red = opciones
+            pieza.save(usuario_id=usuario.id)
+            borrar_al_confirmar(viejas)
+    except Exception:
+        _borrar_archivos(creados)
+        raise
+    return pieza
+
+
 def editar_destino(usuario, pk, destino_id, texto, imagen=None, ahora=None):
     """«Editar y reintentar» de UN destino que la red rechazó por el contenido: cambia el texto
     (`opciones_red['texto_destino'][id]`) y, en una pieza de una imagen, la imagen (`opciones_red['imagen_destino'][id]`)

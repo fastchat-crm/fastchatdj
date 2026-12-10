@@ -1281,7 +1281,11 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
             logos=list(arte_compositor.LOGOS.items()), fondos=list(arte_compositor.FONDOS.items()),
             letras=[(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
             colores=crear_con_ia.colores_para_pantalla(request.user) if form is not None else [],
-            diseno=request.POST.get('arte_diseno', '')[:1000]),
+            diseno=request.POST.get('arte_diseno', '')[:1000],
+            formatos=json.dumps({tipo: crear_con_ia.opciones_formatos(tipo, list(redes))
+                                 for tipo, redes in crear_con_ia.FORMATOS_RED.items()}),
+            formatos_red=request.POST.get('formatos_red', '')[:500],
+            textos_red=request.POST.get('textos_red', '')[:20000]),
         'imagen_ia': _imagen_ia_vigente(request) if form is not None else '',
         'pestanas_tablero': [SimpleNamespace(clave=c, nombre=n, icono=i, total=conteo.get(c, 0),
                                              activa=filtros['estado'] == c, qs=_qs_tablero(filtros, estado=c),
@@ -1494,6 +1498,32 @@ def _post(request):
         respuesta['X-Arte-Quitados'] = ','.join(info.get('quitados') or [])
         respuesta['X-Arte-Sobra'] = quote(info.get('sobra') or '')
         return respuesta
+    if accion == 'arte_adaptar':
+        base = crear_con_ia.imagen_pendiente(request.user, request.POST.get('imagen_ia') or '')
+        if base is None and request.POST.get('pieza'):
+            pieza_arte = planificador.buscar(request.user, request.POST.get('pieza'))
+            base = crear_con_ia.base_de_pieza(pieza_arte) if pieza_arte is not None else None
+        try:
+            datos_texto = json.loads(request.POST.get('datos_arte') or '{}')
+        except ValueError:
+            datos_texto = {}
+        completo = request.POST.get('completo') == '1'
+        red, formato = request.POST.get('red') or '', request.POST.get('formato') or ''
+        try:
+            jpeg, info = crear_con_ia.adaptar_arte(
+                request.user, base, crear_con_ia.textos_arte(datos_texto if isinstance(datos_texto, dict) else {}),
+                crear_con_ia.diseno_arte(request.POST.get('arte_diseno')), red, formato,
+                request.POST.get('tipo') or '', vista=not completo)
+        except crear_con_ia.ErrorIA as ex:
+            return JsonResponse({'error': True, 'message': str(ex)}, status=404)
+        respuesta = HttpResponse(jpeg, content_type='image/jpeg')
+        respuesta['Cache-Control'] = 'private, no-store'
+        respuesta['X-Content-Type-Options'] = 'nosniff'
+        respuesta['X-Arte-Quitados'] = ','.join(info.get('quitados') or [])
+        respuesta['X-Arte-Sobra'] = quote(info.get('sobra') or '')
+        if completo:
+            respuesta['Content-Disposition'] = f'attachment; filename="arte-{red}-{formato}.jpg"'
+        return respuesta
     pk = (request.POST.get('pieza') or '').strip()
     ahora = timezone.now()
     if accion == 'guardar':
@@ -1530,6 +1560,21 @@ def _post(request):
         if token and jpeg is None:
             form.add_error(None, crear_con_ia.TEXTO_IMAGEN_VENCIDA)
             valido = False
+        textos_red = {}
+        if valido and diseno_arte is not None and request.POST.get('textos_red'):
+            try:
+                crudos = json.loads(request.POST.get('textos_red') or '{}')
+            except ValueError:
+                crudos = {}
+            for red_texto, texto_red in (crudos.items() if isinstance(crudos, dict) else []):
+                texto_red = str(texto_red or '').strip()[:5000]
+                if texto_red and texto_red != (form.cleaned_data.get('texto') or '').strip():
+                    try:
+                        planificador.validar_texto_red(str(red_texto), texto_red, form.cleaned_data.get('tipo'))
+                    except CambioNoPermitido as ex:
+                        form.add_error(None, f'{NOMBRE_RED.get(str(red_texto), red_texto)}: {ex}')
+                        valido = False
+                    textos_red[str(red_texto)] = texto_red
         if not valido:
             return _render(request, FuenteReal(request.user), ahora, form=form, pieza_form=pieza)
         try:
@@ -1540,6 +1585,12 @@ def _post(request):
                                  else ((pieza.datos_ia or {}).get('arte') or {}).get('base', ''))}
             guardada = planificador.guardar(form, request.user, pieza, arte=arte,
                                             con_ia=jpeg is not None or request.POST.get('texto_ia') == '1' or bool(arte))
+            if diseno_arte is not None and base_arte is not None:
+                elegidos = crear_con_ia.guardar_redes_del_arte(
+                    request.user, guardada, base_arte, diseno_arte, request.POST.get('datos_arte'),
+                    request.POST.get('formatos_red'), textos_red)
+                log(f'Adaptó el arte de la pieza {guardada.pk} a {len(elegidos)} redes', request, 'change',
+                    obj=guardada.pk)
         except SinPermiso as ex:
             return _prohibido(str(ex))
         except CambioNoPermitido as ex:
@@ -1618,6 +1669,7 @@ def _post(request):
 
 
 @con_idioma
+
 @login_required
 @secure_module
 def planificadorView(request):

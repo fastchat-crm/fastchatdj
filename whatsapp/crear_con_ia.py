@@ -692,6 +692,109 @@ def componer_arte(usuario, base, textos, diseno, tipo='publicacion', vista=False
                                          ESCALA_VISTA if vista else 1.0, guias)
 
 
+FORMATOS_RED = {
+    'publicacion': {
+        'instagram': ('feed', 'cuadrado'),
+        'facebook': ('feed', 'cuadrado', 'enlace'),
+        'linkedin': ('horizontal', 'cuadrado', 'vertical'),
+        'tiktok': ('tiktok',),
+    },
+    'historia': {
+        'instagram': ('historia',),
+        'facebook': ('historia',),
+    },
+}
+NOMBRE_RED_ARTE = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'tiktok': 'TikTok'}
+TEXTO_FORMATO_INVALIDO = 'Ese formato no es para esa red.'
+
+
+def formatos_de(tipo, red):
+    """Los formatos de imagen de una red para un tipo de pieza, el primero es el recomendado (el lienzo más usado en esa
+    red según el estudio de diagramación); () si esa red no lleva una imagen del arte en ese tipo."""
+    return FORMATOS_RED.get(_tipo_pasos(tipo), {}).get(red, ())
+
+
+def opciones_formatos(tipo, redes):
+    """[{red, nombre, formatos: [{clave, nombre, medidas, recomendado}]}] de las redes elegidas en «Dónde», para el paso
+    «Elige tus redes»."""
+    from whatsapp import arte_compositor
+    salida = []
+    for red in dict.fromkeys(r for r in redes if r):
+        claves = formatos_de(tipo, red)
+        if not claves:
+            continue
+        salida.append({'red': red, 'nombre': NOMBRE_RED_ARTE.get(red, red.title()), 'formatos': [
+            {'clave': clave, 'nombre': arte_compositor.FORMATOS[clave]['nombre'], 'recomendado': indice == 0,
+             'medidas': f"{arte_compositor.FORMATOS[clave]['ancho']}×{arte_compositor.FORMATOS[clave]['alto']}"}
+            for indice, clave in enumerate(claves)]})
+    return salida
+
+
+def formatos_elegidos(crudo, tipo, redes):
+    """{red: formato} validado contra `FORMATOS_RED`; la red sin elección o con una inválida toma el recomendado."""
+    import json
+    try:
+        datos = json.loads(crudo or '{}')
+    except ValueError:
+        datos = {}
+    datos = datos if isinstance(datos, dict) else {}
+    elegidos = {}
+    for red in dict.fromkeys(r for r in redes if r):
+        claves = formatos_de(tipo, red)
+        if claves:
+            elegido = str(datos.get(red) or '')
+            elegidos[red] = elegido if elegido in claves else claves[0]
+    return elegidos
+
+
+def adaptar_arte(usuario, base, textos, diseno, red, formato, tipo='publicacion', vista=False):
+    """(bytes JPEG, info) del arte de `red` en `formato`, con el logo de esa red y sus zonas seguras. No llama a la
+    IA."""
+    from whatsapp import arte_compositor
+    if not base:
+        raise ErrorIA(TEXTO_SIN_BASE)
+    if formato not in formatos_de(tipo, red):
+        raise ErrorIA(TEXTO_FORMATO_INVALIDO)
+    return arte_compositor.componer_formato(base, textos, diseno, marca_para_arte(usuario), formato, red,
+                                            ESCALA_VISTA if vista else 1.0)
+
+
+def necesita_imagen_propia(diseno, red, formato, tipo='publicacion'):
+    """True si el arte de esa red sale distinto del de la pieza: otro lienzo u otra posición del logo."""
+    from whatsapp import arte_compositor
+    ancho, alto, zona = arte_compositor.lienzo_de(_tipo_pasos(tipo))
+    datos = arte_compositor.FORMATOS.get(formato) or {}
+    otro_lienzo = (datos.get('ancho'), datos.get('alto'), datos.get('zona')) != (ancho, alto, zona)
+    limpio = arte_compositor.diseno_limpio(diseno)
+    otro_logo = (limpio['logo'] == 'auto' and red in arte_compositor.LOGO_POR_RED
+                 and arte_compositor.LOGO_POR_RED[red] != arte_compositor.LOGO_AUTO.get(limpio['posicion']))
+    return otro_lienzo or otro_logo
+
+
+def guardar_redes_del_arte(usuario, pieza, base, diseno, datos_arte, formatos_crudo, textos_red):
+    """Paso «Elige tus redes»: compone a escala completa el arte de cada red de la pieza en el formato elegido (solo si
+    sale distinto del de la pieza), lo guarda con el copy de cada red (`planificador.guardar_arte_por_red`) y anota los
+    formatos en `datos_ia['arte']['formatos']` para reabrir el editor. Devuelve {red: formato}."""
+    import json
+    from whatsapp import planificador
+    try:
+        textos = json.loads(datos_arte or '{}')
+    except ValueError:
+        textos = {}
+    textos = textos_arte(textos if isinstance(textos, dict) else {})
+    elegidos = formatos_elegidos(formatos_crudo, pieza.tipo, [d.red for d in planificador.destinos_de(pieza)])
+    imagenes = {}
+    for red, formato in elegidos.items():
+        if necesita_imagen_propia(diseno, red, formato, pieza.tipo):
+            imagenes[red], _info = adaptar_arte(usuario, base, textos, diseno, red, formato, pieza.tipo)
+    planificador.guardar_arte_por_red(usuario, pieza, imagenes, textos_red)
+    datos_ia = dict(pieza.datos_ia or {})
+    datos_ia['arte'] = {**(datos_ia.get('arte') or {}), 'formatos': elegidos}
+    pieza.datos_ia = datos_ia
+    pieza.save(usuario_id=usuario.id)
+    return elegidos
+
+
 def guardar_base_de_pieza(base):
     """Guarda la imagen sin texto para poder re-componer el arte después; devuelve la ruta en el almacenamiento."""
     from django.core.files.base import ContentFile

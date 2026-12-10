@@ -208,7 +208,7 @@ class AjustaTuArteTest(Pantallas):
         html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
         for marca in ('data-pc-ajustar', 'Ajusta tu arte', 'name="arte_diseno"', 'Me gusta, usar este arte',
                       'Mostrar márgenes y zonas seguras', 'Franja de oferta', 'Copy del post', 'Otro copy',
-                      'data-pc-subir', '/static/js/whatsapp/planificador_arte.js?v1.0',
+                      'data-pc-subir', '/static/js/whatsapp/planificador_arte.js?v1.1',
                       '/static/css/whatsapp/planificador_arte.css?v1.1'):
             self.assertIn(marca, html)
         self.assertNotIn('style=', html.split('data-pc-ajustar', 1)[1].split('</section>', 1)[0])

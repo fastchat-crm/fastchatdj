@@ -1305,3 +1305,29 @@ en `static/css/public/landing_esencial.css`): «así no se ve el planificador en
   `templates/whatsapp/calendario/_ventana.html`, `_tarjeta.html`, `_acciones_planificador.html` y
   `static/css/whatsapp/calendario_semana.css`. Ganchos en `view_planificador.contexto`: `vista` por defecto `semana`,
   `fecha` en la pieza nueva y la clave `cal`. Pruebas: `whatsapp/test_calendarios.py`.
+
+## Crear con IA · paso 4 «Elige tus redes» (lote 3, 2026-12-09)
+
+Después de «Me gusta, usar este arte» se abre el paso 4 con las redes de las cuentas marcadas en «Dónde» (no se vuelven
+a elegir cuentas). Cada red ofrece los formatos de imagen de `crear_con_ia.FORMATOS_RED` para el tipo de pieza (el
+primero es el recomendado según `.ai/docs/diagramacion_redes_ecuador_2026.md`): publicación → Instagram feed 4:5 o
+cuadrado; Facebook feed, cuadrado o enlace 1,91:1; LinkedIn horizontal 1,91:1, cuadrado o vertical 4:5; TikTok 9:16;
+historia → Instagram y Facebook 9:16. Un formato por red: el publicador saca una imagen por red.
+
+- «Adaptar mi arte» (acción `arte_adaptar`) vuelve a componer el arte en el lienzo de cada formato
+  (`arte_compositor.componer_formato` + `diseno_para_formato`): la imagen se recorta al centro (nunca costados
+  difuminados), el logo «Auto» toma la posición más usada en esa red (`LOGO_POR_RED`; TikTok sin logo) y un lienzo
+  horizontal pasa al esquema split 50/50. Vista previa a media escala en cuadrícula y «Descargar» a tamaño completo
+  (`completo=1`). No llama a la IA.
+- Copy por red en pestañas, prellenado con el texto de la pieza. Se valida con `planificador.validar_texto_red` ANTES de
+  guardar la pieza (si una red se pasa de su límite no se guarda nada).
+- Al guardar, `crear_con_ia.guardar_redes_del_arte` compone a escala completa solo las redes cuyo arte sale distinto del
+  de la pieza (`necesita_imagen_propia`: otro lienzo u otro logo) y `planificador.guardar_arte_por_red` los deja en
+  `opciones_red['imagen_red'][red]` y el copy distinto en `opciones_red['texto_red'][red]` (las mismas claves que ya
+  usa el publicador y que entran en la huella de la aprobación). Los formatos quedan en `datos_ia['arte']['formatos']`.
+  La pieza queda en borrador, «Por aprobar»; sale en cada red con la aprobación de siempre. Sin migración.
+- Lo que no cupo en el título del arte pasa solo al texto del post al pulsar «Me gusta, usar este arte».
+- Archivos: `static/js/whatsapp/planificador_redes.js?v1.0`, `static/css/whatsapp/planificador_redes.css?v1.0`,
+  pruebas `whatsapp/test_arte_redes.py`.
+- Límite: feed e historia de la misma cuenta son dos piezas (tipos distintos); un medio distinto por cuenta de la misma
+  red no está en este paso (existe `opciones_red['imagen_destino']` para «Editar y reintentar»).

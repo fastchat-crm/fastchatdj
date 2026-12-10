@@ -638,6 +638,44 @@ def abrir(crudo):
     return ImageOps.exif_transpose(imagen)
 
 
+FORMATOS = {
+    'feed': {'nombre': 'Feed 4:5', 'ancho': 1080, 'alto': 1350, 'zona': ''},
+    'cuadrado': {'nombre': 'Cuadrado 1:1', 'ancho': 1080, 'alto': 1080, 'zona': ''},
+    'enlace': {'nombre': 'Enlace 1,91:1', 'ancho': 1200, 'alto': 630, 'zona': ''},
+    'horizontal': {'nombre': 'Horizontal 1,91:1', 'ancho': 1200, 'alto': 627, 'zona': ''},
+    'vertical': {'nombre': 'Vertical 4:5', 'ancho': 1080, 'alto': 1350, 'zona': ''},
+    'historia': {'nombre': 'Historia 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'historia'},
+    'tiktok': {'nombre': 'Vertical 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'tiktok'},
+}
+HORIZONTAL_DESDE = 1.3
+
+
+def diseno_para_formato(diseno, formato, red=''):
+    """El diseño ajustado a un formato y a una red: el logo «Auto» toma la posición más usada en esa red
+    (`LOGO_POR_RED`, estudio de diagramación) y un lienzo horizontal pasa al esquema split 50/50 con el texto a la
+    izquierda, que es como lo arma LinkedIn, en vez de estirar una maqueta vertical."""
+    diseno = diseno_limpio(diseno)
+    datos = FORMATOS.get(formato) or FORMATOS['feed']
+    if diseno['logo'] == 'auto' and red in LOGO_POR_RED:
+        diseno['logo'] = LOGO_POR_RED[red]
+    if datos['ancho'] / datos['alto'] >= HORIZONTAL_DESDE and diseno['posicion'] != 'sin_texto':
+        diseno.update(esquema='split', posicion='izquierda', fondo='franja')
+    return diseno
+
+
+def componer_formato(fondo_crudo, textos, diseno, marca, formato, red='', escala=1.0, guias=False):
+    """(bytes JPEG, info) del arte en el lienzo de `formato` (`FORMATOS`) para `red`; la imagen se recorta al centro
+    del lienzo nuevo, sin costados difuminados."""
+    datos = FORMATOS.get(formato) or FORMATOS['feed']
+    escala = min(max(float(escala or 1), 0.2), 1.0)
+    fondo = abrir(fondo_crudo) if fondo_crudo else None
+    arte, info = componer(fondo, textos, diseno_para_formato(diseno, formato, red), marca,
+                          int(datos['ancho'] * escala), int(datos['alto'] * escala), datos['zona'], guias)
+    salida = io.BytesIO()
+    arte.save(salida, 'JPEG', quality=CALIDAD_JPEG, optimize=True)
+    return salida.getvalue(), info
+
+
 def componer_jpeg(fondo_crudo, textos, diseno, marca, tipo='publicacion', escala=1.0, guias=False):
     """(bytes JPEG, info) del arte para un tipo de pieza; `escala` < 1 da una vista previa más liviana con la misma
     maqueta (todo es proporcional al lienzo)."""

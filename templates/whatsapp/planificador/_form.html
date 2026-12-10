@@ -234,6 +234,25 @@
                                     </div>
                                 </div>
                             </section>
+                            <section class="pc-paso pc-redes" aria-labelledby="pc-paso-4" data-pc-redes data-pc-formatos="{{ ajustar_arte.formatos }}" hidden>
+                                <h4 class="pc-paso-titulo" id="pc-paso-4"><span class="pc-numero" aria-hidden="true">4</span>{% trans "Elige tus redes" %}</h4>
+                                <p class="pl-ayuda">{% trans "Son las cuentas que marcaste en «Dónde». Elige el formato de cada red: el arte se vuelve a componer en su medida, con el logo y las zonas seguras de esa red. Cada red puede llevar su propio texto." %}</p>
+                                <input type="hidden" name="formatos_red" value="{{ ajustar_arte.formatos_red }}" data-pc-formatos-red>
+                                <input type="hidden" name="textos_red" value="{{ ajustar_arte.textos_red }}" data-pc-textos-red>
+                                <div class="pc-redes-lista" data-pc-redes-lista></div>
+                                <p class="pl-ayuda pl-ayuda-aviso" data-pc-redes-vacio hidden>{% trans "Marca al menos una cuenta en «Dónde» para adaptar el arte." %}</p>
+                                <div class="pc-acciones">
+                                    <button type="button" class="btn btn-primary" data-pc-adaptar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Adaptar mi arte" %}</button>
+                                    <span class="pl-tenue" data-pc-adaptar-estado role="status" aria-live="polite"></span>
+                                </div>
+                                <div class="row g-3 pc-adaptados" data-pc-adaptados></div>
+                                <div class="pc-copy-redes" data-pc-copy-redes hidden>
+                                    <p class="form-label mb-1">{% trans "Copy para cada red" %} <span class="pl-tenue">{% trans "empieza igual al texto del post; cámbialo solo donde haga falta" %}</span></p>
+                                    <div class="pc-copy-pestanas" role="tablist" data-pc-copy-pestanas></div>
+                                    <div data-pc-copy-paneles></div>
+                                </div>
+                                <p class="pl-ayuda" data-pc-redes-final>{% trans "Al guardar queda como borrador «Por aprobar»: sale en cada red cuando el dueño o un supervisor lo aprueba. Sigue con «Cuándo»." %}</p>
+                            </section>
                         </div>
                     {% endif %}
                     {% if ia_disponible %}
