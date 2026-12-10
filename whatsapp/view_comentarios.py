@@ -60,7 +60,7 @@ def comentariosSinGuardia(request, canal_fijo=None):
 
     qs = ComentarioSocial.objects.filter(
         status=True, sesion__in=sesiones
-    ).select_related('sesion')
+    ).select_related('sesion', 'regla')
     if canal_fijo:
         qs = qs.filter(canal=canal_fijo)
         sesiones = sesiones.filter(proveedor=PROVEEDOR_POR_CANAL.get(canal_fijo, canal_fijo))

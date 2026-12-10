@@ -588,7 +588,7 @@ def normalizar(red, cuenta, publicacion, usuario, pagina=''):
         'compartidos': _numero(publicacion.get('shares_count')),
         'vistas': _vistas(red, publicacion), 'crecimiento': 0, 'destacando': False,
         'clics': _numero(publicacion.get('clics')) if red == 'facebook' else None,
-        'comentarios_crm': 0, 'comentarios_nuevos': 0, 'reglas': 0,
+        'comentarios_crm': 0, 'comentarios_nuevos': 0, 'reglas': 0, 'reglas_activas': 0,
         'url_pantalla': '', 'url_comentarios': '', 'url_ventana': '', 'url_reglas': '', 'url_asistente': '',
     }
 
@@ -618,7 +618,7 @@ def normalizar_historia(cuenta, historia, usuario, ahora):
         'id_comentarios': historia.id_externo, 'video': '',
         'reacciones': None, 'comentarios': None, 'compartidos': None,
         'vistas': None, 'crecimiento': 0, 'destacando': False, 'clics': None,
-        'comentarios_crm': 0, 'comentarios_nuevos': 0, 'reglas': 0,
+        'comentarios_crm': 0, 'comentarios_nuevos': 0, 'reglas': 0, 'reglas_activas': 0,
         'url_pantalla': '', 'url_comentarios': '', 'url_ventana': '', 'url_reglas': '', 'url_asistente': '',
         'vigente': historia.fecha_vencimiento > ahora, 'vence': historia.fecha_vencimiento,
         'respuestas': 0, 'url_respuestas': '',
@@ -673,7 +673,7 @@ def anotar_comentarios(publicaciones):
         ComentarioSocial.objects
         .filter(status=True, sesion_id__in=sorted({p['cuenta_id'] for p in publicaciones}), media_id__in=sorted(ids))
         .values('sesion_id', 'media_id')
-        .annotate(total=Count('id'), nuevos=Count('id', filter=Q(estado='nuevo')))
+        .annotate(total=Count('id'), nuevos=Count('id', filter=Q(estado='nuevo', dm_enviado=False)))
         .order_by()
     )
     conteos = {(fila['sesion_id'], fila['media_id']): fila for fila in filas}
@@ -698,15 +698,18 @@ def anotar_reglas(publicaciones):
     candidatas = [p for p in publicaciones if p['url_reglas']]
     if not candidatas:
         return
+    ids = {p['id'] for p in candidatas} | {p.get('id_comentarios') or p['id'] for p in candidatas}
     filas = (
         ReglaComentario.objects
-        .filter(status=True, sesion_id__in=sorted({p['cuenta_id'] for p in candidatas}),
-                media_id__in=sorted({p['id'] for p in candidatas}))
-        .values('sesion_id', 'media_id').annotate(total=Count('id')).order_by()
+        .filter(status=True, sesion_id__in=sorted({p['cuenta_id'] for p in candidatas}), media_id__in=sorted(ids))
+        .values('sesion_id', 'media_id').annotate(total=Count('id'), activas=Count('id', filter=Q(activa=True))).order_by()
     )
-    conteos = {(fila['sesion_id'], fila['media_id']): fila['total'] for fila in filas}
+    conteos = {(fila['sesion_id'], fila['media_id']): fila for fila in filas}
     for publicacion in candidatas:
-        publicacion['reglas'] = conteos.get((publicacion['cuenta_id'], publicacion['id']), 0)
+        claves = {publicacion['id'], publicacion.get('id_comentarios') or publicacion['id']}
+        suyas = [conteos[(publicacion['cuenta_id'], clave)] for clave in claves if (publicacion['cuenta_id'], clave) in conteos]
+        publicacion['reglas'] = sum(fila['total'] for fila in suyas)
+        publicacion['reglas_activas'] = sum(fila['activas'] for fila in suyas)
 
 
 def _interacciones(me_gusta, comentarios, compartidos):
@@ -795,10 +798,10 @@ def enlazar(publicaciones, rutas):
             if publicacion['segmento'] != 'historias':
                 publicacion['url_ventana'] = bandeja.url_comentarios(red)
         if publicacion['propia'] and bandeja.puede_abrir(rutas, url_reglas_red(red)):
-            publicacion['url_reglas'] = url_respuestas(red)
+            from .reglas_publicacion import url_de_publicacion
+            publicacion['url_reglas'] = url_de_publicacion(publicacion['cuenta_id'], publicacion['id'], red)
             if publicacion['segmento'] != 'historias':
-                publicacion['url_asistente'] = url_respuestas(red, asistente=1, cuenta=publicacion['cuenta_id'],
-                                                              publicacion=publicacion['id'])
+                publicacion['url_asistente'] = url_de_publicacion(publicacion['cuenta_id'], publicacion['id'], red, crear=1)
 
 
 def _orden(publicacion):

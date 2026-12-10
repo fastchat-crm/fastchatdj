@@ -272,7 +272,7 @@ def mensajes(usuario, sesiones, rutas, ahora):
     comentarios = {}
     if completa and redes_comentarios:
         filas = (ComentarioSocial.objects
-                 .filter(status=True, estado='nuevo', sesion_id__in=sorted(completa), canal__in=redes_comentarios)
+                 .filter(status=True, estado='nuevo', dm_enviado=False, sesion_id__in=sorted(completa), canal__in=redes_comentarios)
                  .values('canal').annotate(total=Count('id')).order_by())
         comentarios = {fila['canal']: fila['total'] for fila in filas}
     carriles = {}

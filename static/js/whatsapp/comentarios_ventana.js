@@ -241,7 +241,8 @@
         }
         meta.appendChild(hora);
         meta.appendChild(crear('span', 'cv-insignia cv-insignia-' + clase, fcT(mensaje.estado_texto)));
-        if (mensaje.mensaje_directo) {
+        var auto = mensaje.automatica && typeof mensaje.automatica === 'object' ? mensaje.automatica : null;
+        if (mensaje.mensaje_directo && !(auto && auto.privado)) {
             var directo = crear('span', 'cv-meta-dato');
             directo.appendChild(icono('fa fa-paper-plane'));
             directo.appendChild(crear('span', '', fcT('Mensaje directo enviado')));
@@ -254,7 +255,9 @@
         }
         cuerpo.appendChild(meta);
 
-        if (mensaje.respuesta) {
+        if (auto) cuerpo.appendChild(pintarAutomatica(auto));
+
+        if (mensaje.respuesta && !(auto && auto.publica)) {
             var respuesta = crear('div', 'cv-respuesta');
             respuesta.appendChild(crear('span', 'cv-respuesta-de', (fcT(mensaje.respuesta_de) || fcT('Respuesta')) + (mensaje.respuesta_hace ? ' · ' + mensaje.respuesta_hace : '')));
             respuesta.appendChild(crear('p', 'cv-texto', mensaje.respuesta));
@@ -272,6 +275,35 @@
         item.appendChild(avatar);
         item.appendChild(cuerpo);
         return item;
+    }
+
+    function lineaAutomatica(claseIcono, rotulo, texto, nota) {
+        var linea = crear('div', 'cv-auto-linea');
+        var cabeza = crear('span', 'cv-auto-rotulo');
+        cabeza.appendChild(icono(claseIcono));
+        cabeza.appendChild(crear('span', '', rotulo));
+        linea.appendChild(cabeza);
+        linea.appendChild(crear('p', 'cv-texto', texto));
+        if (nota) linea.appendChild(crear('small', 'cv-auto-nota', nota));
+        return linea;
+    }
+
+    function pintarAutomatica(auto) {
+        var caja = crear('div', 'cv-auto');
+        var cabecera = crear('div', 'cv-auto-cabecera');
+        cabecera.appendChild(icono('fa fa-robot'));
+        cabecera.appendChild(crear('span', 'cv-auto-titulo', fcF('Respuesta automática «%s»', auto.regla || '')));
+        if (auto.via) cabecera.appendChild(crear('span', 'cv-auto-via', fcT(auto.via)));
+        if (typeof auto.url_regla === 'string' && auto.url_regla.charAt(0) === '/') {
+            var enlace = crear('a', 'cv-meta-enlace', fcT('Ver la regla'));
+            enlace.href = auto.url_regla;
+            cabecera.appendChild(enlace);
+        }
+        caja.appendChild(cabecera);
+        if (auto.publica) caja.appendChild(lineaAutomatica('fa fa-comment', fcT('Respondió el comentario'), auto.publica));
+        if (auto.privado) caja.appendChild(lineaAutomatica('fa fa-paper-plane', fcT('Le escribió por privado'), auto.privado, fcT(auto.espera || '')));
+        if (!auto.publica && !auto.privado) caja.appendChild(crear('p', 'cv-auto-nota', fcT('No se envió nada: la regla solo puso una etiqueta o la red rechazó el envío.')));
+        return caja;
     }
 
     function boton(accion, claseIcono, texto, autor, extra) {

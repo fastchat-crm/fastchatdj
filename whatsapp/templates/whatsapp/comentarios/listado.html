@@ -8,7 +8,7 @@
 
 {% block content %}
     <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
-    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_ventana.css?v1.4">
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_bandeja.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/comentarios_tabla.css?v1.1">
     <div class="container-fluid p-0 pub-unificadas com-bandeja">
@@ -99,7 +99,7 @@
                             </p>
                             <p class="com-extracto">{{ f.comentario.texto|default:_('(sin texto)') }}</p>
                             {% if f.ultimo.es_comentario %}
-                            {% if f.comentario.estado == 'nuevo' %}<p class="com-ultimo com-ultimo-cliente"><i class="fa fa-hourglass-half" aria-hidden="true"></i><span class="com-ultimo-quien">{% trans "Esperando tu respuesta" %}</span><span class="com-ultimo-hora">{% blocktrans trimmed with hace=f.hace %}desde {{ hace }}{% endblocktrans %}</span></p>{% endif %}
+                            {% if f.pendiente %}<p class="com-ultimo com-ultimo-cliente"><i class="fa fa-hourglass-half" aria-hidden="true"></i><span class="com-ultimo-quien">{% trans "Esperando tu respuesta" %}</span><span class="com-ultimo-hora">{% blocktrans trimmed with hace=f.hace %}desde {{ hace }}{% endblocktrans %}</span></p>{% endif %}
                             {% else %}
                             <p class="com-ultimo com-ultimo-{{ f.ultimo.de }}">
                                 <i class="fa {% if f.ultimo.de == 'marca' %}fa-reply{% else %}fa-user{% endif %}" aria-hidden="true"></i>
@@ -109,8 +109,9 @@
                                 {% if f.ultimo.texto %}<span class="com-ultimo-texto">{{ f.ultimo.texto }}</span>{% endif %}
                             </p>
                             {% endif %}
-                            {% if f.respuestas_hilo or f.comentario.dm_enviado or f.url_conversacion %}
+                            {% if f.respuestas_hilo or f.comentario.dm_enviado or f.url_conversacion or f.auto %}
                             <p class="com-tdatos">
+                                {% if f.auto %}<span class="com-dato"><i class="fa fa-robot me-1" aria-hidden="true"></i>{% blocktrans trimmed with regla=f.auto.regla %}Respuesta automática «{{ regla }}»{% endblocktrans %}{% if f.auto.publica and f.auto.privado %} · {% trans "en público y por privado" %}{% elif f.auto.privado %} · {% trans "solo por privado" %}{% elif f.auto.publica %} · {% trans "en público" %}{% endif %}</span>{% endif %}
                                 {% if f.respuestas_hilo %}<span class="com-dato"><i class="fa fa-comments me-1" aria-hidden="true"></i>{% blocktrans trimmed count n=f.respuestas_hilo %}{{ n }} respuesta en el hilo{% plural %}{{ n }} respuestas en el hilo{% endblocktrans %}</span>{% endif %}
                                 {% if f.comentario.dm_enviado %}<span class="com-dato"><i class="fa fa-paper-plane me-1" aria-hidden="true"></i>{% trans "Mensaje directo enviado" %}</span>{% endif %}
                                 {% if f.url_conversacion %}<a href="{{ f.url_conversacion }}" class="com-enlace">{% trans "Ver conversación" %}</a>{% endif %}

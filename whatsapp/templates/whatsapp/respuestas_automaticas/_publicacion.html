@@ -1,0 +1,61 @@
+{% with c=contexto_pub p=contexto_pub.publicacion %}
+        <nav class="ra-pub-volver" aria-label="Volver">
+            <a class="btn btn-light btn-sm" href="/publicaciones/"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Publicaciones</a>
+            <a class="btn btn-light btn-sm" href="/respuestas-automaticas/{% if c.red %}?red={{ c.red }}{% endif %}"><i class="fa fa-robot me-1" aria-hidden="true"></i>Todas las respuestas automáticas</a>
+        </nav>
+        {% if c.invalido %}
+        <div class="card ra-sin-datos"><div class="card-body text-center">
+            <p class="mb-2"><strong>No encontramos esa publicación entre tus cuentas.</strong></p>
+            <p class="text-muted mb-3">Puede que la cuenta ya no esté conectada o que el enlace sea de otra persona.</p>
+            <a class="btn btn-primary" href="/respuestas-automaticas/">Ver todas las respuestas automáticas</a>
+        </div></div>
+        {% else %}
+        <section class="card ra-pub" aria-labelledby="raPubTitulo">
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-auto">
+                        {% if p.imagen %}<img class="ra-pub-imagen" src="{{ p.imagen }}" alt="" width="72" height="72" referrerpolicy="no-referrer">{% else %}<span class="ra-pub-imagen ra-pub-sin-imagen" aria-hidden="true"><i class="{{ p.icono_tipo|default:'fa fa-image' }}"></i></span>{% endif %}
+                    </div>
+                    <div class="col">
+                        <p class="ra-pub-cuenta"><i class="{{ p.icono_red }} ra-red-{{ c.red }}" aria-hidden="true"></i><span>{{ p.nombre_red }} · {{ p.cuenta }} · {{ p.nombre_tipo }}{% if p.fecha_texto %} · {{ p.fecha_texto }}{% endif %}</span></p>
+                        <h2 class="ra-pub-titulo" id="raPubTitulo">Respuestas automáticas de esta publicación</h2>
+                        <p class="ra-pub-texto">{{ c.texto|default:"Sin texto" }}</p>
+                        {% if p.aviso %}<p class="ra-pub-aviso"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>{{ p.aviso }}</p>{% endif %}
+                    </div>
+                    <div class="col-12 col-md-auto ra-pub-acciones">
+                        <button type="button" class="btn btn-primary" data-ra-crear-pub><i class="fa fa-plus me-1" aria-hidden="true"></i>Crear para esta publicación</button>
+                        {% if p.enlace %}<a class="btn btn-light" href="{{ p.enlace }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Ver en {{ p.nombre_red }}<span class="visually-hidden"> (se abre en otra pestaña)</span></a>{% endif %}
+                    </div>
+                </div>
+                <p class="ra-precedencia"><i class="fa fa-arrow-down-short-wide me-1" aria-hidden="true"></i><strong>¿Cuál gana?</strong> {{ c.precedencia }}</p>
+            </div>
+        </section>
+
+        <section class="ra-grupo" aria-labelledby="raPropias">
+            <h3 class="ra-grupo-titulo" id="raPropias"><i class="fa fa-crosshairs" aria-hidden="true"></i>Solo para esta publicación <span class="badge ra-cuenta">{{ c.propias|length }}</span></h3>
+            {% if c.propias %}
+            <div class="ra-reglas">
+                {% for r in c.propias %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' with prefijo='propia' %}{% endfor %}
+            </div>
+            {% else %}
+            <div class="card ra-vacio-pub"><div class="card-body">
+                <p class="mb-1"><strong>Esta publicación no tiene respuestas propias.</strong></p>
+                <p class="text-muted mb-3">{% if c.generales_activas %}Sus comentarios usan las {{ c.generales_activas }} regla{{ c.generales_activas|pluralize }} general{{ c.generales_activas|pluralize:"es" }} activa{{ c.generales_activas|pluralize }} de la cuenta que ves abajo.{% else %}Y la cuenta no tiene reglas generales activas: hoy nadie responde solo a sus comentarios.{% endif %}</p>
+                <button type="button" class="btn btn-primary" data-ra-crear-pub><i class="fa fa-plus me-1" aria-hidden="true"></i>Crear una para esta publicación</button>
+            </div></div>
+            {% endif %}
+        </section>
+
+        <section class="ra-grupo" aria-labelledby="raGenerales">
+            <h3 class="ra-grupo-titulo" id="raGenerales"><i class="fa fa-layer-group" aria-hidden="true"></i>Generales de la cuenta que también aplican <span class="badge ra-cuenta">{{ c.generales|length }}</span></h3>
+            <p class="ra-ayuda">Se usan en esta publicación cuando ninguna de las suyas coincide. Las pausadas no responden.</p>
+            {% if c.generales %}
+            <div class="ra-reglas">
+                {% for r in c.generales %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' with prefijo='general' %}{% endfor %}
+            </div>
+            {% else %}
+            <div class="card ra-vacio-pub"><div class="card-body text-muted">La cuenta {{ p.cuenta }} no tiene reglas generales.</div></div>
+            {% endif %}
+        </section>
+        {% endif %}
+{% endwith %}

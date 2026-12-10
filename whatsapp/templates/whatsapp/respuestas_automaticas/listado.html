@@ -1,13 +1,16 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/reglas_comentarios.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/reglas_comentarios.css?v1.4">
     <link rel="stylesheet" href="/static/css/whatsapp/asistente_reglas.css?v1.5">
-    <link rel="stylesheet" href="/static/css/whatsapp/respuestas_automaticas.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/respuestas_automaticas.css?v1.4">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0 ra" id="ra" data-red-inicial="{{ red_inicial }}">
+        {% if contexto_pub %}
+        {% include 'whatsapp/respuestas_automaticas/_publicacion.html' %}
+        {% else %}
         <div class="ra-barra">
             <div class="ra-chips" role="group" aria-label="Filtrar por red">
                 {% for c in chips %}
@@ -29,7 +32,7 @@
                             {% endfor %}
                         </ul>
                     </div>
-                    <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#modalRegla"><i class="fa fa-plus" aria-hidden="true"></i> Nueva regla</button>
+                    <button class="btn btn-light" type="button" data-ra-nueva><i class="fa fa-plus" aria-hidden="true"></i> Nueva regla</button>
                 {% endif %}
                 {% if datos_asistente %}
                     <button type="button" class="btn btn-primary" data-abrir-asistente><i class="fa fa-bolt" aria-hidden="true"></i> Crear respuesta automática</button>
@@ -54,19 +57,8 @@
                 <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="ra-panel-{{ t.clave }}" role="tabpanel" aria-labelledby="ra-tab-{{ t.clave }}" tabindex="0">
                     <p class="ra-ayuda">{{ t.ayuda }}</p>
                     {% if t.reglas %}
-                        <div class="card mb-3">
-                            <div class="card-body">
-                                <div class="table-responsive">
-                                    <table class="table table-striped align-middle">
-                                        <thead>
-                                            <tr><th>Red</th><th>Orden</th><th>Nombre</th><th>Palabras clave</th><th>Acciones al coincidir</th><th>Resultados</th><th>Estado</th><th class="ra-col-acciones">Acciones</th></tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for r in t.reglas %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' %}{% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
+                        <div class="ra-reglas">
+                            {% for r in t.reglas %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' with prefijo=t.clave %}{% endfor %}
                         </div>
                     {% endif %}
                     {% if t.flujos %}
@@ -131,7 +123,9 @@
                 </div>
             {% endfor %}
         </div>
+        {% endif %}
     </div>
+    {% if datos_publicacion %}{{ datos_publicacion|json_script:"raPublicacion" }}{% endif %}
 
     {% include 'whatsapp/reglas_comentarios/_modal_regla.html' %}
     {% include 'whatsapp/reglas_comentarios/_asistente.html' %}
@@ -162,7 +156,7 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/reglas_comentarios.js?v1.9"></script>
+    <script src="/static/js/whatsapp/reglas_comentarios.js?v2.0"></script>
     <script src="/static/js/whatsapp/asistente_reglas.js?v1.3"></script>
     <script src="/static/js/whatsapp/respuestas_automaticas.js?v1.0"></script>
     <script src="/static/js/whatsapp/bienvenida_instagram.js?v1.2"></script>

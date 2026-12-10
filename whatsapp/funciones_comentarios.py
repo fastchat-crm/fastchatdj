@@ -222,9 +222,35 @@ def _normalizar(texto):
     return texto.lower()
 
 
+def palabra_en_texto(palabra, texto_normalizado):
+    """True si `palabra` (una o varias palabras) aparece entera en el texto, sin importar tildes ni mayúsculas:
+    «precio» coincide con «¿Precio?» o «#precio», pero no con «preciosa»; «cuanto cuesta» admite varios espacios."""
+    partes = _normalizar(palabra).split()
+    if not partes or not any(ch.isalnum() for ch in ''.join(partes)):
+        return False
+    patron = r'(?<![a-z0-9])' + r'\s+'.join(re.escape(p) for p in partes) + r'(?![a-z0-9])'
+    return re.search(patron, texto_normalizado or '') is not None
+
+
 def _keywords_coinciden(regla, texto_normalizado):
     keywords = regla.lista_keywords()
-    return bool(keywords) and any(_normalizar(k) in texto_normalizado for k in keywords)
+    return bool(keywords) and any(palabra_en_texto(k, texto_normalizado) for k in keywords)
+
+
+def regla_es_de_la_publicacion(media_regla, canal, media_comentario):
+    """La regla acotada a una publicación vale para sus comentarios. En Facebook un reel o un video se elige por su id
+    de video ('123') y sus comentarios llegan con el de la entrada del feed ('<página>_123'): cuentan los dos."""
+    if not media_regla or not media_comentario:
+        return False
+    if media_regla == media_comentario:
+        return True
+    return canal == 'facebook' and '_' not in media_regla and media_comentario.endswith('_' + media_regla)
+
+
+def orden_del_motor(regla):
+    """Precedencia: primero las reglas de la publicación, después las generales de la cuenta; dentro de cada grupo,
+    por número de orden y antigüedad."""
+    return (0 if regla.media_id else 1, regla.orden, regla.id)
 
 
 def _es_para_todos(regla):
@@ -473,8 +499,11 @@ def _aplicar_regla(comentario, regla, via):
 def procesar_reglas_comentario(comentario):
     """Motor comentario→DM. Devuelve la regla aplicada o None.
 
+    Primero se prueban las reglas de la publicación y después las generales de la cuenta
+    (`orden_del_motor`).
+
     1. Reglas con palabras clave, en orden: gana la primera que coincide
-       (sin tildes ni mayúsculas).
+       (palabras completas, sin tildes ni mayúsculas: `palabra_en_texto`).
     2. Si ninguna coincidió, la IA elige entre las reglas con `intencion`
        (`agents_ai.ai_actions.comentarios_social`). Corre antes de la primera
        regla «para todos» para que esa siga siendo el último recurso.
@@ -482,15 +511,15 @@ def procesar_reglas_comentario(comentario):
 
     `media_id` en la regla la acota a una publicación.
     """
-    reglas = [
+    reglas = sorted((
         r for r in (ReglaComentario.objects
                     .filter(sesion=comentario.sesion, canal=comentario.canal,
                             activa=True, status=True)
                     .select_related('etiqueta')
                     .prefetch_related('enlaces')
                     .order_by('orden', 'id'))
-        if not r.media_id or r.media_id == comentario.media_id
-    ]
+        if not r.media_id or regla_es_de_la_publicacion(r.media_id, comentario.canal, comentario.media_id)
+    ), key=orden_del_motor)
     texto = _normalizar(comentario.texto)
     ia_evaluada = False
     for regla in reglas:

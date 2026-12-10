@@ -86,7 +86,7 @@ def _actividad(usuario, rutas, horas, ahora):
         return None
     corte = ahora - timedelta(hours=horas)
     comentarios = ComentarioSocial.objects.filter(status=True, sesion__in=sesiones, fecha_comentario__gte=corte)
-    conteo = comentarios.aggregate(total=Count('id'), sin_responder=Count('id', filter=Q(estado='nuevo')))
+    conteo = comentarios.aggregate(total=Count('id'), sin_responder=Count('id', filter=Q(estado='nuevo', dm_enviado=False)))
     historias = (InteraccionHistoria.objects
                  .filter(status=True, mensaje__conversacion__contacto__sesion__in=sesiones, mensaje__fecha__gte=corte)
                  .aggregate(respuestas=Count('id', filter=Q(tipo='respuesta')),
@@ -102,7 +102,7 @@ def _actividad(usuario, rutas, horas, ahora):
                                for red in ('instagram', 'facebook'))
     recientes = [{
         'autor': c.autor_username or 'Alguien', 'texto': (c.texto or '').strip(), 'fecha': c.fecha_comentario,
-        'icono': ICONO_CANAL.get(c.canal, 'fa fa-comment'), 'nuevo': c.estado == 'nuevo',
+        'icono': ICONO_CANAL.get(c.canal, 'fa fa-comment'), 'nuevo': c.estado == 'nuevo' and not c.dm_enviado,
     } for c in comentarios.order_by('-fecha_comentario', '-id')[:LIMITE_COMENTARIOS]]
     publicaciones = []
     vistas = set()

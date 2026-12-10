@@ -305,9 +305,10 @@ class TarjetaTest(SimpleTestCase):
             pub.enlazar([p], set())
         return p
 
-    def test_la_tarjeta_propia_lleva_el_asistente_con_cuenta_y_publicacion(self):
+    def test_la_tarjeta_propia_lleva_crear_con_la_publicacion_firmada(self):
+        from whatsapp.reglas_publicacion import url_de_publicacion
         p = self.enlazar()
-        self.assertEqual(p['url_asistente'], '/respuestas-automaticas/?red=instagram&asistente=1&cuenta=7&publicacion=555')
+        self.assertEqual(p['url_asistente'], url_de_publicacion(7, '555', 'instagram', crear=1))
 
     def test_ni_la_ajena_ni_la_historia_lo_llevan(self):
         self.assertEqual(self.enlazar(propia=False)['url_asistente'], '')

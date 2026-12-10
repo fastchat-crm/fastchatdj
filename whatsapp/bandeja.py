@@ -474,7 +474,7 @@ def nuevos_por_red(usuario):
     from .permisos_sesion import sesiones_vista_completa
     filas = (
         ComentarioSocial.objects
-        .filter(status=True, estado='nuevo', sesion__in=sesiones_vista_completa(usuario))
+        .filter(status=True, estado='nuevo', dm_enviado=False, sesion__in=sesiones_vista_completa(usuario))
         .values('canal').annotate(total=Count('id')).order_by()
     )
     return {fila['canal']: fila['total'] for fila in filas}

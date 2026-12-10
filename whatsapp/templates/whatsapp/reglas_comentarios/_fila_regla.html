@@ -1,79 +1,87 @@
-                        <tr data-id="{{ r.id }}" class="ra-fila" data-red="{{ r.canal }}">
-                            {% if con_red %}<td><span class="ra-red ra-red-{{ r.canal }}"><i class="{% if r.canal == 'instagram' %}fab fa-instagram{% else %}fab fa-facebook{% endif %}" aria-hidden="true"></i>{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}</span></td>{% endif %}
-                            <td>{{ r.orden }}</td>
-                            <td>
-                                <strong>{{ r.nombre }}</strong><br>
-                                <small class="text-muted">{{ r.sesion.nombre|default:r.sesion.session_id }}{% if r.media_id == 'solo_menciones' %} · solo menciones en historias{% elif r.media_id %} · solo publicación o historia {{ r.media_id }}{% endif %}</small>
-                            </td>
-                            <td>
-                                {% if r.keywords %}
-                                    <small>{{ r.keywords }}</small>
-                                {% elif r.media_id == 'solo_menciones' %}
-                                    <small class="text-muted">Menciones en historias</small>
-                                {% elif not r.intencion and r.disparar_por_dm %}
-                                    <small class="text-muted">Cualquier respuesta a la historia</small>
-                                {% elif not r.intencion %}
-                                    <small class="text-muted">Todos los comentarios</small>
-                                {% endif %}
-                                {% if r.intencion %}
-                                    <div class="regla-intencion" title="La IA usa esta descripción cuando ninguna palabra coincide">
-                                        <i class="fa fa-wand-magic-sparkles"></i> {{ r.intencion|truncatechars:70 }}
+                        <article data-id="{{ r.id }}" class="ra-regla ra-fila{% if not r.activa %} ra-regla-pausada{% endif %}" data-red="{{ r.canal }}" aria-labelledby="ra-regla-{{ r.id }}{% if prefijo %}-{{ prefijo }}{% endif %}">
+                            <div class="ra-regla-cabecera">
+                                <span class="ra-red ra-red-{{ r.canal }}" title="{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}"><i class="{% if r.canal == 'instagram' %}fab fa-instagram{% else %}fab fa-facebook{% endif %}" aria-hidden="true"></i><span class="visually-hidden">{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}</span></span>
+                                <div class="ra-regla-nombre">
+                                    <h3 class="ra-regla-titulo" id="ra-regla-{{ r.id }}{% if prefijo %}-{{ prefijo }}{% endif %}">{{ r.nombre }}</h3>
+                                    <span class="ra-regla-cuenta">{{ r.sesion.nombre|default:r.sesion.session_id }} · orden {{ r.orden }}</span>
+                                </div>
+                                {% if r.activa %}<span class="badge ra-estado ra-estado-activa"><i class="fa fa-circle-check" aria-hidden="true"></i> Activa</span>{% else %}<span class="badge ra-estado ra-estado-pausada"><i class="fa fa-circle-pause" aria-hidden="true"></i> Pausada</span>{% endif %}
+                                <div class="ra-regla-botones">
+                                    <button type="button" class="btn btn-sm btn-secondary btn-edit" title="Editar" aria-label="Editar {{ r.nombre }}"
+                                            data-id="{{ r.id }}" data-nombre="{{ r.nombre }}"
+                                            data-keywords="{{ r.keywords }}" data-media="{{ r.media_id }}"
+                                            data-publica="{{ r.respuesta_publica }}" data-dm="{{ r.mensaje_dm }}"
+                                            data-variantes="{{ r.respuestas_publicas_extra }}"
+                                            data-apertura="{{ r.mensaje_apertura }}" data-boton="{{ r.boton_apertura }}"
+                                            data-pordm="{{ r.disparar_por_dm|yesno:'1,0' }}"
+                                            data-pormencion="{{ r.disparar_por_mencion|yesno:'1,0' }}"
+                                            data-historia="{{ r.de_historia|yesno:'1,0' }}"
+                                            data-tarjeta-titulo="{{ r.tarjeta_titulo }}" data-tarjeta-subtitulo="{{ r.tarjeta_subtitulo }}"
+                                            data-tarjeta-imagen="{% if r.tarjeta_imagen %}{{ r.tarjeta_imagen.url }}{% endif %}"
+                                            data-intencion="{{ r.intencion }}"
+                                            data-seguir="{{ r.exigir_seguir|yesno:'1,0' }}" data-nosigue="{{ r.mensaje_no_sigue }}"
+                                            data-seguimiento="{{ r.mensaje_seguimiento }}" data-minutos="{{ r.minutos_seguimiento }}"
+                                            {% with en=r.enlaces_activos %}{% for e in en %}data-link{{ e.orden }}-titulo="{{ e.titulo }}" data-link{{ e.orden }}-url="{{ e.url_destino }}" {% endfor %}{% endwith %}
+                                            data-etiqueta="{{ r.etiqueta_id|default:'' }}"
+                                            data-sesion="{{ r.sesion_id }}" data-orden="{{ r.orden }}"
+                                            data-activa="{{ r.activa|yesno:'1,0' }}">
+                                        <i class="fa fa-pen" aria-hidden="true"></i><span class="ra-boton-texto">Editar</span>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-light btn-toggle" title="{% if r.activa %}Pausar{% else %}Activar{% endif %}" aria-label="{% if r.activa %}Pausar{% else %}Activar{% endif %} {{ r.nombre }}"
+                                            data-id="{{ r.id }}" data-activa="{{ r.activa|yesno:'1,0' }}">
+                                        <i class="fa {% if r.activa %}fa-pause{% else %}fa-play{% endif %}" aria-hidden="true"></i><span class="ra-boton-texto">{% if r.activa %}Pausar{% else %}Activar{% endif %}</span>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-danger btn-del" title="Eliminar" aria-label="Eliminar {{ r.nombre }}"
+                                            data-id="{{ r.id }}" data-nombre="{{ r.nombre }}">
+                                        <i class="fa fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <ul class="ra-regla-chips" aria-label="Cuándo y dónde actúa">
+                                <li class="ra-dato ra-dato-cuando">
+                                    <i class="fa fa-bolt" aria-hidden="true"></i>
+                                    {% if r.vista_disparo == 'palabras' %}Contiene {% for p in r.vista_palabras %}«{{ p }}»{% if not forloop.last %}, {% endif %}{% endfor %}{% if r.vista_palabras_mas %} y {{ r.vista_palabras_mas }} más{% endif %}
+                                    {% elif r.vista_disparo == 'ia' %}La IA reconoce: {{ r.vista_intencion }}
+                                    {% elif r.vista_disparo == 'mencion' %}Te mencionan en una historia
+                                    {% elif r.vista_disparo == 'historia' %}Responden a la historia
+                                    {% else %}Cualquier comentario{% endif %}
+                                </li>
+                                <li class="ra-dato ra-dato-donde">
+                                    {% if r.vista_alcance == 'publicacion' %}<i class="fa fa-crosshairs" aria-hidden="true"></i>{% if contexto_pub and not contexto_pub.invalido %}Solo esta publicación{% elif r.vista_url_publicacion %}<a href="{{ r.vista_url_publicacion }}">Solo una publicación</a>{% else %}Solo una publicación{% endif %}
+                                    {% elif r.vista_alcance == 'historia' %}<i class="fa fa-clock" aria-hidden="true"></i>Una historia
+                                    {% elif r.vista_alcance == 'menciones' %}<i class="fa fa-at" aria-hidden="true"></i>Menciones en historias
+                                    {% else %}<i class="fa fa-layer-group" aria-hidden="true"></i>Toda la cuenta{% endif %}
+                                </li>
+                                {% if r.vista_disparo == 'palabras' and r.intencion %}<li class="ra-dato"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Y la IA: {{ r.vista_intencion }}</li>{% endif %}
+                                {% if r.disparar_por_dm %}<li class="ra-dato"><i class="fa fa-inbox" aria-hidden="true"></i>También por mensaje directo</li>{% endif %}
+                                {% if r.disparar_por_mencion and r.vista_alcance != 'menciones' %}<li class="ra-dato"><i class="fa fa-at" aria-hidden="true"></i>También menciones</li>{% endif %}
+                            </ul>
+                            <div class="row g-2 ra-regla-hace">
+                                {% if r.vista_publica %}
+                                <div class="col-12 col-lg-6">
+                                    <div class="ra-hace ra-hace-publica">
+                                        <span class="ra-hace-titulo"><i class="fa fa-comment" aria-hidden="true"></i>Responde el comentario</span>
+                                        <p class="ra-hace-texto">«{{ r.vista_publica }}»</p>
+                                        {% if r.vista_variantes %}<span class="ra-hace-nota">Rota entre {{ r.vista_variantes|add:1 }} respuestas</span>{% endif %}
                                     </div>
+                                </div>
                                 {% endif %}
-                            </td>
-                            <td>
-                                {% if r.respuesta_publica or r.respuestas_publicas_extra %}<span class="badge bg-success"><i class="fa fa-comment"></i> Público</span>{% endif %}
-                                {% if r.respuestas_publicas_extra %}<span class="badge bg-light text-dark border" title="Rota entre varias respuestas"><i class="fa fa-shuffle"></i> Variantes</span>{% endif %}
-                                {% if r.mensaje_apertura %}<span class="badge bg-primary" title="Primero un DM con botón"><i class="fa fa-hand-pointer"></i> Botón</span>{% endif %}
-                                {% if r.mensaje_dm %}<span class="badge bg-primary"><i class="fa fa-paper-plane"></i> DM</span>{% endif %}
-                                {% if r.disparar_por_dm %}<span class="badge bg-dark" title="También por DM y respuestas a historias"><i class="fa fa-inbox"></i> DM e historias</span>{% endif %}
-                                {% if r.disparar_por_mencion %}<span class="badge bg-dark" title="Responde cuando mencionan la cuenta en una historia"><i class="fa fa-at"></i> Menciones</span>{% endif %}
-                                {% if r.tarjeta_titulo %}<span class="badge bg-secondary" title="El mensaje privado lleva una tarjeta con imagen"><i class="fa fa-id-card"></i> Tarjeta</span>{% endif %}
-                                {% if r.exigir_seguir %}<span class="badge bg-warning text-dark" title="Entrega el DM solo a seguidores"><i class="fa fa-user-check"></i> Exige seguir</span>{% endif %}
-                                {% if r.enlaces_activos %}<span class="badge bg-secondary" title="Botones con link rastreados"><i class="fa fa-link"></i> {{ r.enlaces_activos|length }} link{{ r.enlaces_activos|length|pluralize }}</span>{% endif %}
-                                {% if r.mensaje_seguimiento %}<span class="badge bg-light text-dark border" title="Mensaje de seguimiento a los {{ r.minutos_seguimiento }} min"><i class="fa fa-clock"></i> Seguimiento</span>{% endif %}
-                                {% if r.etiqueta %}<span class="badge" style="background:{{ r.etiqueta.color }}">{{ r.etiqueta.nombre }}</span>{% endif %}
-                            </td>
-                            <td class="regla-resultados">
-                                <div><b>{{ r.usos }}</b> uso{{ r.usos|pluralize }}</div>
-                                <small class="text-muted">{{ r.total_dms }} DM · {{ r.total_clics }} clic{{ r.total_clics|pluralize }}{% if r.total_dms and r.enlaces_activos %} · {% widthratio r.total_clics r.total_dms 100 %}%{% endif %}</small>
-                                {% if r.total_ia %}<div><small class="text-primary"><i class="fa fa-wand-magic-sparkles"></i> {{ r.total_ia }} por IA</small></div>{% endif %}
-                            </td>
-                            <td>
-                                {% if r.activa %}
-                                    <span class="badge bg-success">Activa</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">Pausada</span>
+                                {% if r.vista_dm %}
+                                <div class="col-12 col-lg-6">
+                                    <div class="ra-hace ra-hace-dm">
+                                        <span class="ra-hace-titulo"><i class="fa fa-paper-plane" aria-hidden="true"></i>Escribe por privado (DM)</span>
+                                        {% if r.vista_apertura %}<p class="ra-hace-texto">Primero «{{ r.vista_apertura }}» con el botón «{{ r.boton_apertura }}»; al tocarlo: «{{ r.vista_dm }}»</p>{% else %}<p class="ra-hace-texto">«{{ r.vista_dm }}»</p>{% endif %}
+                                        {% if r.exigir_seguir or r.tarjeta_titulo or r.enlaces_activos or r.mensaje_seguimiento %}
+                                        <span class="ra-hace-nota">{% if r.exigir_seguir %}Solo a quien sigue la cuenta. {% endif %}{% if r.tarjeta_titulo %}Con tarjeta e imagen. {% endif %}{% if r.enlaces_activos %}{{ r.enlaces_activos|length }} botón{{ r.enlaces_activos|length|pluralize:"es" }} con link. {% endif %}{% if r.mensaje_seguimiento %}Seguimiento a los {{ r.minutos_seguimiento }} min.{% endif %}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
                                 {% endif %}
-                            </td>
-                            <td>
-                                <button class="btn btn-sm btn-secondary btn-edit" title="Editar"
-                                        data-id="{{ r.id }}" data-nombre="{{ r.nombre }}"
-                                        data-keywords="{{ r.keywords }}" data-media="{{ r.media_id }}"
-                                        data-publica="{{ r.respuesta_publica }}" data-dm="{{ r.mensaje_dm }}"
-                                        data-variantes="{{ r.respuestas_publicas_extra }}"
-                                        data-apertura="{{ r.mensaje_apertura }}" data-boton="{{ r.boton_apertura }}"
-                                        data-pordm="{{ r.disparar_por_dm|yesno:'1,0' }}"
-                                        data-pormencion="{{ r.disparar_por_mencion|yesno:'1,0' }}"
-                                        data-historia="{{ r.de_historia|yesno:'1,0' }}"
-                                        data-tarjeta-titulo="{{ r.tarjeta_titulo }}" data-tarjeta-subtitulo="{{ r.tarjeta_subtitulo }}"
-                                        data-tarjeta-imagen="{% if r.tarjeta_imagen %}{{ r.tarjeta_imagen.url }}{% endif %}"
-                                        data-intencion="{{ r.intencion }}"
-                                        data-seguir="{{ r.exigir_seguir|yesno:'1,0' }}" data-nosigue="{{ r.mensaje_no_sigue }}"
-                                        data-seguimiento="{{ r.mensaje_seguimiento }}" data-minutos="{{ r.minutos_seguimiento }}"
-                                        {% with en=r.enlaces_activos %}{% for e in en %}data-link{{ e.orden }}-titulo="{{ e.titulo }}" data-link{{ e.orden }}-url="{{ e.url_destino }}" {% endfor %}{% endwith %}
-                                        data-etiqueta="{{ r.etiqueta_id|default:'' }}"
-                                        data-sesion="{{ r.sesion_id }}" data-orden="{{ r.orden }}"
-                                        data-activa="{{ r.activa|yesno:'1,0' }}">
-                                    <i class="fa fa-pen"></i>
-                                </button>
-                                <button class="btn btn-sm btn-warning btn-toggle" title="Activar / pausar"
-                                        data-id="{{ r.id }}" data-activa="{{ r.activa|yesno:'1,0' }}">
-                                    <i class="fa fa-power-off"></i>
-                                </button>
-                                <button class="btn btn-sm btn-danger btn-del" title="Eliminar"
-                                        data-id="{{ r.id }}" data-nombre="{{ r.nombre }}">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </td>
-                        </tr>
+                                {% if not r.vista_publica and not r.vista_dm %}
+                                <div class="col-12"><p class="ra-hace-vacio mb-0"><i class="fa fa-circle-info" aria-hidden="true"></i> No responde ni escribe: {% if r.etiqueta %}solo pone la etiqueta «{{ r.etiqueta.nombre }}».{% else %}no hace nada todavía.{% endif %}</p></div>
+                                {% endif %}
+                            </div>
+                            <p class="ra-regla-uso">
+                                <i class="fa fa-chart-simple" aria-hidden="true"></i>{{ r.vista_uso }}{% if r.total_dms %} · {{ r.total_dms }} por privado{% endif %}{% if r.enlaces_activos %} · {{ r.total_clics }} clic{{ r.total_clics|pluralize }}{% endif %}{% if r.total_ia %} · {{ r.total_ia }} por IA{% endif %}{% if r.etiqueta and r.vista_publica or r.etiqueta and r.vista_dm %} · etiqueta «{{ r.etiqueta.nombre }}»{% endif %}
+                            </p>
+                        </article>

@@ -1,205 +1,228 @@
-    <div class="modal fade" id="modalRegla" tabindex="-1" data-bs-focus="false">
-        <div class="modal-dialog modal-lg">
-            <form class="modal-content" id="formRegla" enctype="multipart/form-data">
+    <div class="modal fade" id="modalRegla" tabindex="-1" aria-labelledby="reglaTitulo" aria-hidden="true" data-bs-focus="false">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+            <form class="modal-content" id="formRegla" enctype="multipart/form-data" novalidate autocomplete="off">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title">Nueva regla</h5>
-                    <button type="button" class="btn btn-sm btn-primary ms-auto me-2 tour-btn"
-                            data-tour-iniciar="regla_form" data-tour-auto="regla_form">
-                        <i class="fa fa-route me-1"></i> Guíame
-                    </button>
-                    <button type="button" class="btn-close ms-0" data-bs-dismiss="modal"></button>
+                    <h5 class="modal-title" id="reglaTitulo">Nueva respuesta automática</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="action" value="add">
                     <input type="hidden" name="pk" value="">
-                    <div class="row g-3 mb-3" data-tour="regla-nombre">
-                        <div class="col-md-5">
-                            <label class="form-label">Nombre *</label>
-                            <input type="text" name="nombre" class="form-control" required maxlength="120"
-                                   placeholder="Ej: Comentarios que piden precio">
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Cuenta *</label>
-                            <select name="sesion_id" class="form-select" required>
-                                {% for s in sesiones %}
-                                    <option value="{{ s.id }}" data-canal="{{ s.canal_regla|default:canal }}">{{ s.nombre|default:s.session_id }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Orden</label>
-                            <input type="number" name="orden" class="form-control" min="1" value="1">
-                        </div>
-                    </div>
-                    <div class="row g-3 mb-3" data-tour="regla-keywords">
-                        <div class="col-md-7">
-                            <label class="form-label">Palabras clave</label>
-                            <input type="text" name="keywords" class="form-control"
-                                   placeholder="precio, info, quiero, cuánto cuesta">
-                            <small class="text-muted">Separadas por coma, sin importar tildes ni mayúsculas. Vacío y sin intención = todos los comentarios.</small>
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Solo esta publicación</label>
-                            <input type="text" name="media_id" class="form-control" placeholder="ID de la publicación (opcional)">
-                        </div>
-                    </div>
-                    <div class="mb-3" data-tour="regla-intencion">
-                        <label class="form-label"><i class="fa fa-wand-magic-sparkles text-primary me-1"></i> Intención <small class="text-muted">(la IA entiende lo que quisieron decir)</small></label>
-                        <input type="text" name="intencion" class="form-control" maxlength="300"
-                               placeholder="Ej: Pregunta cuánto cuesta o pide la lista de precios">
-                        <small class="text-muted">Opcional. Si ninguna palabra clave coincide, la IA lee el comentario y elige la regla por intención (ej. "¿en cuánto sale?" sin decir "precio"). Usa la API key del agente de la cuenta.</small>
-                    </div>
-                    <div class="regla-seccion" data-tour="regla-publica">
-                        <div class="regla-seccion-titulo"><span class="regla-paso">1</span> Respuesta pública <small class="text-muted">(la ven todos)</small></div>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Respuesta principal</label>
-                                <textarea name="respuesta_publica" class="form-control" rows="3"
-                                          placeholder="Opcional. Ej: ¡Listo {usuario}! Te escribimos por DM 📩"></textarea>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Variantes <small class="text-muted">(una por línea)</small></label>
-                                <textarea name="respuestas_publicas_extra" class="form-control" rows="3"
-                                          placeholder="¡Te enviamos la info por mensaje! ✨&#10;Revisa tus DMs 😉&#10;¡Hecho! Mira tu bandeja de mensajes"></textarea>
-                            </div>
-                        </div>
-                        <small class="text-muted">Se elige una al azar. Repetir siempre el mismo texto hace que Meta marque la cuenta como spam.</small>
-                    </div>
-                    <div class="regla-seccion" data-tour="regla-apertura">
-                        <div class="regla-seccion-titulo"><span class="regla-paso">2</span> DM con botón <small class="text-muted">(opcional, recomendado)</small></div>
-                        <div class="row g-3">
-                            <div class="col-md-8">
-                                <label class="form-label">Mensaje de apertura</label>
-                                <textarea name="mensaje_apertura" class="form-control" rows="2" maxlength="640"
-                                          placeholder="Ej: ¡Hola {usuario}! 👋 ¿Te envío los precios por aquí?"></textarea>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Texto del botón</label>
-                                <input type="text" name="boton_apertura" class="form-control" maxlength="20"
-                                       placeholder="Ej: Sí, envíamelos">
-                                <small class="text-muted">Máx. 20 caracteres.</small>
-                            </div>
-                        </div>
-                        <small class="text-muted">Al tocar el botón se envía el Mensaje DM. Llega mejor y la persona entra a tu bandeja.</small>
-                        {% if canal == 'instagram' or mostrar_instagram %}
-                            <div class="regla-sub solo-instagram" data-tour="regla-seguir">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" name="exigir_seguir" id="chkReglaSeguir">
-                                    <label class="form-check-label" for="chkReglaSeguir">
-                                        <i class="fa fa-user-check me-1"></i> Entregar solo a quien siga la cuenta
-                                    </label>
-                                </div>
-                                <div class="regla-seguir-campos mt-2">
-                                    <label class="form-label">Mensaje si todavía no sigue</label>
-                                    <textarea name="mensaje_no_sigue" class="form-control" rows="2"
-                                              placeholder="Todavía no vemos que nos sigas 🙈 Síguenos y vuelve a tocar el botón."></textarea>
-                                    <small class="text-muted">Si dejas vacíos el mensaje de apertura o el botón, usamos un texto que pide seguir. Si Instagram no informa si sigue, se entrega igual.</small>
-                                </div>
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="regla-seccion" data-tour="regla-dm">
-                        <div class="regla-seccion-titulo"><span class="regla-paso">3</span> Mensaje DM <small class="text-muted">(privado)</small></div>
-                        <textarea name="mensaje_dm" class="form-control" rows="3"
-                                  placeholder="Opcional. Ej: ¡Hola {usuario}! Aquí va la info que pediste…"></textarea>
-                        <small class="text-muted">Usa <code>{usuario}</code> para saludar por su nombre. Cuando la persona responde, la conversación aparece en tu bandeja y la atiende el agente.</small>
-                        <div class="row g-2 mt-1" data-tour="regla-links">
-                            <div class="col-12">
-                                <label class="form-label mb-0"><i class="fa fa-link me-1"></i> Botones con link <small class="text-muted">(opcional, hasta 2 · contamos los clics)</small></label>
-                            </div>
-                            <div class="col-md-4">
-                                <input type="text" name="link1_titulo" class="form-control" maxlength="20" placeholder="Ej: Ver catálogo">
-                            </div>
-                            <div class="col-md-8">
-                                <input type="url" name="link1_url" class="form-control" placeholder="https://tutienda.com/catalogo">
-                            </div>
-                            <div class="col-md-4">
-                                <input type="text" name="link2_titulo" class="form-control" maxlength="20" placeholder="Ej: Comprar ahora">
-                            </div>
-                            <div class="col-md-8">
-                                <input type="url" name="link2_url" class="form-control" placeholder="https://tutienda.com/pagar">
-                            </div>
-                        </div>
-                        <div class="form-check form-switch mt-2" data-tour="regla-pordm">
-                            <input class="form-check-input" type="checkbox" name="disparar_por_dm" id="chkReglaPorDm">
-                            <label class="form-check-label" for="chkReglaPorDm">
-                                También cuando escriban la palabra por DM o respondan una historia
-                            </label>
-                        </div>
-                        {% if canal == 'instagram' or mostrar_instagram %}
-                        <div class="form-check form-switch mt-2 solo-instagram" data-tour="regla-pormencion">
-                            <input class="form-check-input" type="checkbox" name="disparar_por_mencion" id="chkReglaPorMencion">
-                            <label class="form-check-label" for="chkReglaPorMencion">
-                                También cuando mencionen la cuenta en una historia
-                            </label>
-                        </div>
-                        {% endif %}
-                    </div>
-                    <div class="regla-seccion" data-tour="regla-tarjeta">
-                        <div class="regla-seccion-titulo"><span class="regla-paso">4</span> Tarjeta con imagen <small class="text-muted">(opcional)</small></div>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label" for="reglaTarjetaImagen">Imagen</label>
-                                <input type="file" name="tarjeta_imagen" id="reglaTarjetaImagen" class="form-control" accept="image/jpeg,image/png">
-                                <small class="text-muted">JPG o PNG de hasta 3 MB.</small>
-                                <div class="regla-tarjeta-actual d-none" id="reglaTarjetaActual">
-                                    <img src="" alt="Imagen actual de la tarjeta" class="regla-tarjeta-miniatura">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="quitar_imagen" id="chkReglaQuitarImagen">
-                                        <label class="form-check-label" for="chkReglaQuitarImagen">Quitar la imagen</label>
+                    <input type="hidden" name="media_id" value="">
+                    <div class="alert alert-danger d-none" role="alert" id="reglaError"></div>
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-8">
+                            <ul class="nav nav-pills rf-pasos" role="tablist" aria-label="Pasos de la regla">
+                                <li class="nav-item" role="presentation"><button type="button" class="nav-link active" id="rf-tab-donde" data-bs-toggle="pill" data-bs-target="#rf-donde" role="tab" aria-controls="rf-donde" aria-selected="true"><span class="rf-num">1</span>¿Dónde aplica?</button></li>
+                                <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="rf-tab-cuando" data-bs-toggle="pill" data-bs-target="#rf-cuando" role="tab" aria-controls="rf-cuando" aria-selected="false"><span class="rf-num">2</span>¿Cuándo?</button></li>
+                                <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="rf-tab-que" data-bs-toggle="pill" data-bs-target="#rf-que" role="tab" aria-controls="rf-que" aria-selected="false"><span class="rf-num">3</span>¿Qué hace?</button></li>
+                                <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="rf-tab-mas" data-bs-toggle="pill" data-bs-target="#rf-mas" role="tab" aria-controls="rf-mas" aria-selected="false"><span class="rf-num">4</span>Nombre y ajustes</button></li>
+                            </ul>
+                            <div class="tab-content rf-contenido">
+                                <section class="tab-pane fade show active" id="rf-donde" role="tabpanel" aria-labelledby="rf-tab-donde" tabindex="0">
+                                    <label class="form-label" for="reglaCuenta">Cuenta</label>
+                                    <select name="sesion_id" id="reglaCuenta" class="form-select" required>
+                                        {% for s in sesiones %}
+                                            <option value="{{ s.id }}" data-canal="{{ s.canal_regla|default:canal }}">{{ s.nombre|default:s.session_id }} · {% if s.canal_regla == 'facebook' %}Facebook{% else %}Instagram{% endif %}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <fieldset class="rf-opciones mt-3">
+                                        <legend class="form-label">¿En qué publicaciones responde?</legend>
+                                        <div class="form-check rf-opcion">
+                                            <input class="form-check-input" type="radio" name="alcance" id="rfAlcancePublicacion" value="publicacion">
+                                            <label class="form-check-label" for="rfAlcancePublicacion"><strong>Solo en una publicación</strong><span class="rf-opcion-ayuda">Gana sobre las generales de la cuenta en esa publicación.</span></label>
+                                        </div>
+                                        <div class="form-check rf-opcion">
+                                            <input class="form-check-input" type="radio" name="alcance" id="rfAlcanceCuenta" value="cuenta" checked>
+                                            <label class="form-check-label" for="rfAlcanceCuenta"><strong>En todas las publicaciones de la cuenta</strong><span class="rf-opcion-ayuda">Se usa cuando la publicación no tiene una propia que coincida.</span></label>
+                                        </div>
+                                        <div class="form-check rf-opcion d-none" data-rf-solo="historia">
+                                            <input class="form-check-input" type="radio" name="alcance" id="rfAlcanceHistoria" value="historia">
+                                            <label class="form-check-label" for="rfAlcanceHistoria"><strong>Una historia</strong><span class="rf-opcion-ayuda">Responde a quien contesta esa historia por mensaje.</span></label>
+                                        </div>
+                                        <div class="form-check rf-opcion d-none" data-rf-solo="menciones">
+                                            <input class="form-check-input" type="radio" name="alcance" id="rfAlcanceMenciones" value="menciones">
+                                            <label class="form-check-label" for="rfAlcanceMenciones"><strong>Menciones en historias</strong><span class="rf-opcion-ayuda">Responde a quien menciona la cuenta en su historia.</span></label>
+                                        </div>
+                                    </fieldset>
+                                    <div class="rf-publicacion d-none" id="rfPublicacion">
+                                        <div class="rf-elegida d-none" id="rfElegida" aria-live="polite">
+                                            <img class="rf-elegida-imagen d-none" src="" alt="" width="56" height="56" referrerpolicy="no-referrer">
+                                            <span class="rf-elegida-icono" aria-hidden="true"><i class="fa fa-image"></i></span>
+                                            <div class="rf-elegida-texto">
+                                                <span class="rf-elegida-rotulo">Publicación elegida</span>
+                                                <span class="rf-elegida-extracto"></span>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-light" id="rfCambiarPublicacion">Elegir otra</button>
+                                        </div>
+                                        <div class="rf-lista d-none" id="rfLista">
+                                            <p class="rf-ayuda mb-2" id="rfListaEstado" role="status">Cargando publicaciones…</p>
+                                            <div class="rf-lista-opciones" id="rfListaOpciones" role="group" aria-label="Publicaciones de la cuenta"></div>
+                                        </div>
                                     </div>
+                                </section>
+
+                                <section class="tab-pane fade" id="rf-cuando" role="tabpanel" aria-labelledby="rf-tab-cuando" tabindex="0">
+                                    <fieldset class="rf-opciones" data-rf-cuando-comentario>
+                                        <legend class="form-label">¿Cuándo responde?</legend>
+                                        <div class="form-check rf-opcion">
+                                            <input class="form-check-input" type="radio" name="cuando" id="rfCuandoTodos" value="todos">
+                                            <label class="form-check-label" for="rfCuandoTodos"><strong>Cualquier comentario</strong><span class="rf-opcion-ayuda">Responde a todos los comentarios que lleguen.</span></label>
+                                        </div>
+                                        <div class="form-check rf-opcion">
+                                            <input class="form-check-input" type="radio" name="cuando" id="rfCuandoPalabras" value="palabras" checked>
+                                            <label class="form-check-label" for="rfCuandoPalabras"><strong>Cuando el comentario contiene alguna palabra</strong><span class="rf-opcion-ayuda">Palabras completas, sin importar tildes ni mayúsculas.</span></label>
+                                        </div>
+                                    </fieldset>
+                                    <div class="rf-palabras" id="rfPalabras">
+                                        <label class="form-label" for="reglaPalabras">Palabras clave</label>
+                                        <input type="text" name="keywords" id="reglaPalabras" class="form-control" placeholder="precio, info, cuánto cuesta" aria-describedby="reglaPalabrasAyuda">
+                                        <small class="rf-ayuda" id="reglaPalabrasAyuda">Sepáralas con comas. «precio» responde a «¿Precio?» y a «#precio», pero no a «preciosa».</small>
+                                        <label class="form-label mt-3" for="reglaIntencion"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Si ninguna palabra coincide, la IA busca esta intención <span class="rf-opcional">(opcional)</span></label>
+                                        <input type="text" name="intencion" id="reglaIntencion" class="form-control" maxlength="300" placeholder="Ej: pregunta cuánto cuesta o pide la lista de precios">
+                                    </div>
+                                    <div class="rf-extra mt-3">
+                                        <span class="form-label d-block">También responde</span>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="disparar_por_dm" id="chkReglaPorDm">
+                                            <label class="form-check-label" for="chkReglaPorDm">Cuando escriben esas palabras por mensaje directo o responden una historia</label>
+                                        </div>
+                                        <div class="form-check form-switch solo-instagram">
+                                            <input class="form-check-input" type="checkbox" name="disparar_por_mencion" id="chkReglaPorMencion">
+                                            <label class="form-check-label" for="chkReglaPorMencion">Cuando mencionan la cuenta en una historia (solo Instagram)</label>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section class="tab-pane fade" id="rf-que" role="tabpanel" aria-labelledby="rf-tab-que" tabindex="0">
+                                    <div class="rf-accion" data-rf-accion="publica">
+                                        <div class="form-check form-switch rf-accion-interruptor">
+                                            <input class="form-check-input" type="checkbox" id="rfHacePublica" checked>
+                                            <label class="form-check-label" for="rfHacePublica"><i class="fa fa-comment me-1" aria-hidden="true"></i><strong>Responder en público</strong> <span class="rf-opcion-ayuda d-inline">bajo su comentario, lo ve todo el mundo</span></label>
+                                        </div>
+                                        <div class="rf-accion-campos">
+                                            <div class="rf-etiqueta-fila"><label class="form-label mb-0" for="reglaPublica">Respuesta</label><button type="button" class="btn btn-sm btn-light rf-variable" data-rf-variable="reglaPublica">+ {usuario}</button></div>
+                                            <textarea name="respuesta_publica" id="reglaPublica" class="form-control" rows="2" placeholder="¡Listo {usuario}! Te escribimos por privado 📩"></textarea>
+                                            <label class="form-label mt-2" for="reglaVariantes">Otras formas de decirlo <span class="rf-opcional">(una por línea, se elige una al azar)</span></label>
+                                            <textarea name="respuestas_publicas_extra" id="reglaVariantes" class="form-control" rows="2" placeholder="¡Te enviamos la info por mensaje! ✨&#10;Revisa tus mensajes 😉"></textarea>
+                                            <small class="rf-ayuda">Repetir siempre el mismo texto hace que Meta marque la cuenta como spam.</small>
+                                        </div>
+                                    </div>
+                                    <div class="rf-accion" data-rf-accion="dm">
+                                        <div class="form-check form-switch rf-accion-interruptor">
+                                            <input class="form-check-input" type="checkbox" id="rfHaceDm" checked>
+                                            <label class="form-check-label" for="rfHaceDm"><i class="fa fa-paper-plane me-1" aria-hidden="true"></i><strong>Enviar mensaje privado (DM)</strong> <span class="rf-opcion-ayuda d-inline">solo lo ve la persona</span></label>
+                                        </div>
+                                        <div class="rf-accion-campos">
+                                            <div class="rf-etiqueta-fila"><label class="form-label mb-0" for="reglaDm">Mensaje</label><button type="button" class="btn btn-sm btn-light rf-variable" data-rf-variable="reglaDm">+ {usuario}</button></div>
+                                            <textarea name="mensaje_dm" id="reglaDm" class="form-control" rows="3" placeholder="¡Hola {usuario}! Aquí va la información que pediste…"></textarea>
+                                            <small class="rf-ayuda"><code>{usuario}</code> se cambia por el nombre de quien comentó. Meta permite un solo mensaje privado por comentario, hasta 7 días después.</small>
+                                            <div class="rf-links mt-2">
+                                                <span class="form-label d-block mb-1"><i class="fa fa-link me-1" aria-hidden="true"></i>Botones con link <span class="rf-opcional">(hasta 2, contamos los clics)</span></span>
+                                                <div class="row g-2">
+                                                    <div class="col-5 col-md-4"><input type="text" name="link1_titulo" class="form-control" maxlength="20" placeholder="Ver catálogo" aria-label="Texto del botón 1"></div>
+                                                    <div class="col-7 col-md-8"><input type="url" name="link1_url" class="form-control" placeholder="https://tutienda.com/catalogo" aria-label="Link del botón 1"></div>
+                                                    <div class="col-5 col-md-4"><input type="text" name="link2_titulo" class="form-control" maxlength="20" placeholder="Comprar" aria-label="Texto del botón 2"></div>
+                                                    <div class="col-7 col-md-8"><input type="url" name="link2_url" class="form-control" placeholder="https://tutienda.com/pagar" aria-label="Link del botón 2"></div>
+                                                </div>
+                                            </div>
+                                            <details class="rf-mas-dm mt-3">
+                                                <summary>Más opciones del mensaje privado</summary>
+                                                <div class="rf-mas-dm-cuerpo">
+                                                    <span class="form-label d-block">Primero un mensaje con botón <span class="rf-opcional">(llega mejor; el mensaje sale al tocarlo)</span></span>
+                                                    <div class="row g-2">
+                                                        <div class="col-md-8"><textarea name="mensaje_apertura" class="form-control" rows="2" maxlength="640" placeholder="¡Hola {usuario}! 👋 ¿Te envío los precios por aquí?" aria-label="Mensaje con botón"></textarea></div>
+                                                        <div class="col-md-4"><input type="text" name="boton_apertura" class="form-control" maxlength="20" placeholder="Sí, envíamelos" aria-label="Texto del botón"></div>
+                                                    </div>
+                                                    <div class="regla-sub solo-instagram">
+                                                        <div class="form-check form-switch">
+                                                            <input class="form-check-input" type="checkbox" name="exigir_seguir" id="chkReglaSeguir">
+                                                            <label class="form-check-label" for="chkReglaSeguir"><i class="fa fa-user-check me-1" aria-hidden="true"></i>Entregarlo solo a quien siga la cuenta</label>
+                                                        </div>
+                                                        <div class="regla-seguir-campos mt-2">
+                                                            <label class="form-label" for="reglaNoSigue">Mensaje si todavía no sigue</label>
+                                                            <textarea name="mensaje_no_sigue" id="reglaNoSigue" class="form-control" rows="2" placeholder="Todavía no vemos que nos sigas 🙈 Síguenos y vuelve a tocar el botón."></textarea>
+                                                        </div>
+                                                    </div>
+                                                    <span class="form-label d-block mt-3">Tarjeta con imagen <span class="rf-opcional">(si Meta no la muestra, se envía el mensaje)</span></span>
+                                                    <div class="row g-2">
+                                                        <div class="col-md-6">
+                                                            <input type="file" name="tarjeta_imagen" id="reglaTarjetaImagen" class="form-control" accept="image/jpeg,image/png" aria-label="Imagen de la tarjeta">
+                                                            <small class="rf-ayuda">JPG o PNG de hasta 3 MB.</small>
+                                                            <div class="regla-tarjeta-actual d-none" id="reglaTarjetaActual">
+                                                                <img src="" alt="Imagen actual de la tarjeta" class="regla-tarjeta-miniatura">
+                                                                <div class="form-check">
+                                                                    <input class="form-check-input" type="checkbox" name="quitar_imagen" id="chkReglaQuitarImagen">
+                                                                    <label class="form-check-label" for="chkReglaQuitarImagen">Quitar la imagen</label>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <input type="text" name="tarjeta_titulo" class="form-control" maxlength="80" placeholder="Título: Lista de precios 2026" aria-label="Título de la tarjeta">
+                                                            <input type="text" name="tarjeta_subtitulo" class="form-control mt-2" maxlength="80" placeholder="Subtítulo: Toca el botón para verla" aria-label="Subtítulo de la tarjeta">
+                                                        </div>
+                                                    </div>
+                                                    <span class="form-label d-block mt-3">Seguimiento <span class="rf-opcional">(necesita el mensaje con botón)</span></span>
+                                                    <div class="row g-2">
+                                                        <div class="col-md-9"><textarea name="mensaje_seguimiento" class="form-control" rows="2" placeholder="¿Pudiste ver la info, {usuario}? Si tienes dudas, escríbeme aquí 😊" aria-label="Mensaje de seguimiento"></textarea></div>
+                                                        <div class="col-md-3"><div class="input-group"><input type="number" name="minutos_seguimiento" class="form-control" min="1" max="1380" value="60" aria-label="Minutos hasta el seguimiento"><span class="input-group-text">min</span></div></div>
+                                                    </div>
+                                                </div>
+                                            </details>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section class="tab-pane fade" id="rf-mas" role="tabpanel" aria-labelledby="rf-tab-mas" tabindex="0">
+                                    <div class="row g-3">
+                                        <div class="col-md-8">
+                                            <label class="form-label" for="reglaNombre">Nombre</label>
+                                            <input type="text" name="nombre" id="reglaNombre" class="form-control" maxlength="120" placeholder="Se completa solo si lo dejas vacío">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label" for="reglaOrden">Orden</label>
+                                            <input type="number" name="orden" id="reglaOrden" class="form-control" min="1" value="1" aria-describedby="reglaOrdenAyuda">
+                                            <small class="rf-ayuda" id="reglaOrdenAyuda">Si dos reglas del mismo grupo coinciden, gana la de número menor.</small>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <label class="form-label" for="reglaEtiqueta">Etiqueta para el contacto</label>
+                                            <select name="etiqueta_id" id="reglaEtiqueta" class="form-select">
+                                                <option value="">Ninguna</option>
+                                                {% for et in etiquetas_disponibles %}
+                                                    <option value="{{ et.id }}">{{ et.nombre }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 d-flex align-items-end">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" name="activa" id="chkReglaActiva" checked>
+                                                <label class="form-check-label" for="chkReglaActiva">Activa</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-4">
+                            <aside class="rf-resumen" aria-labelledby="rfResumenTitulo">
+                                <h6 class="rf-resumen-titulo" id="rfResumenTitulo"><i class="fa fa-eye me-1" aria-hidden="true"></i>Esto es lo que pasará</h6>
+                                <ol class="rf-resumen-lista" id="rfResumen" aria-live="polite"></ol>
+                                <p class="rf-precedencia" id="rfPrecedencia"></p>
+                                <div class="form-check rf-acepto" id="rfAcepto">
+                                    <input class="form-check-input" type="checkbox" id="rfAceptoCasilla">
+                                    <label class="form-check-label" for="rfAceptoCasilla">Entiendo que esto se enviará solo, sin que yo lo apruebe cada vez.</label>
                                 </div>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="reglaTarjetaTitulo">Título</label>
-                                <input type="text" name="tarjeta_titulo" id="reglaTarjetaTitulo" class="form-control" maxlength="80" placeholder="Ej: Lista de precios 2026">
-                                <label class="form-label mt-2" for="reglaTarjetaSubtitulo">Subtítulo</label>
-                                <input type="text" name="tarjeta_subtitulo" id="reglaTarjetaSubtitulo" class="form-control" maxlength="80" placeholder="Ej: Toca el botón para verla">
-                            </div>
+                            </aside>
                         </div>
-                        <small class="text-muted">La persona recibe una tarjeta con la imagen, el título, el subtítulo y tus botones con link. Si Meta no puede mostrarla, se envía el Mensaje DM de arriba.</small>
-                    </div>
-                    <div class="regla-seccion" data-tour="regla-seguimiento">
-                        <div class="regla-seccion-titulo"><span class="regla-paso">5</span> Seguimiento <small class="text-muted">(opcional, requiere el DM con botón)</small></div>
-                        <div class="row g-3">
-                            <div class="col-md-9">
-                                <textarea name="mensaje_seguimiento" class="form-control" rows="2"
-                                          placeholder="Ej: ¿Pudiste ver la info, {usuario}? Si tienes dudas, escríbeme aquí 😊"></textarea>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="input-group">
-                                    <input type="number" name="minutos_seguimiento" class="form-control" min="1" max="1380" value="60">
-                                    <span class="input-group-text">min</span>
-                                </div>
-                            </div>
-                        </div>
-                        <small class="text-muted">Sale si la persona no te escribió después de recibir el DM. Si ya escribió, no se envía: la atiende el agente.</small>
-                    </div>
-                    <div class="row g-3 mb-3" data-tour="regla-etiqueta">
-                        <div class="col-md-6">
-                            <label class="form-label">Etiqueta a aplicar</label>
-                            <select name="etiqueta_id" class="form-select">
-                                <option value="">— Ninguna —</option>
-                                {% for et in etiquetas_disponibles %}
-                                    <option value="{{ et.id }}">{{ et.nombre }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-6 d-flex align-items-end">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="activa" id="chkReglaActiva" checked>
-                                <label class="form-check-label" for="chkReglaActiva">Regla activa</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="alert alert-warning mb-0">
-                        <small>La regla necesita al menos una acción (respuesta pública, DM o etiqueta). El DM usa la ventana de 7 días de Meta para private replies; el seguimiento, la de 24h que se abre al tocar el botón.</small>
                     </div>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer rf-pie">
+                    <button type="button" class="btn btn-light" id="rfAnterior"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Anterior</button>
+                    <button type="button" class="btn btn-light" id="rfSiguiente">Siguiente<i class="fa fa-arrow-right ms-1" aria-hidden="true"></i></button>
+                    <span class="rf-pie-espacio"></span>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="submit" class="btn btn-primary" id="rfGuardar"><i class="fa fa-check me-1" aria-hidden="true"></i>Guardar</button>
                 </div>
             </form>
         </div>

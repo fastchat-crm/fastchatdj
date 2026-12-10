@@ -554,7 +554,7 @@ class ArchivosTest(SimpleTestCase):
 
     def test_las_versiones_subieron(self):
         pantalla = leer('whatsapp/templates/whatsapp/respuestas_automaticas/listado.html')
-        for version in ('respuestas_automaticas.css?v1.3', 'reglas_comentarios.js?v1.9', 'bienvenida_instagram.js?v1.2'):
+        for version in ('respuestas_automaticas.css?v1.4', 'reglas_comentarios.js?v2.0', 'bienvenida_instagram.js?v1.2'):
             self.assertIn(version, pantalla)
 
 

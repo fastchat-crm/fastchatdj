@@ -425,7 +425,8 @@ class TextoDeAceptacionTest(SimpleTestCase):
         salida = subprocess.run(['node', '-e', programa], capture_output=True, text=True, timeout=20, check=True)
         self.assertEqual(json.loads(salida.stdout), [False, False, True, True, True])
         self.assertIn("limites.classList.toggle('d-none', !conLimites)", js)
-        self.assertEqual(js.count('pedirAceptacion(lineasDe(datos), esComentario(datos))'), 2)
+        self.assertEqual(js.count('pedirAceptacion(lineasDe(datos), esComentario(datos))'), 1)
+        self.assertIn('if (activar && !aceptoCasilla.checked)', js)
 
     def test_la_fila_lleva_los_disparadores_en_el_boton(self):
         fila = leer(PLANTILLAS + 'reglas_comentarios/_fila_regla.html')
@@ -433,7 +434,7 @@ class TextoDeAceptacionTest(SimpleTestCase):
             self.assertIn(dato, fila)
         js = leer('static/js/whatsapp/reglas_comentarios.js')
         self.assertIn("pordm: d.pordm === '1'", js)
-        self.assertIn("pormencion: form.querySelector('#chkReglaPorMencion').checked", js)
+        self.assertIn("pormencion: !!(chkMencion && chkMencion.checked", js)
 
 
 class MigracionTest(TestCase):

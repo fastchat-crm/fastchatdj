@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 
 from core.funciones import addData, secure_module
 from . import asistente_reglas as asistente
@@ -32,6 +33,7 @@ from .models import (
     SesionWhatsApp,
 )
 from . import menu_bienvenida
+from . import reglas_publicacion
 from .view_reglas_comentarios import TEXTO_ACEPTACION, reglasComentariosView
 
 CANAL_POR_PROVEEDOR = {proveedor: canal for canal, proveedor in PROVEEDOR_POR_CANAL.items() if canal in asistente.CANALES}
@@ -194,7 +196,13 @@ def contexto_pantalla(request):
     red = request.GET.get('red') if request.GET.get('red') in {c['clave'] for c in chips} else 'todas'
     sesiones = sesiones_sociales(request.user, redes)
     historias = set(HistoriaSocial.objects.filter(sesion__in=sesiones, status=True).values_list('id_externo', flat=True))
-    pestanas = clasificar(list(consulta_reglas(request.user, redes)), historias)
+    reglas = list(consulta_reglas(request.user, redes))
+    ahora = timezone.now()
+    for regla in reglas:
+        reglas_publicacion.describir(regla, historias, ahora)
+    pestanas = clasificar(reglas, historias)
+    contexto_pub = reglas_publicacion.contexto_publicacion(request.user, request.GET.get('pub'), sesiones, reglas,
+                                                          crear=request.GET.get('crear') == '1')
     flujos, bienvenida = flujos_whatsapp(request.user, rutas), bienvenida_whatsapp(request.user)
     tipos = [
         {'clave': 'comentarios', 'nombre': 'Comentarios', 'icono': 'fa fa-comments', 'reglas': pestanas['comentarios'], 'flujos': [], 'textos': [],
@@ -209,7 +217,8 @@ def contexto_pantalla(request):
     ]
     cuentas = tipos[3]['cuentas_instagram']
     return {
-        'red_inicial': red, 'chips': chips, 'tipos': tipos,
+        'red_inicial': red, 'chips': chips, 'tipos': tipos, 'contexto_pub': contexto_pub,
+        'datos_publicacion': (contexto_pub or {}).get('datos_js'),
         'sesiones': sesiones, 'mostrar_instagram': True, 'con_red': True, 'canal': '',
         'datos_asistente': datos_asistente_unificado(request, sesiones),
         'etiquetas_disponibles': EtiquetaContacto.objects.filter(status=True, usuario_creacion=request.user).order_by('nombre'),

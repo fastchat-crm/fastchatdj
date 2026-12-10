@@ -31,6 +31,7 @@ from autenticacion.models import Usuario as UsuarioModelo
 from whatsapp import bandeja
 from whatsapp import publicaciones_unificadas as pub
 from whatsapp import view_publicaciones_unificadas as vista
+from whatsapp.reglas_publicacion import url_de_publicacion
 from whatsapp.models import (ComentarioSocial, HistoriaSocial, MetricaPublicacionDia, PublicacionImportada, ReglaComentario,
                              SesionWhatsApp)
 
@@ -331,7 +332,7 @@ class PermisosTest(SinBaseDeDatos):
         pub.enlazar([propia, ajena], ('/instagram/publicaciones/', '/instagram/reglas-comentarios/'))
         self.assertEqual(propia['url_pantalla'], '/publicaciones/instagram/?cuenta=11')
         self.assertEqual(propia['url_comentarios'], '')
-        self.assertEqual(propia['url_reglas'], '/respuestas-automaticas/?red=instagram')
+        self.assertEqual(propia['url_reglas'], url_de_publicacion(11, 'ig-1', 'instagram'))
         self.assertEqual(ajena['url_reglas'], '')
         pub.enlazar([propia], ('/instagram/publicaciones/', '/instagram/comentarios/'))
         self.assertEqual(propia['url_comentarios'], '/comentarios/instagram/?criterio=ig-1&sesion=11')
@@ -750,17 +751,16 @@ class ListadoTest(SinBaseDeDatos):
         self.assertEqual((rara['orden'], rara['periodo'], rara['filtros']), ('recientes', '', {}))
 
     def test_reglas_solo_de_cuentas_propias_y_con_su_filtro(self):
-        capturadas = self.consultas_capturadas({ReglaComentario: [{'sesion_id': 11, 'media_id': 'ig-1', 'total': 2}]})
+        capturadas = self.consultas_capturadas({ReglaComentario: [{'sesion_id': 11, 'media_id': 'ig-1', 'total': 2, 'activas': 1}]})
         self.graph_simulado({INSTAGRAM.session_id: [post('ig-1', 1), post('ig-2', 2)],
                              INSTAGRAM_AJENA.session_id: [post('aj-1', 3)]})
         rutas = ('/instagram/publicaciones/', '/instagram/reglas-comentarios/')
         resultado = pub.listado(self.usuario, rutas, [INSTAGRAM, INSTAGRAM_AJENA])
         por_id = {p['id']: p for p in resultado['publicaciones']}
-        self.assertEqual((por_id['ig-1']['reglas'], por_id['ig-1']['url_reglas']),
-                         (2, '/respuestas-automaticas/?red=instagram'))
-        self.assertEqual(por_id['ig-2']['url_reglas'], '/respuestas-automaticas/?red=instagram')
-        self.assertEqual(por_id['ig-2']['url_asistente'],
-                         '/respuestas-automaticas/?red=instagram&asistente=1&cuenta=11&publicacion=ig-2')
+        self.assertEqual((por_id['ig-1']['reglas'], por_id['ig-1']['reglas_activas'], por_id['ig-1']['url_reglas']),
+                         (2, 1, url_de_publicacion(11, 'ig-1', 'instagram')))
+        self.assertEqual(por_id['ig-2']['url_reglas'], url_de_publicacion(11, 'ig-2', 'instagram'))
+        self.assertEqual(por_id['ig-2']['url_asistente'], url_de_publicacion(11, 'ig-2', 'instagram', crear=1))
         self.assertEqual(por_id['aj-1']['url_reglas'], '')
         reglas = [sql for modelo, sql in capturadas if modelo is ReglaComentario]
         self.assertEqual(len(reglas), 1)

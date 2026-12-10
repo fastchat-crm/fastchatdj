@@ -210,7 +210,44 @@ def _quien_respondio(comentario, usuario):
     return gettext('Respuesta automática') if comentario.regla_id else gettext('Respuesta')
 
 
-def _mensaje(comentario, usuario, ahora, autores, url_conversaciones):
+VIA_EN_PALABRAS = {'palabra': 'por palabra clave', 'ia': 'la IA reconoció la intención',
+                   'todos': 'responde a todos los comentarios'}
+
+
+def atendido_por_privado(comentario):
+    """Sin respuesta pública pero con mensaje directo enviado: está atendido, no «Sin responder»."""
+    return comentario.estado == 'nuevo' and bool(comentario.dm_enviado)
+
+
+def estado_visible(comentario):
+    """(clave, texto) del estado que se muestra: un comentario atendido solo por privado cuenta como respondido."""
+    if atendido_por_privado(comentario):
+        return 'respondido', 'Respondido por privado'
+    return comentario.estado, ESTADO_EN_LISTA.get(comentario.estado, comentario.get_estado_display())
+
+
+def automatica(comentario, url_regla=''):
+    """Qué hizo la respuesta automática con este comentario: la regla, cómo coincidió, lo que respondió en público y
+    lo que le escribió por privado (el texto de la regla con su nombre). None si ninguna regla actuó."""
+    regla = comentario.regla if comentario.regla_id else None
+    if regla is None:
+        return None
+    from .funciones_comentarios import personalizar
+    nombre = comentario.autor_username
+    publica = comentario.respuesta_texto if comentario.respuesta_texto and not comentario.respondido_por_id else ''
+    privado, espera = '', ''
+    if comentario.dm_enviado:
+        if regla.usa_apertura() or regla.exigir_seguir:
+            privado = personalizar(regla.mensaje_apertura or regla.mensaje_dm, nombre)
+            if not comentario.dm_entregado_en:
+                espera = 'El mensaje completo sale cuando toque el botón.'
+        else:
+            privado = personalizar(regla.mensaje_dm, nombre)
+    return {'regla': regla.nombre, 'via': VIA_EN_PALABRAS.get(comentario.via_regla, ''), 'publica': publica,
+            'privado': privado, 'espera': espera, 'url_regla': url_regla}
+
+
+def _mensaje(comentario, usuario, ahora, autores, url_conversaciones, url_regla=''):
     """Un comentario como mensaje del hilo, listo para JSON."""
     url_conversacion = ''
     if comentario.conversacion_id:
@@ -219,12 +256,13 @@ def _mensaje(comentario, usuario, ahora, autores, url_conversaciones):
     return {
         'id': comentario.pk, 'autor': nombre_autor(comentario), 'texto': comentario.texto or '',
         'fecha': comentario.fecha_comentario.isoformat() if comentario.fecha_comentario else '',
-        'hace': hace(comentario.fecha_comentario, ahora), 'estado': comentario.estado,
-        'estado_texto': comentario.get_estado_display(),
+        'hace': hace(comentario.fecha_comentario, ahora), 'estado': estado_visible(comentario)[0],
+        'estado_texto': estado_visible(comentario)[1] if atendido_por_privado(comentario) else comentario.get_estado_display(),
         'en_hilo': bool(comentario.parent_id), 'responde_a': autores.get(comentario.parent_id, ''),
         'respuesta': comentario.respuesta_texto or '', 'respuesta_de': _quien_respondio(comentario, usuario),
         'respuesta_hace': hace(comentario.respondido_en, ahora) if comentario.respuesta_texto else '',
         'mensaje_directo': bool(comentario.dm_enviado), 'url_conversacion': url_conversacion,
+        'automatica': automatica(comentario, url_regla),
     }
 
 
@@ -237,7 +275,7 @@ def respuesta_hilo(request, sesiones, canal_fijo=None):
     usuario = request.user
     canal = CANAL_DE_PROVEEDOR[cuenta.proveedor]
     base = ComentarioSocial.objects.filter(filtro_publicacion(canal, media_id), status=True, sesion=cuenta)
-    conteo = base.aggregate(total=Count('id'), nuevos=Count('id', filter=Q(estado='nuevo')))
+    conteo = base.aggregate(total=Count('id'), nuevos=Count('id', filter=Q(estado='nuevo', dm_enviado=False)))
     total = conteo['total'] or 0
     paginas = max(1, -(-total // POR_PAGINA))
     numero = _numero(request.GET.get('page')) or 1
@@ -253,15 +291,19 @@ def respuesta_hilo(request, sesiones, canal_fijo=None):
             elegido = None
     numero = min(numero, paginas)
     inicio = (numero - 1) * POR_PAGINA
-    comentarios = list(base.select_related('respondido_por').order_by('-fecha_comentario', '-id')[inicio:inicio + POR_PAGINA])
+    comentarios = list(base.select_related('respondido_por', 'regla').order_by('-fecha_comentario', '-id')[inicio:inicio + POR_PAGINA])
     comentarios.reverse()
     ahora = timezone.now()
     autores = {c.comment_id: nombre_autor(c) for c in comentarios}
     rutas = bandeja.rutas_del_usuario(usuario)
     url_conversaciones = bandeja.PREFIJO_CONVERSACIONES if bandeja.abre_conversaciones(rutas) else ''
+    url_regla = ''
+    if cuenta.usuario_id == usuario.pk and bandeja.puede_abrir(rutas, bandeja.url_reglas_red(canal)):
+        from .reglas_publicacion import url_de_publicacion
+        url_regla = url_de_publicacion(cuenta.pk, media_id, canal)
     respuesta = {
         'error': False,
-        'comentarios': [_mensaje(c, usuario, ahora, autores, url_conversaciones) for c in comentarios],
+        'comentarios': [_mensaje(c, usuario, ahora, autores, url_conversaciones, url_regla) for c in comentarios],
         'pagina': {'numero': numero, 'paginas': paginas, 'total': total, 'nuevos': conteo['nuevos'] or 0,
                    'hay_anteriores': numero < paginas, 'hay_recientes': numero > 1},
         'elegido': elegido, 'acciones': canal in CANALES_CON_ACCIONES,
@@ -316,8 +358,8 @@ def _vista_previa(comentario, previas):
 
 
 ESTADO_EN_LISTA = {'nuevo': 'Sin responder', 'respondido': 'Respondido', 'oculto': 'Oculto'}
-PENDIENTES = Q(estado='nuevo') | Q(volvio=True)
-RESPONDIDOS = Q(estado='respondido', volvio=False)
+PENDIENTES = Q(estado='nuevo', dm_enviado=False) | Q(volvio=True)
+RESPONDIDOS = (Q(estado='respondido') | Q(estado='nuevo', dm_enviado=True)) & Q(volvio=False)
 
 
 def solo_hilos(qs):
@@ -424,15 +466,15 @@ def fila(comentario, previas, ahora, url_conversaciones='', usuario=None, pagina
     publicada = _con_fecha(fecha_publicacion) if fecha_publicacion else {'fecha_dia': '', 'fecha_hora': ''}
     llegada = _con_fecha(comentario.fecha_comentario) if comentario.fecha_comentario else {'fecha_dia': '', 'fecha_hora': ''}
     ultimo = ultimo_mensaje(comentario, respuestas, usuario, ahora)
-    pendiente = comentario.estado == 'nuevo' or bool(getattr(comentario, 'volvio', False)) or (
+    pendiente = (comentario.estado == 'nuevo' and not comentario.dm_enviado) or bool(getattr(comentario, 'volvio', False)) or (
         comentario.estado == 'respondido' and ultimo['volvio'])
-    estado = 'nuevo' if pendiente else comentario.estado
+    estado, estado_texto = ('nuevo', ESTADO_EN_LISTA['nuevo']) if pendiente else estado_visible(comentario)
     return {
         'fecha_dia': llegada['fecha_dia'], 'fecha_hora': llegada['fecha_hora'],
         'ultimo': ultimo, 'pendiente': pendiente, 'estado_clave': estado,
         'otra_fecha': bool(ultimo['fecha'] and comentario.fecha_comentario and ultimo['fecha'] != comentario.fecha_comentario),
         'respuestas_hilo': len(respuestas),
-        'estado_texto': ESTADO_EN_LISTA.get(estado, comentario.get_estado_display()),
+        'estado_texto': estado_texto, 'auto': automatica(comentario),
         'publicada_dia': publicada['fecha_dia'], 'publicada_hora': publicada['fecha_hora'],
         'publicada_en': fecha_publicacion,
         'enlace_publicacion': (normal or {}).get('enlace') or (importada.enlace if importada else ''),

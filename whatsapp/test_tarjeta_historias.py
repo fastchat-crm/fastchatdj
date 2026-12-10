@@ -673,7 +673,7 @@ class ArchivosTest(SimpleTestCase):
     def test_el_formulario_sube_archivos_y_las_versiones_subieron(self):
         listado = leer('whatsapp/templates/whatsapp/respuestas_automaticas/listado.html')
         self.assertIn('enctype="multipart/form-data"', leer('whatsapp/templates/whatsapp/reglas_comentarios/_modal_regla.html'))
-        for version in ('asistente_reglas.css?v1.5', 'asistente_reglas.js?v1.3', 'reglas_comentarios.css?v1.3', 'reglas_comentarios.js?v1.9'):
+        for version in ('asistente_reglas.css?v1.5', 'asistente_reglas.js?v1.3', 'reglas_comentarios.css?v1.4', 'reglas_comentarios.js?v2.0'):
             self.assertIn(version, listado)
 
     def test_nada_de_human_agent(self):

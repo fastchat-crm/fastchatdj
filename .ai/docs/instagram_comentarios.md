@@ -2,6 +2,8 @@
 
 > Fecha: 2026-07-08. Fase 1 de moderación de comentarios: Instagram vía webhook `comments`.
 >
+> Update 2026-12-10 — respuestas automáticas por publicación: desde el menú de una publicación, «Respuestas automáticas» y «Crear respuesta automática» llevan la publicación firmada (`?red=&pub=`) y la pantalla muestra su cabecera con «Solo para esta publicación» y «Generales de la cuenta que también aplican»; cada regla es una tarjeta que dice qué responde en público y qué escribe por privado; el formulario va por pasos con «Esto es lo que pasará» en vivo; las palabras clave coinciden como palabras completas; la ventana de comentarios dice qué regla actuó y un comentario atendido solo por privado ya no sale «Sin responder». Detalle en § Respuestas automáticas por publicación.
+>
 > Update 2026-11-28 — ventana "Publicación y comentarios" y bandeja dentro de Publicaciones: cada tarjeta de Publicaciones (publicación, reel o video) y cada fila de la lista de comentarios abren, sin salir de la pantalla, una ventana con la publicación a un lado y sus comentarios como hilo de mensajes al otro, con Responder, Mensaje directo y Ocultar o Mostrar. La lista general pasa de tabla a bandeja y queda en el grupo de Publicaciones (segmento "Comentarios" y sección Contenido del menú). Detalle en § Ventana "Publicación y comentarios".
 >
 > Update 2026-11-26 — bandeja única: el menú tiene una sola entrada "Comentarios" (`/comentarios/<red>/`, con "Todas" si hay dos o más redes) que delega en `comentariosSinGuardia`; las rutas por red siguen vivas y muestran la misma barra. Detalle en `.ai/docs/conversaciones.md` § Bandeja única.
@@ -56,7 +58,7 @@ y el asesor puede:
 | Archivo | Rol |
 |---|---|
 | `whatsapp/models.py` → `ComentarioSocial` (final del archivo) | Modelo. `canal` (`instagram`/`tiktok`), `comment_id` unique, `estado` (`nuevo`/`respondido`/`oculto`), `dm_enviado`, FK opcional a `ConversacionWhatsApp`, `payload_json` crudo. |
-| `whatsapp/funciones_comentarios.py` | Helpers: `guardar_comentario_instagram` (webhook), `responder_comentario`, `ocultar_comentario`, `enviar_dm_comentario`, `_vincular_conversacion`. Desde 2026-07-14 incluye el motor de reglas: `procesar_reglas_comentario(comentario)` se dispara al final de `guardar_comentario_instagram` — evalúa las `ReglaComentario` activas de la sesión (orden asc, primera que matchea gana; keywords sin tildes/mayúsculas, vacías = todo; `media_id` opcional acota a una publicación) y ejecuta respuesta pública, DM automático y/o etiqueta (si el autor ya es Contacto por `external_id`). |
+| `whatsapp/funciones_comentarios.py` | Helpers: `guardar_comentario_instagram` (webhook), `responder_comentario`, `ocultar_comentario`, `enviar_dm_comentario`, `_vincular_conversacion`. Desde 2026-07-14 incluye el motor de reglas: `procesar_reglas_comentario(comentario)` se dispara al final de `guardar_comentario_instagram` — evalúa las `ReglaComentario` activas de la sesión (primero las de la publicación y después las generales, cada grupo por orden asc; primera que matchea gana; keywords como palabras completas sin tildes/mayúsculas, vacías = todo; `media_id` opcional acota a una publicación) y ejecuta respuesta pública, DM automático y/o etiqueta (si el autor ya es Contacto por `external_id`). |
 | `whatsapp/models.py` → `ReglaComentario` | Regla comentario→DM: sesión, canal, keywords, media_id, respuesta_publica, mensaje_dm, etiqueta FK, activa, orden, usos/ultimo_uso. |
 | `whatsapp/view_reglas_comentarios.py` | Acciones de reglas (crear, editar, pausar, borrar, cargar base, publicaciones del asistente) que le pasa Respuestas automáticas (`/respuestas-automaticas/`, `view_respuestas_automaticas.responder`). La lista por red que pintaba antes (`reglas_comentarios/listado.html`) era inalcanzable y se borró el 2026-12-08 (lote integrar_permisos_red); `instagram/view_reglas.py` y `facebook/view_reglas.py` solo redirigen. Una acción desconocida responde 400 «Acción no válida.». |
 | `whatsapp/reglas_comentarios_base.py` | **Juego base de 9 reglas listas para editar** (precio, agendar, comprar, información, disponibilidad, envíos, ubicación/horarios, reclamo, cortesía) + las etiquetas que usan (`Interesado`, `Agenda`, `Soporte`). `crear_reglas_base(sesion, canal, request)` es **idempotente**: saltea por nombre, así se puede repulsar el botón sin duplicar ni pisar textos ya editados. **El orden del catálogo es lógica, no cosmética** — ver abajo. |
@@ -274,8 +276,10 @@ el catálogo de `reglas_comentarios_base.py`:
   solo por DM.
 
 Al agregar una regla nueva al catálogo, ubicarla por especificidad y comprobar
-que sus keywords no sean subcadenas de intenciones más precisas que vengan
-después.
+que sus keywords no sean frases de intenciones más precisas que vengan
+después. Desde el 2026-12-10 las palabras coinciden enteras (`palabra_en_texto`):
+«vale» ya no se activa con «Valeria» ni «hay» con «playa»; los plurales van
+como palabra aparte (el catálogo ya trae «precio, precios»).
 
 ## Limitaciones conocidas
 
@@ -1046,3 +1050,70 @@ En escritorio (≥ 992 px) la ventana mide hasta 1200 × 900 px (90vh) y va a do
 respuesta fijo abajo). Por debajo de 992 px queda en una columna con la publicación plegable. Solo CSS
 (`comentarios_ventana.css?v1.3`); el JS no cambió. Las vistas de Instagram que aún no tienen foto diaria muestran «—» con
 el aviso «Instagram entrega las vistas en la foto diaria de cada madrugada».
+
+## Respuestas automáticas por publicación (2026-12-10)
+
+Pedido del dueño: «si voy a Respuestas automáticas desde una publicación, ¿cómo sé qué reglas están configuradas para esa
+publicación o si usa la base general? El id cifrado de la publicación no viaja… ¿y cómo sé que una regla responde el
+comentario y además escribe por privado?». Sin migración.
+
+**La publicación en la URL.** `whatsapp/reglas_publicacion.py` (`token_publicacion`, `leer_token`, `url_de_publicacion`):
+`/respuestas-automaticas/?red=<red>&pub=<valor firmado>` con `core.funciones.get_encrypt` (cuenta, id de la publicación y red,
+nunca en claro). `crear=1` abre el formulario listo para esa publicación. `publicaciones_unificadas.enlazar` arma así
+`url_reglas` («Respuestas automáticas») y `url_asistente` («Crear respuesta automática», sin historias). Al leerlo, la cuenta
+tiene que estar entre las del usuario en una red que su rol abre; si no, la pantalla dice «No encontramos esa publicación
+entre tus cuentas», sin revelar si existe. Las URLs de antes (`?asistente=1&cuenta=&publicacion=`) siguen abriendo el asistente.
+
+**Pantalla con la publicación** (`respuestas_automaticas/_publicacion.html`, `contexto_publicacion`): cabecera con
+miniatura, texto, red, cuenta, tipo y fecha (la misma lectura de `comentarios_publicacion.publicacion_de`, caché de
+Publicaciones), «Crear para esta publicación», «Ver en la red» y una línea «¿Cuál gana?»: primero las de esta publicación;
+si ninguna coincide, las generales de la cuenta; gana la primera que coincide. Debajo, «Solo para esta publicación»
+(reglas con ese `media_id`; en Facebook también el id de video contra `<página>_<video>`) y «Generales de la cuenta que
+también aplican» (sin `media_id`, misma cuenta y red), cada grupo en el orden del motor. Sin propias: «Esta publicación no
+tiene respuestas propias. Sus comentarios usan las N reglas generales activas…» (o que nadie responde si no hay
+generales activas) con «Crear una para esta publicación».
+
+**Precedencia en el motor** (`funciones_comentarios.orden_del_motor`, usado por `procesar_reglas_comentario`): las reglas
+de la publicación van antes que las generales; dentro de cada grupo, `orden` e id. Antes solo mandaba `orden`, y una general
+con orden menor tapaba a la de la publicación. `regla_es_de_la_publicacion` acepta el id de video de Facebook.
+
+**Palabras completas** (`funciones_comentarios.palabra_en_texto`): sin tildes ni mayúsculas y entre separadores; una
+palabra clave de varias palabras admite varios espacios; una palabra clave vacía o de solo emojis o signos no coincide con
+nada (antes coincidía con todo). Vale para comentarios y para el disparo por mensaje directo.
+
+**Tarjeta de cada regla** (`reglas_comentarios/_fila_regla.html`, datos de `reglas_publicacion.describir`): nombre, cuenta,
+orden, Activa o Pausada, Editar / Pausar o Activar / Eliminar; fichas de cuándo actúa («Contiene «precio», «info» y 3 más»,
+«Cualquier comentario», «La IA reconoce: …», historia o menciones) y dónde («Solo esta publicación», «Solo una publicación»
+con enlace a su pantalla, «Toda la cuenta»); los bloques «Responde el comentario» y «Escribe por privado (DM)» con el
+texto (y botón, tarjeta, links, seguimiento si los tiene); «Se usó N veces · última hace X» con mensajes privados, clics y
+elegidas por IA. Reemplaza la tabla en todas las pestañas. Eliminar ahora pide confirmación con la ventana de la pantalla.
+
+**Formulario por pasos** (`reglas_comentarios/_modal_regla.html`, `reglas_comentarios.js?v2.0`), pestañas de la plantilla:
+1 ¿Dónde aplica? (cuenta; «Solo en una publicación», con la lista de publicaciones de la cuenta de `action=publicaciones`,
+o «En todas las publicaciones de la cuenta»; historia y menciones solo al editar esas reglas), 2 ¿Cuándo? («Cualquier
+comentario» o «Contiene alguna palabra», con la intención para la IA y los disparos extra), 3 ¿Qué hace? (interruptores
+«Responder en público» y «Enviar mensaje privado (DM)», cada uno con su texto, botón «+ {usuario}» y, en el privado, links
+y «Más opciones»: mensaje con botón, exigir seguir, tarjeta y seguimiento), 4 Nombre y ajustes (el nombre se completa solo
+si queda vacío). A la derecha, «Esto es lo que pasará» en vivo (`lineasDe`), la línea de precedencia y la casilla
+«Entiendo que esto se enviará solo…», que reemplaza la segunda ventana al guardar (el servidor sigue exigiendo `acepto`).
+Un interruptor apagado no envía su texto, así la regla deja de hacerlo. El servidor valida el paso 2
+(`reglas_publicacion.validar_pasos`: con «Contiene alguna palabra» hace falta una palabra o una intención). Editar,
+pausar y eliminar quedan en el log.
+
+**Qué hizo cada regla con cada comentario**: `comentarios_publicacion.automatica` (regla, cómo coincidió, lo que respondió
+en público y lo que escribió por privado con su nombre; con botón, el mensaje de apertura y «El mensaje completo sale
+cuando toque el botón» si aún no lo tocó). La ventana lo pinta como «Respuesta automática «Precio» · por palabra clave ·
+Ver la regla» (`comentarios_ventana.js?v1.4`, `.cv-auto` en `comentarios_ventana.css?v1.4`); la lista de comentarios dice
+«Respuesta automática «X» · en público y por privado».
+
+**Atendido por privado**: un comentario en estado `nuevo` con `dm_enviado` cuenta como atendido: «Respondido por
+privado» en la ventana y la lista (`estado_visible`), fuera de `PENDIENTES` y dentro de `RESPONDIDOS`, y fuera de los
+contadores de nuevos (Publicaciones, segmento Comentarios, panel social y actividad de redes). No se escribe nada en la
+base: vale también para los comentarios de antes.
+
+**Publicaciones**: la fila muestra «Auto: N reglas» (reglas activas solo de esa publicación, `anotar_reglas` →
+`reglas_activas`) que lleva a su pantalla (`publicaciones_auto.css`).
+
+Pruebas: `whatsapp/test_reglas_publicacion.py` (palabras completas, precedencia, token, descripción, motor con Meta
+simulado, atendido por privado, pantalla y resumen en vivo con node).
+

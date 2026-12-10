@@ -12,6 +12,7 @@ from django.http import JsonResponse
 
 from core.funciones import log
 from . import asistente_reglas as asistente
+from . import reglas_publicacion
 from .models import (
     PROVEEDOR_POR_CANAL,
     EnlaceRastreado,
@@ -231,6 +232,7 @@ def reglasComentariosView(request, canal='instagram'):
                         if regla.media_id == asistente.MEDIA_SOLO_MENCION:
                             regla.disparar_por_mencion = True
                         error = error or asistente.validar(regla, enlaces, historias)
+                    error = error or reglas_publicacion.validar_pasos(regla, request.POST.get('cuando'))
                     error = error or _validar(regla, enlaces, historias, bool(archivo))
                     if not error and regla.activa:
                         error = _sin_aceptacion(request)
@@ -252,6 +254,7 @@ def reglasComentariosView(request, canal='instagram'):
                     enlaces, error_enlaces = _leer_enlaces(request)
                     error = error or error_enlaces
                     historias = asistente.ids_de_historias(regla.sesion) if canal == 'instagram' else frozenset()
+                    error = error or reglas_publicacion.validar_pasos(regla, request.POST.get('cuando'))
                     error = error or _validar(regla, enlaces, historias, bool(archivo))
                     if not error and regla.activa and not estaba_activa:
                         error = _sin_aceptacion(request)
@@ -260,6 +263,7 @@ def reglasComentariosView(request, canal='instagram'):
                     _aplicar_imagen(regla, request, archivo)
                     regla.save()
                     _guardar_enlaces(regla, enlaces)
+                    log(f'Regla de comentarios {regla.nombre} editada', request, 'change', obj=regla.id)
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete':
@@ -268,6 +272,7 @@ def reglasComentariosView(request, canal='instagram'):
                     )
                     regla.status = False
                     regla.save()
+                    log(f'Regla de comentarios {regla.nombre} eliminada', request, 'del', obj=regla.id)
                     return JsonResponse({'error': False})
 
                 if action == 'toggle_activa':
@@ -278,6 +283,8 @@ def reglasComentariosView(request, canal='instagram'):
                         return JsonResponse({'error': True, 'message': TEXTO_ACEPTACION})
                     regla.activa = not regla.activa
                     regla.save()
+                    log(f'Regla de comentarios {regla.nombre} {"activada" if regla.activa else "pausada"}', request, 'change',
+                        obj=regla.id)
                     return JsonResponse({'error': False, 'activa': regla.activa})
 
                 if action == 'cargar_base':

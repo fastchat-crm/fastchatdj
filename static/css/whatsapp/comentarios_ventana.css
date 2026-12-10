@@ -802,3 +802,62 @@
         min-width: 44px;
     }
 }
+
+.cv-auto {
+    margin: 8px 0 0 28px;
+    padding: 8px 12px;
+    border: 1px solid #c7d7fb;
+    border-radius: 12px;
+    background: #f3f7ff;
+    color: var(--bs-body-color);
+}
+
+.cv-auto-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: .8125rem;
+}
+
+.cv-auto-cabecera > .fa {
+    color: #1d4ed8;
+}
+
+.cv-auto-titulo {
+    font-weight: 700;
+}
+
+.cv-auto-via {
+    color: #4f566e;
+}
+
+.cv-auto-linea {
+    margin-top: 6px;
+}
+
+.cv-auto-rotulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.cv-auto-linea .cv-texto {
+    margin: 2px 0 0;
+}
+
+.cv-auto-nota {
+    display: block;
+    margin: 4px 0 0;
+    color: #4f566e;
+    font-size: .8125rem;
+}
+
+@media (max-width: 767.98px) {
+    .cv-auto {
+        margin-left: 12px;
+    }
+}
