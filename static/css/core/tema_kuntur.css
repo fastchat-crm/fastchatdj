@@ -55,9 +55,11 @@
     --k-activo: #2e55e4;
     --k-activo-hover: #2546c4;
     --k-activo-texto: #ffffff;
-    --k-menu-fondo: #eef3ff;
-    --k-menu-texto: #1f2a44;
-    --k-menu-hover: #dce6ff;
+    --k-menu-fondo: #203253;
+    --k-menu-texto: #d6deef;
+    --k-menu-hover: #2c4270;
+    --k-menu-rotulo: #8d9cc0;
+    --k-menu-acento: #7fa4ff;
     --k-azul: #2e55e4;
     --k-azul-rgb: 46, 85, 228;
     --k-azul-hover: #2546c4;
@@ -77,7 +79,7 @@
     --k-naranja-suave: #fdf4e6;
     --k-rojo: #c42b36;
     --k-rojo-suave: #fcebec;
-    --k-lienzo: #f8fafc;
+    --k-lienzo: #eef3ff;
     --k-panel: #e9edf2;
     --k-superficie: #ffffff;
     --k-borde: #e5e7eb;
@@ -92,7 +94,7 @@
     --bs-body-font-family: var(--k-fuente);
     --bs-font-monospace: var(--k-mono);
     --bs-body-bg: var(--k-lienzo);
-    --bs-body-bg-rgb: 248, 250, 252;
+    --bs-body-bg-rgb: 238, 243, 255;
     --bs-body-color: var(--k-texto);
     --bs-body-color-rgb: 17, 24, 39;
     --bs-secondary-color: var(--k-texto-suave);
@@ -124,7 +126,7 @@
     --bs-startbar-bg: var(--k-menu-fondo);
     --bs-menu-link-color: var(--k-menu-texto);
     --bs-menu-icon-color: var(--k-menu-texto);
-    --bs-menu-label-color: #4b5670;
+    --bs-menu-label-color: var(--k-menu-rotulo);
 
     --fc-marca: var(--k-azul);
     --fc-marca-contraste: #ffffff;
@@ -249,7 +251,7 @@ code, kbd, pre, samp,
 }
 
 .startbar {
-    border-right: 1px solid #dbe3f5;
+    border-right: 0;
     box-shadow: none;
     background: var(--k-menu-fondo);
 }
@@ -260,14 +262,14 @@ code, kbd, pre, samp,
 }
 
 .startbar .brand .logo-lg {
-    color: var(--k-navy) !important;
+    color: #ffffff !important;
     font-weight: 700;
     letter-spacing: -.02em;
 }
 
 .startbar .startbar-menu .navbar-nav .menu-label {
     padding-top: 18px;
-    color: #4b5670;
+    color: var(--k-menu-rotulo);
     font-size: 10.5px;
     font-weight: 600;
     letter-spacing: .12em;
@@ -290,42 +292,46 @@ code, kbd, pre, samp,
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link:hover,
 .startbar .startbar-menu .navbar-nav .nav-item .collapsing .nav-link:hover {
     background-color: var(--k-menu-hover);
-    color: var(--k-menu-texto);
+    color: #ffffff;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover .menu-icon {
-    color: var(--k-menu-texto);
+    color: #ffffff;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true],
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:hover {
+    background-color: transparent;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] i,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] span,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:after {
+    color: #ffffff;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active:hover,
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active,
-.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true],
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:hover {
-    background-color: var(--k-activo);
-    color: var(--k-activo-texto);
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover {
+    background-color: rgba(255, 255, 255, .10);
+    box-shadow: inset 3px 0 0 var(--k-menu-acento);
+    color: #ffffff;
     font-weight: 600;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active .menu-icon,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active i,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active span,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] i,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] span,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:after {
-    color: var(--k-activo-texto);
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active span {
+    color: var(--k-menu-acento);
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
-    border-color: var(--k-activo-texto) !important;
-    background-color: var(--k-activo-texto) !important;
-}
-
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover::before {
-    border-color: var(--k-activo) !important;
-    background-color: var(--k-activo) !important;
+    border-color: var(--k-menu-acento) !important;
+    background-color: var(--k-menu-acento) !important;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link,
