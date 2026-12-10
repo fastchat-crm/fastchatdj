@@ -13,7 +13,7 @@ from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, Respu
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import tema_resolucion, funciones_marca, funciones_marca_ia
+from crm import funciones_marca, funciones_marca_ia
 from crm import equipos_marca as eq
 from crm import equipos_marca_identidad as identidad
 
@@ -219,25 +219,6 @@ def perfil_empresa(request):
                             res_json.append({'error': False, 'reload': True, 'close_popup': True, 'message': 'Registro creado exitosamente'})
                         else:
                             raise FormError(form)
-                    elif action == 'guardar_tema':
-                        tema = tema_resolucion.guardar_tema(
-                            request,
-                            (request.POST.get('primario') or '').strip(),
-                            (request.POST.get('secundario') or '').strip(),
-                        )
-                        if tema['es_base']:
-                            log("Volvió a los colores de la plataforma", request, 'change')
-                            messages.success(request, "Listo: tu organización usa los colores de la plataforma.")
-                        else:
-                            log(f"Cambió los colores de su organización: {tema['primario']} y {tema['secundario']}",
-                                request, 'change')
-                            messages.success(request, "Colores guardados. Tu equipo los verá al recargar la página.")
-                        res_json.append({'error': False, 'reload': True})
-                    elif action == 'restablecer_tema':
-                        tema_resolucion.restablecer_tema(request)
-                        log("Restableció los colores de su organización", request, 'change')
-                        messages.success(request, "Listo: tu organización usa los colores de la plataforma.")
-                        res_json.append({'error': False, 'reload': True})
             except PermissionError as ex:
                 res_json.append({'error': True, "message": str(ex)})
             except eq.ErrorEquipo as ex:
@@ -331,12 +312,6 @@ def perfil_empresa(request):
                         return render(request, 'crm/actividad_economica/form_href.html', data)
                     except Exception as ex:
                         pass
-                elif action == 'derivar_tema':
-                    try:
-                        return JsonResponse(tema_resolucion.respuesta_derivada(
-                            request.GET.get('primario') or '', request.GET.get('secundario') or ''))
-                    except ValueError as ex:
-                        return JsonResponse({"result": False, 'message': str(ex)})
                 elif action == 'datos_popup_actividad':
                     ids = json.loads(request.GET['ids'])
                     data["listado"] = listado = ActividadEconomica.objects.filter(status=True)
@@ -355,7 +330,6 @@ def perfil_empresa(request):
             data['productos'] = funciones_marca.tarjetas(perfil.get_productos(), 'precio')
             data['servicios'] = funciones_marca.tarjetas(perfil.get_servicios(), 'precio_referencial')
             data['respuestas'] = perfil.get_respuestas()
-            data['tema'] = tema_resolucion.datos_pantalla(request.user)
             data['puede_catalogos'] = _puede_editar_catalogos(request.user)
             data.update(funciones_marca_ia.datos_pantalla(perfil, request))
     except Exception as ex:

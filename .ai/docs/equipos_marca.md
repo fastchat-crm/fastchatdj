@@ -175,7 +175,8 @@ sin tablas nuevas:
   Logos y manual, Tipografía (cuando exista el campo), Tono y contacto (`action=guardar_voz`: industria, actividad,
   ciudad, sitio web y público en `PerfilNegocioIA`; tono, idioma, palabras, emojis, hashtags y cierre en `MarcaEquipo`
   con `eq.guardar_marca` y `eq.guardar_preferencias`, reenviando lo que la pantalla no muestra para no borrarlo; enlace
-  «Ajustes avanzados de la voz») y Colores de la app (`tema.html`).
+  «Ajustes avanzados de la voz»). La pestaña «Colores de la app» se quitó el 2026-12-10: la interfaz usa una sola
+  paleta y los colores de la marca solo pintan publicaciones (`.ai/docs/tema_organizacion.md` §0).
 - La marca es la de `eq.marca_del_usuario`: un supervisor o asesor ve la del dueño. Escribir exige `eq.puede_ajustar`
   (dueño, supervisor o superusuario); logo y colores, `identidad.puede_colores` (dueño o superusuario).
 - Campos que llegan con migración (parche en `/home/fastchat/staging_diseno/mi_marca/`): `PerfilNegocioIA.tipografia`,

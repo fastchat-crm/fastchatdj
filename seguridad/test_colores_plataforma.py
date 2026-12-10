@@ -115,14 +115,14 @@ class ColoresPlataformaTest(BaseColores):
         self.assertEqual(cuerpo['tema_css_url'], tr.url_hoja('#be185d', '#6d28d9'))
         self.assertIn('value="#be185d"', cuerpo['html'])
         self.assertIn('src="/crm/tema/muestra/?p=be185d&amp;s=6d28d9"', cuerpo['html'])
-        self.assertIn('organizaciones con colores propios', cuerpo['message'])
+        self.assertIn('toda la app los usa', cuerpo['message'])
         self.log.assert_called_once()
         self.assertIn('#be185d', self.log.call_args[0][0])
 
-    def test_quien_guarda_ve_la_hoja_de_su_organizacion_si_tiene(self):
+    def test_los_colores_de_la_organizacion_no_cambian_la_hoja_de_quien_guarda(self):
         self.organizaciones[UsuarioFalso().pk] = ('#1d4ed8', '#0f766e')
         respuesta, cuerpo = self.guardar('#be185d', '#6d28d9')
-        self.assertEqual(cuerpo['tema_css_url'], tr.url_hoja('#1d4ed8', '#0f766e'))
+        self.assertEqual(cuerpo['tema_css_url'], tr.url_hoja('#be185d', '#6d28d9'))
 
     def test_volver_a_los_originales_borra_y_quita_la_hoja(self):
         self.plataforma = ('#be185d', '#6d28d9')

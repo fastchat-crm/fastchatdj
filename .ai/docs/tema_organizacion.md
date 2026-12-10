@@ -1,5 +1,43 @@
 # Colores de la app: plataforma y organización (primario y secundario)
 
+## 0. Paleta base de PostIA (2026-12-10, vigente)
+
+Pedido del dueño: «la paleta de colores de PostIA me agrada más; el blanco y negro que tenemos es medio muerto»,
+con «Base de toda la app ya». Desde ese día **la interfaz usa siempre una sola paleta** y los colores de cada
+organización ya no la cambian: son los de su marca y solo pintan sus publicaciones (arte de Crear con IA y del
+Planificador, `crm/equipos_marca_identidad.colores_de`). Esto reemplaza lo que dicen §2 y §8 sobre la
+organización.
+
+| Uso | Color | Dónde |
+| --- | --- | --- |
+| Fondo de página | `#f3f5f7` | `--k-lienzo`, `--bs-body-bg` |
+| Tarjetas | `#ffffff`, borde `#e5e7eb` | `--k-superficie`, `--k-borde` |
+| Panel interior | `#e9edf2` | `--k-panel` |
+| Botón principal, enlaces, casillas, `.text-primary`, `.bg-primary`, `--bs-primary` | `#2e55e4` (hover `#2546c4`, activo `#1f3aa6`), texto blanco 5,94:1 | `--k-azul*`, `--fc-btn-primario*` |
+| Suave azul (menú activo, alertas info) | `#eaf0fe` | `--k-azul-suave` |
+| Pestaña, píldora o chip activo, paginación activa, títulos | `#15161a` (texto blanco encima) | `--k-navy` (el nombre quedó por compatibilidad: ya no es azul marino), `--fc-chip-activo` |
+| Opción elegida, foco de botones | borde `#2e55e4` | `--fc-elegido-borde` |
+| Texto | `#111827`; secundario `#6b7280` | `--k-texto`, `--k-texto-suave` |
+| Estado ok, «conectado» | fondo `#e7f4ec`, texto `#1e7b45` | `--k-verde-suave`, `--k-verde-texto` |
+
+- **Dónde vive:** `static/css/core/tema_kuntur.css?v1.1` (variables de Bootstrap y de la plantilla Rizz, sin tocar el
+  vendor) y los valores por defecto de `static/css/core/componentes.css?v1.5`. `--k-turquesa*` ahora apuntan al azul
+  (los usan 13 hojas de pantallas como acento). `.k-btn-crear` («Crear publicación») es el azul principal; antes era
+  verde.
+- **Pestañas:** `.nav-tabs` activa con texto `#15161a` y subrayado azul (como la barra de PostIA); `.nav-pills`,
+  `.btn-check:checked + .btn` y `.pl-pildora-activa` en negro con texto blanco.
+- **Organización:** `tema_resolucion.colores_efectivos` ya no mira la organización. `PerfilNegocioIA.tema` sigue
+  guardando el principal y el secundario de la marca (Mi marca y la bienvenida, `guardar_colores_marca`), pero no
+  genera hoja. Se quitó la pestaña «Colores de la app» de Mi marca y sus acciones (`guardar_tema`,
+  `restablecer_tema`, `derivar_tema`). Los datos no se borraron (en producción ningún perfil tenía colores propios
+  el 2026-12-10). `crm/templates/crm/perfil/tema.html`, `static/css/crm/tema_organizacion.css` y
+  `static/js/crm/tema_organizacion.js` ya no se usan: se borran después del reinicio que publique este cambio (los
+  procesos vivos tienen la plantilla vieja en caché, ver el incidente del 2026-12-10 en memoria).
+- **Plataforma:** Configuración del sitio → Colores sigue siendo un ajuste explícito del superusuario. Sin fila
+  `colores_plataforma` (así está producción) no se carga hoja y se ve esta paleta. Si un superusuario elige otros
+  colores, su hoja se carga después de `tema_kuntur.css` y los aplica a toda la app. «Original» en esa pantalla
+  significa «sin ajuste»: se ve la paleta de esta sección.
+
 > Fecha: 2026-11-26 (revisado el mismo día: colores de la plataforma sobre la plantilla original).
 > El superusuario elige el primario y el secundario de toda la plataforma en Configuración del
 > sitio → Colores, y el dueño de una organización puede elegir los suyos en Perfil de empresa →
@@ -18,7 +56,7 @@
 | Procesador de contexto | `crm.tema_resolucion.contexto_tema`, llamado desde `whatsapp/context_processors.py::selector_sesion` | Expone `tema_css_url` solo si hay colores distintos de los de la plantilla. |
 | Enlace | `templates/base.html` y `base_lite.html` (después de `tokens_compat.css`), `templates/base_chat.html` (antes de `{% block head %}`) | `{% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}` |
 | Pantalla de la plataforma | Configuración del sitio → pestaña Colores | Ver `.ai/docs/configuracion_sitio.md` §1b. |
-| Pantalla de la organización | Mi marca (`/crm/perfil_empresa/`): «Tu marca» (principal, secundario y acento) y Material de la empresa → pestaña «Colores de la app» | Ver §8 y `.ai/docs/equipos_marca.md` § Mi marca. |
+| Colores de la marca | Mi marca (`/crm/perfil_empresa/`): «Tu marca» (principal, secundario y acento) y la bienvenida | Solo publicaciones desde el 2026-12-10 (§0). |
 | Pruebas | `core/test_tema_plantilla.py`, `core/test_tema_organizacion.py`, `crm/test_tema_resolucion.py`, `seguridad/test_colores_plataforma.py` | Ver §10. |
 
 `base_formulario_modal.html` no lleva enlace: es un parcial de scripts que se incluye dentro de páginas que ya extienden `base.html`.
@@ -134,7 +172,7 @@ La caché va en Redis, compartida entre procesos, a través de `whatsapp/estado_
 - Las tres rutas van fuera de `crm_urls` (`crm/urls.py`): no son módulos del menú y las necesitan también los miembros.
 - `contexto_tema` nunca rompe una página: ante cualquier error registra la excepción y devuelve `{}`, y se ve la plantilla. Lo llama `selector_sesion`, que ya está registrado y solo corre con sesión iniciada (no se toca `settings.py`).
 
-## 8. Pantalla de la organización
+## 8. Pantalla de la organización (retirada el 2026-12-10, ver §0)
 
 Desde el 2026-12-09 «Mi marca» (antes Perfil de empresa) guarda principal y secundario en este mismo tema con `crm/equipos_marca_identidad.guardar_colores`, y el «acento» como primer color de apoyo de `MarcaEquipo.preferencias['colores']` (no toca la hoja de la app). Pestaña "Colores de la app" en Mi marca → Material de la empresa (`crm/view_perfilempresa.py`, `crm/templates/crm/perfil/view.html` y `tema.html`, `static/css/crm/tema_organizacion.css?v1.1`, `static/js/crm/tema_organizacion.js?v1.1`).
 

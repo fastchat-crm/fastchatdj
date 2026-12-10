@@ -1,13 +1,13 @@
-"""Colores de la app: los de la organización, los de la plataforma o los de la plantilla. Quién es el
-dueño de una organización, qué colores tiene, quién puede cambiarlos y qué hoja CSS cargar.
+"""Colores de la app y de las marcas. Quién es el dueño de una organización y qué hoja CSS cargar.
 
-Precedencia (`colores_efectivos`): 1) los de la organización, si su dueño los eligió en Perfil de
-empresa; 2) los de la plataforma, que el superusuario elige en Configuración del sitio; 3) los de la
-plantilla original, sin hoja. La derivación es pura (`core/tema_plantilla.py`).
+Desde el 2026-12-10 (pedido del dueño, paleta de PostIA) la interfaz usa siempre la paleta de la plataforma
+(`static/css/core/tema_kuntur.css`); los colores de cada organización ya no la cambian: son los de su marca y
+solo se usan en las publicaciones (arte, `crm/equipos_marca_identidad.colores_de`). `colores_efectivos` devuelve
+los de la plataforma si un superusuario los eligió en Configuración del sitio, o None (sin hoja).
 
 Mientras no exista el modelo Empresa (`.ai/docs/fase_empresa.md`) la organización es el
 dueño de las sesiones más los miembros de su equipo (`PerfilSesionWhatsApp`), igual que en
-`whatsapp/permisos_sesion.py`. Los colores de la organización se guardan en `PerfilNegocioIA.tema`
+`whatsapp/permisos_sesion.py`. Los colores de la marca se guardan en `PerfilNegocioIA.tema`
 del dueño y los de la plataforma en la fila `colores_plataforma` de `ParametroSistema`. Diseño:
 `.ai/docs/tema_organizacion.md`.
 """
@@ -220,21 +220,9 @@ def _cacheado(propietario, leer):
     return tuple(valor)
 
 
-def colores_guardados(dueno_id):
-    """(primario, secundario) propios de la organización, o None. Con caché."""
-    return _cacheado(dueno_id, lambda: _leer_guardado(dueno_id))
-
-
 def colores_plataforma():
     """(primario, secundario) de la plataforma, o None si quedan los de la plantilla. Con caché."""
     return _cacheado(PLATAFORMA, _leer_plataforma)
-
-
-def colores_de_usuario(usuario):
-    dueno_id = dueno_del_tema(usuario)
-    if dueno_id is None:
-        return None
-    return colores_guardados(dueno_id)
 
 
 def _sin_plantilla(par):
@@ -242,16 +230,14 @@ def _sin_plantilla(par):
 
 
 def colores_efectivos(usuario):
-    """(primario, secundario) con que ve la app `usuario`, o None si son los de la plantilla (no se
-    carga hoja). Primero los de su organización; si su dueño no eligió, los de la plataforma. Un
-    anónimo ve los de la plataforma. Con caché."""
-    return _sin_plantilla(colores_de_usuario(usuario) or colores_plataforma())
+    """(primario, secundario) con que ve la app `usuario`, o None si no hay hoja que cargar. Son los de la
+    plataforma para todos (los de la organización solo pintan sus publicaciones). Con caché."""
+    return _sin_plantilla(colores_plataforma())
 
 
 def colores_efectivos_sin_cache(usuario):
     """Como `colores_efectivos`, leyendo la base: para responder justo después de guardar."""
-    propios = _leer_guardado(calcular_dueno(usuario.pk)) if _autenticado(usuario) else None
-    return _sin_plantilla(propios or _leer_plataforma())
+    return _sin_plantilla(_leer_plataforma())
 
 
 def tema_de_usuario(usuario):
@@ -276,43 +262,25 @@ def _invalidar_al_confirmar(dueno_id):
     transaction.on_commit(lambda: invalidar(dueno_id), robust=True)
 
 
-def _dueno_editable(usuario):
-    """Dueño cuya organización puede editar `usuario`, calculado sin caché (es un permiso)."""
-    dueno_id = calcular_dueno(usuario.pk) if _autenticado(usuario) else None
-    if dueno_id is None or not _puede_editar(usuario, dueno_id):
-        raise PermissionError('Solo el dueño de la organización puede cambiar los colores.')
-    return dueno_id
-
-
 def _base_de_organizacion():
-    """Lo que ve una organización sin colores propios: los de la plataforma o los de la plantilla.
-    Sin caché, porque decide qué se guarda."""
+    """Colores de marca que toma una organización que no eligió los suyos: los de la plataforma o los de la
+    plantilla. Sin caché, porque decide qué se guarda."""
     return _leer_plataforma() or (plantilla.DEFECTO['primario'], plantilla.DEFECTO['secundario'])
 
 
-def guardar_tema(request, primario, secundario):
-    """Guarda los colores de la organización de `request.user` y devuelve el tema derivado.
-
-    PermissionError si no es dueño ni superusuario; ValueError si un color no es #RRGGBB.
-    Guardar los mismos colores que ya hereda de la plataforma equivale a restablecer (`es_base`):
-    la organización sigue a la plataforma si esta cambia. Elegir la paleta «Original» mientras la
-    plataforma tiene otros colores sí se guarda: así esa organización conserva la plantilla.
-    """
-    dueno_id = _dueno_editable(request.user)
+def guardar_colores_marca(request, primario, secundario):
+    """Guarda principal y secundario de la marca de la organización de `request.user` (la bienvenida). Solo pintan
+    sus publicaciones, no la interfaz. PermissionError si no es dueño ni superusuario; ValueError si un color no es
+    #RRGGBB. Los mismos que ya toma de la plataforma no se guardan: la marca los sigue si la plataforma cambia."""
+    dueno_id = calcular_dueno(request.user.pk) if _autenticado(request.user) else None
+    if dueno_id is None or not _puede_editar(request.user, dueno_id):
+        raise PermissionError('Solo el dueño de la organización puede cambiar los colores.')
     tema = plantilla.derivar(primario, secundario)
-    tema['es_base'] = (tema['primario'], tema['secundario']) == _base_de_organizacion()
-    if tema['es_base']:
+    if (tema['primario'], tema['secundario']) == _base_de_organizacion():
         _borrar_guardado(dueno_id, request)
     else:
         _escribir_guardado(dueno_id, tema['primario'], tema['secundario'], request)
-    _invalidar_al_confirmar(dueno_id)
     return tema
-
-
-def restablecer_tema(request):
-    dueno_id = _dueno_editable(request.user)
-    _borrar_guardado(dueno_id, request)
-    _invalidar_al_confirmar(dueno_id)
 
 
 def guardar_plataforma(request, primario, secundario):
@@ -359,36 +327,6 @@ def _para_vista_previa(tema):
         'contrastes': {clave: colores.ratio_texto(valor) for clave, valor in tema['contrastes'].items()},
         'es_defecto': tema['es_defecto'],
         'muestra_url': url_muestra(tema['primario'], tema['secundario']),
-    }
-
-
-def datos_pantalla(usuario):
-    """Contexto de la pestaña "Colores" de Perfil de empresa, o None si algo falla.
-
-    Lee la base sin caché: quien edita ve siempre lo guardado. Sin colores propios muestra los que
-    hereda de la plataforma. Si falla, la pestaña no se muestra y el resto de Perfil de empresa
-    sigue funcionando.
-    """
-    try:
-        dueno_id = calcular_dueno(usuario.pk)
-        guardado = _leer_guardado(dueno_id)
-        heredado = _base_de_organizacion()
-        actual = plantilla.derivar(*(guardado or heredado))
-    except Exception:
-        logger.exception('No se pudo preparar la pestaña de colores')
-        return None
-    vista_previa = _para_vista_previa(actual)
-    return {
-        'puede_editar': _puede_editar(usuario, dueno_id),
-        'propio': bool(guardado),
-        'hereda_plataforma': not plantilla.es_defecto(*heredado),
-        'primario': actual['primario'],
-        'secundario': actual['secundario'],
-        'ajustes': vista_previa['ajustes'],
-        'contrastes': vista_previa['contrastes'],
-        'muestra_url': vista_previa['muestra_url'],
-        'paletas': plantilla.PALETAS,
-        'json': vista_previa,
     }
 
 

@@ -7,7 +7,7 @@ Las personas invitadas desde "Tu equipo" nacen con la marca puesta (seguridad/in
 
 Cada paso sigue la regla de `secure_module` sobre los módulos del usuario (`redes.puede_abrir`):
 "Tus redes" y "Tu equipo" piden la pantalla de sesiones, "Tu asistente" el asistente de IA o los
-flujos, y "Tu marca" solo ser el dueño (como `tema_resolucion.guardar_tema`). El superusuario no tiene
+flujos, y "Tu marca" solo ser el dueño (como `tema_resolucion.guardar_colores_marca`). El superusuario no tiene
 "Tu equipo": la cuenta de la plataforma puede ser dueña de sesiones de varias empresas y la invitación
 sumaría a la persona a todas; su equipo se arma por sesión en Sesiones › Equipo.
 """

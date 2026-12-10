@@ -27,8 +27,8 @@ def _hoja(contenido, cache_control):
 def tema_css_view(request, huella):
     """Hoja con los colores con que ve la app quien la pide (`core/tema_plantilla.css`).
 
-    El tema sale siempre de `request.user` (su organización o, si no eligió, la plataforma; un
-    anónimo, la plataforma), nunca de la URL: la huella solo sirve para la caché larga. Si no
+    El tema sale siempre de `tema_de_usuario` (los colores de la plataforma, para todos desde el 2026-12-10),
+    nunca de la URL: la huella solo sirve para la caché larga. Si no
     coincide con el tema vigente (página vieja) se responde el vigente sin guardar en caché; con los
     colores de la plantilla, una hoja vacía.
     """

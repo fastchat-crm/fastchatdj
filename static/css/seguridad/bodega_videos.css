@@ -44,7 +44,7 @@
 .bv-opcional { font-weight: 400; font-size: .76rem; color: var(--k-texto-suave, #5f6b7f); }
 .bv-sugerencias-red { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; max-height: 96px; overflow-y: auto; }
 .bv-chip { border: 0; border-radius: 999px; padding: .15rem .6rem; font-size: .74rem; font-family: var(--k-mono, monospace); background: var(--k-turquesa-suave, #e8f6f8); color: var(--k-turquesa-texto, #137a86); cursor: pointer; }
-.bv-chip:hover, .bv-chip:focus-visible { background: var(--k-turquesa, #5bc8d4); color: var(--k-navy, #1b2a41); }
+.bv-chip:hover, .bv-chip:focus-visible { background: var(--k-azul, #2e55e4); color: #ffffff; }
 .bv-progreso { height: 8px; }
 @media (min-width: 992px) {
     .bv-subir { width: auto; }

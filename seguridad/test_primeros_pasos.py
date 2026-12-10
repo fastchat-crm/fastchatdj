@@ -140,7 +140,7 @@ class SistemaDeBotonesTest(SimpleTestCase):
         self.css = leer('static/css/core/componentes.css')
 
     def test_tres_tipos_y_dos_tamanos(self):
-        for variable in ('--fc-btn-primario: #2563eb', '--fc-btn-secundario: #eceff4', '--fc-btn-peligro: #dc2626',
+        for variable in ('--fc-btn-primario: #2e55e4', '--fc-btn-secundario: #eef0f3', '--fc-btn-peligro: #dc2626',
                          '--fc-btn-radio: 10px'):
             self.assertIn(variable, self.css)
         escritorio = self.css.split('@media (min-width: 992px)', 1)[1].split('}\n}', 1)[0]
@@ -166,7 +166,8 @@ class SistemaDeBotonesTest(SimpleTestCase):
         self.assertTrue(all('primario' in linea for linea in degradados), degradados)
 
     def test_el_foco_es_un_contorno_solido_con_contraste(self):
-        self.assertIn('outline: 2px solid #2563eb;', self.css)
+        self.assertIn('outline: 2px solid var(--fc-elegido-borde);', self.css)
+        self.assertIn('--fc-elegido-borde: #2e55e4;', self.css)
         self.assertIn('outline-offset: 2px;', self.css)
         self.assertNotIn('rgba(37, 99, 235, .45)', self.css)
         self.assertIn('outline-color: #991b1b;', self.css)
@@ -225,7 +226,7 @@ class SistemaDeBotonesTest(SimpleTestCase):
     def test_la_base_activa_el_sistema_salvo_en_las_pantallas_de_otros_lotes(self):
         base = leer('templates/base.html')
         self.assertIn('<body{% if botones_fc %} class="fc-botones"{% endif %}>', base)
-        self.assertIn('/static/css/core/componentes.css?v1.4', base)
+        self.assertIn('/static/css/core/componentes.css?v1.5', base)
         from core.funciones import RUTAS_SIN_BOTONES_FC
         self.assertIn('/publicaciones/planificador/', RUTAS_SIN_BOTONES_FC)
         for ruta in ('/crm/pipeline/', '/whatsapp/pipeline/'):
@@ -239,8 +240,8 @@ class SecundarioOscuroTest(SimpleTestCase):
     def test_el_secundario_tiene_tokens_oscuros_del_tema_y_el_claro_no_cambia(self):
         css = leer('static/css/core/componentes.css')
         raiz = css.split(':root {', 1)[1].split('}', 1)[0]
-        for linea in ('--fc-btn-secundario: #eceff4;', '--fc-btn-secundario-hover: #e0e4eb;',
-                      '--fc-btn-secundario-activo: #d3d8e1;', '--fc-btn-secundario-texto: #1f2937;'):
+        for linea in ('--fc-btn-secundario: #eef0f3;', '--fc-btn-secundario-hover: #e3e6eb;',
+                      '--fc-btn-secundario-activo: #d6dae1;', '--fc-btn-secundario-texto: #111827;'):
             self.assertIn(linea, raiz)
         oscuro = css.split('[data-bs-theme=dark] {', 1)[1].split('}', 1)[0]
         for token in ('--fc-btn-secundario:', '--fc-btn-secundario-hover:', '--fc-btn-secundario-activo:',
@@ -258,8 +259,8 @@ class SecundarioOscuroTest(SimpleTestCase):
                     ruta = os.path.relpath(os.path.join(carpeta, nombre), RAIZ)
                     for version in re.findall(r'core/componentes\.css\?(v[\d.]+)', leer(ruta)):
                         versiones.setdefault(version, []).append(ruta)
-        self.assertEqual(set(versiones), {'v1.3'}, versiones)
-        self.assertIn('templates/base.html', versiones['v1.3'])
+        self.assertEqual(set(versiones), {'v1.5'}, versiones)
+        self.assertIn('templates/base.html', versiones['v1.5'])
 
 
 class CampanasTest(SimpleTestCase):

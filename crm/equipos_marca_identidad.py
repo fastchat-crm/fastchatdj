@@ -89,7 +89,6 @@ def guardar_colores(perfil, base, request, logo=None):
             tema._borrar_guardado(perfil.usuario_id, request)
         else:
             tema._escribir_guardado(perfil.usuario_id, derivado['primario'], derivado['secundario'], request)
-        tema._invalidar_al_confirmar(perfil.usuario_id)
         marca_equipo = eq.marca_equipo_para_guardar(perfil, base)
         preferencias = dict(marca_equipo.preferencias) if isinstance(marca_equipo.preferencias, dict) else {}
         preferencias['colores'] = {'apoyo': _apoyo_valido(apoyo)}

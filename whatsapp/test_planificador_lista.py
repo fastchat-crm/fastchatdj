@@ -202,7 +202,7 @@ class ListaPiezasTest(TestCase):
             for prohibido in ('btn-outline', '<style', '{#', '<!--', '/*', '00cdff', 'bg-info', 'btn-info', '--bs-primary'):
                 self.assertNotIn(prohibido, texto, f'{prohibido} en {ruta}')
         plantilla, css, _ = textos
-        self.assertIn('planificador.css?v3.9', plantilla)
+        self.assertIn('planificador.css?v4.0', plantilla)
         self.assertIn('planificador.js?v3.3', plantilla)
         compacto = css.split('@media (min-width: 992px) {\n    .pl-filtros {')[1].split('\n}\n')[0]
         self.assertIn('min-height: 38px;', compacto)

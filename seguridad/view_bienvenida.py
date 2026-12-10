@@ -186,7 +186,7 @@ def _logo_invalido(archivo):
 def _guardar_marca(request):
     from core.tema_plantilla import PALETAS
     from crm.models import PerfilNegocioIA
-    from crm.tema_resolucion import guardar_tema
+    from crm.tema_resolucion import guardar_colores_marca
     from seguridad.models import Empresa
 
     archivo = request.FILES.get('logo')
@@ -201,7 +201,7 @@ def _guardar_marca(request):
     perfil.save(update_fields=['nombre_empresa', 'descripcion_empresa'])
     paleta = next((p for p in PALETAS if p['id'] == request.POST.get('paleta')), None)
     if paleta:
-        guardar_tema(request, paleta['primario'], paleta['secundario'])
+        guardar_colores_marca(request, paleta['primario'], paleta['secundario'])
     if archivo:
         empresa = _empresa(request.user)
         if empresa is None:

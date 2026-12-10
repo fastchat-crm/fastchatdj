@@ -1,9 +1,8 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/crm/tema_organizacion.css?v1.1">
     <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
-    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.4">
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.5">
 {% endblock %}
 
 {% block content %}
@@ -91,7 +90,7 @@
                 <div class="card mm-tarjeta mm-material-tarjeta">
                 <div class="card-body">
                 <h4 class="mm-titulo-2" id="mm-material-titulo">Material de la empresa</h4>
-                <p class="mm-sub"><span class="mm-pro-titulo">Modo profesional</span> · opcional. Productos y servicios, logos, tipografía, tono y contacto, y cómo escribe la IA: todo lo que pongas aquí lo usa la IA para publicaciones más precisas. Puedes hacerlo ahora o después.</p>
+                <p class="mm-sub">Opcional. Productos y servicios, logos, tipografía, tono y contacto, y cómo escribe la IA: todo lo que pongas aquí lo usa la IA para publicaciones más precisas. Puedes hacerlo ahora o después.</p>
                 <ul class="nav nav-tabs mb-3 mm-pestanas" role="tablist">
                     <li class="nav-item" role="presentation">
                         <a class="nav-link active" data-bs-toggle="tab" href="#mm-productos" role="tab" aria-selected="true">Productos y servicios</a>
@@ -113,11 +112,6 @@
                     <li class="nav-item" role="presentation">
                         <a class="nav-link" data-bs-toggle="tab" href="#mm-especialistas" role="tab" aria-selected="false">Especialistas</a>
                     </li>
-                    {% if tema %}
-                        <li class="nav-item" role="presentation">
-                            <a class="nav-link" data-bs-toggle="tab" href="#mm-colores-app" role="tab" aria-selected="false">Colores de la app</a>
-                        </li>
-                    {% endif %}
                 </ul>
 
                 <div class="tab-content">
@@ -310,11 +304,6 @@
                         {% include 'crm/perfil/_especialistas.html' %}
                     </div>
 
-                    {% if tema %}
-                        <div class="tab-pane" id="mm-colores-app" role="tabpanel">
-                            {% include 'crm/perfil/tema.html' %}
-                        </div>
-                    {% endif %}
                 </div>
                 </div>
                 </div>
@@ -343,7 +332,6 @@
     {{ form_material.media }}
     {% include 'base_formulario_modal.html' %}
     <script src="/static/js/forms.js?version=5"></script>
-    <script src="/static/js/crm/tema_organizacion.js?v1.1"></script>
     <script src="/static/js/crm/mi_marca.js?v1.0"></script>
     <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
 {% endblock %}

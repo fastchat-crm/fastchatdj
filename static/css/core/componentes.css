@@ -1,16 +1,19 @@
 :root {
-    --fc-btn-primario: #2563eb;
-    --fc-btn-primario-hover: #1d4ed8;
-    --fc-btn-primario-activo: #1e40af;
+    --fc-btn-primario: #2e55e4;
+    --fc-btn-primario-hover: #2546c4;
+    --fc-btn-primario-activo: #1f3aa6;
     --fc-btn-primario-texto: #ffffff;
-    --fc-btn-primario-degradado: linear-gradient(180deg, #336eed, #2563eb);
-    --fc-btn-primario-degradado-hover: linear-gradient(180deg, #2c68ec, #1d4ed8);
-    --fc-btn-primario-sombra: 0 4px 12px rgba(37, 99, 235, .25);
-    --fc-btn-primario-sombra-hover: 0 6px 16px rgba(37, 99, 235, .32);
-    --fc-btn-secundario: #eceff4;
-    --fc-btn-secundario-hover: #e0e4eb;
-    --fc-btn-secundario-activo: #d3d8e1;
-    --fc-btn-secundario-texto: #1f2937;
+    --fc-btn-primario-degradado: linear-gradient(180deg, #3d62e8, #2e55e4);
+    --fc-btn-primario-degradado-hover: linear-gradient(180deg, #3058dc, #2546c4);
+    --fc-btn-primario-sombra: 0 4px 12px rgba(46, 85, 228, .25);
+    --fc-btn-primario-sombra-hover: 0 6px 16px rgba(46, 85, 228, .32);
+    --fc-btn-secundario: #eef0f3;
+    --fc-btn-secundario-hover: #e3e6eb;
+    --fc-btn-secundario-activo: #d6dae1;
+    --fc-btn-secundario-texto: #111827;
+    --fc-chip-activo: #15161a;
+    --fc-chip-activo-texto: #ffffff;
+    --fc-elegido-borde: #2e55e4;
     --fc-btn-peligro: #dc2626;
     --fc-btn-peligro-hover: #b91c1c;
     --fc-btn-peligro-activo: #991b1b;
@@ -274,8 +277,10 @@
 
 .fc-botones .btn-check:checked + .btn,
 .fc-botones .btn-group .btn.active {
-    background: var(--fc-btn-primario);
-    color: var(--fc-btn-primario-texto);
+    background: var(--fc-chip-activo);
+    background-image: none;
+    box-shadow: none;
+    color: var(--fc-chip-activo-texto);
 }
 
 .fc-botones .btn-group > .btn:not(:first-child) {
@@ -294,7 +299,7 @@
 }
 
 .fc-botones .btn:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--fc-elegido-borde);
     outline-offset: 2px;
 }
 

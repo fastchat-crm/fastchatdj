@@ -51,9 +51,10 @@ original (Rizz) en toda la plataforma: botones, enlaces, menú lateral, pestaña
 con el lote de bandeja del flujo F, el chat. Las reglas, la hoja generada y la precedencia están en
 `.ai/docs/tema_organizacion.md`. Lo esencial:
 
-- **Precedencia.** Gana la organización cuyo dueño eligió sus colores en Perfil de empresa. Si no, la
-  plataforma. Si no, la plantilla. Con los colores originales (`#00cdff` / `#95a0c5`) no se carga
-  ninguna hoja y todo se ve como siempre.
+- **Precedencia (desde el 2026-12-10).** La interfaz usa la paleta base de PostIA (`tema_kuntur.css`,
+  `.ai/docs/tema_organizacion.md` §0). Los colores que se guardan aquí son un ajuste explícito que pisa esa
+  paleta en toda la app; los de cada organización ya no cambian la interfaz. Con los colores «Original»
+  (`#00cdff` / `#95a0c5`, sin ajuste) no se carga ninguna hoja y se ve la paleta base.
 - **Dato.** Va en la fila `colores_plataforma` de `ParametroSistema`: grupo `general`, `editable=False` y
   JSON `{"primario", "secundario"}`. Se crea al primer guardado y no necesita migraciones. Volver a los
   originales deja el valor vacío.

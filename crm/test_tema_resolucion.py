@@ -137,110 +137,63 @@ class DuenoTest(EscenarioTest):
 
 
 class TemaYContextoTest(EscenarioTest):
-    def test_sin_tema_propio_no_hay_hoja(self):
+    def test_sin_colores_de_plataforma_no_hay_hoja(self):
         self.assertIsNone(tr.tema_de_usuario(Usuario(OWNER)))
         self.assertEqual(tr.contexto_tema(Peticion(Usuario(OWNER))), {})
 
-    def test_miembro_ve_el_tema_de_su_dueno(self):
+    def test_los_colores_de_la_organizacion_no_cambian_la_interfaz(self):
         self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        tema = tr.tema_de_usuario(Usuario(MIEMBRO))
-        self.assertEqual((tema['primario'], tema['secundario']), ('#1d4ed8', '#93c5fd'))
-        url = tr.contexto_tema(Peticion(Usuario(MIEMBRO)))['tema_css_url']
-        self.assertEqual(url, '/crm/tema/{}.css'.format(plantilla.huella('#1d4ed8', '#93c5fd')))
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(OWNER))), {'tema_css_url': url})
+        for usuario in (Usuario(OWNER), Usuario(MIEMBRO), Usuario(OTRO_DUENO), ANONIMO):
+            self.assertIsNone(tr.tema_de_usuario(usuario))
+            self.assertEqual(tr.contexto_tema(Peticion(usuario)), {})
+        self.assertEqual(self.lecturas, [])
 
-    def test_otra_organizacion_no_ve_ese_tema(self):
+    def test_la_plataforma_llega_a_todos_aunque_la_organizacion_tenga_colores(self):
         self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(OTRO_DUENO))), {})
-
-    def test_anonimo_no_recibe_hoja(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        self.assertEqual(tr.contexto_tema(Peticion(ANONIMO)), {})
+        self.plataforma = ('#15803d', '#57534e')
+        url = '/crm/tema/{}.css'.format(plantilla.huella('#15803d', '#57534e'))
+        for usuario in (Usuario(OWNER), Usuario(MIEMBRO), ANONIMO):
+            self.assertEqual(tr.contexto_tema(Peticion(usuario)), {'tema_css_url': url})
 
     def test_contexto_nunca_rompe_la_pagina(self):
-        with mock.patch.object(tr, '_tiene_sesiones_propias', side_effect=RuntimeError('BD caída')):
+        with mock.patch.object(tr, 'colores_plataforma', side_effect=RuntimeError('BD caída')):
             with self.assertLogs(tr.logger, level='ERROR'):
                 self.assertEqual(tr.contexto_tema(Peticion(Usuario(OWNER))), {})
 
-    def test_colores_quedan_en_cache(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
+    def test_sin_tema_queda_en_cache(self):
         tr.contexto_tema(Peticion(Usuario(OWNER)))
         tr.contexto_tema(Peticion(Usuario(MIEMBRO)))
-        tr.contexto_tema(Peticion(Usuario(OWNER)))
-        self.assertEqual(self.lecturas, [OWNER])
-
-    def test_sin_tema_tambien_queda_en_cache(self):
-        tr.contexto_tema(Peticion(Usuario(OWNER)))
-        tr.contexto_tema(Peticion(Usuario(OWNER)))
-        self.assertEqual(self.lecturas, [OWNER])
+        self.assertEqual(self.lecturas_plataforma, 1)
 
 
-class GuardarTest(EscenarioTest):
-    def test_dueno_guarda_y_su_equipo_lo_ve_enseguida(self):
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(MIEMBRO))), {})
-        tema = tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), '#F59E0B', '#ffff00')
+class GuardarColoresMarcaTest(EscenarioTest):
+    def test_dueno_guarda_los_colores_de_su_marca_sin_cambiar_la_interfaz(self):
+        tema = tr.guardar_colores_marca(Peticion(Usuario(OWNER), 'POST'), '#F59E0B', '#ffff00')
         self.assertEqual(self.escrituras, [(OWNER, '#f59e0b', '#ffff00')])
-        self.assertFalse(tema['es_base'])
-        self.assertEqual(len(tema['ajustes']), 4)
-        url = tr.contexto_tema(Peticion(Usuario(MIEMBRO)))['tema_css_url']
-        self.assertIn(plantilla.huella('#f59e0b', '#ffff00'), url)
+        self.assertEqual((tema['primario'], tema['secundario']), ('#f59e0b', '#ffff00'))
+        self.assertEqual(tr.contexto_tema(Peticion(Usuario(MIEMBRO))), {})
 
-    def test_miembro_no_puede_guardar(self):
-        with self.assertRaisesRegex(PermissionError, 'Solo el dueño'):
-            tr.guardar_tema(Peticion(Usuario(MIEMBRO), 'POST'), '#1d4ed8', '#93c5fd')
+    def test_miembro_y_anonimo_no_pueden_guardar(self):
+        for usuario in (Usuario(MIEMBRO), ANONIMO):
+            with self.assertRaisesRegex(PermissionError, 'Solo el dueño'):
+                tr.guardar_colores_marca(Peticion(usuario, 'POST'), '#1d4ed8', '#93c5fd')
         self.assertEqual(self.escrituras, [])
 
-    def test_miembro_no_puede_restablecer(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        with self.assertRaises(PermissionError):
-            tr.restablecer_tema(Peticion(Usuario(MIEMBRO), 'POST'))
-        self.assertEqual(self.borrados, [])
-
-    def test_anonimo_no_puede_guardar(self):
-        with self.assertRaises(PermissionError):
-            tr.guardar_tema(Peticion(ANONIMO, 'POST'), '#1d4ed8', '#93c5fd')
-
-    def test_superusuario_puede_guardar_en_la_organizacion_que_resuelve(self):
-        tr.guardar_tema(Peticion(Usuario(ADMIN, is_superuser=True), 'POST'), '#1d4ed8', '#93c5fd')
+    def test_superusuario_guarda_en_la_organizacion_que_resuelve(self):
+        tr.guardar_colores_marca(Peticion(Usuario(ADMIN, is_superuser=True), 'POST'), '#1d4ed8', '#93c5fd')
         self.assertEqual(self.escrituras, [(OWNER, '#1d4ed8', '#93c5fd')])
-
-    def test_permiso_no_usa_la_cache_del_dueno(self):
-        tr.dueno_del_tema(Usuario(NUEVO))
-        self.membresias[NUEVO] = OWNER
-        with self.assertRaises(PermissionError):
-            tr.guardar_tema(Peticion(Usuario(NUEVO), 'POST'), '#1d4ed8', '#93c5fd')
 
     def test_color_invalido_no_guarda(self):
         for primario, secundario in (('#fff', '#00cdff'), ('#007b99', 'red;}body{x:y'), ('', '')):
             with self.assertRaises(ValueError):
-                tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), primario, secundario)
+                tr.guardar_colores_marca(Peticion(Usuario(OWNER), 'POST'), primario, secundario)
         self.assertEqual(self.escrituras, [])
 
-    def test_guardar_la_paleta_base_equivale_a_restablecer(self):
+    def test_los_colores_base_no_se_guardan(self):
         self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        tema = tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), '#00CDFF', '#95A0C5')
-        self.assertTrue(tema['es_base'])
+        tr.guardar_colores_marca(Peticion(Usuario(OWNER), 'POST'), '#00CDFF', '#95A0C5')
         self.assertEqual(self.escrituras, [])
         self.assertEqual(self.borrados, [OWNER])
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(OWNER))), {})
-
-    def test_restablecer_borra_e_invalida(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-        self.assertIn('tema_css_url', tr.contexto_tema(Peticion(Usuario(MIEMBRO))))
-        tr.restablecer_tema(Peticion(Usuario(OWNER), 'POST'))
-        self.assertEqual(self.borrados, [OWNER])
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(MIEMBRO))), {})
-
-    def test_invalida_solo_al_confirmar_la_transaccion(self):
-        pendientes = []
-        with mock.patch.object(tr, '_invalidar_al_confirmar', side_effect=pendientes.append):
-            self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
-            tr.contexto_tema(Peticion(Usuario(OWNER)))
-            tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), '#15803d', '#86efac')
-            self.assertIn(plantilla.huella('#1d4ed8', '#93c5fd'), tr.contexto_tema(Peticion(Usuario(OWNER)))['tema_css_url'])
-        self.assertEqual(pendientes, [OWNER])
-        tr.invalidar(pendientes[0])
-        self.assertIn(plantilla.huella('#15803d', '#86efac'), tr.contexto_tema(Peticion(Usuario(OWNER)))['tema_css_url'])
 
 
 class _PerfilFalso:
@@ -379,55 +332,15 @@ class CacheVersionadaTest(EscenarioTest):
         self.assertNotEqual(tr._version(OWNER), primera)
 
     def test_lectura_lenta_con_el_valor_viejo_no_queda_fijada(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#0f766e')
-        clave_vieja = tr._clave_tema(OWNER, tr._version(OWNER))
-        self.guardado[OWNER] = ('#15803d', '#57534e')
-        tr.invalidar(OWNER)
+        self.plataforma = ('#1d4ed8', '#0f766e')
+        clave_vieja = tr._clave_tema(tr.PLATAFORMA, tr._version(tr.PLATAFORMA))
+        self.plataforma = ('#15803d', '#57534e')
+        tr.invalidar(tr.PLATAFORMA)
         self.cache.set(clave_vieja, ['#1d4ed8', '#0f766e'], tr.TTL_TEMA)
-        self.assertEqual(tr.colores_guardados(OWNER), ('#15803d', '#57534e'))
-
-    def test_invalidar_un_dueno_no_toca_a_otro(self):
-        self.guardado[OTRO_DUENO] = ('#be185d', '#6d28d9')
-        tr.colores_guardados(OTRO_DUENO)
-        tr.invalidar(OWNER)
-        tr.colores_guardados(OTRO_DUENO)
-        self.assertEqual(self.lecturas, [OTRO_DUENO])
+        self.assertEqual(tr.colores_plataforma(), ('#15803d', '#57534e'))
 
 
-class PantallaTest(EscenarioTest):
-    def test_dueno_sin_tema_ve_la_plantilla_y_puede_editar(self):
-        datos = tr.datos_pantalla(Usuario(OWNER))
-        self.assertTrue(datos['puede_editar'])
-        self.assertFalse(datos['propio'])
-        self.assertFalse(datos['hereda_plataforma'])
-        self.assertEqual((datos['primario'], datos['secundario']), ('#00cdff', '#95a0c5'))
-        self.assertTrue(datos['json']['es_defecto'])
-        self.assertEqual((datos['ajustes'], datos['contrastes']), ([], {}))
-        self.assertEqual(datos['muestra_url'], '/crm/tema/muestra/?p=00cdff&s=95a0c5')
-        self.assertEqual(datos['paletas'], plantilla.PALETAS)
-
-    def test_miembro_ve_los_colores_del_dueno_sin_poder_editar(self):
-        self.guardado[OWNER] = ('#f59e0b', '#9d174d')
-        datos = tr.datos_pantalla(Usuario(MIEMBRO))
-        self.assertFalse(datos['puede_editar'])
-        self.assertTrue(datos['propio'])
-        self.assertEqual(datos['primario'], '#f59e0b')
-        self.assertEqual(len(datos['ajustes']), 2)
-        self.assertEqual(set(datos['contrastes']), {'boton', 'enlace', 'secundario'})
-
-    def test_la_pantalla_lee_la_base_sin_cache(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#0f766e')
-        url_cacheada = tr.contexto_tema(Peticion(Usuario(OWNER)))['tema_css_url']
-        self.guardado[OWNER] = ('#15803d', '#57534e')
-        self.assertEqual(tr.contexto_tema(Peticion(Usuario(OWNER)))['tema_css_url'], url_cacheada)
-        datos = tr.datos_pantalla(Usuario(OWNER))
-        self.assertEqual((datos['primario'], datos['secundario']), ('#15803d', '#57534e'))
-
-    def test_si_falla_devuelve_none(self):
-        with mock.patch.object(tr, '_tiene_sesiones_propias', side_effect=RuntimeError('BD caída')):
-            with self.assertLogs(tr.logger, level='ERROR'):
-                self.assertIsNone(tr.datos_pantalla(Usuario(OWNER)))
-
+class RespuestaDerivadaTest(EscenarioTest):
     def test_respuesta_derivada(self):
         r = tr.respuesta_derivada('#F59E0B', '#5d6480')
         self.assertTrue(r['result'])
@@ -442,7 +355,7 @@ class PantallaTest(EscenarioTest):
 
 
 class PrecedenciaTest(EscenarioTest):
-    """Organización si su dueño eligió; si no, plataforma; si no, la plantilla sin hoja."""
+    """La interfaz: los colores de la plataforma para todos; si no hay, la plantilla sin hoja."""
 
     def url(self, usuario):
         return tr.contexto_tema(Peticion(usuario)).get('tema_css_url')
@@ -451,32 +364,22 @@ class PrecedenciaTest(EscenarioTest):
         for usuario in (Usuario(OWNER), Usuario(MIEMBRO), Usuario(NUEVO), ANONIMO):
             self.assertIsNone(self.url(usuario))
 
-    def test_la_plataforma_llega_a_todos_los_que_no_eligieron(self):
+    def test_la_plataforma_llega_a_todos(self):
         self.plataforma = ('#be185d', '#6d28d9')
         esperado = tr.url_hoja('#be185d', '#6d28d9')
         for usuario in (Usuario(OWNER), Usuario(MIEMBRO), Usuario(NUEVO), ANONIMO):
             self.assertEqual(self.url(usuario), esperado)
 
-    def test_la_organizacion_gana_a_la_plataforma_solo_en_su_equipo(self):
+    def test_la_organizacion_no_gana_a_la_plataforma(self):
         self.plataforma = ('#be185d', '#6d28d9')
         self.guardado[OWNER] = ('#1d4ed8', '#0f766e')
-        self.assertEqual(self.url(Usuario(MIEMBRO)), tr.url_hoja('#1d4ed8', '#0f766e'))
-        self.assertEqual(self.url(Usuario(OTRO_DUENO)), tr.url_hoja('#be185d', '#6d28d9'))
-        self.assertEqual(self.url(ANONIMO), tr.url_hoja('#be185d', '#6d28d9'))
+        for usuario in (Usuario(OWNER), Usuario(MIEMBRO), Usuario(OTRO_DUENO), ANONIMO):
+            self.assertEqual(self.url(usuario), tr.url_hoja('#be185d', '#6d28d9'))
 
-    def test_organizacion_con_la_paleta_original_ve_la_plantilla_aunque_la_plataforma_cambie(self):
-        self.plataforma = ('#be185d', '#6d28d9')
-        tema = tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), '#00cdff', '#95a0c5')
-        self.assertFalse(tema['es_base'])
-        self.assertEqual(self.escrituras, [(OWNER, '#00cdff', '#95a0c5')])
-        self.assertIsNone(self.url(Usuario(MIEMBRO)))
-        self.assertIsNotNone(self.url(Usuario(OTRO_DUENO)))
-
-    def test_guardar_los_colores_de_la_plataforma_es_restablecer(self):
+    def test_colores_de_la_marca_iguales_a_la_plataforma_no_se_guardan(self):
         self.plataforma = ('#be185d', '#6d28d9')
         self.guardado[OWNER] = ('#1d4ed8', '#0f766e')
-        tema = tr.guardar_tema(Peticion(Usuario(OWNER), 'POST'), '#BE185D', '#6d28d9')
-        self.assertTrue(tema['es_base'])
+        tr.guardar_colores_marca(Peticion(Usuario(OWNER), 'POST'), '#BE185D', '#6d28d9')
         self.assertEqual((self.escrituras, self.borrados), ([], [OWNER]))
 
     def test_plataforma_con_los_colores_de_la_plantilla_no_carga_hoja(self):
@@ -514,14 +417,8 @@ class PrecedenciaTest(EscenarioTest):
         self.plataforma = ('#15803d', '#57534e')
         self.assertEqual(tr.colores_efectivos_sin_cache(Usuario(OWNER)), ('#15803d', '#57534e'))
         self.guardado[OWNER] = ('#1d4ed8', '#0f766e')
-        self.assertEqual(tr.colores_efectivos_sin_cache(Usuario(MIEMBRO)), ('#1d4ed8', '#0f766e'))
+        self.assertEqual(tr.colores_efectivos_sin_cache(Usuario(MIEMBRO)), ('#15803d', '#57534e'))
         self.assertEqual(tr.colores_efectivos_sin_cache(ANONIMO), ('#15803d', '#57534e'))
-
-    def test_pantalla_de_la_organizacion_hereda_la_plataforma(self):
-        self.plataforma = ('#be185d', '#6d28d9')
-        datos = tr.datos_pantalla(Usuario(OWNER))
-        self.assertEqual((datos['primario'], datos['secundario'], datos['propio'], datos['hereda_plataforma']),
-                         ('#be185d', '#6d28d9', False, True))
 
     def test_datos_de_la_pestana_de_la_plataforma(self):
         datos = tr.datos_plataforma()
@@ -687,7 +584,7 @@ class VistaHojaTest(EscenarioTest):
             return self.vista.tema_css_view(peticion, huella)
 
     def test_hoja_con_huella_vigente_se_cachea_un_anio_en_privado(self):
-        self.guardado[OWNER] = ('#7e22ce', '#ffff00')
+        self.plataforma = ('#7e22ce', '#ffff00')
         huella = plantilla.huella('#7e22ce', '#ffff00')
         respuesta = self._pedir(Usuario(MIEMBRO), huella)
         self.assertEqual(respuesta.status_code, 200)
@@ -699,7 +596,7 @@ class VistaHojaTest(EscenarioTest):
         self.assertTrue(css.startswith(':root{--bs-primary:#7e22ce;'))
 
     def test_huella_vieja_responde_el_tema_vigente_sin_cache(self):
-        self.guardado[OWNER] = ('#1d4ed8', '#93c5fd')
+        self.plataforma = ('#1d4ed8', '#93c5fd')
         respuesta = self._pedir(Usuario(OWNER), plantilla.huella('#7e22ce', '#ffff00'))
         self.assertEqual(respuesta['Cache-Control'], 'private, no-store')
         self.assertIn('--bs-primary:#1d4ed8;', respuesta.content.decode())
@@ -722,7 +619,7 @@ class VistaHojaTest(EscenarioTest):
         self.assertEqual(respuesta['Cache-Control'], 'private, max-age=31536000, immutable')
 
     def test_dato_guardado_invalido_da_hoja_vacia_y_no_un_error(self):
-        self.guardado[OWNER] = ('red;}body{x:y', '#0f766e')
+        self.plataforma = ('red;}body{x:y', '#0f766e')
         with self.assertLogs(self.vista.logger, level='ERROR'):
             respuesta = self._pedir(Usuario(OWNER), 'abc')
         self.assertEqual(respuesta.status_code, 200)

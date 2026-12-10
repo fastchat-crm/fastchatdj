@@ -2619,9 +2619,9 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
 }
 
 .pl-pildora.pl-pildora-activa {
-    border-color: #1f2937;
-    background: #1f2937;
-    color: #ffffff;
+    border-color: var(--fc-chip-activo, #15161a);
+    background: var(--fc-chip-activo, #15161a);
+    color: var(--fc-chip-activo-texto, #ffffff);
 }
 
 .pl-pildora.pl-pildora-activa .fa {
@@ -2630,7 +2630,7 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
 
 .pl-pildora.pl-pildora-activa .pl-pildora-total {
     background: #ffffff;
-    color: #1f2937;
+    color: var(--fc-chip-activo, #15161a);
 }
 
 .pl-barra {

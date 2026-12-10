@@ -112,7 +112,7 @@ def _accion_colores(request):
                 mensaje = 'Listo: la plataforma volvió a los colores originales.'
             else:
                 log('Cambió los colores de la plataforma: {} y {}'.format(tema['primario'], tema['secundario']), request, 'change')
-                mensaje = 'Guardaste los colores de la plataforma. Las organizaciones con colores propios siguen viendo los suyos.'
+                mensaje = 'Guardaste los colores de la plataforma: toda la app los usa en lugar de la paleta base.'
             vigentes = tema_resolucion.colores_efectivos_sin_cache(request.user)
         return JsonResponse({'error': False, 'message': mensaje, 'html': _html_colores(True),
                              'tema_css_url': tema_resolucion.url_hoja(*vigentes) if vigentes else ''})
