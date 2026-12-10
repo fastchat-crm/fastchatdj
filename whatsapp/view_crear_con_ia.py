@@ -171,12 +171,21 @@ def crearConIAView(request):
                     pieza = planificador.buscar(request.user, request.POST.get('pieza'))
                     if pieza is None:
                         raise ValueError(planificador.NO_ENCONTRADA)
-                guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, timezone.now())
+                ahora = timezone.now()
+                guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, ahora)
                 funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
-                log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la dejó por aprobar '
-                    f'({len(redes)} redes adaptadas)', request, 'change' if pieza else 'add', obj=guardada.pk)
-                messages.success(request, 'Listo: tu post quedó «Por aprobar». Sale a su hora cuando el dueño o un '
-                                          'supervisor lo apruebe.')
+                ya = request.POST.get('publicar_ahora') == '1' and funciones_crear_ia.publicar_ahora(request.user,
+                                                                                                    guardada, ahora)
+                log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la '
+                    f'{"aprobó para publicar ahora" if ya else "dejó por aprobar"} ({len(redes)} redes adaptadas)',
+                    request, 'change' if pieza else 'add', obj=guardada.pk)
+                if ya:
+                    messages.success(request, funciones_crear_ia.TEXTO_PUBLICANDO_YA)
+                elif request.POST.get('publicar_ahora') == '1':
+                    messages.success(request, funciones_crear_ia.TEXTO_AHORA_POR_APROBAR)
+                else:
+                    messages.success(request, 'Listo: tu post quedó «Por aprobar». Sale a su hora cuando el dueño o un '
+                                              'supervisor lo apruebe.')
                 return JsonResponse([{'error': False, 'to': f'{funciones_crear_ia.URL_PLANIFICADOR}?'
                                                             f'{urlencode({"pestana": "tablero", "estado": "revisar", "pieza": guardada.pk})}'}],
                                     safe=False)

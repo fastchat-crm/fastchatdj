@@ -135,6 +135,69 @@ LIBRE = {'titulo': {'x': 0.1, 'y': 0.6, 'w': 0.8, 'h': 0.18, 'alinear': 'center'
          'boton': {'x': 0.3, 'y': 0.82, 'w': 0.4, 'h': 0.07, 'alinear': 'center', 'oculto': False}}
 
 
+class SinFondoTest(SimpleTestCase):
+    """«Sin fondo»: en cualquier posición la foto ocupa todo el lienzo y el texto va encima con sombra, sin franja."""
+    VERDE = (0, 160, 0)
+
+    def test_abajo_sin_fondo_no_lleva_franja_y_la_foto_llena_el_lienzo(self):
+        foto = Image.new('RGB', (1080, 1350), self.VERDE)
+        con_franja, _info = arte.componer(foto, TEXTOS, {'posicion': 'abajo', 'fondo': 'auto'}, MARCA)
+        sin_fondo, info = arte.componer(foto, TEXTOS, {'posicion': 'abajo', 'fondo': 'sin_velo'}, MARCA)
+        self.assertEqual(con_franja.getpixel((1075, 1345)), arte.hex_a_rgb('#1A2C55'))
+        self.assertEqual(sin_fondo.getpixel((1075, 1345)), self.VERDE)
+        self.assertEqual(info['velo'], 0)
+        self.assertGreater(info['cajas']['titulo']['y'], 0.6)
+
+    def test_el_texto_sin_fondo_se_lee_por_su_color_y_su_sombra(self):
+        oscura = Image.new('RGB', (1080, 1350), (25, 25, 25))
+        final, _info = arte.componer(oscura, {'titulo': TEXTOS['titulo']}, {'posicion': 'izquierda', 'fondo': 'sin_velo'},
+                                     MARCA, 1080, 1080)
+        pixeles = np.asarray(final.convert('L'))
+        self.assertGreater(int((pixeles > 230).sum()), 500)
+        clara = Image.new('RGB', (1080, 1350), (235, 235, 235))
+        final2, _info2 = arte.componer(clara, {'titulo': TEXTOS['titulo']}, {'posicion': 'abajo', 'fondo': 'sin_velo'},
+                                       MARCA)
+        self.assertGreater(int((np.asarray(final2.convert('L')) < 60).sum()), 500)
+
+    def test_automatico_y_franja_no_cambian(self):
+        foto = Image.new('RGB', (1080, 1350), self.VERDE)
+        for fondo in ('auto', 'franja'):
+            final, _info = arte.componer(foto, TEXTOS, {'posicion': 'abajo', 'fondo': fondo}, MARCA)
+            self.assertEqual(final.getpixel((1075, 1345)), arte.hex_a_rgb('#1A2C55'), fondo)
+            self.assertEqual(final.getpixel((5, 5)), self.VERDE, fondo)
+        self.assertEqual(arte.FONDOS['sin_velo'], 'Sin fondo')
+
+    def test_fondo_por_texto_se_valida_y_se_dibuja(self):
+        limpio = arte.libre_limpio({'titulo': {**LIBRE['titulo'], 'placa': 'negro'},
+                                    'subtitulo': {**LIBRE['titulo'], 'placa': 'arcoiris'},
+                                    'boton': {**LIBRE['boton'], 'placa': 'blanco'},
+                                    'precio': {'x': 0.7, 'y': 0.1, 'w': 0.2, 'h': 0.15, 'placa': 'sin'}})
+        self.assertEqual(limpio['titulo']['placa'], 'negro')
+        self.assertNotIn('placa', limpio['subtitulo'])
+        self.assertNotIn('placa', limpio['boton'])
+        self.assertEqual(limpio['precio']['placa'], 'sin')
+        verde = Image.new('RGB', (1080, 1350), self.VERDE)
+        caja = LIBRE['titulo']
+
+        def blancos(imagen):
+            zona = np.asarray(imagen)[int(caja['y'] * 1350):int((caja['y'] + caja['h']) * 1350)]
+            return int(np.all(zona == np.array(arte.BLANCO, dtype=np.uint8), axis=-1).sum())
+
+        con_placa, _info = arte.componer(verde, {'titulo': 'Hola'}, {'libre': {'titulo': {**caja, 'placa': 'blanco'}}},
+                                         MARCA, 1080, 1350)
+        sin_placa, _info2 = arte.componer(verde, {'titulo': 'Hola'}, {'libre': {'titulo': {**caja, 'placa': 'sin'}},
+                                                                      'fondo': 'franja'}, MARCA, 1080, 1350)
+        self.assertGreater(blancos(con_placa), 5000)
+        self.assertEqual(blancos(sin_placa), 0)
+        precio = {'x': 0.7, 'y': 0.1, 'w': 0.2, 'h': 0.15, 'alinear': 'center', 'oculto': False}
+        centro_arriba = (int(0.8 * 1080), int(0.105 * 1350))
+        sin_circulo, _i = arte.componer(verde, {'precio': '$9'}, {'libre': {'precio': {**precio, 'placa': 'sin'}}},
+                                        MARCA, 1080, 1350)
+        con_circulo, _j = arte.componer(verde, {'precio': '$9'}, {'libre': {'precio': precio}}, MARCA, 1080, 1350)
+        self.assertEqual(sin_circulo.getpixel(centro_arriba), self.VERDE)
+        self.assertEqual(con_circulo.getpixel(centro_arriba), arte.hex_a_rgb('#2A9BC4'))
+
+
 class EditorLibreTest(SimpleTestCase):
     def test_el_diseno_libre_se_valida_sin_lanzar(self):
         limpio = arte.diseno_limpio({'libre': {

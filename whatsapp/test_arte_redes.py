@@ -228,7 +228,7 @@ class RedesDelArteTest(AjustaTuArteTest):
     def test_la_pantalla_trae_el_paso_de_redes(self):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         for marca in ('¿Dónde lo vas a publicar?', 'data-ci-redes', 'data-ci-red-caja="instagram"', 'Copy para cada red',
-                      'Adaptar mi arte', 'Descargar todo', 'Enviar a publicación', '&quot;instagram&quot;',
+                      'Volver a adaptar', 'Descargar todo', 'Enviar a publicación', '&quot;instagram&quot;',
                       'Mejor calidad en horizontales: crear imagen nueva con IA', 'data-ci-pasara-calidad'):
             self.assertIn(marca, html)
 

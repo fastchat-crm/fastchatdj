@@ -45,6 +45,12 @@ TEXTO_VIDEO_IA_PENDIENTE = ('El video con IA desde tu imagen llega en el próxim
 TEXTO_SIN_CUENTAS = 'Elige al menos una cuenta donde publicar.'
 TEXTO_SIN_IDEA_TITULO = 'Post creado con IA'
 LIMITE_MIS_POSTS = 24
+TEXTO_FALTA_CUENTA = 'Marca la cuenta de {red} o quita sus formatos.'
+TEXTO_PUBLICANDO_YA = 'Listo: lo aprobaste y se está publicando ahora. Míralo en el Planificador.'
+TEXTO_AHORA_POR_APROBAR = ('Listo: quedó «Por aprobar». Saldrá apenas el dueño o un supervisor lo apruebe con «Publicar '
+                           'ahora».')
+MAX_IDEA_GUARDADA = 2000
+MINUTOS_FECHA_INICIAL = 5
 NOMBRE_ESTADO = {'borrador': 'Por aprobar', 'programada': 'Programada', 'publicando': 'Publicándose',
                  'publicada': 'Publicada', 'error': 'Con error'}
 FILTROS_POSTS = (('todos', 'Todos'), ('borradores', 'Borradores'), ('revisar', 'Por aprobar'),
@@ -70,7 +76,10 @@ def _estado_proveedor(funcion, aviso):
 
 def cuentas_por_red(usuario, pieza=None, elegidas=()):
     """[{red, nombre, icono, tipos, cuentas: [{id, nombre, conectada, marcada}]}] de las cuentas donde el usuario
-    puede publicar, agrupadas por red para «Elige redes»."""
+    puede publicar, agrupadas por red para «Elige redes». Sin `elegidas` (post nuevo), la red con una sola cuenta
+    conectada la trae marcada."""
+    from .permisos_sesion import es_vista_completa
+    sin_eleccion = not elegidas
     elegidas = {int(c) for c in elegidas}
     grupos = {}
     for cuenta in planificador.cuentas_para(usuario, pieza):
@@ -81,7 +90,12 @@ def cuentas_por_red(usuario, pieza=None, elegidas=()):
                                          'tipos': ' '.join(t for t, redes in REDES_DEL_TIPO.items() if red in redes),
                                          'cuentas': []})
         grupo['cuentas'].append({'id': cuenta.pk, 'nombre': nombre_cuenta(cuenta), 'marcada': cuenta.pk in elegidas,
-                                 'conectada': planificador.cuenta_lista(cuenta) is None})
+                                 'conectada': planificador.cuenta_lista(cuenta) is None,
+                                 'aprueba': es_vista_completa(usuario, cuenta)})
+    if sin_eleccion:
+        for grupo in grupos.values():
+            if len(grupo['cuentas']) == 1 and grupo['cuentas'][0]['conectada']:
+                grupo['cuentas'][0]['marcada'] = True
     orden = ('instagram', 'facebook', 'linkedin', 'tiktok', 'youtube')
     return sorted(grupos.values(), key=lambda g: orden.index(g['red']) if g['red'] in orden else len(orden))
 
@@ -126,6 +140,61 @@ def vista_mis_posts(usuario, filtro='todos'):
             'tarjetas': [t for t in tarjetas if filtro == 'todos' or t['filtro'] == filtro]}
 
 
+def exigir_cuenta_por_formatos(usuario, cuentas, formatos_crudo, pieza=None):
+    """Una red con formatos marcados y sin ninguna de sus cuentas elegidas no puede salir: avisa cuál marcar."""
+    por_red = {}
+    for cuenta in planificador.cuentas_para(usuario, pieza):
+        por_red.setdefault(PROVEEDOR_RED.get(cuenta.proveedor), set()).add(str(cuenta.pk))
+    elegidas = {str(c) for c in cuentas}
+    for red, formatos in _leer_json(formatos_crudo, {}).items():
+        if formatos and red in por_red and not por_red[red] & elegidas:
+            raise ValueError(TEXTO_FALTA_CUENTA.format(red=NOMBRE_RED.get(red, str(red).title())))
+
+
+def publicar_ahora(usuario, pieza, ahora):
+    """«Publicar ahora»: si quien envía puede aprobar la pieza y sus hermanas, quedan aprobadas con la hora actual y el
+    publicador sale en seguida (`planificador.cambiar_hora(ya=True)`, el mismo camino del Planificador); devuelve True.
+    Si no puede aprobar, quedan «Por aprobar» con la hora más cercana permitida y devuelve False."""
+    from django.db import transaction
+    piezas = [pieza] + planificador.hermanas_de(pieza)
+    if not all(planificador.puede_aprobar(usuario, p) for p in piezas):
+        return False
+    for una in piezas:
+        planificador.cambiar_hora(usuario, una.pk, '', ahora=ahora, ya=True)
+    from .planificador_publicar import lanzar_publicacion
+    transaction.on_commit(lanzar_publicacion)
+    return True
+
+
+def textos_post(post):
+    """Idea, copy, hashtags y copy de cada red tal como los escribió la persona, para volver a abrir la pieza igual."""
+    copias = {str(red)[:20]: str(texto or '')[:5000] for red, texto in _leer_json(post.get('textos_red'), {}).items()
+              if isinstance(red, str)}
+    return {'idea': str(post.get('idea') or '')[:MAX_IDEA_GUARDADA], 'copy': str(post.get('copy') or '')[:5000],
+            'hashtags': str(post.get('hashtags') or '')[:1000], 'textos_red': copias}
+
+
+def guardar_textos_post(pieza, post):
+    """Guarda `textos_post` en `datos_ia['crear']` de la pieza (y de nada más): lo lee `reabrir`."""
+    from .models import PublicacionProgramada
+    datos_ia = dict(PublicacionProgramada.objects.filter(pk=pieza.pk).values_list('datos_ia', flat=True).first() or {})
+    datos_ia['crear'] = textos_post(post)
+    PublicacionProgramada.objects.filter(pk=pieza.pk).update(datos_ia=datos_ia)
+    pieza.datos_ia = datos_ia
+
+
+def _textos_al_reabrir(pieza):
+    """Idea, copy, hashtags y copy por red de una pieza: los guardados al enviar o, en piezas enviadas antes de
+    guardarlos, los de su borrador. Sin ninguno, el copy es el texto de la pieza."""
+    guardados = (pieza.datos_ia or {}).get('crear')
+    if not isinstance(guardados, dict):
+        from . import funciones_borradores_ia
+        guardados = funciones_borradores_ia.datos_de_pieza(pieza) or {}
+    copias = guardados.get('textos_red') if isinstance(guardados.get('textos_red'), dict) else {}
+    return {'idea': str(guardados.get('idea') or ''), 'copy': str(guardados.get('copy') or ''),
+            'hashtags': str(guardados.get('hashtags') or ''), 'textos_red': copias}
+
+
 def reabrir(usuario, pieza):
     """Lo guardado de una pieza para volver a abrir el editor con todo puesto, o None si no se puede editar aquí."""
     from django.core.files.storage import default_storage
@@ -142,7 +211,7 @@ def reabrir(usuario, pieza):
             'video_url': default_storage.url(video) if video.startswith(crear_con_ia.DIR_VIDEOS_BASE + '/') else '',
             'hasta': str(arte.get('hasta') or ''), 'imagen': pieza.imagen.url if pieza.imagen else '',
             'tiktok_modo': iniciales.get('tiktok_modo') or 'directo',
-            'tiktok_privacidad': iniciales.get('tiktok_privacidad') or ''}
+            'tiktok_privacidad': iniciales.get('tiktok_privacidad') or '', **_textos_al_reabrir(pieza)}
 
 
 def resumen_marca(usuario):
@@ -177,7 +246,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
     texto_ok, texto_estado = _estado_proveedor(claves_defecto.GENERAL, aviso_texto)
     imagen_ok, imagen_estado = _estado_proveedor(claves_defecto.IMAGENES, aviso_imagen)
     abierta = reabrir(usuario, pieza) if pieza is not None else None
-    inicial = (ahora + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+    inicial = (ahora + timedelta(minutes=MINUTOS_FECHA_INICIAL + 1)).replace(second=0, microsecond=0)
     rutas = bandeja.rutas_del_usuario(usuario)
     formatos = {tipo: crear_con_ia.opciones_formatos(tipo, list(redes)) for tipo, redes in crear_con_ia.FORMATOS_RED.items()}
     return {
@@ -192,6 +261,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
                        for v, (n, _z) in crear_con_ia.POSICIONES.items()],
         'posiciones_historia': ' '.join(crear_con_ia.POSICIONES_HISTORIA),
         'logos': list(arte_compositor.LOGOS.items()), 'fondos': list(arte_compositor.FONDOS.items()),
+        'placas': list(arte_compositor.PLACAS.items()),
         'letras': [(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
         'colores': crear_con_ia.colores_para_pantalla(usuario),
         'colores_elemento': crear_con_ia.colores_elemento(usuario),
@@ -257,14 +327,18 @@ def enviar(usuario, post, pieza, ahora):
     cuentas = [c for c in post.getlist('cuentas') if str(c).isdigit()]
     if not cuentas:
         raise ValueError(TEXTO_SIN_CUENTAS)
+    exigir_cuenta_por_formatos(usuario, cuentas, post.get('formatos_red'), pieza)
     try:
         jpeg, _info = crear_con_ia.componer_arte(usuario, base, textos, diseno, tipo)
     except crear_con_ia.ErrorIA as ex:
         raise ValueError(str(ex)) from None
     datos = QueryDict(mutable=True)
+    programada = post.get('programada_para') or ''
+    if post.get('publicar_ahora') == '1':
+        programada = (ahora + timedelta(minutes=planificador.MARGEN_APROBAR_MINUTOS + 1)).strftime(planificador.FORMATO_FECHA)
     datos.update({'titulo': (post.get('titulo') or textos['titulo'] or TEXTO_SIN_IDEA_TITULO)[:120],
                   'texto': (post.get('texto') or '')[:planificador.LIMITE_TEXTO], 'tipo': tipo,
-                  'programada_para': post.get('programada_para') or ''})
+                  'programada_para': programada})
     datos.setlist('cuentas', cuentas)
     for campo in ('tiktok_modo', 'tiktok_privacidad', 'tiktok_comentarios', 'yt_titulo', 'yt_privacidad',
                   'yt_para_ninos', 'yt_sintetico', 'yt_promocion'):
@@ -305,6 +379,7 @@ def enviar(usuario, post, pieza, ahora):
     horizontales = crear_con_ia.bases_horizontales(usuario, post.get('horizontales'))
     elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
                                                    post.get('formatos_red'), textos_red, horizontales)
+    guardar_textos_post(guardada, post)
     if token:
         crear_con_ia.olvidar_imagen(usuario, token)
     for token_horizontal in _leer_json(post.get('horizontales'), {}).values():

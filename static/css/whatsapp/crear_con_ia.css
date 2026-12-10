@@ -1469,3 +1469,36 @@
 .ci-ia-video[hidden] {
     display: none;
 }
+
+.ci-adaptados.ci-con-carga {
+    min-height: 240px;
+}
+
+.ci-red-aviso {
+    margin: .5rem 0 0;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #b45309;
+}
+
+.ci-red-formato-titulo {
+    display: block;
+    margin-bottom: .25rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.ci-red-descarga {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin-top: .5rem;
+    font-size: .8rem;
+}
+
+.ci-resumen-lista {
+    margin: .25rem 0;
+    padding-left: 1.25rem;
+}

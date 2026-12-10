@@ -178,6 +178,85 @@ class CrearPorPasosTest(Pantallas):
         self.assertEqual(sin_imagen[0]['message'], crear_con_ia.TEXTO_SIN_BASE)
         self.assertFalse(PublicacionProgramada.objects.exists())
 
+    def enviar(self, usuario=None, **extra):
+        with mock.patch(MINIMAX, return_value=[jpeg()]):
+            token = self.variantes(variantes='1').json()['imagenes'][0]['token']
+        datos = {'action': 'enviar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.\n\n#Software',
+                 'tipo': 'publicacion', 'cuentas': [self.sesion.pk], 'imagen_ia': token,
+                 'datos_arte': json.dumps({'titulo_arte': 'Servicios', 'posicion': 'arriba'}),
+                 'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'), **extra}
+        return self.entrar(usuario or self.dueno).post(CREAR, datos).json()
+
+    def test_enviar_guarda_idea_copy_y_hashtags_y_al_reabrir_vuelven(self):
+        from whatsapp import funciones_crear_ia
+        respuesta = self.enviar(idea='Promo 2x1 en hosting', copy='Conoce nuestros servicios.', hashtags='#Software',
+                                textos_red=json.dumps({'instagram': 'Solo para Instagram'}))
+        self.assertFalse(respuesta[0]['error'], respuesta)
+        pieza = PublicacionProgramada.objects.get()
+        self.assertEqual(pieza.datos_ia['crear'], {'idea': 'Promo 2x1 en hosting', 'copy': 'Conoce nuestros servicios.',
+                                                   'hashtags': '#Software',
+                                                   'textos_red': {'instagram': 'Solo para Instagram'}})
+        abierta = funciones_crear_ia.reabrir(self.dueno, pieza)
+        self.assertEqual((abierta['idea'], abierta['copy'], abierta['hashtags']),
+                         ('Promo 2x1 en hosting', 'Conoce nuestros servicios.', '#Software'))
+        self.assertEqual(abierta['textos_red'], {'instagram': 'Solo para Instagram'})
+
+    def test_una_pieza_enviada_antes_toma_los_textos_de_su_borrador(self):
+        from whatsapp import funciones_crear_ia
+        from whatsapp.models import BorradorCrearIA
+        self.assertFalse(self.enviar()[0]['error'])
+        pieza = PublicacionProgramada.objects.get()
+        datos_ia = dict(pieza.datos_ia)
+        datos_ia.pop('crear')
+        PublicacionProgramada.objects.filter(pk=pieza.pk).update(datos_ia=datos_ia)
+        pieza.refresh_from_db()
+        BorradorCrearIA.objects.create(usuario=self.dueno, pieza=pieza, datos={
+            'idea': 'Idea del borrador', 'copy': 'Copy del borrador', 'hashtags': '#Hosting #Ecuador'})
+        abierta = funciones_crear_ia.reabrir(self.dueno, pieza)
+        self.assertEqual((abierta['idea'], abierta['copy'], abierta['hashtags']),
+                         ('Idea del borrador', 'Copy del borrador', '#Hosting #Ecuador'))
+
+    def test_red_con_formatos_y_sin_cuenta_no_se_envia(self):
+        from whatsapp.models import SesionWhatsApp
+        SesionWhatsApp.objects.create(nombre='Café Aurora FB', proveedor='messenger', estado='conectado',
+                                      usuario=self.dueno, session_id='fb-aurora')
+        respuesta = self.enviar(formatos_red=json.dumps({'instagram': ['feed'], 'facebook': ['feed']}))
+        self.assertTrue(respuesta[0]['error'])
+        self.assertEqual(respuesta[0]['message'], 'Marca la cuenta de Facebook o quita sus formatos.')
+        self.assertFalse(PublicacionProgramada.objects.exists())
+
+    def test_una_sola_cuenta_por_red_viene_marcada_en_un_post_nuevo(self):
+        from whatsapp import funciones_crear_ia
+        from whatsapp.models import SesionWhatsApp
+        sola = {g['red']: g['cuentas'] for g in funciones_crear_ia.cuentas_por_red(self.dueno)}
+        self.assertEqual([c['marcada'] for c in sola['instagram']], [sola['instagram'][0]['conectada']])
+        self.assertTrue(sola['instagram'][0]['aprueba'])
+        SesionWhatsApp.objects.create(nombre='Otra IG', proveedor='instagram', estado='conectado',
+                                      usuario=self.dueno, session_id='ig-otra-2')
+        grupos = {g['red']: g['cuentas'] for g in funciones_crear_ia.cuentas_por_red(self.dueno)}
+        self.assertEqual([c['marcada'] for c in grupos['instagram']], [False, False])
+        reabierta = {g['red']: g['cuentas'] for g in funciones_crear_ia.cuentas_por_red(self.dueno, elegidas=[self.sesion.pk])}
+        self.assertEqual(sum(c['marcada'] for c in reabierta['instagram']), 1)
+        with mock.patch('whatsapp.planificador.cuenta_lista', return_value=None):
+            una = {g['red']: g['cuentas'] for g in funciones_crear_ia.cuentas_por_red(self.supervisor)}
+        self.assertEqual([c['marcada'] for c in una['instagram']], [True])
+
+    def test_publicar_ahora_aprueba_si_puede_y_si_no_queda_por_aprobar(self):
+        from django.utils import timezone
+        with mock.patch('whatsapp.planificador_publicar.lanzar_publicacion'):
+            respuesta = self.enviar(publicar_ahora='1', programada_para='')
+        self.assertFalse(respuesta[0]['error'], respuesta)
+        pieza = PublicacionProgramada.objects.get()
+        self.assertEqual(pieza.estado, 'programada')
+        self.assertLessEqual(pieza.programada_para, timezone.now())
+        self.assertEqual(pieza.aprobada_por, self.dueno)
+        with mock.patch('whatsapp.planificador.puede_aprobar', return_value=False):
+            respuesta = self.enviar(publicar_ahora='1', programada_para='')
+        self.assertFalse(respuesta[0]['error'], respuesta)
+        pieza = PublicacionProgramada.objects.order_by('-pk').first()
+        self.assertEqual(pieza.estado, 'borrador')
+        self.assertGreater(pieza.programada_para, timezone.now())
+
     def test_datos_del_arte_se_validan(self):
         self.assertEqual(crear_con_ia.datos_arte('no es json'), {})
         self.assertEqual(crear_con_ia.datos_arte('[1, 2]'), {})
@@ -192,8 +271,8 @@ class CrearPorPasosTest(Pantallas):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         for marca in ('data-ci-idea', 'Describe tu post', '¿Qué debe mostrar la imagen?', '¿Dónde irá el texto?',
                       'Generar textos', 'Subir mi foto', 'Subir mi video', 'Ajusta tu arte', '¿Dónde lo vas a publicar?',
-                      'Mis posts', 'Me gusta, elegir redes', 'Enviar a publicación', 'Adaptar mi arte',
-                      '/static/js/whatsapp/crear_con_ia.js?v1.5', '/static/css/whatsapp/crear_con_ia.css?v1.6',
+                      'Mis posts', 'Me gusta, elegir redes', 'Enviar a publicación', 'Volver a adaptar',
+                      '/static/js/whatsapp/crear_con_ia.js?v1.6', '/static/css/whatsapp/crear_con_ia.css?v1.7',
                       'Promo 2×1 este fin de semana', 'Moderna', 'Franja de color', 'Inf. der.'):
             self.assertIn(marca, html)
         for oculto in ('mm-secreta', 'image-01', CLAVE_SECRETA):

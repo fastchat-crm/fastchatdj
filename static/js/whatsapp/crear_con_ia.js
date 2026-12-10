@@ -5,7 +5,9 @@
     if (!raiz) { return; }
 
     var CAMPOS = ['titulo_arte', 'subtitulo', 'boton', 'precio'];
+    var CON_PLACA = ['titulo', 'subtitulo', 'precio'];
     var ESPERA = 300;
+    var ZOOM_PARA_MOVER = 1.15;
     var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
         cajas: {}, libre: null, deshacer: [], elegido: '', encuadre: null, destinoColor: 'color', pocoContraste: [],
         horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null};
@@ -25,6 +27,8 @@
     var temporizadorCapa = null;
     var temporizadorBorrador = null;
     var ESPERA_BORRADOR = 1500;
+    var ESPERA_ADAPTAR = 600;
+    var adaptacion = {corriendo: false, pendiente: false, temporizador: null};
 
     function leerJson(texto) {
         try {
@@ -63,7 +67,7 @@
     }
 
     function cargando(boton, mensaje, detalle, pantalla) {
-        var caja = pantalla ? document.body : (boton.closest('.ci-tarjeta, .card, section') || raiz);
+        var caja = pantalla ? document.body : (boton.closest('[data-ci-carga], .ci-tarjeta, .card, section') || raiz);
         var capa = document.createElement('div');
         capa.className = 'ci-cargando' + (pantalla ? ' ci-cargando-pantalla' : '');
         capa.setAttribute('role', 'status');
@@ -161,6 +165,7 @@
         }
         if (vista === 'redes') {
             pintarRedes();
+            programarAdaptar();
         }
         window.scrollTo(0, 0);
     }
@@ -344,11 +349,13 @@
             alinear: caja.alinear || (clave === 'logo' ? 'right' : 'left'), oculto: caja.oculto === true};
         if (caja.color) { copia.color = caja.color; }
         if (caja.fondo) { copia.fondo = caja.fondo; }
+        if (caja.placa) { copia.placa = caja.placa; }
         return copia;
     }
 
     function foto() {
-        return JSON.stringify({libre: estado.libre, encuadre: estado.encuadre});
+        var zoom = $('[data-ci-diseno="zoom"]');
+        return JSON.stringify({libre: estado.libre, encuadre: estado.encuadre, zoom: zoom ? zoom.value : '1'});
     }
 
     function redondear(valor) {
@@ -464,6 +471,10 @@
             boton.setAttribute('aria-pressed', ((caja && caja[campo]) || '') === boton.dataset.ciValor ? 'true' : 'false');
         });
         $('[data-ci-barra-aviso]').hidden = !(conColor && estado.pocoContraste.indexOf(elegido) !== -1);
+        $('[data-ci-barra-placa]').hidden = CON_PLACA.indexOf(elegido) === -1;
+        $$('[data-ci-accion="placa"]').forEach(function (boton) {
+            boton.setAttribute('aria-pressed', ((caja && caja.placa) || '') === boton.dataset.ciValor ? 'true' : 'false');
+        });
         $('[data-ci-ia-abrir="texto"]').hidden = !CAMPO_DE[elegido];
         $('[data-ci-barra-imagen]').hidden = Boolean(elegido) || !(estado.token || estado.pieza) || (esVideo() && !estado.video);
         $('[data-ci-ia-abrir="imagen"]').hidden = esVideo();
@@ -749,6 +760,7 @@
             var previo = leerJsonNulo(estado.deshacer.pop()) || {};
             estado.libre = previo.libre && typeof previo.libre === 'object' ? previo.libre : null;
             estado.encuadre = previo.encuadre && typeof previo.encuadre === 'object' ? previo.encuadre : null;
+            if (previo.zoom && $('[data-ci-diseno="zoom"]')) { $('[data-ci-diseno="zoom"]').value = previo.zoom; }
             restaurarIA(previo);
             pintarCajas();
             componer();
@@ -764,6 +776,10 @@
             var destino = estado.elegido === 'boton' ? estado.destinoColor : 'color';
             cambiar(estado.elegido, function (caja) {
                 if (boton.dataset.ciValor) { caja[destino] = boton.dataset.ciValor; } else { delete caja[destino]; }
+            });
+        } else if (accion === 'placa') {
+            cambiar(estado.elegido, function (caja) {
+                if (boton.dataset.ciValor) { caja.placa = boton.dataset.ciValor; } else { delete caja.placa; }
             });
         } else if (accion === 'automatico') {
             guardarDeshacer();
@@ -817,7 +833,7 @@
         var capaEdicion = $('[data-ci-edicion]');
         if (esVideo()) { return; }
         elegir('');
-        texto('[data-ci-barra-nombre]', 'Imagen de fondo: arrástrala para cambiar el encuadre');
+        texto('[data-ci-barra-nombre]', 'Foto: arrástrala para moverla');
         evento.preventDefault();
         if (capaEdicion.setPointerCapture) { capaEdicion.setPointerCapture(evento.pointerId); }
         capaEdicion.classList.add('ci-edicion-moviendo');
@@ -829,6 +845,14 @@
         var px = evento.clientX - arrastre.x0;
         var py = evento.clientY - arrastre.y0;
         if (!arrastre.movido && Math.abs(px) + Math.abs(py) < 3) { return; }
+        if (!arrastre.movido) {
+            var zoom = $('[data-ci-diseno="zoom"]');
+            if (zoom && (parseFloat(zoom.value) || 1) < ZOOM_PARA_MOVER) {
+                zoom.value = ZOOM_PARA_MOVER;
+                arrastre.acerco = true;
+                texto('[data-ci-barra-nombre]', 'Acercamos un poco la foto para que puedas moverla');
+            }
+        }
         arrastre.movido = true;
         var limite = function (valor) { return Math.round(Math.min(Math.max(valor, -0.5), 0.5) * 10000) / 10000; };
         arrastre.actual = {x: limite(arrastre.inicial.x - px / arrastre.ancho), y: limite(arrastre.inicial.y - py / arrastre.alto)};
@@ -846,6 +870,7 @@
         guardarDeshacer(hecho.antes);
         estado.encuadre = hecho.actual.x || hecho.actual.y ? hecho.actual : null;
         pintarBarra();
+        if (hecho.acerco) { texto('[data-ci-barra-nombre]', 'Acercamos un poco la foto para que puedas moverla'); }
         componer();
     }
 
@@ -1126,32 +1151,152 @@
                 return;
             }
             var elegidos = previos[red] ? [].concat(previos[red]) : null;
-            opciones.formatos.forEach(function (formato) {
-                var envoltura = document.createElement('div');
-                envoltura.className = 'form-check';
-                var casilla = document.createElement('input');
-                casilla.type = 'checkbox';
-                casilla.className = 'form-check-input';
-                casilla.id = 'ci-formato-' + red + '-' + formato.clave;
-                casilla.value = formato.clave;
-                casilla.dataset.ciFormato = red;
-                casilla.checked = elegidos ? elegidos.indexOf(formato.clave) !== -1 : formato.recomendado;
-                var etiqueta = document.createElement('label');
-                etiqueta.className = 'form-check-label';
-                etiqueta.htmlFor = casilla.id;
-                etiqueta.textContent = formato.nombre + ' ';
-                var medida = document.createElement('span');
-                medida.className = 'ci-tenue';
-                medida.textContent = formato.medidas + (formato.aparte ? ' · pieza aparte' : '');
-                etiqueta.appendChild(medida);
-                envoltura.appendChild(casilla);
-                envoltura.appendChild(etiqueta);
-                zona.appendChild(envoltura);
+            var propios = opciones.formatos.filter(function (formato) { return !formato.aparte; });
+            var apartes = opciones.formatos.filter(function (formato) { return formato.aparte; });
+            var elegido = propios.filter(function (formato) { return elegidos && elegidos.indexOf(formato.clave) !== -1; })[0] || propios[0];
+            if (propios.length) {
+                var titulo = document.createElement('span');
+                titulo.className = 'ci-red-formato-titulo';
+                titulo.textContent = esHistoria() ? 'Historia' : (red === 'instagram' || red === 'facebook' ? 'Publicación en el feed' : 'Publicación');
+                zona.appendChild(titulo);
+            }
+            propios.forEach(function (formato) {
+                zona.appendChild(opcionFormato(red, formato, 'radio', formato === elegido));
             });
+            apartes.forEach(function (formato) {
+                var casilla = opcionFormato(red, formato, 'checkbox', Boolean(elegidos && elegidos.indexOf(formato.clave) !== -1));
+                $('label', casilla).textContent = 'También como ' + formato.nombre.split(' ')[0].toLowerCase() + ' ';
+                var aparte = document.createElement('span');
+                aparte.className = 'ci-tenue';
+                aparte.textContent = formato.medidas + ' · pieza aparte';
+                $('label', casilla).appendChild(aparte);
+                zona.appendChild(casilla);
+            });
+            var otros = propios.filter(function (formato) { return formato !== elegido; });
+            if (otros.length && !esVideo()) {
+                var descarga = document.createElement('div');
+                descarga.className = 'ci-red-descarga';
+                var rotulo = document.createElement('span');
+                rotulo.className = 'ci-tenue';
+                rotulo.textContent = 'Solo para descargar:';
+                descarga.appendChild(rotulo);
+                otros.forEach(function (formato) {
+                    var boton = document.createElement('button');
+                    boton.type = 'button';
+                    boton.className = 'btn btn-light btn-sm';
+                    boton.dataset.ciDescargar = red;
+                    boton.dataset.ciDescargarFormato = formato.clave;
+                    boton.textContent = formato.nombre;
+                    descarga.appendChild(boton);
+                });
+                zona.appendChild(descarga);
+            }
         });
         guardarFormatos();
+        $$('[data-ci-red-caja]').forEach(function (caja) { asegurarCuenta(caja.dataset.ciRedCaja); });
         pintarCopys();
         extras();
+        pintarResumen();
+    }
+
+    function esHistoria() {
+        return estado.tipo === 'historia';
+    }
+
+    function opcionFormato(red, formato, clase, marcada) {
+        var envoltura = document.createElement('div');
+        envoltura.className = 'form-check';
+        var casilla = document.createElement('input');
+        casilla.type = clase;
+        casilla.className = 'form-check-input';
+        casilla.id = 'ci-formato-' + red + '-' + formato.clave;
+        casilla.value = formato.clave;
+        casilla.dataset.ciFormato = red;
+        if (clase === 'radio') { casilla.name = 'ci_feed_' + red; }
+        casilla.checked = marcada;
+        var etiqueta = document.createElement('label');
+        etiqueta.className = 'form-check-label';
+        etiqueta.htmlFor = casilla.id;
+        etiqueta.textContent = formato.nombre + ' ';
+        var medida = document.createElement('span');
+        medida.className = 'ci-tenue';
+        medida.textContent = formato.medidas;
+        etiqueta.appendChild(medida);
+        envoltura.appendChild(casilla);
+        envoltura.appendChild(etiqueta);
+        return envoltura;
+    }
+
+    function formatosParaEnviar() {
+        var redes = redesMarcadas();
+        var tocados = estado.formatosTocados || {};
+        var salida = {};
+        Object.keys(estado.formatosElegidos || {}).forEach(function (red) {
+            if (redes.indexOf(red) !== -1 || tocados[red]) { salida[red] = estado.formatosElegidos[red]; }
+        });
+        return salida;
+    }
+
+    function redSinCuenta() {
+        var redes = redesMarcadas();
+        var formatos = formatosParaEnviar();
+        return Object.keys(formatos).filter(function (red) { return formatos[red].length && redes.indexOf(red) === -1; })[0] || '';
+    }
+
+    function aprueba() {
+        var cuentas = $$('[data-ci-cuenta]:checked').filter(function (cuenta) { return !cuenta.disabled; });
+        return cuentas.length > 0 && cuentas.every(function (cuenta) { return cuenta.hasAttribute('data-ci-aprueba'); });
+    }
+
+    function lineaResumen(red) {
+        var nombre = nombreRed(red);
+        if (esVideo()) {
+            if (red === 'instagram') { return nombre + ': sale como reel (se ve en el feed y en Reels)'; }
+            if (red === 'facebook') { return nombre + ': reel si dura de 3 a 90 s; si no, video del feed'; }
+            return nombre + ': 1 video';
+        }
+        if (esHistoria()) { return nombre + ': 1 historia (24 h)'; }
+        var opciones = opcionesRed(red);
+        if (!opciones) { return nombre + ': 1 publicación'; }
+        var elegidos = [].concat((estado.formatosElegidos || {})[red] || []);
+        var propios = opciones.formatos.filter(function (f) { return !f.aparte; });
+        var propio = propios.filter(function (f) { return elegidos.indexOf(f.clave) !== -1; })[0] || propios[0];
+        var proporcion = propio ? propio.nombre.replace(/^[^0-9]*/, '') : '';
+        var texto;
+        if (propio && propio.clave === 'tiktok') {
+            texto = nombre + ': 1 foto vertical';
+        } else {
+            texto = nombre + ': 1 publicación ' + proporcion + (red === 'instagram' || red === 'facebook' ? ' en el feed' : '');
+        }
+        opciones.formatos.forEach(function (f) {
+            if (f.aparte && elegidos.indexOf(f.clave) !== -1) { texto += ' + 1 historia (24 h)'; }
+        });
+        return texto;
+    }
+
+    function pintarResumen() {
+        var caja = $('[data-ci-resumen]');
+        if (!caja) { return; }
+        var redes = redesMarcadas();
+        caja.hidden = !redes.length;
+        if (!redes.length) { return; }
+        var lista = $('[data-ci-resumen-lista]');
+        lista.textContent = '';
+        redes.forEach(function (red) {
+            var item = document.createElement('li');
+            item.textContent = lineaResumen(red);
+            lista.appendChild(item);
+        });
+        var ahora = $('[data-ci-ahora]');
+        var cuando;
+        if (ahora && ahora.checked) {
+            cuando = aprueba() ? 'Como puedes aprobar, queda aprobado y se publica ahora mismo.'
+                : 'Queda «Por aprobar»: saldrá apenas el dueño o un supervisor lo apruebe.';
+        } else {
+            cuando = aprueba() ? 'Queda «Por aprobar» a la hora elegida; puedes aprobarlo desde el Planificador.'
+                : 'Queda «Por aprobar» a la hora elegida, hasta que el dueño o un supervisor lo apruebe.';
+        }
+        texto('[data-ci-resumen-texto]', cuando);
     }
 
     function guardarFormatos() {
@@ -1275,6 +1420,52 @@
         });
     }
 
+    function programarAdaptar() {
+        window.clearTimeout(adaptacion.temporizador);
+        adaptacion.temporizador = window.setTimeout(correrAdaptar, ESPERA_ADAPTAR);
+    }
+
+    function correrAdaptar() {
+        if (adaptacion.corriendo) {
+            adaptacion.pendiente = true;
+            return;
+        }
+        if (esVideo() || !redesMarcadas().length) {
+            adaptar();
+            return;
+        }
+        adaptacion.corriendo = true;
+        var caja = $('[data-ci-adaptados-caja]');
+        caja.hidden = false;
+        var listo = cargando(caja, 'Adaptando tu arte a cada red…', 'Así se verá en cada formato que marcaste.');
+        Promise.resolve(adaptar()).catch(function () {}).then(function () {
+            listo();
+            adaptacion.corriendo = false;
+            if (adaptacion.pendiente) {
+                adaptacion.pendiente = false;
+                correrAdaptar();
+            }
+        });
+    }
+
+    function cuentasDe(caja) {
+        return $$('[data-ci-cuenta]', caja).filter(function (cuenta) { return !cuenta.disabled; });
+    }
+
+    function asegurarCuenta(red, marcarSola) {
+        var caja = $('[data-ci-red-caja="' + red + '"]');
+        if (!caja) { return; }
+        var cuentas = cuentasDe(caja);
+        var marcadas = cuentas.filter(function (cuenta) { return cuenta.checked; });
+        var formatos = $$('[data-ci-formato]:checked', caja);
+        if (marcarSola && formatos.length && !marcadas.length && cuentas.length === 1) {
+            cuentas[0].checked = true;
+            marcadas = cuentas;
+        }
+        var aviso = $('[data-ci-red-elige]', caja);
+        if (aviso) { aviso.hidden = !(formatos.length && !marcadas.length && cuentas.length > 1); }
+    }
+
     function pintarAdaptados(grilla, pares) {
         return Promise.all(pares.map(function (par) {
             var columna = document.createElement('div');
@@ -1391,6 +1582,12 @@
             return;
         }
         guardarFormatos();
+        var falta = redSinCuenta();
+        if (falta) {
+            error.textContent = 'Marca la cuenta de ' + nombreRed(falta) + ' o quita sus formatos.';
+            error.hidden = false;
+            return;
+        }
         var datos = base();
         datos.action = 'enviar';
         datos.pieza = estado.pieza;
@@ -1398,8 +1595,13 @@
         datos.cuentas = cuentas;
         datos.titulo = $('[data-ci-campo="titulo_arte"]').value.trim();
         datos.texto = textoPost();
-        datos.formatos_red = JSON.stringify(estado.formatosElegidos || {});
+        datos.idea = $('[data-ci-idea]').value;
+        datos.copy = $('[data-ci-copy]').value;
+        datos.hashtags = $('[data-ci-hashtags]').value;
+        datos.formatos_red = JSON.stringify(formatosParaEnviar());
         datos.textos_red = JSON.stringify(textosRed());
+        var ahora = $('[data-ci-ahora]');
+        datos.publicar_ahora = ahora && ahora.checked ? '1' : '';
         datos.programada_para = $('[data-ci-fecha]').value;
         datos.hasta = $('[data-ci-hasta]').value;
         if (!$('[data-ci-tiktok]').hidden) {
@@ -1616,7 +1818,10 @@
         if (guardado.libre && typeof guardado.libre === 'object') { estado.libre = guardado.libre; }
         if (guardado.encuadre && typeof guardado.encuadre === 'object') { estado.encuadre = guardado.encuadre; }
         if (arte.posicion) { marcar('ci_posicion', arte.posicion); }
-        $('[data-ci-copy]').value = abierta.texto || '';
+        $('[data-ci-idea]').value = abierta.idea || '';
+        $('[data-ci-copy]').value = abierta.copy || (abierta.hashtags ? '' : abierta.texto || '');
+        $('[data-ci-hashtags]').value = abierta.hashtags || '';
+        estado.textosRed = abierta.textos_red && typeof abierta.textos_red === 'object' ? abierta.textos_red : {};
         estado.formatosElegidos = leerJson(abierta.formatos_red);
         estado.video = abierta.video_url || '';
         if (abierta.hasta) { $('[data-ci-hasta]').value = abierta.hasta; }
@@ -1676,7 +1881,7 @@
         } else if (boton.dataset.ciCopiar) {
             copiar(boton.dataset.ciCopiar);
         } else if (boton.hasAttribute('data-ci-adaptar')) {
-            adaptar();
+            correrAdaptar();
         } else if (boton.dataset.ciDescargar) {
             descargar(boton.dataset.ciDescargar, boton.dataset.ciDescargarFormato);
         } else if (boton.hasAttribute('data-ci-descargar-todo')) {
@@ -1736,11 +1941,25 @@
         } else if (campo.dataset.ciCuenta) {
             pintarRedes();
             pasaraCalidad();
+            programarAdaptar();
         } else if (campo.dataset.ciFormato) {
+            estado.formatosTocados = estado.formatosTocados || {};
+            estado.formatosTocados[campo.dataset.ciFormato] = true;
             guardarFormatos();
+            var antes = redesMarcadas().length;
+            asegurarCuenta(campo.dataset.ciFormato, true);
+            if (redesMarcadas().length !== antes) {
+                pintarRedes();
+            }
             pasaraCalidad();
+            pintarResumen();
+            programarAdaptar();
+        } else if (campo.hasAttribute('data-ci-ahora')) {
+            $('[data-ci-fecha]').disabled = campo.checked;
+            pintarResumen();
         } else if (campo.hasAttribute('data-ci-calidad')) {
             pasaraCalidad();
+            programarAdaptar();
         }
     });
 

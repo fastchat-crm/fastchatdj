@@ -1544,3 +1544,41 @@ modelo de esa clave (`crm/claves_defecto.CAPACIDADES_MODELO`, `agents_ai/provide
   (`datos.video_ia`) y la consulta se retoma al reabrirlo. El administrador ve el costo estimado de un clip.
 - Pruebas: `whatsapp.test_crear_ia_elemento`.
 
+
+## Sin fondo, fondo por texto, redes armadas solas y «Publicar ahora» (2026-12-10)
+
+Pedido del dueño tras probar en producción. Código: `whatsapp/arte_compositor.py`, `whatsapp/funciones_crear_ia.py`,
+`whatsapp/funciones_borradores_ia.py`, `whatsapp/view_crear_con_ia.py`, `crear_con_ia.html`, `crear_con_ia.js?v1.6` y
+`crear_con_ia.css?v1.7`. Pruebas: `whatsapp/test_arte_compositor.py` (`SinFondoTest`) y `whatsapp/test_crear_pasos.py`.
+
+- **«Sin fondo»** (antes «Sin velo»; la clave sigue siendo `sin_velo`): en cualquier posición la foto ocupa todo el
+  lienzo. Arriba, Abajo, Izquierda y Derecha ya no arman la franja de color (`componer` cambia la maqueta a sangre
+  completa). El texto toma color por contraste (`mejor_texto`) y lleva una sombra suave (`sombra_texto`: desenfocada y
+  algo corrida, oscura bajo texto claro y clara bajo texto oscuro). El botón conserva su píldora y el logo su versión
+  legible. «Automático» y «Franja de color» no cambian. Vale en todos los formatos y en la capa del video.
+- **Fondo por texto (modo libre):** título, subtítulo y precio tienen en la barra «Fondo»: Auto · Sin fondo · Marca ·
+  Blanco · Negro · Translúcido (`PLACAS`). Se guarda en `diseno['libre'][elemento]['placa']`; `libre_limpio` descarta
+  cualquier otro valor. «Auto» respeta el «Fondo del texto» general. Las placas llevan margen y esquinas suaves
+  (`_placa`). En el precio, la placa es el círculo; «Sin fondo» lo quita y deja el número con sombra.
+- **Mover la foto:** al empezar a arrastrar la foto, si el zoom está por debajo de 1,15 sube a 1,15 para que haya
+  margen, y la barra avisa «Acercamos un poco la foto para que puedas moverla». «Deshacer» devuelve también el zoom.
+- **Paso de redes:**
+  - **Vistas previas solas:** al entrar al paso y cada vez que cambian las cuentas, los formatos o la casilla de
+    horizontales, se adapta con una espera de 600 ms. Nunca hay dos adaptaciones a la vez: si algo cambia durante una,
+    se adapta una vez más al terminar. El botón pasa a ser «Volver a adaptar», secundario.
+  - **Formatos:** por red, «Publicación en el feed» con radio (solo se publica uno; el servidor ya usaba el primero) y
+    «También como historia (pieza aparte)» como casilla. Los demás formatos del feed van como «Solo para descargar».
+  - **Cuentas:** en un post nuevo, la red con una sola cuenta conectada la trae marcada (`cuentas_por_red`). Al marcar
+    un formato de una red sin cuenta, se marca su cuenta si es una sola; si hay varias, la tarjeta dice «Elige la
+    cuenta». `enviar` rechaza una red con formatos y sin cuenta: «Marca la cuenta de Facebook o quita sus formatos»
+    (`exigir_cuenta_por_formatos`). El navegador manda formatos solo de las redes con cuenta o que la persona tocó.
+  - **«Esto es lo que pasará»** sobre «Enviar»: una línea por red según el tipo y el formato (por ejemplo, «Instagram:
+    1 publicación 4:5 en el feed + 1 historia (24 h)», «TikTok: 1 foto vertical»; con video: «Instagram: sale como
+    reel…») y qué pasa con la aprobación.
+- **«Publicar ahora»** en «Cuándo y cómo»: si quien envía puede aprobar la pieza y sus hermanas
+  (`planificador.puede_aprobar`), `funciones_crear_ia.publicar_ahora` usa `planificador.cambiar_hora(ya=True)`, el
+  mismo camino del Planificador: queda aprobada con la hora actual y se lanza el publicador. Si no puede, queda «Por
+  aprobar» con la hora más cercana permitida (5 min de margen) y el aviso de que saldrá cuando la aprueben.
+- **Textos al reabrir:** `enviar` guarda idea, copy, hashtags y copy por red en `datos_ia['crear']`, y `reabrir` los
+  devuelve. En piezas enviadas antes, los toma del borrador unido a la pieza (`funciones_borradores_ia.datos_de_pieza`).
+  Antes, al reabrir, los hashtags quedaban dentro del copy y la idea se perdía.

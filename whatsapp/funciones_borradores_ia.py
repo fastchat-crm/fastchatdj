@@ -290,6 +290,19 @@ def enlazar_pieza(usuario, borrador_id, pieza):
     return borrador
 
 
+def datos_de_pieza(pieza):
+    """Los datos del último borrador unido a `pieza` (el que se envió), o None. Sirve para reabrir piezas enviadas antes
+    de que la pieza guardara su idea y sus hashtags."""
+    try:
+        with transaction.atomic():
+            datos = (_modelo().objects.filter(pieza=pieza)
+                     .order_by('-id').values_list('datos', flat=True).first())
+    except DatabaseError:
+        logger.warning('Borradores de Crear con IA: no se pudo leer la tabla')
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
 def limpiar_vencidos(ahora=None, lote=LOTE_LIMPIEZA):
     """Da de baja los borradores sin enviar y sin actividad en DIAS_INACTIVO días y borra sus archivos. Devuelve cuántos."""
     ahora = ahora or timezone.now()

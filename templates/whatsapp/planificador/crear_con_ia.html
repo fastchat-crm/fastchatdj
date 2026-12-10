@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.6">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.7">
 {% endblock %}
 
 {% block content %}
@@ -288,6 +288,11 @@
                             {% for clave, nombre, valor in colores_elemento %}<button type="button" class="ci-muestra-color" data-ci-accion="color" data-ci-valor="{{ clave }}" data-ci-muestra="{{ valor }}" aria-label="Color {{ nombre }}" title="{{ nombre }}" aria-pressed="false"></button>{% endfor %}
                             <span class="ci-barra-aviso" data-ci-barra-aviso role="status" hidden><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Este color se lee poco sobre lo que tiene debajo.</span>
                         </div>
+                        <div class="ci-barra-grupo" data-ci-barra-placa hidden>
+                            <span class="ci-barra-etiqueta">Fondo</span>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="placa" data-ci-valor="" aria-pressed="true" title="Lo decide «Fondo del texto»">Auto</button>
+                            {% for clave, nombre in placas %}<button type="button" class="btn btn-light btn-sm" data-ci-accion="placa" data-ci-valor="{{ clave }}" aria-pressed="false">{{ nombre }}</button>{% endfor %}
+                        </div>
                         <div class="ci-barra-grupo ci-barra-global">
                             <button type="button" class="btn btn-light btn-sm" data-ci-accion="deshacer" disabled><i class="fa fa-rotate-left me-1" aria-hidden="true"></i>Deshacer</button>
                             <button type="button" class="btn btn-light btn-sm" data-ci-accion="centrar" hidden><i class="fa fa-crosshairs me-1" aria-hidden="true"></i>Centrar la imagen</button>
@@ -329,7 +334,7 @@
                         <div class="ci-edicion" data-ci-edicion role="group" aria-label="Elementos del arte" hidden></div>
                         <span class="ci-lienzo-estado" data-ci-estado-arte role="status" aria-live="polite"></span>
                     </div>
-                    <p class="ci-ayuda-edicion">Arrastra un elemento para moverlo · esquinas para el tamaño · flechas del teclado para afinar (Mayús: más rápido) · Supr para ocultar · arrastra la imagen de fondo para cambiar el encuadre</p>
+                    <p class="ci-ayuda-edicion">Arrastra la foto para moverla · arrastra un elemento para moverlo · esquinas para el tamaño · flechas del teclado para afinar (Mayús: más rápido) · Supr para ocultar</p>
                     <p class="ci-aviso-arte" data-ci-aviso-arte role="note" hidden></p>
                     <div class="ci-variantes-tira" data-ci-tira role="group" aria-label="Variantes de la imagen"></div>
                 </div>
@@ -370,12 +375,13 @@
                             <div class="ci-red-cuentas">
                                 {% for c in g.cuentas %}
                                     <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="ci-cuenta-{{ c.id }}" name="cuentas" value="{{ c.id }}" data-ci-cuenta="{{ g.red }}"{% if c.marcada %} checked{% endif %}>
+                                        <input class="form-check-input" type="checkbox" id="ci-cuenta-{{ c.id }}" name="cuentas" value="{{ c.id }}" data-ci-cuenta="{{ g.red }}"{% if c.aprueba %} data-ci-aprueba{% endif %}{% if c.marcada %} checked{% endif %}>
                                         <label class="form-check-label" for="ci-cuenta-{{ c.id }}">{{ c.nombre }}{% if not c.conectada %} <span class="ci-tenue">· desconectada</span>{% endif %}</label>
                                     </div>
                                 {% endfor %}
                             </div>
                             <div class="ci-red-formatos" data-ci-formatos-de="{{ g.red }}"></div>
+                            <p class="ci-red-aviso" data-ci-red-elige hidden>Elige la cuenta</p>
                         </div>
                     </div>
                 {% empty %}
@@ -383,7 +389,7 @@
                 {% endfor %}
             </div>
             <div class="ci-fila mb-1">
-                <button type="button" class="btn btn-primary" data-ci-adaptar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Adaptar mi arte</button>
+                <button type="button" class="btn btn-light" data-ci-adaptar><i class="fa fa-rotate me-2" aria-hidden="true"></i>Volver a adaptar</button>
                 <div class="form-check mb-0 ci-calidad" data-ci-solo-imagen>
                     <input class="form-check-input" type="checkbox" id="ci-calidad" data-ci-calidad{% if aviso_imagen %} disabled{% endif %}>
                     <label class="form-check-label" for="ci-calidad">Mejor calidad en horizontales: crear imagen nueva con IA <span class="ci-tenue">(usa créditos)</span></label>
@@ -391,7 +397,7 @@
                 <span class="ci-tenue" data-ci-estado-adaptar role="status" aria-live="polite"></span>
             </div>
             <p class="ci-pasara ci-pasara-calidad mb-3" data-ci-pasara-calidad hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ci-pasara-calidad-texto></span></p>
-            <div class="ci-adaptados" data-ci-adaptados-caja hidden>
+            <div class="ci-adaptados" data-ci-adaptados-caja data-ci-carga hidden>
                 <div class="row g-3" data-ci-adaptados></div>
             </div>
             <div class="row g-3 mt-1">
@@ -409,7 +415,11 @@
                     <div class="card ci-tarjeta">
                         <div class="card-body">
                             <h2 class="ci-paso">Cuándo y cómo</h2>
-                            <label class="form-label" for="ci-fecha">Fecha y hora</label>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="ci-ahora" data-ci-ahora>
+                                <label class="form-check-label" for="ci-ahora">Publicar ahora</label>
+                            </div>
+                            <label class="form-label" for="ci-fecha" data-ci-fecha-etiqueta>Fecha y hora</label>
                             <input class="form-control" id="ci-fecha" type="datetime-local" data-ci-fecha value="{{ fecha_inicial }}" min="{{ hora_minima }}">
                             <div class="mt-3" data-ci-tiktok hidden>
                                 <span class="form-label d-block">TikTok</span>
@@ -449,6 +459,7 @@
                     </div>
                 </div>
             </div>
+            <div class="ci-pasara mb-2" data-ci-resumen role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong><ul class="ci-resumen-lista" data-ci-resumen-lista></ul><span data-ci-resumen-texto></span></div>
             <p class="ci-error" data-ci-error role="alert" hidden></p>
             <div class="ci-fila ci-fila-fin ci-pie">
                 <button type="button" class="btn btn-light" data-ci-descargar-todo><i class="fa fa-download me-2" aria-hidden="true"></i>Descargar todo</button>
@@ -495,5 +506,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.5"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.6"></script>
 {% endblock %}

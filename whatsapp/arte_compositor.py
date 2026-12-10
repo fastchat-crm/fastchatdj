@@ -27,7 +27,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 DIR_FUENTES = Path(__file__).resolve().parent.parent / 'static' / 'fonts' / 'arte'
 OSCURO = (20, 22, 26)
@@ -53,7 +53,7 @@ LOGOS = {'auto': 'Auto', 'sup_izq': 'Sup. izq.', 'sup_der': 'Sup. der.', 'inf_iz
 LOGO_AUTO = {'arriba': 'inf_der', 'abajo': 'inf_der', 'izquierda': 'sup_izq', 'derecha': 'sup_der',
              'centro': 'inf_centro', 'sin_texto': 'inf_der'}
 LOGO_POR_RED = {'facebook': 'inf_der', 'instagram': 'inf_der', 'linkedin': 'sup_izq', 'tiktok': 'ninguno'}
-FONDOS = {'auto': 'Automático', 'franja': 'Franja de color', 'sin_velo': 'Sin velo'}
+FONDOS = {'auto': 'Automático', 'franja': 'Franja de color', 'sin_velo': 'Sin fondo'}
 COLORES = ('principal', 'secundario', 'acento', 'oscuro')
 COLORES_DEFECTO = {'principal': '#1E3A8A', 'secundario': '#0EA5E9', 'acento': '#F59E0B'}
 
@@ -109,7 +109,11 @@ LIBRE_DEFECTO = {
 }
 COLORES_ELEMENTO = ('principal', 'secundario', 'acento', 'apoyo_1', 'apoyo_2', 'blanco', 'negro')
 ELEMENTOS_CON_COLOR = ('titulo', 'subtitulo', 'boton', 'precio')
+ELEMENTOS_CON_PLACA = ('titulo', 'subtitulo', 'precio')
+PLACAS = {'sin': 'Sin fondo', 'marca': 'Marca', 'blanco': 'Blanco', 'negro': 'Negro', 'translucido': 'Translúcido'}
+ALFA_TRANSLUCIDO = 0.55
 CONTRASTE_AVISO = 3.0
+ALFA_SOMBRA = 0.8
 ANCLAJE_DE_ALINEAR = {'left': 'izq', 'center': 'centro', 'right': 'der'}
 ALINEAR_DE_ANCLAJE = {v: k for k, v in ANCLAJE_DE_ALINEAR.items()}
 
@@ -235,6 +239,8 @@ def libre_limpio(crudo):
             salida[elemento]['color'] = datos['color']
         if elemento == 'boton' and datos.get('fondo') in COLORES_ELEMENTO:
             salida[elemento]['fondo'] = datos['fondo']
+        if elemento in ELEMENTOS_CON_PLACA and datos.get('placa') in PLACAS:
+            salida[elemento]['placa'] = datos['placa']
     return salida
 
 
@@ -527,14 +533,42 @@ def _medir(textos, letra, caja, base):
             'interlinea': interlinea, 'quitados': quitados + (['titulo'] if sobra else []), 'sobra': ' '.join(sobra)}
 
 
-def _dibujar(lienzo, bloque, caja, y0, alinear, color, letra, paleta, fondo):
-    dibujo = ImageDraw.Draw(lienzo)
+def sombra_texto(lienzo, trazos, color_texto, tamano):
+    """Sombra suave bajo el texto («Sin fondo»): oscura bajo un texto claro y clara bajo uno oscuro, desenfocada y un
+    poco corrida. `trazos` = [((x, y), texto, fuente)]. Pinta sobre `lienzo` en el sitio."""
+    if not trazos:
+        return
+    mascara = Image.new('L', lienzo.size, 0)
+    dibujo = ImageDraw.Draw(mascara)
+    corrido = max(1, round(tamano * 0.03))
+    borde = max(1, round(tamano * 0.07))
+    for (x, y), texto, letra_fuente in trazos:
+        dibujo.text((x + corrido, y + corrido), texto, font=letra_fuente, fill=255, stroke_width=borde, stroke_fill=255)
+    mascara = mascara.filter(ImageFilter.GaussianBlur(max(2.0, tamano * 0.07)))
+    mascara = mascara.point(lambda valor: int(min(255, valor * 1.6) * ALFA_SOMBRA))
+    color = (0, 0, 0) if color_texto == BLANCO else (255, 255, 255)
+    lienzo.paste(Image.new('RGB', lienzo.size, color), (0, 0), mascara)
 
+
+def _dibujar(lienzo, bloque, caja, y0, alinear, color, letra, paleta, fondo, sombra=False):
     def x_de(ancho):
         if alinear == 'left':
             return caja.x
         return caja.x + (caja.w - ancho) / 2 if alinear == 'center' else caja.x2 - ancho
 
+    if sombra:
+        trazos, y = [], y0
+        if bloque['titulo']:
+            f_titulo = fuente(letra, 'titulo', bloque['tamano'])
+            trazos += [((x_de(f_titulo.getlength(linea)), y + i * bloque['tamano'] * bloque['interlinea']), linea,
+                        f_titulo) for i, linea in enumerate(bloque['titulo'])]
+            y += bloque['alto_t'] + bloque['hueco1']
+        if bloque['sub']:
+            f_sub = fuente(letra, 'texto', bloque['t_sub'])
+            trazos += [((x_de(f_sub.getlength(linea)), y + i * bloque['t_sub'] * 1.32), linea, f_sub)
+                       for i, linea in enumerate(bloque['sub'])]
+        sombra_texto(lienzo, trazos, color, bloque['tamano'])
+    dibujo = ImageDraw.Draw(lienzo)
     y = y0
     cajas = {}
     if bloque['titulo']:
@@ -638,6 +672,9 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
     mq = maquetar(ancho, alto, diseno['posicion'], diseno['logo'], zona, hay_logo=logo is not None)
     lienzo = Image.new('RGB', (ancho, alto), BLANCO)
     solido = bool(esquema.get('solido'))
+    sin_fondo = diseno['fondo'] == 'sin_velo' and not solido
+    if sin_fondo and mq.franja is not None:
+        mq.imagen, mq.franja, mq.texto_sobre, mq.logo_sobre = Caja(0, 0, ancho, alto), None, 'imagen', 'imagen'
     if solido:
         ImageDraw.Draw(lienzo).rectangle((0, 0, ancho, alto), fill=color_marca)
         mq.franja, mq.texto_sobre, mq.logo_sobre = Caja(0, 0, ancho, alto), 'franja', 'franja'
@@ -696,7 +733,8 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
                         break
         fondo_lum = (luminancia(color_marca) if sobre == 'franja'
                      else float(np.median(_lum_zona(lienzo, ocupada))))
-        cajas.update(_dibujar(lienzo, bloque, caja, y, mq.alinear, color_texto, letra, paleta, fondo_lum))
+        cajas.update(_dibujar(lienzo, bloque, caja, y, mq.alinear, color_texto, letra, paleta, fondo_lum,
+                              sombra=sin_fondo and sobre == 'imagen'))
     precio = (textos.get('precio') or '').strip()
     if precio and not solido:
         cajas['precio'] = _precio(lienzo, mq, precio, paleta, letra)
@@ -798,7 +836,7 @@ def _placa(lienzo, caja, color, alfa, radio):
 def _texto_legible(lienzo, ocupada, fondo_diseno, color_marca, margen):
     """(lienzo, color del texto, luminancia del fondo) para un texto suelto del modo libre: sobre la «Franja de color»
     va en una placa con el color de la marca; en «Automático», si el contraste no llega a 4,5:1, una placa translúcida
-    oscura o clara que sube hasta alcanzarlo; «Sin velo» no pone nada."""
+    oscura o clara que sube hasta alcanzarlo; «Sin fondo» no pone placa (el texto lleva sombra)."""
     placa = Caja(ocupada.x - margen * 0.4, ocupada.y - margen * 0.3, ocupada.w + margen * 0.8, ocupada.h + margen * 0.6)
     if fondo_diseno == 'franja':
         lienzo = _placa(lienzo, placa, color_marca, 1.0, margen * 0.35)
@@ -815,6 +853,12 @@ def _texto_legible(lienzo, ocupada, fondo_diseno, color_marca, margen):
                 lienzo = prueba
                 break
     return lienzo, color_texto, float(np.median(_lum_zona(lienzo, ocupada)))
+
+
+def color_de_placa(placa, color_marca):
+    """(RGB, alfa) del fondo propio de un texto del modo libre; None para «Sin fondo» o sin elección («Auto»)."""
+    return {'marca': (color_marca, 1.0), 'blanco': (BLANCO, 1.0), 'negro': (OSCURO, 1.0),
+            'translucido': ((0, 0, 0), ALFA_TRANSLUCIDO)}.get(placa)
 
 
 def _x_alineado(caja, ancho, alinear):
@@ -888,18 +932,31 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
             y = caja.y + max(0.0, (caja.h - alto_txt) / 2)
             ocupada = Caja(_x_alineado(caja, ancho_txt, datos['alinear']), y, ancho_txt, alto_txt)
             elegido = color_de_elemento(datos.get('color'), marca)
-            if elegido is None:
+            placa = datos.get('placa')
+            propia = color_de_placa(placa, color_marca)
+            if propia is not None:
+                margen = mq.margen
+                lienzo = _placa(lienzo, Caja(ocupada.x - margen * 0.4, ocupada.y - margen * 0.3, ocupada.w + margen * 0.8,
+                                             ocupada.h + margen * 0.6), propia[0], propia[1], margen * 0.35)
+                color_texto = elegido or mejor_texto(float(np.median(_lum_zona(lienzo, ocupada))))
+            elif placa == 'sin':
+                color_texto = elegido or mejor_texto(float(np.median(_lum_zona(lienzo, ocupada))))
+            elif elegido is None:
                 lienzo, color_texto, _lum = _texto_legible(lienzo, ocupada, diseno['fondo'], color_marca, mq.margen)
             else:
                 if diseno['fondo'] == 'franja':
                     lienzo, _c, _l = _texto_legible(lienzo, ocupada, 'franja', color_marca, mq.margen)
                 color_texto = elegido
-                if contraste(luminancia(elegido), float(np.median(_lum_zona(lienzo, ocupada)))) < CONTRASTE_AVISO:
-                    info['poco_contraste'].append(elemento)
+            if elegido is not None and contraste(luminancia(elegido),
+                                                 float(np.median(_lum_zona(lienzo, ocupada)))) < CONTRASTE_AVISO:
+                info['poco_contraste'].append(elemento)
+            trazos = [((_x_alineado(caja, f.getlength(linea), datos['alinear']), y + i * tamano * interlinea), linea, f)
+                      for i, linea in enumerate(lineas)]
+            if placa == 'sin' or (propia is None and placa is None and diseno['fondo'] == 'sin_velo' and not solido):
+                sombra_texto(lienzo, trazos, color_texto, tamano)
             dibujo = ImageDraw.Draw(lienzo)
-            for i, linea in enumerate(lineas):
-                dibujo.text((_x_alineado(caja, f.getlength(linea), datos['alinear']), y + i * tamano * interlinea),
-                            linea, font=f, fill=color_texto)
+            for posicion_linea, linea, letra_fuente in trazos:
+                dibujo.text(posicion_linea, linea, font=letra_fuente, fill=color_texto)
         elif elemento == 'boton':
             fondo_b = (color_de_elemento(datos.get('fondo'), marca)
                        or _fondo_pastilla(paleta, float(np.median(_lum_zona(lienzo, caja)))))
@@ -912,15 +969,24 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
             dibujo.text((caja.x + caja.w / 2, caja.y + caja.h / 2), contenido['boton'],
                         font=fuente(letra, 'boton', tamano), fill=texto_b, anchor='mm')
         elif elemento == 'precio':
-            fondo_p = paleta['acento']
-            texto_p = color_de_elemento(datos.get('color'), marca) or mejor_texto(luminancia(fondo_p))
-            if contraste(luminancia(texto_p), luminancia(fondo_p)) < CONTRASTE_AVISO:
-                info['poco_contraste'].append(elemento)
+            placa = datos.get('placa')
+            propia = color_de_placa(placa, color_marca) or (None if placa == 'sin' else (paleta['acento'], 1.0))
             tamano = _ajustar_una_linea(contenido['precio'], letra, 'boton', caja.w * 0.72, caja.h * 0.42)
-            dibujo = ImageDraw.Draw(lienzo)
-            dibujo.ellipse(caja.tupla(), fill=fondo_p)
-            dibujo.text((caja.x + caja.w / 2, caja.y + caja.h / 2), contenido['precio'],
-                        font=fuente(letra, 'boton', tamano), fill=texto_p, anchor='mm')
+            letra_precio = fuente(letra, 'boton', tamano)
+            if propia is not None:
+                capa = Image.new('RGBA', lienzo.size, (0, 0, 0, 0))
+                ImageDraw.Draw(capa).ellipse(caja.tupla(), fill=(*propia[0][:3], int(255 * propia[1])))
+                lienzo = Image.alpha_composite(lienzo.convert('RGBA'), capa).convert('RGB')
+            lum_fondo = float(np.median(_lum_zona(lienzo, caja)))
+            texto_p = color_de_elemento(datos.get('color'), marca) or mejor_texto(lum_fondo)
+            if contraste(luminancia(texto_p), lum_fondo) < CONTRASTE_AVISO:
+                info['poco_contraste'].append(elemento)
+            centro = (caja.x + caja.w / 2, caja.y + caja.h / 2)
+            if propia is None:
+                ancho_p = letra_precio.getlength(contenido['precio'])
+                sombra_texto(lienzo, [((centro[0] - ancho_p / 2, centro[1] - tamano * 0.6), contenido['precio'],
+                                       letra_precio)], texto_p, tamano)
+            ImageDraw.Draw(lienzo).text(centro, contenido['precio'], font=letra_precio, fill=texto_p, anchor='mm')
         else:
             fondo_logo = float(np.median(_lum_zona(lienzo, caja)))
             usar_blanco = (bool(logo_blanco_forzado) if logo_blanco_forzado is not None
