@@ -7,6 +7,7 @@ JSON. Dar de baja es borrado lógico y no toca el archivo. La lógica vive en `s
 Documentación: .ai/docs/bodega_videos.md.
 """
 import logging
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -18,8 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
-from core.funciones import addData, log, secure_module
-from core.paginacion import paginacion as paginacion_de
+from core.funciones import addData, log, paginador, secure_module
 from seguridad import bodega_videos as bodega
 from seguridad.models import VideoAutorizacion
 from seguridad.perfiles import ADMINISTRATIVO, INICIO, perfil_activo
@@ -132,10 +132,11 @@ def _pantalla(request):
     addData(request, data)
     red, estado, texto = request.GET.get('red', ''), request.GET.get('estado', ''), request.GET.get('q', '')
     base = bodega.base_publica(request)
-    paginacion = paginacion_de(request, bodega.filtrar(red, estado, texto), bodega.POR_PAGINA)
+    filtros = [(clave, valor) for clave in request.GET if clave != 'page' for valor in request.GET.getlist(clave) if valor]
+    paginador(request, bodega.filtrar(red, estado, texto), bodega.POR_PAGINA, data,
+              '&' + urlencode(filtros) if filtros else '')
     data.update({
-        'filas': [bodega.fila(video, base) for video in paginacion['pagina'].object_list], 'paginacion': paginacion,
-        'total': paginacion['pagina'].paginator.count,
+        'filas': [bodega.fila(video, base) for video in data['listado']], 'total': data['paging']['total'],
         'redes': VideoAutorizacion.REDES, 'estados': VideoAutorizacion.ESTADOS,
         'filtro_red': red, 'filtro_estado': estado, 'filtro_texto': texto.strip()[:100],
         'filtrado': bool(red or estado or texto.strip()),

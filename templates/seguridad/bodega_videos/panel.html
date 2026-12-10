@@ -46,7 +46,7 @@
         </div>
 
         {% if filas %}
-            {% include 'paginacion_botones.html' with p=paginacion arriba=True %}
+            {% include 'paginacion.html' with sin_vacio=True %}
             <ul class="bv-lista" aria-label="Videos de la bodega">
                 {% for f in filas %}
                     <li class="bv-fila">
@@ -93,7 +93,7 @@
                     </li>
                 {% endfor %}
             </ul>
-            {% include 'paginacion_botones.html' with p=paginacion %}
+            {% include 'paginacion.html' with sin_vacio=True %}
         {% else %}
             <div class="bv-vacio">
                 <i class="fa fa-film" aria-hidden="true"></i>

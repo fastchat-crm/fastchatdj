@@ -102,5 +102,5 @@ script idempotente con archivos simulados y que la migración coincide con el mo
 
 ## 9. Paginación (2026-12-10)
 
-La lista se pagina en la base de a `bodega_videos.POR_PAGINA` (25) con `core.paginacion.paginacion`, conservando los
-filtros de red, estado y texto, con el paginador compartido arriba y abajo; el total del encabezado es el del filtro.
+La lista se pagina en la base de a `bodega_videos.POR_PAGINA` (25) con el paginador del sistema
+(`core.funciones.paginador` + `paginacion.html` arriba y abajo), conservando los filtros de red, estado y texto en `url_vars`; el total del encabezado es el del filtro.
