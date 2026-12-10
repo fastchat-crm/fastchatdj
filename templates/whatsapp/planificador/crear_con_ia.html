@@ -405,7 +405,7 @@
             <nav class="ci-filtros" aria-label="Filtrar Mis posts">
                 {% for f in posts.filtros %}<a class="ci-pildora{% if f.activo %} ci-pildora-activa{% endif %}" href="{{ f.url }}"{% if f.activo %} aria-current="page"{% endif %}>{{ f.nombre }} <span class="ci-filtro-total">{{ f.total }}</span></a>{% endfor %}
             </nav>
-            {% include 'paginacion_botones.html' with p=posts.paginacion arriba=True %}
+            {% include 'paginacion.html' with page=posts.paginacion.page paging=posts.paginacion.paging url_vars=posts.paginacion.url_vars parametro_pagina='page' sin_vacio=True %}
             <div class="row g-3">
                 {% for p in posts.tarjetas %}
                     <div class="col-6 col-md-4 col-xl-3"{% if p.borrador %} data-ci-borrador-tarjeta="{{ p.id }}"{% endif %}>
@@ -435,7 +435,7 @@
                     <div class="col-12"><p class="ci-bloqueo">{% if posts.filtro == 'todos' %}Aún no creas posts con IA. Empieza en «Crear post».{% else %}No hay posts en este filtro.{% endif %}</p></div>
                 {% endfor %}
             </div>
-            {% include 'paginacion_botones.html' with p=posts.paginacion %}
+            {% include 'paginacion.html' with page=posts.paginacion.page paging=posts.paginacion.paging url_vars=posts.paginacion.url_vars parametro_pagina='page' sin_vacio=True %}
         </section>
     </div>
 {% endblock %}

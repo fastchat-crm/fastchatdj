@@ -168,15 +168,17 @@ def vista_mis_posts(usuario, filtro='todos', ver_costos=False, pagina=1):
     estado) y solo se leen las filas de la página. Con `ver_costos` (solo el superusuario), cada tarjeta de la página
     lleva su costo de IA (`costo`, una sola consulta)."""
     from django.db.models import Count
-    from core.paginacion import paginar
+    from core.funciones import paginador
     filtro = filtro if filtro in dict(FILTROS_POSTS) else 'todos'
     cuentas = {clave: 0 for clave, _n in FILTROS_POSTS}
     cuentas['borradores'] = funciones_borradores_ia.cuantos(usuario)
     for fila in _piezas_ia(usuario).order_by().values('estado').annotate(n=Count('id', distinct=True)):
         cuentas[FILTRO_DE_ESTADO.get(fila['estado'], 'revisar')] += fila['n']
     cuentas['todos'] = sum(n for clave, n in cuentas.items() if clave != 'todos')
-    hoja = paginar(range(cuentas[filtro]), pagina, LIMITE_MIS_POSTS)
-    inicio, fin = hoja.start_index() - 1 if cuentas[filtro] else 0, hoja.end_index()
+    url_vars = '&vista=posts' + ('' if filtro == 'todos' else f'&filtro={filtro}')
+    hoja = paginador(None, range(cuentas[filtro]), LIMITE_MIS_POSTS, {}, url_vars, pagina=pagina or 1)
+    inicio = (hoja['page'].number - 1) * LIMITE_MIS_POSTS if cuentas[filtro] else 0
+    fin = min(inicio + LIMITE_MIS_POSTS, cuentas[filtro])
     de_borradores = cuentas['borradores'] if filtro in ('todos', 'borradores') else 0
     tarjetas = []
     if inicio < de_borradores:
@@ -189,13 +191,14 @@ def vista_mis_posts(usuario, filtro='todos', ver_costos=False, pagina=1):
         costos = consumos_crear_ia.totales({(t.get('borrador', False), t['id']): t.get('consumos') for t in tarjetas})
         for tarjeta in tarjetas:
             tarjeta['costo'] = costos[(tarjeta.get('borrador', False), tarjeta['id'])]
-    hoja.object_list = tarjetas
-    consulta = 'vista=posts&' + ('' if filtro == 'todos' else f'filtro={filtro}&')
+    hoja['listado'] = tarjetas
+    if tarjetas:
+        hoja['page'].object_list = tarjetas
     return {'filtro': filtro, 'total': cuentas['todos'],
             'filtros': [{'clave': c, 'nombre': n, 'total': cuentas[c], 'activo': c == filtro,
                          'url': f'{URL_CREAR}?vista=posts' + ('' if c == 'todos' else f'&filtro={c}')}
                         for c, n in FILTROS_POSTS],
-            'tarjetas': tarjetas, 'paginacion': {'pagina': hoja, 'consulta': consulta, 'parametro': 'page'}}
+            'tarjetas': tarjetas, 'paginacion': hoja}
 
 
 def exigir_cuenta_por_formatos(usuario, cuentas, formatos_crudo, pieza=None):

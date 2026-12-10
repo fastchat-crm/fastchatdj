@@ -1831,8 +1831,8 @@ reencuadre de la foto, Deshacer y «Cambiar con IA»). El código no está dupli
 - Mis posts (`?vista=posts&filtro=...&page=N`): `funciones_crear_ia.vista_mis_posts` ya no corta en 24 sin más. Los
   números de las píldoras salen de dos COUNT (borradores con `funciones_borradores_ia.cuantos` y piezas por estado) y
   solo se leen las tarjetas de la página (de a `LIMITE_MIS_POSTS`, primero los borradores y después las piezas, con
-  LIMIT/OFFSET en cada tabla). El costo de IA (solo superusuario) se calcula para la página. Paginador compartido arriba y
-  abajo.
+  LIMIT/OFFSET en cada tabla). El costo de IA (solo superusuario) se calcula para la página. Paginador del sistema
+  (`core.funciones.paginador` sobre `range(total)` + `paginacion.html`) arriba y abajo.
 - Tablero: la agenda ya paginaba en la base de a `LIMITE_PAGINA` (24) con un COUNT agregado por grupo y un LIMIT por
   grupo que entra en la página (también «Publicadas», que con el estado elegido trae todas las publicadas, no solo las
   recientes). El paginador (`_paginacion.html`) ahora va arriba y abajo. El calendario mes/semana trae las piezas del
