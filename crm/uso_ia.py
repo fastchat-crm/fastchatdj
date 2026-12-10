@@ -14,6 +14,7 @@ from django.db.models.functions import ExtractHour, TruncDate
 
 from crm import claves_defecto, consumo_usuarios, costos_ia
 from crm.equipos_marca_base import EXPERTOS
+from core.paginacion import paginar
 
 PERIODO_POR_DEFECTO = '30'
 REFRESCO_SEG = 15
@@ -238,13 +239,24 @@ def _serie(base, periodo):
     return total, serie, por_modelo
 
 
-def _llamadas(base, limite=LIMITE_LLAMADAS):
-    """Las últimas llamadas del período (sin textos), para abrir su traza."""
+def llamadas(periodo, pagina=1, total=None):
+    """La página pedida de las llamadas del período (de a `LIMITE_LLAMADAS`, la más reciente primero, sin textos)
+    para la pestaña «Llamadas y trazas»: un COUNT (o el `total` ya contado del resumen) y la página con LIMIT/OFFSET.
+    Lo que pinta `crm/centro_ia/_uso_llamadas.html` (`paginacion_botones.html` con botones `cia-uso-llamadas-pagina`)."""
+    base = _consulta(periodo)
+    hoja = paginar(range(base.count() if total is None else total), pagina, LIMITE_LLAMADAS)
+    hoja.object_list = _llamadas(base, LIMITE_LLAMADAS, (hoja.number - 1) * LIMITE_LLAMADAS)
+    return {'pagina': hoja, 'consulta': '', 'parametro': 'pagina'}
+
+
+def _llamadas(base, limite=LIMITE_LLAMADAS, desde=0):
+    """Las llamadas del período (sin textos) de la más reciente a la más antigua, `limite` desde `desde`, para abrir su
+    traza."""
     campos = ('id', 'fecha', 'modelo', 'unidad', 'unidades', 'tokens_entrada', 'tokens_salida', 'costo_usd', 'origen',
               'accion', 'ventana', 'rol_experto', 'usuario_id', 'usuario__first_name', 'usuario__last_name',
               'usuario__username')
     filas = []
-    for f in base.order_by('-fecha', '-id').values(*campos)[:limite]:
+    for f in base.order_by('-fecha', '-id').values(*campos)[desde:desde + limite]:
         medida = _medida({'modelo': f['modelo'], 'unidad': f['unidad'], 'entrada': f['tokens_entrada'],
                           'salida': f['tokens_salida'], 'cantidad': f['unidades'], 'llamadas': 1,
                           'congelado': f['costo_usd'], 'sin_costo': 1 if f['costo_usd'] is None else 0,
@@ -330,6 +342,7 @@ def resumen_uso(periodo=None, ahora=None):
         if f['usuario_id'] is not None else ('Sin dato' if f['antiguo'] else 'Sistema'))
 
     modelos, modelos_mas = _ordenar(por_modelo, LIMITE_MODELOS, total_costo)
+    llamadas_pagina1 = {'pagina': paginar(range(total['llamadas']), 1, LIMITE_LLAMADAS), 'consulta': '', 'parametro': 'pagina'}
     claves, claves_mas = _ordenar(por_clave, LIMITE_CLAVES, total_costo)
     clientes, clientes_mas = _ordenar(por_cliente, LIMITE_CLIENTES, total_costo)
     marcas, marcas_mas = _ordenar(por_marca, LIMITE_MARCAS, total_costo)
@@ -343,6 +356,7 @@ def resumen_uso(periodo=None, ahora=None):
         'por_cliente': clientes, 'clientes_mas': clientes_mas, 'por_marca': marcas, 'marcas_mas': marcas_mas,
         'por_especialista': especialistas, 'especialistas_mas': especialistas_mas, 'por_uso': usos,
         'por_usuario': usuarios, 'usuarios_mas': usuarios_mas, 'llamadas': _llamadas(base),
+        'llamadas_paginacion': llamadas_pagina1,
         'desde': periodo['desde'], 'hasta': periodo['hasta'], 'suscripcion_usd': costos_ia.SUSCRIPCION_MENSUAL_USD,
         'limite_llamadas': LIMITE_LLAMADAS,
     }

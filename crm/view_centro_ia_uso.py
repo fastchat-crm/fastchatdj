@@ -24,7 +24,8 @@ def _rechazo():
 
 def uso_costos(request):
     """Acciones de la pestaña: `uso_costos` (todo el período), `uso_vivo` (la franja «Hoy en vivo», cada
-    `uso_ia.REFRESCO_SEG` s) y `traza_consumo` (lo que se envió y respondió en una llamada)."""
+    `uso_ia.REFRESCO_SEG` s), `uso_llamadas` (otra página de «Llamadas y trazas») y `traza_consumo` (lo que se envió y
+    respondió en una llamada)."""
     if not es_administrador_plataforma(request.user):
         return _rechazo()
     action = request.POST.get('action')
@@ -37,6 +38,10 @@ def uso_costos(request):
         if traza is None:
             return JsonResponse({'error': True, 'message': 'No se encontró esa llamada.'})
         return JsonResponse({'error': False, 'html': render_to_string('crm/centro_ia/_traza_consumo.html', {'t': traza})})
+    if action == 'uso_llamadas':
+        datos = uso_ia.llamadas(uso_ia.leer_periodo(request.POST), request.POST.get('pagina'))
+        return JsonResponse({'error': False, 'html': render_to_string('crm/centro_ia/_uso_llamadas.html', {
+            'filas': datos['pagina'].object_list, 'paginacion': datos})})
     resumen = uso_ia.resumen_uso(uso_ia.leer_periodo(request.POST))
     html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen, 'v': uso_ia.en_vivo()})
     periodo = resumen['periodo']

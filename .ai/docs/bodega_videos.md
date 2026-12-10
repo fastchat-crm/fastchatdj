@@ -99,3 +99,8 @@ DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python \
 Cubren acceso (solo superusuario en perfil Administrador), subida válida y rechazos por extensión, contenido y
 tamaño, carpeta no adivinable, enlace absoluto, filtros, editar, reemplazar, dar de baja sin borrar el archivo, el
 script idempotente con archivos simulados y que la migración coincide con el modelo.
+
+## 9. Paginación (2026-12-10)
+
+La lista se pagina en la base de a `bodega_videos.POR_PAGINA` (25) con `core.paginacion.paginacion`, conservando los
+filtros de red, estado y texto, con el paginador compartido arriba y abajo; el total del encabezado es el del filtro.

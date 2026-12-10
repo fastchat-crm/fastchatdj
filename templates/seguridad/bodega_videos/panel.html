@@ -41,11 +41,12 @@
         </div>
 
         <div class="bv-resumen">
-            <span>{{ filas|length }} video{{ filas|length|pluralize }}{% if filtrado %} con este filtro · <a href="{{ ruta }}">Quitar filtro</a>{% endif %}</span>
+            <span>{{ total }} video{{ total|pluralize }}{% if filtrado %} con este filtro · <a href="{{ ruta }}">Quitar filtro</a>{% endif %}</span>
             <a class="bv-enlace-lateral" href="/seguridad/conexiones/"><i class="fa fa-plug me-1" aria-hidden="true"></i>Conexiones de la plataforma</a>
         </div>
 
         {% if filas %}
+            {% include 'paginacion_botones.html' with p=paginacion arriba=True %}
             <ul class="bv-lista" aria-label="Videos de la bodega">
                 {% for f in filas %}
                     <li class="bv-fila">
@@ -92,6 +93,7 @@
                     </li>
                 {% endfor %}
             </ul>
+            {% include 'paginacion_botones.html' with p=paginacion %}
         {% else %}
             <div class="bv-vacio">
                 <i class="fa fa-film" aria-hidden="true"></i>

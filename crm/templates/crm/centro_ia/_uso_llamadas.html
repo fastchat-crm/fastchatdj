@@ -1,0 +1,39 @@
+<div id="ciaUsoLlamadasLista">
+<p class="text-muted small mb-2">Las llamadas del período, de la más reciente a la más antigua. «Ver traza» muestra lo que se envió al modelo y lo que respondió.</p>
+{% include 'paginacion_botones.html' with p=paginacion clase='cia-uso-llamadas-pagina' arriba=True %}
+<div class="cia-card">
+    {% if filas %}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 cia-uso-tabla cia-pu-detalle">
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Uso</th>
+                        <th scope="col">Modelo</th>
+                        <th scope="col" class="text-end">Unidades</th>
+                        <th scope="col" class="text-end">Costo (US$)</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Traza</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in filas %}
+                        <tr>
+                            <td class="text-nowrap">{{ l.fecha|date:"d/m/Y H:i:s" }}</td>
+                            <td>{{ l.usuario }}</td>
+                            <td>{{ l.uso }}</td>
+                            <td>{{ l.modelo }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ l.unidades_txt }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ l.costo_txt }}{% if l.estimado %} <span class="badge bg-secondary cia-pu-estimado">estimado</span>{% endif %}</td>
+                            <td class="text-end"><button type="button" class="btn btn-secondary btn-sm text-nowrap cia-traza-ver" data-id="{{ l.id }}"><i class="fa fa-route me-1" aria-hidden="true"></i>Ver traza</button></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted m-3">Todavía no hay llamadas en este período.</p>
+    {% endif %}
+</div>
+{% include 'paginacion_botones.html' with p=paginacion clase='cia-uso-llamadas-pagina' %}
+</div>

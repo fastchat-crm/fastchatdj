@@ -113,6 +113,9 @@ def cabecera_valida(archivo):
     return cabecera[4:8] in CAJAS_MP4 or cabecera[:4] == FIRMA_WEBM
 
 
+POR_PAGINA = 25
+
+
 def filtrar(red='', estado='', texto=''):
     videos = VideoAutorizacion.objects.filter(status=True).select_related('usuario_creacion')
     if red in dict(VideoAutorizacion.REDES):

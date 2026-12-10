@@ -172,6 +172,25 @@
             .catch(function () { mostrarError(cuerpo, 'No se pudo contactar al servidor.'); });
     });
 
+    document.addEventListener('click', function (e) {
+        var boton = e.target.closest ? e.target.closest('.cia-uso-llamadas-pagina') : null;
+        var r = raizUso();
+        var lista = document.getElementById('ciaUsoLlamadasLista');
+        if (!boton || !r || !lista) { return; }
+        var datos = periodoDeUrl();
+        datos.set('action', 'uso_llamadas');
+        datos.set('pagina', boton.dataset.pagina);
+        boton.disabled = true;
+        enviar(r, datos)
+            .then(function (j) {
+                if (j.error) { mostrarError(lista, j.message || 'No se pudieron cargar las llamadas.'); return; }
+                lista.outerHTML = j.html;
+                var nueva = document.getElementById('ciaUsoLlamadasLista');
+                if (nueva) { nueva.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+            })
+            .catch(function () { boton.disabled = false; mostrarError(lista, 'No se pudo contactar al servidor.'); });
+    });
+
     document.addEventListener('shown.bs.tab', function (e) {
         if (e.target.getAttribute('data-bs-target') !== '#ciaUso') { return; }
         if (!cargado) { cargar(); } else if (Date.now() - vivoUltimo > refresco * 1000) { refrescarVivo(); }

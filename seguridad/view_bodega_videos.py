@@ -19,6 +19,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from core.funciones import addData, log, secure_module
+from core.paginacion import paginacion as paginacion_de
 from seguridad import bodega_videos as bodega
 from seguridad.models import VideoAutorizacion
 from seguridad.perfiles import ADMINISTRATIVO, INICIO, perfil_activo
@@ -131,8 +132,10 @@ def _pantalla(request):
     addData(request, data)
     red, estado, texto = request.GET.get('red', ''), request.GET.get('estado', ''), request.GET.get('q', '')
     base = bodega.base_publica(request)
+    paginacion = paginacion_de(request, bodega.filtrar(red, estado, texto), bodega.POR_PAGINA)
     data.update({
-        'filas': [bodega.fila(video, base) for video in bodega.filtrar(red, estado, texto)],
+        'filas': [bodega.fila(video, base) for video in paginacion['pagina'].object_list], 'paginacion': paginacion,
+        'total': paginacion['pagina'].paginator.count,
         'redes': VideoAutorizacion.REDES, 'estados': VideoAutorizacion.ESTADOS,
         'filtro_red': red, 'filtro_estado': estado, 'filtro_texto': texto.strip()[:100],
         'filtrado': bool(red or estado or texto.strip()),
