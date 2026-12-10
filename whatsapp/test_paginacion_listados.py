@@ -86,14 +86,13 @@ class PublicacionesTodas(Base):
     def test_pagina_uno_dos_y_fuera_de_rango(self):
         r1, consultas1, t1 = medir(self.client, '/publicaciones/todas/')
         self.assertEqual(r1.status_code, 200)
-        pagina = r1.context['pagina']
-        self.assertEqual(pagina.paginator.count, CUANTAS)
+        self.assertEqual(r1.context['paging']['total'], CUANTAS)
         self.assertEqual(len(r1.context['publicaciones']), pub.POR_PAGINA)
         r2, consultas2, t2 = medir(self.client, '/publicaciones/todas/?page=2')
-        self.assertEqual(r2.context['pagina'].number, 2)
+        self.assertEqual(r2.context['page'].number, 2)
         self.assertNotEqual(r1.context['publicaciones'][0]['id'], r2.context['publicaciones'][0]['id'])
         r9, _, _ = medir(self.client, '/publicaciones/todas/?page=999')
-        self.assertEqual(r9.context['pagina'].number, r9.context['pagina'].paginator.num_pages)
+        self.assertEqual(r9.context['page'].number, r9.context['paging']['num_pages'])
         informar('publicaciones/todas', consultas1, t1, consultas2, t2)
         self.assertLess(consultas2, 40)
 
@@ -102,17 +101,17 @@ class PublicacionesTodas(Base):
         from whatsapp.models import PublicacionImportada
         PublicacionImportada.objects.filter(publicacion_id__in=['instagram-1', 'instagram-3']).update(tipo='reels:video')
         r = self.client.get('/publicaciones/todas/reels/')
-        self.assertEqual(r.context['pagina'].paginator.count, 2)
+        self.assertEqual(r.context['paging']['total'], 2)
         self.assertEqual({p['id'] for p in r.context['publicaciones']}, {'instagram-1', 'instagram-3'})
         todas = self.client.get('/publicaciones/todas/')
-        self.assertEqual(todas.context['pagina'].paginator.count, CUANTAS - 2)
+        self.assertEqual(todas.context['paging']['total'], CUANTAS - 2)
         nuevos = self.client.get('/publicaciones/todas/?comentarios=nuevos&page=2')
-        self.assertEqual(nuevos.context['pagina'].paginator.count, CUANTAS - 2)
+        self.assertEqual(nuevos.context['paging']['total'], CUANTAS - 2)
         self.assertTrue(all(p['comentarios_nuevos'] for p in nuevos.context['publicaciones']))
 
     def test_orden_por_cifra_pagina_en_memoria(self):
         r = self.client.get('/publicaciones/todas/?orden=reacciones&page=2')
-        self.assertEqual(r.context['pagina'].number, 2)
+        self.assertEqual(r.context['page'].number, 2)
         reacciones = [p['reacciones'] for p in r.context['publicaciones']]
         self.assertEqual(reacciones, sorted(reacciones, reverse=True))
         self.assertEqual(reacciones[0], CUANTAS - 1 - pub.POR_PAGINA)
@@ -121,8 +120,9 @@ class PublicacionesTodas(Base):
         r = self.client.get('/publicaciones/todas/historias/')
         self.assertEqual(r.status_code, 200)
         html = self.client.get('/publicaciones/todas/?page=2').content.decode()
-        self.assertEqual(html.count('aria-label="Páginas"'), 2)
+        self.assertEqual(html.count('class="dataTables_paginate"'), 2)
         self.assertIn('?page=3', html)
+        self.assertNotIn('paginacion_botones', html)
 
     def test_imagen_vencida_del_cdn_no_se_pinta(self):
         vencida = 'https://scontent.cdninstagram.com/v/a.jpg?stp=x&oe=5F000000&_nc=1'
@@ -139,14 +139,14 @@ class ComentariosTodas(Base):
     def test_pagina_uno_dos_y_fuera_de_rango(self):
         r1, consultas1, t1 = medir(self.client, '/comentarios/todas/')
         self.assertEqual(r1.status_code, 200)
-        total = r1.context['pagina'].paginator.count
+        total = r1.context['paging']['total']
         self.assertEqual(total, CUANTAS * 2)
         r2, consultas2, t2 = medir(self.client, '/comentarios/todas/?page=2')
-        self.assertEqual(r2.context['pagina'].number, 2)
+        self.assertEqual(r2.context['page'].number, 2)
         self.assertNotEqual(r1.context['filas'][0], r2.context['filas'][0])
         r9 = self.client.get('/comentarios/todas/?page=999')
-        self.assertEqual(r9.context['pagina'].number, r9.context['pagina'].paginator.num_pages)
-        self.assertEqual(r2.content.decode().count('aria-label="Páginas"'), 2)
+        self.assertEqual(r9.context['page'].number, r9.context['paging']['num_pages'])
+        self.assertEqual(r2.content.decode().count('class="dataTables_paginate"'), 2)
         informar('comentarios/todas', consultas1, t1, consultas2, t2)
         self.assertLess(consultas2, 40)
 
@@ -160,16 +160,16 @@ class ContactosConCuentaPausada(Base):
                                                from_number=f'59399{n:07d}') for n in range(50)])
         r1 = self.client.get('/contactos/whatsapp/')
         self.assertEqual(r1.status_code, 200)
-        self.assertEqual(r1.context['pagina'].paginator.count, 50)
+        self.assertEqual(r1.context['paging']['total'], 50)
         self.assertTrue(all(f['pausada'] for f in r1.context['filas']))
         html = r1.content.decode()
         self.assertIn('Cuenta pausada', html)
         self.assertIn('WhatsApp pausado (pausada)', html)
-        self.assertEqual(html.count('aria-label="Páginas"'), 2)
+        self.assertEqual(html.count('class="dataTables_paginate"'), 2)
         r2 = self.client.get('/contactos/whatsapp/?page=2')
         self.assertNotEqual(r1.context['filas'][0]['id'], r2.context['filas'][0]['id'])
         r9 = self.client.get('/contactos/whatsapp/?page=99')
-        self.assertEqual(r9.context['pagina'].number, r9.context['pagina'].paginator.num_pages)
+        self.assertEqual(r9.context['page'].number, r9.context['paging']['num_pages'])
 
     def test_por_red_deshabilita_acciones_de_la_pausada(self):
         from whatsapp.models import Contacto, SesionWhatsApp
@@ -227,18 +227,18 @@ class MisPosts(Base):
         primera = fci.vista_mis_posts(self.dueno, 'todos', True, 1)
         self.assertEqual(primera['total'], 35)
         self.assertEqual(len(primera['tarjetas']), por)
-        self.assertEqual([t['titulo'] for t in primera['tarjetas'][:5]], [f'Borrador {n}' for n in range(5)])
+        self.assertEqual([t['titulo'] for t in primera['tarjetas'][:5]], [f'Borrador {n}' for n in range(4, -1, -1)])
         self.assertTrue(all('costo' in t for t in primera['tarjetas']))
         segunda = fci.vista_mis_posts(self.dueno, 'todos', False, 2)
         self.assertEqual(len(segunda['tarjetas']), 35 - por)
         vistas = {t['titulo'] for t in primera['tarjetas']} | {t['titulo'] for t in segunda['tarjetas']}
         self.assertEqual(len(vistas), 35)
         fuera = fci.vista_mis_posts(self.dueno, 'todos', False, 99)
-        self.assertEqual(fuera['paginacion']['pagina'].number, 2)
+        self.assertEqual(fuera['paginacion']['page'].number, 2)
         revisar = fci.vista_mis_posts(self.dueno, 'revisar', False, 1)
         self.assertEqual({f['clave']: f['total'] for f in revisar['filtros']}['revisar'], 20)
         self.assertTrue(all(t['filtro'] == 'revisar' for t in revisar['tarjetas']))
-        self.assertEqual(revisar['paginacion']['consulta'], 'vista=posts&filtro=revisar&')
+        self.assertEqual(revisar['paginacion']['url_vars'], '&vista=posts&filtro=revisar')
         self.assertEqual(len(fci.vista_mis_posts(self.dueno, 'borradores', False, 1)['tarjetas']), 5)
 
 
@@ -283,18 +283,19 @@ class LlamadasDeUsoYCostos(Base):
         ConsumoTokenIA.objects.bulk_create([ConsumoTokenIA(apikey=clave, modelo='modelo-prueba', tokens_total=100 + n)
                                             for n in range(uso_ia.LIMITE_LLAMADAS + 7)])
         periodo = uso_ia.leer_periodo({})
-        primera = uso_ia.llamadas(periodo, 1)['pagina']
-        self.assertEqual(len(primera.object_list), uso_ia.LIMITE_LLAMADAS)
-        self.assertEqual(primera.paginator.count, uso_ia.LIMITE_LLAMADAS + 7)
-        segunda = uso_ia.llamadas(periodo, '2')['pagina']
-        self.assertEqual(len(segunda.object_list), 7)
-        self.assertFalse({f['id'] for f in primera.object_list} & {f['id'] for f in segunda.object_list})
-        self.assertEqual(uso_ia.llamadas(periodo, 99)['pagina'].number, 2)
+        primera = uso_ia.llamadas(periodo, 1)
+        self.assertEqual(len(primera['listado']), uso_ia.LIMITE_LLAMADAS)
+        self.assertEqual(primera['paging']['total'], uso_ia.LIMITE_LLAMADAS + 7)
+        segunda = uso_ia.llamadas(periodo, '2')
+        self.assertEqual(len(segunda['listado']), 7)
+        self.assertFalse({f['id'] for f in primera['listado']} & {f['id'] for f in segunda['listado']})
+        self.assertEqual(uso_ia.llamadas(periodo, 99)['page'].number, 2)
         resumen = uso_ia.resumen_uso(periodo)
-        self.assertEqual((len(resumen['llamadas']), resumen['llamadas_paginacion']['pagina'].paginator.num_pages),
+        self.assertEqual((len(resumen['llamadas']), resumen['llamadas_paginacion']['paging']['num_pages']),
                          (uso_ia.LIMITE_LLAMADAS, 2))
         respuesta = self.client.post('/crm/centro-ia/', {'action': 'uso_llamadas', 'pagina': '2'})
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.json()['html']
         self.assertIn('ciaUsoLlamadasLista', html)
-        self.assertIn('data-pagina="1"', html)
+        self.assertIn('cia-uso-llamadas-paginas', html)
+        self.assertIn('href="?pagina=1"', html)
