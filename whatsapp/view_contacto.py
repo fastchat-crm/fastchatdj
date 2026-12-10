@@ -421,7 +421,7 @@ def contactoView(request, canal_fijo=None):
                     return JsonResponse({"result": False, 'message': mensaje_de_error(request, ex)})
 
         from django.db.models import Count as DbCount
-        from .permisos_sesion import sesiones_visibles
+        from .permisos_sesion import sesiones_con_historial, sesiones_visibles
         # Mismo criterio de visibilidad que el inbox de conversaciones: dueño
         # O miembro del equipo (PerfilSesionWhatsApp). Con el filtro anterior
         # (sesion__usuario=request.user, solo dueño) las sesiones donde el
@@ -431,10 +431,11 @@ def contactoView(request, canal_fijo=None):
         # Excluimos contactos cuya sesión esté soft-deleted (sesion.status=False).
         # Sin esto, un contacto que vivía en 2 sesiones aparecía como "duplicado"
         # incluso después de borrar lógicamente una de las sesiones.
-        criterio, filtros, url_vars = request.GET.get('criterio', '').strip(), Q(status=True, sesion__status=True, sesion__in=ses_visibles) & filtro_proveedor_contacto, ''
+        ses_historial = sesiones_con_historial(request.user)
+        criterio, filtros, url_vars = request.GET.get('criterio', '').strip(), Q(status=True, sesion__status=True, sesion__in=ses_historial) & filtro_proveedor_contacto, ''
         id = request.GET.get('id', '')
         solo_duplicados = request.GET.get('solo_duplicados', '')
-        mis_sesiones = SesionWhatsApp.objects.filter(filtro_proveedor_sesion, status=True, id__in=ses_visibles).distinct()
+        mis_sesiones = SesionWhatsApp.objects.filter(filtro_proveedor_sesion, status=True, id__in=ses_historial).distinct()
         sesion_id = leer_sesion_id(request)
         sesion_id = str(sesion_id) if sesion_id else ''
 

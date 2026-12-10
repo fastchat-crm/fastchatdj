@@ -85,9 +85,9 @@ class ConBase(TestCase):
     def nombres(self, consulta):
         return sorted(consulta.values_list('contacto_nombre', flat=True))
 
-    def test_el_alcance_es_el_de_contactos_visibles_y_nada_mas(self):
+    def test_el_alcance_es_el_historial_del_usuario_y_nada_mas(self):
         todas = cu.contactos_de(self.yo, list(cu.REDES))
-        self.assertEqual(self.nombres(todas), ['Ana Perez', 'Beto Marca', 'Carla Pagina', 'Dani Tienda'])
+        self.assertEqual(self.nombres(todas), ['Ana Perez', 'Ana Vieja', 'Beto Marca', 'Carla Pagina', 'Dani Tienda'])
         self.assertEqual(self.nombres(cu.contactos_de(self.ajeno, list(cu.REDES))), ['Ana Ajena', 'Eva Ajena'])
 
     def test_un_miembro_ve_solo_la_sesion_donde_participa(self):
@@ -100,12 +100,12 @@ class ConBase(TestCase):
             filtrado = set(cu.contactos_de(self.yo, [red]).values_list('pk', flat=True))
             self.assertLessEqual(filtrado, completo)
         self.assertEqual(self.nombres(cu.contactos_de(self.yo, ['instagram'])), ['Beto Marca'])
-        self.assertEqual(self.nombres(cu.contactos_de(self.yo, ['whatsapp'])), ['Ana Perez'])
+        self.assertEqual(self.nombres(cu.contactos_de(self.yo, ['whatsapp'])), ['Ana Perez', 'Ana Vieja'])
 
     def test_el_filtro_por_cuenta_y_la_busqueda_no_amplian_el_alcance(self):
         self.assertEqual(self.nombres(cu.contactos_de(self.yo, ['whatsapp'], cuenta=self.wa)), ['Ana Perez'])
         self.assertEqual(self.nombres(cu.contactos_de(self.yo, ['whatsapp'], cuenta=self.wa_ajena)), [])
-        self.assertEqual(self.nombres(cu.contactos_de(self.yo, list(cu.REDES), criterio='ana')), ['Ana Perez'])
+        self.assertEqual(self.nombres(cu.contactos_de(self.yo, list(cu.REDES), criterio='ana')), ['Ana Perez', 'Ana Vieja'])
         self.assertEqual(self.nombres(cu.contactos_de(self.yo, list(cu.REDES), criterio='9999')), [])
         self.assertEqual(self.nombres(cu.contactos_de(self.yo, list(cu.REDES), criterio='593990000001')), ['Ana Perez'])
         self.assertEqual(cu.cuentas_de(self.yo, ['instagram']), [self.ig])
@@ -136,8 +136,9 @@ class ConBase(TestCase):
     def test_la_vista_lista_solo_lo_del_alcance_y_pagina(self):
         _respuesta, captura = self._pedir(self.yo)
         self.assertEqual(captura['plantilla'], 'whatsapp/contactos/listado.html')
-        self.assertEqual([f['nombre'] for f in captura['data']['filas']], ['Ana Perez', 'Beto Marca', 'Carla Pagina', 'Dani Tienda'])
-        self.assertEqual(captura['data']['total'], 4)
+        self.assertEqual([f['nombre'] for f in captura['data']['filas']], ['Ana Perez', 'Ana Vieja', 'Beto Marca', 'Carla Pagina', 'Dani Tienda'])
+        self.assertEqual([f['pausada'] for f in captura['data']['filas']], [False, True, False, False, False])
+        self.assertEqual(captura['data']['total'], 5)
         _respuesta, captura = self._pedir(self.ajeno)
         self.assertEqual({f['nombre'] for f in captura['data']['filas']}, {'Ana Ajena', 'Eva Ajena'})
 
@@ -146,10 +147,10 @@ class ConBase(TestCase):
         Contacto.objects.bulk_create([Contacto(sesion=self.wa, contacto_nombre=f'Zeta {n:02d}', contacto_numero=f'5939{n:06d}', from_number=f'5939{n:06d}')
                                       for n in range(30)])
         _respuesta, captura = self._pedir(self.yo, red='whatsapp')
-        self.assertEqual((len(captura['data']['filas']), captura['data']['total']), (21, 31))
+        self.assertEqual((len(captura['data']['filas']), captura['data']['total']), (21, 32))
         self.assertEqual(captura['data']['pagina'].paginator.num_pages, 2)
         _respuesta, captura = self._pedir(self.yo, red='whatsapp', page='2')
-        self.assertEqual(len(captura['data']['filas']), 10)
+        self.assertEqual(len(captura['data']['filas']), 11)
         _respuesta, captura = self._pedir(self.yo, red='whatsapp', page='99')
         self.assertEqual(captura['data']['pagina'].number, 2)
 

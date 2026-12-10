@@ -118,6 +118,9 @@ def _render(request, red, redes, abiertas):
         'consulta_pagina': (urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
                            + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''),
         'hay_filtros': bool(barra['filtros']), 'url_sin_filtros': cu.url_contactos(red),
+        'paginacion': {'pagina': pagina, 'consulta': (urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
+                       + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''),
+                       'parametro': 'page'},
         'nombre_red': cu.NOMBRE_RED[red], 'en_todas': red == cu.TODAS,
     })
     return render(request, 'whatsapp/contactos/listado.html', data)

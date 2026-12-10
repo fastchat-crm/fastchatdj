@@ -2,17 +2,18 @@
 
 Es el mismo modelo `Contacto` de las pantallas por red (`/whatsapp/contacto/`, `/facebook/contactos/`,
 `/instagram/contactos/`, `/tiktok/contactos/`), filtrado por `sesion__proveedor`. El alcance sale siempre
-de `permisos_sesion.contactos_visibles` (sesiones activas donde el usuario es dueño o miembro) y ningún
-filtro lo amplía: la red, la cuenta y la búsqueda solo restringen. Una red solo se ofrece si el rol abre su
-pantalla por red de antes (regla B1). Alta, importación, edición, etiquetas y exportación siguen en la
-pantalla por red, a la que lleva cada contacto.
+de `permisos_sesion.contactos_historial` (sesiones donde el usuario es dueño o miembro, también las pausadas, que
+se ven como historial con «Cuenta pausada»; enviar sigue usando `contactos_visibles`) y ningún filtro lo amplía:
+la red, la cuenta y la búsqueda solo restringen. Una red solo se ofrece si el rol abre su pantalla por red de
+antes (regla B1). Alta, importación, edición, etiquetas y exportación siguen en la pantalla por red, a la que lleva
+cada contacto. La lista se pagina en la base (`POR_PAGINA`), con el paginador arriba y abajo.
 """
 from urllib.parse import urlencode
 
 from django.db.models import Q
 
 from . import bandeja
-from .permisos_sesion import contactos_visibles, sesiones_visibles
+from .permisos_sesion import contactos_historial, sesiones_con_historial
 from .banderas import telefono_para_mostrar
 
 PREFIJO = '/contactos/'
@@ -41,9 +42,10 @@ def proveedores_de(redes):
 
 
 def redes_con_cuentas(usuario):
-    """Redes con al menos una sesión visible del usuario, en el orden de `REDES`. Una consulta por petición."""
+    """Redes con al menos una sesión del usuario (también pausada), en el orden de `REDES`. Una consulta por
+    petición."""
     if not hasattr(usuario, '_fc_contactos_proveedores'):
-        usuario._fc_contactos_proveedores = set(sesiones_visibles(usuario).values_list('proveedor', flat=True))
+        usuario._fc_contactos_proveedores = set(sesiones_con_historial(usuario).values_list('proveedor', flat=True))
     return [red for red in REDES if usuario._fc_contactos_proveedores.intersection(PROVEEDORES_DE_RED[red])]
 
 
@@ -53,14 +55,15 @@ def redes_abiertas(rutas, redes):
 
 
 def cuentas_de(usuario, redes):
-    """Sesiones visibles de esas redes, para el filtro por cuenta."""
-    return list(sesiones_visibles(usuario).filter(proveedor__in=proveedores_de(redes))
-                .only('id', 'nombre', 'numero', 'proveedor').order_by('nombre', 'id'))
+    """Sesiones del usuario de esas redes, también las pausadas, para el filtro por cuenta."""
+    return list(sesiones_con_historial(usuario).filter(proveedor__in=proveedores_de(redes))
+                .only('id', 'nombre', 'numero', 'proveedor', 'activo').order_by('nombre', 'id'))
 
 
 def contactos_de(usuario, redes, cuenta=None, criterio=''):
-    """Contactos del alcance de siempre, restringidos a `redes`, a una cuenta y a una búsqueda."""
-    consulta = contactos_visibles(usuario).filter(sesion__proveedor__in=proveedores_de(redes))
+    """Contactos del historial del usuario (`contactos_historial`), restringidos a `redes`, a una cuenta y a una
+    búsqueda."""
+    consulta = contactos_historial(usuario).filter(sesion__proveedor__in=proveedores_de(redes))
     if cuenta is not None:
         consulta = consulta.filter(sesion_id=cuenta.pk)
     criterio = (criterio or '').strip()[:MAXIMO_BUSQUEDA]
@@ -85,7 +88,8 @@ def barra(red, abiertas, redes, cuentas, cuenta, criterio, totales):
         'red_unica': abiertas[0] if len(abiertas) == 1 else '',
         'nombre_unica': NOMBRE_RED[abiertas[0]] if len(abiertas) == 1 else '',
         'icono_unica': ICONO_RED[abiertas[0]] if len(abiertas) == 1 else '',
-        'cuentas': [{'id': c.pk, 'texto': texto_cuenta(c), 'activa': cuenta is not None and c.pk == cuenta.pk}
+        'cuentas': [{'id': c.pk, 'texto': texto_cuenta(c) + ('' if c.activo else ' (pausada)'),
+                     'activa': cuenta is not None and c.pk == cuenta.pk}
                     for c in cuentas],
         'criterio': criterio,
         'url_actual': url_contactos(red),
@@ -105,7 +109,7 @@ def fila(contacto, red_de_proveedor, etiquetas):
         'detalle': telefono_para_mostrar(contacto) if red == 'whatsapp' else (getattr(contacto, 'telefono_contacto', '') or ''),
         'red': red, 'red_nombre': NOMBRE_RED[red], 'icono': ICONO_RED[red],
         'cuenta': texto_cuenta(contacto.sesion), 'ultimo_mensaje': contacto.ultimo_mensaje or '',
-        'fecha': contacto.fecha_ultimo_mensaje, 'opt_out': contacto.opt_out,
+        'fecha': contacto.fecha_ultimo_mensaje, 'opt_out': contacto.opt_out, 'pausada': not contacto.sesion.activo,
         'etiquetas': etiquetas[:ETIQUETAS_POR_CONTACTO], 'mas_etiquetas': max(0, len(etiquetas) - ETIQUETAS_POR_CONTACTO),
         'url': f'{URL_POR_RED[red]}?{urlencode({"id": contacto.pk})}',
     }

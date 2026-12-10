@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.11">
+    <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.12">
     <link rel="stylesheet" href="/static/css/whatsapp/contactos_unificados.css?v1.0">
 {% endblock %}
 
@@ -20,13 +20,14 @@
         </div>
 
         {% if filas %}
+            {% include 'paginacion_botones.html' with p=paginacion arriba=True %}
             <ul class="cu-lista list-unstyled mb-0">
                 {% for c in filas %}
                     <li class="card cu-contacto">
                         <div class="card-body">
                             <span class="cu-avatar" aria-hidden="true">{{ c.inicial }}</span>
                             <div class="cu-datos">
-                                <p class="cu-nombre mb-0">{{ c.nombre }}{% if c.opt_out %}<span class="badge bg-light text-dark border ms-2">Sin mensajes masivos</span>{% endif %}</p>
+                                <p class="cu-nombre mb-0">{{ c.nombre }}{% if c.opt_out %}<span class="badge bg-light text-dark border ms-2">Sin mensajes masivos</span>{% endif %}{% if c.pausada %}<span class="badge bg-light text-muted border ms-2" title="La cuenta está pausada: solo historial">Cuenta pausada</span>{% endif %}</p>
                                 <p class="cu-meta pub-tenue mb-0"><i class="{{ c.icono }} cu-icono-{{ c.red }} me-1" aria-hidden="true"></i>{{ c.red_nombre }} · {{ c.cuenta }}{% if c.detalle %} · {{ c.detalle }}{% endif %}</p>
                                 {% if c.ultimo_mensaje %}<p class="cu-ultimo pub-tenue mb-0">{{ c.ultimo_mensaje|truncatechars:90 }}{% if c.fecha %} <span class="cu-fecha">{{ c.fecha|date:"d/m/Y H:i" }}</span>{% endif %}</p>{% endif %}
                                 {% if c.etiquetas %}
@@ -40,19 +41,7 @@
                     </li>
                 {% endfor %}
             </ul>
-            {% if pagina.has_other_pages %}
-                <nav class="mt-4" aria-label="Páginas">
-                    <ul class="pagination justify-content-center flex-wrap pub-paginacion">
-                        {% if pagina.has_previous %}
-                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.previous_page_number }}"><i class="fa fa-chevron-left me-2" aria-hidden="true"></i>Anteriores</a></li>
-                        {% endif %}
-                        <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
-                        {% if pagina.has_next %}
-                            <li class="page-item"><a class="page-link" href="?{{ consulta_pagina }}page={{ pagina.next_page_number }}">Siguientes<i class="fa fa-chevron-right ms-2" aria-hidden="true"></i></a></li>
-                        {% endif %}
-                    </ul>
-                </nav>
-            {% endif %}
+            {% include 'paginacion_botones.html' with p=paginacion %}
         {% elif not cuenta_no_disponible %}
             <div class="card pub-sin-resultados">
                 <div class="card-body text-center">
