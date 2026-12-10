@@ -3,7 +3,7 @@
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/tema_organizacion.css?v1.1">
     <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
-    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.1">
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.4">
 {% endblock %}
 
 {% block content %}
@@ -87,26 +87,11 @@
                 </fieldset>
             </form>
 
-            <div class="card mm-pro">
+            <section class="mm-material" id="mm-material" aria-labelledby="mm-material-titulo">
+                <div class="card mm-tarjeta mm-material-tarjeta">
                 <div class="card-body">
-                    <div class="row g-2 align-items-center">
-                        <div class="col-12 col-md">
-                            <p class="mm-pro-titulo mb-1">Modo profesional <span class="mm-ayuda">· opcional</span></p>
-                            <p class="mm-pro-texto mb-0">Agrega material para publicaciones más precisas: productos y servicios, logos, tipografía, tono y contacto, y cómo escribe la IA. Puedes hacerlo ahora o después.</p>
-                        </div>
-                        <div class="col-12 col-md-auto">
-                            <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#mm-material"
-                                    aria-controls="mm-material" aria-expanded="{{ abrir_material|yesno:'true,false' }}">
-                                Ir a Material de la empresa <i class="fa fa-chevron-down ms-1" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <section class="collapse{% if abrir_material %} show{% endif %} mm-material" id="mm-material" aria-labelledby="mm-material-titulo">
                 <h4 class="mm-titulo-2" id="mm-material-titulo">Material de la empresa</h4>
-                <p class="mm-sub">Opcional. Todo lo que subas aquí lo puede usar la IA en tus publicaciones.</p>
+                <p class="mm-sub"><span class="mm-pro-titulo">Modo profesional</span> · opcional. Productos y servicios, logos, tipografía, tono y contacto, y cómo escribe la IA: todo lo que pongas aquí lo usa la IA para publicaciones más precisas. Puedes hacerlo ahora o después.</p>
                 <ul class="nav nav-tabs mb-3 mm-pestanas" role="tablist">
                     <li class="nav-item" role="presentation">
                         <a class="nav-link active" data-bs-toggle="tab" href="#mm-productos" role="tab" aria-selected="true">Productos y servicios</a>
@@ -215,7 +200,7 @@
                                     {% for clave, nombre in marca.letras %}
                                         <input type="radio" class="btn-check" name="tipografia" id="mm-letra-{{ clave }}" value="{{ clave }}"
                                                {% if perfil.tipografia == clave %}checked{% endif %}>
-                                        <label class="btn btn-light btn-sm mm-letra" for="mm-letra-{{ clave }}">{{ nombre }}</label>
+                                        <label class="mm-letra mm-letra-{{ clave }}" for="mm-letra-{{ clave }}"><span class="mm-letra-muestra">{{ perfil.nombre_empresa|default:'Tu marca'|truncatechars:18 }}</span><span class="mm-letra-nombre">{{ nombre }}</span></label>
                                     {% endfor %}
                                 </fieldset>
                                 {% if marca.puede_editar %}
@@ -330,6 +315,8 @@
                             {% include 'crm/perfil/tema.html' %}
                         </div>
                     {% endif %}
+                </div>
+                </div>
                 </div>
             </section>
         </div>

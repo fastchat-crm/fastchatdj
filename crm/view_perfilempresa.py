@@ -348,6 +348,7 @@ def perfil_empresa(request):
                     else:
                         return JsonResponse({"result": True, 'nuevo_registro': False})
 
+            data['perfil'] = perfil
             data['marca'] = funciones_marca.datos_pantalla(perfil, request.user)
             data['form_marca'] = MarcaForm(instance=perfil)
             data['form_material'] = MaterialMarcaForm(instance=perfil)
@@ -357,7 +358,6 @@ def perfil_empresa(request):
             data['tema'] = tema_resolucion.datos_pantalla(request.user)
             data['puede_catalogos'] = _puede_editar_catalogos(request.user)
             data.update(funciones_marca_ia.datos_pantalla(perfil, request))
-            data['abrir_material'] = request.GET.get('material') == '1'
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")
