@@ -74,8 +74,9 @@ def personasView(request):
                         form.instance.username = username_
                         form.instance.set_unusable_password()
                         obj = form.save()
-                        perfil_ = PerfilPersona(usuario_id=form.instance.id)
-                        perfil_.save()
+                        acceso = gestion_listados.dar_acceso_cliente(request, obj)
+                        if acceso['error']:
+                            raise NameError(acceso['message'])
                         log(f"Registro nueva persona {obj.username} - {obj.get_full_name()}", request, "add", obj=form.instance.id)
 
                         _, enviado = registro_seguro.enviar_clave_inicial(obj)
