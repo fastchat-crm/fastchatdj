@@ -601,7 +601,8 @@
         var lista = porOrden();
         var visibles = {editar: Boolean(CAMPO_DE[clave]), ia: Boolean(CAMPO_DE[clave]) || clave === 'foto', subir: clave === 'foto',
             reencuadrar: clave === 'foto' && !esVideo(), frente: Boolean(caja), atras: Boolean(caja), ocultar: Boolean(caja),
-            restablecer: caja ? true : clave === 'foto' && !esVideo(), color: CON_COLOR.indexOf(clave) !== -1, deshacer: true};
+            restablecer: caja ? true : clave === 'foto' && !esVideo(), color: CON_COLOR.indexOf(clave) !== -1, deshacer: true,
+            ampliar: clave === 'foto' && Boolean(window.CrearIAAmpliar)};
         $$('[data-ci-menu-accion]', nodoMenu).forEach(function (item) {
             var accion = item.dataset.ciMenuAccion;
             item.hidden = !visibles[accion];
@@ -1116,6 +1117,8 @@
             cambiar(clave, function (caja) { caja.oculto = !caja.oculto; });
         } else if (accion === 'restablecer') {
             restablecer(clave);
+        } else if (accion === 'ampliar' && window.CrearIAAmpliar) {
+            window.CrearIAAmpliar.arte();
         }
     }
 

@@ -1,0 +1,81 @@
+.cia-ampliar {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(31, 41, 55, .85);
+    color: #ffffff;
+    font-size: .875rem;
+    cursor: zoom-in;
+}
+
+.cia-ampliar:hover {
+    background: rgba(17, 24, 39, .95);
+}
+
+.cia-ampliar:focus-visible {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.cia-ampliar[hidden] {
+    display: none;
+}
+
+[data-ct-c-previa],
+[data-ct-r-lienzo],
+.cia-ampliable {
+    cursor: zoom-in;
+}
+
+.cia-ampliable:focus-visible {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.cia-fancybox.fancybox__container {
+    --fancybox-bg: rgba(15, 23, 42, .96);
+    --fancybox-accent-color: var(--fc-btn-primario, #0d6efd);
+}
+
+.cia-fancybox .fancybox__content:has(.cia-reel) {
+    padding: 0;
+    background: transparent;
+}
+
+.cia-reel {
+    position: relative;
+    height: min(86vh, 160vw);
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #000000;
+}
+
+.cia-reel-video,
+.cia-reel-capa {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cia-reel-capa {
+    pointer-events: none;
+}
+
+@media (max-width: 575.98px) {
+    .cia-ampliar {
+        width: 44px;
+        height: 44px;
+    }
+}

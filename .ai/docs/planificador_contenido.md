@@ -1762,3 +1762,21 @@ la elección vive en `datos_ia['pauta']` de la pieza (`{'pendiente': bool, 'dest
   no llevan pauta; un POST cuya respuesta se pierde puede dejar un objeto en pausa repetido en Meta.
 - **Pruebas.** `whatsapp/test_pauta_publicacion.py` (todo HTTP simulado).
 
+
+## «Ampliar» las vistas previas de Generar con IA (2026-12-10)
+
+Pedido del dueño: ver en grande «Así se verá», como con Fancybox (ya cargado en `base.html`). Todo en
+`static/js/whatsapp/crear_ia_ampliar.js` y `static/css/whatsapp/crear_ia_ampliar.css`, con `Fancybox.show` sobre lo que
+la vista previa ya muestra (blob o URL; nada se vuelve a pedir al servidor):
+
+- **Arte de Publicación/Historia (editor):** botón redondo «Ampliar» (`data-cia-ampliar="arte"`) en la esquina inferior
+  derecha del lienzo; un clic normal en el lienzo sigue eligiendo y arrastrando. En el menú de clic derecho, «Ampliar»
+  aparece con la foto elegida o sin nada elegido (`crear_con_ia.js` llama a `window.CrearIAAmpliar.arte()`). En el tipo
+  Video abre el video con la capa del arte encima.
+- **Vistas por red** (paso «¿Dónde lo vas a publicar?»): cada imagen de la grilla abre la galería de todas (también con
+  Enter; las imágenes reciben `tabindex` y `role="button"`).
+- **Carrusel:** botón en la vista de la diapositiva o clic sobre ella: galería de todas las diapositivas con imagen,
+  empezando por la elegida.
+- **Reel:** botón o clic en «Así se verá»: contenido HTML con el video en marcha (silenciado, en bucle) y el título y el
+  logo encima, 9:16 ajustado a la pantalla (`.cia-reel`).
+Esc cierra y en celular se desliza entre imágenes (lo da Fancybox). El botón solo se ve cuando hay algo que ampliar.
