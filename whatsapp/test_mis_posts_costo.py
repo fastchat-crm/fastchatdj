@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 """Pruebas del lote Mis posts de «Generar con IA»: miniatura del arte al guardar el borrador, «Duplicar como nuevo»
 (copia archivos y datos a rutas nuevas, sin IA y sin consumos) y costo de IA por post (`whatsapp/consumos_crear_ia.py`:
 captura de consumos de la petición, validación, resumen, paso del borrador a la pieza y quién lo ve).
@@ -194,11 +195,12 @@ class MisPostsCostoTest(Pantallas):
             with self.assertRaisesMessage(ValueError, funciones_borradores_ia.TEXTO_SIN_ORIGEN):
                 funciones_borradores_ia.duplicar(self.dueno, pieza_id='999')
 
-    def test_el_costo_lo_ven_el_dueno_y_el_supervisor_no_el_asesor(self):
-        self.assertTrue(consumos_crear_ia.puede_ver(self.dueno))
-        self.assertTrue(consumos_crear_ia.puede_ver(self.supervisor))
+    def test_el_costo_solo_lo_ve_el_superusuario(self):
+        self.assertFalse(consumos_crear_ia.puede_ver(self.dueno))
+        self.assertFalse(consumos_crear_ia.puede_ver(self.supervisor))
         self.assertFalse(consumos_crear_ia.puede_ver(self.asesor))
+        self.assertTrue(consumos_crear_ia.puede_ver(SimpleNamespace(is_superuser=True)))
         self.guardar([self.subir()], consumos=[self.consumo().pk])
-        self.assertIn('IA: $0,08', self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode())
+        self.assertNotIn('IA: $0,08', self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode())
         tarjetas = funciones_crear_ia.vista_mis_posts(self.dueno, 'todos', False)['tarjetas']
         self.assertTrue(all('costo' not in t for t in tarjetas))

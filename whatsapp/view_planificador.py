@@ -1249,7 +1249,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
     sin_estado = {**filtros, 'estado': '', 'cuenta': '' if filtros['cuenta'] == TODAS_LAS_CUENTAS else filtros['cuenta']}
     ia_disponible = form is not None and crear_con_ia.disponible(request.user)
     ia_admin = ia_disponible and es_administrador_ia(request.user, request)
-    if panel is not None and getattr(panel, 'ia', False) and (panel.puede_aprobar or es_administrador_ia(request.user, request)):
+    if panel is not None and getattr(panel, 'ia', False) and consumos_crear_ia.puede_ver(request.user):
         from .models import PublicacionProgramada
         datos_costo = PublicacionProgramada.objects.filter(pk=panel.id).values_list('datos_ia', flat=True).first() or {}
         panel.costo_ia = consumos_crear_ia.resumen(datos_costo.get('consumos'))

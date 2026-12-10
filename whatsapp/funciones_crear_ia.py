@@ -34,8 +34,10 @@ TIPOS = (
      '9:16 · 24 h', True),
     ('video', 'Video', 'fa fa-video', 'Tu video vertical con el título y el logo encima: TikTok, LinkedIn y YouTube.',
      '9:16 · MP4', True),
-    ('carrusel', 'Carrusel', 'fa fa-clone', 'Por ahora se arma desde «Nueva pieza».', '4:5 · 2 a 10', False),
-    ('reel', 'Reel', 'fa fa-film', 'Por ahora se crea desde «Nueva pieza»: sube tu video vertical o ármalo con tus fotos.', '9:16 · 24 s', False),
+    ('carrusel', 'Carrusel', 'fa fa-clone', 'De 2 a 10 diapositivas con tu marca: la IA propone textos e imágenes.',
+     '4:5 · 2 a 10', True),
+    ('reel', 'Reel', 'fa fa-film', 'Vertical para Reels de Instagram y Facebook: tu video, uno con IA o tus fotos.',
+     '9:16 · 3 a 90 s', True),
 )
 REDES_DEL_TIPO = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
                   'video': planificador.REDES_VIDEO_PROPIO}
@@ -133,7 +135,7 @@ def _ve_costos(usuario):
 
 def vista_mis_posts(usuario, filtro='todos', ver_costos=False):
     """Mis posts: todo lo hecho con IA (borradores sin enviar y piezas) con píldoras por estado y su número, y las
-    tarjetas del filtro elegido (`?vista=posts&filtro=...`). Con `ver_costos` (dueño, supervisor o administrador),
+    tarjetas del filtro elegido (`?vista=posts&filtro=...`). Con `ver_costos` (solo el superusuario),
     cada tarjeta lleva su costo de IA (`costo`, una sola consulta para todas)."""
     filtro = filtro if filtro in dict(FILTROS_POSTS) else 'todos'
     tarjetas = [{**b, 'filtro': 'borradores', 'estado': ESTADO_BORRADOR_IA, 'borrador': True, 'imagen': b['miniatura']}
@@ -290,6 +292,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
         'posiciones_historia': ' '.join(crear_con_ia.POSICIONES_HISTORIA),
         'logos': list(arte_compositor.LOGOS.items()), 'fondos': list(arte_compositor.FONDOS.items()),
         'placas': list(arte_compositor.PLACAS.items()),
+        'libre_defecto': json.dumps(arte_compositor.LIBRE_DEFECTO),
         'letras': [(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
         'colores': crear_con_ia.colores_para_pantalla(usuario),
         'colores_elemento': crear_con_ia.colores_elemento(usuario),
@@ -303,7 +306,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
         'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
         'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
-        'posts': vista_mis_posts(usuario, filtro, admin or _ve_costos(usuario)), 'marca_ia': resumen_marca(usuario),
+        'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario)), 'marca_ia': resumen_marca(usuario),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
                                     and pieza is None else {}, default=str),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),

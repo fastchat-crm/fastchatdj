@@ -157,14 +157,6 @@ def totales(listas):
 
 
 def puede_ver(usuario, request=None):
-    """El costo lo ven el dueño de la marca, un supervisor (quien ajusta la marca) y el administrador; no un asesor."""
-    from crm import equipos_marca as eq
-    from crm.ia_disponible import es_admin
-    try:
-        if es_admin(usuario, request):
-            return True
-        perfil, _rol = eq.marca_del_usuario(usuario)
-        return perfil is not None and eq.puede_ajustar(usuario, perfil)
-    except Exception:
-        logger.warning('Costo de IA: no se pudo decidir quién ve el costo')
-        return False
+    """El costo de IA solo lo ve el superusuario (dueño de la plataforma). Se guarda siempre, para la traza del
+    administrador, pero el cliente, el supervisor y el asesor no lo ven (decisión del dueño, 10-dic-2026)."""
+    return bool(getattr(usuario, 'is_superuser', False))
