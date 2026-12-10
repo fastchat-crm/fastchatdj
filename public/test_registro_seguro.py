@@ -13,7 +13,7 @@ from unittest import mock
 from django.contrib.auth.models import Group
 from django.core import signing
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from public import registro_seguro as rs
 
@@ -335,3 +335,15 @@ class InterruptorTest(BaseRegistro):
         with mock.patch.object(vc, 'log'):
             self.assertIn('quedó abierto', json.loads(vc._accion_registro(peticion).content)['message'])
         self.assertTrue(rs.registro_abierto())
+
+
+class ClaveTemporalTest(SimpleTestCase):
+    def test_la_clave_temporal_puede_parecerse_al_usuario_pero_no_ser_corta_ni_comun(self):
+        from autenticacion.models import Usuario
+        from public import registro_seguro as rs
+        persona = Usuario(username='cexducere', first_name='Comunicacion', last_name='Exducere',
+                          email='comunicacion@exducereonline.com')
+        self.assertEqual(rs.error_de_clave('cexducere123', persona, temporal=True), '')
+        self.assertNotEqual(rs.error_de_clave('cexducere123', persona), '')
+        self.assertNotEqual(rs.error_de_clave('corta1', persona, temporal=True), '')
+        self.assertNotEqual(rs.error_de_clave('12345678901', persona, temporal=True), '')

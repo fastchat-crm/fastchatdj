@@ -151,7 +151,7 @@ def personasView(request):
                     res_json.append({'error': False, 'message': 'Usuario activado.', 'reload': True})
                 elif action == 'change_password':
                     user = gestion_listados.objetivo(request, 'pk')
-                    error = registro_seguro.error_de_clave(request.POST.get("password") or '', user)
+                    error = registro_seguro.error_de_clave(request.POST.get("password") or '', user, temporal=True)
                     if error:
                         raise ValueError(error)
                     user.set_password(request.POST["password"])

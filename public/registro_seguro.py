@@ -82,11 +82,13 @@ class TokenVerificacion(PasswordResetTokenGenerator):
 token_verificacion = TokenVerificacion()
 
 
-def _validadores():
-    """Explícitos: no dependen de AUTH_PASSWORD_VALIDATORS."""
-    return password_validation.get_password_validators([
+def _validadores(temporal=False):
+    """Explícitos: no dependen de AUTH_PASSWORD_VALIDATORS. Una clave temporal (la pone un administrador y la persona
+    debe cambiarla al entrar) no pasa por el parecido con el usuario (decisión del dueño, 10-dic-2026)."""
+    parecido = [] if temporal else [
         {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-         'OPTIONS': {'user_attributes': ('username', 'first_name', 'last_name', 'email', 'documento')}},
+         'OPTIONS': {'user_attributes': ('username', 'first_name', 'last_name', 'email', 'documento')}}]
+    return password_validation.get_password_validators(parecido + [
         {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
          'OPTIONS': {'min_length': LARGO_MINIMO_CLAVE}},
         {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
@@ -94,16 +96,17 @@ def _validadores():
     ])
 
 
-def error_de_clave(clave, usuario):
-    """Texto del primer problema de `clave` para `usuario`, o '' si sirve."""
+def error_de_clave(clave, usuario, temporal=False):
+    """Texto del primer problema de `clave` para `usuario`, o '' si sirve. Con `temporal` (clave que pone un
+    administrador y que la persona cambia al entrar) solo se piden largo, no común y no solo números."""
     documento = (getattr(usuario, 'documento', '') or '').strip()
     correo = (getattr(usuario, 'email', '') or '').strip().lower()
-    if documento and documento in clave:
+    if not temporal and documento and documento in clave:
         return 'No uses tu número de documento en la contraseña.'
-    if correo and clave.strip().lower() == correo:
+    if not temporal and correo and clave.strip().lower() == correo:
         return 'No uses tu correo como contraseña.'
     try:
-        password_validation.validate_password(clave, usuario, password_validators=_validadores())
+        password_validation.validate_password(clave, usuario, password_validators=_validadores(temporal))
     except ValidationError as error:
         return ' '.join(error.messages)
     return ''
