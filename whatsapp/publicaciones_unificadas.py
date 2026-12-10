@@ -28,6 +28,7 @@ su token se renueva en el hilo de la petición, antes de los hilos de consulta.
 Ver .ai/docs/instagram_comentarios.md § Publicaciones en un solo lugar.
 """
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timedelta
@@ -544,6 +545,17 @@ def _https(url):
     return url if url.startswith('https://') else ''
 
 
+def imagen_vigente(url, ahora=None):
+    """La URL `https` de una imagen, vacía si el CDN de Meta ya la dio por vencida: sus enlaces (`scontent…`) llevan
+    el vencimiento en `oe` (segundos en hexadecimal) y después responden 403. Así la tarjeta muestra el icono del
+    tipo en vez de una imagen rota (las historias no se pueden volver a pedir pasado su día)."""
+    url = _https(url)
+    coincidencia = re.search(r'[?&]oe=([0-9A-Fa-f]{6,10})(?:&|$)', url)
+    if coincidencia and int(coincidencia.group(1), 16) <= (ahora or time.time()):
+        return ''
+    return url
+
+
 def _numero(valor):
     return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
@@ -582,7 +594,7 @@ def normalizar(red, cuenta, publicacion, usuario, pagina=''):
         'guardada': False, 'fecha': _fecha(publicacion.get('timestamp')), 'segmento': segmento, 'tipo': formato,
         'nombre_tipo': FORMATOS[formato][0] if formato else 'Publicación',
         'icono_tipo': FORMATOS[formato][1] if formato else 'fa fa-file',
-        'imagen': _https(imagen), 'enlace': _https(publicacion.get('permalink')),
+        'imagen': imagen_vigente(imagen), 'enlace': _https(publicacion.get('permalink')),
         'texto': str(publicacion.get('caption') or '').strip(),
         'reacciones': _numero(publicacion.get('like_count')), 'comentarios': _numero(publicacion.get('comments_count')),
         'compartidos': _numero(publicacion.get('shares_count')),
@@ -614,7 +626,7 @@ def normalizar_historia(cuenta, historia, usuario, ahora):
         'propia': cuenta.usuario_id == getattr(usuario, 'pk', None),
         'fecha': historia.fecha_publicacion, 'segmento': 'historias', 'tipo': tipo,
         'nombre_tipo': FORMATOS[tipo][0], 'icono_tipo': FORMATOS[tipo][1],
-        'imagen': _https(historia.imagen_url), 'enlace': _https(historia.permalink), 'texto': '',
+        'imagen': imagen_vigente(historia.imagen_url), 'enlace': _https(historia.permalink), 'texto': '',
         'id_comentarios': historia.id_externo, 'video': '',
         'reacciones': None, 'comentarios': None, 'compartidos': None,
         'vistas': None, 'crecimiento': 0, 'destacando': False, 'clics': None,
@@ -921,21 +933,9 @@ def anotar_fechas(publicaciones, hoy=None):
         publicacion.update(fecha_dia=corto, fecha_hora=hora, grupo_dia=largo)
 
 
-def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=False, actualizar=False,
-            orden=ORDEN_POR_DEFECTO, dias=None, desde=None, hasta=None):
-    """Publicaciones del segmento en `cuentas` (hasta `MAX_CUENTAS`), en el `orden` pedido (`ORDENES`; por defecto
-    de la más reciente a la más antigua). Con `dias`, solo las publicadas en esos últimos días (también en los totales).
-    Las `MAX_DESTACANDO` que más crecen salen con `destacando` (`anotar_metricas`, `marcar_destacando`).
-
-    Devuelve {'publicaciones', 'totales' (por segmento, con los filtros puestos), 'con_nuevos' (del segmento,
-    con comentarios nuevos), 'errores', 'cargadas', 'omitidas'}. Consultas: la de configuraciones (solo si
-    falta algo en caché), las agrupadas de comentarios y reglas y la de fotos diarias, sin importar cuántas
-    cuentas o publicaciones haya. Como la grilla por red de antes, por cada cuenta de Instagram o Facebook (nunca por
-    publicación): con un error de Meta, `al_fallar_meta` (fallo de permisos, «desconectado» y «Volver a conectar» si el
-    token cayó); con una respuesta nueva de Meta (no de la caché), `reactivar_si_responde` (vuelve a «conectado» si
-    Meta acepta otra vez el mismo token; sin consultas si la cuenta no está desconectada).
-    """
-    cargadas = list(cuentas[:MAX_CUENTAS])
+def _en_vivo(cargadas, usuario, rutas, segmento, actualizar):
+    """Las publicaciones en vivo (de la caché de Redis o de la red) de las cuentas cargadas, normalizadas y sin
+    anotar, y los errores por cuenta."""
     resultados = publicaciones_en_vivo(cargadas, actualizar)
     publicaciones, errores = [], []
     for cuenta in cargadas:
@@ -961,20 +961,64 @@ def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=
         publicaciones.extend(normalizar(red, cuenta, publicacion, usuario, str(resultado.get('pagina') or ''))
                              for publicacion in resultado.get('publicaciones') or []
                              if isinstance(publicacion, dict) and publicacion.get('id'))
-    vistas = {(p['cuenta_id'], p['id']) for p in publicaciones}
-    guardadas = publicaciones_guardadas(cargadas, usuario, vistas, dias, desde, hasta)
-    publicaciones.extend(guardadas)
-    publicaciones = [p for p in publicaciones if p['segmento']]
-    publicaciones.extend(_historias_guardadas(cargadas, usuario))
+    return [p for p in publicaciones if p['segmento']], errores
+
+
+def _en_el_periodo(publicaciones, dias, desde, hasta):
     if dias:
         limite = timezone.now() - timedelta(days=dias)
         publicaciones = [p for p in publicaciones if p['fecha'] is not None and p['fecha'] >= limite]
     if desde or hasta:
         publicaciones = [p for p in publicaciones if p['fecha'] is not None
                          and (not desde or p['fecha'].date() >= desde) and (not hasta or p['fecha'].date() <= hasta)]
+    return publicaciones
+
+
+def _anotar_pagina(publicaciones, segmento, rutas):
+    """Lo que cada tarjeta necesita y no hace falta para contar ni ordenar: enlaces, reglas y fechas. Solo para las
+    filas de la página."""
+    enlazar(publicaciones, rutas)
+    anotar_reglas(publicaciones)
+    anotar_fechas(publicaciones)
+
+
+def _pagina(total, pedida, por_pagina):
+    """La página pedida (Page de Django) de `total` filas: fuera de rango, la última; si no es número, la primera.
+    Sus filas las pone quien llama en `object_list`."""
+    from django.core.paginator import Paginator
+    pagina = Paginator(range(total), por_pagina).get_page(pedida)
+    return pagina, (pagina.number - 1) * por_pagina
+
+
+def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=False, actualizar=False,
+            orden=ORDEN_POR_DEFECTO, dias=None, desde=None, hasta=None, pagina=None, por_pagina=POR_PAGINA):
+    """Publicaciones del segmento en `cuentas` (hasta `MAX_CUENTAS`), en el `orden` pedido (`ORDENES`; por defecto
+    de la más reciente a la más antigua). Con `dias`, solo las publicadas en esos últimos días (también en los totales).
+    Las `MAX_DESTACANDO` que más crecen salen con `destacando` (`anotar_metricas`, `marcar_destacando`).
+
+    Con `pagina` (el número pedido) devuelve solo esa página en `publicaciones` y la página de Django en `pagina`:
+    en el orden por fecha, el historial guardado se cuenta y se corta en la base (`_listado_paginado`); en los
+    órdenes por cifra se ordena en memoria (hasta `MAX_HISTORIAL` del historial) y solo la página lleva enlaces,
+    reglas y fechas. Sin `pagina`, todas anotadas.
+
+    Devuelve {'publicaciones', 'pagina', 'total', 'totales' (por segmento, con los filtros puestos), 'con_nuevos'
+    (del segmento, con comentarios nuevos), 'errores', 'cargadas', 'omitidas', 'con_historial'}. Como la grilla por red
+    de antes, por cada cuenta de Instagram o Facebook (nunca por publicación): con un error de Meta, `al_fallar_meta`
+    (fallo de permisos, «desconectado» y «Volver a conectar» si el token cayó); con una respuesta nueva de Meta (no de
+    la caché), `reactivar_si_responde` (vuelve a «conectado» si Meta acepta otra vez el mismo token; sin consultas si
+    la cuenta no está desconectada).
+    """
+    cargadas = list(cuentas[:MAX_CUENTAS])
+    vivas, errores = _en_vivo(cargadas, usuario, rutas, segmento, actualizar)
+    comun = {'errores': errores, 'cargadas': len(cargadas), 'omitidas': max(0, len(cuentas) - len(cargadas))}
+    if pagina is not None and orden == ORDEN_POR_DEFECTO:
+        return {**comun, **_listado_paginado(usuario, rutas, cargadas, vivas, segmento, solo_nuevos, dias, desde, hasta,
+                                             pagina, por_pagina)}
+    vistas = {(p['cuenta_id'], p['id']) for p in vivas}
+    guardadas = publicaciones_guardadas(cargadas, usuario, vistas, dias, desde, hasta)
+    publicaciones = vivas + [p for p in guardadas if p['segmento']] + _historias_guardadas(cargadas, usuario)
+    publicaciones = _en_el_periodo(publicaciones, dias, desde, hasta)
     anotar_comentarios([p for p in publicaciones if p['segmento'] != 'historias'])
-    if segmento == 'historias':
-        anotar_respuestas_historia([p for p in publicaciones if p['segmento'] == 'historias'])
     totales = {clave: 0 for clave in SEGMENTOS}
     for publicacion in publicaciones:
         if not solo_nuevos or publicacion['comentarios_nuevos']:
@@ -983,14 +1027,150 @@ def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=
     con_nuevos = sum(1 for p in del_segmento if p['comentarios_nuevos'])
     if solo_nuevos:
         del_segmento = [p for p in del_segmento if p['comentarios_nuevos']]
-    enlazar(del_segmento, rutas)
-    anotar_reglas(del_segmento)
+    resultado = {**comun, 'totales': totales, 'con_nuevos': con_nuevos, 'con_historial': bool(guardadas),
+                 'total': len(del_segmento)}
+    if pagina is None:
+        enlazar(del_segmento, rutas)
+        anotar_reglas(del_segmento)
+        anotar_metricas(del_segmento)
+        marcar_destacando(del_segmento)
+        ordenar(del_segmento, orden)
+        anotar_fechas(del_segmento)
+        if segmento == 'historias':
+            anotar_respuestas_historia(del_segmento)
+        return {**resultado, 'publicaciones': del_segmento, 'pagina': None}
     anotar_metricas(del_segmento)
     marcar_destacando(del_segmento)
     ordenar(del_segmento, orden)
-    anotar_fechas(del_segmento)
-    return {'publicaciones': del_segmento, 'totales': totales, 'con_nuevos': con_nuevos, 'errores': errores,
-            'cargadas': len(cargadas), 'omitidas': max(0, len(cuentas) - len(cargadas)), 'con_historial': bool(guardadas)}
+    hoja, inicio = _pagina(len(del_segmento), pagina, por_pagina)
+    de_la_pagina = del_segmento[inicio:inicio + por_pagina]
+    _anotar_pagina(de_la_pagina, segmento, rutas)
+    if segmento == 'historias':
+        anotar_respuestas_historia(de_la_pagina)
+    hoja.object_list = de_la_pagina
+    return {**resultado, 'publicaciones': de_la_pagina, 'pagina': hoja}
+
+
+def segmento_de_tipo(red, tipo):
+    """El segmento de una fila del historial guardado por su red y su tipo (lo mismo que decide `clasificar` con
+    `_como_graph`, sin leer la fila)."""
+    from types import SimpleNamespace
+    fila = SimpleNamespace(red=red, tipo=tipo, miniatura='', publicacion_id='', enlace='', texto='', me_gusta=None,
+                           comentarios=None, compartidos=None, vistas=None)
+    return clasificar(red, _como_graph(fila))[0]
+
+
+def filtro_claves(claves):
+    """Q de las filas (`sesion_id`, `publicacion_id`) que están en `claves` {(cuenta, id)}; ninguna si está vacío."""
+    por_cuenta = {}
+    for cuenta_id, publicacion_id in claves:
+        por_cuenta.setdefault(cuenta_id, set()).add(publicacion_id)
+    condicion = Q(pk__in=[])
+    for cuenta_id in sorted(por_cuenta):
+        condicion |= Q(sesion_id=cuenta_id, publicacion_id__in=sorted(por_cuenta[cuenta_id]))
+    return condicion
+
+
+def nuevos_por_publicacion(cuentas):
+    """{(cuenta, id de la publicación): comentarios nuevos} de esas cuentas: solo las publicaciones que tienen alguno
+    (el mismo criterio de `anotar_comentarios`). Una consulta agrupada."""
+    from .models import ComentarioSocial
+    if not cuentas:
+        return {}
+    filas = (ComentarioSocial.objects
+             .filter(status=True, sesion_id__in=sorted(c.pk for c in cuentas), estado='nuevo', dm_enviado=False)
+             .exclude(media_id='').values('sesion_id', 'media_id').annotate(nuevos=Count('id')).order_by())
+    return {(fila['sesion_id'], fila['media_id']): fila['nuevos'] for fila in filas if fila.get('nuevos')}
+
+
+def _nuevos_de(publicacion, nuevos):
+    claves = {publicacion['id'], publicacion.get('id_comentarios') or publicacion['id']}
+    return sum(nuevos.get((publicacion['cuenta_id'], clave), 0) for clave in claves)
+
+
+def _listado_paginado(usuario, rutas, cargadas, vivas, segmento, solo_nuevos, dias, desde, hasta, pagina, por_pagina):
+    """El orden por fecha con el historial guardado contado y cortado en la base: un COUNT agrupado por red y tipo
+    (los totales de cada segmento), el corte de la página con LIMIT y las anotaciones caras solo para sus filas. Las
+    publicaciones en vivo (de la caché) y las historias ya están acotadas y se suman en memoria."""
+    from .historial_publicaciones import consulta_importadas
+    inicio_periodo = timezone.now() - timedelta(days=dias) if dias else desde
+    nuevos = nuevos_por_publicacion(cargadas)
+    en_memoria = _en_el_periodo(vivas + _historias_guardadas(cargadas, usuario), dias, desde, hasta)
+    for publicacion in en_memoria:
+        if publicacion['segmento'] != 'historias':
+            publicacion['comentarios_nuevos'] = _nuevos_de(publicacion, nuevos)
+    if solo_nuevos:
+        en_memoria = [p for p in en_memoria if p['comentarios_nuevos']]
+    totales = {clave: 0 for clave in SEGMENTOS}
+    for publicacion in en_memoria:
+        totales[publicacion['segmento']] += 1
+    del_segmento = [p for p in en_memoria if p['segmento'] == segmento]
+    con_nuevos = sum(1 for p in del_segmento if p['comentarios_nuevos'])
+    historial, por_tipo = None, []
+    if cargadas:
+        historial = consulta_importadas(cargadas, desde=inicio_periodo, hasta=hasta, orden='reciente')
+        vistas = {(p['cuenta_id'], p['id']) for p in vivas}
+        if vistas:
+            historial = historial.exclude(filtro_claves(vistas))
+        if solo_nuevos:
+            historial = historial.filter(filtro_claves(nuevos))
+        por_tipo = list(historial.order_by().values('red', 'tipo').annotate(cuantas=Count('id')))
+    pares = []
+    for fila in por_tipo:
+        clave = segmento_de_tipo(fila['red'], fila['tipo'])
+        if clave:
+            totales[clave] += fila['cuantas']
+        if clave == segmento:
+            pares.append((fila['red'], fila['tipo']))
+    total = totales[segmento]
+    del_historial = None
+    if pares:
+        condicion = Q(pk__in=[])
+        for red, tipo in pares:
+            condicion |= Q(red=red, tipo=tipo)
+        del_historial = historial.filter(condicion)
+        if solo_nuevos:
+            con_nuevos = total
+        elif nuevos:
+            con_nuevos += del_historial.filter(filtro_claves(nuevos)).count()
+    hoja, inicio = _pagina(total, pagina, por_pagina)
+    por_id = {c.pk: c for c in cargadas}
+    filas = list(del_historial[:inicio + por_pagina]) if del_historial is not None else []
+    todas = del_segmento + [normalizar_importada(f, por_id[f.sesion_id], usuario) for f in filas if f.sesion_id in por_id]
+    ordenar(todas, ORDEN_POR_DEFECTO)
+    de_la_pagina = todas[inicio:inicio + por_pagina]
+    if segmento != 'historias':
+        anotar_comentarios(de_la_pagina)
+        _marcar_destacando_paginado(de_la_pagina, del_segmento, del_historial, por_id, usuario, cargadas)
+    else:
+        anotar_respuestas_historia(de_la_pagina)
+    _anotar_pagina(de_la_pagina, segmento, rutas)
+    hoja.object_list = de_la_pagina
+    return {'publicaciones': de_la_pagina, 'pagina': hoja, 'total': total, 'totales': totales,
+            'con_nuevos': con_nuevos, 'con_historial': bool(por_tipo)}
+
+
+def _marcar_destacando_paginado(de_la_pagina, en_memoria, del_historial, por_id, usuario, cargadas):
+    """`destacando` en la página sin anotar todo el segmento: solo pueden crecer `MINIMO_DESTACANDO` las publicadas
+    en los últimos `DIAS_DESTACANDO` días y las que tienen foto diaria en esos días (`anotar_metricas`). Se anotan
+    esas candidatas (las en vivo y, del historial, hasta `MAX_HISTORIAL`) junto con la página, y se marcan entre
+    todas. Dos consultas más la de `anotar_metricas`."""
+    from .models import MetricaPublicacionDia
+    hoy = timezone.localdate() if settings.USE_TZ else timezone.now().date()
+    con_foto = set(MetricaPublicacionDia.objects
+                   .filter(sesion_id__in=sorted(c.pk for c in cargadas), fecha__gte=hoy - timedelta(days=DIAS_DESTACANDO))
+                   .values_list('sesion_id', 'publicacion_id').distinct())
+    reunidas = {(p['cuenta_id'], p['id']): p for p in de_la_pagina}
+    for publicacion in en_memoria:
+        reunidas.setdefault((publicacion['cuenta_id'], publicacion['id']), publicacion)
+    if del_historial is not None:
+        recientes = Q(publicada_en__gte=timezone.now() - timedelta(days=DIAS_DESTACANDO)) | filtro_claves(con_foto)
+        for fila in del_historial.filter(recientes)[:MAX_HISTORIAL]:
+            if fila.sesion_id in por_id and (fila.sesion_id, fila.publicacion_id) not in reunidas:
+                reunidas[(fila.sesion_id, fila.publicacion_id)] = normalizar_importada(fila, por_id[fila.sesion_id], usuario)
+    candidatas = list(reunidas.values())
+    anotar_metricas(candidatas)
+    marcar_destacando(candidatas)
 
 
 def segmento_comentarios(usuario, rutas, red, activo=False):

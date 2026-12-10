@@ -1176,7 +1176,8 @@ class PlantillasTest(SinBaseDeDatos):
         self.assertIn('Compartida 1 vez', html)
         self.assertIn('10 reacciones', html)
         self.assertNotIn('<img', html)
-        self.assertIn('<span class="pub-fila-sin-imagen"><i class="fa fa-align-left" aria-hidden="true"></i></span>', html)
+        self.assertIn('<span class="pub-fila-sin-imagen" title="Texto sin vista previa"><i class="fa fa-align-left pub-icono-facebook" '
+                      'aria-hidden="true"></i></span>', html)
         self.assertIn('href="https://www.ejemplo.com/p/fb-2" class="btn pub-boton-sec pub-boton pub-accion" target="_blank"', html)
         self.assertNotIn('pub-mas', html)
         sin_texto = pub.normalizar('instagram', INSTAGRAM, post('s', 1, caption=None), Usuario(DUENO))
@@ -1247,7 +1248,7 @@ class PlantillasTest(SinBaseDeDatos):
         self.assertIn('{% for columna in barra.columnas %}', listado)
         self.assertIn('aria-sort="descending"', listado)
         self.assertIn("{% include 'whatsapp/publicaciones/_tarjeta.html' %}", listado)
-        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', listado)
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.12', listado)
         css = leer('static/css/whatsapp/publicaciones.css')
         self.assertIn('grid-template-columns: 64px 72px minmax(0, 1fr) repeat(4, 100px) auto;', css)
         self.assertIn('font-variant-numeric: tabular-nums;', css)

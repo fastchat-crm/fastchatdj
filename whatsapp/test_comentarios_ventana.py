@@ -841,7 +841,7 @@ class ReglasDelRepositorioTest(SimpleTestCase):
         enlace = celular.split('.cv-meta-enlace {', 1)[1].split('}', 1)[0]
         self.assertIn('min-height: 44px;', enlace)
         for ruta in ('whatsapp/templates/whatsapp/contactos/listado.html', 'whatsapp/templates/whatsapp/contactos/vacio.html'):
-            self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', leer(ruta), ruta)
+            self.assertIn('/static/css/whatsapp/publicaciones.css?v1.12', leer(ruta), ruta)
 
     def test_botones_del_sistema_publicado_y_versiones_subidas(self):
         ventana_html = leer('whatsapp/templates/whatsapp/comentarios/_ventana.html')
@@ -854,11 +854,11 @@ class ReglasDelRepositorioTest(SimpleTestCase):
         self.assertIn('modal-fullscreen-sm-down', ventana_html)
         self.assertNotIn('modal-xl', ventana_html)
         self.assertIn('/static/css/whatsapp/comentarios_bandeja.css?v1.0', lista)
-        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', lista)
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.12', lista)
         produccion = ("{% extends 'base.html' %}\n{% load i18n idioma %}\n{% load templatefunctions %}\n{% block head %}\n"
                       '    <link rel="stylesheet" href="/static/css/whatsapp/comentarios_listado.css?v')
         self.assertTrue(lista.startswith(produccion))
-        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.11', leer('whatsapp/templates/whatsapp/publicaciones/listado.html'))
+        self.assertIn('/static/css/whatsapp/publicaciones.css?v1.12', leer('whatsapp/templates/whatsapp/publicaciones/listado.html'))
         self.assertIn("{% extends 'base.html' %}", lista)
         css = leer('static/css/whatsapp/publicaciones.css')
         self.assertIn('.pub-vigencia,\n.pub-fila-nuevos {\n    background: var(--pub-activo);', css)

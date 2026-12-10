@@ -226,3 +226,21 @@ conservan mientras el canal siga autorizado, comprobándolo al menos cada 30 dí
   encienda `youtube.retencion.BORRAR_CIFRAS_ANTIGUAS` (ver `.ai/docs/metricas_diarias.md` § YouTube, 30 días).
 - Al reconectar un canal borrado, `cuenta_conectada` vuelve a encolar la importación (sus importaciones anteriores se
   borraron con los datos).
+
+## Publicaciones paginadas en la base (2026-12-10)
+
+`/publicaciones/<red>/<segmento>/` pide a `publicaciones_unificadas.listado(..., pagina=N)` solo la página. En el orden
+por fecha (el de siempre) el historial guardado se cuenta y se corta en la base (`_listado_paginado`): un COUNT agrupado
+por red y tipo da los totales de cada segmento (`segmento_de_tipo`), la página sale con LIMIT y solo sus filas pasan por
+lo caro (comentarios, reglas, enlaces firmados, cifras diarias, fechas y `acciones.anotar`). Lo en vivo de la caché y las
+historias ya están acotados y se suman en memoria; «Con comentarios nuevos» usa `nuevos_por_publicacion` (una consulta
+agrupada con solo las publicaciones que tienen nuevos) y «Destacando» anota solo las candidatas (publicadas en los
+últimos `DIAS_DESTACANDO` días o con foto diaria en esos días). En los órdenes por cifra se ordena en memoria (hasta
+`MAX_HISTORIAL`) y también solo la página lleva enlaces, reglas y fechas. Con 260 publicaciones guardadas, la página 2
+bajó de 405 ms a 140 ms en la prueba (`whatsapp.test_paginacion_listados`). El paginador compartido
+(`templates/paginacion_botones.html`) va arriba y abajo.
+
+Imágenes: `imagen_vigente` descarta la URL de Meta cuyo `oe` (vencimiento en hexadecimal) ya pasó, así la tarjeta pinta
+el icono del tipo con el color de la red en vez de una imagen rota; si una imagen igual falla al cargar,
+`static/js/whatsapp/bandeja.js` cambia la `img[data-pub-imagen]` por ese mismo icono. Las historias no se pueden volver a
+pedir a Meta pasado su día: su imagen vence a los ~5 días (`HistoriaSocial.imagen_url`) y desde ahí se ve el icono.

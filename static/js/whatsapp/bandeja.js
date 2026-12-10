@@ -34,6 +34,23 @@
         if (activo) activo.scrollIntoView({block: 'nearest', inline: 'nearest'});
     });
 
+    function sinImagen(imagen) {
+        var reemplazo = imagen.nextElementSibling;
+        if (reemplazo && reemplazo.classList.contains('pub-fila-sin-imagen')) reemplazo.hidden = false;
+        imagen.remove();
+    }
+
+    document.addEventListener('error', function (evento) {
+        var imagen = evento.target;
+        if (imagen && imagen.matches && imagen.matches('img[data-pub-imagen]')) sinImagen(imagen);
+    }, true);
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('img[data-pub-imagen]').forEach(function (imagen) {
+            if (imagen.complete && imagen.naturalWidth === 0 && imagen.getAttribute('src')) sinImagen(imagen);
+        });
+    });
+
     window.addEventListener('pageshow', function (evento) {
         if (!evento.persisted) return;
         document.querySelectorAll('[data-bandeja].is-cargando').forEach(liberar);

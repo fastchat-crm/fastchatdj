@@ -416,6 +416,16 @@
     font-size: 1.25rem;
 }
 
+.pub-fila-media img {
+    overflow: hidden;
+    color: transparent;
+    font-size: 0;
+}
+
+.pub-fila-sin-imagen[hidden] {
+    display: none;
+}
+
 .pub-fila-media .pub-media-abrir {
     border-radius: 8px;
 }
@@ -451,6 +461,7 @@
 
 .pub-sin-texto {
     color: var(--pub-tenue);
+    font-style: italic;
 }
 
 .pub-fila-meta {

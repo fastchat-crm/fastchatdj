@@ -123,6 +123,7 @@ def comentariosSinGuardia(request, canal_fijo=None):
     if 'sesion' in request.GET and 'sesion' not in filtros:
         filtros['sesion'] = ''
     data['consulta_pagina'] = urlencode(filtros) + '&' if filtros else ''
+    data['paginacion'] = {'pagina': pagina, 'consulta': data['consulta_pagina'], 'parametro': 'page'}
     data['sesiones_sociales'] = sesiones.filter(
         proveedor__in=('instagram', 'messenger', 'tiktok')
     ).order_by('nombre')

@@ -1,11 +1,8 @@
 {% load i18n idioma %}<article class="pub-fila{% if p.destacando %} pub-fila-destacando{% endif %}{% if p.eliminada %} pub-fila-eliminada{% endif %}"{% if p.url_ventana %} data-cv-url="{{ p.url_ventana }}" data-cv-cuenta="{{ p.cuenta_id }}" data-cv-publicacion="{{ p.id }}"{% endif %}{% if p.segmento != 'historias' %} data-cifras-cuenta="{{ p.cuenta_id }}" data-cifras-publicacion="{{ p.id }}"{% endif %}{% if p.acciones %} data-pa-cuenta="{{ p.cuenta_id }}" data-pa-publicacion="{{ p.id }}"{% endif %}>
     {% if p.fecha %}<time class="pub-fila-fecha" datetime="{{ p.fecha|date:'c' }}"><span class="pub-fecha-dia">{{ p.fecha_dia|traducir }}</span>{% if p.fecha_hora %}<span class="pub-fecha-hora">{{ p.fecha_hora }}</span>{% endif %}</time>{% else %}<span class="pub-fila-fecha pub-tenue">—</span>{% endif %}
     <div class="pub-fila-media">
-        {% if p.imagen %}
-        <img src="{{ p.imagen }}" alt="{% blocktrans trimmed with tipo=p.nombre_tipo|traducir cuenta=p.cuenta_nombre %}{{ tipo }} de {{ cuenta }}{% endblocktrans %}" width="56" height="56" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-        {% else %}
-        <span class="pub-fila-sin-imagen"><i class="{{ p.icono_tipo }}" aria-hidden="true"></i></span>
-        {% endif %}
+        {% if p.imagen %}<img class="pub-fila-imagen" src="{{ p.imagen }}" alt="{% blocktrans trimmed with tipo=p.nombre_tipo|traducir cuenta=p.cuenta_nombre %}{{ tipo }} de {{ cuenta }}{% endblocktrans %}" width="56" height="56" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-pub-imagen>{% endif %}
+        <span class="pub-fila-sin-imagen"{% if p.imagen %} hidden{% endif %} title="{% blocktrans trimmed with tipo=p.nombre_tipo|traducir %}{{ tipo }} sin vista previa{% endblocktrans %}"><i class="{{ p.icono_tipo }} pub-icono-{{ p.red }}" aria-hidden="true"></i></span>
         <span class="pub-fila-red pub-insignia pub-insignia-{{ p.red }}" title="{{ p.nombre_red }}"><i class="{{ p.icono_red }}" aria-hidden="true"></i><span class="visually-hidden">{{ p.nombre_red }}</span></span>
         {% if p.url_ventana %}<a href="{{ p.url_comentarios }}" class="pub-media-abrir" data-cv-abrir><span class="visually-hidden">{% blocktrans trimmed with tipo=p.nombre_tipo|traducir|lower cuenta=p.cuenta_nombre %}Abrir {{ tipo }} de {{ cuenta }} con sus comentarios{% endblocktrans %}</span></a>{% endif %}
     </div>
