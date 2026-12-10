@@ -148,9 +148,9 @@ class RegistroTest(SimpleTestCase):
         self.assertEqual([m for m, _t in listar_modelos_disponibles(10)], [magnific.MODELO_IMAGEN, magnific.MODELO_VIDEO])
         self.assertTrue(es_modelo_imagen(magnific.MODELO_IMAGEN) and es_modelo_video(magnific.MODELO_VIDEO))
         self.assertTrue(no_responde_chat(magnific.MODELO_IMAGEN) and no_responde_chat(magnific.MODELO_VIDEO))
-        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_IMAGEN, 'imagen'), 0.04)
-        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_VIDEO, 'segundo'), 0.19)
-        self.assertEqual(costos_ia.texto_precio_imagen(magnific.MODELO_IMAGEN), '0,04')
+        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_IMAGEN, 'imagen'), 0.05)
+        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_VIDEO, 'segundo'), 0.045)
+        self.assertEqual(costos_ia.texto_precio_imagen(magnific.MODELO_IMAGEN), '0,05')
         self.assertEqual(costos_ia.texto_precio_imagen('image-01'), '0,0035')
 
     def test_no_responde_chats(self):

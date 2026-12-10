@@ -86,9 +86,10 @@ PRECIOS_USD_POR_MILLON = {
 # - MiniMax H3 (API v2, 768P): 0,08 / 0,04 (Lite) / 0,06 (Highspeed) por segundo, misma página.
 # - Hailuo se cobra por video: ESTIMACIÓN de 0,045 por segundo (≈ 0,27 por clip de 6 s a 768P); ajústala a tu tarifa.
 # - Gemini 2.5 Flash Image: ~1.290 tokens de salida a 30 USD/millón ≈ 0,039 por imagen (ai.google.dev/pricing).
-# - Magnific (2026-12-09) cobra en créditos según el plan; no publica precio por imagen ni por segundo. ESTIMACIÓN:
-#   FLUX.2 Pro 0,04 por imagen y Kling 2.6 Pro 0,19 por segundo (estimado prudente: los terceros dan de 0,20 a 0,93 USD por clip de 5 s y la página oficial no es pública); ajústalas a
-#   lo que descuente tu cuenta de Magnific.
+# - Magnific cobra en créditos del plan, también por API (docs.magnific.com/pricing.md, consultado 2026-12-10). Plan
+#   Premium mensual: 20 USD por 240.000 créditos al año ≈ 0,001 USD por crédito (el caso más caro de los planes).
+#   FLUX.2 Pro 1K = 50 créditos ≈ 0,05 USD por imagen (magnific.com/pricing). Kling 2.6 Pro ≈ 45 créditos por segundo
+#   sin audio ≈ 0,045 USD/s (dato sin confirmar en la página oficial, que da 403): ajústalo a lo que descuente la cuenta.
 PRECIOS_USD_POR_UNIDAD = {
     'image-01':                (0.0035, 'imagen'),
     'image-01-live':           (0.0035, 'imagen'),
@@ -99,8 +100,8 @@ PRECIOS_USD_POR_UNIDAD = {
     'minimax-h3-highspeed':    (0.06,   'segundo'),
     'minimax-hailuo':          (0.045,  'segundo'),
     'hailuo':                  (0.045,  'segundo'),
-    'magnific-flux-2-pro':     (0.04,   'imagen'),
-    'magnific-kling-v2-6-pro': (0.19,   'segundo'),
+    'magnific-flux-2-pro':     (0.05,   'imagen'),
+    'magnific-kling-v2-6-pro': (0.045,  'segundo'),
 }
 UNIDADES_NO_TOKEN = ('imagen', 'segundo')
 
