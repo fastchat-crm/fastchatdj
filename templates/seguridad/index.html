@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/static/css/seguridad/guia_inicio.css?v1.0">
     <link rel="stylesheet" href="/static/css/seguridad/primeros_pasos.css?v1.1">
     <link rel="stylesheet" href="/static/css/seguridad/puntaje_inicio.css?v1.0">
-    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.5">
+    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.6">
 {% endblock %}
 
 {% block content %}
@@ -27,20 +27,26 @@
                     <h2 class="ps-saludo-titulo">{% if panel.nueva %}Hola, {{ request.user.first_name|default:request.user.username }}. Te damos la bienvenida{% else %}{{ panel.saludo.texto|default:"Hola" }}{% endif %}</h2>
                     <p class="ps-saludo-fecha">{{ panel.saludo.fecha }}</p>
                 </div>
-                {% if panel.plan %}
+                {% if panel.plan or panel.url_ia %}
                     <div class="ps-saludo-acciones">
-                        <a class="btn btn-light" href="{{ panel.plan.url }}"><i class="fa fa-calendar" aria-hidden="true"></i>Planificador</a>
-                        <a class="btn btn-primary k-btn-crear" href="{{ panel.plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
+                        {% if panel.plan %}
+                            <a class="btn btn-light" href="{{ panel.plan.url }}"><i class="fa fa-calendar" aria-hidden="true"></i>Planificador</a>
+                            <a class="btn {% if panel.url_ia %}btn-light{% else %}btn-primary k-btn-crear{% endif %}" href="{{ panel.plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
+                        {% endif %}
+                        {% if panel.url_ia %}<a class="btn ps-btn-ia ps-btn-ia-latido" href="{{ panel.url_ia }}"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Generar con IA</a>{% endif %}
                     </div>
                 {% endif %}
             </div>
 
             {% if panel.nueva %}
                 {% include 'seguridad/panel/_cuenta_nueva.html' %}
+                {% if panel.marca %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
                 {% include 'seguridad/_guia_inicio.html' %}
                 {% include 'seguridad/panel/_vista_previa.html' %}
             {% elif panel %}
+                {% if panel.marca and not panel.marca.completa %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
                 {% include 'seguridad/panel/_ahora.html' with a=panel.ahora %}
+                {% if panel.marca.completa %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
                 {% if panel.plan.ia %}{% include 'seguridad/panel/_ia.html' with plan=panel.plan %}{% endif %}
                 {% include 'seguridad/_guia_inicio.html' %}
                 {% if panel.mosaico or panel.conteos.puede_bandeja %}

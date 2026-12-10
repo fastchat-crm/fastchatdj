@@ -93,7 +93,7 @@ class TextosTest(SimpleTestCase):
             self.assertNotRegex(texto, r'btn-outline|\b(vos|tenés|podés|querés|conectá|creá|revisá)\b', ruta)
         inicio = leer('templates/seguridad/panel_admin/inicio.html')
         self.assertIn('/static/css/seguridad/panel_admin.css?v1.4', inicio)
-        self.assertIn('/static/css/seguridad/panel_social.css?v1.5', inicio)
+        self.assertIn('/static/css/seguridad/panel_social.css?v1.6', inicio)
         for clase in re.findall(r'pa-ancho-\{\{ [a-z.]+ \}\}', ''.join(leer(r) for r in PARTES)):
             self.assertTrue(clase)
         for n in range(21):

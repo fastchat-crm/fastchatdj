@@ -4,7 +4,10 @@ Pedido del dueño: "el panel feísimo, no lo hiciste llamativo, somos un CRM soc
 franja «Ahora en tus redes» (lo urgente con su botón, o «Todo al día» y qué hacer ahora), «La IA te propone» (solo si
 hay borradores de la IA por revisar), «Primeros pasos» plegable (con el puntaje dentro), el mosaico «Tus últimas
 publicaciones» con «Te escribieron» al lado, la fila «Tus redes» y «Próximos 7 días en el Planificador». Sin redes,
-la franja invita a conectar la primera (estado «cuenta nueva»).
+la franja invita a conectar la primera (estado «cuenta nueva»). «Tu marca» (10-dic-2026, "en panel cliente poner la
+marca configurada y si no, mensaje grande llamativo"): con la marca completa, una tarjeta compacta tras la franja; si le
+falta algo, un aviso grande arriba con lo que falta y «Configurar mi marca». «Generar con IA» es la acción principal del
+saludo.
 
 Solo lee lo guardado (nunca llama a las redes): las miniaturas salen de la pieza del Planificador
 (`actividad_redes.imagenes_propias`), de la caché de Publicaciones si alguien la cargó hace poco
@@ -69,6 +72,7 @@ PIEZAS_SEMANA = 40
 POR_DIA = 3
 MINIATURAS_IA = 3
 TE_ESCRIBIERON = 12
+PARTES_MARCA = (('logo', 'Logo'), ('colores', 'Colores'), ('nombre', 'Nombre'), ('descripcion', 'A qué se dedica'))
 POR_CARRIL = 3
 TEXTO_ADJUNTO = {'imagen': 'Envió una imagen', 'audio': 'Envió un audio', 'video': 'Envió un video',
                  'documento': 'Envió un documento', 'ubicacion': 'Envió una ubicación', 'contacto': 'Envió un contacto',
@@ -647,6 +651,41 @@ def cuenta_nueva(rutas, confi):
     return {'tarjetas': tarjetas, 'puede': puede, 'previa': previa}
 
 
+def marca(usuario, rutas):
+    """«Tu marca» del panel: lo que la IA toma de Mi marca (`funciones_crear_ia.resumen_marca`, el mismo resumen de
+    Generar con IA) y qué le falta de lo que la IA necesita: logo, colores propios, nombre y a qué se dedica. Los colores
+    que la marca hereda de la plataforma (o de la plantilla) sin elegir los suyos cuentan como faltantes. «Editar» y
+    «Crear un post» solo salen si el rol abre Mi marca y Generar con IA."""
+    from core import tema_plantilla
+    from crm import tema_resolucion as tema
+    from whatsapp import bandeja
+    from whatsapp import funciones_crear_ia as crear_ia
+    resumen = crear_ia.resumen_marca(usuario) or {}
+    colores = list(resumen.get('colores') or [])
+    base = tema.colores_plataforma() or (tema_plantilla.DEFECTO['primario'], tema_plantilla.DEFECTO['secundario'])
+    heredados = [c.lower() for c in colores] == [c.lower() for c in base]
+    listas = {'logo': bool(resumen.get('logo_url')), 'colores': bool(colores) and not heredados,
+              'nombre': bool((resumen.get('nombre') or '').strip()),
+              'descripcion': bool((resumen.get('descripcion') or '').strip())}
+    partes = [{'clave': clave, 'nombre': nombre, 'lista': listas[clave]} for clave, nombre in PARTES_MARCA]
+    faltan = sum(1 for parte in partes if not parte['lista'])
+    return {
+        'completa': not faltan, 'faltan': faltan, 'partes': partes,
+        'nombre': (resumen.get('nombre') or '').strip(), 'descripcion': (resumen.get('descripcion') or '').strip(),
+        'logo_url': resumen.get('logo_url') or '', 'colores': colores, 'letra': resumen.get('letra') or '',
+        'tono': resumen.get('tono') or '',
+        'url_editar': crear_ia.URL_MI_MARCA if bandeja.puede_abrir(rutas, crear_ia.URL_MI_MARCA) else '',
+        'url_ia': url_generar_con_ia(rutas),
+    }
+
+
+def url_generar_con_ia(rutas):
+    """Generar con IA si el rol la abre (las tablas de Seguridad, como el resto de enlaces del panel), o ''."""
+    from whatsapp import bandeja
+    from whatsapp.funciones_crear_ia import URL_CREAR
+    return URL_CREAR if bandeja.puede_abrir(rutas, URL_CREAR) else ''
+
+
 def calidad_baja(sesiones):
     """Cuentas de WhatsApp API con calidad amarilla o roja en Meta (ya cargadas, sin consultas)."""
     salida = []
@@ -665,7 +704,8 @@ def panel(usuario, inicio, rutas, confi, por_caducar=None, atender=None, citas=N
         return None
     ahora = ahora or timezone.now()
     sesiones = inicio['sesiones']
-    datos = {'saludo': saludo(usuario, ahora), 'nueva': not sesiones}
+    datos = {'saludo': saludo(usuario, ahora), 'nueva': not sesiones, 'url_ia': url_generar_con_ia(rutas),
+             'marca': _en_bloque('la marca', marca, usuario, rutas)}
     if not sesiones:
         datos['conectar'] = cuenta_nueva(rutas, confi)
         datos['plan'] = None

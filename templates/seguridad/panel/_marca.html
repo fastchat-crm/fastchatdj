@@ -1,0 +1,45 @@
+{% if m.completa %}
+    <section class="ps-tarjeta ps-marca" aria-labelledby="ps-marca-titulo">
+        <div class="ps-tarjeta-cab ps-tarjeta-cab-envuelve">
+            <h3 class="ps-tarjeta-titulo" id="ps-marca-titulo">Tu marca</h3>
+            <span class="ps-tenue">La IA la usa en cada publicación que crea</span>
+        </div>
+        <div class="ps-marca-cuerpo">
+            <span class="ps-marca-logo"><img src="{{ m.logo_url }}" alt="Logo de {{ m.nombre }}" loading="lazy"></span>
+            <div class="ps-marca-datos">
+                <p class="ps-marca-nombre">{{ m.nombre }}</p>
+                <p class="ps-marca-descripcion">{{ m.descripcion|truncatechars:140 }}</p>
+                <p class="ps-marca-detalle">
+                    <span class="ps-marca-colores" aria-label="Colores de la marca">{% for c in m.colores %}<svg class="ps-marca-color" viewBox="0 0 20 20" role="img" aria-label="{{ c }}"><circle cx="10" cy="10" r="9" fill="{{ c }}"></circle></svg>{% endfor %}</span>
+                    {% if m.letra %}<span><i class="fa fa-font" aria-hidden="true"></i>{{ m.letra }}</span>{% endif %}
+                    {% if m.tono %}<span><i class="fa fa-comment-dots" aria-hidden="true"></i>{{ m.tono|truncatechars:60 }}</span>{% endif %}
+                </p>
+            </div>
+            {% if m.url_editar or m.url_ia %}
+                <div class="ps-marca-acciones">
+                    {% if m.url_editar %}<a class="btn btn-light" href="{{ m.url_editar }}"><i class="fa fa-pen" aria-hidden="true"></i>Editar mi marca</a>{% endif %}
+                    {% if m.url_ia %}<a class="btn ps-btn-ia" href="{{ m.url_ia }}"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Crear un post con mi marca</a>{% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </section>
+{% else %}
+    <section class="ps-marca-falta" aria-labelledby="ps-marca-titulo">
+        <span class="ps-marca-falta-ico" aria-hidden="true"><i class="fa fa-palette"></i></span>
+        <div class="ps-marca-falta-texto">
+            <h3 class="ps-marca-falta-titulo" id="ps-marca-titulo">Configura tu marca para que la IA cree tus publicaciones</h3>
+            <p class="ps-marca-falta-por-que">Con tu logo, tus colores y a qué te dedicas, cada post sale con la cara de tu negocio y no con una genérica.</p>
+            <p class="ps-marca-falta-cuenta">Te falta{{ m.faltan|pluralize:"n" }} {{ m.faltan }} de {{ m.partes|length }}:</p>
+            <ul class="ps-marca-lista">
+                {% for p in m.partes %}
+                    <li class="ps-marca-parte{% if p.lista %} ps-marca-parte-lista{% endif %}"><i class="fa {% if p.lista %}fa-circle-check{% else %}fa-circle-exclamation{% endif %}" aria-hidden="true"></i>{{ p.nombre }}<span class="ps-marca-estado">{% if p.lista %}listo{% else %}falta{% endif %}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% if m.url_editar %}
+            <a class="btn ps-marca-boton" href="{{ m.url_editar }}">Configurar mi marca<i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+        {% else %}
+            <p class="ps-marca-falta-pide">Pide al responsable de tu equipo que complete la marca en «Mi marca».</p>
+        {% endif %}
+    </section>
+{% endif %}

@@ -31,7 +31,7 @@ PARTES = ('templates/seguridad/index.html', 'templates/seguridad/panel/_ahora.ht
           'templates/seguridad/panel/_mosaico.html', 'templates/seguridad/panel/_foto.html',
           'templates/seguridad/panel/_te_escribieron.html', 'templates/seguridad/panel/_redes.html',
           'templates/seguridad/panel/_calendario.html', 'templates/seguridad/panel/_cuenta_nueva.html',
-          'templates/seguridad/panel/_vista_previa.html')
+          'templates/seguridad/panel/_vista_previa.html', 'templates/seguridad/panel/_marca.html')
 
 
 def leer(ruta):
@@ -93,7 +93,7 @@ class TextosTest(SimpleTestCase):
             if ruta != 'templates/seguridad/index.html':
                 self.assertNotIn('style=', texto, ruta)
         inicio = leer('templates/seguridad/index.html')
-        self.assertIn('/static/css/seguridad/panel_social.css?v1.5', inicio)
+        self.assertIn('/static/css/seguridad/panel_social.css?v1.6', inicio)
         self.assertNotIn('modalGuiaFunciones', inicio)
         self.assertIn("{% include 'seguridad/_puntaje_inicio.html' %}", leer('templates/seguridad/_guia_inicio.html'))
 
@@ -400,10 +400,92 @@ class PanelTest(TestCase):
         return len(consultas)
 
     def test_numero_de_consultas_fijo_y_acotado(self):
+        from crm.models import PerfilNegocioIA
         poco = self.usuario('poco')
         self.con_datos(poco, veces=1)
         mucho = self.usuario('mucho')
         self.con_datos(mucho, veces=6)
+        for u in (poco, mucho):
+            PerfilNegocioIA.objects.create(usuario=u)
         n_poco, n_mucho = self.contar(poco), self.contar(mucho)
         self.assertEqual(n_poco, n_mucho)
-        self.assertLessEqual(n_mucho, 70)
+        self.assertLessEqual(n_mucho, 80)
+
+    MARCA_LISTA = {'nombre': 'Código Base', 'descripcion': 'Software a medida para pymes.', 'logo_url': '/media/logo.png',
+                   'colores': ['#1d4ed8', '#f59e0b', '#10b981'], 'letra': 'Montserrat', 'tono': 'Cercano',
+                   'hashtags': '', 'cierre': '', 'productos': 0, 'servicios': 0}
+
+    def test_marca_sin_configurar_muestra_el_aviso_grande_con_lo_que_falta(self):
+        u = self.usuario('nueva_marca', modulos=MODULOS + ('/crm/perfil_empresa/',))
+        self.con_datos(u)
+        respuesta, html = self.panel(u)
+        marca = respuesta.context['panel']['marca']
+        self.assertFalse(marca['completa'])
+        self.assertEqual([p['clave'] for p in marca['partes'] if not p['lista']], ['logo', 'colores', 'nombre', 'descripcion'])
+        self.assertIn('class="ps-marca-falta"', html)
+        self.assertIn('Configura tu marca para que la IA cree tus publicaciones', html)
+        self.assertIn('Te faltan 4 de 4', html)
+        self.assertRegex(html, r'<a class="btn ps-marca-boton" href="/crm/perfil_empresa/">Configurar mi marca')
+        self.assertNotIn('Editar mi marca', html)
+        self.assertLess(html.index('ps-marca-falta'), html.index('Ahora en tus redes'))
+
+    def test_marca_sin_configurar_sin_acceso_a_mi_marca_no_ofrece_el_boton(self):
+        u = self.usuario('asesor_marca')
+        self.con_datos(u)
+        _respuesta, html = self.panel(u)
+        self.assertIn('class="ps-marca-falta"', html)
+        self.assertNotIn('Configurar mi marca', html)
+        self.assertNotIn('href="/crm/perfil_empresa/"', html)
+        self.assertIn('Pide al responsable de tu equipo que complete la marca', html)
+
+    def test_marca_configurada_tarjeta_compacta_con_sus_datos(self):
+        u = self.usuario('marca_ok', modulos=MODULOS + ('/crm/perfil_empresa/',))
+        self.con_datos(u)
+        with mock.patch('whatsapp.funciones_crear_ia.resumen_marca', return_value=dict(self.MARCA_LISTA)):
+            respuesta, html = self.panel(u)
+        self.assertTrue(respuesta.context['panel']['marca']['completa'])
+        self.assertNotIn('ps-marca-falta', html)
+        self.assertIn('class="ps-tarjeta ps-marca"', html)
+        self.assertIn('Código Base', html)
+        self.assertIn('src="/media/logo.png" alt="Logo de Código Base"', html)
+        self.assertIn('fill="#f59e0b"', html)
+        self.assertIn('Montserrat', html)
+        self.assertIn('Cercano', html)
+        self.assertRegex(html, r'<a class="btn btn-light" href="/crm/perfil_empresa/">.*Editar mi marca</a>')
+        self.assertRegex(html, r'<a class="btn ps-btn-ia" href="/publicaciones/generar-con-ia/">.*Crear un post con mi marca</a>')
+        self.assertLess(html.index('Ahora en tus redes'), html.index('ps-marca'))
+
+    def test_los_colores_heredados_de_la_plataforma_cuentan_como_faltantes(self):
+        from core import tema_plantilla
+        u = self.usuario('heredados')
+        base = [tema_plantilla.DEFECTO['primario'], tema_plantilla.DEFECTO['secundario']]
+        with mock.patch('whatsapp.funciones_crear_ia.resumen_marca', return_value=dict(self.MARCA_LISTA, colores=base)):
+            marca = ps.marca(u, None)
+        self.assertFalse(marca['completa'])
+        self.assertEqual([p['clave'] for p in marca['partes'] if not p['lista']], ['colores'])
+        self.assertEqual(marca['url_editar'], '/crm/perfil_empresa/')
+        with mock.patch('whatsapp.funciones_crear_ia.resumen_marca', return_value=None):
+            self.assertEqual(ps.marca(u, None)['faltan'], 4)
+
+    def test_generar_con_ia_es_la_accion_principal_solo_con_acceso(self):
+        u = self.usuario('con_ia')
+        self.con_datos(u)
+        _respuesta, html = self.panel(u)
+        saludo = html.split('class="ps-saludo"', 1)[1].split('</div>\n            </div>', 1)[0]
+        self.assertIn('<a class="btn ps-btn-ia ps-btn-ia-latido" href="/publicaciones/generar-con-ia/">', saludo)
+        self.assertIn('Generar con IA', saludo)
+        self.assertIn('<a class="btn btn-light" href="/publicaciones/planificador/?nueva=1">', saludo)
+        sin = self.usuario('sin_ia', modulos=('/whatsapp/sesiones/',))
+        self.con_datos(sin)
+        respuesta, html = self.panel(sin)
+        self.assertEqual(respuesta.context['panel']['url_ia'], '')
+        self.assertNotIn('/publicaciones/generar-con-ia/', html)
+        self.assertNotIn('Generar con IA', html)
+        self.assertNotIn('Crear un post con mi marca', html)
+
+    def test_cuenta_nueva_tambien_pide_la_marca(self):
+        u = self.usuario('nueva_sin_redes')
+        _respuesta, html = self.panel(u)
+        self.assertIn('Conecta tu primera red', html)
+        self.assertIn('Configura tu marca para que la IA cree tus publicaciones', html)
+        self.assertIn('ps-btn-ia-latido', html)

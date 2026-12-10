@@ -752,6 +752,17 @@ insignias de red). De arriba abajo:
 Cuenta nueva (sin cuentas en el equipo): la franja invita a conectar la primera red (WhatsApp recomendada), la guía y
 «Así se verá tu panel» con tarjetas de ejemplo vacías; nada más.
 
+**«Tu marca» y «Generar con IA» (10-dic-2026).** Pedido del dueño: "en panel cliente poner la marca configurada y si
+no, poner mensaje grande llamativo: ir a modificar marca" y "hazlo más llamativo al generar con IA". `panel_social.marca`
+lee `funciones_crear_ia.resumen_marca` (el resumen de Generar con IA) y marca qué falta: logo, colores propios (los
+heredados de la plataforma o de la plantilla cuentan como faltantes), nombre y a qué se dedica. Con todo, una tarjeta
+compacta tras la franja (`_marca.html`: logo, nombre, descripción, colores, letra y tono, «Editar mi marca» y «Crear un
+post con mi marca»); si falta algo, un aviso grande violeta arriba de la franja (también en cuenta nueva) con la lista
+de lo que falta y «Configurar mi marca» (`/crm/perfil_empresa/`; sin acceso, pide al responsable). No se puede cerrar:
+sale hasta que la marca esté completa. En el saludo, «Generar con IA» (`/publicaciones/generar-con-ia/`, píldora
+violeta con latido, sin animación con movimiento reducido) es la acción principal y «Crear publicación» pasa a gris.
+Cada enlace sale solo si el rol abre la pantalla (`bandeja.puede_abrir`). Costo: unas 10 consultas fijas.
+
 **Definiciones.** Mensajes sin responder: conversaciones abiertas (`estado_conversacion=0`) con algún mensaje del
 contacto sin leer, en las cuentas activas del equipo: todas donde el usuario es dueño o supervisor, y en las demás
 solo las asignadas a él (la regla de `bandeja.no_leidas_por_red`). Comentarios sin responder: `ComentarioSocial`
