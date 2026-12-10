@@ -99,7 +99,7 @@ class TrazaAccesoTest(unittest.TestCase):
 
         self.parchear(mock.patch.object(BaseDatabaseWrapper, 'ensure_connection', autospec=True, side_effect=bloquear))
         if importlib.util.find_spec('seguridad.perfiles') is not None:
-            self.parchear(mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None))
+            self.parchear(mock.patch('core.funciones_menu.tiene_acceso', return_value=True))
         self.parchear(mock.patch.object(views, 'render', return_value=HttpResponse('pagina')))
         self.parchear(mock.patch.object(ConsumoTokenIA, 'objects', Consulta(CONSUMO)))
         for funcion, valor in (('costo_desde_consumo', 0.0), ('costo_referencia_usd', 0.0),

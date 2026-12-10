@@ -127,7 +127,7 @@ class ClavesDeAgenteTest(TestCase):
                                              {'nombre': 'Nuevo', 'apikey_id': str(clave.pk)})
             peticion.user = usuario
             # Solo se aísla el control de módulos y de perfil activo; la lógica de claves corre completa.
-            with mock.patch.object(perfiles, 'respuesta_por_perfil', return_value=None), \
+            with mock.patch('core.funciones_menu.tiene_acceso', return_value=True), \
                     mock.patch.object(perfiles, 'RUTAS_LIBRES', (peticion.path,)):
                 return agente_wizard_view(peticion)
 

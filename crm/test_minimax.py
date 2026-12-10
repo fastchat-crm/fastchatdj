@@ -673,7 +673,7 @@ class RutasDeTextoSinKeysDeImagenTest(Base):
         peticion = RequestFactory().post('/crm/agente_wizard/', {
             'nombre': 'Rápido', 'personalidad_preset': 'amable', 'apikey_id': str(self.imagen.id)})
         peticion.user = admin
-        with mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None):
+        with mock.patch('core.funciones_menu.tiene_acceso', return_value=True):
             respuesta = view_agente_wizard.agente_wizard_view(peticion)
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn('apikey', json.loads(respuesta.content)['errores'])
@@ -819,7 +819,7 @@ class ClavesDeImagenSinUsoDeTextoTest(Base):
         fabrica = RequestFactory()
         peticion = (fabrica.post if metodo == 'post' else fabrica.get)('/crm/entrenamiento/', datos)
         peticion.user = self.raiz
-        with mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None), \
+        with mock.patch('core.funciones_menu.tiene_acceso', return_value=True), \
                 mock.patch('crm.view_mientrenamiento.addData'):
             return entrenamiento_ia_view(peticion)
 
@@ -1236,7 +1236,7 @@ class RespaldoDeImagenesYGuardiaDeChatTest(Base):
         peticion.user = self.usuario
         # El chat de prueba lleva `secure_module` (lote aislamiento_clientes): se aísla el control de módulos y de perfil.
         with self.sin_cliente_llm(), mock.patch.object(AgenteConsultor, '_get_embeddings', return_value=None), \
-                mock.patch.object(perfiles, 'respuesta_por_perfil', return_value=None), \
+                mock.patch('core.funciones_menu.tiene_acceso', return_value=True), \
                 mock.patch.object(perfiles, 'RUTAS_LIBRES', (peticion.path,)), \
                 mock.patch.object(view_chat_agente, 'get_decrypt', return_value=(None, str(agente.id))), \
                 mock.patch.object(view_chat_agente, 'addData'), \

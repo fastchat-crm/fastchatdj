@@ -50,7 +50,7 @@ class SinBaseDeDatos(unittest.TestCase):
             mock.patch.object(BaseDatabaseWrapper, 'ensure_connection',
                               side_effect=AssertionError('La prueba intentó usar la base de datos')),
             mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()),
-            mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None),
+            mock.patch('core.funciones_menu.tiene_acceso', return_value=True),
         ):
             parche.start()
             self.addCleanup(parche.stop)

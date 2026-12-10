@@ -750,7 +750,7 @@ class VistaTest(base.SinBaseDeDatos):
         super().setUp()
         self.parchear(mock.patch.object(bandeja, 'rutas_del_usuario', return_value=base.RUTAS_PUBLICACIONES))
         self.parchear(mock.patch.object(bandeja, 'secure_module', lambda vista_: vista_))
-        self.parchear(mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None))
+        self.parchear(mock.patch('core.funciones_menu.tiene_acceso', return_value=True))
         self.cuenta = self.parchear(mock.patch.object(cifras, 'cuenta_visible', return_value=FACEBOOK))
         self.p = publicacion()
         self.buscar = self.parchear(mock.patch.object(acciones, 'buscar', side_effect=lambda *a: dict(self.p)))

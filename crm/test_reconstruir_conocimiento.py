@@ -370,7 +370,7 @@ class ProcesarAgenteTest(Base):
         from crm.view_mientrenamiento import entrenamiento_ia_view
         peticion = RequestFactory().post('/crm/entrenamiento/', datos)
         peticion.user = self.usuario
-        with mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None), \
+        with mock.patch('core.funciones_menu.tiene_acceso', return_value=True), \
                 mock.patch('crm.view_mientrenamiento.addData'), \
                 mock.patch('agents_ai.indexador_conocimiento.reindexar_agente',
                            return_value={'ok': True, 'indexados': 0}) as reindexar:

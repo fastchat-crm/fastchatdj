@@ -41,7 +41,7 @@ class FotoYPlantillaTest(SinSecretos):
             'foto': SimpleUploadedFile('foto.png', b'\x89PNG\r\n\x1a\n' + b'0' * 64, content_type='image/png')})
         pedido.user = SimpleNamespace(is_authenticated=True, is_superuser=True, is_staff=True, pk=1)
         with mock.patch.object(vista.SesionWhatsApp.objects, 'filter') as filtro, \
-                mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None), \
+                mock.patch('core.funciones_menu.tiene_acceso', return_value=True), \
                 mock.patch.object(vista.MetaWhatsAppService, '_get_config', return_value=config_meta()):
             filtro.return_value.first.return_value = sesion
             respuesta = vista.meta_actualizar_foto_perfil(pedido, 1)
