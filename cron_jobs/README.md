@@ -34,6 +34,7 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `armar_reels.py` | Arma de a uno, en todo el servidor, los videos de los reels que el cliente puso en cola en el Planificador, y borra los MP4 vencidos (30 días después de publicados, 24 horas después de descartados) | Los reels quedan "en cola" y nunca tienen video | Cada 1 min |
 | `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 (**no instalado**) |
 | `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min (**no instalado**) |
+| `actualizar_tarifas_meta.py` | Baja la tarjeta oficial de precios de Meta y actualiza «Tarifas Meta» (lo mismo que el botón «Actualizar desde Meta») | Las tarifas solo cambian cuando alguien pulsa el botón; el costo estimado de las plantillas usa la tarjeta vieja | Diario 06:10 (**no instalado**) |
 | `enviar_correo_prueba.py` | Diagnóstico manual del SMTP | — (no se programa) | Manual |
 
 Regla de dedo: **los 3 primeros son el marketing**, los 5 siguientes son **la higiene
@@ -543,3 +544,15 @@ con más de 90 días (cada publicación una vez por semana, hasta 300 por cuenta
 `15 5 * * * cd /home/fastchat/fastchatdj && venv/bin/python cron_jobs/recolectar_metricas.py --importadas >> /var/log/fastchat_crons.log 2>&1`
 
 La retención (`--retencion`) no borra el historial importado ni sus series diarias.
+
+## actualizar_tarifas_meta.py
+
+Actualiza «Tarifas Meta» (`/whatsapp/tarifas/`) desde la tarjeta oficial de precios de Meta (2026-12-10). La lógica vive
+en `whatsapp/tarifas_descarga.py` y es la misma del botón «Actualizar desde Meta»; detalle en `.ai/docs/plantillas_meta.md`
+§ Tarifas oficiales. Baja la página de precios y las planillas de la tarjeta vigente y las anunciadas, y en una
+transacción agrega las tarifas nuevas con su vigencia y cierra las anteriores el día previo; nada se borra. Idempotente:
+sin cambios en Meta no escribe tarifas. Si Meta no responde o cambió el formato, no escribe tarifas, deja el motivo en la
+pantalla y en `logCron` y sale con código 1. Una sola a la vez (candado en la caché). La pantalla avisa si no corrió en
+50 horas. Una vez al día (**NO instalado**; lo instala el dueño):
+
+`10 6 * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-actualizar_tarifas_meta.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/actualizar_tarifas_meta.py >> /var/log/fastchat_crons.log 2>&1`

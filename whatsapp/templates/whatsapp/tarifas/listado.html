@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/tarifas.css?v1.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/tarifas.css?v1.4">
 {% endblock %}
 
 {% block content %}
@@ -30,12 +30,45 @@
             {% if tarjeta_meta.proxima_desde %}· próxima tarjeta desde el {{ tarjeta_meta.proxima_desde|date:"d/m/Y" }}{% endif %}
             · {{ tarjeta_meta.moneda }}
             {% if tarjeta_meta.antigua %}<span class="tarifa-fuente-aviso"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Tiene más de 6 meses: revisa si Meta publicó una tarjeta nueva.</span>{% endif %}
+            <span class="tarifa-auto">
+                <i class="fa fa-rotate me-1" aria-hidden="true"></i>Se actualiza sola {{ actualizacion_meta.frecuencia }}{% if actualizacion_meta.hay %}; última vez el {{ actualizacion_meta.fecha|date:"d/m/Y" }} a las {{ actualizacion_meta.fecha|date:"H:i" }} ({{ actualizacion_meta.origen }}): {% if not actualizacion_meta.ok %}<strong class="tarifa-auto-fallo">no se pudo.</strong> {% endif %}{{ actualizacion_meta.texto }}{% else %}; todavía no se actualizó desde Meta.{% endif %}
+            </span>
+            {% if actualizacion_meta.cron_atrasado %}<span class="tarifa-fuente-aviso"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La actualización automática no corrió en los últimos 2 días: revisa que el cron <code>cron_jobs/actualizar_tarifas_meta.py</code> esté instalado.</span>{% endif %}
         </div>
         <div class="tarifa-fuente-botones">
-        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tarjeta-oficial"><i class="fa fa-table me-1" aria-hidden="true"></i>Tarjeta oficial</button>
+        {% if user.is_superuser %}<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-actualizar-desde-meta"><i class="fa fa-cloud-arrow-down me-1" aria-hidden="true"></i>Actualizar desde Meta</button>{% endif %}
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-tarjeta-oficial"><i class="fa fa-table me-1" aria-hidden="true"></i>Tarjeta oficial</button>
         <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-actualizar-tarifas"><i class="fa fa-terminal me-1" aria-hidden="true"></i>Cómo actualizar</button>
         </div>
     </div>
+
+    {% if user.is_superuser %}
+    <div class="modal fade" id="modal-actualizar-desde-meta" tabindex="-1" aria-labelledby="modal-actualizar-desde-meta-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-actualizar-desde-meta-titulo">Actualizar las tarifas desde Meta</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-semibold mb-2">Esto es lo que pasará:</p>
+                    <ul class="tarifa-pasara">
+                        <li>Descargará la tarjeta oficial de precios de Meta en USD: la vigente y las que Meta ya anunció.</li>
+                        <li>Agregará las tarifas nuevas por país y categoría, cada una con su fecha de vigencia.</li>
+                        <li>Cerrará las tarifas oficiales anteriores el día previo a la nueva vigencia, para mantener el histórico.</li>
+                        <li>Nada se borra. Si una tarifa que cargaste a mano coincide en país, categoría y fecha, toma el precio oficial.</li>
+                        <li>Si Meta no responde o cambió el formato, no se cambia ninguna tarifa y verás el motivo.</li>
+                    </ul>
+                    <div class="tarifa-resultado" data-tarifas-resultado role="status" aria-live="polite" hidden></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-tarifas-cerrar>Cancelar</button>
+                    <button type="button" class="btn btn-primary" data-tarifas-actualizar data-url="{{ request.path }}"><i class="fa fa-cloud-arrow-down me-1" aria-hidden="true"></i><span data-rotulo>Actualizar ahora</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="modal fade" id="modal-tarjeta-oficial" tabindex="-1" aria-labelledby="modal-tarjeta-oficial-titulo" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -69,6 +102,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
+                    <p class="small">Se actualizan solas {{ actualizacion_meta.frecuencia }} y con el botón «Actualizar desde Meta», que hace lo mismo sin pasos a mano. Lo de abajo es el camino a mano, por si Meta cambia el formato de su tarjeta y la descarga automática no la puede leer.</p>
                     <ol class="tarifa-pasos">
                         <li>Descarga la tarjeta "USD list rates" de <a href="{{ tarjeta_meta.url }}" target="_blank" rel="noopener">la página oficial de precios</a> y pásala a <code>whatsapp/datos/tarifas_meta_AAAA-MM-DD.json</code> con la misma estructura del archivo actual.</li>
                         <li>Mira la vista previa (no escribe nada):
@@ -118,27 +152,30 @@ venv/bin/python scripts/cargar_tarifas_meta.py</pre></li>
                 <div class="col-6 col-md-3">
                     <div class="border rounded p-2 h-100">
                         <div class="text-muted small">Total histórico</div>
-                        <div class="fs-5 fw-bold">${{ consumo_total.total|default:"0"|floatformat:4 }}</div>
-                        <div class="text-muted small">{{ consumo_total.n|default:0 }} envío{{ consumo_total.n|pluralize }}</div>
+                        <div class="fs-5 fw-bold">{% if consumo_total.total is None %}<span class="text-muted">Sin costo calculado</span>{% else %}${{ consumo_total.total|floatformat:4 }}{% endif %}</div>
+                        <div class="text-muted small">{{ consumo_total.n|default:0 }} envío{{ consumo_total.n|pluralize }}{% if consumo_total.sin_costo %}; {{ consumo_total.sin_costo }} sin tarifa al enviarlo{% endif %}</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="border rounded p-2 h-100">
                         <div class="text-muted small">Este mes</div>
-                        <div class="fs-5 fw-bold">${{ consumo_mes.total|default:"0"|floatformat:4 }}</div>
-                        <div class="text-muted small">{{ consumo_mes.n|default:0 }} envío{{ consumo_mes.n|pluralize }}</div>
+                        <div class="fs-5 fw-bold">{% if consumo_mes.total is None and consumo_mes.n %}<span class="text-muted">Sin costo calculado</span>{% else %}${{ consumo_mes.total|default:"0"|floatformat:4 }}{% endif %}</div>
+                        <div class="text-muted small">{{ consumo_mes.n|default:0 }} envío{{ consumo_mes.n|pluralize }}{% if consumo_mes.sin_costo %}; {{ consumo_mes.sin_costo }} sin tarifa al enviarlo{% endif %}</div>
                     </div>
                 </div>
                 {% for o in consumo_por_origen %}
                 <div class="col-6 col-md-3">
                     <div class="border rounded p-2 h-100">
                         <div class="text-muted small">{{ o.origen_label }}</div>
-                        <div class="fs-5 fw-bold">${{ o.total|default:"0"|floatformat:4 }}</div>
-                        <div class="text-muted small">{{ o.n }} envío{{ o.n|pluralize }}</div>
+                        <div class="fs-5 fw-bold">{% if o.total is None %}<span class="text-muted">Sin costo calculado</span>{% else %}${{ o.total|floatformat:4 }}{% endif %}</div>
+                        <div class="text-muted small">{{ o.n }} envío{{ o.n|pluralize }}{% if o.sin_costo %}; {{ o.sin_costo }} sin tarifa al enviarlo{% endif %}</div>
                     </div>
                 </div>
                 {% endfor %}
             </div>
+            {% if consumo_total.sin_costo %}
+            <p class="tarifa-sin-costo small mt-2 mb-0"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>«Sin tarifa al enviarlo»: cuando salió ese envío no había una tarifa cargada para su país y categoría{% if tarifa_mas_antigua %} (la más antigua rige desde el {{ tarifa_mas_antigua|date:"d/m/Y" }}){% endif %}, así que no suma al costo estimado. No quiere decir que fuera gratis: el gasto real lo muestra Meta en «Ver en Meta».</p>
+            {% endif %}
             {% if consumo_sesiones %}
             <div class="mt-3">
                 <div class="d-flex align-items-center gap-2 mb-1">
@@ -166,7 +203,7 @@ venv/bin/python scripts/cargar_tarifas_meta.py</pre></li>
                                     {% if c.cats_mes or c.recon_mes %}
                                     <div class="mt-1">
                                         {% for cat in c.cats_mes %}
-                                            <span class="badge bg-light text-dark border fw-normal me-1">{{ cat.categoria }}: {{ cat.n }} · ${{ cat.total|default:"0"|floatformat:2 }}</span>
+                                            <span class="badge bg-light text-dark border fw-normal me-1">{{ cat.categoria }}: {{ cat.n }} · {% if cat.total is None %}sin tarifa{% else %}${{ cat.total|floatformat:2 }}{% endif %}</span>
                                         {% endfor %}
                                         {% if c.recon_mes %}
                                             <span class="badge bg-light text-dark border fw-normal me-1"><i class="fa fa-plug me-1"></i>Reconexiones: {{ c.recon_mes.exito|add:c.recon_mes.fallo }}{% if c.recon_mes.fallo %} ({{ c.recon_mes.fallo }} fallidas){% endif %}</span>
@@ -175,8 +212,8 @@ venv/bin/python scripts/cargar_tarifas_meta.py</pre></li>
                                     {% endif %}
                                 </td>
                                 <td class="small">{{ c.n }}</td>
-                                <td class="small text-end">${{ c.total_mes|default:"0"|floatformat:4 }}</td>
-                                <td class="small text-end fw-bold">${{ c.total|default:"0"|floatformat:4 }}</td>
+                                <td class="small text-end">{% if c.total is None %}<span class="text-muted">Sin tarifa</span>{% else %}${{ c.total_mes|default:"0"|floatformat:4 }}{% endif %}</td>
+                                <td class="small text-end fw-bold">{% if c.total is None %}<span class="text-muted fw-normal">Sin tarifa</span>{% else %}${{ c.total|floatformat:4 }}{% endif %}</td>
                                 <td class="small text-end">
                                     {% if c.sesion__config_meta__waba_id %}
                                         <a href="https://business.facebook.com/wa/manage/insights/?waba_id={{ c.sesion__config_meta__waba_id }}{% if c.sesion__config_meta__business_account_id %}&business_id={{ c.sesion__config_meta__business_account_id }}{% endif %}"
@@ -348,6 +385,7 @@ venv/bin/python scripts/cargar_tarifas_meta.py</pre></li>
 {% endblock %}
 
 {% block jscript %}
+<script src="/static/js/whatsapp/tarifas_actualizar.js?v1.0"></script>
 <script>
 function eliminarTarifa(id, etiqueta) {
     if (!confirm('Eliminar tarifa ' + etiqueta + '?')) return;

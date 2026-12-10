@@ -169,6 +169,53 @@ actualizar" abre los comandos. El botón "Tarjeta oficial" muestra la tarjeta vi
 **Limitaciones (sin migración):** el modelo no representa autenticación internacional, servicio, niveles por volumen
 ni ventanas gratuitas; se usa la tarifa de lista. Por eso el costo es un **estimado**.
 
+### Actualizar desde Meta, sola o con el botón (`whatsapp/tarifas_descarga.py`, 2026-12-10)
+
+Pedido del dueño: «el actualizar debe ser automático con un botón aquí». Antes no había descarga: la tarjeta se bajaba y
+se pasaba a JSON a mano. Ahora `tarifas_descarga.actualizar(origen)` hace lo de «Cómo actualizar» sin pasos a mano:
+
+1. GET a `URL_PRECIOS` (developers.facebook.com/docs/whatsapp/pricing): de los enlaces de la página toma «USD list
+   rates» (vigente) y «USD rates effective <fecha>» (anunciadas). Meta los manda por `l.facebook.com/l.php?u=…` a
+   `scontent-*.fbcdn.net`; se queda con la URL real y solo acepta https a `*.fbcdn.net`. Aunque terminen en `.csv`, son
+   planillas XLSX: `leer_planilla` (openpyxl) lee la vigencia del título («…, effective October 1, 2026» o «Jan. 1,
+   2027») y la tabla Market / Currency / Marketing / Utility / Authentication / Authentication-International / Service
+   (`n/a` → null; todo en USD o error).
+2. Los países de cada mercado salen de la última tarjeta guardada (la planilla no los trae). Un mercado que no estaba
+   no se carga y se avisa en el resultado («sin cargar (mercado nuevo, cárgalo a mano)»); menos de 10 mercados conocidos
+   es error.
+3. En una transacción: `planificar` + `aplicar` (las mismas reglas: tarifas nuevas con su vigencia, la oficial anterior
+   cerrada el día previo, nada se borra, una manual con el mismo país + categoría + fecha toma el precio oficial), la
+   tarjeta descargada en `ParametroSistema` `tarifas_meta_tarjeta` (no se escriben archivos en el repositorio;
+   `tarifas_oficiales.leer()` sin ruta usa la más nueva por `fecha_descarga` entre esa y el JSON de `whatsapp/datos/`) y
+   el estado en `tarifas_meta_actualizacion` (fecha, origen, cuántas nuevas, cerradas y corregidas, vigencias, y
+   `ultima_automatica`).
+
+Frenos: tiempo por pedido `TIEMPO` (5 s conexión, 12 s lectura), `PLAZO_TOTAL_SEG` 35 s para todo, página hasta 8 MB y
+planilla hasta 5 MB, una actualización a la vez (`cache.add` de `tarifas_meta:actualizando`, 120 s). Si Meta no
+responde, redirige fuera de sus hosts, responde otra cosa que 200 o cambió el formato: `ErrorTarifas` con el motivo en
+español, ninguna tarifa escrita (se baja y se lee todo antes de abrir la transacción) y el fallo queda en el estado.
+
+- **Botón** «Actualizar desde Meta» en la cabecera de `/whatsapp/tarifas/`, solo para el superusuario (la vista también
+  lo exige: 403 para otro). Abre un modal «Esto es lo que pasará» (descarga, nuevas con vigencia, cierre el día previo,
+  nada se borra, si falla no cambia nada) y «Actualizar ahora» manda POST `action=actualizar_desde_meta` con CSRF
+  (`static/js/whatsapp/tarifas_actualizar.js`). Responde `{'error': False, 'message', 'nuevas', 'vigencias',
+  'fecha_descarga'}` y `log()`; con error, 502 y el motivo. Al terminar, «Ver las tarifas» recarga.
+- **Sola**: `cron_jobs/actualizar_tarifas_meta.py`, cada día a las 06:10 (ver `cron_jobs/README.md`). La cabecera dice
+  «Se actualiza sola cada día a las 06:10; última vez el … (automática | con el botón): …» y avisa si el cron no corrió
+  en 50 horas (`estado_para_pantalla`, deducido de `ultima_automatica`, no del crontab).
+- «Tarjeta oficial» pasa a botón gris; «Cómo actualizar» queda como camino a mano por si Meta cambia el formato.
+- Pruebas: `whatsapp/test_tarifas_descarga.py` (descarga simulada, nunca sale a la red).
+
+### Envíos sin tarifa en «Consumo en envíos de plantillas»
+
+`_registrar_envio_plantilla` y `registrar_envio_plantilla_masiva` congelan `costo_estimado` con
+`TarifaPlantillaMeta.vigente(pais, categoria)` del día del envío; sin tarifa que lo cubra queda `NULL`. El único envío de
+producción al 2026-12-10 (MARKETING, EC, reconexión, 15/07/2026) es de antes de la primera tarifa cargada (rige desde el
+01/10/2026): no es un error del país ni de la categoría (EC y MARKETING sí tienen tarifa hoy) y tampoco fue gratis
+(marketing siempre se cobra). La pantalla lo mostraba como $0,0000; ahora cuenta esos envíos aparte (`sin_costo`): «1
+envío; 1 sin tarifa al enviarlo», «Sin costo calculado» en vez de $0 y una línea que explica por qué y que el gasto real
+está en «Ver en Meta». No se recalcula el costo de envíos pasados.
+
 ## Costos por cliente (`whatsapp/costos_clientes.py`, `whatsapp/view_costos_clientes.py`)
 
 `/seguridad/costos-clientes/`, solo superusuario en el perfil Administrador (cualquier otro: 403). Menú: Plataforma ›

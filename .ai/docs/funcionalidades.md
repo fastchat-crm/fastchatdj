@@ -80,6 +80,7 @@ Rutas de montaje: `whatsapp/` → `/whatsapp/`, `crm/` → `/crm/`, `agenda/` �
 
 ### Tarifas Meta (`/whatsapp/tarifas/`)
 - CRUD de tarifas por país/categoría con vigencias + simulador de costos de envíos masivos.
+- «Actualizar desde Meta» (superusuario) y cron diario `cron_jobs/actualizar_tarifas_meta.py`: bajan la tarjeta oficial de Meta y cargan las tarifas nuevas con su vigencia (`whatsapp/tarifas_descarga.py`).
 
 ### Etiquetas (`/whatsapp/etiquetas/`)
 - CRUD (nombre/color) por usuario, asignación individual y masiva vía API. Base de la segmentación de campañas.

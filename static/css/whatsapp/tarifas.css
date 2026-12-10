@@ -147,3 +147,50 @@
         min-height: 44px;
     }
 }
+
+.tarifa-auto {
+    display: block;
+    margin-top: .25rem;
+    color: #495057;
+}
+
+.tarifa-auto-fallo {
+    color: #b42318;
+}
+
+.tarifa-pasara {
+    padding-left: 1.1rem;
+    margin-bottom: .75rem;
+    font-size: .9rem;
+}
+
+.tarifa-pasara li + li {
+    margin-top: .25rem;
+}
+
+.tarifa-resultado {
+    padding: .6rem .8rem;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    font-size: .9rem;
+}
+
+.tarifa-resultado-espera {
+    background: #f8f9fa;
+}
+
+.tarifa-resultado-exito {
+    background: #ecfdf3;
+    border-color: #abefc6;
+    color: #085d3a;
+}
+
+.tarifa-resultado-error {
+    background: #fef3f2;
+    border-color: #fecdca;
+    color: #b42318;
+}
+
+.tarifa-sin-costo {
+    color: #495057;
+}

@@ -12,6 +12,8 @@ from core.funciones import addData, paginador, secure_module, log, redirectAfter
 
 from .forms import TarifaPlantillaMetaForm
 from .models import TarifaPlantillaMeta, CATEGORIAS_PLANTILLA
+from .tarifas_descarga import ErrorTarifas, actualizar as actualizar_tarifas, estado_para_pantalla, registrar_fallo
+from .tarifas_descarga import texto_resultado
 from .tarifas_oficiales import info_tarjeta
 
 
@@ -69,6 +71,7 @@ def tarifasView(request):
         'ruta': request.path,
         'categoria_info': CATEGORIA_INFO,
         'tarjeta_meta': info_tarjeta(),
+        'actualizacion_meta': estado_para_pantalla(),
     }
     addData(request, data)
 
@@ -135,12 +138,16 @@ def tarifasView(request):
         ahora = timezone.now()
         mes_ini = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         qs_envios = EnvioPlantillaMeta.objects.filter(status=True)
-        data['consumo_total'] = qs_envios.aggregate(total=Sum('costo_estimado'), n=Count('id'))
+        sin_costo = Count('id', filter=Q(costo_estimado__isnull=True))
+        data['consumo_total'] = qs_envios.aggregate(total=Sum('costo_estimado'), n=Count('id'), sin_costo=sin_costo)
         data['consumo_mes'] = qs_envios.filter(fecha_registro__gte=mes_ini).aggregate(
-            total=Sum('costo_estimado'), n=Count('id'))
+            total=Sum('costo_estimado'), n=Count('id'), sin_costo=sin_costo)
+        data['tarifa_mas_antigua'] = TarifaPlantillaMeta.objects.filter(status=True).order_by(
+            'vigencia_desde').values_list('vigencia_desde', flat=True).first()
         origen_labels = dict(EnvioPlantillaMeta.ORIGENES)
         consumo_por_origen = list(
-            qs_envios.values('origen').annotate(n=Count('id'), total=Sum('costo_estimado')).order_by('origen')
+            qs_envios.values('origen').annotate(n=Count('id'), total=Sum('costo_estimado'),
+                                                sin_costo=sin_costo).order_by('origen')
         )
         for o in consumo_por_origen:
             o['origen_label'] = origen_labels.get(o['origen'], o['origen'])
@@ -149,7 +156,7 @@ def tarifasView(request):
             qs_envios.values(
                 'sesion_id', 'sesion__nombre', 'sesion__numero',
                 'sesion__config_meta__waba_id', 'sesion__config_meta__business_account_id',
-            ).annotate(n=Count('id'), total=Sum('costo_estimado')).order_by('-total')
+            ).annotate(n=Count('id'), total=Sum('costo_estimado'), sin_costo=sin_costo).order_by('-total')
         )
         totales_mes = dict(
             qs_envios.filter(fecha_registro__gte=mes_ini)
@@ -250,10 +257,24 @@ def _manejar_post(request):
             if action == 'simular':
                 return _calcular_simulacion(request)
 
+            if action == 'actualizar_desde_meta':
+                if not request.user.is_superuser:
+                    return JsonResponse({'error': True, 'message': 'Solo el superusuario puede actualizar las tarifas '
+                                                                   'desde Meta.'}, status=403)
+                resultado = actualizar_tarifas('boton')
+                log(f'Tarifas Meta: actualizadas desde Meta ({texto_resultado(resultado)})', request, 'add')
+                return JsonResponse({'error': False, 'message': texto_resultado(resultado),
+                                     'nuevas': resultado['nuevas'], 'vigencias': resultado['vigencias'],
+                                     'fecha_descarga': resultado['fecha_descarga']})
+
             return JsonResponse({'error': True, 'message': f'Accion desconocida: {action}'})
 
     except FormError as ex:
         res_json.append(ex.dict_error)
+    except ErrorTarifas as ex:
+        registrar_fallo('boton', ex)
+        log(f'Tarifas Meta: no se pudieron actualizar desde Meta ({ex})', request, 'change')
+        return JsonResponse({'error': True, 'message': str(ex)}, status=502)
     except Exception as ex:
         res_json.append({'error': True, 'message': f'Error: {str(ex)}'})
     return JsonResponse(res_json, safe=False)

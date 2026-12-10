@@ -8,10 +8,13 @@ arma un plan por país ISO-2 y categoría (marketing, utilidad, autenticación) 
   categoría y `vigencia_desde`: esa se actualiza (la vista previa lo avisa).
 - El mercado "Other" (sin países) no se expande; autenticación internacional, servicio y niveles por volumen quedan
   fuera del modelo (ver .ai/docs/plantillas_meta.md § Tarifas oficiales).
-Lo usa `scripts/cargar_tarifas_meta.py` (vista previa / --aplicar) y la cabecera de /whatsapp/tarifas/.
+Lo usan `scripts/cargar_tarifas_meta.py` (vista previa / --aplicar), la cabecera de /whatsapp/tarifas/ y la
+actualización automática desde Meta (`whatsapp/tarifas_descarga.py`: botón «Actualizar desde Meta» y su cron), que
+guarda la tarjeta descargada en `ParametroSistema` (`CLAVE_TARJETA`) en vez de un archivo.
 """
 import glob
 import json
+import logging
 import os
 from datetime import date, timedelta
 from decimal import Decimal
@@ -20,6 +23,9 @@ DIRECTORIO_DATOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dat
 CATEGORIAS = ('MARKETING', 'UTILITY', 'AUTHENTICATION')
 PREFIJO_NOTAS = 'Tarifa oficial de Meta'
 MESES_AVISO = 6
+CLAVE_TARJETA = 'tarifas_meta_tarjeta'
+
+logger = logging.getLogger(__name__)
 
 
 def archivo_mas_reciente(directorio=None):
@@ -27,12 +33,34 @@ def archivo_mas_reciente(directorio=None):
     return archivos[-1] if archivos else None
 
 
-def leer(ruta=None):
-    ruta = ruta or archivo_mas_reciente()
-    if not ruta:
+def tarjeta_descargada():
+    """La última tarjeta que bajó «Actualizar desde Meta» o su cron (`tarifas_descarga`), o None. Vive en
+    `ParametroSistema` para no escribir archivos en el repositorio."""
+    try:
+        from seguridad.models import ParametroSistema
+        valor = ParametroSistema.objects.filter(clave=CLAVE_TARJETA, status=True).values_list('valor', flat=True).first()
+        datos = json.loads(valor) if valor else None
+    except Exception as ex:
+        logger.warning('tarifas_oficiales: no se pudo leer la tarjeta descargada (%s)', type(ex).__name__)
         return None
-    with open(ruta, encoding='utf-8') as archivo:
-        return json.load(archivo)
+    return datos if isinstance(datos, dict) and datos.get('tarjetas') and datos.get('fecha_descarga') else None
+
+
+def leer(ruta=None):
+    """La tarjeta de `ruta`; sin ruta, la más nueva por fecha de descarga entre el JSON más reciente de
+    `whatsapp/datos/` y la descargada desde Meta."""
+    if ruta:
+        with open(ruta, encoding='utf-8') as archivo:
+            return json.load(archivo)
+    ruta = archivo_mas_reciente()
+    del_archivo = None
+    if ruta:
+        with open(ruta, encoding='utf-8') as archivo:
+            del_archivo = json.load(archivo)
+    descargada = tarjeta_descargada()
+    if descargada and (not del_archivo or str(descargada['fecha_descarga']) >= str(del_archivo.get('fecha_descarga'))):
+        return descargada
+    return del_archivo
 
 
 def _fecha(texto):
