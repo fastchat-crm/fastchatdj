@@ -23,7 +23,7 @@ django.setup()
 from django.core.cache import cache  # noqa: E402
 from django.core.files.base import ContentFile  # noqa: E402
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
-from django.test import Client, TestCase, override_settings  # noqa: E402
+from django.test import Client, SimpleTestCase, TestCase, override_settings  # noqa: E402
 
 from autenticacion.models import Usuario  # noqa: E402
 from whatsapp import planificador, planificador_publicar as pp  # noqa: E402
@@ -620,3 +620,16 @@ class RevisionDeLaPrimeraPasadaTest(Base):
         self.assertIn('Le toca a la plataforma:', lista)
         self.assertIn('permiso: instagram_content_publish', lista)
         self.assertNotIn('pages_manage_posts', lista)
+
+
+class EsperaConciliarTest(SimpleTestCase):
+    def test_pregunta_al_minuto_luego_a_los_2_y_5_y_despues_cada_10(self):
+        from types import SimpleNamespace as N
+        from whatsapp import planificador_publicar as pp
+        ahora = datetime(2026, 12, 10, 16, 40)
+        espera = lambda minutos: pp.espera_conciliar(N(ultimo_intento=ahora - timedelta(minutes=minutos)), ahora)
+        self.assertEqual(espera(0.2), timedelta(minutes=1))
+        self.assertEqual(espera(3), timedelta(minutes=2))
+        self.assertEqual(espera(10), timedelta(minutes=5))
+        self.assertEqual(espera(20), pp.LEASE)
+        self.assertEqual(pp.espera_conciliar(N(ultimo_intento=None), ahora), pp.LEASE)

@@ -88,6 +88,8 @@ logger = logging.getLogger(__name__)
 LIMITE_POR_CORRIDA = 30
 SEGUNDOS_POR_CORRIDA = 4 * 60
 LEASE = timedelta(minutes=10)
+ESPERAS_CONCILIAR = ((timedelta(minutes=2), timedelta(minutes=1)), (timedelta(minutes=6), timedelta(minutes=2)),
+                     (timedelta(minutes=15), timedelta(minutes=5)))
 ESPERAS_REINTENTO = (timedelta(minutes=5), timedelta(minutes=15))
 POSPONER_CUENTA = timedelta(minutes=15)
 POSPONER_CUPO = timedelta(minutes=60)
@@ -318,6 +320,18 @@ def colgados(ahora, limite=LIMITE_POR_CORRIDA):
                 .select_related('publicacion', 'sesion').order_by('bloqueado_hasta', 'id')[:limite])
 
 
+def espera_conciliar(destino, ahora):
+    """Cuánto esperar antes de volver a preguntar a la red si ya salió: 1 min al principio, luego 2 y 5, y LEASE
+    pasados 15 min desde el último intento. Preguntar solo lee el estado, así que no hay riesgo de publicar dos veces."""
+    if not destino.ultimo_intento:
+        return LEASE
+    pasado = ahora - destino.ultimo_intento
+    for hasta, espera in ESPERAS_CONCILIAR:
+        if pasado < hasta:
+            return espera
+    return LEASE
+
+
 class Publicador:
     def __init__(self, ahora, servicios=None, pausa=time.sleep, plazo=None):
         from meta.instagram import InstagramService, MessengerService
@@ -392,7 +406,8 @@ class Publicador:
             self._revisar(destino)
             return 'revisar'
         self._log(destino, 'conciliación pendiente')
-        self._actualizar(destino, 'publicando', bloqueado_hasta=self.momento() + LEASE, bloqueado_por=self.proceso)
+        self._actualizar(destino, 'publicando', bloqueado_hasta=self.momento() + espera_conciliar(destino, self.ahora),
+                         bloqueado_por=self.proceso)
         return 'pospuestas'
 
     def _publicada(self, destino, id_externo, enlace=''):
