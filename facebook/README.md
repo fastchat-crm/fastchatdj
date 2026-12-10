@@ -59,7 +59,8 @@ Acción POST `diagnostico` en `view_cuentas` → `whatsapp.diagnostico_social.di
 1. `makemigrations whatsapp` + `migrate` — el choice `facebook` en
    `CANALES_COMENTARIO` (ComentarioSocial/ReglaComentario) genera migración.
 2. En la Meta App: suscribir el campo **`feed`** del producto Webhooks de la
-   página (además de `messages` para Messenger).
+   página (además de `messages` para Messenger) y `message_deliveries` y `message_reads` para los acuses
+   del chat. `login_meta.CAMPOS_SUSCRIPCION` ya los pide a la página al conectar o reconectar.
 3. `python manage.py seed_modulos` para registrar la sección Facebook del
    sidebar (resetea el catálogo y re-vincula roles).
 4. Activar el switch del canal Messenger en la configuración global

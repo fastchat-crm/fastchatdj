@@ -1087,6 +1087,7 @@ def enviar_plantilla_reconexion(request):
         fecha_leido=timezone.now(),
         agente=request.user,
         ia_generado=False,
+        estado_envio='enviado',
     )
     mensaje.save()
 

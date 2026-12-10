@@ -1269,7 +1269,7 @@ Fuente única: `whatsapp/capacidades.py::capacidades_de(sesion)`. Baileys se lee
 | Capacidad | baileys | meta | instagram | messenger | tiktok | linkedin |
 |---|---|---|---|---|---|---|
 | editar / eliminar | sí (15 min para editar) | no | no | no | no | no disponible |
-| acuses | sí (`message_status`) | sí (statuses) | no | no | no | no |
+| acuses | sí (`message_status`) | sí (statuses) | leído (`messaging_seen`) | entregado y leído | no (solo enviado) | no |
 | escribiendo | sí | no (no-op) | no (no-op) | no (no-op) | no | no |
 | botones / listas | no | sí | no | no | no | no |
 | plantillas / ventana 24 h | no / no | sí / sí | no / sí | no / sí | no / no | no |
@@ -1735,3 +1735,29 @@ lista, hilo y ficha en la misma pantalla, con la ficha editable.
   pregunta nuestra/respuesta del cliente, IA solo desde el cron y solo con el cierre encendido, tiempo máximo y sin
   reclasificar, «Mantener abierta» en la base, identidad del contacto de red social intacta, ajuste de la cuenta, ficha por rol, IDOR, CSRF, caché, consultas fijas de la lista,
   migración, reglas de archivos y textos `fcT`).
+
+## Acuses de Instagram y Messenger y el reloj del mensaje enviado (2026-12-10)
+
+Reporte: los mensajes del asesor por Instagram se quedaban con el reloj o con un check aunque el cliente ya los
+había leído.
+
+- **Reloj:** el `send` del inbox guardaba el mensaje con `estado_envio=''` aunque Meta lo aceptara, y
+  `mensaje_enviado_partial.html` pinta el reloj para `''`; al recargar, `mensajes_partial.html` pintaba ese mismo `''`
+  como doble check gris (entregado sin saberlo). Ahora todo envío aceptado se guarda `enviado` (texto y archivo en
+  abiertas y finalizadas, plantilla y plantilla de reconexión), y `''` se pinta como un check («Enviado»).
+  `InstagramService.send_media_message` devuelve también `message_id`.
+- **Acuses:** `meta_social_webhook_view` descartaba los `messaging` sin `message`. Ahora los `read`/`delivery` van a
+  `whatsapp/funciones_acuses_sociales.py::aplicar_acuse_social` antes del postback: Instagram `read.mid` (o la hora del
+  evento si el `mid` no es nuestro) y Messenger `read.watermark` → `leido`; Messenger `delivery.mids`/`watermark` →
+  `entregado`. Busca solo los salientes de ese cliente en esa sesión (`from_number=<id>@s.whatsapp.net`,
+  `remitente=sesion.numero`), solo avanza el estado, no toca `fallido` ni `pendiente` (envío incierto) y deja 3 s de
+  holgura sobre el watermark porque la hora guardada es la del servidor tras la respuesta de Meta. Avisa por
+  `chat_<conversación>` (`whatsapp_message`, `event=message_status`) en `on_commit`; `ChatConsumer` repinta los
+  mensajes. Instagram no tiene acuse de entrega.
+- **Suscripciones:** el webhook nunca recibió un `read` de Instagram (cero en `EventoMetaRecibido`) y de Messenger
+  solo uno en agosto. `facebook/login_meta.CAMPOS_SUSCRIPCION` suma `message_deliveries,message_reads` a la página
+  (vale al conectar o reconectar con Facebook). Los campos de la app se activan a mano en Meta: Webhooks → objeto
+  **Instagram** campo `messaging_seen`, y objeto **Page** campos `message_deliveries` y `message_reads`.
+- **TikTok:** no llegó nunca un evento de webhook y su esquema de lectura no está confirmado; el mensaje queda
+  `enviado` (un check), sin reloj perpetuo, hasta tener un payload real.
+- Pruebas: `whatsapp/test_acuses_sociales.py`.

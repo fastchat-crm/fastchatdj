@@ -294,6 +294,7 @@ def conversacionesFinalizadasSinGuardia(request, canal_fijo=None):
                         fecha_leido=timezone.now(),
                         agente=request.user,
                         ia_generado=False,
+                        estado_envio='enviado',
                     )
                     if archivo:
                         from django.core.files.base import ContentFile

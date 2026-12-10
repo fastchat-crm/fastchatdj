@@ -48,7 +48,7 @@ CLAVE_PENDIENTE = 'login_meta_pendiente'
 CLAVE_RESULTADO = 'login_meta_resultado'
 VIGENCIA_SEG = 600
 MAXIMO_PAGINAS_GRAPH = 5
-CAMPOS_SUSCRIPCION = 'messages,messaging_postbacks,feed'
+CAMPOS_SUSCRIPCION = 'messages,messaging_postbacks,message_deliveries,message_reads,feed'
 
 ORIGENES = {
     'facebook': {'para': 'paginas', 'red': 'facebook', 'ruta': '/whatsapp/sesiones/facebook/'},

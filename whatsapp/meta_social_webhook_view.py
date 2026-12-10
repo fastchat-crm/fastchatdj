@@ -45,6 +45,7 @@ from .funciones_comentarios import (
     service_por_canal,
 )
 from .menu_bienvenida import procesar_postback_bienvenida
+from .funciones_acuses_sociales import aplicar_acuse_social, es_acuse_social
 from django.core.cache import cache
 
 from .models import (
@@ -286,6 +287,9 @@ def _procesar_post_social(request, ConfigCls, canal):
         try:
             with transaction.atomic():
                 for m in entry.get('messaging') or []:
+                    if es_acuse_social(m):
+                        aplicar_acuse_social(sesion, m, own_ids)
+                        continue
                     if m.get('postback') and (not getattr(sesion, 'activo', True) or procesar_postback_regla(sesion, m) or (
                             canal == 'instagram' and procesar_postback_bienvenida(sesion, m, service_por_canal('instagram')))):
                         continue
@@ -386,7 +390,8 @@ def _social_a_eventos_internos(m: dict, canal: str, own_ids=None) -> list:
     if not sender_id:
         return []
     # Eventos sin `message` (delivery, read, postback, reaction) no son mensajes
-    # entrantes: descartarlos evita crear MensajeWhatsApp vacíos.
+    # entrantes: descartarlos evita crear MensajeWhatsApp vacíos. Los acuses
+    # (read/delivery) los aplica antes `funciones_acuses_sociales`.
     if not m.get('message'):
         return []
     msg = m.get('message') or {}

@@ -8,7 +8,8 @@ estático y refleja lo que el código implementa hoy:
   de 24 h y acuses (statuses del webhook); `send_presence_update` es no-op y
   editar/eliminar caen en el "no soportado" de ServicioCanalBase.
 - instagram / messenger (meta/instagram.py): texto y multimedia, ventana de
-  24 h y comentarios; escribiendo es no-op.
+  24 h, comentarios y acuses (read/delivery del webhook, `funciones_acuses_sociales`);
+  escribiendo es no-op.
 - tiktok (tiktok/servicio.py): texto y multimedia, comentarios.
 - youtube y linkedin (youtube/servicio.py, linkedin/servicio.py): solo comentarios públicos;
   ninguna de las dos tiene mensajes privados por API.
@@ -34,9 +35,9 @@ ESTATICAS = {
                 'multimedia_saliente': True, 'multimedia_entrante': True, 'grupos': True},
     'meta': {**_NADA, 'acuses': True, 'botones': True, 'listas': True, 'plantillas': True,
              'ventana_24h': True, 'multimedia_saliente': True, 'multimedia_entrante': True},
-    'instagram': {**_NADA, 'ventana_24h': True, 'multimedia_saliente': True, 'multimedia_entrante': True,
+    'instagram': {**_NADA, 'acuses': True, 'ventana_24h': True, 'multimedia_saliente': True, 'multimedia_entrante': True,
                   'comentarios': True},
-    'messenger': {**_NADA, 'ventana_24h': True, 'multimedia_saliente': True, 'multimedia_entrante': True,
+    'messenger': {**_NADA, 'acuses': True, 'ventana_24h': True, 'multimedia_saliente': True, 'multimedia_entrante': True,
                   'comentarios': True},
     'tiktok': {**_NADA, 'multimedia_saliente': True, 'multimedia_entrante': True, 'comentarios': True},
     'youtube': {**_NADA, 'comentarios': True},

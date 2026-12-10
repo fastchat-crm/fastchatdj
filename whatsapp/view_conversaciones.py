@@ -888,6 +888,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                         fecha_leido=timezone.now(),
                         agente=request.user,
                         ia_generado=False,
+                        estado_envio='enviado',
                     )
                     # Guardar archivo localmente para tener URL definitiva
                     if archivo:
@@ -1058,6 +1059,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                         fecha_leido=timezone.now(),
                         agente=request.user,
                         ia_generado=False,
+                        estado_envio='enviado',
                     )
                     mensaje.save()
 

@@ -116,7 +116,7 @@ class InstagramService(ServicioCanalBase):
             },
         }
         res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload, timeout=20)
-        res.pop('data')
+        res['message_id'] = (res.pop('data') or {}).get('message_id')
         return res
 
     def obtener_perfil(self, session_id):

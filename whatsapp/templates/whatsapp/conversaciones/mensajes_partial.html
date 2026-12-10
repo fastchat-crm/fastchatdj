@@ -85,7 +85,7 @@
                             {% elif mensaje.estado_envio == 'pendiente' %}
                                 <i class="fa fa-clock text-muted" title="{% trans "Pendiente" %}"></i>
                             {% else %}
-                                <i class="fa fa-check-double text-muted"></i>
+                                <i class="fa fa-check text-muted" title="{% trans "Enviado" %}"></i>
                             {% endif %}
                         </span>
                         {% if mensaje.estado_envio == 'fallido' %}
