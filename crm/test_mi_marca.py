@@ -58,7 +58,7 @@ class ImagenTest(SimpleTestCase):
         with self.assertRaisesMessage(ValueError, 'No pude leer la imagen'):
             funciones_marca.preparar_logo(SimpleUploadedFile('logo.png', b'no es imagen', content_type='image/png'))
         grande = SimpleUploadedFile('logo.png', b'0' * (funciones_marca.TAMANO_MAXIMO_IMAGEN + 1), content_type='image/png')
-        with self.assertRaisesMessage(ValueError, 'más de 2 MB'):
+        with self.assertRaisesMessage(ValueError, 'más de 25 MB'):
             funciones_marca.preparar_logo(grande)
 
     def test_los_campos_nuevos_ya_estan_migrados(self):

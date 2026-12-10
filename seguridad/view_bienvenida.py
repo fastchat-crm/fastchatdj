@@ -29,7 +29,6 @@ from seguridad.redes import puede_abrir
 logger = logging.getLogger(__name__)
 
 PLANTILLA = 'seguridad/bienvenida/pagina.html'
-LOGO_MAXIMO = 2 * 1024 * 1024
 LOGO_EXTENSIONES = ('.png', '.jpg', '.jpeg')
 TEXTO_ROL = {
     'asesor': 'Atiende las conversaciones que le asignan.',
@@ -169,8 +168,6 @@ def _contexto(request, data, disponibles, paso, permitidas):
 def _logo_invalido(archivo):
     if not archivo.name.lower().endswith(LOGO_EXTENSIONES):
         return 'El logo tiene que ser PNG o JPG.'
-    if archivo.size > LOGO_MAXIMO:
-        return 'El logo pesa más de 2 MB.'
     try:
         from PIL import Image
         Image.open(archivo).verify()
@@ -208,7 +205,12 @@ def _guardar_marca(request):
             empresa = Empresa(nombre=(nombre or request.user.get_full_name() or request.user.username)[:100])
             empresa.save()
             empresa.responsables.add(request.user)
-        empresa.logo = archivo
+        from crm import funciones_marca
+        try:
+            empresa.logo, _colores = funciones_marca.preparar_logo(archivo)
+        except ValueError as error:
+            messages.error(request, str(error))
+            return False
         empresa.save()
     return True
 

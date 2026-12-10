@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
 
 COLORES_DEFECTO = {'principal': '#1E4A8F', 'secundario': '#41BFBC', 'acento': '#E8BD31'}
 EXTENSIONES_IMAGEN = ('png', 'jpg', 'jpeg', 'webp')
-TAMANO_MAXIMO_IMAGEN = 2 * 1024 * 1024
+TAMANO_MAXIMO_IMAGEN = 25 * 1024 * 1024
 LADO_MAXIMO_LOGO = 1600
 TOLERANCIA_FONDO = 38
 LETRAS = (
@@ -61,14 +61,16 @@ def disponibles():
 
 
 def validar_imagen(archivo):
-    """ValueError con un texto claro si el archivo no es una imagen aceptada o pesa más de 2 MB."""
+    """ValueError con un texto claro si el archivo no es una imagen aceptada. El tope de TAMANO_MAXIMO_IMAGEN es solo de
+    seguridad (pedido del dueño 2026-12-10: no frenar logos pesados): la imagen se achica a LADO_MAXIMO_LOGO y se guarda
+    optimizada, así que lo guardado queda liviano aunque lo subido no lo sea."""
     if archivo is None:
         raise ValueError('Elige una imagen.')
     extension = os.path.splitext(getattr(archivo, 'name', '') or '')[1].lower().lstrip('.')
     if extension not in EXTENSIONES_IMAGEN:
         raise ValueError('Sube la imagen en PNG, JPG o WEBP.')
     if (getattr(archivo, 'size', 0) or 0) > TAMANO_MAXIMO_IMAGEN:
-        raise ValueError('La imagen pesa más de 2 MB. Sube una más liviana.')
+        raise ValueError('La imagen pesa más de 25 MB. Sube una más liviana.')
 
 
 def abrir_imagen(archivo):
