@@ -98,7 +98,8 @@ class ColoresPlataformaTest(BaseColores):
 
     def test_solo_el_superusuario_en_perfil_administrativo_guarda(self):
         sin_superusuario = UsuarioFalso(superusuario=False, grupos=(perfiles.GRUPO_ADMINISTRACION,))
-        with mock.patch('core.funciones.GroupModulo'), mock.patch('core.funciones.Modulo'):
+        with mock.patch('core.funciones_menu.modulos_del_rol', return_value=[]), \
+                mock.patch('core.funciones_menu.tiene_acceso', return_value=True):
             respuesta, cuerpo = self.guardar('#be185d', '#6d28d9', usuario=sin_superusuario)
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(cuerpo['message'], vc.MENSAJE_SIN_PERMISO)
