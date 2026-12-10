@@ -237,8 +237,8 @@ historias ya están acotados y se suman en memoria; «Con comentarios nuevos» u
 agrupada con solo las publicaciones que tienen nuevos) y «Destacando» anota solo las candidatas (publicadas en los
 últimos `DIAS_DESTACANDO` días o con foto diaria en esos días). En los órdenes por cifra se ordena en memoria (hasta
 `MAX_HISTORIAL`) y también solo la página lleva enlaces, reglas y fechas. Con 260 publicaciones guardadas, la página 2
-bajó de 405 ms a 140 ms en la prueba (`whatsapp.test_paginacion_listados`). El paginador compartido
-(`templates/paginacion_botones.html`) va arriba y abajo.
+bajó de 405 ms a 140 ms en la prueba (`whatsapp.test_paginacion_listados`). El paginador del sistema
+(`core.funciones.paginador` sobre `range(total)` en `_pagina`, con `templates/paginacion.html`) va arriba y abajo.
 
 Imágenes: `imagen_vigente` descarta la URL de Meta cuyo `oe` (vencimiento en hexadecimal) ya pasó, así la tarjeta pinta
 el icono del tipo con el color de la red en vez de una imagen rota; si una imagen igual falla al cargar,

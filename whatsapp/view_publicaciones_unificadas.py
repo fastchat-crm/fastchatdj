@@ -227,24 +227,21 @@ def _render(request, red, segmento, redes, abiertas):
                             actualizar=request.GET.get('actualizar') == '1', orden=orden,
                             dias=int(periodo) if periodo.isdigit() else None, desde=desde, hasta=hasta,
                             pagina=request.GET.get('page') or 1)
-    pagina = resultado['pagina']
-    acciones.anotar(pagina.object_list)
+    acciones.anotar(resultado['publicaciones'])
     barra = pub.barra(red, segmento, abiertas, redes, cuentas, cuenta, solo_nuevos, resultado['totales'],
                       resultado['con_nuevos'], pub.segmento_comentarios(usuario, rutas, red),
                       url_nueva=_url_nueva(rutas, segmento), orden=orden, periodo=periodo, desde=desde, hasta=hasta,
                       error_rango=error_rango, fijas=_fijas(rutas, pub.redes_con_cuentas(usuario)))
-    consulta_pagina = ((urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
-                     + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''))
+    filtros_url = urlencode(barra['filtros']) + ('&cuenta=' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else '')
     data = {'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': request.path}
     addData(request, data)
     data.update({
-        'barra': barra, 'pagina': pagina, 'publicaciones': pagina.object_list,
+        **resultado['pagina'], 'url_vars': '&' + filtros_url.lstrip('&') if filtros_url else '',
+        'barra': barra, 'publicaciones': resultado['publicaciones'],
         'segmento': pub.textos_segmento(segmento, redes, resultado['total']),
         'errores': resultado['errores'], 'cargadas': resultado['cargadas'], 'omitidas': resultado['omitidas'],
         'limite_por_cuenta': pub.LIMITE_POR_CUENTA, 'con_historial': resultado.get('con_historial', False),
-        'consulta_pagina': consulta_pagina,
         'hay_filtros': bool(barra['filtros']), 'url_sin_filtros': pub.url_publicaciones(red, segmento),
-        'paginacion': {'pagina': pagina, 'consulta': consulta_pagina, 'parametro': 'page'},
         'planificadas': pendientes_planificador(usuario, rutas), 'url_cifras': cifras.URL, 'url_acciones': acciones.URL,
         'aviso_tiktok': pub.TEXTO_TIKTOK_SIN_VIDEOS if 'tiktok' in redes else '',
     })

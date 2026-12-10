@@ -9,14 +9,13 @@ en conversación del pipeline normal. `GET ?action=hilo` es el punto de lectura 
 import re
 from urllib.parse import urlencode
 
-from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.funciones import addData, log
+from core.funciones import addData, log, paginador
 
 from . import comentarios_publicacion as ventana
 from . import publicaciones_unificadas as pub
@@ -109,21 +108,18 @@ def comentariosSinGuardia(request, canal_fijo=None):
         qs = qs.filter({'nuevo': ventana.PENDIENTES, 'respondido': ventana.RESPONDIDOS}.get(estado, Q(estado=estado)))
         filtros['estado'] = estado
 
-    pagina = Paginator(ventana.orden_por_actividad(qs), POR_PAGINA).get_page(request.GET.get('page'))
-    comentarios = list(pagina.object_list)
+    data['hay_filtros'] = bool(filtros)
+    if 'sesion' in request.GET and 'sesion' not in filtros:
+        filtros['sesion'] = ''
+    paginador(request, ventana.orden_por_actividad(qs), POR_PAGINA, data, '&' + urlencode(filtros) if filtros else '')
+    comentarios = list(data['listado'])
     rutas = rutas_del_usuario(request.user)
     url_conversaciones = PREFIJO_CONVERSACIONES if abre_conversaciones(rutas) else ''
     ahora = timezone.now()
     previas = ventana.vistas_previas(request.user, comentarios)
-    data['pagina'] = pagina
     de_la_pagina = ventana.datos_de_pagina(comentarios)
     data['filas'] = [ventana.fila(c, previas, ahora, url_conversaciones, request.user, de_la_pagina) for c in comentarios]
-    data['list_count'] = pagina.paginator.count
-    data['hay_filtros'] = bool(filtros)
-    if 'sesion' in request.GET and 'sesion' not in filtros:
-        filtros['sesion'] = ''
-    data['consulta_pagina'] = urlencode(filtros) + '&' if filtros else ''
-    data['paginacion'] = {'pagina': pagina, 'consulta': data['consulta_pagina'], 'parametro': 'page'}
+    data['list_count'] = data['paging']['total']
     data['sesiones_sociales'] = sesiones.filter(
         proveedor__in=('instagram', 'messenger', 'tiktok')
     ).order_by('nombre')

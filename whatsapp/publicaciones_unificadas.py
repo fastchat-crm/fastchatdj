@@ -983,11 +983,20 @@ def _anotar_pagina(publicaciones, segmento, rutas):
 
 
 def _pagina(total, pedida, por_pagina):
-    """La página pedida (Page de Django) de `total` filas: fuera de rango, la última; si no es número, la primera.
-    Sus filas las pone quien llama en `object_list`."""
-    from django.core.paginator import Paginator
-    pagina = Paginator(range(total), por_pagina).get_page(pedida)
-    return pagina, (pagina.number - 1) * por_pagina
+    """La página pedida de `total` filas con el paginador del sistema (`core.funciones.paginador` sobre
+    `range(total)`, lo que pinta `paginacion.html`: `page`, `paging`): fuera de rango, la última; si no es número, la
+    primera. Devuelve ese dict y el desplazamiento; sus filas las pone `_con_filas`."""
+    from core.funciones import paginador
+    hoja = paginador(None, range(total), por_pagina, {}, pagina=pedida or 1)
+    return hoja, ((hoja['page'].number - 1) * por_pagina if total else 0)
+
+
+def _con_filas(hoja, filas):
+    """La página de `_pagina` con sus filas en `listado` (y en `page.object_list`, que mira `paginacion.html`)."""
+    hoja['listado'] = filas
+    if filas:
+        hoja['page'].object_list = filas
+    return hoja
 
 
 def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=False, actualizar=False,
@@ -996,7 +1005,8 @@ def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=
     de la más reciente a la más antigua). Con `dias`, solo las publicadas en esos últimos días (también en los totales).
     Las `MAX_DESTACANDO` que más crecen salen con `destacando` (`anotar_metricas`, `marcar_destacando`).
 
-    Con `pagina` (el número pedido) devuelve solo esa página en `publicaciones` y la página de Django en `pagina`:
+    Con `pagina` (el número pedido) devuelve solo esa página en `publicaciones` y en `pagina` lo que pinta
+    `paginacion.html` (`page`, `paging`, de `core.funciones.paginador`):
     en el orden por fecha, el historial guardado se cuenta y se corta en la base (`_listado_paginado`); en los
     órdenes por cifra se ordena en memoria (hasta `MAX_HISTORIAL` del historial) y solo la página lleva enlaces,
     reglas y fechas. Sin `pagina`, todas anotadas.
@@ -1047,8 +1057,7 @@ def listado(usuario, rutas, cuentas, segmento=SEGMENTO_POR_DEFECTO, solo_nuevos=
     _anotar_pagina(de_la_pagina, segmento, rutas)
     if segmento == 'historias':
         anotar_respuestas_historia(de_la_pagina)
-    hoja.object_list = de_la_pagina
-    return {**resultado, 'publicaciones': de_la_pagina, 'pagina': hoja}
+    return {**resultado, 'publicaciones': de_la_pagina, 'pagina': _con_filas(hoja, de_la_pagina)}
 
 
 def segmento_de_tipo(red, tipo):
@@ -1145,8 +1154,7 @@ def _listado_paginado(usuario, rutas, cargadas, vivas, segmento, solo_nuevos, di
     else:
         anotar_respuestas_historia(de_la_pagina)
     _anotar_pagina(de_la_pagina, segmento, rutas)
-    hoja.object_list = de_la_pagina
-    return {'publicaciones': de_la_pagina, 'pagina': hoja, 'total': total, 'totales': totales,
+    return {'publicaciones': de_la_pagina, 'pagina': _con_filas(hoja, de_la_pagina), 'total': total, 'totales': totales,
             'con_nuevos': con_nuevos, 'con_historial': bool(por_tipo)}
 
 

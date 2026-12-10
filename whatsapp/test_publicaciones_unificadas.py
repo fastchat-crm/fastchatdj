@@ -545,7 +545,7 @@ class RenderTest(SinBaseDeDatos):
         self.assertEqual((barra['filtros'], barra['con_nuevos']), ({'cuenta': 11, 'comentarios': 'nuevos'}, 1))
         self.assertEqual([(s['clave'], s['total']) for s in barra['segmentos'][:3]],
                          [('publicaciones', 1), ('reels', 0), ('videos', 0)])
-        self.assertEqual(contexto['consulta_pagina'], 'cuenta=11&comentarios=nuevos&')
+        self.assertEqual(contexto['url_vars'], '&cuenta=11&comentarios=nuevos')
         self.assertEqual(barra['nuevas'][0]['url'], '/publicaciones/instagram/?cuenta=11')
         self.assertEqual(barra['formularios'], [])
         self.assertEqual(barra['segmentos'][1]['url'], '/publicaciones/instagram/reels/?cuenta=11&comentarios=nuevos')
@@ -554,12 +554,12 @@ class RenderTest(SinBaseDeDatos):
         _plantilla, contexto = self.abrir('/publicaciones/instagram/', 'instagram', orden='x', periodo='5')
         barra = contexto['barra']
         self.assertEqual((barra['orden'], barra['periodo'], barra['filtros']), ('recientes', '', {}))
-        self.assertEqual(contexto['consulta_pagina'], '')
+        self.assertEqual(contexto['url_vars'], '')
         with mock.patch.object(pub.timezone, 'now', return_value=AHORA):
             _plantilla, contexto = self.abrir('/publicaciones/instagram/', 'instagram', orden='reacciones', periodo='7')
         barra = contexto['barra']
         self.assertEqual(barra['filtros'], {'periodo': '7', 'orden': 'reacciones'})
-        self.assertEqual(contexto['consulta_pagina'], 'periodo=7&orden=reacciones&')
+        self.assertEqual(contexto['url_vars'], '&periodo=7&orden=reacciones')
         self.assertEqual([o['clave'] for o in barra['ordenes'] if o['activa']], ['reacciones'])
         self.assertEqual([p['clave'] for p in barra['periodos'] if p['activa']], ['7'])
         self.assertEqual([p['id'] for p in contexto['publicaciones']], ['ig-1', 'ig-3'])

@@ -59,7 +59,7 @@
             {% if segmento.nota %}<p class="pub-tenue pub-nota"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ segmento.nota|traducir }}</p>{% endif %}
 
             {% if publicaciones %}
-                {% include 'paginacion_botones.html' with p=paginacion arriba=True %}
+                {% include 'paginacion.html' with sin_vacio=True %}
                 <div class="card pub-lista">
                     <div class="pub-lista-cabecera">
                         <span class="pub-lista-fecha">{% trans "Fecha" %}</span>
@@ -78,7 +78,7 @@
                         {% include 'whatsapp/publicaciones/_tarjeta.html' %}
                     {% endfor %}
                 </div>
-                {% include 'paginacion_botones.html' with p=paginacion %}
+                {% include 'paginacion.html' with sin_vacio=True %}
             {% elif not errores %}
                 <div class="card pub-sin-resultados">
                     <div class="card-body text-center">
