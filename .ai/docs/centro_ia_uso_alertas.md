@@ -12,20 +12,50 @@ pestaña), junto a Trazas IA. Ver `perfiles.md` §15.3.
 
 ## Uso y costos (`crm/uso_ia.py`)
 
-- Fuente: `ConsumoTokenIA` agregado con `values().annotate()`; una consulta por dimensión (día y modelo, clave, cliente,
-  marca, especialista), en total 5. Nunca se leen `prompt_full`, `respuesta_full`, `mensaje_usuario` ni `prompt_preview`.
-- Período: 7, 30 o 90 días (otro valor cae a 30). Gráfico de barras de tokens por día con ApexCharts, que ya carga
-  `base.html`; tablas por modelo (20), por clave (20), por cliente (50), por marca (50) y por especialista (20) con aviso
-  de cuántas quedan fuera.
-- Cliente = dueño del perfil de la clave (`ApiKeyIA.perfil.usuario`); las claves sin perfil salen como "Claves globales".
-- Marca = `ConsumoTokenIA.perfil`, la marca a la que se le cuenta el contenido de Equipos de marca hecho con claves de la
-  plataforma (nombre de empresa o, si falta, el del dueño); las filas sin marca no entran en esta tabla.
-- Especialista = `ConsumoTokenIA.rol_experto`, con el cargo de la base inicial (`crm/equipos_marca_base.py`); incluye las
-  pruebas del administrador.
-- Costo estimado = `crm/costos_ia.costo_usd` (los modelos con suscripción fija cuentan 0). Equivalente de referencia =
-  `costo_referencia_usd` (lo que costaría en un modelo de pago por token).
-- La pestaña se carga al abrirla, por POST con CSRF a la misma URL (`action=uso_costos`), y devuelve HTML y la serie.
-  Enlace a Trazas IA (`/whatsapp/trazas/`).
+Rehecha el 2026-12-10 (pedido del dueño: «filtrar por rango de fechas, ver en tiempo real el gasto, por key, por uso
+—imagen, video—, por día, por hora, por usuario»).
+
+- **Costo real**: se suma el `costo_usd` congelado en cada llamada (texto por tokens, imágenes por imagen, video por
+  segundo, `crm/costos_ia.py`). Solo las filas viejas sin él se calculan con los precios de hoy y salen «estimado».
+  Antes la pantalla recalculaba todo por tokens y una imagen de Magnific (0,05 US$) salía a 0,001.
+- **Unidades reales**: tokens solo para texto; imágenes y segundos de video aparte («3 imágenes», «5 s de video»). Los
+  registros viejos de un modelo de imágenes que guardaban tokens se cuentan como imágenes (1 imagen = 1.000 tokens).
+- **Período** (mismos nombres que «Consumo por usuario» y en la URL: `?periodo=&desde=&hasta=`): Hoy, Ayer, Últimos 7
+  días, Últimos 30 días (por defecto), Este mes, Mes anterior y Rango (desde/hasta, como mucho 366 días;
+  `consumo_usuarios.periodo_de`). Todo respeta el período: tarjetas, gráfico y desgloses. Al cambiarlo se reescribe la
+  URL y la otra pestaña se recarga con él al abrirla (evento `cia:periodo`). Un período de un día va **por hora**.
+- **Hoy en vivo** (`_uso_vivo.html`, `uso_ia.en_vivo`, 3 consultas): gasto de hoy desde las 00:00, de la última hora y
+  la última llamada (modelo, usuario, uso, costo, hace cuánto). Se refresca cada 15 s con `action=uso_vivo` y se pausa
+  si la pestaña del navegador o la de Uso no está visible.
+- **Tarjetas**: Tokens de texto (más imágenes y segundos), Llamadas, Costo y Equivalente de referencia (el texto a
+  precio de `MODELO_REFERENCIA`; imágenes y video a su precio).
+- **Gráfico**: US$ por día (o por hora), con llamadas y unidades en el tooltip.
+- **Desgloses** (llamadas, unidades, US$ y % del total, de mayor a menor costo): Por modelo, Por uso, Por clave, Por
+  usuario, Por cliente, Por marca, Por especialista y «Llamadas y trazas» (las últimas 50 del período).
+- **Por uso** (`uso_ia.uso_de`, deducido de `origen`, `accion`, `unidad`, `modelo`, `ventana` y `rol_experto`): Texto
+  / chat (whatsapp, chat_crm, webservice, widget, chatbot), Texto en Generar con IA y Planificador (`contenido` desde
+  `/publicaciones/generar-con-ia/` o el Planificador), Texto de equipos de marca, Mi marca (`/crm/perfil_empresa/`,
+  `/crm/mi-equipo-de-marca/` o acción `llenar_marca*`), Generación de imagen, Edición de imagen (`editar_imagen`),
+  Generación de video, Resúmenes y sentimiento, Asistentes de configuración, Auditoría, Análisis de imagen,
+  Comentarios, Otros y «Sin identificar» (filas sin origen).
+- Consultas: el resumen hace 8 agregadas (día u hora y modelo, clave, cliente, marca, especialista, uso, usuario,
+  últimas llamadas) y nunca lee los textos del prompt ni de la respuesta.
+
+### Trazas de cada llamada (`crm/trazas_consumo.py`)
+
+- Sin tablas nuevas ni migración: `ConsumoTokenIA` ya tenía `prompt_full`, `respuesta_full`, `mensaje_usuario` y
+  `prompt_preview`. «Ver traza» (en «Llamadas y trazas», en la franja en vivo y en el detalle de «Consumo por
+  usuario») pide `action=traza_consumo&id=` y abre un modal con los datos de la llamada y las pestañas «Lo que se
+  envió», «Lo que respondió» y «Pedido de la persona». Solo administrador de la plataforma (403 si no).
+- Al guardar (`ConsumoTokenIA._completar_trazabilidad`) y al mostrar, `limpiar` oculta claves de API, `Bearer`,
+  `api_key=`, `password=`, JWT, cambia imágenes en base64 por su tamaño y recorta cada texto a 20.000 caracteres.
+- Quién guarda la traza desde el 2026-12-10: el motor de equipos de marca (`crm/equipos_marca_motor._registrar`:
+  sistema + mensaje y la respuesta del modelo o el motivo del fallo; cubre Generar con IA, Planificador, Mi marca y
+  las pruebas), las imágenes (`agents_ai/generacion_imagen.registrar_consumo`: el prompt, el tamaño de la imagen de
+  entrada y «N imágenes JPEG: tamaños», nunca los bytes) y las pruebas de video (`generacion_video.registrar_consumo`:
+  prompt y tarea). El chat de prueba de agentes y la API ya la guardaban. Sin traza todavía: los clips del reel
+  (`whatsapp/reel_clip._registrar_consumo`), el pipeline de WhatsApp (`procesar_mensaje`), resumidor/sentimiento y
+  `agents_ai/ai_actions/base.log_consumo`; el modal lo dice.
 
 ## Consumo por usuario (`crm/consumo_usuarios.py`, 2026-12-05)
 
@@ -50,7 +80,7 @@ Pedido del dueño: saber quién gastó la IA, desde qué ventana, en qué acció
   (`generar_video`). No hay generación de imágenes con Gemini en el código: solo su precio.
 - Pantalla (pedido del dueño: «por fechas, por acción, por usuario, ver en tiempo real, ver por hoy cuántos tokens y
   cuánto en dinero»):
-  - Períodos rápidos Hoy (por defecto) · Ayer · 7 días · 30 días · Este mes · Rango (desde/hasta). «Hoy» es desde la
+  - Períodos rápidos Hoy (por defecto) · Ayer · 7 días · 30 días · Este mes · Mes anterior · Rango (desde/hasta; compartido con «Uso y costos» por la URL). «Hoy» es desde la
     medianoche local del servidor (`TIME_ZONE` America/Guayaquil; el proyecto no usa `USE_TZ`).
   - Franja fija «Hoy» arriba, aunque se mire otro período: tokens, llamadas y US$ desde las 00:00 y 24 barras por hora
     (HTML y CSS, alto en 20 niveles `.cia-pu-n0`…`n20`, tokens y US$ de cada hora en el `title`). Usa los filtros que no
@@ -95,3 +125,4 @@ viven dentro de `.tab-content`.
 
     DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_uso_alertas
     DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_consumo_por_usuario
+    DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_equipos_marca_motor

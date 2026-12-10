@@ -46,8 +46,27 @@
         return new URLSearchParams(new FormData(f));
     }
 
+    function periodoDeUrl() {
+        var url = new URLSearchParams(window.location.search);
+        var datos = new URLSearchParams();
+        ['periodo', 'desde', 'hasta'].forEach(function (c) { if (url.get(c)) { datos.set(c, url.get(c)); } });
+        return datos;
+    }
+
+    function escribirUrl() {
+        var f = formulario();
+        if (!f) { return; }
+        var elegido = f.querySelector('input[name="periodo"]:checked');
+        var periodo = elegido ? elegido.value : 'hoy';
+        var url = new URLSearchParams(window.location.search);
+        url.set('periodo', periodo);
+        if (periodo === 'rango') { url.set('desde', f.elements.desde.value); url.set('hasta', f.elements.hasta.value); } else { url.delete('desde'); url.delete('hasta'); }
+        window.history.replaceState(null, '', window.location.pathname + '?' + url.toString() + window.location.hash);
+        document.dispatchEvent(new CustomEvent('cia:periodo', { detail: { origen: 'por_usuario' } }));
+    }
+
     function cargarTodo(datos) {
-        pedir(datos || new URLSearchParams(), 'consumo_por_usuario', raiz(), function () { cargado = true; programar(); });
+        pedir(datos || periodoDeUrl(), 'consumo_por_usuario', raiz(), function () { cargado = true; programar(); });
     }
 
     function refrescar(pagina) {
@@ -92,8 +111,10 @@
             f.querySelectorAll('.cia-pu-rango').forEach(function (c) { c.classList.toggle('d-none', !rango); });
             var datos = datosDelFormulario(1);
             cargarTodo(datos);
+            escribirUrl();
             return;
         }
+        if (e.target.name === 'desde' || e.target.name === 'hasta') { escribirUrl(); }
         refrescar(1);
     });
 
@@ -121,6 +142,10 @@
         }
         var pagina = e.target.closest ? e.target.closest('.cia-pu-pagina') : null;
         if (pagina) { refrescar(pagina.dataset.pagina); }
+    });
+
+    document.addEventListener('cia:periodo', function (e) {
+        if (e.detail && e.detail.origen !== 'por_usuario') { cargado = false; }
     });
 
     if (document.querySelector('#ciaPorUsuario.active')) { cargarTodo(); }

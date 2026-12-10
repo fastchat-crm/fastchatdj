@@ -1629,6 +1629,11 @@ class ConsumoTokenIA(models.Model):
         except Exception:
             logger.exception('ConsumoTokenIA: no se pudo leer la petición en curso')
         try:
+            from crm.trazas_consumo import limpiar_consumo
+            limpiar_consumo(self)
+        except Exception:
+            logger.exception('ConsumoTokenIA: no se pudo limpiar la traza')
+        try:
             if self.costo_usd is None:
                 from crm import costos_ia
                 self.costo_usd = Decimal(str(round(costos_ia.costo_desde_consumo(self), 6)))

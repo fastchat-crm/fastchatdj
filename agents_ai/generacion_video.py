@@ -245,7 +245,8 @@ def consultar_tarea(clave, tarea):
     raise ErrorVideo('respuesta')
 
 
-def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO):
+def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO, prompt='', respuesta=''):
+    """Consumo por segundo de video con su traza: el `prompt` enviado y la `respuesta` (tarea o enlace del clip)."""
     from crm.alertas_consumo import verificar_alerta_consumo
     from crm.models import ConsumoTokenIA
     from agents_ai.providers import magnific
@@ -254,5 +255,6 @@ def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO):
     tokens = tokens_de_video(segundos)
     ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
                                   modelo=clave.modelo, origen=origen, accion='generar_video', unidad='segundo',
-                                  unidades=int(segundos))
+                                  unidades=int(segundos), prompt_preview=str(prompt or '')[:300],
+                                  prompt_full=str(prompt or ''), respuesta_full=str(respuesta or ''))
     verificar_alerta_consumo(clave, tokens)

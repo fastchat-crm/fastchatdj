@@ -291,7 +291,7 @@ def _procesar_accion(request, perfil):
             return _revisar_prompt(request, perfil)
         if action == 'form_key':
             return _form_key(request, perfil)
-        if action == 'uso_costos':
+        if action in ('uso_costos', 'uso_vivo', 'traza_consumo'):
             return view_centro_ia_uso.uso_costos(request)
         if action == 'consumo_por_usuario':
             return view_centro_ia_uso.consumo_por_usuario(request)

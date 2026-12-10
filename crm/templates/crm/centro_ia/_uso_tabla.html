@@ -1,26 +1,26 @@
 {% load humanize %}
 <div class="cia-card">
-    {% if mas %}<div class="alert alert-info small m-3 mb-0" role="status">Se muestran los de más uso; hay {{ mas }} más.</div>{% endif %}
+    {% if mas %}<div class="alert alert-info small m-3 mb-0" role="status">Se muestran los de más gasto; hay {{ mas }} más.</div>{% endif %}
     {% if filas %}
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 cia-uso-tabla">
                 <thead>
                     <tr>
                         <th scope="col">{{ titulo }}</th>
-                        <th scope="col" class="text-end">Tokens</th>
                         <th scope="col" class="text-end">Llamadas</th>
+                        <th scope="col" class="text-end">Unidades</th>
                         <th scope="col" class="text-end">Costo (US$)</th>
-                        <th scope="col" class="text-end">Equivalente (US$)</th>
+                        <th scope="col" class="cia-uso-pct-col">% del total</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for f in filas %}
                         <tr>
                             <td class="fw-medium">{{ f.nombre }}</td>
-                            <td class="text-end">{{ f.tokens|intcomma }}</td>
-                            <td class="text-end">{{ f.llamadas|intcomma }}</td>
-                            <td class="text-end">{{ f.costo|floatformat:2 }}</td>
-                            <td class="text-end">{{ f.equivalente|floatformat:2 }}</td>
+                            <td class="text-end cia-pu-mono">{{ f.llamadas|intcomma }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ f.unidades_txt }}</td>
+                            <td class="text-end text-nowrap cia-pu-mono">{{ f.costo_txt }}{% if f.estimadas %} <span class="badge bg-secondary cia-pu-estimado" title="{{ f.estimadas }} llamada{{ f.estimadas|pluralize }} sin costo guardado">estimado</span>{% endif %}</td>
+                            <td class="cia-uso-pct-col"><div class="d-flex align-items-center gap-2"><progress class="cia-uso-pct" value="{{ f.porcentaje|stringformat:'.1f' }}" max="100" aria-label="{{ f.porcentaje }} % del costo"></progress><span class="small cia-pu-mono text-nowrap">{{ f.porcentaje|floatformat:1 }} %</span></div></td>
                         </tr>
                     {% endfor %}
                 </tbody>

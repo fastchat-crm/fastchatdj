@@ -1,38 +1,97 @@
 {% load humanize %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <p class="mb-0 text-muted small">Del {{ u.desde|date:"d/m/Y" }} al {{ u.hasta|date:"d/m/Y" }}. Solo cantidades, nunca textos.</p>
-    <div class="d-flex align-items-center gap-2">
-        <label for="ciaUsoDias" class="small mb-0">Período</label>
-        <select id="ciaUsoDias" class="form-select form-select-sm cia-uso-dias">
-            {% for d in u.dias_permitidos %}<option value="{{ d }}"{% if d == u.dias %} selected{% endif %}>Últimos {{ d }} días</option>{% endfor %}
-        </select>
-        <a class="btn btn-light btn-sm text-nowrap" href="/whatsapp/trazas/"><i class="fa fa-route me-1" aria-hidden="true"></i>Trazas IA</a>
+<form id="ciaUsoFiltro" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-lg">
+        <p class="mb-0 text-muted small">{% if u.por_hora %}El {{ u.desde|date:"d/m/Y" }}, por hora{% else %}Del {{ u.desde|date:"d/m/Y" }} al {{ u.hasta|date:"d/m/Y" }}{% endif %}. Costo real guardado en cada llamada.</p>
     </div>
-</div>
+    <div class="col-6 col-sm-auto">
+        <label for="ciaUsoPeriodo" class="form-label small mb-1">Período</label>
+        <select id="ciaUsoPeriodo" name="periodo" class="form-select cia-uso-dias">
+            {% for valor, rotulo in u.periodos %}<option value="{{ valor }}"{% if valor == u.periodo.periodo %} selected{% endif %}>{% if valor == '7' or valor == '30' %}Últimos {{ rotulo }}{% else %}{{ rotulo }}{% endif %}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-sm-auto cia-uso-rango{% if u.periodo.periodo != 'rango' %} d-none{% endif %}">
+        <label for="ciaUsoDesde" class="form-label small mb-1">Desde</label>
+        <input type="date" id="ciaUsoDesde" name="desde" class="form-control" value="{{ u.desde|date:'Y-m-d' }}">
+    </div>
+    <div class="col-6 col-sm-auto cia-uso-rango{% if u.periodo.periodo != 'rango' %} d-none{% endif %}">
+        <label for="ciaUsoHasta" class="form-label small mb-1">Hasta</label>
+        <input type="date" id="ciaUsoHasta" name="hasta" class="form-control" value="{{ u.hasta|date:'Y-m-d' }}">
+    </div>
+    <div class="col-6 col-sm-auto cia-uso-rango{% if u.periodo.periodo != 'rango' %} d-none{% endif %}">
+        <button type="submit" class="btn btn-primary text-nowrap"><i class="fa fa-check me-1" aria-hidden="true"></i>Aplicar</button>
+    </div>
+    <div class="col-6 col-sm-auto">
+        <a class="btn btn-secondary text-nowrap" href="/whatsapp/trazas/"><i class="fa fa-route me-1" aria-hidden="true"></i>Trazas IA</a>
+    </div>
+</form>
+
+<div id="ciaUsoVivo" class="cia-card cia-uso-vivo" aria-live="polite">{% include 'crm/centro_ia/_uso_vivo.html' %}</div>
 
 <div class="row g-3 mb-3">
-    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Tokens</p><p class="cia-kpi-valor">{{ u.total.tokens|intcomma }}</p><p class="cia-kpi-nota">{{ u.total.entrada|intcomma }} de entrada y {{ u.total.salida|intcomma }} de salida</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Tokens de texto</p><p class="cia-kpi-valor">{{ u.total.tokens|intcomma }}</p><p class="cia-kpi-nota">{% if u.total.imagenes or u.total.segundos %}más {% if u.total.imagenes %}{{ u.total.imagenes|floatformat:0 }} {% if u.total.imagenes == 1 %}imagen{% else %}imágenes{% endif %}{% endif %}{% if u.total.imagenes and u.total.segundos %} y {% endif %}{% if u.total.segundos %}{{ u.total.segundos|floatformat:0 }} s de video{% endif %}{% else %}{{ u.total.entrada|intcomma }} de entrada y {{ u.total.salida|intcomma }} de salida{% endif %}</p></div></div>
     <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Llamadas</p><p class="cia-kpi-valor">{{ u.total.llamadas|intcomma }}</p><p class="cia-kpi-nota">al modelo de IA</p></div></div>
-    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Costo estimado</p><p class="cia-kpi-valor">US$ {{ u.total.costo|floatformat:2 }}</p><p class="cia-kpi-nota">por tokens; los modelos con suscripción fija cuentan 0</p></div></div>
-    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Equivalente de referencia</p><p class="cia-kpi-valor">US$ {{ u.total.equivalente|floatformat:2 }}</p><p class="cia-kpi-nota">lo que costaría en un modelo de pago por token</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Costo</p><p class="cia-kpi-valor">US$ {{ u.total.costo_txt }}</p><p class="cia-kpi-nota">{% if u.total.estimadas %}{{ u.total.estimadas|intcomma }} llamada{{ u.total.estimadas|pluralize }} sin costo guardado, estimada{{ u.total.estimadas|pluralize }} con los precios de hoy{% else %}texto por tokens, imágenes por imagen y video por segundo{% endif %}</p></div></div>
+    <div class="col-6 col-xl-3"><div class="cia-card cia-kpi"><p class="cia-kpi-etiqueta">Equivalente de referencia</p><p class="cia-kpi-valor">US$ {{ u.total.equivalente_txt }}</p><p class="cia-kpi-nota">el texto a precio de un modelo de pago por token</p></div></div>
 </div>
 
 <div class="cia-card">
-    <div class="cia-card-head"><div><h6>Tokens por día</h6><small>Una barra por día del período</small></div></div>
-    <div class="cia-card-body"><div id="ciaUsoGrafico" class="cia-uso-grafico" role="img" aria-label="Tokens por día"></div></div>
+    <div class="cia-card-head"><div><h6>{% if u.por_hora %}Gasto por hora{% else %}Gasto por día{% endif %}</h6><small>US$ de cada {% if u.por_hora %}hora{% else %}día{% endif %}; al pasar el mouse, las llamadas y las unidades</small></div></div>
+    <div class="cia-card-body"><div id="ciaUsoGrafico" class="cia-uso-grafico" role="img" aria-label="{% if u.por_hora %}Gasto por hora{% else %}Gasto por día{% endif %}"></div></div>
 </div>
 
 <ul class="nav nav-tabs mb-3" role="tablist">
     <li class="nav-item"><button class="nav-link active text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoModelo" type="button">Por modelo</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoFuncion" type="button">Por uso</button></li>
     <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoClave" type="button">Por clave</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoUsuario" type="button">Por usuario</button></li>
     <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoCliente" type="button">Por cliente</button></li>
     <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoMarca" type="button">Por marca</button></li>
     <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoEspecialista" type="button">Por especialista</button></li>
+    <li class="nav-item"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#ciaUsoLlamadas" type="button">Llamadas y trazas</button></li>
 </ul>
 <div class="tab-content">
     <div class="tab-pane fade show active" id="ciaUsoModelo" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_modelo mas=u.modelos_mas titulo='Modelo' %}</div>
+    <div class="tab-pane fade" id="ciaUsoFuncion" role="tabpanel"><p class="text-muted small mb-2">Qué función del sistema gastó: chat de los agentes, texto de Generar con IA, imágenes, video, Mi marca y las demás.</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_uso mas=0 titulo='Uso' %}</div>
     <div class="tab-pane fade" id="ciaUsoClave" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_clave mas=u.claves_mas titulo='Clave' %}</div>
+    <div class="tab-pane fade" id="ciaUsoUsuario" role="tabpanel"><p class="text-muted small mb-2">Quién pidió la llamada. «Sistema» son tareas sin usuario (programadas, webhooks); «Sin dato», llamadas anteriores a este registro. El detalle está en la pestaña «Consumo por usuario».</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_usuario mas=u.usuarios_mas titulo='Usuario' %}</div>
     <div class="tab-pane fade" id="ciaUsoCliente" role="tabpanel">{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_cliente mas=u.clientes_mas titulo='Cliente' %}</div>
     <div class="tab-pane fade" id="ciaUsoMarca" role="tabpanel"><p class="text-muted small mb-2">Contenido de Equipos de marca con claves de la plataforma, contado a la marca que lo pidió.</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_marca mas=u.marcas_mas titulo='Marca' %}</div>
     <div class="tab-pane fade" id="ciaUsoEspecialista" role="tabpanel"><p class="text-muted small mb-2">Consumo de cada especialista de Equipos de marca, de todas las marcas y de las pruebas del administrador.</p>{% include 'crm/centro_ia/_uso_tabla.html' with filas=u.por_especialista mas=u.especialistas_mas titulo='Especialista' %}</div>
+    <div class="tab-pane fade" id="ciaUsoLlamadas" role="tabpanel">
+        <p class="text-muted small mb-2">Las últimas {{ u.limite_llamadas }} llamadas del período. «Ver traza» muestra lo que se envió al modelo y lo que respondió.</p>
+        <div class="cia-card">
+            {% if u.llamadas %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 cia-uso-tabla cia-pu-detalle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Usuario</th>
+                                <th scope="col">Uso</th>
+                                <th scope="col">Modelo</th>
+                                <th scope="col" class="text-end">Unidades</th>
+                                <th scope="col" class="text-end">Costo (US$)</th>
+                                <th scope="col" class="text-end"><span class="visually-hidden">Traza</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for l in u.llamadas %}
+                                <tr>
+                                    <td class="text-nowrap">{{ l.fecha|date:"d/m/Y H:i:s" }}</td>
+                                    <td>{{ l.usuario }}</td>
+                                    <td>{{ l.uso }}</td>
+                                    <td>{{ l.modelo }}</td>
+                                    <td class="text-end text-nowrap cia-pu-mono">{{ l.unidades_txt }}</td>
+                                    <td class="text-end text-nowrap cia-pu-mono">{{ l.costo_txt }}{% if l.estimado %} <span class="badge bg-secondary cia-pu-estimado">estimado</span>{% endif %}</td>
+                                    <td class="text-end"><button type="button" class="btn btn-secondary btn-sm text-nowrap cia-traza-ver" data-id="{{ l.id }}"><i class="fa fa-route me-1" aria-hidden="true"></i>Ver traza</button></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted m-3">Todavía no hay llamadas en este período.</p>
+            {% endif %}
+        </div>
+    </div>
 </div>

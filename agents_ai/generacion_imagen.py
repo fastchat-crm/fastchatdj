@@ -257,14 +257,25 @@ def _clave_con_cupo(clave):
     return elegida
 
 
-def registrar_consumo(clave, origen=ORIGEN_CONSUMO, imagenes=1, perfil_id=None):
+def _traza_imagenes(imagenes):
+    """Lo que respondió el proveedor, sin las imágenes: cuántas y su tamaño."""
+    tamanos = ', '.join(f'{max(1, round(len(i) / 1024))} KB' for i in imagenes if isinstance(i, (bytes, bytearray)))
+    return f'{len(imagenes)} imagen(es) JPEG' + (f': {tamanos}' if tamanos else '')
+
+
+def registrar_consumo(clave, origen=ORIGEN_CONSUMO, imagenes=1, perfil_id=None, prompt='', respuesta='',
+                      edicion=False):
+    """Consumo por imagen con su traza: el `prompt` enviado y la `respuesta` resumida (nunca los bytes). Con
+    `edicion` la acción es «Editar imagen»."""
     from crm.alertas_consumo import verificar_alerta_consumo
     from crm.models import ConsumoTokenIA
     tokens = tokens_por_imagen() * imagenes
     extra = {'perfil_id': perfil_id} if perfil_id and any(f.name == 'perfil' for f in ConsumoTokenIA._meta.fields) else {}
     ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
-                                  modelo=clave.modelo, origen=origen, accion='generar_imagen', unidad='imagen',
-                                  unidades=imagenes, **extra)
+                                  modelo=clave.modelo, origen=origen,
+                                  accion='editar_imagen' if edicion else 'generar_imagen', unidad='imagen',
+                                  unidades=imagenes, prompt_preview=str(prompt or '')[:300],
+                                  prompt_full=str(prompt or ''), respuesta_full=str(respuesta or ''), **extra)
     verificar_alerta_consumo(clave, tokens)
 
 
@@ -316,7 +327,10 @@ def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, orige
         _informar_error(elegida, error, origen)
         raise
     try:
-        registrar_consumo(elegida, origen, imagenes=len(imagenes), perfil_id=perfil_id)
+        enviado = str(prompt or '') + (f'\n\n[Imagen de entrada: {max(1, round(len(imagen_entrada) / 1024))} KB]'
+                                       if isinstance(imagen_entrada, (bytes, bytearray)) else '')
+        registrar_consumo(elegida, origen, imagenes=len(imagenes), perfil_id=perfil_id, prompt=enviado,
+                          respuesta=_traza_imagenes(imagenes), edicion=bool(imagen_entrada))
     except Exception:
         logger.exception('No se pudo registrar el consumo de la imagen de la key %s', getattr(elegida, 'id', '?'))
     return imagenes

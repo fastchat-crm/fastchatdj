@@ -3,7 +3,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/assets/plugins/switchery/switchery.min.css">
-    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v3.7">
+    <link rel="stylesheet" href="/static/css/crm/centro_ia.css?v3.9">
     <script src="/static/assets/plugins/switchery/switchery.min.js"></script>
     <script src="/static/js/crm/centro_ia_claves_defecto.js?v1.2" defer></script>
     <script src="/static/js/crm/centro_ia_varios_usos.js?v1.2" defer></script>
@@ -462,6 +462,23 @@
     </div>
 </div>
 
+{% if 'uso' in pestanas or 'por_usuario' in pestanas %}
+<div class="modal fade" id="ciaModalTraza" tabindex="-1" aria-labelledby="ciaTrazaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="ciaTrazaTitulo">Traza de la llamada</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="ciaTrazaCuerpo"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <div class="modal fade" id="ciaModalPrueba" tabindex="-1" aria-labelledby="ciaPruebaTitulo">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -492,8 +509,8 @@
 
 {% block jscript %}
 <script src="/static/assets_riz/libs/apexcharts/apexcharts.min.js"></script>
-<script src="/static/js/crm/centro_ia_uso.js?v1.1"></script>
-<script src="/static/js/crm/centro_ia_consumo_usuarios.js?v1.0"></script>
+<script src="/static/js/crm/centro_ia_uso.js?v1.2"></script>
+<script src="/static/js/crm/centro_ia_consumo_usuarios.js?v1.1"></script>
 <script src="/static/js/crm/centro_ia_precios.js?v1.1"></script>
 <script>
 function ciaEscHtml(s) {

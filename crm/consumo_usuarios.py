@@ -18,7 +18,8 @@ from django.db.models.functions import ExtractHour
 from crm import costos_ia
 
 PERIODOS = (('hoy', 'Hoy'), ('ayer', 'Ayer'), ('7', '7 días'), ('30', '30 días'), ('mes', 'Este mes'),
-            ('rango', 'Rango'))
+            ('mes_anterior', 'Mes anterior'), ('rango', 'Rango'))
+MAX_DIAS_RANGO = 366
 PERIODO_POR_DEFECTO = 'hoy'
 REFRESCO_SEG = 15
 NIVELES_BARRA = 20
@@ -27,7 +28,8 @@ MAX_CSV = 50_000
 LIMITE_OPCIONES = 300
 SISTEMA = 'sistema'
 SIN_DATO = 'sin_dato'
-ACCIONES_EXTRA = (('generar_imagen', 'Generar imagen'), ('generar_video', 'Generar video'))
+ACCIONES_EXTRA = (('generar_imagen', 'Generar imagen'), ('editar_imagen', 'Editar imagen'),
+                  ('generar_video', 'Generar video'))
 CAMPOS_DETALLE = ('id', 'fecha', 'ventana', 'accion', 'origen', 'modelo', 'tokens_entrada', 'tokens_salida', 'unidad',
                   'unidades', 'costo_usd', 'usuario_id', 'usuario__first_name', 'usuario__last_name',
                   'usuario__username', 'perfil__nombre_empresa')
@@ -52,21 +54,32 @@ def _rango(periodo, hoy, datos):
         return hoy - timedelta(days=int(periodo) - 1), hoy
     if periodo == 'mes':
         return hoy.replace(day=1), hoy
+    if periodo == 'mes_anterior':
+        fin = hoy.replace(day=1) - timedelta(days=1)
+        return fin.replace(day=1), fin
     if periodo == 'rango':
         hasta = _fecha(datos.get('hasta'), hoy)
         desde = _fecha(datos.get('desde'), hasta)
-        return (hasta, desde) if desde > hasta else (desde, hasta)
+        desde, hasta = (hasta, desde) if desde > hasta else (desde, hasta)
+        return max(desde, hasta - timedelta(days=MAX_DIAS_RANGO - 1)), hasta
     return hoy, hoy
+
+
+def periodo_de(datos, hoy, defecto=PERIODO_POR_DEFECTO):
+    """(periodo, desde, hasta) validados de `datos`; lo comparten las pestañas «Uso y costos» y «Consumo por usuario»
+    (mismos nombres en la URL: `periodo`, `desde`, `hasta`). Un rango abarca como mucho `MAX_DIAS_RANGO` días."""
+    periodo = (datos.get('periodo') or '').strip()
+    if periodo not in dict(PERIODOS):
+        periodo = defecto
+    desde, hasta = _rango(periodo, hoy, datos)
+    return periodo, desde, hasta
 
 
 def leer_filtros(datos, hoy=None):
     """Filtros validados de un QueryDict o dict. Lo que no es válido se ignora (o vuelve al valor por defecto).
     `hoy` es la fecha local del servidor (`TIME_ZONE`, America/Guayaquil; el proyecto no usa USE_TZ)."""
     hoy = hoy or datetime.now().date()
-    periodo = (datos.get('periodo') or '').strip()
-    if periodo not in dict(PERIODOS):
-        periodo = PERIODO_POR_DEFECTO
-    desde, hasta = _rango(periodo, hoy, datos)
+    periodo, desde, hasta = periodo_de(datos, hoy)
     usuario = (datos.get('usuario') or '').strip()
     if usuario not in (SISTEMA, SIN_DATO):
         usuario = _id(usuario)
@@ -167,7 +180,7 @@ def _detalle(fila, rotulos):
     clave = _clave_usuario(fila['usuario_id'], fila['usuario_id'] is None and not fila['accion'])
     antiguo = clave == SIN_DATO
     return {
-        'fecha': fila['fecha'], 'usuario': _rotulo(clave, _nombre(
+        'id': fila['id'], 'fecha': fila['fecha'], 'usuario': _rotulo(clave, _nombre(
             fila['usuario__first_name'], fila['usuario__last_name'], fila['usuario__username'])),
         'ventana': fila['ventana'] or ('Sin dato' if antiguo else 'Sin ventana (sistema)'),
         'accion': rotulos.get(fila['accion'] or fila['origen'], fila['accion'] or fila['origen'] or 'Sin dato'),

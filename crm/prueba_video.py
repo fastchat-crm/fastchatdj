@@ -117,7 +117,7 @@ def _registrar(clave, id_tarea):
         return
     try:
         with transaction.atomic():
-            video.registrar_consumo(clave)
+            video.registrar_consumo(clave, prompt=video.PROMPT_PRUEBA_VIDEO, respuesta=f'Tarea {id_tarea}')
     except Exception:
         logger.exception('Prueba de video: no se pudo registrar el consumo de la clave %s', clave.id)
 

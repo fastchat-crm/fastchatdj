@@ -1,0 +1,25 @@
+<div class="row g-3 align-items-center" data-refresco="{{ v.refresco_seg }}">
+    <div class="col-12 col-lg-auto">
+        <p class="cia-uso-vivo-titulo mb-0"><span class="cia-uso-vivo-punto" aria-hidden="true"></span>Hoy en vivo</p>
+        <p class="small text-muted mb-0">Actualizado a las {{ v.generado|date:"H:i:s" }}</p>
+    </div>
+    <div class="col-6 col-lg">
+        <p class="cia-kpi-etiqueta">Gasto de hoy</p>
+        <p class="cia-uso-vivo-valor">US$ {{ v.hoy.costo_txt }}</p>
+        <p class="cia-kpi-nota">{{ v.hoy.llamadas }} llamada{{ v.hoy.llamadas|pluralize }} desde las 00:00</p>
+    </div>
+    <div class="col-6 col-lg">
+        <p class="cia-kpi-etiqueta">Última hora</p>
+        <p class="cia-uso-vivo-valor">US$ {{ v.hora.costo_txt }}</p>
+        <p class="cia-kpi-nota">{{ v.hora.llamadas }} llamada{{ v.hora.llamadas|pluralize }}</p>
+    </div>
+    <div class="col-12 col-lg-5">
+        <p class="cia-kpi-etiqueta">Última llamada</p>
+        {% if v.ultima %}
+            <p class="mb-0 fw-medium">{{ v.ultima.modelo }} · US$ {{ v.ultima.costo_txt }} <span class="text-muted fw-normal">{{ v.ultima.hace }}</span></p>
+            <p class="cia-kpi-nota">{{ v.ultima.usuario }} · {{ v.ultima.uso }} · {{ v.ultima.unidades_txt }} <button type="button" class="btn btn-secondary btn-sm ms-1 cia-traza-ver" data-id="{{ v.ultima.id }}">Ver traza</button></p>
+        {% else %}
+            <p class="mb-0 text-muted">Sin llamadas en los últimos 30 días.</p>
+        {% endif %}
+    </div>
+</div>

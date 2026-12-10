@@ -11,7 +11,7 @@ from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 
 from core.funciones import log
-from crm import claves_defecto, consumo_usuarios, uso_ia
+from crm import claves_defecto, consumo_usuarios, trazas_consumo, uso_ia
 from seguridad.perfiles import GRUPO_ADMINISTRACION, es_administrador_plataforma
 
 TOPE_UMBRAL = 2_147_483_647
@@ -23,11 +23,26 @@ def _rechazo():
 
 
 def uso_costos(request):
+    """Acciones de la pestaña: `uso_costos` (todo el período), `uso_vivo` (la franja «Hoy en vivo», cada
+    `uso_ia.REFRESCO_SEG` s) y `traza_consumo` (lo que se envió y respondió en una llamada)."""
     if not es_administrador_plataforma(request.user):
         return _rechazo()
-    resumen = uso_ia.resumen_uso(request.POST.get('dias'))
-    html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen})
-    return JsonResponse({'error': False, 'html': html, 'serie': resumen['serie'], 'dias': resumen['dias']})
+    action = request.POST.get('action')
+    if action == 'uso_vivo':
+        html = render_to_string('crm/centro_ia/_uso_vivo.html', {'v': uso_ia.en_vivo()})
+        return JsonResponse({'error': False, 'html': html})
+    if action == 'traza_consumo':
+        texto = (request.POST.get('id') or '').strip()
+        traza = trazas_consumo.detalle(int(texto)) if texto.isascii() and texto.isdigit() and len(texto) <= 18 else None
+        if traza is None:
+            return JsonResponse({'error': True, 'message': 'No se encontró esa llamada.'})
+        return JsonResponse({'error': False, 'html': render_to_string('crm/centro_ia/_traza_consumo.html', {'t': traza})})
+    resumen = uso_ia.resumen_uso(uso_ia.leer_periodo(request.POST))
+    html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen, 'v': uso_ia.en_vivo()})
+    periodo = resumen['periodo']
+    return JsonResponse({'error': False, 'html': html, 'serie': resumen['serie'], 'por_hora': resumen['por_hora'],
+                         'periodo': periodo['periodo'], 'desde': periodo['desde'].isoformat(),
+                         'hasta': periodo['hasta'].isoformat(), 'refresco_seg': uso_ia.REFRESCO_SEG})
 
 
 def consumo_por_usuario(request):

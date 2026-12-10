@@ -386,4 +386,4 @@ class PestanaTest(Base):
         for marca in ('id="ciaPorUsuario"', 'data-bs-target="#ciaPorUsuario"'):
             self.assertIn(marca, con)
             self.assertNotIn(marca, sin)
-        self.assertIn('/static/js/crm/centro_ia_consumo_usuarios.js?v1.0', con)
+        self.assertIn('/static/js/crm/centro_ia_consumo_usuarios.js?v1.1', con)

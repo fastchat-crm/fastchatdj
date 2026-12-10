@@ -1,0 +1,26 @@
+<div class="row g-2 mb-3 small cia-traza-datos">
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Fecha</span>{{ t.fecha|date:"d/m/Y H:i:s" }}</div>
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Usuario</span>{{ t.usuario }}</div>
+    <div class="col-12 col-md-4"><span class="text-muted d-block">Ventana</span><span class="text-break">{{ t.ventana }}</span></div>
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Uso</span>{{ t.uso }}</div>
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Acción</span>{{ t.accion }}{% if t.especialista %} · {{ t.especialista }}{% endif %}</div>
+    <div class="col-12 col-md-4"><span class="text-muted d-block">Modelo y clave</span>{{ t.modelo }}{% if t.clave %} · {{ t.clave }}{% endif %}</div>
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Unidades</span>{{ t.unidades }}</div>
+    <div class="col-6 col-md-4"><span class="text-muted d-block">Costo</span>US$ {{ t.costo }}{% if t.estimado %} <span class="badge bg-secondary">estimado</span>{% endif %}</div>
+    {% if t.marca or t.agente %}<div class="col-12 col-md-4"><span class="text-muted d-block">{% if t.marca %}Marca{% else %}Agente{% endif %}</span>{% if t.marca %}{{ t.marca }}{% else %}{{ t.agente }}{% endif %}</div>{% endif %}
+</div>
+{% if t.enviado or t.recibido %}
+    <ul class="nav nav-tabs mb-2" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ciaTrazaEnviado" type="button">Lo que se envió</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaTrazaRecibido" type="button">Lo que respondió</button></li>
+        {% if t.mensaje_usuario %}<li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ciaTrazaPedido" type="button">Pedido de la persona</button></li>{% endif %}
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="ciaTrazaEnviado" role="tabpanel">{% if t.enviado %}<pre class="cia-traza-texto">{{ t.enviado }}</pre>{% else %}<p class="text-muted">No se guardó lo que se envió.</p>{% endif %}</div>
+        <div class="tab-pane fade" id="ciaTrazaRecibido" role="tabpanel">{% if t.recibido %}<pre class="cia-traza-texto">{{ t.recibido }}</pre>{% else %}<p class="text-muted">No se guardó la respuesta.</p>{% endif %}</div>
+        {% if t.mensaje_usuario %}<div class="tab-pane fade" id="ciaTrazaPedido" role="tabpanel"><pre class="cia-traza-texto">{{ t.mensaje_usuario }}</pre></div>{% endif %}
+    </div>
+    <p class="small text-muted mt-2 mb-0">Las claves y contraseñas se ocultan, las imágenes se muestran solo con su tamaño y cada texto se recorta a 20.000 caracteres.</p>
+{% else %}
+    <div class="alert alert-info mb-0" role="status">Esta llamada no guardó lo que se envió ni la respuesta. Se guardan desde el 10/12/2026 en Generar con IA, los equipos de marca, Mi marca, las imágenes y las pruebas de video; el chat de prueba de agentes ya las guardaba.</div>
+{% endif %}

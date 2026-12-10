@@ -426,7 +426,9 @@ def etiqueta_clave(clave):
     return eq.etiqueta_clave(clave)
 
 
-def _registrar(clave, modelo, perfil, experto, pedido, entrada, salida):
+def _registrar(clave, modelo, perfil, experto, pedido, entrada, salida, enviado='', respuesta=''):
+    """Consumo de una llamada con su traza (`enviado`: sistema y mensaje; `respuesta`: el texto del modelo o el
+    motivo del fallo). `ConsumoTokenIA` oculta secretos y recorta los textos al guardar (`crm/trazas_consumo.py`)."""
     try:
         from crm.alertas_consumo import verificar_alerta_consumo
         from .models import ConsumoTokenIA
@@ -434,10 +436,15 @@ def _registrar(clave, modelo, perfil, experto, pedido, entrada, salida):
             ConsumoTokenIA.objects.create(
                 apikey=clave, perfil=perfil, rol_experto=experto.rol, origen='contenido', modelo=modelo,
                 tokens_entrada=entrada, tokens_salida=salida, tokens_total=entrada + salida,
-                prompt_preview=limpiar_dato(pedido, 300), mensaje_usuario=limpiar_dato(pedido, MAX_PEDIDO))
+                prompt_preview=limpiar_dato(pedido, 300), mensaje_usuario=limpiar_dato(pedido, MAX_PEDIDO),
+                prompt_full=enviado or '', respuesta_full=respuesta or '')
         verificar_alerta_consumo(clave, entrada + salida)
     except Exception:
         logger.exception('Equipos de marca: no se pudo registrar el consumo')
+
+
+def _traza_enviada(sistema, usuario):
+    return f'[Sistema]\n{sistema or ""}\n\n[Usuario]\n{usuario or ""}'
 
 
 def _permiso_de_ia(perfil):
@@ -486,11 +493,13 @@ def pedir(especialista, base, marca, pedido, perfil=None):
             resultado = _clasificar_fallo(clave, ex)
             logger.error('Equipos de marca: falló la llamada al modelo (%s, %s): %s', experto.rol, modelo,
                          errores_ia.texto_seguro(ex, getattr(clave, 'descripcion', '')))
-            _registrar(clave, modelo, perfil, experto, pedido, 0, 0)
+            _registrar(clave, modelo, perfil, experto, pedido, 0, 0, _traza_enviada(sistema, usuario),
+                       'Falló: ' + errores_ia.texto_seguro(ex, getattr(clave, 'descripcion', '')))
             raise ErrorMotor(_texto_del_fallo(resultado, perfil, clave, modelo),
                              admin=_texto_del_fallo(resultado, None, clave, modelo))
         total_entrada, total_salida = total_entrada + entrada, total_salida + salida
-        _registrar(clave, modelo, perfil, experto, pedido, entrada, salida)
+        _registrar(clave, modelo, perfil, experto, pedido, entrada, salida, _traza_enviada(sistema, usuario),
+                   str(texto or ''))
         if copia_el_sistema(texto, texto_protegido(especialista, base)):
             raise ErrorMotor(TEXTO_FORMATO)
         if not str(texto or '').strip():
