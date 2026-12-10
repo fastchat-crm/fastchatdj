@@ -32,8 +32,12 @@
     function confirmar(boton, accion) {
         var texto = boton.getAttribute('data-confirmar');
         if (!texto) return accion();
-        Swal.fire({title: texto, type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, continuar',
-            cancelButtonText: 'Cancelar'}).then(function (res) { if (res.value) accion(); });
+        var opciones = {title: texto, type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, continuar',
+            cancelButtonText: 'Cancelar'};
+        if (boton.classList.contains('kebab-danger')) {
+            opciones.confirmButtonColor = '#dc2626';
+        }
+        Swal.fire(opciones).then(function (res) { if (res.value) accion(); });
     }
 
     function enviarJson(boton) {

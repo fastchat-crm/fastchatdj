@@ -1,9 +1,9 @@
 {% load aviso_correo %}{% aviso_sin_correo as sin_correo %}
 <div class="fc-aviso-correo bg-warning-subtle border border-warning-subtle rounded py-2 px-3 mb-2 d-print-none" role="status">
     {% if sin_correo %}
-    <p class="fc-aviso-correo-texto mb-0"><i class="fa fa-envelope me-1" aria-hidden="true"></i>Falta confirmar tu correo <b>{{ request.user.email }}</b>. Ya puedes usar el panel; para conectar redes e invitar a tu equipo, primero hay que confirmarlo. {{ sin_correo }}</p>
+    <p class="fc-aviso-correo-texto mb-0"><i class="fa fa-envelope me-1" aria-hidden="true"></i>Falta confirmar tu correo <b>{{ request.user.email }}</b>. Ya puedes usar el panel y conectar tus redes; para invitar a tu equipo, primero hay que confirmarlo. {{ sin_correo }}</p>
     {% else %}
-    <p class="fc-aviso-correo-texto mb-0"><i class="fa fa-envelope me-1" aria-hidden="true"></i>Confirma tu correo <b>{{ request.user.email }}</b> con el enlace que te enviamos. Ya puedes usar el panel; para conectar redes e invitar a tu equipo, primero confírmalo.</p>
+    <p class="fc-aviso-correo-texto mb-0"><i class="fa fa-envelope me-1" aria-hidden="true"></i>Confirma tu correo <b>{{ request.user.email }}</b> con el enlace que te enviamos. Ya puedes usar el panel y conectar tus redes; para invitar a tu equipo, primero confírmalo.</p>
     <form method="post" action="/register/reenviar-confirmacion/" class="fc-aviso-correo-form">
         {% csrf_token %}
         <input type="hidden" name="volver" value="{{ request.get_full_path }}">

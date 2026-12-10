@@ -6,6 +6,8 @@
     <link rel="stylesheet" href="/static/css/whatsapp/planificador.css?v3.9">
     <link rel="stylesheet" href="/static/css/whatsapp/calendario_semana.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/planificador_ia.css?v1.5">
+    <link rel="stylesheet" href="/static/css/whatsapp/planificador_crear.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/planificador_arte.css?v1.1">
 {% endblock %}
 
 {% block content %}
@@ -20,6 +22,7 @@
                 <h2 class="pl-cabecera-titulo">{% trans "Calendario de contenido" %}</h2>
             {% endif %}
             <div class="pl-acciones pl-cabecera-acciones">
+                {% for e in enlaces_marca %}<a class="btn pl-btn btn-light btn-sm pc-enlace-marca" href="{{ e.url }}"><i class="{{ e.icono }} me-2" aria-hidden="true"></i>{{ e.nombre|traducir }}</a>{% endfor %}
                 {% if ia_posible %}
                     <a class="btn pl-btn btn-light" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
                     {% if pestana != 'plan' %}
@@ -174,4 +177,6 @@
 
 {% block jscript %}
     <script src="/static/js/whatsapp/planificador.js?v3.2"></script>
+    <script src="/static/js/whatsapp/planificador_crear.js?v1.0"></script>
+    <script src="/static/js/whatsapp/planificador_arte.js?v1.0"></script>
 {% endblock %}

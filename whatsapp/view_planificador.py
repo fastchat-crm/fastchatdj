@@ -21,9 +21,10 @@ generó, hasta que se guarda con el borrador (`imagen_ia` en el POST de guardar)
 y alcance en `whatsapp/planificador.py`: una pieza ajena responde igual que una inexistente. Ver
 .ai/docs/planificador_contenido.md.
 """
+import json
 from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -38,7 +39,7 @@ from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
 
-from . import bandeja, crear_con_ia, planificador, reel_clip, semaforo_publicaciones
+from . import arte_compositor, bandeja, crear_con_ia, planificador, reel_clip, semaforo_publicaciones
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, SinPermiso, nombre_cuenta
 from . import calendario_semana
 
@@ -64,6 +65,10 @@ TEXTO_VIDEO_PENDIENTE = ('Todavía no se puede publicar un video como publicaci�
                          'elige Reel.')
 TEXTO_VIDEO_CARRUSEL = 'Un carrusel solo lleva imágenes.'
 PASOS_FORM = ((1, 'Qué'), (2, 'Dónde'), (3, 'Contenido'), (4, 'Cuándo'))
+ENLACES_MARCA = (('/crm/perfil_empresa/', 'Editar mi marca', 'fa fa-store'),
+                 ('/crm/mi-equipo-de-marca/', 'Voz de la marca', 'fa fa-comment-dots'))
+IDEAS_DE_EJEMPLO = ('Promo 2×1 este fin de semana', 'Feliz Navidad a nuestros clientes', 'Presentamos un producto nuevo',
+                    'Buscamos personal', 'Taller gratuito el sábado')
 TIPOS_TARJETA = (('publicacion', 'Publicación', 'fa fa-image', 'Imagen y texto en el muro.', '4:5 · 1 imagen'),
                  ('carrusel', 'Carrusel', 'fa fa-clone', 'De 2 a 10 imágenes con un solo texto.', '4:5 · 2 a 10 imágenes'),
                  ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
@@ -1257,6 +1262,26 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'ia_no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request))
         if form is not None and not ia_disponible and request.GET.get('ia') else '',
         'ia_texto_pasara': crear_con_ia.TEXTO_PASARA_IMAGEN,
+        'enlaces_marca': [SimpleNamespace(url=u, nombre=n, icono=i) for u, n, i in ENLACES_MARCA
+                          if bandeja.puede_abrir(bandeja.rutas_del_usuario(request.user), u)],
+        'crear_pasos': SimpleNamespace(
+            tipos=' '.join(crear_con_ia.TIPOS_PASOS), maximo=crear_con_ia.MAX_VARIANTES,
+            historia=' '.join(crear_con_ia.POSICIONES_HISTORIA),
+            pasara=crear_con_ia.TEXTO_PASARA_VARIANTES,
+            posiciones=[SimpleNamespace(valor=v, nombre=n, uso=crear_con_ia.USO_POSICION.get(v, 0))
+                        for v, (n, _z) in crear_con_ia.POSICIONES.items()],
+            montaje=SimpleNamespace(valor=crear_con_ia.ESTILO_MONTAJE[0], nombre=crear_con_ia.ESTILO_MONTAJE[1],
+                                    nota=crear_con_ia.ESTILO_MONTAJE[2]),
+            estilos=[SimpleNamespace(valor=v, nombre=n) for v, (n, _d) in crear_con_ia.ESTILOS.items()],
+            ejemplos=IDEAS_DE_EJEMPLO, datos_arte=request.POST.get('datos_arte', '')[:3000]),
+        'ajustar_arte': SimpleNamespace(
+            esquemas=[SimpleNamespace(valor=k, nombre=e['nombre'], uso=e['uso'], posicion=e['posicion'], logo=e['logo'],
+                                      fondo=e['fondo'], apagado=bool(e.get('necesita_productos')))
+                      for k, e in arte_compositor.ESQUEMAS.items()],
+            logos=list(arte_compositor.LOGOS.items()), fondos=list(arte_compositor.FONDOS.items()),
+            letras=[(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
+            colores=crear_con_ia.colores_para_pantalla(request.user) if form is not None else [],
+            diseno=request.POST.get('arte_diseno', '')[:1000]),
         'imagen_ia': _imagen_ia_vigente(request) if form is not None else '',
         'pestanas_tablero': [SimpleNamespace(clave=c, nombre=n, icono=i, total=conteo.get(c, 0),
                                              activa=filtros['estado'] == c, qs=_qs_tablero(filtros, estado=c),
@@ -1421,6 +1446,54 @@ def _post(request):
         return _proponer_con_ia(request)
     if accion == 'ia_imagen':
         return _generar_imagen_con_ia(request)
+    if accion in ('ia_textos', 'ia_variantes'):
+        from crm.equipos_marca_motor import ErrorMotor
+        try:
+            if accion == 'ia_textos':
+                resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'),
+                                                         request.POST.get('tipo') or '')
+            else:
+                resultado = crear_con_ia.generar_variantes(
+                    request.user, request.POST.get('escena'), request.POST.get('estilo') or '',
+                    request.POST.get('posicion') or '', request.POST.get('variantes') or 2,
+                    request.POST.get('tipo') or '')
+                for imagen in resultado['imagenes']:
+                    imagen['url'] = f'{URL}?{urlencode({"ia_imagen": imagen["token"]})}'
+        except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
+            return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)})
+        log('Pidió los textos de un post a la IA en el planificador' if accion == 'ia_textos'
+            else 'Generó variantes de imagen con IA en el planificador', request, 'change', obj=request.user.pk)
+        return JsonResponse({'error': False, **resultado})
+    if accion == 'arte_subir':
+        try:
+            subida = crear_con_ia.guardar_base(request.user, request.FILES.get('foto'), request.POST.get('tipo') or '')
+        except crear_con_ia.ErrorIA as ex:
+            return JsonResponse({'error': True, 'message': str(ex)})
+        log('Subió una foto para el arte en el planificador', request, 'change', obj=request.user.pk)
+        return JsonResponse({'error': False, 'token': subida['token'],
+                             'url': f'{URL}?{urlencode({"ia_imagen": subida["token"]})}'})
+    if accion == 'arte_componer':
+        base = crear_con_ia.imagen_pendiente(request.user, request.POST.get('imagen_ia') or '')
+        if base is None and request.POST.get('pieza'):
+            pieza_arte = planificador.buscar(request.user, request.POST.get('pieza'))
+            base = crear_con_ia.base_de_pieza(pieza_arte) if pieza_arte is not None else None
+        try:
+            datos_texto = json.loads(request.POST.get('datos_arte') or '{}')
+        except ValueError:
+            datos_texto = {}
+        try:
+            jpeg, info = crear_con_ia.componer_arte(
+                request.user, base, crear_con_ia.textos_arte(datos_texto if isinstance(datos_texto, dict) else {}),
+                crear_con_ia.diseno_arte(request.POST.get('arte_diseno')), request.POST.get('tipo') or '',
+                vista=True, guias=request.POST.get('guias') == '1')
+        except crear_con_ia.ErrorIA as ex:
+            return JsonResponse({'error': True, 'message': str(ex)}, status=404)
+        respuesta = HttpResponse(jpeg, content_type='image/jpeg')
+        respuesta['Cache-Control'] = 'private, no-store'
+        respuesta['X-Content-Type-Options'] = 'nosniff'
+        respuesta['X-Arte-Quitados'] = ','.join(info.get('quitados') or [])
+        respuesta['X-Arte-Sobra'] = quote(info.get('sobra') or '')
+        return respuesta
     pk = (request.POST.get('pieza') or '').strip()
     ahora = timezone.now()
     if accion == 'guardar':
@@ -1437,6 +1510,19 @@ def _post(request):
         datos, archivos = request.POST, request.FILES
         token = request.POST.get('imagen_ia')
         jpeg = crear_con_ia.imagen_pendiente(request.user, token) if token else None
+        base_arte, diseno_arte = None, None
+        if request.POST.get('arte_diseno') and not archivos.get('imagen'):
+            base_arte = jpeg if jpeg is not None else (crear_con_ia.base_de_pieza(pieza) if pieza is not None else None)
+            if base_arte is not None:
+                try:
+                    textos_arte = json.loads(request.POST.get('datos_arte') or '{}')
+                except ValueError:
+                    textos_arte = {}
+                diseno_arte = crear_con_ia.diseno_arte(request.POST.get('arte_diseno'))
+                jpeg, _info_arte = crear_con_ia.componer_arte(
+                    request.user, base_arte, crear_con_ia.textos_arte(textos_arte if isinstance(textos_arte, dict)
+                                                                     else {}),
+                    diseno_arte, request.POST.get('tipo') or '')
         if jpeg is not None:
             datos, archivos = crear_con_ia.con_imagen(datos, archivos, jpeg, pieza)
         form = planificador.PiezaForm(datos, archivos, usuario=request.user, pieza=pieza, ahora=ahora)
@@ -1447,15 +1533,20 @@ def _post(request):
         if not valido:
             return _render(request, FuenteReal(request.user), ahora, form=form, pieza_form=pieza)
         try:
-            guardada = planificador.guardar(form, request.user, pieza,
-                                            con_ia=jpeg is not None or request.POST.get('texto_ia') == '1')
+            arte = crear_con_ia.datos_arte(request.POST.get('datos_arte'))
+            if diseno_arte is not None:
+                arte = {**arte, 'diseno': diseno_arte,
+                        'base': (crear_con_ia.guardar_base_de_pieza(base_arte) if token
+                                 else ((pieza.datos_ia or {}).get('arte') or {}).get('base', ''))}
+            guardada = planificador.guardar(form, request.user, pieza, arte=arte,
+                                            con_ia=jpeg is not None or request.POST.get('texto_ia') == '1' or bool(arte))
         except SinPermiso as ex:
             return _prohibido(str(ex))
         except CambioNoPermitido as ex:
             messages.error(request, str(ex))
             return _volver(request, pk)
         if jpeg is not None:
-            crear_con_ia.olvidar_imagen(request.user)
+            crear_con_ia.olvidar_imagen(request.user, token)
         log(f'{"Editó" if pieza else "Creó"} la pieza "{guardada.titulo}" del planificador', request,
             'change' if pieza else 'add', obj=guardada.pk)
         if request.POST.get('aprobar') == '1':

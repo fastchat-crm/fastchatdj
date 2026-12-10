@@ -15,7 +15,7 @@ from core.crypto import EncryptedJSONField, EncryptedTextField, descifrado_falli
 from core.constantes import PROMPT_TEMPLATES, PERSONALIDAD_PRESETS, PERSONALIDAD_PRESET_CHOICES
 from core.custom_models import ModeloBase
 from autenticacion.models import Usuario
-from core.validadores import FileMaxSizeInMbValidator
+from core.validadores import FileMaxSizeInMbValidator, validate_file_size_2mb
 from whatsapp.models import ConversacionWhatsApp
 from fastchatdj import settings
 from agents_ai.vectorstore_manager import VectorStoreManager
@@ -67,6 +67,18 @@ class EtapaVenta(ModeloBase):
 
 
 # Perfil de IA para el usuario autenticado (asesor/cliente)
+LETRAS_MARCA = (
+    ('moderna', 'Moderna'),
+    ('impacto', 'Impacto'),
+    ('elegante', 'Elegante'),
+    ('juvenil', 'Juvenil'),
+    ('corporativa', 'Corporativa'),
+    ('editorial', 'Editorial'),
+    ('fuerte', 'Fuerte'),
+    ('manuscrita', 'Manuscrita'),
+)
+
+
 class PerfilNegocioIA(ModeloBase):
     usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, related_name='perfil_ia')
     industria = models.ForeignKey(Industria, on_delete=models.SET_NULL, null=True, blank=True)
@@ -77,6 +89,8 @@ class PerfilNegocioIA(ModeloBase):
     localidad = models.CharField(max_length=100, blank=True, null=True)
     publico_objetivo = models.TextField(blank=True, null=True)
     tema = models.JSONField(default=dict, blank=True, null=True, verbose_name='Tema de la organización')
+    tipografia = models.CharField(max_length=20, choices=LETRAS_MARCA, blank=True, default='',
+                                  verbose_name='Letra de la marca')
 
     class Meta:
         verbose_name = "Perfil de Negocio IA"
@@ -137,6 +151,8 @@ class ProductoIA(ModeloBase):
     nombre = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
     precio = models.DecimalField(max_digits=10, decimal_places=2)
+    foto = models.FileField(upload_to='marca/productos/', max_length=600, blank=True, null=True, verbose_name='Foto',
+                            validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp']), validate_file_size_2mb])
 
     class Meta:
         verbose_name = "Producto IA"
@@ -152,6 +168,8 @@ class ServicioIA(ModeloBase):
     nombre = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
     precio_referencial = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    foto = models.FileField(upload_to='marca/servicios/', max_length=600, blank=True, null=True, verbose_name='Foto',
+                            validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp']), validate_file_size_2mb])
 
     class Meta:
         verbose_name = "Servicio IA"
@@ -1083,6 +1101,7 @@ PROVEEDOR_CHOICES = (
     (7, 'HUAWEI MAAS'),
     (8, 'OLLAMA LOCAL'),
     (9, 'MINIMAX'),
+    (10, 'MAGNIFIC'),
 )
 
 class ApiKeyIAQuerySet(models.QuerySet):

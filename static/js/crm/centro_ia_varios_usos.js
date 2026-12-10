@@ -184,9 +184,11 @@
     jQuery(document).on('click', '.cia-probar-video', function () {
         var boton = jQuery(this);
         var costo = boton.data('costo-video');
-        var texto = 'Esta prueba genera un clip de video de verdad (4 segundos, el más corto) y cuesta unos '
-            + costo + ' USD. MiniMax tarda uno o dos minutos: puedes esperar en esta pantalla. Solo se permite una '
-            + 'prueba cada 10 minutos por clave.';
+        var segundos = boton.data('segundos-video') || 4;
+        var proveedor = boton.data('proveedor-nombre') || 'El proveedor';
+        var texto = 'Esta prueba genera un clip de video de verdad (' + segundos + ' segundos, el más corto) y cuesta unos '
+            + costo + ' USD (estimado). ' + proveedor + ' tarda uno o dos minutos: puedes esperar en esta pantalla. '
+            + 'Solo se permite una prueba cada 10 minutos por clave.';
         Swal.fire({
             title: '¿Probar esta clave de video?', text: texto, type: 'warning', showCancelButton: true,
             confirmButtonText: 'Sí, probar', cancelButtonText: 'Cancelar'

@@ -31,6 +31,7 @@ CLAVE_SESION = 'usar_para_simulacion'
 VIGENCIA_SEG = 600
 VECTORIZAR = 'vectorizar'
 PROVEEDOR_GEMINI = 2
+PROVEEDOR_MAGNIFIC = 10
 MODELO_EMBEDDINGS = 'gemini-embedding-001'
 FUNCIONES = (
     (claves_defecto.GENERAL, 'General', 'fa-comments'),
@@ -55,6 +56,8 @@ SIN_MODELOS = {
 
 
 def _proveedor_del_modelo(modelo):
+    if modelo.startswith('magnific-'):
+        return PROVEEDOR_MAGNIFIC
     return PROVEEDOR_GEMINI if modelo.startswith('gemini-') else hermanas.PROVEEDOR_MINIMAX
 
 

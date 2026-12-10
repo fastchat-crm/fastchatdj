@@ -88,6 +88,8 @@ CAPACIDADES_MODELO = {
     'MiniMax-H3-Lite': frozenset({'video'}),
     'MiniMax-H3-Highspeed': frozenset({'video'}),
     'MiniMax-Hailuo': frozenset({'video'}),
+    'magnific-flux-2-pro': frozenset({'imagenes'}),
+    'magnific-kling-v2-6-pro': frozenset({'video'}),
 }
 MODELOS_IMAGEN = tuple(modelo for modelo, capacidad in CAPACIDADES_MODELO.items() if 'imagenes' in capacidad)
 MODELOS_VIDEO = tuple(modelo for modelo, capacidad in CAPACIDADES_MODELO.items() if 'video' in capacidad)
@@ -603,7 +605,7 @@ def contexto_pantalla():
                     es_video=bool(video and video.pk == clave.pk),
                     puede_general=not problema(clave, GENERAL), puede_imagenes=not problema(clave, IMAGENES),
                     puede_video=not problema(clave, VIDEO),
-                    cuesta_probar=clave.proveedor == 9 and genera_imagenes(clave))
+                    cuesta_probar=clave.proveedor in (9, 10) and genera_imagenes(clave))
         filas.append(fila)
     return {'claves_defecto': {
         'globales': filas,

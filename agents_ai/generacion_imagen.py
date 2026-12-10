@@ -52,18 +52,18 @@ ORIGEN_CONSUMO = 'contenido_imagen'
 CATEGORIAS = {1002: 'cuota', 1004: 'autenticacion', 2049: 'autenticacion', 1008: 'saldo', 1026: 'contenido',
               2013: 'parametros'}
 MENSAJES = {
-    'cuota': 'MiniMax pidió esperar: límite de uso alcanzado.',
-    'autenticacion': 'MiniMax rechazó la clave.',
-    'saldo': 'La cuenta de MiniMax no tiene saldo.',
-    'contenido': 'MiniMax bloqueó la imagen por su política de contenido.',
-    'parametros': 'MiniMax rechazó los parámetros de la solicitud.',
+    'cuota': '{p} pidió esperar: límite de uso alcanzado.',
+    'autenticacion': '{p} rechazó la clave.',
+    'saldo': 'La cuenta de {p} no tiene saldo.',
+    'contenido': '{p} bloqueó la imagen por su política de contenido.',
+    'parametros': '{p} rechazó los parámetros de la solicitud.',
     'tope': 'La key de imágenes llegó a su tope de consumo.',
     'configuracion': 'La key no sirve para generar imágenes.',
     'clave_no_descifrada': 'La clave no se pudo descifrar.',
     'sin_permiso': 'La IA de la plataforma no está disponible para esta cuenta ahora.',
-    'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
-    'respuesta': 'MiniMax devolvió una respuesta que no es una imagen válida.',
-    'error': 'MiniMax respondió con un error.',
+    'conexion': 'No hubo respuesta de {p} (conexión o tiempo de espera).',
+    'respuesta': '{p} devolvió una respuesta que no es una imagen válida.',
+    'error': '{p} respondió con un error.',
 }
 
 
@@ -71,9 +71,16 @@ class ErrorImagen(Exception):
     """Fallo de generación. `categoria` y `codigo` (HTTP o de MiniMax) son seguros de mostrar; el mensaje nunca lleva
     la clave ni texto crudo del proveedor."""
 
-    def __init__(self, categoria, codigo=None):
+    def __init__(self, categoria, codigo=None, proveedor='MiniMax'):
         self.categoria, self.codigo = categoria, codigo
-        super().__init__(MENSAJES.get(categoria, MENSAJES['error']) + (f' (código {codigo})' if codigo else ''))
+        texto = MENSAJES.get(categoria, MENSAJES['error']).format(p=proveedor)
+        super().__init__(texto + (f' (código {codigo})' if codigo else ''))
+
+
+def es_clave_de_imagenes(clave):
+    """True si `clave` genera imágenes con un proveedor integrado aquí: MiniMax (image-01) o Magnific (FLUX.2 Pro)."""
+    from agents_ai.providers.magnific import PROVEEDOR_MAGNIFIC
+    return getattr(clave, 'proveedor', None) in (9, PROVEEDOR_MAGNIFIC) and es_modelo_imagen(getattr(clave, 'modelo', ''))
 
 
 def _url_base(clave):
@@ -152,9 +159,13 @@ def _leer_cuerpo(respuesta):
 
 def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
     """Una llamada a MiniMax, sin topes ni consumo (la usa también la prueba del script). Devuelve una lista de
-    JPEG (bytes), de 1 a 9. `4:5` pide 3:4 y recorta al centro; las demás proporciones son las de `image-01`."""
-    if getattr(clave, 'proveedor', None) != 9 or not es_modelo_imagen(clave.modelo):
+    JPEG (bytes), de 1 a 9. `4:5` pide 3:4 y recorta al centro; las demás proporciones son las de `image-01`. Con una
+    clave de Magnific cada imagen es una tarea de FLUX.2 Pro (`_imagenes_magnific`)."""
+    if not es_clave_de_imagenes(clave):
         raise ErrorImagen('configuracion')
+    from agents_ai.providers import magnific
+    if magnific.es_de_magnific(clave):
+        return _imagenes_magnific(clave, prompt, proporcion, n)
     prompt = (prompt or '').strip()
     if (not prompt or proporcion not in PROPORCIONES + ('4:5',) or not isinstance(n, int) or isinstance(n, bool)
             or not 1 <= n <= MAX_N):
@@ -193,6 +204,34 @@ def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
     return [_validar_jpeg(i, recortar_4_5=(proporcion == '4:5')) for i in imagenes[:n]]
 
 
+def _imagenes_magnific(clave, prompt, proporcion='1:1', n=1):
+    """Lista de JPEG (bytes) de Magnific: una tarea de FLUX.2 Pro por imagen, con su espera y su descarga
+    (`agents_ai/providers/magnific.py`). Mismos controles de clave y de permiso que MiniMax."""
+    from agents_ai.providers import magnific
+    prompt = (prompt or '').strip()
+    if (not prompt or proporcion not in magnific.TAMANOS or not isinstance(n, int) or isinstance(n, bool)
+            or not 1 <= n <= MAX_N):
+        raise ErrorImagen('parametros', proveedor='Magnific')
+    if descifrado_fallido(clave.descripcion):
+        raise ErrorImagen('clave_no_descifrada', proveedor='Magnific')
+    try:
+        exigir_clave(clave.descripcion, clave, uso='imagenes')
+    except SinPermisoDePlataforma:
+        raise ErrorImagen('sin_permiso', proveedor='Magnific') from None
+    salida = []
+    for _ in range(n):
+        try:
+            crudo = magnific.imagen(clave.descripcion, prompt, proporcion)
+        except magnific.ErrorMagnific as error:
+            categoria = 'error' if error.categoria == 'tarea' else error.categoria
+            raise ErrorImagen(categoria if categoria in MENSAJES else 'error', error.codigo, proveedor='Magnific') from None
+        try:
+            salida.append(_validar_jpeg(base64.b64encode(crudo).decode('ascii')))
+        except ErrorImagen:
+            raise ErrorImagen('respuesta', proveedor='Magnific') from None
+    return salida
+
+
 def solicitar_imagen(clave, prompt, proporcion='1:1'):
     """Una imagen (JPEG, bytes). Ver `solicitar_imagenes`."""
     return solicitar_imagenes(clave, prompt, proporcion, 1)[0]
@@ -202,7 +241,7 @@ def _clave_con_cupo(clave):
     """`clave` o, si llegó a su tope, el primer respaldo que también sea de imágenes y tenga cupo."""
     from crm import topes_ia
     elegida = topes_ia.clave_disponible(clave)
-    while elegida is not None and not (elegida.proveedor == 9 and es_modelo_imagen(elegida.modelo)):
+    while elegida is not None and not es_clave_de_imagenes(elegida):
         elegida = topes_ia.clave_disponible(elegida.clave_respaldo) if elegida.clave_respaldo_id else None
     return elegida
 

@@ -242,7 +242,7 @@ def verificar_correo(request, uidb64, token):
                                    last_login__isnull=True).update(is_active=True, correo_pendiente=False)
         request.session.pop(rs.SESION_CORREO, None)
         if request.user.is_authenticated and request.user.pk == usuario.pk:
-            messages.success(request, 'Tu correo quedó confirmado. Ya puedes conectar tus redes e invitar a tu equipo.')
+            messages.success(request, 'Tu correo quedó confirmado. Ya puedes invitar a tu equipo.')
             return redirect(INICIO)
         messages.success(request, 'Tu correo quedó confirmado. Inicia sesión con tu usuario {} y la contraseña '
                                   'que elegiste.'.format(usuario.username))

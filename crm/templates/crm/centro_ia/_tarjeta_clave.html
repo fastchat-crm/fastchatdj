@@ -55,7 +55,7 @@
         <div class="d-flex flex-wrap gap-2 cia-plataforma-acciones">
             {% if c.es_modelo_video %}
                 {% if c.prueba_video_soportada %}
-                <button type="button" class="btn btn-primary cia-probar-video" data-pk="{{ c.id }}" data-costo-video="{{ c.costo_video }}" data-modelo="{{ c.modelo }}"{% if plataforma %} data-global="1"{% endif %}><i class="fa fa-satellite-dish me-1"></i>Probar</button>
+                <button type="button" class="btn btn-primary cia-probar-video" data-pk="{{ c.id }}" data-costo-video="{{ c.costo_video }}" data-segundos-video="{{ c.segundos_video }}" data-proveedor-nombre="{{ c.proveedor_nombre }}" data-modelo="{{ c.modelo }}"{% if plataforma %} data-global="1"{% endif %}><i class="fa fa-satellite-dish me-1"></i>Probar</button>
                 {% else %}
                 <button type="button" class="btn btn-light" disabled title="La prueba de este modelo de video no está integrada"><i class="fa fa-satellite-dish me-1"></i>Probar</button>
                 {% endif %}

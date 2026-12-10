@@ -54,7 +54,7 @@ class AvisoSweetAlertTest(SimpleTestCase):
             texto, fondo = variable(bloque_tema, '--bs-body-color'), variable(bloque_tema, '--bs-secondary-bg')
             self.assertGreaterEqual(contraste(texto, fondo), 4.5, (texto, fondo))
         self.assertLess(contraste('#95a0c5', '#ffffff'), 4.5)
-        self.assertIn('/static/css/core/componentes.css?v1.3', leer('templates/base.html'))
+        self.assertIn('/static/css/core/componentes.css?v1.4', leer('templates/base.html'))
         self.assertIn('.swal2-popup .swal2-content {\n    color: #95a0c5;', leer('static/assets_riz/css/app.min.css'))
 
 

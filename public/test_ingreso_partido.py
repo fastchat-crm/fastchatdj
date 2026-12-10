@@ -42,10 +42,10 @@ PANTALLAS = {
         'autocompletar': ['autocomplete="username"', 'autocomplete="current-password"'],
     },
     '/register/': {
-        'nombres': ['csrfmiddlewaretoken', 'email', 'first_name', 'marca_tiempo', 'password1', 'sitio_web',
+        'nombres': ['csrfmiddlewaretoken', 'email', 'first_name', 'last_name', 'marca_tiempo', 'password1', 'sitio_web',
                     'telefono', 'terminoscondiciones'],
         'enlaces': ['/login/', '/terminosycondiciones/', '/privacidad/', 'href="/"'],
-        'autocompletar': ['autocomplete="email"', 'autocomplete="name"', 'autocomplete="tel-national"',
+        'autocompletar': ['autocomplete="email"', 'autocomplete="given-name"', 'autocomplete="family-name"', 'autocomplete="tel-national"',
                           'autocomplete="new-password"'],
     },
     '/restoreusername/': {
@@ -104,8 +104,8 @@ class PantallaPartidaTest(TestCase):
 
     def test_registro_banner_beneficios_y_terminos(self):
         html = self.cliente.get('/register/').content.decode()
-        self.assertIn('Entras al momento. Después te pediremos confirmar tu correo para conectar tus redes e invitar a '
-                      'tu equipo.', html)
+        self.assertIn('Entras al momento y puedes conectar tus redes. Para invitar a tu equipo te pediremos confirmar tu '
+                      'correo.', html)
         for beneficio in ('Una sola bandeja', 'El anuncio detrás de cada chat', 'Un pipeline común'):
             self.assertIn(beneficio, html)
         for pieza in ('/static/js/public/registro.js', '/static/css/public/registro.css', 'Todos los campos son obligatorios.',

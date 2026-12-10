@@ -1648,19 +1648,20 @@ def _guardar_video(form, pieza, creados):
     return sobrantes
 
 
-def guardar(form, usuario, pieza=None, con_ia=False):
+def guardar(form, usuario, pieza=None, con_ia=False, arte=None):
     """Crea o edita la pieza con los datos del formulario. Siempre queda en borrador: lo editado se vuelve a aprobar.
-    `con_ia` (se usó un texto o una imagen de la IA) deja la pieza marcada "Hecha con IA" para siempre.
+    `con_ia` (se usó un texto o una imagen de la IA) deja la pieza marcada "Hecha con IA" para siempre. `arte` (los datos
+    del arte del flujo por pasos, `crear_con_ia.datos_arte`) va a `datos_ia['arte']` y su escena a `idea_imagen`.
     Si la transacción falla, borra los archivos que ya había escrito."""
     creados = []
     try:
-        return _guardar(form, usuario, pieza, creados, con_ia)
+        return _guardar(form, usuario, pieza, creados, con_ia, arte)
     except Exception:
         _borrar_archivos(creados)
         raise
 
 
-def _guardar(form, usuario, pieza, creados, con_ia=False):
+def _guardar(form, usuario, pieza, creados, con_ia=False, arte=None):
     from .models import DestinoPublicacion, PublicacionProgramada
     datos = form.cleaned_data
     anterior = ''
@@ -1691,6 +1692,9 @@ def _guardar(form, usuario, pieza, creados, con_ia=False):
         pieza.estado, pieza.aprobada_por, pieza.aprobada_en = 'borrador', None, None
         pieza.huella_aprobada = pieza.motivo_error = ''
         pieza.generado_con_ia = pieza.generado_con_ia or con_ia
+        if arte:
+            pieza.datos_ia = {**(pieza.datos_ia if isinstance(pieza.datos_ia, dict) else {}), 'arte': arte}
+            pieza.idea_imagen = arte.get('escena') or pieza.idea_imagen
         video_antes = pieza.video.name if pieza.video else ''
         del_reel = _guardar_reel(form, pieza, usuario, creados) + _guardar_video(form, pieza, creados)
         if video_antes and video_antes != (pieza.video.name if pieza.video else ''):

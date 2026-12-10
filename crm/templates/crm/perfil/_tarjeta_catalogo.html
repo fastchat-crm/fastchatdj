@@ -1,0 +1,20 @@
+<article class="card mm-item">
+    <div class="mm-item-foto{% if not t.foto_url %} mm-item-foto-vacia{% endif %}">
+        {% if t.foto_url %}
+            <img src="{{ t.foto_url }}" alt="{{ t.fila.nombre }}" loading="lazy">
+        {% else %}
+            <i class="fa {{ icono }}" aria-hidden="true"></i>
+        {% endif %}
+    </div>
+    <div class="card-body mm-item-cuerpo">
+        <p class="mm-item-nombre">{{ t.fila.nombre }}</p>
+        {% if t.precio is not None %}<p class="mm-item-precio">$ {{ t.precio|floatformat:2 }}</p>{% endif %}
+        {% if t.fila.descripcion %}<p class="mm-item-descripcion">{{ t.fila.descripcion|truncatechars:110 }}</p>{% endif %}
+        {% if marca.puede_editar %}
+            <div class="mm-acciones">
+                <button type="button" class="btn btn-light btn-sm" data-mm-modal="{{ cambiar }}" data-mm-id="{{ t.fila.pk }}" data-mm-titulo="Editar {{ t.fila.nombre }}" aria-label="Editar {{ t.fila.nombre }}"><i class="fa fa-pen me-1" aria-hidden="true"></i>Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" data-mm-eliminar="{{ borrar }}" data-mm-id="{{ t.fila.pk }}" data-mm-nombre="{{ t.fila.nombre }}" aria-label="Eliminar {{ t.fila.nombre }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+            </div>
+        {% endif %}
+    </div>
+</article>

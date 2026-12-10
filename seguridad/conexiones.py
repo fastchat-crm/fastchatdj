@@ -1272,10 +1272,7 @@ def aviso_red_no_habilitada(usuario, clave):
     """'' si `usuario` puede iniciar la conexión de la red `clave`; si no, el aviso que se le muestra. Lo piden las
     vistas que inician una conexión (OAuth, QR, alta manual o por token): quien no es superusuario solo conecta las
     redes que el administrador habilitó y configuró (propuestas/modelo_perfiles.md). El superusuario sigue pudiendo.
-    Una cuenta del registro simple que aún no confirma su correo no conecta ninguna red (public/registro_seguro.py)."""
-    from public.registro_seguro import PARA_CONECTAR, aviso_confirmar, correo_sin_confirmar
-    if correo_sin_confirmar(usuario):
-        return aviso_confirmar(PARA_CONECTAR)
+    Confirmar el correo no hace falta para conectar redes (decisión del dueño, 2026-12-09)."""
     if getattr(usuario, 'is_superuser', False) or red_habilitada(clave):
         return ''
     from seguridad.redes import AVISO_NO_HABILITADA, POR_CLAVE

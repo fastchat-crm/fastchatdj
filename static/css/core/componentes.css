@@ -308,6 +308,10 @@
     color: #ffffff;
 }
 
+body .swal2-container {
+    z-index: 10060;
+}
+
 body .swal2-container .swal2-popup {
     background: var(--bs-secondary-bg);
 }

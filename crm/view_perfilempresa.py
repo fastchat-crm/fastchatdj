@@ -9,13 +9,19 @@ from django.template.loader import get_template
 
 from core.custom_forms import FormError
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
-    ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm
+    ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, MarcaForm, MaterialMarcaForm
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import tema_resolucion
+from crm import tema_resolucion, funciones_marca
+from crm import equipos_marca as eq
+from crm import equipos_marca_identidad as identidad
 
 MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de la plataforma: las agrega el administrador.'
+URL_VOZ_AVANZADA = '/crm/mi-equipo-de-marca/'
+ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', 'guardar_tipografia', 'actualizar_perfil_negocio',
+                        'addproducto', 'changeproducto', 'deleteproducto', 'addservicio', 'changeservicio',
+                        'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta')
 
 
 def _puede_editar_catalogos(usuario):
@@ -37,21 +43,66 @@ def _del_perfil(modelo, perfil, pk):
 @secure_module
 def perfil_empresa(request):
     data = {
-        'titulo': 'Perfil de Empresa',
-        'descripcion': 'Descripción del perfil',
+        'titulo': 'Mi marca',
+        'descripcion': 'Solo una vez. Con esto la IA ya puede crear tus publicaciones con tu nombre, tu logo y tus colores.',
         'ruta': request.path,
     }
     addData(request, data)
 
     try:
-        perfil, creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
+        perfil, _rol = eq.marca_del_usuario(request.user)
+        if perfil is None:
+            perfil, creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
 
         if request.method == 'POST':
             res_json = []
             action = request.POST['action']
             try:
                 with transaction.atomic():
-                    if action == 'actualizar_perfil_negocio':
+                    if action in ACCIONES_DE_LA_MARCA:
+                        eq.exigir_ajustar(request.user, perfil)
+                    if action == 'guardar_tu_marca':
+                        form = MarcaForm(request.POST, instance=perfil)
+                        if not form.is_valid():
+                            raise FormError(form)
+                        form.save()
+                        aviso = ''
+                        if identidad.puede_colores(request.user, perfil) and request.POST.get('color_principal'):
+                            logo = None
+                            if request.FILES.get('logo'):
+                                logo, _detectados = funciones_marca.preparar_logo(request.FILES['logo'])
+                            _marca_equipo, base = eq.equipo_de(perfil)
+                            aviso = identidad.guardar_colores(perfil, base, request, logo=logo)
+                        log(f"Guardó su marca: {perfil.nombre_empresa}", request, 'change', obj=perfil.pk)
+                        messages.success(request, "Tu marca quedó guardada. La IA ya la usa en tus publicaciones.")
+                        if aviso:
+                            messages.warning(request, aviso)
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'detectar_colores':
+                        _archivo, detectados = funciones_marca.preparar_logo(request.FILES.get('logo'))
+                        return JsonResponse({'result': True, 'colores': detectados})
+                    elif action == 'guardar_voz':
+                        form = MaterialMarcaForm(request.POST, instance=perfil)
+                        if not form.is_valid():
+                            raise FormError(form)
+                        form.save()
+                        funciones_marca.guardar_voz(perfil, request.POST, request.user)
+                        log(f"Guardó el tono y los datos de su marca: {perfil.nombre_empresa}", request, 'change',
+                            obj=perfil.pk)
+                        messages.success(request, "Tono y datos de tu marca guardados.")
+                        res_json.append({'error': False, 'reload': True, 'pestana': 'tono'})
+                    elif action == 'guardar_tipografia':
+                        if not funciones_marca.campo_disponible('PerfilNegocioIA', 'tipografia'):
+                            raise ValueError('La tipografía todavía no está disponible.')
+                        letra = request.POST.get('tipografia') or ''
+                        if letra not in dict(funciones_marca.LETRAS):
+                            raise ValueError('Elige una letra de la lista.')
+                        perfil.tipografia = letra
+                        perfil.save(request)
+                        log(f"Eligió la letra «{letra}» para su marca", request, 'change', obj=perfil.pk)
+                        messages.success(request, "Letra de tu marca guardada.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'actualizar_perfil_negocio':
                         form = PerfilNegocioIAForm(request.POST, instance=perfil)
                         if form.is_valid():
                             with transaction.atomic():
@@ -185,6 +236,8 @@ def perfil_empresa(request):
                         res_json.append({'error': False, 'reload': True})
             except PermissionError as ex:
                 res_json.append({'error': True, "message": str(ex)})
+            except eq.ErrorEquipo as ex:
+                res_json.append({'error': True, "message": str(ex)})
             except ValueError as ex:
                 res_json.append({'error': True, "message": str(ex)})
             except FormError as ex:
@@ -291,11 +344,18 @@ def perfil_empresa(request):
                     else:
                         return JsonResponse({"result": True, 'nuevo_registro': False})
 
-            data['form'] = PerfilNegocioIAForm(instance=perfil)
-            data['productos'] = perfil.get_productos()
-            data['servicios'] = perfil.get_servicios()
+            from whatsapp import bandeja
+            rutas = bandeja.rutas_del_usuario(request.user)
+            data['marca'] = funciones_marca.datos_pantalla(perfil, request.user)
+            data['form_marca'] = MarcaForm(instance=perfil)
+            data['form_material'] = MaterialMarcaForm(instance=perfil)
+            data['productos'] = funciones_marca.tarjetas(perfil.get_productos(), 'precio')
+            data['servicios'] = funciones_marca.tarjetas(perfil.get_servicios(), 'precio_referencial')
             data['respuestas'] = perfil.get_respuestas()
             data['tema'] = tema_resolucion.datos_pantalla(request.user)
+            data['puede_catalogos'] = _puede_editar_catalogos(request.user)
+            data['url_voz_avanzada'] = URL_VOZ_AVANZADA if bandeja.puede_abrir(rutas, URL_VOZ_AVANZADA) else ''
+            data['abrir_material'] = request.GET.get('material') == '1'
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")

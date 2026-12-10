@@ -27,6 +27,7 @@ from .ollama_local import OllamaLocalProvider
 from .deepseek import DeepSeekProvider
 from .huawei import HuaweiProvider
 from .minimax import MiniMaxProvider
+from .magnific import MagnificProvider
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ _PROVIDERS: dict[str, BaseProvider] = {
     DeepSeekProvider.name: DeepSeekProvider(),
     HuaweiProvider.name: HuaweiProvider(),
     MiniMaxProvider.name: MiniMaxProvider(),
+    MagnificProvider.name: MagnificProvider(),
 }
 
 # Mapeo id (de crm.models.PROVEEDOR_CHOICES) → nombre interno
@@ -53,6 +55,7 @@ PROVEEDOR_ID_TO_NAME: dict[int, str] = {
     7: 'huawei',
     8: 'ollama_local',
     9: 'minimax',
+    10: 'magnific',
 }
 
 
@@ -99,6 +102,8 @@ MODELOS_DISPONIBLES = (
     ('MiniMax-H3-Lite',           '[MiniMax] H3 Lite — solo video, económico'),
     ('MiniMax-H3-Highspeed',      '[MiniMax] H3 Highspeed — solo video, rápido'),
     ('MiniMax-Hailuo',            '[MiniMax] Hailuo — solo video'),
+    ('magnific-flux-2-pro',       '[Magnific] FLUX.2 Pro — solo imágenes'),
+    ('magnific-kling-v2-6-pro',   '[Magnific] Kling 2.6 Pro — solo video'),
     ('llama3.1',                  '[Ollama Local] Llama 3.1 — local, sin costo por token (default)'),
     ('llama3.2',                  '[Ollama Local] Llama 3.2 — local liviano'),
     ('qwen2.5',                   '[Ollama Local] Qwen 2.5 — local multilingüe'),
@@ -197,6 +202,7 @@ _LABEL_PREFIX_TO_PROVEEDOR_ID: dict[str, int] = {
     '[Ollama]': 5,
     '[Ollama Local]': 8,
     '[MiniMax]': 9,
+    '[Magnific]': 10,
 }
 
 _CACHE_TIMEOUT_SEGUNDOS = 1800
@@ -270,6 +276,6 @@ def get_provider(name_or_id) -> BaseProvider:
 __all__ = [
     'BaseProvider', 'GeminiProvider', 'OpenAIProvider', 'ClaudeProvider',
     'OllamaProvider', 'OllamaLocalProvider', 'DeepSeekProvider', 'HuaweiProvider',
-    'MiniMaxProvider', 'get_provider', 'get_llm_cached', 'get_embeddings_cached',
+    'MiniMaxProvider', 'MagnificProvider', 'get_provider', 'get_llm_cached', 'get_embeddings_cached',
     'PROVEEDOR_ID_TO_NAME', 'MODELOS_DISPONIBLES', 'listar_modelos_disponibles',
 ]

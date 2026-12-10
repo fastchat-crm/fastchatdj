@@ -18,7 +18,7 @@
 | Procesador de contexto | `crm.tema_resolucion.contexto_tema`, llamado desde `whatsapp/context_processors.py::selector_sesion` | Expone `tema_css_url` solo si hay colores distintos de los de la plantilla. |
 | Enlace | `templates/base.html` y `base_lite.html` (después de `tokens_compat.css`), `templates/base_chat.html` (antes de `{% block head %}`) | `{% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}` |
 | Pantalla de la plataforma | Configuración del sitio → pestaña Colores | Ver `.ai/docs/configuracion_sitio.md` §1b. |
-| Pantalla de la organización | Perfil de empresa → pestaña Colores | Ver §8. |
+| Pantalla de la organización | Mi marca (`/crm/perfil_empresa/`): «Tu marca» (principal, secundario y acento) y Material de la empresa → pestaña «Colores de la app» | Ver §8 y `.ai/docs/equipos_marca.md` § Mi marca. |
 | Pruebas | `core/test_tema_plantilla.py`, `core/test_tema_organizacion.py`, `crm/test_tema_resolucion.py`, `seguridad/test_colores_plataforma.py` | Ver §10. |
 
 `base_formulario_modal.html` no lleva enlace: es un parcial de scripts que se incluye dentro de páginas que ya extienden `base.html`.
@@ -136,7 +136,7 @@ La caché va en Redis, compartida entre procesos, a través de `whatsapp/estado_
 
 ## 8. Pantalla de la organización
 
-Pestaña "Colores" en Perfil de empresa (`crm/view_perfilempresa.py`, `crm/templates/crm/perfil/view.html` y `tema.html`, `static/css/crm/tema_organizacion.css?v1.1`, `static/js/crm/tema_organizacion.js?v1.1`).
+Desde el 2026-12-09 «Mi marca» (antes Perfil de empresa) guarda principal y secundario en este mismo tema con `crm/equipos_marca_identidad.guardar_colores`, y el «acento» como primer color de apoyo de `MarcaEquipo.preferencias['colores']` (no toca la hoja de la app). Pestaña "Colores de la app" en Mi marca → Material de la empresa (`crm/view_perfilempresa.py`, `crm/templates/crm/perfil/view.html` y `tema.html`, `static/css/crm/tema_organizacion.css?v1.1`, `static/js/crm/tema_organizacion.js?v1.1`).
 
 | `action` | Método | Qué hace |
 | --- | --- | --- |

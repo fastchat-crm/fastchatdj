@@ -225,7 +225,7 @@ class SistemaDeBotonesTest(SimpleTestCase):
     def test_la_base_activa_el_sistema_salvo_en_las_pantallas_de_otros_lotes(self):
         base = leer('templates/base.html')
         self.assertIn('<body{% if botones_fc %} class="fc-botones"{% endif %}>', base)
-        self.assertIn('/static/css/core/componentes.css?v1.3', base)
+        self.assertIn('/static/css/core/componentes.css?v1.4', base)
         from core.funciones import RUTAS_SIN_BOTONES_FC
         self.assertIn('/publicaciones/planificador/', RUTAS_SIN_BOTONES_FC)
         for ruta in ('/crm/pipeline/', '/whatsapp/pipeline/'):

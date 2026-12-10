@@ -29,6 +29,7 @@ _DEFAULT_MODEL_BY_PROVIDER = {
     7: 'DeepSeek-V3',
     8: 'llama3.1',
     9: 'MiniMax-M2',
+    10: 'magnific-flux-2-pro',
 }
 
 
@@ -99,7 +100,7 @@ AVISO_IMAGEN_EN_LOTE = ('No se prueba en lote: cada prueba genera una imagen de 
 
 def _es_clave_de_imagen_minimax(filtro, modelo_test):
     from agents_ai.providers.capacidades import es_modelo_imagen
-    return filtro.proveedor == 9 and es_modelo_imagen(modelo_test)
+    return filtro.proveedor in (9, 10) and es_modelo_imagen(modelo_test)
 
 
 def _probar_apikey_imagen(filtro, modelo_test):
@@ -108,6 +109,7 @@ def _probar_apikey_imagen(filtro, modelo_test):
     imagen, reactiva la key como la prueba de chat; un fallo no la toca (la generación real pasa sus fallos por el
     clasificador)."""
     from agents_ai.generacion_imagen import CLASE_POR_CATEGORIA, ErrorImagen, solicitar_imagen
+    from crm import costos_ia
     from crm import errores_ia, topes_ia
     base = {'id': filtro.id, 'alias': filtro.alias or filtro.get_proveedor_display(),
             'proveedor': filtro.get_proveedor_display(), 'modelo': modelo_test}
@@ -137,7 +139,7 @@ def _probar_apikey_imagen(filtro, modelo_test):
         filtro.save()
     return {**base, 'ok': True, 'status': 'ok', 'activo': True, 'aviso_costo': True, 'es_imagen': True,
             'prompt': PROMPT_PRUEBA_IMAGEN, 'respuesta': 'Imagen generada', 'ms': lat, 'miniatura': _miniatura(jpeg),
-            'message': 'Generación de imagen OK. La prueba generó una imagen de pago (≈0,0035 USD), ya sumada al consumo.'}
+            'message': f'Generación de imagen OK. La prueba generó una imagen de pago (≈{costos_ia.texto_precio_imagen(modelo_test)} USD), ya sumada al consumo.'}
 
 
 def _resultado_imagen_sin_probar(filtro, modelo_test):

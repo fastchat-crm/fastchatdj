@@ -2,317 +2,335 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/tema_organizacion.css?v1.1">
-    <style>
-        .row [class*='col-'] {
-            background-clip: content-box;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.1">
 {% endblock %}
 
 {% block content %}
-
-    <ul class="nav nav-tabs mb-3 perfil-pestanas" role="tablist">
-        <li class="nav-item">
-            <a class="nav-link fw-medium active" data-bs-toggle="tab" href="#perfil" role="tab"
-               aria-selected="true">Perfil</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link fw-medium" data-bs-toggle="tab" href="#mantenimientos" role="tab"
-               aria-selected="false">Productos y Servicios</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link fw-medium" data-bs-toggle="tab" href="#preguntas" role="tab"
-               aria-selected="false">Respuestas personalizadas</a>
-        </li>
-        {% if tema %}
-            <li class="nav-item">
-                <a class="nav-link fw-medium" data-bs-toggle="tab" href="#colores" role="tab"
-                   aria-selected="false">Colores</a>
-            </li>
-        {% endif %}
-    </ul>
-    <div class="tab-content">
-        <div class="tab-pane active" id="perfil" role="tabpanel">
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom-0">
-                    <h5 class="mb-0 text-primary"><i class="fas fa-building me-2"></i>Perfil del Negocio</h5>
+    <div class="row justify-content-center mm-pantalla" id="mi-marca" data-url="{{ ruta }}">
+        <div class="col-12 col-xl-10 col-xxl-9">
+            {% if not marca.puede_editar %}
+                <div class="alert alert-info mm-aviso" role="note">
+                    <i class="fa fa-lock me-2" aria-hidden="true"></i>Solo el dueño de la marca o un supervisor puede cambiarla. Aquí ves lo que está guardado.
                 </div>
-                <div class="card-body pb-3">
-                    <div class="row g-2">
-                        <form method="post" enctype="multipart/form-data" action="{{ ruta }}">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="actualizar_perfil_negocio">
-                            <div class="row g-2">
-                                {% for field in form.visible_fields %}
-                                    <div class="col-lg-{{ field.field.widget.attrs.col|default:6 }} mb-2">
-                                        <label class="form-label small mb-1"
-                                               for="id_{{ field.name }}">{{ field.label }}</label>
-                                        {{ field }}
-                                        {% if field.name in "'industria','actividad'" %}
-                                            <small style="text-align: right;display:block;float:right;width:50%;margin-left:10px;">
-                                                <a class="btn-link add-with-popup"
-                                                   id="popup_id_{{ field.name }}"
-                                                   data-idinput="id_{{ field.name }}"
-                                                   data-action="datos_popup_{{ field.name }}"
-                                                   href="javascript:void(0);">
-                                                    <i class="fas fa-plus-circle"></i> Agregar
-                                                    más {% if field.name == 'industria' %}industrias{% elif field.name == 'actividad' %}actividades{% endif %}
-                                                </a>
-                                            </small>
-                                        {% endif %}
-                                        {% if field.help_text %}
-                                            <div class="form-text text-muted">{{ field.help_text }}</div>{% endif %}
-                                        <div class="invalid-feedback" id="errorMessage{{ field.name }}"></div>
-                                    </div>
-                                {% endfor %}
+            {% endif %}
+
+            <form method="post" action="{{ ruta }}" enctype="multipart/form-data" id="mm-form-marca" class="card mm-tarjeta">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="guardar_tu_marca">
+                <fieldset class="card-body" {% if not marca.puede_editar %}disabled{% endif %}>
+                    <div class="row g-3 g-lg-4">
+                        <div class="col-12 col-md-4">
+                            <span class="mm-etiqueta">Tu logo</span>
+                            <label class="mm-logo{% if marca.logo_url %} mm-logo-con{% endif %}{% if not marca.puede_colores %} mm-logo-bloqueado{% endif %}" for="mm-logo" id="mm-logo-caja">
+                                <img class="mm-logo-img{% if not marca.logo_url %} d-none{% endif %}" id="mm-logo-vista" src="{{ marca.logo_url }}" alt="Logo de {{ perfil.nombre_empresa|default:'la marca' }}">
+                                <span class="mm-logo-vacio{% if marca.logo_url %} d-none{% endif %}" id="mm-logo-vacio">
+                                    <i class="fa fa-image" aria-hidden="true"></i>
+                                    <b>Sube tu logo</b>
+                                    <small>PNG, JPG o WEBP · hasta 2 MB</small>
+                                </span>
+                            </label>
+                            <input type="file" class="visually-hidden" id="mm-logo" name="logo" accept=".png,.jpg,.jpeg,.webp"
+                                   {% if not marca.puede_colores %}disabled{% endif %}>
+                            <p class="mm-ayuda mb-0">{% if marca.puede_colores %}Si trae fondo blanco, se lo quitamos.{% else %}Solo el dueño cambia el logo y los colores.{% endif %}</p>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label mm-etiqueta" for="id_nombre_empresa">Nombre de la empresa <span class="mm-obligatorio" aria-hidden="true">*</span></label>
+                                {{ form_marca.nombre_empresa }}
+                                <div class="invalid-feedback" id="errorMessagenombre_empresa"></div>
                             </div>
-                            <div class="form-group text-right">
-                                <div class="col-12 d-flex justify-content-end mt-3">
-                                    <a href="javascript:;" class="btn btn-danger btn-sm me-2" data-bs-dismiss="modal">
-                                        <i class="fa fa-window-close"></i> Cancelar
-                                    </a>
-                                    <button type="submit" class="btn btn-success btn-sm">
-                                        <i class="fa fa-save"></i> Guardar
+                            <div class="mb-3">
+                                <label class="form-label mm-etiqueta" for="id_descripcion_empresa">¿A qué se dedica? <span class="mm-obligatorio" aria-hidden="true">*</span></label>
+                                {{ form_marca.descripcion_empresa }}
+                                <div class="invalid-feedback" id="errorMessagedescripcion_empresa"></div>
+                            </div>
+                            <fieldset class="mm-colores" {% if not marca.puede_colores %}disabled{% endif %}>
+                                <legend class="mm-etiqueta mb-1">Colores <span class="mm-ayuda" id="mm-colores-nota">· {% if marca.logo_url %}detectados de tu logo, puedes cambiarlos{% else %}sube tu logo y los detectamos{% endif %}</span></legend>
+                                <div class="row g-2">
+                                    <div class="col-4">
+                                        <label class="mm-color" for="mm-color-principal">
+                                            <input type="color" class="mm-color-selector" id="mm-color-principal" value="{{ marca.colores.principal }}" data-hex="mm-hex-principal" aria-label="Elegir color principal">
+                                            <span class="mm-color-nombre">Principal</span>
+                                        </label>
+                                        <input type="text" class="form-control form-control-sm mm-color-hex" id="mm-hex-principal" name="color_principal"
+                                               value="{{ marca.colores.principal }}" maxlength="7" pattern="#[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false" aria-label="Color principal en #RRGGBB">
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="mm-color" for="mm-color-secundario">
+                                            <input type="color" class="mm-color-selector" id="mm-color-secundario" value="{{ marca.colores.secundario }}" data-hex="mm-hex-secundario" aria-label="Elegir color secundario">
+                                            <span class="mm-color-nombre">Secundario</span>
+                                        </label>
+                                        <input type="text" class="form-control form-control-sm mm-color-hex" id="mm-hex-secundario" name="color_secundario"
+                                               value="{{ marca.colores.secundario }}" maxlength="7" pattern="#[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false" aria-label="Color secundario en #RRGGBB">
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="mm-color" for="mm-color-acento">
+                                            <input type="color" class="mm-color-selector" id="mm-color-acento" value="{{ marca.colores.acento|default:'#E8BD31' }}" data-hex="mm-hex-acento" aria-label="Elegir color de acento">
+                                            <span class="mm-color-nombre">Acento</span>
+                                        </label>
+                                        <input type="text" class="form-control form-control-sm mm-color-hex" id="mm-hex-acento" name="color_apoyo_0"
+                                               value="{{ marca.colores.acento }}" maxlength="7" pattern="#[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false" placeholder="Opcional" aria-label="Color de acento en #RRGGBB">
+                                    </div>
+                                </div>
+                                {% for extra in marca.colores.apoyo_extra %}
+                                    <input type="hidden" name="color_apoyo_{{ forloop.counter }}" value="{{ extra }}">
+                                {% endfor %}
+                            </fieldset>
+                        </div>
+                    </div>
+                    {% if marca.puede_editar %}
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-primary" id="submit"><i class="fa fa-save me-1" aria-hidden="true"></i>Guardar</button>
+                        </div>
+                    {% endif %}
+                </fieldset>
+            </form>
+
+            <div class="card mm-pro">
+                <div class="card-body">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-12 col-md">
+                            <p class="mm-pro-titulo mb-1">Modo profesional <span class="mm-ayuda">· opcional</span></p>
+                            <p class="mm-pro-texto mb-0">Agrega material para publicaciones más precisas: productos y servicios, logos, tipografía, tono y contacto. Puedes hacerlo ahora o después.</p>
+                        </div>
+                        <div class="col-12 col-md-auto">
+                            <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#mm-material"
+                                    aria-controls="mm-material" aria-expanded="{{ abrir_material|yesno:'true,false' }}">
+                                Ir a Material de la empresa <i class="fa fa-chevron-down ms-1" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="collapse{% if abrir_material %} show{% endif %} mm-material" id="mm-material" aria-labelledby="mm-material-titulo">
+                <h4 class="mm-titulo-2" id="mm-material-titulo">Material de la empresa</h4>
+                <p class="mm-sub">Opcional. Todo lo que subas aquí lo puede usar la IA en tus publicaciones.</p>
+                <ul class="nav nav-tabs mb-3 mm-pestanas" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#mm-productos" role="tab" aria-selected="true">Productos y servicios</a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link" data-bs-toggle="tab" href="#mm-logos" role="tab" aria-selected="false">Logos y manual</a>
+                    </li>
+                    {% if marca.disponibles.tipografia %}
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" data-bs-toggle="tab" href="#mm-tipografia" role="tab" aria-selected="false">Tipografía</a>
+                        </li>
+                    {% endif %}
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link" data-bs-toggle="tab" href="#mm-tono" role="tab" aria-selected="false">Tono y contacto</a>
+                    </li>
+                    {% if tema %}
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link" data-bs-toggle="tab" href="#mm-colores-app" role="tab" aria-selected="false">Colores de la app</a>
+                        </li>
+                    {% endif %}
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane active" id="mm-productos" role="tabpanel">
+                        <div class="mm-bloque">
+                            <div class="mm-bloque-cab">
+                                <div>
+                                    <h5 class="mm-bloque-titulo">Productos</h5>
+                                    <p class="mm-ayuda mb-0">Lo que vendes, con su precio. La IA solo usa lo que está aquí.</p>
+                                </div>
+                                {% if marca.puede_editar %}
+                                    <button type="button" class="btn btn-primary btn-sm" data-mm-modal="addproducto" data-mm-titulo="Agregar producto">
+                                        <i class="fa fa-plus me-1" aria-hidden="true"></i>Agregar producto
                                     </button>
-                                </div>
+                                {% endif %}
                             </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="tab-pane" id="mantenimientos" role="tabpanel">
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom-0 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0 text-primary"><i class="fas fa-boxes-stacked me-2"></i>Productos
-                        </h5>
-                        <small class="text-muted">Configura lo que ofreces para que la IA pueda sugerirlo.</small>
-                    </div>
-                    <div>
-                        <a href="javascript:void(0)" class="btn btn-sm btn-info me-1"
-                           onclick="formModal('', 'Agregar Producto', 'addproducto')">
-                            <i class="fa fa-plus"></i> Producto
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body" id="bloque_productos">
-                    <div class="card-body pt-0">
-                        <div class="table-responsive">
-                            <table class="table table-striped" id="tablaProductos">
-                                <thead>
-                                <tr>
-                                    <th class="column-title" style="text-align: center">Nombre</th>
-                                    <th class="column-title" style="text-align: center">Descripción</th>
-                                    <th class="column-title" style="text-align: center">Precio</th>
-                                    <th class="column-title" style="text-align: center">Acción</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {% for l in productos %}
-                                    <tr>
-                                        <td style="text-align: center">{{ l.nombre|default:'' }}</td>
-                                        <td style="text-align: center">{{ l.descripcion|default:'' }}</td>
-                                        <td style="text-align: center">{{ l.precio|floatformat:2 }}</td>
-                                        <td class="text-center">
-                                            <div class="dropdown">
-                                                <button class="btn btn-icon" type="button"
-                                                        id="dropdownMenuButton-{{ l.pk }}"
-                                                        data-bs-toggle="dropdown" aria-expanded="false"
-                                                        style="background: none; border: none;">
-                                                    <i class="fas fa-ellipsis-v"></i>
-                                                </button>
-                                                <ul class="dropdown-menu dropdown-menu-end"
-                                                    aria-labelledby="dropdownMenuButton-{{ l.pk }}">
-                                                    <li>
-                                                        <a class="dropdown-item"
-                                                           onclick="formModal({{ l.pk }}, 'Editar {{ l }}', 'changeproducto')"
-                                                           href="javascript:void(0);">
-                                                            <i class="fas fa-edit me-2 text-primary"></i>Editar
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a class="dropdown-item" href="javascript:void(0);"
-                                                           onclick="eliminarajax({{ l.pk }}, '{{ l.nombre }}', 'deleteproducto')">
-                                                            <i class="fas fa-trash me-2 text-danger"></i>Eliminar
-                                                        </a>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </td>
-                                    </tr>
+                            <div class="row g-3">
+                                {% for t in productos %}
+                                    <div class="col-12 col-sm-6 col-lg-4 col-xxl-3">
+                                        {% include 'crm/perfil/_tarjeta_catalogo.html' with t=t cambiar='changeproducto' borrar='deleteproducto' icono='fa-box' %}
+                                    </div>
                                 {% empty %}
-                                    <tr>
-                                        <td colspan="10">Sin registros</td>
-                                    </tr>
+                                    <div class="col-12"><p class="mm-vacio">Aún no hay productos. Son opcionales.</p></div>
                                 {% endfor %}
-                                </tbody>
-                            </table>
+                            </div>
+                        </div>
+                        <div class="mm-bloque">
+                            <div class="mm-bloque-cab">
+                                <div>
+                                    <h5 class="mm-bloque-titulo">Servicios</h5>
+                                    <p class="mm-ayuda mb-0">Lo que ofreces como servicio, con un precio de referencia si quieres.</p>
+                                </div>
+                                {% if marca.puede_editar %}
+                                    <button type="button" class="btn btn-primary btn-sm" data-mm-modal="addservicio" data-mm-titulo="Agregar servicio">
+                                        <i class="fa fa-plus me-1" aria-hidden="true"></i>Agregar servicio
+                                    </button>
+                                {% endif %}
+                            </div>
+                            <div class="row g-3">
+                                {% for t in servicios %}
+                                    <div class="col-12 col-sm-6 col-lg-4 col-xxl-3">
+                                        {% include 'crm/perfil/_tarjeta_catalogo.html' with t=t cambiar='changeservicio' borrar='deleteservicio' icono='fa-briefcase' %}
+                                    </div>
+                                {% empty %}
+                                    <div class="col-12"><p class="mm-vacio">Aún no hay servicios. Son opcionales.</p></div>
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
-                    {#    <div class="alert alert-info">Aún no has agregado productos ni servicios.</div>#}
-                </div>
-            </div>
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom-0 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0 text-primary"><i class="fas fa-wrench me-2"></i>Servicios
-                        </h5>
-                        <small class="text-muted">Configura lo que ofreces para que la IA pueda sugerirlo.</small>
-                    </div>
-                    <div>
-                        <a href="javascript:void(0)" class="btn btn-sm btn-success"
-                           onclick="formModal('', 'Agregar Servicio', 'addservicio')">
-                            <i class="fa fa-plus"></i> Servicio
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body" id="bloque_servicios">
-                    <div class="card-body pt-0">
-                                    <div class="table-responsive">
-                                        <table class="table table-striped">
-                                            <thead>
-                                            <tr>
-                                                <th class="column-title" style="text-align: center">Nombre</th>
-                                                <th class="column-title" style="text-align: center">Descripción</th>
-                                                <th class="column-title" style="text-align: center">Precio Referencial
-                                                </th>
-                                                <th class="column-title" style="text-align: center">Acción</th>
-                                            </tr>
-                                            </thead>
-                                            <tbody>
-                                            {% for l in servicios %}
-                                                <tr>
-                                                    <td style="text-align: center">{{ l.nombre|default:'' }}</td>
-                                                    <td style="text-align: center">{{ l.descripcion|default:'' }}</td>
-                                                    <td style="text-align: center">{{ l.precio_referencial|floatformat:2 }}</td>
-                                                    <td class="text-center">
-                                                        <div class="dropdown">
-                                                            <button class="btn btn-icon" type="button"
-                                                                    id="dropdownMenuButton-{{ l.pk }}"
-                                                                    data-bs-toggle="dropdown" aria-expanded="false"
-                                                                    style="background: none; border: none;">
-                                                                <i class="fas fa-ellipsis-v"></i>
-                                                            </button>
-                                                            <ul class="dropdown-menu dropdown-menu-end"
-                                                                aria-labelledby="dropdownMenuButton-{{ l.pk }}">
-                                                                <li>
-                                                                    <a class="dropdown-item"
-                                                                       onclick="formModal({{ l.pk }}, 'Editar {{ l }}', 'changeservicio')"
-                                                                       href="javascript:void(0);">
-                                                                        <i class="fas fa-edit me-2 text-primary"></i>Editar
-                                                                    </a>
-                                                                </li>
-                                                                <li>
-                                                                    <a class="dropdown-item" href="javascript:void(0);"
-                                                                       onclick="eliminarajax({{ l.pk }}, '{{ l.nombre }}', 'deleteservicio')">
-                                                                        <i class="fas fa-trash me-2 text-danger"></i>Eliminar
-                                                                    </a>
-                                                                </li>
-                                                            </ul>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            {% empty %}
-                                                <tr>
-                                                    <td colspan="10">Sin registros</td>
-                                                </tr>
-                                            {% endfor %}
-                                            </tbody>
-                                        </table>
+                    <div class="tab-pane" id="mm-logos" role="tabpanel">
+                        <div class="mm-bloque">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-12 col-md-4">
+                                    <div class="mm-logo mm-logo-con mm-logo-solo">
+                                        {% if marca.logo_url %}
+                                            <img class="mm-logo-img" src="{{ marca.logo_url }}" alt="Logo de {{ perfil.nombre_empresa|default:'la marca' }}">
+                                        {% else %}
+                                            <span class="mm-logo-vacio"><i class="fa fa-image" aria-hidden="true"></i><b>Sin logo todavía</b></span>
+                                        {% endif %}
                                     </div>
                                 </div>
-                </div>
-            </div>
-
-        </div>
-        <div class="tab-pane" id="preguntas" role="tabpanel">
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white border-bottom-0 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0 text-primary"><i class="fas fa-comments me-2"></i>Respuestas Personalizadas</h5>
-                        <small class="text-muted">Define cómo responde la IA ante preguntas comunes.</small>
-                    </div>
-                    <div>
-                        <a href="javascript:void(0)" class="btn btn-sm btn-dark"
-                           onclick="formModal('', 'Agregar Respuesta Entrenada', 'addrespuesta')">
-                            <i class="fa fa-plus"></i> Respuesta
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body" id="bloque_respuestas_entrenadas">
-                    <div class="card-body pt-0">
-                        <div class="table-responsive">
-                            <table class="table table-striped">
-                                <thead>
-                                <tr>
-                                    <th class="column-title" style="text-align: center">Pregunta clave</th>
-                                    <th class="column-title" style="text-align: center">Respuesta configurada</th>
-                                    <th class="column-title" style="text-align: center">Tono</th>
-                                    <th class="column-title" style="text-align: center">Acción</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {% for l in respuestas %}
-                                    <tr>
-                                        <td style="text-align: center">{{ l.pregunta_clave|default:'' }}</td>
-                                        <td style="text-align: center">{{ l.respuesta_configurada|default:'' }}</td>
-                                        <td style="text-align: center">{{ l.get_tono_display }}</td>
-                                        <td class="text-center">
-                                            <div class="dropdown">
-                                                <button class="btn btn-icon" type="button"
-                                                        id="dropdownMenuButton-{{ l.pk }}"
-                                                        data-bs-toggle="dropdown" aria-expanded="false"
-                                                        style="background: none; border: none;">
-                                                    <i class="fas fa-ellipsis-v"></i>
-                                                </button>
-                                                <ul class="dropdown-menu dropdown-menu-end"
-                                                    aria-labelledby="dropdownMenuButton-{{ l.pk }}">
-                                                    <li>
-                                                        <a class="dropdown-item"
-                                                           onclick="formModal({{ l.pk }}, 'Editar {{ l }}', 'changerespuesta')"
-                                                           href="javascript:void(0);">
-                                                            <i class="fas fa-edit me-2 text-primary"></i>Editar
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a class="dropdown-item" href="javascript:void(0);"
-                                                           onclick="eliminarajax({{ l.pk }}, '{{ l.nombre }}', 'deleterespuesta')">
-                                                            <i class="fas fa-trash me-2 text-danger"></i>Eliminar
-                                                        </a>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="10">Sin registros</td>
-                                    </tr>
-                                {% endfor %}
-                                </tbody>
-                            </table>
+                                <div class="col-12 col-md-8">
+                                    <h5 class="mm-bloque-titulo">Tu logo</h5>
+                                    <p class="mm-ayuda">Se cambia arriba, junto al nombre. La IA lo pone en tus artes; sobre fondos oscuros usa una versión blanca.</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
+
+                    {% if marca.disponibles.tipografia %}
+                        <div class="tab-pane" id="mm-tipografia" role="tabpanel">
+                            <form method="post" action="{{ ruta }}" class="mm-bloque">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="guardar_tipografia">
+                                <h5 class="mm-bloque-titulo">Letra de tu marca</h5>
+                                <p class="mm-ayuda">La que usarán los títulos de tus artes.</p>
+                                <fieldset class="mm-letras" {% if not marca.puede_editar %}disabled{% endif %}>
+                                    <legend class="visually-hidden">Letra</legend>
+                                    {% for clave, nombre in marca.letras %}
+                                        <input type="radio" class="btn-check" name="tipografia" id="mm-letra-{{ clave }}" value="{{ clave }}"
+                                               {% if perfil.tipografia == clave %}checked{% endif %}>
+                                        <label class="btn btn-light btn-sm mm-letra" for="mm-letra-{{ clave }}">{{ nombre }}</label>
+                                    {% endfor %}
+                                </fieldset>
+                                {% if marca.puede_editar %}
+                                    <div class="d-flex justify-content-end mt-3">
+                                        <button type="submit" class="btn btn-primary btn-sm">Guardar letra</button>
+                                    </div>
+                                {% endif %}
+                            </form>
+                        </div>
+                    {% endif %}
+
+                    <div class="tab-pane" id="mm-tono" role="tabpanel">
+                        <form method="post" action="{{ ruta }}" class="mm-bloque" id="mm-form-voz">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="guardar_voz">
+                            <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+                                <h5 class="mm-bloque-titulo">Tu negocio</h5>
+                                <div class="row g-3 mb-3">
+                                    {% for campo in form_material %}
+                                        <div class="col-12 {% if campo.name == 'publico_objetivo' %}col-lg-12{% else %}col-md-6{% endif %}">
+                                            <label class="form-label mm-etiqueta" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                                            {{ campo }}
+                                            <div class="invalid-feedback" id="errorMessage{{ campo.name }}"></div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <h5 class="mm-bloque-titulo">Cómo habla tu marca</h5>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-tono-texto">Tono</label>
+                                        <input type="text" class="form-control" id="mm-tono-texto" name="tono" maxlength="60" value="{{ marca.voz.tono }}" placeholder="Ej.: cercano y profesional">
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-idioma">Idioma</label>
+                                        <input type="text" class="form-control" id="mm-idioma" name="idioma" maxlength="40" value="{{ marca.voz.idioma }}">
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-palabras-si">Palabras que usa</label>
+                                        <textarea class="form-control" id="mm-palabras-si" name="palabras_si" rows="2" maxlength="500" placeholder="Ej.: artesanal, hecho a mano">{{ marca.voz.palabras_si }}</textarea>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-palabras-no">Palabras que evita</label>
+                                        <textarea class="form-control" id="mm-palabras-no" name="palabras_no" rows="2" maxlength="500" placeholder="Ej.: barato, el mejor">{{ marca.voz.palabras_no }}</textarea>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-hashtags">Hashtags de la marca</label>
+                                        <input type="text" class="form-control" id="mm-hashtags" name="hashtags" maxlength="300" value="{{ marca.voz.hashtags }}" placeholder="#TuMarca #TuCiudad">
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label mm-etiqueta" for="mm-cierre">Cierre y contacto</label>
+                                        <input type="text" class="form-control" id="mm-cierre" name="cierre" maxlength="200" value="{{ marca.voz.cierre }}" placeholder="Ej.: Escríbenos al +593 99 123 4567">
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="mm-emojis" name="usar_emojis" value="1" {% if marca.voz.usar_emojis %}checked{% endif %}>
+                                            <label class="form-check-label" for="mm-emojis">Usar emojis con moderación</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center mt-3">
+                                    {% if url_voz_avanzada %}
+                                        <a class="btn btn-light btn-sm" href="{{ url_voz_avanzada }}">Ajustes avanzados de la voz</a>
+                                    {% endif %}
+                                    {% if marca.puede_editar %}
+                                        <button type="submit" class="btn btn-primary btn-sm">Guardar tono y contacto</button>
+                                    {% endif %}
+                                </div>
+                            </fieldset>
+                        </form>
+
+                        <div class="mm-bloque">
+                            <div class="mm-bloque-cab">
+                                <div>
+                                    <h5 class="mm-bloque-titulo">Respuestas frecuentes</h5>
+                                    <p class="mm-ayuda mb-0">Cómo responde la IA ante preguntas comunes de tus clientes.</p>
+                                </div>
+                                {% if marca.puede_editar %}
+                                    <button type="button" class="btn btn-primary btn-sm" data-mm-modal="addrespuesta" data-mm-titulo="Agregar respuesta">
+                                        <i class="fa fa-plus me-1" aria-hidden="true"></i>Agregar respuesta
+                                    </button>
+                                {% endif %}
+                            </div>
+                            <ul class="list-group mm-respuestas">
+                                {% for r in respuestas %}
+                                    <li class="list-group-item mm-respuesta">
+                                        <div class="mm-respuesta-texto">
+                                            <b>{{ r.pregunta_clave }}</b>
+                                            <span>{{ r.respuesta_configurada|truncatechars:160 }}</span>
+                                            <small class="mm-ayuda">Tono: {{ r.get_tono_display }}</small>
+                                        </div>
+                                        {% if marca.puede_editar %}
+                                            <div class="mm-acciones">
+                                                <button type="button" class="btn btn-light btn-sm" data-mm-modal="changerespuesta" data-mm-id="{{ r.pk }}" data-mm-titulo="Editar respuesta" aria-label="Editar respuesta {{ r.pregunta_clave }}"><i class="fa fa-pen" aria-hidden="true"></i></button>
+                                                <button type="button" class="btn btn-danger btn-sm" data-mm-eliminar="deleterespuesta" data-mm-id="{{ r.pk }}" data-mm-nombre="{{ r.pregunta_clave }}" aria-label="Eliminar respuesta {{ r.pregunta_clave }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                                            </div>
+                                        {% endif %}
+                                    </li>
+                                {% empty %}
+                                    <li class="list-group-item mm-vacio">Aún no hay respuestas frecuentes. Son opcionales.</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+
+                    {% if tema %}
+                        <div class="tab-pane" id="mm-colores-app" role="tabpanel">
+                            {% include 'crm/perfil/tema.html' %}
+                        </div>
+                    {% endif %}
                 </div>
-            </div>
+            </section>
         </div>
-        {% if tema %}
-            <div class="tab-pane" id="colores" role="tabpanel">
-                {% include 'crm/perfil/tema.html' %}
-            </div>
-        {% endif %}
     </div>
 
-    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="modalDetalleLabel" aria-hidden="true">
+    <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="modalNombre" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <form method="post" enctype="multipart/form-data" action="{{ ruta }}" class="form">
                     {% csrf_token %}
                     <div class="modal-header">
                         <h5 class="modal-title" id="modalNombre"></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
                     <div class="modal-body detalleProd">
                     </div>
@@ -323,173 +341,9 @@
 {% endblock %}
 
 {% block jscript %}
-    {{ form.media }}
+    {{ form_material.media }}
     {% include 'base_formulario_modal.html' %}
-    <script src="/static/js/forms.js?version=4"></script>
+    <script src="/static/js/forms.js?version=5"></script>
     <script src="/static/js/crm/tema_organizacion.js?v1.1"></script>
-    <script>
-        function formModal(id, text, action) {
-            pantallaespera();
-            $.ajax({
-                type: "GET",
-                url: `{{ request.path }}`,
-                data: {
-                    'action': action,
-                    'id': id,
-                },
-                success: function (data) {
-                    setTimeout($.unblockUI, 1);
-                    if (data.result === true) {
-                        $('#modalNombre').html(text);
-                        $('.detalleProd').html(data.data);
-
-                        // Usar Bootstrap 5 modal
-                        const modal = new bootstrap.Modal(document.getElementById('modalDetalle'));
-                        modal.show();
-                    } else {
-                        console.log('asdasd');
-                        console.log(data.message);
-                        mensajeWarning(data.message);
-                    }
-                },
-                error: function () {
-                    setTimeout($.unblockUI, 1);
-                    mensajeWarning("Error de conexión.");
-                },
-                dataType: "json"
-            });
-        }
-    </script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // Restaurar pestañas al cargar la página
-            const mainTab = localStorage.getItem('mainTab');
-            const subTab = localStorage.getItem('subTab');
-
-            if (mainTab) {
-                const mainTabElement = document.querySelector(`a[href="${mainTab}"]`);
-                if (mainTabElement) new bootstrap.Tab(mainTabElement).show();
-            }
-
-            if (subTab) {
-                const subTabElement = document.querySelector(`a[href="${subTab}"]`);
-                if (subTabElement) new bootstrap.Tab(subTabElement).show();
-            }
-
-            // Guardar selección de pestaña principal
-            document.querySelectorAll('.nav-tabs > .nav-item > .nav-link').forEach(tab => {
-                tab.addEventListener('shown.bs.tab', function (e) {
-                    const href = e.target.getAttribute('href');
-                    if (['#perfil', '#mantenimientos', '#preguntas', '#colores', '#agentes', '#apikeys'].includes(href)) {
-                        localStorage.setItem('mainTab', href);
-                    } else if (['#productos', '#servicios',].includes(href)) {
-                        localStorage.setItem('subTab', href);
-                    }
-                });
-            });
-        });
-    </script>
-    {#  ABRIR EN POPUP EL MANTENIMIENTO  #}
-    <script>
-    $(document).ready(function () {
-        $('.add-with-popup').click(function (e) {
-            e.preventDefault();
-            showAddAnotherPopup($(this));
-        });
-    });
-
-    function showAddAnotherPopup(triggeringLink) {
-        var name = triggeringLink.attr('id');
-        const idSelect = triggeringLink.attr('data-idinput');
-        const action = triggeringLink.attr('data-action');
-        name = id_to_windowname(name);
-        var href = $(`#${idSelect}`).attr('data-urladd');
-
-        if (href.indexOf('?') === -1) {
-            href += '?popup=1';
-        } else {
-            href += '&popup=1';
-        }
-        href += '&winName=' + name;
-
-        var win = window.open(href, name, 'height=500,width=900,resizable=yes,scrollbars=yes');
-        win.focus();
-
-        // Verificar periódicamente si el popup debe cerrarse
-        var checkPopup = setInterval(function() {
-            try {
-                if (win.closed) {
-                    clearInterval(checkPopup);
-                    checkForNewOptions(idSelect, action, href);
-                    return;
-                }
-
-                // Si el popup ha marcado que se completó el guardado
-                if (win.formSubmitted) {
-                    clearInterval(checkPopup);
-                    win.close();
-                    checkForNewOptions(idSelect, action, href);
-                }
-            } catch(e) {
-                // Si no se puede acceder al popup (posiblemente cerrado)
-                clearInterval(checkPopup);
-                checkForNewOptions(idSelect, action, href);
-            }
-        }, 500);
-
-        return false;
-    }
-
-    function checkForNewOptions(selectId, action, baseUrl) {
-        var ids = [];
-        var listadoOptions = $(`#${selectId}`).children('option').toArray();
-        for (var i = 0; i < listadoOptions.length; i++) {
-            var value = $(listadoOptions[i]).val();
-            if (value) {
-                ids.push(parseInt(value));
-            }
-        }
-
-        $.ajax({
-            type: "GET",
-            url: baseUrl.split('?')[0],
-            data: {'action': action, 'ids': JSON.stringify(ids)},
-            success: function (data) {
-                if (data.result === true) {
-                    if (data.nuevo_registro) {
-                        if (data.usaa_jax) {
-                            Swal.fire({
-                                toast: true,
-                                position: 'top-end',
-                                icon: 'success',
-                                title: 'Registro Guardado',
-                                showConfirmButton: false,
-                                timer: 4000
-                            });
-                        } else {
-                            $(`#${selectId}`).children('option').remove();
-                            $(`#${selectId}`).append(data.data);
-                            $(`#${selectId}`).select2();
-
-                        }
-                    }
-                } else {
-                    mensajeDanger(data.mensaje);
-                }
-            },
-            error: function () {
-                mensajeDanger("Error de conexión.");
-            },
-            dataType: "json"
-        });
-    }
-
-    function id_to_windowname(text) {
-        text = text.replace(/\./g, '__dot__');
-        text = text.replace(/\-/g, '__dash__');
-        text = text.replace(/\[/g, '__braceleft__');
-        text = text.replace(/\]/g, '__braceright__');
-        return text;
-    }
-</script>
+    <script src="/static/js/crm/mi_marca.js?v1.0"></script>
 {% endblock %}

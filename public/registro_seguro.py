@@ -2,7 +2,7 @@
 
 - Registro simple (2026-12-09): la cuenta nace activa, con sesión, `username` = correo, `is_staff` y el rol
   GRUPO_REGISTRO; queda `correo_pendiente=True` hasta abrir el enlace del correo. Mientras tanto
-  `correo_sin_confirmar` frena conectar redes e invitar personas. Las cuentas del flujo anterior (inactivas
+  `correo_sin_confirmar` frena invitar personas y el Constructor con IA (conectar redes no, decisión del dueño del 2026-12-09). Las cuentas del flujo anterior (inactivas
   hasta confirmar) siguen activándose con su enlace.
 - El token (`TokenVerificacion`) vence a las VIGENCIA_HORAS y sirve una sola vez: su firma incluye `is_active` y
   `correo_pendiente`, que cambian al confirmar. Su sal es otra que la de recuperar clave y la de las
@@ -53,7 +53,6 @@ URL_NO_FUI_YO = '/autenticacion/recuperar/'
 GRUPO_REGISTRO = 'Cliente'
 ALTAS_POR_DIA_GLOBAL = 100
 DIAS_CUENTA_NUEVA = 7
-PARA_CONECTAR = 'conectar cuentas de redes'
 PARA_INVITAR = 'invitar a tu equipo'
 PARA_CONSTRUCTOR = 'usar el Constructor con IA'
 TEXTO_PIDE_OTRO = 'Abre el enlace que te enviamos o pide otro con «Reenviar enlace» en el aviso amarillo del panel.'

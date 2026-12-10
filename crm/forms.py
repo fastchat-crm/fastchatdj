@@ -41,6 +41,43 @@ class PerfilNegocioIAForm(ModelFormBase):
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
 
 
+class MarcaForm(ModelFormBase):
+    """«Tu marca · Solo una vez»: nombre y a qué se dedica. El logo y los colores los guarda la vista."""
+    class Meta:
+        model = PerfilNegocioIA
+        fields = ('nombre_empresa', 'descripcion_empresa')
+        labels = {'nombre_empresa': 'Nombre de la empresa', 'descripcion_empresa': '¿A qué se dedica?'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre, campo in self.fields.items():
+            campo.required = True
+            campo.widget.attrs['class'] = 'form-control'
+        self.fields['nombre_empresa'].widget.attrs['maxlength'] = '200'
+        self.fields['descripcion_empresa'].widget.attrs.update({'rows': 3, 'placeholder': 'Ej.: servicios de software para universidades'})
+
+
+class MaterialMarcaForm(ModelFormBase):
+    """«Material de la empresa · Tono y contacto»: datos del negocio en `PerfilNegocioIA` (la voz va en `MarcaEquipo`)."""
+    class Meta:
+        model = PerfilNegocioIA
+        fields = ('industria', 'actividad', 'publico_objetivo', 'sitio_web', 'localidad')
+        labels = {'industria': 'Industria', 'actividad': 'Actividad económica', 'publico_objetivo': 'Público objetivo',
+                  'sitio_web': 'Sitio web', 'localidad': 'Ciudad o zona'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre, campo in self.fields.items():
+            campo.required = False
+            campo.widget.attrs['class'] = 'form-control'
+        for nombre in ('industria', 'actividad'):
+            if nombre in self.fields:
+                modelo = Industria if nombre == 'industria' else ActividadEconomica
+                self.fields[nombre].queryset = modelo.objects.filter(status=True)
+                self.fields[nombre].widget.attrs['class'] = 'form-select'
+        self.fields['publico_objetivo'].widget.attrs.update({'rows': 2, 'placeholder': 'Ej.: universidades y colegios de Ecuador'})
+
+
 class IndustriaForm(ModelFormBase):
     class Meta:
         model = Industria
@@ -426,8 +463,8 @@ class FaqAgenteForm(ModelFormBase):
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
 
 
-_PREFIJO_MODELO_POR_PROVEEDOR = {2: 'gemini-', 3: 'gpt-', 4: 'claude-', 6: 'deepseek-'}
-_NOMBRE_PROVEEDOR = {2: 'Gemini', 3: 'OpenAI', 4: 'Claude', 5: 'Ollama', 6: 'DeepSeek', 7: 'Huawei MaaS', 8: 'Ollama Local', 9: 'MiniMax'}
+_PREFIJO_MODELO_POR_PROVEEDOR = {2: 'gemini-', 3: 'gpt-', 4: 'claude-', 6: 'deepseek-', 10: 'magnific-'}
+_NOMBRE_PROVEEDOR = {2: 'Gemini', 3: 'OpenAI', 4: 'Claude', 5: 'Ollama', 6: 'DeepSeek', 7: 'Huawei MaaS', 8: 'Ollama Local', 9: 'MiniMax', 10: 'Magnific'}
 _PROVEEDORES_REQUIEREN_BASE_URL = (7,)
 
 
@@ -547,7 +584,11 @@ class ApiKeyIAForm(ModelFormBase):
             if prefijo and not modelo.startswith(prefijo):
                 nombre = _NOMBRE_PROVEEDOR.get(proveedor, 'el proveedor seleccionado')
                 self.add_error('modelo', f'El modelo seleccionado no es compatible con {nombre}. Elige un modelo que empiece con "{prefijo}" o déjalo vacío para usar el default.')
-        if proveedor == 9 and base_url:
+        if proveedor == 10 and not modelo:
+            self.add_error('modelo', 'Elige el modelo de Magnific: FLUX.2 Pro (imágenes) o Kling 2.6 Pro (video).')
+        if proveedor == 10 and base_url:
+            self.add_error('base_url', 'Magnific no usa Base URL: deja el campo vacío.')
+        elif proveedor == 9 and base_url:
             from agents_ai.providers.minimax import base_permitida
             if not base_permitida(base_url):
                 self.add_error('base_url', 'La Base URL de MiniMax debe ser https y de un host oficial (api.minimax.io).')
@@ -565,12 +606,14 @@ class ApiKeyIAForm(ModelFormBase):
             from agents_ai.providers.minimax import MODELOS_IMAGEN_MINIMAX, modelo_compatible
             if es_modelo_video(modelo) and not self._es_administrador():
                 self.add_error('modelo', 'Los modelos de video solo los asigna el administrador de la plataforma.')
-            elif es_modelo_video(modelo) and proveedor == 9 and self.instance.pk and (
+            elif es_modelo_video(modelo) and proveedor in (9, 10) and self.instance.pk and (
                     self.instance.agentesia_set.filter(status=True).exists()
                     or self.instance.configuraciones_que_usan.exists()):
                 self.add_error('modelo', 'Esta key responde chats (asistentes o la key de IA del sistema) y una key de '
                                          'video no responde chats. Quítala de allí antes de cambiarla a un modelo de video.')
-            elif proveedor != 9 and es_modelo_video(modelo):
+            elif proveedor != 10 and modelo.startswith('magnific-'):
+                self.add_error('modelo', f'El modelo {modelo} solo se usa con Magnific.')
+            elif proveedor not in (9, 10) and es_modelo_video(modelo):
                 self.add_error('modelo', f'El modelo {modelo} solo se usa con MiniMax.')
             elif proveedor == 9 and not modelo_compatible(modelo):
                 self.add_error('modelo', 'El modelo seleccionado no es compatible con MiniMax. Elige un modelo que empiece con "MiniMax-", image-01 o déjalo vacío para usar el default.')

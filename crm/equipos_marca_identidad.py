@@ -59,8 +59,9 @@ def _color(post, campo, nombre):
     return valor
 
 
-def guardar_colores(perfil, base, request):
+def guardar_colores(perfil, base, request, logo=None):
     """Guarda principal y secundario en el tema de la organización, los de apoyo en la marca y, si llega, el logotipo.
+    `logo` reemplaza al archivo del formulario (Mi marca lo pasa ya sin fondo, `crm/funciones_marca.py`).
     Devuelve el aviso de contraste ('' si el principal se lee bien con texto blanco)."""
     from django.db import transaction
     from seguridad.models import Empresa
@@ -77,7 +78,7 @@ def guardar_colores(perfil, base, request):
         texto = (post.get(f'color_apoyo_{n}') or '').strip()
         if texto:
             apoyo.append(_color(post, f'color_apoyo_{n}', f'Color de apoyo {n + 1}'))
-    archivo = request.FILES.get('logo')
+    archivo = logo if logo is not None else request.FILES.get('logo')
     if archivo:
         error = _logo_invalido(archivo)
         if error:

@@ -469,6 +469,89 @@ DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria /home/fastchat/fastchat
     /home/fastchat/staging_diseno/correr_pruebas.py whatsapp.test_planificador_historias
 ```
 
+## Crear con IA por pasos (lote 1 estilo PostIA, 2026-12-09)
+
+Decisión del dueño tras revisar PostIA, el proyecto del CM (`.ai/docs/estudio_posteos_ia_cm.md`, lote P1). En una pieza
+**nueva** de tipo **publicación** o **historia**, el paso «Contenido» del modal muestra dos pasos en lugar de la
+conversación (`templates/whatsapp/planificador/_form.html`, bloque `data-pc-crear`; JS
+`static/js/whatsapp/planificador_crear.js`, CSS `static/css/whatsapp/planificador_crear.css`). En carrusel, reel, video y
+al **editar** una pieza sigue la conversación de siempre («Editar con IA»).
+
+1. **Describe tu post** (`action=ia_textos` → `crear_con_ia.proponer_piezas`, clave de **uso general**): la idea, con
+   chips de ejemplo (`IDEAS_DE_EJEMPLO`), va al Redactor del equipo de la marca, que devuelve por separado `titulo_arte`
+   (2 a 6 palabras; `titulo_arte()` corta a 6 y pasa a tipo oración lo que venga todo en mayúsculas), `subtitulo`,
+   `boton` (de 1 a 3 palabras), `precio` (solo si la idea trae un número; nunca se inventa), `posicion` (arriba, abajo,
+   izquierda, derecha, centro o sin_texto; lo desconocido vuelve a `arriba`), el copy y los hashtags. Después la
+   Directora de arte escribe la **escena en inglés**, sin texto en la imagen y con el espacio libre de esa posición
+   (`PEDIDO_ESCENA`, `POSICIONES`); si falla o está apagada, la escena es la idea. Todo queda editable: el copy y los
+   hashtags van al campo «Texto» de la pieza; el título, el subtítulo, el botón y el precio, en sus casillas, con contador
+   «n de 6 palabras».
+2. **Imagen** (`action=ia_variantes` → `crear_con_ia.generar_variantes`, clave de **imágenes**): «Generar imagen con IA»
+   o «Subir mi foto» (el selector de archivo de siempre); estilo (`ESTILOS`: fotografía, ilustración 2D o 3D), «¿Qué debe
+   mostrar la imagen?» (prellenado con la escena), «¿Dónde irá el texto?» (6 opciones, se agrega al prompt como espacio
+   libre; cada opción muestra el % de artes que la usan, `USO_POSICION`, del estudio del CM
+   `.ai/docs/diagramacion_redes_ecuador_2026.md`: Arriba 37, Abajo 20, Izquierda 14, Centro 13, Sin texto 11,
+   Derecha 5) y **variantes de 1 a 4** (2 por defecto) en **una sola llamada** al proveedor
+   (`generacion_imagen.generar_imagenes(..., n)`). El prompt (`prompt_variante`) siempre termina con `SIN_LETRAS`: la IA
+   no escribe texto; el título lo pondrá el compositor (lote 2). Proporción por tipo (`PROPORCION_TIPO`: publicación
+   4:5, historia 9:16). En una **historia** la posición sugerida queda dentro de la zona segura
+   (`posicion_sugerida`, `POSICIONES_HISTORIA`: arriba, centro, izquierda o sin texto; abajo y derecha las tapan los
+   botones de la app, según el mismo estudio) y el prompt agrega `ZONA_SEGURA_HISTORIA`. El estilo «Montaje con mi
+   producto» (`ESTILO_MONTAJE`) se ve apagado con su aviso hasta que existan productos con foto (Material de la empresa,
+   lote 6). Los esquemas y el logo por red del estudio son del lote 2. Antes de generar se ve «Esto es lo que pasará»
+   con la cantidad de imágenes. Mismos permisos (dueño
+   o supervisor), candado por marca, topes por pieza, por hora y del mes que la imagen de la conversación.
+
+Cada variante espera en el estado compartido con su propia llave (`planificador:ia_imagen:<usuario>:<token>`, vence en
+`TTL_IMAGEN`); `imagen_pendiente` busca primero ahí y luego en la imagen única de la conversación. La persona elige una
+(queda en `imagen_ia`, como siempre) y nada se guarda hasta «Guardar borrador». Al guardar, `datos_arte` (JSON validado
+por `crear_con_ia.datos_arte`) va a `PublicacionProgramada.datos_ia['arte']` (titulo_arte, subtitulo, boton, precio,
+posicion, estilo, escena) y la escena a `idea_imagen`; sin migración. Esos datos son la entrada del compositor («Ajusta
+tu arte», lote 2) y de la adaptación a redes (lote 3). La pieza queda en borrador y se aprueba como siempre.
+
+Hoy la generación espera dentro de la petición (como la imagen de la conversación). Pasarla a segundo plano es parte del
+lote de Magnific.
+
+**Acceso rápido a la marca:** la cabecera del Planificador y el paso 1 muestran «Editar mi marca»
+(`/crm/perfil_empresa/`) y «Voz de la marca» (`/crm/mi-equipo-de-marca/`), cada uno solo si el rol abre esa URL
+(`bandeja.puede_abrir` sobre `rutas_del_usuario`, la regla de `secure_module`; `ENLACES_MARCA` en
+`whatsapp/view_planificador.py`). El perfil de empresa todavía no acepta volver al Planificador al guardar (no usa
+`destino_seguro`): por ahora es solo el enlace.
+
+Pruebas: `whatsapp/test_crear_pasos.py`.
+
+## «Ajusta tu arte» (lote 2 estilo PostIA, 2026-12-09)
+
+Paso 3 del nuevo Crear con IA (publicación e historia): la IA propone y la persona termina el arte antes de guardar.
+La IA de imagen nunca escribe letras; el texto lo pone el código.
+
+- **Compositor** `whatsapp/arte_compositor.py` (Pillow, funciones puras, sin `request`): título, subtítulo, botón
+  (píldora), precio (globo) y logo sobre la imagen. 6 posiciones de texto (`POSICIONES`), 7 del logo (`LOGOS`, «Auto»
+  usa la más común por posición; TikTok/reel sin logo fijo; `LOGO_POR_RED` para el lote 3), 3 fondos del texto
+  (automático, franja de color, sin velo), 8 letras (`LETRAS`, fuentes OFL en `static/fonts/arte/` con `OFL.txt` y
+  `LICENCIAS.md`) y los 8 esquemas de `.ai/docs/diagramacion_redes_ecuador_2026.md` (`ESQUEMAS`; «Grilla de
+  productos» queda apagada hasta tener productos con foto). Márgenes del 6,5 %, zonas seguras de historia y TikTok,
+  contraste mínimo 4,5:1 con velo automático, el texto nunca se corta (el título baja hasta un mínimo; si no cabe, sale
+  el subtítulo y luego el botón, y en último caso las palabras del título que sobran van en `info['sobra']`), logo
+  blanco cuando contrasta más que el original, imagen recortada al centro (sin costados difuminados). `componer_jpeg`
+  recibe el tipo (lienzo 1080×1350 o 1080×1920) y una escala para la vista previa.
+- **Acciones** en `view_planificador._post`: `arte_componer` devuelve el JPEG de la vista previa a media escala (con
+  la imagen elegida por `imagen_ia` o la base guardada de una `pieza`; cabeceras `X-Arte-Quitados` y `X-Arte-Sobra`
+  para el aviso) y `arte_subir` («Subir mi foto»: pasa por `planificador.convertir_jpeg` y espera como una variante
+  más). No llaman a la IA. Al **guardar**, si llega `arte_diseno`, el servidor compone el arte a escala completa y ese
+  JPEG es la imagen de la pieza; la imagen original sin texto se guarda en `planificador/arte_base/` y su ruta y el
+  diseño van en `datos_ia['arte']` (`base`, `diseno`) para re-componer después. Sin migración.
+- **Pantalla** (`_form.html`, `static/js/whatsapp/planificador_arte.js`, `static/css/whatsapp/planificador_arte.css`),
+  como PostIA: controles a la izquierda (esquema, posición con el % del estudio, logo, color de la marca, letra, fondo,
+  otra versión, subir mía, acercar, márgenes y zonas seguras), vista previa grande al centro que se recompone en vivo
+  (300 ms después del último cambio, también al editar título, subtítulo, botón o precio del paso 1), miniaturas de las
+  variantes abajo, el copy del post a la derecha (sincronizado con «Texto», «Copiar» y «Otro copy», que solo cambia el
+  copy) y «Me gusta, usar este arte». Colores de la marca: `crear_con_ia.colores_para_pantalla` (los de Mi marca; el
+  acento es el primer color de apoyo). Pruebas: `whatsapp/test_arte_compositor.py`.
+- **Pendiente (lote 3)**: elegir redes y adaptar el arte a cada formato (la función ya recibe el tamaño), reabrir el
+  editor al editar una pieza guardada (el servidor ya re-compone desde `datos_ia['arte']['base']` con `pieza`), pasar
+  lo que no cupo al copy automáticamente y la grilla de productos.
+
 ## Crear con IA (B2-1, paso 1)
 
 Al crear una pieza, el modal ofrece "Crear con IA" a quien puede (dueño o supervisor de su marca, con un equipo de contenido

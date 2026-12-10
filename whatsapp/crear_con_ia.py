@@ -312,11 +312,14 @@ def _generar(usuario, perfil, marca_equipo, base, clave, historial, mensaje, tex
 
 def imagen_pendiente(usuario, token):
     """JPEG (bytes) de la imagen generada que espera para `usuario` con ese `token`, o None (otro usuario, otro token o
-    vencida)."""
+    vencida). Busca primero entre las variantes del flujo por pasos (`generar_variantes`, una llave por token) y luego
+    en la imagen única de la conversación."""
     from whatsapp import estado_compartido
     if not token or not isinstance(token, str) or len(token) > 64:
         return None
-    guardada = estado_compartido.get(_clave_slot(usuario))
+    guardada = estado_compartido.get(_clave_variante(usuario, token)) if RE_TOKEN.match(token) else None
+    if not isinstance(guardada, dict):
+        guardada = estado_compartido.get(_clave_slot(usuario))
     if not isinstance(guardada, dict) or not secrets.compare_digest(str(guardada.get('token') or ''), token):
         return None
     try:
@@ -325,9 +328,11 @@ def imagen_pendiente(usuario, token):
         return None
 
 
-def olvidar_imagen(usuario):
+def olvidar_imagen(usuario, token=''):
     from whatsapp import estado_compartido
     estado_compartido.delete(_clave_slot(usuario))
+    if token and isinstance(token, str) and RE_TOKEN.match(token):
+        estado_compartido.delete(_clave_variante(usuario, token))
 
 
 def con_imagen(datos, archivos, jpeg, pieza=None):
@@ -351,3 +356,344 @@ def con_imagen(datos, archivos, jpeg, pieza=None):
     elif not archivos.get('imagen'):
         archivos['imagen'] = archivo
     return datos, archivos
+
+
+RE_TOKEN = re.compile(r'^[A-Za-z0-9_-]{16,40}$')
+MAX_IDEA = 1500
+MAX_ESCENA = 1000
+MAX_VARIANTES = 4
+TIPOS_PASOS = ('publicacion', 'historia')
+POSICIONES = {
+    'arriba': ('Arriba', 'keep the upper third of the frame empty and calm (plain background, sky or wall) for a headline'),
+    'abajo': ('Abajo', 'keep the lower third of the frame empty and calm for a headline'),
+    'izquierda': ('Izquierda', 'place the subject on the right and keep the left third of the frame empty and calm'),
+    'centro': ('Centro', 'keep a calm, uncluttered area in the middle of the frame, with the subject around it'),
+    'sin_texto': ('Sin texto', 'full-bleed composition without reserved empty space'),
+    'derecha': ('Derecha', 'place the subject on the left and keep the right third of the frame empty and calm'),
+}
+# Porcentaje de artes que ponen el texto en cada posición, promedio de 20 empresas de Ecuador en Facebook, Instagram,
+# LinkedIn y TikTok. Fuente: .ai/docs/diagramacion_redes_ecuador_2026.md (estudio del CM, 2026), tabla de posición del
+# texto. Se muestra en «¿Dónde irá el texto?» como referencia, igual que PostIA.
+USO_POSICION = {'arriba': 37, 'abajo': 20, 'izquierda': 14, 'centro': 13, 'sin_texto': 11, 'derecha': 5}
+# En 9:16 (historias, reels, TikTok) los botones de la app tapan abajo y a la derecha: el titular va arriba, dentro de la
+# zona segura (misma fuente).
+POSICIONES_HISTORIA = ('arriba', 'centro', 'izquierda', 'sin_texto')
+ZONA_SEGURA_HISTORIA = 'Vertical 9:16 story: keep the top 14% and the bottom 20% of the frame free of important details.'
+ESTILOS = {
+    'fotografia': ('Fotografía', 'professional photograph, natural light, realistic, sharp, high detail'),
+    'ilustracion_2d': ('Ilustración 2D', 'flat 2D vector illustration, clean shapes, soft gradients'),
+    'ilustracion_3d': ('Ilustración 3D', 'soft 3D render illustration, studio lighting, clean materials'),
+}
+ESTILO_MONTAJE = ('montaje', 'Montaje con mi producto',
+                  'Disponible cuando cargues productos con foto en Material de la empresa.')
+SIN_LETRAS = ('No text, no letters, no words, no numbers, no logos, no watermarks, no signs, no captions; '
+              'any screen, paper or sign must be blank or blurred.')
+PEDIDO_PIEZAS = ('Además de los campos de tu estructura, agrega estos: titulo_arte (el titular que irá sobre la imagen: '
+                 'de 2 a 6 palabras, en tipo oración, con buena ortografía y sin mayúsculas sostenidas), subtitulo '
+                 '(opcional, hasta 10 palabras), boton (llamada a la acción de 1 a 3 palabras), precio (solo si la idea '
+                 'trae un precio; si no, vacío) y posicion (dónde va el texto sobre la imagen: arriba, abajo, izquierda, '
+                 'derecha, centro o sin_texto). Corrige la ortografía de la idea; no inventes precios, fechas ni datos.')
+PEDIDO_ESCENA = ('Escribe en prompt_imagen la escena de la imagen en inglés, descriptiva y concreta, solo con lo que '
+                 'corresponde a esta marca y a esta idea. La imagen no lleva texto, letras ni logos: el título se pone '
+                 'después. Composición: {zona}.')
+TEXTO_PASARA_VARIANTES = ('Se generarán {n} imágenes con IA, sin letras: el título, el botón y el logo se ponen después. '
+                          'Cuenta para el tope de IA del mes.')
+TEXTO_SIN_IDEA = 'Describe tu post: de qué trata, a quién va y qué quieres lograr.'
+TEXTO_SIN_ESCENA = 'Cuenta qué debe mostrar la imagen.'
+
+
+def _clave_variante(usuario, token):
+    return f'{_clave_slot(usuario)}:{token}'
+
+
+def _palabras(texto, maximo):
+    return ' '.join(str(texto or '').replace('"', '').replace('«', '').replace('»', '').split()[:maximo])
+
+
+def titulo_arte(texto):
+    """El titular del arte: hasta 6 palabras y sin mayúsculas sostenidas (todo en mayúsculas pasa a tipo oración)."""
+    titulo = _palabras(texto, 6)[:60].strip(' .')
+    if len(titulo) > 3 and titulo.isupper():
+        titulo = titulo[:1] + titulo[1:].lower()
+    return titulo
+
+
+def _posicion(valor):
+    return valor if valor in POSICIONES else 'arriba'
+
+
+def _estilo(valor):
+    return valor if valor in ESTILOS else 'fotografia'
+
+
+def _tipo_pasos(valor):
+    return valor if valor in TIPOS_PASOS else 'publicacion'
+
+
+def posicion_sugerida(propuesta, tipo='publicacion'):
+    """La posición del texto que propone la IA, ajustada al tipo: en una historia (9:16) solo las que quedan dentro de
+    la zona segura (`POSICIONES_HISTORIA`); si no, arriba. Lo desconocido vuelve a arriba, la más usada
+    (`USO_POSICION`)."""
+    posicion = _posicion(propuesta)
+    if _tipo_pasos(tipo) == 'historia' and posicion not in POSICIONES_HISTORIA:
+        return 'arriba'
+    return posicion
+
+
+def proponer_piezas(usuario, idea, tipo='publicacion'):
+    """Paso 1 del flujo por pasos: la idea → las piezas del post por separado, con la clave de uso general (el Redactor y
+    la Directora de arte del equipo de la marca). Devuelve {titulo_arte, subtitulo, boton, precio, posicion, copy,
+    hashtags, escena}; la escena va en inglés, sin letras y con el espacio libre de la posición. Lanza `ErrorIA` o
+    `ErrorMotor` (avisos en español). No guarda nada."""
+    from crm import equipos_marca as eq
+    from crm import equipos_marca_motor as motor
+    idea = motor.limpiar_dato(idea, MAX_IDEA)
+    if not idea:
+        raise ErrorIA(TEXTO_SIN_IDEA)
+    perfil, marca_equipo, base = _marca_y_permiso(usuario, [])
+    if _contar_hora(perfil) > MAX_TURNOS_HORA:
+        raise ErrorMuchosPorHora()
+    especialistas = {e['rol']: e for e in eq.especialistas_de(base, marca_equipo)}
+    if 'redactor' not in especialistas:
+        raise ErrorIA(TEXTO_SIN_EQUIPO)
+    marca = motor.datos_de_marca(perfil, marca_equipo)
+    tipo = _tipo_pasos(tipo)
+    formato = 'una historia vertical 9:16' if tipo == 'historia' else 'una publicación del feed 4:5'
+    datos = motor.pedir(especialistas['redactor'], base, marca, f'Idea del post, para {formato}: {idea}\n{PEDIDO_PIEZAS}',
+                        perfil=perfil).datos
+    titulo = titulo_arte(datos.get('titulo_arte') or _titulo(idea))
+    posicion = posicion_sugerida(str(datos.get('posicion') or '').strip().lower().replace(' ', '_'), tipo)
+    copy = str(datos.get('texto_instagram') or datos.get('texto_facebook') or '').strip()[:2200]
+    hashtags = [h.strip() for h in datos.get('hashtags') or [] if isinstance(h, str) and h.strip().startswith('#')][:10]
+    precio = str(datos.get('precio') or '').strip()[:30] if re.search(r'\d', idea) else ''
+    escena = ''
+    arte = especialistas.get('director_arte')
+    if arte is not None and arte['activo']:
+        pedido = (f'Idea del post: {idea}\nTitular que irá encima: {titulo}\n'
+                  + PEDIDO_ESCENA.format(zona=POSICIONES[posicion][1])
+                  + (f' {ZONA_SEGURA_HISTORIA}' if tipo == 'historia' else ''))
+        try:
+            escena = str(motor.pedir(arte, base, marca, pedido, perfil=perfil).datos.get('prompt_imagen') or '')
+        except motor.ErrorMotor:
+            escena = ''
+    return {
+        'titulo_arte': titulo,
+        'subtitulo': _palabras(datos.get('subtitulo'), 10)[:120],
+        'boton': _palabras(datos.get('boton') or datos.get('llamada_a_la_accion'), 3)[:30],
+        'precio': precio,
+        'posicion': posicion,
+        'copy': copy,
+        'hashtags': hashtags,
+        'escena': (escena or idea)[:MAX_ESCENA],
+    }
+
+
+def prompt_variante(escena, estilo, posicion, marca, tipo='publicacion'):
+    """Prompt de imagen del paso 2: la escena, el estilo, el espacio libre para el texto, la zona segura en historias, la
+    marca y la regla de no poner letras (el texto lo pone el compositor)."""
+    partes = [escena, ESTILOS[_estilo(estilo)][1] + '.', 'Composition: ' + POSICIONES[_posicion(posicion)][1] + '.']
+    if _tipo_pasos(tipo) == 'historia':
+        partes.append(ZONA_SEGURA_HISTORIA)
+    if marca.colores:
+        partes.append('Brand colors as accents: ' + ', '.join(str(c) for c in marca.colores[:4]) + '.')
+    partes.append(SIN_LETRAS)
+    return '\n'.join(p for p in partes if p)
+
+
+def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', variantes=2, tipo='publicacion'):
+    """Paso 2 del flujo por pasos: de 1 a `MAX_VARIANTES` imágenes sin letras con la clave de imágenes, en una sola
+    llamada al proveedor. Devuelve {imagenes: [{token, proporcion}]}: cada una espera en el estado compartido con su
+    llave y vencimiento (`TTL_IMAGEN`) hasta que se use al guardar el borrador. Mismos permisos, candado por marca y
+    topes que `generar_imagen`. Lanza `ErrorIA` o `ErrorMotor`."""
+    from crm import claves_defecto, ia_disponible
+    from crm import equipos_marca_motor as motor
+    from whatsapp import estado_compartido
+    escena = motor.limpiar_dato(escena, MAX_ESCENA)
+    if not escena:
+        raise ErrorIA(TEXTO_SIN_ESCENA)
+    try:
+        variantes = min(max(int(variantes), 1), MAX_VARIANTES)
+    except (TypeError, ValueError):
+        variantes = 2
+    perfil, marca_equipo, _base = _marca_y_permiso(usuario, [])
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
+    if not estado.ok:
+        raise ErrorIA(ia_disponible.texto(estado), estado=estado)
+    candado, dueno = f'crear_ia:generando:{perfil.pk}', secrets.token_urlsafe(12)
+    if not estado_compartido.add(candado, dueno, ttl=TTL_CANDADO):
+        raise ErrorIA(TEXTO_GENERANDO)
+    try:
+        return _variantes(usuario, perfil, marca_equipo, estado.clave, escena, _estilo(estilo), _posicion(posicion),
+                          variantes, _tipo_pasos(tipo))
+    finally:
+        if estado_compartido.get(candado) == dueno:
+            estado_compartido.delete(candado)
+
+
+def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo):
+    from django.core.exceptions import ValidationError
+    from django.core.files.base import ContentFile
+    from agents_ai import generacion_imagen
+    from crm import equipos_marca_motor as motor
+    from whatsapp import estado_compartido, planificador
+    vueltas = f'crear_ia:imagen_pieza:{perfil.pk}:u{usuario.pk}'
+
+    def devolver():
+        estado_compartido.incr(vueltas, ttl=TTL_VUELTAS_PIEZA, cantidad=-1)
+
+    if estado_compartido.incr(vueltas, ttl=TTL_VUELTAS_PIEZA) > MAX_TURNOS_PIEZA:
+        raise ErrorIA(TEXTO_MUCHOS_TURNOS)
+    if _contar_hora(perfil) > MAX_TURNOS_HORA:
+        devolver()
+        raise ErrorMuchosPorHora()
+    prompt = prompt_variante(escena, estilo, posicion, motor.datos_de_marca(perfil, marca_equipo), tipo)
+    proporcion = PROPORCION_TIPO[tipo]
+    try:
+        crudos = generacion_imagen.generar_imagenes(clave, prompt, proporcion, variantes, perfil_id=perfil.pk,
+                                                    origen=generacion_imagen.ORIGEN_CONSUMO)
+    except generacion_imagen.ErrorImagen as error:
+        devolver()
+        raise ErrorIA(TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else TEXTO_FALLO_IMAGEN) from None
+    imagenes = []
+    for crudo in crudos[:variantes]:
+        try:
+            _jpeg, medidas = planificador.convertir_jpeg(ContentFile(crudo, name='imagen.jpg'))
+        except ValidationError:
+            continue
+        token = secrets.token_urlsafe(18)
+        estado_compartido.set(_clave_variante(usuario, token),
+                              {'token': token, 'jpeg': base64.b64encode(crudo).decode('ascii'), 'tipo': tipo,
+                               'medidas': list(medidas)}, ttl=TTL_IMAGEN)
+        imagenes.append({'token': token, 'proporcion': NOMBRE_PROPORCION.get(proporcion, proporcion)})
+    if not imagenes:
+        raise ErrorIA(TEXTO_FALLO_IMAGEN)
+    return {'imagenes': imagenes}
+
+
+def datos_arte(crudo):
+    """Los datos del arte que manda el formulario (JSON) ya validados, para `PublicacionProgramada.datos_ia['arte']`:
+    titulo_arte, subtitulo, boton, precio, posicion, estilo y escena. {} si no vino nada usable. Los usan el compositor
+    y la adaptación a redes (lotes 2 y 3)."""
+    import json
+    try:
+        datos = json.loads(crudo or '{}')
+    except ValueError:
+        return {}
+    if not isinstance(datos, dict):
+        return {}
+    arte = {
+        'titulo_arte': titulo_arte(datos.get('titulo_arte')),
+        'subtitulo': _palabras(datos.get('subtitulo'), 10)[:120],
+        'boton': _palabras(datos.get('boton'), 3)[:30],
+        'precio': str(datos.get('precio') or '').strip()[:30],
+        'posicion': _posicion(datos.get('posicion')),
+        'estilo': _estilo(datos.get('estilo')),
+        'escena': str(datos.get('escena') or '').strip()[:MAX_ESCENA],
+    }
+    return arte if any(arte[c] for c in ('titulo_arte', 'subtitulo', 'boton', 'precio', 'escena')) else {}
+
+
+TEXTO_SIN_BASE = 'Elige una imagen generada o sube tu foto para ajustar el arte.'
+TEXTO_FOTO_INVALIDA = 'No pudimos leer esa foto. Sube un JPG, PNG o WebP de hasta 20 MB.'
+DIR_BASES_ARTE = 'planificador/arte_base'
+ESCALA_VISTA = 0.5
+MAXIMO_FOTO = 20 * 1024 * 1024
+
+
+def marca_para_arte(usuario, con_logo=True):
+    """{'colores': {principal, secundario, acento}, 'logo': Image RGBA o None} de la marca del usuario, para el
+    compositor. Los colores son los de Mi marca (tema de la organización y el primer color de apoyo como acento) y el
+    logo, el `Empresa.logo` del dueño. Nunca lanza: sin marca devuelve los colores por defecto y sin logo."""
+    from crm import equipos_marca as eq
+    from crm import equipos_marca_identidad as identidad
+    from whatsapp import arte_compositor
+    perfil, _rol = eq.marca_del_usuario(usuario)
+    if perfil is None:
+        return {'colores': dict(arte_compositor.COLORES_DEFECTO), 'logo': None}
+    colores = identidad.colores_de(perfil, eq.marca_equipo_de(perfil))
+    apoyo = colores.get('apoyo') or []
+    salida = {'colores': {'principal': colores.get('primario'), 'secundario': colores.get('secundario'),
+                          'acento': apoyo[0] if apoyo else colores.get('secundario')}, 'logo': None}
+    archivo = identidad.logo_de(perfil) if con_logo else None
+    if archivo:
+        try:
+            with archivo.open('rb') as manejador:
+                salida['logo'] = arte_compositor.abrir(manejador.read())
+        except (OSError, ValueError):
+            salida['logo'] = None
+    return salida
+
+
+def colores_para_pantalla(usuario):
+    """[(clave, nombre, #rrggbb)] de los colores de la marca para elegir el de la franja y el botón."""
+    colores = marca_para_arte(usuario, con_logo=False)['colores']
+    nombres = (('principal', 'Principal'), ('secundario', 'Secundario'), ('acento', 'Acento'))
+    return [(clave, nombre, colores.get(clave) or '#1E3A8A') for clave, nombre in nombres] + [
+        ('oscuro', 'Oscuro', '#14161A')]
+
+
+def guardar_base(usuario, archivo, tipo='publicacion'):
+    """Paso 2 «Subir mi foto»: la foto pasa por la misma conversión que una subida (`planificador.convertir_jpeg`) y
+    espera como una variante más (con su token y vencimiento), así el compositor la usa igual que una imagen de la IA.
+    Devuelve {token}. Lanza `ErrorIA` si no se puede leer."""
+    from django.core.exceptions import ValidationError
+    from whatsapp import estado_compartido, planificador
+    if archivo is None or getattr(archivo, 'size', 0) > MAXIMO_FOTO:
+        raise ErrorIA(TEXTO_FOTO_INVALIDA)
+    try:
+        jpeg, medidas = planificador.convertir_jpeg(archivo)
+    except (ValidationError, OSError, ValueError):
+        raise ErrorIA(TEXTO_FOTO_INVALIDA) from None
+    crudo = jpeg.read() if hasattr(jpeg, 'read') else jpeg
+    token = secrets.token_urlsafe(18)
+    estado_compartido.set(_clave_variante(usuario, token),
+                          {'token': token, 'jpeg': base64.b64encode(crudo).decode('ascii'), 'tipo': _tipo_pasos(tipo),
+                           'medidas': list(medidas)}, ttl=TTL_IMAGEN)
+    return {'token': token}
+
+
+def diseno_arte(crudo):
+    """El diseño del arte que manda el navegador (JSON), validado por el compositor."""
+    import json
+    from whatsapp import arte_compositor
+    try:
+        datos = json.loads(crudo or '{}')
+    except ValueError:
+        datos = {}
+    return arte_compositor.diseno_limpio(datos)
+
+
+def textos_arte(datos):
+    """Los textos que van sobre la imagen, con los mismos límites que `datos_arte`."""
+    return {'titulo': titulo_arte(datos.get('titulo_arte')), 'subtitulo': _palabras(datos.get('subtitulo'), 10)[:120],
+            'boton': _palabras(datos.get('boton'), 3)[:30], 'precio': str(datos.get('precio') or '').strip()[:30]}
+
+
+def base_de_pieza(pieza):
+    """JPEG (bytes) de la imagen sin texto guardada con la pieza (`datos_ia['arte']['base']`), o None."""
+    from django.core.files.storage import default_storage
+    ruta = str(((getattr(pieza, 'datos_ia', None) or {}).get('arte') or {}).get('base') or '')
+    if not ruta.startswith(DIR_BASES_ARTE + '/') or '..' in ruta:
+        return None
+    try:
+        with default_storage.open(ruta, 'rb') as archivo:
+            return archivo.read()
+    except (OSError, ValueError):
+        return None
+
+
+def componer_arte(usuario, base, textos, diseno, tipo='publicacion', vista=False, guias=False):
+    """(bytes JPEG, info) del arte con la marca del usuario. `vista` da una versión a media escala para la pantalla
+    «Ajusta tu arte»; el arte que se guarda siempre es el de escala completa. No llama a la IA."""
+    from whatsapp import arte_compositor
+    if not base:
+        raise ErrorIA(TEXTO_SIN_BASE)
+    return arte_compositor.componer_jpeg(base, textos, diseno, marca_para_arte(usuario), _tipo_pasos(tipo),
+                                         ESCALA_VISTA if vista else 1.0, guias)
+
+
+def guardar_base_de_pieza(base):
+    """Guarda la imagen sin texto para poder re-componer el arte después; devuelve la ruta en el almacenamiento."""
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+    return default_storage.save(f'{DIR_BASES_ARTE}/{secrets.token_hex(16)}.jpg', ContentFile(base))

@@ -157,7 +157,7 @@ class EstaticosTest(SimpleTestCase):
                      'whatsapp/templates/whatsapp/sesiones/_card.html',
                      'whatsapp/templates/whatsapp/sesiones/_verificar_cuenta.html'):
             self.assertIn('data-conectar-red', leer(ruta), ruta)
-        self.assertIn('/static/js/whatsapp/cuentas_red.js?v1.1', leer('whatsapp/templates/whatsapp/sesiones/tablero.html'))
+        self.assertIn('/static/js/whatsapp/cuentas_red.js?v1.2', leer('whatsapp/templates/whatsapp/sesiones/tablero.html'))
 
     def test_js_abre_centrada_con_respaldo_y_responde_solo_a_su_ventana(self):
         js = leer('static/js/whatsapp/cuentas_red.js')

@@ -390,7 +390,7 @@ class AccionesAjaxTest(Base):
             self.assertIn('data-fc-copiar="fc-clave-nueva"', html)
             self.assertIn('Mínimo {} caracteres'.format(registro_seguro.LARGO_MINIMO_CLAVE), html)
             scripts = re.findall(r'<script src="(/static/js/[^"]+)"', html)
-            forms_js = scripts.index('/static/js/forms.js?version=4')
+            forms_js = scripts.index('/static/js/forms.js?version=5')
             self.assertEqual(scripts[forms_js + 1], '/static/js/autenticacion/enlace_clave.js?v1.0')
             self.assertEqual(scripts[forms_js + 2], '/static/js/autenticacion/listado_acciones.js?v1.1')
             self.assertIn('/static/css/autenticacion/listados.css?v1.0', html)

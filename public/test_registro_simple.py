@@ -1,5 +1,5 @@
 """Registro simple (2026-12-09): cinco campos (nombres y apellidos por separado), `username` = correo, cuenta activa con sesión, rol «Cliente» y
-perfil Normal desde el primer momento; conectar redes e invitar esperan a que se confirme el correo. Sin Redis real
+perfil Normal desde el primer momento; invitar espera a que se confirme el correo; conectar redes no. Sin Redis real
 (`_conexion` falla y se usa la caché local) ni correos reales (`send_html_mail` simulado).
 
     correr_pruebas.py public.test_registro_simple
@@ -294,21 +294,12 @@ class AccionesSensiblesTest(BaseSimple):
         enlace = self.correo.call_args.args[2]['enlace'].replace('https://plataforma.ejemplo.test', '')
         return self.cliente.post(enlace)
 
-    def test_conectar_redes_bloqueado_hasta_confirmar(self):
+    def test_conectar_redes_no_pide_confirmar_el_correo(self):
         from seguridad.conexiones import aviso_red_no_habilitada
-        for red in ('whatsapp_qr', 'whatsapp_api', 'facebook', 'instagram', 'tiktok', 'linkedin', 'youtube'):
-            self.assertEqual(aviso_red_no_habilitada(self.persona, red), rs.aviso_confirmar(rs.PARA_CONECTAR), red)
-        self.confirmar()
-        self.persona.refresh_from_db()
+        self.assertTrue(rs.correo_sin_confirmar(self.persona))
         with mock.patch('seguridad.conexiones.red_habilitada', return_value=True):
-            self.assertEqual(aviso_red_no_habilitada(self.persona, 'tiktok'), '')
-
-    def test_conectar_por_la_vista_muestra_el_aviso(self):
-        from whatsapp import view_sesiones
-        peticion = RequestFactory().post('/whatsapp/sesiones/', {'action': 'baileys_start'})
-        peticion.user = self.persona
-        cuerpo = json.loads(view_sesiones._accion_baileys_start(peticion).content)
-        self.assertEqual(cuerpo, {'error': True, 'message': rs.aviso_confirmar(rs.PARA_CONECTAR)})
+            for red in ('whatsapp_qr', 'whatsapp_api', 'facebook', 'instagram', 'tiktok', 'linkedin', 'youtube'):
+                self.assertEqual(aviso_red_no_habilitada(self.persona, red), '', red)
 
     def test_superusuario_y_cuenta_confirmada_no_se_frenan(self):
         from autenticacion.models import Usuario
@@ -497,8 +488,8 @@ class SinCorreoTest(BaseSimple):
         self.assertNotContains(respuesta, 'Te enviamos un enlace nuevo')
 
     def test_bloqueo_de_acciones_dice_a_quien_escribir(self):
-        self.assertIn('soporte@ejemplo.test', rs.aviso_confirmar(rs.PARA_CONECTAR))
-        self.assertNotIn('Reenviar enlace', rs.aviso_confirmar(rs.PARA_CONECTAR))
+        self.assertIn('soporte@ejemplo.test', rs.aviso_confirmar(rs.PARA_INVITAR))
+        self.assertNotIn('Reenviar enlace', rs.aviso_confirmar(rs.PARA_INVITAR))
 
     def test_revisa_tu_correo_no_dice_que_envio(self):
         pagina = self.cliente.get(rs.URL_REVISA_CORREO).content.decode()

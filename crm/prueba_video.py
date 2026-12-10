@@ -1,4 +1,4 @@
-"""«Probar» de una clave de video de MiniMax (Configurar IA › Claves y proveedores), asíncrono y sin bloquear un worker.
+"""«Probar» de una clave de video de MiniMax o Magnific (Configurar IA › Claves y proveedores), asíncrono y sin bloquear un worker.
 
 `iniciar` crea la tarea (un clip de `DURACION_PRUEBA` segundos, el más corto) y guarda su id; `estado` la consulta una vez
 por llamada y, cuando termina, registra el consumo y devuelve el enlace del clip. Dos frenos: una prueba cada
@@ -44,6 +44,11 @@ def texto_costo(modelo):
     return f'{video.costo_estimado_usd(modelo):.2f}'.replace('.', ',')
 
 
+def _nombre(clave):
+    """Nombre del proveedor de video para los avisos: «MiniMax» o «Magnific»."""
+    return 'Magnific' if getattr(clave, 'proveedor', None) == 10 else 'MiniMax'
+
+
 def _base(clave):
     return {'id': clave.id, 'alias': clave.alias or clave.get_proveedor_display(),
             'proveedor': clave.get_proveedor_display(), 'modelo': clave.modelo, 'es_video': True,
@@ -68,7 +73,7 @@ def _aviso(clave, titulo, mensaje):
 def _pendiente(clave, tarea):
     return {**_base(clave), 'ok': True, 'pendiente': True, 'status': 'pendiente', 'activo': True,
             'segundos': int(time.time() - tarea['inicio']), 'espera': SEGUNDOS_ENTRE_CONSULTAS,
-            'message': 'MiniMax está generando el clip.'}
+            'message': f'{_nombre(clave)} está generando el clip.'}
 
 
 def _tope_alcanzado(clave):
@@ -135,8 +140,8 @@ def estado(clave):
         if time.time() - tarea['inicio'] > ESPERA_MAX_SEG:
             estado_compartido.delete(_clave_tarea(clave))
             return _aviso(clave, 'La tarea tardó demasiado',
-                          f'MiniMax no terminó el clip en {ESPERA_MAX_SEG // 60} minutos. Si llegó a generarlo, su '
-                          'costo aparece en tu cuenta de MiniMax y no en el consumo de aquí.')
+                          f'{_nombre(clave)} no terminó el clip en {ESPERA_MAX_SEG // 60} minutos. Si llegó a '
+                          f'generarlo, su costo aparece en tu cuenta de {_nombre(clave)} y no en el consumo de aquí.')
         return _pendiente(clave, tarea)
     estado_compartido.delete(_clave_tarea(clave))
     _registrar(clave, tarea['id'])

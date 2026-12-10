@@ -157,3 +157,27 @@ mismo permiso que la biblioteca y solo administrador de la plataforma): lista y 
 tipo de pieza (`whatsapp.FichaTecnica`, ver `planificador_contenido.md`). Son la base del equipo orquestado
 (`staging_diseno/propuestas/orquestador_contenido.md`): en el lote 2 cada especialista recibirá
 `fichas_tecnicas.texto_para_ia(red, tipo)`.
+
+## Mi marca (pantalla simple, 2026-12-09)
+
+Pedido del dueño: «Mi marca» como PostIA del CM (estudio en `.ai/docs/estudio_posteos_ia_cm.md`). `/crm/perfil_empresa/`
+(`crm/view_perfilempresa.py`, `crm/templates/crm/perfil/view.html`, `crm/funciones_marca.py`, `static/css/crm/mi_marca.css`,
+`static/js/crm/mi_marca.js`) edita las MISMAS fuentes que lee la IA de contenido (`equipos_marca_motor.datos_de_marca`),
+sin tablas nuevas:
+
+- **Tu marca · Solo una vez** (`action=guardar_tu_marca`): logo (se le quita el fondo liso y se recorta,
+  `funciones_marca.preparar_logo`; queda en `Empresa.logo` del dueño), nombre y «¿A qué se dedica?» (`PerfilNegocioIA`) y
+  colores principal/secundario (tema) + acento (primer color de apoyo). Logo y colores con
+  `equipos_marca_identidad.guardar_colores(..., logo=)`: solo el dueño o un superusuario. Al elegir el logo,
+  `action=detectar_colores` devuelve los colores sin guardar nada.
+- **Material de la empresa** (modo profesional, plegado): Productos y servicios (tarjetas; foto cuando exista el campo),
+  Logos y manual, Tipografía (cuando exista el campo), Tono y contacto (`action=guardar_voz`: industria, actividad,
+  ciudad, sitio web y público en `PerfilNegocioIA`; tono, idioma, palabras, emojis, hashtags y cierre en `MarcaEquipo`
+  con `eq.guardar_marca` y `eq.guardar_preferencias`, reenviando lo que la pantalla no muestra para no borrarlo; enlace
+  «Ajustes avanzados de la voz») y Colores de la app (`tema.html`).
+- La marca es la de `eq.marca_del_usuario`: un supervisor o asesor ve la del dueño. Escribir exige `eq.puede_ajustar`
+  (dueño, supervisor o superusuario); logo y colores, `identidad.puede_colores` (dueño o superusuario).
+- Campos que llegan con migración (parche en `/home/fastchat/staging_diseno/mi_marca/`): `PerfilNegocioIA.tipografia`,
+  `ProductoIA.foto`, `ServicioIA.foto`. `funciones_marca.disponibles()` los detecta y la pantalla solo muestra lo que existe.
+- Pruebas: `crm/test_mi_marca.py`.
+

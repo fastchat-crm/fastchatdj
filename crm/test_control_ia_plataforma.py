@@ -34,11 +34,14 @@ CONSTRUCTORES = {'ChatOpenAI', 'ChatAnthropic', 'ChatGoogleGenerativeAI', 'Googl
 METODOS = {'get_llm', 'get_embeddings', 'list_models', 'get_llm_cached', 'get_embeddings_cached'}
 HTTP = {'post', 'get', 'request', 'put'}
 CLIENTES_HTTP = {'requests', 'cliente', 'httpx'}
-HOSTS = ('minimax', 'api.openai.com', 'anthropic.com', 'generativelanguage', 'deepseek', 'ollama.com')
+HOSTS = ('minimax', 'api.openai.com', 'anthropic.com', 'generativelanguage', 'deepseek', 'ollama.com',
+         'api.magnific.com', 'magnific.URL_API')
 EXCEPCIONES = {
     'agents_ai/sample.py': 'ejemplo suelto que nadie importa; usa las claves del entorno, no una ApiKeyIA',
     'scripts/imagen_de_prueba_minimax.py': 'script independiente sin Django: la clave sale de un archivo que pasa el '
                                            'Administrador en el servidor, no de la base',
+    'scripts/registrar_clave_magnific.py': 'script del Administrador: verifica una clave NUEVA de Magnific (variable de '
+                                           'entorno) antes de guardarla; todavía no es una ApiKeyIA de la plataforma',
 }
 PROVEEDORES_ENVUELTOS = ('agents_ai/providers/',)
 SITIOS_CONOCIDOS = {
@@ -46,7 +49,7 @@ SITIOS_CONOCIDOS = {
     'agents_ai/generacion_video.py', 'agents_ai/rag/weaviate.py', 'crm/api_ia.py', 'crm/view_chat_agente.py',
     'scripts/demo_voz_ia.py', 'voz/services.py', 'agents_ai/providers/__init__.py', 'agents_ai/providers/claude.py',
     'agents_ai/providers/gemini.py', 'agents_ai/providers/ollama.py', 'agents_ai/providers/ollama_local.py',
-    'agents_ai/providers/openai.py', 'agents_ai/providers/openai_compat.py',
+    'agents_ai/providers/openai.py', 'agents_ai/providers/openai_compat.py', 'agents_ai/providers/magnific.py',
 }
 
 

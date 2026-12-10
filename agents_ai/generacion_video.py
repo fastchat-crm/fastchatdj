@@ -40,18 +40,18 @@ CATEGORIA_POR_HTTP = {400: 'parametros', 401: 'autenticacion', 402: 'saldo', 422
 CATEGORIA_POR_CODIGO = {2013: 'parametros', 1004: 'autenticacion', 1008: 'saldo', 1026: 'contenido', 1002: 'cuota',
                         1000: 'error'}
 MENSAJES = {
-    'cuota': 'MiniMax pidió esperar: límite de uso alcanzado.',
-    'autenticacion': 'MiniMax rechazó la clave.',
-    'saldo': 'La cuenta de MiniMax no tiene saldo.',
-    'contenido': 'MiniMax bloqueó el video por su política de contenido.',
-    'parametros': 'MiniMax rechazó los parámetros de la solicitud.',
+    'cuota': '{p} pidió esperar: límite de uso alcanzado.',
+    'autenticacion': '{p} rechazó la clave.',
+    'saldo': 'La cuenta de {p} no tiene saldo.',
+    'contenido': '{p} bloqueó el video por su política de contenido.',
+    'parametros': '{p} rechazó los parámetros de la solicitud.',
     'configuracion': 'La clave no sirve para generar video.',
     'clave_no_descifrada': 'La clave no se pudo descifrar.',
     'sin_permiso': 'La IA de la plataforma no está disponible para esta cuenta ahora.',
-    'conexion': 'No hubo respuesta de MiniMax (conexión o tiempo de espera).',
-    'respuesta': 'MiniMax devolvió una respuesta que no es válida.',
-    'tarea': 'MiniMax no pudo terminar el video.',
-    'error': 'MiniMax respondió con un error.',
+    'conexion': 'No hubo respuesta de {p} (conexión o tiempo de espera).',
+    'respuesta': '{p} devolvió una respuesta que no es válida.',
+    'tarea': '{p} no pudo terminar el video.',
+    'error': '{p} respondió con un error.',
 }
 
 
@@ -59,13 +59,15 @@ class ErrorVideo(Exception):
     """Fallo de la generación. `categoria` y `codigo` (HTTP o de MiniMax) son seguros de mostrar; el mensaje nunca
     lleva la clave ni texto crudo del proveedor."""
 
-    def __init__(self, categoria, codigo=None):
+    def __init__(self, categoria, codigo=None, proveedor='MiniMax'):
         self.categoria, self.codigo = categoria, codigo
-        super().__init__(MENSAJES.get(categoria, MENSAJES['error']) + (f' (código {codigo})' if codigo else ''))
+        texto = MENSAJES.get(categoria, MENSAJES['error']).format(p=proveedor)
+        super().__init__(texto + (f' (código {codigo})' if codigo else ''))
 
 
 def soporta_prueba(modelo):
-    return (modelo or '').strip() in MODELOS_PRUEBA
+    from agents_ai.providers.magnific import MODELO_VIDEO
+    return (modelo or '').strip() in MODELOS_PRUEBA + (MODELO_VIDEO,)
 
 
 def tokens_de_video(segundos):
@@ -77,8 +79,20 @@ def tokens_de_video(segundos):
     return (por_segundo if por_segundo > 0 else TOKENS_POR_SEGUNDO) * int(segundos)
 
 
-def costo_estimado_usd(modelo, segundos=DURACION_PRUEBA):
+def segundos_de_prueba(modelo):
+    """Segundos que dura el clip de prueba de `modelo`: Kling (Magnific) no hace clips de menos de 5 s."""
+    from agents_ai.providers.magnific import MODELO_VIDEO, duracion_video
+    return duracion_video(DURACION_PRUEBA) if (modelo or '').strip() == MODELO_VIDEO else DURACION_PRUEBA
+
+
+def costo_estimado_usd(modelo, segundos=None):
+    """Costo estimado en USD de un clip de `segundos` (por defecto, el de la prueba): con el precio por segundo de
+    `crm.costos_ia.PRECIOS_USD_POR_UNIDAD` si el modelo lo tiene; si no, con la tarifa por tokens."""
     from crm import costos_ia
+    segundos = segundos_de_prueba(modelo) if segundos is None else segundos
+    por_segundo = costos_ia.precio_por_unidad(modelo, 'segundo')
+    if por_segundo is not None:
+        return por_segundo * segundos
     return costos_ia.costo_usd(modelo, 0, tokens_de_video(segundos))
 
 
@@ -90,8 +104,31 @@ def _base(clave):
 
 
 def _exigir_clave_de_video(clave):
-    if getattr(clave, 'proveedor', None) != 9 or not soporta_prueba(getattr(clave, 'modelo', '')):
+    from agents_ai.providers.magnific import MODELO_VIDEO, es_de_magnific
+    modelo = (getattr(clave, 'modelo', '') or '').strip()
+    if es_de_magnific(clave):
+        if modelo != MODELO_VIDEO:
+            raise ErrorVideo('configuracion', proveedor='Magnific')
+        return
+    if getattr(clave, 'proveedor', None) != 9 or modelo not in MODELOS_PRUEBA:
         raise ErrorVideo('configuracion')
+
+
+def _magnific(clave, accion, *args):
+    """Llama `accion` del cliente de Magnific con los mismos controles de clave y permiso que MiniMax y traduce su
+    error a `ErrorVideo`."""
+    from agents_ai.providers import magnific
+    if descifrado_fallido(clave.descripcion):
+        raise ErrorVideo('clave_no_descifrada', proveedor='Magnific')
+    try:
+        exigir_clave(clave.descripcion, clave, uso='video' if accion is magnific.crear_tarea else 'consulta')
+    except SinPermisoDePlataforma:
+        raise ErrorVideo('sin_permiso', proveedor='Magnific') from None
+    try:
+        return accion(clave.descripcion, magnific.MODELO_VIDEO, *args)
+    except magnific.ErrorMagnific as error:
+        categoria = error.categoria if error.categoria in MENSAJES else 'error'
+        raise ErrorVideo(categoria, error.codigo, proveedor='Magnific') from None
 
 
 def _error_de(datos, http):
@@ -130,12 +167,18 @@ def _pedir(metodo, clave, ruta, uso='video', **extra):
     return datos
 
 
-def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, resolucion=RESOLUCION_PRUEBA):
-    """Pide el clip y devuelve el id de la tarea. Sin topes ni consumo: eso lo decide quien llama."""
+def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, resolucion=RESOLUCION_PRUEBA,
+                proporcion='9:16'):
+    """Pide el clip y devuelve el id de la tarea. Sin topes ni consumo: eso lo decide quien llama. Con Magnific
+    (Kling 2.6 Pro) la duración se ajusta a 5 o 10 s (`magnific.duracion_video`), `resolucion` no aplica y
+    `proporcion` elige 9:16, 16:9 o 1:1."""
     _exigir_clave_de_video(clave)
     prompt = (prompt or '').strip()
     if not prompt or not isinstance(duracion, int) or isinstance(duracion, bool) or not 4 <= duracion <= 15:
         raise ErrorVideo('parametros')
+    from agents_ai.providers import magnific
+    if magnific.es_de_magnific(clave):
+        return _magnific(clave, magnific.crear_tarea, magnific.cuerpo_video(prompt, duracion, proporcion))
     datos = _pedir('POST', clave, 'video_generation', json={
         'model': clave.modelo, 'content': [{'type': 'text', 'text': prompt[:MAX_PROMPT]}],
         'resolution': resolucion, 'duration': duracion, 'generate_audio': False})
@@ -167,6 +210,10 @@ def consultar_tarea(clave, tarea):
     _exigir_clave_de_video(clave)
     if not ID_VALIDO.match(str(tarea)):
         raise ErrorVideo('parametros')
+    from agents_ai.providers import magnific
+    if magnific.es_de_magnific(clave):
+        estado, enlaces = _magnific(clave, magnific.consultar_tarea, str(tarea))
+        return ('listo', enlaces[0] if enlaces else '') if estado == 'listo' else ('en_curso', '')
     datos = _pedir('GET', clave, f'query/video_generation/{quote(str(tarea), safe="")}', uso='consulta')
     ficha = datos.get('task') if isinstance(datos.get('task'), dict) else {}
     estado = str(ficha.get('status') or '').strip().lower()
@@ -184,6 +231,9 @@ def consultar_tarea(clave, tarea):
 def registrar_consumo(clave, segundos=DURACION_PRUEBA, origen=ORIGEN_CONSUMO):
     from crm.alertas_consumo import verificar_alerta_consumo
     from crm.models import ConsumoTokenIA
+    from agents_ai.providers import magnific
+    if magnific.es_de_magnific(clave):
+        segundos = magnific.duracion_video(int(segundos))
     tokens = tokens_de_video(segundos)
     ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
                                   modelo=clave.modelo, origen=origen, accion='generar_video', unidad='segundo',
