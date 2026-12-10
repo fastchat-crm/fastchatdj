@@ -173,14 +173,17 @@
     });
 
     document.addEventListener('click', function (e) {
-        var boton = e.target.closest ? e.target.closest('.cia-uso-llamadas-pagina') : null;
+        var boton = e.target.closest ? e.target.closest('.cia-uso-llamadas-paginas a.page-link') : null;
         var r = raizUso();
         var lista = document.getElementById('ciaUsoLlamadasLista');
         if (!boton || !r || !lista) { return; }
+        e.preventDefault();
+        var pagina = new URLSearchParams((boton.getAttribute('href') || '').split('?')[1] || '').get('pagina');
+        if (!pagina) { return; }
         var datos = periodoDeUrl();
         datos.set('action', 'uso_llamadas');
-        datos.set('pagina', boton.dataset.pagina);
-        boton.disabled = true;
+        datos.set('pagina', pagina);
+        boton.classList.add('disabled');
         enviar(r, datos)
             .then(function (j) {
                 if (j.error) { mostrarError(lista, j.message || 'No se pudieron cargar las llamadas.'); return; }
@@ -188,7 +191,7 @@
                 var nueva = document.getElementById('ciaUsoLlamadasLista');
                 if (nueva) { nueva.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
             })
-            .catch(function () { boton.disabled = false; mostrarError(lista, 'No se pudo contactar al servidor.'); });
+            .catch(function () { boton.classList.remove('disabled'); mostrarError(lista, 'No se pudo contactar al servidor.'); });
     });
 
     document.addEventListener('shown.bs.tab', function (e) {

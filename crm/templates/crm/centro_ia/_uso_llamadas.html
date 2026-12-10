@@ -1,6 +1,6 @@
 <div id="ciaUsoLlamadasLista">
 <p class="text-muted small mb-2">Las llamadas del período, de la más reciente a la más antigua. «Ver traza» muestra lo que se envió al modelo y lo que respondió.</p>
-{% include 'paginacion_botones.html' with p=paginacion clase='cia-uso-llamadas-pagina' arriba=True %}
+<div class="cia-uso-llamadas-paginas">{% include 'paginacion.html' with page=paginacion.page paging=paginacion.paging url_vars='' parametro_pagina='pagina' sin_vacio=True %}</div>
 <div class="cia-card">
     {% if filas %}
         <div class="table-responsive">
@@ -35,5 +35,5 @@
         <p class="text-muted m-3">Todavía no hay llamadas en este período.</p>
     {% endif %}
 </div>
-{% include 'paginacion_botones.html' with p=paginacion clase='cia-uso-llamadas-pagina' %}
+<div class="cia-uso-llamadas-paginas">{% include 'paginacion.html' with page=paginacion.page paging=paginacion.paging url_vars='' parametro_pagina='pagina' sin_vacio=True %}</div>
 </div>

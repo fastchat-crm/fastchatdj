@@ -14,7 +14,7 @@ from django.db.models.functions import ExtractHour, TruncDate
 
 from crm import claves_defecto, consumo_usuarios, costos_ia
 from crm.equipos_marca_base import EXPERTOS
-from core.paginacion import paginar
+from core.funciones import paginador
 
 PERIODO_POR_DEFECTO = '30'
 REFRESCO_SEG = 15
@@ -242,11 +242,19 @@ def _serie(base, periodo):
 def llamadas(periodo, pagina=1, total=None):
     """La página pedida de las llamadas del período (de a `LIMITE_LLAMADAS`, la más reciente primero, sin textos)
     para la pestaña «Llamadas y trazas»: un COUNT (o el `total` ya contado del resumen) y la página con LIMIT/OFFSET.
-    Lo que pinta `crm/centro_ia/_uso_llamadas.html` (`paginacion_botones.html` con botones `cia-uso-llamadas-pagina`)."""
+    Lo que pinta `crm/centro_ia/_uso_llamadas.html` con el paginador del sistema (`core.funciones.paginador`,
+    `paginacion.html` con el parámetro `pagina`; `centro_ia_uso.js` toma sus enlaces y pide la página por AJAX)."""
     base = _consulta(periodo)
-    hoja = paginar(range(base.count() if total is None else total), pagina, LIMITE_LLAMADAS)
-    hoja.object_list = _llamadas(base, LIMITE_LLAMADAS, (hoja.number - 1) * LIMITE_LLAMADAS)
-    return {'pagina': hoja, 'consulta': '', 'parametro': 'pagina'}
+    return _hoja_de_llamadas(base, base.count() if total is None else total, pagina)
+
+
+def _hoja_de_llamadas(base, total, pagina):
+    hoja = paginador(None, range(total), LIMITE_LLAMADAS, {}, parametro='pagina', pagina=pagina or 1)
+    filas = _llamadas(base, LIMITE_LLAMADAS, (hoja['page'].number - 1) * LIMITE_LLAMADAS) if total else []
+    hoja['listado'] = filas
+    if filas:
+        hoja['page'].object_list = filas
+    return hoja
 
 
 def _llamadas(base, limite=LIMITE_LLAMADAS, desde=0):
@@ -342,7 +350,7 @@ def resumen_uso(periodo=None, ahora=None):
         if f['usuario_id'] is not None else ('Sin dato' if f['antiguo'] else 'Sistema'))
 
     modelos, modelos_mas = _ordenar(por_modelo, LIMITE_MODELOS, total_costo)
-    llamadas_pagina1 = {'pagina': paginar(range(total['llamadas']), 1, LIMITE_LLAMADAS), 'consulta': '', 'parametro': 'pagina'}
+    llamadas_pagina1 = _hoja_de_llamadas(base, total['llamadas'], 1)
     claves, claves_mas = _ordenar(por_clave, LIMITE_CLAVES, total_costo)
     clientes, clientes_mas = _ordenar(por_cliente, LIMITE_CLIENTES, total_costo)
     marcas, marcas_mas = _ordenar(por_marca, LIMITE_MARCAS, total_costo)
@@ -355,7 +363,7 @@ def resumen_uso(periodo=None, ahora=None):
         'por_modelo': modelos, 'modelos_mas': modelos_mas, 'por_clave': claves, 'claves_mas': claves_mas,
         'por_cliente': clientes, 'clientes_mas': clientes_mas, 'por_marca': marcas, 'marcas_mas': marcas_mas,
         'por_especialista': especialistas, 'especialistas_mas': especialistas_mas, 'por_uso': usos,
-        'por_usuario': usuarios, 'usuarios_mas': usuarios_mas, 'llamadas': _llamadas(base),
+        'por_usuario': usuarios, 'usuarios_mas': usuarios_mas, 'llamadas': llamadas_pagina1['listado'],
         'llamadas_paginacion': llamadas_pagina1,
         'desde': periodo['desde'], 'hasta': periodo['hasta'], 'suscripcion_usd': costos_ia.SUSCRIPCION_MENSUAL_USD,
         'limite_llamadas': LIMITE_LLAMADAS,

@@ -130,7 +130,8 @@ viven dentro de `.tab-content`.
 ## «Llamadas y trazas» paginadas (2026-12-10)
 
 La pestaña mostraba las últimas 50 llamadas del período sin forma de ver las anteriores. Ahora `uso_ia.llamadas(periodo,
-pagina)` entrega la página (COUNT + LIMIT de a `LIMITE_LLAMADAS`) en `crm/centro_ia/_uso_llamadas.html`, con el
-paginador compartido en modo botones (`cia-uso-llamadas-pagina`); `centro_ia_uso.js` pide la acción `uso_llamadas` con el
-mismo período y reemplaza solo la lista. Los desgloses por modelo, clave, cliente, marca y usuario siguen siendo
+pagina)` entrega la página (COUNT + LIMIT de a `LIMITE_LLAMADAS`, con el paginador del sistema `core.funciones.paginador`
+y el parámetro `pagina`) en `crm/centro_ia/_uso_llamadas.html`, que incluye `paginacion.html` arriba y abajo dentro de
+`.cia-uso-llamadas-paginas`; `centro_ia_uso.js?v1.4` toma el clic en sus enlaces, pide la acción `uso_llamadas` con el
+mismo período y la página del enlace y reemplaza solo la lista. Los desgloses por modelo, clave, cliente, marca y usuario siguen siendo
 rankings agregados en la base con «y N más».

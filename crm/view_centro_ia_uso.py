@@ -41,7 +41,7 @@ def uso_costos(request):
     if action == 'uso_llamadas':
         datos = uso_ia.llamadas(uso_ia.leer_periodo(request.POST), request.POST.get('pagina'))
         return JsonResponse({'error': False, 'html': render_to_string('crm/centro_ia/_uso_llamadas.html', {
-            'filas': datos['pagina'].object_list, 'paginacion': datos})})
+            'filas': datos['listado'], 'paginacion': datos})})
     resumen = uso_ia.resumen_uso(uso_ia.leer_periodo(request.POST))
     html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen, 'v': uso_ia.en_vivo()})
     periodo = resumen['periodo']
