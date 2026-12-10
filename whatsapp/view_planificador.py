@@ -45,6 +45,7 @@ from . import calendario_semana
 
 URL = '/publicaciones/planificador/'
 TITULO = 'Planificador de contenido'
+DESCRIPCION = 'Generación y programación de publicaciones'
 PLANTILLA = 'whatsapp/planificador/planificador.html'
 VISTAS = (('tablero', 'Lista', 'fa fa-list'), ('plan', 'Calendario', 'fa fa-calendar-days'))
 PESTANAS_ANTES = {'piezas': '', 'aprobacion': 'borrador', 'publicadas': 'publicada'}
@@ -1254,7 +1255,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         datos_costo = PublicacionProgramada.objects.filter(pk=panel.id).values_list('datos_ia', flat=True).first() or {}
         panel.costo_ia = consumos_crear_ia.resumen(datos_costo.get('consumos'))
     return {
-        'titulo': TITULO, 'ruta': URL, 'url': url, 'pestana': pestana, 'vista': vista,
+        'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': URL, 'url': url, 'pestana': pestana, 'vista': vista,
         'qs_tablero': qs_tablero, 'qs_aqui': qs_aqui, 'qs_nav': qs_nav,
         'qs_anterior': urlencode({'pestana': 'plan', 'vista': vista, clave: anterior}) + (f'&{qs_filtros_cal}' if qs_filtros_cal else ''),
         'qs_siguiente': urlencode({'pestana': 'plan', 'vista': vista, clave: siguiente}) + (f'&{qs_filtros_cal}' if qs_filtros_cal else ''),
