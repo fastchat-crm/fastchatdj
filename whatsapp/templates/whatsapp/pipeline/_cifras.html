@@ -1,0 +1,4 @@
+<ul class="pipe-cifras" aria-label="Resumen del proceso">
+    <li><strong class="pipe-mono">{{ resumen_pipeline.abiertas }}</strong> abierta{{ resumen_pipeline.abiertas|pluralize }}</li>
+    <li><strong class="pipe-mono">{% if resumen_pipeline.moneda %}{{ resumen_pipeline.moneda }} {% endif %}{{ resumen_pipeline.valor|floatformat:2 }}</strong> en juego</li>
+</ul>

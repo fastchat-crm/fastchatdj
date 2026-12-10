@@ -1,0 +1,56 @@
+{% with c=card.conversacion ct=card.conversacion.contacto %}
+<article class="kanban-card" draggable="true" data-card="{{ card.id }}" data-conv="{{ c.id }}" data-red="{{ card.canal_slug }}">
+    <div class="kanban-card-contact">
+        <span class="kanban-card-avatar" aria-hidden="true">{{ ct.contacto_nombre|default:ct.contacto_numero|slice:":1" }}</span>
+        <div class="kanban-card-datos">
+            <h3 class="kanban-card-name mb-0">{{ ct.contacto_nombre|default:"(sin nombre)" }}</h3>
+            <div class="kanban-card-phone" title="Origen de la oportunidad: {{ card.canal_label }}">
+                <span class="pipe-canal pipe-canal-{{ card.canal_slug }}"><i class="{{ card.canal_icono }} pipe-icono-{{ card.canal_slug }}" aria-hidden="true"></i>{{ card.canal_label }}</span>
+                <span class="pipe-canal-num">{{ ct.contacto_numero }}</span>
+            </div>
+        </div>
+        {% if c.conversacion_finalizada %}
+            <span class="kanban-card-state ended" title="Conversación finalizada"><i class="fa fa-check" aria-hidden="true"></i>Finalizada</span>
+        {% elif card.lead_vivo %}
+            <span class="kanban-card-state active" title="Ventana de respuesta abierta"><span class="pipe-live-dot" aria-hidden="true"></span>Activa</span>
+        {% else %}
+            <span class="kanban-card-state ended" title="Conversación abierta, pero la ventana de respuesta está cerrada"><i class="fa fa-clock" aria-hidden="true"></i>En espera</span>
+        {% endif %}
+    </div>
+
+    {% if card.valor_estimado %}
+    <p class="kanban-card-monto"><span class="pipe-moneda">{{ card.moneda }}</span><span class="pipe-pill">{{ card.valor_estimado }}</span></p>
+    {% else %}
+    <p class="kanban-card-monto sin-monto">Sin monto estimado</p>
+    {% endif %}
+
+    {% if card.sem %}
+    <div class="pipe-semaforo pipe-semaforo-{{ card.sem.0 }}"><span class="pipe-semaforo-punto" aria-hidden="true"></span><span class="pipe-semaforo-texto">{{ card.sem.1 }}</span>{% if card.proximo_paso %}<span class="pipe-semaforo-fecha">{{ card.proximo_paso|date:"d/m H:i" }}</span>{% endif %}</div>
+    {% endif %}
+
+    {% if card.nota %}<p class="kanban-card-nota">{{ card.nota|truncatechars:120 }}</p>{% endif %}
+    {% if c.ctwa_clid %}
+        <div class="kanban-card-ctwa"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Anuncio: {{ c.campaign_id|default:"—" }}</div>
+    {% endif %}
+
+    <div class="kanban-card-pie">
+        {% with asesor=card.usuario_creacion.get_full_name|default:card.usuario_creacion.username|default:"—" %}
+        <div class="kanban-card-meta-row" title="Asignada por {{ asesor }} el {{ card.fecha_registro|date:'d/m/Y H:i' }}; último cambio de etapa {{ card.fecha_cambio_etapa|date:'d/m/Y H:i' }}">
+            <span class="kanban-card-asesor" aria-hidden="true">{{ asesor|slice:":1" }}</span>
+            <span>{{ asesor }} · <span class="pipe-mono">{{ card.fecha_cambio_etapa|date:"d/m" }}</span></span>
+        </div>
+        {% endwith %}
+        <div class="kanban-card-actions">
+            <button type="button" class="kanban-card-action" onclick="pipeVerCard({{ card.id }})" title="Ver la conversación, las notas y las actividades"><i class="fa fa-eye" aria-hidden="true"></i>Ver</button>
+            <div class="dropdown">
+                <button type="button" class="kanban-card-action" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones de {{ ct.contacto_nombre|default:ct.contacto_numero }}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><button type="button" class="dropdown-item" onclick="formModal({{ card.id }}, 'Editar oportunidad', 'editar_card_form')"><i class="fa fa-pen-to-square me-2" aria-hidden="true"></i>Editar valor, fecha y nota</button></li>
+                    <li><a class="dropdown-item" href="{{ card.url_ir }}" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Ir a la conversación</a></li>
+                    <li><button type="button" class="dropdown-item text-danger" onclick="pipeEliminarCard({{ card.id }})"><i class="fa fa-times me-2" aria-hidden="true"></i>Quitar del pipeline</button></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</article>
+{% endwith %}

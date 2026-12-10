@@ -329,7 +329,7 @@ class ConBase(TestCase):
         self.assertEqual(ConversacionEnPipeline.objects.filter(conversacion=self.conv_ig, etapa=self.e1).count(), 1)
         html = self.client.get('/whatsapp/pipeline/').content.decode()
         self.assertEqual(html.count('data-pipe-nueva='), 2)
-        self.assertIn('pipeline_oportunidad.js?v1.2', html)
+        self.assertIn('pipeline_oportunidad.js?v1.3', html)
 
 
 class ArchivosTest(SimpleTestCase):

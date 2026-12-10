@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Sum, Count
+from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -28,27 +28,9 @@ from .models import (
     HistorialEtapaPipeline, ConversacionWhatsApp, ComentarioCardPipeline,
 )
 from core.errores_usuario import mensaje_de_error
-from . import notas_actividades as na
+from . import funciones_pipeline as fp
 
 logger = logging.getLogger(__name__)
-
-CANAL_PIPELINE = {
-    'whatsapp': {'label': 'WhatsApp', 'icono': 'fab fa-whatsapp', 'inbox': '/conversaciones/whatsapp/abiertas/'},
-    'instagram': {'label': 'Instagram', 'icono': 'fab fa-instagram', 'inbox': '/conversaciones/instagram/abiertas/'},
-    'messenger': {'label': 'Messenger', 'icono': 'fab fa-facebook-messenger', 'inbox': '/conversaciones/facebook/abiertas/'},
-    'tiktok': {'label': 'TikTok', 'icono': 'fab fa-tiktok', 'inbox': '/conversaciones/tiktok/abiertas/'},
-    'otro': {'label': 'Otro', 'icono': 'fa fa-comment', 'inbox': '/conversaciones/'},
-}
-
-
-def _canal_de_conversacion(conv):
-    canal = (conv.contacto.canal or 'whatsapp') if conv.contacto_id else 'whatsapp'
-    return canal if canal in CANAL_PIPELINE else 'otro'
-
-
-def _url_ir_conversacion(conv, token):
-    return f'/conversaciones/?conv={token}'
-
 
 def _generar_pipeline_con_ia(request):
     """Wrapper HTTP: la logica IA vive en `agents_ai/ai_actions/pipeline_wa.py`."""
@@ -273,8 +255,8 @@ def pipelineView(request):
                     ).render({'clientes': _clientes, 'conv': conv}, request)
                     finalizada = bool(conv.conversacion_finalizada)
                     conv_token = encrypt_sesion_id(conv.id)
-                    url_ir = _url_ir_conversacion(conv, conv_token)
-                    canal_info = CANAL_PIPELINE[_canal_de_conversacion(conv)]
+                    url_ir = fp.url_ir_conversacion(conv_token)
+                    canal_info = fp.CANAL_PIPELINE[fp.canal_de_conversacion(conv)]
                     comentarios_qs = (
                         ComentarioCardPipeline.objects
                         .filter(card=card, status=True)
@@ -312,7 +294,7 @@ def pipelineView(request):
                             'id': conv.id,
                             'nombre': contacto.contacto_nombre or contacto_numero,
                             'numero': contacto_numero,
-                            'canal': _canal_de_conversacion(conv),
+                            'canal': fp.canal_de_conversacion(conv),
                             'canal_label': canal_info['label'],
                             'canal_icono': canal_info['icono'],
                             'estado': 'Finalizada' if finalizada else 'Activa',
@@ -472,6 +454,25 @@ def pipelineView(request):
                 ctx = {'card': card, 'ruta': request.path}
                 template = get_template('whatsapp/pipeline/_form_comentario_card.html')
                 return JsonResponse({'result': True, 'data': template.render(ctx)})
+            if action in ('cards_etapa', 'tablero'):
+                pipe = pipelines_visibles(request.user).filter(status=True).get(pk=int(request.GET.get('pipeline') or 0))
+                filtros = fp.filtros(request.GET)
+                if action == 'cards_etapa':
+                    etapa = pipe.etapas.get(pk=int(request.GET.get('etapa') or 0), status=True)
+                    cards = fp.cards_filtradas(request.user, **filtros)
+                    filas, siguiente = fp.tramo_de_etapa(cards, etapa, request.GET.get('desde'))
+                    return JsonResponse({
+                        'result': True, 'siguiente': siguiente, 'n': cards.filter(etapa=etapa).count(),
+                        'html': get_template('whatsapp/pipeline/_cards.html').render({'cards': filas}),
+                    })
+                tablero = fp.tablero(request.user, pipe, **filtros)
+                columna = get_template('whatsapp/pipeline/_columna.html')
+                return JsonResponse({
+                    'result': True,
+                    'columnas': [{'etapa': col['etapa'].id, 'n': col['n'], 'valor': fp.monto(col['total_valor']),
+                                  'html': columna.render({'col': col})} for col in tablero['columnas']],
+                    'cifras': get_template('whatsapp/pipeline/_cifras.html').render(tablero),
+                })
         except Exception as ex:
             return JsonResponse({'result': False, 'message': mensaje_de_error(request, ex)})
 
@@ -501,47 +502,7 @@ def pipelineView(request):
     data['pipeline_actual'] = pipeline_actual
 
     if pipeline_actual:
-        from core.funciones import encrypt_sesion_id
-        ahora = timezone.now()
-        etapas = list(pipeline_actual.etapas.filter(status=True).order_by('orden'))
-        cards_por_etapa = []
-        for et in etapas:
-            cards_qs = list(
-                na.semaforo_de_cards(cards_pipeline_visibles(request.user))
-                .filter(etapa=et, status=True)
-                .select_related('conversacion__contacto', 'usuario_creacion')
-                .order_by('orden_en_etapa', '-fecha_cambio_etapa')
-            )
-            for ca in cards_qs:
-                conv = ca.conversacion
-                token = encrypt_sesion_id(conv.id)
-                ca.url_ir = _url_ir_conversacion(conv, token)
-                canal_slug = _canal_de_conversacion(conv)
-                info_canal = CANAL_PIPELINE[canal_slug]
-                ca.canal_slug = canal_slug
-                ca.canal_label = info_canal['label']
-                ca.canal_icono = info_canal['icono']
-                ca.sem = None if (et.es_ganado or et.es_perdido) else na.semaforo(ca.proximo_paso, ahora)
-                if conv.conversacion_finalizada:
-                    ca.lead_vivo = False
-                else:
-                    ca.lead_vivo = bool(conv.fecha_hora_expira and conv.fecha_hora_expira > ahora)
-            total_valor = sum((ca.valor_estimado or 0) for ca in cards_qs)
-            cards_por_etapa.append({
-                'etapa': et,
-                'cards': cards_qs,
-                'total_valor': total_valor,
-                'n': len(cards_qs),
-            })
-        data['columnas'] = cards_por_etapa
-        abiertas = [ca for col in cards_por_etapa if not (col['etapa'].es_ganado or col['etapa'].es_perdido)
-                    for ca in col['cards']]
-        monedas = {ca.moneda for ca in abiertas if ca.valor_estimado}
-        data['resumen_pipeline'] = {
-            'tarjetas': sum(col['n'] for col in cards_por_etapa),
-            'abiertas': len(abiertas),
-            'valor': sum((ca.valor_estimado or 0) for ca in abiertas),
-            'moneda': monedas.pop() if len(monedas) == 1 else '',
-        }
+        data['filtros'] = fp.filtros(request.GET)
+        data.update(fp.tablero(request.user, pipeline_actual, **data['filtros']))
 
     return render(request, 'whatsapp/pipeline/listado.html', data)

@@ -1,0 +1,6 @@
+{% include 'whatsapp/pipeline/_cards.html' with cards=col.cards %}
+{% if not col.n %}<div class="kanban-empty"><strong>Sin oportunidades</strong>Arrastra una aquí o añádela desde una conversación.</div>{% endif %}
+{% if col.siguiente %}<div class="pipe-mas" data-desde="{{ col.siguiente }}">
+    <button type="button" class="btn btn-secondary btn-sm pipe-mas-boton" data-pipe-mas aria-label="Cargar más oportunidades de {{ col.etapa.nombre }}"><i class="fa fa-chevron-down me-2" aria-hidden="true"></i>Cargar más</button>
+    <span class="pipe-mas-cuenta" role="status">Mostrando {{ col.cards|length }} de {{ col.n }}</span>
+</div>{% endif %}

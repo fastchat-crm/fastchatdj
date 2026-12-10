@@ -93,14 +93,13 @@
         if (!chip) {
             return;
         }
-        var red = chip.getAttribute('data-pipe-red');
         document.querySelectorAll('[data-pipe-red]').forEach(function (otro) {
             otro.classList.toggle('active', otro === chip);
             otro.setAttribute('aria-pressed', otro === chip ? 'true' : 'false');
         });
-        document.querySelectorAll('.kanban-card[data-red]').forEach(function (tarjeta) {
-            tarjeta.hidden = Boolean(red) && tarjeta.getAttribute('data-red') !== red;
-        });
+        if (window.pipeTablero) {
+            window.pipeTablero.recargar();
+        }
     });
 
     document.addEventListener('click', function (e) {

@@ -124,7 +124,8 @@ class SinPestanasDelMenuTest(SimpleTestCase):
 
 class PipelineConservaSusAccionesTest(SimpleTestCase):
     def setUp(self):
-        self.html = leer('whatsapp/templates/whatsapp/pipeline/listado.html')
+        self.html = ''.join(leer(f'whatsapp/templates/whatsapp/pipeline/{nombre}.html')
+                            for nombre in ('listado', '_columna', '_cards', '_card', '_cifras'))
 
     def test_ids_y_datos_que_usa_el_script(self):
         for marca in ('id="selPipeline"', 'id="filtroBusqueda"', 'id="kanbanWrap"', 'id="pipeMobileTabs"',
@@ -134,9 +135,11 @@ class PipelineConservaSusAccionesTest(SimpleTestCase):
                       'draggable="true"', 'class="pipe-nueva-panel d-none"', 'pipe-semaforo-{{ card.sem.0 }}',
                       'id="modalEditarPipeline"', 'id="modalNuevoPipeline"', 'id="modalGenerarIA"', 'id="modalEditarEtapa"',
                       'id="modalDetalle"', 'id="modalAyudaPipeline"', 'id="modalVerCard"', 'id="modalNuevaEtapa"',
-                      "'mover_card'", 'pipeEliminarCard(', 'pipeVerCard(', "'editar_card_form'",
-                      "'delete_pipeline'", "'delete_etapa'", 'pipeline_oportunidad.js?v1.2', 'pipeline.css?v3.0'):
+                      'pipeEliminarCard(', 'pipeVerCard(', "'editar_card_form'",
+                      "'delete_pipeline'", "'delete_etapa'", 'pipeline_oportunidad.js?v1.3', 'pipeline.css?v3.1',
+                      'pipeline_tablero.js?v1.0', 'data-pipe-mas', 'data-total="{{ col.n }}"'):
             self.assertIn(marca, self.html, marca)
+        self.assertIn("'mover_card'", leer('static/js/whatsapp/pipeline_tablero.js'))
 
     def test_un_boton_verde_por_estado_y_ningun_estilo_suelto(self):
         self.assertEqual(self.html.count('k-btn-crear'), 2)

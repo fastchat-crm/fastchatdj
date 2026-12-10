@@ -639,6 +639,24 @@
     margin-top: auto;
 }
 
+.pipe-mas {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.pipe-mas-boton {
+    width: 100%;
+    min-height: 34px;
+}
+
+.pipe-mas-cuenta {
+    color: var(--pipe-tenue);
+    font-size: .75rem;
+    text-align: center;
+}
+
 .pipe-nueva-boton {
     width: 100%;
     min-height: 34px;

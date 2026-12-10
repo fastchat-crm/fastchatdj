@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/publicaciones.css?v1.12">
-    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v3.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/pipeline.css?v3.1">
     <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.1">
 {% endblock %}
 
@@ -21,10 +21,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <ul class="pipe-cifras" aria-label="Resumen del proceso">
-                        <li><strong class="pipe-mono">{{ resumen_pipeline.abiertas }}</strong> abierta{{ resumen_pipeline.abiertas|pluralize }}</li>
-                        <li><strong class="pipe-mono">{% if resumen_pipeline.moneda %}{{ resumen_pipeline.moneda }} {% endif %}{{ resumen_pipeline.valor|floatformat:2 }}</strong> en juego</li>
-                    </ul>
+                    {% include 'whatsapp/pipeline/_cifras.html' %}
                 </div>
                 <div class="pub-barra-acciones">
                     <div class="dropdown">
@@ -45,17 +42,17 @@
             <div class="row g-2 align-items-center pipe-filtros">
                 <div class="col-12 col-lg">
                     <div class="pub-redes" role="group" aria-label="Filtrar por red">
-                        <button type="button" class="pub-red active" data-pipe-red="" aria-pressed="true">Todas</button>
-                        <button type="button" class="pub-red" data-pipe-red="whatsapp" aria-pressed="false"><i class="fab fa-whatsapp pipe-icono-whatsapp" aria-hidden="true"></i>WhatsApp</button>
-                        <button type="button" class="pub-red" data-pipe-red="instagram" aria-pressed="false"><i class="fab fa-instagram pipe-icono-instagram" aria-hidden="true"></i>Instagram</button>
-                        <button type="button" class="pub-red" data-pipe-red="messenger" aria-pressed="false"><i class="fab fa-facebook pipe-icono-messenger" aria-hidden="true"></i>Facebook</button>
+                        <button type="button" class="pub-red{% if not filtros.red %} active{% endif %}" data-pipe-red="" aria-pressed="{% if filtros.red %}false{% else %}true{% endif %}">Todas</button>
+                        <button type="button" class="pub-red{% if filtros.red == 'whatsapp' %} active{% endif %}" data-pipe-red="whatsapp" aria-pressed="{% if filtros.red == 'whatsapp' %}true{% else %}false{% endif %}"><i class="fab fa-whatsapp pipe-icono-whatsapp" aria-hidden="true"></i>WhatsApp</button>
+                        <button type="button" class="pub-red{% if filtros.red == 'instagram' %} active{% endif %}" data-pipe-red="instagram" aria-pressed="{% if filtros.red == 'instagram' %}true{% else %}false{% endif %}"><i class="fab fa-instagram pipe-icono-instagram" aria-hidden="true"></i>Instagram</button>
+                        <button type="button" class="pub-red{% if filtros.red == 'messenger' %} active{% endif %}" data-pipe-red="messenger" aria-pressed="{% if filtros.red == 'messenger' %}true{% else %}false{% endif %}"><i class="fab fa-facebook pipe-icono-messenger" aria-hidden="true"></i>Facebook</button>
                     </div>
                 </div>
                 <div class="col-12 col-lg-4 col-xl-3">
                     <div class="pipe-buscar">
                         <label class="visually-hidden" for="filtroBusqueda">Buscar en el tablero</label>
                         <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
-                        <input type="search" id="filtroBusqueda" class="form-control pub-campo" placeholder="Buscar contacto o nota" oninput="filtrarKanban(this.value)">
+                        <input type="search" id="filtroBusqueda" class="form-control pub-campo" placeholder="Buscar contacto o nota" maxlength="80" autocomplete="off" value="{{ filtros.q }}">
                     </div>
                 </div>
             </div>
@@ -63,7 +60,7 @@
         </div>
     </section>
 
-    {% if not resumen_pipeline.tarjetas %}
+    {% if not resumen_pipeline.tarjetas and not filtros.red and not filtros.q %}
     <div class="pipe-aviso" role="status">
         <i class="fa fa-lightbulb" aria-hidden="true"></i>
         <p>Este proceso aún no tiene oportunidades. Añade la primera desde una conversación con "Añadir oportunidad" y arrástrala entre etapas a medida que avanza.</p>
@@ -76,10 +73,10 @@
         {% endfor %}
     </div>
 
-    <div class="kanban-wrap" id="kanbanWrap">
+    <div class="kanban-wrap" id="kanbanWrap" data-pipeline="{{ pipeline_actual.id }}">
         <div class="kanban-board">
             {% for col in columnas %}
-            <section class="kanban-col" data-etapa="{{ col.etapa.id }}" data-color="{{ col.etapa.color }}" aria-label="Etapa {{ col.etapa.nombre }}">
+            <section class="kanban-col" data-etapa="{{ col.etapa.id }}" data-total="{{ col.n }}" data-color="{{ col.etapa.color }}" aria-label="Etapa {{ col.etapa.nombre }}">
                 <header class="kanban-col-header">
                     <div class="kanban-col-titlebar">
                         <h2 class="kanban-col-name mb-0">{{ col.etapa.nombre }}</h2>
@@ -103,66 +100,7 @@
                     </div>
                 </header>
                 <div class="kanban-col-body">
-                    {% for card in col.cards %}
-                    {% with c=card.conversacion ct=card.conversacion.contacto %}
-                    <article class="kanban-card" draggable="true" data-card="{{ card.id }}" data-conv="{{ c.id }}" data-red="{{ card.canal_slug }}">
-                        <div class="kanban-card-contact">
-                            <span class="kanban-card-avatar" aria-hidden="true">{{ ct.contacto_nombre|default:ct.contacto_numero|slice:":1" }}</span>
-                            <div class="kanban-card-datos">
-                                <h3 class="kanban-card-name mb-0">{{ ct.contacto_nombre|default:"(sin nombre)" }}</h3>
-                                <div class="kanban-card-phone" title="Origen de la oportunidad: {{ card.canal_label }}">
-                                    <span class="pipe-canal pipe-canal-{{ card.canal_slug }}"><i class="{{ card.canal_icono }} pipe-icono-{{ card.canal_slug }}" aria-hidden="true"></i>{{ card.canal_label }}</span>
-                                    <span class="pipe-canal-num">{{ ct.contacto_numero }}</span>
-                                </div>
-                            </div>
-                            {% if c.conversacion_finalizada %}
-                                <span class="kanban-card-state ended" title="Conversación finalizada"><i class="fa fa-check" aria-hidden="true"></i>Finalizada</span>
-                            {% elif card.lead_vivo %}
-                                <span class="kanban-card-state active" title="Ventana de respuesta abierta"><span class="pipe-live-dot" aria-hidden="true"></span>Activa</span>
-                            {% else %}
-                                <span class="kanban-card-state ended" title="Conversación abierta, pero la ventana de respuesta está cerrada"><i class="fa fa-clock" aria-hidden="true"></i>En espera</span>
-                            {% endif %}
-                        </div>
-
-                        {% if card.valor_estimado %}
-                        <p class="kanban-card-monto"><span class="pipe-moneda">{{ card.moneda }}</span><span class="pipe-pill">{{ card.valor_estimado }}</span></p>
-                        {% else %}
-                        <p class="kanban-card-monto sin-monto">Sin monto estimado</p>
-                        {% endif %}
-
-                        {% if card.sem %}
-                        <div class="pipe-semaforo pipe-semaforo-{{ card.sem.0 }}"><span class="pipe-semaforo-punto" aria-hidden="true"></span><span class="pipe-semaforo-texto">{{ card.sem.1 }}</span>{% if card.proximo_paso %}<span class="pipe-semaforo-fecha">{{ card.proximo_paso|date:"d/m H:i" }}</span>{% endif %}</div>
-                        {% endif %}
-
-                        {% if card.nota %}<p class="kanban-card-nota">{{ card.nota|truncatechars:120 }}</p>{% endif %}
-                        {% if c.ctwa_clid %}
-                            <div class="kanban-card-ctwa"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Anuncio: {{ c.campaign_id|default:"—" }}</div>
-                        {% endif %}
-
-                        <div class="kanban-card-pie">
-                            {% with asesor=card.usuario_creacion.get_full_name|default:card.usuario_creacion.username|default:"—" %}
-                            <div class="kanban-card-meta-row" title="Asignada por {{ asesor }} el {{ card.fecha_registro|date:'d/m/Y H:i' }}; último cambio de etapa {{ card.fecha_cambio_etapa|date:'d/m/Y H:i' }}">
-                                <span class="kanban-card-asesor" aria-hidden="true">{{ asesor|slice:":1" }}</span>
-                                <span>{{ asesor }} · <span class="pipe-mono">{{ card.fecha_cambio_etapa|date:"d/m" }}</span></span>
-                            </div>
-                            {% endwith %}
-                            <div class="kanban-card-actions">
-                                <button type="button" class="kanban-card-action" onclick="pipeVerCard({{ card.id }})" title="Ver la conversación, las notas y las actividades"><i class="fa fa-eye" aria-hidden="true"></i>Ver</button>
-                                <div class="dropdown">
-                                    <button type="button" class="kanban-card-action" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones de {{ ct.contacto_nombre|default:ct.contacto_numero }}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><button type="button" class="dropdown-item" onclick="formModal({{ card.id }}, 'Editar oportunidad', 'editar_card_form')"><i class="fa fa-pen-to-square me-2" aria-hidden="true"></i>Editar valor, fecha y nota</button></li>
-                                        <li><a class="dropdown-item" href="{{ card.url_ir }}" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Ir a la conversación</a></li>
-                                        <li><button type="button" class="dropdown-item text-danger" onclick="pipeEliminarCard({{ card.id }})"><i class="fa fa-times me-2" aria-hidden="true"></i>Quitar del pipeline</button></li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                    {% endwith %}
-                    {% empty %}
-                        <div class="kanban-empty"><strong>Sin oportunidades</strong>Arrastra una aquí o añádela desde una conversación.</div>
-                    {% endfor %}
+                    {% include 'whatsapp/pipeline/_columna.html' %}
                     <div class="pipe-nueva" data-etapa="{{ col.etapa.id }}">
                         <button type="button" class="btn btn-secondary btn-sm pipe-nueva-boton" data-pipe-nueva="{{ col.etapa.id }}" aria-label="Añadir oportunidad en {{ col.etapa.nombre }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Añadir aquí</button>
                         <div class="pipe-nueva-panel d-none">
@@ -591,94 +529,6 @@ async function editarPipeline(ev) {
     }
 }
 
-function filtrarKanban(query) {
-    query = (query || '').trim().toLowerCase();
-    document.querySelectorAll('.kanban-card').forEach(function (card) {
-        if (!query) { card.style.display = ''; return; }
-        const txt = (card.textContent || '').toLowerCase();
-        card.style.display = txt.indexOf(query) >= 0 ? '' : 'none';
-    });
-    document.querySelectorAll('.kanban-col[data-etapa]').forEach(function (col) {
-        const visibles = col.querySelectorAll('.kanban-card:not([style*="display: none"])').length;
-        const badge = col.querySelector('.kanban-col-count');
-        if (badge) badge.textContent = visibles;
-    });
-}
-
-function pipeAttachDragHandlers(card){
-    card.addEventListener('dragstart', e => {
-        e.dataTransfer.setData('text/card', card.dataset.card);
-        card.classList.add('pipe-dragging');
-    });
-    card.addEventListener('dragend', () => card.classList.remove('pipe-dragging'));
-}
-document.querySelectorAll('.kanban-card').forEach(pipeAttachDragHandlers);
-
-function pipeMeterEnColumna(body, elemento){
-    body.insertBefore(elemento, body.querySelector('.pipe-nueva'));
-}
-
-function pipeActualizarContador(col){
-    const visibles = col.querySelectorAll('.kanban-card').length;
-    const badge = col.querySelector('.kanban-col-count');
-    if(badge) badge.textContent = visibles;
-    const body = col.querySelector('.kanban-col-body');
-    if(body){
-        const empty = body.querySelector('.kanban-empty');
-        if(visibles === 0 && !empty){
-            const div = document.createElement('div');
-            div.className = 'kanban-empty';
-            div.textContent = 'Sin oportunidades. Arrastra una aquí o añádela desde una conversación.';
-            pipeMeterEnColumna(body, div);
-        } else if(visibles > 0 && empty){
-            empty.remove();
-        }
-    }
-}
-
-document.querySelectorAll('.kanban-col[data-etapa]').forEach(col => {
-    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drop-hover');});
-    col.addEventListener('dragleave', () => col.classList.remove('drop-hover'));
-    col.addEventListener('drop', async e => {
-        e.preventDefault(); col.classList.remove('drop-hover');
-        const cardId = e.dataTransfer.getData('text/card');
-        const etapaId = col.dataset.etapa;
-        if(!cardId || !etapaId) return;
-        const cardEl = document.querySelector('.kanban-card[data-card="' + cardId + '"]');
-        if(!cardEl) return;
-        const colOrigen = cardEl.closest('.kanban-col[data-etapa]');
-        if(colOrigen && colOrigen.dataset.etapa === etapaId) return;
-
-        const targetBody = col.querySelector('.kanban-col-body');
-        if(targetBody){ pipeMeterEnColumna(targetBody, cardEl); }
-        if(colOrigen) pipeActualizarContador(colOrigen);
-        pipeActualizarContador(col);
-        cardEl.classList.add('pipe-moving');
-
-        const fd = new FormData();
-        fd.append('csrfmiddlewaretoken', CSRF);
-        fd.append('action','mover_card');
-        fd.append('card_id', cardId);
-        fd.append('etapa_id', etapaId);
-        try {
-            const r = await fetch('', {method:'POST', body: fd});
-            const j = await r.json();
-            cardEl.classList.remove('pipe-moving');
-            if(j.error){
-                if(typeof alertaWarning === 'function') alertaWarning(j.message || 'No se pudo mover.');
-                else alert(j.message || 'No se pudo mover.');
-                if(colOrigen){ pipeMeterEnColumna(colOrigen.querySelector('.kanban-col-body'), cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
-                return;
-            }
-            if(typeof alertaSuccess === 'function') alertaSuccess('Oportunidad movida.');
-        } catch(err){
-            cardEl.classList.remove('pipe-moving');
-            if(colOrigen){ pipeMeterEnColumna(colOrigen.querySelector('.kanban-col-body'), cardEl); pipeActualizarContador(colOrigen); pipeActualizarContador(col); }
-            alert('Error de conexion: ' + err.message);
-        }
-    });
-});
-
 async function pipeVerCard(cardId){
     const modalEl = document.getElementById('modalVerCard');
     const body = document.getElementById('pipeVerCardBody');
@@ -889,11 +739,7 @@ async function pipeEliminarCard(cardId){
     const j = await r.json();
     if(j.error){ alert(j.message || 'Error'); return; }
     const cardEl = document.querySelector('.kanban-card[data-card="' + cardId + '"]');
-    if(cardEl){
-        const col = cardEl.closest('.kanban-col[data-etapa]');
-        cardEl.remove();
-        if(col) pipeActualizarContador(col);
-    }
+    if(cardEl && window.pipeTablero){ window.pipeTablero.quitar(cardEl); }
     if(typeof alertaSuccess === 'function') alertaSuccess('Tarjeta eliminada.');
 }
 
@@ -928,5 +774,6 @@ async function pipeEliminarCard(cardId){
 
 {% block jscript %}
     <script src="/static/js/forms.js?version=5"></script>
-    <script src="/static/js/whatsapp/pipeline_oportunidad.js?v1.2"></script>
+    <script src="/static/js/whatsapp/pipeline_oportunidad.js?v1.3"></script>
+    <script src="/static/js/whatsapp/pipeline_tablero.js?v1.0"></script>
 {% endblock %}
