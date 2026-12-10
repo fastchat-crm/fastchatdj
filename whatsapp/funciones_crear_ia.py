@@ -1,0 +1,257 @@
+"""«Crear con IA» a pantalla completa (`/publicaciones/planificador/crear/`, `whatsapp/view_crear_con_ia.py`), igual al
+flujo de PostIA del diseñador: Crear post (idea → textos por partes; imagen con IA o foto o video propios) → Ajusta tu
+arte (editor de imagen o de video) → Elige redes (formatos y copy por red, cuentas, fecha) → «Por aprobar». Mis posts
+lista lo creado aquí y lo reabre en el editor. Pedido del dueño 2026-12-09: «Nueva pieza» (modal, carga directa) y
+«Crear con IA» son opciones distintas y no comparten formulario.
+
+Aquí va lo que no es de la petición web: el contexto de la pantalla, Mis posts y el envío (`enviar`), que compone el
+arte a escala completa, arma el formulario de la pieza (`planificador.PiezaForm`) como si se hubiera subido a mano,
+guarda la pieza con sus datos del arte y adapta el arte a cada red (`crear_con_ia.guardar_redes_del_arte`, piezas
+hermanas incluidas). Lo de la IA, el compositor y el video vive en `crear_con_ia.py`, `arte_compositor.py` y
+`arte_video.py`. Ver .ai/docs/planificador_contenido.md § Crear con IA a pantalla completa.
+"""
+import json
+from datetime import timedelta
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import QueryDict
+from django.utils.datastructures import MultiValueDict
+
+from . import arte_compositor, bandeja, crear_con_ia, planificador
+from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
+
+URL_CREAR = '/publicaciones/planificador/crear/'
+URL_PLANIFICADOR = '/publicaciones/planificador/'
+URL_MI_MARCA = '/crm/perfil_empresa/'
+TIPOS = (
+    ('publicacion', 'Publicación', 'fa fa-image', 'Imagen con tu título, botón y logo en el muro.', '4:5 · 1 imagen', True),
+    ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
+     '9:16 · 24 h', True),
+    ('video', 'Video', 'fa fa-video', 'Tu video vertical con el título y el logo encima: TikTok, LinkedIn y YouTube.',
+     '9:16 · MP4', True),
+    ('carrusel', 'Carrusel', 'fa fa-clone', 'Por ahora se arma desde «Nueva pieza».', '4:5 · 2 a 10', False),
+    ('reel', 'Reel', 'fa fa-film', 'Por ahora se arma desde «Nueva pieza» con tus fotos y textos.', '9:16 · 24 s', False),
+)
+REDES_DEL_TIPO = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
+                  'video': planificador.REDES_VIDEO_PROPIO}
+IDEAS = ('Promo 2×1 este fin de semana', 'Feliz Navidad a nuestros clientes', 'Presentamos un producto nuevo',
+         'Buscamos personal', 'Taller gratuito el sábado')
+TEXTO_GANCHO = (('', 'Todo el video'), ('3', 'Solo los primeros 3 s'), ('5', 'Solo los primeros 5 s'),
+                ('8', 'Solo los primeros 8 s'))
+TEXTO_VIDEO_IA_PENDIENTE = ('El video con IA desde tu imagen llega en el próximo lote. Por ahora sube tu video y '
+                            'ajusta el arte encima.')
+TEXTO_SIN_CUENTAS = 'Elige al menos una cuenta donde publicar.'
+TEXTO_SIN_IDEA_TITULO = 'Post creado con IA'
+LIMITE_MIS_POSTS = 24
+NOMBRE_ESTADO = {'borrador': 'Por aprobar', 'programada': 'Programada', 'publicando': 'Publicándose',
+                 'publicada': 'Publicada', 'error': 'Con error'}
+
+
+def _estado_proveedor(funcion, aviso):
+    """(ok, texto) del chip de estado: el proveedor de la clave elegida para esa función, sin mostrar la clave."""
+    from crm import claves_defecto
+    if aviso:
+        return False, aviso
+    clave = claves_defecto.clave_elegida(funcion)
+    if clave is None:
+        return False, 'Sin proveedor configurado'
+    nombre = clave.get_proveedor_display()
+    return True, {claves_defecto.IMAGENES: f'{nombre} conectado · se crean imágenes reales',
+                  claves_defecto.VIDEO: f'{nombre} conectado para video',
+                  claves_defecto.GENERAL: f'Textos con {nombre}'}.get(funcion, nombre)
+
+
+def cuentas_por_red(usuario, pieza=None, elegidas=()):
+    """[{red, nombre, icono, tipos, cuentas: [{id, nombre, conectada, marcada}]}] de las cuentas donde el usuario
+    puede publicar, agrupadas por red para «Elige redes»."""
+    elegidas = {int(c) for c in elegidas}
+    grupos = {}
+    for cuenta in planificador.cuentas_para(usuario, pieza):
+        red = PROVEEDOR_RED.get(cuenta.proveedor)
+        if not red:
+            continue
+        grupo = grupos.setdefault(red, {'red': red, 'nombre': NOMBRE_RED.get(red, red.title()), 'icono': ICONO_RED.get(red, ''),
+                                         'tipos': ' '.join(t for t, redes in REDES_DEL_TIPO.items() if red in redes),
+                                         'cuentas': []})
+        grupo['cuentas'].append({'id': cuenta.pk, 'nombre': nombre_cuenta(cuenta), 'marcada': cuenta.pk in elegidas,
+                                 'conectada': planificador.cuenta_lista(cuenta) is None})
+    orden = ('instagram', 'facebook', 'linkedin', 'tiktok', 'youtube')
+    return sorted(grupos.values(), key=lambda g: orden.index(g['red']) if g['red'] in orden else len(orden))
+
+
+def url_reabrir(pieza):
+    """La dirección para reabrir una pieza hecha aquí en el editor; '' si no tiene imagen base guardada."""
+    return f'{URL_CREAR}?pieza={pieza.pk}' if crear_con_ia.arte_para_reabrir(pieza) is not None else ''
+
+
+def mis_posts(usuario):
+    """Las últimas piezas hechas con «Crear con IA» que el usuario ve, para la pestaña Mis posts."""
+    piezas = (planificador.piezas_visibles(usuario).filter(generado_con_ia=True)
+              .order_by('-fecha_registro', '-id')[:LIMITE_MIS_POSTS * 2])
+    salida = []
+    for pieza in piezas:
+        if not url_reabrir(pieza):
+            continue
+        editable = pieza.estado in planificador.EDITABLES
+        salida.append({'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': pieza.imagen.url if pieza.imagen else '',
+                       'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
+                       'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
+                       'url': url_reabrir(pieza) if editable else
+                       f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'})
+        if len(salida) == LIMITE_MIS_POSTS:
+            break
+    return salida
+
+
+def reabrir(usuario, pieza):
+    """Lo guardado de una pieza para volver a abrir el editor con todo puesto, o None si no se puede editar aquí."""
+    from django.core.files.storage import default_storage
+    guardado = crear_con_ia.arte_para_reabrir(pieza)
+    if guardado is None or pieza.estado not in planificador.EDITABLES:
+        return None
+    arte = (pieza.datos_ia or {}).get('arte') or {}
+    video = str(arte.get('video_base') or '')
+    iniciales = planificador.datos_iniciales(pieza)
+    return {'pieza': pieza.pk, 'tipo': crear_con_ia._tipo_pasos(pieza.tipo), 'datos_arte': guardado['datos_arte'],
+            'diseno': guardado['diseno'], 'formatos_red': guardado['formatos_red'], 'texto': pieza.texto or '',
+            'titulo': pieza.titulo, 'cuentas': [int(c) for c in iniciales.get('cuentas') or []],
+            'fecha': pieza.programada_para.strftime(planificador.FORMATO_FECHA) if pieza.programada_para else '',
+            'video_url': default_storage.url(video) if video.startswith(crear_con_ia.DIR_VIDEOS_BASE + '/') else '',
+            'hasta': str(arte.get('hasta') or ''), 'imagen': pieza.imagen.url if pieza.imagen else '',
+            'tiktok_modo': iniciales.get('tiktok_modo') or 'directo',
+            'tiktok_privacidad': iniciales.get('tiktok_privacidad') or ''}
+
+
+def contexto(usuario, admin, ahora, pieza=None):
+    """Todo lo que pinta la pantalla: opciones de cada paso, estado de los proveedores, cuentas por red, Mis posts y, si
+    se reabre una pieza, lo guardado."""
+    from crm import claves_defecto
+    aviso_texto = crear_con_ia.aviso_texto(usuario, admin)
+    aviso_imagen = crear_con_ia.aviso_imagen(usuario, admin)
+    texto_ok, texto_estado = _estado_proveedor(claves_defecto.GENERAL, aviso_texto)
+    imagen_ok, imagen_estado = _estado_proveedor(claves_defecto.IMAGENES, aviso_imagen)
+    abierta = reabrir(usuario, pieza) if pieza is not None else None
+    inicial = (ahora + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+    rutas = bandeja.rutas_del_usuario(usuario)
+    formatos = {tipo: crear_con_ia.opciones_formatos(tipo, list(redes)) for tipo, redes in crear_con_ia.FORMATOS_RED.items()}
+    return {
+        'url_crear': URL_CREAR, 'url_planificador': URL_PLANIFICADOR,
+        'url_mi_marca': URL_MI_MARCA if bandeja.puede_abrir(rutas, URL_MI_MARCA) else '',
+        'tipos': [{'valor': v, 'nombre': n, 'icono': i, 'texto': t, 'medida': m, 'activo': a} for v, n, i, t, m, a in TIPOS],
+        'ideas': IDEAS,
+        'estilos': [{'valor': v, 'nombre': n} for v, (n, _d) in crear_con_ia.ESTILOS.items()],
+        'montaje': {'valor': crear_con_ia.ESTILO_MONTAJE[0], 'nombre': crear_con_ia.ESTILO_MONTAJE[1],
+                    'nota': crear_con_ia.ESTILO_MONTAJE[2]},
+        'posiciones': [{'valor': v, 'nombre': n, 'uso': crear_con_ia.USO_POSICION.get(v, 0)}
+                       for v, (n, _z) in crear_con_ia.POSICIONES.items()],
+        'posiciones_historia': ' '.join(crear_con_ia.POSICIONES_HISTORIA),
+        'logos': list(arte_compositor.LOGOS.items()), 'fondos': list(arte_compositor.FONDOS.items()),
+        'letras': [(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
+        'colores': crear_con_ia.colores_para_pantalla(usuario),
+        'formatos': json.dumps(formatos),
+        'video_formato': arte_compositor.FORMATOS['tiktok'],
+        'cuentas_red': cuentas_por_red(usuario, pieza, (abierta or {}).get('cuentas') or ()),
+        'texto_ok': texto_ok, 'texto_estado': texto_estado, 'imagen_ok': imagen_ok, 'imagen_estado': imagen_estado,
+        'aviso_texto': aviso_texto, 'aviso_imagen': aviso_imagen,
+        'pasara': crear_con_ia.TEXTO_PASARA_VARIANTES, 'maximo_variantes': crear_con_ia.MAX_VARIANTES,
+        'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
+        'mis_posts': mis_posts(usuario),
+        'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),
+        'fecha_inicial': (abierta or {}).get('fecha') or inicial.strftime(planificador.FORMATO_FECHA),
+        'hora_minima': (ahora + timedelta(minutes=2)).strftime(planificador.FORMATO_FECHA),
+    }
+
+
+def _errores(form):
+    """Los errores del formulario de la pieza en una sola frase para la persona."""
+    partes = []
+    for campo, errores in form.errors.items():
+        nombre = '' if campo == '__all__' else str(form.fields[campo].label) if campo in form.fields else campo
+        partes.extend(f'{nombre}: {e}' if nombre else str(e) for e in errores)
+    return ' '.join(partes) or 'Revisa los datos de la pieza.'
+
+
+def _leer_json(crudo, defecto):
+    try:
+        datos = json.loads(crudo or '')
+    except (TypeError, ValueError):
+        return defecto
+    return datos if isinstance(datos, type(defecto)) else defecto
+
+
+def _hasta(valor):
+    return int(valor) if str(valor or '') in {v for v, _n in TEXTO_GANCHO if v} else None
+
+
+def enviar(usuario, post, pieza, ahora):
+    """Paso final «Enviar a publicación»: compone el arte a escala completa sobre la imagen elegida (o el cuadro del
+    video), arma la pieza como si se hubiera subido a mano y la guarda en borrador («Por aprobar»), con los datos del
+    arte para reabrirla, el arte y el copy de cada red y las piezas hermanas de otros formatos. Devuelve (pieza,
+    redes adaptadas). Lanza `ValueError` con lo que hay que corregir; `SinPermiso` si no puede tocar la pieza."""
+    if pieza is not None:
+        planificador.exigir_tocar(usuario, pieza)
+    tipo = crear_con_ia._tipo_pasos(post.get('tipo'))
+    token = post.get('imagen_ia') or ''
+    base = crear_con_ia.imagen_pendiente(usuario, token) if token else None
+    if token and base is None:
+        raise ValueError(crear_con_ia.TEXTO_IMAGEN_VENCIDA)
+    if base is None and pieza is not None:
+        base = crear_con_ia.base_de_pieza(pieza)
+    if base is None:
+        raise ValueError(crear_con_ia.TEXTO_SIN_BASE)
+    textos_crudos = _leer_json(post.get('datos_arte'), {})
+    textos = crear_con_ia.textos_arte(textos_crudos)
+    diseno = crear_con_ia.diseno_arte(post.get('arte_diseno'))
+    cuentas = [c for c in post.getlist('cuentas') if str(c).isdigit()]
+    if not cuentas:
+        raise ValueError(TEXTO_SIN_CUENTAS)
+    try:
+        jpeg, _info = crear_con_ia.componer_arte(usuario, base, textos, diseno, tipo)
+    except crear_con_ia.ErrorIA as ex:
+        raise ValueError(str(ex)) from None
+    datos = QueryDict(mutable=True)
+    datos.update({'titulo': (post.get('titulo') or textos['titulo'] or TEXTO_SIN_IDEA_TITULO)[:120],
+                  'texto': (post.get('texto') or '')[:planificador.LIMITE_TEXTO], 'tipo': tipo,
+                  'programada_para': post.get('programada_para') or ''})
+    datos.setlist('cuentas', cuentas)
+    for campo in ('tiktok_modo', 'tiktok_privacidad', 'tiktok_comentarios', 'yt_titulo', 'yt_privacidad',
+                  'yt_para_ninos', 'yt_sintetico', 'yt_promocion'):
+        if post.get(campo):
+            datos[campo] = post.get(campo)
+    datos, archivos = crear_con_ia.con_imagen(datos, MultiValueDict(), jpeg, pieza)
+    arte_previo = ((pieza.datos_ia or {}).get('arte') or {}) if pieza is not None else {}
+    video_base, hasta = '', _hasta(post.get('hasta'))
+    if tipo == 'video':
+        video_base = (crear_con_ia.video_de_variante(usuario, token) if token else '') or str(arte_previo.get('video_base') or '')
+        if not video_base and not (pieza is not None and pieza.video_subido):
+            raise ValueError('Sube tu video para armar la pieza.')
+        if video_base:
+            try:
+                mp4 = crear_con_ia.video_final(usuario, video_base, base, textos, diseno, hasta=hasta)
+            except crear_con_ia.ErrorIA as ex:
+                raise ValueError(str(ex)) from None
+            archivos['video_subido'] = SimpleUploadedFile('video.mp4', mp4, content_type='video/mp4')
+    form = planificador.PiezaForm(datos, archivos, usuario=usuario, pieza=pieza, ahora=ahora)
+    if not form.is_valid():
+        raise ValueError(_errores(form))
+    textos_red = {}
+    for red, texto_red in _leer_json(post.get('textos_red'), {}).items():
+        texto_red = str(texto_red or '').strip()[:5000]
+        if texto_red and texto_red != (form.cleaned_data.get('texto') or '').strip():
+            try:
+                planificador.validar_texto_red(str(red), texto_red, tipo)
+            except CambioNoPermitido as ex:
+                raise ValueError(f'{NOMBRE_RED.get(str(red), red)}: {ex}') from None
+            textos_red[str(red)] = texto_red
+    arte = {**crear_con_ia.datos_arte(json.dumps(textos_crudos)), 'diseno': diseno,
+            'base': crear_con_ia.guardar_base_de_pieza(base) if token else arte_previo.get('base', '')}
+    if video_base:
+        arte['video_base'] = video_base
+    if hasta:
+        arte['hasta'] = hasta
+    guardada = planificador.guardar(form, usuario, pieza, arte=arte, con_ia=True)
+    elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
+                                                   post.get('formatos_red'), textos_red)
+    if token:
+        crear_con_ia.olvidar_imagen(usuario, token)
+    return guardada, elegidos

@@ -33,6 +33,7 @@ LIENZOS = {
     'publicacion': (1080, 1350, ''),
     'historia': (1080, 1920, 'historia'),
     'reel': (1080, 1920, 'tiktok'),
+    'video': (1080, 1920, 'tiktok'),
 }
 ZONAS_SEGURAS = {
     'historia': {'arriba': 250 / 1920, 'abajo': 340 / 1920, 'derecha': 0},
@@ -534,7 +535,7 @@ def _guias(imagen, mq):
     return Image.alpha_composite(salida, capa).convert('RGB')
 
 
-def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias=False):
+def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias=False, logo_blanco_forzado=None):
     """El arte final (Image RGB) y un dict `info` con `quitados` (lo que no cupo) y `sobra` (palabras del título que
     pasan al texto del post). `fondo`: Image o None; `marca`: {'colores': {principal, secundario, acento},
     'logo': Image RGBA o None}."""
@@ -615,7 +616,8 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
         caja_logo = mq.logo
         fondo_logo = (luminancia(color_marca) if mq.logo_sobre == 'franja'
                       else float(np.median(_lum_zona(lienzo, caja_logo))))
-        usar_blanco = contraste(1.0, fondo_logo) > contraste(luminancia_logo(logo), fondo_logo)
+        usar_blanco = (bool(logo_blanco_forzado) if logo_blanco_forzado is not None
+                       else contraste(1.0, fondo_logo) > contraste(luminancia_logo(logo), fondo_logo))
         version = logo_blanco(logo) if usar_blanco else logo
         info['logo_blanco'] = usar_blanco
         ajustado = ImageOps.contain(version, (int(caja_logo.w), int(caja_logo.h)), Image.LANCZOS)
@@ -646,6 +648,7 @@ FORMATOS = {
     'vertical': {'nombre': 'Vertical 4:5', 'ancho': 1080, 'alto': 1350, 'zona': ''},
     'historia': {'nombre': 'Historia 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'historia'},
     'tiktok': {'nombre': 'Vertical 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'tiktok'},
+    'video_horizontal': {'nombre': 'Horizontal 16:9', 'ancho': 1920, 'alto': 1080, 'zona': ''},
 }
 HORIZONTAL_DESDE = 1.3
 

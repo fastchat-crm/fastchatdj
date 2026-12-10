@@ -177,10 +177,12 @@ class CrearConIATest(Pantallas):
         salida = subprocess.run([node, '-e', codigo], capture_output=True, text=True, timeout=30)
         self.assertEqual(json.loads(salida.stdout), [c[2] for c in casos])
 
-    def test_el_modal_ofrece_crear_con_ia_solo_a_quien_puede_y_solo_al_crear(self):
+    def test_nueva_pieza_es_carga_directa_y_crear_con_ia_es_otra_pantalla(self):
         con = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        self.assertIn('Crear con IA', con)
-        self.assertIn('Usar esta versión', con)
+        modal = con[con.index('id="pl-modal-pieza"'):]
+        self.assertNotIn('Usar esta versión', modal)
+        self.assertNotIn('class="pl-ia-caja"', modal)
+        self.assertIn('href="/publicaciones/planificador/crear/"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear con IA', con)
         self.assertNotIn('Crear con IA', self.entrar(self.asesor).get(URL, {'nueva': '1'}).content.decode())
 
     def test_la_vista_responde_json_exige_csrf_y_no_deja_pasar_al_asesor(self):

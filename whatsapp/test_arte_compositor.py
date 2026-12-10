@@ -31,6 +31,8 @@ from whatsapp.models import PublicacionProgramada  # noqa: E402
 from whatsapp.test_planificador_ia_imagen import (ELEGIDA, GENERAL, MEDIOS, MINIMAX, URL, archivos_en_disco,  # noqa: E402
                                                   jpeg, setUpModule as _preparar, tearDownModule as _limpiar)
 
+CREAR = '/publicaciones/planificador/crear/'
+
 TEXTOS = {'titulo': 'Servicios de software a medida', 'subtitulo': 'Para universidades', 'boton': 'Reserva',
           'precio': '$350'}
 MARCA = {'colores': {'principal': '#1A2C55', 'secundario': '#6DBD45', 'acento': '#2A9BC4'}, 'logo': None}
@@ -146,13 +148,13 @@ class AjustaTuArteTest(Pantallas):
 
     def variante(self):
         with mock.patch(MINIMAX, return_value=[jpeg(color=(30, 40, 60))]):
-            datos = self.entrar(self.dueno).post(URL, {'action': 'ia_variantes', 'escena': 'Office', 'estilo': 'fotografia',
+            datos = self.entrar(self.dueno).post(CREAR, {'action': 'ia_variantes', 'escena': 'Office', 'estilo': 'fotografia',
                                                        'posicion': 'arriba', 'variantes': '1',
                                                        'tipo': 'publicacion'}).json()
         return datos['imagenes'][0]['token']
 
     def componer(self, usuario, token, **extra):
-        return self.entrar(usuario).post(URL, {
+        return self.entrar(usuario).post(CREAR, {
             'action': 'arte_componer', 'imagen_ia': token, 'tipo': 'publicacion',
             'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva'}),
             'arte_diseno': json.dumps({'esquema': 'franja_oferta', 'posicion': 'abajo', 'fondo': 'franja'}), **extra})
@@ -170,25 +172,25 @@ class AjustaTuArteTest(Pantallas):
     def test_subir_mi_foto_la_deja_lista_para_el_arte(self):
         salida = io.BytesIO()
         Image.new('RGB', (1200, 1500), (200, 100, 50)).save(salida, 'PNG')
-        datos = self.entrar(self.dueno).post(URL, {'action': 'arte_subir', 'tipo': 'publicacion',
+        datos = self.entrar(self.dueno).post(CREAR, {'action': 'arte_subir', 'tipo': 'publicacion',
                                                     'foto': SimpleUploadedFile('mia.png', salida.getvalue(),
                                                                                content_type='image/png')}).json()
         self.assertFalse(datos['error'], datos)
         self.assertEqual(self.componer(self.dueno, datos['token']).status_code, 200)
-        mala = self.entrar(self.dueno).post(URL, {'action': 'arte_subir', 'foto': SimpleUploadedFile(
+        mala = self.entrar(self.dueno).post(CREAR, {'action': 'arte_subir', 'foto': SimpleUploadedFile(
             'mala.png', b'no es imagen', content_type='image/png')}).json()
         self.assertEqual(mala['message'], crear_con_ia.TEXTO_FOTO_INVALIDA)
 
     def test_guardar_compone_el_arte_y_conserva_la_imagen_original(self):
         token = self.variante()
         diseno = {'esquema': 'franja_oferta', 'posicion': 'abajo', 'fondo': 'franja', 'letra': 'impacto'}
-        respuesta = self.entrar(self.dueno).post(URL, {
-            'action': 'guardar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
+        respuesta = self.entrar(self.dueno).post(CREAR, {
+            'action': 'enviar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
             'cuentas': [self.sesion.pk], 'imagen_ia': token, 'arte_diseno': json.dumps(diseno),
             'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva',
                                       'posicion': 'abajo', 'escena': 'Office'}),
-            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')})
-        self.assertEqual(respuesta.status_code, 302)
+            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')}).json()
+        self.assertFalse(respuesta[0]['error'], respuesta)
         pieza = PublicacionProgramada.objects.get()
         guardado = pieza.datos_ia['arte']
         self.assertEqual(guardado['diseno']['esquema'], 'franja_oferta')
@@ -200,15 +202,14 @@ class AjustaTuArteTest(Pantallas):
             final = Image.open(io.BytesIO(archivo.read())).convert('RGB')
         self.assertEqual(final.size, (1080, 1350))
         self.assertNotEqual(final.getpixel((540, 1300)), Image.open(io.BytesIO(base)).convert('RGB').getpixel((432, 1060)))
-        vista = self.entrar(self.dueno).post(URL, {'action': 'arte_componer', 'pieza': pieza.pk, 'tipo': 'publicacion',
+        vista = self.entrar(self.dueno).post(CREAR, {'action': 'arte_componer', 'pieza': pieza.pk, 'tipo': 'publicacion',
                                                    'arte_diseno': json.dumps(diseno)})
         self.assertEqual(vista.status_code, 200)
 
     def test_la_pantalla_trae_ajusta_tu_arte(self):
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        for marca in ('data-pc-ajustar', 'Ajusta tu arte', 'name="arte_diseno"', 'Me gusta, usar este arte',
-                      'Mostrar márgenes y zonas seguras', 'Franja de oferta', 'Copy del post', 'Otro copy',
-                      'data-pc-subir', '/static/js/whatsapp/planificador_arte.js?v1.1',
-                      '/static/css/whatsapp/planificador_arte.css?v1.1'):
+        html = self.entrar(self.dueno).get(CREAR).content.decode()
+        for marca in ('data-ci-vista="arte"', 'Ajusta tu arte', 'Me gusta, elegir redes', 'Mostrar márgenes y zonas seguras',
+                      'Posición del texto', 'Color de la marca', 'Fondo del texto', 'Copy del post', 'Otro copy',
+                      'Otra versión', 'Subir mía', 'Acercar', 'data-ci-subir', 'El texto se ve'):
             self.assertIn(marca, html)
-        self.assertNotIn('style=', html.split('data-pc-ajustar', 1)[1].split('</section>', 1)[0])
+        self.assertNotIn('style=', html.split('data-ci-vista="arte"', 1)[1].split('</section>', 1)[0])

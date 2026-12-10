@@ -1,0 +1,136 @@
+"""Crear con IA a pantalla completa: `/publicaciones/planificador/crear/` (el flujo de PostIA del diseñador). Distinto de
+«Nueva pieza» del Planificador, que es el modal de carga directa.
+
+GET: la pantalla (`?pieza=<id>` reabre en el editor una pieza hecha aquí; `?vista=posts` abre Mis posts);
+`ia_imagen=<token>` devuelve la imagen pendiente solo a quien la generó o subió. POST (`action`): `ia_textos` (idea →
+título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de uso general), `ia_variantes` (imágenes sin
+letras con la clave de imágenes), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
+imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
+arte transparente para ponerlo encima del video en el editor) y `enviar` (guarda la pieza en «Por aprobar»). Ninguna
+acción salvo `enviar` guarda nada. Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
+crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
+"""
+import json
+import sys
+from urllib.parse import quote, urlencode
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse
+from django.shortcuts import render
+from django.utils import timezone
+
+from core.funciones import addData, log, secure_module
+from crm.ia_disponible import es_admin as es_administrador_ia
+from crm.ia_disponible import mensaje as mensaje_ia
+
+from . import crear_con_ia, funciones_crear_ia, planificador
+from .planificador import SinPermiso
+
+
+@login_required
+@secure_module
+def crearConIAView(request):
+    url = funciones_crear_ia.URL_CREAR
+    if request.method == 'POST':
+        from crm.equipos_marca_motor import ErrorMotor
+        action = request.POST.get('action')
+        try:
+            if action == 'ia_textos':
+                resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'), request.POST.get('tipo') or '')
+                log('Pidió los textos de un post a la IA en Crear con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action == 'ia_variantes':
+                resultado = crear_con_ia.generar_variantes(
+                    request.user, request.POST.get('escena'), request.POST.get('estilo') or '',
+                    request.POST.get('posicion') or '', request.POST.get('variantes') or 2, request.POST.get('tipo') or '')
+                for imagen in resultado['imagenes']:
+                    imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
+                log('Generó variantes de imagen con IA en Crear con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action in ('arte_subir', 'video_subir'):
+                if action == 'arte_subir':
+                    subida = crear_con_ia.guardar_base(request.user, request.FILES.get('foto'), request.POST.get('tipo') or '')
+                else:
+                    subida = crear_con_ia.guardar_video(request.user, request.FILES.get('video'))
+                log(f'Subió {"una foto" if action == "arte_subir" else "un video"} para el arte en Crear con IA', request,
+                    'change', obj=request.user.pk)
+                return JsonResponse({'error': False, 'token': subida['token'],
+                                     'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
+                                     'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
+            if action in ('arte_componer', 'arte_adaptar', 'video_capa'):
+                base = crear_con_ia.imagen_pendiente(request.user, request.POST.get('imagen_ia') or '')
+                if base is None and request.POST.get('pieza'):
+                    pieza_arte = planificador.buscar(request.user, request.POST.get('pieza'))
+                    base = crear_con_ia.base_de_pieza(pieza_arte) if pieza_arte is not None else None
+                try:
+                    datos_texto = json.loads(request.POST.get('datos_arte') or '{}')
+                except ValueError:
+                    datos_texto = {}
+                textos = crear_con_ia.textos_arte(datos_texto if isinstance(datos_texto, dict) else {})
+                diseno = crear_con_ia.diseno_arte(request.POST.get('arte_diseno'))
+                tipo = request.POST.get('tipo') or ''
+                completo = request.POST.get('completo') == '1'
+                info, tipo_contenido = {}, 'image/jpeg'
+                if action == 'arte_componer':
+                    contenido, info = crear_con_ia.componer_arte(request.user, base, textos, diseno, tipo, vista=True,
+                                                                 guias=request.POST.get('guias') == '1')
+                elif action == 'arte_adaptar':
+                    contenido, info = crear_con_ia.adaptar_arte(request.user, base, textos, diseno, request.POST.get('red') or '',
+                                                                request.POST.get('formato') or '', tipo, vista=not completo)
+                else:
+                    contenido, tipo_contenido = crear_con_ia.capa_video(request.user, base, textos, diseno), 'image/png'
+                respuesta = HttpResponse(contenido, content_type=tipo_contenido)
+                respuesta['Cache-Control'] = 'private, no-store'
+                respuesta['X-Content-Type-Options'] = 'nosniff'
+                respuesta['X-Arte-Quitados'] = ','.join(info.get('quitados') or [])
+                respuesta['X-Arte-Sobra'] = quote(info.get('sobra') or '')
+                if completo:
+                    nombre = f'arte-{request.POST.get("red") or ""}-{request.POST.get("formato") or ""}.jpg'
+                    respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
+                return respuesta
+            if action == 'enviar':
+                pieza = None
+                if request.POST.get('pieza'):
+                    pieza = planificador.buscar(request.user, request.POST.get('pieza'))
+                    if pieza is None:
+                        raise ValueError(planificador.NO_ENCONTRADA)
+                guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, timezone.now())
+                log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la dejó por aprobar '
+                    f'({len(redes)} redes adaptadas)', request, 'change' if pieza else 'add', obj=guardada.pk)
+                messages.success(request, 'Listo: tu post quedó «Por aprobar». Sale a su hora cuando el dueño o un '
+                                          'supervisor lo apruebe.')
+                return JsonResponse([{'error': False, 'to': f'{funciones_crear_ia.URL_PLANIFICADOR}?'
+                                                            f'{urlencode({"pestana": "tablero", "estado": "revisar", "pieza": guardada.pk})}'}],
+                                    safe=False)
+            return JsonResponse({'error': True, 'message': 'Acción no válida.'}, status=400)
+        except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
+            estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa') else 200
+            return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)}, status=estado)
+        except SinPermiso as ex:
+            return JsonResponse({'error': True, 'message': str(ex)}, status=403)
+        except ValueError as ex:
+            return JsonResponse([{'error': True, 'message': str(ex)}], safe=False)
+        except Exception as ex:
+            from core.funciones_adicionales import salva_logs
+            salva_logs(request, __file__, request.method, action, type(ex).__name__,
+                       'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
+            return JsonResponse([{'error': True, 'message': 'No se pudo completar. Intenta de nuevo.'}], safe=False)
+    if request.method != 'GET':
+        return HttpResponseNotAllowed(['GET', 'POST'])
+    if request.GET.get('ia_imagen'):
+        jpeg = crear_con_ia.imagen_pendiente(request.user, request.GET.get('ia_imagen'))
+        if jpeg is None:
+            return JsonResponse({'error': True, 'message': crear_con_ia.TEXTO_IMAGEN_VENCIDA}, status=404)
+        respuesta = HttpResponse(jpeg, content_type='image/jpeg')
+        respuesta['Cache-Control'] = 'private, no-store'
+        respuesta['X-Content-Type-Options'] = 'nosniff'
+        return respuesta
+    pieza = planificador.buscar(request.user, request.GET.get('pieza')) if request.GET.get('pieza') else None
+    data = {'titulo': 'Crear con IA', 'descripcion': 'Describe tu post, ajusta el arte y elige tus redes',
+            'ruta': url, 'vista_inicial': 'posts' if request.GET.get('vista') == 'posts' else 'crear',
+            'puede_crear': crear_con_ia.disponible(request.user),
+            'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
+            **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza)}
+    addData(request, data)
+    return render(request, 'whatsapp/planificador/crear_con_ia.html', data)

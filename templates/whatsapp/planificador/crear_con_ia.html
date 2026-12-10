@@ -1,0 +1,387 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-abierta="{{ abierta_json }}"
+         data-ci-historia="{{ posiciones_historia }}" data-ci-pasara="{{ pasara }}" data-ci-vista-inicial="{{ vista_inicial }}"
+         data-ci-planificador="{{ url_planificador }}"{% if aviso_imagen %} data-ci-sin-imagen="{{ aviso_imagen }}"{% endif %}{% if aviso_texto %} data-ci-sin-texto="{{ aviso_texto }}"{% endif %}>
+        {% csrf_token %}
+        <div class="ci-nav">
+            <nav class="ci-nav-pestanas" aria-label="Crear con IA">
+                <button type="button" class="ci-nav-enlace ci-nav-activa" data-ci-ir="crear" aria-current="page">Crear post</button>
+                <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ mis_posts|length }}</span></button>
+                {% if url_mi_marca %}
+                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}">Mi marca</a>
+                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}?material=1">Material de la empresa <span class="ci-pro">PRO</span></a>
+                {% endif %}
+            </nav>
+            <div class="ci-nav-estado">
+                <span class="ci-estado{% if imagen_ok %} ci-estado-ok{% else %} ci-estado-falta{% endif %}" title="Imágenes">{{ imagen_estado }}</span>
+                <span class="ci-estado ci-estado-gris" title="Textos">{{ texto_estado }}</span>
+                <a class="btn btn-light btn-sm" href="{{ url_planificador }}"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Planificador</a>
+            </div>
+        </div>
+
+        {% if not puede_crear %}
+            <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Crear con IA no está disponible para tu cuenta." }}</div>
+        {% endif %}
+
+        <section class="ci-vista" data-ci-vista="crear" aria-labelledby="ci-titulo-crear">
+            <div class="ci-cabecera">
+                <h1 class="ci-titulo" id="ci-titulo-crear">Crear post</h1>
+                <p class="ci-sub">1. Describe tu post y genera los textos · 2. Genera la imagen con IA o sube tu foto o video · 3. Ajusta y elige tus redes</p>
+            </div>
+            <div class="row g-2 mb-3 ci-tipos" role="radiogroup" aria-label="¿Qué vas a publicar?">
+                {% for t in tipos %}
+                    <div class="col-6 col-md-4 col-xl">
+                        <input class="btn-check" type="radio" name="ci_tipo" id="ci-tipo-{{ t.valor }}" value="{{ t.valor }}"{% if not t.activo %} disabled{% endif %}{% if abierta and abierta.tipo == t.valor or not abierta and forloop.first %} checked{% endif %}>
+                        <label class="ci-tipo{% if not t.activo %} ci-tipo-apagado{% endif %}" for="ci-tipo-{{ t.valor }}">
+                            <span class="ci-tipo-icono" aria-hidden="true"><i class="{{ t.icono }}"></i></span>
+                            <span class="ci-tipo-nombre">{{ t.nombre }}</span>
+                            <span class="ci-tipo-texto">{{ t.texto }}</span>
+                            <span class="ci-tipo-medida">{{ t.medida }}</span>
+                        </label>
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <div class="card ci-tarjeta h-100">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">1</span>Describe tu post</h2>
+                            <label class="visually-hidden" for="ci-idea">Idea del post</label>
+                            <textarea class="form-control" id="ci-idea" rows="4" maxlength="1500" data-ci-idea placeholder="Ej.: Promo 2x1 en café molido de 500 g este sábado y domingo en todas las tiendas, a $9,50."></textarea>
+                            <div class="ci-chips" role="group" aria-label="Ideas de ejemplo">
+                                {% if url_mi_marca %}<a class="ci-chip ci-chip-fuerte" href="{{ url_mi_marca }}?material=1#mm-productos">+ Producto (opcional)</a>{% endif %}
+                                {% for idea in ideas %}<button type="button" class="ci-chip" data-ci-ejemplo>{{ idea }}</button>{% endfor %}
+                            </div>
+                            <div class="ci-fila">
+                                <button type="button" class="btn btn-primary" data-ci-textos{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ci-textos-nombre>Generar textos</span></button>
+                                <span class="ci-tenue">{{ texto_estado }}</span>
+                            </div>
+                            <p class="ci-estado-linea" data-ci-estado-textos role="status" aria-live="polite"></p>
+                            {% if aviso_texto %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_texto }}</p>{% endif %}
+                            <div class="ci-textos" data-ci-piezas>
+                                <div class="mb-2">
+                                    <label class="form-label" for="ci-titulo-arte">Título del arte <span class="ci-tenue" data-ci-palabras>0 de 6 palabras</span></label>
+                                    <input class="form-control" id="ci-titulo-arte" type="text" maxlength="60" data-ci-campo="titulo_arte">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="ci-subtitulo">Subtítulo</label>
+                                    <input class="form-control" id="ci-subtitulo" type="text" maxlength="120" data-ci-campo="subtitulo">
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label" for="ci-boton">Botón</label>
+                                        <input class="form-control" id="ci-boton" type="text" maxlength="30" data-ci-campo="boton">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label" for="ci-precio">Precio</label>
+                                        <input class="form-control" id="ci-precio" type="text" maxlength="30" data-ci-campo="precio" placeholder="Opcional">
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label" for="ci-copy">Copy del post <span class="ci-tenue">· el texto largo va aquí, no en el arte</span></label>
+                                    <textarea class="form-control" id="ci-copy" rows="5" maxlength="5000" data-ci-copy></textarea>
+                                </div>
+                                <label class="visually-hidden" for="ci-hashtags">Hashtags</label>
+                                <input class="form-control" id="ci-hashtags" type="text" maxlength="400" data-ci-hashtags placeholder="#TuMarca #TuCiudad">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <div class="card ci-tarjeta h-100">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">2</span><span data-ci-titulo-medio>Imagen</span></h2>
+                            <div class="ci-segmento" role="tablist" aria-label="Origen de la imagen">
+                                <button type="button" class="ci-segmento-boton ci-segmento-activo" data-ci-origen="ia" role="tab" aria-selected="true" data-ci-solo-imagen>Generar imagen con IA</button>
+                                <button type="button" class="ci-segmento-boton" data-ci-origen="foto" role="tab" aria-selected="false" data-ci-solo-imagen>Subir mi foto</button>
+                                <button type="button" class="ci-segmento-boton" data-ci-origen="video" role="tab" aria-selected="false" data-ci-solo-video hidden>Subir mi video</button>
+                                <button type="button" class="ci-segmento-boton" data-ci-origen="video_ia" role="tab" aria-selected="false" data-ci-solo-video hidden>Generar video con IA</button>
+                            </div>
+                            <div class="ci-origen" data-ci-panel-origen="ia">
+                                <p class="ci-estado-prov{% if imagen_ok %} ci-estado-prov-ok{% endif %}">{{ imagen_estado }}</p>
+                                <span class="form-label d-block">Estilo</span>
+                                <div class="ci-chips" role="radiogroup" aria-label="Estilo">
+                                    {% for e in estilos %}
+                                        <input class="btn-check" type="radio" name="ci_estilo" id="ci-estilo-{{ e.valor }}" value="{{ e.valor }}"{% if forloop.first %} checked{% endif %}>
+                                        <label class="ci-chip ci-chip-radio" for="ci-estilo-{{ e.valor }}">{{ e.nombre }}</label>
+                                    {% endfor %}
+                                    <input class="btn-check" type="radio" name="ci_estilo" id="ci-estilo-{{ montaje.valor }}" value="{{ montaje.valor }}" disabled>
+                                    <label class="ci-chip ci-chip-radio ci-chip-apagado" for="ci-estilo-{{ montaje.valor }}" title="{{ montaje.nota }}">{{ montaje.nombre }}</label>
+                                </div>
+                                <label class="form-label mt-3" for="ci-escena">¿Qué debe mostrar la imagen?</label>
+                                <textarea class="form-control" id="ci-escena" rows="3" maxlength="1000" data-ci-campo="escena" placeholder="Ej.: taza de café humeante sobre mesa de madera con granos de café, luz de mañana"></textarea>
+                                <p class="ci-nota">La IA no escribe letras en la imagen: el título se coloca después, sin cortes y en su lugar.</p>
+                                <span class="form-label d-block">¿Dónde irá el texto? <span class="ci-tenue">· la IA deja ese espacio libre</span></span>
+                                <div class="ci-posiciones" role="radiogroup" aria-label="Dónde irá el texto">
+                                    {% for p in posiciones %}
+                                        <input class="btn-check" type="radio" name="ci_posicion" id="ci-posicion-{{ p.valor }}" value="{{ p.valor }}"{% if forloop.first %} checked{% endif %}>
+                                        <label class="ci-posicion" for="ci-posicion-{{ p.valor }}"><span class="ci-mini ci-mini-{{ p.valor }}" aria-hidden="true"><span></span></span>{{ p.nombre }}<small>{{ p.uso }}%</small></label>
+                                    {% endfor %}
+                                </div>
+                                <div class="ci-fila ci-fila-fin">
+                                    <label class="form-label mb-0" for="ci-variantes">Variantes</label>
+                                    <select class="form-select ci-variantes" id="ci-variantes" data-ci-variantes>
+                                        {% for n in "1234" %}<option value="{{ n }}"{% if n == "2" %} selected{% endif %}>{{ n }}</option>{% endfor %}
+                                    </select>
+                                    <button type="button" class="btn btn-primary" data-ci-generar{% if aviso_imagen or not puede_crear %} disabled{% endif %}><i class="fa fa-image me-2" aria-hidden="true"></i>Generar imagen con IA</button>
+                                </div>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-2" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ci-pasara-texto></span></p>
+                            </div>
+                            <div class="ci-origen" data-ci-panel-origen="foto" hidden>
+                                <label class="ci-soltar" for="ci-foto"><i class="fa fa-upload" aria-hidden="true"></i><b>Arrastra o haz clic para subir tu foto</b><span>JPG, PNG o WebP · se usa tal cual</span></label>
+                                <input class="visually-hidden" id="ci-foto" type="file" accept="image/jpeg,image/png,image/webp" data-ci-subir="foto">
+                            </div>
+                            <div class="ci-origen" data-ci-panel-origen="video" hidden>
+                                <label class="ci-soltar" for="ci-video"><i class="fa fa-film" aria-hidden="true"></i><b>Arrastra o haz clic para subir tu video</b><span>MP4, MOV o WebM · hasta 90 MB · se recorta a 9:16</span></label>
+                                <input class="visually-hidden" id="ci-video" type="file" accept="video/mp4,video/quicktime,video/webm" data-ci-subir="video">
+                            </div>
+                            <div class="ci-origen" data-ci-panel-origen="video_ia" hidden>
+                                <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_video_ia }}</p>
+                            </div>
+                            {% if aviso_imagen %}<p class="ci-bloqueo" role="note" data-ci-solo-imagen><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
+                            <p class="ci-estado-linea" data-ci-estado-imagen role="status" aria-live="polite"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ci-vista ci-editor" data-ci-vista="arte" aria-labelledby="ci-titulo-arte-paso" hidden>
+            <div class="row g-0">
+                <div class="col-12 col-lg-3 ci-editor-controles">
+                    <h1 class="ci-editor-titulo" id="ci-titulo-arte-paso" data-ci-titulo-editor>Ajusta tu arte</h1>
+                    <div class="mb-2">
+                        <label class="form-label" for="ci-e-titulo">Título <span class="ci-tenue" data-ci-palabras>0 de 6 palabras</span></label>
+                        <input class="form-control" id="ci-e-titulo" type="text" maxlength="60" data-ci-espejo="titulo_arte">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="ci-e-subtitulo">Subtítulo</label>
+                        <input class="form-control" id="ci-e-subtitulo" type="text" maxlength="120" data-ci-espejo="subtitulo">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label" for="ci-e-boton">Botón</label>
+                            <input class="form-control" id="ci-e-boton" type="text" maxlength="30" data-ci-espejo="boton">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="ci-e-precio">Precio</label>
+                            <input class="form-control" id="ci-e-precio" type="text" maxlength="30" data-ci-espejo="precio" placeholder="Opcional">
+                        </div>
+                    </div>
+                    <span class="form-label d-block" data-ci-etiqueta-medio>Imagen</span>
+                    <div class="ci-fila ci-fila-apretada">
+                        <button type="button" class="btn btn-light btn-sm" data-ci-otra data-ci-solo-imagen>Otra versión</button>
+                        <label class="btn btn-light btn-sm mb-0" for="ci-foto" data-ci-solo-imagen>Subir mía</label>
+                        <label class="btn btn-light btn-sm mb-0" for="ci-video" data-ci-solo-video hidden>Cambiar video</label>
+                    </div>
+                    <div class="ci-fila ci-fila-apretada" data-ci-solo-imagen>
+                        <label class="form-label mb-0 ci-tenue" for="ci-zoom">Acercar</label>
+                        <input class="form-range ci-zoom" type="range" id="ci-zoom" min="1" max="2.5" step="0.05" value="1" data-ci-diseno="zoom">
+                    </div>
+                    <div class="mb-2" data-ci-solo-video hidden>
+                        <label class="form-label" for="ci-hasta">El texto se ve</label>
+                        <select class="form-select form-select-sm" id="ci-hasta" data-ci-hasta>
+                            {% for valor, nombre in gancho_opciones %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <span class="form-label d-block mt-2">Posición del texto</span>
+                    <div class="ci-posiciones ci-posiciones-chicas" role="radiogroup" aria-label="Posición del texto">
+                        {% for p in posiciones %}
+                            <input class="btn-check" type="radio" name="ci_arte_posicion" id="ci-arte-posicion-{{ p.valor }}" value="{{ p.valor }}" data-ci-diseno="posicion"{% if forloop.first %} checked{% endif %}>
+                            <label class="ci-posicion" for="ci-arte-posicion-{{ p.valor }}"><span class="ci-mini ci-mini-{{ p.valor }}" aria-hidden="true"><span></span></span>{{ p.nombre }}<small>{{ p.uso }}%</small></label>
+                        {% endfor %}
+                    </div>
+                    <span class="form-label d-block mt-2">Logo</span>
+                    <div class="ci-posiciones ci-posiciones-chicas" role="radiogroup" aria-label="Logo">
+                        {% for valor, nombre in logos %}
+                            <input class="btn-check" type="radio" name="ci_arte_logo" id="ci-arte-logo-{{ valor }}" value="{{ valor }}" data-ci-diseno="logo"{% if forloop.first %} checked{% endif %}>
+                            <label class="ci-posicion" for="ci-arte-logo-{{ valor }}"><span class="ci-mini ci-logo-{{ valor }}" aria-hidden="true"><span></span></span>{{ nombre }}</label>
+                        {% endfor %}
+                    </div>
+                    <span class="form-label d-block mt-2">Color de la marca <span class="ci-tenue">· franjas y bloques</span></span>
+                    <div class="ci-colores" role="radiogroup" aria-label="Color de la marca">
+                        {% for clave, nombre, valor in colores %}
+                            <input class="btn-check" type="radio" name="ci_arte_color" id="ci-arte-color-{{ clave }}" value="{{ clave }}" data-ci-diseno="color"{% if forloop.first %} checked{% endif %}>
+                            <label class="ci-color" for="ci-arte-color-{{ clave }}" data-ci-muestra="{{ valor }}" title="{{ nombre }}"><span class="visually-hidden">{{ nombre }}</span></label>
+                        {% endfor %}
+                    </div>
+                    <span class="form-label d-block mt-2">Letra</span>
+                    <div class="ci-chips" role="radiogroup" aria-label="Letra">
+                        {% for valor, nombre in letras %}
+                            <input class="btn-check" type="radio" name="ci_arte_letra" id="ci-arte-letra-{{ valor }}" value="{{ valor }}" data-ci-diseno="letra"{% if forloop.first %} checked{% endif %}>
+                            <label class="ci-chip ci-chip-radio" for="ci-arte-letra-{{ valor }}">{{ nombre }}</label>
+                        {% endfor %}
+                    </div>
+                    <span class="form-label d-block mt-2">Fondo del texto</span>
+                    <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Fondo del texto">
+                        {% for valor, nombre in fondos %}
+                            <input class="btn-check" type="radio" name="ci_arte_fondo" id="ci-arte-fondo-{{ valor }}" value="{{ valor }}" data-ci-diseno="fondo"{% if forloop.first %} checked{% endif %}>
+                            <label class="ci-segmento-boton" for="ci-arte-fondo-{{ valor }}">{{ nombre }}</label>
+                        {% endfor %}
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="ci-guias" data-ci-guias>
+                        <label class="form-check-label" for="ci-guias">Mostrar márgenes y zonas seguras</label>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-6 ci-editor-centro">
+                    <div class="ci-lienzo">
+                        <img class="ci-previa" data-ci-previa alt="Vista previa del arte" width="540" height="675">
+                        <div class="ci-video" data-ci-video-caja hidden>
+                            <video class="ci-video-medio" data-ci-video muted loop playsinline autoplay></video>
+                            <img class="ci-video-capa" data-ci-capa alt="Arte encima del video">
+                        </div>
+                        <span class="ci-lienzo-estado" data-ci-estado-arte role="status" aria-live="polite"></span>
+                    </div>
+                    <p class="ci-aviso-arte" data-ci-aviso-arte role="note" hidden></p>
+                    <div class="ci-variantes-tira" data-ci-tira role="group" aria-label="Variantes de la imagen"></div>
+                </div>
+                <div class="col-12 col-lg-3 ci-editor-copy">
+                    <label class="form-label" for="ci-e-copy">Copy del post</label>
+                    <textarea class="form-control" id="ci-e-copy" rows="9" maxlength="5000" data-ci-espejo-copy></textarea>
+                    <label class="visually-hidden" for="ci-e-hashtags">Hashtags</label>
+                    <input class="form-control mt-2" id="ci-e-hashtags" type="text" maxlength="400" data-ci-espejo-hashtags placeholder="#TuMarca #TuCiudad">
+                    <div class="ci-fila ci-fila-apretada">
+                        <button type="button" class="btn btn-light btn-sm" data-ci-copiar="ci-e-copy">Copiar</button>
+                        <button type="button" class="btn btn-light btn-sm" data-ci-otro-copy{% if aviso_texto %} disabled{% endif %}>Otro copy</button>
+                    </div>
+                    <p class="ci-estado-linea" data-ci-estado-copy role="status" aria-live="polite"></p>
+                    <div class="ci-editor-final">
+                        <p class="ci-tenue">¿Te gusta cómo quedó? Primero apruebas el arte; luego se adapta a cada red.</p>
+                        <button type="button" class="btn btn-primary w-100" data-ci-ir="redes">Me gusta, elegir redes <i class="fa fa-arrow-right ms-2" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn-light btn-sm w-100 mt-2" data-ci-ir="crear"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Volver a la idea</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ci-vista" data-ci-vista="redes" aria-labelledby="ci-titulo-redes" hidden>
+            <div class="row g-3 align-items-center mb-2">
+                <div class="col">
+                    <button type="button" class="btn btn-light btn-sm mb-2" data-ci-ir="arte"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Volver a mi arte</button>
+                    <h1 class="ci-titulo" id="ci-titulo-redes">¿Dónde lo vas a publicar?</h1>
+                    <p class="ci-sub">Marca las cuentas y los formatos. El arte se adapta solo a cada uno.</p>
+                </div>
+                <div class="col-auto"><img class="ci-miniatura-arte" data-ci-miniatura alt="Tu arte"></div>
+            </div>
+            <div class="row g-3 mb-3" data-ci-redes>
+                {% for g in cuentas_red %}
+                    <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}">
+                        <div class="ci-red h-100" role="group" aria-labelledby="ci-red-{{ g.red }}">
+                            <p class="ci-red-nombre" id="ci-red-{{ g.red }}"><i class="{{ g.icono }} me-2" aria-hidden="true"></i>{{ g.nombre }}</p>
+                            <p class="ci-red-no" data-ci-red-no hidden>No admite este tipo de pieza.</p>
+                            <div class="ci-red-cuentas">
+                                {% for c in g.cuentas %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="ci-cuenta-{{ c.id }}" name="cuentas" value="{{ c.id }}" data-ci-cuenta="{{ g.red }}"{% if c.marcada %} checked{% endif %}>
+                                        <label class="form-check-label" for="ci-cuenta-{{ c.id }}">{{ c.nombre }}{% if not c.conectada %} <span class="ci-tenue">· desconectada</span>{% endif %}</label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            <div class="ci-red-formatos" data-ci-formatos-de="{{ g.red }}"></div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="col-12"><p class="ci-bloqueo">No tienes cuentas conectadas donde publicar. Conéctalas en Conexión de redes sociales.</p></div>
+                {% endfor %}
+            </div>
+            <div class="ci-fila mb-3">
+                <button type="button" class="btn btn-primary" data-ci-adaptar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Adaptar mi arte</button>
+                <span class="ci-tenue" data-ci-estado-adaptar role="status" aria-live="polite"></span>
+            </div>
+            <div class="ci-adaptados" data-ci-adaptados-caja hidden>
+                <div class="row g-3" data-ci-adaptados></div>
+            </div>
+            <div class="row g-3 mt-1">
+                <div class="col-12 col-lg-7">
+                    <div class="card ci-tarjeta">
+                        <div class="card-body">
+                            <h2 class="ci-paso">Copy para cada red</h2>
+                            <div class="ci-pildoras" role="tablist" data-ci-copy-pestanas></div>
+                            <div data-ci-copy-paneles></div>
+                            <p class="ci-tenue mb-0" data-ci-copy-vacio>Marca una cuenta para escribir su copy.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="card ci-tarjeta">
+                        <div class="card-body">
+                            <h2 class="ci-paso">Cuándo y cómo</h2>
+                            <label class="form-label" for="ci-fecha">Fecha y hora</label>
+                            <input class="form-control" id="ci-fecha" type="datetime-local" data-ci-fecha value="{{ fecha_inicial }}" min="{{ hora_minima }}">
+                            <div class="mt-3" data-ci-tiktok hidden>
+                                <span class="form-label d-block">TikTok</span>
+                                <div class="row g-2">
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label ci-tenue" for="ci-tiktok-modo">Cómo se envía</label>
+                                        <select class="form-select" id="ci-tiktok-modo" data-ci-tiktok-modo>
+                                            <option value="directo">Publicar directo</option>
+                                            <option value="borrador">Enviar como borrador a TikTok</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label ci-tenue" for="ci-tiktok-privacidad">Quién puede verlo</label>
+                                        <select class="form-select" id="ci-tiktok-privacidad" data-ci-tiktok-privacidad>
+                                            <option value="">Elige…</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="ci-tiktok-comentarios" data-ci-tiktok-comentarios>
+                                    <label class="form-check-label" for="ci-tiktok-comentarios">Permitir comentarios</label>
+                                </div>
+                            </div>
+                            <div class="mt-3" data-ci-youtube hidden>
+                                <span class="form-label d-block">YouTube</span>
+                                <label class="form-label ci-tenue" for="ci-yt-titulo">Título en YouTube</label>
+                                <input class="form-control" id="ci-yt-titulo" type="text" maxlength="100" data-ci-yt-titulo>
+                                <label class="form-label ci-tenue mt-2" for="ci-yt-privacidad">Quién puede verlo</label>
+                                <select class="form-select" id="ci-yt-privacidad" data-ci-yt-privacidad>
+                                    <option value="public">Público</option>
+                                    <option value="unlisted">No listado</option>
+                                    <option value="private">Privado</option>
+                                </select>
+                            </div>
+                            <p class="ci-tenue mt-3 mb-0">Queda «Por aprobar»: sale a su hora cuando el dueño o un supervisor lo aprueba.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="ci-error" data-ci-error role="alert" hidden></p>
+            <div class="ci-fila ci-fila-fin ci-pie">
+                <button type="button" class="btn btn-light" data-ci-descargar-todo><i class="fa fa-download me-2" aria-hidden="true"></i>Descargar todo</button>
+                <button type="button" class="btn btn-primary" data-ci-enviar><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Enviar a publicación</button>
+            </div>
+        </section>
+
+        <section class="ci-vista" data-ci-vista="posts" aria-labelledby="ci-titulo-posts" hidden>
+            <div class="row g-3 align-items-center mb-3">
+                <div class="col"><h1 class="ci-titulo mb-0" id="ci-titulo-posts">Mis posts</h1></div>
+                <div class="col-auto"><a class="btn btn-primary" href="{{ url_crear }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Crear post</a></div>
+            </div>
+            <div class="row g-3">
+                {% for p in mis_posts %}
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a class="ci-post" href="{{ p.url }}">
+                            {% if p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% else %}<span class="ci-post-img ci-post-vacia" aria-hidden="true"><i class="fa fa-image"></i></span>{% endif %}
+                            <span class="ci-post-titulo">{{ p.titulo }}</span>
+                            <span class="ci-tenue">{{ p.tipo }} · {{ p.fecha|date:"d/m/Y H:i" }} · {{ p.estado }}</span>
+                        </a>
+                    </div>
+                {% empty %}
+                    <div class="col-12"><p class="ci-bloqueo">Aún no creas posts con IA. Empieza en «Crear post».</p></div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.0"></script>
+{% endblock %}

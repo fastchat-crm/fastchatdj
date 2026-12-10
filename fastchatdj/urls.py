@@ -41,6 +41,7 @@ from whatsapp.view_publicaciones_unificadas import cifrasPublicacionView, public
 from whatsapp.view_acciones_publicacion import accionesPublicacionView
 from whatsapp.view_respuestas_automaticas import respuestasAutomaticasRedView, respuestasAutomaticasView
 from whatsapp.view_planificador import planificadorView
+from whatsapp.view_crear_con_ia import crearConIAView
 from whatsapp.view_costos_clientes import costosClientesView
 from whatsapp.view_calendario_publicaciones import calendarioPublicacionesView
 from whatsapp.view_resultados import resultadosPautaView, resultadosRedView
@@ -189,6 +190,7 @@ urlpatterns = [
     re_path(r'^conversaciones/(?:(?P<red>' + _redes('conversaciones') + r')/(?:(?P<estado>abiertas|caducadas|por-reconectar|cerradas)/)?)?$', bandejaConversacionesView),
     re_path(r'^comentarios/(?:(?P<red>' + _redes('comentarios') + r')/)?$', bandejaComentariosView),
     path('publicaciones/planificador/', planificadorView),
+    path('publicaciones/planificador/crear/', crearConIAView),
     path('publicaciones/resultados/', resultadosRedView),
     path('publicaciones/cifras/', cifrasPublicacionView),
     path('publicaciones/acciones/', accionesPublicacionView),

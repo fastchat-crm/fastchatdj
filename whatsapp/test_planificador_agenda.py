@@ -290,7 +290,8 @@ class AgendaTest(TestCase):
             return ia_disponible.Estado('' if clave is not None or funcion != 'video' else ia_disponible.SIN_CLAVE, funcion)
         with mock.patch('whatsapp.crear_con_ia.disponible', return_value=True), \
                 mock.patch('crm.ia_disponible.estado', side_effect=estado):
-            html = self.entrar().get(URL, {'pestana': 'tablero', 'nueva': '1', 'ia': '1', 'tipo': tipo}).content.decode()
+            pieza = self.pieza(f'Pieza {tipo}', datetime.now() + timedelta(days=2), tipo=tipo)
+            html = self.entrar().get(URL, {'pestana': 'tablero', 'editar': pieza.pk, 'ia': '1'}).content.decode()
         return html[html.index('id="pl-modal-pieza"'):]
 
     def nota(self, modal, tipo):

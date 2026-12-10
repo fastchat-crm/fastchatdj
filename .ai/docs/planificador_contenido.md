@@ -15,6 +15,8 @@ y el video llegan en los lotes 2 a 4 (diseño: `staging_diseno/propuestas/planif
 | `whatsapp/planificador_publicar.py` | La tarea: reserva, tolerancia, Facebook, Instagram en dos fases, conciliación, reintentos, cupo, limpieza de medios |
 | `whatsapp/semaforo_publicaciones.py` | Semáforo de la pieza (reglas puras, mismo `Semaforo` y clases `cs-*` de las campañas) |
 | `whatsapp/view_planificador.py` | La pantalla `/publicaciones/planificador/` (GET por pestañas y POST de acciones) |
+| `whatsapp/view_crear_con_ia.py`, `whatsapp/funciones_crear_ia.py` | «Crear con IA» a pantalla completa `/publicaciones/planificador/crear/` (§ Crear con IA a pantalla completa) |
+| `templates/whatsapp/planificador/crear_con_ia.html`, `static/js/whatsapp/crear_con_ia.js`, `static/css/whatsapp/crear_con_ia.css` | Esa pantalla: Crear post, editor de imagen o de video, Elige redes y Mis posts |
 | `templates/whatsapp/planificador/` | `planificador.html` (con las ventanas modales `#pl-modal-pieza`, el formulario, y `#pl-modal-ver`, el detalle en el tablero) y los parciales `_chip`, `_panel` (solo el detalle; con `en_modal=True` sale como contenido del modal), `_medios` (imagen, carrusel, historia o video de la pieza, con Fancybox), `_form` (el contenido del modal) y `_acciones` |
 | `static/css/whatsapp/planificador.css`, `static/js/whatsapp/planificador.js` | Estilos (más `campanas_semaforo.css`), la confirmación de Descartar, la ventana modal del formulario, el modal del detalle y Fancybox |
 | `cron_jobs/publicar_programadas.py` | Envoltorio de la tarea para cron (ver `cron_jobs/README.md`) |
@@ -86,7 +88,8 @@ del tablero de columnas "terrible esta UX, no se entiende": la alerta azul, el r
 mismos números, los borradores vencidos salían como "por aprobar" y los errores no decían qué hacer. Se rehízo así:
 
 - **Cabecera**: los tres pasos (Crea con IA o a mano → Revisa y aprueba → Sale sola a su hora) y, a la derecha,
-  "Crear con IA" en azul (abre `#pl-modal-pieza` con `nueva=1&ia=1`) y "Nueva pieza" en gris. Quien no tiene vista
+  "Crear con IA" en azul (desde 2026-12-09 lleva a la pantalla `/publicaciones/planificador/crear/`) y "Nueva pieza"
+  en gris (el modal de carga directa). Quien no tiene vista
   completa de ninguna cuenta (`ia_posible` falso) solo ve "Nueva pieza", en azul.
 - **Tablero** (`pestana=tablero`, la de entrada): pestañas de la plantilla (`nav nav-tabs pl-pestanas`, enlaces, no
   JavaScript) por lo que toca hacer, cada una con su número: **Para revisar** (borradores con la hora por delante;
@@ -512,8 +515,8 @@ tu arte», lote 2) y de la adaptación a redes (lote 3). La pieza queda en borra
 Hoy la generación espera dentro de la petición (como la imagen de la conversación). Pasarla a segundo plano es parte del
 lote de Magnific.
 
-**Acceso rápido a la marca:** la cabecera del Planificador y el paso 1 muestran «Editar mi marca»
-(`/crm/perfil_empresa/`) y «Voz de la marca» (`/crm/mi-equipo-de-marca/`), cada uno solo si el rol abre esa URL
+**Acceso rápido a la marca:** la cabecera del Planificador y el paso 1 muestran un solo enlace, «Editar mi marca»
+(`/crm/perfil_empresa/`, que desde 2026-12-09 incluye la voz, «Cómo escribe la IA» y los especialistas), solo si el rol abre esa URL
 (`bandeja.puede_abrir` sobre `rutas_del_usuario`, la regla de `secure_module`; `ENLACES_MARCA` en
 `whatsapp/view_planificador.py`). El perfil de empresa todavía no acepta volver al Planificador al guardar (no usa
 `destino_seguro`): por ahora es solo el enlace.
@@ -1331,3 +1334,69 @@ historia → Instagram y Facebook 9:16. Un formato por red: el publicador saca u
   pruebas `whatsapp/test_arte_redes.py`.
 - Límite: feed e historia de la misma cuenta son dos piezas (tipos distintos); un medio distinto por cuenta de la misma
   red no está en este paso (existe `opciones_red['imagen_destino']` para «Editar y reintentar»).
+
+## Crear con IA, lote 4: piezas hermanas, reabrir el editor y video (2026-12-09)
+
+- **Varios formatos por red** en «Elige tus redes» (casillas): `crear_con_ia.formatos_elegidos` devuelve
+  `{red: [formatos]}` y siempre deja uno del tipo de la pieza. Un formato de otro tipo (la historia 9:16 marcada en una
+  publicación, `TIPO_DE_FORMATO`) va en una **pieza hermana**: `planificador.guardar_hermana` crea (o, si sigue en
+  borrador, actualiza) una pieza de ese tipo con el mismo texto, fecha y hora, solo los destinos de esas redes, su arte
+  compuesto y `datos_ia['grupo_ia']` común; `planificador.hermanas_de(pieza)` las lista. Todas quedan «Por aprobar».
+- **Reabrir el editor**: al editar una pieza con `datos_ia['arte']['base']`, `crear_con_ia.arte_para_reabrir` da los
+  textos, el diseño y los formatos guardados; el formulario muestra los pasos (`mostrar_pasos`, `data-pc-reabrir`) y
+  `planificador_arte.js` repone el diseño y compone desde la imagen base de la pieza (`pieza` en `arte_componer` y
+  `arte_adaptar`), sin gastar IA. Al guardar se re-compone y se actualizan las hermanas en borrador.
+- **Video** (tipo Video, `TIPOS_PASOS` incluye 'video'; lienzo 1080×1920 con la zona segura de reels y TikTok):
+  «Subir mi video» (acción `video_subir`, MP4/MOV/WebM hasta 90 MB) guarda el video en `planificador/video_base/` y
+  registra su primer cuadro como una variante; «Ajusta tu arte» y la vista previa en vivo trabajan sobre ese cuadro. Al
+  guardar, `crear_con_ia.video_final` pone la capa del arte encima con ffmpeg (`whatsapp/arte_video.py`: `cuadro`, `capa`
+  por diferencia negro/blanco, `renderizar` recorta al centro y codifica H.264 + AAC con tope de 120 s) y el MP4 va a
+  `video_subido`; el cuadro compuesto queda como portada y `datos_ia['arte']['video_base']` permite re-editar. Sobre
+  video el fondo «Automático» pasa a «Franja de color» (el velo depende de la imagen).
+- Pendiente: video con IA (clave de video, image-to-video asíncrono), formatos de video por red (16:9 para LinkedIn y
+  YouTube) y la placa final de marca de 1 s; el render corre dentro de la petición (tope de 120 s), no en segundo plano.
+
+## Crear con IA a pantalla completa (lote 5, 2026-12-09)
+
+Pedido del dueño: «Nueva pieza» (modal, carga directa a mano) y «Crear con IA» son opciones distintas y no comparten
+formulario; Crear con IA va en su propia pantalla, igual al sistema PostIA del diseñador (`docs/posteos-ia/`).
+
+- **Dónde**: `/publicaciones/planificador/crear/` (`path` junto a las demás de `publicaciones/` en `fastchatdj/urls.py`;
+  acceso por prefijo con el módulo `/publicaciones/`, sin módulo nuevo). Vista `whatsapp/view_crear_con_ia.py` (una sola
+  función, acciones por `action`); lógica sin `request` en `whatsapp/funciones_crear_ia.py`; IA, compositor y video en
+  `crear_con_ia.py`, `arte_compositor.py` y `arte_video.py` (los mismos de los lotes 1–4).
+- **Barra superior**: Crear post · Mis posts · Mi marca · Material de la empresa (estas dos van a `/crm/perfil_empresa/`
+  si el rol la abre) y el chip del proveedor de imágenes y de textos (el de la clave elegida por función en el Centro
+  de IA; nunca se muestra ni se pide una clave) más «Planificador».
+- **1 · Crear post**: qué publicar (Publicación, Historia y Video activos; Carrusel y Reel por ahora desde «Nueva
+  pieza»), «Describe tu post» (idea, ideas de ejemplo, «Generar textos» → título del arte con contador de palabras,
+  subtítulo, botón, precio, copy y hashtags; `ia_textos`) e «Imagen» (Generar imagen con IA: estilo, qué muestra,
+  dónde irá el texto con el % del estudio, variantes → `ia_variantes`; o Subir mi foto → `arte_subir`). En Video:
+  Subir mi video (`video_subir`) y «Generar video con IA», que queda pendiente con su aviso.
+- **2 · Ajusta tu arte** (editor de imagen, tres columnas como PostIA): título, subtítulo, botón, precio, otra versión,
+  subir mía, acercar, posición del texto, logo, color de la marca, letra, fondo del texto, márgenes y zonas seguras;
+  el arte en vivo (`arte_componer`, a media escala) con la tira de variantes; a la derecha copy, hashtags, Copiar,
+  Otro copy y «Me gusta, elegir redes». **Ajusta tu video**: el mismo panel sobre el video que se reproduce con el arte
+  transparente encima (`video_capa`, PNG a media escala de `crear_con_ia.capa_video`) y «El texto se ve» (todo el video
+  o solo los primeros 3, 5 u 8 s: `arte_video.renderizar(hasta=)`; se guarda en `datos_ia['arte']['hasta']`).
+- **3 · Elige redes**: una tarjeta por red con sus cuentas y formatos (borde azul si hay una marcada; la red que no
+  admite el tipo sale apagada), «Adaptar mi arte» (`arte_adaptar`, con Descargar y Descargar todo), copy por red en
+  pestañas, fecha y hora, y las opciones de TikTok (modo, privacidad desde `?tiktok_creador=` del Planificador,
+  comentarios) y de YouTube (título y privacidad) cuando hay cuentas de esas redes. «Enviar a publicación» (`enviar`,
+  `funciones_crear_ia.enviar`): compone el arte a escala completa, arma la pieza con `PiezaForm` como si se hubiera
+  subido (en video, `video_final` con el arte encima), la guarda en borrador «Por aprobar» con `datos_ia['arte']`,
+  adapta el arte y el copy de cada red y crea las piezas hermanas (`guardar_redes_del_arte`). Vuelve al tablero en
+  «Para revisar» con la pieza abierta.
+- **Mis posts**: tarjetas de lo creado aquí (con imagen base guardada); las editables reabren el editor
+  (`?pieza=<id>`, `funciones_crear_ia.reabrir`), las demás abren su detalle en el Planificador. En el Planificador,
+  «Editar en Crear con IA» (`url_editar_ia` de la pieza presentada) reemplaza a «Editar» en esas piezas.
+- **El modal «Nueva pieza»** quedó solo para la carga directa: sin los pasos de IA ni la caja conversacional; «Editar
+  con IA» (la caja conversacional) sigue al editar una pieza hecha a mano. Se borraron `planificador_crear.js`,
+  `planificador_arte.js`, `planificador_redes.js` y sus CSS; las acciones `ia_textos`, `ia_variantes`, `arte_subir`,
+  `video_subir`, `arte_componer` y `arte_adaptar` y el guardado con arte salieron de `view_planificador.py`.
+- Pruebas: `whatsapp.test_crear_pasos`, `test_arte_compositor`, `test_arte_redes` y `test_arte_video` (con
+  `EditorDeVideoTest`) apuntan a la pantalla nueva.
+- Pendiente: video con IA (image-to-video asíncrono con la clave de video desde la variante elegida), «mejor calidad
+  en horizontales» con una imagen nueva de la IA, descarga en .zip, carrusel y reel en esta pantalla, el producto de
+  Material de la empresa en el paso 1 (estilo «Montaje con mi producto»), y el copy por red reabierto desde lo
+  guardado por destino (hoy se reabre con el copy general).

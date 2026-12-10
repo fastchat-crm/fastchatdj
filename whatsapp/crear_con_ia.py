@@ -14,6 +14,7 @@ persona pulsa "Usar esta imagen" y "Guardar borrador" (`con_imagen` la entrega a
 """
 import base64
 import binascii
+import io
 import re
 import secrets
 from datetime import datetime
@@ -38,7 +39,7 @@ TEXTO_IMAGEN_VENCIDA = 'La imagen generada con IA ya no está disponible: vuelve
 TEXTO_GENERANDO = 'Ya se está generando una imagen para tu marca. Espera a que termine.'
 TTL_CANDADO = 600
 TTL_VUELTAS_PIEZA = 86400
-PROPORCION_TIPO = {'historia': '9:16', 'reel': '9:16', 'publicacion': '4:5', 'carrusel': '4:5'}
+PROPORCION_TIPO = {'historia': '9:16', 'reel': '9:16', 'publicacion': '4:5', 'carrusel': '4:5', 'video': '9:16'}
 NOMBRE_PROPORCION = {'9:16': 'vertical 9:16', '4:5': 'vertical 4:5', '1:1': 'cuadrada 1:1'}
 
 
@@ -362,7 +363,8 @@ RE_TOKEN = re.compile(r'^[A-Za-z0-9_-]{16,40}$')
 MAX_IDEA = 1500
 MAX_ESCENA = 1000
 MAX_VARIANTES = 4
-TIPOS_PASOS = ('publicacion', 'historia')
+TIPOS_PASOS = ('publicacion', 'historia', 'video')
+VERTICALES = ('historia', 'video')
 POSICIONES = {
     'arriba': ('Arriba', 'keep the upper third of the frame empty and calm (plain background, sky or wall) for a headline'),
     'abajo': ('Abajo', 'keep the lower third of the frame empty and calm for a headline'),
@@ -435,7 +437,7 @@ def posicion_sugerida(propuesta, tipo='publicacion'):
     la zona segura (`POSICIONES_HISTORIA`); si no, arriba. Lo desconocido vuelve a arriba, la más usada
     (`USO_POSICION`)."""
     posicion = _posicion(propuesta)
-    if _tipo_pasos(tipo) == 'historia' and posicion not in POSICIONES_HISTORIA:
+    if _tipo_pasos(tipo) in VERTICALES and posicion not in POSICIONES_HISTORIA:
         return 'arriba'
     return posicion
 
@@ -458,7 +460,8 @@ def proponer_piezas(usuario, idea, tipo='publicacion'):
         raise ErrorIA(TEXTO_SIN_EQUIPO)
     marca = motor.datos_de_marca(perfil, marca_equipo)
     tipo = _tipo_pasos(tipo)
-    formato = 'una historia vertical 9:16' if tipo == 'historia' else 'una publicación del feed 4:5'
+    formato = {'historia': 'una historia vertical 9:16', 'video': 'el primer cuadro de un video vertical 9:16'}.get(
+        tipo, 'una publicación del feed 4:5')
     datos = motor.pedir(especialistas['redactor'], base, marca, f'Idea del post, para {formato}: {idea}\n{PEDIDO_PIEZAS}',
                         perfil=perfil).datos
     titulo = titulo_arte(datos.get('titulo_arte') or _titulo(idea))
@@ -471,7 +474,7 @@ def proponer_piezas(usuario, idea, tipo='publicacion'):
     if arte is not None and arte['activo']:
         pedido = (f'Idea del post: {idea}\nTitular que irá encima: {titulo}\n'
                   + PEDIDO_ESCENA.format(zona=POSICIONES[posicion][1])
-                  + (f' {ZONA_SEGURA_HISTORIA}' if tipo == 'historia' else ''))
+                  + (f' {ZONA_SEGURA_HISTORIA}' if tipo in VERTICALES else ''))
         try:
             escena = str(motor.pedir(arte, base, marca, pedido, perfil=perfil).datos.get('prompt_imagen') or '')
         except motor.ErrorMotor:
@@ -492,7 +495,7 @@ def prompt_variante(escena, estilo, posicion, marca, tipo='publicacion'):
     """Prompt de imagen del paso 2: la escena, el estilo, el espacio libre para el texto, la zona segura en historias, la
     marca y la regla de no poner letras (el texto lo pone el compositor)."""
     partes = [escena, ESTILOS[_estilo(estilo)][1] + '.', 'Composition: ' + POSICIONES[_posicion(posicion)][1] + '.']
-    if _tipo_pasos(tipo) == 'historia':
+    if _tipo_pasos(tipo) in VERTICALES:
         partes.append(ZONA_SEGURA_HISTORIA)
     if marca.colores:
         partes.append('Brand colors as accents: ' + ', '.join(str(c) for c in marca.colores[:4]) + '.')
@@ -694,8 +697,8 @@ def componer_arte(usuario, base, textos, diseno, tipo='publicacion', vista=False
 
 FORMATOS_RED = {
     'publicacion': {
-        'instagram': ('feed', 'cuadrado'),
-        'facebook': ('feed', 'cuadrado', 'enlace'),
+        'instagram': ('feed', 'cuadrado', 'historia'),
+        'facebook': ('feed', 'cuadrado', 'enlace', 'historia'),
         'linkedin': ('horizontal', 'cuadrado', 'vertical'),
         'tiktok': ('tiktok',),
     },
@@ -706,6 +709,12 @@ FORMATOS_RED = {
 }
 NOMBRE_RED_ARTE = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'tiktok': 'TikTok'}
 TEXTO_FORMATO_INVALIDO = 'Ese formato no es para esa red.'
+TIPO_DE_FORMATO = {'historia': 'historia'}
+
+
+def tipo_de_formato(formato, tipo):
+    """Tipo de pieza que lleva ese formato: una historia elegida en una publicación va en una pieza «hermana»."""
+    return TIPO_DE_FORMATO.get(formato, _tipo_pasos(tipo))
 
 
 def formatos_de(tipo, red):
@@ -725,13 +734,16 @@ def opciones_formatos(tipo, redes):
             continue
         salida.append({'red': red, 'nombre': NOMBRE_RED_ARTE.get(red, red.title()), 'formatos': [
             {'clave': clave, 'nombre': arte_compositor.FORMATOS[clave]['nombre'], 'recomendado': indice == 0,
+             'aparte': tipo_de_formato(clave, tipo) != _tipo_pasos(tipo),
              'medidas': f"{arte_compositor.FORMATOS[clave]['ancho']}×{arte_compositor.FORMATOS[clave]['alto']}"}
             for indice, clave in enumerate(claves)]})
     return salida
 
 
 def formatos_elegidos(crudo, tipo, redes):
-    """{red: formato} validado contra `FORMATOS_RED`; la red sin elección o con una inválida toma el recomendado."""
+    """{red: [formatos]} validado contra `FORMATOS_RED` (acepta uno o varios por red); la red sin elección válida toma
+    el recomendado. Siempre queda al menos un formato del tipo de la pieza: los de otro tipo (la historia de una
+    publicación) van en piezas hermanas."""
     import json
     try:
         datos = json.loads(crudo or '{}')
@@ -741,9 +753,14 @@ def formatos_elegidos(crudo, tipo, redes):
     elegidos = {}
     for red in dict.fromkeys(r for r in redes if r):
         claves = formatos_de(tipo, red)
-        if claves:
-            elegido = str(datos.get(red) or '')
-            elegidos[red] = elegido if elegido in claves else claves[0]
+        if not claves:
+            continue
+        pedido = datos.get(red)
+        pedido = pedido if isinstance(pedido, list) else [pedido]
+        validos = list(dict.fromkeys(str(f) for f in pedido if str(f or '') in claves))
+        if not any(tipo_de_formato(f, tipo) == _tipo_pasos(tipo) for f in validos):
+            validos.insert(0, claves[0])
+        elegidos[red] = validos
     return elegidos
 
 
@@ -783,15 +800,26 @@ def guardar_redes_del_arte(usuario, pieza, base, diseno, datos_arte, formatos_cr
         textos = {}
     textos = textos_arte(textos if isinstance(textos, dict) else {})
     elegidos = formatos_elegidos(formatos_crudo, pieza.tipo, [d.red for d in planificador.destinos_de(pieza)])
-    imagenes = {}
-    for red, formato in elegidos.items():
-        if necesita_imagen_propia(diseno, red, formato, pieza.tipo):
-            imagenes[red], _info = adaptar_arte(usuario, base, textos, diseno, red, formato, pieza.tipo)
+    propio = _tipo_pasos(pieza.tipo)
+    imagenes, aparte = {}, {}
+    for red, formatos in elegidos.items():
+        for formato in formatos:
+            tipo_formato = tipo_de_formato(formato, pieza.tipo)
+            if tipo_formato != propio:
+                aparte.setdefault((tipo_formato, formato), []).append(red)
+            elif red not in imagenes and necesita_imagen_propia(diseno, red, formato, pieza.tipo):
+                imagenes[red], _info = adaptar_arte(usuario, base, textos, diseno, red, formato, pieza.tipo)
     planificador.guardar_arte_por_red(usuario, pieza, imagenes, textos_red)
     datos_ia = dict(pieza.datos_ia or {})
+    grupo = datos_ia.get('grupo_ia') or (secrets.token_hex(8) if aparte else '')
     datos_ia['arte'] = {**(datos_ia.get('arte') or {}), 'formatos': elegidos}
+    if grupo:
+        datos_ia['grupo_ia'] = grupo
     pieza.datos_ia = datos_ia
     pieza.save(usuario_id=usuario.id)
+    for (tipo_formato, formato), redes in aparte.items():
+        imagen, _info = adaptar_arte(usuario, base, textos, diseno, redes[0], formato, pieza.tipo)
+        planificador.guardar_hermana(usuario, pieza, tipo_formato, redes, imagen, grupo, datos_ia['arte'])
     return elegidos
 
 
@@ -800,3 +828,98 @@ def guardar_base_de_pieza(base):
     from django.core.files.base import ContentFile
     from django.core.files.storage import default_storage
     return default_storage.save(f'{DIR_BASES_ARTE}/{secrets.token_hex(16)}.jpg', ContentFile(base))
+
+
+def arte_para_reabrir(pieza):
+    """Lo que necesita la pantalla para reabrir «Ajusta tu arte» al editar una pieza hecha con Crear con IA: los textos
+    del arte, el diseño y los formatos por red guardados (JSON), o None si la pieza no tiene imagen base guardada."""
+    import json
+    arte = ((getattr(pieza, 'datos_ia', None) or {}).get('arte') or {}) if pieza is not None else {}
+    if not str(arte.get('base') or '').startswith(DIR_BASES_ARTE + '/'):
+        return None
+    textos = {campo: arte.get(campo) or '' for campo in
+              ('titulo_arte', 'subtitulo', 'boton', 'precio', 'posicion', 'estilo', 'escena')}
+    return {'datos_arte': json.dumps(textos, ensure_ascii=False), 'diseno': json.dumps(arte.get('diseno') or {}),
+            'formatos_red': json.dumps(arte.get('formatos') or {})}
+
+
+DIR_VIDEOS_BASE = 'planificador/video_base'
+EXTENSIONES_VIDEO_ARTE = ('mp4', 'mov', 'webm')
+MAXIMO_VIDEO = 90 * 1024 * 1024
+TEXTO_VIDEO_INVALIDO = 'Sube un video MP4, MOV o WebM de hasta 90 MB.'
+
+
+def guardar_video(usuario, archivo):
+    """Paso 2 «Subir mi video» (tipo Video): guarda el video tal cual en `planificador/video_base/` y registra su primer
+    cuadro como una variante más (token), así «Ajusta tu arte» y la vista previa en vivo trabajan sobre ese cuadro. Al
+    guardar la pieza, la capa del arte se pone encima del video (`video_final`). Devuelve {token}."""
+    from django.core.files.storage import default_storage
+    from whatsapp import arte_video, estado_compartido
+    nombre = str(getattr(archivo, 'name', '') or '')
+    extension = nombre.rsplit('.', 1)[-1].lower() if '.' in nombre else ''
+    if archivo is None or extension not in EXTENSIONES_VIDEO_ARTE or getattr(archivo, 'size', 0) > MAXIMO_VIDEO:
+        raise ErrorIA(TEXTO_VIDEO_INVALIDO)
+    ruta = default_storage.save(f'{DIR_VIDEOS_BASE}/{secrets.token_hex(16)}.{extension}', archivo)
+    try:
+        jpeg = arte_video.cuadro(default_storage.path(ruta))
+    except arte_video.ErrorVideo as ex:
+        default_storage.delete(ruta)
+        raise ErrorIA(str(ex)) from None
+    token = secrets.token_urlsafe(18)
+    estado_compartido.set(_clave_variante(usuario, token),
+                          {'token': token, 'jpeg': base64.b64encode(jpeg).decode('ascii'), 'tipo': 'video',
+                           'video': ruta}, ttl=TTL_IMAGEN)
+    return {'token': token}
+
+
+def capa_video(usuario, base, textos, diseno, escala=ESCALA_VISTA):
+    """PNG transparente con solo el arte (título, botón, logo, franja) para ponerlo encima del video que se reproduce en
+    el editor de video, a media escala. No llama a la IA."""
+    from whatsapp import arte_compositor, arte_video
+    if not base:
+        raise ErrorIA(TEXTO_SIN_BASE)
+    ancho, alto, zona = arte_compositor.lienzo_de('video')
+    try:
+        png = arte_video.capa(base, textos, diseno, marca_para_arte(usuario), ancho, alto, zona)
+    except arte_video.ErrorVideo as ex:
+        raise ErrorIA(str(ex)) from None
+    if escala >= 1:
+        return png
+    imagen = arte_compositor.Image.open(io.BytesIO(png))
+    imagen = imagen.resize((max(1, int(ancho * escala)), max(1, int(alto * escala))))
+    salida = io.BytesIO()
+    imagen.save(salida, 'PNG')
+    return salida.getvalue()
+
+
+def ruta_video_de_variante(usuario, token):
+    """Ruta pública del video subido de una variante (para reproducirlo en el editor), o ''."""
+    from django.core.files.storage import default_storage
+    ruta = video_de_variante(usuario, token)
+    return default_storage.url(ruta) if ruta else ''
+
+
+def video_de_variante(usuario, token):
+    """Ruta del video base de una variante subida con `guardar_video`, o ''."""
+    from whatsapp import estado_compartido
+    if not token or not isinstance(token, str) or not RE_TOKEN.match(token):
+        return ''
+    guardada = estado_compartido.get(_clave_variante(usuario, token))
+    if not isinstance(guardada, dict) or not secrets.compare_digest(str(guardada.get('token') or ''), token):
+        return ''
+    ruta = str(guardada.get('video') or '')
+    return ruta if ruta.startswith(DIR_VIDEOS_BASE + '/') and '..' not in ruta else ''
+
+
+def video_final(usuario, ruta_video, base, textos, diseno, tipo='video', hasta=None):
+    """MP4 (bytes) del video base con la capa del arte encima, en el lienzo del tipo (9:16 con la zona segura de reels y
+    TikTok). Con `hasta`, el arte solo se ve los primeros segundos (el gancho) y luego queda el video limpio. No llama a
+    la IA."""
+    from django.core.files.storage import default_storage
+    from whatsapp import arte_compositor, arte_video
+    ancho, alto, zona = arte_compositor.lienzo_de(_tipo_pasos(tipo))
+    try:
+        capa_png = arte_video.capa(base, textos, diseno, marca_para_arte(usuario), ancho, alto, zona)
+        return arte_video.renderizar(default_storage.path(ruta_video), capa_png, ancho, alto, hasta=hasta)
+    except arte_video.ErrorVideo as ex:
+        raise ErrorIA(str(ex)) from None

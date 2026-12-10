@@ -2590,3 +2590,64 @@ def descartar_red(usuario, pk, destino_id, ahora=None):
         _estado_por_destinos(pieza)
         pieza.save(usuario_id=usuario.id)
     return f'Listo: en {_nombre_destino(destino)} no se publicará. Queda anotado que lo decidiste tú.'
+
+
+TIPO_HERMANA_TITULO = {'historia': 'historia', 'reel': 'reel', 'publicacion': 'publicación', 'video': 'video'}
+
+
+def guardar_hermana(usuario, original, tipo, redes, imagen, grupo, arte):
+    """Crear con IA: la pieza «hermana» de `original` de otro tipo (p. ej. la historia de una publicación) cuando en
+    «Elige tus redes» se marcan formatos de los dos tipos para la misma cuenta. Lleva el mismo texto, fecha y hora, solo
+    los destinos de `redes`, la imagen `imagen` (JPEG ya compuesto en su lienzo) y en `datos_ia` el mismo `grupo_ia` y
+    el arte para reabrir el editor. Si ya hay una hermana de ese tipo en el grupo y sigue en borrador, se actualiza; si ya
+    fue aprobada no se toca. Queda en borrador («Por aprobar»). Devuelve la pieza o None si no había nada que hacer."""
+    from .models import DestinoPublicacion, PublicacionProgramada
+    destinos = [d for d in destinos_de(original) if d.red in set(redes or ())]
+    if not destinos or not imagen:
+        return None
+    creados = []
+    try:
+        with transaction.atomic():
+            hermana = (PublicacionProgramada.objects.select_for_update()
+                       .filter(status=True, tipo=tipo, datos_ia__grupo_ia=grupo).exclude(pk=original.pk).first())
+            if hermana is not None and hermana.estado != 'borrador':
+                return hermana
+            if hermana is None:
+                hermana = PublicacionProgramada(
+                    titulo=f'{original.titulo} ({TIPO_HERMANA_TITULO.get(tipo, tipo)})'[:120], tipo=tipo,
+                    usuario_creacion_id=usuario.id)
+            hermana.texto = original.texto
+            hermana.enlace = original.enlace
+            hermana.idea_imagen = original.idea_imagen
+            hermana.programada_para = original.programada_para
+            hermana.datos_ia = {**(hermana.datos_ia or {}), 'grupo_ia': grupo, 'arte': arte}
+            vieja = hermana.imagen.name if hermana.imagen else ''
+            hermana.imagen.save('imagen.jpg', ContentFile(imagen), save=False)
+            creados.append(hermana.imagen.name)
+            hermana.save(usuario_id=usuario.id)
+            actuales = {(d.sesion_id, d.red): d for d in hermana.destinos.filter(status=True)}
+            pedidos = {(d.sesion_id, d.red) for d in destinos}
+            for clave, destino in actuales.items():
+                if clave not in pedidos:
+                    destino.status = False
+                    destino.save(usuario_id=usuario.id)
+            for destino in destinos:
+                if (destino.sesion_id, destino.red) not in actuales:
+                    DestinoPublicacion(publicacion=hermana, sesion=destino.sesion, red=destino.red,
+                                       usuario_creacion_id=usuario.id).save(usuario_id=usuario.id)
+            if vieja and vieja != hermana.imagen.name:
+                borrar_al_confirmar([vieja])
+    except Exception:
+        _borrar_archivos(creados)
+        raise
+    return hermana
+
+
+def hermanas_de(pieza):
+    """Las piezas del mismo grupo de Crear con IA (`datos_ia['grupo_ia']`), sin la propia, para mostrarlas juntas."""
+    from .models import PublicacionProgramada
+    grupo = (getattr(pieza, 'datos_ia', None) or {}).get('grupo_ia')
+    if not grupo:
+        return []
+    return list(PublicacionProgramada.objects.filter(status=True, datos_ia__grupo_ia=grupo).exclude(pk=pieza.pk)
+                .order_by('tipo', 'pk'))

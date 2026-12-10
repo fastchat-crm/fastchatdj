@@ -65,7 +65,7 @@
                         </form>
                     </li>{% endif %}
                     {% if p.menu_editar %}<li><a class="dropdown-item" href="?{{ qs_tablero }}&amp;editar={{ p.id }}" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Editar la pieza {{ p.titulo }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>{% trans "Editar" %}</a></li>{% endif %}
-                    {% if p.puede_editar and ia_posible %}<li><a class="dropdown-item" href="?{{ qs_tablero }}&amp;editar={{ p.id }}&amp;ia=1" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Editar con IA la pieza {{ p.titulo }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a></li>{% endif %}
+                    {% if p.url_editar_ia %}<li><a class="dropdown-item" href="{{ p.url_editar_ia }}" aria-label="Editar en Crear con IA la pieza {{ p.titulo }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar en Crear con IA" %}</a></li>{% elif p.puede_editar and ia_posible %}<li><a class="dropdown-item" href="?{{ qs_tablero }}&amp;editar={{ p.id }}&amp;ia=1" data-pl-modal="editar" data-pl-pieza="{{ p.id }}" aria-label="Editar con IA la pieza {{ p.titulo }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Editar con IA" %}</a></li>{% endif %}
                 </ul>
             </div>
         {% endif %}

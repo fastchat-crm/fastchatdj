@@ -129,7 +129,7 @@ class SemanaPlanificadorTest(Base):
         self.assertEqual(len(re.findall(r'class="cs-dia[" ]', html)), 7)
         self.assertIn(f'Planificador · {calendario_semana.titulo_semana(self.lunes)}', html)
         for texto in ('Programada', 'Por aprobar', 'Borrador IA', 'Con error', 'fab fa-instagram', 'fab fa-facebook-f',
-                      'cs-post-ia', 'cs-post-ok', 'cs-post-aviso', 'Pedir ideas a la IA', 'Ver lo publicado',
+                      'cs-post-ia', 'cs-post-ok', 'cs-post-aviso', 'Crear con IA', 'href="/publicaciones/planificador/crear/"', 'Ver lo publicado',
                       'class="cs-mono cs-post-hora">08:00<'):
             self.assertIn(texto, html, texto)
         martes = respuesta.context['cal'].dias[1]

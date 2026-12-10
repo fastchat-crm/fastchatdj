@@ -159,7 +159,7 @@ class ImagenConIATest(Pantallas):
         self.assertEqual(datos['message'], SIN_CLAVE_IMAGEN)
         llamar.assert_not_called()
         minimax.assert_not_called()
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
+        html = self.entrar(self.dueno).get(URL, {'editar': self.pieza().pk}).content.decode()
         self.assertIn(f'data-pl-ia-sin-imagen="{SIN_CLAVE_IMAGEN}"', html)
         self.assertRegex(html, r'id="pl-ia-modo-imagen" value="imagen" data-pl-ia-modo disabled>')
         self.assertRegex(html, r'id="pl-ia-modo-ambos" value="ambos" data-pl-ia-modo disabled>')

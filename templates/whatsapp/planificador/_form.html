@@ -50,213 +50,8 @@
         </section>
         <section class="pl-paso-panel" data-pl-paso="3" aria-labelledby="pl-sec-contenido-titulo">
             <h3 class="pl-seccion" id="pl-sec-contenido-titulo">{% trans "3. Contenido" %}</h3>
-                    {% if ia_disponible and not pieza_form %}
-                        <div class="pc-crear" data-pc-crear data-pc-url="{{ url }}"{% if ia_foco %} data-pc-foco{% endif %} data-pc-tipos="{{ crear_pasos.tipos }}" data-pc-historia="{{ crear_pasos.historia }}" data-pc-pasara="{{ crear_pasos.pasara }}"{% if ia_aviso_imagen %} data-pc-sin-imagen="{{ ia_aviso_imagen }}"{% endif %}{% if form.tipo.value and form.tipo.value != 'publicacion' and form.tipo.value != 'historia' %} hidden{% endif %}>
-                            <input type="hidden" name="datos_arte" value="{{ crear_pasos.datos_arte }}" data-pc-arte>
-                            <p class="pc-guia pl-tenue">{% trans "1. Describe tu post y genera los textos · 2. Genera la imagen con IA o sube tu foto · Después ajustas el arte y eliges tus redes." %}</p>
-                            <section class="pc-paso" aria-labelledby="pc-paso-1">
-                                <div class="pc-paso-cabecera">
-                                    <h4 class="pc-paso-titulo" id="pc-paso-1"><span class="pc-numero" aria-hidden="true">1</span>{% trans "Describe tu post" %}</h4>
-                                    {% if enlaces_marca %}<div class="pc-marca"><span class="pl-tenue">{% trans "La IA usa los datos y la voz de tu marca." %}</span>{% for e in enlaces_marca %}<a class="btn btn-light btn-sm" href="{{ e.url }}"><i class="{{ e.icono }} me-2" aria-hidden="true"></i>{{ e.nombre|traducir }}</a>{% endfor %}</div>{% endif %}
-                                </div>
-                                <label class="visually-hidden" for="pc-idea">{% trans "Idea del post" %}</label>
-                                <textarea class="form-control pl-control" id="pc-idea" rows="3" maxlength="1500" data-pc-idea placeholder="{% trans "De qué trata, a quién va y qué quieres lograr" %}"></textarea>
-                                <div class="pc-chips" role="group" aria-label="{% trans "Ideas de ejemplo" %}">
-                                    {% for ejemplo in crear_pasos.ejemplos %}<button type="button" class="pc-chip" data-pc-ejemplo>{{ ejemplo|traducir }}</button>{% endfor %}
-                                </div>
-                                <div class="pc-acciones">
-                                    <button type="button" class="btn btn-primary" data-pc-textos{% if ia_aviso_texto %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-pc-textos-nombre>{% trans "Generar textos" %}</span></button>
-                                    <span class="pl-tenue" data-pc-estado-textos role="status" aria-live="polite"></span>
-                                </div>
-                                {% if ia_aviso_texto %}<p class="pl-ia-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ia_aviso_texto|traducir }}</p>{% endif %}
-                                <div class="pc-piezas" data-pc-piezas hidden>
-                                    <div class="pl-campo">
-                                        <label class="form-label" for="pc-titulo-arte">{% trans "Título del arte" %} <span class="pl-tenue" data-pc-palabras>0 de 6 palabras</span></label>
-                                        <input class="form-control pl-control" id="pc-titulo-arte" type="text" maxlength="60" data-pc-campo="titulo_arte">
-                                    </div>
-                                    <div class="pl-campo">
-                                        <label class="form-label" for="pc-subtitulo">{% trans "Subtítulo" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
-                                        <input class="form-control pl-control" id="pc-subtitulo" type="text" maxlength="120" data-pc-campo="subtitulo">
-                                    </div>
-                                    <div class="row g-2">
-                                        <div class="col-6">
-                                            <label class="form-label" for="pc-boton">{% trans "Botón" %}</label>
-                                            <input class="form-control pl-control" id="pc-boton" type="text" maxlength="30" data-pc-campo="boton">
-                                        </div>
-                                        <div class="col-6">
-                                            <label class="form-label" for="pc-precio">{% trans "Precio" %}</label>
-                                            <input class="form-control pl-control" id="pc-precio" type="text" maxlength="30" data-pc-campo="precio" placeholder="{% trans "Opcional" %}">
-                                        </div>
-                                    </div>
-                                    <p class="pl-ayuda"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "El copy del post y los hashtags quedaron en «Texto», más abajo: ahí puedes editarlos. El título, el botón y el precio van sobre la imagen." %}</p>
-                                </div>
-                            </section>
-                            <section class="pc-paso" aria-labelledby="pc-paso-2">
-                                <h4 class="pc-paso-titulo" id="pc-paso-2"><span class="pc-numero" aria-hidden="true">2</span>{% trans "Imagen" %}</h4>
-                                <div class="pc-origen">
-                                    <button type="button" class="btn btn-primary" data-pc-ir-generar aria-pressed="true"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Imagen con IA" %}</button>
-                                    <label class="btn btn-light" for="pc-foto"><i class="fa fa-upload me-2" aria-hidden="true"></i>{% trans "Subir mi foto" %}</label>
-                                    <input class="visually-hidden" id="pc-foto" type="file" accept="image/jpeg,image/png,image/webp" data-pc-subir aria-label="{% trans "Subir mi foto" %}">
-                                </div>
-                                {% if ia_aviso_imagen %}<p class="pl-ia-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ia_aviso_imagen|traducir }}</p>{% endif %}
-                                <fieldset class="pl-campo">
-                                    <legend class="form-label pl-legend">{% trans "Estilo" %}</legend>
-                                    <div class="pc-opciones">
-                                        {% for e in crear_pasos.estilos %}
-                                            <input class="btn-check" type="radio" name="pc_estilo" id="pc-estilo-{{ e.valor }}" value="{{ e.valor }}" data-pc-campo="estilo"{% if forloop.first %} checked{% endif %}>
-                                            <label class="pc-chip pc-chip-radio" for="pc-estilo-{{ e.valor }}">{{ e.nombre|traducir }}</label>
-                                        {% endfor %}
-                                        <input class="btn-check" type="radio" name="pc_estilo" id="pc-estilo-{{ crear_pasos.montaje.valor }}" value="{{ crear_pasos.montaje.valor }}" disabled aria-describedby="pc-estilo-montaje-nota">
-                                        <label class="pc-chip pc-chip-radio pc-chip-apagado" for="pc-estilo-{{ crear_pasos.montaje.valor }}">{{ crear_pasos.montaje.nombre|traducir }}</label>
-                                    </div>
-                                    <p class="pl-ayuda" id="pc-estilo-montaje-nota">{{ crear_pasos.montaje.nota|traducir }}</p>
-                                </fieldset>
-                                <div class="pl-campo">
-                                    <label class="form-label" for="pc-escena">{% trans "¿Qué debe mostrar la imagen?" %}</label>
-                                    <textarea class="form-control pl-control" id="pc-escena" rows="3" maxlength="1000" data-pc-campo="escena" placeholder="{% trans "Por ejemplo: una persona sonriente trabajando en una laptop, oficina luminosa" %}"></textarea>
-                                    <p class="pl-ayuda">{% trans "La IA no escribe letras en la imagen: el título se coloca después, sin cortes y en su lugar." %}</p>
-                                </div>
-                                <fieldset class="pl-campo">
-                                    <legend class="form-label pl-legend">{% trans "¿Dónde irá el texto?" %} <span class="pl-tenue">{% trans "la IA deja ese espacio libre · el % es cuánto lo usan las marcas en Ecuador" %}</span></legend>
-                                    <div class="pc-posiciones">
-                                        {% for p in crear_pasos.posiciones %}
-                                            <input class="btn-check" type="radio" name="pc_posicion" id="pc-posicion-{{ p.valor }}" value="{{ p.valor }}" data-pc-campo="posicion"{% if forloop.first %} checked{% endif %}>
-                                            <label class="pc-posicion" for="pc-posicion-{{ p.valor }}"><span class="pc-lienzo pc-lienzo-{{ p.valor }}" aria-hidden="true"><span class="pc-zona"></span></span><span class="pc-posicion-nombre">{{ p.nombre|traducir }}</span><span class="pc-posicion-uso">{{ p.uso }} %</span></label>
-                                        {% endfor %}
-                                    </div>
-                                </fieldset>
-                                <div class="pc-acciones pc-acciones-imagen">
-                                    <label class="form-label mb-0" for="pc-variantes">{% trans "Variantes" %}</label>
-                                    <select class="form-select pl-control pc-variantes" id="pc-variantes" data-pc-variantes>
-                                        {% for n in "1234" %}<option value="{{ n }}"{% if n == "2" %} selected{% endif %}>{{ n }}</option>{% endfor %}
-                                    </select>
-                                    <button type="button" class="btn btn-primary" data-pc-generar{% if ia_aviso_imagen %} disabled{% endif %}><i class="fa fa-image me-2" aria-hidden="true"></i>{% trans "Generar imagen con IA" %}</button>
-                                </div>
-                                <p class="pc-pasara" data-pc-pasara-nota role="note"><i class="fa fa-eye me-2" aria-hidden="true"></i><strong>{% trans "Esto es lo que pasará:" %}</strong> <span data-pc-pasara-texto></span></p>
-                                <span class="pl-tenue" data-pc-estado-imagen role="status" aria-live="polite"></span>
-                                <div class="pc-galeria" data-pc-galeria role="group" aria-label="{% trans "Imágenes generadas: elige una" %}" hidden></div>
-                            </section>
-                            <section class="pc-paso pc-arte" aria-labelledby="pc-paso-3" data-pc-ajustar hidden>
-                                <input type="hidden" name="arte_diseno" value="{{ ajustar_arte.diseno }}" data-pc-diseno>
-                                <h4 class="pc-paso-titulo" id="pc-paso-3"><span class="pc-numero" aria-hidden="true">3</span>{% trans "Ajusta tu arte" %}</h4>
-                                <p class="pl-ayuda">{% trans "La IA propuso este arte. Cambia lo que quieras: cada cambio se ve al momento y no vuelve a usar IA. El título, el subtítulo, el botón y el precio se editan en el paso 1." %}</p>
-                                <div class="row g-3">
-                                    <div class="col-12 col-lg-4 col-xxl-3 pc-arte-controles">
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Esquema" %}</legend>
-                                            <div class="pc-opciones">
-                                                {% for e in ajustar_arte.esquemas %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_esquema" id="pc-arte-esquema-{{ e.valor }}" value="{{ e.valor }}" data-pc-esquema data-posicion="{{ e.posicion }}" data-logo="{{ e.logo }}" data-fondo="{{ e.fondo }}"{% if e.apagado %} disabled{% endif %}{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-chip pc-chip-radio{% if e.apagado %} pc-chip-apagado{% endif %}" for="pc-arte-esquema-{{ e.valor }}">{{ e.nombre|traducir }} <span class="pl-tenue">{{ e.uso }} %</span></label>
-                                                {% endfor %}
-                                            </div>
-                                            <p class="pl-ayuda">{% trans "«Grilla de productos» se activa cuando cargues productos con foto en Mi marca." %}</p>
-                                        </fieldset>
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Posición del texto" %}</legend>
-                                            <div class="pc-posiciones">
-                                                {% for p in crear_pasos.posiciones %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_posicion" id="pc-arte-posicion-{{ p.valor }}" value="{{ p.valor }}" data-pc-diseno-campo="posicion"{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-posicion" for="pc-arte-posicion-{{ p.valor }}"><span class="pc-lienzo pc-lienzo-{{ p.valor }}" aria-hidden="true"><span class="pc-zona"></span></span><span class="pc-posicion-nombre">{{ p.nombre|traducir }}</span><span class="pc-posicion-uso">{{ p.uso }} %</span></label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Logo" %}</legend>
-                                            <div class="pc-opciones">
-                                                {% for valor, nombre in ajustar_arte.logos %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_logo" id="pc-arte-logo-{{ valor }}" value="{{ valor }}" data-pc-diseno-campo="logo"{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-chip pc-chip-radio" for="pc-arte-logo-{{ valor }}">{{ nombre|traducir }}</label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Color de la marca" %} <span class="pl-tenue">{% trans "franjas y botón" %}</span></legend>
-                                            <div class="pc-colores">
-                                                {% for clave, nombre, valor in ajustar_arte.colores %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_color" id="pc-arte-color-{{ clave }}" value="{{ clave }}" data-pc-diseno-campo="color"{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-color" for="pc-arte-color-{{ clave }}" data-pc-muestra="{{ valor }}" title="{{ nombre|traducir }}"><span class="visually-hidden">{{ nombre|traducir }}</span></label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Letra" %}</legend>
-                                            <div class="pc-opciones">
-                                                {% for valor, nombre in ajustar_arte.letras %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_letra" id="pc-arte-letra-{{ valor }}" value="{{ valor }}" data-pc-diseno-campo="letra"{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-chip pc-chip-radio" for="pc-arte-letra-{{ valor }}">{{ nombre|traducir }}</label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <fieldset class="pl-campo">
-                                            <legend class="form-label pl-legend">{% trans "Fondo del texto" %}</legend>
-                                            <div class="pc-opciones">
-                                                {% for valor, nombre in ajustar_arte.fondos %}
-                                                    <input class="btn-check" type="radio" name="pc_arte_fondo" id="pc-arte-fondo-{{ valor }}" value="{{ valor }}" data-pc-diseno-campo="fondo"{% if forloop.first %} checked{% endif %}>
-                                                    <label class="pc-chip pc-chip-radio" for="pc-arte-fondo-{{ valor }}">{{ nombre|traducir }}</label>
-                                                {% endfor %}
-                                            </div>
-                                        </fieldset>
-                                        <div class="pl-campo">
-                                            <span class="form-label pl-legend">{% trans "Imagen" %}</span>
-                                            <div class="pc-acciones">
-                                                <button type="button" class="btn btn-light btn-sm" data-pc-otra><i class="fa fa-images me-2" aria-hidden="true"></i>{% trans "Otra versión" %}</button>
-                                                <label class="btn btn-light btn-sm" for="pc-foto"><i class="fa fa-upload me-2" aria-hidden="true"></i>{% trans "Subir mía" %}</label>
-                                            </div>
-                                            <label class="form-label mt-2" for="pc-arte-zoom">{% trans "Acercar" %}</label>
-                                            <input class="form-range" type="range" id="pc-arte-zoom" min="1" max="2.5" step="0.05" value="1" data-pc-diseno-campo="zoom">
-                                        </div>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="pc-arte-guias" data-pc-guias>
-                                            <label class="form-check-label" for="pc-arte-guias">{% trans "Mostrar márgenes y zonas seguras" %}</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-lg-8 col-xxl-6">
-                                        <div class="pc-arte-lienzo">
-                                            <img class="pc-arte-previa" data-pc-arte-previa alt="{% trans "Vista previa del arte" %}" width="540" height="675">
-                                            <span class="pl-tenue pc-arte-estado" data-pc-arte-estado role="status" aria-live="polite"></span>
-                                        </div>
-                                        <p class="pl-ayuda pl-ayuda-aviso" data-pc-arte-aviso role="note" hidden></p>
-                                        <div class="pc-arte-miniaturas" data-pc-arte-miniaturas role="group" aria-label="{% trans "Otras versiones de la imagen" %}"></div>
-                                        <div class="pc-acciones pc-arte-final">
-                                            <button type="button" class="btn btn-primary" data-pc-arte-listo><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Me gusta, usar este arte" %}</button>
-                                            <span class="pl-tenue" data-pc-arte-confirmado role="status" aria-live="polite"></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-xxl-3 pc-arte-copy">
-                                        <label class="form-label" for="pc-arte-copy">{% trans "Copy del post" %} <span class="pl-tenue">{% trans "va en el texto, no en el arte" %}</span></label>
-                                        <textarea class="form-control pl-control" id="pc-arte-copy" rows="9" maxlength="5000" data-pc-arte-copy></textarea>
-                                        <div class="pc-acciones">
-                                            <button type="button" class="btn btn-light btn-sm" data-pc-copiar><i class="fa fa-copy me-2" aria-hidden="true"></i>{% trans "Copiar" %}</button>
-                                            <button type="button" class="btn btn-light btn-sm" data-pc-otro-copy{% if ia_aviso_texto %} disabled{% endif %}><i class="fa fa-rotate me-2" aria-hidden="true"></i>{% trans "Otro copy" %}</button>
-                                            <span class="pl-tenue" data-pc-copy-estado role="status" aria-live="polite"></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-                            <section class="pc-paso pc-redes" aria-labelledby="pc-paso-4" data-pc-redes data-pc-formatos="{{ ajustar_arte.formatos }}" hidden>
-                                <h4 class="pc-paso-titulo" id="pc-paso-4"><span class="pc-numero" aria-hidden="true">4</span>{% trans "Elige tus redes" %}</h4>
-                                <p class="pl-ayuda">{% trans "Son las cuentas que marcaste en «Dónde». Elige el formato de cada red: el arte se vuelve a componer en su medida, con el logo y las zonas seguras de esa red. Cada red puede llevar su propio texto." %}</p>
-                                <input type="hidden" name="formatos_red" value="{{ ajustar_arte.formatos_red }}" data-pc-formatos-red>
-                                <input type="hidden" name="textos_red" value="{{ ajustar_arte.textos_red }}" data-pc-textos-red>
-                                <div class="pc-redes-lista" data-pc-redes-lista></div>
-                                <p class="pl-ayuda pl-ayuda-aviso" data-pc-redes-vacio hidden>{% trans "Marca al menos una cuenta en «Dónde» para adaptar el arte." %}</p>
-                                <div class="pc-acciones">
-                                    <button type="button" class="btn btn-primary" data-pc-adaptar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Adaptar mi arte" %}</button>
-                                    <span class="pl-tenue" data-pc-adaptar-estado role="status" aria-live="polite"></span>
-                                </div>
-                                <div class="row g-3 pc-adaptados" data-pc-adaptados></div>
-                                <div class="pc-copy-redes" data-pc-copy-redes hidden>
-                                    <p class="form-label mb-1">{% trans "Copy para cada red" %} <span class="pl-tenue">{% trans "empieza igual al texto del post; cámbialo solo donde haga falta" %}</span></p>
-                                    <div class="pc-copy-pestanas" role="tablist" data-pc-copy-pestanas></div>
-                                    <div data-pc-copy-paneles></div>
-                                </div>
-                                <p class="pl-ayuda" data-pc-redes-final>{% trans "Al guardar queda como borrador «Por aprobar»: sale en cada red cuando el dueño o un supervisor lo aprueba. Sigue con «Cuándo»." %}</p>
-                            </section>
-                        </div>
-                    {% endif %}
-                    {% if ia_disponible %}
-                        <div class="pl-ia-caja" data-pl-ia data-pl-ia-url="{{ url }}"{% if not pieza_form %} data-pc-oculta-en="{{ crear_pasos.tipos }}"{% endif %}{% if ia_foco %} data-pl-ia-foco{% endif %}{% if ia_aviso_imagen %} data-pl-ia-sin-imagen="{{ ia_aviso_imagen }}"{% endif %}{% if not pieza_form and form.tipo.value != 'carrusel' and form.tipo.value != 'reel' and form.tipo.value != 'video' %} hidden{% endif %}>
+                    {% if ia_disponible and pieza_form %}
+                        <div class="pl-ia-caja" data-pl-ia data-pl-ia-url="{{ url }}"{% if ia_foco %} data-pl-ia-foco{% endif %}{% if ia_aviso_imagen %} data-pl-ia-sin-imagen="{{ ia_aviso_imagen }}"{% endif %}>
                             <div class="pl-ia-cabecera"><strong><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {% if pieza_form %}{% trans "Editar con IA" %}{% else %}{% trans "Crear con IA" %}{% endif %}</strong><span class="pl-tenue">{% if pieza_form %}{% trans "Dile qué cambiar con tus palabras (más corto, otro tono, agrega una oferta). Verás el antes y el después." %}{% else %}{% trans "Cuéntale con detalle qué quieres y ajústalo conversando." %}{% endif %} {% trans "Nada se guarda hasta que uses una versión y guardes el borrador." %}</span></div>
                             <div class="pl-ia-hilo" data-pl-ia-hilo aria-live="polite"></div>
                             <fieldset class="pl-ia-modos">
@@ -304,7 +99,7 @@
                                 <button type="button" class="btn btn-primary btn-sm" data-pl-ia-usar-imagen hidden><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Usar esta imagen" %}</button>
                             </div>
                         </div>
-                    {% elif ia_foco %}
+                    {% elif ia_foco and pieza_form %}
                         <p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ia_no_disponible|traducir }}</p>
                     {% endif %}
                     <input type="hidden" name="imagen_ia" value="{{ imagen_ia }}" data-pl-ia-token>
@@ -313,7 +108,7 @@
                         <span><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Usarás la imagen generada con IA. Se guarda cuando guardes el borrador." %}</span>
                         <button type="button" class="btn btn-light btn-sm" data-pl-ia-no-usar>{% trans "No usarla" %}</button>
                     </div>
-                    <p class="pl-separador" id="pl-sec-contenido"><span>{% if ia_disponible %}{% trans "o escríbelo tú" %}{% else %}{% trans "Contenido" %}{% endif %}</span></p>
+                    <p class="pl-separador" id="pl-sec-contenido"><span>{% if ia_disponible and pieza_form %}{% trans "o escríbelo tú" %}{% else %}{% trans "Contenido" %}{% endif %}</span></p>
                     <div class="pl-campo">
                         <label class="form-label" for="pl-titulo">{% trans "Título" %}</label>
                         <input class="form-control pl-control{% if form.titulo.errors %} is-invalid{% endif %}" id="pl-titulo" name="titulo" type="text" maxlength="120" required value="{{ form.titulo.value|default_if_none:'' }}" aria-describedby="pl-titulo-ayuda">

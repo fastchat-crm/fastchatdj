@@ -16,7 +16,7 @@ from PIL import Image
 from whatsapp import arte_compositor as arte
 from whatsapp import crear_con_ia, planificador
 from whatsapp.models import PublicacionProgramada
-from whatsapp.test_arte_compositor import MARCA, TEXTOS, URL, AjustaTuArteTest, ruidosa, setUpModule, tearDownModule  # noqa: F401
+from whatsapp.test_arte_compositor import CREAR, MARCA, TEXTOS, URL, AjustaTuArteTest, ruidosa, setUpModule, tearDownModule  # noqa: F401
 
 
 def jpeg_de(imagen):
@@ -44,12 +44,16 @@ class FormatosTest(SimpleTestCase):
         self.assertEqual(sin_texto['posicion'], 'sin_texto')
 
     def test_formatos_por_tipo_y_eleccion_validada(self):
-        self.assertEqual(crear_con_ia.formatos_de('publicacion', 'instagram'), ('feed', 'cuadrado'))
+        self.assertEqual(crear_con_ia.formatos_de('publicacion', 'instagram'), ('feed', 'cuadrado', 'historia'))
         self.assertEqual(crear_con_ia.formatos_de('historia', 'instagram'), ('historia',))
         self.assertEqual(crear_con_ia.formatos_de('historia', 'linkedin'), ())
         elegidos = crear_con_ia.formatos_elegidos(json.dumps({'instagram': 'cuadrado', 'facebook': 'raro'}),
                                                   'publicacion', ['instagram', 'facebook', 'youtube'])
-        self.assertEqual(elegidos, {'instagram': 'cuadrado', 'facebook': 'feed'})
+        self.assertEqual(elegidos, {'instagram': ['cuadrado'], 'facebook': ['feed']})
+        varios = crear_con_ia.formatos_elegidos(json.dumps({'instagram': ['historia']}), 'publicacion', ['instagram'])
+        self.assertEqual(varios, {'instagram': ['feed', 'historia']})
+        historia = [f for f in crear_con_ia.opciones_formatos('publicacion', ['instagram'])[0]['formatos'] if f['aparte']]
+        self.assertEqual([f['clave'] for f in historia], ['historia'])
         opciones = crear_con_ia.opciones_formatos('publicacion', ['linkedin'])
         self.assertEqual([f['clave'] for f in opciones[0]['formatos']], ['horizontal', 'cuadrado', 'vertical'])
         self.assertTrue(opciones[0]['formatos'][0]['recomendado'])
@@ -64,19 +68,19 @@ class FormatosTest(SimpleTestCase):
 
 class RedesDelArteTest(AjustaTuArteTest):
     def adaptar(self, token, **extra):
-        return self.entrar(self.dueno).post(URL, {
+        return self.entrar(self.dueno).post(CREAR, {
             'action': 'arte_adaptar', 'imagen_ia': token, 'tipo': 'publicacion',
             'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva'}),
             'arte_diseno': json.dumps({'esquema': 'titular_arriba', 'posicion': 'arriba'}), **extra})
 
     def guardar(self, token, **extra):
-        return self.entrar(self.dueno).post(URL, {
-            'action': 'guardar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
+        return self.entrar(self.dueno).post(CREAR, {
+            'action': 'enviar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
             'cuentas': [self.sesion.pk], 'imagen_ia': token,
             'arte_diseno': json.dumps({'esquema': 'titular_arriba', 'posicion': 'arriba'}),
             'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva', 'posicion': 'arriba',
                                       'escena': 'Office'}),
-            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'), **extra})
+            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'), **extra}).json()[0]
 
     def test_adaptar_da_la_vista_y_la_descarga_en_la_medida_del_formato(self):
         token = self.variante()
@@ -93,7 +97,7 @@ class RedesDelArteTest(AjustaTuArteTest):
         token = self.variante()
         respuesta = self.guardar(token, formatos_red=json.dumps({'instagram': 'cuadrado'}),
                                  textos_red=json.dumps({'instagram': 'Solo para Instagram #software'}))
-        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(respuesta['error'], respuesta)
         pieza = PublicacionProgramada.objects.get()
         self.assertEqual(pieza.estado, 'borrador')
         nombre = planificador.imagen_de_red(pieza, 'instagram')
@@ -101,7 +105,7 @@ class RedesDelArteTest(AjustaTuArteTest):
         with planificador.almacen_de_imagenes().open(nombre, 'rb') as archivo:
             self.assertEqual(Image.open(archivo).size, (1080, 1080))
         self.assertEqual(planificador.texto_de_red(pieza, 'instagram'), 'Solo para Instagram #software')
-        self.assertEqual(pieza.datos_ia['arte']['formatos'], {'instagram': 'cuadrado'})
+        self.assertEqual(pieza.datos_ia['arte']['formatos'], {'instagram': ['cuadrado']})
         self.assertIn('Solo para Instagram', json.dumps(planificador.huella(pieza)) + str(pieza.opciones_red))
 
     def test_el_formato_recomendado_no_duplica_la_imagen_ni_el_texto_igual(self):
@@ -112,20 +116,61 @@ class RedesDelArteTest(AjustaTuArteTest):
         self.assertEqual(planificador.imagen_de_red(pieza, 'instagram'), '')
         self.assertEqual(planificador.texto_de_red(pieza, 'instagram'), '')
 
+    def test_editar_una_pieza_con_arte_reabre_los_pasos_con_lo_guardado(self):
+        token = self.variante()
+        self.guardar(token, formatos_red=json.dumps({'instagram': ['cuadrado']}))
+        pieza = PublicacionProgramada.objects.get()
+        html = self.entrar(self.dueno).get(f'{CREAR}?pieza={pieza.pk}').content.decode()
+        self.assertIn(f'&quot;pieza&quot;: {pieza.pk}', html)
+        self.assertIn('Servicios de software', html)
+        self.assertIn('cuadrado', html)
+        tablero = self.entrar(self.dueno).get(URL, {'pestana': 'tablero', 'pieza': pieza.pk}).content.decode()
+        self.assertIn(f'href="{CREAR}?pieza={pieza.pk}"', tablero)
+        respuesta = self.entrar(self.dueno).post(CREAR, {
+            'action': 'arte_componer', 'imagen_ia': '', 'pieza': pieza.pk, 'tipo': 'publicacion',
+            'datos_arte': json.dumps({'titulo_arte': 'Otro título'}),
+            'arte_diseno': json.dumps({'esquema': 'franja_oferta', 'posicion': 'abajo'})})
+        self.assertEqual((respuesta.status_code, respuesta['Content-Type']), (200, 'image/jpeg'))
+        self.assertIsNone(crear_con_ia.arte_para_reabrir(PublicacionProgramada(datos_ia={})))
+
+    def test_feed_e_historia_de_la_misma_cuenta_crean_una_pieza_hermana(self):
+        token = self.variante()
+        respuesta = self.guardar(token, formatos_red=json.dumps({'instagram': ['feed', 'historia']}))
+        self.assertFalse(respuesta['error'], respuesta)
+        pieza = PublicacionProgramada.objects.get(tipo='publicacion')
+        hermana = PublicacionProgramada.objects.get(tipo='historia')
+        self.assertTrue(pieza.datos_ia['grupo_ia'])
+        self.assertEqual(hermana.datos_ia['grupo_ia'], pieza.datos_ia['grupo_ia'])
+        self.assertEqual((hermana.estado, hermana.programada_para), ('borrador', pieza.programada_para))
+        self.assertEqual([d.red for d in planificador.destinos_de(hermana)], ['instagram'])
+        with hermana.imagen.open('rb') as archivo:
+            self.assertEqual(Image.open(archivo).size, (1080, 1920))
+        self.assertEqual(planificador.hermanas_de(pieza), [hermana])
+        self.assertEqual(hermana.datos_ia['arte']['formatos'], {'instagram': ['feed', 'historia']})
+
+    def test_volver_a_guardar_actualiza_la_hermana_sin_duplicarla(self):
+        token = self.variante()
+        self.guardar(token, formatos_red=json.dumps({'instagram': ['feed', 'historia']}))
+        pieza = PublicacionProgramada.objects.get(tipo='publicacion')
+        primera = PublicacionProgramada.objects.get(tipo='historia').imagen.name
+        self.guardar('', pieza=pieza.pk, formatos_red=json.dumps({'instagram': ['feed', 'historia']}),
+                     arte_diseno=json.dumps({'esquema': 'franja_oferta', 'posicion': 'abajo'}))
+        self.assertEqual(PublicacionProgramada.objects.filter(tipo='historia', status=True).count(), 1)
+        self.assertNotEqual(PublicacionProgramada.objects.get(tipo='historia').imagen.name, primera)
+
     def test_el_copy_de_una_red_fuera_de_limite_no_guarda_nada(self):
         token = self.variante()
         muchos = ' '.join(f'#tag{i}' for i in range(40))
         respuesta = self.guardar(token, formatos_red=json.dumps({'instagram': 'feed'}),
                                  textos_red=json.dumps({'instagram': 'Hola ' + muchos}))
-        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta['error'])
         self.assertFalse(PublicacionProgramada.objects.exists())
-        self.assertIn('Instagram', respuesta.content.decode())
+        self.assertIn('Instagram', respuesta['message'])
 
     def test_la_pantalla_trae_el_paso_de_redes(self):
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        for marca in ('Elige tus redes', 'data-pc-redes', 'data-pc-formatos-red', 'data-pc-textos-red',
-                      'Adaptar mi arte', '/static/js/whatsapp/planificador_redes.js?v1.0',
-                      '/static/css/whatsapp/planificador_redes.css?v1.0', '&quot;instagram&quot;'):
+        html = self.entrar(self.dueno).get(CREAR).content.decode()
+        for marca in ('¿Dónde lo vas a publicar?', 'data-ci-redes', 'data-ci-red-caja="instagram"', 'Copy para cada red',
+                      'Adaptar mi arte', 'Descargar todo', 'Enviar a publicación', '&quot;instagram&quot;'):
             self.assertIn(marca, html)
 
 

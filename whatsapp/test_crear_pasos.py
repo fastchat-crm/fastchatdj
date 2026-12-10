@@ -1,4 +1,4 @@
-"""Pruebas del «Crear con IA» por pasos del Planificador (lote 1, estilo PostIA): los textos del post por separado con
+"""Pruebas del «Crear con IA» por pasos (estilo PostIA), hoy a pantalla completa en `/publicaciones/planificador/crear/`: los textos del post por separado con
 la clave de uso general, las variantes de imagen sin letras con la clave de imágenes, que nada se guarde hasta el
 borrador y que los datos del arte queden en la pieza. El modelo y el proveedor de imágenes siempre están simulados.
 
@@ -19,7 +19,7 @@ django.setup()
 from django.test import override_settings  # noqa: E402
 
 from crm.models import ApiKeyIA, ConsumoTokenIA, TopeConsumoIA  # noqa: E402
-from crm.test_equipos_marca import Pantallas  # noqa: E402
+from crm.test_equipos_marca import CLAVE_SECRETA, Pantallas  # noqa: E402
 from seguridad.models import GroupModulo, Modulo  # noqa: E402
 from whatsapp import crear_con_ia  # noqa: E402
 from whatsapp.models import PublicacionProgramada  # noqa: E402
@@ -31,6 +31,7 @@ PIEZAS = json.dumps({'texto_facebook': 'Nuestros servicios de software.', 'hasht
                      'texto_instagram': 'Conoce nuestros servicios de software a medida. Escríbenos.',
                      'llamada_a_la_accion': 'Escríbenos por mensaje hoy mismo', 'titulo_arte': 'CONTRATA NUESTRO SERVICIO DE MOODLE YA HOY',
                      'subtitulo': 'Para universidades', 'boton': 'Pide ya', 'precio': '$99', 'posicion': 'Abajo'})
+CREAR = '/publicaciones/planificador/crear/'
 ESCENA = json.dumps({'prompt_imagen': 'Young professional working on a laptop in a bright office, empty lower third',
                      'prompt_a_evitar': 'logos', 'proporcion': '4:5', 'estilo': 'natural', 'texto_alternativo': 'Oficina'})
 
@@ -62,12 +63,12 @@ class CrearPorPasosTest(Pantallas):
 
     def textos(self, usuario=None, **extra):
         datos = {'action': 'ia_textos', 'idea': 'contrata nuestro serivico de moodle por $99', 'tipo': 'publicacion', **extra}
-        return self.entrar(usuario or self.dueno).post(URL, datos)
+        return self.entrar(usuario or self.dueno).post(CREAR, datos)
 
     def variantes(self, usuario=None, **extra):
         datos = {'action': 'ia_variantes', 'escena': 'Young professional on a laptop', 'estilo': 'fotografia',
                  'posicion': 'abajo', 'variantes': '2', 'tipo': 'publicacion', **extra}
-        return self.entrar(usuario or self.dueno).post(URL, datos)
+        return self.entrar(usuario or self.dueno).post(CREAR, datos)
 
     def test_los_textos_salen_por_separado_y_limpios_sin_guardar_nada(self):
         with mock.patch(LLAMAR, side_effect=[(PIEZAS, 10, 10), (ESCENA, 10, 10)]) as llamar:
@@ -114,7 +115,7 @@ class CrearPorPasosTest(Pantallas):
         datos = respuesta.json()
         self.assertFalse(datos['error'], datos)
         self.assertEqual(len(datos['imagenes']), 2)
-        self.assertTrue(all(i['url'].startswith(f'{URL}?ia_imagen=') for i in datos['imagenes']))
+        self.assertTrue(all(i['url'].startswith(f'{CREAR}?ia_imagen=') for i in datos['imagenes']))
         clave, prompt, proporcion, cantidad = minimax.call_args.args
         self.assertEqual((clave.pk, proporcion, cantidad), (self.clave_imagen.pk, '4:5', 2))
         self.assertIn('No text, no letters', prompt)
@@ -125,8 +126,8 @@ class CrearPorPasosTest(Pantallas):
             self.assertNotIn(oculto, respuesta.content.decode())
         self.assertEqual(archivos_en_disco(), [])
         token = datos['imagenes'][1]['token']
-        self.assertEqual(self.entrar(self.dueno).get(URL, {'ia_imagen': token}).status_code, 200)
-        self.assertEqual(self.entrar(self.supervisor).get(URL, {'ia_imagen': token}).status_code, 404)
+        self.assertEqual(self.entrar(self.dueno).get(CREAR, {'ia_imagen': token}).status_code, 200)
+        self.assertEqual(self.entrar(self.supervisor).get(CREAR, {'ia_imagen': token}).status_code, 404)
 
     def test_historia_es_9_16_y_las_variantes_van_de_1_a_4(self):
         with mock.patch(MINIMAX, return_value=[jpeg(1080, 1920)] * 4) as minimax:
@@ -144,24 +145,38 @@ class CrearPorPasosTest(Pantallas):
         self.assertTrue(asesor['error'])
         minimax.assert_not_called()
 
-    def test_guardar_con_la_variante_elegida_deja_imagen_y_datos_del_arte(self):
+    def test_enviar_con_la_variante_elegida_deja_por_aprobar_con_imagen_y_datos_del_arte(self):
         with mock.patch(MINIMAX, return_value=[jpeg(), jpeg(color=(20, 40, 90))]):
             imagenes = self.variantes().json()['imagenes']
         arte = {'titulo_arte': 'Servicios de software', 'subtitulo': '', 'boton': 'Reserva', 'precio': '',
                 'posicion': 'abajo', 'estilo': 'fotografia', 'escena': 'Young professional on a laptop'}
-        respuesta = self.entrar(self.dueno).post(URL, {
-            'action': 'guardar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
+        respuesta = self.entrar(self.dueno).post(CREAR, {
+            'action': 'enviar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
             'cuentas': [self.sesion.pk], 'imagen_ia': imagenes[1]['token'], 'datos_arte': json.dumps(arte),
-            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')})
-        self.assertEqual(respuesta.status_code, 302)
+            'arte_diseno': json.dumps({'posicion': 'abajo'}),
+            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')}).json()
+        self.assertFalse(respuesta[0]['error'], respuesta)
         pieza = PublicacionProgramada.objects.get()
+        self.assertIn(f'pieza={pieza.pk}', respuesta[0]['to'])
         self.assertEqual(pieza.estado, 'borrador')
         self.assertTrue(pieza.imagen)
         self.assertTrue(pieza.generado_con_ia)
-        self.assertEqual(pieza.datos_ia['arte'], arte)
+        self.assertEqual({c: pieza.datos_ia['arte'][c] for c in arte}, arte)
+        self.assertEqual(pieza.datos_ia['arte']['diseno']['posicion'], 'abajo')
+        self.assertTrue(pieza.datos_ia['arte']['base'].startswith(crear_con_ia.DIR_BASES_ARTE + '/'))
         self.assertEqual(pieza.idea_imagen, 'Young professional on a laptop')
         self.assertIsNone(crear_con_ia.imagen_pendiente(self.dueno, imagenes[1]['token']))
         self.assertIsNotNone(crear_con_ia.imagen_pendiente(self.dueno, imagenes[0]['token']))
+
+    def test_enviar_sin_cuentas_o_sin_imagen_avisa_y_no_guarda(self):
+        with mock.patch(MINIMAX, return_value=[jpeg()]):
+            token = self.variantes(variantes='1').json()['imagenes'][0]['token']
+        cliente = self.entrar(self.dueno)
+        sin_cuentas = cliente.post(CREAR, {'action': 'enviar', 'tipo': 'publicacion', 'imagen_ia': token}).json()
+        sin_imagen = cliente.post(CREAR, {'action': 'enviar', 'tipo': 'publicacion', 'cuentas': [self.sesion.pk]}).json()
+        self.assertEqual(sin_cuentas[0]['message'], 'Elige al menos una cuenta donde publicar.')
+        self.assertEqual(sin_imagen[0]['message'], crear_con_ia.TEXTO_SIN_BASE)
+        self.assertFalse(PublicacionProgramada.objects.exists())
 
     def test_datos_del_arte_se_validan(self):
         self.assertEqual(crear_con_ia.datos_arte('no es json'), {})
@@ -173,29 +188,34 @@ class CrearPorPasosTest(Pantallas):
         self.assertEqual((arte['boton'], arte['posicion'], arte['estilo'], len(arte['escena'])),
                          ('a b c', 'arriba', 'fotografia', crear_con_ia.MAX_ESCENA))
 
-    def test_la_pantalla_trae_los_pasos_para_publicacion_e_historia(self):
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        for marca in ('data-pc-crear', 'Describe tu post', '¿Qué debe mostrar la imagen?', '¿Dónde irá el texto?',
-                      'name="datos_arte"', 'data-pc-tipos="publicacion historia"', 'Generar textos', 'Subir mi foto',
-                      '/static/js/whatsapp/planificador_crear.js?v1.0', '/static/css/whatsapp/planificador_crear.css?v1.0',
-                      'Promo 2×1 este fin de semana'):
+    def test_crear_con_ia_es_otra_pantalla_y_nueva_pieza_es_carga_directa(self):
+        html = self.entrar(self.dueno).get(CREAR).content.decode()
+        for marca in ('data-ci-idea', 'Describe tu post', '¿Qué debe mostrar la imagen?', '¿Dónde irá el texto?',
+                      'Generar textos', 'Subir mi foto', 'Subir mi video', 'Ajusta tu arte', '¿Dónde lo vas a publicar?',
+                      'Mis posts', 'Me gusta, elegir redes', 'Enviar a publicación', 'Adaptar mi arte',
+                      '/static/js/whatsapp/crear_con_ia.js?v1.0', '/static/css/whatsapp/crear_con_ia.css?v1.0',
+                      'Promo 2×1 este fin de semana', 'Moderna', 'Franja de color', 'Inf. der.'):
             self.assertIn(marca, html)
-        self.assertIn('data-pc-oculta-en="publicacion historia"', html)
+        for oculto in ('mm-secreta', 'image-01', CLAVE_SECRETA):
+            self.assertNotIn(oculto, html)
+        modal = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
+        for fuera in ('Describe tu post', 'data-pc-crear', 'data-pl-ia ', 'planificador_crear.js'):
+            self.assertNotIn(fuera, modal)
+        self.assertIn(f'href="{CREAR}"', modal)
+        self.assertIn('Nueva pieza', modal)
 
     def test_editar_mi_marca_solo_si_el_rol_abre_esa_pantalla(self):
-        from whatsapp import bandeja
         cabecera = 'pc-enlace-marca" href="/crm/perfil_empresa/"'
-        paso = 'btn btn-light btn-sm" href="/crm/perfil_empresa/"'
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        self.assertNotIn(cabecera, html)
-        self.assertNotIn(paso, html)
-        voz = bandeja.puede_abrir(bandeja.rutas_del_usuario(self.dueno), '/crm/mi-equipo-de-marca/')
-        self.assertEqual('pc-enlace-marca" href="/crm/mi-equipo-de-marca/"' in html, voz)
+        self.assertNotIn(cabecera, self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode())
+        self.assertNotIn('href="/crm/perfil_empresa/"', self.entrar(self.dueno).get(CREAR).content.decode())
         GroupModulo.objects.get(group__name='Marketing').modulos.add(
             Modulo.objects.create(url='/crm/perfil_empresa/', nombre='Perfil de empresa'))
         html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        self.assertEqual((html.count(cabecera), html.count(paso)), (1, 1))
-        self.assertIn('Editar mi marca', html)
+        self.assertEqual(html.count(cabecera), 1)
+        self.assertNotIn('/crm/mi-equipo-de-marca/', html)
+        crear = self.entrar(self.dueno).get(CREAR).content.decode()
+        self.assertIn('href="/crm/perfil_empresa/">Mi marca', crear)
+        self.assertIn('href="/crm/perfil_empresa/?material=1">Material de la empresa', crear)
 
     def test_posicion_segun_el_tipo_y_porcentajes_del_estudio(self):
         self.assertEqual(crear_con_ia.posicion_sugerida('abajo', 'publicacion'), 'abajo')
@@ -208,7 +228,7 @@ class CrearPorPasosTest(Pantallas):
         with mock.patch(MINIMAX, return_value=[jpeg(1080, 1920)]) as minimax:
             self.variantes(tipo='historia', posicion='arriba', variantes='1')
         self.assertIn(crear_con_ia.ZONA_SEGURA_HISTORIA, minimax.call_args.args[1])
-        html = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()
-        for marca in ('37 %', '5 %', 'Montaje con mi producto', 'data-pc-historia="arriba centro izquierda sin_texto"',
+        html = self.entrar(self.dueno).get(CREAR).content.decode()
+        for marca in ('37%', '5%', 'Montaje con mi producto', 'data-ci-historia="arriba centro izquierda sin_texto"',
                       'value="montaje" disabled'):
             self.assertIn(marca, html)
