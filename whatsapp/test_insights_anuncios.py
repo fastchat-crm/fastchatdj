@@ -216,3 +216,22 @@ class AyudantesTest(SimpleTestCase):
         validos = (4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014)
         self.assertTrue(all(ads.es_limite_de_meta(c) for c in validos))
         self.assertFalse(any(ads.es_limite_de_meta(c) for c in (1, 10, 100, 190, 80007, 80010, 80011, 80012, 80013, 80015, None, '4')))
+
+
+class IdCuentaPublicitariaTest(SimpleTestCase):
+    def servicio(self, cuenta):
+        return ads.MetaAdsService(SimpleNamespace(ad_account_id=cuenta, ads_access_token='t', access_token=''))
+
+    def test_un_id_que_no_es_act_y_numeros_no_llama_a_meta(self):
+        for cuenta in ('admin', 'act_admin', 'act_12a'):
+            servicio = self.servicio(cuenta)
+            self.assertFalse(servicio.id_valido)
+            with mock.patch.object(ads.requests, 'get') as get:
+                for resultado in (servicio.probar_conexion(), servicio.listar_campanas(), servicio.insights()):
+                    self.assertTrue(resultado['error'])
+                    self.assertEqual(resultado['message'], ads.MOTIVO_ID_INVALIDO)
+                get.assert_not_called()
+
+    def test_act_con_numeros_o_solo_numeros_es_valido(self):
+        self.assertTrue(self.servicio('act_123456').id_valido)
+        self.assertTrue(self.servicio('123456').id_valido)

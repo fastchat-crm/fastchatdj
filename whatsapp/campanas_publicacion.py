@@ -15,6 +15,7 @@ Cada campaña enlaza a "Resultados de pauta" con su cuenta publicitaria si el ro
 muestra con los textos fijos de `services_ads.motivo_de_error` (por ejemplo, falta `ads_read`); nunca rompe la ventana.
 """
 import logging
+import re
 from decimal import Decimal
 
 from django.db.models import Sum
@@ -73,13 +74,15 @@ def _anuncio(fila):
 
 def anuncios_de_cuenta(sesion, act):
     """{'anuncios': [...]} o {'error': motivo}: los anuncios de la cuenta publicitaria con su creatividad."""
-    from .services_ads import MetaAdsService, motivo_de_error
+    from .services_ads import MOTIVO_ID_INVALIDO, MetaAdsService, motivo_de_error
     guardado = estado_compartido.get(_clave(sesion, act))
     if isinstance(guardado, dict) and ('anuncios' in guardado or 'error' in guardado):
         return guardado
     servicio = MetaAdsService(sesion.config_meta)
     if not servicio.configurado:
         return {'error': SIN_CUENTA}
+    if not servicio.id_valido or not re.fullmatch(r'act_\d+', str(act or '')):
+        return {'error': MOTIVO_ID_INVALIDO}
     anuncios, parametros, completo = [], {'fields': CAMPOS_ANUNCIO, 'limit': POR_PAGINA}, False
     for _pagina in range(MAX_PAGINAS):
         datos = servicio._get(f'{act}/ads', parametros)

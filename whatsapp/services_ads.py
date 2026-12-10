@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import timedelta
 from typing import Optional
 
@@ -54,6 +55,8 @@ MOTIVO_RANGO = 'Meta dice que la consulta pide demasiados datos: prueba con un r
 MOTIVO_LIMITE = 'Meta pidió bajar el ritmo de consultas de anuncios: se vuelve a intentar en la próxima corrida.'
 MOTIVO_SIN_PERMISO = 'La cuenta publicitaria no dio permiso para leer sus anuncios (ads_read): vuelve a conectarla.'
 MOTIVO_VENCIDA = 'La conexión con Meta venció: vuelve a conectar la cuenta.'
+MOTIVO_ID_INVALIDO = ('El ID de cuenta publicitaria no es válido (debe ser act_ seguido de números): corrígelo en la '
+                      'configuración de Meta de la cuenta.')
 MOTIVO_SIN_RESPUESTA = 'Meta no respondió a la consulta de anuncios: se vuelve a intentar en la próxima corrida.'
 MOTIVO_RECHAZO = 'Meta rechazó la consulta de métricas de anuncios.'
 
@@ -146,6 +149,11 @@ class MetaAdsService:
     def configurado(self) -> bool:
         return bool(self.ad_account_id and self.token)
 
+    @property
+    def id_valido(self) -> bool:
+        """act_ seguido solo de números; con otro valor (por ejemplo «admin») no se llama a Meta."""
+        return bool(re.fullmatch(r'act_\d+', self.ad_account_id or ''))
+
     def _get(self, path: str, params: dict) -> dict:
         params = dict(params or {})
         params['access_token'] = self.token
@@ -173,6 +181,8 @@ class MetaAdsService:
         """Verifica que el token pueda leer la cuenta publicitaria."""
         if not self.ad_account_id:
             return {'error': True, 'message': 'Falta el ID de la cuenta publicitaria (act_XXXX).'}
+        if not self.id_valido:
+            return {'error': True, 'message': MOTIVO_ID_INVALIDO, 'motivo': MOTIVO_ID_INVALIDO}
         if not self.token:
             return {'error': True, 'message': 'No hay token disponible para anuncios.'}
         data = self._get(self.ad_account_id, {
@@ -219,6 +229,8 @@ class MetaAdsService:
         """
         if not self.ad_account_id:
             return {'error': True, 'message': 'Falta el ID de la cuenta publicitaria (act_XXXX).'}
+        if not self.id_valido:
+            return {'error': True, 'message': MOTIVO_ID_INVALIDO, 'motivo': MOTIVO_ID_INVALIDO}
         if not self.token:
             return {'error': True, 'message': 'No hay token disponible para anuncios.'}
         data = self._get(f'{self.ad_account_id}/campaigns', {
@@ -244,6 +256,8 @@ class MetaAdsService:
         un rango de fechas más corto."""
         if not self.ad_account_id:
             return {'error': True, 'message': 'Falta el ID de la cuenta publicitaria.'}
+        if not self.id_valido:
+            return {'error': True, 'message': MOTIVO_ID_INVALIDO, 'motivo': MOTIVO_ID_INVALIDO}
         params = {
             'level': level,
             'fields': CAMPOS_INSIGHTS,
