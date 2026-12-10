@@ -225,7 +225,7 @@ def contexto_pantalla(request):
     completas = {r.pk: r for r in consulta_reglas(request.user, redes).filter(pk__in=sorted(ids))} if ids else {}
     por_pestana = {}
     for clave, paginacion in paginas.items():
-        de_la_pagina = [completas[pk] for pk in paginacion['pagina'].object_list if pk in completas]
+        de_la_pagina = [completas[pk] for pk in paginacion['listado'] if pk in completas]
         for regla in de_la_pagina:
             reglas_publicacion.describir(regla, historias, ahora)
             regla.de_historia = bool(regla.media_id) and regla.media_id in historias

@@ -1128,11 +1128,12 @@ simulado, atendido por privado, pantalla y resumen en vivo con node).
 ## Paginación de Comentarios y de Respuestas automáticas (2026-12-10)
 
 - `/comentarios/<red>/`: ya paginaba en la base (COUNT + LIMIT de a 30, `orden_por_actividad` ordena en SQL); ahora el
-  paginador compartido `paginacion_botones.html` va arriba y abajo de la lista.
+  paginador del sistema (`core.funciones.paginador` + `paginacion.html`) va arriba y abajo de la lista.
 - `/respuestas-automaticas/`: cada pestaña (Comentarios, Mensajes, Historias y menciones) se pagina por su lado de a
   `POR_PAGINA_REGLAS` (20) con `pagina_<pestaña>`, y sus enlaces dejan la pestaña elegida (`pestana`). El reparto en
   pestañas usa una consulta liviana (`reglas_publicacion.reglas_ligeras`, sin resultados) y los resultados de cada regla
   (clics, mensajes, elegidas por la IA) se piden en una sola consulta para las reglas de las páginas que se ven
-  (`reglas_publicacion.paginar_pestanas`). Las fichas de red pasan a enlaces (`?red=`), filtradas en el servidor, y el
+  (`reglas_publicacion.paginar_pestanas`, que llama a `core.funciones.paginador` por pestaña con su `parametro`; la
+  plantilla incluye `paginacion.html` con `page`, `paging`, `url_vars` y `parametro_pagina` de la pestaña). Las fichas de red pasan a enlaces (`?red=`), filtradas en el servidor, y el
   número de cada pestaña es el total, no lo visible. Con `?pub=` (Solo para esta publicación / Generales) se leen solo
   las reglas de esa cuenta y red. Prueba: `whatsapp.test_paginacion_listados.RespuestasAutomaticas`.

@@ -181,16 +181,18 @@ def reglas_ligeras(usuario, redes):
 
 
 def paginar_pestanas(pestanas, parametros, por_pagina):
-    """({pestaña: paginación para `paginacion_botones.html`}, ids de las reglas que se ven). Cada pestaña se pagina
-    por su lado con `pagina_<pestaña>` y sus enlaces la dejan elegida (`pestana`) sin perder la red ni las páginas de
-    las demás. Solo se pagina la lista de ids: los resultados se piden después para esas reglas."""
-    from core.paginacion import consulta_sin_pagina, paginar
+    """({pestaña: lo que pinta `paginacion.html` (`page`, `paging`, `url_vars`, `parametro_pagina`, `listado`)}, ids
+    de las reglas que se ven), con el paginador del sistema (`core.funciones.paginador`). Cada pestaña se pagina por
+    su lado con `pagina_<pestaña>` y sus enlaces la dejan elegida (`pestana`) sin perder la red ni las páginas de las
+    demás. Solo se pagina la lista de ids: los resultados se piden después para esas reglas."""
+    from urllib.parse import urlencode
+    from core.funciones import paginador
     paginas, ids = {}, set()
     for clave, reglas in pestanas.items():
         parametro = f'pagina_{clave}'
-        pagina = paginar([r.pk for r in reglas], parametros.get(parametro), por_pagina)
-        filtros = parametros.copy()
-        filtros['pestana'] = clave
-        paginas[clave] = {'pagina': pagina, 'consulta': consulta_sin_pagina(filtros, parametro), 'parametro': parametro}
-        ids.update(pagina.object_list)
+        filtros = [(k, v) for k in parametros if k not in (parametro, 'pestana') for v in parametros.getlist(k) if v]
+        url_vars = '&' + urlencode(filtros + [('pestana', clave)])
+        paginas[clave] = paginador(None, [r.pk for r in reglas], por_pagina, {}, url_vars, parametro=parametro,
+                                   pagina=parametros.get(parametro) or 1)
+        ids.update(paginas[clave]['listado'])
     return paginas, ids

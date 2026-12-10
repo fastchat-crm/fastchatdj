@@ -57,11 +57,11 @@
                 <div class="tab-pane fade{% if t.activa %} show active{% endif %}" id="ra-panel-{{ t.clave }}" role="tabpanel" aria-labelledby="ra-tab-{{ t.clave }}" tabindex="0">
                     <p class="ra-ayuda">{{ t.ayuda }}</p>
                     {% if t.reglas %}
-                        {% include 'paginacion_botones.html' with p=t.paginacion arriba=True %}
+                        {% include 'paginacion.html' with page=t.paginacion.page paging=t.paginacion.paging url_vars=t.paginacion.url_vars parametro_pagina=t.paginacion.parametro_pagina sin_vacio=True %}
                         <div class="ra-reglas">
                             {% for r in t.reglas %}{% include 'whatsapp/reglas_comentarios/_fila_regla.html' with prefijo=t.clave %}{% endfor %}
                         </div>
-                        {% include 'paginacion_botones.html' with p=t.paginacion %}
+                        {% include 'paginacion.html' with page=t.paginacion.page paging=t.paginacion.paging url_vars=t.paginacion.url_vars parametro_pagina=t.paginacion.parametro_pagina sin_vacio=True %}
                     {% endif %}
                     {% if t.flujos %}
                         <div class="card mb-3">
