@@ -1,0 +1,21 @@
+{% extends 'docs/base_docs.html' %}
+
+{% block docs_principal %}
+    <div class="docs-main dc-principal">
+        <header class="dc-doc-cabecera">
+            <h2 class="dc-doc-titulo">Historial de cambios</h2>
+            <p class="dc-doc-meta">{{ total }} cambio{{ total|pluralize }} de los últimos 60 días, leídos del historial de git del servidor.</p>
+        </header>
+        {% if motivo %}
+            <div class="alert alert-warning" role="status">{{ motivo }}</div>
+        {% endif %}
+        {% for dia in dias %}
+            <h3 class="dc-dia">{{ dia.fecha }}</h3>
+            <ul class="dc-cambios">
+                {% for c in dia.cambios %}
+                    <li><code class="dc-sha">{{ c.sha }}</code> {{ c.texto }}</li>
+                {% endfor %}
+            </ul>
+        {% endfor %}
+    </div>
+{% endblock %}

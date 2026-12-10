@@ -1,0 +1,146 @@
+{% extends 'docs/base_docs.html' %}
+
+{% block docs_cuerpo %}
+    <div class="dc-cron">
+        <div class="dc-cron-resumen">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md">
+                    {% if origen == 'crontab' %}
+                        <p class="mb-0">Leído en vivo del crontab del usuario que corre la app y de las unidades de systemd. Se guarda 60 segundos.</p>
+                    {% else %}
+                        <p class="mb-0 dc-cron-aviso"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ motivo }} Se muestran las líneas documentadas en <code>cron_jobs/README.md</code>, que pueden no ser las reales.</p>
+                    {% endif %}
+                </div>
+                <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+                    {% if doc_crons %}
+                        <a class="btn btn-secondary" href="{{ doc_crons.url }}"><i class="fa fa-book me-1" aria-hidden="true"></i>Leer cron_jobs/README.md</a>
+                    {% endif %}
+                    <a class="btn btn-primary" href="{{ url_docs }}?pagina=cron&amp;refrescar=1"><i class="fa fa-arrows-rotate me-1" aria-hidden="true"></i>Actualizar ahora</a>
+                </div>
+            </div>
+            <ul class="dc-cifras" aria-label="Resumen">
+                <li><b>{{ tareas|length }}</b> programada{{ tareas|length|pluralize }} en el crontab</li>
+                <li><b>{{ systemd|length }}</b> por systemd</li>
+                <li><b>{{ sin_programar|length }}</b> script{{ sin_programar|length|pluralize }} sin programar</li>
+                <li{% if faltantes %} class="dc-cifra-mal"{% endif %}><b>{{ faltantes|length }}</b> programada{{ faltantes|length|pluralize }} sin su script</li>
+                <li><b>{{ total_scripts }}</b> script{{ total_scripts|pluralize }} en <code>cron_jobs/</code></li>
+            </ul>
+        </div>
+
+        <ul class="nav nav-tabs dc-cron-pestanas" role="tablist" aria-label="Tareas programadas">
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link active" id="dc-p-programadas" data-bs-toggle="tab" data-bs-target="#dc-programadas" role="tab" aria-controls="dc-programadas" aria-selected="true">Programadas <span class="badge bg-secondary ms-1">{{ tareas|length }}</span></button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link" id="dc-p-systemd" data-bs-toggle="tab" data-bs-target="#dc-systemd" role="tab" aria-controls="dc-systemd" aria-selected="false" tabindex="-1">Por systemd <span class="badge bg-secondary ms-1">{{ systemd|length }}</span></button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link" id="dc-p-sin" data-bs-toggle="tab" data-bs-target="#dc-sin" role="tab" aria-controls="dc-sin" aria-selected="false" tabindex="-1">Sin programar <span class="badge bg-secondary ms-1">{{ sin_programar|length }}</span></button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link" id="dc-p-faltan" data-bs-toggle="tab" data-bs-target="#dc-faltan" role="tab" aria-controls="dc-faltan" aria-selected="false" tabindex="-1">Sin su script <span class="badge {% if faltantes %}bg-danger{% else %}bg-secondary{% endif %} ms-1">{{ faltantes|length }}</span></button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link" id="dc-p-otras" data-bs-toggle="tab" data-bs-target="#dc-otras" role="tab" aria-controls="dc-otras" aria-selected="false" tabindex="-1">Otras del servidor <span class="badge bg-secondary ms-1">{{ otras|length }}</span></button>
+            </li>
+        </ul>
+
+        <div class="tab-content dc-cron-paneles">
+            <div class="tab-pane fade show active" id="dc-programadas" role="tabpanel" aria-labelledby="dc-p-programadas" tabindex="0">
+                {% if tareas %}
+                    <ul class="dc-tareas">
+                        {% for t in tareas %}
+                            {% include 'docs/_tarea.html' %}
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="dc-vacio"><p class="mb-0">El crontab no tiene tareas de fastchat.</p></div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="dc-systemd" role="tabpanel" aria-labelledby="dc-p-systemd" tabindex="0">
+                {% if systemd %}
+                    <ul class="dc-tareas">
+                        {% for u in systemd %}
+                            <li class="dc-tarea">
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-4 col-xl-3">
+                                        <span class="dc-horario">{{ u.horario }}</span>
+                                        <code class="dc-expresion">{{ u.unidad }}</code>
+                                    </div>
+                                    <div class="col-12 col-md-8 col-xl-9">
+                                        <span class="dc-script">{{ u.script }}</span>
+                                        <code class="dc-comando">{{ u.comando }}</code>
+                                    </div>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="dc-vacio"><p class="mb-0">Ninguna unidad de systemd ejecuta un script de <code>cron_jobs/</code>.</p></div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="dc-sin" role="tabpanel" aria-labelledby="dc-p-sin" tabindex="0">
+                {% if sin_programar %}
+                    <p class="dc-nota">Están en <code>cron_jobs/</code> pero no salen en el crontab ni en systemd. Algunos son manuales a propósito; la frecuencia es la que dice el README.</p>
+                    <ul class="dc-tareas">
+                        {% for s in sin_programar %}
+                            <li class="dc-tarea">
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-4 col-xl-3">
+                                        <span class="dc-script">{{ s.script }}</span>
+                                        <span class="dc-frecuencia">{{ s.frecuencia|default:"Sin frecuencia en el README" }}</span>
+                                    </div>
+                                    <div class="col-12 col-md-8 col-xl-9">
+                                        <p class="dc-descripcion">{{ s.descripcion|default:"El README no lo describe todavía." }}</p>
+                                        {% if doc_crons %}<a class="dc-enlace" href="{{ doc_crons.url }}#{{ s.ancla }}">Ver en el README</a>{% endif %}
+                                    </div>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="dc-vacio"><p class="mb-0">Todos los scripts de <code>cron_jobs/</code> están programados.</p></div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="dc-faltan" role="tabpanel" aria-labelledby="dc-p-faltan" tabindex="0">
+                {% if faltantes %}
+                    <p class="dc-nota dc-cron-aviso">Estas líneas del crontab llaman a un script que ya no está en <code>cron_jobs/</code>: fallan en cada corrida.</p>
+                    <ul class="dc-tareas">
+                        {% for t in faltantes %}
+                            {% include 'docs/_tarea.html' %}
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="dc-vacio"><p class="mb-0">Cada línea programada tiene su script.</p></div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="dc-otras" role="tabpanel" aria-labelledby="dc-p-otras" tabindex="0">
+                {% if otras %}
+                    <p class="dc-nota">Líneas del mismo crontab que no son de fastchat (otros sistemas del servidor). Lo que parece un secreto sale oculto.</p>
+                    <ul class="dc-tareas">
+                        {% for o in otras %}
+                            <li class="dc-tarea">
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-4 col-xl-3">
+                                        <span class="dc-horario">{{ o.horario }}</span>
+                                        <code class="dc-expresion">{{ o.expresion }}</code>
+                                    </div>
+                                    <div class="col-12 col-md-8 col-xl-9">
+                                        {% if o.comentario %}<p class="dc-descripcion">{{ o.comentario }}</p>{% endif %}
+                                        <code class="dc-comando">{{ o.comando }}</code>
+                                    </div>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="dc-vacio"><p class="mb-0">El crontab no tiene otras tareas.</p></div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}

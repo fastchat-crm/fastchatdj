@@ -1,0 +1,28 @@
+{% extends 'docs/base_docs.html' %}
+
+{% block docs_principal %}
+    <div class="docs-main dc-principal">
+        <header class="dc-doc-cabecera">
+            <h2 class="dc-doc-titulo">Resultados para «{{ consulta }}»</h2>
+            <p class="dc-doc-meta">{{ resultados|length }} documento{{ resultados|length|pluralize }} con todas las palabras, sin importar tildes ni mayúsculas.</p>
+        </header>
+        {% if resultados %}
+            <ul class="dc-docs">
+                {% for r in resultados %}
+                    <li class="dc-doc-fila">
+                        <a class="dc-doc-enlace" href="{{ r.doc.url }}">{{ r.doc.titulo }}</a>
+                        <span class="dc-doc-meta">{{ r.doc.grupo }} · <code>{{ r.doc.ruta }}</code> · {{ r.veces }} coincidencia{{ r.veces|pluralize }}</span>
+                        {% for f in r.fragmentos %}
+                            <p class="dc-fragmento">{% for texto, marcado in f %}{% if marcado %}<mark>{{ texto }}</mark>{% else %}{{ texto }}{% endif %}{% endfor %}</p>
+                        {% endfor %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="dc-vacio">
+                <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+                <p class="mb-0">Ningún documento tiene todas esas palabras. Prueba con menos palabras o con otra forma de decirlo.</p>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,25 @@
+<aside class="docs-sidebar dc-indice" aria-label="Índice de la documentación">
+    <form class="docs-sidebar-search" method="get" action="{{ url_docs }}" role="search">
+        <input type="hidden" name="pagina" value="buscar">
+        <i class="fa fa-search" aria-hidden="true"></i>
+        <input type="search" name="q" value="{{ consulta }}" maxlength="120" placeholder="Buscar en todo" aria-label="Buscar en la documentación" data-dc-filtro>
+    </form>
+    <div class="dc-indice-movil d-lg-none">
+        <button type="button" class="btn btn-secondary btn-sm w-100" data-bs-toggle="collapse" data-bs-target="#dc-indice-lista" aria-expanded="false" aria-controls="dc-indice-lista"><i class="fa fa-list me-1" aria-hidden="true"></i>Ver el índice</button>
+    </div>
+    <div class="collapse d-lg-block" id="dc-indice-lista">
+        {% for seccion in sidebar %}
+            <div class="docs-sb-group" data-dc-grupo>
+                <h2 class="docs-sb-title">{{ seccion.titulo }} <span class="dc-cuenta">{{ seccion.items|length }}</span></h2>
+                <ul class="docs-sb-list">
+                    {% for item in seccion.items %}
+                        <li data-dc-item>
+                            <a href="{{ item.url }}" class="docs-sb-item{% if item.slug == slug_actual %} active{% endif %}"{% if item.slug == slug_actual %} aria-current="page"{% endif %}>{{ item.nombre }}</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endfor %}
+        <p class="dc-sin-titulos d-none" data-dc-vacio>Ningún título coincide. Pulsa Enter para buscar dentro de los documentos.</p>
+    </div>
+</aside>

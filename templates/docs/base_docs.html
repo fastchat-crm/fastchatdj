@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block head %}
+    <link rel="stylesheet" href="/static/stylenew/docs.css?v1.1">
+    <link rel="stylesheet" href="/static/css/seguridad/documentacion.css?v1.0">
+{% endblock %}
+
+{% block content %}
+    <div class="dc">
+        <div class="dc-cabecera">
+            <h1 class="dc-titulo">Documentación</h1>
+            <p class="dc-sub">Se arma sola con los documentos del repositorio: <code>.ai/docs</code>, el README de cada módulo y <code>cron_jobs/README.md</code>. Cuando el equipo actualiza un documento, esta hoja cambia con él.</p>
+        </div>
+        <ul class="nav nav-tabs dc-pestanas" aria-label="Secciones de la documentación">
+            <li class="nav-item">
+                <a class="nav-link{% if slug_actual != 'cron' %} active{% endif %}" href="{{ url_docs }}"{% if slug_actual != 'cron' %} aria-current="page"{% endif %}><i class="fa fa-book me-1" aria-hidden="true"></i>Documentación</a>
+            </li>
+            {% if es_superusuario %}
+                <li class="nav-item">
+                    <a class="nav-link{% if slug_actual == 'cron' %} active{% endif %}" href="{{ url_docs }}?pagina=cron"{% if slug_actual == 'cron' %} aria-current="page"{% endif %}><i class="fa fa-clock me-1" aria-hidden="true"></i>Tareas programadas (cron)</a>
+                </li>
+            {% endif %}
+        </ul>
+        {% if aviso %}
+            <div class="alert alert-warning" role="status">{{ aviso }}</div>
+        {% endif %}
+        {% block docs_cuerpo %}
+            <div class="row g-3">
+                <div class="col-12 col-lg-4 col-xl-3">
+                    {% include 'docs/_indice.html' %}
+                </div>
+                <div class="col-12 col-lg-8 col-xl-9">
+                    {% block docs_principal %}{% endblock %}
+                </div>
+            </div>
+        {% endblock %}
+    </div>
+{% endblock %}
+
+{% block jscript %}
+    <script src="/static/js/seguridad/documentacion.js?v1.0"></script>
+{% endblock %}

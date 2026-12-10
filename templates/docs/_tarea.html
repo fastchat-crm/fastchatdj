@@ -1,0 +1,50 @@
+<li class="dc-tarea">
+    <div class="row g-2">
+        <div class="col-12 col-md-4 col-xl-3">
+            <span class="dc-horario">{{ t.horario }}</span>
+            <code class="dc-expresion">{{ t.expresion }}</code>
+        </div>
+        <div class="col-12 col-md-8 col-xl-6">
+            <span class="dc-script">{{ t.script|default:"Sin script de cron_jobs" }}{% if t.argumentos %} <code>{{ t.argumentos }}</code>{% endif %}</span>
+            {% if t.script and not t.existe %}<span class="badge bg-danger ms-1">El script no existe</span>{% endif %}
+            <p class="dc-descripcion">{{ t.descripcion|default:t.comentario|default:"El README no lo describe todavía." }}</p>
+        </div>
+        <div class="col-12 col-xl-3 dc-ultimo">
+            {% if t.ultima %}
+                <span class="dc-ultimo-fecha">{% if t.ultima.aprox %}Cerca del {% endif %}{{ t.ultima.fecha|default:"sin fecha" }}</span>
+                <span class="dc-ultimo-texto">Último aviso en el log: {{ t.ultima.texto|truncatechars:90 }}</span>
+            {% elif t.log_legible is False %}
+                <span class="dc-ultimo-texto">No se pudo leer el log</span>
+            {% elif t.log %}
+                <span class="dc-ultimo-texto">Sin avisos en los últimos 2 MB del log</span>
+            {% else %}
+                <span class="dc-ultimo-texto">Sin log</span>
+            {% endif %}
+        </div>
+    </div>
+    <details class="dc-detalle">
+        <summary>Comando, bloqueo y log</summary>
+        <dl class="row g-1 mb-0">
+            <dt class="col-12 col-md-2">Comando</dt>
+            <dd class="col-12 col-md-10"><code class="dc-comando">{{ t.comando }}</code></dd>
+            <dt class="col-12 col-md-2">Bloqueo</dt>
+            <dd class="col-12 col-md-10">{% if t.lock %}<code>{{ t.lock }}</code>{% else %}Sin <code>flock</code>: dos corridas pueden encimarse{% endif %}</dd>
+            <dt class="col-12 col-md-2">Log</dt>
+            <dd class="col-12 col-md-10">{% if t.log %}<code>{{ t.log }}</code>{% else %}No guarda log{% endif %}</dd>
+            {% if t.lineas %}
+                <dt class="col-12 col-md-2">Últimos avisos</dt>
+                <dd class="col-12 col-md-10">
+                    <ul class="dc-log">
+                        {% for l in t.lineas %}
+                            <li>{% if l.aprox and l.fecha %}<span class="dc-log-fecha">cerca del {{ l.fecha }}</span> {% endif %}{{ l.texto }}</li>
+                        {% endfor %}
+                    </ul>
+                </dd>
+            {% endif %}
+            {% if doc_crons and t.ancla %}
+                <dt class="col-12 col-md-2">Documentación</dt>
+                <dd class="col-12 col-md-10"><a class="dc-enlace" href="{{ doc_crons.url }}#{{ t.ancla }}">{{ t.script }} en el README</a></dd>
+            {% endif %}
+        </dl>
+    </details>
+</li>

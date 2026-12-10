@@ -1,0 +1,51 @@
+{% extends 'docs/base_docs.html' %}
+
+{% block docs_principal %}
+    <div class="docs-main dc-principal">
+        <header class="dc-hero">
+            <h2 class="dc-hero-titulo">Todo lo que hace fastchat hoy</h2>
+            <p class="dc-hero-texto">{{ total_docs }} documentos leídos del repositorio, con su fecha de última actualización. Usa el buscador para encontrar una pantalla, una regla o un archivo dentro de todos ellos.</p>
+            {% if principal %}
+                <a class="btn btn-primary" href="{{ principal.url }}"><i class="fa fa-map me-1" aria-hidden="true"></i>Abrir el mapa de funcionalidades</a>
+            {% endif %}
+        </header>
+
+        {% if novedades_html %}
+            <section class="dc-seccion" aria-labelledby="dc-novedades">
+                <h2 class="dc-seccion-titulo" id="dc-novedades">Novedades</h2>
+                <p class="dc-seccion-nota">Del mapa de funcionalidades (<code>.ai/docs/funcionalidades.md</code>, sección «Novedades»).</p>
+                <div class="dc-md">{{ novedades_html|safe }}</div>
+            </section>
+        {% endif %}
+
+        {% if cambios %}
+            <section class="dc-seccion" aria-labelledby="dc-ultimos">
+                <h2 class="dc-seccion-titulo" id="dc-ultimos">Últimos cambios</h2>
+                {% for dia in cambios %}
+                    <h3 class="dc-dia">{{ dia.fecha }}</h3>
+                    <ul class="dc-cambios">
+                        {% for c in dia.cambios %}
+                            <li><code class="dc-sha">{{ c.sha }}</code> {{ c.texto }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endfor %}
+                <a class="dc-enlace" href="{{ url_docs }}?pagina=cambios">Ver el historial completo</a>
+            </section>
+        {% endif %}
+
+        {% for g in grupos %}
+            <section class="dc-seccion" aria-labelledby="dc-grupo-{{ forloop.counter }}">
+                <h2 class="dc-seccion-titulo" id="dc-grupo-{{ forloop.counter }}">{{ g.titulo }} <span class="dc-cuenta">{{ g.docs|length }}</span></h2>
+                <ul class="dc-docs">
+                    {% for d in g.docs %}
+                        <li class="dc-doc-fila">
+                            <a class="dc-doc-enlace" href="{{ d.url }}">{{ d.titulo }}</a>
+                            {% if d.resumen %}<p class="dc-doc-resumen">{{ d.resumen }}</p>{% endif %}
+                            <span class="dc-doc-meta"><code>{{ d.ruta }}</code> · actualizado el {{ d.modificado|date:"d/m/Y" }} · {{ d.minutos }} min de lectura</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endfor %}
+    </div>
+{% endblock %}

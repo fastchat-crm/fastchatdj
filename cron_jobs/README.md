@@ -32,15 +32,26 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `aprender_conversaciones.py` | Minería nocturna: genera FAQs desde chats exitosos + resumen por contacto (gasta tokens LLM) | El bot no aprende solo; todo es curación manual | 1 vez/día 3am |
 | `publicar_programadas.py` | Publica en Facebook e Instagram las piezas aprobadas del Planificador (`/publicaciones/planificador/`) cuando llega su hora y borra las imágenes publicadas hace más de 30 días | Las piezas aprobadas quedan en "programada" y vencen sin salir | Cada minuto (desde el 2026-12-04) |
 | `armar_reels.py` | Arma de a uno, en todo el servidor, los videos de los reels que el cliente puso en cola en el Planificador, y borra los MP4 vencidos (30 días después de publicados, 24 horas después de descartados) | Los reels quedan "en cola" y nunca tienen video | Cada 1 min |
-| `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 (**no instalado**) |
-| `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min (**no instalado**) |
-| `actualizar_tarifas_meta.py` | Baja la tarjeta oficial de precios de Meta y actualiza «Tarifas Meta» (lo mismo que el botón «Actualizar desde Meta») | Las tarifas solo cambian cuando alguien pulsa el botón; el costo estimado de las plantillas usa la tarjeta vieja | Diario 06:10 (**no instalado**) |
+| `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 |
+| `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min |
+| `actualizar_tarifas_meta.py` | Baja la tarjeta oficial de precios de Meta y actualiza «Tarifas Meta» (lo mismo que el botón «Actualizar desde Meta») | Las tarifas solo cambian cuando alguien pulsa el botón; el costo estimado de las plantillas usa la tarjeta vieja | Diario 06:10 |
 | `enviar_correo_prueba.py` | Diagnóstico manual del SMTP | — (no se programa) | Manual |
 
 Regla de dedo: **los 3 primeros son el marketing**, los 5 siguientes son **la higiene
 de la operación**, y `aprender_conversaciones` es **la mejora continua**. Si solo vas a
 conectar unos pocos: `ejecutar_campanas`, `enviar_mensajes_programados` y
 `enviar_mensaje_despedida` son el mínimo para que lo visible en la UI funcione.
+
+## Qué está programado de verdad
+
+La pantalla **Documentación › Tareas programadas (cron)** (`/seguridad/documentacion/?pagina=cron`, solo superusuario)
+lee en vivo el crontab del usuario que corre la app y las unidades de systemd que ejecutan un script de esta carpeta, y
+muestra por script el horario en palabras, la frase de la tabla de arriba, el candado `flock`, el log y sus últimos
+avisos en `/var/log/fastchat_crons.log`; también los scripts sin programar y las líneas cuyo script ya no existe. La
+frase de cada script sale de la tabla «Resumen»: al agregar un cron, sumarle su fila con el nombre entre comillas
+invertidas. Las marcas «no instalado» de las secciones de abajo cuentan cómo se entregó cada script; al 2026-12-10 el
+crontab de root ya tenía `recolectar_metricas.py` (las cuatro tareas), `importar_historial.py`,
+`actualizar_tarifas_meta.py`, `publicar_programadas.py` (cada minuto) y `armar_reels.py`.
 
 ## Cómo conectarlos
 

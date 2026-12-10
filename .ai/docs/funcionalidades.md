@@ -13,6 +13,43 @@ Rutas de montaje: `whatsapp/` → `/whatsapp/`, `crm/` → `/crm/`, `agenda/` �
 
 ---
 
+## Novedades (diciembre 2026)
+
+Lo que entró del 1 al 10 de diciembre. Cada punto lleva al documento con el detalle; la pantalla Documentación
+(`/seguridad/documentacion/`) muestra esta sección en su inicio y el historial de git completo en «Historial de cambios».
+
+- **Generar con IA** (`/publicaciones/generar-con-ia/`, módulo propio separado del Planificador): editor del arte
+  estilo Canva (barra contextual, clic derecho, guías, zoom y capas), editor libre con color por elemento, «Pedir a la
+  IA» sobre un elemento, Sin fondo, **Carrusel** y **Reel** de punta a punta, **Pauta (opcional)** con el anuncio
+  siempre creado en pausa y «Activar» en el Planificador, «**Ampliar**» las vistas previas (arte, redes, carrusel y
+  reel), **borradores** automáticos y **Mis posts** con filtros por estado, miniatura, duplicar y costo de IA. Los
+  **costos de IA solo los ve el superusuario** (se siguen guardando para la traza). Detalle en
+  [planificador_contenido.md](planificador_contenido.md) y [magnific.md](magnific.md).
+- **Uso y costos** (`/crm/centro-ia/uso/`): **costo real** por llamada (texto por tokens, imagen por imagen, video por
+  segundo), **rango de fechas** (Hoy, Ayer, 7 y 30 días, mes y rango propio; un día va por hora), **Hoy en vivo** que
+  se refresca cada 15 s, desgloses **por uso**, modelo, clave y usuario, y las **trazas** de cada llamada. Detalle en
+  [centro_ia_uso_alertas.md](centro_ia_uso_alertas.md).
+- **Respuestas automáticas por publicación** (`/respuestas-automaticas/?red=&pub=`): desde el menú de una publicación
+  se abren sus reglas con la publicación firmada en la URL, reglas propias y generales («¿Cuál gana?»), formulario por
+  pasos y palabras clave que coinciden enteras. Detalle en [instagram_comentarios.md](instagram_comentarios.md).
+- **Acuses de lectura de Instagram y Messenger** en el chat: entregado y leído con los avisos de Meta, sin reloj en lo
+  que ya se envió. Detalle en [conversaciones.md](conversaciones.md).
+- **Árbol de URLs y Árbol de grupos** (`/seguridad/arbol-de-url/`, `/seguridad/arbol-de-grupos-url/`): filtros por
+  perfil, rol, aplicación y texto, y «Mover a…» un módulo de sección otra vez. Detalle en [perfiles.md](perfiles.md) §22.
+- **Tarifas Meta automáticas** (`/whatsapp/tarifas/`): «Actualizar desde Meta» y el cron diario
+  `actualizar_tarifas_meta.py` (06:10); los envíos sin tarifa ya no salen como $0. Detalle en
+  [plantillas_meta.md](plantillas_meta.md) y [cron_jobs/README.md](../../cron_jobs/README.md).
+- **Conexiones de la plataforma: trámites de Meta** (`/seguridad/conexiones/`): el resultado de «Comprobar» reemplaza
+  la marca a mano y App Review lista todos los permisos. Detalle en [conexiones_plataforma.md](conexiones_plataforma.md).
+- **Menú y acceso solo desde las tablas** (portado de Softar): `Modulo`, `ModuloGrupo` y `GroupModulo` deciden qué se ve y
+  quién entra. Detalle en [perfiles.md](perfiles.md).
+- **Planificador y calendario**: reintento de la confirmación de la red al minuto, a los 2 y a los 5; el día cargado
+  muestra 3 piezas en el mes y 6 en la semana con «+N más»; «Sugerir con IA» abre Generar con IA con el día elegido.
+- **Documentación** (`/seguridad/documentacion/`): se arma con estos documentos (índice, buscador y fecha de cada uno)
+  y suma la pestaña «Tareas programadas (cron)» para el superusuario.
+
+---
+
 ## whatsapp/ — motor central de mensajería multicanal
 
 ### Guía de redes (`/whatsapp/centro/` y `/whatsapp/centro/<red>/`, `view_centro.py`)
@@ -249,7 +286,24 @@ Desde 2026-07-15 WhatsApp tiene su propio monitoreo (`whatsapp/view_monitoreo.py
 - Configuración global (singleton `Configuracion`): branding, canales activos, token IA del sistema, Tika, cierre higiénico. Términos y condiciones.
 - Credenciales de Meta (`CredencialMetaApp`) en Conexiones de la plataforma › Meta › Credenciales (`/seguridad/conexiones/?red=meta&sub=credenciales`), con autodetección y checklist de validación (`meta/autodetect.py`, `meta/validacion.py`); `/seguridad/credencial-meta/` solo redirige allí (2026-12-02).
 - RBAC: roles (`Group`), URLs por rol (`GroupModulo`), árbol de módulos/sidebar, mantenimiento de URLs. Desde Mantenimiento de URLs (`/seguridad/modulo/urls/`) cada módulo se asigna a grupos del sidebar Y se habilita a roles directamente (acciones `roles_modulo`/`guardar_roles_modulo`, crea el `GroupModulo` del rol si no existe).
-- Auditoría de acciones de usuario; multi-empresa (`Empresa`); backups de BD descargables (grilla semanal); documentación in-app por temas.
+- Auditoría de acciones de usuario; multi-empresa (`Empresa`); backups de BD descargables (grilla semanal).
+- Documentación (`/seguridad/documentacion/`, `seguridad/docs/documentacion.py`, lógica en
+  `seguridad/funciones_documentacion.py`): se arma sola con `.ai/docs/*.md`, el `README.md` de cada app, `docs/*.md` y
+  los `README.md`/`AGENTS.md`/`CLAUDE.md` de la raíz. Índice lateral por grupos (Funcionalidades, Módulos del código,
+  Guías técnicas, Estudios y planes, Para desarrolladores) con filtro al escribir, buscador en todo el texto
+  (`?pagina=buscar&q=`, sin tildes ni mayúsculas), cada documento con su índice «En esta página» (`?pagina=doc-<slug>`),
+  inicio con la sección «Novedades» de este archivo y los últimos cambios de git (`?pagina=cambios`, 60 días). El
+  Markdown se dibuja con `markdown-it-py` sin HTML crudo y pasa por `nh3`; los enlaces a otro `.md` se vuelven enlaces
+  de la pantalla. Las guías escritas a mano (`?pagina=conectar-whatsapp-business`, `conectar-instagram-tiktok`,
+  `sesiones-whatsapp`, `mensajeria-instantanea`, `webhooks`, `novedades`) siguen en «Guías paso a paso».
+- Pestaña «Tareas programadas (cron)» (`?pagina=cron`, solo superusuario, `seguridad/funciones_tareas_programadas.py`):
+  lee en vivo `crontab -l` (tope de 5 s; si no puede, las líneas documentadas en `cron_jobs/README.md` con aviso) y las
+  unidades de systemd que corren un script de `cron_jobs/`; muestra el horario en palabras («cada minuto», «cada día a
+  las 06:10»), el script y sus argumentos, la descripción de la tabla del README, el bloqueo `flock`, el log y los
+  últimos avisos de cada script en `/var/log/fastchat_crons.log` (últimos 2 MB, filtrados por el nombre del script, su
+  `PROCESO` y los módulos que solo él importa; las trazas sin fecha llevan la de la línea fechada anterior como «cerca
+  del»). Pestañas: Programadas, Por systemd, Sin programar, Sin su script y Otras del servidor. Lo que parece un secreto
+  en un comando o en el log sale como `••••••`. Caché de 60 s y «Actualizar ahora» (`&refrescar=1`).
 - Mailing masivo (listas + tareas de envío + plantillas); push broadcast (Web Push); notificaciones internas (`/notificaciones/`).
 - Suplantar sesión de usuario (soporte); inicio `/panel/` según el perfil activo (cliente: tres etapas Planificación, Publicación y Seguimiento con lo pendiente de cada una, más el estado de los canales del equipo; administrativo: estado de servicios y resumen de la plataforma); menú por tipo (Mensajes, Contenido con Reels, Videos e Historias, Contactos y ventas, Campañas, Conexiones, Asistente IA y Ajustes) y, solo en el perfil administrativo, el rótulo "Administración" y Plataforma; ver `.ai/docs/perfiles.md`; `/api/enviar-mensaje/` deshabilitada: responde 410 y remite a la API v1 (`docs/SEGURIDAD.md` §2.18).
 
@@ -277,6 +331,7 @@ Desde 2026-07-15 WhatsApp tiene su propio monitoreo (`whatsapp/view_monitoreo.py
 ## cron_jobs/ — tareas programadas (detalle en `cron_jobs/README.md`)
 
 ejecutar_campanas (1 min) · enviar_mensajes_programados (1 min) · enviar_mensaje_reconexion (15 min) · enviar_mensaje_despedida (10 min) · reabrir_pospuestas (5 min) · reconectar_sesiones (5 min) · enviar_recordatorios_turnos (15 min) · aprender_conversaciones (diario) · enviar_correo_prueba (manual).
+Lo que de verdad está programado en el servidor, con su último aviso en el log, se ve en Documentación › Tareas programadas (cron).
 
 ---
 

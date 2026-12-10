@@ -1,0 +1,42 @@
+{% extends 'docs/base_docs.html' %}
+
+{% block docs_principal %}
+    <div class="row g-3">
+        <div class="col-12 col-xxl-9">
+            <article class="docs-main dc-principal" aria-labelledby="dc-doc-titulo">
+                <nav class="docs-breadcrumb" aria-label="Ruta">
+                    <a href="{{ url_docs }}">Documentación</a>
+                    <i class="fa fa-chevron-right docs-bc-sep" aria-hidden="true"></i>
+                    <span>{{ doc.grupo }}</span>
+                </nav>
+                <header class="dc-doc-cabecera">
+                    <h2 class="dc-doc-titulo" id="dc-doc-titulo">{{ doc.titulo }}</h2>
+                    <p class="dc-doc-meta"><code>{{ doc.ruta }}</code> · actualizado el {{ doc.modificado|date:"d/m/Y H:i" }} · {{ doc.minutos }} min de lectura</p>
+                </header>
+                {% if indice %}
+                    <details class="dc-toc-movil d-xxl-none">
+                        <summary>En esta página</summary>
+                        <ul class="dc-toc-lista">
+                            {% for e in indice %}
+                                <li class="dc-toc-n{{ e.nivel }}"><a href="#{{ e.id }}">{{ e.texto }}</a></li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endif %}
+                <div class="dc-md">{{ html|safe }}</div>
+            </article>
+        </div>
+        {% if indice %}
+            <div class="col-xxl-3 d-none d-xxl-block">
+                <nav class="dc-toc" aria-label="En esta página">
+                    <h2 class="dc-toc-titulo">En esta página</h2>
+                    <ul class="dc-toc-lista">
+                        {% for e in indice %}
+                            <li class="dc-toc-n{{ e.nivel }}"><a href="#{{ e.id }}">{{ e.texto }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
