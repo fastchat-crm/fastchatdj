@@ -148,11 +148,11 @@ class ConBase(TestCase):
                                       for n in range(30)])
         _respuesta, captura = self._pedir(self.yo, red='whatsapp')
         self.assertEqual((len(captura['data']['filas']), captura['data']['total']), (21, 32))
-        self.assertEqual(captura['data']['pagina'].paginator.num_pages, 2)
+        self.assertEqual(captura['data']['paging']['num_pages'], 2)
         _respuesta, captura = self._pedir(self.yo, red='whatsapp', page='2')
         self.assertEqual(len(captura['data']['filas']), 11)
         _respuesta, captura = self._pedir(self.yo, red='whatsapp', page='99')
-        self.assertEqual(captura['data']['pagina'].number, 2)
+        self.assertEqual(captura['data']['page'].number, 2)
 
     def test_red_que_el_rol_no_abre_no_se_ofrece_ni_amplia(self):
         _respuesta, captura = self._pedir(self.yo, rutas=('/facebook/contactos/', '/instagram/contactos/'))

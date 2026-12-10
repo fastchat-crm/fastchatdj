@@ -8,13 +8,12 @@ permisos: `whatsapp/contactos_unificados.py`.
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
 from django.db.models import Count
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from core.funciones import addData
+from core.funciones import addData, paginador
 
 from . import bandeja
 from . import contactos_unificados as cu
@@ -104,23 +103,18 @@ def _render(request, red, redes, abiertas):
         totales[r] = base.count()
     if red != cu.TODAS:
         totales = {r: totales[r] for r in abiertas}
-    pagina = Paginator(consulta.select_related('sesion').order_by('contacto_nombre', 'id'), cu.POR_PAGINA) \
-        .get_page(request.GET.get('page'))
-    contactos = list(pagina.object_list)
-    etiquetas = _etiquetas_por_contacto(contactos)
-    filas = [cu.fila(c, bandeja.RED_DE_PROVEEDOR, etiquetas.get(c.pk, [])) for c in contactos]
     barra = cu.barra(red, abiertas, redes, cuentas, cuenta, criterio, totales)
     data = {'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': request.path}
     addData(request, data)
+    filtros_url = urlencode(barra['filtros']) + ('&cuenta=' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else '')
+    paginador(request, consulta.select_related('sesion').order_by('contacto_nombre', 'id'), cu.POR_PAGINA, data,
+              '&' + filtros_url.lstrip('&') if filtros_url else '')
+    contactos = list(data['listado'])
+    etiquetas = _etiquetas_por_contacto(contactos)
     data.update({
-        'barra': barra, 'pagina': pagina, 'filas': filas, 'total': pagina.paginator.count,
-        'cuenta_no_disponible': bool(valor) and cuenta is None,
-        'consulta_pagina': (urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
-                           + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''),
+        'barra': barra, 'filas': [cu.fila(c, bandeja.RED_DE_PROVEEDOR, etiquetas.get(c.pk, [])) for c in contactos],
+        'total': data['paging']['total'], 'cuenta_no_disponible': bool(valor) and cuenta is None,
         'hay_filtros': bool(barra['filtros']), 'url_sin_filtros': cu.url_contactos(red),
-        'paginacion': {'pagina': pagina, 'consulta': (urlencode(barra['filtros']) + '&' if barra['filtros'] else '')
-                       + ('cuenta=&' if 'cuenta' in request.GET and 'cuenta' not in barra['filtros'] else ''),
-                       'parametro': 'page'},
         'nombre_red': cu.NOMBRE_RED[red], 'en_todas': red == cu.TODAS,
     })
     return render(request, 'whatsapp/contactos/listado.html', data)
