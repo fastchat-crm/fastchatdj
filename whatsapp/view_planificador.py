@@ -70,9 +70,12 @@ TIPOS_TARJETA = (('publicacion', 'Publicación', 'fa fa-image', 'Imagen y texto 
                  ('carrusel', 'Carrusel', 'fa fa-clone', 'De 2 a 10 imágenes con un solo texto.', '4:5 · 2 a 10 imágenes'),
                  ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
                   '9:16 · 24 h'),
-                 ('reel', 'Reel', 'fa fa-film', 'Video vertical armado con tus fotos y tus textos.', '9:16 · 24 s'),
+                 ('reel', 'Reel', 'fa fa-film', 'Tu video vertical, o uno armado con tus fotos y textos.',
+                  '9:16 · 3 a 90 s'),
                  ('video', 'Video', 'fa fa-video', 'Sube tu propio video: TikTok, LinkedIn y YouTube.', 'MP4, MOV o WebM'))
-TEXTO_SUBIR_VIDEO = 'Para subir tu propio video, elige «Video» en el paso 1. El reel se arma con tus imágenes y textos.'
+TEXTO_SUBIR_VIDEO = ('Para subir tu propio video, elige «Video» o «Reel» en el paso 1. El reel es vertical 9:16 y sale '
+                     'en Instagram y Facebook.')
+FRASE_REEL_SUBIDO = 'Tu propio video vertical: sale tal cual, sin armar.'
 TEXTO_VIDEO_PROPIO = 'Con «Video» subes tu propio video abajo; la IA te ayuda con el texto.'
 TEXTO_TIKTOK_SIN_ID = ('Salió en TikTok. Si es privado o TikTok todavía lo revisa, no hay enlace público: míralo en tu '
                        'perfil de TikTok.')
@@ -614,10 +617,10 @@ def _medio_tarjeta(pieza, medios):
             return SimpleNamespace(clave='sin_video', etiqueta='Video · falta subirlo', icono='fa fa-video', galeria=[])
         return SimpleNamespace(clave='video', etiqueta=f'Video{f" · {segundos} s" if segundos else ""}', icono='fa fa-video',
                                galeria=[SimpleNamespace(url=pieza.video_subido.url, video=True)])
-    if pieza.tipo == 'reel' and pieza.video:
+    if pieza.tipo == 'reel' and planificador.video_de_reel(pieza):
         segundos = f' · {pieza.duracion_seg} s' if pieza.duracion_seg else ''
         return SimpleNamespace(clave='video', etiqueta=f'Video{segundos}', icono='fa fa-film',
-                               galeria=[SimpleNamespace(url=pieza.video.url, video=True)])
+                               galeria=[SimpleNamespace(url=planificador.video_de_reel(pieza).url, video=True)])
     galeria = [SimpleNamespace(url=url, video=False) for url in imagenes]
     if pieza.tipo == 'reel':
         return SimpleNamespace(clave='sin_video', etiqueta='Reel · falta armar el video', icono='fa fa-film',
@@ -644,7 +647,9 @@ def _medios(pieza):
 
 
 def _estado_video(trabajo, pieza):
-    """(estado, color, nombre, frase) del armado del reel para la pantalla."""
+    """(estado, color, nombre, frase) del armado del reel para la pantalla. Un reel con video propio está listo."""
+    if pieza.video_subido:
+        return ('listo', ESTADO_VIDEO['listo'][0], ESTADO_VIDEO['listo'][1], FRASE_REEL_SUBIDO)
     if pieza.video:
         return ('listo',) + ESTADO_VIDEO['listo']
     if trabajo is None or trabajo.estado == 'listo':
@@ -703,10 +708,22 @@ def _clips(pieza, medios, fotogramas, abierto, usuario):
 
 def _con_reel(presentada, pieza, ahora, usuario=None):
     """Lo propio del reel en el panel: la vista previa por fotogramas, el estado del armado, el video y, si se puede
-    armar, "esto es lo que pasará" con el tope del mes."""
+    armar, "esto es lo que pasará" con el tope del mes. Un reel con video propio solo muestra su video, sin fotogramas,
+    armado ni clips."""
     from . import reel
     if pieza.tipo != 'reel':
         presentada.reel = None
+        return presentada
+    if pieza.video_subido:
+        estado, color, nombre, frase = _estado_video(None, pieza)
+        if pieza.estado != 'borrador':
+            frase = FRASE_VIDEO_SALIDA.get(pieza.estado, FRASE_VIDEO_SALIDA['programada'])
+        presentada.reel = SimpleNamespace(
+            subido=True, clips=SimpleNamespace(abierto=False, lista=[], en_curso=False, puede=False, escenas=[],
+                                               pasara=[], aviso='', segundos=0, lleno=False),
+            fotogramas=[], total=pieza.duracion_seg or 0, estado=estado, color=color, nombre=nombre, frase=frase,
+            video=pieza.video_subido.url, duracion=pieza.duracion_seg, en_curso=False, musica='', armable=False,
+            marca='', iniciales='', color_marca='', pasara=[], bloqueo='', cupo=None)
         return presentada
     gancho, frases, cierre = planificador.textos_reel(pieza)
     medios = presentada.medios
@@ -1065,12 +1082,17 @@ def _video_form(form, pieza):
     opciones de privacidad las llena el navegador con `creator_info` al elegir la cuenta: nunca hay una preseleccionada
     que la persona no haya elegido."""
     from tiktok.api_contenido import TIPOS_VIDEO
-    actual = pieza.video_subido.url if pieza is not None and pieza.tipo == 'video' and pieza.video_subido else ''
+    actual = pieza.video_subido.url if pieza is not None and pieza.tipo in ('video', 'reel') and pieza.video_subido else ''
     valor = (lambda campo: form[campo].value())
+    tipo, origen = valor('tipo'), valor('origen_reel') or 'subido'
     return SimpleNamespace(
+        ver_video=tipo == 'video' or (tipo == 'reel' and origen == 'subido'),
+        ver_armado=tipo == 'reel' and origen == 'armado', reel_subido=tipo == 'reel' and origen == 'subido',
         actual=actual, segundos=planificador.datos_video(pieza).get('segundos') if actual else None,
         extensiones=','.join(f'.{e}' for e in TIPOS_VIDEO), maximo_mb=planificador.MAXIMO_VIDEO_SUBIDO_MB,
         minimo_seg=planificador.VIDEO_SEGUNDOS[0], maximo_seg=planificador.VIDEO_SEGUNDOS[1],
+        origen_reel=origen, origenes_reel=planificador.ORIGENES_REEL,
+        reel_maximo_seg=planificador.REEL_SEGUNDOS[1],
         privacidad=valor('tiktok_privacidad') or '', comentarios=bool(valor('tiktok_comentarios')),
         duo=bool(valor('tiktok_duo')), stitch=bool(valor('tiktok_stitch')), divulgar=bool(valor('tiktok_divulgar')),
         marca_propia=bool(valor('tiktok_marca_propia')), contenido_marca=bool(valor('tiktok_contenido_marca')),
@@ -1252,7 +1274,8 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'reel_maximo': planificador.REEL_MAXIMO, 'texto_derechos': planificador.TEXTO_DERECHOS,
         'extensiones_musica': ','.join(f'.{e}' for e in planificador.EXTENSIONES_MUSICA),
         'musica_actual': _musica_actual(pieza_form) if form is not None else None,
-        'ia_posible': getattr(fuente, 'vista_completa', None) is None or bool(fuente.vista_completa),
+        'ia_posible': (getattr(fuente, 'vista_completa', None) is None or bool(fuente.vista_completa)
+                       or crear_con_ia.disponible(request.user)),
         'ia_disponible': ia_disponible,
         'ia_foco': bool(request.GET.get('ia')),
         'ia_aviso_imagen': crear_con_ia.aviso_imagen(request.user, ia_admin) if ia_disponible else '',

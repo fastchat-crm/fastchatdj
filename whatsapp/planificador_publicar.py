@@ -151,7 +151,7 @@ MOTIVOS = {
     'permanente_historia': '{red} rechazó la historia{codigo}.',
     'tipo': planificador.TEXTO_TIPO_NO_DISPONIBLE,
     'reel_red': 'El reel solo sale en Instagram y Facebook.',
-    'reel_sin_video': 'El reel no tiene video: ármalo de nuevo y vuelve a aprobarlo.',
+    'reel_sin_video': 'El reel no tiene video: súbelo o ármalo de nuevo y vuelve a aprobarlo.',
     'reel_en_proceso': '{red} sigue procesando el video del reel; se revisa a las {hora}.',
     'reel_video': '{red} no pudo procesar el video del reel: revisa el formato y vuelve a armarlo.',
     'formato_reel': '{red} rechazó el video del reel{codigo}: revisa el formato.',
@@ -212,11 +212,12 @@ MOTIVOS.update({
 
 
 def url_video(pieza):
-    """URL pública del MP4 del reel: `BASE_URL_PRODUCCION` + `/media/planificador/u<id>/<aaaa>/<mm>/<uuid4>.mp4`. El
-    nombre no se puede adivinar y nginx no lista la carpeta."""
-    if not pieza.video:
+    """URL pública del video del reel (el armado o el que subió la persona, `planificador.video_de_reel`):
+    `BASE_URL_PRODUCCION` + `/media/planificador/...` con un nombre que no se puede adivinar; nginx no lista la carpeta."""
+    video = planificador.video_de_reel(pieza)
+    if not video:
         return ''
-    return str(getattr(settings, 'BASE_URL_PRODUCCION', '') or '').rstrip('/') + pieza.video.url
+    return str(getattr(settings, 'BASE_URL_PRODUCCION', '') or '').rstrip('/') + video.url
 
 
 def urls_carrusel(pieza):
@@ -511,7 +512,7 @@ class Publicador:
         if pieza.tipo == 'reel' and destino.red not in planificador.REDES_REEL:
             self._final(destino, 'tipo', self._motivo('reel_red', destino), 'pendiente', aprobacion)
             return 'errores'
-        if pieza.tipo == 'reel' and not pieza.video:
+        if pieza.tipo == 'reel' and not planificador.video_de_reel(pieza):
             self._final(destino, 'sin_imagen', self._motivo('reel_sin_video', destino), 'pendiente', aprobacion)
             return 'errores'
         historia = pieza.tipo == 'historia'
@@ -692,7 +693,7 @@ class Publicador:
                 self._final(destino, 'sin_imagen', self._motivo('carrusel_imagenes', destino))
                 return 'errores'
         elif reel:
-            if not pieza.video:
+            if not planificador.video_de_reel(pieza):
                 self._final(destino, 'sin_imagen', self._motivo('reel_sin_video', destino))
                 return 'errores'
         elif not pieza.imagen:
@@ -785,7 +786,7 @@ class Publicador:
         publica lo que falte, con el mismo `video_id`. Un video iniciado o subido y sin publicar nunca sale solo, así que
         un fallo antes de publicar se reintenta sin riesgo."""
         servicio, cuenta = self.servicio('facebook'), destino.sesion.session_id
-        if not pieza.video:
+        if not planificador.video_de_reel(pieza):
             self._final(destino, 'sin_imagen', self._motivo('reel_sin_video', destino))
             return 'errores'
         video_id, subido = destino.id_contenedor, False

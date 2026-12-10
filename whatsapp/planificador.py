@@ -22,10 +22,14 @@ todas a la proporción de la primera: para Instagram todas deben tener la misma,
 https://developers.facebook.com/docs/instagram-platform/content-publishing#carousel-posts y
 https://developers.facebook.com/docs/graph-api/reference/page/feed/
 
-Reel: de 3 a 5 imágenes (`MedioPublicacion`, en orden: una por escena), gancho, 2 o 3 frases, cierre y la música que sube
-el cliente (MP3 o M4A, con la casilla de derechos). La pieza se arma en la cola (`whatsapp/reel_cola.py`) con tope de
-reels por mes y por cliente, se revisa con su vista previa por fotogramas y, con el video listo (3 a 90 s, 9:16, hasta
-100 MB), se aprueba y sale como reel en Instagram (contenedor `media_type=REELS`) y en Facebook (`/{page_id}/video_reels`):
+Reel, dos orígenes (`origen_reel` del formulario; en la pieza se deduce: con `video_subido` es subido):
+  - Subido: el video vertical propio de la persona (`video_subido`, MP4 o MOV, 9:16 de al menos 540 × 960, de 3 a 90 s,
+    hasta 90 MB, el tope de subida del sitio; Meta acepta 100 MB). No se arma ni gasta el cupo de reels del mes.
+  - Armado: de 3 a 5 imágenes (`MedioPublicacion`, en orden: una por escena), gancho, 2 o 3 frases, cierre y la música
+    que sube el cliente (MP3 o M4A, con la casilla de derechos). Se arma en la cola (`whatsapp/reel_cola.py`) con tope
+    de reels por mes y por cliente y se revisa con su vista previa por fotogramas.
+Con el video listo (`video_de_reel`: el armado o el subido; 3 a 90 s, 9:16, hasta 100 MB), se aprueba y sale como reel
+en Instagram (contenedor `media_type=REELS`) y en Facebook (`/{page_id}/video_reels`):
 https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media y
 https://developers.facebook.com/docs/video-api/guides/reels-publishing
 
@@ -144,12 +148,22 @@ TEXTO_HISTORIA_SIN_IMAGEN = 'La historia necesita una imagen.'
 AYUDA_TIPO = ('Publicación: sale en el feed (en TikTok, como publicación de una foto). Historia: solo la imagen, '
               'vertical 9:16 (1080 × 1920), y se ve 24 horas en Instagram y Facebook; el texto y el enlace no se '
               'publican. Carrusel: de 2 a 10 imágenes con el texto, en Instagram, Facebook y TikTok. Reel: video vertical '
-              'de unos 24 segundos armado con 3 a 5 imágenes, tus textos y tu música; se arma, se aprueba y sale como '
-              'reel en Instagram y Facebook. Video: subes tu propio video (MP4, MOV o WebM) y hoy sale en TikTok.')
+              '9:16 que sale como reel en Instagram y Facebook; subes el tuyo (de 3 a 90 s) o lo armamos con 3 a 5 '
+              'imágenes, tus textos y tu música. Video: subes tu propio video (MP4, MOV o WebM) y sale en TikTok, '
+              'LinkedIn y YouTube.')
 TEXTO_REDES_CARRUSEL = ('El carrusel sale en Instagram, Facebook y TikTok (en TikTok, como publicación de fotos). '
                         'LinkedIn y YouTube todavía no publican carruseles desde la plataforma.')
 TEXTO_CARRUSEL_CANTIDAD = 'Un carrusel lleva de 2 a 10 imágenes'
 TEXTO_REEL_CANTIDAD = 'Un reel lleva de 3 a 5 imágenes'
+ORIGENES_REEL = (('subido', 'Subir mi video vertical'), ('armado', 'Armar con imágenes'))
+EXTENSIONES_REEL_SUBIDO = ('mp4', 'mov')
+REEL_MINIMO_LADOS = (540, 960)
+MARGEN_VERTICAL = 0.01
+TEXTO_REEL_VERTICAL = 'Un reel es vertical 9:16 (1080 × 1920). Tu video es {ancho} × {alto}.'
+TEXTO_REEL_PEQUENO = 'Un reel mide al menos 540 × 960 (mejor 1080 × 1920). Tu video es {ancho} × {alto}.'
+TEXTO_REEL_EXTENSION = 'Un reel se sube en MP4 o MOV.'
+TEXTO_REEL_SIN_VIDEO = 'Sube tu video vertical para el reel.'
+TEXTO_REEL_NO_SE_ARMA = 'Este reel usa tu propio video: no se arma.'
 REEL_SEGUNDOS = (3, 90)
 REEL_MAXIMO_MB = 100
 REEL_THUMB_MS = 1500
@@ -327,7 +341,8 @@ def huella(pieza, destinos=None):
         contenido.append([m.imagen.name for m in medios_de(pieza)])
     if pieza.tipo == 'reel':
         contenido.append([[m.imagen.name for m in medios_de(pieza)], textos_reel(pieza),
-                          pieza.musica.name if pieza.musica else '', pieza.video.name if pieza.video else ''])
+                          pieza.musica.name if pieza.musica else '',
+                          video_de_reel(pieza).name if video_de_reel(pieza) else ''])
     if pieza.tipo == 'video':
         contenido.append([pieza.video_subido.name if pieza.video_subido else '', opciones_tiktok(pieza)])
     elif opciones_tiktok(pieza):
@@ -536,6 +551,36 @@ def _revision_carrusel(pieza, destinos):
     return puntos
 
 
+def video_de_reel(pieza):
+    """El video con el que sale el reel: el armado (`video`) o el que subió la persona (`video_subido`)."""
+    return pieza.video or pieza.video_subido
+
+
+def reel_subido(pieza):
+    """True si el reel usa el video propio de la persona (no se arma)."""
+    return pieza.tipo == 'reel' and bool(pieza.video_subido)
+
+
+def errores_reel_subido(medidas):
+    """Lo que Meta exige del video propio de un reel (medidas de `validar_video`): MP4 o MOV, vertical 9:16 de al
+    menos 540 × 960, de 3 a 90 s y hasta 100 MB. Lista vacía si sirve."""
+    errores = []
+    if medidas.get('extension') not in EXTENSIONES_REEL_SUBIDO:
+        errores.append(TEXTO_REEL_EXTENSION)
+    ancho, alto = medidas.get('ancho') or 0, medidas.get('alto') or 0
+    if not ancho or not alto or abs(ancho / alto - 9 / 16) > MARGEN_VERTICAL:
+        errores.append(TEXTO_REEL_VERTICAL.format(ancho=ancho or '—', alto=alto or '—'))
+    elif ancho < REEL_MINIMO_LADOS[0] or alto < REEL_MINIMO_LADOS[1]:
+        errores.append(TEXTO_REEL_PEQUENO.format(ancho=ancho, alto=alto))
+    segundos, (minimo, maximo) = medidas.get('segundos'), REEL_SEGUNDOS
+    if not isinstance(segundos, int) or not minimo <= segundos <= maximo:
+        errores.append(f'El video dura {_segundos(segundos) if isinstance(segundos, int) else "—"}: un reel dura de '
+                       f'{minimo} a {maximo} s.')
+    if (medidas.get('bytes') or 0) > REEL_MAXIMO_MB * 1024 * 1024:
+        errores.append(f'El video pesa más de {REEL_MAXIMO_MB} MB.')
+    return errores
+
+
 def textos_reel(pieza):
     """(gancho, frases, cierre) del guion del reel, limpios."""
     guion = pieza.guion if isinstance(pieza.guion, dict) else {}
@@ -595,6 +640,8 @@ def _revision_reel(pieza, destinos):
         hashtags = len(_HASHTAG.findall(texto))
         if hashtags > limites_ig()[1]:
             puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {limites_ig()[1]}'))
+    if reel_subido(pieza):
+        return puntos + _revision_reel_subido(pieza)
     faltan = faltan_guion(pieza)
     puntos.extend(('error', falta) for falta in faltan)
     medios = medios_de(pieza)
@@ -620,10 +667,22 @@ def _revision_reel(pieza, destinos):
     return puntos
 
 
+def _revision_reel_subido(pieza):
+    """Puntos del reel con el video propio: las reglas de `errores_reel_subido` sobre sus medidas guardadas."""
+    datos = datos_video(pieza)
+    errores = errores_reel_subido(datos)
+    if errores:
+        return [('error', f'{error} Súbelo de nuevo.') for error in errores]
+    return [('ok', f'Tu video vertical de {_segundos(datos["segundos"])} · {datos["ancho"]} × {datos["alto"]}: sale '
+                   f'tal cual, sin armar'),
+            ('ok', f'{datos["bytes"] / 1048576:.1f} MB, dentro de los {REEL_MAXIMO_MB} MB'.replace('.', ',', 1))]
+
+
 def tamano_video(pieza):
-    """Bytes del MP4 del reel, o None si no se puede leer."""
+    """Bytes del video del reel (armado o subido), o None si no se puede leer."""
+    video = video_de_reel(pieza)
     try:
-        return pieza.video.size if pieza.video else None
+        return video.size if video else None
     except (OSError, ValueError):
         return None
 
@@ -912,7 +971,7 @@ def que_pasara_armar(pieza, cupo):
 
 
 def _que_pasara_reel(pieza, destinos):
-    if not pieza.video:
+    if not video_de_reel(pieza):
         return []
     segundos = pieza.duracion_seg or '—'
     lineas = []
@@ -1209,6 +1268,7 @@ class PiezaForm(forms.Form):
     derechos_musica = forms.BooleanField(label=TEXTO_DERECHOS, required=False)
     quitar_musica = forms.BooleanField(label='Quitar la música', required=False)
     video_subido = forms.FileField(label='Video', required=False)
+    origen_reel = forms.ChoiceField(label='Cómo haces el reel', required=False, choices=ORIGENES_REEL)
     tiktok_privacidad = forms.CharField(label='Quién puede verlo en TikTok', required=False, max_length=30)
     tiktok_comentarios = forms.BooleanField(label='Permitir comentarios', required=False)
     tiktok_duo = forms.BooleanField(label='Permitir dúos', required=False)
@@ -1233,6 +1293,7 @@ class PiezaForm(forms.Form):
         self.pieza, self.ahora, self.jpeg = pieza, ahora or timezone.now(), None
         self.carrusel, self.carrusel_cambio, self.errores_carrusel = [], False, []
         self.guion_reel, self.musica_nueva, self.usuario = None, None, usuario
+        self.reel_subido, self.medidas_reel = False, None
         self.fields['cuentas'].queryset = cuentas_para(usuario, pieza)
         self.fields['imagen'].widget.attrs['accept'] = ','.join(f'.{e}' for e in extensiones_imagen())
         self.fields['tipo'].help_text = AYUDA_TIPO
@@ -1291,6 +1352,10 @@ class PiezaForm(forms.Form):
         if datos.get('tipo') == 'carrusel':
             self.jpeg = None
             self._limpiar_carrusel(datos, redes, texto)
+            return datos
+        if datos.get('tipo') == 'reel' and self._origen_reel(datos) == 'subido':
+            self.jpeg = None
+            self._limpiar_reel_subido(datos, redes, texto)
             return datos
         if datos.get('tipo') == 'reel':
             self.jpeg = None
@@ -1353,6 +1418,46 @@ class PiezaForm(forms.Form):
             self.add_error('texto', f'LinkedIn acepta hasta {_miles(LIMITE_TEXTO_LINKEDIN)} caracteres.')
         if 'youtube' in redes:
             self._limpiar_youtube(datos, texto, archivo or (self.pieza.video_subido if self.pieza is not None else None))
+
+    def _origen_reel(self, datos):
+        """'subido' o 'armado'. Sin la opción en el envío (una pantalla abierta antes del cambio), lo deduce: subido si
+        llega un video o si la pieza ya es un reel con video propio; si no, armado."""
+        if datos.get('origen_reel'):
+            return datos['origen_reel']
+        return 'subido' if datos.get('video_subido') or (self.pieza is not None and reel_subido(self.pieza)) else 'armado'
+
+    def _limpiar_reel_subido(self, datos, redes, texto):
+        """Reel con el video propio, validado en el servidor: solo Instagram y Facebook, el texto como en el feed y el
+        video (nuevo o el que ya tiene el reel) con las reglas de `errores_reel_subido`. Las imágenes del armado se quitan
+        al guardar."""
+        ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in REDES_REEL})
+        if ajenas:
+            self.add_error('cuentas', f'El reel solo sale en Instagram y Facebook: quita {", ".join(ajenas)}.')
+        if 'instagram' in redes:
+            if len(texto) > limites_ig()[0]:
+                self.add_error('texto', f'Instagram acepta hasta {_miles(limites_ig()[0])} caracteres.')
+            if len(_HASHTAG.findall(texto)) > limites_ig()[1]:
+                self.add_error('texto', f'Instagram acepta hasta {limites_ig()[1]} hashtags.')
+        archivo, medidas = datos.get('video_subido'), None
+        if archivo:
+            try:
+                medidas = validar_video(archivo)
+            except ValidationError as error:
+                self.add_error('video_subido', error.messages)
+                return
+        elif self.pieza is not None and self.pieza.video_subido:
+            medidas = datos_video(self.pieza)
+        else:
+            self.add_error('video_subido', TEXTO_REEL_SIN_VIDEO)
+            return
+        errores = errores_reel_subido(medidas)
+        if errores:
+            self.add_error('video_subido', errores)
+            return
+        self.reel_subido, self.medidas_reel = True, medidas
+        if archivo:
+            self.video_nuevo = (archivo, medidas)
+        self.carrusel_cambio = bool(self.pieza is not None and medios_de(self.pieza))
 
     def _limpiar_youtube(self, datos, texto, archivo):
         """Lo que pide YouTube con las mismas reglas y textos de la pantalla de YouTube (`youtube.views._validar`):
@@ -1533,7 +1638,7 @@ def datos_iniciales(pieza):
              'orden_medios': ','.join(f'm{m.pk}' for m in medios_de(pieza))}
     if pieza.tipo == 'reel':
         gancho, frases, cierre = textos_reel(pieza)
-        datos.update({'gancho': gancho, 'cierre': cierre,
+        datos.update({'origen_reel': 'subido' if pieza.video_subido else 'armado', 'gancho': gancho, 'cierre': cierre,
                       **{f'frase_{i}': frase for i, frase in enumerate(frases, 1)}})
     youtube = opciones_youtube(pieza)
     if youtube:
@@ -1589,6 +1694,16 @@ def _guardar_reel(form, pieza, usuario, creados):
         pieza.musica = pieza.video = ''
         pieza.guion, pieza.duracion_seg, pieza.formato = {}, None, ''
         return sobrantes
+    if form.reel_subido:
+        from . import reel_clip
+        if reel_clip.generando(pieza):
+            raise CambioNoPermitido(reel_clip.TEXTO_CAMBIO_TIPO)
+        guion = pieza.guion if isinstance(pieza.guion, dict) else {}
+        sobrantes = [archivo.name for archivo in (pieza.musica, pieza.video) if archivo]
+        sobrantes += [c.get('archivo') for c in guion.get('clips') or [] if isinstance(c, dict) and c.get('archivo')]
+        pieza.musica = pieza.video = ''
+        pieza.guion, pieza.duracion_seg, pieza.formato = {}, form.medidas_reel['segundos'], 'vertical'
+        return sobrantes
     anterior = pieza.guion if isinstance(pieza.guion, dict) else {}
     guion = {**form.guion_reel}
     cambio = form.carrusel_cambio or any(anterior.get(k) != guion[k] for k in ('gancho', 'frases', 'cierre'))
@@ -1630,7 +1745,7 @@ def _guardar_video(form, pieza, creados):
         opciones[CLAVE_YOUTUBE] = form.opciones_youtube
     else:
         opciones.pop(CLAVE_YOUTUBE, None)
-    if pieza.tipo != 'video':
+    if pieza.tipo != 'video' and not form.reel_subido:
         if pieza.video_subido:
             sobrantes.append(pieza.video_subido.name)
         pieza.video_subido = ''
@@ -1966,6 +2081,8 @@ def encolar_reel(usuario, pk, ahora=None):
         if pieza.estado != 'borrador':
             raise CambioNoPermitido('El video se arma con la pieza en borrador.')
         exigir_tocar(usuario, pieza, destinos)
+        if pieza.video_subido:
+            raise CambioNoPermitido(TEXTO_REEL_NO_SE_ARMA)
         if pieza.video:
             raise CambioNoPermitido('El video ya está listo. Si cambias imágenes, textos o música, se vuelve a armar.')
         if video_en_curso(pieza):

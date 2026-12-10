@@ -30,7 +30,7 @@ TIPOS = (
     ('video', 'Video', 'fa fa-video', 'Tu video vertical con el título y el logo encima: TikTok, LinkedIn y YouTube.',
      '9:16 · MP4', True),
     ('carrusel', 'Carrusel', 'fa fa-clone', 'Por ahora se arma desde «Nueva pieza».', '4:5 · 2 a 10', False),
-    ('reel', 'Reel', 'fa fa-film', 'Por ahora se arma desde «Nueva pieza» con tus fotos y textos.', '9:16 · 24 s', False),
+    ('reel', 'Reel', 'fa fa-film', 'Por ahora se crea desde «Nueva pieza»: sube tu video vertical o ármalo con tus fotos.', '9:16 · 24 s', False),
 )
 REDES_DEL_TIPO = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
                   'video': planificador.REDES_VIDEO_PROPIO}

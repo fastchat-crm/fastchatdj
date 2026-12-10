@@ -269,6 +269,8 @@ def _exigir_editable(usuario, pieza):
     if pieza.estado != 'borrador':
         raise CambioNoPermitido('Los clips se piden con la pieza en borrador.')
     planificador.exigir_tocar(usuario, pieza, destinos)
+    if pieza.video_subido:
+        raise CambioNoPermitido('Este reel usa tu propio video: no lleva clips.')
     if pieza.video:
         raise CambioNoPermitido('El video ya está armado. Edita la pieza para volver a armarlo con un clip.')
     if planificador.video_en_curso(pieza):

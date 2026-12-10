@@ -5,7 +5,9 @@
             <span class="cs-estado cs-{{ r.color }}"><span class="cs-punto" aria-hidden="true"></span><span data-pl-reel-nombre>{{ r.nombre }}</span></span>
         </div>
         <p class="pl-reel-frase{% if r.estado == 'error' %} pl-reel-error{% endif %}" role="status">{% if r.en_curso %}<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% endif %}<span data-pl-reel-frase>{{ r.frase }}</span></p>
-        {% if r.fotogramas %}
+        {% if r.subido %}
+            <p class="pl-tenue">Tu propio video vertical: sale tal cual lo subiste, sin armar. Para cambiarlo, edita la pieza y sube otro.</p>
+        {% elif r.fotogramas %}
             <h4 class="pl-reel-sub">Vista previa por fotogramas <span class="pl-tenue">· {{ r.total }} segundos en total{% if r.musica %} · música «{{ r.musica }}»{% else %} · sin música{% endif %}</span></h4>
             <ol class="pl-fotogramas" aria-label="Fotogramas del reel, en orden">
                 {% for f in r.fotogramas %}

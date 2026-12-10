@@ -233,7 +233,7 @@ class VerModalTest(TestCase):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|cerrá|tocá)\b', texto), ruta)
         plantilla, js = leer(rutas[2]), leer(rutas[4])
         self.assertIn('/static/css/whatsapp/planificador.css?v3.9', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.3', plantilla)
         self.assertIn("Fancybox.bind('#pl-modal-ver [data-fancybox^=\"pl-medios-\"]', opciones(modal))", js)
         self.assertIn("evento.stopPropagation()", js)
         self.assertIn("'#pl-tablero a[href$=\"#pl-detalle\"]'", js)

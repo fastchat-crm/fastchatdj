@@ -327,11 +327,26 @@ def armar(guion, imagenes, musica, salida, carpeta, ejecutar=ejecutar_en_grupo, 
     return round(total, 2)
 
 
+def _rotacion(stream):
+    """Grados de rotación del stream (0, 90, 180 o 270) según su etiqueta `rotate` o su `side_data_list`."""
+    valores = [(stream.get('tags') or {}).get('rotate')]
+    valores += [d.get('rotation') for d in stream.get('side_data_list') or [] if isinstance(d, dict)]
+    for valor in valores:
+        try:
+            return int(round(float(valor))) % 360
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
 def sondear_video(ruta, ejecutar=subprocess.run):
     """{'formato', 'duracion', 'ancho', 'alto', 'codec'} del primer video con ffprobe, o None si no se puede leer como
-    video (lo usa el video que sube la persona en el planificador)."""
+    video (lo usa el video que sube la persona en el planificador). Ancho y alto son los que se ven: un video del
+    celular grabado de pie suele guardarse acostado con una rotación de 90° (etiqueta `rotate` o `rotation` en los datos
+    del stream), y entonces se intercambian."""
     orden = ['ffprobe', '-v', 'error', '-show_entries',
-             'format=format_name,duration:stream=codec_type,codec_name,width,height', '-of', 'json', ruta]
+             'format=format_name,duration:stream=codec_type,codec_name,width,height:stream_tags=rotate:'
+             'stream_side_data=rotation', '-of', 'json', ruta]
     try:
         resultado = ejecutar(orden, timeout=20, capture_output=True, check=False, stdin=subprocess.DEVNULL)
         datos = json.loads(resultado.stdout or b'{}')
@@ -347,6 +362,8 @@ def sondear_video(ruta, ejecutar=subprocess.run):
         return None
     if not duracion or not ancho or not alto:
         return None
+    if _rotacion(videos[0]) % 180 == 90:
+        ancho, alto = alto, ancho
     return {'formato': (datos.get('format') or {}).get('format_name') or '', 'duracion': duracion, 'ancho': ancho,
             'alto': alto, 'codec': videos[0].get('codec_name') or ''}
 

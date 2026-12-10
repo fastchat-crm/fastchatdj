@@ -9,7 +9,8 @@
      lease de 10 minutos; si no actualiza una fila, otro proceso lo tomó.
   4. Arma el MP4 en una carpeta temporal (`whatsapp/reel.py`: `timeout -k 10 300 nice -n 19`, `-threads 2`, en su
      propio grupo de procesos) y lo guarda en `media/planificador/`. La pieza recibe el video solo si sigue activa, en
-     borrador y sin video; si no, el archivo se borra.
+     borrador, sin video y sin video propio (un reel con `video_subido` nunca se arma ni gasta cupo: `planificador.armar`
+     lo rechaza); si no, el archivo se borra.
   5. Sigue con el siguiente mientras quede tiempo de la corrida.
 Si el guion trae clips de video con IA (`guion['clips']`, ver `whatsapp/reel_clip.py`), esas escenas van en video. Un clip
 que falta se omite; si ffmpeg falla con clips, el reel se arma de nuevo sin ellos y los clips quedan con aviso.
@@ -228,7 +229,7 @@ def procesar(trabajo, armar=None, proceso=None):
             propio = TrabajoVideo.objects.filter(pk=trabajo.pk, estado='procesando', bloqueado_por=proceso).update(
                 estado='listo', segundos_render=segundos, bloqueado_hasta=None, bloqueado_por='', fecha_modificacion=ahora)
             puesto = propio and PublicacionProgramada.objects.filter(
-                pk=pieza.pk, status=True, tipo='reel', estado='borrador', video='').update(
+                pk=pieza.pk, status=True, tipo='reel', estado='borrador', video='', video_subido='').update(
                 video=nombre, duracion_seg=round(duracion), formato='vertical', fecha_modificacion=ahora)
             if puesto:
                 DestinoPublicacion.objects.filter(publicacion_id=pieza.pk).exclude(id_contenedor='').update(id_contenedor='')

@@ -584,7 +584,7 @@ class PantallaTest(Base):
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
         self.assertIn('/static/css/whatsapp/planificador.css?v3.9', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.3', plantilla)
 
 
 class PublicarInstagramTest(Base):

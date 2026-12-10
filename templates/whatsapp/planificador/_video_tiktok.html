@@ -1,16 +1,16 @@
-{% load i18n idioma %}<div class="pl-video-propio" data-pl-solo-video{% if form.tipo.value != 'video' %} hidden{% endif %}>
+{% load i18n idioma %}<div class="pl-video-propio" data-pl-video-caja{% if not video_form.ver_video %} hidden{% endif %}>
     <div class="pl-campo{% if form.video_subido.errors %} pl-con-error{% endif %}">
-        <label class="form-label" for="pl-video">{% trans "Tu video" %}</label>
+        <label class="form-label" for="pl-video"><span data-pl-solo-video{% if video_form.reel_subido %} hidden{% endif %}>{% trans "Tu video" %}</span><span data-pl-reel-subido{% if not video_form.reel_subido %} hidden{% endif %}>{% trans "Tu video vertical" %}</span></label>
         <div class="pl-video-previa" data-pl-video-previa{% if not video_form.actual %} hidden{% endif %}>
             <video class="pl-video-reproductor" data-pl-video-reproductor controls playsinline preload="metadata"{% if video_form.actual %} src="{{ video_form.actual }}"{% endif %} aria-label="{% trans "Vista previa de tu video" %}"></video>
             <span class="pl-tenue" data-pl-video-nota>{% if video_form.actual %}{% trans "Video actual. Elige otro para reemplazarlo." %}{% endif %}</span>
         </div>
         <div class="pl-archivo">
-            <input class="pl-archivo-input{% if form.video_subido.errors %} is-invalid{% endif %}" id="pl-video" name="video_subido" type="file" accept="{{ video_form.extensiones }}" data-pl-video data-pl-maximo-mb="{{ video_form.maximo_mb }}" data-pl-minimo-seg="{{ video_form.minimo_seg }}" data-pl-maximo-seg="{{ video_form.maximo_seg }}"{% if video_form.segundos %} data-pl-segundos="{{ video_form.segundos }}"{% endif %} aria-describedby="pl-video-nombre pl-video-ayuda">
+            <input class="pl-archivo-input{% if form.video_subido.errors %} is-invalid{% endif %}" id="pl-video" name="video_subido" type="file" accept="{{ video_form.extensiones }}" data-pl-video data-pl-maximo-mb="{{ video_form.maximo_mb }}" data-pl-minimo-seg="{{ video_form.minimo_seg }}" data-pl-maximo-seg="{{ video_form.maximo_seg }}" data-pl-reel-maximo-seg="{{ video_form.reel_maximo_seg }}"{% if video_form.segundos %} data-pl-segundos="{{ video_form.segundos }}"{% endif %} aria-describedby="pl-video-nombre pl-video-ayuda">
             <label class="btn btn-light pl-btn pl-archivo-boton" for="pl-video"><i class="fa fa-upload me-2" aria-hidden="true"></i>{% if video_form.actual %}{% trans "Cambiar video" %}{% else %}{% trans "Elegir video" %}{% endif %}</label>
             <span class="pl-archivo-nombre" id="pl-video-nombre" data-pl-archivo-nombre data-pl-vacio="{% trans "Ningún archivo elegido" %}">{% trans "Ningún archivo elegido" %}</span>
         </div>
-        <p class="pl-ayuda" id="pl-video-ayuda">{% blocktrans trimmed with maximo=video_form.maximo_mb minimo=video_form.minimo_seg %}MP4, MOV o WebM de hasta {{ maximo }} MB, de {{ minimo }} s a 10 minutos. Se publica tal cual lo subes: sin marcas de agua ni cambios.{% endblocktrans %}</p>
+        <p class="pl-ayuda" id="pl-video-ayuda"><span data-pl-solo-video{% if video_form.reel_subido %} hidden{% endif %}>{% blocktrans trimmed with maximo=video_form.maximo_mb minimo=video_form.minimo_seg %}MP4, MOV o WebM de hasta {{ maximo }} MB, de {{ minimo }} s a 10 minutos. Se publica tal cual lo subes: sin marcas de agua ni cambios.{% endblocktrans %}</span><span data-pl-reel-subido{% if not video_form.reel_subido %} hidden{% endif %}>{% blocktrans trimmed with maximo=video_form.maximo_mb %}MP4 o MOV vertical 9:16 (mejor 1080 × 1920, mínimo 540 × 960), de 3 a 90 segundos y hasta {{ maximo }} MB. Sale como reel en Instagram y Facebook tal cual lo subes.{% endblocktrans %}</span></p>
         <div class="invalid-feedback d-block" data-pl-video-error role="alert" hidden></div>
         {% for error in form.video_subido.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         {% if form.errors and form.files.video_subido %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "El video que elegiste no se conservó: vuelve a elegirlo antes de guardar." %}</p>{% endif %}

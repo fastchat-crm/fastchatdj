@@ -761,12 +761,15 @@
         var carrusel = tipo.value === 'carrusel';
         var reel = tipo.value === 'reel';
         var video = tipo.value === 'video';
+        var origen = formulario.querySelector('input[name="origen_reel"]:checked');
+        var armado = reel && !!origen && origen.value === 'armado';
         formulario.querySelectorAll('[data-pl-sencilla]').forEach(function (elemento) { elemento.hidden = carrusel || reel || video; });
-        formulario.querySelectorAll('[data-pl-carrusel]').forEach(function (elemento) { elemento.hidden = !(carrusel || reel); });
+        formulario.querySelectorAll('[data-pl-carrusel]').forEach(function (elemento) { elemento.hidden = !(carrusel || armado); });
         formulario.querySelectorAll('[data-pl-solo-carrusel]').forEach(function (elemento) { elemento.hidden = !carrusel; });
         formulario.querySelectorAll('[data-pl-solo-reel]').forEach(function (elemento) { elemento.hidden = !reel; });
+        formulario.querySelectorAll('[data-pl-reel-armado]').forEach(function (elemento) { elemento.hidden = !armado; });
         var lista = formulario.querySelector('[data-pl-carrusel]');
-        if (lista && (carrusel || reel)) {
+        if (lista && (carrusel || armado)) {
             pintar(lista);
         }
         formulario.querySelectorAll('input[name="cuentas"][data-pl-tipos]').forEach(function (casilla) {
@@ -784,7 +787,7 @@
     }
 
     document.addEventListener('change', function (evento) {
-        if (evento.target.name === 'tipo' && evento.target.type === 'radio') {
+        if ((evento.target.name === 'tipo' || evento.target.name === 'origen_reel') && evento.target.type === 'radio') {
             alternarTipo(evento.target.closest('form'));
             return;
         }
@@ -1598,6 +1601,55 @@
         return !!tipo && tipo.value === 'video';
     }
 
+    function reelSubido(form) {
+        var tipo = form.querySelector('input[name="tipo"]:checked');
+        var origen = form.querySelector('input[name="origen_reel"]:checked');
+        return !!tipo && tipo.value === 'reel' && !!origen && origen.value === 'subido';
+    }
+
+    function problemaReel(form) {
+        var campo = form.querySelector('[data-pl-video]');
+        var reproductor = form.querySelector('[data-pl-video-reproductor]');
+        if (!campo || !reproductor) {
+            return '';
+        }
+        var archivo = campo.files && campo.files[0];
+        if (archivo && ['mp4', 'mov'].indexOf((archivo.name.split('.').pop() || '').toLowerCase()) === -1) {
+            return fcT('Un reel se sube en MP4 o MOV.');
+        }
+        var ancho = reproductor.videoWidth;
+        var alto = reproductor.videoHeight;
+        if (ancho && alto && Math.abs(ancho / alto - 9 / 16) > 0.01) {
+            return fcF('Un reel es vertical 9:16 (1080 × 1920). Tu video es %1 × %2.', ancho, alto);
+        }
+        if (ancho && alto && (ancho < 540 || alto < 960)) {
+            return fcF('Un reel mide al menos 540 × 960 (mejor 1080 × 1920). Tu video es %1 × %2.', ancho, alto);
+        }
+        var segundos = parseInt(campo.dataset.plSegundos, 10);
+        var maximo = parseInt(campo.dataset.plReelMaximoSeg, 10);
+        if (!isNaN(segundos) && (segundos < 3 || segundos > maximo)) {
+            return fcF('El video dura %1: un reel dura de 3 a %2 s.', segundosTexto(segundos), maximo);
+        }
+        return '';
+    }
+
+    function faltanReel(form) {
+        var campo = form.querySelector('[data-pl-video]');
+        var reproductor = form.querySelector('[data-pl-video-reproductor]');
+        var lista = [];
+        if (!campo) {
+            return lista;
+        }
+        if (!(campo.files && campo.files.length) && !(reproductor && reproductor.getAttribute('src'))) {
+            lista.push(fcT('sube tu video vertical'));
+        }
+        var problema = problemaReel(form);
+        if (problema) {
+            lista.push(problema);
+        }
+        return lista;
+    }
+
     function tipoTiktok(form) {
         var tipo = form.querySelector('input[name="tipo"]:checked');
         return !!tipo && ['video', 'publicacion', 'carrusel'].indexOf(tipo.value) !== -1;
@@ -1649,8 +1701,13 @@
 
     function alternar(form) {
         var video = esVideo(form);
+        var subido = reelSubido(form);
+        var tipo = form.querySelector('input[name="tipo"]:checked');
         form.querySelectorAll('[data-pl-solo-video]').forEach(function (elemento) { elemento.hidden = !video; });
         form.querySelectorAll('[data-pl-no-video]').forEach(function (elemento) { elemento.hidden = video; });
+        form.querySelectorAll('[data-pl-video-caja]').forEach(function (elemento) { elemento.hidden = !(video || subido); });
+        form.querySelectorAll('[data-pl-reel-subido]').forEach(function (elemento) { elemento.hidden = !subido; });
+        form.querySelectorAll('[data-pl-subir-aviso]').forEach(function (elemento) { elemento.hidden = video || (!!tipo && tipo.value === 'reel'); });
         var conTiktok = tipoTiktok(form) && !!cuentaTiktok(form);
         var caja = form.querySelector('[data-pl-tiktok]');
         if (caja) {
@@ -1868,6 +1925,11 @@
             if (isFinite(reproductor.duration)) {
                 campo.dataset.plSegundos = String(Math.round(reproductor.duration));
             }
+            if (reelSubido(form)) {
+                var problema = problemaReel(form);
+                error.textContent = problema;
+                error.hidden = !problema;
+            }
             validar(form);
         };
     }
@@ -1913,7 +1975,7 @@
     }
 
     function validar(form) {
-        var lista = tipoTiktok(form) ? faltan(form) : [];
+        var lista = tipoTiktok(form) ? faltan(form) : (reelSubido(form) ? faltanReel(form) : []);
         var aviso = form.querySelector('[data-pl-tiktok-falta]');
         if (aviso) {
             aviso.textContent = lista.length ? fcT('Para guardar falta:') + ' ' + lista.join('; ') + '.' : '';
@@ -1948,7 +2010,7 @@
             return;
         }
         var campo = evento.target;
-        if (campo.name === 'tipo') {
+        if (campo.name === 'tipo' || campo.name === 'origen_reel') {
             alternar(form);
             return;
         }

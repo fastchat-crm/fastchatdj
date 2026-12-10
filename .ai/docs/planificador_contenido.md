@@ -680,6 +680,31 @@ gancho, 2 o 3 frases y cierre con la marca del cliente, y la música que sube el
 dueño: `staging_diseno/propuestas/reels_a1.md`. Se arma, se revisa y, con el video listo, se aprueba como cualquier
 pieza; sale solo a su hora en Instagram y Facebook (§ 12a). Sin voz ni subtítulos (lote A3).
 
+**Dos orígenes (10-dic-2026, pedido del dueño: Reel y Video siguen siendo tipos distintos, «hasta en la
+resolución»).** En el paso Contenido, con Reel elegido, el formulario pregunta «¿Cómo haces el reel?» (`origen_reel`,
+`ORIGENES_REEL`): **Subir mi video vertical** (primera opción, la marcada en una pieza nueva) o **Armar con imágenes**
+(lo de siempre). Sin migración: el video propio va en `video_subido` (el campo del tipo Video) con sus medidas en
+`opciones_red['video']`, y `duracion_seg`/`formato` se llenan al guardar; en la pieza el origen se deduce
+(`reel_subido(pieza)`: reel con `video_subido`). Un envío sin `origen_reel` (pantalla abierta antes del cambio) es
+armado salvo que traiga un video o la pieza ya sea un reel con video propio (`PiezaForm._origen_reel`).
+- Reglas del video propio (`errores_reel_subido`, las de Meta para Reels): MP4 o MOV, vertical 9:16 (±1 %) de al menos
+  540 × 960 (mejor 1080 × 1920), de 3 a 90 s y hasta 100 MB (en la práctica 90 MB, el tope de subida del sitio,
+  `validar_video`). Error claro: «Un reel es vertical 9:16 (1080 × 1920). Tu video es W × H.». `reel.sondear_video` lee
+  la rotación del stream (`rotate` o `side_data_list[].rotation`) y da el ancho y alto que se ven: el video del celular
+  grabado de pie (guardado acostado con 90°) cuenta como vertical. El navegador avisa lo mismo antes de guardar.
+- Guardar con video propio quita las imágenes, la música, el video armado y los clips; volver a «Armar con imágenes» borra
+  el video propio. Solo Instagram y Facebook (`REDES_REEL`).
+- `video_de_reel(pieza)` (= `video` o `video_subido`) es la única fuente del video del reel: huella (el nombre del
+  archivo, igual que antes para los armados), revisión, «esto es lo que pasará», `url_video` del publicador y los
+  chequeos «sin video» de Instagram y Facebook, tarjeta y panel.
+- No se arma ni gasta cupo: `encolar_reel` lo rechaza (`TEXTO_REEL_NO_SE_ARMA`), el cupo del mes cuenta solo
+  `TrabajoVideo` y la cola solo pone un video armado en una pieza sin `video` ni `video_subido`. Tampoco lleva clips con
+  IA (`reel_clip._exigir_editable`). El panel muestra el video tal cual, sin fotogramas, armado ni clips.
+- La limpieza a los 30 días (`reel_cola.limpiar_videos`) ya borraba `video_subido`.
+- JS (`planificador.js?v3.3`): `[data-pl-video-caja]` (el video propio) se ve con Video o con Reel subido;
+  `[data-pl-reel-armado]` (textos y música) y la lista de imágenes, solo con Reel armado; `problemaReel` revisa extensión,
+  9:16, tamaño mínimo y duración con los metadatos del `<video>`. Pruebas: `whatsapp/test_planificador_reel_subido.py`.
+
 **Modelo** (`0081_reel_video`, autorizada; aplicar con `migrate whatsapp 0081` y respaldo antes):
 `PublicacionProgramada.video` (`ruta_video_planificador`, `.mp4`/`.mov`, 100 MB), `duracion_seg`, `formato`
 (`vertical`/`horizontal`), `guion` (JSON: `gancho`, `frases`, `cierre`, `musica_nombre`, `musica_seg` y `derechos`

@@ -139,7 +139,16 @@
                         {% for error in form.imagen.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                         {% if form.errors and form.files.imagen and not imagen_ia %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "La imagen que elegiste no se conservó: vuelve a elegirla antes de guardar." %}</p>{% endif %}
                     </div>
-                    <div class="pl-campo pl-carrusel{% if form.errores_carrusel %} pl-con-error{% endif %}" data-pl-carrusel data-pl-maximo="{{ carrusel_maximo }}"{% if form.tipo.value != 'carrusel' and form.tipo.value != 'reel' %} hidden{% endif %} data-pl-maximo-reel="{{ reel_maximo }}">
+                    <div class="pl-campo pl-reel-origen" data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>
+                        <p class="form-label" id="pl-reel-origen-titulo">{% trans "¿Cómo haces el reel?" %}</p>
+                        <div class="pl-cuando-opciones" role="radiogroup" aria-labelledby="pl-reel-origen-titulo">
+                            {% for valor, nombre in video_form.origenes_reel %}
+                                <input class="btn-check" type="radio" name="origen_reel" id="pl-origen-{{ valor }}" value="{{ valor }}" data-pl-origen-reel{% if video_form.origen_reel == valor %} checked{% endif %}>
+                                <label class="pl-tipo-tarjeta" for="pl-origen-{{ valor }}"><span class="pl-tipo-icono" aria-hidden="true"><i class="fa {% if valor == 'subido' %}fa-upload{% else %}fa-images{% endif %}"></i></span><span class="pl-tipo-nombre">{{ nombre|traducir }}</span><span class="pl-tipo-texto">{% if valor == 'subido' %}{% trans "Vertical 9:16 (1080 × 1920), de 3 a 90 s. Sale tal cual lo subes." %}{% else %}{% trans "De 3 a 5 fotos con tus textos y tu música: lo armamos por ti." %}{% endif %}</span></label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="pl-campo pl-carrusel{% if form.errores_carrusel %} pl-con-error{% endif %}" data-pl-carrusel data-pl-maximo="{{ carrusel_maximo }}"{% if form.tipo.value != 'carrusel' and not video_form.ver_armado %} hidden{% endif %} data-pl-maximo-reel="{{ reel_maximo }}">
                         <label class="form-label" for="pl-imagenes"><span data-pl-solo-carrusel{% if form.tipo.value == 'reel' %} hidden{% endif %}>{% trans "Imágenes del carrusel" %}</span><span data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>{% trans "Imágenes del reel, una por escena" %}</span></label>
                         <input type="hidden" name="orden_medios" id="pl-orden-medios" value="{{ form.orden_medios.value|default_if_none:'' }}">
                         <ol class="pl-carrusel-lista" id="pl-carrusel-lista" aria-label="{% trans "Orden de las imágenes del carrusel" %}" aria-describedby="pl-carrusel-ayuda">
@@ -165,7 +174,7 @@
                         {% for error in form.errores_carrusel %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                         {% if form.errors and form.files.imagenes %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "Las imágenes nuevas que elegiste no se conservaron: vuelve a elegirlas antes de guardar." %}</p>{% endif %}
                     </div>
-                    <div class="pl-reel-guion" data-pl-solo-reel{% if form.tipo.value != 'reel' %} hidden{% endif %}>
+                    <div class="pl-reel-guion" data-pl-reel-armado{% if not video_form.ver_armado %} hidden{% endif %}>
                         <fieldset class="pl-campo">
                             <legend class="form-label pl-legend">{% trans "Textos por escena" %}</legend>
                             <p class="pl-ayuda pl-ayuda-arriba">El gancho sale en la primera imagen, las frases en las del medio y el cierre en la última, junto a tu marca. Hasta 110 caracteres cada uno: los cortos se leen mejor.</p>
@@ -218,7 +227,7 @@
                             {% if form.errors and form.files.musica %}<p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>{% trans "La música que elegiste no se conservó: vuelve a elegirla antes de guardar." %}</p>{% endif %}
                         </div>
                     </div>
-                    <div class="pl-campo pl-subir-video" data-pl-no-video{% if form.tipo.value == 'video' %} hidden{% endif %}>
+                    <div class="pl-campo pl-subir-video" data-pl-subir-aviso{% if form.tipo.value == 'video' or form.tipo.value == 'reel' %} hidden{% endif %}>
                         <button type="button" class="btn btn-light pl-btn" disabled aria-describedby="pl-subir-video-nota"><i class="fa fa-upload me-2" aria-hidden="true"></i>{% trans "Subir mi video" %}</button>
                         <span class="pl-ayuda mb-0" id="pl-subir-video-nota">{{ texto_subir_video|traducir }}</span>
                     </div>

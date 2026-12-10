@@ -395,7 +395,7 @@ class ImagenConIATest(Pantallas):
         with open(os.path.join(RAIZ, rutas[1]), encoding='utf-8') as archivo:
             plantilla = archivo.read()
         self.assertIn('/static/css/whatsapp/planificador_ia.css?v1.5', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.2', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.3', plantilla)
         with open(os.path.join(RAIZ, rutas[3]), encoding='utf-8') as archivo:
             js = archivo.read()
         self.assertIn("Fancybox.bind('#pl-modal-pieza [data-fancybox^=\"pl-ia-\"]', opciones(editor))", js)
