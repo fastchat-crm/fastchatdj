@@ -33,6 +33,13 @@ organización.
   el 2026-12-10). `crm/templates/crm/perfil/tema.html`, `static/css/crm/tema_organizacion.css` y
   `static/js/crm/tema_organizacion.js` ya no se usan: se borran después del reinicio que publique este cambio (los
   procesos vivos tienen la plantilla vieja en caché, ver el incidente del 2026-12-10 en memoria).
+- **Chat (arreglo del 2026-12-10, `tema_kuntur.css?v1.5`):** `chat_marca.css` trae por defecto
+  `--chat-sobre-primario: #1f2937` y `--chat-acento-texto: #007b99`, pensados para el cian `#00cdff` del vendor. Hasta
+  este cambio la hoja de la organización «Código Base» (`PerfilNegocioIA.tema` = `#013580` / `#3bb4ef`) los pisaba con
+  blanco; al dejar de cargarse, el chat quedó con texto e íconos gris oscuro sobre el azul `#2e55e4` (botón Enviar,
+  ícono de la bandeja, contadores sin leer, aviso de mensaje nuevo, `btn-success` del chat, 2,47:1; ahora blanco, 5,94:1). Toda hoja que cambie
+  `--bs-primary` debe dar también esas dos variables: `tema_kuntur.css` define `--chat-sobre-primario: #ffffff` y
+  `--chat-acento-texto: var(--k-azul-hover)` en su `:root`; una hoja de plataforma, si existe, las vuelve a pisar.
 - **Plataforma:** Configuración del sitio → Colores sigue siendo un ajuste explícito del superusuario. Sin fila
   `colores_plataforma` (así está producción) no se carga hoja y se ve esta paleta. Si un superusuario elige otros
   colores, su hoja se carga después de `tema_kuntur.css` y los aplica a toda la app. «Original» en esa pantalla

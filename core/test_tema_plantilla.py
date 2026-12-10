@@ -340,5 +340,28 @@ class PaletasTest(unittest.TestCase):
         self.assertEqual(t.paleta_de('#123456', '#0f766e'), '')
 
 
+class PaletaBaseChatTest(unittest.TestCase):
+    def test_la_paleta_base_da_texto_legible_sobre_su_primario_en_el_chat(self):
+        with open(os.path.join(RAIZ, 'static', 'css', 'core', 'tema_kuntur.css'), encoding='utf-8') as fh:
+            raiz = re.search(r':root,\s*\[data-bs-theme=light\]\s*\{([^}]*)\}', fh.read()).group(1)
+        variables = dict(re.findall(r'(--[\w-]+):\s*([^;]+);', raiz))
+
+        def valor(nombre):
+            crudo = variables[nombre].strip()
+            while crudo.startswith('var('):
+                crudo = variables[crudo[4:-1]].strip()
+            return crudo
+
+        primario = valor('--bs-primary')
+        self.assertNotEqual(primario, t.DEFECTO['primario'])
+        self.assertGreaterEqual(base.contraste(valor('--chat-sobre-primario'), primario), base.AA_TEXTO)
+        acento = valor('--chat-acento-texto')
+        self.assertGreaterEqual(base.contraste(acento, '#ffffff'), base.AA_TEXTO)
+        self.assertGreaterEqual(base.contraste('#ffffff', acento), base.AA_TEXTO)
+        with open(os.path.join(RAIZ, 'templates', 'base_chat.html'), encoding='utf-8') as fh:
+            plantilla = fh.read()
+        self.assertLess(plantilla.index('/static/css/whatsapp/chat_marca.css'), plantilla.index('/static/css/core/tema_kuntur.css'))
+
+
 if __name__ == '__main__':
     unittest.main()

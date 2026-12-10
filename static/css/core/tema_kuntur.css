@@ -161,6 +161,9 @@
 
     --fc-menu-activo: var(--k-activo);
     --fc-menu-activo-fondo: var(--k-activo);
+
+    --chat-sobre-primario: #ffffff;
+    --chat-acento-texto: var(--k-azul-hover);
 }
 
 body {
