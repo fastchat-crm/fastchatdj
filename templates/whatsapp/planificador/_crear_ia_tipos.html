@@ -1,0 +1,361 @@
+<div class="ct" data-ct data-ct-redes="{{ ct.redes }}" data-ct-precio-imagen="{{ ct.precio_imagen }}" data-ct-precio-segundo="{{ ct.precio_segundo }}" data-ct-minimo="{{ ct.minimo }}" data-ct-maximo="{{ ct.maximo }}" data-ct-fotos-minimo="{{ ct.fotos_minimo }}" data-ct-fotos-maximo="{{ ct.fotos_maximo }}"{% if ct.ve_costos %} data-ct-ve-costos{% endif %}{% if aviso_imagen or not puede_crear %} data-ct-sin-imagen{% endif %}{% if ct.aviso_video or not puede_crear %} data-ct-sin-video{% endif %} hidden>
+    <div class="ct-barra">
+        <ol class="ct-pasos" aria-label="Pasos">
+            <li class="ct-paso-ind ct-paso-activo" data-ct-paso-ind="crear"><span class="ct-paso-num" aria-hidden="true">1</span><span data-ct-nombre-crear>Arma tu carrusel</span></li>
+            <li class="ct-paso-ind" data-ct-paso-ind="publicar"><span class="ct-paso-num" aria-hidden="true">2</span>Elige redes y fecha</li>
+        </ol>
+        <span class="ct-costo" data-ct-costo hidden title="Costo de la IA usada en este post"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>IA en este post: <b data-ct-costo-total>$0,00</b></span>
+    </div>
+
+    <div data-ct-paso="crear">
+        <div data-ct-panel="carrusel" hidden>
+            <div class="row g-3">
+                <div class="col-12 col-xl-4">
+                    <div class="card ci-tarjeta h-100">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">1</span>Describe tu carrusel</h2>
+                            <label class="visually-hidden" for="ct-c-idea">Idea del carrusel</label>
+                            <textarea class="form-control" id="ct-c-idea" rows="4" maxlength="1500" data-ct-c-idea placeholder="Ej.: 5 consejos para elegir el café de tu negocio, con una promo de cierre."></textarea>
+                            <div class="row g-2 mt-1">
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-cantidad">Diapositivas</label>
+                                    <select class="form-select form-select-sm" id="ct-c-cantidad" data-ct-c-cantidad>
+                                        {% for n in ct.cantidades %}<option value="{{ n }}"{% if n == ct.defecto %} selected{% endif %}>{{ n }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-estilo">Estilo de imagen</label>
+                                    <select class="form-select form-select-sm" id="ct-c-estilo" data-ct-c-estilo>
+                                        {% for e in estilos %}<option value="{{ e.valor }}">{{ e.nombre }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="ci-fila">
+                                <button type="button" class="btn btn-primary" data-ct-c-proponer{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Proponer diapositivas</button>
+                                <button type="button" class="btn btn-light" data-ct-c-mano>Escribirlas yo</button>
+                            </div>
+                            <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> la IA de textos propone el título y el texto de cada diapositiva, el copy y los hashtags. Las imágenes se generan después, una por diapositiva, y nada se publica sin tu aprobación.</p>
+                            <p class="ci-estado-linea" data-ct-c-estado role="status" aria-live="polite"></p>
+                            {% if aviso_texto %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_texto }}</p>{% endif %}
+                            <h3 class="ct-subtitulo">Diseño de todas las diapositivas</h3>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-posicion">Posición del texto</label>
+                                    <select class="form-select form-select-sm" id="ct-c-posicion" data-ct-c-diseno="posicion">{% for p in posiciones %}<option value="{{ p.valor }}">{{ p.nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-color">Color de la marca</label>
+                                    <select class="form-select form-select-sm" id="ct-c-color" data-ct-c-diseno="color">{% for clave, nombre, valor in colores %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-letra">Letra</label>
+                                    <select class="form-select form-select-sm" id="ct-c-letra" data-ct-c-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-c-fondo">Fondo del texto</label>
+                                    <select class="form-select form-select-sm" id="ct-c-fondo" data-ct-c-diseno="fondo">{% for valor, nombre in fondos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="ct-c-logo">Logo</label>
+                                    <select class="form-select form-select-sm" id="ct-c-logo" data-ct-c-diseno="logo">{% for valor, nombre in logos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-xl-8">
+                    <div class="card ci-tarjeta h-100">
+                        <div class="card-body">
+                            <div class="ct-cab">
+                                <h2 class="ci-paso mb-0"><span class="ci-numero" aria-hidden="true">2</span>Tus diapositivas <span class="ci-tenue" data-ct-c-cuenta></span></h2>
+                                <button type="button" class="btn btn-primary btn-sm" data-ct-c-todas hidden{% if aviso_imagen or not puede_crear %} disabled{% endif %}><i class="fa fa-images me-2" aria-hidden="true"></i><span data-ct-c-todas-texto>Generar las imágenes que faltan</span></button>
+                            </div>
+                            <p class="ci-pasara" data-ct-c-pasara-todas role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ct-c-pasara-todas-texto></span></p>
+                            {% if aviso_imagen %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }} Puedes subir tus fotos.</p>{% endif %}
+                            <div class="ct-tira" data-ct-c-tira role="group" aria-label="Diapositivas en orden"></div>
+                            <p class="ct-vacio" data-ct-c-vacio><i class="fa fa-clone me-2" aria-hidden="true"></i>Describe tu carrusel y pulsa «Proponer diapositivas», o escríbelas tú.</p>
+                            <div class="row g-3 ct-editor" data-ct-c-editor hidden>
+                                <div class="col-12 col-md-5">
+                                    <div class="ct-lienzo ct-lienzo-45" data-ct-c-lienzo>
+                                        <img class="ct-lienzo-img" data-ct-c-previa alt="Vista previa de la diapositiva" width="540" height="675" hidden>
+                                        <span class="ct-lienzo-vacio" data-ct-c-sin-imagen><i class="fa fa-image" aria-hidden="true"></i>Sin imagen todavía</span>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-7">
+                                    <p class="ct-num" data-ct-c-numero></p>
+                                    <div class="mb-2">
+                                        <label class="form-label" for="ct-c-titulo">Título</label>
+                                        <input class="form-control" id="ct-c-titulo" type="text" maxlength="60" data-ct-c-campo="titulo">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label" for="ct-c-texto">Texto <span class="ci-tenue">· hasta 10 palabras</span></label>
+                                        <input class="form-control" id="ct-c-texto" type="text" maxlength="120" data-ct-c-campo="texto">
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <label class="form-label" for="ct-c-boton">Botón</label>
+                                            <input class="form-control" id="ct-c-boton" type="text" maxlength="30" data-ct-c-campo="boton" placeholder="Opcional">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label" for="ct-c-precio">Precio</label>
+                                            <input class="form-control" id="ct-c-precio" type="text" maxlength="30" data-ct-c-campo="precio" placeholder="Opcional">
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label" for="ct-c-escena">¿Qué muestra la imagen?</label>
+                                        <textarea class="form-control form-control-sm" id="ct-c-escena" rows="2" maxlength="1000" data-ct-c-campo="escena" placeholder="Ej.: taza de café sobre mesa de madera, luz de mañana"></textarea>
+                                    </div>
+                                    <div class="ci-fila ci-fila-apretada">
+                                        <button type="button" class="btn btn-primary btn-sm" data-ct-c-generar{% if aviso_imagen or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i><span data-ct-c-generar-texto>Generar imagen con IA</span></button>
+                                        <label class="btn btn-light btn-sm mb-0" for="ct-c-foto"><i class="fa fa-upload me-1" aria-hidden="true"></i>Subir mi foto</label>
+                                        <input class="visually-hidden" id="ct-c-foto" type="file" accept="image/jpeg,image/png,image/webp" data-ct-c-foto>
+                                    </div>
+                                    <div class="ci-fila ci-fila-apretada">
+                                        <button type="button" class="btn btn-light btn-sm" data-ct-c-mover="-1"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Antes</button>
+                                        <button type="button" class="btn btn-light btn-sm" data-ct-c-mover="1">Después<i class="fa fa-arrow-right ms-1" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-danger btn-sm" data-ct-c-quitar><i class="fa fa-trash me-1" aria-hidden="true"></i>Quitar</button>
+                                    </div>
+                                    <p class="ci-pasara ct-pasara-chica" data-ct-c-pasara-una role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ct-c-pasara-una-texto></span></p>
+                                    <p class="ci-estado-linea" data-ct-c-estado-una role="status" aria-live="polite"></p>
+                                </div>
+                            </div>
+                            <div class="ct-pie">
+                                <p class="ci-tenue mb-0" data-ct-c-falta></p>
+                                <button type="button" class="btn btn-primary" data-ct-ir="publicar">Me gusta, elegir redes<i class="fa fa-arrow-right ms-2" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div data-ct-panel="reel" hidden>
+            <div class="row g-3">
+                <div class="col-12 col-lg-7">
+                    <div class="card ci-tarjeta mb-3">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">1</span>Describe tu reel</h2>
+                            <label class="visually-hidden" for="ct-r-idea">Idea del reel</label>
+                            <textarea class="form-control" id="ct-r-idea" rows="3" maxlength="1500" data-ct-r-idea placeholder="Ej.: Así preparamos tu café cada mañana, con promo 2x1 el sábado."></textarea>
+                            <div class="ci-fila">
+                                <button type="button" class="btn btn-primary" data-ct-r-textos{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar textos</button>
+                                <span class="ci-tenue">{{ texto_estado }}</span>
+                            </div>
+                            <p class="ci-estado-linea" data-ct-r-estado-textos role="status" aria-live="polite"></p>
+                            {% if aviso_texto %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_texto }}</p>{% endif %}
+                            <div class="row g-2 mt-1" data-ct-r-arte>
+                                <div class="col-12">
+                                    <label class="form-label" for="ct-r-titulo">Título sobre el video</label>
+                                    <input class="form-control" id="ct-r-titulo" type="text" maxlength="60" data-ct-r-campo="titulo_arte">
+                                </div>
+                                <div class="col-12 col-sm-7">
+                                    <label class="form-label" for="ct-r-subtitulo">Subtítulo</label>
+                                    <input class="form-control" id="ct-r-subtitulo" type="text" maxlength="120" data-ct-r-campo="subtitulo" placeholder="Opcional">
+                                </div>
+                                <div class="col-12 col-sm-5">
+                                    <label class="form-label" for="ct-r-boton">Botón</label>
+                                    <input class="form-control" id="ct-r-boton" type="text" maxlength="30" data-ct-r-campo="boton" placeholder="Opcional">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card ci-tarjeta">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">2</span>Tu video</h2>
+                            <div class="ci-segmento" role="tablist" aria-label="Cómo haces el reel">
+                                <button type="button" class="ci-segmento-boton ci-segmento-activo" data-ct-r-modo="video" role="tab" aria-selected="true">Subir mi video</button>
+                                <button type="button" class="ci-segmento-boton" data-ct-r-modo="ia" role="tab" aria-selected="false">Generar con IA</button>
+                                <button type="button" class="ci-segmento-boton" data-ct-r-modo="fotos" role="tab" aria-selected="false">Armar con mis fotos</button>
+                            </div>
+                            <div class="ct-origen" data-ct-r-panel="video">
+                                <label class="ct-soltar" for="ct-r-video" data-ct-soltar><i class="fa fa-film" aria-hidden="true"></i><b>Arrastra o haz clic para subir tu video vertical</b><span>MP4 o MOV · de 3 a 90 s · hasta 90 MB · se recorta a 9:16</span></label>
+                                <input class="visually-hidden" id="ct-r-video" type="file" accept="video/mp4,video/quicktime,video/webm" data-ct-r-video>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> tu video se usa tal cual, sin IA; al enviar se le pone encima el título y el logo de tu marca y sale como reel.</p>
+                            </div>
+                            <div class="ct-origen" data-ct-r-panel="ia" hidden>
+                                <label class="form-label" for="ct-r-escena">¿Qué debe mostrar el video?</label>
+                                <textarea class="form-control" id="ct-r-escena" rows="3" maxlength="1000" data-ct-r-campo="escena" placeholder="Ej.: barista sirviendo café en una taza blanca, vapor, luz cálida de mañana"></textarea>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label" for="ct-r-movimiento">Movimiento <span class="ci-tenue">· opcional</span></label>
+                                        <input class="form-control form-control-sm" id="ct-r-movimiento" type="text" maxlength="300" data-ct-r-campo="movimiento" placeholder="Ej.: la cámara se acerca despacio">
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label" for="ct-r-estilo">Estilo</label>
+                                        <select class="form-select form-select-sm" id="ct-r-estilo" data-ct-r-estilo>{% for e in estilos %}<option value="{{ e.valor }}">{{ e.nombre }}</option>{% endfor %}</select>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label" for="ct-r-segundos">Duración</label>
+                                        <select class="form-select form-select-sm" id="ct-r-segundos" data-ct-r-segundos>{% for s in ct.segundos %}<option value="{{ s }}">{{ s }} s</option>{% endfor %}</select>
+                                    </div>
+                                </div>
+                                <div class="ci-fila">
+                                    <button type="button" class="btn btn-primary" data-ct-r-generar{% if ct.aviso_video or aviso_imagen or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ct-r-generar-texto>Generar video con IA</span></button>
+                                    <button type="button" class="btn btn-light" data-ct-r-animar hidden{% if ct.aviso_video or not puede_crear %} disabled{% endif %}>Animar de nuevo</button>
+                                </div>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ct-r-pasara-ia></span></p>
+                                {% if ct.aviso_video %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ct.aviso_video }}</p>{% elif aviso_imagen %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
+                                <div class="ct-progreso" data-ct-r-progreso role="status" aria-live="polite" hidden>
+                                    <span class="ct-progreso-giro" aria-hidden="true"></span>
+                                    <span data-ct-r-progreso-texto>Generando tu clip con IA…</span>
+                                </div>
+                            </div>
+                            <div class="ct-origen" data-ct-r-panel="fotos" hidden>
+                                <label class="ct-soltar" for="ct-r-fotos" data-ct-soltar><i class="fa fa-images" aria-hidden="true"></i><b>Sube de {{ ct.fotos_minimo }} a {{ ct.fotos_maximo }} fotos</b><span>JPG, PNG o WebP · una por escena, en orden</span></label>
+                                <input class="visually-hidden" id="ct-r-fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple data-ct-r-fotos>
+                                <ol class="ct-fotos" data-ct-r-fotos-lista aria-label="Fotos del reel"></ol>
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <label class="form-label" for="ct-r-gancho">Gancho <span class="ci-tenue">· la frase de la primera escena</span></label>
+                                        <input class="form-control" id="ct-r-gancho" type="text" maxlength="110" data-ct-r-campo="gancho">
+                                    </div>
+                                    {% for n in "123" %}
+                                        <div class="col-12 col-md-4">
+                                            <label class="form-label" for="ct-r-frase-{{ n }}">Frase {{ n }}{% if n == "3" %} <span class="ci-tenue">· opcional</span>{% endif %}</label>
+                                            <input class="form-control" id="ct-r-frase-{{ n }}" type="text" maxlength="110" data-ct-r-campo="frase_{{ n }}">
+                                        </div>
+                                    {% endfor %}
+                                    <div class="col-12">
+                                        <label class="form-label" for="ct-r-cierre">Cierre <span class="ci-tenue">· la frase final junto a tu marca</span></label>
+                                        <input class="form-control" id="ct-r-cierre" type="text" maxlength="110" data-ct-r-campo="cierre">
+                                    </div>
+                                </div>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> el reel queda «Por aprobar» con tus fotos y frases. El video vertical se arma en el Planificador con «Armar video» y usa 1 de los reels de tu mes; ahí también puedes ponerle música.</p>
+                            </div>
+                            <p class="ci-estado-linea" data-ct-r-estado role="status" aria-live="polite"></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="card ci-tarjeta ct-reel-previa">
+                        <div class="card-body">
+                            <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">3</span>Así se verá</h2>
+                            <div class="ct-lienzo ct-lienzo-916" data-ct-r-lienzo>
+                                <img class="ct-lienzo-img" data-ct-r-cuadro alt="Primer cuadro del reel" hidden>
+                                <video class="ct-lienzo-video" data-ct-r-reproductor muted loop playsinline autoplay hidden></video>
+                                <img class="ct-lienzo-capa" data-ct-r-capa alt="Título y logo encima del video" hidden>
+                                <span class="ct-lienzo-vacio" data-ct-r-sin-video><i class="fa fa-film" aria-hidden="true"></i>Sube tu video o genéralo con IA</span>
+                            </div>
+                            <div class="row g-2 mt-2" data-ct-r-diseno-caja>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-posicion">Posición del texto</label>
+                                    <select class="form-select form-select-sm" id="ct-r-posicion" data-ct-r-diseno="posicion">{% for p in posiciones %}{% if p.valor in posiciones_historia %}<option value="{{ p.valor }}">{{ p.nombre }}</option>{% endif %}{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-hasta">El texto se ve</label>
+                                    <select class="form-select form-select-sm" id="ct-r-hasta" data-ct-r-hasta>{% for valor, nombre in gancho_opciones %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-color">Color de la marca</label>
+                                    <select class="form-select form-select-sm" id="ct-r-color" data-ct-r-diseno="color">{% for clave, nombre, valor in colores %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-letra">Letra</label>
+                                    <select class="form-select form-select-sm" id="ct-r-letra" data-ct-r-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-fondo">Fondo del texto</label>
+                                    <select class="form-select form-select-sm" id="ct-r-fondo" data-ct-r-diseno="fondo">{% for valor, nombre in fondos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label" for="ct-r-logo">Logo</label>
+                                    <select class="form-select form-select-sm" id="ct-r-logo" data-ct-r-diseno="logo">{% for valor, nombre in logos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                            </div>
+                            <p class="ci-tenue mt-2 mb-0" data-ct-r-nota-fotos hidden>Con tus fotos, el texto de cada escena sale de tu gancho, tus frases y tu cierre, en la franja del reel.</p>
+                            <div class="ct-pie">
+                                <p class="ci-tenue mb-0" data-ct-r-falta></p>
+                                <button type="button" class="btn btn-primary" data-ct-ir="publicar">Me gusta, elegir redes<i class="fa fa-arrow-right ms-2" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div data-ct-paso="publicar" hidden>
+        <div class="row g-3 align-items-center mb-2">
+            <div class="col">
+                <button type="button" class="btn btn-light btn-sm mb-2" data-ct-ir="crear"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i><span data-ct-volver>Volver a mis diapositivas</span></button>
+                <h2 class="ci-titulo">¿Dónde lo vas a publicar?</h2>
+                <p class="ci-sub mb-0" data-ct-redes-nota></p>
+            </div>
+            <div class="col-auto"><div class="ct-miniaturas" data-ct-miniaturas aria-hidden="true"></div></div>
+        </div>
+        <div class="row g-3 mb-3">
+            {% for g in cuentas_red %}
+                <div class="col-12 col-sm-6 col-xl-3" data-ct-red-caja="{{ g.red }}">
+                    <div class="ci-red h-100" role="group" aria-labelledby="ct-red-{{ g.red }}">
+                        <p class="ci-red-nombre" id="ct-red-{{ g.red }}"><i class="{{ g.icono }} me-2" aria-hidden="true"></i>{{ g.nombre }}</p>
+                        <p class="ci-red-no" data-ct-red-no hidden></p>
+                        <div class="ci-red-cuentas" data-ct-red-cuentas>
+                            {% for c in g.cuentas %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="ct-cuenta-{{ c.id }}" value="{{ c.id }}" data-ct-cuenta="{{ g.red }}"{% if c.aprueba %} data-ct-aprueba{% endif %}{% if c.marcada %} checked{% endif %}>
+                                    <label class="form-check-label" for="ct-cuenta-{{ c.id }}">{{ c.nombre }}{% if not c.conectada %} <span class="ci-tenue">· desconectada</span>{% endif %}</label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="col-12"><p class="ci-bloqueo">No tienes cuentas conectadas donde publicar. Conéctalas en Conexión de redes sociales.</p></div>
+            {% endfor %}
+        </div>
+        <div class="row g-3">
+            <div class="col-12 col-lg-7">
+                <div class="card ci-tarjeta h-100">
+                    <div class="card-body">
+                        <h3 class="ci-paso">Copy del post</h3>
+                        <label class="visually-hidden" for="ct-copy">Copy del post</label>
+                        <textarea class="form-control" id="ct-copy" rows="7" maxlength="5000" data-ct-copy></textarea>
+                        <label class="visually-hidden" for="ct-hashtags">Hashtags</label>
+                        <input class="form-control mt-2" id="ct-hashtags" type="text" maxlength="400" data-ct-hashtags placeholder="#TuMarca #TuCiudad">
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-5">
+                <div class="card ci-tarjeta h-100">
+                    <div class="card-body">
+                        <h3 class="ci-paso">Cuándo</h3>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="ct-ahora" data-ct-ahora>
+                            <label class="form-check-label" for="ct-ahora">Publicar ahora</label>
+                        </div>
+                        <label class="form-label" for="ct-fecha">Fecha y hora</label>
+                        <input class="form-control" id="ct-fecha" type="datetime-local" data-ct-fecha value="{{ fecha_inicial }}" min="{{ hora_minima }}">
+                        <div class="mt-3" data-ct-tiktok hidden>
+                            <span class="form-label d-block">TikTok · publicación de fotos</span>
+                            <div class="row g-2">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label ci-tenue" for="ct-tiktok-modo">Cómo se envía</label>
+                                    <select class="form-select" id="ct-tiktok-modo" data-ct-tiktok-modo>
+                                        <option value="directo">Publicar directo</option>
+                                        <option value="borrador">Enviar como borrador a TikTok</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label ci-tenue" for="ct-tiktok-privacidad">Quién puede verlo</label>
+                                    <select class="form-select" id="ct-tiktok-privacidad" data-ct-tiktok-privacidad>
+                                        <option value="">Elige…</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="ct-tiktok-comentarios" data-ct-tiktok-comentarios>
+                                <label class="form-check-label" for="ct-tiktok-comentarios">Permitir comentarios</label>
+                            </div>
+                        </div>
+                        <p class="ci-tenue mt-3 mb-0">Queda «Por aprobar»: sale a su hora cuando el dueño o un supervisor lo aprueba.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="ci-pasara mt-3 mb-2" data-ct-resumen role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong><ul class="ci-resumen-lista" data-ct-resumen-lista></ul><span data-ct-resumen-texto></span></div>
+        <p class="ci-error" data-ct-error role="alert" hidden></p>
+        <div class="ci-fila ci-fila-fin ci-pie">
+            <button type="button" class="btn btn-primary" data-ct-enviar><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Enviar a publicación</button>
+        </div>
+    </div>
+</div>

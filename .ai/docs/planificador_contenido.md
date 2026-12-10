@@ -1623,6 +1623,49 @@ tenga su módulo en un rol (o un módulo padre, como `/publicaciones/`).
   pieza. Mis posts muestra «IA: $0,10» por tarjeta y el panel de la pieza del Planificador, «Costo de IA» con el
   desglose por tipo y modelo (`resumen`). Lo ven el dueño, el supervisor y el administrador (`puede_ver`), no un asesor.
 
+## Carrusel y Reel en Generar con IA (2026-12-10)
+
+Pedido del dueño («ya habilítalo»): las tarjetas «Carrusel» y «Reel» de `/publicaciones/generar-con-ia/` dejan de mandar
+a «Nueva pieza». Reel y Video siguen siendo tipos distintos: el reel sale como reel en Instagram y Facebook; el video, en
+TikTok, LinkedIn y YouTube.
+
+- **Archivos.** Lógica en `whatsapp/crear_ia_carrusel_reel.py`; acciones en `whatsapp/view_crear_con_ia.py`; parcial
+  `templates/whatsapp/planificador/_crear_ia_tipos.html` (incluido al final de la sección «Crear post»), JS
+  `static/js/whatsapp/crear_con_ia_tipos.js` y CSS `static/css/whatsapp/crear_con_ia_tipos.css`, aparte del editor de arte.
+  Al elegir Carrusel o Reel, el JS esconde la fila «Describe tu post / Imagen» y muestra su propio flujo en dos pasos:
+  «Arma tu carrusel/reel» → «Elige redes y fecha». `crear_con_ia.js` no guarda ni restaura borradores de estos tipos
+  (los atiende `crear_con_ia_tipos.js`).
+- **Carrusel (4:5, de 2 a 10).** `carrusel_textos`: la idea y la cantidad → el Redactor (clave de uso general) propone
+  título, texto (hasta 10 palabras) y escena en inglés por diapositiva, más copy, hashtags y el botón del cierre; nada se
+  guarda. Tira de miniaturas para elegir, agregar, mover y quitar; editor de la diapositiva elegida (título, texto,
+  botón, precio, escena) con su vista previa compuesta (`arte_componer`, tipo publicación). Imagen por diapositiva:
+  `tipos_imagen` (tipo carrusel, clave por defecto de imágenes, 1 imagen sin letras, con la nota de serie para que
+  combinen) o la foto propia (`arte_subir`). «Generar las imágenes que faltan» las pide una por una con pantalla de carga
+  y avance. Un solo diseño para todas (posición, color, letra, fondo del texto, logo).
+- **Reel (9:16).** `reel_textos`: título, subtítulo y botón del arte, escena y movimiento para la IA, gancho, frases y
+  cierre, copy y hashtags. Tres orígenes: «Subir mi video» (`video_subir` de siempre), «Generar con IA» (`tipos_imagen`
+  tipo reel hace el cuadro 9:16 y `reel_animar` lo anima con la clave por defecto de VIDEO, 5 o 10 s; la tarea queda como
+  un cambio de video de `cambio_video_ia` y la pantalla pregunta con `ia_video_estado`, que registra el consumo al
+  terminar) y «Armar con mis fotos» (3 a 5 fotos con gancho, 2 o 3 frases y cierre). Vista previa: el video con la capa
+  del arte encima (`video_capa`).
+- **Topes y permisos.** Los de Generar con IA (dueño o supervisor de la marca, candado por marca, topes del cliente);
+  las imágenes de carrusel y reel tienen su propio tope diario (`MAX_IMAGENES_DIA` = 40 por persona) para no gastar las
+  vueltas de una publicación. Cada llamada registra su consumo como las demás y la respuesta trae los ids (`consumos`).
+  El costo (chip «IA en este post» y el «Costo estimado» de cada «Esto es lo que pasará») solo lo ve el superusuario
+  (`consumos_crear_ia.puede_ver`); `costo_ia` devuelve el total de esos ids validados o `null`.
+- **Envío.** `carrusel_enviar` compone cada diapositiva a escala completa con la marca y arma `planificador.PiezaForm`
+  tipo carrusel con las imágenes en orden (texto alternativo: título · texto); redes Instagram, Facebook y TikTok (con
+  sus opciones de privacidad). `reel_enviar` con video pone el arte encima (`crear_con_ia.video_final`, «El texto se
+  ve») y lo guarda como reel subido (3 a 90 s, 9:16); con fotos, queda como reel armado y el video se arma en el
+  Planificador con el cupo de reels del mes. Ambos quedan «Por aprobar» (o se aprueban con «Publicar ahora» si quien
+  envía puede), con idea, copy y consumos en `datos_ia`, y enlazan el borrador. Las piezas no guardan `arte['base']`:
+  se editan en el Planificador, no se reabren aquí.
+- **Borradores.** Se guardan con `guardar_borrador` (datos con `tipo` carrusel o reel y sus bloques `carrusel` / `reel`;
+  imágenes y videos por token). `BorradorCrearIA.tipo` sigue siendo publicación (sin migración); Mis posts muestra
+  «Carrusel» o «Reel» desde `datos['tipo']` y «Duplicar como nuevo» copia las imágenes y cambia los tokens de las
+  diapositivas, fotos y video (`crear_ia_carrusel_reel.cambiar_tokens`).
+- **Pruebas.** `whatsapp/test_crear_ia_carrusel_reel.py` (IA, imágenes, video, ffmpeg y ffprobe simulados).
+
 ## Editor de arte estilo Canva: barra contextual, clic derecho, guías, zoom y capas (2026-12-10)
 
 Pedido del dueño: «el editor de imágenes debería verse como las personalizaciones que nos da Canva» y «con click derecho

@@ -2208,7 +2208,7 @@
     }
 
     function guardarBorrador() {
-        if (estado.pieza || estado.restaurando || !hayAlgo()) { return; }
+        if (estado.pieza || estado.restaurando || estado.tipo === 'carrusel' || estado.tipo === 'reel' || !hayAlgo()) { return; }
         texto('[data-ci-guardado]', 'Guardando…');
         pedirJson({action: 'guardar_borrador', borrador: estado.borrador, datos: JSON.stringify(instantanea()),
             tokens: JSON.stringify(tokensBorrador()), elegido: estado.token}).then(function (json) {
@@ -2247,6 +2247,7 @@
         var guardado = leerJson(raiz.dataset.ciBorrador);
         if (!guardado.id) { return false; }
         var datos = guardado.datos || {};
+        if (datos.tipo === 'carrusel' || datos.tipo === 'reel') { return false; }
         estado.restaurando = true;
         estado.borrador = String(guardado.id);
         estado.consumos = Array.isArray(datos.consumos) ? datos.consumos.slice() : [];

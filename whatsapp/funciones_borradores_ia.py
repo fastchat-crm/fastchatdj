@@ -46,6 +46,7 @@ TEXTO_NO_ENCONTRADO = 'No encontramos ese borrador.'
 TEXTO_SIN_TITULO = 'Post sin título'
 TEXTO_COPIA = ' (copia)'
 TEXTO_SIN_ORIGEN = 'No encontramos ese post para duplicarlo.'
+NOMBRE_TIPO_PROPIO = {'carrusel': 'Carrusel', 'reel': 'Reel'}
 
 
 def _modelo():
@@ -285,7 +286,8 @@ def lista(usuario):
     """Los borradores sin enviar de `usuario` para Mis posts, del más reciente al más viejo."""
     borradores = _leer_lista(_activos(usuario).order_by('-fecha_actividad')[:LIMITE_LISTA])
     from .funciones_crear_ia import URL_CREAR
-    return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO, 'tipo': b.get_tipo_display(),
+    return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO,
+             'tipo': NOMBRE_TIPO_PROPIO.get((b.datos or {}).get('tipo')) or b.get_tipo_display(),
              'miniatura': b.miniatura.url if b.miniatura else '', 'fecha': b.fecha_actividad,
              'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
             for b in borradores]
@@ -369,7 +371,7 @@ def _origen_de_pieza(usuario, pieza_id):
     datos.setdefault('campos', campos)
     if arte.get('diseno'):
         datos['diseno'] = arte['diseno']
-    datos['tipo'] = crear_con_ia._tipo_pasos(pieza.tipo)
+    datos['tipo'] = pieza.tipo if pieza.tipo in NOMBRE_TIPO_PROPIO else crear_con_ia._tipo_pasos(pieza.tipo)
     datos.setdefault('titulo_borrador', pieza.titulo or '')
     base = crear_con_ia.base_de_pieza(pieza)
     video = str(arte.get('video_base') or '')
@@ -430,7 +432,12 @@ def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
                       'horizontales': horizontales, 'horizontal_de': cambios.get(datos.get('horizontal_de') or '', ''),
                       'cuentas': [], 'formatos': {}, 'fecha': '', 'hasta': '', 'consumos': [], 'video_ia': None,
                       'calidad': False, 'firma_miniatura': _firma_arte({**datos, 'tipo': tipo}, elegido) if elegido else '',
-                      'vista': 'arte' if elegido else 'crear', 'tipo': tipo}
+                      'vista': 'arte' if elegido else 'crear',
+                      'tipo': datos.get('tipo') if datos.get('tipo') in NOMBRE_TIPO_PROPIO else tipo}
+            if limpio['tipo'] in NOMBRE_TIPO_PROPIO:
+                from .crear_ia_carrusel_reel import cambiar_tokens
+                limpio['vista'] = 'crear'
+                cambiar_tokens(limpio, cambios)
             borrador = _modelo()(usuario=usuario, perfil=perfil, tipo=tipo, titulo=titulo, datos=limpio,
                                  imagenes=nuevos, fecha_actividad=ahora)
             if elegido:

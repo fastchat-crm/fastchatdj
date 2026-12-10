@@ -2,6 +2,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -179,6 +180,7 @@
                     </div>
                 </div>
             </div>
+            {% include 'whatsapp/planificador/_crear_ia_tipos.html' %}
         </section>
 
         <section class="ci-vista ci-editor" data-ci-vista="arte" aria-labelledby="ci-titulo-arte-paso" hidden>
@@ -578,5 +580,6 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.8"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.9"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.0"></script>
 {% endblock %}

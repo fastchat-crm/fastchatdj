@@ -16,6 +16,10 @@ en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con e
 `enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` sobre su propio módulo `/publicaciones/generar-con-ia/` (ya no cuelga del
 Planificador);
 crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
+Carrusel y Reel (`whatsapp/crear_ia_carrusel_reel.py`): `carrusel_textos` y `reel_textos` (textos con la clave de uso
+general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del reel), `reel_animar` (el cuadro → clip con
+la clave de VIDEO; se pregunta con `ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
+`reel_enviar` (la pieza «Por aprobar» en el Planificador).
 """
 import json
 import sys
