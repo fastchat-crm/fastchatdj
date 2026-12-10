@@ -6,8 +6,9 @@ GET: la pantalla (`?pieza=<id>` reabre en el editor una pieza hecha aquí; `?vis
 título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de uso general), `ia_variantes` (imágenes sin
 letras con la clave de imágenes), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
 imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
-arte transparente para ponerlo encima del video en el editor) y `enviar` (guarda la pieza en «Por aprobar»). Ninguna
-acción salvo `enviar` guarda nada. Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
+arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
+en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red) y `enviar` (guarda la
+pieza en «Por aprobar»). Ninguna acción salvo `enviar` guarda nada. Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
 crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
 """
 import json
@@ -48,6 +49,14 @@ def crearConIAView(request):
                     imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
                 log('Generó variantes de imagen con IA en Crear con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado})
+            if action == 'ia_horizontal':
+                resultado = crear_con_ia.generar_horizontal(request.user, request.POST.get('escena'),
+                                                            request.POST.get('estilo') or '',
+                                                            request.POST.get('posicion') or '')
+                log('Generó una imagen horizontal con IA para los formatos horizontales en Crear con IA', request,
+                    'change', obj=request.user.pk)
+                return JsonResponse({'error': False, 'token': resultado['token'],
+                                     'url': f'{url}?{urlencode({"ia_imagen": resultado["token"]})}'})
             if action in ('arte_subir', 'video_subir'):
                 if action == 'arte_subir':
                     subida = crear_con_ia.guardar_base(request.user, request.FILES.get('foto'), request.POST.get('tipo') or '')
@@ -58,7 +67,7 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': subida['token'],
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
-            if action in ('arte_componer', 'arte_adaptar', 'video_capa'):
+            if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip'):
                 base = crear_con_ia.imagen_pendiente(request.user, request.POST.get('imagen_ia') or '')
                 if base is None and request.POST.get('pieza'):
                     pieza_arte = planificador.buscar(request.user, request.POST.get('pieza'))
@@ -72,12 +81,29 @@ def crearConIAView(request):
                 tipo = request.POST.get('tipo') or ''
                 completo = request.POST.get('completo') == '1'
                 info, tipo_contenido = {}, 'image/jpeg'
+                horizontales = crear_con_ia.bases_horizontales(request.user, request.POST.get('horizontales'))
+                if action == 'descargar_zip':
+                    try:
+                        textos_red = json.loads(request.POST.get('textos_red') or '{}')
+                    except ValueError:
+                        textos_red = {}
+                    contenido = crear_con_ia.zip_de_artes(
+                        request.user, base, textos, diseno, tipo, request.POST.get('pares'),
+                        textos_red if isinstance(textos_red, dict) else {}, request.POST.get('texto') or '', horizontales)
+                    log('Descargó el arte de sus redes en un .zip desde Crear con IA', request, 'change',
+                        obj=request.user.pk)
+                    respuesta = HttpResponse(contenido, content_type='application/zip')
+                    respuesta['Content-Disposition'] = 'attachment; filename="crear-con-ia.zip"'
+                    respuesta['Cache-Control'] = 'private, no-store'
+                    return respuesta
                 if action == 'arte_componer':
                     contenido, info = crear_con_ia.componer_arte(request.user, base, textos, diseno, tipo, vista=True,
                                                                  guias=request.POST.get('guias') == '1')
                 elif action == 'arte_adaptar':
-                    contenido, info = crear_con_ia.adaptar_arte(request.user, base, textos, diseno, request.POST.get('red') or '',
-                                                                request.POST.get('formato') or '', tipo, vista=not completo)
+                    formato = request.POST.get('formato') or ''
+                    contenido, info = crear_con_ia.adaptar_arte(request.user, horizontales.get(formato) or base, textos,
+                                                                diseno, request.POST.get('red') or '', formato, tipo,
+                                                                vista=not completo)
                 else:
                     contenido, tipo_contenido = crear_con_ia.capa_video(request.user, base, textos, diseno), 'image/png'
                 respuesta = HttpResponse(contenido, content_type=tipo_contenido)
@@ -85,6 +111,10 @@ def crearConIAView(request):
                 respuesta['X-Content-Type-Options'] = 'nosniff'
                 respuesta['X-Arte-Quitados'] = ','.join(info.get('quitados') or [])
                 respuesta['X-Arte-Sobra'] = quote(info.get('sobra') or '')
+                respuesta['X-Arte-Cajas'] = quote(json.dumps(info.get('cajas') or {}))
+                respuesta['X-Arte-Desborda'] = ','.join(info.get('desborda') or [])
+                respuesta['X-Arte-Inseguros'] = ','.join(info.get('inseguros') or [])
+                respuesta['X-Arte-Poco-Contraste'] = ','.join(info.get('poco_contraste') or [])
                 if completo:
                     nombre = f'arte-{request.POST.get("red") or ""}-{request.POST.get("formato") or ""}.jpg'
                     respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
@@ -105,7 +135,7 @@ def crearConIAView(request):
                                     safe=False)
             return JsonResponse({'error': True, 'message': 'Acción no válida.'}, status=400)
         except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
-            estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa') else 200
+            estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip') else 200
             return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)}, status=estado)
         except SinPermiso as ex:
             return JsonResponse({'error': True, 'message': str(ex)}, status=403)

@@ -1054,3 +1054,250 @@
     color: #111827;
     white-space: pre-line;
 }
+
+.ci-barra-edicion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 auto 10px;
+    max-width: 640px;
+    padding: 6px 8px;
+    border: 1px solid #dbe1ea;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.ci-barra-nombre {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.ci-barra-grupo,
+.ci-barra-alinear {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.ci-barra-alinear[hidden],
+.ci-barra-grupo[hidden] {
+    display: none;
+}
+
+.ci-barra-edicion .btn[aria-pressed="true"] {
+    background: #0d6efd;
+    border-color: #0d6efd;
+    color: #fff;
+}
+
+.ci-edicion {
+    position: absolute;
+    z-index: 3;
+    touch-action: none;
+}
+
+.ci-caja {
+    position: absolute;
+    border: 1px dashed rgba(13, 110, 253, .55);
+    border-radius: 3px;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+}
+
+.ci-caja:hover {
+    border-color: #0d6efd;
+    background: rgba(13, 110, 253, .06);
+}
+
+.ci-caja:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+}
+
+.ci-caja-elegida {
+    border: 2px solid #0d6efd;
+    background: rgba(13, 110, 253, .08);
+}
+
+.ci-caja-oculta {
+    border-color: #9ca3af;
+    background: rgba(156, 163, 175, .16);
+}
+
+.ci-caja-nombre {
+    position: absolute;
+    left: -2px;
+    top: -22px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #0d6efd;
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.ci-caja-elegida .ci-caja-nombre,
+.ci-caja:focus-visible .ci-caja-nombre {
+    visibility: visible;
+}
+
+.ci-asa {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #0d6efd;
+    border-radius: 50%;
+    background: #fff;
+    visibility: hidden;
+}
+
+.ci-caja-elegida .ci-asa {
+    visibility: visible;
+}
+
+.ci-asa-nw {
+    left: -7px;
+    top: -7px;
+    cursor: nwse-resize;
+}
+
+.ci-asa-ne {
+    right: -7px;
+    top: -7px;
+    cursor: nesw-resize;
+}
+
+.ci-asa-sw {
+    left: -7px;
+    bottom: -7px;
+    cursor: nesw-resize;
+}
+
+.ci-asa-se {
+    right: -7px;
+    bottom: -7px;
+    cursor: nwse-resize;
+}
+
+.ci-ayuda-edicion {
+    margin: 8px auto 0;
+    max-width: 640px;
+    font-size: .72rem;
+    color: #6b7280;
+    text-align: center;
+}
+
+@media (max-width: 767.98px) {
+    .ci-asa {
+        width: 20px;
+        height: 20px;
+    }
+
+    .ci-asa-nw,
+    .ci-asa-sw {
+        left: -11px;
+    }
+
+    .ci-asa-ne,
+    .ci-asa-se {
+        right: -11px;
+    }
+
+    .ci-asa-nw,
+    .ci-asa-ne {
+        top: -11px;
+    }
+
+    .ci-asa-sw,
+    .ci-asa-se {
+        bottom: -11px;
+    }
+
+    .ci-barra-edicion .btn {
+        min-height: 40px;
+        min-width: 40px;
+    }
+}
+
+.ci-edicion {
+    cursor: grab;
+}
+
+.ci-edicion-moviendo {
+    cursor: grabbing;
+}
+
+.ci-barra-etiqueta {
+    font-size: .72rem;
+    font-weight: 600;
+    color: #4b5563;
+}
+
+.ci-barra-color {
+    flex-basis: 100%;
+}
+
+.ci-barra-destino[hidden],
+.ci-barra-color[hidden],
+.ci-barra-aviso[hidden] {
+    display: none;
+}
+
+.ci-muestra-color {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, .2);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.ci-muestra-color[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0d6efd;
+}
+
+.ci-muestra-color:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 3px;
+}
+
+.ci-barra-aviso {
+    font-size: .72rem;
+    font-weight: 600;
+    color: #9a3412;
+}
+
+@media (max-width: 767.98px) {
+    .ci-muestra-color {
+        width: 36px;
+        height: 36px;
+    }
+}
+
+.ci-calidad .form-check-label {
+    font-size: .8rem;
+}
+
+.ci-pasara-calidad[hidden] {
+    display: none;
+}
+
+.ci-adaptado-nota {
+    margin-top: 2px;
+    font-size: .72rem;
+    font-weight: 600;
+    color: #0d6efd;
+}
+
+.ci-adaptado-nota-fallo {
+    color: #9a3412;
+}

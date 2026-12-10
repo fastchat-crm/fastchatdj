@@ -9,6 +9,7 @@ límites de cada red y «Enviar a publicación» deja la pieza «Por aprobar» c
 import io
 import json
 from datetime import datetime, timedelta
+from unittest import mock
 
 from django.test import SimpleTestCase
 from PIL import Image
@@ -16,6 +17,7 @@ from PIL import Image
 from whatsapp import arte_compositor as arte
 from whatsapp import crear_con_ia, planificador
 from whatsapp.models import PublicacionProgramada
+from whatsapp.test_planificador_ia_imagen import MINIMAX  # noqa: E402
 from whatsapp.test_arte_compositor import CREAR, MARCA, TEXTOS, URL, AjustaTuArteTest, ruidosa, setUpModule, tearDownModule  # noqa: F401
 
 
@@ -167,10 +169,67 @@ class RedesDelArteTest(AjustaTuArteTest):
         self.assertFalse(PublicacionProgramada.objects.exists())
         self.assertIn('Instagram', respuesta['message'])
 
+    def zip(self, usuario, token, pares, **extra):
+        return self.entrar(usuario).post(CREAR, {
+            'action': 'descargar_zip', 'imagen_ia': token, 'tipo': 'publicacion', 'pares': json.dumps(pares),
+            'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva'}),
+            'arte_diseno': json.dumps({'posicion': 'arriba'}), 'texto': 'Copy general',
+            'textos_red': json.dumps({'instagram': 'Copy de Instagram'}), **extra})
+
+    def test_descargar_todo_arma_un_zip_con_cada_formato_y_el_copy(self):
+        import zipfile
+        token = self.variante()
+        respuesta = self.zip(self.dueno, token, [['instagram', 'cuadrado'], ['instagram', 'feed'], ['facebook', 'enlace'],
+                                                 ['instagram', 'enlace'], ['instagram', 'cuadrado'], 'basura'])
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta['Content-Type'], 'application/zip')
+        self.assertIn('crear-con-ia.zip', respuesta['Content-Disposition'])
+        archivo = zipfile.ZipFile(io.BytesIO(respuesta.content))
+        self.assertEqual(sorted(archivo.namelist()), ['copy_facebook.txt', 'copy_instagram.txt',
+                                                      'facebook_enlace_1200x630.jpg', 'instagram_cuadrado_1080x1080.jpg',
+                                                      'instagram_feed_1080x1350.jpg'])
+        self.assertEqual(Image.open(io.BytesIO(archivo.read('facebook_enlace_1200x630.jpg'))).size, (1200, 630))
+        self.assertEqual(archivo.read('copy_instagram.txt').decode(), 'Copy de Instagram')
+        self.assertEqual(archivo.read('copy_facebook.txt').decode(), 'Copy general')
+        self.assertEqual(self.zip(self.supervisor, token, [['instagram', 'feed']]).status_code, 404)
+        self.assertEqual(self.zip(self.dueno, token, []).json()['message'], crear_con_ia.TEXTO_ZIP_VACIO)
+        with mock.patch.object(crear_con_ia, 'MAX_ARCHIVOS_ZIP', 1):
+            self.assertEqual(self.zip(self.dueno, token, [['instagram', 'feed'], ['instagram', 'cuadrado']]).json()['message'],
+                             crear_con_ia.TEXTO_ZIP_GRANDE)
+
+    def test_mejor_calidad_genera_solo_la_horizontal_y_la_usa_en_esos_formatos(self):
+        import zipfile
+        token = self.variante()
+        horizontal = Image.new('RGB', (1440, 816), (220, 30, 30))
+        salida = io.BytesIO()
+        horizontal.save(salida, 'JPEG')
+        with mock.patch(MINIMAX, return_value=[salida.getvalue()]) as generador:
+            datos = self.entrar(self.dueno).post(CREAR, {'action': 'ia_horizontal', 'escena': 'Office',
+                                                        'estilo': 'fotografia', 'posicion': 'arriba'}).json()
+        self.assertFalse(datos['error'], datos)
+        self.assertEqual(generador.call_count, 1)
+        self.assertEqual(generador.call_args.args[2], crear_con_ia.PROPORCION_HORIZONTAL)
+        self.assertIn(crear_con_ia.COMPOSICION_HORIZONTAL, generador.call_args.args[1])
+        nueva = datos['token']
+        bases = crear_con_ia.bases_horizontales(self.dueno, json.dumps({'enlace': nueva, 'cuadrado': nueva,
+                                                                        'horizontal': 'ajeno'}))
+        self.assertEqual(set(bases), {'enlace'})
+        self.assertEqual(crear_con_ia.bases_horizontales(self.supervisor, json.dumps({'enlace': nueva})), {})
+        respuesta = self.zip(self.dueno, token, [['facebook', 'enlace'], ['instagram', 'cuadrado']],
+                             horizontales=json.dumps({'enlace': nueva}))
+        archivo = zipfile.ZipFile(io.BytesIO(respuesta.content))
+        enlace = Image.open(io.BytesIO(archivo.read('facebook_enlace_1200x630.jpg'))).convert('RGB')
+        cuadrado = Image.open(io.BytesIO(archivo.read('instagram_cuadrado_1080x1080.jpg'))).convert('RGB')
+        rojo = enlace.getpixel((900, 500))
+        self.assertGreater(rojo[0], 150)
+        self.assertLess(rojo[2], 120)
+        self.assertLess(cuadrado.getpixel((900, 900))[0], 120)
+
     def test_la_pantalla_trae_el_paso_de_redes(self):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         for marca in ('¿Dónde lo vas a publicar?', 'data-ci-redes', 'data-ci-red-caja="instagram"', 'Copy para cada red',
-                      'Adaptar mi arte', 'Descargar todo', 'Enviar a publicación', '&quot;instagram&quot;'):
+                      'Adaptar mi arte', 'Descargar todo', 'Enviar a publicación', '&quot;instagram&quot;',
+                      'Mejor calidad en horizontales: crear imagen nueva con IA', 'data-ci-pasara-calidad'):
             self.assertIn(marca, html)
 
 

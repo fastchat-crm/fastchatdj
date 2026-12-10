@@ -11,6 +11,7 @@ import os
 import shutil
 from datetime import datetime, timedelta
 from unittest import mock
+from urllib.parse import unquote
 
 import django
 
@@ -130,6 +131,112 @@ class ComposicionTest(SimpleTestCase):
         self.assertEqual(Image.open(io.BytesIO(vista)).size, (540, 675))
 
 
+LIBRE = {'titulo': {'x': 0.1, 'y': 0.6, 'w': 0.8, 'h': 0.18, 'alinear': 'center', 'oculto': False},
+         'boton': {'x': 0.3, 'y': 0.82, 'w': 0.4, 'h': 0.07, 'alinear': 'center', 'oculto': False}}
+
+
+class EditorLibreTest(SimpleTestCase):
+    def test_el_diseno_libre_se_valida_sin_lanzar(self):
+        limpio = arte.diseno_limpio({'libre': {
+            'titulo': {'x': 0.1, 'y': 0.2, 'w': 0.5, 'h': 0.1, 'alinear': 'right'},
+            'logo': {'x': 2, 'y': -1, 'w': 0, 'h': 5, 'alinear': 'diagonal', 'oculto': 'si'},
+            'subtitulo': {'x': 'a', 'y': 0, 'w': 0.1, 'h': 0.1},
+            'precio': {'x': float('nan'), 'y': 0, 'w': 0.1, 'h': 0.1},
+            'script': {'x': 0, 'y': 0, 'w': 0.5, 'h': 0.5},
+            'boton': 'no es caja'}})
+        self.assertEqual(limpio['libre']['titulo'], {'x': 0.1, 'y': 0.2, 'w': 0.5, 'h': 0.1, 'alinear': 'right',
+                                                     'oculto': False})
+        self.assertEqual(limpio['libre']['logo'], {'x': 0.97, 'y': 0.0, 'w': 0.03, 'h': 1.0, 'alinear': 'right',
+                                                   'oculto': False})
+        self.assertEqual(set(limpio['libre']), {'titulo', 'logo'})
+        for basura in (None, 'texto', [], {'libre': 'x'}, {'libre': {'titulo': None}}):
+            self.assertNotIn('libre', arte.diseno_limpio(basura if isinstance(basura, dict) else {'libre': basura}))
+
+    def test_el_modo_automatico_devuelve_las_cajas_de_cada_elemento(self):
+        _arte, info = arte.componer(Image.new('RGB', (900, 1100), (210, 200, 190)), TEXTOS, {'posicion': 'arriba'},
+                                    {**MARCA, 'logo': logo()}, 1080, 1350)
+        self.assertEqual(set(info['cajas']), {'titulo', 'subtitulo', 'boton', 'precio', 'logo'})
+        for caja in info['cajas'].values():
+            self.assertTrue(0 <= caja['x'] and caja['x'] + caja['w'] <= 1.0001 and 0 <= caja['y']
+                            and caja['y'] + caja['h'] <= 1.0001, caja)
+        self.assertLess(info['cajas']['titulo']['y'], 0.2)
+        self.assertEqual(arte.libre_limpio(info['cajas'])['titulo']['alinear'], 'left')
+
+    def test_el_titulo_queda_dentro_de_su_caja_y_lo_oculto_no_se_dibuja(self):
+        blanco = Image.new('RGB', (1080, 1350), (255, 255, 255))
+        textos = {'titulo': TEXTOS['titulo'], 'boton': TEXTOS['boton']}
+        final, info = arte.componer(blanco, textos, {'libre': LIBRE, 'fondo': 'sin_velo'}, MARCA, 1080, 1350)
+        self.assertTrue(info['libre'])
+        self.assertEqual(info['desborda'], [])
+        pixeles = np.asarray(final.convert('L'))
+        oscuros = np.argwhere(pixeles < 100)
+        dentro = pixeles[int(0.6 * 1350):int(0.78 * 1350), int(0.1 * 1080):int(0.9 * 1080)]
+        self.assertGreater(int((dentro < 100).sum()), 500)
+        fuera = pixeles[:int(0.55 * 1350), :]
+        self.assertEqual(int((fuera < 100).sum()), 0)
+        self.assertTrue(len(oscuros))
+        oculto = {**LIBRE, 'titulo': {**LIBRE['titulo'], 'oculto': True}}
+        sin_titulo, info2 = arte.componer(blanco, textos, {'libre': oculto, 'fondo': 'sin_velo'}, MARCA, 1080, 1350)
+        zona = np.asarray(sin_titulo.convert('L'))[int(0.6 * 1350):int(0.78 * 1350), int(0.1 * 1080):int(0.9 * 1080)]
+        self.assertEqual(int((zona < 100).sum()), 0)
+        self.assertTrue(info2['cajas']['titulo']['oculto'])
+
+    def test_el_texto_que_no_entra_avisa_y_la_zona_insegura_tambien(self):
+        chica = {'titulo': {'x': 0.1, 'y': 0.9, 'w': 0.04, 'h': 0.03, 'alinear': 'left', 'oculto': False}}
+        _arte, info = arte.componer(None, {'titulo': 'Un título bastante largo para una caja diminuta'},
+                                    {'libre': chica}, MARCA, 1080, 1920, 'historia')
+        self.assertEqual(info['desborda'], ['titulo'])
+        self.assertEqual(info['inseguros'], ['titulo'])
+
+    def test_el_color_por_elemento_se_valida_y_el_boton_lo_usa(self):
+        limpio = arte.libre_limpio({'titulo': {**LIBRE['titulo'], 'color': 'acento', 'fondo': 'negro'},
+                                    'boton': {**LIBRE['boton'], 'color': '#ff0000', 'fondo': 'principal'},
+                                    'logo': {'x': 0.7, 'y': 0.9, 'w': 0.2, 'h': 0.06, 'color': 'blanco'}})
+        self.assertEqual(limpio['titulo']['color'], 'acento')
+        self.assertNotIn('fondo', limpio['titulo'])
+        self.assertNotIn('color', limpio['boton'])
+        self.assertEqual(limpio['boton']['fondo'], 'principal')
+        self.assertNotIn('color', limpio['logo'])
+        boton = {'boton': {**LIBRE['boton'], 'fondo': 'principal', 'color': 'blanco'}}
+        final, info = arte.componer(Image.new('RGB', (1080, 1350), (240, 240, 240)), {'boton': 'Reserva'},
+                                    {'libre': boton}, MARCA, 1080, 1350)
+        caja = boton['boton']
+        borde = final.getpixel((int((caja['x'] + 0.03) * 1080), int((caja['y'] + caja['h'] / 2) * 1350)))
+        self.assertEqual(borde, arte.hex_a_rgb('#1A2C55'))
+        self.assertEqual(info['poco_contraste'], [])
+        apagado = {'titulo': {**LIBRE['titulo'], 'color': 'blanco'}}
+        _final, info2 = arte.componer(Image.new('RGB', (1080, 1350), (255, 255, 255)), {'titulo': 'Hola'},
+                                      {'libre': apagado, 'fondo': 'sin_velo'}, MARCA, 1080, 1350)
+        self.assertEqual(info2['poco_contraste'], ['titulo'])
+
+    def test_el_encuadre_mueve_el_recorte_de_la_imagen(self):
+        mitades = Image.new('RGB', (1000, 1000), (255, 0, 0))
+        ImageDraw.Draw(mitades).rectangle((500, 0, 999, 999), fill=(0, 0, 255))
+        self.assertEqual(arte.diseno_limpio({'encuadre': {'x': 0.9, 'y': -2}})['encuadre'], {'x': 0.5, 'y': -0.5})
+        self.assertNotIn('encuadre', arte.diseno_limpio({'encuadre': {'x': 'a'}}))
+        self.assertNotIn('encuadre', arte.diseno_limpio({'encuadre': {'x': 0, 'y': 0}}))
+        izquierda, _i = arte.componer(mitades, {}, {'posicion': 'sin_texto', 'zoom': 2, 'encuadre': {'x': -0.5, 'y': 0}},
+                                      MARCA, 800, 1000)
+        derecha, _i = arte.componer(mitades, {}, {'posicion': 'sin_texto', 'zoom': 2, 'encuadre': {'x': 0.5, 'y': 0}},
+                                    MARCA, 800, 1000)
+        self.assertEqual(izquierda.getpixel((400, 500)), (255, 0, 0))
+        self.assertEqual(derecha.getpixel((400, 500)), (0, 0, 255))
+        libre, _i = arte.componer(mitades, {}, {'libre': LIBRE, 'zoom': 2, 'encuadre': {'x': 0.5, 'y': 0}}, MARCA, 800,
+                                  1000)
+        self.assertEqual(libre.getpixel((400, 100)), (0, 0, 255))
+
+    def test_otros_formatos_y_el_video_conservan_el_modo_libre(self):
+        diseno = arte.diseno_para_formato({'libre': LIBRE, 'posicion': 'arriba'}, 'horizontal', 'linkedin')
+        self.assertEqual(diseno['libre']['titulo'], LIBRE['titulo'])
+        self.assertNotEqual(diseno['esquema'], 'split')
+        _jpeg, info = arte.componer_formato(jpeg(color=(30, 40, 60)), TEXTOS, {'libre': LIBRE}, MARCA, 'cuadrado',
+                                            'instagram')
+        self.assertTrue(info['libre'])
+        from whatsapp import arte_video
+        png = arte_video.capa(jpeg(color=(30, 40, 60)), TEXTOS, {'libre': LIBRE}, MARCA, 540, 960, 'tiktok')
+        self.assertEqual(Image.open(io.BytesIO(png)).mode, 'RGBA')
+
+
 @override_settings(MEDIA_ROOT=MEDIOS)
 class AjustaTuArteTest(Pantallas):
     def setUp(self):
@@ -206,10 +313,35 @@ class AjustaTuArteTest(Pantallas):
                                                    'arte_diseno': json.dumps(diseno)})
         self.assertEqual(vista.status_code, 200)
 
+    def test_la_vista_previa_manda_las_cajas_y_guardar_conserva_el_modo_libre(self):
+        token = self.variante()
+        respuesta = self.componer(self.dueno, token)
+        cajas = json.loads(unquote(respuesta['X-Arte-Cajas']))
+        self.assertIn('titulo', cajas)
+        diseno = {'posicion': 'arriba', 'libre': LIBRE}
+        libre = self.entrar(self.dueno).post(CREAR, {
+            'action': 'arte_componer', 'imagen_ia': token, 'tipo': 'publicacion',
+            'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva'}),
+            'arte_diseno': json.dumps(diseno)})
+        self.assertEqual(libre.status_code, 200)
+        self.assertEqual(json.loads(unquote(libre['X-Arte-Cajas']))['titulo'],
+                         LIBRE['titulo'])
+        guardado = self.entrar(self.dueno).post(CREAR, {
+            'action': 'enviar', 'titulo': 'Servicios', 'texto': 'Conoce nuestros servicios.', 'tipo': 'publicacion',
+            'cuentas': [self.sesion.pk], 'imagen_ia': token, 'arte_diseno': json.dumps(diseno),
+            'datos_arte': json.dumps({'titulo_arte': 'Servicios de software', 'boton': 'Reserva', 'escena': 'Office'}),
+            'programada_para': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%dT%H:%M')}).json()
+        self.assertFalse(guardado[0]['error'], guardado)
+        pieza = PublicacionProgramada.objects.get()
+        self.assertEqual(pieza.datos_ia['arte']['diseno']['libre']['titulo'], LIBRE['titulo'])
+        reabierta = crear_con_ia.arte_para_reabrir(pieza)
+        self.assertEqual(json.loads(reabierta['diseno'])['libre']['boton'], LIBRE['boton'])
+
     def test_la_pantalla_trae_ajusta_tu_arte(self):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         for marca in ('data-ci-vista="arte"', 'Ajusta tu arte', 'Me gusta, elegir redes', 'Mostrar márgenes y zonas seguras',
                       'Posición del texto', 'Color de la marca', 'Fondo del texto', 'Copy del post', 'Otro copy',
-                      'Otra versión', 'Subir mía', 'Acercar', 'data-ci-subir', 'El texto se ve'):
+                      'Otra versión', 'Subir mía', 'Acercar', 'data-ci-subir', 'El texto se ve', 'data-ci-edicion',
+                      'Volver al diseño automático', 'Deshacer', 'Más grande', 'Más pequeño'):
             self.assertIn(marca, html)
         self.assertNotIn('style=', html.split('data-ci-vista="arte"', 1)[1].split('</section>', 1)[0])

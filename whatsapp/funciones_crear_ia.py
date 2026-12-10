@@ -171,6 +171,7 @@ def contexto(usuario, admin, ahora, pieza=None):
         'logos': list(arte_compositor.LOGOS.items()), 'fondos': list(arte_compositor.FONDOS.items()),
         'letras': [(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
         'colores': crear_con_ia.colores_para_pantalla(usuario),
+        'colores_elemento': crear_con_ia.colores_elemento(usuario),
         'formatos': json.dumps(formatos),
         'video_formato': arte_compositor.FORMATOS['tiktok'],
         'cuentas_red': cuentas_por_red(usuario, pieza, (abierta or {}).get('cuentas') or ()),
@@ -273,8 +274,12 @@ def enviar(usuario, post, pieza, ahora):
     if hasta:
         arte['hasta'] = hasta
     guardada = planificador.guardar(form, usuario, pieza, arte=arte, con_ia=True)
+    horizontales = crear_con_ia.bases_horizontales(usuario, post.get('horizontales'))
     elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
-                                                   post.get('formatos_red'), textos_red)
+                                                   post.get('formatos_red'), textos_red, horizontales)
     if token:
         crear_con_ia.olvidar_imagen(usuario, token)
+    for token_horizontal in _leer_json(post.get('horizontales'), {}).values():
+        if isinstance(token_horizontal, str) and token_horizontal != token:
+            crear_con_ia.olvidar_imagen(usuario, token_horizontal)
     return guardada, elegidos

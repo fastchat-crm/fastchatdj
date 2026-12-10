@@ -400,6 +400,8 @@ PEDIDO_ESCENA = ('Escribe en prompt_imagen la escena de la imagen en inglés, de
                  'después. Composición: {zona}.')
 TEXTO_PASARA_VARIANTES = ('Se generarán {n} imágenes con IA, sin letras: el título, el botón y el logo se ponen después. '
                           'Cuenta para el tope de IA del mes.')
+PROPORCION_HORIZONTAL = '16:9'
+COMPOSICION_HORIZONTAL = 'Wide horizontal landscape composition that fills the whole frame.'
 TEXTO_SIN_IDEA = 'Describe tu post: de qué trata, a quién va y qué quieres lograr.'
 TEXTO_SIN_ESCENA = 'Cuenta qué debe mostrar la imagen.'
 
@@ -503,7 +505,8 @@ def prompt_variante(escena, estilo, posicion, marca, tipo='publicacion'):
     return '\n'.join(p for p in partes if p)
 
 
-def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', variantes=2, tipo='publicacion'):
+def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', variantes=2, tipo='publicacion',
+                      proporcion=None):
     """Paso 2 del flujo por pasos: de 1 a `MAX_VARIANTES` imágenes sin letras con la clave de imágenes, en una sola
     llamada al proveedor. Devuelve {imagenes: [{token, proporcion}]}: cada una espera en el estado compartido con su
     llave y vencimiento (`TTL_IMAGEN`) hasta que se use al guardar el borrador. Mismos permisos, candado por marca y
@@ -527,13 +530,13 @@ def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', v
         raise ErrorIA(TEXTO_GENERANDO)
     try:
         return _variantes(usuario, perfil, marca_equipo, estado.clave, escena, _estilo(estilo), _posicion(posicion),
-                          variantes, _tipo_pasos(tipo))
+                          variantes, _tipo_pasos(tipo), proporcion)
     finally:
         if estado_compartido.get(candado) == dueno:
             estado_compartido.delete(candado)
 
 
-def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo):
+def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo, proporcion=None):
     from django.core.exceptions import ValidationError
     from django.core.files.base import ContentFile
     from agents_ai import generacion_imagen
@@ -550,7 +553,9 @@ def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, v
         devolver()
         raise ErrorMuchosPorHora()
     prompt = prompt_variante(escena, estilo, posicion, motor.datos_de_marca(perfil, marca_equipo), tipo)
-    proporcion = PROPORCION_TIPO[tipo]
+    if proporcion == PROPORCION_HORIZONTAL:
+        prompt += '\n' + COMPOSICION_HORIZONTAL
+    proporcion = proporcion or PROPORCION_TIPO[tipo]
     try:
         crudos = generacion_imagen.generar_imagenes(clave, prompt, proporcion, variantes, perfil_id=perfil.pk,
                                                     origen=generacion_imagen.ORIGEN_CONSUMO)
@@ -616,7 +621,8 @@ def marca_para_arte(usuario, con_logo=True):
     colores = identidad.colores_de(perfil, eq.marca_equipo_de(perfil))
     apoyo = colores.get('apoyo') or []
     salida = {'colores': {'principal': colores.get('primario'), 'secundario': colores.get('secundario'),
-                          'acento': apoyo[0] if apoyo else colores.get('secundario')}, 'logo': None}
+                          'acento': apoyo[0] if apoyo else colores.get('secundario'), 'apoyo': list(apoyo[1:3])},
+              'logo': None}
     archivo = identidad.logo_de(perfil) if con_logo else None
     if archivo:
         try:
@@ -633,6 +639,18 @@ def colores_para_pantalla(usuario):
     nombres = (('principal', 'Principal'), ('secundario', 'Secundario'), ('acento', 'Acento'))
     return [(clave, nombre, colores.get(clave) or '#1E3A8A') for clave, nombre in nombres] + [
         ('oscuro', 'Oscuro', '#14161A')]
+
+
+def colores_elemento(usuario):
+    """[(clave, nombre, #rrggbb)] para el color de un elemento en el editor libre: la paleta de la marca, sus colores de
+    apoyo, blanco y negro (las claves de `arte_compositor.COLORES_ELEMENTO`)."""
+    colores = marca_para_arte(usuario, con_logo=False)['colores']
+    salida = [(clave, nombre, colores.get(clave) or '#1E3A8A')
+              for clave, nombre in (('principal', 'Principal'), ('secundario', 'Secundario'), ('acento', 'Acento'))]
+    for indice, valor in enumerate(colores.get('apoyo') or [], start=1):
+        if valor:
+            salida.append((f'apoyo_{indice}', f'Apoyo {indice}', valor))
+    return salida + [('blanco', 'Blanco', '#FFFFFF'), ('negro', 'Negro', '#14161A')]
 
 
 def guardar_base(usuario, archivo, tipo='publicacion'):
@@ -783,15 +801,94 @@ def necesita_imagen_propia(diseno, red, formato, tipo='publicacion'):
     datos = arte_compositor.FORMATOS.get(formato) or {}
     otro_lienzo = (datos.get('ancho'), datos.get('alto'), datos.get('zona')) != (ancho, alto, zona)
     limpio = arte_compositor.diseno_limpio(diseno)
-    otro_logo = (limpio['logo'] == 'auto' and red in arte_compositor.LOGO_POR_RED
+    otro_logo = (not limpio.get('libre') and limpio['logo'] == 'auto' and red in arte_compositor.LOGO_POR_RED
                  and arte_compositor.LOGO_POR_RED[red] != arte_compositor.LOGO_AUTO.get(limpio['posicion']))
     return otro_lienzo or otro_logo
 
 
-def guardar_redes_del_arte(usuario, pieza, base, diseno, datos_arte, formatos_crudo, textos_red):
+def es_horizontal(formato):
+    """True si el formato es más ancho que alto (enlace y horizontal 1,91:1, video 16:9)."""
+    from whatsapp import arte_compositor
+    datos = arte_compositor.FORMATOS.get(formato)
+    return bool(datos) and datos['ancho'] / datos['alto'] >= arte_compositor.HORIZONTAL_DESDE
+
+
+def generar_horizontal(usuario, escena, estilo='fotografia', posicion='arriba'):
+    """«Mejor calidad en horizontales»: una imagen nueva con IA en 16:9, con la misma escena, estilo y posición, para
+    que los formatos horizontales no recorten la vertical. Mismos permisos, candado y topes que `generar_variantes`;
+    cuenta para el tope de IA del mes. Devuelve {token}."""
+    resultado = generar_variantes(usuario, escena, estilo, posicion, 1, 'publicacion', proporcion=PROPORCION_HORIZONTAL)
+    return {'token': resultado['imagenes'][0]['token']}
+
+
+def bases_horizontales(usuario, crudo):
+    """{formato horizontal: bytes JPEG} de las imágenes horizontales que generó esta persona (JSON {formato: token});
+    se descarta lo que no es horizontal, no es suyo o ya venció."""
+    import json
+    try:
+        datos = json.loads(crudo or '{}')
+    except ValueError:
+        return {}
+    salida = {}
+    for formato, token in (datos.items() if isinstance(datos, dict) else ()):
+        if es_horizontal(str(formato)) and isinstance(token, str):
+            base = imagen_pendiente(usuario, token)
+            if base:
+                salida[str(formato)] = base
+    return salida
+
+
+MAX_ARCHIVOS_ZIP = 16
+MAX_BYTES_ZIP = 40 * 1024 * 1024
+TEXTO_ZIP_VACIO = 'Marca al menos una cuenta y adapta tu arte antes de descargar.'
+TEXTO_ZIP_GRANDE = 'Son demasiados archivos para un solo .zip: descarga menos formatos a la vez.'
+
+
+def zip_de_artes(usuario, base, textos, diseno, tipo, pares_crudo, textos_red, texto_general='', horizontales=None):
+    """«Descargar todo»: bytes de un .zip con el arte de cada red y formato a escala completa
+    (`<red>_<formato>_<ancho>x<alto>.jpg`) y el copy de cada red (`copy_<red>.txt`). `pares_crudo` es el JSON
+    [[red, formato], …] de la pantalla; solo entran los formatos válidos de esa red, hasta `MAX_ARCHIVOS_ZIP` y
+    `MAX_BYTES_ZIP`. Lanza `ErrorIA` si no hay nada que descargar o pasa del tope."""
+    import json
+    import zipfile
+    from whatsapp import arte_compositor
+    if not base:
+        raise ErrorIA(TEXTO_SIN_BASE)
+    try:
+        pares = json.loads(pares_crudo or '[]')
+    except ValueError:
+        pares = []
+    validos = []
+    for par in pares if isinstance(pares, list) else ():
+        if isinstance(par, list) and len(par) == 2 and str(par[1]) in formatos_de(tipo, str(par[0])):
+            if (str(par[0]), str(par[1])) not in validos:
+                validos.append((str(par[0]), str(par[1])))
+    if not validos:
+        raise ErrorIA(TEXTO_ZIP_VACIO)
+    if len(validos) > MAX_ARCHIVOS_ZIP:
+        raise ErrorIA(TEXTO_ZIP_GRANDE)
+    horizontales = horizontales or {}
+    salida, total = io.BytesIO(), 0
+    with zipfile.ZipFile(salida, 'w', zipfile.ZIP_DEFLATED) as archivo:
+        for red, formato in validos:
+            imagen, _info = adaptar_arte(usuario, horizontales.get(formato) or base, textos, diseno, red, formato, tipo)
+            total += len(imagen)
+            if total > MAX_BYTES_ZIP:
+                raise ErrorIA(TEXTO_ZIP_GRANDE)
+            medidas = arte_compositor.FORMATOS[formato]
+            archivo.writestr(f'{red}_{formato}_{medidas["ancho"]}x{medidas["alto"]}.jpg', imagen)
+        for red in dict.fromkeys(red for red, _f in validos):
+            copy = str((textos_red or {}).get(red) or texto_general or '').strip()[:5000]
+            if copy:
+                archivo.writestr(f'copy_{red}.txt', copy)
+    return salida.getvalue()
+
+
+def guardar_redes_del_arte(usuario, pieza, base, diseno, datos_arte, formatos_crudo, textos_red, horizontales=None):
     """Paso «Elige tus redes»: compone a escala completa el arte de cada red de la pieza en el formato elegido (solo si
     sale distinto del de la pieza), lo guarda con el copy de cada red (`planificador.guardar_arte_por_red`) y anota los
-    formatos en `datos_ia['arte']['formatos']` para reabrir el editor. Devuelve {red: formato}."""
+    formatos en `datos_ia['arte']['formatos']` para reabrir el editor. Con `horizontales` ({formato: JPEG}, «Mejor
+    calidad en horizontales») esos formatos se componen sobre su imagen horizontal nueva. Devuelve {red: formato}."""
     import json
     from whatsapp import planificador
     try:
@@ -808,7 +905,8 @@ def guardar_redes_del_arte(usuario, pieza, base, diseno, datos_arte, formatos_cr
             if tipo_formato != propio:
                 aparte.setdefault((tipo_formato, formato), []).append(red)
             elif red not in imagenes and necesita_imagen_propia(diseno, red, formato, pieza.tipo):
-                imagenes[red], _info = adaptar_arte(usuario, base, textos, diseno, red, formato, pieza.tipo)
+                imagenes[red], _info = adaptar_arte(usuario, (horizontales or {}).get(formato) or base, textos, diseno,
+                                                    red, formato, pieza.tipo)
     planificador.guardar_arte_por_red(usuario, pieza, imagenes, textos_red)
     datos_ia = dict(pieza.datos_ia or {})
     grupo = datos_ia.get('grupo_ia') or (secrets.token_hex(8) if aparte else '')

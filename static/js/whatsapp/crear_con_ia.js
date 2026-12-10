@@ -6,7 +6,16 @@
 
     var CAMPOS = ['titulo_arte', 'subtitulo', 'boton', 'precio'];
     var ESPERA = 300;
-    var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: ''};
+    var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
+        cajas: {}, libre: null, deshacer: [], elegido: '', encuadre: null, destinoColor: 'color', pocoContraste: [],
+        horizontales: {}, horizontalDe: '', horizontalFallo: ''};
+    var ELEMENTOS = ['titulo', 'subtitulo', 'boton', 'precio', 'logo'];
+    var NOMBRES = {titulo: 'Título', subtitulo: 'Subtítulo', boton: 'Botón', precio: 'Precio', logo: 'Logo'};
+    var TEXTOS_ALINEABLES = ['titulo', 'subtitulo', 'logo'];
+    var CON_COLOR = ['titulo', 'subtitulo', 'boton', 'precio'];
+    var MINIMO = 0.03;
+    var MAX_DESHACER = 30;
+    var arrastre = null;
     var formatos = leerJson(raiz.dataset.ciFormatos);
     var temporizador = null;
     var temporizadorCapa = null;
@@ -94,10 +103,18 @@
                 return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
             }
             return respuesta.blob().then(function (blob) {
-                return {blob: blob, quitados: (respuesta.headers.get('X-Arte-Quitados') || '').split(',').filter(Boolean),
-                    sobra: decodeURIComponent(respuesta.headers.get('X-Arte-Sobra') || '')};
+                return {blob: blob, quitados: lista(respuesta.headers.get('X-Arte-Quitados')),
+                    sobra: decodeURIComponent(respuesta.headers.get('X-Arte-Sobra') || ''),
+                    cajas: leerJson(decodeURIComponent(respuesta.headers.get('X-Arte-Cajas') || '')),
+                    desborda: lista(respuesta.headers.get('X-Arte-Desborda')),
+                    inseguros: lista(respuesta.headers.get('X-Arte-Inseguros')),
+                    pocoContraste: lista(respuesta.headers.get('X-Arte-Poco-Contraste'))};
             });
         });
+    }
+
+    function lista(valor) {
+        return (valor || '').split(',').filter(Boolean);
     }
 
     function marcado(nombre) {
@@ -171,8 +188,11 @@
 
     function diseno() {
         var zoom = $('[data-ci-diseno="zoom"]');
-        return {posicion: marcado('ci_arte_posicion'), logo: marcado('ci_arte_logo'), color: marcado('ci_arte_color'),
+        var datos = {posicion: marcado('ci_arte_posicion'), logo: marcado('ci_arte_logo'), color: marcado('ci_arte_color'),
             letra: marcado('ci_arte_letra'), fondo: marcado('ci_arte_fondo'), zoom: zoom ? parseFloat(zoom.value) || 1 : 1};
+        if (estado.libre) { datos.libre = estado.libre; }
+        if (estado.encuadre) { datos.encuadre = estado.encuadre; }
+        return datos;
     }
 
     function textoPost() {
@@ -182,7 +202,79 @@
 
     function base() {
         return {imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, tipo: estado.tipo,
-            datos_arte: JSON.stringify(datosArte()), arte_diseno: JSON.stringify(diseno())};
+            datos_arte: JSON.stringify(datosArte()), arte_diseno: JSON.stringify(diseno()),
+            horizontales: calidadActiva() ? JSON.stringify(estado.horizontales) : ''};
+    }
+
+    function calidadActiva() {
+        var casilla = $('[data-ci-calidad]');
+        return Boolean(casilla && casilla.checked && !casilla.disabled && !esVideo());
+    }
+
+    function esFormatoHorizontal(formato) {
+        var partes = String(formato.medidas || '').split('×');
+        return partes.length === 2 && parseInt(partes[0], 10) / parseInt(partes[1], 10) >= 1.3;
+    }
+
+    function paresElegidos() {
+        var pares = [];
+        redesMarcadas().forEach(function (red) {
+            var opciones = opcionesRed(red);
+            if (!opciones) { return; }
+            var elegidos = [].concat((estado.formatosElegidos || {})[red] || []);
+            var lista = opciones.formatos.filter(function (f) { return elegidos.indexOf(f.clave) !== -1; });
+            (lista.length ? lista : [opciones.formatos[0]]).forEach(function (formato) { pares.push([opciones, formato]); });
+        });
+        return pares;
+    }
+
+    function pasaraCalidad() {
+        var caja = $('[data-ci-pasara-calidad]');
+        if (!caja) { return; }
+        var horizontales = paresElegidos().filter(function (par) { return esFormatoHorizontal(par[1]); });
+        var nueva = calidadActiva() && horizontales.length && estado.horizontalDe !== claveHorizontal();
+        caja.hidden = !calidadActiva();
+        if (!calidadActiva()) { return; }
+        if (!horizontales.length) {
+            texto('[data-ci-pasara-calidad-texto]', 'Ninguno de los formatos elegidos es horizontal: no se genera nada.');
+        } else if (!nueva) {
+            texto('[data-ci-pasara-calidad-texto]', 'Ya tienes la imagen horizontal de este arte: no se genera otra.');
+        } else {
+            texto('[data-ci-pasara-calidad-texto]', 'se generará 1 imagen nueva con IA en horizontal (16:9) para ' +
+                horizontales.length + (horizontales.length === 1 ? ' formato' : ' formatos') +
+                ', con la misma escena, estilo y posición. Cuenta para el tope de IA del mes.');
+        }
+    }
+
+    function claveHorizontal() {
+        return [estado.token || estado.pieza, $('[data-ci-campo="escena"]').value.trim(), marcado('ci_estilo'),
+            marcado('ci_arte_posicion')].join('|');
+    }
+
+    function prepararHorizontal(pares) {
+        var horizontales = pares.filter(function (par) { return esFormatoHorizontal(par[1]); });
+        estado.horizontalFallo = '';
+        if (!calidadActiva() || !horizontales.length) { return Promise.resolve(); }
+        if (estado.horizontalDe === claveHorizontal() && Object.keys(estado.horizontales).length) {
+            horizontales.forEach(function (par) {
+                if (!estado.horizontales[par[1].clave]) { estado.horizontales[par[1].clave] = estado.horizontales._token; }
+            });
+            return Promise.resolve();
+        }
+        var escena = $('[data-ci-campo="escena"]').value.trim() || $('[data-ci-idea]').value.trim();
+        var listo = cargando($('[data-ci-adaptar]'), 'Creando la imagen horizontal con IA…',
+            'Para los formatos horizontales, con la misma escena. Puede tardar hasta un minuto.', true);
+        return pedirJson({action: 'ia_horizontal', escena: escena, estilo: marcado('ci_estilo'),
+            posicion: marcado('ci_arte_posicion')}).then(function (json) {
+            if (json.error || !json.token) { throw new Error(json.message || ''); }
+            estado.horizontales = {_token: json.token};
+            horizontales.forEach(function (par) { estado.horizontales[par[1].clave] = json.token; });
+            estado.horizontalDe = claveHorizontal();
+        }).catch(function (error) {
+            estado.horizontales = {};
+            estado.horizontalDe = '';
+            estado.horizontalFallo = (error && error.message) || 'No se pudo crear la imagen horizontal.';
+        }).then(function () { listo(); });
     }
 
     function cambiarUrl(imagen, blob, clave) {
@@ -191,13 +283,23 @@
         imagen.src = estado[clave];
     }
 
-    function avisoArte(quitados, sobra) {
+    function nombresDe(claves) {
+        return claves.map(function (clave) { return (NOMBRES[clave] || clave).toLowerCase(); }).join(' y ');
+    }
+
+    function avisoArte(quitados, sobra, desborda, inseguros) {
         var caja = $('[data-ci-aviso-arte]');
         var partes = [];
         if (quitados.indexOf('subtitulo') !== -1) { partes.push('el subtítulo'); }
         if (quitados.indexOf('boton') !== -1) { partes.push('el botón'); }
         var mensaje = partes.length ? 'No cupo ' + partes.join(' ni ') + ' en este arte: acórtalo o déjalo en el copy.' : '';
         if (sobra) { mensaje += (mensaje ? ' ' : '') + 'Del título no cupo «' + sobra + '»: acórtalo.'; }
+        if (desborda && desborda.length) {
+            mensaje += (mensaje ? ' ' : '') + 'No entra todo el texto de ' + nombresDe(desborda) + ' en su caja: agrándala o acorta el texto.';
+        }
+        if (inseguros && inseguros.length) {
+            mensaje += (mensaje ? ' ' : '') + 'Ojo: ' + nombresDe(inseguros) + ' queda donde la red pone sus botones y puede taparse (actívalo en «Mostrar márgenes y zonas seguras»).';
+        }
         caja.textContent = mensaje;
         caja.hidden = !mensaje;
     }
@@ -214,13 +316,360 @@
                 cambiarUrl($('[data-ci-previa]'), resultado.blob, 'previaUrl');
                 var miniatura = $('[data-ci-miniatura]');
                 if (miniatura) { miniatura.src = estado.previaUrl; }
-                avisoArte(resultado.quitados, resultado.sobra);
+                estado.pocoContraste = resultado.pocoContraste || [];
+                recibirCajas(resultado.cajas);
+                avisoArte(resultado.quitados, resultado.sobra, resultado.desborda, resultado.inseguros);
                 texto('[data-ci-estado-arte]', '');
             }).catch(function (error) {
                 texto('[data-ci-estado-arte]', (error && error.message) || 'No se pudo actualizar el arte.');
             });
             if (esVideo()) { capa(); }
         }, ESPERA);
+    }
+
+    function copiaCaja(caja, clave) {
+        var copia = {x: Number(caja.x) || 0, y: Number(caja.y) || 0, w: Number(caja.w) || MINIMO, h: Number(caja.h) || MINIMO,
+            alinear: caja.alinear || (clave === 'logo' ? 'right' : 'left'), oculto: caja.oculto === true};
+        if (caja.color) { copia.color = caja.color; }
+        if (caja.fondo) { copia.fondo = caja.fondo; }
+        return copia;
+    }
+
+    function foto() {
+        return JSON.stringify({libre: estado.libre, encuadre: estado.encuadre});
+    }
+
+    function redondear(valor) {
+        return Math.round(valor * 10000) / 10000;
+    }
+
+    function acotar(caja) {
+        caja.w = Math.min(Math.max(caja.w, MINIMO), 1);
+        caja.h = Math.min(Math.max(caja.h, MINIMO), 1);
+        caja.x = Math.min(Math.max(caja.x, 0), 1 - caja.w);
+        caja.y = Math.min(Math.max(caja.y, 0), 1 - caja.h);
+        ['x', 'y', 'w', 'h'].forEach(function (lado) { caja[lado] = redondear(caja[lado]); });
+        return caja;
+    }
+
+    function recibirCajas(cajas) {
+        estado.cajas = cajas && typeof cajas === 'object' ? cajas : {};
+        if (estado.libre) {
+            Object.keys(estado.cajas).forEach(function (clave) {
+                if (!estado.libre[clave]) { estado.libre[clave] = copiaCaja(estado.cajas[clave], clave); }
+            });
+        }
+        if (estado.elegido && !cajaDe(estado.elegido)) { estado.elegido = ''; }
+        pintarCajas();
+    }
+
+    function cajaDe(clave) {
+        if (estado.libre && estado.libre[clave]) { return estado.libre[clave]; }
+        return estado.cajas[clave] || null;
+    }
+
+    function presentes() {
+        return ELEMENTOS.filter(function (clave) { return Boolean(estado.cajas[clave] || (estado.libre && estado.libre[clave])); });
+    }
+
+    function medioVisible() {
+        var video = $('[data-ci-video-caja]');
+        if (video && !video.hidden) { return video; }
+        var previa = $('[data-ci-previa]');
+        return previa && previa.getAttribute('src') && !previa.hidden ? previa : null;
+    }
+
+    function ubicar(nodo, caja) {
+        nodo.style.left = (caja.x * 100) + '%';
+        nodo.style.top = (caja.y * 100) + '%';
+        nodo.style.width = (caja.w * 100) + '%';
+        nodo.style.height = (caja.h * 100) + '%';
+    }
+
+    function pintarCajas() {
+        var capaEdicion = $('[data-ci-edicion]');
+        var medio = medioVisible();
+        var claves = presentes();
+        if (!capaEdicion || arrastre) { return; }
+        if (!medio || !medio.offsetWidth || !claves.length) {
+            capaEdicion.hidden = true;
+            pintarBarra();
+            return;
+        }
+        var conFoco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ciElemento : '';
+        capaEdicion.hidden = false;
+        capaEdicion.style.left = medio.offsetLeft + 'px';
+        capaEdicion.style.top = medio.offsetTop + 'px';
+        capaEdicion.style.width = medio.offsetWidth + 'px';
+        capaEdicion.style.height = medio.offsetHeight + 'px';
+        capaEdicion.textContent = '';
+        claves.forEach(function (clave) {
+            var caja = cajaDe(clave);
+            var nodo = document.createElement('div');
+            nodo.className = 'ci-caja' + (caja.oculto ? ' ci-caja-oculta' : '') + (clave === estado.elegido ? ' ci-caja-elegida' : '');
+            nodo.dataset.ciElemento = clave;
+            nodo.tabIndex = 0;
+            nodo.setAttribute('role', 'button');
+            nodo.setAttribute('aria-pressed', clave === estado.elegido ? 'true' : 'false');
+            nodo.setAttribute('aria-label', NOMBRES[clave] + (caja.oculto ? ' (oculto)' : '') + ': arrastra para moverlo, usa las flechas para afinar y Supr para ocultarlo');
+            var nombre = document.createElement('span');
+            nombre.className = 'ci-caja-nombre';
+            nombre.textContent = NOMBRES[clave] + (caja.oculto ? ' · oculto' : '');
+            nodo.appendChild(nombre);
+            ['nw', 'ne', 'sw', 'se'].forEach(function (esquina) {
+                var asa = document.createElement('span');
+                asa.className = 'ci-asa ci-asa-' + esquina;
+                asa.dataset.ciAsa = esquina;
+                asa.setAttribute('aria-hidden', 'true');
+                nodo.appendChild(asa);
+            });
+            ubicar(nodo, caja);
+            capaEdicion.appendChild(nodo);
+            if (conFoco === clave) { nodo.focus({preventScroll: true}); }
+        });
+        pintarBarra();
+    }
+
+    function pintarBarra() {
+        var elegido = estado.elegido && cajaDe(estado.elegido) ? estado.elegido : '';
+        var caja = elegido ? cajaDe(elegido) : null;
+        texto('[data-ci-barra-nombre]', elegido ? NOMBRES[elegido] + (caja.oculto ? ' · oculto' : '')
+            : 'Toca un elemento del arte para moverlo o cambiar su tamaño');
+        $('[data-ci-barra-elemento]').hidden = !elegido;
+        $('[data-ci-barra-alinear]').hidden = TEXTOS_ALINEABLES.indexOf(elegido) === -1;
+        $$('[data-ci-accion="alinear"]').forEach(function (boton) {
+            boton.setAttribute('aria-pressed', caja && caja.alinear === boton.dataset.ciValor ? 'true' : 'false');
+        });
+        texto('[data-ci-ocultar-texto]', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
+        var conColor = CON_COLOR.indexOf(elegido) !== -1;
+        $('[data-ci-barra-color]').hidden = !conColor;
+        $('[data-ci-barra-destino]').hidden = elegido !== 'boton';
+        var campo = elegido === 'boton' ? estado.destinoColor : 'color';
+        $$('[data-ci-accion="destino"]').forEach(function (boton) {
+            boton.setAttribute('aria-pressed', boton.dataset.ciValor === estado.destinoColor ? 'true' : 'false');
+        });
+        $$('[data-ci-accion="color"]').forEach(function (boton) {
+            boton.setAttribute('aria-pressed', ((caja && caja[campo]) || '') === boton.dataset.ciValor ? 'true' : 'false');
+        });
+        $('[data-ci-barra-aviso]').hidden = !(conColor && estado.pocoContraste.indexOf(elegido) !== -1);
+        $('[data-ci-accion="deshacer"]').disabled = !estado.deshacer.length;
+        $('[data-ci-accion="automatico"]').hidden = !estado.libre;
+        $('[data-ci-accion="centrar"]').hidden = !estado.encuadre;
+    }
+
+    function elegir(clave) {
+        estado.elegido = clave || '';
+        $$('.ci-caja').forEach(function (nodo) {
+            var activa = nodo.dataset.ciElemento === estado.elegido;
+            nodo.classList.toggle('ci-caja-elegida', activa);
+            nodo.setAttribute('aria-pressed', activa ? 'true' : 'false');
+        });
+        pintarBarra();
+    }
+
+    function guardarDeshacer(antes) {
+        estado.deshacer.push(antes === undefined ? foto() : antes);
+        if (estado.deshacer.length > MAX_DESHACER) { estado.deshacer.shift(); }
+    }
+
+    function entrarLibre() {
+        if (estado.libre) { return; }
+        estado.libre = {};
+        Object.keys(estado.cajas).forEach(function (clave) { estado.libre[clave] = copiaCaja(estado.cajas[clave], clave); });
+    }
+
+    function cambiar(clave, ajuste) {
+        if (!clave || !cajaDe(clave)) { return; }
+        guardarDeshacer();
+        entrarLibre();
+        if (!estado.libre[clave]) { estado.libre[clave] = copiaCaja(cajaDe(clave), clave); }
+        ajuste(estado.libre[clave]);
+        acotar(estado.libre[clave]);
+        pintarCajas();
+        componer();
+    }
+
+    function escalar(caja, factor) {
+        var cx = caja.x + caja.w / 2;
+        var cy = caja.y + caja.h / 2;
+        caja.w *= factor;
+        caja.h *= factor;
+        caja.x = cx - caja.w / 2;
+        caja.y = cy - caja.h / 2;
+    }
+
+    var ESQUINAS_LOGO = {sup_izq: [0, 0], sup_der: [1, 0], inf_izq: [0, 1], inf_centro: [0.5, 1], inf_der: [1, 1]};
+
+    function logoEnEsquina(valor) {
+        if (!estado.libre || !estado.libre.logo) { return; }
+        var caja = estado.libre.logo;
+        if (valor === 'ninguno') { return; }
+        var esquina = ESQUINAS_LOGO[valor];
+        if (!esquina) { return; }
+        var margen = 0.065;
+        caja.x = esquina[0] === 0.5 ? (1 - caja.w) / 2 : esquina[0] ? 1 - margen - caja.w : margen;
+        caja.y = esquina[1] ? 1 - margen - caja.h : margen;
+        caja.alinear = esquina[0] === 0.5 ? 'center' : esquina[0] ? 'right' : 'left';
+        caja.oculto = false;
+        acotar(caja);
+    }
+
+    function accionEditor(boton) {
+        var accion = boton.dataset.ciAccion;
+        if (accion === 'deshacer') {
+            if (!estado.deshacer.length) { return; }
+            var previo = leerJsonNulo(estado.deshacer.pop()) || {};
+            estado.libre = previo.libre && typeof previo.libre === 'object' ? previo.libre : null;
+            estado.encuadre = previo.encuadre && typeof previo.encuadre === 'object' ? previo.encuadre : null;
+            pintarCajas();
+            componer();
+        } else if (accion === 'centrar') {
+            guardarDeshacer();
+            estado.encuadre = null;
+            pintarBarra();
+            componer();
+        } else if (accion === 'destino') {
+            estado.destinoColor = boton.dataset.ciValor === 'fondo' ? 'fondo' : 'color';
+            pintarBarra();
+        } else if (accion === 'color') {
+            var destino = estado.elegido === 'boton' ? estado.destinoColor : 'color';
+            cambiar(estado.elegido, function (caja) {
+                if (boton.dataset.ciValor) { caja[destino] = boton.dataset.ciValor; } else { delete caja[destino]; }
+            });
+        } else if (accion === 'automatico') {
+            guardarDeshacer();
+            estado.libre = null;
+            pintarCajas();
+            componer();
+        } else if (accion === 'mas' || accion === 'menos') {
+            cambiar(estado.elegido, function (caja) { escalar(caja, accion === 'mas' ? 1.1 : 0.9); });
+        } else if (accion === 'alinear') {
+            cambiar(estado.elegido, function (caja) { caja.alinear = boton.dataset.ciValor; });
+        } else if (accion === 'ocultar') {
+            cambiar(estado.elegido, function (caja) { caja.oculto = !caja.oculto; });
+        }
+    }
+
+    function leerJsonNulo(texto) {
+        try {
+            var datos = JSON.parse(texto || 'null');
+            return datos && typeof datos === 'object' ? datos : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function moverConTeclado(evento) {
+        var nodo = evento.target.closest('.ci-caja');
+        if (!nodo) { return; }
+        var clave = nodo.dataset.ciElemento;
+        var paso = evento.shiftKey ? 0.05 : 0.01;
+        var flechas = {ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso]};
+        if (flechas[evento.key]) {
+            evento.preventDefault();
+            elegir(clave);
+            cambiar(clave, function (caja) {
+                caja.x += flechas[evento.key][0];
+                caja.y += flechas[evento.key][1];
+            });
+        } else if (evento.key === 'Delete' || evento.key === 'Backspace') {
+            evento.preventDefault();
+            elegir(clave);
+            cambiar(clave, function (caja) { caja.oculto = true; });
+        } else if (evento.key === 'Escape') {
+            elegir('');
+        } else if (evento.key === 'Enter' || evento.key === ' ') {
+            evento.preventDefault();
+            elegir(clave);
+        }
+    }
+
+    function empezarFondo(evento) {
+        var capaEdicion = $('[data-ci-edicion]');
+        if (esVideo()) { return; }
+        elegir('');
+        texto('[data-ci-barra-nombre]', 'Imagen de fondo: arrástrala para cambiar el encuadre');
+        evento.preventDefault();
+        if (capaEdicion.setPointerCapture) { capaEdicion.setPointerCapture(evento.pointerId); }
+        capaEdicion.classList.add('ci-edicion-moviendo');
+        arrastre = {fondo: true, x0: evento.clientX, y0: evento.clientY, ancho: capaEdicion.clientWidth || 1,
+            alto: capaEdicion.clientHeight || 1, inicial: estado.encuadre || {x: 0, y: 0}, antes: foto(), movido: false, actual: null};
+    }
+
+    function moverFondo(evento) {
+        var px = evento.clientX - arrastre.x0;
+        var py = evento.clientY - arrastre.y0;
+        if (!arrastre.movido && Math.abs(px) + Math.abs(py) < 3) { return; }
+        arrastre.movido = true;
+        var limite = function (valor) { return Math.round(Math.min(Math.max(valor, -0.5), 0.5) * 10000) / 10000; };
+        arrastre.actual = {x: limite(arrastre.inicial.x - px / arrastre.ancho), y: limite(arrastre.inicial.y - py / arrastre.alto)};
+        var previa = $('[data-ci-previa]');
+        previa.style.transform = 'translate(' + px + 'px, ' + py + 'px)';
+        previa.style.clipPath = 'inset(' + Math.max(0, -py) + 'px ' + Math.max(0, px) + 'px ' + Math.max(0, py) + 'px ' + Math.max(0, -px) + 'px)';
+    }
+
+    function soltarFondo(hecho) {
+        var previa = $('[data-ci-previa]');
+        previa.style.transform = '';
+        previa.style.clipPath = '';
+        $('[data-ci-edicion]').classList.remove('ci-edicion-moviendo');
+        if (!hecho.movido || !hecho.actual) { pintarBarra(); return; }
+        guardarDeshacer(hecho.antes);
+        estado.encuadre = hecho.actual.x || hecho.actual.y ? hecho.actual : null;
+        pintarBarra();
+        componer();
+    }
+
+    function empezarArrastre(evento) {
+        if (evento.button !== undefined && evento.button !== 0) { return; }
+        var nodo = evento.target.closest('.ci-caja');
+        if (!nodo) { empezarFondo(evento); return; }
+        var clave = nodo.dataset.ciElemento;
+        var asa = evento.target.closest('[data-ci-asa]');
+        var capaEdicion = $('[data-ci-edicion]');
+        elegir(clave);
+        evento.preventDefault();
+        nodo.focus({preventScroll: true});
+        if (nodo.setPointerCapture) { nodo.setPointerCapture(evento.pointerId); }
+        arrastre = {clave: clave, nodo: nodo, asa: asa ? asa.dataset.ciAsa : '', x0: evento.clientX, y0: evento.clientY,
+            ancho: capaEdicion.clientWidth || 1, alto: capaEdicion.clientHeight || 1, inicial: copiaCaja(cajaDe(clave), clave),
+            antes: foto(), movido: false, actual: null};
+    }
+
+    function seguirArrastre(evento) {
+        if (!arrastre) { return; }
+        if (arrastre.fondo) { moverFondo(evento); return; }
+        var dx = (evento.clientX - arrastre.x0) / arrastre.ancho;
+        var dy = (evento.clientY - arrastre.y0) / arrastre.alto;
+        if (!arrastre.movido && Math.abs(evento.clientX - arrastre.x0) + Math.abs(evento.clientY - arrastre.y0) < 3) { return; }
+        arrastre.movido = true;
+        var ini = arrastre.inicial;
+        var caja = copiaCaja(ini, arrastre.clave);
+        var asa = arrastre.asa;
+        if (!asa) {
+            caja.x = ini.x + dx;
+            caja.y = ini.y + dy;
+        } else {
+            if (asa.indexOf('e') !== -1) { caja.w = ini.w + dx; }
+            if (asa.indexOf('w') !== -1) { caja.w = ini.w - dx; caja.x = ini.x + Math.min(dx, ini.w - MINIMO); }
+            if (asa.indexOf('s') !== -1) { caja.h = ini.h + dy; }
+            if (asa.indexOf('n') !== -1) { caja.h = ini.h - dy; caja.y = ini.y + Math.min(dy, ini.h - MINIMO); }
+        }
+        arrastre.actual = acotar(caja);
+        ubicar(arrastre.nodo, arrastre.actual);
+    }
+
+    function terminarArrastre() {
+        if (!arrastre) { return; }
+        var hecho = arrastre;
+        arrastre = null;
+        if (hecho.fondo) { soltarFondo(hecho); return; }
+        if (!hecho.movido || !hecho.actual) { return; }
+        guardarDeshacer(hecho.antes);
+        entrarLibre();
+        estado.libre[hecho.clave] = hecho.actual;
+        pintarCajas();
+        componer();
     }
 
     function capa() {
@@ -585,15 +1034,16 @@
         if (!redes.length) { texto('[data-ci-estado-adaptar]', 'Marca al menos una cuenta.'); return; }
         $('[data-ci-adaptados-caja]').hidden = false;
         texto('[data-ci-estado-adaptar]', 'Adaptando tu arte…');
-        var pares = [];
-        redes.forEach(function (red) {
-            var opciones = opcionesRed(red);
-            if (!opciones) { return; }
-            var elegidos = [].concat((estado.formatosElegidos || {})[red] || []);
-            var lista = opciones.formatos.filter(function (f) { return elegidos.indexOf(f.clave) !== -1; });
-            (lista.length ? lista : [opciones.formatos[0]]).forEach(function (formato) { pares.push([opciones, formato]); });
+        var pares = paresElegidos();
+        pares.forEach(function (par) { estado.adaptados.push([par[0].red, par[1].clave]); });
+        return prepararHorizontal(pares).then(function () {
+            pasaraCalidad();
+            return pintarAdaptados(grilla, pares);
         });
-        Promise.all(pares.map(function (par) {
+    }
+
+    function pintarAdaptados(grilla, pares) {
+        return Promise.all(pares.map(function (par) {
             var columna = document.createElement('div');
             columna.className = 'col-6 col-md-4 col-xl-3';
             var figura = document.createElement('figure');
@@ -619,7 +1069,13 @@
             figura.appendChild(pie);
             columna.appendChild(figura);
             grilla.appendChild(columna);
-            estado.adaptados.push([par[0].red, par[1].clave]);
+            if (calidadActiva() && esFormatoHorizontal(par[1])) {
+                var nota = document.createElement('span');
+                nota.className = 'ci-adaptado-nota d-block' + (estado.horizontales[par[1].clave] ? '' : ' ci-adaptado-nota-fallo');
+                nota.textContent = estado.horizontales[par[1].clave] ? 'Imagen nueva con IA en horizontal'
+                    : (estado.horizontalFallo || 'No se pudo crear la imagen horizontal') + ' Se adaptó tu arte.';
+                pie.insertBefore(nota, descargar);
+            }
             var datos = base();
             datos.action = 'arte_adaptar';
             datos.red = par[0].red;
@@ -654,11 +1110,36 @@
         }).catch(function () {});
     }
 
-    function descargarTodo() {
-        if (!estado.adaptados.length) { adaptar(); }
-        estado.adaptados.reduce(function (cadena, par) {
-            return cadena.then(function () { return descargar(par[0], par[1]); });
-        }, Promise.resolve());
+    function descargarTodo(boton) {
+        var listo;
+        var antes = estado.adaptados.length ? Promise.resolve() : (adaptar() || Promise.resolve());
+        antes.then(function () {
+            if (!estado.adaptados.length) { return; }
+            listo = cargando(boton, 'Armando tu .zip…', 'Todas las redes y formatos a tamaño completo, con el copy de cada red.', true);
+            var datos = base();
+            datos.action = 'descargar_zip';
+            datos.pares = JSON.stringify(estado.adaptados);
+            datos.textos_red = JSON.stringify(textosRed());
+            datos.texto = textoPost();
+            return pedir(datos).then(function (respuesta) {
+                if (!respuesta.ok) {
+                    return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
+                }
+                return respuesta.blob();
+            }).then(function (blob) {
+                var url = URL.createObjectURL(blob);
+                var enlace = document.createElement('a');
+                enlace.href = url;
+                enlace.download = 'crear-con-ia.zip';
+                document.body.appendChild(enlace);
+                enlace.click();
+                enlace.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                texto('[data-ci-estado-adaptar]', 'Listo: descargaste todo en un .zip.');
+            }).catch(function (error) {
+                texto('[data-ci-estado-adaptar]', (error && error.message) || 'No se pudo armar el .zip. Inténtalo de nuevo.');
+            });
+        }).then(function () { if (listo) { listo(); } });
     }
 
     function textosRed() {
@@ -744,6 +1225,8 @@
             if (guardado[campo]) { marcar('ci_arte_' + campo, guardado[campo]); }
         });
         if (guardado.zoom) { $('[data-ci-diseno="zoom"]').value = guardado.zoom; }
+        if (guardado.libre && typeof guardado.libre === 'object') { estado.libre = guardado.libre; }
+        if (guardado.encuadre && typeof guardado.encuadre === 'object') { estado.encuadre = guardado.encuadre; }
         if (arte.posicion) { marcar('ci_posicion', arte.posicion); }
         $('[data-ci-copy]').value = abierta.texto || '';
         estado.formatosElegidos = leerJson(abierta.formatos_red);
@@ -765,6 +1248,7 @@
         var boton = evento.target.closest('button, a');
         if (!boton || !raiz.contains(boton)) { return; }
         if (boton.dataset.ciIr) { ir(boton.dataset.ciIr); return; }
+        if (boton.dataset.ciAccion) { accionEditor(boton); return; }
         if (boton.hasAttribute('data-ci-ejemplo')) {
             $('[data-ci-idea]').value = boton.textContent.trim();
             $('[data-ci-idea]').focus();
@@ -793,7 +1277,7 @@
         } else if (boton.dataset.ciDescargar) {
             descargar(boton.dataset.ciDescargar, boton.dataset.ciDescargarFormato);
         } else if (boton.hasAttribute('data-ci-descargar-todo')) {
-            descargarTodo();
+            descargarTodo(boton);
         } else if (boton.hasAttribute('data-ci-enviar')) {
             enviar(boton);
         } else if (boton.dataset.ciCopyPestana) {
@@ -833,13 +1317,25 @@
         } else if (campo.dataset.ciSubir) {
             subir(campo);
         } else if (campo.dataset.ciDiseno || campo.hasAttribute('data-ci-guias')) {
+            if (campo.name === 'ci_arte_posicion' && estado.libre) {
+                guardarDeshacer();
+                estado.libre = null;
+            } else if (campo.name === 'ci_arte_logo' && estado.libre && estado.libre.logo) {
+                guardarDeshacer();
+                logoEnEsquina(campo.value);
+                pintarCajas();
+            }
             componer();
         } else if (campo.hasAttribute('data-ci-variantes')) {
             pasara();
         } else if (campo.dataset.ciCuenta) {
             pintarRedes();
+            pasaraCalidad();
         } else if (campo.dataset.ciFormato) {
             guardarFormatos();
+            pasaraCalidad();
+        } else if (campo.hasAttribute('data-ci-calidad')) {
+            pasaraCalidad();
         }
     });
 
@@ -863,7 +1359,21 @@
         });
     });
 
+    var capaEdicion = $('[data-ci-edicion]');
+    capaEdicion.addEventListener('pointerdown', empezarArrastre);
+    capaEdicion.addEventListener('pointermove', seguirArrastre);
+    capaEdicion.addEventListener('pointerup', terminarArrastre);
+    capaEdicion.addEventListener('pointercancel', terminarArrastre);
+    capaEdicion.addEventListener('keydown', moverConTeclado);
+    capaEdicion.addEventListener('focusin', function (evento) {
+        var nodo = evento.target.closest('.ci-caja');
+        if (nodo && nodo.dataset.ciElemento !== estado.elegido) { elegir(nodo.dataset.ciElemento); }
+    });
+    $('[data-ci-previa]').addEventListener('load', pintarCajas);
+    window.addEventListener('resize', pintarCajas);
+
     var video = $('[data-ci-video]');
+    video.addEventListener('loadedmetadata', pintarCajas);
     video.addEventListener('timeupdate', function () {
         var hasta = parseFloat($('[data-ci-hasta]').value || '0');
         $('[data-ci-capa]').classList.toggle('ci-video-capa-oculta', hasta > 0 && video.currentTime >= hasta);

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.2">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.3">
 {% endblock %}
 
 {% block content %}
@@ -259,14 +259,45 @@
                     </div>
                 </div>
                 <div class="col-12 col-lg-6 ci-editor-centro">
+                    <div class="ci-barra-edicion" data-ci-barra role="toolbar" aria-label="Editar los elementos del arte">
+                        <span class="ci-barra-nombre" data-ci-barra-nombre>Toca un elemento del arte para moverlo o cambiar su tamaño</span>
+                        <div class="ci-barra-grupo" data-ci-barra-elemento hidden>
+                            <span class="ci-barra-etiqueta">Tamaño</span>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="mas" aria-label="Más grande" title="Más grande"><i class="fa fa-magnifying-glass-plus" aria-hidden="true"></i></button>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="menos" aria-label="Más pequeño" title="Más pequeño"><i class="fa fa-magnifying-glass-minus" aria-hidden="true"></i></button>
+                            <span class="ci-barra-alinear" data-ci-barra-alinear>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="alinear" data-ci-valor="left" aria-label="Alinear a la izquierda" title="Alinear a la izquierda" aria-pressed="false"><i class="fa fa-align-left" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="alinear" data-ci-valor="center" aria-label="Centrar" title="Centrar" aria-pressed="false"><i class="fa fa-align-center" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="alinear" data-ci-valor="right" aria-label="Alinear a la derecha" title="Alinear a la derecha" aria-pressed="false"><i class="fa fa-align-right" aria-hidden="true"></i></button>
+                            </span>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="ocultar"><i class="fa fa-eye-slash me-1" aria-hidden="true"></i><span data-ci-ocultar-texto>Ocultar</span></button>
+                        </div>
+                        <div class="ci-barra-grupo ci-barra-color" data-ci-barra-color hidden>
+                            <span class="ci-barra-etiqueta">Color</span>
+                            <span class="ci-barra-grupo" data-ci-barra-destino hidden>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="destino" data-ci-valor="color" aria-pressed="true">Texto del botón</button>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="destino" data-ci-valor="fondo" aria-pressed="false">Fondo del botón</button>
+                            </span>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="color" data-ci-valor="" aria-pressed="true" title="El color lo elige el arte para que se lea bien">Auto</button>
+                            {% for clave, nombre, valor in colores_elemento %}<button type="button" class="ci-muestra-color" data-ci-accion="color" data-ci-valor="{{ clave }}" data-ci-muestra="{{ valor }}" aria-label="Color {{ nombre }}" title="{{ nombre }}" aria-pressed="false"></button>{% endfor %}
+                            <span class="ci-barra-aviso" data-ci-barra-aviso role="status" hidden><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Este color se lee poco sobre lo que tiene debajo.</span>
+                        </div>
+                        <div class="ci-barra-grupo ci-barra-global">
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="deshacer" disabled><i class="fa fa-rotate-left me-1" aria-hidden="true"></i>Deshacer</button>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="centrar" hidden><i class="fa fa-crosshairs me-1" aria-hidden="true"></i>Centrar la imagen</button>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="automatico" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Volver al diseño automático</button>
+                        </div>
+                    </div>
                     <div class="ci-lienzo">
                         <img class="ci-previa" data-ci-previa alt="Vista previa del arte" width="540" height="675">
                         <div class="ci-video" data-ci-video-caja hidden>
                             <video class="ci-video-medio" data-ci-video muted loop playsinline autoplay></video>
                             <img class="ci-video-capa" data-ci-capa alt="Arte encima del video">
                         </div>
+                        <div class="ci-edicion" data-ci-edicion role="group" aria-label="Elementos del arte" hidden></div>
                         <span class="ci-lienzo-estado" data-ci-estado-arte role="status" aria-live="polite"></span>
                     </div>
+                    <p class="ci-ayuda-edicion">Arrastra un elemento para moverlo · esquinas para el tamaño · flechas del teclado para afinar (Mayús: más rápido) · Supr para ocultar · arrastra la imagen de fondo para cambiar el encuadre</p>
                     <p class="ci-aviso-arte" data-ci-aviso-arte role="note" hidden></p>
                     <div class="ci-variantes-tira" data-ci-tira role="group" aria-label="Variantes de la imagen"></div>
                 </div>
@@ -319,10 +350,15 @@
                     <div class="col-12"><p class="ci-bloqueo">No tienes cuentas conectadas donde publicar. Conéctalas en Conexión de redes sociales.</p></div>
                 {% endfor %}
             </div>
-            <div class="ci-fila mb-3">
+            <div class="ci-fila mb-1">
                 <button type="button" class="btn btn-primary" data-ci-adaptar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Adaptar mi arte</button>
+                <div class="form-check mb-0 ci-calidad" data-ci-solo-imagen>
+                    <input class="form-check-input" type="checkbox" id="ci-calidad" data-ci-calidad{% if aviso_imagen %} disabled{% endif %}>
+                    <label class="form-check-label" for="ci-calidad">Mejor calidad en horizontales: crear imagen nueva con IA <span class="ci-tenue">(usa créditos)</span></label>
+                </div>
                 <span class="ci-tenue" data-ci-estado-adaptar role="status" aria-live="polite"></span>
             </div>
+            <p class="ci-pasara ci-pasara-calidad mb-3" data-ci-pasara-calidad hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ci-pasara-calidad-texto></span></p>
             <div class="ci-adaptados" data-ci-adaptados-caja hidden>
                 <div class="row g-3" data-ci-adaptados></div>
             </div>
@@ -411,5 +447,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.2"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.3"></script>
 {% endblock %}

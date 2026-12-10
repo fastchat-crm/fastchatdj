@@ -1421,7 +1421,57 @@ formulario; Crear con IA va en su propia pantalla, igual al sistema PostIA del d
   `video_subir`, `arte_componer` y `arte_adaptar` y el guardado con arte salieron de `view_planificador.py`.
 - Pruebas: `whatsapp.test_crear_pasos`, `test_arte_compositor`, `test_arte_redes` y `test_arte_video` (con
   `EditorDeVideoTest`) apuntan a la pantalla nueva.
-- Pendiente: video con IA (image-to-video asíncrono con la clave de video desde la variante elegida), «mejor calidad
-  en horizontales» con una imagen nueva de la IA, descarga en .zip, carrusel y reel en esta pantalla, el producto de
-  Material de la empresa en el paso 1 (estilo «Montaje con mi producto»), y el copy por red reabierto desde lo
-  guardado por destino (hoy se reabre con el copy general).
+- Pendiente: video con IA (image-to-video asíncrono con la clave de video desde la variante elegida), carrusel y reel
+  en esta pantalla, el producto de Material de la empresa en el paso 1 (estilo «Montaje con mi producto»), el copy por
+  red reabierto desde lo guardado por destino (hoy se reabre con el copy general) y pedir cambios con IA a un elemento
+  del arte (lote siguiente).
+
+## Crear con IA, lote 6: editor libre, colores por elemento, encuadre, .zip y horizontales (2026-12-10)
+
+Pedido del dueño: «poder seleccionar yo mismo cada cosa y moverla a mi antojo», como PostIA pero mejor.
+
+- **Editor libre** (paso 2, sobre la vista previa): una capa `data-ci-edicion` con una caja por elemento con contenido
+  (Título, Subtítulo, Botón, Precio, Logo). Clic o toque elige (borde azul y asas en las esquinas), arrastrar mueve,
+  las asas cambian el tamaño, las flechas mueven 1 % (Mayús 5 %), Supr oculta, Esc suelta (pointer events: ratón y
+  táctil; `touch-action: none`). Barra del elemento: Tamaño (Más grande / Más pequeño, ±10 %), alinear (título,
+  subtítulo y logo), Ocultar/Mostrar y **Color**; globales: Deshacer (pila de 30, guarda cajas y encuadre), «Centrar la
+  imagen» y «Volver al diseño automático». Mientras se arrastra no se pide nada al servidor; al soltar, la vista previa
+  real llega con la espera de siempre (300 ms). Mover algo entra al modo libre; elegir una posición del texto vuelve al
+  automático; elegir una esquina del logo mueve su caja ahí y «Sin logo» lo quita.
+- **Datos**: `diseno['libre'] = {elemento: {x, y, w, h (fracciones 0–1 del lienzo), alinear, oculto, color?, fondo?}}`,
+  validado en `arte_compositor.libre_limpio` (solo elementos conocidos, números finitos, tamaño mínimo 3 %, dentro del
+  lienzo; lo demás se descarta, nunca lanza). `componer` en modo libre (`componer_libre`) pone la imagen a sangre
+  completa y cada elemento en su caja: el texto se ajusta a su caja con la letra de la marca (búsqueda binaria del
+  tamaño) y el mismo contraste mínimo (placa con el color de la marca en «Franja de color», placa translúcida que sube
+  hasta 4,5:1 en «Automático», nada en «Sin velo»); un elemento con contenido sin caja toma la de `LIBRE_DEFECTO`.
+  `info['cajas']` trae las cajas en fracciones también en el modo automático (la vista previa las manda en
+  `X-Arte-Cajas`), así el modo libre empieza donde estaba cada cosa. `info['desborda']` (texto que no entra ni con la
+  letra mínima), `info['inseguros']` (caja sobre la zona que tapa la red en historia o TikTok: se avisa, no se
+  bloquea) y `info['poco_contraste']` llegan en `X-Arte-Desborda`, `X-Arte-Inseguros` y `X-Arte-Poco-Contraste`.
+  Los formatos de otras redes (`diseno_para_formato` no pasa a split en modo libre), la capa del video y el reabrir
+  (`datos_ia['arte']['diseno']`) usan las mismas fracciones.
+- **Color por elemento**: muestras con la paleta de la marca (principal, secundario, acento y apoyos 1–2,
+  `crear_con_ia.colores_elemento`), blanco y negro, más «Auto». Título, subtítulo y precio cambian su texto; el botón
+  tiene «Texto del botón» y «Fondo del botón». Se guarda como clave de `COLORES_ELEMENTO` (no un hex libre: así solo
+  puede ser un color de la marca, blanco o negro, y sigue a la marca si cambia) en `libre[elemento]['color']` y
+  `libre['boton']['fondo']`. Poco contraste (< 3:1) muestra un aviso pequeño en la barra, sin bloquear.
+- **Encuadre de la imagen**: arrastrar el fondo (fuera de los elementos) corre el recorte; «Acercar» sigue siendo el
+  zoom. `diseno['encuadre'] = {x, y}` de −0,5 a 0,5 sobre lo que sobra de la imagen ampliada (`encuadre_limpio`;
+  `llenar(..., encuadre)` mueve el `centering` del recorte y del zoom). Vale en el automático, el libre y los formatos
+  adaptados; en video no aplica (el video no se recorta).
+- **Descargar todo en .zip** (paso 3): acción `descargar_zip` (`crear_con_ia.zip_de_artes`): cada red y formato a escala
+  completa como `<red>_<formato>_<ancho>x<alto>.jpg` y `copy_<red>.txt` (el copy de esa red o el general). Solo la
+  imagen de quien la generó o subió (mismo token o pieza que la vista previa; si no, 404), formatos válidos de cada red,
+  hasta `MAX_ARCHIVOS_ZIP` (16) y `MAX_BYTES_ZIP` (40 MB); queda en el log.
+- **Mejor calidad en horizontales** (casilla junto a «Adaptar mi arte», «usa créditos»): con la casilla, antes de
+  adaptar se pide una imagen nueva 16:9 con IA (`ia_horizontal` → `crear_con_ia.generar_horizontal`, misma escena,
+  estilo y posición, clave de imágenes y cortes de `ia_disponible` como las variantes; una sola imagen para todos los
+  horizontales). «Esto es lo que pasará» dice cuántas imágenes se generan (1, o ninguna si ya existe para este arte).
+  Los formatos horizontales (ancho/alto ≥ 1,3: enlace y horizontal 1,91:1) se componen sobre ella con el mismo diseño
+  (respeta `libre`); va en `horizontales` (JSON {formato: token}) en adaptar, descargar, el .zip y enviar
+  (`bases_horizontales` descarta lo que no es horizontal, no es de la persona o venció). Si falla, esos formatos usan la
+  adaptación normal y su tarjeta lo dice.
+- Pruebas: `whatsapp.test_arte_compositor` (`EditorLibreTest`: validación, cajas del automático, caja del título y
+  oculto, desborde y zona insegura, color por elemento, encuadre, formatos y video; vista previa con cajas y guardar y
+  reabrir con `libre`) y `whatsapp.test_arte_redes` (zip con nombres y copy, sin imágenes ajenas, topes; horizontal
+  generada una vez en 16:9 y usada solo en los horizontales).

@@ -13,8 +13,15 @@ Reglas:
   para el texto del post.
 - El logo pasa a su versión blanca sobre fondos oscuros; en reels y TikTok no lleva logo fijo.
 - La imagen se ajusta al lienzo recortando al centro (sin costados difuminados).
+- Modo libre (`diseno['libre']`, editor de «Ajusta tu arte»): cada elemento (título, subtítulo, botón, precio, logo) va
+  en la caja que la persona movió o agrandó, en fracciones del lienzo; la imagen va a sangre completa y el texto se
+  ajusta a su caja con la misma letra y el mismo contraste mínimo (placa de color o placa translúcida). `info['cajas']`
+  trae las cajas usadas, también en el modo automático, para empezar a editar desde donde estaba cada cosa. Un color
+  propio por elemento (`color`; en el botón también `fondo`) es una clave de `COLORES_ELEMENTO` (paleta de la marca,
+  blanco o negro), nunca un hex libre; si contrasta poco se avisa en `info['poco_contraste']` sin bloquear.
 """
 import io
+import math
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -90,6 +97,22 @@ ESQUEMAS = {
 DISENO_DEFECTO = {'esquema': 'titular_arriba', 'posicion': 'arriba', 'logo': 'auto', 'color': 'principal',
                   'letra': 'moderna', 'fondo': 'auto', 'zoom': 1.0}
 
+ELEMENTOS_LIBRES = ('titulo', 'subtitulo', 'boton', 'precio', 'logo')
+ALINEACIONES = ('left', 'center', 'right')
+LADO_MINIMO_LIBRE = 0.03
+LIBRE_DEFECTO = {
+    'titulo': {'x': 0.07, 'y': 0.07, 'w': 0.86, 'h': 0.2, 'alinear': 'left', 'oculto': False},
+    'subtitulo': {'x': 0.07, 'y': 0.29, 'w': 0.86, 'h': 0.09, 'alinear': 'left', 'oculto': False},
+    'boton': {'x': 0.07, 'y': 0.41, 'w': 0.4, 'h': 0.07, 'alinear': 'center', 'oculto': False},
+    'precio': {'x': 0.74, 'y': 0.72, 'w': 0.19, 'h': 0.15, 'alinear': 'center', 'oculto': False},
+    'logo': {'x': 0.71, 'y': 0.88, 'w': 0.22, 'h': 0.07, 'alinear': 'right', 'oculto': False},
+}
+COLORES_ELEMENTO = ('principal', 'secundario', 'acento', 'apoyo_1', 'apoyo_2', 'blanco', 'negro')
+ELEMENTOS_CON_COLOR = ('titulo', 'subtitulo', 'boton', 'precio')
+CONTRASTE_AVISO = 3.0
+ANCLAJE_DE_ALINEAR = {'left': 'izq', 'center': 'centro', 'right': 'der'}
+ALINEAR_DE_ANCLAJE = {v: k for k, v in ANCLAJE_DE_ALINEAR.items()}
+
 
 @dataclass
 class Caja:
@@ -159,7 +182,60 @@ def diseno_limpio(crudo):
         diseno['zoom'] = round(min(max(float(crudo.get('zoom') or 1), 1.0), 2.5), 2)
     except (TypeError, ValueError):
         diseno['zoom'] = 1.0
+    if not math.isfinite(diseno['zoom']):
+        diseno['zoom'] = 1.0
+    libre = libre_limpio(crudo.get('libre'))
+    if libre:
+        diseno['libre'] = libre
+    encuadre = encuadre_limpio(crudo.get('encuadre'))
+    if encuadre:
+        diseno['encuadre'] = encuadre
     return diseno
+
+
+def encuadre_limpio(crudo):
+    """El encuadre de la imagen de fondo: desplazamiento {'x', 'y'} entre -0,5 y 0,5 sobre lo que sobra de la imagen
+    ampliada (0 = centrada). None si no hay o no se puede leer; nunca lanza."""
+    if not isinstance(crudo, dict):
+        return None
+    try:
+        x, y = float(crudo.get('x') or 0), float(crudo.get('y') or 0)
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return None
+    x, y = round(min(max(x, -0.5), 0.5), 4), round(min(max(y, -0.5), 0.5), 4)
+    return {'x': x, 'y': y} if (x or y) else None
+
+
+def libre_limpio(crudo):
+    """Las cajas del modo libre que manda el navegador: solo elementos conocidos, fracciones finitas acotadas al lienzo,
+    tamaño mínimo y alineación válida. Lo que no se puede leer se descarta; nunca lanza."""
+    if not isinstance(crudo, dict):
+        return {}
+    salida = {}
+    for elemento in ELEMENTOS_LIBRES:
+        datos = crudo.get(elemento)
+        if not isinstance(datos, dict):
+            continue
+        try:
+            x, y, w, h = (float(datos.get(clave)) for clave in ('x', 'y', 'w', 'h'))
+        except (TypeError, ValueError):
+            continue
+        if not all(math.isfinite(v) for v in (x, y, w, h)):
+            continue
+        w = min(max(w, LADO_MINIMO_LIBRE), 1.0)
+        h = min(max(h, LADO_MINIMO_LIBRE), 1.0)
+        x = min(max(x, 0.0), 1.0 - w)
+        y = min(max(y, 0.0), 1.0 - h)
+        alinear = datos.get('alinear') if datos.get('alinear') in ALINEACIONES else LIBRE_DEFECTO[elemento]['alinear']
+        salida[elemento] = {'x': round(x, 4), 'y': round(y, 4), 'w': round(w, 4), 'h': round(h, 4),
+                            'alinear': alinear, 'oculto': datos.get('oculto') is True}
+        if elemento in ELEMENTOS_CON_COLOR and datos.get('color') in COLORES_ELEMENTO:
+            salida[elemento]['color'] = datos['color']
+        if elemento == 'boton' and datos.get('fondo') in COLORES_ELEMENTO:
+            salida[elemento]['fondo'] = datos['fondo']
+    return salida
 
 
 def hex_a_rgb(valor, defecto='#000000'):
@@ -334,13 +410,17 @@ def _evitar_choque(mq, posicion):
         texto.h = min(texto.h, logo.y - margen * 0.45 - texto.y)
 
 
-def llenar(imagen, ancho, alto, zoom=1.0):
-    """La imagen al tamaño pedido, recortada al centro (cover) y con el acercamiento elegido."""
-    salida = ImageOps.fit(imagen.convert('RGB'), (ancho, alto), Image.LANCZOS, centering=(0.5, 0.5))
+def llenar(imagen, ancho, alto, zoom=1.0, encuadre=None):
+    """La imagen al tamaño pedido, recortada (cover) y con el acercamiento elegido; `encuadre` ({'x', 'y'} de -0,5 a
+    0,5) corre el recorte sobre lo que sobra de la imagen, sin él queda centrada."""
+    ex = (encuadre or {}).get('x') or 0.0
+    ey = (encuadre or {}).get('y') or 0.0
+    centro = (min(max(0.5 + ex, 0.0), 1.0), min(max(0.5 + ey, 0.0), 1.0))
+    salida = ImageOps.fit(imagen.convert('RGB'), (ancho, alto), Image.LANCZOS, centering=centro)
     zoom = min(max(float(zoom or 1), 1.0), 2.5)
     if zoom > 1.01:
         cw, ch = int(ancho / zoom), int(alto / zoom)
-        izquierda, arriba = (ancho - cw) // 2, (alto - ch) // 2
+        izquierda, arriba = int((ancho - cw) * centro[0]), int((alto - ch) * centro[1])
         salida = salida.crop((izquierda, arriba, izquierda + cw, arriba + ch)).resize((ancho, alto), Image.LANCZOS)
     return salida
 
@@ -456,14 +536,19 @@ def _dibujar(lienzo, bloque, caja, y0, alinear, color, letra, paleta, fondo):
         return caja.x + (caja.w - ancho) / 2 if alinear == 'center' else caja.x2 - ancho
 
     y = y0
+    cajas = {}
     if bloque['titulo']:
         f_titulo = fuente(letra, 'titulo', bloque['tamano'])
+        ancho_t = max(f_titulo.getlength(linea) for linea in bloque['titulo'])
+        cajas['titulo'] = Caja(x_de(ancho_t), y, ancho_t, bloque['alto_t'])
         for i, linea in enumerate(bloque['titulo']):
             dibujo.text((x_de(f_titulo.getlength(linea)), y + i * bloque['tamano'] * bloque['interlinea']), linea,
                         font=f_titulo, fill=color)
         y += bloque['alto_t'] + bloque['hueco1']
     if bloque['sub']:
         f_sub = fuente(letra, 'texto', bloque['t_sub'])
+        ancho_s = max(f_sub.getlength(linea) for linea in bloque['sub'])
+        cajas['subtitulo'] = Caja(x_de(ancho_s), y, ancho_s, bloque['alto_s'])
         for i, linea in enumerate(bloque['sub']):
             dibujo.text((x_de(f_sub.getlength(linea)), y + i * bloque['t_sub'] * 1.32), linea, font=f_sub, fill=color)
         y += bloque['alto_s']
@@ -473,11 +558,13 @@ def _dibujar(lienzo, bloque, caja, y0, alinear, color, letra, paleta, fondo):
         if contraste(luminancia(fondo_b), fondo) < 1.6:
             fondo_b = BLANCO if fondo < 0.4 else paleta['principal']
         x_b = x_de(bloque['ancho_b'])
+        cajas['boton'] = Caja(x_b, y, bloque['ancho_b'], bloque['alto_b'])
         dibujo.rounded_rectangle((x_b, y, x_b + bloque['ancho_b'], y + bloque['alto_b']), radius=bloque['alto_b'] / 2,
                                  fill=fondo_b)
         dibujo.text((x_b + bloque['ancho_b'] / 2, y + bloque['alto_b'] / 2), bloque['boton'],
                     font=fuente(letra, 'boton', bloque['t_sub'] * 0.92), fill=mejor_texto(luminancia(fondo_b)),
                     anchor='mm')
+    return cajas
 
 
 def _precio(lienzo, mq, precio, paleta, letra):
@@ -502,6 +589,7 @@ def _precio(lienzo, mq, precio, paleta, letra):
     while tamano > 10 and fuente(letra, 'boton', tamano).getlength(precio) > radio * 1.55:
         tamano *= 0.92
     dibujo.text((cx, cy), precio, font=fuente(letra, 'boton', tamano), fill=mejor_texto(luminancia(fondo)), anchor='mm')
+    return Caja(cx - radio, cy - radio, 2 * radio, 2 * radio)
 
 
 def luminancia_logo(logo):
@@ -540,14 +628,13 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
     pasan al texto del post). `fondo`: Image o None; `marca`: {'colores': {principal, secundario, acento},
     'logo': Image RGBA o None}."""
     diseno = diseno_limpio(diseno)
+    if diseno.get('libre'):
+        return componer_libre(fondo, textos, diseno, marca, ancho, alto, zona, guias, logo_blanco_forzado)
     esquema = ESQUEMAS[diseno['esquema']]
-    colores = (marca or {}).get('colores') or {}
-    paleta = {clave: hex_a_rgb(colores.get(clave), defecto) for clave, defecto in COLORES_DEFECTO.items()}
-    paleta['oscuro'] = OSCURO
+    paleta = _paleta(marca)
     color_marca = paleta[diseno['color']]
     letra = diseno['letra']
-    logo = (marca or {}).get('logo')
-    logo = logo.convert('RGBA') if isinstance(logo, Image.Image) else None
+    logo = _logo_de(marca)
     mq = maquetar(ancho, alto, diseno['posicion'], diseno['logo'], zona, hay_logo=logo is not None)
     lienzo = Image.new('RGB', (ancho, alto), BLANCO)
     solido = bool(esquema.get('solido'))
@@ -559,11 +646,12 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
             ImageDraw.Draw(lienzo).rectangle(mq.franja.tupla(), fill=color_marca)
         caja_imagen = mq.imagen
         if isinstance(fondo, Image.Image):
-            lienzo.paste(llenar(fondo, int(caja_imagen.w), int(caja_imagen.h), diseno['zoom']),
-                         (int(caja_imagen.x), int(caja_imagen.y)))
+            ajustada = llenar(fondo, int(caja_imagen.w), int(caja_imagen.h), diseno['zoom'], diseno.get('encuadre'))
+            lienzo.paste(ajustada, (int(caja_imagen.x), int(caja_imagen.y)))
         else:
             ImageDraw.Draw(lienzo).rectangle(caja_imagen.tupla(), fill=paleta['secundario'])
-    info = {'quitados': [], 'sobra': '', 'posicion': diseno['posicion'], 'velo': 0.0}
+    info = {'quitados': [], 'sobra': '', 'posicion': diseno['posicion'], 'velo': 0.0, 'desborda': [], 'inseguros': []}
+    cajas = {}
     caja = mq.texto
     tiene_texto = caja is not None and any((textos.get(c) or '').strip() for c in ('titulo', 'subtitulo', 'boton'))
     sobre = mq.texto_sobre
@@ -608,10 +696,10 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
                         break
         fondo_lum = (luminancia(color_marca) if sobre == 'franja'
                      else float(np.median(_lum_zona(lienzo, ocupada))))
-        _dibujar(lienzo, bloque, caja, y, mq.alinear, color_texto, letra, paleta, fondo_lum)
+        cajas.update(_dibujar(lienzo, bloque, caja, y, mq.alinear, color_texto, letra, paleta, fondo_lum))
     precio = (textos.get('precio') or '').strip()
     if precio and not solido:
-        _precio(lienzo, mq, precio, paleta, letra)
+        cajas['precio'] = _precio(lienzo, mq, precio, paleta, letra)
     if mq.logo and logo is not None:
         caja_logo = mq.logo
         fondo_logo = (luminancia(color_marca) if mq.logo_sobre == 'franja'
@@ -625,7 +713,225 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
                   'der': caja_logo.x2 - ajustado.width}[mq.logo_anclaje]
         y_logo = caja_logo.y + (caja_logo.h - ajustado.height) / 2
         lienzo.paste(ajustado, (int(x_logo), int(y_logo)), ajustado)
+        cajas['logo'] = Caja(x_logo, y_logo, ajustado.width, ajustado.height)
+    alinear = {'titulo': mq.alinear, 'subtitulo': mq.alinear, 'boton': mq.alinear, 'precio': 'center',
+               'logo': ALINEAR_DE_ANCLAJE.get(mq.logo_anclaje, 'right')}
+    info['cajas'] = {elemento: _fraccion(c, ancho, alto, alinear[elemento]) for elemento, c in cajas.items()}
     if guias:
+        lienzo = _guias(lienzo, mq)
+    return lienzo, info
+
+
+def _paleta(marca):
+    colores = (marca or {}).get('colores') or {}
+    paleta = {clave: hex_a_rgb(colores.get(clave), defecto) for clave, defecto in COLORES_DEFECTO.items()}
+    paleta['oscuro'] = OSCURO
+    return paleta
+
+
+def color_de_elemento(clave, marca):
+    """RGB de un color elegido para un elemento del modo libre (`COLORES_ELEMENTO`: la paleta de la marca, sus colores
+    de apoyo, blanco o negro), o None si la marca no tiene ese color de apoyo."""
+    if clave == 'blanco':
+        return BLANCO
+    if clave == 'negro':
+        return OSCURO
+    colores = (marca or {}).get('colores') or {}
+    if clave in COLORES_DEFECTO:
+        return hex_a_rgb(colores.get(clave), COLORES_DEFECTO[clave])
+    if clave and clave.startswith('apoyo_'):
+        apoyo = colores.get('apoyo') or []
+        indice = int(clave.split('_')[1]) - 1
+        return hex_a_rgb(apoyo[indice]) if 0 <= indice < len(apoyo) and apoyo[indice] else None
+    return None
+
+
+def _logo_de(marca):
+    logo = (marca or {}).get('logo')
+    return logo.convert('RGBA') if isinstance(logo, Image.Image) else None
+
+
+def _fraccion(caja, ancho, alto, alinear, oculto=False):
+    """La caja en fracciones del lienzo (como la guarda el modo libre), con un respiro de 2 px y dentro del lienzo."""
+    x0, y0 = max(0.0, caja.x - 2), max(0.0, caja.y - 2)
+    x1, y1 = min(float(ancho), caja.x2 + 2), min(float(alto), caja.y2 + 2)
+    return {'x': round(x0 / ancho, 4), 'y': round(y0 / alto, 4), 'w': round(max(x1 - x0, 1) / ancho, 4),
+            'h': round(max(y1 - y0, 1) / alto, 4), 'alinear': alinear, 'oculto': oculto}
+
+
+def _a_pixeles(datos, ancho, alto):
+    return Caja(datos['x'] * ancho, datos['y'] * alto, datos['w'] * ancho, datos['h'] * alto)
+
+
+def _ajustar(texto, letra, rol, caja, interlinea, max_lineas):
+    """(líneas, tamaño, alto, cabe) del mayor tamaño de letra con que el texto entra en la caja; si no entra ni con el
+    mínimo, se dibuja con el mínimo y `cabe` es False."""
+    minimo = max(10, int(caja.w * 0.035))
+    mejor = None
+    bajo, alto_max = minimo, max(minimo, int(caja.h))
+    while bajo <= alto_max:
+        medio = (bajo + alto_max) // 2
+        f = fuente(letra, rol, medio)
+        lineas = _envolver(texto, f, caja.w, max_lineas)
+        if lineas:
+            asc, desc = f.getmetrics()
+            alto = (len(lineas) - 1) * medio * interlinea + asc + desc
+            if alto <= caja.h:
+                mejor = (lineas, medio, alto, True)
+                bajo = medio + 1
+                continue
+        alto_max = medio - 1
+    if mejor:
+        return mejor
+    f = fuente(letra, rol, minimo)
+    lineas = _envolver(texto, f, caja.w, 40) or [texto]
+    asc, desc = f.getmetrics()
+    return lineas, minimo, (len(lineas) - 1) * minimo * interlinea + asc + desc, False
+
+
+def _placa(lienzo, caja, color, alfa, radio):
+    capa = Image.new('RGBA', lienzo.size, (0, 0, 0, 0))
+    ImageDraw.Draw(capa).rounded_rectangle(caja.tupla(), radius=radio, fill=(*color[:3], int(255 * alfa)))
+    return Image.alpha_composite(lienzo.convert('RGBA'), capa).convert('RGB')
+
+
+def _texto_legible(lienzo, ocupada, fondo_diseno, color_marca, margen):
+    """(lienzo, color del texto, luminancia del fondo) para un texto suelto del modo libre: sobre la «Franja de color»
+    va en una placa con el color de la marca; en «Automático», si el contraste no llega a 4,5:1, una placa translúcida
+    oscura o clara que sube hasta alcanzarlo; «Sin velo» no pone nada."""
+    placa = Caja(ocupada.x - margen * 0.4, ocupada.y - margen * 0.3, ocupada.w + margen * 0.8, ocupada.h + margen * 0.6)
+    if fondo_diseno == 'franja':
+        lienzo = _placa(lienzo, placa, color_marca, 1.0, margen * 0.35)
+        return lienzo, mejor_texto(luminancia(color_marca)), luminancia(color_marca)
+    lums = _lum_zona(lienzo, ocupada)
+    color_texto = mejor_texto(float(np.median(lums)))
+    peor = float(np.percentile(lums, 92 if color_texto == BLANCO else 8))
+    if fondo_diseno != 'sin_velo' and contraste(luminancia(color_texto), peor) < CONTRASTE_MINIMO:
+        color_velo = (0, 0, 0) if color_texto == BLANCO else (255, 255, 255)
+        for alfa in (0.35, 0.5, 0.62, 0.74, 0.82):
+            prueba = _placa(lienzo, placa, color_velo, alfa, margen * 0.35)
+            peor = float(np.percentile(_lum_zona(prueba, ocupada), 92 if color_texto == BLANCO else 8))
+            if contraste(luminancia(color_texto), peor) >= CONTRASTE_MINIMO or alfa == 0.82:
+                lienzo = prueba
+                break
+    return lienzo, color_texto, float(np.median(_lum_zona(lienzo, ocupada)))
+
+
+def _x_alineado(caja, ancho, alinear):
+    if alinear == 'left':
+        return caja.x
+    return caja.x + (caja.w - ancho) / 2 if alinear == 'center' else caja.x2 - ancho
+
+
+def _ajustar_una_linea(texto, letra, rol, ancho_max, alto_max):
+    tamano = max(8.0, alto_max)
+    while tamano > 8 and fuente(letra, rol, tamano).getlength(texto) > ancho_max:
+        tamano *= 0.92
+    return tamano
+
+
+def _fondo_pastilla(paleta, lum_zona):
+    fondo = paleta['acento']
+    if contraste(luminancia(fondo), lum_zona) < 1.6:
+        fondo = BLANCO if lum_zona < 0.4 else paleta['principal']
+    return fondo
+
+
+def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=False, logo_blanco_forzado=None):
+    """El arte del modo libre: la imagen a sangre completa (o el color de la marca en los esquemas tipográficos) y cada
+    elemento en su caja de `diseno['libre']`; un elemento con contenido y sin caja toma la de `LIBRE_DEFECTO`. Devuelve
+    (Image RGB, info) con `cajas`, `desborda` (texto que no entra en su caja ni con la letra mínima) e `inseguros`
+    (elementos en una zona que tapa la red)."""
+    esquema = ESQUEMAS[diseno['esquema']]
+    paleta = _paleta(marca)
+    color_marca = paleta[diseno['color']]
+    letra = diseno['letra']
+    config = LETRAS.get(letra, LETRAS['moderna'])
+    logo = _logo_de(marca)
+    mq = maquetar(ancho, alto, diseno['posicion'], 'ninguno', zona, hay_logo=False)
+    lienzo = Image.new('RGB', (ancho, alto), BLANCO)
+    solido = bool(esquema.get('solido'))
+    if solido:
+        ImageDraw.Draw(lienzo).rectangle((0, 0, ancho, alto), fill=color_marca)
+    elif isinstance(fondo, Image.Image):
+        lienzo.paste(llenar(fondo, ancho, alto, diseno['zoom'], diseno.get('encuadre')), (0, 0))
+    else:
+        ImageDraw.Draw(lienzo).rectangle((0, 0, ancho, alto), fill=paleta['secundario'])
+    titulo = (textos.get('titulo') or '').strip()
+    if config.get('mayusculas'):
+        titulo = titulo.upper()
+    contenido = {'titulo': titulo, 'subtitulo': (textos.get('subtitulo') or '').strip(),
+                 'boton': (textos.get('boton') or '').strip(), 'precio': (textos.get('precio') or '').strip(),
+                 'logo': logo is not None and diseno['logo'] != 'ninguno'}
+    info = {'quitados': [], 'sobra': '', 'posicion': diseno['posicion'], 'velo': 0.0, 'libre': True, 'cajas': {},
+            'desborda': [], 'inseguros': [], 'poco_contraste': []}
+    libre = diseno['libre']
+    for elemento in ELEMENTOS_LIBRES:
+        if not contenido[elemento]:
+            continue
+        datos = libre.get(elemento) or dict(LIBRE_DEFECTO[elemento])
+        info['cajas'][elemento] = datos
+        if datos['oculto']:
+            continue
+        caja = _a_pixeles(datos, ancho, alto)
+        if any(caja.corta(segura) for segura in mq.seguras if segura.h > 0 and segura.w > 0):
+            info['inseguros'].append(elemento)
+        if elemento in ('titulo', 'subtitulo'):
+            rol = 'titulo' if elemento == 'titulo' else 'texto'
+            interlinea = config.get('interlinea', 1.08) if elemento == 'titulo' else 1.32
+            lineas, tamano, alto_txt, cabe = _ajustar(contenido[elemento], letra, rol, caja, interlinea,
+                                                      4 if elemento == 'titulo' else 5)
+            if not cabe:
+                info['desborda'].append(elemento)
+            f = fuente(letra, rol, tamano)
+            ancho_txt = max(f.getlength(linea) for linea in lineas)
+            y = caja.y + max(0.0, (caja.h - alto_txt) / 2)
+            ocupada = Caja(_x_alineado(caja, ancho_txt, datos['alinear']), y, ancho_txt, alto_txt)
+            elegido = color_de_elemento(datos.get('color'), marca)
+            if elegido is None:
+                lienzo, color_texto, _lum = _texto_legible(lienzo, ocupada, diseno['fondo'], color_marca, mq.margen)
+            else:
+                if diseno['fondo'] == 'franja':
+                    lienzo, _c, _l = _texto_legible(lienzo, ocupada, 'franja', color_marca, mq.margen)
+                color_texto = elegido
+                if contraste(luminancia(elegido), float(np.median(_lum_zona(lienzo, ocupada)))) < CONTRASTE_AVISO:
+                    info['poco_contraste'].append(elemento)
+            dibujo = ImageDraw.Draw(lienzo)
+            for i, linea in enumerate(lineas):
+                dibujo.text((_x_alineado(caja, f.getlength(linea), datos['alinear']), y + i * tamano * interlinea),
+                            linea, font=f, fill=color_texto)
+        elif elemento == 'boton':
+            fondo_b = (color_de_elemento(datos.get('fondo'), marca)
+                       or _fondo_pastilla(paleta, float(np.median(_lum_zona(lienzo, caja)))))
+            texto_b = color_de_elemento(datos.get('color'), marca) or mejor_texto(luminancia(fondo_b))
+            if contraste(luminancia(texto_b), luminancia(fondo_b)) < CONTRASTE_AVISO:
+                info['poco_contraste'].append(elemento)
+            tamano = _ajustar_una_linea(contenido['boton'], letra, 'boton', caja.w * 0.82, caja.h * 0.5)
+            dibujo = ImageDraw.Draw(lienzo)
+            dibujo.rounded_rectangle(caja.tupla(), radius=min(caja.h, caja.w) / 2, fill=fondo_b)
+            dibujo.text((caja.x + caja.w / 2, caja.y + caja.h / 2), contenido['boton'],
+                        font=fuente(letra, 'boton', tamano), fill=texto_b, anchor='mm')
+        elif elemento == 'precio':
+            fondo_p = paleta['acento']
+            texto_p = color_de_elemento(datos.get('color'), marca) or mejor_texto(luminancia(fondo_p))
+            if contraste(luminancia(texto_p), luminancia(fondo_p)) < CONTRASTE_AVISO:
+                info['poco_contraste'].append(elemento)
+            tamano = _ajustar_una_linea(contenido['precio'], letra, 'boton', caja.w * 0.72, caja.h * 0.42)
+            dibujo = ImageDraw.Draw(lienzo)
+            dibujo.ellipse(caja.tupla(), fill=fondo_p)
+            dibujo.text((caja.x + caja.w / 2, caja.y + caja.h / 2), contenido['precio'],
+                        font=fuente(letra, 'boton', tamano), fill=texto_p, anchor='mm')
+        else:
+            fondo_logo = float(np.median(_lum_zona(lienzo, caja)))
+            usar_blanco = (bool(logo_blanco_forzado) if logo_blanco_forzado is not None
+                           else contraste(1.0, fondo_logo) > contraste(luminancia_logo(logo), fondo_logo))
+            info['logo_blanco'] = usar_blanco
+            version = logo_blanco(logo) if usar_blanco else logo
+            ajustado = ImageOps.contain(version, (max(1, int(caja.w)), max(1, int(caja.h))), Image.LANCZOS)
+            x_logo = _x_alineado(caja, ajustado.width, datos['alinear'])
+            lienzo.paste(ajustado, (int(x_logo), int(caja.y + (caja.h - ajustado.height) / 2)), ajustado)
+    if guias:
+        mq.texto = None
         lienzo = _guias(lienzo, mq)
     return lienzo, info
 
@@ -656,12 +962,14 @@ HORIZONTAL_DESDE = 1.3
 def diseno_para_formato(diseno, formato, red=''):
     """El diseño ajustado a un formato y a una red: el logo «Auto» toma la posición más usada en esa red
     (`LOGO_POR_RED`, estudio de diagramación) y un lienzo horizontal pasa al esquema split 50/50 con el texto a la
-    izquierda, que es como lo arma LinkedIn, en vez de estirar una maqueta vertical."""
+    izquierda, que es como lo arma LinkedIn, en vez de estirar una maqueta vertical. En modo libre se conservan las
+    cajas de la persona (en fracciones, valen para cualquier lienzo) y no se cambia el esquema."""
     diseno = diseno_limpio(diseno)
     datos = FORMATOS.get(formato) or FORMATOS['feed']
     if diseno['logo'] == 'auto' and red in LOGO_POR_RED:
         diseno['logo'] = LOGO_POR_RED[red]
-    if datos['ancho'] / datos['alto'] >= HORIZONTAL_DESDE and diseno['posicion'] != 'sin_texto':
+    if (datos['ancho'] / datos['alto'] >= HORIZONTAL_DESDE and diseno['posicion'] != 'sin_texto'
+            and not diseno.get('libre')):
         diseno.update(esquema='split', posicion='izquierda', fondo='franja')
     return diseno
 
