@@ -1,4 +1,4 @@
-"""Pruebas del «Crear con IA» por pasos (estilo PostIA), hoy a pantalla completa en `/publicaciones/planificador/crear/`: los textos del post por separado con
+"""Pruebas del «Crear con IA» por pasos (estilo PostIA), hoy a pantalla completa en `/publicaciones/generar-con-ia/` («Generar con IA»): los textos del post por separado con
 la clave de uso general, las variantes de imagen sin letras con la clave de imágenes, que nada se guarde hasta el
 borrador y que los datos del arte queden en la pieza. El modelo y el proveedor de imágenes siempre están simulados.
 
@@ -31,7 +31,7 @@ PIEZAS = json.dumps({'texto_facebook': 'Nuestros servicios de software.', 'hasht
                      'texto_instagram': 'Conoce nuestros servicios de software a medida. Escríbenos.',
                      'llamada_a_la_accion': 'Escríbenos por mensaje hoy mismo', 'titulo_arte': 'CONTRATA NUESTRO SERVICIO DE MOODLE YA HOY',
                      'subtitulo': 'Para universidades', 'boton': 'Pide ya', 'precio': '$99', 'posicion': 'Abajo'})
-CREAR = '/publicaciones/planificador/crear/'
+CREAR = '/publicaciones/generar-con-ia/'
 ESCENA = json.dumps({'prompt_imagen': 'Young professional working on a laptop in a bright office, empty lower third',
                      'prompt_a_evitar': 'logos', 'proporcion': '4:5', 'estilo': 'natural', 'texto_alternativo': 'Oficina'})
 
@@ -311,3 +311,30 @@ class CrearPorPasosTest(Pantallas):
         for marca in ('37%', '5%', 'Montaje con mi producto', 'data-ci-historia="arriba centro izquierda sin_texto"',
                       'value="montaje" disabled'):
             self.assertIn(marca, html)
+
+
+@override_settings(MEDIA_ROOT=MEDIOS)
+class GenerarConIARutaPropiaTest(Pantallas):
+    """Generar con IA tiene su ruta y su módulo (2026-12-10): el del Planificador ya no la abre y la ruta vieja redirige."""
+
+    def setUp(self):
+        super().setUp()
+        self.rol = GroupModulo.objects.get(group__name='Marketing')
+        self.rol.modulos.add(Modulo.objects.create(url='/publicaciones/planificador/', nombre='Planificador'))
+
+    def test_sin_su_modulo_no_entra_y_con_el_si(self):
+        sin = self.entrar(self.dueno).get(CREAR)
+        self.assertNotIn('id="ci"', sin.content.decode())
+        self.rol.modulos.add(Modulo.objects.create(url=CREAR, nombre='Generar con IA'))
+        con = self.entrar(self.dueno).get(CREAR)
+        self.assertEqual(con.status_code, 200)
+        html = con.content.decode()
+        self.assertIn('id="ci"', html)
+        self.assertIn('Generar con IA', html)
+
+    def test_la_ruta_vieja_redirige_con_su_consulta(self):
+        vieja = self.entrar(self.dueno).get('/publicaciones/planificador/crear/', {'vista': 'posts', 'filtro': 'borradores'})
+        self.assertEqual(vieja.status_code, 302)
+        self.assertEqual(vieja['Location'], f'{CREAR}?vista=posts&filtro=borradores')
+        simple = self.entrar(self.dueno).get('/publicaciones/planificador/crear/')
+        self.assertEqual(simple['Location'], CREAR)

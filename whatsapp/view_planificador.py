@@ -17,7 +17,7 @@ en JSON si un clip se sigue generando (solo lee la pieza: MiniMax lo consulta el
 devuelve en JSON el `creator_info` de una cuenta de TikTok del usuario (quién publica, privacidad e interacciones).
 POST `ia_proponer` e `ia_imagen` (JSON) proponen texto
 o generan una imagen con IA al editar una pieza (`whatsapp/crear_con_ia.py`); «Crear con IA» es otra pantalla
-(`/publicaciones/planificador/crear/`, `whatsapp/view_crear_con_ia.py`) y el modal «Nueva pieza» es solo carga directa; GET `ia_imagen=<token>` devuelve esa imagen, solo a quien la
+(«Generar con IA», `/publicaciones/generar-con-ia/` con su propio módulo; la ruta vieja `/publicaciones/planificador/crear/` redirige; `whatsapp/view_crear_con_ia.py`) y el modal «Nueva pieza» es solo carga directa; GET `ia_imagen=<token>` devuelve esa imagen, solo a quien la
 generó, hasta que se guarda con el borrador (`imagen_ia` en el POST de guardar) o vence. Permiso: `secure_module` por prefijo (quien tiene `/publicaciones/` abre esta ruta). Reglas
 y alcance en `whatsapp/planificador.py`: una pieza ajena responde igual que una inexistente. Ver
 .ai/docs/planificador_contenido.md.

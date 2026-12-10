@@ -10,7 +10,7 @@
          data-ci-planificador="{{ url_planificador }}"{% if aviso_imagen %} data-ci-sin-imagen="{{ aviso_imagen }}"{% endif %}{% if aviso_texto %} data-ci-sin-texto="{{ aviso_texto }}"{% endif %}>
         {% csrf_token %}
         <div class="ci-nav">
-            <nav class="ci-nav-pestanas" aria-label="Crear con IA">
+            <nav class="ci-nav-pestanas" aria-label="Generar con IA">
                 <button type="button" class="ci-nav-enlace ci-nav-activa" data-ci-ir="crear" aria-current="page">Crear post</button>
                 <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ posts.total }}</span></button>
                 {% if url_mi_marca %}
@@ -27,7 +27,7 @@
         </div>
 
         {% if not puede_crear %}
-            <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Crear con IA no está disponible para tu cuenta." }}</div>
+            <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Generar con IA no está disponible para tu cuenta." }}</div>
         {% endif %}
 
         <section class="ci-vista" data-ci-vista="crear" aria-labelledby="ci-titulo-crear">
@@ -490,7 +490,7 @@
                                     <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>Continuar</a>
                                     <button type="button" class="btn btn-danger btn-sm" data-ci-eliminar-borrador="{{ p.id }}" aria-label="Eliminar el borrador {{ p.titulo }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
                                 {% elif p.editar %}
-                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Editar en Crear con IA</a>
+                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Editar en Generar con IA</a>
                                 {% else %}
                                     <a class="btn btn-light btn-sm" href="{{ p.url }}"><i class="fa fa-calendar me-2" aria-hidden="true"></i>Ver en el Planificador</a>
                                 {% endif %}

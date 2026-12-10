@@ -1,4 +1,5 @@
-"""Crear con IA a pantalla completa: `/publicaciones/planificador/crear/` (el flujo de PostIA del diseñador). Distinto de
+"""Generar con IA (antes «Crear con IA») a pantalla completa: `/publicaciones/generar-con-ia/`, módulo propio del menú
+(«Generar con IA», debajo de Planificador; `scripts/agregar_menu_generar_con_ia.py`). El flujo de PostIA del diseñador. Distinto de
 «Nueva pieza» del Planificador, que es el modal de carga directa.
 
 GET: la pantalla (`?pieza=<id>` reabre en el editor una pieza hecha aquí; `?vista=posts` abre Mis posts);
@@ -12,7 +13,8 @@ imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el 
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
 en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red), `guardar_borrador` y
 `eliminar_borrador` (borradores automáticos, `whatsapp/funciones_borradores_ia.py`; `?borrador=<id>` lo reabre) y
-`enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` por prefijo (quien abre `/publicaciones/` abre esta ruta);
+`enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` sobre su propio módulo `/publicaciones/generar-con-ia/` (ya no cuelga del
+Planificador);
 crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
 """
 import json
@@ -214,7 +216,7 @@ def crearConIAView(request):
         return respuesta
     pieza = planificador.buscar(request.user, request.GET.get('pieza')) if request.GET.get('pieza') else None
     borrador = funciones_borradores_ia.buscar(request.user, request.GET.get('borrador')) if request.GET.get('borrador') else None
-    data = {'titulo': 'Crear con IA', 'descripcion': 'Describe tu post, ajusta el arte y elige tus redes',
+    data = {'titulo': 'Generar con IA', 'descripcion': 'Describe tu post, ajusta el arte y elige tus redes',
             'ruta': url, 'vista_inicial': 'posts' if request.GET.get('vista') == 'posts' else 'crear',
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),

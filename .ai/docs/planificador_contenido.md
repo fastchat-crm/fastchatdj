@@ -1582,3 +1582,23 @@ Pedido del dueño tras probar en producción. Código: `whatsapp/arte_compositor
 - **Textos al reabrir:** `enviar` guarda idea, copy, hashtags y copy por red en `datos_ia['crear']`, y `reabrir` los
   devuelve. En piezas enviadas antes, los toma del borrador unido a la pieza (`funciones_borradores_ia.datos_de_pieza`).
   Antes, al reabrir, los hashtags quedaban dentro del copy y la idea se perdía.
+
+## «Generar con IA»: ruta y módulo propios (2026-12-10)
+
+Pedido del dueño: que Crear con IA no dependa del Planificador. Ahora se llama **«Generar con IA»** y vive en
+`/publicaciones/generar-con-ia/` (`fastchatdj/urls.py`, vista `whatsapp/view_crear_con_ia.py`, constante
+`funciones_crear_ia.URL_CREAR`). Ya no cuelga de `/publicaciones/planificador/`: `secure_module` solo la abre a quien
+tenga su módulo en un rol (o un módulo padre, como `/publicaciones/`).
+
+- **Ruta vieja** `/publicaciones/planificador/crear/` (`URL_CREAR_ANTERIOR`): `whatsapp/view_crear_con_ia_anterior.py`
+  redirige el GET a la nueva con la misma consulta (`?pieza=`, `?borrador=`, `?vista=posts&filtro=`). Un POST que todavía
+  llegue ahí (una página abierta antes del cambio) lo atiende la misma vista, con el permiso del Planificador.
+- **Menú:** `scripts/agregar_menu_generar_con_ia.py` crea o reactiva el módulo «Generar con IA» (perfil «ambos», orden
+  igual al del Planificador, así el menú —que ordena por orden e id— lo pinta justo después), lo pone en la misma
+  sección activa que el Planificador (hoy «Conexión y Planificación») y en los roles activos que tienen el Planificador.
+  Vista previa sin argumentos, `--aplicar` con respaldo JSON en `/home/fastchat/respaldos/menu/`, `--revertir RESPALDO`.
+  Hay que aplicarlo **antes** de reiniciar con este código: sin el módulo, los clientes ven «No tienes acceso».
+- **Textos:** título «Generar con IA»; los botones del Planificador y del calendario dicen «Generar con IA» y «Editar en
+  Generar con IA» (traducción en `whatsapp/locale/en`). La pestaña interna sigue siendo «Crear post».
+- **Pruebas:** `whatsapp/test_crear_pasos.py` `GenerarConIARutaPropiaTest` (sin su módulo no entra, con él sí; la ruta
+  vieja redirige con su consulta) y `scripts/test_agregar_menu_generar_con_ia.py`.

@@ -182,8 +182,8 @@ class CrearConIATest(Pantallas):
         modal = con[con.index('id="pl-modal-pieza"'):]
         self.assertNotIn('Usar esta versión', modal)
         self.assertNotIn('class="pl-ia-caja"', modal)
-        self.assertIn('href="/publicaciones/planificador/crear/"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear con IA', con)
-        self.assertNotIn('Crear con IA', self.entrar(self.asesor).get(URL, {'nueva': '1'}).content.decode())
+        self.assertIn('href="/publicaciones/generar-con-ia/"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar con IA', con)
+        self.assertNotIn('Generar con IA', self.entrar(self.asesor).get(URL, {'nueva': '1'}).content.decode())
 
     def test_la_vista_responde_json_exige_csrf_y_no_deja_pasar_al_asesor(self):
         datos = {'action': 'ia_proponer', 'mensaje': 'Algo', 'historial': '[]'}

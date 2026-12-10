@@ -823,6 +823,14 @@ msgstr "Create draft"
 msgid "Crear con IA"
 msgstr "Create with AI"
 
+#: templates/whatsapp/planificador/planificador.html
+msgid "Generar con IA"
+msgstr "Generate with AI"
+
+#: templates/whatsapp/planificador/_acciones.html
+msgid "Editar en Generar con IA"
+msgstr "Edit in Generate with AI"
+
 #: whatsapp/templates/whatsapp/conversaciones/listado.html
 msgid "Crear o editar menús de esta sesión"
 msgstr "Create or edit menus for this account"

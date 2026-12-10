@@ -1,4 +1,6 @@
-"""«Crear con IA» a pantalla completa (`/publicaciones/planificador/crear/`, `whatsapp/view_crear_con_ia.py`), igual al
+"""«Generar con IA» (antes «Crear con IA») a pantalla completa (`/publicaciones/generar-con-ia/`, con su propio módulo de
+menú desde el 2026-12-10; la ruta vieja `/publicaciones/planificador/crear/` redirige, `view_crear_con_ia_anterior.py`;
+vista `whatsapp/view_crear_con_ia.py`), igual al
 flujo de PostIA del diseñador: Crear post (idea → textos por partes; imagen con IA o foto o video propios) → Ajusta tu
 arte (editor de imagen o de video) → Elige redes (formatos y copy por red, cuentas, fecha) → «Por aprobar». Mis posts
 lista lo creado aquí y lo reabre en el editor. Pedido del dueño 2026-12-09: «Nueva pieza» (modal, carga directa) y
@@ -20,7 +22,8 @@ from django.utils.datastructures import MultiValueDict
 from . import arte_compositor, bandeja, cambio_video_ia, crear_con_ia, funciones_borradores_ia, planificador
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
 
-URL_CREAR = '/publicaciones/planificador/crear/'
+URL_CREAR = '/publicaciones/generar-con-ia/'
+URL_CREAR_ANTERIOR = '/publicaciones/planificador/crear/'
 URL_PLANIFICADOR = '/publicaciones/planificador/'
 URL_MI_MARCA = '/crm/perfil_empresa/'
 PEDIDOS_TEXTO = ('Más corto', 'Más llamativo', 'Más formal', 'Con emoji', 'Otra versión')

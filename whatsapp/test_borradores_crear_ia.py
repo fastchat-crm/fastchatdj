@@ -32,7 +32,7 @@ from whatsapp.models import BorradorCrearIA, DestinoPublicacion, PublicacionProg
 from whatsapp.test_planificador_ia_imagen import (MEDIOS, jpeg, setUpModule as _preparar,  # noqa: E402
                                                   tearDownModule as _limpiar)
 
-CREAR = '/publicaciones/planificador/crear/'
+CREAR = '/publicaciones/generar-con-ia/'
 
 
 def setUpModule():

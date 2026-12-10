@@ -29,7 +29,7 @@ from whatsapp.models import BorradorCrearIA, PublicacionProgramada  # noqa: E402
 from whatsapp.test_planificador_ia_imagen import (ELEGIDA, GENERAL, LLAMAR, MEDIOS, MINIMAX, jpeg,  # noqa: E402
                                                   setUpModule as _preparar, tearDownModule as _limpiar)
 
-CREAR = '/publicaciones/planificador/crear/'
+CREAR = '/publicaciones/generar-con-ia/'
 TITULO_LARGO = json.dumps({'texto_facebook': 'Texto', 'texto_instagram': 'Texto', 'hashtags': ['#Moodle'],
                            'llamada_a_la_accion': 'Escríbenos', 'titulo_arte': 'NUEVO CURSO DE MOODLE PARA TODA TU UNIVERSIDAD YA',
                            'subtitulo': 'Más corto', 'boton': 'Inscríbete hoy mismo ya', 'precio': '$10'})

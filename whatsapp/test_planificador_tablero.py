@@ -592,13 +592,13 @@ class TableroTest(TestCase):
     def test_crear_con_ia_es_la_accion_principal(self):
         html = self.tablero().content.decode()
         cabecera = html.split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
-        self.assertIn('class="btn pl-btn btn-primary" href="/publicaciones/planificador/crear/"', cabecera)
-        self.assertIn('Crear con IA', cabecera)
+        self.assertIn('class="btn pl-btn btn-primary" href="/publicaciones/generar-con-ia/"', cabecera)
+        self.assertIn('Generar con IA', cabecera)
         self.assertIn('class="btn pl-btn btn-light" href="?pestana=tablero&amp;nueva=1" data-pl-modal="nueva"', cabecera)
         self.assertEqual(cabecera.count('btn-primary'), 1)
         self.assertNotIn('class="pl-pasos"', html)
         asesor = self.tablero(self.asesor).content.decode().split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
-        self.assertNotIn('Crear con IA', asesor)
+        self.assertNotIn('Generar con IA', asesor)
         self.assertIn('class="btn pl-btn btn-primary" href="?pestana=tablero&amp;nueva=1"', asesor)
     def test_acciones_de_la_tarjeta_segun_estado_y_permiso(self):
         borrador = self.pieza('Borrador de brunch', sesiones=(self.fb,))

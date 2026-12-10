@@ -32,7 +32,7 @@ from whatsapp.models import PublicacionProgramada  # noqa: E402
 from whatsapp.test_planificador_ia_imagen import (ELEGIDA, GENERAL, MEDIOS, MINIMAX, URL, archivos_en_disco,  # noqa: E402
                                                   jpeg, setUpModule as _preparar, tearDownModule as _limpiar)
 
-CREAR = '/publicaciones/planificador/crear/'
+CREAR = '/publicaciones/generar-con-ia/'
 
 TEXTOS = {'titulo': 'Servicios de software a medida', 'subtitulo': 'Para universidades', 'boton': 'Reserva',
           'precio': '$350'}
