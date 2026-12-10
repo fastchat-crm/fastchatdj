@@ -122,7 +122,7 @@ class ListaUnicaTest(SinBase):
         tablero = (PLANTILLAS_SESIONES / 'tablero.html').read_text(encoding='utf-8')
         self.assertIn('/static/css/whatsapp/conectar_red.css?v1.3', tablero)
         self.assertIn('/static/stylenew/sesiones.js?v=20', tablero)
-        self.assertIn('/static/js/whatsapp/tour_guiado.js?v1.3', tablero)
+        self.assertIn('/static/js/whatsapp/tour_guiado.js?v1.4', tablero)
 
 
 class PermisosTest(SinBase):

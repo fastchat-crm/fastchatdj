@@ -197,9 +197,17 @@
     };
 
     let enCurso = false;
+    const MOVIL = '(max-width: 767.98px)';
+
+    function esMovil() {
+        return !!window.matchMedia && window.matchMedia(MOVIL).matches;
+    }
 
     function esVisible(el) {
-        return !!el && el.getClientRects().length > 0;
+        if (!el || !el.getClientRects().length) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return false;
+        return getComputedStyle(el).visibility !== 'hidden';
     }
 
     function visto(nombre) {
@@ -231,16 +239,111 @@
         }).filter(Boolean);
     }
 
+    function esFlotante(el) {
+        return !el || el === document.body || el.classList.contains('introjsFloatingElement');
+    }
+
+    function altoBarra() {
+        const barra = document.querySelector('.topbar');
+        if (!barra) return 0;
+        const pos = getComputedStyle(barra).position;
+        if (pos !== 'fixed' && pos !== 'sticky') return 0;
+        return Math.max(0, barra.getBoundingClientRect().bottom);
+    }
+
+    function contenedorConScroll(el) {
+        let p = el.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+            const s = getComputedStyle(p).overflowY;
+            if ((s === 'auto' || s === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+            p = p.parentElement;
+        }
+        return null;
+    }
+
+    function dentroDeFijo(el) {
+        let p = el.parentElement;
+        while (p && p !== document.body) {
+            if (getComputedStyle(p).position === 'fixed') return true;
+            p = p.parentElement;
+        }
+        return false;
+    }
+
+    function acomodar(el) {
+        if (esFlotante(el)) return;
+        const arriba = altoBarra() + 12;
+        const caja = contenedorConScroll(el);
+        if (caja) {
+            const tope = Math.max(caja.getBoundingClientRect().top, arriba);
+            caja.scrollTop += el.getBoundingClientRect().top - tope;
+        }
+        if (dentroDeFijo(el)) return;
+        const delta = el.getBoundingClientRect().top - arriba;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+    }
+
+    function elegirLado(el) {
+        let lado = false;
+        if (esMovil() && !esFlotante(el)) {
+            const tip = document.querySelector('.introjs-tooltip.tour-guiado');
+            const alto = Math.min(tip ? tip.offsetHeight : 0, window.innerHeight / 2) + 16;
+            const r = el.getBoundingClientRect();
+            lado = r.bottom > window.innerHeight - alto && r.top >= alto;
+        }
+        document.body.classList.toggle('tour-hoja-arriba', lado);
+    }
+
+    function ponerCerrar(intro) {
+        const tip = document.querySelector('.introjs-tooltip.tour-guiado');
+        if (!tip || tip.querySelector('.tour-cerrar')) return;
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'tour-cerrar';
+        boton.setAttribute('aria-label', fcT('Cerrar'));
+        boton.innerHTML = '<i class="fa fa-xmark" aria-hidden="true"></i>';
+        boton.addEventListener('click', function () {
+            intro.exit();
+        });
+        tip.appendChild(boton);
+    }
+
     function iniciar(nombre) {
         if (enCurso || typeof introJs !== 'function') return;
         const lista = pasos(nombre);
         if (!lista.length) return;
         enCurso = true;
         marcarVisto(nombre);
+        const movil = esMovil();
+        const cuerpo = document.body.classList;
+        cuerpo.add('tour-en-curso');
+        const intro = introJs();
+        let espera = null;
+        const actual = function () {
+            const item = intro._introItems && intro._introItems[intro._currentStep];
+            return item ? item.element : null;
+        };
+        const alCambiarTamano = function () {
+            if (esMovil()) acomodar(actual());
+            intro.refresh();
+            elegirLado(actual());
+        };
+        const alTeclear = function (e) {
+            if (e.key !== 'Escape' && e.key !== 'Esc') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            intro.exit();
+        };
         const terminar = function () {
             enCurso = false;
+            clearTimeout(espera);
+            cuerpo.remove('tour-en-curso', 'tour-paso-flotante', 'tour-hoja-arriba');
+            window.removeEventListener('orientationchange', alCambiarTamano);
+            window.removeEventListener('keydown', alTeclear, true);
         };
-        introJs().setOptions({
+        window.addEventListener('orientationchange', alCambiarTamano);
+        window.addEventListener('keydown', alTeclear, true);
+        intro.setOptions({
             steps: lista,
             nextLabel: fcT('Siguiente'),
             prevLabel: fcT('Anterior'),
@@ -249,10 +352,23 @@
             showProgress: true,
             showBullets: false,
             showStepNumbers: false,
-            exitOnOverlayClick: false,
+            hidePrev: true,
+            hideNext: true,
+            exitOnEsc: false,
+            exitOnOverlayClick: movil,
             disableInteraction: true,
-            scrollToElement: true,
+            scrollToElement: !movil,
             tooltipClass: 'tour-guiado'
+        }).onbeforechange(function (el) {
+            cuerpo.toggle('tour-paso-flotante', esFlotante(el));
+            if (esMovil()) acomodar(el);
+            elegirLado(el);
+        }).onafterchange(function (el) {
+            ponerCerrar(intro);
+            clearTimeout(espera);
+            espera = setTimeout(function () {
+                elegirLado(el);
+            }, 400);
         }).oncomplete(terminar).onexit(terminar).start();
     }
 

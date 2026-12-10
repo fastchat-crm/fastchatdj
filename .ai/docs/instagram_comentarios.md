@@ -254,6 +254,14 @@ Para sumar un tour: agregar la entrada en `TOURS`, marcar los elementos con `dat
 `intro.min.js` y `tour_guiado.js` en el template. El modal Bootstrap de reglas usa
 `data-bs-focus="false"` para que el focus trap no le robe el foco a los botones del tour.
 
+En celular (hasta 767 px) el recorrido es una hoja fija abajo (ancho completo menos 16 px, máximo
+50vh con scroll, márgenes de zona segura) y pasa arriba si taparía el elemento. El propio motor
+lleva el elemento justo debajo de la barra superior (dentro del modal mueve solo su contenedor),
+salta los pasos cuyo elemento no se ve, usa botones de 44 px, una X para cerrar y cierra al tocar
+el fondo. En todas las pantallas: Esc cierra solo el recorrido (no el modal de abajo), no se
+muestran "Anterior" en el primer paso ni "Siguiente" en el último, y el resalte es un hueco con
+sombra para que un elemento dentro de un modal fijo no quede tapado.
+
 ## El orden de las reglas base es lógica, no cosmética
 
 `procesar_reglas_comentario` aplica **la primera regla que matchea**, así que el

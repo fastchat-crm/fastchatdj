@@ -30,27 +30,77 @@
     border-top: 0;
     padding-top: 10px;
     display: flex;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
+    white-space: normal;
 }
 
 .tour-guiado .introjs-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    margin: 0;
+    padding: 6px 14px;
+    border: 0;
     border-radius: 8px;
-    text-shadow: none;
+    background: var(--fc-btn-secundario, #eef0f3);
+    background-image: none;
+    color: var(--fc-btn-secundario-texto, #111827);
+    font-family: inherit;
+    font-size: .875rem;
     font-weight: 600;
-    padding: 6px 12px;
+    line-height: 1.2;
+    text-shadow: none;
+}
+
+.tour-guiado .introjs-button:hover,
+.tour-guiado .introjs-button:focus {
+    background: var(--fc-btn-secundario-hover, #e2e5ea);
+    color: var(--fc-btn-secundario-texto, #111827);
+}
+
+.tour-guiado .introjs-button:focus-visible {
+    outline: 2px solid var(--fc-btn-primario, #2e55e4);
+    outline-offset: 2px;
 }
 
 .tour-guiado .introjs-nextbutton,
-.tour-guiado .introjs-donebutton {
-    background: #4f46e5;
-    border-color: #4f46e5;
-    color: #fff;
+.tour-guiado .introjs-donebutton,
+.tour-guiado .introjs-skipbutton.introjs-donebutton {
+    background: var(--fc-btn-primario, #2e55e4);
+    color: var(--fc-btn-primario-texto, #fff);
+}
+
+.tour-guiado .introjs-nextbutton:hover,
+.tour-guiado .introjs-nextbutton:focus,
+.tour-guiado .introjs-skipbutton.introjs-donebutton:hover,
+.tour-guiado .introjs-skipbutton.introjs-donebutton:focus {
+    background: var(--fc-btn-primario-hover, #2546c4);
+    color: var(--fc-btn-primario-texto, #fff);
 }
 
 .tour-guiado .introjs-skipbutton {
     margin-right: auto;
-    color: #64748b;
+}
+
+.tour-guiado .introjs-skipbutton.introjs-donebutton {
+    order: 3;
+    margin-right: 0;
+}
+
+.tour-guiado .introjs-prevbutton {
+    order: 2;
+}
+
+.tour-guiado .introjs-nextbutton {
+    order: 3;
+}
+
+.tour-guiado .introjs-hidden {
+    display: none;
 }
 
 .tour-guiado .introjs-progress {
@@ -60,11 +110,108 @@
 }
 
 .tour-guiado .introjs-progressbar {
-    background: #4f46e5;
+    background: var(--fc-btn-primario, #2e55e4);
+}
+
+.tour-guiado .tour-titulo {
+    padding-right: 28px;
+}
+
+.tour-cerrar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--fc-btn-secundario, #eef0f3);
+    color: #334155;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.tour-cerrar:hover {
+    background: var(--fc-btn-secundario-hover, #e2e5ea);
+}
+
+.tour-cerrar:focus-visible {
+    outline: 2px solid var(--fc-btn-primario, #2e55e4);
+    outline-offset: 2px;
+}
+
+.introjs-overlay {
+    background: transparent;
 }
 
 .introjs-helperLayer {
+    border: 0;
     border-radius: 10px;
+    background: transparent;
+    box-shadow: 0 0 0 3px var(--fc-btn-primario, #2e55e4), 0 0 0 9999px rgba(15, 23, 42, .58);
+}
+
+.tour-paso-flotante .introjs-helperLayer {
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, .58);
+}
+
+@media (max-width: 767.98px) {
+    body.tour-en-curso {
+        padding-bottom: 60vh;
+    }
+
+    .introjs-tooltip.tour-guiado {
+        position: fixed !important;
+        top: auto !important;
+        right: calc(8px + env(safe-area-inset-right)) !important;
+        bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+        left: calc(8px + env(safe-area-inset-left)) !important;
+        box-sizing: border-box;
+        width: auto !important;
+        min-width: 0;
+        max-width: none;
+        max-height: 50vh;
+        margin: 0 !important;
+        padding: 16px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 16px;
+        font-size: 1rem;
+    }
+
+    .tour-guiado .introjs-arrow {
+        display: none !important;
+    }
+
+    .tour-guiado .tour-titulo {
+        padding-right: 40px;
+        font-size: 1.05rem;
+    }
+
+    .tour-guiado .introjs-button {
+        flex: 1 1 auto;
+        min-height: 44px;
+        font-size: .95rem;
+    }
+
+    .tour-guiado .introjs-skipbutton {
+        flex: 0 0 auto;
+    }
+
+    .tour-guiado .introjs-skipbutton.introjs-donebutton {
+        flex: 1 1 auto;
+    }
+
+    .tour-cerrar {
+        top: 4px;
+        right: 4px;
+        width: 44px;
+        height: 44px;
+    }
 }
 
 .tour-btn {
@@ -89,4 +236,11 @@
 
 .pane-tour {
     margin-left: 12px;
+}
+
+@media (max-width: 767.98px) {
+    .tour-hoja-arriba .introjs-tooltip.tour-guiado {
+        top: calc(8px + env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+    }
 }
