@@ -7,10 +7,14 @@
     var CAMPOS = ['titulo_arte', 'subtitulo', 'boton', 'precio'];
     var ESPERA = 300;
     var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
-        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null, consumos: []};
+        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null, consumos: [],
+        videoGen: null, vCuadro: null};
     var CAMPO_DE = {titulo: 'titulo_arte', subtitulo: 'subtitulo', boton: 'boton', precio: 'precio'};
     var ESPERA_SONDEO = 8000;
     var temporizadorSondeo = null;
+    var temporizadorGen = null;
+    var relojGen = null;
+    var vPanel = raiz.querySelector('[data-ci-v]');
     var formatos = leerJson(raiz.dataset.ciFormatos);
     var temporizador = null;
     var temporizadorCapa = null;
@@ -440,6 +444,168 @@
         guardarYa();
     }
 
+    function campoV(nombre) { return $('[data-ci-v-campo="' + nombre + '"]'); }
+
+    function primerCuadro() {
+        var radio = $('input[name="ci_v_primer"]:checked');
+        return radio && radio.value === 'mia' ? 'mia' : 'ia';
+    }
+
+    function dinero(valor) {
+        var cifra = valor > 0 && valor < 0.01 ? valor.toFixed(3) : valor.toFixed(2);
+        return '$' + cifra.replace('.', ',');
+    }
+
+    function textoGen() {
+        var pedido = estado.videoGen;
+        if (!pedido) { return; }
+        texto('[data-ci-v-progreso-texto]', 'Generando tu video de ' + (pedido.segundos || '') + ' s con IA… ' +
+            minutos((Date.now() - pedido.inicio) / 1000) + '. Puedes seguir escribiendo; al terminar se abre en «Ajusta tu video».');
+    }
+
+    function pintarVideoIA() {
+        if (!vPanel) { return; }
+        var mia = primerCuadro() === 'mia';
+        $$('[data-ci-v-solo-ia]').forEach(function (nodo) { nodo.hidden = mia; });
+        $('[data-ci-v-mia]').hidden = !mia;
+        var cuadro = estado.vCuadro;
+        $('[data-ci-v-cuadro-caja]').hidden = !cuadro;
+        if (cuadro && $('[data-ci-v-cuadro]').getAttribute('src') !== cuadro.url) { $('[data-ci-v-cuadro]').src = cuadro.url; }
+        var segundos = parseInt(campoV('segundos').value, 10) || 5;
+        var precioImagen = parseFloat((vPanel.dataset.ciVPrecioImagen || '').replace(',', '.')) || 0;
+        var precioSegundo = parseFloat((vPanel.dataset.ciVPrecioSegundo || '').replace(',', '.')) || 0;
+        var costo = (mia ? 0 : precioImagen) + precioSegundo * segundos;
+        texto('[data-ci-v-pasara]', (mia ? 'no se genera ninguna imagen: tu foto se recorta al centro a 9:16 y la IA de video la anima en un clip de '
+            : 'se generará 1 imagen vertical 9:16 con IA y luego la IA de video la anima en un clip de ') + segundos +
+            ' s, sin sonido. Tarda unos minutos y puedes seguir trabajando. Al terminar, el video se abre en «Ajusta tu video» como si lo hubieras subido: ahí le pones el título y el logo y después eliges TikTok, LinkedIn o YouTube. Cuenta para el tope de IA del mes.' +
+            (vPanel.hasAttribute('data-ci-v-ve-costos') && costo > 0 ? ' Costo estimado: ≈' + dinero(costo) + '.' : ''));
+        texto('[data-ci-v-generar-texto]', mia ? 'Animar mi imagen con IA' : (cuadro && !cuadro.propia ? 'Generar otro video con IA' : 'Generar video con IA'));
+        $('[data-ci-v-generar]').disabled = Boolean(estado.videoGen) || vPanel.hasAttribute('data-ci-v-sin-video') ||
+            (!mia && vPanel.hasAttribute('data-ci-v-sin-imagen'));
+        $('[data-ci-v-animar]').hidden = mia || !cuadro || Boolean(estado.videoGen);
+        $('[data-ci-v-animar]').disabled = vPanel.hasAttribute('data-ci-v-sin-video');
+        $('[data-ci-v-progreso]').hidden = !estado.videoGen;
+        window.clearInterval(relojGen);
+        relojGen = null;
+        if (estado.videoGen) {
+            textoGen();
+            relojGen = window.setInterval(textoGen, 1000);
+        }
+    }
+
+    function programarSondeoGen(espera) {
+        clearTimeout(temporizadorGen);
+        temporizadorGen = setTimeout(sondearGen, espera);
+    }
+
+    function sondearGen() {
+        var pedido = estado.videoGen;
+        if (!pedido) { return; }
+        pedirJson({action: 'ia_video_estado', id: pedido.id}).then(function (json) {
+            if (estado.videoGen !== pedido) { return; }
+            if (json.estado === 'generando') {
+                pedido.inicio = Date.now() - (parseInt(json.transcurrido, 10) || 0) * 1000;
+                if (json.segundos) { pedido.segundos = json.segundos; }
+                programarSondeoGen(ESPERA_SONDEO);
+                return;
+            }
+            estado.videoGen = null;
+            if (json.estado === 'listo' && json.token) {
+                estado.imagenes.push({token: json.token, url: json.url, video: json.video || '', propia: true});
+                estado.token = json.token;
+                estado.video = json.video || '';
+                pintarTira();
+                mostrarVideo();
+                texto('[data-ci-estado-imagen]', 'Listo: tu video con IA está en «Ajusta tu video».');
+                guardarYa();
+                if (estado.vista === 'crear' && esVideo()) { ir('arte'); }
+            } else {
+                texto('[data-ci-estado-imagen]', json.message || 'No se pudo generar el video.');
+                guardarYa();
+            }
+            pintarVideoIA();
+        }).catch(function () {
+            programarSondeoGen(ESPERA_SONDEO * 2);
+        });
+    }
+
+    function animarVideo() {
+        var cuadro = estado.vCuadro;
+        if (!cuadro || !cuadro.token) { return Promise.resolve(); }
+        return pedirJson({action: 'video_animar', imagen_ia: cuadro.token, movimiento: campoV('movimiento').value,
+            segundos: campoV('segundos').value}).then(function (json) {
+            if (json.error || !json.id) {
+                texto('[data-ci-estado-imagen]', json.message || 'No se pudo pedir el video.');
+                return;
+            }
+            estado.videoGen = {id: String(json.id), segundos: json.segundos, inicio: Date.now()};
+            texto('[data-ci-estado-imagen]', '');
+            pintarVideoIA();
+            guardarYa();
+            programarSondeoGen(ESPERA_SONDEO);
+        }).catch(function () {
+            texto('[data-ci-estado-imagen]', 'No se pudo pedir el video. Inténtalo de nuevo.');
+        });
+    }
+
+    function generarVideoIA(boton) {
+        if (estado.videoGen) { return; }
+        var cerrar;
+        if (primerCuadro() === 'mia') {
+            if (!estado.vCuadro || !estado.vCuadro.propia) {
+                texto('[data-ci-estado-imagen]', 'Sube la foto que la IA va a animar.');
+                return;
+            }
+            boton.disabled = true;
+            cerrar = cargando(boton, 'Pidiendo tu video con IA…', 'La IA de video anima tu foto.', true);
+            animarVideo().then(function () { cerrar(); pintarVideoIA(); });
+            return;
+        }
+        var escena = campoV('escena').value.trim() || $('[data-ci-campo="escena"]').value.trim() || $('[data-ci-idea]').value.trim();
+        if (!escena) {
+            texto('[data-ci-estado-imagen]', 'Cuenta qué debe mostrar el video.');
+            campoV('escena').focus();
+            return;
+        }
+        boton.disabled = true;
+        texto('[data-ci-estado-imagen]', '');
+        cerrar = cargando(boton, 'Generando el primer cuadro 9:16 de tu video…', 'Después la IA de video lo anima.', true);
+        pedirJson({action: 'tipos_imagen', tipo: 'video', escena: escena, estilo: campoV('estilo').value,
+            posicion: marcado('ci_posicion') || 'arriba'}).then(function (json) {
+            if (json.error || !json.imagen) { throw new Error(json.message || 'No se pudo generar la imagen.'); }
+            estado.vCuadro = {token: json.imagen.token, url: json.imagen.url, propia: false};
+            pintarVideoIA();
+            guardarYa();
+            return animarVideo();
+        }).catch(function (error) {
+            texto('[data-ci-estado-imagen]', error.message || 'No se pudo generar el video.');
+        }).then(function () {
+            cerrar();
+            pintarVideoIA();
+        });
+    }
+
+    function subirCuadro(entrada) {
+        var archivo = entrada.files && entrada.files[0];
+        if (!archivo) { return; }
+        var cerrar = cargando(entrada, 'Subiendo tu foto…', 'Será el primer cuadro de tu video.');
+        pedirJson({action: 'arte_subir', tipo: 'video', foto: archivo}).then(function (json) {
+            if (json.error || !json.token) {
+                texto('[data-ci-estado-imagen]', json.message || 'No se pudo subir la foto.');
+                return;
+            }
+            estado.vCuadro = {token: json.token, url: json.url, propia: true};
+            texto('[data-ci-estado-imagen]', 'Listo: pulsa «Animar mi imagen con IA».');
+            guardarYa();
+        }).catch(function () {
+            texto('[data-ci-estado-imagen]', 'No se pudo subir la foto. Inténtalo de nuevo.');
+        }).then(function () {
+            cerrar();
+            entrada.value = '';
+            pintarVideoIA();
+        });
+    }
+
     function cambiarImagenIA(boton, pedido) {
         var escena = ($('[data-ci-campo="escena"]').value || '').trim() || $('[data-ci-idea]').value.trim();
         boton.disabled = true;
@@ -504,6 +670,7 @@
         }
         pasara();
         mostrarVideo();
+        pintarVideoIA();
     }
 
     function origen(clave) {
@@ -527,7 +694,10 @@
                 var control = $('[data-ci-campo="' + campo + '"]');
                 if (control && typeof json[campo] === 'string') { control.value = json[campo]; }
             });
-            if (json.escena) { $('[data-ci-campo="escena"]').value = json.escena; }
+            if (json.escena) {
+                $('[data-ci-campo="escena"]').value = json.escena;
+                if (vPanel && !campoV('escena').value.trim()) { campoV('escena').value = json.escena; }
+            }
             if (json.posicion) {
                 marcar('ci_posicion', json.posicion);
                 marcar('ci_arte_posicion', json.posicion);
@@ -1195,7 +1365,16 @@
             var token = estado.horizontales[clave];
             if (typeof token === 'string' && token && tokens.indexOf(token) === -1) { tokens.push(token); }
         });
+        if (esVideo() && estado.vCuadro && tokens.indexOf(estado.vCuadro.token) === -1) { tokens.push(estado.vCuadro.token); }
         return tokens;
+    }
+
+    function generarVideoGuardado() {
+        if (!vPanel) { return null; }
+        return {primer: primerCuadro(), escena: campoV('escena').value, movimiento: campoV('movimiento').value,
+            estilo: campoV('estilo').value, segundos: campoV('segundos').value,
+            cuadro: estado.vCuadro ? estado.vCuadro.token : '', cuadro_propio: Boolean(estado.vCuadro && estado.vCuadro.propia),
+            tarea: estado.videoGen ? {id: estado.videoGen.id, segundos: estado.videoGen.segundos || 0} : null};
     }
 
     function instantanea() {
@@ -1214,7 +1393,7 @@
             formatos: estado.formatosElegidos || {}, textos_red: copias, fecha: $('[data-ci-fecha]').value,
             hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
             horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe, video_ia: estado.videoIA || null,
-            consumos: estado.consumos.slice(),
+            consumos: estado.consumos.slice(), generar_video: esVideo() ? generarVideoGuardado() : null,
             imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
                 return {token: imagen.token, propia: Boolean(imagen.propia)};
             })};
@@ -1222,7 +1401,8 @@
 
     function hayAlgo() {
         return Boolean($('[data-ci-idea]').value.trim() || $('[data-ci-campo="titulo_arte"]').value.trim() ||
-            estado.imagenes.length || $('[data-ci-copy]').value.trim());
+            estado.imagenes.length || $('[data-ci-copy]').value.trim() ||
+            (esVideo() && (estado.vCuadro || estado.videoGen || (vPanel && campoV('escena').value.trim()))));
     }
 
     function guardarBorrador() {
@@ -1301,12 +1481,28 @@
         (datos.imagenes || []).forEach(function (imagen) { if (imagen && imagen.propia) { propias[imagen.token] = true; } });
         var horizontalesGuardadas = Object.keys(datos.horizontales || {}).map(function (clave) { return datos.horizontales[clave]; });
         (guardado.imagenes || []).forEach(function (imagen) { disponibles[imagen.token] = imagen; });
+        var generar = datos.generar_video || {};
+        var cuadroGuardado = typeof generar.cuadro === 'string' ? generar.cuadro : '';
         estado.imagenes = (guardado.imagenes || []).filter(function (imagen) {
-            return horizontalesGuardadas.indexOf(imagen.token) === -1 || (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
+            var enPantalla = (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
+            return (horizontalesGuardadas.indexOf(imagen.token) === -1 && imagen.token !== cuadroGuardado) || enPantalla;
         }).map(function (imagen) {
             return {token: imagen.token, url: imagen.url, video: imagen.video || '', propia: Boolean(imagen.propia || propias[imagen.token])};
         });
-        estado.token = disponibles[datos.elegido] ? datos.elegido : (estado.imagenes[0] ? estado.imagenes[0].token : '');
+        var elegidoValido = estado.imagenes.some(function (imagen) { return imagen.token === datos.elegido; });
+        estado.token = elegidoValido ? datos.elegido : (estado.imagenes[0] ? estado.imagenes[0].token : '');
+        estado.vCuadro = cuadroGuardado && disponibles[cuadroGuardado] ?
+            {token: cuadroGuardado, url: disponibles[cuadroGuardado].url, propia: Boolean(generar.cuadro_propio)} : null;
+        if (vPanel) {
+            if (generar.primer === 'mia') { marcar('ci_v_primer', 'mia'); }
+            ['escena', 'movimiento', 'estilo', 'segundos'].forEach(function (campo) {
+                if (typeof generar[campo] === 'string' && generar[campo]) { campoV(campo).value = generar[campo]; }
+            });
+        }
+        estado.videoGen = generar.tarea && generar.tarea.id ?
+            {id: String(generar.tarea.id), segundos: generar.tarea.segundos || 0, inicio: Date.now()} : null;
+        if (estado.videoGen) { programarSondeoGen(1000); }
+        if (esVideo() && (estado.vCuadro || estado.videoGen) && !estado.token) { origen('video_ia'); }
         estado.video = estado.token && disponibles[estado.token] ? disponibles[estado.token].video || '' : '';
         estado.horizontales = {};
         Object.keys(datos.horizontales || {}).forEach(function (clave) {
@@ -1317,6 +1513,7 @@
         if (estado.videoIA) { programarSondeo(1000); }
         pintarTira();
         mostrarVideo();
+        pintarVideoIA();
         espejar();
         pasara();
         var vista = datos.vista === 'arte' || datos.vista === 'redes' ? datos.vista : 'crear';
@@ -1451,6 +1648,13 @@
             $('[data-ci-idea]').focus();
         } else if (boton.hasAttribute('data-ci-textos')) {
             generarTextos(boton);
+        } else if (boton.hasAttribute('data-ci-v-generar')) {
+            if (!boton.disabled) { generarVideoIA(boton); }
+        } else if (boton.hasAttribute('data-ci-v-animar')) {
+            if (!boton.disabled && !estado.videoGen) {
+                boton.disabled = true;
+                animarVideo().then(pintarVideoIA);
+            }
         } else if (boton.hasAttribute('data-ci-generar')) {
             generarImagen(boton);
         } else if (boton.dataset.ciOrigen) {
@@ -1522,6 +1726,10 @@
             segunTipo();
         } else if (campo.dataset.ciSubir) {
             subir(campo);
+        } else if (campo.hasAttribute('data-ci-v-foto')) {
+            subirCuadro(campo);
+        } else if (campo.name === 'ci_v_primer' || campo.dataset.ciVCampo === 'segundos') {
+            pintarVideoIA();
         } else if (campo.dataset.ciDiseno || campo.hasAttribute('data-ci-guias')) {
             if (campo.name === 'ci_arte_posicion') {
                 editor.automatico();
@@ -1571,7 +1779,7 @@
             var entrada = document.getElementById(zona.htmlFor);
             if (entrada && evento.dataTransfer && evento.dataTransfer.files.length) {
                 entrada.files = evento.dataTransfer.files;
-                subir(entrada);
+                if (entrada.dataset.ciSubir) { subir(entrada); } else { subirCuadro(entrada); }
             }
         });
     });

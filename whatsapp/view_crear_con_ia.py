@@ -17,8 +17,9 @@ en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con e
 Planificador);
 crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whatsapp/funciones_crear_ia.py`.
 Carrusel y Reel (`whatsapp/crear_ia_carrusel_reel.py`): `carrusel_textos` y `reel_textos` (textos con la clave de uso
-general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del reel), `reel_animar` (el cuadro → clip con
-la clave de VIDEO; se pregunta con `ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
+general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del reel o del video), `reel_animar` y
+`video_animar` (el cuadro, hecho con IA o la foto propia, → clip con la clave de VIDEO; se pregunta con
+`ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
 `reel_enviar` (la pieza «Por aprobar» en el Planificador).
 «Pauta (opcional)» (`whatsapp/pauta_publicacion.py`): `pauta_campanas` (campañas y conjuntos de la cuenta publicitaria,
 solo lectura, en caché unos minutos) y `pauta_intereses` (intereses sugeridos por la IA de textos desde el copy); la
@@ -106,7 +107,7 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, **resultado, 'consumos': ids,
                                      'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
             if action == 'tipos_imagen':
-                tipo = request.POST.get('tipo') if crear_ia_carrusel_reel.es_tipo(request.POST.get('tipo')) else 'carrusel'
+                tipo = request.POST.get('tipo') if crear_ia_carrusel_reel.es_tipo_imagen(request.POST.get('tipo')) else 'carrusel'
                 imagen = crear_ia_carrusel_reel.generar_imagen(request.user, request.POST.get('escena'),
                                                                request.POST.get('estilo') or '',
                                                                request.POST.get('posicion') or '', tipo)
@@ -115,11 +116,11 @@ def crearConIAView(request):
                 ids = consumos_crear_ia.ids(ficha)
                 return JsonResponse({'error': False, 'imagen': imagen, 'consumos': ids,
                                      'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
-            if action == 'reel_animar':
-                resultado = crear_ia_carrusel_reel.animar_reel(request.user, request.POST.get('imagen_ia') or '',
-                                                               request.POST.get('movimiento'), request.POST.get('segundos'))
-                log(f'Pidió a la IA animar la imagen de un reel en Generar con IA ({resultado["segundos"]} s)', request,
-                    'change', obj=request.user.pk)
+            if action in ('reel_animar', 'video_animar'):
+                resultado = crear_ia_carrusel_reel.animar_imagen(request.user, request.POST.get('imagen_ia') or '',
+                                                                 request.POST.get('movimiento'), request.POST.get('segundos'))
+                log(f'Pidió a la IA animar la imagen de un {"reel" if action == "reel_animar" else "video"} en Generar '
+                    f'con IA ({resultado["segundos"]} s)', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'pauta_campanas':
                 return JsonResponse({'error': False, 'campanas': pauta_publicacion.campanas(

@@ -446,10 +446,10 @@ def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
                       'calidad': False, 'firma_miniatura': _firma_arte({**datos, 'tipo': tipo}, elegido) if elegido else '',
                       'vista': 'arte' if elegido else 'crear',
                       'tipo': datos.get('tipo') if datos.get('tipo') in NOMBRE_TIPO_PROPIO else tipo}
+            from .crear_ia_carrusel_reel import cambiar_tokens
+            cambiar_tokens(limpio, cambios)
             if limpio['tipo'] in NOMBRE_TIPO_PROPIO:
-                from .crear_ia_carrusel_reel import cambiar_tokens
                 limpio['vista'] = 'crear'
-                cambiar_tokens(limpio, cambios)
             borrador = _modelo()(usuario=usuario, perfil=perfil, tipo=tipo, titulo=titulo, datos=limpio,
                                  imagenes=nuevos, fecha_actividad=ahora)
             if elegido:

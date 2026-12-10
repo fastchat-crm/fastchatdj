@@ -177,14 +177,27 @@
                                 <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> tu video se usa tal cual, sin IA; al enviar se le pone encima el título y el logo de tu marca y sale como reel.</p>
                             </div>
                             <div class="ct-origen" data-ct-r-panel="ia" hidden>
-                                <label class="form-label" for="ct-r-escena">¿Qué debe mostrar el video?</label>
-                                <textarea class="form-control" id="ct-r-escena" rows="3" maxlength="1000" data-ct-r-campo="escena" placeholder="Ej.: barista sirviendo café en una taza blanca, vapor, luz cálida de mañana"></textarea>
+                                <span class="form-label d-block">Primer cuadro del video</span>
+                                <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Primer cuadro del reel">
+                                    <input class="btn-check" type="radio" name="ct_r_primer" id="ct-r-primer-ia" value="ia" data-ct-r-primer checked>
+                                    <label class="ci-segmento-boton" for="ct-r-primer-ia">Generarlo con IA</label>
+                                    <input class="btn-check" type="radio" name="ct_r_primer" id="ct-r-primer-mia" value="mia" data-ct-r-primer>
+                                    <label class="ci-segmento-boton" for="ct-r-primer-mia">Usar mi imagen como primer cuadro</label>
+                                </div>
+                                <div class="mt-2" data-ct-r-mia hidden>
+                                    <label class="ct-soltar" for="ct-r-foto-cuadro" data-ct-soltar><i class="fa fa-image" aria-hidden="true"></i><b>Arrastra o haz clic para subir una foto vertical</b><span>JPG, PNG o WebP · se recorta al centro a 9:16 · la IA la anima sin cambiarla</span></label>
+                                    <input class="visually-hidden" id="ct-r-foto-cuadro" type="file" accept="image/jpeg,image/png,image/webp" data-ct-r-foto-cuadro>
+                                </div>
+                                <div data-ct-r-solo-ia>
+                                    <label class="form-label mt-2" for="ct-r-escena">¿Qué debe mostrar el video?</label>
+                                    <textarea class="form-control" id="ct-r-escena" rows="3" maxlength="1000" data-ct-r-campo="escena" placeholder="Ej.: barista sirviendo café en una taza blanca, vapor, luz cálida de mañana"></textarea>
+                                </div>
                                 <div class="row g-2 mt-1">
                                     <div class="col-12 col-sm-6">
                                         <label class="form-label" for="ct-r-movimiento">Movimiento <span class="ci-tenue">· opcional</span></label>
                                         <input class="form-control form-control-sm" id="ct-r-movimiento" type="text" maxlength="300" data-ct-r-campo="movimiento" placeholder="Ej.: la cámara se acerca despacio">
                                     </div>
-                                    <div class="col-6 col-sm-3">
+                                    <div class="col-6 col-sm-3" data-ct-r-solo-ia>
                                         <label class="form-label" for="ct-r-estilo">Estilo</label>
                                         <select class="form-select form-select-sm" id="ct-r-estilo" data-ct-r-estilo>{% for e in estilos %}<option value="{{ e.valor }}">{{ e.nombre }}</option>{% endfor %}</select>
                                     </div>
@@ -194,11 +207,11 @@
                                     </div>
                                 </div>
                                 <div class="ci-fila">
-                                    <button type="button" class="btn btn-primary" data-ct-r-generar{% if ct.aviso_video or aviso_imagen or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ct-r-generar-texto>Generar video con IA</span></button>
+                                    <button type="button" class="btn btn-primary" data-ct-r-generar{% if ct.aviso_video or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ct-r-generar-texto>Generar video con IA</span></button>
                                     <button type="button" class="btn btn-light" data-ct-r-animar hidden{% if ct.aviso_video or not puede_crear %} disabled{% endif %}>Animar de nuevo</button>
                                 </div>
                                 <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ct-r-pasara-ia></span></p>
-                                {% if ct.aviso_video %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ct.aviso_video }}</p>{% elif aviso_imagen %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
+                                {% if ct.aviso_video %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ct.aviso_video }}</p>{% elif aviso_imagen %}<p class="ci-bloqueo" role="note" data-ct-r-solo-ia><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }} Puedes usar tu imagen como primer cuadro.</p>{% endif %}
                                 <div class="ct-progreso" data-ct-r-progreso role="status" aria-live="polite" hidden>
                                     <span class="ct-progreso-giro" aria-hidden="true"></span>
                                     <span data-ct-r-progreso-texto>Generando tu clip con IA…</span>

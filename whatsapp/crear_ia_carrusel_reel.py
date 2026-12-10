@@ -16,10 +16,14 @@ Carrusel (4:5, de 2 a 10 diapositivas, en Instagram, Facebook y TikTok como publ
      mismo publicador.
 Reel (9:16, distinto de Video: sale como reel en Instagram y Facebook), tres orígenes:
   - «Subir mi video»: el `video_subir` de siempre; al enviar se pone el arte encima (`crear_con_ia.video_final`).
-  - «Generar con IA»: `generar_imagen` hace un cuadro 9:16 y `animar_reel` lo anima con la clave por defecto de VIDEO
+  - «Generar con IA»: `generar_imagen` hace un cuadro 9:16 (o la persona sube su foto con «Usar mi imagen como primer
+    cuadro», `arte_subir`, y no se gasta la IA de imágenes) y `animar_imagen` lo anima con la clave por defecto de VIDEO
     (capacidad `video_desde_imagen`: MiniMax H3 o Kling 2.6 Pro de Magnific). La tarea queda igual que un cambio de
     video (`cambio_video_ia`): la pantalla pregunta con `ia_video_estado`, el consumo se registra al terminar y el clip
     queda como variante de video. Al enviar, igual que el video subido.
+Video (tipo Video de la pantalla principal, 9:16 para TikTok, LinkedIn y YouTube): «Generar video con IA» usa las mismas
+`generar_imagen` (tipo video) y `animar_imagen` (acción `video_animar`); el clip entra al editor de Video como si se
+hubiera subido y se envía con el `enviar` de siempre.
   - «Armar con mis fotos»: de 3 a 5 fotos con gancho, 2 o 3 frases y cierre; la pieza queda como reel armado y el video
     se arma en el Planificador con el cupo de reels del mes (`reel_cola`).
 Las piezas de carrusel y reel no guardan `arte['base']`: se editan en el Planificador, no se reabren aquí.
@@ -37,7 +41,8 @@ from . import arte_compositor, crear_con_ia, estado_compartido, funciones_crear_
 from .crear_con_ia import ErrorIA
 
 TIPOS = ('carrusel', 'reel')
-LIENZO_TIPO = {'carrusel': 'publicacion', 'reel': 'video'}
+LIENZO_TIPO = {'carrusel': 'publicacion', 'reel': 'video', 'video': 'video'}
+TIPOS_IMAGEN = TIPOS + ('video',)
 REDES_TIPO = {'carrusel': planificador.REDES_CARRUSEL, 'reel': planificador.REDES_REEL}
 MINIMO, MAXIMO = planificador.CARRUSEL_MINIMO, planificador.CARRUSEL_MAXIMO
 CANTIDAD_DEFECTO = 5
@@ -69,7 +74,7 @@ TEXTO_MUCHAS_IMAGENES = 'Llegaste al máximo de imágenes con IA por hoy. Sube t
 TEXTO_DIAPOSITIVA_SIN_IMAGEN = 'La diapositiva {n} no tiene imagen: genérala con IA o sube tu foto.'
 TEXTO_DIAPOSITIVA_VENCIDA = 'La imagen de la diapositiva {n} ya no está disponible: vuelve a generarla o sube tu foto.'
 TEXTO_REEL_SIN_VIDEO = 'Sube tu video vertical o genéralo con IA para armar el reel.'
-TEXTO_REEL_SIN_IMAGEN = 'Primero genera la imagen 9:16 que la IA va a animar.'
+TEXTO_REEL_SIN_IMAGEN = 'Primero genera o sube la imagen 9:16 que la IA va a animar.'
 TEXTO_REEL_FOTOS = f'Un reel con tus fotos lleva de {FOTOS_MINIMO} a {FOTOS_MAXIMO} imágenes.'
 TEXTO_REEL_FOTO_VENCIDA = 'La foto {n} ya no está disponible: vuelve a subirla.'
 TEXTO_VIDEO_NO_SIRVE = ('La IA de video de la plataforma no puede animar una imagen por ahora. Avisa al administrador de '
@@ -79,6 +84,12 @@ TEXTO_SIN_MODO = 'Elige cómo haces el reel: tu video, con IA o con tus fotos.'
 
 def es_tipo(valor):
     return valor in TIPOS
+
+
+def es_tipo_imagen(valor):
+    """Tipos que piden una imagen con `generar_imagen`: la diapositiva del carrusel y el primer cuadro del reel o del
+    video."""
+    return valor in TIPOS_IMAGEN
 
 
 def _cantidad(valor):
@@ -206,10 +217,30 @@ def _clave_video():
         return None
 
 
-def animar_reel(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0]):
-    """Anima la imagen 9:16 de la variante `token` con la clave por defecto de VIDEO (capacidad `video_desde_imagen`).
-    Crea la tarea y la deja como un cambio de video (`cambio_video_ia`): la pantalla pregunta su estado con
-    `ia_video_estado`. Devuelve {id, segundos}. Lanza `ErrorIA`."""
+def cuadro_vertical(jpeg):
+    """El primer cuadro que se anima, recortado al centro a 9:16 (una foto propia puede venir en otra proporción) y
+    achicado como toda imagen que se manda a la IA."""
+    import io
+    from PIL import Image
+    imagen = Image.open(io.BytesIO(jpeg)).convert('RGB')
+    ancho, alto = imagen.size
+    if abs(ancho * 16 - alto * 9) > alto * 9 * 0.01:
+        if ancho * 16 > alto * 9:
+            nuevo = round(alto * 9 / 16)
+            imagen = imagen.crop(((ancho - nuevo) // 2, 0, (ancho - nuevo) // 2 + nuevo, alto))
+        else:
+            nuevo = round(ancho * 16 / 9)
+            imagen = imagen.crop((0, (alto - nuevo) // 2, ancho, (alto - nuevo) // 2 + nuevo))
+    salida = io.BytesIO()
+    imagen.save(salida, format='JPEG', quality=92)
+    return crear_con_ia._imagen_para_editar(salida.getvalue())
+
+
+def animar_imagen(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0]):
+    """Anima la imagen de la variante `token` (el cuadro hecho con IA o la foto propia, recortada a 9:16) con la clave
+    por defecto de VIDEO (capacidad `video_desde_imagen`). La usan el Reel y el Video. Crea la tarea y la deja como un
+    cambio de video (`cambio_video_ia`): la pantalla pregunta su estado con `ia_video_estado`, que registra el consumo
+    al terminar. Devuelve {id, segundos}. Lanza `ErrorIA`."""
     from agents_ai import generacion_video as video
     from agents_ai.providers.capacidades import video_desde_imagen
     from crm import claves_defecto, ia_disponible
@@ -240,7 +271,7 @@ def animar_reel(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0]):
     try:
         with ia_disponible.autorizar(perfil.pk, claves_defecto.VIDEO, ia_disponible.CANAL_CONTENIDO):
             tarea = video.crear_tarea(clave, prompt, segundos, reel_clip.RESOLUCION, '9:16',
-                                      imagen_inicial=crear_con_ia._imagen_para_editar(jpeg))
+                                      imagen_inicial=cuadro_vertical(jpeg))
     except video.ErrorVideo as error:
         estado_compartido.delete(cambio_video_ia._llave_en_curso(usuario))
         raise ErrorIA(cambio_video_ia.TEXTO_CONTENIDO if error.categoria == 'contenido' else cambio_video_ia.TEXTO_FALLO) from None
@@ -478,7 +509,8 @@ def enviar_reel(usuario, post, ahora):
 
 
 def cambiar_tokens(datos, cambios):
-    """Al duplicar un borrador de carrusel o reel, pone en sus diapositivas, fotos y video los tokens de las copias."""
+    """Al duplicar un borrador, pone en las diapositivas, fotos y video del carrusel o del reel, y en el primer cuadro de
+    «Generar video con IA» del tipo Video, los tokens de las copias; la tarea de video en curso no se copia."""
     if not isinstance(datos, dict) or not cambios:
         return datos
     carrusel = datos.get('carrusel') if isinstance(datos.get('carrusel'), dict) else {}
@@ -491,4 +523,10 @@ def cambiar_tokens(datos, cambios):
             reel[campo] = cambios[reel[campo]]
     if isinstance(reel.get('fotos'), list):
         reel['fotos'] = [cambios.get(t, t) for t in reel['fotos']]
+    if reel:
+        reel['tarea'] = None
+    generar = datos.get('generar_video') if isinstance(datos.get('generar_video'), dict) else {}
+    if generar:
+        generar['cuadro'] = cambios.get(generar.get('cuadro') or '', '')
+        generar['tarea'] = None
     return datos

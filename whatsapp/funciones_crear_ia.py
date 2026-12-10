@@ -46,8 +46,6 @@ IDEAS = ('Promo 2×1 este fin de semana', 'Feliz Navidad a nuestros clientes', '
          'Buscamos personal', 'Taller gratuito el sábado')
 TEXTO_GANCHO = (('', 'Todo el video'), ('3', 'Solo los primeros 3 s'), ('5', 'Solo los primeros 5 s'),
                 ('8', 'Solo los primeros 8 s'))
-TEXTO_VIDEO_IA_PENDIENTE = ('El video con IA desde tu imagen llega en el próximo lote. Por ahora sube tu video y '
-                            'ajusta el arte encima.')
 TEXTO_SIN_CUENTAS = 'Elige al menos una cuenta donde publicar.'
 TEXTO_SIN_IDEA_TITULO = 'Post creado con IA'
 LIMITE_MIS_POSTS = 24
@@ -361,7 +359,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
         'pasara_cambio_imagen': crear_con_ia.texto_pasara_cambio_imagen(), 'pedidos_texto': PEDIDOS_TEXTO,
         'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
         'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
-        'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
+        'gancho_opciones': TEXTO_GANCHO,
         'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario), pagina), 'marca_ia': resumen_marca(usuario),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
                                     and pieza is None else {}, default=str),

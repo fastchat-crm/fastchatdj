@@ -64,7 +64,10 @@ def fecha():
 
 
 @override_settings(MEDIA_ROOT=MEDIOS)
-class CarruselReelTest(Pantallas):
+class BaseTiposIA(Pantallas):
+    """Marca, claves de imágenes y de video simuladas y carpeta de medios propia; la usan también las pruebas de
+    «Generar video con IA» (`whatsapp/test_crear_ia_video_ia.py`)."""
+
     def setUp(self):
         super().setUp()
         GroupModulo.objects.get(group__name='Marketing').modulos.add(Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones'))
@@ -91,6 +94,9 @@ class CarruselReelTest(Pantallas):
         self.assertFalse(datos['error'], datos)
         return datos['token']
 
+
+@override_settings(MEDIA_ROOT=MEDIOS)
+class CarruselReelTest(BaseTiposIA):
     def test_las_tarjetas_estan_activas_y_la_pantalla_carga_su_parcial(self):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         for tipo in ('carrusel', 'reel'):

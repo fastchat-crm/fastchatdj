@@ -173,8 +173,50 @@
                                 <label class="ci-soltar" for="ci-video"><i class="fa fa-film" aria-hidden="true"></i><b>Arrastra o haz clic para subir tu video</b><span>MP4, MOV o WebM · hasta 90 MB · se recorta a 9:16</span></label>
                                 <input class="visually-hidden" id="ci-video" type="file" accept="video/mp4,video/quicktime,video/webm" data-ci-subir="video">
                             </div>
-                            <div class="ci-origen" data-ci-panel-origen="video_ia" hidden>
-                                <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_video_ia }}</p>
+                            <div class="ci-origen" data-ci-panel-origen="video_ia" data-ci-v data-ci-v-precio-imagen="{{ ct.precio_imagen }}" data-ci-v-precio-segundo="{{ ct.precio_segundo }}"{% if ct.ve_costos %} data-ci-v-ve-costos{% endif %}{% if ct.aviso_video or not puede_crear %} data-ci-v-sin-video{% endif %}{% if aviso_imagen or not puede_crear %} data-ci-v-sin-imagen{% endif %} hidden>
+                                <span class="form-label d-block">Primer cuadro del video</span>
+                                <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Primer cuadro del video">
+                                    <input class="btn-check" type="radio" name="ci_v_primer" id="ci-v-primer-ia" value="ia" data-ci-v-primer checked>
+                                    <label class="ci-segmento-boton" for="ci-v-primer-ia">Generarlo con IA</label>
+                                    <input class="btn-check" type="radio" name="ci_v_primer" id="ci-v-primer-mia" value="mia" data-ci-v-primer>
+                                    <label class="ci-segmento-boton" for="ci-v-primer-mia">Usar mi imagen como primer cuadro</label>
+                                </div>
+                                <div class="mt-2" data-ci-v-mia hidden>
+                                    <label class="ci-soltar" for="ci-v-foto"><i class="fa fa-image" aria-hidden="true"></i><b>Arrastra o haz clic para subir una foto vertical</b><span>JPG, PNG o WebP · se recorta al centro a 9:16 · la IA la anima sin cambiarla</span></label>
+                                    <input class="visually-hidden" id="ci-v-foto" type="file" accept="image/jpeg,image/png,image/webp" data-ci-v-foto>
+                                </div>
+                                <div class="ct-fotos mt-2" data-ci-v-cuadro-caja hidden>
+                                    <div class="ct-foto"><img data-ci-v-cuadro alt="Primer cuadro del video"></div>
+                                </div>
+                                <div data-ci-v-solo-ia>
+                                    <label class="form-label mt-2" for="ci-v-escena">¿Qué debe mostrar el video?</label>
+                                    <textarea class="form-control" id="ci-v-escena" rows="3" maxlength="1000" data-ci-v-campo="escena" placeholder="Ej.: barista sirviendo café en una taza blanca, vapor, luz cálida de mañana"></textarea>
+                                </div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label" for="ci-v-movimiento">Movimiento <span class="ci-tenue">· opcional</span></label>
+                                        <input class="form-control form-control-sm" id="ci-v-movimiento" type="text" maxlength="300" data-ci-v-campo="movimiento" placeholder="Ej.: la cámara se acerca despacio">
+                                    </div>
+                                    <div class="col-6 col-sm-3" data-ci-v-solo-ia>
+                                        <label class="form-label" for="ci-v-estilo">Estilo</label>
+                                        <select class="form-select form-select-sm" id="ci-v-estilo" data-ci-v-campo="estilo">{% for e in estilos %}<option value="{{ e.valor }}">{{ e.nombre }}</option>{% endfor %}</select>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label" for="ci-v-segundos">Duración</label>
+                                        <select class="form-select form-select-sm" id="ci-v-segundos" data-ci-v-campo="segundos">{% for s in ct.segundos %}<option value="{{ s }}">{{ s }} s</option>{% endfor %}</select>
+                                    </div>
+                                </div>
+                                <div class="ci-fila">
+                                    <button type="button" class="btn btn-primary" data-ci-v-generar{% if ct.aviso_video or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ci-v-generar-texto>Generar video con IA</span></button>
+                                    <button type="button" class="btn btn-light" data-ci-v-animar hidden>Animar de nuevo</button>
+                                </div>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-2" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ci-v-pasara></span></p>
+                                {% if ct.aviso_video %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ct.aviso_video }}</p>{% endif %}
+                                {% if aviso_imagen %}<p class="ci-bloqueo" role="note" data-ci-v-solo-ia><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }} Puedes usar tu imagen como primer cuadro.</p>{% endif %}
+                                <div class="ct-progreso" data-ci-v-progreso role="status" aria-live="polite" hidden>
+                                    <span class="ct-progreso-giro" aria-hidden="true"></span>
+                                    <span data-ci-v-progreso-texto>Generando tu video con IA…</span>
+                                </div>
                             </div>
                             {% if aviso_imagen %}<p class="ci-bloqueo" role="note" data-ci-solo-imagen><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
                             <p class="ci-estado-linea" data-ci-estado-imagen role="status" aria-live="polite"></p>
@@ -442,8 +484,8 @@
 
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.2"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.3"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.3"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
 {% endblock %}

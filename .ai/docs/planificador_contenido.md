@@ -1398,7 +1398,8 @@ formulario; Crear con IA va en su propia pantalla, igual al sistema PostIA del d
   pieza»), «Describe tu post» (idea, ideas de ejemplo, «Generar textos» → título del arte con contador de palabras,
   subtítulo, botón, precio, copy y hashtags; `ia_textos`) e «Imagen» (Generar imagen con IA: estilo, qué muestra,
   dónde irá el texto con el % del estudio, variantes → `ia_variantes`; o Subir mi foto → `arte_subir`). En Video:
-  Subir mi video (`video_subir`) y «Generar video con IA», que queda pendiente con su aviso.
+  Subir mi video (`video_subir`) y «Generar video con IA» (desde el 10-dic-2026, ver «Generar video con IA en el tipo
+  Video»).
 - **2 · Ajusta tu arte** (editor de imagen, tres columnas como PostIA): título, subtítulo, botón, precio, otra versión,
   subir mía, acercar, posición del texto, logo, color de la marca, letra, fondo del texto, márgenes y zonas seguras;
   el arte en vivo (`arte_componer`, a media escala) con la tira de variantes; a la derecha copy, hashtags, Copiar,
@@ -1646,9 +1647,10 @@ TikTok, LinkedIn y YouTube.
   con el editor estilo Canva (ver «Editor estilo Canva en cada diapositiva del carrusel»).
 - **Reel (9:16).** `reel_textos`: título, subtítulo y botón del arte, escena y movimiento para la IA, gancho, frases y
   cierre, copy y hashtags. Tres orígenes: «Subir mi video» (`video_subir` de siempre), «Generar con IA» (`tipos_imagen`
-  tipo reel hace el cuadro 9:16 y `reel_animar` lo anima con la clave por defecto de VIDEO, 5 o 10 s; la tarea queda como
-  un cambio de video de `cambio_video_ia` y la pantalla pregunta con `ia_video_estado`, que registra el consumo al
-  terminar) y «Armar con mis fotos» (3 a 5 fotos con gancho, 2 o 3 frases y cierre). Vista previa: el video con la capa
+  tipo reel hace el cuadro 9:16, o «Usar mi imagen como primer cuadro» sube una foto con `arte_subir` sin gastar la IA de
+  imágenes, y `reel_animar` lo anima con la clave por defecto de VIDEO, 5 o 10 s (`animar_imagen`, la misma del tipo
+  Video); la tarea queda como un cambio de video de `cambio_video_ia` y la pantalla pregunta con `ia_video_estado`, que
+  registra el consumo al terminar) y «Armar con mis fotos» (3 a 5 fotos con gancho, 2 o 3 frases y cierre). Vista previa: el video con la capa
   del arte encima (`video_capa`).
 - **Topes y permisos.** Los de Generar con IA (dueño o supervisor de la marca, candado por marca, topes del cliente);
   las imágenes de carrusel y reel tienen su propio tope diario (`MAX_IMAGENES_DIA` = 40 por persona) para no gastar las
@@ -1837,3 +1839,36 @@ reencuadre de la foto, Deshacer y «Cambiar con IA»). El código no está dupli
   grupo que entra en la página (también «Publicadas», que con el estado elegido trae todas las publicadas, no solo las
   recientes). El paginador (`_paginacion.html`) ahora va arriba y abajo. El calendario mes/semana trae las piezas del
   rango y muestra 3 por día (6 en la semana) con «+N más».
+
+## Generar video con IA en el tipo Video (2026-12-10)
+
+Pedido del dueño: el tipo **Video** (9:16 para TikTok, LinkedIn y YouTube) decía «El video con IA desde tu imagen llega
+en el próximo lote»; ahora «Generar video con IA» funciona igual que el del Reel y con su mismo código.
+
+- **Pantalla** (`crear_con_ia.html`, panel `data-ci-panel-origen="video_ia"`, JS `crear_con_ia.js?v2.3`): «Primer cuadro
+  del video» con **Generarlo con IA** o **Usar mi imagen como primer cuadro** (sube una foto con `arte_subir` tipo video;
+  no se gasta la IA de imágenes), «¿Qué debe mostrar el video?» (se llena con la escena de «Generar textos» si está
+  vacío), Movimiento (opcional), Estilo y Duración (5 o 10 s, `SEGUNDOS_CLIP`), y **«Esto es lo que pasará»**: imagen
+  9:16 + clip de N s sin sonido, unos minutos, se abre en «Ajusta tu video», cuenta para el tope de IA del mes. El
+  «Costo estimado» solo lo ve el superusuario (`consumos_crear_ia.puede_ver`, `ct.ve_costos`, precios de `ct`).
+- **Generar**: pantalla de carga a pantalla completa mientras se pide el cuadro (`tipos_imagen` tipo video, clave por
+  defecto de imágenes, 9:16, tope diario `MAX_IMAGENES_DIA`) y la tarea (`video_animar`); luego la franja «Generando tu
+  video de N s con IA… m:ss» con los segundos que corren y la consulta a `ia_video_estado` cada 8 s, como el reel.
+  «Animar de nuevo» reanima el mismo cuadro sin pedir otra imagen.
+- **Código compartido** (`whatsapp/crear_ia_carrusel_reel.py`): `generar_imagen` acepta el tipo video
+  (`TIPOS_IMAGEN`, `es_tipo_imagen`) y `animar_imagen` (antes `animar_reel`) atiende `reel_animar` y `video_animar`;
+  `cuadro_vertical` recorta al centro a 9:16 la imagen que se anima (una foto propia horizontal también sirve). El
+  consumo se registra una vez por llamada como siempre: el cuadro al generarse y el clip al terminar
+  (`reel_clip._registrar_consumo` desde `cambio_video_ia.estado`); los ids vuelven en `consumos`.
+- **Resultado**: el clip queda como variante de video (`cambio_video_ia._guardar_resultado`) y la pantalla lo pone como
+  si se hubiera subido (`estado.token` y `estado.video`, en la tira) y abre «Ajusta tu video»: título y logo con la capa
+  del arte de siempre (`video_capa`, «El texto se ve»), luego «Elige redes» con TikTok, LinkedIn y YouTube y su «Esto es
+  lo que pasará»; «Enviar a publicación» usa `funciones_crear_ia.enviar` (`video_final`).
+- **Borrador**: `datos['generar_video']` = {primer, escena, movimiento, estilo, segundos, cuadro, cuadro_propio, tarea};
+  el cuadro va en los tokens del borrador (no sale en la tira al reabrir) y el video generado queda en `imagenes` con su
+  `video`. Al reabrir con una tarea en curso, la pantalla sigue preguntando. «Duplicar como nuevo» cambia el token del
+  cuadro y no copia la tarea (`cambiar_tokens`, ahora para todos los tipos; también limpia la tarea del reel).
+- **Reel**: el mismo «Usar mi imagen como primer cuadro» en «Generar con IA» (`crear_con_ia_tipos.js?v1.3`;
+  `reel.primer` y `reel.cuadro_propio` en el borrador).
+- Pruebas: `whatsapp/test_crear_ia_video_ia.py` (proveedores simulados; base común `BaseTiposIA` en
+  `test_crear_ia_carrusel_reel.py`).

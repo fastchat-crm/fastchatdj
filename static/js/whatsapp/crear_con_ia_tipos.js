@@ -16,8 +16,8 @@
     var MAXIMO = parseInt(caja.dataset.ctMaximo, 10) || 10;
     var FOTOS_MINIMO = parseInt(caja.dataset.ctFotosMinimo, 10) || 3;
     var FOTOS_MAXIMO = parseInt(caja.dataset.ctFotosMaximo, 10) || 5;
-    var precioImagen = parseFloat(caja.dataset.ctPrecioImagen) || 0;
-    var precioSegundo = parseFloat(caja.dataset.ctPrecioSegundo) || 0;
+    var precioImagen = parseFloat((caja.dataset.ctPrecioImagen || '').replace(',', '.')) || 0;
+    var precioSegundo = parseFloat((caja.dataset.ctPrecioSegundo || '').replace(',', '.')) || 0;
     var veCostos = caja.hasAttribute('data-ct-ve-costos');
     var ESPERA_BORRADOR = 1500;
     var ESPERA_PREVIA = 350;
@@ -25,7 +25,7 @@
     var estado = {
         tipo: '', paso: 'crear', borrador: '', consumos: [], restaurando: false,
         carrusel: {diapositivas: [], elegida: 0, cola: [], componiendo: false, cargada: null},
-        reel: {modo: 'video', video: '', videoUrl: '', cuadro: '', cuadroUrl: '', fotos: [], tarea: null, capaUrl: ''}
+        reel: {modo: 'video', video: '', videoUrl: '', cuadro: '', cuadroUrl: '', cuadroPropio: false, fotos: [], tarea: null, capaUrl: ''}
     };
     var temporizadorBorrador = null;
     var temporizadorPrevia = null;
@@ -683,6 +683,11 @@
         return estado.reel.video || estado.reel.cuadro;
     }
 
+    function primerReel() {
+        var radio = $('input[name="ct_r_primer"]:checked');
+        return radio && radio.value === 'mia' ? 'mia' : 'ia';
+    }
+
     function pintarReel() {
         var reel = estado.reel;
         var fotos = reel.modo === 'fotos';
@@ -706,12 +711,17 @@
         $('[data-ct-r-arte]').hidden = fotos;
         $('[data-ct-r-nota-fotos]').hidden = !fotos;
         var segundos = parseInt($('[data-ct-r-segundos]').value, 10) || 5;
-        texto('[data-ct-r-pasara-ia]', 'se generará 1 imagen vertical 9:16 con IA y luego un clip de video de ' + segundos +
-            ' s a partir de ella (tarda unos minutos y puedes seguir trabajando; el clip no trae sonido). Cuenta para el tope de IA del mes.' +
-            costoEstimado(precioImagen + precioSegundo * segundos));
-        $('[data-ct-r-animar]').hidden = !reel.cuadro || Boolean(reel.tarea);
-        texto('[data-ct-r-generar-texto]', reel.cuadro ? 'Generar otro video con IA' : 'Generar video con IA');
-        $('[data-ct-r-generar]').disabled = Boolean(reel.tarea) || caja.hasAttribute('data-ct-sin-video') || caja.hasAttribute('data-ct-sin-imagen');
+        var mia = primerReel() === 'mia';
+        $$('[data-ct-r-solo-ia]').forEach(function (nodo) { nodo.hidden = mia; });
+        $('[data-ct-r-mia]').hidden = !mia;
+        texto('[data-ct-r-pasara-ia]', (mia ? 'no se genera ninguna imagen: tu foto se recorta al centro a 9:16 y la IA de video la anima en un clip de ' + segundos + ' s'
+            : 'se generará 1 imagen vertical 9:16 con IA y luego un clip de video de ' + segundos + ' s a partir de ella') +
+            ' (tarda unos minutos y puedes seguir trabajando; el clip no trae sonido). Cuenta para el tope de IA del mes.' +
+            costoEstimado((mia ? 0 : precioImagen) + precioSegundo * segundos));
+        $('[data-ct-r-animar]').hidden = mia || !reel.cuadro || Boolean(reel.tarea);
+        texto('[data-ct-r-generar-texto]', mia ? 'Animar mi imagen con IA' : (reel.cuadro && !reel.cuadroPropio ? 'Generar otro video con IA' : 'Generar video con IA'));
+        $('[data-ct-r-generar]').disabled = Boolean(reel.tarea) || caja.hasAttribute('data-ct-sin-video') ||
+            (!mia && caja.hasAttribute('data-ct-sin-imagen'));
         $('[data-ct-r-progreso]').hidden = !reel.tarea;
         pintarFotos();
         texto('[data-ct-r-falta]', '');
@@ -871,6 +881,21 @@
     }
 
     function generarReel(boton) {
+        if (primerReel() === 'mia') {
+            if (!estado.reel.cuadro || !estado.reel.cuadroPropio) {
+                texto('[data-ct-r-estado]', 'Sube la foto que la IA va a animar.');
+                return;
+            }
+            boton.disabled = true;
+            texto('[data-ct-r-estado]', '');
+            var pidiendo = cargando(boton, 'Pidiendo el clip de video…', 'La IA de video anima tu foto.', true);
+            animar(null).then(function () {
+                pidiendo.cerrar();
+                boton.disabled = false;
+                pintarReel();
+            });
+            return;
+        }
         var escena = $('[data-ct-r-campo="escena"]').value.trim() || $('[data-ct-r-idea]').value.trim();
         if (!escena) {
             texto('[data-ct-r-estado]', 'Cuenta qué debe mostrar el video.');
@@ -885,6 +910,7 @@
             if (json.error || !json.imagen) { throw new Error(json.message || 'No se pudo generar la imagen.'); }
             estado.reel.cuadro = json.imagen.token;
             estado.reel.cuadroUrl = json.imagen.url;
+            estado.reel.cuadroPropio = false;
             estado.reel.video = estado.reel.videoUrl = '';
             capa();
             carga.texto('Pidiendo el clip de video…');
@@ -894,6 +920,31 @@
         }).then(function () {
             carga.cerrar();
             boton.disabled = false;
+            pintarReel();
+        });
+    }
+
+    function subirCuadroReel(entrada) {
+        var archivo = entrada.files && entrada.files[0];
+        if (!archivo) { return; }
+        var carga = cargando(entrada, 'Subiendo tu foto…', 'Será el primer cuadro de tu reel.');
+        pedirJson({action: 'arte_subir', tipo: 'video', foto: archivo}).then(function (json) {
+            if (json.error || !json.token) {
+                texto('[data-ct-r-estado]', json.message || 'No se pudo subir la foto.');
+                return;
+            }
+            estado.reel.cuadro = json.token;
+            estado.reel.cuadroUrl = json.url;
+            estado.reel.cuadroPropio = true;
+            estado.reel.video = estado.reel.videoUrl = '';
+            texto('[data-ct-r-estado]', 'Listo: pulsa «Animar mi imagen con IA».');
+            capa();
+            guardarYa();
+        }).catch(function () {
+            texto('[data-ct-r-estado]', 'No se pudo subir la foto. Inténtalo de nuevo.');
+        }).then(function () {
+            carga.cerrar();
+            entrada.value = '';
             pintarReel();
         });
     }
@@ -1166,6 +1217,7 @@
             reel: {idea: $('[data-ct-r-idea]').value, modo: estado.reel.modo, campos: reelCampos, diseno: diseno('r'),
                 hasta: $('[data-ct-r-hasta]').value, estilo: $('[data-ct-r-estilo]').value,
                 segundos: $('[data-ct-r-segundos]').value, video: estado.reel.video, cuadro: estado.reel.cuadro,
+                cuadro_propio: estado.reel.cuadroPropio, primer: primerReel(),
                 fotos: estado.reel.fotos.map(function (f) { return f.token; }), tarea: estado.reel.tarea}
         };
     }
@@ -1266,6 +1318,9 @@
         var cuadro = disponibles[reel.cuadro];
         estado.reel.cuadro = cuadro ? reel.cuadro : '';
         estado.reel.cuadroUrl = cuadro ? cuadro.url : '';
+        estado.reel.cuadroPropio = Boolean(cuadro && reel.cuadro_propio);
+        var primer = $('input[name="ct_r_primer"][value="' + (reel.primer === 'mia' ? 'mia' : 'ia') + '"]');
+        if (primer) { primer.checked = true; }
         estado.reel.fotos = (reel.fotos || []).filter(function (token) { return disponibles[token]; }).map(function (token) {
             return {token: token, url: disponibles[token].url};
         });
@@ -1344,6 +1399,7 @@
         if (campo.hasAttribute('data-ct-c-foto')) { subirFoto(campo); return; }
         if (campo.hasAttribute('data-ct-r-video')) { subirVideo(campo); return; }
         if (campo.hasAttribute('data-ct-r-fotos')) { subirFotos(campo); return; }
+        if (campo.hasAttribute('data-ct-r-foto-cuadro')) { subirCuadroReel(campo); return; }
         if (campo.dataset.ctCDiseno) {
             if (campo.dataset.ctCDiseno === 'posicion') {
                 cambiarTodas(function (propio) {
@@ -1361,7 +1417,7 @@
             todasLasPrevias();
         } else if (campo.dataset.ctRDiseno) {
             capa();
-        } else if (campo.hasAttribute('data-ct-r-segundos')) {
+        } else if (campo.hasAttribute('data-ct-r-segundos') || campo.name === 'ct_r_primer') {
             pintarReel();
         } else if (campo.dataset.ctCuenta) {
             pintarRedes();
