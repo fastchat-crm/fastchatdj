@@ -85,7 +85,7 @@ class MiMarcaTest(Pantallas):
         for texto in ('Mi marca', 'Solo una vez', 'Nombre de la empresa', '¿A qué se dedica?', 'Si trae fondo blanco, se lo quitamos.',
                       'Modo profesional', 'Material de la empresa', 'Productos y servicios', 'Logos y manual', 'Tono y contacto',
                       'name="color_principal"', 'name="color_apoyo_0"', '/static/js/crm/mi_marca.js?v1.0',
-                      '/static/css/crm/mi_marca.css?v1.1', 'href="/crm/mi-equipo-de-marca/"', 'Ajustes avanzados de la voz'):
+                      '/static/css/crm/mi_marca.css?v1.1', 'href="#mm-ia"', 'Cómo escribe la IA', 'href="#mm-especialistas"'):
             self.assertIn(texto, html)
         self.assertIn('href="#mm-tipografia"', html)
         with open('crm/templates/crm/perfil/view.html', encoding='utf-8') as archivo:

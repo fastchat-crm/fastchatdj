@@ -1,0 +1,103 @@
+{% if not ia_base %}
+    <div class="mm-bloque mm-vacio">Todavía no hay un equipo de especialistas disponible. Avisa al administrador de la plataforma.</div>
+{% else %}
+    <form method="post" action="{{ ruta }}" class="mm-bloque">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar_publicaciones">
+        <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+            <h5 class="mm-bloque-titulo">Publicaciones</h5>
+            <p class="mm-ayuda">Cómo quieres que se escriba cada publicación. Los hashtags de la marca y el cierre están en Tono y contacto.</p>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label mm-etiqueta" for="mm-ia-estructura">Cómo se escribe un post</label>
+                    <textarea id="mm-ia-estructura" name="estructura" class="form-control" rows="2" maxlength="500" placeholder="Ej.: una frase de gancho, dos líneas de detalle y la llamada a la acción">{{ pub.estructura }}</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label mm-etiqueta" for="mm-ia-cta">Botones habituales (llamada a la acción)</label>
+                    <input id="mm-ia-cta" name="llamada_a_la_accion" class="form-control" value="{{ pub.llamada_a_la_accion }}" maxlength="300" placeholder="Ej.: Pide ya, Escríbenos, Reserva">
+                </div>
+                {% for r in redes %}
+                    <div class="col-12 col-md-4">
+                        <label class="form-label mm-etiqueta" for="mm-ia-largo-{{ r.clave }}">Largo en {{ r.nombre }}</label>
+                        <select id="mm-ia-largo-{{ r.clave }}" name="largo_{{ r.clave }}" class="form-select">
+                            <option value="">Que la IA decida</option>
+                            {% for clave, texto in largos %}<option value="{{ clave }}"{% if clave == r.largo %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-8">
+                        <label class="form-label mm-etiqueta" for="mm-ia-hash-{{ r.clave }}">Hashtags solo para {{ r.nombre }}</label>
+                        <input id="mm-ia-hash-{{ r.clave }}" name="hashtags_{{ r.clave }}" class="form-control" value="{{ r.hashtags }}" maxlength="300">
+                    </div>
+                {% endfor %}
+            </div>
+            {% if marca.puede_editar %}
+                <div class="d-flex justify-content-end mt-3"><button type="submit" class="btn btn-primary btn-sm">Guardar publicaciones</button></div>
+            {% endif %}
+        </fieldset>
+    </form>
+
+    <form method="post" action="{{ ruta }}" class="mm-bloque">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar_video">
+        <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+            <h5 class="mm-bloque-titulo">Videos, reels e historias</h5>
+            <p class="mm-ayuda">La estructura que sigue el guion de tus videos.</p>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-gancho">Gancho (los primeros segundos)</label>
+                    <textarea id="mm-ia-gancho" name="gancho" class="form-control" rows="2" maxlength="500">{{ video.gancho }}</textarea>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-desarrollo">Desarrollo</label>
+                    <textarea id="mm-ia-desarrollo" name="desarrollo" class="form-control" rows="2" maxlength="500">{{ video.desarrollo }}</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label mm-etiqueta" for="mm-ia-cierre-video">Cierre</label>
+                    <textarea id="mm-ia-cierre-video" name="cierre_video" class="form-control" rows="2" maxlength="500">{{ video.cierre }}</textarea>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-duracion">Duración</label>
+                    <select id="mm-ia-duracion" name="duracion" class="form-select">
+                        <option value="">Que la IA decida</option>
+                        {% for clave, texto in duraciones %}<option value="{{ clave }}"{% if clave == video.duracion %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-estilo-video">Estilo</label>
+                    <input id="mm-ia-estilo-video" name="estilo" class="form-control" value="{{ video.estilo }}" maxlength="100" list="mm-ia-estilos-video" autocomplete="off">
+                    <datalist id="mm-ia-estilos-video">{% for t in estilos_video %}<option value="{{ t }}">{% endfor %}</datalist>
+                </div>
+            </div>
+            {% if marca.puede_editar %}
+                <div class="d-flex justify-content-end mt-3"><button type="submit" class="btn btn-primary btn-sm">Guardar videos</button></div>
+            {% endif %}
+        </fieldset>
+    </form>
+
+    <form method="post" action="{{ ruta }}" class="mm-bloque">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar_imagenes">
+        <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+            <h5 class="mm-bloque-titulo">Imágenes</h5>
+            <p class="mm-ayuda">El estilo de las imágenes que crea la IA. Los colores son los de tu marca, arriba.</p>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label mm-etiqueta" for="mm-ia-estilo-imagen">Estilo visual</label>
+                    <input id="mm-ia-estilo-imagen" name="estilo" class="form-control" value="{{ imagenes.estilo }}" maxlength="100" list="mm-ia-estilos-imagen" autocomplete="off">
+                    <datalist id="mm-ia-estilos-imagen">{% for t in estilos_imagen %}<option value="{{ t }}">{% endfor %}</datalist>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-mostrar">Qué mostrar</label>
+                    <textarea id="mm-ia-mostrar" name="mostrar" class="form-control" rows="2" maxlength="500" placeholder="Ej.: productos sobre madera clara, luz natural">{{ imagenes.mostrar }}</textarea>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-ia-evitar">Qué no mostrar</label>
+                    <textarea id="mm-ia-evitar" name="evitar" class="form-control" rows="2" maxlength="500" placeholder="Ej.: personas de frente, logos de otras marcas">{{ imagenes.evitar }}</textarea>
+                </div>
+            </div>
+            {% if marca.puede_editar %}
+                <div class="d-flex justify-content-end mt-3"><button type="submit" class="btn btn-primary btn-sm">Guardar imágenes</button></div>
+            {% endif %}
+        </fieldset>
+    </form>
+{% endif %}

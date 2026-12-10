@@ -37,12 +37,8 @@ _entorno = {}
 LISTA = '/crm/equipos-marca/'
 EQUIPO = '/crm/equipos-marca/equipo/'
 MARCA = '/crm/mi-equipo-de-marca/'
+MI_MARCA = '/crm/perfil_empresa/'
 CLAVE_SECRETA = 'sk-SECRETA-1234567890-abcdWXYZ'
-
-
-def eq_pestanas():
-    from crm.view_mi_equipo_marca import PESTANAS
-    return PESTANAS
 
 
 def setUpModule():
@@ -616,7 +612,8 @@ class PantallasAdministradorTest(Pantallas):
 
     def test_sin_estilos_prohibidos_ni_comentarios(self):
         raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        rutas = [os.path.join(raiz, 'templates/crm/equipos_marca', n) for n in ('listado.html', 'equipo.html', '_experto_panel.html', 'marca.html')]
+        rutas = [os.path.join(raiz, 'templates/crm/equipos_marca', n) for n in ('listado.html', 'equipo.html', '_experto_panel.html')]
+        rutas += [os.path.join(raiz, 'crm/templates/crm/perfil', n) for n in ('_como_escribe_ia.html', '_especialistas.html')]
         rutas += [os.path.join(raiz, 'static/css/crm/equipos_marca.css'), os.path.join(raiz, 'static/js/crm/equipos_marca.js')]
         for ruta in rutas:
             with open(ruta, encoding='utf-8') as archivo:
@@ -655,141 +652,124 @@ class PantallasAdministradorTest(Pantallas):
             bloque = hoja.split(selector, 1)[1].split('}', 1)[0]
             self.assertIn(color, bloque, selector)
             self.assertNotRegex(bloque, r'#[0-9a-fA-F]{3,6}', selector)
-        for nombre in ('listado.html', 'equipo.html', 'marca.html'):
+        for nombre in ('listado.html', 'equipo.html'):
             with open(os.path.join(raiz, 'templates/crm/equipos_marca', nombre), encoding='utf-8') as archivo:
                 self.assertIn('/static/css/crm/equipos_marca.css?v1.7', archivo.read(), nombre)
 
 
 class PantallaMarcaTest(Pantallas):
+    """Publicaciones, Video, Imágenes y Especialistas ahora viven en Mi marca (`/crm/perfil_empresa/`, pestañas
+    «Cómo escribe la IA» y «Especialistas»); la dirección anterior solo redirige."""
+    def setUp(self):
+        super().setUp()
+        GroupModulo.objects.get(group__name='Marketing').modulos.add(Modulo.objects.create(url=MI_MARCA, nombre='Mi marca'))
+
     def post(self, usuario, **datos):
-        return self.entrar(usuario).post(MARCA, datos)
+        respuesta = self.entrar(usuario).post(MI_MARCA, datos)
+        contenido = json.loads(respuesta.content)
+        return respuesta, (contenido[0] if isinstance(contenido, list) and contenido else contenido)
+
+    def pestanas_ia(self, usuario):
+        html = self.entrar(usuario).get(MI_MARCA).content.decode()
+        return html[html.index('id="mm-ia"'):html.index('id="modalDetalle"')]
+
+    def test_la_direccion_anterior_lleva_a_mi_marca(self):
+        cliente = self.entrar(self.dueno)
+        for pestana, destino in ((None, MI_MARCA), ('publicaciones', MI_MARCA + '#mm-ia'), ('imagenes', MI_MARCA + '#mm-ia'),
+                                 ('expertos', MI_MARCA + '#mm-especialistas'), ('otra', MI_MARCA)):
+            respuesta = cliente.get(MARCA, {'pestana': pestana} if pestana else {})
+            self.assertEqual((respuesta.status_code, respuesta['Location']), (302, destino), pestana)
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                     'templates/crm/equipos_marca/marca.html')))
+
+    def test_mi_marca_trae_las_pestanas_de_la_ia(self):
+        html = self.entrar(self.dueno).get(MI_MARCA).content.decode()
+        for texto in ('href="#mm-ia"', 'Cómo escribe la IA', 'href="#mm-especialistas"', 'Guardar publicaciones', 'Guardar videos',
+                      'Guardar imágenes', 'Guardar especialistas', '/static/js/crm/equipos_marca.js?v1.3',
+                      '/static/css/crm/equipos_marca.css?v1.7'):
+            self.assertIn(texto, html)
+        self.assertNotIn('mi-equipo-de-marca', html)
 
     def test_cada_usuario_ve_solo_su_marca(self):
-        eq.guardar_marca(self.perfil, self.base, {'tono': 'Tono de Aurora'}, self.dueno)
-        eq.guardar_marca(self.perfil_ajeno, self.base, {'tono': 'Tono de la otra'}, self.ajeno)
-        html_dueno = self.entrar(self.dueno).get(MARCA).content.decode()
-        html_ajeno = self.entrar(self.ajeno).get(MARCA).content.decode()
-        self.assertIn('Tono de Aurora', html_dueno)
-        self.assertNotIn('Tono de la otra', html_dueno)
-        self.assertIn('Tono de la otra', html_ajeno)
-        self.assertNotIn('Tono de Aurora', html_ajeno)
-        html_asesor = self.entrar(self.asesor).get(MARCA, {'perfil': self.perfil_ajeno.pk, 'marca': self.perfil_ajeno.pk}).content.decode()
-        self.assertIn('Tono de Aurora', html_asesor)
-        self.assertNotIn('Tono de la otra', html_asesor)
+        eq.guardar_preferencias(self.perfil, self.base, 'imagenes', {'estilo': 'Estilo de Aurora'}, self.dueno)
+        eq.guardar_preferencias(self.perfil_ajeno, self.base, 'imagenes', {'estilo': 'Estilo de la otra'}, self.ajeno)
+        html_dueno, html_ajeno = self.pestanas_ia(self.dueno), self.pestanas_ia(self.ajeno)
+        self.assertIn('Estilo de Aurora', html_dueno)
+        self.assertNotIn('Estilo de la otra', html_dueno)
+        self.assertIn('Estilo de la otra', html_ajeno)
+        self.assertIn('Estilo de Aurora', self.pestanas_ia(self.asesor))
 
     def test_el_asesor_ve_todo_en_solo_lectura_y_no_puede_guardar(self):
-        html = self.entrar(self.asesor).get(MARCA).content.decode()
-        self.assertIn('Solo el dueño de la marca o un supervisor', html)
-        self.assertNotIn('Guardar voz de marca', html)
-        self.assertNotIn('Guardar ajustes de especialistas', html)
-        self.assertIn('<fieldset class="row g-3" disabled>', html)
-        for accion in ('guardar_marca', 'guardar_publicaciones', 'guardar_video', 'guardar_imagenes', 'guardar_ajustes', 'entendido'):
-            respuesta = self.post(self.asesor, action=accion, tono='Hackeado', extra_redactor='hackeado')
-            self.assertEqual(respuesta.status_code, 403, accion)
+        html = self.pestanas_ia(self.asesor)
+        self.assertNotIn('Guardar publicaciones', html)
+        self.assertNotIn('Guardar especialistas', html)
+        self.assertNotIn('data-probar-enviar', html)
+        self.assertIn('<fieldset disabled>', html)
+        for accion in ('guardar_publicaciones', 'guardar_video', 'guardar_imagenes', 'guardar_ajustes', 'entendido'):
+            _respuesta, datos = self.post(self.asesor, action=accion, estilo='Hackeado', extra_redactor='hackeado')
+            self.assertTrue(datos['error'], accion)
+        respuesta, _datos = self.post(self.asesor, action='probar', experto='redactor', pedido='hola')
+        self.assertEqual(respuesta.status_code, 403)
         self.assertFalse(MarcaEquipo.objects.exists())
         self.assertFalse(AjusteExpertoMarca.objects.exists())
 
-    def test_dueno_y_supervisor_guardan_y_se_registra_en_su_marca(self):
-        for usuario in (self.dueno, self.supervisor):
-            respuesta = self.post(usuario, action='guardar_marca', tono=f'Tono de {usuario.username}', idioma='Español')
-            self.assertEqual(respuesta.status_code, 302)
-            self.assertEqual(MarcaEquipo.objects.get(perfil=self.perfil, status=True).tono, f'Tono de {usuario.username}')
-        self.assertFalse(MarcaEquipo.objects.filter(perfil=self.perfil_ajeno).exists())
+    def test_dueno_y_supervisor_guardan_ajustes_en_su_marca(self):
         datos = {f'activo_{e["rol"]}': '1' for e in inicial.EXPERTOS}
-        self.post(self.supervisor, action='guardar_ajustes', extra_redactor='Menciona el origen del café.', **datos)
+        _respuesta, resultado = self.post(self.supervisor, action='guardar_ajustes', extra_redactor='Menciona el origen del café.', **datos)
+        self.assertEqual(resultado, {'error': False, 'reload': True})
         ajuste = AjusteExpertoMarca.objects.get(status=True)
         self.assertEqual((ajuste.rol, ajuste.marca_equipo.perfil), ('redactor', self.perfil))
+        self.assertFalse(MarcaEquipo.objects.filter(perfil=self.perfil_ajeno).exists())
 
-    def test_un_id_de_otra_marca_en_el_post_no_cambia_nada_ajeno(self):
-        eq.guardar_marca(self.perfil_ajeno, self.base, {'tono': 'Tono de la otra'}, self.ajeno)
-        self.post(self.dueno, action='guardar_marca', tono='Tono de Aurora', perfil=self.perfil_ajeno.pk,
-                  marca_equipo=MarcaEquipo.objects.get(perfil=self.perfil_ajeno).pk)
-        self.assertEqual(MarcaEquipo.objects.get(perfil=self.perfil_ajeno).tono, 'Tono de la otra')
-        self.assertEqual(MarcaEquipo.objects.get(perfil=self.perfil).tono, 'Tono de Aurora')
+    def test_guardar_publicaciones_video_e_imagenes_sin_borrar_hashtags_ni_cierre(self):
+        eq.guardar_marca(self.perfil, self.base, {'tono': 'Cercano'}, self.dueno)
+        MarcaEquipo.objects.filter(perfil=self.perfil).update(hashtags='#CafeAurora', cierre='Escríbenos')
+        self.post(self.dueno, action='guardar_publicaciones', estructura='Gancho y llamada', largo_instagram='corto',
+                  hashtags_instagram='#aurora')
+        self.post(self.dueno, action='guardar_video', gancho='Una pregunta', duracion='60')
+        self.post(self.dueno, action='guardar_imagenes', estilo='Elegante')
+        marca_equipo = MarcaEquipo.objects.get(perfil=self.perfil)
+        self.assertEqual(eq.preferencias_de(marca_equipo, 'publicaciones')['redes']['instagram']['hashtags'], '#aurora')
+        self.assertEqual(eq.preferencias_de(marca_equipo, 'video')['duracion'], '60')
+        self.assertEqual((marca_equipo.hashtags, marca_equipo.cierre), ('#CafeAurora', 'Escríbenos'))
+        self.assertIn('value="Elegante" maxlength', self.pestanas_ia(self.dueno))
+        self.assertNotIn('value="Elegante" maxlength', self.pestanas_ia(self.ajeno))
 
     def test_el_cliente_no_ve_nada_de_ia_de_infraestructura(self):
         ExpertoMarca.objects.filter(equipo=self.base, rol='redactor').update(apikey=self.clave_plataforma)
         ConsumoTokenIA.objects.create(apikey=self.clave_propia, tokens_total=2500, origen='otro')
         TopeConsumoIA.objects.create(perfil=self.perfil, tope_tokens=10000, periodo='mes')
-        cliente = self.entrar(self.dueno)
-        for pestana in eq_pestanas():
-            html = cliente.get(MARCA, {'pestana': pestana}).content.decode()
-            html = html[html.index('<div class="em">'):html.index('</main>') if '</main>' in html else None]
-            for prohibido in ('Gemini', 'Mi clave', 'Clave ajena', CLAVE_SECRETA, 'sk-propia', 'Clave de IA', 'Modelo', 'gemini-2.5',
-                              'Consumo', 'consumo', 'apikey', 'proveedor', 'Disponible con el motor'):
-                self.assertNotIn(prohibido, html, f'{prohibido} en {pestana}')
-        respuesta = cliente.get(MARCA, {'pestana': 'consumo'})
-        self.assertNotIn(b'2.500', respuesta.content)
-
-    def test_las_cinco_pestanas_del_cliente(self):
-        html = self.entrar(self.dueno).get(MARCA).content.decode()
-        self.assertIn('Mi marca y mis agentes de contenido', html)
-        for pestana in ('Marca', 'Publicaciones', 'Video', 'Imágenes', 'Especialistas'):
-            self.assertIn(f'</i>{pestana}</button>', html)
-        for pestana in eq_pestanas():
-            self.assertEqual(self.entrar(self.dueno).get(MARCA, {'pestana': pestana}).status_code, 200)
-
-    def test_guardar_desde_las_pestanas_de_publicaciones_video_e_imagenes(self):
-        cliente = self.entrar(self.dueno)
-        cliente.post(MARCA, {'action': 'guardar_publicaciones', 'estructura': 'Gancho y llamada', 'largo_instagram': 'corto',
-                             'hashtags_instagram': '#aurora'})
-        cliente.post(MARCA, {'action': 'guardar_video', 'gancho': 'Una pregunta', 'duracion': '60'})
-        cliente.post(MARCA, {'action': 'guardar_imagenes', 'estilo': 'Elegante'})
-        marca_equipo = MarcaEquipo.objects.get(perfil=self.perfil)
-        self.assertEqual(eq.preferencias_de(marca_equipo, 'publicaciones')['redes']['instagram']['hashtags'], '#aurora')
-        self.assertEqual(eq.preferencias_de(marca_equipo, 'video')['duracion'], '60')
-        html = cliente.get(MARCA, {'pestana': 'imagenes'}).content.decode()
-        self.assertIn('value="Elegante" maxlength', html)
-        self.assertEqual(self.entrar(self.ajeno).get(MARCA, {'pestana': 'imagenes'}).content.decode().count('value="Elegante" maxlength'), 0)
-
-    def test_la_descripcion_y_el_publico_son_los_del_perfil_de_empresa(self):
-        PerfilNegocioIA.objects.filter(pk=self.perfil.pk).update(descripcion_empresa='Cafetería de barrio', publico_objetivo='Vecinos')
-        html = self.entrar(self.dueno).get(MARCA).content.decode()
-        self.assertIn('Cafetería de barrio', html)
-        self.assertIn('Vecinos', html)
-        self.post(self.dueno, action='guardar_marca', descripcion_empresa='Nueva descripción', publico_objetivo='Todos')
-        self.assertEqual(PerfilNegocioIA.objects.get(pk=self.perfil.pk).descripcion_empresa, 'Nueva descripción')
+        html = self.pestanas_ia(self.dueno)
+        for prohibido in ('Gemini', 'Mi clave', 'Clave ajena', CLAVE_SECRETA, 'sk-propia', 'Clave de IA', 'gemini-2.5',
+                          'Consumo', 'consumo', 'apikey', 'proveedor', '2.500'):
+            self.assertNotIn(prohibido, html, prohibido)
 
     def test_los_textos_de_la_marca_se_escapan(self):
         malo = '<img src=x onerror=alert(1)>'
-        eq.guardar_marca(self.perfil, self.base, {'tono': malo, 'palabras_si': malo}, self.dueno)
         datos = {f'activo_{e["rol"]}': '1' for e in inicial.EXPERTOS}
         self.post(self.dueno, action='guardar_ajustes', extra_redactor=malo, **datos)
-        html = self.entrar(self.dueno).get(MARCA, {'pestana': 'expertos'}).content.decode()
+        html = self.pestanas_ia(self.dueno)
         self.assertNotIn(malo, html)
         self.assertIn('&lt;img src=x onerror=alert(1)&gt;', html)
 
     def test_aviso_de_base_nueva_y_entendido(self):
         eq.guardar_marca(self.perfil, self.base, {'tono': 'Cercano'}, self.dueno)
-        self.assertNotIn('Tus agentes de contenido se actualizaron', self.entrar(self.dueno).get(MARCA).content.decode())
+        self.assertNotIn('Tus especialistas se actualizaron', self.pestanas_ia(self.dueno))
         eq.publicar_version(self.base, self.root)
-        self.assertIn('Tus agentes de contenido se actualizaron (versión 4)', self.entrar(self.dueno).get(MARCA).content.decode())
+        self.assertIn('Tus especialistas se actualizaron (versión 4)', self.pestanas_ia(self.dueno))
         self.post(self.dueno, action='entendido')
-        self.assertNotIn('Tus agentes de contenido se actualizaron', self.entrar(self.dueno).get(MARCA).content.decode())
+        self.assertNotIn('Tus especialistas se actualizaron', self.pestanas_ia(self.dueno))
 
-    def test_sin_base_publicada_o_sin_perfil_explica_y_no_falla(self):
+    def test_sin_base_publicada_explica_y_no_falla(self):
         EquipoMarca.objects.all().update(status=False)
-        html = self.entrar(self.dueno).get(MARCA).content.decode()
-        self.assertIn('Todavía no hay un equipo disponible', html)
-        respuesta = self.post(self.dueno, action='guardar_marca', tono='x')
-        self.assertEqual(respuesta.status_code, 302)
+        html = self.pestanas_ia(self.dueno)
+        self.assertIn('Todavía no hay un equipo de especialistas disponible', html)
+        _respuesta, datos = self.post(self.dueno, action='guardar_video', gancho='x')
+        self.assertTrue(datos['error'])
         self.assertFalse(MarcaEquipo.objects.exists())
-        sin_perfil = Usuario.objects.create(username='nuevo', email='n@ejemplo.com', is_staff=True)
-        sin_perfil.groups.add(Group.objects.get(name='Marketing'))
-        otra = SesionWhatsApp.objects.create(nombre='X', proveedor='instagram', estado='conectado', usuario=Usuario.objects.create(
-            username='sinperfil', email='sp@ejemplo.com', is_staff=True), session_id='ig-x')
-        PerfilSesionWhatsApp.objects.create(sesion=otra, usuario=sin_perfil, rol='asesor')
-        html = self.entrar(sin_perfil).get(MARCA).content.decode()
-        self.assertIn('Tu marca aún no tiene perfil de empresa', html)
-
-    def test_sin_el_modulo_no_entra(self):
-        fuera = Usuario.objects.create(username='fuera', email='f@ejemplo.com', is_staff=True)
-        respuesta = self.entrar(fuera).get(MARCA)
-        self.assertIn(respuesta.status_code, (302, 403))
-        self.assertNotIn('Cuéntanos de tu marca'.encode(), respuesta.content)
 
     def test_todo_post_exige_csrf(self):
-        respuesta = self.entrar(self.dueno, csrf=True).post(MARCA, {'action': 'guardar_marca', 'tono': 'x'})
+        respuesta = self.entrar(self.dueno, csrf=True).post(MI_MARCA, {'action': 'guardar_video', 'gancho': 'x'})
         self.assertEqual(respuesta.status_code, 403)
         self.assertFalse(MarcaEquipo.objects.exists())
 

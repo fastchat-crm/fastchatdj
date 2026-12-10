@@ -619,8 +619,9 @@ def guardar_preferencias(perfil, base, seccion, post, usuario):
         datos = {'estructura': limpiar(post.get('estructura'), 500, 'Estructura'),
                  'llamada_a_la_accion': limpiar(post.get('llamada_a_la_accion'), 300, 'Llamada a la acción'),
                  'redes': {}}
-        columnas = {'hashtags': limpiar(post.get('hashtags'), 300, 'Hashtags de la marca'),
-                    'cierre': limpiar(post.get('cierre'), 200, 'Cierre habitual')}
+        columnas = {campo: limpiar(post.get(campo), maximo, nombre)
+                    for campo, maximo, nombre in (('hashtags', 300, 'Hashtags de la marca'), ('cierre', 200, 'Cierre habitual'))
+                    if campo in post}
         for clave, nombre in REDES_TEXTO:
             datos['redes'][clave] = {
                 'largo': elegir(post.get(f'largo_{clave}'), dict(LARGOS), f'Largo en {nombre}', vacio=''),

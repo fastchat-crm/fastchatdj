@@ -20,7 +20,8 @@ la biblioteca de bases, "Modelo y clave" por especialista, el historial y el con
 | `crm/equipos_marca.py` | Reglas: quién es la marca de un usuario y quién ajusta, herencia en vivo, historial, importar y exportar, guardado validado |
 | `crm/equipos_marca_base.py` | Texto de la base inicial (siete especialistas) |
 | `crm/view_equipos_marca.py` | Biblioteca del administrador: `/crm/equipos-marca/` y `/crm/equipos-marca/equipo/?equipo=<id>` |
-| `crm/view_mi_equipo_marca.py` | Vista del cliente, "Mi marca y mis agentes de contenido": `/crm/mi-equipo-de-marca/` |
+| `crm/view_mi_equipo_marca.py` | Dirección anterior `/crm/mi-equipo-de-marca/`: desde 2026-12-09 solo redirige a Mi marca (`/crm/perfil_empresa/`), pestañas «Cómo escribe la IA» (`#mm-ia`) y «Especialistas» (`#mm-especialistas`) |
+| `crm/funciones_marca_ia.py` | Datos, guardado y «Probar» de esas dos pestañas de Mi marca, con los guardados de `equipos_marca.py` |
 | `templates/crm/equipos_marca/`, `static/css/crm/equipos_marca.css`, `static/js/crm/equipos_marca.js` | Pantallas |
 | `scripts/sembrar_equipo_marca.py`, `scripts/agregar_menu_equipos_marca.py` | Base inicial y menú (ver § 6 y § 7) |
 | `crm/migrations/0073_consumo_ia_marca.py` | Lote B1: dos columnas en `crm_consumotokenia` (`rol_experto`, `perfil`) y los orígenes `contenido` y `contenido_imagen`. SQL: `staging_diseno/lote_equipos_marca_b_migracion.sql` |

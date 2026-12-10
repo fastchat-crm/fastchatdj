@@ -2,6 +2,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/tema_organizacion.css?v1.1">
+    <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
     <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.1">
 {% endblock %}
 
@@ -91,7 +92,7 @@
                     <div class="row g-2 align-items-center">
                         <div class="col-12 col-md">
                             <p class="mm-pro-titulo mb-1">Modo profesional <span class="mm-ayuda">· opcional</span></p>
-                            <p class="mm-pro-texto mb-0">Agrega material para publicaciones más precisas: productos y servicios, logos, tipografía, tono y contacto. Puedes hacerlo ahora o después.</p>
+                            <p class="mm-pro-texto mb-0">Agrega material para publicaciones más precisas: productos y servicios, logos, tipografía, tono y contacto, y cómo escribe la IA. Puedes hacerlo ahora o después.</p>
                         </div>
                         <div class="col-12 col-md-auto">
                             <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#mm-material"
@@ -120,6 +121,12 @@
                     {% endif %}
                     <li class="nav-item" role="presentation">
                         <a class="nav-link" data-bs-toggle="tab" href="#mm-tono" role="tab" aria-selected="false">Tono y contacto</a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link" data-bs-toggle="tab" href="#mm-ia" role="tab" aria-selected="false">Cómo escribe la IA</a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link" data-bs-toggle="tab" href="#mm-especialistas" role="tab" aria-selected="false">Especialistas</a>
                     </li>
                     {% if tema %}
                         <li class="nav-item" role="presentation">
@@ -269,9 +276,6 @@
                                     </div>
                                 </div>
                                 <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center mt-3">
-                                    {% if url_voz_avanzada %}
-                                        <a class="btn btn-light btn-sm" href="{{ url_voz_avanzada }}">Ajustes avanzados de la voz</a>
-                                    {% endif %}
                                     {% if marca.puede_editar %}
                                         <button type="submit" class="btn btn-primary btn-sm">Guardar tono y contacto</button>
                                     {% endif %}
@@ -313,6 +317,14 @@
                         </div>
                     </div>
 
+                    <div class="tab-pane" id="mm-ia" role="tabpanel">
+                        {% include 'crm/perfil/_como_escribe_ia.html' %}
+                    </div>
+
+                    <div class="tab-pane" id="mm-especialistas" role="tabpanel">
+                        {% include 'crm/perfil/_especialistas.html' %}
+                    </div>
+
                     {% if tema %}
                         <div class="tab-pane" id="mm-colores-app" role="tabpanel">
                             {% include 'crm/perfil/tema.html' %}
@@ -346,4 +358,5 @@
     <script src="/static/js/forms.js?version=5"></script>
     <script src="/static/js/crm/tema_organizacion.js?v1.1"></script>
     <script src="/static/js/crm/mi_marca.js?v1.0"></script>
+    <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
 {% endblock %}

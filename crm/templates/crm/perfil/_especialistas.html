@@ -1,0 +1,77 @@
+{% if not ia_base %}
+    <div class="mm-bloque mm-vacio">Todavía no hay un equipo de especialistas disponible. Avisa al administrador de la plataforma.</div>
+{% else %}
+    {% if base_nueva %}
+        <div class="em-aviso em-aviso-azul" role="status">
+            <i class="fa fa-circle-info" aria-hidden="true"></i>
+            <span>Tus especialistas se actualizaron (versión {{ ia_base.version }}). Tus ajustes se conservan.</span>
+            {% if marca.puede_editar %}
+                <form method="post" action="{{ ruta }}">{% csrf_token %}<input type="hidden" name="action" value="entendido"><button type="submit" class="btn btn-primary btn-sm">Entendido</button></form>
+            {% endif %}
+        </div>
+    {% endif %}
+    <p class="mm-ayuda">El equipo de IA que escribe y diseña para tu marca. Puedes apagar uno o decirle algo propio de tu marca.</p>
+    <form method="post" action="{{ ruta }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="guardar_ajustes">
+        <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+            <div class="row g-3">
+                {% for e in especialistas %}
+                    <div class="col-12 col-xl-6">
+                        <article class="card em-experto h-100">
+                            <div class="card-body">
+                                <div class="em-experto-cabecera">
+                                    <span class="em-avatar" aria-hidden="true"><i class="{{ e.base.icono }}"></i></span>
+                                    <div class="em-experto-titulo">
+                                        <h6 class="mb-1">{{ e.base.nombre }} <span class="em-tenue fw-normal">· {{ e.base.cargo }}</span></h6>
+                                        <div class="em-etiquetas">
+                                            {% if e.base.resumen_salida %}<span class="em-etiqueta em-etiqueta-gris">{{ e.base.resumen_salida }}</span>{% endif %}
+                                            {% if not e.base.activo %}<span class="em-etiqueta em-etiqueta-ambar">No disponible por ahora</span>{% elif e.ajuste and not e.ajuste.activo %}<span class="em-etiqueta em-etiqueta-gris">Apagado para tu marca</span>{% elif e.personalizado %}<span class="em-etiqueta em-etiqueta-azul">Ajustado para tu marca</span>{% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="form-check form-switch em-interruptor"><input class="form-check-input" type="checkbox" role="switch" id="mm-act-{{ e.rol }}" name="activo_{{ e.rol }}" value="1"{% if e.ajuste == None or e.ajuste.activo %} checked{% endif %}{% if not e.base.activo %} disabled{% endif %}><label class="form-check-label" for="mm-act-{{ e.rol }}"><span class="em-sw-si">Trabaja para tu marca</span><span class="em-sw-no">Apagado para tu marca</span></label></div>
+                                </div>
+                                <p class="em-tenue em-proposito">{{ e.base.proposito }}</p>
+                                <div class="row g-2">
+                                    <div class="col-12 col-sm-5">
+                                        <label class="form-label mm-etiqueta" for="mm-det-{{ e.rol }}">Nivel de detalle</label>
+                                        <select id="mm-det-{{ e.rol }}" name="detalle_{{ e.rol }}" class="form-select"><option value="{{ e.base.nivel_detalle }}">Como la base ({{ e.base.get_nivel_detalle_display }})</option>{% for clave, texto in detalles %}{% if clave != e.base.nivel_detalle %}<option value="{{ clave }}"{% if clave == e.ajuste.nivel_detalle %} selected{% endif %}>{{ texto }}</option>{% endif %}{% endfor %}</select>
+                                    </div>
+                                    <div class="col-12 col-sm-7">
+                                        <label class="form-label mm-etiqueta" for="mm-ex-{{ e.rol }}">Para tu marca</label>
+                                        <textarea id="mm-ex-{{ e.rol }}" name="extra_{{ e.rol }}" class="form-control" rows="2" maxlength="{{ limite_extra }}" placeholder="Algo que {{ e.base.nombre }} deba tener en cuenta en tu marca">{{ e.instrucciones_extra }}</textarea>
+                                    </div>
+                                </div>
+                                <button class="em-ver-base" type="button" data-bs-toggle="collapse" data-bs-target="#mm-mas-{{ e.rol }}" aria-expanded="false"><i class="fa fa-sliders" aria-hidden="true"></i>Personalidad, límites y ejemplos</button>
+                                <div class="collapse" id="mm-mas-{{ e.rol }}">
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-12"><label class="form-label mm-etiqueta" for="mm-per-{{ e.rol }}">Personalidad que sumas</label><textarea id="mm-per-{{ e.rol }}" name="personalidad_{{ e.rol }}" class="form-control" rows="2" maxlength="{{ limite_extra }}" placeholder="Base: {{ e.base.personalidad }}">{{ e.extras.personalidad }}</textarea></div>
+                                        <div class="col-12"><label class="form-label mm-etiqueta" for="mm-lim-{{ e.rol }}">Límites que sumas</label><textarea id="mm-lim-{{ e.rol }}" name="limites_{{ e.rol }}" class="form-control" rows="2" maxlength="{{ limite_extra }}" placeholder="Los de la base siempre se mantienen: {{ e.base.limites }}">{{ e.extras.limites }}</textarea></div>
+                                        {% for ej in e.ejemplos_marca %}
+                                            <div class="col-12 col-sm-6"><label class="form-label mm-etiqueta" for="mm-ee-{{ e.rol }}-{{ forloop.counter0 }}">Ejemplo {{ forloop.counter }}: pedido</label><textarea id="mm-ee-{{ e.rol }}-{{ forloop.counter0 }}" name="ej_entrada_{{ e.rol }}_{{ forloop.counter0 }}" class="form-control" rows="2" maxlength="500">{{ ej.entrada }}</textarea></div>
+                                            <div class="col-12 col-sm-6"><label class="form-label mm-etiqueta" for="mm-es-{{ e.rol }}-{{ forloop.counter0 }}">Ejemplo {{ forloop.counter }}: respuesta</label><textarea id="mm-es-{{ e.rol }}-{{ forloop.counter0 }}" name="ej_salida_{{ e.rol }}_{{ forloop.counter0 }}" class="form-control" rows="2" maxlength="500">{{ ej.salida }}</textarea></div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% if marca.puede_editar and e.activo and e.base.tipo_modelo == 'texto' %}
+                                    <button class="em-ver-base" type="button" data-bs-toggle="collapse" data-bs-target="#mm-probar-{{ e.rol }}" aria-expanded="false"><i class="fa fa-vial" aria-hidden="true"></i>Probar con un pedido corto</button>
+                                    <div class="collapse em-probar" id="mm-probar-{{ e.rol }}" data-probar data-url="{{ ruta }}" data-experto="{{ e.rol }}" data-probar-confirmar="{{ e.base.nombre }} escribirá un borrador con los datos de tu marca. Solo lo verás aquí: no se crea ni se publica nada. Cada prueba usa la IA de tu plan.">
+                                        <label class="form-label mm-etiqueta" for="mm-pedido-{{ e.rol }}">Qué le pides a {{ e.base.nombre }}</label>
+                                        <textarea id="mm-pedido-{{ e.rol }}" class="form-control" rows="2" maxlength="{{ max_pedido }}" data-probar-pedido placeholder="Ej.: un texto para Instagram sobre mi producto más vendido"></textarea>
+                                        <div class="em-probar-acciones"><button type="button" class="btn btn-primary btn-sm" data-probar-enviar{% if ia_aviso %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Probar</button><span class="em-tenue"><i class="fa fa-circle-info" aria-hidden="true"></i> {% if ia_aviso %}{{ ia_aviso }}{% else %}Cada prueba usa la IA de tu plan. No crea ninguna publicación.{% endif %}</span></div>
+                                        <div class="em-resultado" data-probar-salida role="status" hidden></div>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </article>
+                    </div>
+                {% empty %}
+                    <div class="col-12"><div class="mm-bloque mm-vacio">Aún no hay especialistas disponibles.</div></div>
+                {% endfor %}
+            </div>
+            {% if marca.puede_editar and especialistas %}
+                <div class="d-flex justify-content-end mt-3"><button type="submit" class="btn btn-primary btn-sm">Guardar especialistas</button></div>
+            {% endif %}
+        </fieldset>
+    </form>
+{% endif %}

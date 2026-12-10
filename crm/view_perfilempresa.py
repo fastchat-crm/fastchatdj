@@ -13,15 +13,14 @@ from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, Respu
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import tema_resolucion, funciones_marca
+from crm import tema_resolucion, funciones_marca, funciones_marca_ia
 from crm import equipos_marca as eq
 from crm import equipos_marca_identidad as identidad
 
 MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de la plataforma: las agrega el administrador.'
-URL_VOZ_AVANZADA = '/crm/mi-equipo-de-marca/'
 ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', 'guardar_tipografia', 'actualizar_perfil_negocio',
                         'addproducto', 'changeproducto', 'deleteproducto', 'addservicio', 'changeservicio',
-                        'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta')
+                        'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -56,7 +55,9 @@ def perfil_empresa(request):
 
         if request.method == 'POST':
             res_json = []
-            action = request.POST['action']
+            action = request.POST.get('action')
+            if action == 'probar':
+                return funciones_marca_ia.probar(request, perfil)
             try:
                 with transaction.atomic():
                     if action in ACCIONES_DE_LA_MARCA:
@@ -101,6 +102,9 @@ def perfil_empresa(request):
                         perfil.save(request)
                         log(f"Eligió la letra «{letra}» para su marca", request, 'change', obj=perfil.pk)
                         messages.success(request, "Letra de tu marca guardada.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action in funciones_marca_ia.ACCIONES:
+                        messages.success(request, funciones_marca_ia.guardar(action, perfil, request))
                         res_json.append({'error': False, 'reload': True})
                     elif action == 'actualizar_perfil_negocio':
                         form = PerfilNegocioIAForm(request.POST, instance=perfil)
@@ -344,8 +348,6 @@ def perfil_empresa(request):
                     else:
                         return JsonResponse({"result": True, 'nuevo_registro': False})
 
-            from whatsapp import bandeja
-            rutas = bandeja.rutas_del_usuario(request.user)
             data['marca'] = funciones_marca.datos_pantalla(perfil, request.user)
             data['form_marca'] = MarcaForm(instance=perfil)
             data['form_material'] = MaterialMarcaForm(instance=perfil)
@@ -354,7 +356,7 @@ def perfil_empresa(request):
             data['respuestas'] = perfil.get_respuestas()
             data['tema'] = tema_resolucion.datos_pantalla(request.user)
             data['puede_catalogos'] = _puede_editar_catalogos(request.user)
-            data['url_voz_avanzada'] = URL_VOZ_AVANZADA if bandeja.puede_abrir(rutas, URL_VOZ_AVANZADA) else ''
+            data.update(funciones_marca_ia.datos_pantalla(perfil, request))
             data['abrir_material'] = request.GET.get('material') == '1'
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno

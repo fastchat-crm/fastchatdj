@@ -67,7 +67,7 @@ PARTES = (
         ('activa', 1, 1, 'Activa una automatización o una secuencia', URLS_AUTOMATIZAR, 'Crear automatización'),
     )),
     ('marca', 'Marca y contenido', 10, (
-        ('voz', 1 / 2, 1, 'Define la voz de tu marca', ('/crm/mi-equipo-de-marca/',), 'Definir la voz'),
+        ('voz', 1 / 2, 1, 'Define la voz de tu marca', ('/crm/perfil_empresa/',), 'Definir la voz'),
         ('pieza', 1 / 2, 1, 'Prepara una pieza en el Planificador', ('/publicaciones/planificador/',),
          'Abrir el Planificador'),
     )),

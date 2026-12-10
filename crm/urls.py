@@ -110,7 +110,7 @@ crm_urls = (
         "vista": equipo_marca_view,
     },
     {
-        "nombre": "Mi marca y mis agentes de contenido",
+        "nombre": "Mi marca (dirección anterior)",
         "url": 'mi-equipo-de-marca/',
         "vista": mi_equipo_view,
     },
