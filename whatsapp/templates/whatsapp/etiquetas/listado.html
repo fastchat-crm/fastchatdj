@@ -1,13 +1,10 @@
 {% extends 'base.html' %}
 {% block head %}
     <link rel="stylesheet" href="/static/stylenew/etiquetas.css">
-    <link rel="stylesheet" href="/static/css/whatsapp/contactos_pestanas.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0">
-
-        {% include 'whatsapp/contactos/_pestanas.html' %}
 
         {# ===== EXPLICACIÓN DEL MÓDULO ===== #}
         <div class="alert alert-info d-flex align-items-center gap-3 mb-3">
@@ -59,14 +56,11 @@
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h4 class="mb-0">Etiquetas</h4>
-                <small class="text-muted">
-                    {{ list_count|default:0 }} etiqueta{{ list_count|default:0|pluralize }}
-                    encontrada{{ list_count|default:0|pluralize }}
-                    · Tags libres para segmentar contactos y armar campañas
-                </small>
-            </div>
+            <p class="text-muted mb-0">
+                {{ list_count|default:0 }} etiqueta{{ list_count|default:0|pluralize }}
+                encontrada{{ list_count|default:0|pluralize }}
+                · Tags libres para segmentar contactos y armar campañas
+            </p>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalEtiqueta">
                 <i class="fa fa-plus"></i> Nueva etiqueta
             </button>

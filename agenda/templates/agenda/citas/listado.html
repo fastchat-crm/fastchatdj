@@ -7,10 +7,7 @@
 {% block content %}
     <div class="container-fluid p-0">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h4 class="mb-0">Citas</h4>
-                <small class="text-muted">{{ count_total|default:0 }} cita{{ count_total|default:0|pluralize:"s" }} encontrada{{ count_total|default:0|pluralize:"s" }}</small>
-            </div>
+            <p class="text-muted mb-0">{{ count_total|default:0 }} cita{{ count_total|default:0|pluralize:"s" }} encontrada{{ count_total|default:0|pluralize:"s" }}</p>
             <a href="/agenda/configuracion/" class="btn btn-secondary btn-sm">
                 <i class="fa fa-cog me-1"></i> Configurar agenda
             </a>
@@ -69,23 +66,24 @@
             </div>
         </div>
 
-        <ul class="nav nav-tabs">
-            <li class="nav-item">
-                <a class="nav-link {% if seccion == 'listado' %}active{% endif %}"
-                   href="?action=listado{% if grupo_actual %}&grupo={{ grupo_actual.id }}{% endif %}{% if recurso_actual %}&recurso={{ recurso_actual.id }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if fecha_desde %}&desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&hasta={{ fecha_hasta }}{% endif %}">
-                    <i class="fa fa-list me-1"></i> Listado
-                    <span class="badge bg-secondary ms-1">{{ count_total }}</span>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if seccion == 'calendario' %}active{% endif %}"
-                   href="?action=calendario{% if grupo_actual %}&grupo={{ grupo_actual.id }}{% endif %}{% if recurso_actual %}&recurso={{ recurso_actual.id }}{% endif %}">
-                    <i class="fa fa-calendar me-1"></i> Calendario
-                </a>
-            </li>
-        </ul>
-
-        <div class="card border-top-0 rounded-top-0">
+        <div class="card">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs">
+                    <li class="nav-item">
+                        <a class="nav-link {% if seccion == 'listado' %}active{% endif %}"
+                           href="?action=listado{% if grupo_actual %}&grupo={{ grupo_actual.id }}{% endif %}{% if recurso_actual %}&recurso={{ recurso_actual.id }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if fecha_desde %}&desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&hasta={{ fecha_hasta }}{% endif %}">
+                            <i class="fa fa-list me-1"></i> Listado
+                            <span class="badge bg-secondary ms-1">{{ count_total }}</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if seccion == 'calendario' %}active{% endif %}"
+                           href="?action=calendario{% if grupo_actual %}&grupo={{ grupo_actual.id }}{% endif %}{% if recurso_actual %}&recurso={{ recurso_actual.id }}{% endif %}">
+                            <i class="fa fa-calendar me-1"></i> Calendario
+                        </a>
+                    </li>
+                </ul>
+            </div>
             <div class="card-body">
                 {% if seccion == 'listado' %}
                     <div class="table-responsive">

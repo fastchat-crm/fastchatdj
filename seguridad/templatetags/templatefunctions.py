@@ -442,24 +442,6 @@ def entradas_menu(context, modulos):
                                    context.get('ruta_val'))
 
 
-@register.simple_tag(takes_context=True)
-def pestanas_contactos(context):
-    """Pestañas comunes de Contactos, Clientes, Segmentos y Etiquetas (`etapas.PESTANAS_CONTACTOS`): enlaces a las
-    pantallas que el rol puede abrir (regla de `secure_module`, como las pestañas de Guías de uso) y la abierta, marcada
-    con `activa`. Con una sola, ninguna: no hay a dónde cambiar."""
-    from seguridad.etapas import PESTANAS_CONTACTOS
-    from seguridad.redes import puede_abrir, urls_permitidas
-    request = context.get('request')
-    if request is None:
-        return []
-    ruta = (context.get('ruta_val') or request.path or '').lower()
-    permitidas = urls_permitidas(request.user)
-    pestanas = [{'url': url, 'nombre': nombre, 'icono': icono, 'activa': ruta.startswith(url)}
-                for url, nombre, icono in PESTANAS_CONTACTOS]
-    pestanas = [p for p in pestanas if p['activa'] or permitidas is None or puede_abrir(permitidas, p['url'])]
-    return pestanas if len(pestanas) > 1 else []
-
-
 @register.filter
 def cuerpo_notificacion(valor):
     """HTML del cuerpo de una notificación saneado con lista blanca (`seguridad.html_seguro`)."""

@@ -82,6 +82,7 @@ def citasView(request):
 
     data = {
         'titulo': 'Citas',
+        'descripcion': 'Citas de tus clientes, en listado o en calendario',
         'modulo': 'Agenda',
         'ruta': request.path,
         'fecha': str(date.today()),

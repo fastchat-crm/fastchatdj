@@ -205,7 +205,7 @@ antes que Mensajes y publicaciones para que `/publicaciones/resultados/` y `/pub
 | Mensajes y publicaciones | `fa-comments` | Conversaciones (0), Reglas de comentarios de Instagram y Facebook (2 y 3), Respuestas automáticas (3, la pone `scripts/unificar_menu_respuestas_automaticas.py`), Publicaciones (4), Reels, Videos, Historias (5 a 7, ocultas: pestañas de Publicaciones), Comentarios (8; `scripts/mover_menu_comentarios.py`) | `/conversaciones`, `/respuestas-automaticas/`, `/reglas-comentarios/`, `/publicaciones/`, `/comentarios/` |
 | Analíticas | `fa-chart-line` | Resultados por red (0), Analítica de mensajes (1; en la base, "Analytics"), Supervisión (2) | `/whatsapp/analytics/`, `/whatsapp/supervision/`, `/publicaciones/resultados/` |
 | Planificador | `fa-calendar-days` | Planificación de contenido (0), Generar con IA (0, después del Planificador; módulo propio `/publicaciones/generar-con-ia/` desde el 2026-12-10, `scripts/agregar_menu_generar_con_ia.py`), Conexión de redes sociales (1; las cuentas por red, 2, no se listan), Guías de uso (las cinco guías, 3 a 7, §8 más abajo), Horarios de atención (7, oculta) | `/publicaciones/planificador/`, `/sesiones/`, `/whatsapp/centro/`, `/instagram/centro/`, `/facebook/centro/`, `/tiktok/centro/`, `/crm/centro/`, `/whatsapp/horarios/` |
-| Contactos y ventas | `fa-address-book` | Pipeline de ventas, Contactos, Citas (desde el 2026-12-06; Clientes, Segmentos y Etiquetas, pestañas de Contactos) | `/contactos/`, `/whatsapp/contacto/`, `/crm/cliente/`, `/pipeline/`, `/agenda/citas/`, `/whatsapp/segmentos/`, `/whatsapp/etiquetas/`, `/cotizador/` |
+| Contactos y ventas | `fa-address-book` | Pipeline de ventas, Contactos, Citas (desde el 2026-12-06; Clientes, Segmentos y Etiquetas, pestañas de Contactos hasta el 2026-12-10, ahora solo en el menú) | `/contactos/`, `/whatsapp/contacto/`, `/crm/cliente/`, `/pipeline/`, `/agenda/citas/`, `/whatsapp/segmentos/`, `/whatsapp/etiquetas/`, `/cotizador/` |
 | Campañas | `fa-bullhorn` | Campañas masivas, Secuencias, Enlaces a WhatsApp, Plantillas de WhatsApp, Resultados de pauta, Pauta con IA | `/whatsapp/campanas/`, `/whatsapp/secuencias/`, `/whatsapp/enlaces/`, `/whatsapp/plantillas/` |
 | Asistente IA | `fa-robot` | Constructor con IA, Entrenamiento IA, Crear agente (rápido), Conocimiento RAG, Flujos chatbot, Automatizaciones | `/crm/constructor/`, `/crm/entrenamiento`, `/crm/rag/`, `/crm/departamentos_chatbots/`, `/automatizacion/` |
 | Ajustes | `fa-sliders` | Perfil de empresa, Configuración de agenda, Objetos personalizados | `/crm/perfil_empresa/`, `/agenda/configuracion/`, `/objetos/` |
@@ -250,11 +250,14 @@ las entradas no cambian (en el perfil Normal se les quita la red: "Reglas de com
   código, sin tocar la base. `ENTRADAS_PRIMERAS` suma Pipeline de ventas, Contactos y Citas (el orden vale dentro de cada
   sección: Planificador sigue igual). Clientes, Segmentos y Etiquetas (`etapas.PESTANAS_FUERA_DEL_MENU`) no se pintan
   cuando el usuario ve "Contactos" (como las cuentas por red con "Conexión de redes sociales"); sin ella siguen en el
-  menú para no quedar fuera de alcance. Conservan permiso, URL y miga de pan. Se abren desde la barra de pestañas común
-  de las cuatro pantallas (`etapas.PESTANAS_CONTACTOS`, etiqueta `pestanas_contactos` en `templatefunctions`, parcial
-  `whatsapp/contactos/_pestanas.html`, `static/css/whatsapp/contactos_pestanas.css`): enlaces, solo los que el rol puede
-  abrir (regla de `secure_module`, como Guías de uso) más la abierta; con una sola no se pinta. En las cuatro el menú marca
-  "Contactos". El árbol de módulos las muestra como "Pestaña de Contactos". Pruebas: `seguridad/test_menu_contactos_ventas.py`.
+  menú para no quedar fuera de alcance. Conservan permiso, URL y miga de pan. El árbol de módulos las muestra como
+  "Pestaña de Contactos". Pruebas: `seguridad/test_menu_contactos_ventas.py`.
+  **2026-12-10** (pedido del dueño: "unos tabs que nada que ver, ya está en el menú lateral"): desde el 2026-12-09 el menú
+  sale de las tablas (`core/funciones_menu.py`) y las cuatro pantallas están en él, así que se quitó la barra de pestañas
+  común (parcial `whatsapp/contactos/_pestanas.html`, hoja `contactos_pestanas.css` y etiqueta `pestanas_contactos`) de
+  Contactos, Clientes, Segmentos y Etiquetas. El título queda solo en la barra superior (`titulo`/`descripcion` de la
+  vista): Segmentos, Etiquetas y Citas ya no repiten su nombre en un H4, solo el conteo. Citas conserva sus pestañas
+  propias Listado y Calendario, ahora como `card-header-tabs` dentro de la tarjeta, como en la plantilla original.
 - **Entrada activa**: `presentar_entradas_menu(..., ruta)` marca `activo_menu` solo en la entrada visible de URL
   más larga que cubre la ruta, y `ruta_del_menu` cuenta `/publicaciones/<red>/<tipo>/` como la entrada de ese tipo.
   En `/publicaciones/instagram/reels/` se marca Reels y no también Publicaciones; en `/crm/entrenamiento/wizard/`,

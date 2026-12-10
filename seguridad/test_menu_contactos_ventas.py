@@ -1,10 +1,10 @@
-"""Contactos y ventas (2026-12-06): menú con Pipeline de ventas, Contactos y Citas; Clientes, Segmentos y Etiquetas como
-pestañas de Contactos; y el tablero del pipeline con sus acciones. Sin base de datos.
+"""Contactos y ventas (2026-12-06): menú con Pipeline de ventas, Contactos y Citas; desde el 2026-12-10 sin la fila de
+pestañas Contactos · Clientes · Segmentos · Etiquetas (repetía el menú lateral); y el tablero del pipeline con sus
+acciones. Sin base de datos.
 
     correr_pruebas.py seguridad.test_menu_contactos_ventas
 """
 import os
-import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -13,7 +13,6 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'fastchatdj.ajustes_prueba_memoria')
 django.setup()
 
-from django.template import Context, Template  # noqa: E402
 from django.test import SimpleTestCase  # noqa: E402
 
 from seguridad import arbol_modulos, etapas, migas  # noqa: E402
@@ -94,34 +93,33 @@ class MenuContactosYVentasTest(SimpleTestCase):
         self.assertEqual(arbol_modulos._motivo_oculta(modulo, {'/contactos/'}), 'Pestaña de Contactos')
 
 
-class PestanasContactosTest(SimpleTestCase):
-    def pintar(self, ruta, permitidas):
-        request = SimpleNamespace(path=ruta, user=SimpleNamespace(is_superuser=permitidas is None))
-        with mock.patch('seguridad.redes.urls_permitidas', return_value=permitidas):
-            html = Template("{% include 'whatsapp/contactos/_pestanas.html' %}").render(
-                Context({'request': request, 'ruta_val': ruta}))
-        return re.findall(r'<a href="([^"]+)" class="nav-link fw-medium text-nowrap( active)?"', html)
+class SinPestanasDelMenuTest(SimpleTestCase):
+    """Pedido del dueño (2026-12-10): la fila de pestañas Contactos · Clientes · Segmentos · Etiquetas repetía el menú
+    lateral (desde el 2026-12-09 el menú sale de las tablas y las cuatro están ahí). Se quitó; el título queda solo en la
+    barra superior y las pestañas propias de una pantalla (Listado y Calendario de Citas) siguen."""
 
-    def test_todas_en_orden_y_la_abierta_marcada(self):
-        self.assertEqual(self.pintar('/whatsapp/segmentos/', None),
-                         [(url, ' active' if url == '/whatsapp/segmentos/' else '') for url in PESTANAS])
-
-    def test_solo_las_que_el_rol_puede_abrir(self):
-        self.assertEqual(self.pintar('/contactos/todas/', ['/contactos/', '/whatsapp/etiquetas/']),
-                         [('/contactos/', ' active'), ('/whatsapp/etiquetas/', '')])
-        self.assertEqual(self.pintar('/crm/cliente/', ['/crm/cliente/']), [])
-
-    def test_las_cuatro_pantallas_la_incluyen_con_su_hoja(self):
-        for relativa in PANTALLAS.values():
+    def test_ninguna_pantalla_pinta_la_fila_de_pestanas(self):
+        for relativa in (*PANTALLAS.values(), 'whatsapp/templates/whatsapp/contactos/vacio.html',
+                         'agenda/templates/agenda/citas/listado.html'):
             texto = leer(relativa)
-            self.assertIn("{% include 'whatsapp/contactos/_pestanas.html' %}", texto, relativa)
-            self.assertIn('/static/css/whatsapp/contactos_pestanas.css?v1.0', texto, relativa)
-            self.assertNotIn('{% static', texto, relativa)
-        parcial = leer('whatsapp/templates/whatsapp/contactos/_pestanas.html')
-        self.assertIn('nav nav-tabs', parcial)
-        for prohibido in ('{#', '<!--', 'style="', '<style'):
-            self.assertNotIn(prohibido, parcial)
-        self.assertNotIn('/*', leer('static/css/whatsapp/contactos_pestanas.css'))
+            for prohibido in ('_pestanas.html', 'contactos_pestanas.css', 'cv-pestanas', '{% static', 'btn-outline'):
+                self.assertNotIn(prohibido, texto, relativa)
+        for relativa in ('whatsapp/templates/whatsapp/contactos/_pestanas.html', 'static/css/whatsapp/contactos_pestanas.css'):
+            self.assertFalse(os.path.exists(os.path.join(RAIZ, relativa)), relativa)
+        self.assertNotIn('def pestanas_contactos', leer('seguridad/templatetags/templatefunctions.py'))
+
+    def test_sin_titulo_repetido_bajo_la_barra_superior(self):
+        for relativa, titulo in (('whatsapp/templates/whatsapp/segmentos/listado.html', 'Segmentos'),
+                                 ('whatsapp/templates/whatsapp/etiquetas/listado.html', 'Etiquetas'),
+                                 ('agenda/templates/agenda/citas/listado.html', 'Citas')):
+            self.assertNotIn(f'<h4 class="mb-0">{titulo}</h4>', leer(relativa), relativa)
+
+    def test_citas_conserva_sus_pestanas_en_la_tarjeta(self):
+        texto = leer('agenda/templates/agenda/citas/listado.html')
+        self.assertIn('nav nav-tabs card-header-tabs', texto)
+        self.assertIn('?action=listado', texto)
+        self.assertIn('?action=calendario', texto)
+        self.assertNotIn('border-top-0 rounded-top-0', texto)
 
 
 class PipelineConservaSusAccionesTest(SimpleTestCase):

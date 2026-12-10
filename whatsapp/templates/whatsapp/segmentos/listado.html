@@ -2,13 +2,10 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/segmentos.css?v1.0">
-    <link rel="stylesheet" href="/static/css/whatsapp/contactos_pestanas.css?v1.0">
 {% endblock %}
 
 {% block content %}
     <div class="container-fluid p-0">
-
-        {% include 'whatsapp/contactos/_pestanas.html' %}
 
         <div class="alert alert-info d-flex align-items-center gap-3 mb-3">
             <i class="fa fa-filter fa-2x"></i>
@@ -57,13 +54,10 @@
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h4 class="mb-0">Segmentos</h4>
-                <small class="text-muted">
-                    {{ list_count|default:0 }} segmento{{ list_count|default:0|pluralize }}
-                    · Audiencias dinámicas reutilizables
-                </small>
-            </div>
+            <p class="text-muted mb-0">
+                {{ list_count|default:0 }} segmento{{ list_count|default:0|pluralize }}
+                · Audiencias dinámicas reutilizables
+            </p>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalSegmento">
                 <i class="fa fa-plus"></i> Nuevo segmento
             </button>
