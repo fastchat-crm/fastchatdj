@@ -1,5 +1,5 @@
 """Registro simple (2026-12-09): cinco campos (nombres y apellidos por separado), `username` = correo, cuenta activa con sesión, rol «Cliente» y
-perfil Normal desde el primer momento; invitar espera a que se confirme el correo; conectar redes no. Sin Redis real
+perfil Normal desde el primer momento; confirmar el correo no frena nada (ni invitar, ni el Constructor, ni redes). Sin Redis real
 (`_conexion` falla y se usa la caché local) ni correos reales (`send_html_mail` simulado).
 
     correr_pruebas.py public.test_registro_simple
@@ -195,8 +195,8 @@ class PanelDelClienteTest(BaseSimple):
         html = respuesta.content.decode()
         self.assertNotIn('Tu usuario todavía no tiene acceso al panel', html)
         self.assertNotIn('Esta sección no está en tu perfil', html)
-        self.assertIn('Reenviar enlace', html)
-        self.assertIn(CORREO, html)
+        self.assertNotIn('Reenviar enlace', html)
+        self.assertNotIn('Falta confirmar tu correo', html)
 
     def test_ve_las_pantallas_del_rol_cliente_y_ninguna_administrativa(self):
         from core.funciones import secure_module
@@ -309,20 +309,13 @@ class AccionesSensiblesTest(BaseSimple):
         self.confirmar()
         self.assertFalse(rs.correo_sin_confirmar(Usuario.objects.get(pk=self.persona.pk)))
 
-    def test_invitar_equipo_bloqueado_hasta_confirmar(self):
+    def test_invitar_equipo_sin_confirmar_el_correo(self):
         from autenticacion.models import Usuario
+        self.assertTrue(rs.correo_sin_confirmar(self.persona))
         with mock.patch('seguridad.view_bienvenida.pasos_disponibles', return_value=['marca', 'equipo', 'asistente']), \
                 mock.patch('seguridad.view_bienvenida.enviar') as enviar:
-            respuesta = self.cliente.post('/bienvenida/equipo/', {'correo': ['equipo@ejemplo.test'], 'rol': ['asesor']})
-            self.assertRedirects(respuesta, '/bienvenida/equipo/', fetch_redirect_response=False)
-            self.assertFalse(Usuario.objects.filter(email='equipo@ejemplo.test').exists())
-            enviar.assert_not_called()
             pagina = self.cliente.get('/bienvenida/equipo/').content.decode()
-            self.assertIn('Confirma tu correo para invitar a tu equipo', pagina)
-            self.assertIn('Reenviar enlace', pagina)
-            vacio = self.cliente.post('/bienvenida/equipo/', {'correo': [''], 'rol': ['asesor']})
-            self.assertRedirects(vacio, '/bienvenida/asistente/', fetch_redirect_response=False)
-            self.confirmar()
+            self.assertNotIn('Falta confirmar tu correo', pagina)
             respuesta = self.cliente.post('/bienvenida/equipo/', {'correo': ['equipo@ejemplo.test'], 'rol': ['asesor']})
             self.assertRedirects(respuesta, '/bienvenida/asistente/', fetch_redirect_response=False)
             self.assertTrue(Usuario.objects.filter(email='equipo@ejemplo.test').exists())
@@ -473,12 +466,11 @@ class SinCorreoTest(BaseSimple):
         self.assertIsNotNone(self.nuevo())
         self.correo.assert_not_called()
 
-    def test_aviso_amarillo_dice_a_quien_escribir_y_no_ofrece_reenviar(self):
+    def test_el_panel_no_muestra_aviso_de_correo_sin_confirmar(self):
         self.registrar()
         pagina = self.cliente.get('/bienvenida/', follow=True).content.decode()
-        self.assertIn('Ahora no podemos enviar correos. Escríbenos a soporte@ejemplo.test', pagina)
-        self.assertNotIn('Reenviar enlace', pagina)
-        self.assertNotIn('con el enlace que te enviamos', pagina)
+        self.assertNotIn('Falta confirmar tu correo', pagina)
+        self.assertNotIn('Ahora no podemos enviar correos', pagina)
 
     def test_reenviar_no_envia_y_lo_dice(self):
         self.registrar()
@@ -486,10 +478,6 @@ class SinCorreoTest(BaseSimple):
         self.correo.assert_not_called()
         self.assertContains(respuesta, 'Ahora no podemos enviar correos')
         self.assertNotContains(respuesta, 'Te enviamos un enlace nuevo')
-
-    def test_bloqueo_de_acciones_dice_a_quien_escribir(self):
-        self.assertIn('soporte@ejemplo.test', rs.aviso_confirmar(rs.PARA_INVITAR))
-        self.assertNotIn('Reenviar enlace', rs.aviso_confirmar(rs.PARA_INVITAR))
 
     def test_revisa_tu_correo_no_dice_que_envio(self):
         pagina = self.cliente.get(rs.URL_REVISA_CORREO).content.decode()
@@ -544,7 +532,7 @@ class LimitesV2Test(BaseSimple):
         self.assertEqual(rs.altas_por_dia_global(), 7)
 
 
-class ConstructorPideCorreoTest(BaseSimple):
+class ConstructorSinConfirmarCorreoTest(BaseSimple):
     def peticion(self, usuario):
         from django.contrib.messages.storage.fallback import FallbackStorage
         peticion = RequestFactory().post('/crm/constructor/', {'action': 'preparar', 'pestana': 'negocio'})
@@ -553,19 +541,13 @@ class ConstructorPideCorreoTest(BaseSimple):
         peticion._messages = FallbackStorage(peticion)
         return peticion
 
-    def test_sin_confirmar_no_prepara_y_con_confirmar_si(self):
+    def test_prepara_sin_confirmar_el_correo(self):
         from crm import view_constructor
         self.registrar()
         persona = self.nuevo()
+        self.assertTrue(rs.correo_sin_confirmar(persona))
         with mock.patch.object(view_constructor, 'acceso', return_value={'puede_cambiar': True}), \
                 mock.patch.object(view_constructor, '_preparar', return_value=HttpResponse('preparado')) as preparar:
-            peticion = self.peticion(persona)
-            respuesta = view_constructor._post(peticion)
-            self.assertEqual(respuesta.status_code, 302)
-            preparar.assert_not_called()
-            textos = [str(m) for m in peticion._messages]
-            self.assertTrue(any('Confirma tu correo para usar el Constructor con IA' in t for t in textos))
-            persona.correo_pendiente = False
             self.assertEqual(view_constructor._post(self.peticion(persona)).content, b'preparado')
             preparar.assert_called_once()
 

@@ -1,8 +1,8 @@
 """Reglas del registro público (/register/): contraseña propia, correo por confirmar y freno a las altas en masa.
 
 - Registro simple (2026-12-09): la cuenta nace activa, con sesión, `username` = correo, `is_staff` y el rol
-  GRUPO_REGISTRO; queda `correo_pendiente=True` hasta abrir el enlace del correo. Mientras tanto
-  `correo_sin_confirmar` frena invitar personas y el Constructor con IA (conectar redes no, decisión del dueño del 2026-12-09). Las cuentas del flujo anterior (inactivas
+  GRUPO_REGISTRO; queda `correo_pendiente=True` hasta abrir el enlace del correo. Desde el 2026-12-10 (pedido del
+  dueño) no frena nada: ni invitar, ni el Constructor con IA, ni avisos en el panel. Las cuentas del flujo anterior (inactivas
   hasta confirmar) siguen activándose con su enlace.
 - El token (`TokenVerificacion`) vence a las VIGENCIA_HORAS y sirve una sola vez: su firma incluye `is_active` y
   `correo_pendiente`, que cambian al confirmar. Su sal es otra que la de recuperar clave y la de las
@@ -53,9 +53,6 @@ URL_NO_FUI_YO = '/autenticacion/recuperar/'
 GRUPO_REGISTRO = 'Cliente'
 ALTAS_POR_DIA_GLOBAL = 100
 DIAS_CUENTA_NUEVA = 7
-PARA_INVITAR = 'invitar a tu equipo'
-PARA_CONSTRUCTOR = 'usar el Constructor con IA'
-TEXTO_PIDE_OTRO = 'Abre el enlace que te enviamos o pide otro con «Reenviar enlace» en el aviso amarillo del panel.'
 
 
 class SinGrupoRegistro(RuntimeError):
@@ -137,12 +134,6 @@ def aviso_sin_correo():
     if contacto:
         return f'Ahora no podemos enviar correos. Escríbenos a {contacto} y confirmamos tu correo.'
     return 'Ahora no podemos enviar correos. Pide a la administración de la plataforma que confirme tu correo.'
-
-
-def aviso_confirmar(para):
-    """Texto del bloqueo de una acción sensible mientras el correo no está confirmado."""
-    siguiente = TEXTO_PIDE_OTRO if correo_disponible() else aviso_sin_correo()
-    return f'Confirma tu correo para {para}. {siguiente}'
 
 
 def correo_sin_confirmar(usuario):

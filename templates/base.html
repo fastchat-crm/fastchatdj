@@ -36,7 +36,6 @@
     <link rel="stylesheet" href="/static/stylenew/selector_sesion_global.css?v1.4">
     <link rel="stylesheet" href="/static/css/seguridad/selector_perfil.css?v1.2">
     {% if request.selector_idioma %}<link rel="stylesheet" href="/static/css/core/selector_idioma.css?v1.2">{% endif %}
-    {% if request.user.correo_pendiente %}<link rel="stylesheet" href="/static/css/seguridad/aviso_correo.css?v1.0">{% endif %}
     {% textos_idioma %}
     <script src="/static/stylenew/selector_sesion_global.js?v1.6" defer></script>
     {% block head %}{% endblock %}
@@ -333,7 +332,6 @@
                     <a class="fw-semibold text-body text-decoration-underline" href="/seguridad/regresar-sesion/">{% trans "Volver a mi cuenta" %}</a>
                 </div>
             {% endif %}
-            {% if request.user.correo_pendiente and request.user.is_active %}{% include 'seguridad/_aviso_confirmar_correo.html' %}{% endif %}
             <!-- Breadcrumb modernizado -->
             <div class="row mb-2">
                 <div class="col-md-8">

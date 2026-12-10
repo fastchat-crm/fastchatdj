@@ -19,7 +19,6 @@ from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import render
 
 from core.funciones import addData, log, secure_module
-from public.registro_seguro import PARA_CONSTRUCTOR, aviso_confirmar, correo_sin_confirmar
 
 from . import ia_disponible
 from .constructor import aplicar as ap
@@ -211,7 +210,6 @@ def _sin_permiso(request):
     return _volver(request.POST.get('pestana') if request.POST.get('pestana') in PESTANAS else 'revision')
 
 
-ACCIONES_CON_CORREO_CONFIRMADO = ('preparar', 'regenerar', 'aplicar')
 
 
 def _post(request):
@@ -220,9 +218,6 @@ def _post(request):
     accion, parte = request.POST.get('action', ''), ''
     if accion.startswith('regenerar:'):
         accion, parte = accion.split(':', 1)
-    if accion in ACCIONES_CON_CORREO_CONFIRMADO and correo_sin_confirmar(request.user):
-        messages.error(request, aviso_confirmar(PARA_CONSTRUCTOR))
-        return _volver(request.POST.get('pestana') if request.POST.get('pestana') in PESTANAS else 'negocio')
     try:
         if accion == 'preparar':
             return _preparar(request)
