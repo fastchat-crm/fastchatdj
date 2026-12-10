@@ -2,7 +2,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.0">
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
 {% endblock %}
@@ -264,154 +264,7 @@
                     </div>
                 </div>
                 <div class="col-12 col-lg-6 ci-editor-centro">
-                    <div class="ci-barra-edicion" data-ci-barra role="toolbar" aria-label="Editar el arte">
-                        <span class="ci-barra-nombre" data-ci-barra-nombre>Toca un texto, el logo o la foto para editarlo</span>
-                        <div class="ci-barra-desliza">
-                            <div class="ci-barra-grupo" data-ci-barra-lienzo>
-                                <label class="visually-hidden" for="ci-barra-letra">Letra</label>
-                                <select class="form-select form-select-sm ci-barra-select" id="ci-barra-letra" data-ci-espejo-radio="ci_arte_letra" title="Letra de todo el arte">{% for valor, nombre in letras %}<option value="{{ valor }}">Letra: {{ nombre }}</option>{% endfor %}</select>
-                                <label class="visually-hidden" for="ci-barra-fondo">Fondo del texto</label>
-                                <select class="form-select form-select-sm ci-barra-select" id="ci-barra-fondo" data-ci-espejo-radio="ci_arte_fondo" title="Fondo del texto en todo el arte">{% for valor, nombre in fondos %}<option value="{{ valor }}">Fondo: {{ nombre }}</option>{% endfor %}</select>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-elemento hidden>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="menos" aria-label="Más pequeño" title="Más pequeño"><i class="fa fa-minus" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="mas" aria-label="Más grande" title="Más grande"><i class="fa fa-plus" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="negrita" aria-label="Negrita" title="Negrita" aria-pressed="false" hidden><i class="fa fa-bold" aria-hidden="true"></i></button>
-                                <span class="ci-barra-alinear" data-ci-barra-alinear>
-                                    <button type="button" class="btn btn-light btn-sm" data-ci-accion="alinear-ciclo" aria-label="Alinear a la izquierda" title="Alinear a la izquierda"><i class="fa fa-align-left" aria-hidden="true"></i></button>
-                                </span>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-color hidden>
-                                <button type="button" class="btn btn-light btn-sm ci-color-boton" data-ci-color-abrir aria-haspopup="dialog" aria-expanded="false" aria-controls="ci-color-pop" aria-label="Color" title="Color"><span class="ci-color-actual" data-ci-color-actual aria-hidden="true"></span></button>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-placa hidden>
-                                <label class="visually-hidden" for="ci-barra-placa">Fondo del texto</label>
-                                <select class="form-select form-select-sm ci-barra-select" id="ci-barra-placa" data-ci-barra-placa-elegir title="Fondo del texto">
-                                    <option value="">Fondo: Auto</option>
-                                    {% for clave, nombre in placas %}<option value="{{ clave }}">Fondo: {{ nombre }}</option>{% endfor %}
-                                </select>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-foto hidden>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="reencuadrar" title="Arrastra la foto para elegir qué parte se ve" data-ci-solo-imagen><i class="fa fa-crop-simple me-1" aria-hidden="true"></i>Reencuadrar</button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="acercar" data-ci-valor="-1" aria-label="Alejar la foto" title="Alejar la foto" data-ci-solo-imagen><i class="fa fa-magnifying-glass-minus" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="acercar" data-ci-valor="1" aria-label="Acercar la foto" title="Acercar la foto" data-ci-solo-imagen><i class="fa fa-magnifying-glass-plus" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="centrar" hidden><i class="fa fa-crosshairs me-1" aria-hidden="true"></i>Centrar</button>
-                                <label class="btn btn-light btn-sm mb-0" for="ci-foto" data-ci-solo-imagen><i class="fa fa-upload me-1" aria-hidden="true"></i>Subir otra</label>
-                                <label class="btn btn-light btn-sm mb-0" for="ci-video" data-ci-solo-video hidden><i class="fa fa-upload me-1" aria-hidden="true"></i>Cambiar video</label>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-ia hidden>
-                                <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="texto" title="Cambiar con IA" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Con IA</button>
-                                <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="imagen" title="Cambiar con IA" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Con IA</button>
-                                <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="video" title="Cambiar con IA" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Con IA</button>
-                            </div>
-                            <div class="ci-barra-grupo" data-ci-barra-ocultar hidden>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="ocultar" aria-label="Ocultar" title="Ocultar (Supr)"><i class="fa fa-eye-slash" aria-hidden="true"></i></button>
-                            </div>
-                            <div class="ci-barra-grupo ci-barra-global">
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="deshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled><i class="fa fa-rotate-left" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="opciones" aria-label="Más opciones" title="Más opciones (clic derecho)" aria-haspopup="menu" hidden><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-accion="automatico" aria-label="Volver al diseño automático" title="Volver al diseño automático" hidden><i class="fa fa-arrows-rotate" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="ci-ia-panel" data-ci-ia-panel role="region" aria-labelledby="ci-ia-titulo" hidden>
-                        <div class="ci-ia-cabecera">
-                            <span class="ci-ia-titulo" id="ci-ia-titulo" data-ci-ia-titulo>Pedir a la IA</span>
-                            <button type="button" class="btn btn-light btn-sm" data-ci-ia-cerrar aria-label="Cerrar"><i class="fa fa-xmark" aria-hidden="true"></i></button>
-                        </div>
-                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="texto" role="group" aria-label="Pedidos de ejemplo">{% for pedido in pedidos_texto %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
-                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="imagen" role="group" aria-label="Cambios de ejemplo" hidden>{% for pedido in pedidos_imagen %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
-                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="video" role="group" aria-label="Cambios de ejemplo para el video" hidden>{% for pedido in pedidos_video %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
-                        <div class="ci-ia-pedir">
-                            <label class="visually-hidden" for="ci-ia-pedido">Qué quieres cambiar</label>
-                            <input class="form-control form-control-sm" id="ci-ia-pedido" type="text" maxlength="300" data-ci-ia-pedido placeholder="Escribe qué quieres cambiar">
-                            <button type="button" class="btn btn-primary btn-sm" data-ci-ia-pedir><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Pedir</button>
-                        </div>
-                        <p class="ci-pasara ci-ia-pasara" data-ci-ia-pasara="imagen" role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ pasara_cambio_imagen }}</p>
-                        <p class="ci-pasara ci-ia-pasara" data-ci-ia-pasara="video" role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ pasara_cambio_video }}</p>
-                        <div class="ci-ia-propuesta" data-ci-ia-propuesta hidden>
-                            <span class="ci-ia-etiqueta">Propuesta de la IA · todavía no se aplicó</span>
-                            <p class="ci-ia-texto" data-ci-ia-texto></p>
-                            <video class="ci-ia-video" data-ci-ia-video muted loop playsinline controls hidden></video>
-                            <div class="ci-fila ci-fila-apretada">
-                                <button type="button" class="btn btn-primary btn-sm" data-ci-ia-usar><i class="fa fa-check me-1" aria-hidden="true"></i>Usar</button>
-                                <button type="button" class="btn btn-light btn-sm" data-ci-ia-descartar>Descartar</button>
-                            </div>
-                        </div>
-                        <p class="ci-estado-linea" data-ci-ia-estado role="status" aria-live="polite"></p>
-                    </div>
-                    <div class="ci-lienzo" data-ci-lienzo>
-                        <img class="ci-previa" data-ci-previa alt="Vista previa del arte" width="540" height="675">
-                        <div class="ci-video" data-ci-video-caja hidden>
-                            <video class="ci-video-medio" data-ci-video muted loop playsinline autoplay></video>
-                            <img class="ci-video-capa" data-ci-capa alt="Arte encima del video">
-                        </div>
-                        <div class="ci-edicion" data-ci-edicion role="group" aria-label="Elementos del arte" hidden></div>
-                        <div class="ci-texto-lienzo" data-ci-texto-lienzo hidden>
-                            <label class="visually-hidden" for="ci-texto-lienzo">Texto del elemento</label>
-                            <input class="form-control form-control-sm" id="ci-texto-lienzo" type="text" data-ci-texto-lienzo-campo>
-                        </div>
-                        <span class="ci-lienzo-estado" data-ci-estado-arte role="status" aria-live="polite"></span>
-                        <button type="button" class="cia-ampliar" data-cia-ampliar="arte" aria-label="Ampliar la vista previa" title="Ampliar" hidden><i class="fa fa-expand" aria-hidden="true"></i></button>
-                    </div>
-                    <div class="ci-lienzo-pie">
-                        <button type="button" class="btn btn-light btn-sm" data-ci-capas-abrir aria-expanded="false" aria-controls="ci-capas"><i class="fa fa-layer-group me-1" aria-hidden="true"></i>Capas</button>
-                        <div class="ci-escala" role="group" aria-label="Tamaño de la vista">
-                            <button type="button" class="btn btn-light btn-sm" data-ci-escala="ajustar" aria-pressed="true">Ajustar</button>
-                            <button type="button" class="btn btn-light btn-sm" data-ci-escala="0.5" aria-pressed="false">50%</button>
-                            <button type="button" class="btn btn-light btn-sm" data-ci-escala="1" aria-pressed="false">100%</button>
-                        </div>
-                    </div>
-                    <div class="ci-capas" id="ci-capas" data-ci-capas hidden>
-                        <span class="ci-capas-titulo">Capas <span class="ci-tenue">· la de arriba queda encima</span></span>
-                        <ul class="ci-capas-lista" data-ci-capas-lista></ul>
-                    </div>
-                    <div class="ci-color-pop" id="ci-color-pop" data-ci-color-pop role="dialog" aria-label="Color del elemento" hidden>
-                        <span class="ci-color-destino" data-ci-barra-destino hidden>
-                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="destino" data-ci-valor="color" aria-pressed="true">Texto del botón</button>
-                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="destino" data-ci-valor="fondo" aria-pressed="false">Fondo del botón</button>
-                        </span>
-                        <div class="ci-color-muestras">
-                            <button type="button" class="btn btn-light btn-sm" data-ci-accion="color" data-ci-valor="" aria-pressed="true" title="El color lo elige el arte para que se lea bien">Auto</button>
-                            {% for clave, nombre, valor in colores_elemento %}<button type="button" class="ci-muestra-color" data-ci-accion="color" data-ci-valor="{{ clave }}" data-ci-muestra="{{ valor }}" aria-label="Color {{ nombre }}" title="{{ nombre }}" aria-pressed="false"></button>{% endfor %}
-                        </div>
-                        <span class="ci-barra-aviso" data-ci-barra-aviso role="status" hidden><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>Este color se lee poco sobre lo que tiene debajo.</span>
-                    </div>
-                    <div class="ci-menu" data-ci-menu role="menu" aria-label="Opciones" hidden>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="editar"><i class="fa fa-pen" aria-hidden="true"></i><span>Editar texto</span><span class="ci-menu-atajo">Doble clic</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="ia"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i><span data-ci-menu-ia>Cambiar con IA…</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="reencuadrar"><i class="fa fa-crop-simple" aria-hidden="true"></i><span>Reencuadrar</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="subir"><i class="fa fa-upload" aria-hidden="true"></i><span data-ci-menu-subir>Subir otra foto</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="ampliar"><i class="fa fa-expand" aria-hidden="true"></i><span>Ampliar</span></button>
-                        <div class="ci-menu-fila" data-ci-menu-fila="tamano" role="group" aria-label="Tamaño">
-                            <span class="ci-menu-fila-nombre">Tamaño</span>
-                            <button type="button" class="ci-menu-icono" role="menuitem" data-ci-menu-editor="menos" aria-label="Más pequeño" title="Más pequeño"><i class="fa fa-minus" aria-hidden="true"></i></button>
-                            <button type="button" class="ci-menu-icono" role="menuitem" data-ci-menu-editor="mas" aria-label="Más grande" title="Más grande"><i class="fa fa-plus" aria-hidden="true"></i></button>
-                            <button type="button" class="ci-menu-icono" role="menuitemcheckbox" data-ci-menu-editor="negrita" aria-label="Negrita" title="Negrita" aria-checked="false"><i class="fa fa-bold" aria-hidden="true"></i></button>
-                        </div>
-                        <div class="ci-menu-fila" data-ci-menu-fila="alinear" role="group" aria-label="Alinear">
-                            <span class="ci-menu-fila-nombre">Alinear</span>
-                            <button type="button" class="ci-menu-icono" role="menuitemradio" data-ci-menu-editor="alinear" data-ci-valor="left" aria-label="Alinear a la izquierda" title="Alinear a la izquierda" aria-checked="false"><i class="fa fa-align-left" aria-hidden="true"></i></button>
-                            <button type="button" class="ci-menu-icono" role="menuitemradio" data-ci-menu-editor="alinear" data-ci-valor="center" aria-label="Centrar" title="Centrar" aria-checked="false"><i class="fa fa-align-center" aria-hidden="true"></i></button>
-                            <button type="button" class="ci-menu-icono" role="menuitemradio" data-ci-menu-editor="alinear" data-ci-valor="right" aria-label="Alinear a la derecha" title="Alinear a la derecha" aria-checked="false"><i class="fa fa-align-right" aria-hidden="true"></i></button>
-                        </div>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="color"><i class="fa fa-palette" aria-hidden="true"></i><span>Color…</span></button>
-                        <div class="ci-menu-fila" data-ci-menu-fila="placa">
-                            <label class="ci-menu-fila-nombre" for="ci-menu-placa">Fondo</label>
-                            <select class="form-select form-select-sm" id="ci-menu-placa" data-ci-menu-placa>
-                                <option value="">Auto</option>
-                                {% for clave, nombre in placas %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <span class="ci-menu-linea" data-ci-menu-linea aria-hidden="true"></span>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="frente"><i class="fa fa-arrows-up-to-line" aria-hidden="true"></i><span>Traer al frente</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="atras"><i class="fa fa-arrows-down-to-line" aria-hidden="true"></i><span>Enviar atrás</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="ocultar"><i class="fa fa-eye-slash" aria-hidden="true"></i><span data-ci-menu-ocultar>Ocultar</span><span class="ci-menu-atajo">Supr</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="restablecer"><i class="fa fa-arrows-rotate" aria-hidden="true"></i><span>Restablecer posición</span></button>
-                        <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="deshacer"><i class="fa fa-rotate-left" aria-hidden="true"></i><span>Deshacer</span><span class="ci-menu-atajo">Ctrl+Z</span></button>
-                    </div>
-                    <p class="ci-ayuda-edicion">Clic derecho o mantén presionado: más opciones · Doble clic: escribir · Supr oculta · Ctrl+Z deshace</p>
-                    <p class="ci-aviso-arte" data-ci-aviso-arte role="note" hidden></p>
+                    {% include 'whatsapp/planificador/_editor_arte.html' with p='ci' video=True foto_id='ci-foto' ampliar='arte' alt_previa='Vista previa del arte' alt_ampliar='Ampliar la vista previa' %}
                     <div class="ci-variantes-tira" data-ci-tira role="group" aria-label="Variantes de la imagen"></div>
                 </div>
                 <div class="col-12 col-lg-3 ci-editor-copy">
@@ -585,8 +438,9 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.1"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.1"></script>
+    <script src="/static/js/whatsapp/crear_ia_editor.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.2"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.2"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
 {% endblock %}

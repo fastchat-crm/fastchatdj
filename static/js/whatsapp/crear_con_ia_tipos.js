@@ -24,13 +24,15 @@
     var ESPERA_SONDEO = 8000;
     var estado = {
         tipo: '', paso: 'crear', borrador: '', consumos: [], restaurando: false,
-        carrusel: {diapositivas: [], elegida: 0, cola: [], componiendo: false},
+        carrusel: {diapositivas: [], elegida: 0, cola: [], componiendo: false, cargada: null},
         reel: {modo: 'video', video: '', videoUrl: '', cuadro: '', cuadroUrl: '', fotos: [], tarea: null, capaUrl: ''}
     };
     var temporizadorBorrador = null;
     var temporizadorPrevia = null;
     var temporizadorCapa = null;
     var temporizadorSondeo = null;
+    var CAMPO_DIAPOSITIVA = {titulo: 'titulo', subtitulo: 'texto', boton: 'boton', precio: 'precio'};
+    var editor = null;
 
     function leerJson(texto) {
         try {
@@ -94,6 +96,10 @@
         });
     }
 
+    function lista(valor) {
+        return (valor || '').split(',').filter(Boolean);
+    }
+
     function pedirImagen(datos) {
         return pedir(datos).then(function (respuesta) {
             if (!respuesta.ok) {
@@ -103,7 +109,14 @@
                     throw error;
                 });
             }
-            return respuesta.blob();
+            return respuesta.blob().then(function (blob) {
+                return {blob: blob, quitados: lista(respuesta.headers.get('X-Arte-Quitados')),
+                    sobra: decodeURIComponent(respuesta.headers.get('X-Arte-Sobra') || ''),
+                    cajas: leerJson(decodeURIComponent(respuesta.headers.get('X-Arte-Cajas') || '')),
+                    desborda: lista(respuesta.headers.get('X-Arte-Desborda')),
+                    inseguros: lista(respuesta.headers.get('X-Arte-Inseguros')),
+                    pocoContraste: lista(respuesta.headers.get('X-Arte-Poco-Contraste'))};
+            });
         });
     }
 
@@ -222,10 +235,80 @@
         });
     }
 
+    function disenoPropio(crudo) {
+        crudo = crudo && typeof crudo === 'object' ? crudo : {};
+        var zoom = parseFloat(crudo.zoom);
+        return {libre: crudo.libre && typeof crudo.libre === 'object' ? crudo.libre : null,
+            encuadre: crudo.encuadre && typeof crudo.encuadre === 'object' ? crudo.encuadre : null,
+            zoom: zoom >= 1 && zoom <= 2.5 ? zoom : 1};
+    }
+
     function nuevaDiapositiva(datos) {
         datos = datos || {};
         return {token: datos.token || '', url: datos.url || '', titulo: datos.titulo || '', texto: datos.texto || '',
-            boton: datos.boton || '', precio: datos.precio || '', escena: datos.escena || '', previa: '', firma: ''};
+            boton: datos.boton || '', precio: datos.precio || '', escena: datos.escena || '', previa: '', firma: '',
+            diseno: disenoPropio(datos.diseno), deshacer: [], respuesta: null, cajasAuto: {}};
+    }
+
+    function sincronizar() {
+        var diapositiva = estado.carrusel.cargada;
+        if (!diapositiva || !editor) { return; }
+        var datos = editor.datos();
+        diapositiva.diseno.libre = datos.libre || null;
+        diapositiva.diseno.encuadre = datos.encuadre || null;
+        diapositiva.cajasAuto = datos.cajasAuto || {};
+    }
+
+    function propioDe(diapositiva) {
+        if (diapositiva === estado.carrusel.cargada) { sincronizar(); }
+        var propio = {};
+        if (diapositiva.diseno.libre) { propio.libre = diapositiva.diseno.libre; }
+        if (diapositiva.diseno.encuadre) { propio.encuadre = diapositiva.diseno.encuadre; }
+        if (diapositiva.diseno.zoom && diapositiva.diseno.zoom !== 1) { propio.zoom = diapositiva.diseno.zoom; }
+        return propio;
+    }
+
+    function disenoDe(diapositiva) {
+        return Object.assign({}, diseno('c'), propioDe(diapositiva));
+    }
+
+    function cargarEnEditor(diapositiva) {
+        if (!editor || estado.carrusel.cargada === diapositiva) { return; }
+        sincronizar();
+        var anterior = estado.carrusel.diapositivas.indexOf(estado.carrusel.cargada);
+        estado.carrusel.cargada = diapositiva;
+        if (anterior !== -1) { encolarPrevia([anterior]); }
+        if (!diapositiva) { return; }
+        editor.cargar({libre: diapositiva.diseno.libre, encuadre: diapositiva.diseno.encuadre, deshacer: diapositiva.deshacer,
+            cajasAuto: diapositiva.cajasAuto, respuesta: diapositiva.respuesta});
+    }
+
+    function cambiarTodas(cambio, menos) {
+        sincronizar();
+        estado.carrusel.diapositivas.forEach(function (diapositiva) {
+            if (diapositiva === menos) { return; }
+            var propio = diapositiva.diseno;
+            var antes = window.CrearIAEditor.instantanea(propio.libre, propio.encuadre, propio.zoom);
+            if (cambio(propio) === false) { return; }
+            diapositiva.deshacer.push(antes);
+            if (diapositiva.deshacer.length > window.CrearIAEditor.MAX_DESHACER) { diapositiva.deshacer.shift(); }
+        });
+        var cargada = estado.carrusel.cargada;
+        estado.carrusel.cargada = null;
+        cargarEnEditor(cargada);
+    }
+
+    function aplicarATodas() {
+        var origen = estado.carrusel.cargada;
+        var total = estado.carrusel.diapositivas.length;
+        if (!origen || total < 2) { return; }
+        sincronizar();
+        var libre = origen.diseno.libre;
+        cambiarTodas(function (propio) { propio.libre = window.CrearIAEditor.copiaLibre(libre); return true; }, origen);
+        todasLasPrevias();
+        guardarYa();
+        texto('[data-ct-c-estado-aplicar]', 'Listo: ' + (total - 1) + (total === 2 ? ' diapositiva tomó' : ' diapositivas tomaron') +
+            ' este diseño. «Deshacer» en cada una lo revierte.');
     }
 
     function elegida() {
@@ -308,11 +391,14 @@
         $$('[data-ct-c-campo]').forEach(function (campo) {
             if (document.activeElement !== campo) { campo.value = diapositiva[campo.dataset.ctCCampo] || ''; }
         });
+        cargarEnEditor(diapositiva);
         var previa = $('[data-ct-c-previa]');
         var fuente = diapositiva.previa || diapositiva.url;
         previa.hidden = !fuente;
         if (fuente && previa.getAttribute('src') !== fuente) { previa.src = fuente; }
         $('[data-ct-c-sin-imagen]').hidden = Boolean(fuente);
+        if (editor) { editor.pintar(); }
+        $('[data-ct-c-aplicar]').disabled = total < 2;
         texto('[data-ct-c-generar-texto]', diapositiva.token ? 'Otra imagen con IA' : 'Generar imagen con IA');
         texto('[data-ct-c-pasara-una-texto]', (diapositiva.token ? 'se generará 1 imagen nueva con IA para esta diapositiva y reemplaza la actual.'
             : 'se generará 1 imagen con IA para esta diapositiva.') + ' Cuenta para el tope de IA del mes.' + costoEstimado(precioImagen));
@@ -323,7 +409,7 @@
 
     function firmaDe(diapositiva) {
         return JSON.stringify([diapositiva.token, diapositiva.titulo, diapositiva.texto, diapositiva.boton,
-            diapositiva.precio, diseno('c')]);
+            diapositiva.precio, disenoDe(diapositiva)]);
     }
 
     function encolarPrevia(indices) {
@@ -344,10 +430,13 @@
         pedirImagen({action: 'arte_componer', imagen_ia: diapositiva.token, tipo: 'publicacion',
             datos_arte: JSON.stringify({titulo_arte: diapositiva.titulo, subtitulo: diapositiva.texto,
                 boton: diapositiva.boton, precio: diapositiva.precio}),
-            arte_diseno: JSON.stringify(diseno('c'))}).then(function (blob) {
+            arte_diseno: JSON.stringify(disenoDe(diapositiva))}).then(function (resultado) {
             if (diapositiva.previa) { URL.revokeObjectURL(diapositiva.previa); }
-            diapositiva.previa = URL.createObjectURL(blob);
+            diapositiva.previa = URL.createObjectURL(resultado.blob);
             diapositiva.firma = firma;
+            delete resultado.blob;
+            diapositiva.respuesta = resultado;
+            if (diapositiva === estado.carrusel.cargada && editor) { editor.recibir(resultado); }
         }).catch(function (error) {
             if (error.vencida) {
                 diapositiva.token = '';
@@ -362,8 +451,11 @@
     }
 
     function programarPrevia() {
+        var diapositiva = elegida();
         clearTimeout(temporizadorPrevia);
-        temporizadorPrevia = setTimeout(function () { encolarPrevia([estado.carrusel.elegida]); }, ESPERA_PREVIA);
+        temporizadorPrevia = setTimeout(function () {
+            encolarPrevia([estado.carrusel.diapositivas.indexOf(diapositiva)]);
+        }, ESPERA_PREVIA);
     }
 
     function todasLasPrevias() {
@@ -393,7 +485,7 @@
             estado.carrusel.diapositivas = (json.diapositivas || []).map(function (datos, indice) {
                 var previa = anteriores[indice] || {};
                 return nuevaDiapositiva({token: previa.token, url: previa.url, titulo: datos.titulo, texto: datos.texto,
-                    escena: datos.escena, boton: indice === json.diapositivas.length - 1 ? json.boton : ''});
+                    escena: datos.escena, boton: indice === json.diapositivas.length - 1 ? json.boton : '', diseno: previa.diseno});
             });
             estado.carrusel.elegida = 0;
             if (json.copy) { $('[data-ct-copy]').value = json.copy; }
@@ -657,9 +749,9 @@
             var token = baseReel();
             if (!token || estado.reel.modo === 'fotos') { pintarReel(); return; }
             pedirImagen({action: 'video_capa', imagen_ia: token, tipo: 'video', datos_arte: JSON.stringify(datosArteReel()),
-                arte_diseno: JSON.stringify(diseno('r'))}).then(function (blob) {
+                arte_diseno: JSON.stringify(diseno('r'))}).then(function (resultado) {
                 if (estado.reel.capaUrl) { URL.revokeObjectURL(estado.reel.capaUrl); }
-                estado.reel.capaUrl = URL.createObjectURL(blob);
+                estado.reel.capaUrl = URL.createObjectURL(resultado.blob);
                 $('[data-ct-r-capa]').src = estado.reel.capaUrl;
             }).catch(function (error) {
                 if (error.vencida) {
@@ -1005,7 +1097,8 @@
             datos.estilo = $('[data-ct-c-estilo]').value;
             datos.arte_diseno = JSON.stringify(diseno('c'));
             datos.diapositivas = JSON.stringify(estado.carrusel.diapositivas.map(function (d) {
-                return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena};
+                return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
+                    diseno: propioDe(d)};
             }));
         } else {
             datos.action = 'reel_enviar';
@@ -1059,7 +1152,7 @@
         var tokens = tokensBorrador();
         return {
             tipo: estado.tipo, vista: 'crear', idea: idea(), campos: campos,
-            diseno: carrusel ? diseno('c') : diseno('r'),
+            diseno: carrusel ? (estado.carrusel.diapositivas[0] ? disenoDe(estado.carrusel.diapositivas[0]) : diseno('c')) : diseno('r'),
             copy: $('[data-ct-copy]').value, hashtags: $('[data-ct-hashtags]').value,
             cuentas: $$('[data-ct-cuenta]:checked').map(function (c) { return c.value; }),
             fecha: $('[data-ct-fecha]').value, consumos: estado.consumos.slice(),
@@ -1067,7 +1160,8 @@
             carrusel: {idea: $('[data-ct-c-idea]').value, cantidad: $('[data-ct-c-cantidad]').value,
                 estilo: $('[data-ct-c-estilo]').value, diseno: diseno('c'), elegida: estado.carrusel.elegida,
                 diapositivas: estado.carrusel.diapositivas.map(function (d) {
-                    return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena};
+                    return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
+                        diseno: propioDe(d)};
                 })},
             reel: {idea: $('[data-ct-r-idea]').value, modo: estado.reel.modo, campos: reelCampos, diseno: diseno('r'),
                 hasta: $('[data-ct-r-hasta]').value, estilo: $('[data-ct-r-estilo]').value,
@@ -1153,7 +1247,7 @@
         estado.carrusel.diapositivas = (carrusel.diapositivas || []).slice(0, MAXIMO).map(function (d) {
             var imagen = disponibles[d.token];
             return nuevaDiapositiva({token: imagen ? d.token : '', url: imagen ? imagen.url : '', titulo: d.titulo,
-                texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena});
+                texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena, diseno: d.diseno});
         });
         estado.carrusel.elegida = Math.min(parseInt(carrusel.elegida, 10) || 0, Math.max(0, estado.carrusel.diapositivas.length - 1));
         var reel = datos.reel || {};
@@ -1212,6 +1306,7 @@
             pintarCarrusel();
         }
         else if (boton.hasAttribute('data-ct-c-agregar')) { agregarDiapositiva(); }
+        else if (boton.hasAttribute('data-ct-c-aplicar')) { aplicarATodas(); }
         else if (boton.dataset.ctCMover) { moverDiapositiva(parseInt(boton.dataset.ctCMover, 10)); }
         else if (boton.hasAttribute('data-ct-c-quitar')) { quitarDiapositiva(); }
         else if (boton.dataset.ctIr) { irPaso(boton.dataset.ctIr); }
@@ -1250,6 +1345,19 @@
         if (campo.hasAttribute('data-ct-r-video')) { subirVideo(campo); return; }
         if (campo.hasAttribute('data-ct-r-fotos')) { subirFotos(campo); return; }
         if (campo.dataset.ctCDiseno) {
+            if (campo.dataset.ctCDiseno === 'posicion') {
+                cambiarTodas(function (propio) {
+                    if (!propio.libre) { return false; }
+                    propio.libre = null;
+                    return true;
+                });
+            } else if (campo.dataset.ctCDiseno === 'logo') {
+                cambiarTodas(function (propio) {
+                    if (!propio.libre || !propio.libre.logo) { return false; }
+                    window.CrearIAEditor.logoEnEsquina(propio.libre, campo.value);
+                    return true;
+                });
+            }
             todasLasPrevias();
         } else if (campo.dataset.ctRDiseno) {
             capa();
@@ -1286,5 +1394,107 @@
         if (evento.target.name === 'ci_tipo') { segunTipo(); }
     });
 
+    function cambiarImagenDiapositiva(boton, pedido) {
+        var diapositiva = estado.carrusel.cargada;
+        if (!diapositiva || !diapositiva.token) { return; }
+        boton.disabled = true;
+        editor.texto('[data-ci-ia-estado]', '');
+        var carga = cargando(boton, 'La IA está cambiando la imagen de esta diapositiva…', 'Puede tardar hasta un minuto. No cierres esta página.');
+        pedirJson({action: 'ia_cambiar_imagen', imagen_ia: diapositiva.token, pedido: pedido, escena: escenaDe(diapositiva),
+            estilo: $('[data-ct-c-estilo]').value, posicion: diseno('c').posicion, tipo: 'publicacion'}).then(function (json) {
+            if (json.error) { editor.texto('[data-ci-ia-estado]', json.message); return; }
+            if (!json.imagen || !json.imagen.token) { editor.texto('[data-ci-ia-estado]', 'No llegó ninguna imagen. Inténtalo de nuevo.'); return; }
+            if (estado.carrusel.cargada === diapositiva) { editor.guardarDeshacer(true); }
+            diapositiva.token = json.imagen.token;
+            diapositiva.url = json.imagen.url;
+            diapositiva.firma = '';
+            pintarCarrusel();
+            encolarPrevia([estado.carrusel.diapositivas.indexOf(diapositiva)]);
+            guardarYa();
+            editor.texto('[data-ci-ia-estado]', 'Listo: la diapositiva tiene la imagen nueva. «Deshacer» vuelve a la anterior.');
+            editor.pintarBarra();
+        }).catch(function () {
+            editor.texto('[data-ci-ia-estado]', 'No se pudo cambiar la imagen. Inténtalo de nuevo.');
+        }).then(function () {
+            carga.cerrar();
+            boton.disabled = false;
+        });
+    }
+
+    function montarEditor() {
+        var zona = $('[data-ct-c-editor-arte]');
+        if (!zona || !window.CrearIAEditor) { return; }
+        editor = window.CrearIAEditor.montar(zona, {
+            defecto: leerJson(raiz.dataset.ciLibreDefecto),
+            ambito: $('[data-ct-panel="carrusel"]'),
+            esVideo: function () { return false; },
+            conMedio: function () { return Boolean(estado.carrusel.cargada && estado.carrusel.cargada.token); },
+            nombreLienzo: function () { return 'Diapositiva ' + (estado.carrusel.elegida + 1) + ' · 4:5'; },
+            zoom: function () { return estado.carrusel.cargada ? estado.carrusel.cargada.diseno.zoom : 1; },
+            ponerZoom: function (valor) {
+                if (estado.carrusel.cargada) { estado.carrusel.cargada.diseno.zoom = parseFloat(valor) || 1; }
+            },
+            componer: function () {
+                sincronizar();
+                programarPrevia();
+                programarGuardado();
+            },
+            textoDe: function (clave) {
+                var diapositiva = estado.carrusel.cargada;
+                return diapositiva && CAMPO_DIAPOSITIVA[clave] ? diapositiva[CAMPO_DIAPOSITIVA[clave]] || '' : '';
+            },
+            largoTexto: function (clave) {
+                var control = $('[data-ct-c-campo="' + CAMPO_DIAPOSITIVA[clave] + '"]');
+                return control && control.maxLength > 0 ? control.maxLength : 120;
+            },
+            ponerTexto: function (clave, valor) {
+                var diapositiva = estado.carrusel.cargada;
+                var campo = CAMPO_DIAPOSITIVA[clave];
+                if (!diapositiva || !campo) { return; }
+                diapositiva[campo] = valor;
+                var control = $('[data-ct-c-campo="' + campo + '"]');
+                if (control) { control.value = valor; }
+                programarPrevia();
+                programarGuardado();
+            },
+            leerGlobal: function (nombre) {
+                var control = $('[data-ct-c-diseno="' + nombre + '"]');
+                return control ? control.value : '';
+            },
+            ponerGlobal: function (nombre, valor) {
+                var control = $('[data-ct-c-diseno="' + nombre + '"]');
+                if (!control || control.value === valor) { return; }
+                control.value = valor;
+                control.dispatchEvent(new Event('change', {bubbles: true}));
+            },
+            idea: function () { return $('[data-ct-c-idea]').value; },
+            pedirJson: pedirJson,
+            guardarYa: guardarYa,
+            instantanea: function () {
+                var diapositiva = estado.carrusel.cargada || {};
+                return {token: diapositiva.token || '', url: diapositiva.url || '', titulo: diapositiva.titulo || '',
+                    texto: diapositiva.texto || '', boton: diapositiva.boton || '', precio: diapositiva.precio || ''};
+            },
+            restaurar: function (previo) {
+                var diapositiva = estado.carrusel.cargada;
+                if (!diapositiva) { return; }
+                ['titulo', 'texto', 'boton', 'precio'].forEach(function (campo) {
+                    if (typeof previo[campo] === 'string') { diapositiva[campo] = previo[campo]; }
+                });
+                if (previo.token && previo.token !== diapositiva.token) {
+                    diapositiva.token = previo.token;
+                    diapositiva.url = previo.url || diapositiva.url;
+                    diapositiva.firma = '';
+                }
+                pintarCarrusel();
+                guardarYa();
+            },
+            iaImagen: cambiarImagenDiapositiva,
+            subir: function () { $('[data-ct-c-foto]').click(); },
+            ampliar: function () { if (window.CrearIAAmpliar && window.CrearIAAmpliar.carrusel) { window.CrearIAAmpliar.carrusel(); } }
+        });
+    }
+
+    montarEditor();
     if (!restaurar()) { segunTipo(); }
 })();

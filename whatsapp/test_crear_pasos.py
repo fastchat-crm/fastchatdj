@@ -272,7 +272,7 @@ class CrearPorPasosTest(Pantallas):
         for marca in ('data-ci-idea', 'Describe tu post', '¿Qué debe mostrar la imagen?', '¿Dónde irá el texto?',
                       'Generar textos', 'Subir mi foto', 'Subir mi video', 'Ajusta tu arte', '¿Dónde lo vas a publicar?',
                       'Mis posts', 'Me gusta, elegir redes', 'Enviar a publicación', 'Volver a adaptar',
-                      '/static/js/whatsapp/crear_con_ia.js?v2.1', '/static/css/whatsapp/crear_con_ia.css?v2.0',
+                      '/static/js/whatsapp/crear_con_ia.js?v2.2', '/static/css/whatsapp/crear_con_ia.css?v2.0',
                       'Promo 2×1 este fin de semana', 'Moderna', 'Franja de color', 'Inf. der.'):
             self.assertIn(marca, html)
         for oculto in ('mm-secreta', 'image-01', CLAVE_SECRETA):

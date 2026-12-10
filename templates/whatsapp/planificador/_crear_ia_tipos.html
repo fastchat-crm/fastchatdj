@@ -75,14 +75,17 @@
                             <div class="ct-tira" data-ct-c-tira role="group" aria-label="Diapositivas en orden"></div>
                             <p class="ct-vacio" data-ct-c-vacio><i class="fa fa-clone me-2" aria-hidden="true"></i>Describe tu carrusel y pulsa «Proponer diapositivas», o escríbelas tú.</p>
                             <div class="row g-3 ct-editor" data-ct-c-editor hidden>
-                                <div class="col-12 col-md-5">
-                                    <div class="ct-lienzo ct-lienzo-45" data-ct-c-lienzo>
-                                        <img class="ct-lienzo-img" data-ct-c-previa alt="Vista previa de la diapositiva" width="540" height="675" hidden>
-                                        <span class="ct-lienzo-vacio" data-ct-c-sin-imagen><i class="fa fa-image" aria-hidden="true"></i>Sin imagen todavía</span>
-                                        <button type="button" class="cia-ampliar" data-cia-ampliar="carrusel" aria-label="Ampliar las diapositivas" title="Ampliar" hidden><i class="fa fa-expand" aria-hidden="true"></i></button>
+                                <div class="col-12 col-lg-7">
+                                    <div class="ct-editor-arte" data-ct-c-editor-arte>
+                                        {% include 'whatsapp/planificador/_editor_arte.html' with p='ct-c' video=False carrusel=True foto_id='ct-c-foto' ampliar='carrusel' alt_previa='Vista previa de la diapositiva' alt_ampliar='Ampliar las diapositivas' %}
+                                    </div>
+                                    <div class="ct-aplicar">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-ct-c-aplicar><i class="fa fa-clone me-1" aria-hidden="true"></i>Aplicar este diseño a todas las diapositivas</button>
+                                        <p class="ci-pasara ct-pasara-chica" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ct-c-pasara-aplicar>las otras diapositivas toman la posición, el tamaño, el color, el fondo, la negrita y el orden de los elementos de esta. Sus textos y sus imágenes no cambian.</span></p>
+                                        <p class="ci-estado-linea" data-ct-c-estado-aplicar role="status" aria-live="polite"></p>
                                     </div>
                                 </div>
-                                <div class="col-12 col-md-7">
+                                <div class="col-12 col-lg-5">
                                     <p class="ct-num" data-ct-c-numero></p>
                                     <div class="mb-2">
                                         <label class="form-label" for="ct-c-titulo">Título</label>

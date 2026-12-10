@@ -194,6 +194,68 @@ class CarruselReelTest(Pantallas):
         from whatsapp import funciones_crear_ia
         self.assertEqual(funciones_crear_ia.url_reabrir(pieza), '')
 
+    def test_cada_diapositiva_se_compone_con_su_propio_diseno(self):
+        tokens = [self.subir((90, 90, 90)), self.subir((90, 90, 90))]
+        propio = {'libre': {'titulo': {'x': 0.1, 'y': 0.7, 'w': 0.8, 'h': 0.15, 'alinear': 'center', 'color': 'blanco',
+                                       'negrita': False, 'orden': 3},
+                            'inventado': {'x': 0, 'y': 0, 'w': 1, 'h': 1}},
+                  'encuadre': {'x': 0.2, 'y': -0.1}, 'zoom': 9}
+        diapositivas = [{'token': tokens[0], 'titulo': 'Mismo título', 'texto': 'Igual'},
+                        {'token': tokens[1], 'titulo': 'Mismo título', 'texto': 'Igual', 'diseno': propio}]
+        real = crear_con_ia.componer_arte
+        with mock.patch.object(crear_con_ia, 'componer_arte', wraps=real) as componer:
+            respuesta = self.post({'action': 'carrusel_enviar', 'diapositivas': json.dumps(diapositivas),
+                                   'arte_diseno': json.dumps({'posicion': 'arriba', 'libre': {'titulo': {}}}),
+                                   'cuentas': [self.sesion.pk], 'texto': 'Copy', 'programada_para': fecha()}).json()
+        self.assertFalse(respuesta[0]['error'], respuesta)
+        disenos = [llamada.args[3] for llamada in componer.call_args_list]
+        self.assertEqual(len(disenos), 2)
+        self.assertNotIn('libre', disenos[0])
+        self.assertEqual(disenos[0]['zoom'], 1.0)
+        self.assertEqual(disenos[1]['posicion'], 'arriba')
+        self.assertEqual(set(disenos[1]['libre']), {'titulo'})
+        self.assertEqual(disenos[1]['libre']['titulo']['y'], 0.7)
+        self.assertEqual(disenos[1]['libre']['titulo']['color'], 'blanco')
+        self.assertEqual(disenos[1]['encuadre'], {'x': 0.2, 'y': -0.1})
+        self.assertEqual(disenos[1]['zoom'], 2.5)
+        pieza = PublicacionProgramada.objects.get()
+        medios = list(pieza.medios.filter(status=True).order_by('orden'))
+        imagenes = []
+        for medio in medios:
+            with default_storage.open(medio.imagen.name, 'rb') as archivo:
+                imagenes.append(archivo.read())
+        self.assertNotEqual(imagenes[0], imagenes[1])
+        guardadas = pieza.datos_ia['arte']['diapositivas']
+        self.assertNotIn('diseno', guardadas[0])
+        self.assertEqual(guardadas[1]['diseno']['libre']['titulo']['x'], 0.1)
+        self.assertNotIn('libre', pieza.datos_ia['arte']['diseno'])
+
+    def test_el_borrador_guarda_y_devuelve_el_diseno_de_cada_diapositiva(self):
+        tokens = [self.subir(), self.subir()]
+        propio = {'libre': {'titulo': {'x': 0.05, 'y': 0.6, 'w': 0.9, 'h': 0.2, 'alinear': 'right', 'placa': 'negro'}},
+                  'encuadre': {'x': 0.1, 'y': 0}, 'zoom': 1.3}
+        estado = {'tipo': 'carrusel', 'vista': 'crear', 'idea': 'consejos',
+                  'campos': {'titulo_arte': 'Consejo 1', 'subtitulo': 'Texto'},
+                  'diseno': {'posicion': 'abajo', **propio},
+                  'carrusel': {'diseno': {'posicion': 'abajo'}, 'elegida': 1, 'diapositivas': [
+                      {'token': tokens[0], 'titulo': 'Consejo 1'},
+                      {'token': tokens[1], 'titulo': 'Consejo 2', 'diseno': propio}]}}
+        guardado = self.post({'action': 'guardar_borrador', 'datos': json.dumps(estado), 'tokens': json.dumps(tokens),
+                              'elegido': tokens[0]}).json()
+        self.assertFalse(guardado['error'], guardado)
+        html = self.entrar(self.dueno).get(f'{CREAR}?borrador={guardado["borrador"]}').content.decode()
+        import html as html_lib
+        import re
+        crudo = re.search(r'data-ci-borrador="([^"]*)"', html).group(1)
+        reabierto = json.loads(html_lib.unescape(crudo))
+        diapositivas = reabierto['datos']['carrusel']['diapositivas']
+        self.assertNotIn('diseno', diapositivas[0])
+        self.assertEqual(diapositivas[1]['diseno'], propio)
+        self.assertEqual(reabierto['datos']['carrusel']['elegida'], 1)
+        self.assertEqual({i['token'] for i in reabierto['imagenes']}, set(tokens))
+        copia = funciones_borradores_ia.duplicar(self.dueno, borrador_id=guardado['borrador'])
+        self.assertEqual(copia.datos['carrusel']['diapositivas'][1]['diseno'], propio)
+
     def test_el_carrusel_avisa_lo_que_falta_y_no_guarda(self):
         token = self.subir()
         base = {'action': 'carrusel_enviar', 'cuentas': [self.sesion.pk], 'programada_para': fecha()}

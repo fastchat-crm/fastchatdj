@@ -1642,7 +1642,8 @@ TikTok, LinkedIn y YouTube.
   botón, precio, escena) con su vista previa compuesta (`arte_componer`, tipo publicación). Imagen por diapositiva:
   `tipos_imagen` (tipo carrusel, clave por defecto de imágenes, 1 imagen sin letras, con la nota de serie para que
   combinen) o la foto propia (`arte_subir`). «Generar las imágenes que faltan» las pide una por una con pantalla de carga
-  y avance. Un solo diseño para todas (posición, color, letra, fondo del texto, logo).
+  y avance. Diseño común (posición, color, letra, fondo del texto, logo) y, encima, lo propio de cada diapositiva hecho
+  con el editor estilo Canva (ver «Editor estilo Canva en cada diapositiva del carrusel»).
 - **Reel (9:16).** `reel_textos`: título, subtítulo y botón del arte, escena y movimiento para la IA, gancho, frases y
   cierre, copy y hashtags. Tres orígenes: «Subir mi video» (`video_subir` de siempre), «Generar con IA» (`tipos_imagen`
   tipo reel hace el cuadro 9:16 y `reel_animar` lo anima con la clave por defecto de VIDEO, 5 o 10 s; la tarea queda como
@@ -1770,13 +1771,57 @@ Pedido del dueño: ver en grande «Así se verá», como con Fancybox (ya cargad
 la vista previa ya muestra (blob o URL; nada se vuelve a pedir al servidor):
 
 - **Arte de Publicación/Historia (editor):** botón redondo «Ampliar» (`data-cia-ampliar="arte"`) en la esquina inferior
-  derecha del lienzo; un clic normal en el lienzo sigue eligiendo y arrastrando. En el menú de clic derecho, «Ampliar»
+  derecha del lienzo (el arte se busca dentro de `[data-ci-vista="arte"]`, porque el lienzo del carrusel usa las mismas
+  marcas `data-ci-*`); un clic normal en el lienzo sigue eligiendo y arrastrando. En el menú de clic derecho, «Ampliar»
   aparece con la foto elegida o sin nada elegido (`crear_con_ia.js` llama a `window.CrearIAAmpliar.arte()`). En el tipo
   Video abre el video con la capa del arte encima.
 - **Vistas por red** (paso «¿Dónde lo vas a publicar?»): cada imagen de la grilla abre la galería de todas (también con
   Enter; las imágenes reciben `tabindex` y `role="button"`).
-- **Carrusel:** botón en la vista de la diapositiva o clic sobre ella: galería de todas las diapositivas con imagen,
-  empezando por la elegida.
+- **Carrusel:** botón en el lienzo de la diapositiva o «Ampliar» del clic derecho sobre la foto
+  (`window.CrearIAAmpliar.carrusel()`): galería de todas las diapositivas con imagen, empezando por la elegida. Un clic
+  sobre la diapositiva ya no amplía: elige la foto en el editor.
 - **Reel:** botón o clic en «Así se verá»: contenido HTML con el video en marcha (silenciado, en bucle) y el título y el
   logo encima, 9:16 ajustado a la pantalla (`.cia-reel`).
 Esc cierra y en celular se desliza entre imágenes (lo da Fancybox). El botón solo se ve cuando hay algo que ampliar.
+
+## Editor estilo Canva en cada diapositiva del carrusel (2026-12-10)
+
+Pedido del dueño: «en carrusel poder usarle el editor canvas así como si fuera imagen individual». La diapositiva
+elegida se edita con el mismo editor de Publicación (barra contextual, clic derecho y pulsación larga, arrastrar y
+cambiar tamaño con guías e imán, zoom de la vista, Capas, «Ampliar», color, fondo, negrita y orden por elemento,
+reencuadre de la foto, Deshacer y «Cambiar con IA»). El código no está duplicado:
+
+- **`static/js/whatsapp/crear_ia_editor.js`** (`window.CrearIAEditor.montar(nodo, opciones)`) es el editor con su
+  propio estado (cajas, `libre`, encuadre, elegido, pila de deshacer, menú, arrastre, panel «Pedir a la IA»). Todas sus
+  búsquedas quedan dentro de `nodo`; los oyentes de documento (teclado, cerrar menú) solo actúan si su editor se ve
+  (`activo`). Lo que depende de la pantalla llega en `opciones`: `componer`, `zoom`/`ponerZoom`, `textoDe`/`ponerTexto`
+  (el texto de cada elemento), `leerGlobal`/`ponerGlobal` (Letra y Fondo de la barra), `conMedio`, `esVideo`,
+  `nombreLienzo`, `idea`, `pedirJson`, `instantanea`/`restaurar` (lo que «Deshacer» devuelve tras un cambio con IA o
+  de texto), `iaImagen`, `iaVideo`/`iaUsarVideo`/`iaDescartarVideo`/`videoEnCurso` (solo Video), `subir` y `ampliar`.
+  Devuelve `recibir` (cajas, poco contraste y avisos de una vista previa), `datos`, `cargar` (otro estado, p. ej. otra
+  diapositiva con su propia pila de deshacer), `automatico`, `logoEnEsquina`, `guardarDeshacer`, `abrirIA`, `$` y
+  `texto`. «Cambiar con IA» de un texto usa `ia_elemento`; de la foto, lo que mande la pantalla.
+- **`templates/whatsapp/planificador/_editor_arte.html`**: la barra, el panel de IA, el lienzo, Capas, el color, el menú
+  y el aviso del arte, incluido con `p` (prefijo de los id: `ci` en Publicación, `ct-c` en Carrusel), `video`,
+  `carrusel`, `foto_id` y `ampliar`. `crear_con_ia.js` monta su editor en `.ci-editor-centro` y busca lo del lienzo con
+  `editor.$`, nunca en toda la página (el carrusel va antes en el DOM con las mismas marcas).
+- **Por diapositiva** (`crear_con_ia_tipos.js`): cada diapositiva lleva `diseno: {libre, encuadre, zoom}`, su pila de
+  deshacer y la última respuesta de su vista previa. Al elegir otra, el editor guarda la actual y carga la nueva. La
+  vista previa (`arte_componer`) va con el diseño común más el propio; la firma incluye ambos, así la tira de miniaturas
+  se rehace sola después de cada cambio. Texto: editar en el lienzo (doble clic) o «Usar» la propuesta de la IA escribe
+  en Título/Texto/Botón/Precio y escribir en el campo rehace el lienzo. La foto: «Cambiar foto con IA…» usa
+  `ia_cambiar_imagen` (clave por defecto de imágenes, tipo publicación 4:5, con la escena de la diapositiva) y
+  «Deshacer» vuelve a la imagen anterior; «Subir otra» usa el `arte_subir` de siempre.
+- **«Aplicar este diseño a todas las diapositivas»** (bajo el lienzo, con su «Esto es lo que pasará»): copia a las demás
+  las cajas libres de la elegida (posición, tamaño, color, fondo, negrita, orden, oculto); no copia textos, imágenes,
+  encuadre ni acercamiento. Cada diapositiva guarda antes su estado en su pila, así «Deshacer» en cada una lo revierte.
+  Cambiar la «Posición del texto» común vuelve todas al diseño automático y cambiar el «Logo» mueve la caja del logo de
+  las que están en modo libre (igual que en Publicación).
+- **Servidor**: `carrusel_enviar` lee el `diseno` de cada diapositiva (`crear_ia_carrusel_reel._diseno_propio`, validado
+  con `arte_compositor.diseno_limpio`: elementos desconocidos fuera, zoom de 1 a 2,5) y compone cada una con el diseño
+  común más el suyo; `arte['diapositivas'][n]['diseno']` lo guarda en la pieza (el `arte['diseno']` común sigue sin
+  `libre`).
+- **Borradores**: `carrusel.diapositivas[n].diseno` se guarda solo y se restaura al reabrir; el `diseno` de arriba del
+  borrador es el de la primera diapositiva, así la miniatura de Mis posts se ve como el lienzo. «Duplicar» lo conserva.
+- **Pruebas**: `whatsapp.test_crear_ia_carrusel_reel` (`test_cada_diapositiva_se_compone_con_su_propio_diseno`,
+  `test_el_borrador_guarda_y_devuelve_el_diseno_de_cada_diapositiva`).

@@ -50,9 +50,9 @@
     }
 
     function itemsArte() {
-        var video = $('[data-ci-video]');
-        if (seVe(video)) { return [conVideo(video, $('[data-ci-capa]'), 'Así se verá')]; }
-        var previa = $('[data-ci-previa]');
+        var video = $('[data-ci-vista="arte"] [data-ci-video]');
+        if (seVe(video)) { return [conVideo(video, $('[data-ci-vista="arte"] [data-ci-capa]'), 'Así se verá')]; }
+        var previa = $('[data-ci-vista="arte"] [data-ci-previa]');
         return seVe(previa) ? [imagen(fuente(previa), 'Así se verá')] : [];
     }
 
@@ -118,7 +118,6 @@
         }
         var adaptada = evento.target.closest('[data-ci-adaptados] .ci-adaptado img');
         if (adaptada && seVe(adaptada)) { ampliarAdaptado(adaptada); return; }
-        if (evento.target.closest('[data-ct-c-previa]')) { ampliar('carrusel'); return; }
         if (evento.target.closest('[data-ct-r-lienzo]') && !evento.target.closest('button')) { ampliar('reel'); return; }
         window.setTimeout(refrescar, 0);
     }, true);
@@ -133,6 +132,6 @@
     document.addEventListener('loadeddata', refrescar, true);
     document.addEventListener('emptied', refrescar, true);
 
-    window.CrearIAAmpliar = {arte: function () { ampliar('arte'); }, refrescar: refrescar};
+    window.CrearIAAmpliar = {arte: function () { ampliar('arte'); }, carrusel: function () { ampliar('carrusel'); }, refrescar: refrescar};
     refrescar();
 })();

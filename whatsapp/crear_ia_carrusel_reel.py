@@ -9,9 +9,11 @@ Carrusel (4:5, de 2 a 10 diapositivas, en Instagram, Facebook y TikTok como publ
   2. `generar_imagen`: una imagen por diapositiva con la clave por defecto de imágenes (o la foto propia con la acción
      `arte_subir` de siempre). Cada imagen espera como una variante más (token, `crear_con_ia`), con su propio tope
      diario (`MAX_IMAGENES_DIA`) para que un carrusel de 10 no se coma las vueltas de una publicación.
-  3. `enviar_carrusel`: compone cada diapositiva con la marca (mismo compositor y diseño que Publicación, 4:5) y arma
-     la pieza como «Nueva pieza» (`planificador.PiezaForm`, tipo carrusel, imágenes en orden): queda «Por aprobar» en
-     el Planificador y sale por el mismo publicador.
+  3. `enviar_carrusel`: compone cada diapositiva con la marca (mismo compositor que Publicación, 4:5): el diseño común
+     (posición, color, letra, fondo, logo) más lo propio de cada diapositiva hecho en el editor estilo Canva (cajas
+     libres, encuadre y acercamiento de la foto, `_diseno_propio`), y arma la pieza como «Nueva pieza»
+     (`planificador.PiezaForm`, tipo carrusel, imágenes en orden): queda «Por aprobar» en el Planificador y sale por el
+     mismo publicador.
 Reel (9:16, distinto de Video: sale como reel en Instagram y Facebook), tres orígenes:
   - «Subir mi video»: el `video_subir` de siempre; al enviar se pone el arte encima (`crear_con_ia.video_final`).
   - «Generar con IA»: `generar_imagen` hace un cuadro 9:16 y `animar_reel` lo anima con la clave por defecto de VIDEO
@@ -31,7 +33,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
-from . import crear_con_ia, estado_compartido, funciones_crear_ia, planificador
+from . import arte_compositor, crear_con_ia, estado_compartido, funciones_crear_ia, planificador
 from .crear_con_ia import ErrorIA
 
 TIPOS = ('carrusel', 'reel')
@@ -308,6 +310,18 @@ def _leer_lista(crudo):
     return datos if isinstance(datos, list) else []
 
 
+def _diseno_propio(crudo):
+    """Lo que una diapositiva cambia del diseño común en el editor: cajas libres (posición, tamaño, color, fondo, negrita
+    y orden de cada elemento), encuadre y acercamiento de su foto. Validado por el compositor; nunca lanza."""
+    if not isinstance(crudo, dict):
+        return {}
+    limpio = arte_compositor.diseno_limpio({c: crudo.get(c) for c in ('libre', 'encuadre', 'zoom')})
+    propio = {c: limpio[c] for c in ('libre', 'encuadre') if c in limpio}
+    if limpio['zoom'] != 1.0:
+        propio['zoom'] = limpio['zoom']
+    return propio
+
+
 def _leer_diapositivas(crudo):
     salida = []
     for cruda in _leer_lista(crudo)[:MAXIMO + 1]:
@@ -316,7 +330,8 @@ def _leer_diapositivas(crudo):
         salida.append({'token': str(cruda.get('token') or '')[:64], 'titulo': str(cruda.get('titulo') or '')[:60],
                        'texto': str(cruda.get('texto') or '')[:MAX_TEXTO_DIAPOSITIVA],
                        'boton': str(cruda.get('boton') or '')[:30], 'precio': str(cruda.get('precio') or '')[:30],
-                       'escena': str(cruda.get('escena') or '')[:crear_con_ia.MAX_ESCENA]})
+                       'escena': str(cruda.get('escena') or '')[:crear_con_ia.MAX_ESCENA],
+                       'diseno': _diseno_propio(cruda.get('diseno'))})
     return salida
 
 
@@ -364,8 +379,9 @@ def _cerrar_envio(usuario, guardada, post, tokens):
 
 
 def enviar_carrusel(usuario, post, ahora):
-    """Compone cada diapositiva con la marca (4:5, el diseño elegido) y guarda la pieza de tipo carrusel con las
-    imágenes en orden, «Por aprobar». Devuelve la pieza. Lanza `ValueError` con lo que hay que corregir."""
+    """Compone cada diapositiva con la marca (4:5, el diseño común más lo propio de esa diapositiva) y guarda la pieza
+    de tipo carrusel con las imágenes en orden, «Por aprobar». Devuelve la pieza. Lanza `ValueError` con lo que hay que
+    corregir."""
     diapositivas = _leer_diapositivas(post.get('diapositivas'))
     if not MINIMO <= len(diapositivas) <= MAXIMO:
         raise ValueError(TEXTO_CANTIDAD)
@@ -383,7 +399,8 @@ def enviar_carrusel(usuario, post, ahora):
         textos = crear_con_ia.textos_arte({'titulo_arte': diapositiva['titulo'], 'subtitulo': diapositiva['texto'],
                                            'boton': diapositiva['boton'], 'precio': diapositiva['precio']})
         try:
-            jpeg, _info = crear_con_ia.componer_arte(usuario, base, textos, diseno, 'publicacion')
+            jpeg, _info = crear_con_ia.componer_arte(usuario, base, textos, {**diseno, **diapositiva['diseno']},
+                                                     'publicacion')
         except ErrorIA as ex:
             raise ValueError(str(ex)) from None
         archivos.append(SimpleUploadedFile(f'diapositiva_{numero}.jpg', jpeg, content_type='image/jpeg'))
@@ -397,7 +414,8 @@ def enviar_carrusel(usuario, post, ahora):
             'subtitulo': crear_con_ia._palabras(primera['texto'], 10)[:120], 'boton': '', 'precio': '',
             'posicion': diseno['posicion'], 'estilo': crear_con_ia._estilo(post.get('estilo')),
             'escena': primera['escena'], 'diseno': diseno,
-            'diapositivas': [{c: d[c] for c in ('titulo', 'texto', 'boton', 'precio', 'escena')} for d in diapositivas]}
+            'diapositivas': [{**{c: d[c] for c in ('titulo', 'texto', 'boton', 'precio', 'escena')},
+                              **({'diseno': d['diseno']} if d['diseno'] else {})} for d in diapositivas]}
     guardada = planificador.guardar(form, usuario, None, arte=arte, con_ia=True)
     return _cerrar_envio(usuario, guardada, post, [d['token'] for d in diapositivas])
 
