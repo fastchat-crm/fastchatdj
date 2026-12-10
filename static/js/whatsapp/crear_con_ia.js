@@ -47,6 +47,41 @@
             headers: {'X-Requested-With': 'XMLHttpRequest'}});
     }
 
+    function cargando(boton, mensaje, detalle, pantalla) {
+        var caja = pantalla ? document.body : (boton.closest('.ci-tarjeta, .card, section') || raiz);
+        var capa = document.createElement('div');
+        capa.className = 'ci-cargando' + (pantalla ? ' ci-cargando-pantalla' : '');
+        capa.setAttribute('role', 'status');
+        capa.setAttribute('aria-live', 'polite');
+        var giro = document.createElement('span');
+        giro.className = 'ci-cargando-giro';
+        giro.setAttribute('aria-hidden', 'true');
+        var titulo = document.createElement('p');
+        titulo.className = 'ci-cargando-texto';
+        titulo.textContent = mensaje;
+        var ayuda = document.createElement('p');
+        ayuda.className = 'ci-cargando-detalle';
+        ayuda.textContent = detalle || '';
+        var reloj = document.createElement('p');
+        reloj.className = 'ci-cargando-reloj';
+        reloj.textContent = '0 s';
+        capa.appendChild(giro);
+        capa.appendChild(titulo);
+        capa.appendChild(ayuda);
+        capa.appendChild(reloj);
+        caja.classList.add('ci-con-carga');
+        caja.appendChild(capa);
+        var inicio = Date.now();
+        var intervalo = window.setInterval(function () {
+            reloj.textContent = Math.floor((Date.now() - inicio) / 1000) + ' s';
+        }, 1000);
+        return function () {
+            window.clearInterval(intervalo);
+            if (capa.parentNode) { capa.parentNode.removeChild(capa); }
+            caja.classList.remove('ci-con-carga');
+        };
+    }
+
     function pedirJson(datos) {
         return pedir(datos).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
             return Array.isArray(json) ? (json[0] || {}) : json;
@@ -268,6 +303,7 @@
         if (!idea) { texto('[data-ci-estado-textos]', 'Describe tu post: de qué trata, a quién va y qué quieres lograr.'); return; }
         boton.disabled = true;
         texto('[data-ci-estado-textos]', 'Escribiendo los textos…');
+        var listo = cargando(boton, 'La IA está escribiendo tus textos…', 'Título, subtítulo, botón, copy y hashtags. Suele tardar entre 5 y 30 segundos.');
         pedirJson({action: 'ia_textos', idea: idea, tipo: estado.tipo}).then(function (json) {
             if (json.error) { texto('[data-ci-estado-textos]', json.message); return; }
             llenarTextos(json, false);
@@ -275,7 +311,7 @@
             texto('[data-ci-estado-textos]', 'Listo: revisa y ajusta los textos. Ahora la imagen.');
         }).catch(function () {
             texto('[data-ci-estado-textos]', 'No se pudieron generar los textos. Inténtalo de nuevo.');
-        }).then(function () { boton.disabled = false; });
+        }).then(function () { listo(); boton.disabled = false; });
     }
 
     function otroCopy(boton) {
@@ -283,13 +319,14 @@
         if (!idea) { texto('[data-ci-estado-copy]', 'Escribe la idea del post en «Crear post».'); return; }
         boton.disabled = true;
         texto('[data-ci-estado-copy]', 'Escribiendo otro copy…');
+        var listo = cargando(boton, 'La IA está escribiendo otro copy…', 'El título y la imagen no cambian.');
         pedirJson({action: 'ia_textos', idea: idea, tipo: estado.tipo}).then(function (json) {
             if (json.error) { texto('[data-ci-estado-copy]', json.message); return; }
             llenarTextos(json, true);
             texto('[data-ci-estado-copy]', 'Listo: el título y la imagen no cambiaron.');
         }).catch(function () {
             texto('[data-ci-estado-copy]', 'No se pudo escribir otro copy.');
-        }).then(function () { boton.disabled = false; });
+        }).then(function () { listo(); boton.disabled = false; });
     }
 
     function pintarTira() {
@@ -316,6 +353,7 @@
         if (!escena) { texto('[data-ci-estado-imagen]', 'Cuenta qué debe mostrar la imagen.'); return; }
         boton.disabled = true;
         texto('[data-ci-estado-imagen]', 'Generando las imágenes. Puede tardar hasta un minuto…');
+        var listo = cargando(boton, 'Generando tus imágenes con IA…', 'Puede tardar hasta un minuto. No cierres esta página.');
         pedirJson({action: 'ia_variantes', escena: escena, estilo: marcado('ci_estilo'), posicion: marcado('ci_posicion'),
             variantes: $('[data-ci-variantes]').value, tipo: estado.tipo}).then(function (json) {
             if (json.error) { texto('[data-ci-estado-imagen]', json.message); return; }
@@ -328,7 +366,7 @@
             ir('arte');
         }).catch(function () {
             texto('[data-ci-estado-imagen]', 'No se pudo generar la imagen. Inténtalo de nuevo.');
-        }).then(function () { boton.disabled = false; });
+        }).then(function () { listo(); boton.disabled = false; });
     }
 
     function subir(entrada) {
@@ -661,6 +699,8 @@
         boton.disabled = true;
         var nombre = boton.innerHTML;
         boton.textContent = esVideo() ? 'Armando tu video…' : 'Enviando…';
+        var listo = cargando(boton, esVideo() ? 'Armando tu video…' : 'Enviando tu publicación…',
+            'Queda en el Planificador como «Por aprobar». No cierres esta página.', true);
         pedirJson(datos).then(function (json) {
             if (json.error) {
                 error.textContent = json.message || 'No se pudo enviar.';
@@ -668,10 +708,12 @@
                 return;
             }
             window.location.href = json.to || raiz.dataset.ciPlanificador;
+            return 'sale';
         }).catch(function () {
             error.textContent = 'No se pudo enviar. Inténtalo de nuevo.';
             error.hidden = false;
-        }).then(function () {
+        }).then(function (resultado) {
+            if (resultado !== 'sale') { listo(); }
             boton.disabled = false;
             boton.innerHTML = nombre;
         });

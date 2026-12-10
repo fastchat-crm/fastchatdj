@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.2">
 {% endblock %}
 
 {% block content %}
@@ -34,6 +34,34 @@
                 <h1 class="ci-titulo" id="ci-titulo-crear">Crear post</h1>
                 <p class="ci-sub">1. Describe tu post y genera los textos · 2. Genera la imagen con IA o sube tu foto o video · 3. Ajusta y elige tus redes</p>
             </div>
+            {% if marca_ia %}
+                <div class="card ci-tarjeta ci-marca mb-3">
+                    <div class="card-body">
+                        <div class="ci-marca-cab">
+                            {% if marca_ia.logo_url %}<img class="ci-marca-logo" src="{{ marca_ia.logo_url }}" alt="Logo de {{ marca_ia.nombre|default:'tu marca' }}">{% else %}<span class="ci-marca-logo ci-marca-sin-logo" aria-hidden="true"><i class="fa fa-store"></i></span>{% endif %}
+                            <div class="ci-marca-nombres">
+                                <p class="ci-marca-titulo">Tu marca <span class="ci-tenue">· con esto trabaja la IA</span></p>
+                                <p class="ci-marca-nombre">{{ marca_ia.nombre|default:"Sin nombre todavía" }}</p>
+                            </div>
+                            <div class="ci-marca-colores" aria-label="Colores de la marca">{% for c in marca_ia.colores %}<span class="ci-marca-color" data-ci-muestra="{{ c }}" title="{{ c }}"></span>{% endfor %}</div>
+                            <div class="ci-marca-acciones">
+                                <button type="button" class="btn btn-light btn-sm" data-bs-toggle="collapse" data-bs-target="#ci-marca-detalle" aria-expanded="false" aria-controls="ci-marca-detalle"><i class="fa fa-eye me-2" aria-hidden="true"></i>Ver mi marca</button>
+                                {% if url_mi_marca %}<a class="btn btn-light btn-sm" href="{{ url_mi_marca }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>Editar</a>{% endif %}
+                            </div>
+                        </div>
+                        <div class="collapse" id="ci-marca-detalle">
+                            <dl class="row g-2 ci-marca-datos">
+                                <div class="col-12"><dt>A qué se dedica</dt><dd>{{ marca_ia.descripcion|default:"Sin definir" }}</dd></div>
+                                <div class="col-12 col-md-4"><dt>Letra de los títulos</dt><dd>{{ marca_ia.letra|default:"La de la plantilla" }}</dd></div>
+                                <div class="col-12 col-md-4"><dt>Tono</dt><dd>{{ marca_ia.tono|default:"Sin definir" }}</dd></div>
+                                <div class="col-12 col-md-4"><dt>Productos y servicios</dt><dd>{{ marca_ia.productos }} producto{{ marca_ia.productos|pluralize }} · {{ marca_ia.servicios }} servicio{{ marca_ia.servicios|pluralize }}</dd></div>
+                                <div class="col-12 col-md-6"><dt>Hashtags de la marca</dt><dd>{{ marca_ia.hashtags|default:"Sin definir" }}</dd></div>
+                                <div class="col-12 col-md-6"><dt>Cierre y contacto</dt><dd>{{ marca_ia.cierre|default:"Sin definir" }}</dd></div>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
             <div class="row g-2 mb-3 ci-tipos" role="radiogroup" aria-label="¿Qué vas a publicar?">
                 {% for t in tipos %}
                     <div class="col-6 col-md-4 col-xl">
@@ -383,5 +411,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.2"></script>
 {% endblock %}

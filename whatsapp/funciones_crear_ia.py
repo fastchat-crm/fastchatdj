@@ -122,6 +122,29 @@ def reabrir(usuario, pieza):
             'tiktok_privacidad': iniciales.get('tiktok_privacidad') or ''}
 
 
+def resumen_marca(usuario):
+    """Lo que la IA toma de Mi marca para crear: nombre, a qué se dedica, logo, colores, letra, tono, hashtags, cierre y
+    cuántos productos y servicios hay. None si la persona no tiene marca."""
+    from crm import equipos_marca as eq
+    from crm import funciones_marca
+    try:
+        perfil, _rol = eq.marca_del_usuario(usuario)
+        if perfil is None:
+            return None
+        datos = funciones_marca.datos_pantalla(perfil, usuario)
+    except Exception:
+        return None
+    colores = datos['colores']
+    return {
+        'nombre': perfil.nombre_empresa or '', 'descripcion': perfil.descripcion_empresa or '',
+        'logo_url': datos['logo_url'],
+        'colores': [c for c in (colores['principal'], colores['secundario'], colores['acento'], *colores['apoyo_extra']) if c],
+        'letra': perfil.get_tipografia_display() if perfil.tipografia else '',
+        'tono': datos['voz']['tono'], 'hashtags': datos['voz']['hashtags'], 'cierre': datos['voz']['cierre'],
+        'productos': perfil.get_productos().count(), 'servicios': perfil.get_servicios().count(),
+    }
+
+
 def contexto(usuario, admin, ahora, pieza=None):
     """Todo lo que pinta la pantalla: opciones de cada paso, estado de los proveedores, cuentas por red, Mis posts y, si
     se reabre una pieza, lo guardado."""
@@ -155,7 +178,7 @@ def contexto(usuario, admin, ahora, pieza=None):
         'aviso_texto': aviso_texto, 'aviso_imagen': aviso_imagen,
         'pasara': crear_con_ia.TEXTO_PASARA_VARIANTES, 'maximo_variantes': crear_con_ia.MAX_VARIANTES,
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
-        'mis_posts': mis_posts(usuario),
+        'mis_posts': mis_posts(usuario), 'marca_ia': resumen_marca(usuario),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),
         'fecha_inicial': (abierta or {}).get('fecha') or inicial.strftime(planificador.FORMATO_FECHA),
         'hora_minima': (ahora + timedelta(minutes=2)).strftime(planificador.FORMATO_FECHA),
