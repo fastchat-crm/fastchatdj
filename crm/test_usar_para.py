@@ -84,8 +84,12 @@ class UsarParaTest(TestCase):
 
     def test_el_modal_muestra_las_cuatro_funciones_con_su_estado_y_sin_la_clave(self):
         html = self.post({'action': 'form_key', 'pk': str(self.gemini.pk)}).json()['html']
-        self.sin_secretos(html)
+        self.sin_secretos(html[html.index('id="ciaUsarPara"'):])
         self.assertIn('id="ciaUsarPara"', html)
+        self.assertIn('<div class="form-check cia-usar-switch">', html)
+        self.assertNotIn('role="switch"', html)
+        self.assertIn('<div class="col-12 col-md-5 d-none" data-cia-usar-caja-modelo>', self.fila(html, 'general'))
+        self.assertIn('<div class="col-12 col-md-5" data-cia-usar-caja-modelo>', self.fila(html, 'imagenes'))
         self.assertLess(html.index('</form>'), html.index('id="ciaUsarPara"'))
         general = self.fila(html, 'general')
         self.assertNotIn(' checked', general)
@@ -237,7 +241,7 @@ class ArchivosTest(SimpleTestCase):
         for texto in ("'simular_usar_para'", "'confirmar_usar_para'", 'csrfmiddlewaretoken', 'location.reload()'):
             self.assertIn(texto, js)
         indice = leer('crm/templates/crm/centro_ia/index.html')
-        self.assertIn('<script src="/static/js/crm/centro_ia_usar_para.js?v1.0" defer></script>', indice)
+        self.assertIn('<script src="/static/js/crm/centro_ia_usar_para.js?v1.1" defer></script>', indice)
         self.assertIn('<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>', indice)
         self.assertIn('<button type="button" class="btn btn-primary" id="ciaGuardarKey">Guardar</button>', indice)
         for nombre in ('_usar_para.html', '_simulacion_usar_para.html', '_form_key.html'):

@@ -16,7 +16,7 @@ from django.shortcuts import render
 
 from core.funciones import addData, log, secure_module
 from crm import (topes_ia, view_centro_ia_claves, view_centro_ia_constructor, view_centro_ia_hermanas,
-                 view_centro_ia_precios, view_centro_ia_usar_para, view_centro_ia_uso, view_centro_ia_ver_clave)
+                 view_centro_ia_precios, view_centro_ia_usar_para, view_centro_ia_uso)
 from seguridad.perfiles import es_administrador_plataforma
 from crm.ia_config import (
     CAMPOS_HEREDABLES,
@@ -411,28 +411,30 @@ def _es_global(key):
     return bool(key and key.es_global and key.perfil_id is None)
 
 
-def _form_global(form, key):
-    """Formulario de una key global: el secreto no se muestra y el respaldo solo puede ser otra key global."""
-    _ocultar_secretos(form, key)
+def _form_global(form, key, mostrar_clave=False):
+    """Formulario de una key global: el respaldo solo puede ser otra key global."""
+    _ocultar_secretos(form, key, mostrar_clave)
     _respaldo_solo_global(form)
     return form
 
 
-def _ocultar_secretos(form, key):
-    """Al editar cualquier key, el secreto y la contraseña no se muestran (solo los 4 últimos de la clave) y un campo
-    vacío conserva el valor actual (`_conservar_secretos`)."""
+def _ocultar_secretos(form, key, mostrar_clave=False):
+    """Al editar una key, un campo secreto vacío conserva el valor actual (`_conservar_secretos`). La contraseña de la
+    conexión avanzada no se muestra. La clave API, con `mostrar_clave` (el formulario que se abre para editarla), se
+    muestra completa para copiarla (pedido del dueño, 2026-12-10: secretos siempre visibles para quien puede editarla;
+    `_key_del_perfil` ya limita a las claves propias y, las globales, al administrador de la plataforma)."""
     from django import forms as dj_forms
-    from crm.claves_defecto import ultimos
-    fin = ultimos(key)
     for campo in CAMPOS_SECRETOS:
         actual = form.fields[campo]
         actual.required = False
+        if campo == 'descripcion' and mostrar_clave:
+            actual.widget.attrs.update({'autocomplete': 'off', 'spellcheck': 'false', 'data-cia-clave-valor': ''})
+            actual.help_text = ''
+            continue
         attrs = {k: v for k, v in actual.widget.attrs.items() if k != 'data-parsley-required'}
         actual.widget = dj_forms.PasswordInput(render_value=False, attrs={
             **attrs, 'autocomplete': 'new-password', 'placeholder': 'Déjalo vacío para conservar el actual'})
         actual.help_text = 'No se muestra. Vacío: se conserva.'
-    if fin:
-        form.fields['descripcion'].help_text = f'Termina en …{fin}. Vacío: se conserva.'
 
 
 def _conservar_secretos(post, key):
@@ -465,19 +467,27 @@ def _form_key(request, perfil):
     form = ApiKeyIAForm(instance=key, request=request) if key else ApiKeyIAForm(request=request)
     global_nueva = _global_nueva(request, key)
     if _es_global(key):
-        _form_global(form, key)
+        _form_global(form, key, mostrar_clave=True)
     elif key:
-        _ocultar_secretos(form, key)
+        _ocultar_secretos(form, key, mostrar_clave=True)
     elif global_nueva:
         _respaldo_solo_global(form)
     avanzada = bool(key and (key.proveedor in PROVEEDORES_CON_CONEXION or key.base_url or key.usuario))
     html = get_template('crm/centro_ia/_form_key.html').render(
         {'form': form, 'key': key, 'request': request, 'global_nueva': global_nueva, 'avanzada_abierta': avanzada,
-         'ver_clave': bool(key) and view_centro_ia_ver_clave.puede_ver(request),
          'usar_para': view_centro_ia_usar_para.contexto(request, key),
          'proveedores_con_conexion': ','.join(str(p) for p in PROVEEDORES_CON_CONEXION)}, request
     )
-    return JsonResponse({'error': False, 'html': html, 'pk': key.id if key else ''})
+    respuesta = JsonResponse({'error': False, 'html': html, 'pk': key.id if key else ''})
+    if key:
+        from core.funciones import save_log_entry
+        from crm.claves_defecto import ultimos
+        fin = ultimos(key) or '----'
+        save_log_entry(f'Vio la clave completa de la API key IA {key.pk} (termina en …{fin})', request, 'change',
+                       obj=key)
+        respuesta['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0, private'
+        respuesta['Pragma'] = 'no-cache'
+    return respuesta
 
 
 def _guardar_key(request, perfil):

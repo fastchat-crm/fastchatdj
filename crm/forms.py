@@ -471,7 +471,9 @@ _PROVEEDORES_REQUIEREN_BASE_URL = (7,)
 _ETIQUETAS_API_KEY = {
     'alias': ('Alias', ''),
     'proveedor': ('Proveedor', ''),
-    'modelo': ('Modelo', 'Del mismo proveedor. Vacío: el predeterminado.'),
+    'modelo': ('Código del modelo', 'Es el código que se envía al proveedor. Se llena al elegir un modelo; edítalo si el '
+                                    'proveedor lo renombra o no está en la lista. Vacío = el modelo por defecto del '
+                                    'proveedor.'),
     'descripcion': ('Clave API', ''),
     'base_url': ('Base URL', 'Obligatoria en Huawei MaaS. En los demás, solo si usas un servidor propio.'),
     'usuario': ('Usuario', ''),
@@ -494,7 +496,7 @@ class ApiKeyIAForm(ModelFormBase):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
         super().__init__(*args, **kwargs)
         self._limitar_respaldos()
-        self._conservar_modelo_actual()
+        self._modelo_a_mano()
         self._video_solo_administrador()
         for campo, (etiqueta, ayuda) in _ETIQUETAS_API_KEY.items():
             self.fields[campo].label, self.fields[campo].help_text = etiqueta, ayuda
@@ -521,16 +523,38 @@ class ApiKeyIAForm(ModelFormBase):
                 self.fields[k].widget.attrs['col'] = '4'
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
+        self.fields['modelo_lista'].widget.attrs.update({'class': 'form-select', 'data-cia-modelo-lista': ''})
+        self.fields['modelo'].widget.attrs.update({'data-cia-modelo-codigo': '', 'autocomplete': 'off',
+                                                   'spellcheck': 'false', 'placeholder': 'Ej.: deepseek-v4.1-flash-1017'})
 
-    def _conservar_modelo_actual(self):
-        """Una key guardada con un modelo que no está en la lista (cargado fuera de este formulario) se puede editar sin
-        cambiarle el modelo: se ofrece como opción y, si se conserva, no se valida contra la lista."""
+    def _modelo_a_mano(self):
+        """«Modelo» es una lista de ayuda (catálogo del código y modelos con precio en Modelos y precios) y «Código del
+        modelo» es lo que se guarda: se llena al elegir de la lista y se puede escribir a mano si el proveedor publica un
+        modelo que la lista no tiene (pedido del dueño, 2026-12-10). El código se valida con `clean_modelo`, no contra
+        la lista."""
+        from crm.models import PrecioModeloIA
+        catalogo = list(ApiKeyIA._meta.get_field('modelo').choices)
+        conocidos = {valor for valor, _texto in catalogo}
+        try:
+            con_precio = sorted({m.strip() for m in PrecioModeloIA.objects.filter(status=True).values_list('modelo', flat=True)
+                                 if m and m.strip() not in conocidos})
+        except Exception:
+            con_precio = []
+        catalogo += [(m, f'{m} (de Modelos y precios)') for m in con_precio]
         actual = (self.instance.modelo or '').strip() if self.instance.pk else ''
-        validos = {valor for valor, _texto in ApiKeyIA._meta.get_field('modelo').choices}
-        self._modelo_fuera_de_lista = actual if actual and actual not in validos else ''
-        if self._modelo_fuera_de_lista:
-            campo = self.fields['modelo']
-            campo.choices = [*campo.choices, (actual, f'{actual} (actual)')]
+        self.fields['modelo'] = forms.CharField(required=False, max_length=100, widget=forms.TextInput)
+        self.fields['modelo_lista'] = forms.ChoiceField(
+            required=False, label='Modelo', help_text='Elige uno de la lista o escribe el código abajo.',
+            choices=[('', 'Elige de la lista o escribe el código abajo')] + catalogo,
+            initial=actual if actual in {v for v, _t in catalogo} else '')
+
+    def clean_modelo(self):
+        from crm.view_centro_ia_precios import NOMBRE_MODELO
+        modelo = (self.cleaned_data.get('modelo') or '').strip()
+        if modelo and not NOMBRE_MODELO.match(modelo):
+            raise forms.ValidationError('Escribe el código tal como lo da el proveedor: letras, números, puntos, '
+                                        'guiones, dos puntos o barras, hasta 100 caracteres.')
+        return modelo
 
     def _es_administrador(self):
         from seguridad.perfiles import es_administrador_plataforma
@@ -541,13 +565,12 @@ class ApiKeyIAForm(ModelFormBase):
         if self._es_administrador():
             return
         from agents_ai.providers.capacidades import es_modelo_video
-        campo = self.fields['modelo']
+        campo = self.fields['modelo_lista']
         campo.choices = [(valor, texto) for valor, texto in campo.choices if not es_modelo_video(valor)]
 
     def _get_validation_exclusions(self):
         excluidos = super()._get_validation_exclusions()
-        if self._modelo_fuera_de_lista and self.cleaned_data.get('modelo') == self._modelo_fuera_de_lista:
-            excluidos.add('modelo')
+        excluidos.add('modelo')
         return excluidos
 
     def _limitar_respaldos(self):

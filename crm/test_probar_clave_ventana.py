@@ -96,7 +96,7 @@ class VentanasDelNavegadorTest(SimpleTestCase):
         self.assertIn("'Motivo: ' + [r.titulo || 'La clave no respondió', r.message].filter(Boolean).join('. ');", bloque)
         self.assertNotIn('innerHTML', bloque)
         self.assertIn("(res.activo === false ? 'cia-resultado-error' : 'cia-resultado-aviso')", fuente)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.6', fuente)
+        self.assertIn('/static/css/crm/centro_ia.css?v3.7', fuente)
         css = leer('static/css/crm/centro_ia.css')
         self.assertIn('.cia-resultado-aviso {\n    background: #fffbeb;\n    color: #854d0e;\n}', css)
 

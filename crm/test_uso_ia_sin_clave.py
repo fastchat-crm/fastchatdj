@@ -7,6 +7,7 @@ registro de umbrales, ni en ninguna pantalla o acción de lectura del Centro de 
 """
 import logging
 import os
+import re
 from datetime import datetime
 
 import django
@@ -154,7 +155,14 @@ class PantallasDelCentroTest(Base):
                              datos)
             self.assertEqual(r.status_code, 200, datos)
             self.assertFalse(r.json()['error'], datos)
-            self.sin_secretos(r.content.decode('utf-8'), str(datos))
+            texto = r.content.decode('utf-8')
+            if datos.get('pk'):
+                html = r.json()['html']
+                campo = re.search(r'<input[^>]*name="descripcion"[^>]*>', html).group(0)
+                self.assertIn('data-cia-clave-valor', campo, datos)
+                self.assertIn('no-store', r['Cache-Control'], datos)
+                texto = html.replace(campo, '')
+            self.sin_secretos(texto, str(datos))
         self.sin_secretos('\n'.join(self.captura.mensajes), 'logging')
 
 

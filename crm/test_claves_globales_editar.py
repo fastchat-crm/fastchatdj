@@ -8,6 +8,7 @@ simula:
 """
 import json
 import os
+import re
 from unittest import mock
 
 import django
@@ -138,17 +139,23 @@ class IdorTest(Base):
 
 
 class AdministradorTest(Base):
-    def test_la_ficha_de_una_global_no_muestra_el_secreto(self):
+    def test_la_ficha_de_una_global_muestra_la_clave_completa_y_no_la_contrasena(self):
+        from django.contrib.admin.models import LogEntry
         r = self.accion(self.admin, {'action': 'form_key', 'pk': str(self.general.pk)})
         self.assertFalse(r['error'])
         self.assertEqual(r['pk'], self.general.pk)
         html = r['html']
-        for secreto in (SECRETO, SECRETO[:-4], CONTRASENA):
-            self.assertNotIn(secreto, html)
-        self.assertIn('Termina en …wxyz', html)
-        self.assertIn('type="password" name="descripcion"', html)
+        campo = re.search(r'<input[^>]*name="descripcion"[^>]*>', html).group(0)
+        self.assertIn('type="text"', campo)
+        self.assertIn(f'value="{SECRETO}"', campo)
+        self.assertIn('data-cia-clave-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>', html)
+        self.assertNotIn('fa-eye', html)
+        self.assertNotIn(CONTRASENA, html)
         self.assertIn('type="password" name="contrasena"', html)
-        self.assertIn('Déjalo vacío para conservar el actual', html)
+        self.assertNotIn('Termina en', html)
+        entrada = LogEntry.objects.filter(change_message__startswith='Vio la clave completa').latest('pk')
+        self.assertIn(f'API key IA {self.general.pk} (termina en …wxyz)', entrada.change_message)
+        self.assertNotIn(SECRETO, entrada.change_message)
         self.assertIn(f'<option value="{self.respaldo.pk}">Respaldo (#{self.respaldo.pk})</option>', html)
         self.assertNotIn('Ajena', html)
 
@@ -561,18 +568,49 @@ class ModeloFueraDeListaTest(Base):
                                          alias='Huawei', proveedor=7, modelo='deepseek-v4.1-flash',
                                          base_url='https://ejemplo.invalid/v1')
         r = self.accion(self.admin, {'action': 'form_key', 'pk': str(huawei.pk)})
-        self.assertIn('<option value="deepseek-v4.1-flash" selected>deepseek-v4.1-flash (actual)</option>', r['html'])
+        campo = re.search(r'<input[^>]*name="modelo"[^>]*>', r['html']).group(0)
+        self.assertIn('value="deepseek-v4.1-flash"', campo)
+        self.assertIn('data-cia-modelo-codigo', campo)
+        self.assertIn('<option value="" selected>Elige de la lista o escribe el código abajo</option>', r['html'])
         r = self.accion(self.admin, self.datos_edicion(huawei, alias='Huawei nueva', base_url='https://ejemplo.invalid/v1'))
         self.assertFalse(r['error'], r)
         huawei.refresh_from_db()
         self.assertEqual((huawei.alias, huawei.modelo, huawei.descripcion),
                          ('Huawei nueva', 'deepseek-v4.1-flash', 'sk-falsa-huawei-no-real-7777'))
 
-    def test_otro_modelo_fuera_de_lista_sigue_rechazado(self):
-        r = self.accion(self.admin, self.datos_edicion(self.respaldo, modelo='MiniMax-Inventado'))
+    def test_un_codigo_escrito_a_mano_se_guarda_y_se_usa(self):
+        huawei = ApiKeyIA.objects.create(perfil=None, es_global=True, descripcion='sk-falsa-huawei-no-real-8888',
+                                         alias='Huawei', proveedor=7, modelo='deepseek-v4.1-flash',
+                                         base_url='https://ejemplo.invalid/v1')
+        r = self.accion(self.admin, self.datos_edicion(huawei, modelo=' deepseek-v4.1-flash-1017 ',
+                                                       base_url='https://ejemplo.invalid/v1'))
+        self.assertFalse(r['error'], r)
+        huawei.refresh_from_db()
+        self.assertEqual(huawei.modelo, 'deepseek-v4.1-flash-1017')
+        self.assertEqual(huawei.descripcion, 'sk-falsa-huawei-no-real-8888')
+        from crm.view_mientrenamiento import _probar_apikey_simple
+        with mock.patch('crm.view_mientrenamiento._construir_llm_prueba') as construir:
+            construir.return_value.invoke.side_effect = RuntimeError('sin red')
+            _probar_apikey_simple(huawei)
+        self.assertEqual(construir.call_args.args[1], 'deepseek-v4.1-flash-1017')
+
+    def test_un_codigo_con_caracteres_raros_se_rechaza(self):
+        r = self.accion(self.admin, self.datos_edicion(self.respaldo, modelo='MiniMax-M2"><script>'))
         self.assertTrue(r['error'])
+        self.assertIn('Escribe el código tal como lo da el proveedor', r['form'][0]['modelo'])
         self.respaldo.refresh_from_db()
         self.assertEqual(self.respaldo.modelo, 'MiniMax-M2')
+
+    def test_un_modelo_de_video_escrito_a_mano_no_lo_asigna_un_cliente(self):
+        propia = ApiKeyIA.objects.create(perfil=self.perfil_cliente, descripcion='sk-falsa-propia-video-0001',
+                                         alias='Mía', proveedor=9, modelo='MiniMax-M2')
+        r = self.accion(self.cliente, self.datos_edicion(propia, modelo='MiniMax-H3-Lite'))
+        self.assertTrue(r['error'])
+        self.assertIn('Los modelos de video solo los asigna el administrador', r['form'][0]['modelo'])
+        propia.refresh_from_db()
+        self.assertEqual(propia.modelo, 'MiniMax-M2')
+        html = self.accion(self.cliente, {'action': 'form_key', 'pk': str(propia.pk)})['html']
+        self.assertNotIn('<option value="MiniMax-H3-Lite"', html)
 
 
 class EncabezadoTest(TestCase):
@@ -649,13 +687,16 @@ class TarjetasDelPerfilTest(Base):
 
 
 class SecretoDeClavePropiaTest(Base):
-    def test_al_editar_una_clave_propia_tampoco_se_muestra_el_secreto_y_vacio_lo_conserva(self):
+    def test_al_editar_una_clave_propia_se_ve_completa_y_vacio_la_conserva(self):
         propia = ApiKeyIA.objects.create(perfil=self.perfil_cliente, descripcion='sk-falsa-propia-no-real-0707-abcd',
                                          alias='Mía', proveedor=3, modelo='gpt-4o-mini', contrasena=CONTRASENA)
         html = self.accion(self.cliente, {'action': 'form_key', 'pk': str(propia.pk)})['html']
-        for secreto in ('sk-falsa-propia-no-real-0707-abcd', 'sk-falsa-propia-no-real-0707', CONTRASENA):
-            self.assertNotIn(secreto, html)
-        self.assertIn('Termina en …abcd', html)
+        self.assertIn('value="sk-falsa-propia-no-real-0707-abcd"', html)
+        self.assertNotIn(CONTRASENA, html)
+        ajena = ApiKeyIA.objects.create(perfil=None, es_global=True, descripcion='sk-falsa-global-ajena-0909',
+                                        alias='Global', proveedor=3, modelo='gpt-4o-mini')
+        r = self.accion(self.cliente, {'action': 'form_key', 'pk': str(ajena.pk)})
+        self.assertNotIn('sk-falsa-global-ajena-0909', str(r))
         r = self.accion(self.cliente, self.datos_edicion(propia, alias='Mía nueva'))
         self.assertFalse(r['error'], r)
         propia.refresh_from_db()

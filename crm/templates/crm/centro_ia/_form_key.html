@@ -7,6 +7,10 @@
         <div class="row g-3">
             {% include 'crm/centro_ia/_campo_key.html' with campo=form.alias col='col-md-6' %}
             {% include 'crm/centro_ia/_campo_key.html' with campo=form.proveedor col='col-md-6' %}
+            <div class="col-12 col-md-6">
+                <label class="form-label cia-form-label" for="{{ form.modelo_lista.id_for_label }}">{{ form.modelo_lista.label }}</label>
+                {{ form.modelo_lista }}
+            </div>
             {% include 'crm/centro_ia/_campo_key.html' with campo=form.modelo col='col-md-6' %}
             <div class="col-12 col-md-6">
                 <span class="form-label cia-form-label d-block">Estado</span>
@@ -16,17 +20,15 @@
                 </div>
                 <div class="invalid-feedback d-block small" id="ciaErrorKey_estado"></div>
             </div>
-            {% if ver_clave %}
-                <div class="col-12 cia-ver-clave" data-cia-ver-clave data-pk="{{ key.id }}" data-url="/crm/centro-ia/ver-clave/" data-csrf="{{ csrf_token }}">
+            {% if key %}
+                <div class="col-12 cia-ver-clave" data-cia-clave>
                     <label class="form-label cia-form-label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
                     <div class="input-group">
                         {{ form.descripcion }}
-                        <button type="button" class="btn btn-secondary" data-cia-ver-ojo aria-label="Mostrar clave" aria-pressed="false" aria-controls="{{ form.descripcion.id_for_label }}"><i class="fa fa-eye" aria-hidden="true"></i></button>
-                        <button type="button" class="btn btn-secondary d-none" data-cia-ver-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
+                        <button type="button" class="btn btn-secondary" data-cia-clave-copiar><i class="fa fa-copy me-1" aria-hidden="true"></i>Copiar</button>
                     </div>
-                    {% if form.descripcion.help_text %}<div class="form-text">{{ form.descripcion.help_text }}</div>{% endif %}
                     <div class="invalid-feedback d-block small" id="ciaErrorKey_{{ form.descripcion.name }}"></div>
-                    <div class="small mt-1 cia-ver-estado" data-cia-ver-estado role="status" aria-live="polite"></div>
+                    <div class="small mt-1 cia-ver-estado" data-cia-clave-estado role="status" aria-live="polite"></div>
                 </div>
             {% else %}
                 {% include 'crm/centro_ia/_campo_key.html' with campo=form.descripcion col='' %}

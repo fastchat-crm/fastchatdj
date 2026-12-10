@@ -783,7 +783,7 @@ class PantallaTest(Base):
         self.assertNotIn('console.', js)
         indice = leer('crm/templates/crm/centro_ia/index.html')
         self.assertIn('/static/js/crm/centro_ia_varios_usos.js?v1.2', indice)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.6', indice)
+        self.assertIn('/static/css/crm/centro_ia.css?v3.7', indice)
         self.assertIn('ciaPruebaEnlace', indice)
 
     def test_la_confirmacion_de_costo_va_antes_de_llamar(self):

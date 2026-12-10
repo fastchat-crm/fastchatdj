@@ -22,8 +22,14 @@
         });
     }
 
+    function mostrarModelo(fila) {
+        var marcada = fila.querySelector('[data-cia-usar-switch]').checked;
+        fila.querySelector('[data-cia-usar-caja-modelo]').classList.toggle('d-none', !marcada);
+    }
+
     function restaurar(caja) {
         caja.querySelectorAll('[data-cia-usar-switch]').forEach(function (el) { el.checked = el.defaultChecked; });
+        caja.querySelectorAll('[data-cia-usar-fila]').forEach(mostrarModelo);
         caja.querySelectorAll('[data-cia-usar-modelo]').forEach(function (el) {
             var original = Array.prototype.find.call(el.options, function (o) { return o.defaultSelected; });
             el.value = original ? original.value : (el.options[0] ? el.options[0].value : '');
@@ -93,6 +99,7 @@
         var fila = el.closest('[data-cia-usar-fila]');
         if (!fila) { return; }
         if (el.matches('[data-cia-usar-switch]')) {
+            mostrarModelo(fila);
             simular(fila, el.checked);
         } else if (el.matches('[data-cia-usar-modelo]') && fila.querySelector('[data-cia-usar-switch]').checked) {
             simular(fila, true);

@@ -1,16 +1,16 @@
 <section class="cia-form-seccion cia-usar-para" id="ciaUsarPara" data-pk="{{ key.id }}" data-url="{{ request.path }}" data-csrf="{{ csrf_token }}">
     <h6 class="cia-form-titulo"><i class="fa fa-share-nodes me-2"></i>Usar para</h6>
-    <p class="cia-usar-intro">La misma clave sirve para varias funciones, cada una con su modelo. No hace falta volver a pegarla.</p>
+    <p class="cia-usar-intro">Marca para qué sirve esta clave. Al marcar una función eliges su modelo; no hace falta volver a pegar la clave.</p>
     {% for f in usar_para.filas %}
         <div class="cia-usar-fila{% if f.bloqueada %} cia-usar-bloqueada{% endif %}" data-cia-usar-fila data-funcion="{{ f.funcion }}">
         <div class="row g-2 align-items-center">
             <div class="col-12 col-md-3">
-                <div class="form-check form-switch cia-usar-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" id="ciaUsar_{{ f.funcion }}" data-cia-usar-switch{% if f.encendida %} checked{% endif %}{% if f.bloqueada %} disabled{% endif %}>
+                <div class="form-check cia-usar-switch">
+                    <input class="form-check-input" type="checkbox" id="ciaUsar_{{ f.funcion }}" data-cia-usar-switch{% if f.encendida %} checked{% endif %}{% if f.bloqueada %} disabled{% endif %}>
                     <label class="form-check-label" for="ciaUsar_{{ f.funcion }}"><i class="fa {{ f.icono }} me-1" aria-hidden="true"></i>{{ f.nombre }}</label>
                 </div>
             </div>
-            <div class="col-12 col-md-5">
+            <div class="col-12 col-md-5{% if not f.encendida %} d-none{% endif %}" data-cia-usar-caja-modelo>
                 <select class="form-select" data-cia-usar-modelo aria-label="Modelo para {{ f.nombre|lower }}"{% if f.bloqueada or f.fija %} disabled{% endif %}>
                     {% for m in f.modelos %}
                         <option value="{{ m.valor }}"{% if m.valor == f.modelo %} selected{% endif %}>{{ m.texto }}</option>

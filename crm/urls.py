@@ -17,7 +17,6 @@ from .view_perfilempresa import perfil_empresa
 from .view_prueba_chatbot import probar_chatbot_view
 from .view_rag import ragColeccionView
 from .view_centro_ia import centro_ia_view
-from .view_centro_ia_ver_clave import ver_clave_view
 from .view_tema_organizacion import tema_css_view, tema_muestra_view, tema_muestra_css_view
 from whatsapp.view_pipeline import pipelineView
 from whatsapp.rutas_viejas import a_la_ruta_nueva
@@ -157,11 +156,6 @@ urlpatterns.append(
          name='crm_api_captura_local')
 )
 
-# Clave completa de una API key IA en "Editar clave" (solo el Administrador de la plataforma, POST con CSRF). Fuera de
-# crm_urls: no es un módulo del menú.
-urlpatterns.append(
-    path('centro-ia/ver-clave/', ver_clave_view, name='centro_ia_ver_clave')
-)
 
 # Hoja CSS con los colores de la organización del usuario o de la plataforma, y muestra para la
 # vista previa (ver .ai/docs/tema_organizacion.md). Fuera de crm_urls: no son módulos del menú y las

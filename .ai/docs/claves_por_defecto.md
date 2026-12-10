@@ -188,18 +188,26 @@ prefijo `deepseek` de suscripción. Cada uno trae su formulario con el precio en
     En la de imágenes de MiniMax además avisa el costo y genera una imagen de verdad ("Una taza de café sobre una mesa
     de madera, foto de producto"); la ventana muestra una miniatura JPEG de 256 px en memoria (data URL), que no se
     guarda. La de video queda deshabilitada hasta la integración.
-  - Editar cualquier key (global o del perfil) no muestra el secreto ni la contraseña (vacío conserva el valor) y conserva
-    un modelo que no está en la lista si no se cambia (`ApiKeyIAForm._conservar_modelo_actual`). El formulario va por
+  - Modelo (2026-12-10, pedido del dueño): «Modelo» es una lista de ayuda (`ApiKeyIA.modelo` choices + los modelos con
+    precio en Modelos y precios) y «Código del modelo» es lo que se guarda: se llena al elegir de la lista y se escribe a
+    mano si el proveedor publica un modelo que no está (ej. `deepseek-v4.1-flash-1017` en Huawei MaaS). Se valida con el
+    patrón `NOMBRE_MODELO` de `view_centro_ia_precios.py` (`ApiKeyIAForm.clean_modelo`), no contra las choices
+    (`_get_validation_exclusions` saca `modelo` del `full_clean`; sin migración). Las guardias de `clean` (video solo del
+    administrador, prefijos por proveedor, imagen/video en claves que responden chats) aplican igual al código escrito.
+    JS: `static/js/crm/centro_ia_form_key.js` (lista → código y Copiar).
+  - Clave API visible (2026-12-10, pedido del dueño: secretos siempre visibles): al editar, el campo «Clave API» trae la
+    clave completa (descifrada por `EncryptedTextField`) con «Copiar», sin ojo. Solo llega a quien puede abrir ese
+    formulario (`_key_del_perfil`: las propias; las globales solo el administrador de la plataforma). La respuesta de
+    `form_key` va con `Cache-Control: no-store` y cada apertura queda en LogEntry («Vio la clave completa de la API key
+    IA N (termina en …xxxx)», nunca el valor). La contraseña de la conexión avanzada sigue oculta (vacío conserva).
+    Se retiró el ojo y su endpoint `/crm/centro-ia/ver-clave/`.
+  - Editar cualquier key (global o del perfil): vacío en la clave o la contraseña conserva el valor. El formulario va por
     secciones (Clave, Conexión avanzada plegable salvo Huawei MaaS o datos cargados, Límites) y "Activa" usa el
     interruptor Switchery del proyecto (`js-switch`). Ventana estándar de `static/css/core/ventanas.css` (cabecera blanca,
     X de 36 px; sin el gris propio de antes) y botones rellenos de 38 px (Cancelar gris, Guardar azul).
-  - Ojo de «Clave API» (solo administrador de la plataforma, `crm/view_centro_ia_ver_clave.py`): con el campo vacío pide
-    la clave por POST con CSRF a `/crm/centro-ia/ver-clave/` (no-store, registro en LogEntry y en el log de la aplicación
-    con quién y qué clave, nunca el valor; otro cliente 403, inexistente 404, 30 por hora) y la muestra EN el mismo
-    campo 30 s con «Copiar»; luego la borra. Al guardar, si sigue sin editar, se vacía antes de enviar: vacío = se
-    conserva. Con algo escrito, el ojo solo muestra lo escrito.
   - «Usar para» (`crm/view_centro_ia_usar_para.py`, `_usar_para.html`, `centro_ia_usar_para.js`), solo al editar una
-    clave global: una fila por función (General, Imágenes, Video, Vectorizar) con interruptor, modelo del mismo
+    clave global: una fila por función (General, Imágenes, Video, Vectorizar) con casilla (el selector de modelo solo
+    aparece con la casilla marcada), modelo del mismo
     proveedor que tenga esa capacidad y en qué clave está hoy. Encender General, Imágenes o Video reutiliza la clave
     HERMANA de «Usar también para…» (misma clave y conexión, el modelo elegido; si ya existe una activa con ese modelo,
     se usa esa) y la deja como la predeterminada con `claves_defecto.guardar`, solo si `problema()` no pone reparos.
@@ -248,7 +256,7 @@ global, Base URL, usuario y clave, con el modelo elegido para la otra función (
 
 ## Pruebas
 
-    DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_claves_defecto crm.test_claves_globales_editar crm.test_topes_ia crm.test_precios_topes crm.test_uso_alertas crm.test_clave_varios_usos crm.test_ver_clave crm.test_usar_para crm.test_ia_disponible
+    DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py crm.test_claves_defecto crm.test_claves_globales_editar crm.test_topes_ia crm.test_precios_topes crm.test_uso_alertas crm.test_clave_varios_usos crm.test_usar_para crm.test_ia_disponible
 
 ## Revisión de costo y abuso (2026-12-07)
 

@@ -277,7 +277,7 @@ class EstaticosTest(TestCase):
         self.assertIsNone(re.search(r'/\*', css))
         indice = base.leer('crm/templates/crm/centro_ia/index.html')
         self.assertIn('/static/js/crm/centro_ia_varios_usos.js?v1.2', indice)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.6', indice)
+        self.assertIn('/static/css/crm/centro_ia.css?v3.7', indice)
 
     def test_run_checks_sin_errores(self):
         errores = [e for e in checks.run_checks() if e.level >= checks.ERROR]
