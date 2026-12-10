@@ -2,15 +2,15 @@ import sys
 from datetime import date
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 
 from core.custom_models import FormError
 from core.funciones import addData, paginador, salva_auditoria, secure_module, redirectAfterPostGet, log
-from core.funciones_adicionales import ordenar_modulos_url, salva_logs
+from core.funciones_adicionales import salva_logs
 from seguridad.forms import ModuloForm
-from seguridad.models import Modulo, ModuloGrupo
+from seguridad import funciones_arbol_url
+from seguridad.models import PERFILES_MODULO, Modulo
 from django.contrib import messages
 
 
@@ -18,7 +18,7 @@ from django.contrib import messages
 @secure_module
 def modulo(request):
     data = {
-        'titulo': 'Árbol de Url',
+        'titulo': 'Árbol de URLs',
         'modulo': 'Url',
         'ruta': request.path,
         'fecha': str(date.today())
@@ -107,21 +107,13 @@ def modulo(request):
                 data["form"] = Formulario(instance=modulo, ver=True)
                 return render(request, 'seguridad/modulo/form.html', data)
 
-        modulo_grupo, criterio, filtros, url_vars = [int(x) for x in
-                                                     request.GET.getlist('modulo_grupo', [])], request.GET.get(
-            'criterio', '').strip(), Q(status=True), ''
-        if criterio:
-            filtros = filtros & Q(nombre__icontains=criterio)
-            data["criterio"] = criterio
-            url_vars += '&criterio=' + criterio
-        if modulo_grupo:
-            filtros = filtros & Q(id__in=list(
-                ModuloGrupo.objects.filter(pk__in=modulo_grupo, status=True).values_list('modulos__id',
-                                                                                         flat=True).distinct()))
-            data["modulo_grupo"] = modulo_grupo
-            url_vars += '&' + '&'.join(["modulo_grupo=" + str(x) for x in modulo_grupo])
-        modulos = model.objects.filter(filtros)
-        data["list_modulo_grupo"] = list_modulo_grupo = ModuloGrupo.objects.filter(status=True)
-        data["url_vars"] = url_vars
-        ordenar_modulos_url(data, modulos)
+        from fastchatdj.urls import urls_sistema
+        filtros = funciones_arbol_url.leer_filtros(request.GET)
+        data["filtros"] = filtros
+        data["criterio"] = filtros['criterio']
+        data["hay_filtros"] = funciones_arbol_url.hay_filtros(filtros)
+        data["perfiles"] = PERFILES_MODULO
+        data["roles"] = funciones_arbol_url.roles_disponibles()
+        data["aplicaciones_sistema"] = [{'nombre': app['nombre'], 'url': app['url']} for app in urls_sistema]
+        data["aplicaciones"] = funciones_arbol_url.arbol_urls(filtros, urls_sistema)
         return render(request, 'seguridad/modulo/listado.html', data)

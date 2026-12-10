@@ -1,81 +1,51 @@
 {% extends 'base.html' %}
+{% block head %}
+    <link href="/static/css/seguridad/arbol_modulos.css?v1.3" rel="stylesheet" type="text/css"/>
+{% endblock %}
 {% block content %}
-
-    <div class="card">
+    <div class="card am">
         <div class="card-header py-2">
-            <div class="row align-items-center">
-                <div class="col">
-                    <h5 class="card-title mb-0">URLs del Sistema</h5>
-                </div>
-            </div>
+            <h5 class="card-title mb-0">Árbol de URLs</h5>
+            <p class="am-nota mb-0">Cada pantalla del sistema con el perfil y los roles de su módulo en Seguridad.</p>
         </div>
-
         <div class="card-body">
-            <div class="mb-3">
-                <label class="form-label small mb-1">Filtrar por Aplicación</label>
-                <select id="busqueda" multiple class="select2 form-control" data-placeholder="Buscar por Aplicación">
-                    {% for c in urls_sistema %}
-                        <option value="{{ c.nombre }}">{{ c.nombre }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="table-responsive mt-3">
-                <div id="jstree-listado-modulos-urls">
-                    <ul>
-                        {% for c in urls_sistema %}
-                            <li data-paraBuscar="{{ c.nombre }}" data-jstree='{"opened":true, "dnd":false}'>
-                                <label class="me-2" for="app_{{ forloop.counter }}">{{ c.nombre }} ({{ c.url }})</label>
-                                {% if c.sub_urls %}
-                                    <ul>
-                                        {% for sc in c.sub_urls %}
-                                            {% with '/'|add:c.url|add:sc.url as link_modulo %}
-                                                <li data-jstree='{{ sc.dicJsTree }}'>
-                                                    {{ sc.nombre }} - (/{{ c.url }}{{ sc.url }})
-                                                </li>
-                                            {% endwith %}
-                                        {% endfor %}
-                                    </ul>
-                                {% endif %}
+            {% include 'seguridad/modulo/_filtros_arbol.html' %}
+            {% for app in aplicaciones %}
+                <details class="am-grupo" open>
+                    <summary class="am-grupo-titulo">
+                        <i class="fa fa-folder am-grupo-icono" aria-hidden="true"></i>
+                        <span class="am-grupo-nombre">{{ app.nombre }}</span>
+                        <code class="am-fila-url">/{{ app.url }}</code>
+                        <span class="am-grupo-cuenta">{{ app.entradas|length }} pantalla{{ app.entradas|length|pluralize }}</span>
+                    </summary>
+                    <ul class="am-lista">
+                        {% for entrada in app.entradas %}
+                            <li class="am-fila{% if not entrada.modulos %} am-fila-oculta{% endif %}">
+                                <div class="am-fila-texto">
+                                    <span class="am-fila-nombre">{{ entrada.nombre }}</span>
+                                    <code class="am-fila-url">{{ entrada.url }}</code>
+                                </div>
+                                <div class="am-fila-marcas">
+                                    {% for perfil in entrada.perfiles %}
+                                        <span class="am-marca am-perfil-{{ perfil.clave }}">{{ perfil.nombre }}</span>
+                                    {% empty %}
+                                        <span class="am-marca am-marca-aviso">Sin módulo</span>
+                                    {% endfor %}
+                                    {% for rol in entrada.roles %}
+                                        <span class="am-marca am-rol"><i class="fa fa-user-group me-1" aria-hidden="true"></i>{{ rol.nombre }}</span>
+                                    {% empty %}
+                                        {% if entrada.modulos %}<span class="am-marca am-marca-aviso">Sin rol: solo superusuario</span>{% endif %}
+                                    {% endfor %}
+                                </div>
                             </li>
+                        {% empty %}
+                            <li class="am-fila am-fila-vacia">Sin pantallas registradas.</li>
                         {% endfor %}
                     </ul>
-                </div>
-            </div>
+                </details>
+            {% empty %}
+                <p class="am-sin-resultados">Ninguna pantalla cumple los filtros.</p>
+            {% endfor %}
         </div>
     </div>
-{% endblock %}
-
-{% block jscript %}
-    <link href="/static/assets/plugins/jstree/dist/themes/default/style.min.css" rel="stylesheet"/>
-    <script src="/static/assets/plugins/jstree/dist/jstree.min.js"></script>
-    <script src="/static/js/urlsymodulos/urlsymodulos.js"></script>
-    <script>
-        $(document).ready(function () {
-            // Inicializar Select2
-            $('.select2').select2({
-                width: '100%'
-            });
-
-            // Manejar cambios en el selector de filtro
-            $('#busqueda').change(function () {
-                var seleccionadas = $(this).children('option:selected').toArray();
-                var opciones = [];
-                for (var i = 0; i < seleccionadas.length; i++) {
-                    opciones.push($(seleccionadas[i]).val().toUpperCase())
-                }
-                if (seleccionadas.length > 0) {
-                    $('.jstree-container-ul > li').each(function () {
-                        var currentLiText = $(this).attr('data-paraBuscar').toUpperCase(),
-                            showCurrentLi = opciones.indexOf(currentLiText) !== -1;
-                        $(this).toggle(showCurrentLi);
-                    });
-                } else {
-                    $('.jstree-container-ul > li').each(function () {
-                        $(this).toggle(true);
-                    });
-                }
-            });
-        });
-    </script>
 {% endblock %}

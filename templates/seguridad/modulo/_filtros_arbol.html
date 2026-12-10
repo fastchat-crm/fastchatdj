@@ -1,0 +1,43 @@
+<form method="GET" action="{{ request.path }}" class="am-filtros fc-botones" role="search" aria-label="Filtrar el árbol">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label small mb-1" for="am-filtro-criterio">Buscar</label>
+            <input type="search" name="criterio" id="am-filtro-criterio" class="form-control" value="{{ filtros.criterio }}" placeholder="Nombre o URL" autocomplete="off">
+        </div>
+        {% if aplicaciones_sistema %}
+            <div class="col-12 col-md-6 col-xl-2">
+                <label class="form-label small mb-1" for="am-filtro-app">Aplicación</label>
+                <select name="app" id="am-filtro-app" class="form-select">
+                    <option value="">Todas</option>
+                    {% for app in aplicaciones_sistema %}
+                        <option value="{{ app.url }}"{% if filtros.app == app.url %} selected{% endif %}>{{ app.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
+        <div class="col-12 col-md-6 col-xl-2">
+            <label class="form-label small mb-1" for="am-filtro-perfil">Perfil</label>
+            <select name="perfil" id="am-filtro-perfil" class="form-select">
+                <option value="">Todos</option>
+                {% for clave, nombre in perfiles %}
+                    <option value="{{ clave }}"{% if filtros.perfil == clave %} selected{% endif %}>{{ nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label small mb-1" for="am-filtro-rol">Rol</label>
+            <select name="rol" id="am-filtro-rol" class="form-select">
+                <option value="">Todos</option>
+                {% for rol in roles %}
+                    <option value="{{ rol.id }}"{% if filtros.rol == rol.id %} selected{% endif %}>{{ rol.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-xl-2 am-filtros-botones">
+            <button type="submit" class="btn btn-primary"><i class="fa fa-filter me-1" aria-hidden="true"></i>Filtrar</button>
+            {% if hay_filtros %}
+                <a href="{{ request.path }}" class="btn btn-light">Limpiar</a>
+            {% endif %}
+        </div>
+    </div>
+</form>

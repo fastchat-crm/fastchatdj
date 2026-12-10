@@ -1,102 +1,98 @@
 {% extends 'base.html' %}
 {% block head %}
-    <style>
-        .jstree-anchor {
-            /*enable wrapping*/
-            white-space: normal !important;
-            /*ensure lower nodes move down*/
-            height: auto !important;
-            /*offset icon width*/
-            padding-right: 24px;
-        }
-    </style>
+    <link href="/static/css/core/iconos_iconoir.css?v1.0" rel="stylesheet" type="text/css"/>
+    <link href="/static/css/seguridad/arbol_modulos.css?v1.3" rel="stylesheet" type="text/css"/>
 {% endblock %}
 {% block atras %}{{ request.path }}{% endblock %}
 {% block content %}
-    <div class="card">
+    <div class="card am">
         <div class="card-header py-2">
-            <div class="row align-items-center">
+            <div class="row align-items-center g-2">
                 <div class="col">
-                    <h5 class="card-title mb-0">Listado {{ modulo }}</h5>
+                    <h5 class="card-title mb-0">Árbol de grupos</h5>
+                    <p class="am-nota mb-0">Las secciones del menú guardadas en Seguridad, con el perfil y los roles de cada módulo.</p>
                 </div>
-                <div class="col-auto">
-                    <form id="formArbolUrl" method="POST">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="cambiar_lugar_grupo"/>
-                        {% for c in listado %}
-                            {% for sc in c.modulos_ordenados %}
-                                <input style="display: none;" type="checkbox"
-                                       id="url_{{ forloop.counter0 }}_{{ forloop.parentloop.counter }}" name="c_modulos"
-                                       value='{"pk_origen": {{ c.pk }}, "is_parent": false, "pk_destino": 0, "pk_modulo": {{ sc.pk }}, "orden": {{ sc.orden }}}'
-                                       checked/>
-                            {% endfor %}
-                        {% endfor %}
-                    </form>
+                <div class="col-12 col-md-auto fc-botones">
+                    <a href="/seguridad/modulogrupo/" class="btn btn-light am-enlace"><i class="fa fa-sliders me-1" aria-hidden="true"></i>Asignar a mano en Administrar Sidebar</a>
                 </div>
             </div>
         </div>
 
         <div class="card-body">
-            <div class="mb-3">
-                <label class="form-label small mb-1">Filtrar por Grupos</label>
-                <select id="busqueda" multiple class="form-select select2" data-placeholder="Buscar por Grupos">
-                    {% for c in listado %}
-                        <option value="{{ c.pk }}">{{ c.nombre }}</option>
-                    {% endfor %}
-                </select>
+            {% include 'seguridad/modulo/_filtros_arbol.html' %}
+            <div class="am-aviso-mover">
+                <i class="fa fa-arrows-up-down-left-right am-grupo-icono" aria-hidden="true"></i>
+                <p class="mb-0"><strong>Mover a mano:</strong> usa «Mover a…» en cada fila o, en computadora, arrastra la fila a otra sección. Antes de guardar verás lo que pasará. Cambia la sección y el orden guardados del módulo; no cambia los roles.</p>
             </div>
-
-            <div id="jstree-grupos-urls" class="mt-3">
-                <ul>
-                    {% for c in listado %}
-                        <li data-paraBuscar="{{ c.pk }}"
-                            data-jstree='{"opened":true, "grupo_pk": {{ c.pk }}, "is_parent": true, "icon" : "{{ c.icono }}"}'>
-                            <label class="me-2" for="app_{{ forloop.counter }}">{{ c.nombre }}</label>
-                            <ul>
-                                {% for sc in c.modulos_ordenados %}
-                                    <li data-jstree='{"icon" : "fa fa-link fa-lg  text-blue", "pk_origen": {{ c.pk }}, "is_parent": false, "pk_destino": 0, "pk_modulo": {{ sc.pk }},"input_id": "url_{{ forloop.counter0 }}_{{ forloop.parentloop.counter }}", "orden": {{ sc.orden }}}'>
-                                        {{ sc.nombre }} - ({{ sc.url }})
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </div>
+            {% for bloque in bloques %}
+                <details class="am-grupo" open data-seccion="{{ bloque.id }}">
+                    <summary class="am-grupo-titulo">
+                        <i class="{{ bloque.icono }} am-grupo-icono" aria-hidden="true"></i>
+                        <span class="am-grupo-nombre">{{ bloque.nombre }}</span>
+                        <span class="am-marca am-perfil-{{ bloque.perfil.clave }}">{{ bloque.perfil.nombre }}</span>
+                        <span class="am-grupo-cuenta">{% if bloque.entradas|length != bloque.total %}{{ bloque.entradas|length }} de {% endif %}{{ bloque.total }} módulo{{ bloque.total|pluralize }}</span>
+                    </summary>
+                    <ul class="am-lista">
+                        {% for entrada in bloque.entradas %}
+                            <li class="am-fila" data-modulo="{{ entrada.id }}">
+                                <div class="am-fila-texto">
+                                    <span class="am-fila-nombre">{{ entrada.nombre }}</span>
+                                    <code class="am-fila-url">{{ entrada.url }}</code>
+                                </div>
+                                <div class="am-fila-marcas">
+                                    <span class="am-marca am-perfil-{{ entrada.perfil.clave }}">{{ entrada.perfil.nombre }}</span>
+                                    {% for rol in entrada.roles %}
+                                        <span class="am-marca am-rol"><i class="fa fa-user-group me-1" aria-hidden="true"></i>{{ rol.nombre }}</span>
+                                    {% empty %}
+                                        <span class="am-marca am-marca-aviso">Sin rol: solo superusuario</span>
+                                    {% endfor %}
+                                    <button type="button" class="btn btn-light am-mover" data-modulo="{{ entrada.id }}" hidden><i class="fa fa-arrows-up-down-left-right me-1" aria-hidden="true"></i>Mover a…<span class="visually-hidden"> {{ entrada.nombre }}</span></button>
+                                </div>
+                            </li>
+                        {% empty %}
+                            <li class="am-fila am-fila-vacia">Sin módulos activos.</li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% empty %}
+                <p class="am-sin-resultados">Ninguna sección cumple los filtros.</p>
+            {% endfor %}
         </div>
     </div>
+
+    <div class="modal fade" id="am-modal-mover" tabindex="-1" aria-labelledby="am-mover-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+            <form class="modal-content am-mover-form" method="post" id="am-form-mover">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cambiar_lugar_grupo">
+                <div id="am-mover-datos"></div>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="am-mover-titulo">Mover módulo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-semibold mb-1" id="am-mover-nombre"></p>
+                    <p class="am-nota" id="am-mover-actual"></p>
+                    <label class="form-label" for="am-mover-seccion">Sección de destino</label>
+                    <select class="form-select mb-3" id="am-mover-seccion"></select>
+                    <label class="form-label" for="am-mover-posicion">Posición en esa sección</label>
+                    <select class="form-select mb-3" id="am-mover-posicion"></select>
+                    <div class="am-resumen mb-0" aria-live="polite">
+                        <p class="mb-1 fw-semibold">Esto es lo que pasará</p>
+                        <ul class="mb-2 ps-3" id="am-mover-pasara"></ul>
+                        <p class="am-resumen-tecnico mb-0">Solo cambian la sección y el orden guardados del módulo. Los roles que lo pueden abrir siguen igual.</p>
+                    </div>
+                </div>
+                <div class="modal-footer fc-botones">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="am-mover-aplicar">Mover módulo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {{ secciones_mover|json_script:"am-secciones" }}
 {% endblock %}
 
 {% block jscript %}
-    <link href="/static/assets/plugins/jstree/dist/themes/default/style.min.css" rel="stylesheet"/>
-    <script src="/static/assets/plugins/jstree/dist/jstree.min.js"></script>
-    <script src="/static/js/urlsymodulos/listado_arbol.js"></script>
-    <script>
-        $(document).ready(function() {
-            // Inicializar Select2
-            $('.select2').select2({
-                width: '100%'
-            });
-
-            // Manejar cambios en el selector de filtro
-            $('#busqueda').change(function() {
-                var seleccionadas = $(this).children('option:selected').toArray();
-                var opciones = [];
-                for (var i = 0; i < seleccionadas.length; i++) {
-                    opciones.push($(seleccionadas[i]).val().toUpperCase())
-                }
-                if (seleccionadas.length > 0) {
-                    $('.jstree-container-ul > li').each(function() {
-                        var currentLiText = $(this).attr('data-paraBuscar').toUpperCase(),
-                            showCurrentLi = opciones.indexOf(currentLiText) !== -1;
-                        $(this).toggle(showCurrentLi);
-                    });
-                } else {
-                    $('.jstree-container-ul > li').each(function() {
-                        $(this).toggle(true);
-                    });
-                }
-            });
-        });
-    </script>
+    <script src="/static/js/seguridad/arbol_modulos.js?v1.3"></script>
 {% endblock %}

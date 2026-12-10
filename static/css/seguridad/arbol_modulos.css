@@ -43,8 +43,18 @@
 .am-soltar { outline: 2px dashed var(--fc-btn-primario, #2563eb); outline-offset: -2px; border-radius: 8px; }
 .am-mover-form #am-mover-pasara li + li { margin-top: .25rem; }
 .am-mover-form .form-select { min-height: var(--fc-control-alto, 38px); }
+.am-filtros { border: 1px solid var(--fc-borde, #e5e7eb); background: var(--fc-superficie-alterna, #f8f9fb); border-radius: 12px; padding: .75rem var(--fc-tarjeta-relleno, 12px); margin-bottom: 1rem; }
+.am-filtros .form-control, .am-filtros .form-select { min-height: var(--fc-control-alto, 38px); }
+.am-filtros-botones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.am-filtros-botones .btn { min-height: var(--fc-control-alto, 38px); }
+.am-rol { background: var(--fc-superficie, #fff); border: 1px solid var(--fc-borde, #e5e7eb); }
+.am-perfil-cliente { background: #e7f0ff; color: #0b4fb3; }
+.am-perfil-administrativo { background: #ece9fb; color: #4c3a9e; }
+.am-perfil-ambos { background: var(--fc-superficie-alterna, #f1f3f6); color: var(--fc-texto, #1f2937); }
 @media (max-width: 767.98px) {
     .am-mover { min-height: 44px; }
+    .am-filtros .form-control, .am-filtros .form-select, .am-filtros-botones .btn { min-height: 44px; }
+    .am-filtros-botones .btn { flex: 1 1 auto; }
     .am-mover-form .form-select, .am-mover-form .modal-footer .btn { min-height: 44px; }
     .am-acciones { flex-direction: column; align-items: stretch; }
     .am-buscar { min-width: 0; width: 100%; min-height: 44px; }

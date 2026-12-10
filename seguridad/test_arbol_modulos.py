@@ -137,27 +137,22 @@ class ArbolModulosTest(TestCase):
         self.assertIs(resolve('/seguridad/arbol-de-grupos-url/').func, arbol_modulo_grupo)
         fuente = (RAIZ / 'seguridad/view_arbol_modulogrupo.py').read_text(encoding='utf-8')
         self.assertIn('@login_required\n@secure_module\ndef arbol_modulo_grupo', fuente)
-        self.assertIn("if request.POST.get('action') == 'cambiar_lugar_grupo':", fuente)
+        self.assertIn("if action == 'cambiar_lugar_grupo':", fuente)
+        self.assertIn('funciones_arbol_url.mover_modulos(cambios, request.user)', fuente)
         self.assertIn('with transaction.atomic():', fuente)
 
     def test_las_piezas_del_arbol_se_pintan_sin_romperse(self):
-        from django.template.loader import render_to_string
         from seguridad.models import GroupModulo
         antes = sorted(self.rol.modulos.values_list('id', flat=True))
-        modulos, secciones = arbol_modulos.foto()
-        html = render_to_string('seguridad/modulogrupo/_arbol_perfil.html',
-                                {'bloques': arbol_modulos.arbol_normal(modulos, secciones)})
-        self.assertIn('<details class="am-grupo am-grupo-perfil" open data-seccion="', html)
-        self.assertIn('Oculta del menú', html)
-        self.assertIn('/conversaciones/', html)
-        plan = arbol_modulos.calcular_plan(modulos, secciones, existe=lambda url: True)
-        html = render_to_string('seguridad/modulogrupo/_arbol_diferencias.html', {'plan': plan})
-        self.assertIn('La base coincide con las reglas del menú', html)
+        from seguridad import funciones_arbol_url
+        bloques, secciones_mover = funciones_arbol_url.arbol_grupos(funciones_arbol_url.leer_filtros({}))
+        self.assertIn('/conversaciones/', [e.url for b in bloques for e in b.entradas])
+        self.assertEqual([s['id'] for s in secciones_mover], [b.id for b in bloques])
         self.assertEqual(sorted(GroupModulo.objects.get(pk=self.rol.pk).modulos.values_list('id', flat=True)), antes)
 
     def test_plantillas_css_y_js_cumplen_las_reglas_del_repo(self):
-        piezas = ('templates/seguridad/modulogrupo/listado_arbol.html', 'templates/seguridad/modulogrupo/_arbol_perfil.html',
-                  'templates/seguridad/modulogrupo/_arbol_diferencias.html', 'static/css/seguridad/arbol_modulos.css',
+        piezas = ('templates/seguridad/modulogrupo/listado_arbol.html', 'templates/seguridad/modulo/_filtros_arbol.html',
+                  'templates/seguridad/modulo/listado.html', 'static/css/seguridad/arbol_modulos.css',
                   'static/js/seguridad/arbol_modulos.js')
         for relativa in piezas:
             texto = (RAIZ / relativa).read_text(encoding='utf-8')
@@ -165,13 +160,11 @@ class ArbolModulosTest(TestCase):
             self.assertNotRegex(texto, r'<!--|\{#|/\*|^\s*//', relativa)
             self.assertNotRegex(texto.lower(), r'btn-outline|#00cdff|bg-info|btn-info|\bvos\b|sesión', relativa)
         base = (RAIZ / piezas[0]).read_text(encoding='utf-8')
-        self.assertIn('/static/css/seguridad/arbol_modulos.css?v1.2', base)
+        self.assertIn('/static/css/seguridad/arbol_modulos.css?v1.3', base)
         self.assertIn('/static/js/seguridad/arbol_modulos.js?v1.3', base)
         self.assertEqual(base.count('Asignar a mano en Administrar Sidebar'), 1)
-        diferencias = (RAIZ / piezas[2]).read_text(encoding='utf-8')
-        self.assertNotIn('Asignar a mano', diferencias)
         self.assertFalse((RAIZ / 'static/js/urlsymodulos/listado_arbol.js').exists())
-        self.assertIn('<h5 class="card-title mb-0">Árbol de módulos</h5>', base)
+        self.assertIn('<h5 class="card-title mb-0">Árbol de grupos</h5>', base)
         self.assertIn('href="/seguridad/modulogrupo/" class="btn btn-light', base)
         self.assertNotIn('etapas.py', base)
         css = (RAIZ / piezas[3]).read_text(encoding='utf-8')
@@ -183,7 +176,6 @@ class ArbolModulosTest(TestCase):
         self.assertFalse(re.search(r'\{% static', base))
 
     def test_una_url_que_no_abre_pantalla_no_sale_como_en_el_menu(self):
-        from django.template.loader import render_to_string
         from seguridad.models import Modulo
         roto = Modulo.objects.create(url='/whatsapp/reporte-semanal/', nombre='Reporte semanal', orden=9)
         self.secciones[etapas.AJUSTES].modulos.add(roto)
@@ -192,10 +184,6 @@ class ArbolModulosTest(TestCase):
         normal = arbol_modulos.arbol_normal(modulos, secciones, existe=existe)
         entrada = next(e for b in normal for e in b.entradas if e.id == roto.id)
         self.assertTrue(entrada.url_rota)
-        html = render_to_string('seguridad/modulogrupo/_arbol_perfil.html', {'bloques': normal})
-        fila = html.split(f'data-modulo="{roto.id}">', 1)[1].split('</li>', 1)[0]
-        self.assertIn('La URL no abre ninguna pantalla', fila)
-        self.assertNotIn('En el menú', fila)
         plan = arbol_modulos.calcular_plan(modulos, secciones, existe=existe)
         self.assertEqual(sum('/whatsapp/reporte-semanal/' in aviso for aviso in plan['avisos']), 1, plan['avisos'])
 
@@ -350,23 +338,18 @@ class MoverModuloTest(TestCase):
         self.assertEqual(self.secciones_de(modulo), {etapas.MENSAJES_Y_PUBLICACIONES})
         self.assertNotEqual(Modulo.objects.get(pk=modulo.pk).orden, 7)
 
-    def test_mover_a_usa_los_nombres_y_el_orden_del_arbol(self):
+    def test_mover_a_usa_los_nombres_y_el_orden_de_la_base(self):
         import json
         import html as html_lib
+        from seguridad.models import ModuloGrupo
         html = self.cliente.get(self.URL).content.decode()
         bruto = re.search(r'<script id="am-secciones" type="application/json">(.*?)</script>', html, re.S).group(1)
         secciones = {s['id']: s for s in json.loads(html_lib.unescape(bruto))}
-        modulos, fotos = arbol_modulos.foto()
-        arbol = arbol_modulos.arbol_normal(modulos, fotos)
-        distintos = 0
-        for bloque in arbol:
-            enviados = secciones[bloque.id]['modulos']
-            self.assertEqual([m['id'] for m in enviados][:len(bloque.entradas)], [e.id for e in bloque.entradas], bloque.nombre)
-            for m, entrada in zip(enviados, bloque.entradas):
-                self.assertEqual(m['nombre'], entrada.nombre_menu)
-                self.assertEqual(m['nombre_base'], '' if entrada.nombre_menu == entrada.nombre else entrada.nombre)
-                distintos += bool(m['nombre_base'])
-        self.assertGreater(distintos, 0)
+        activas = ModuloGrupo.objects.filter(status=True)
+        self.assertEqual(set(secciones), set(activas.values_list('id', flat=True)))
+        for seccion in activas:
+            esperados = list(seccion.modulos.filter(status=True).order_by('orden', 'id').values_list('id', 'nombre'))
+            self.assertEqual([(m['id'], m['nombre']) for m in secciones[seccion.id]['modulos']], esperados, seccion.nombre)
 
     def test_el_modal_no_aplica_si_no_cambia_nada(self):
         js = (RAIZ / 'static/js/seguridad/arbol_modulos.js').read_text(encoding='utf-8')

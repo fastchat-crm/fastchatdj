@@ -879,3 +879,26 @@ Todas las cuentas".
   `wa_sesion_id`. El selector de canales de `selector_sesion_global.js` vive en `localStorage` del navegador y es solo de
   presentación.
 - **Pruebas**: `seguridad/test_login_todas_las_cuentas.py`.
+
+## 22. Árbol de URLs y Árbol de grupos con filtros por perfil y rol (10-dic-2026)
+
+Pedido del dueño: "poner perfil, roles … filtros por eso" en `/seguridad/arbol-de-url/` y "filtros por roles y perfiles"
+en `/seguridad/arbol-de-grupos-url/`; además, "antes servía y podíamos mover un módulo a otro grupo desde aquí, ya no sirve".
+
+- **Causa de "mover ya no sirve"**: el commit `cd16c692` (menú desde tablas, 9-dic) devolvió `listado_arbol.html` a la
+  versión jstree que cargaba `/static/js/urlsymodulos/listado_arbol.js`, archivo borrado el 4-dic al pasar a
+  `static/js/seguridad/arbol_modulos.js`. nginx respondía 404 al script, jstree no arrancaba y no había ni arrastre ni
+  envío. La acción POST `cambiar_lugar_grupo` seguía bien, pero nadie la llamaba, y no escribía `log()`.
+- **Arreglo**: la pantalla vuelve al diseño de tarjetas (`arbol_modulos.css`/`.js`, «Mover a…» con "Esto es lo que
+  pasará" y arrastre en computadora), ahora pintada solo desde las tablas: secciones `ModuloGrupo` activas por prioridad
+  y sus `Modulo` activos por orden, con el nombre guardado. Cada movimiento queda en `log()` dentro de la misma
+  transacción; un JSON roto rechaza el lote entero.
+- **Lógica** en `seguridad/funciones_arbol_url.py`: `leer_filtros` (querystring `perfil`, `rol`, `criterio`, `app`,
+  `modulo_grupo`), `roles_por_modulo` (los `GroupModulo` activos que tienen cada módulo, los mismos que dan acceso en
+  `core.funciones_menu.modulos_del_rol`; una consulta), `arbol_urls` (cada entrada del diccionario `urls_sistema` con su
+  módulo, perfil y roles, sin modificar el diccionario), `arbol_grupos` (tres consultas fijas), `leer_cambios` y
+  `mover_modulos` (no toca roles).
+- **Filtros** (parcial `templates/seguridad/modulo/_filtros_arbol.html`): Buscar, Aplicación (solo Árbol de URLs), Perfil
+  (Todos, Cliente, Administrador, Ambos; coincidencia exacta) y Rol. En Árbol de URLs, Perfil mira `Modulo.perfil`; en
+  Árbol de grupos, el perfil de la sección. Con filtro de rol o perfil, las URL sin módulo no salen.
+- **Pruebas**: `seguridad/test_arbol_url.py` y `seguridad/test_arbol_modulos.py`.

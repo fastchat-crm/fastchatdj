@@ -1,17 +1,21 @@
-import json
+import sys
 from datetime import date
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.shortcuts import render, redirect
-from core.funciones import addData, salva_auditoria, secure_module
-from seguridad.models import ModuloGrupo, Modulo
-from django.contrib import messages
+from django.shortcuts import redirect, render
+
+from core.funciones import addData, log, secure_module
+from core.funciones_adicionales import salva_logs
+from seguridad import funciones_arbol_url
+from seguridad.models import PERFILES_MODULO
 
 
 @login_required
 @secure_module
 def arbol_modulo_grupo(request):
-    data = {'titulo': 'Grupos de Urls',
+    data = {'titulo': 'Árbol de grupos',
             'modulo': 'Grupos de Urls',
             'ruta': request.path,
             'ruta_val': request.path,
@@ -19,55 +23,34 @@ def arbol_modulo_grupo(request):
             'fecha': str(date.today())
             }
     addData(request, data)
-    model = ModuloGrupo
-
 
     if request.method == 'POST':
-        res_json = []
-        action = request.POST['action']
+        action = request.POST.get('action', '')
         if action == 'cambiar_lugar_grupo':
+            try:
+                cambios = funciones_arbol_url.leer_cambios(request.POST.getlist('c_modulos', []))
+                with transaction.atomic():
+                    hechos = funciones_arbol_url.mover_modulos(cambios, request.user)
+                    for hecho in hechos:
+                        log(f"Movió el módulo {hecho.modulo} de {', '.join(hecho.de) or 'ninguna sección'} a "
+                            f"{hecho.destino.nombre} (orden {hecho.orden_antes} -> {hecho.modulo.orden})",
+                            request, 'change', obj=hecho.modulo.id)
+                if hechos:
+                    messages.success(request, f"Se movió el módulo: {len(hechos)} cambio(s) de sección u orden guardados.")
+                else:
+                    messages.info(request, "No hubo cambios: el módulo ya estaba en esa sección y posición.")
+            except ValueError as ex:
+                messages.error(request, str(ex))
+            except Exception as ex:
+                salva_logs(request, __file__, request.method, action, type(ex).__name__,
+                           'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
+                messages.error(request, "No se pudo mover el módulo. Inténtalo de nuevo.")
+        return redirect(request.path)
 
-                try:
-                    with transaction.atomic():
-                        c_modulos = request.POST.getlist('c_modulos', [])
-                        cambios = 0
-                        for x in c_modulos:
-                            cm = json.loads(x)
-                            try:
-                                pk_destino = int(cm.get("pk_destino") or 0)
-                                pk_modulo = int(cm.get("pk_modulo") or 0)
-                                orden_nuevo = int(cm.get("orden") or 0)
-                            except (TypeError, ValueError):
-                                continue
-                            if pk_destino <= 0 or pk_modulo <= 0:
-                                continue
-                            mg_destino = ModuloGrupo.objects.filter(pk=pk_destino, status=True).first()
-                            modulo = Modulo.objects.filter(pk=pk_modulo, status=True).first()
-                            if not mg_destino or not modulo:
-                                continue
-                            grupos_actuales = set(ModuloGrupo.objects.filter(modulos=modulo, status=True).values_list('pk', flat=True))
-                            if grupos_actuales == {pk_destino} and modulo.orden == orden_nuevo:
-                                continue
-                            if modulo.orden != orden_nuevo:
-                                modulo.orden = orden_nuevo
-                                modulo.save(request)
-                            for mg_otro in ModuloGrupo.objects.filter(modulos=modulo, status=True).exclude(pk=pk_destino):
-                                mg_otro.modulos.remove(modulo)
-                            mg_destino.modulos.add(modulo)
-                            cambios += 1
-                        if cambios:
-                            messages.success(request, f"{cambios} URL group assignment(s) updated.")
-                        else:
-                            messages.info(request, "No changes detected.")
-                except ValueError as e:
-                    messages.error(request, str(e))
-                except Exception as ex:
-                    messages.error(request, "An error occurred. Please try again.")
-
-                return redirect(request.path)
-
-    elif request.method == 'GET':
-
-            modulos = ModuloGrupo.objects.filter(status=True).order_by('prioridad')
-            data['listado'] = modulos
-            return render(request, 'seguridad/modulogrupo/listado_arbol.html', data)
+    filtros = funciones_arbol_url.leer_filtros(request.GET)
+    data['filtros'] = filtros
+    data['hay_filtros'] = funciones_arbol_url.hay_filtros(filtros)
+    data['perfiles'] = PERFILES_MODULO
+    data['roles'] = funciones_arbol_url.roles_disponibles()
+    data['bloques'], data['secciones_mover'] = funciones_arbol_url.arbol_grupos(filtros)
+    return render(request, 'seguridad/modulogrupo/listado_arbol.html', data)
