@@ -156,7 +156,7 @@ class SemanaPlanificadorTest(Base):
         self.assertEqual(html.count('cs-dia-vacio'), 7)
         self.assertIn('Sin piezas', html)
         self.assertIn(f'nueva=1&amp;fecha={self.lunes:%Y-%m-%d}" data-pl-modal="nueva"', html)
-        self.assertIn(f'nueva=1&amp;fecha={self.lunes:%Y-%m-%d}&amp;ia=1', html)
+        self.assertIn(f'href="/publicaciones/generar-con-ia/?dia={self.lunes:%Y-%m-%d}"', html)
         self.assertIn('Sugerir con IA', html)
         self.assertNotIn('Revisar borradores', html)
         pasada = self.entrar().get(URL_PLAN, {'pestana': 'plan', 'semana': f'{self.lunes - timedelta(days=21):%Y-%m-%d}'})

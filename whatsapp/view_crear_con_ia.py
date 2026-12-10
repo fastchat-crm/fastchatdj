@@ -31,7 +31,8 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import cambio_video_ia, consumos_crear_ia, crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
+from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, funciones_borradores_ia,
+               funciones_crear_ia, planificador)
 from .planificador import SinPermiso
 
 
@@ -86,6 +87,55 @@ def crearConIAView(request):
                     resultado['url'] = f'{url}?{urlencode({"ia_imagen": resultado["token"]})}'
                 return JsonResponse({'error': resultado['estado'] == cambio_video_ia.ERROR, **resultado,
                                      'consumos': consumos_crear_ia.ids(ficha)})
+            if action in ('carrusel_textos', 'reel_textos'):
+                if action == 'carrusel_textos':
+                    resultado = crear_ia_carrusel_reel.proponer_diapositivas(request.user, request.POST.get('idea'),
+                                                                             request.POST.get('cantidad'))
+                else:
+                    resultado = crear_ia_carrusel_reel.proponer_reel(request.user, request.POST.get('idea'))
+                log(f'Pidió a la IA los textos de un {"carrusel" if action == "carrusel_textos" else "reel"} en '
+                    f'Generar con IA', request, 'change', obj=request.user.pk)
+                ids = consumos_crear_ia.ids(ficha)
+                return JsonResponse({'error': False, **resultado, 'consumos': ids,
+                                     'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
+            if action == 'tipos_imagen':
+                tipo = request.POST.get('tipo') if crear_ia_carrusel_reel.es_tipo(request.POST.get('tipo')) else 'carrusel'
+                imagen = crear_ia_carrusel_reel.generar_imagen(request.user, request.POST.get('escena'),
+                                                               request.POST.get('estilo') or '',
+                                                               request.POST.get('posicion') or '', tipo)
+                imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
+                log(f'Generó con IA una imagen para un {tipo} en Generar con IA', request, 'change', obj=request.user.pk)
+                ids = consumos_crear_ia.ids(ficha)
+                return JsonResponse({'error': False, 'imagen': imagen, 'consumos': ids,
+                                     'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
+            if action == 'reel_animar':
+                resultado = crear_ia_carrusel_reel.animar_reel(request.user, request.POST.get('imagen_ia') or '',
+                                                               request.POST.get('movimiento'), request.POST.get('segundos'))
+                log(f'Pidió a la IA animar la imagen de un reel en Generar con IA ({resultado["segundos"]} s)', request,
+                    'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
+            if action == 'costo_ia':
+                return JsonResponse({'error': False, 'costo': crear_ia_carrusel_reel.costo(request.user,
+                                                                                         request.POST.get('consumos'))})
+            if action in ('carrusel_enviar', 'reel_enviar'):
+                ahora = timezone.now()
+                if action == 'carrusel_enviar':
+                    guardada = crear_ia_carrusel_reel.enviar_carrusel(request.user, request.POST, ahora)
+                else:
+                    guardada = crear_ia_carrusel_reel.enviar_reel(request.user, request.POST, ahora)
+                funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
+                ya = request.POST.get('publicar_ahora') == '1' and funciones_crear_ia.publicar_ahora(request.user,
+                                                                                                    guardada, ahora)
+                log(f'Creó con IA el {guardada.tipo} "{guardada.titulo}" y lo '
+                    f'{"aprobó para publicar ahora" if ya else "dejó por aprobar"}', request, 'add', obj=guardada.pk)
+                if ya:
+                    messages.success(request, funciones_crear_ia.TEXTO_PUBLICANDO_YA)
+                else:
+                    messages.success(request, 'Listo: tu post quedó «Por aprobar». Sale a su hora cuando el dueño o un '
+                                              'supervisor lo apruebe.')
+                return JsonResponse([{'error': False, 'to': f'{funciones_crear_ia.URL_PLANIFICADOR}?'
+                                                            f'{urlencode({"pestana": "tablero", "estado": "revisar", "pieza": guardada.pk})}'}],
+                                    safe=False)
             if action == 'ia_horizontal':
                 resultado = crear_con_ia.generar_horizontal(request.user, request.POST.get('escena'),
                                                             request.POST.get('estilo') or '',
@@ -229,7 +279,9 @@ def crearConIAView(request):
             'ruta': url, 'vista_inicial': 'posts' if request.GET.get('vista') == 'posts' else 'crear',
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
+            'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
             **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
-                                          borrador, request.GET.get('filtro') or 'todos')}
+                                          borrador, request.GET.get('filtro') or 'todos',
+                                          request.GET.get('dia') or '')}
     addData(request, data)
     return render(request, 'whatsapp/planificador/crear_con_ia.html', data)

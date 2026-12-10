@@ -158,7 +158,7 @@ def del_planificador(piezas, vista, rango_cal, hoy, qs_filtros, url_revisar, con
         return f'?{base}{extra}&nueva=1&fecha={dia:%Y-%m-%d}'
 
     def url_ia(dia):
-        return f'{url_nueva(dia)}&ia=1'
+        return f'/publicaciones/generar-con-ia/?dia={dia:%Y-%m-%d}'
 
     dias = armar_dias(rango_cal.dias, tarjetas, hoy, rango_cal.mes, url_nueva, url_ia if con_ia else None)
     propuestas = [t for t in tarjetas if t.ia]

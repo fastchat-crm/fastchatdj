@@ -24,7 +24,7 @@
                     {% if dia.url_nueva %}
                         <div class="cs-dia-pie">
                             <a class="cs-nueva" href="{{ dia.url_nueva }}" data-pl-modal="nueva"><i class="fa fa-plus" aria-hidden="true"></i><span class="visually-hidden">{% blocktrans trimmed with dia=dia.titulo %}Nueva pieza el {{ dia }}{% endblocktrans %}</span></a>
-                            {% if dia.url_ia and not dia.tarjetas %}<a class="cs-sugerir" href="{{ dia.url_ia }}" data-pl-modal="nueva"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{% trans "Sugerir con IA" %}</a>{% endif %}
+                            {% if dia.url_ia and not dia.tarjetas %}<a class="cs-sugerir" href="{{ dia.url_ia }}"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{% trans "Sugerir con IA" %}</a>{% endif %}
                         </div>
                     {% endif %}
                 </div>

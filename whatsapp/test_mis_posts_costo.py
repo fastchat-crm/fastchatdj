@@ -9,7 +9,7 @@ captura de consumos de la petición, validación, resumen, paso del borrador a l
 import json
 import os
 import shutil
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -20,7 +20,7 @@ django.setup()
 
 from django.core.files.storage import default_storage  # noqa: E402
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
-from django.test import override_settings  # noqa: E402
+from django.test import TestCase, override_settings  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
 from crm.models import ConsumoTokenIA  # noqa: E402
@@ -204,3 +204,13 @@ class MisPostsCostoTest(Pantallas):
         self.assertNotIn('IA: $0,08', self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode())
         tarjetas = funciones_crear_ia.vista_mis_posts(self.dueno, 'todos', False)['tarjetas']
         self.assertTrue(all('costo' not in t for t in tarjetas))
+
+
+class FechaDelDiaTest(TestCase):
+    def test_el_dia_del_calendario_queda_a_las_nueve_y_hoy_o_pasado_dejan_ahora_mas_cinco(self):
+        inicial = datetime(2026, 12, 10, 15, 51)
+        self.assertEqual(funciones_crear_ia.fecha_del_dia('2026-12-12', inicial), datetime(2026, 12, 12, 9, 0))
+        self.assertEqual(funciones_crear_ia.fecha_del_dia('2026-12-10', inicial), inicial)
+        self.assertEqual(funciones_crear_ia.fecha_del_dia('2026-12-01', inicial), inicial)
+        self.assertEqual(funciones_crear_ia.fecha_del_dia('raro', inicial), inicial)
+        self.assertEqual(funciones_crear_ia.fecha_del_dia('', inicial), inicial)

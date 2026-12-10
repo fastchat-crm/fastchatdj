@@ -13,7 +13,7 @@ hermanas incluidas). Lo de la IA, el compositor y el video vive en `crear_con_ia
 `arte_video.py`. Ver .ai/docs/planificador_contenido.md § Crear con IA a pantalla completa.
 """
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
@@ -56,6 +56,7 @@ TEXTO_AHORA_POR_APROBAR = ('Listo: quedó «Por aprobar». Saldrá apenas el due
                            'ahora».')
 MAX_IDEA_GUARDADA = 2000
 MINUTOS_FECHA_INICIAL = 5
+HORA_DIA_ELEGIDO = 9
 NOMBRE_ESTADO = {'borrador': 'Por aprobar', 'programada': 'Programada', 'publicando': 'Publicándose',
                  'publicada': 'Publicada', 'error': 'Con error'}
 FILTROS_POSTS = (('todos', 'Todos'), ('borradores', 'Borradores'), ('revisar', 'Por aprobar'),
@@ -267,7 +268,17 @@ def resumen_marca(usuario):
     }
 
 
-def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
+def fecha_del_dia(dia, inicial):
+    """El día que eligió en el calendario («Sugerir con IA», `?dia=2026-12-12`) a la hora fija `HORA_DIA_ELEGIDO`;
+    hoy, un día pasado o un valor raro dejan `inicial` (ahora + 5 min)."""
+    try:
+        elegido = datetime.strptime(str(dia or ''), '%Y-%m-%d').replace(hour=HORA_DIA_ELEGIDO)
+    except ValueError:
+        return inicial
+    return elegido if elegido.date() > inicial.date() else inicial
+
+
+def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', dia=''):
     """Todo lo que pinta la pantalla: opciones de cada paso, estado de los proveedores, cuentas por red, Mis posts y, si
     se reabre una pieza, lo guardado."""
     from crm import claves_defecto
@@ -277,6 +288,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
     imagen_ok, imagen_estado = _estado_proveedor(claves_defecto.IMAGENES, aviso_imagen)
     abierta = reabrir(usuario, pieza) if pieza is not None else None
     inicial = (ahora + timedelta(minutes=MINUTOS_FECHA_INICIAL + 1)).replace(second=0, microsecond=0)
+    inicial = fecha_del_dia(dia, inicial)
     rutas = bandeja.rutas_del_usuario(usuario)
     formatos = {tipo: crear_con_ia.opciones_formatos(tipo, list(redes)) for tipo, redes in crear_con_ia.FORMATOS_RED.items()}
     return {
