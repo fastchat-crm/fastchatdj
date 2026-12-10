@@ -20,6 +20,9 @@ Carrusel y Reel (`whatsapp/crear_ia_carrusel_reel.py`): `carrusel_textos` y `ree
 general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del reel), `reel_animar` (el cuadro → clip con
 la clave de VIDEO; se pregunta con `ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
 `reel_enviar` (la pieza «Por aprobar» en el Planificador).
+«Pauta (opcional)» (`whatsapp/pauta_publicacion.py`): `pauta_campanas` (campañas y conjuntos de la cuenta publicitaria,
+solo lectura, en caché unos minutos) y `pauta_intereses` (intereses sugeridos por la IA de textos desde el copy); la
+elección viaja en `pauta` con `enviar`, `carrusel_enviar` y `reel_enviar` y el anuncio se crea siempre en pausa.
 """
 import json
 import sys
@@ -36,7 +39,7 @@ from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
 from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, funciones_borradores_ia,
-               funciones_crear_ia, planificador)
+               funciones_crear_ia, pauta_publicacion, planificador)
 from .planificador import SinPermiso
 
 
@@ -118,6 +121,14 @@ def crearConIAView(request):
                 log(f'Pidió a la IA animar la imagen de un reel en Generar con IA ({resultado["segundos"]} s)', request,
                     'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
+            if action == 'pauta_campanas':
+                return JsonResponse({'error': False, 'campanas': pauta_publicacion.campanas(
+                    request.user, request.POST.get('cuenta'), request.POST.get('refrescar') == '1')})
+            if action == 'pauta_intereses':
+                intereses = pauta_publicacion.sugerir_intereses(request.user, request.POST.get('texto'))
+                log('Pidió a la IA intereses de público para la pauta en Generar con IA', request, 'change',
+                    obj=request.user.pk)
+                return JsonResponse({'error': False, 'intereses': intereses, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'costo_ia':
                 return JsonResponse({'error': False, 'costo': crear_ia_carrusel_reel.costo(request.user,
                                                                                          request.POST.get('consumos'))})
@@ -284,6 +295,7 @@ def crearConIAView(request):
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
+            'pauta': pauta_publicacion.contexto(request.user),
             **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
                                           borrador, request.GET.get('filtro') or 'todos',
                                           request.GET.get('dia') or '')}

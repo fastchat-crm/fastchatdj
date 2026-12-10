@@ -10,7 +10,8 @@ revisión antes de publicar), `nueva=1` o `editar=<id>` (formulario en la ventan
 `red`, `tipo`, `q` y `pagina` del tablero. El formulario se envía con la vista y los filtros en la URL y, al guardar,
 vuelve a ellos. POST (`action`): guardar, aprobar, volver_borrador, descartar, reintentar y armar_reel (pone el video
 del reel en la cola), y por cada red que falló reintentar_red, editar_red y descartar_red; todos con CSRF y de vuelta
-con un mensaje. GET `estado_video=<id>` devuelve en JSON el estado del
+con un mensaje. `activar_anuncio` (con `destino`, la cuenta de la red) activa el anuncio que la pauta de Generar con IA
+dejó en pausa (`whatsapp/pauta_publicacion.py`). GET `estado_video=<id>` devuelve en JSON el estado del
 armado del reel (la pantalla lo consulta mientras está en cola). POST `clip_pedir` (escena y descripción, tras "esto es
 lo que pasará") y `clip_quitar` manejan la escena en video con IA (`whatsapp/reel_clip.py`); GET `estado_clips=<id>` dice
 en JSON si un clip se sigue generando (solo lee la pieza: MiniMax lo consulta el cron). GET `tiktok_creador=<cuenta>`
@@ -39,7 +40,8 @@ from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
 
-from . import bandeja, consumos_crear_ia, crear_con_ia, funciones_crear_ia, planificador, reel_clip, semaforo_publicaciones
+from . import (bandeja, consumos_crear_ia, crear_con_ia, funciones_crear_ia, pauta_publicacion, planificador, reel_clip,
+               semaforo_publicaciones)
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, SinPermiso, nombre_cuenta
 from . import calendario_semana
 
@@ -1254,6 +1256,8 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         from .models import PublicacionProgramada
         datos_costo = PublicacionProgramada.objects.filter(pk=panel.id).values_list('datos_ia', flat=True).first() or {}
         panel.costo_ia = consumos_crear_ia.resumen(datos_costo.get('consumos'))
+    if panel is not None:
+        panel.pauta = pauta_publicacion.para_panel(request.user, panel.id)
     return {
         'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': URL, 'url': url, 'pestana': pestana, 'vista': vista,
         'qs_tablero': qs_tablero, 'qs_aqui': qs_aqui, 'qs_nav': qs_nav,
@@ -1541,6 +1545,21 @@ def _post(request):
         return HttpResponseRedirect(f'{URL}?{urlencode({"pestana": "tablero", "estado": "revisar", "editar": nueva.pk})}')
     if accion in ACCIONES_RED:
         return _accion_red(request, accion, pk)
+    if accion == 'activar_anuncio':
+        if planificador.buscar(request.user, pk) is None:
+            messages.error(request, planificador.NO_ENCONTRADA)
+            return HttpResponseRedirect(URL)
+        try:
+            mensaje = pauta_publicacion.activar(request.user, pk, request.POST.get('destino'))
+        except SinPermiso as ex:
+            return _prohibido(str(ex))
+        except CambioNoPermitido as ex:
+            messages.error(request, str(ex))
+            return _volver(request, pk)
+        log(f'Activó el anuncio de la pauta de la cuenta {request.POST.get("destino")} en la pieza {pk} del planificador',
+            request, 'change', obj=pk)
+        messages.success(request, mensaje)
+        return _volver(request, pk)
     if accion == 'comprobar_permisos':
         try:
             resultado = planificador.comprobar_permisos(request.user, pk)

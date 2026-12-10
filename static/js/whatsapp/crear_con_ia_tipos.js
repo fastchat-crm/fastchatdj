@@ -993,6 +993,7 @@
         var datos = {borrador: estado.borrador, consumos: JSON.stringify(estado.consumos), cuentas: cuentas,
             texto: textoPost(), idea: idea(), copy: $('[data-ct-copy]').value, hashtags: $('[data-ct-hashtags]').value,
             publicar_ahora: $('[data-ct-ahora]').checked ? '1' : '', programada_para: $('[data-ct-fecha]').value};
+        if (window.PautaCrear) { datos.pauta = window.PautaCrear.datos('ct'); }
         if (!$('[data-ct-tiktok]').hidden) {
             datos.tiktok_modo = $('[data-ct-tiktok-modo]').value;
             datos.tiktok_privacidad = $('[data-ct-tiktok-privacidad]').value;

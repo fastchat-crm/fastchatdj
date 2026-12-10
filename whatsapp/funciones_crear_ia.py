@@ -9,7 +9,7 @@ lista lo creado aquí y lo reabre en el editor. Pedido del dueño 2026-12-09: «
 Aquí va lo que no es de la petición web: el contexto de la pantalla, Mis posts y el envío (`enviar`), que compone el
 arte a escala completa, arma el formulario de la pieza (`planificador.PiezaForm`) como si se hubiera subido a mano,
 guarda la pieza con sus datos del arte y adapta el arte a cada red (`crear_con_ia.guardar_redes_del_arte`, piezas
-hermanas incluidas). Lo de la IA, el compositor y el video vive en `crear_con_ia.py`, `arte_compositor.py` y
+hermanas incluidas) y la «Pauta (opcional)» elegida (`pauta_publicacion.guardar_eleccion`). Lo de la IA, el compositor y el video vive en `crear_con_ia.py`, `arte_compositor.py` y
 `arte_video.py`. Ver .ai/docs/planificador_contenido.md § Crear con IA a pantalla completa.
 """
 import json
@@ -19,7 +19,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
-from . import arte_compositor, bandeja, cambio_video_ia, crear_con_ia, funciones_borradores_ia, planificador
+from . import (arte_compositor, bandeja, cambio_video_ia, crear_con_ia, funciones_borradores_ia, pauta_publicacion,
+               planificador)
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
 
 URL_CREAR = '/publicaciones/generar-con-ia/'
@@ -371,6 +372,7 @@ def enviar(usuario, post, pieza, ahora):
     if not cuentas:
         raise ValueError(TEXTO_SIN_CUENTAS)
     exigir_cuenta_por_formatos(usuario, cuentas, post.get('formatos_red'), pieza)
+    pauta_publicacion.revisar_eleccion(usuario, post.get('pauta'), tipo, cuentas)
     try:
         jpeg, _info = crear_con_ia.componer_arte(usuario, base, textos, diseno, tipo)
     except crear_con_ia.ErrorIA as ex:
@@ -424,6 +426,7 @@ def enviar(usuario, post, pieza, ahora):
                                                    post.get('formatos_red'), textos_red, horizontales)
     guardar_textos_post(guardada, post)
     guardar_consumos(usuario, guardada, post)
+    pauta_publicacion.guardar_eleccion(usuario, guardada, post.get('pauta'))
     if token:
         crear_con_ia.olvidar_imagen(usuario, token)
     for token_horizontal in _leer_json(post.get('horizontales'), {}).values():

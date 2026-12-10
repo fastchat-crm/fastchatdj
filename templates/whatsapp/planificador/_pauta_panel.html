@@ -1,0 +1,23 @@
+{% load i18n %}<h3 class="pl-subtitulo">{% trans "Pauta" %}</h3>
+<ul class="pl-destinos">
+    {% for p in s.pauta %}
+        <li>
+            <i class="{{ p.icono }} pl-red-{{ p.red }}" aria-hidden="true"></i>
+            <span>{{ p.red_nombre }}{% if p.cuenta %} · {{ p.cuenta }}{% endif %}</span>
+            <span class="cs-estado cs-{{ p.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ p.titulo }}</span>
+            {% if p.texto %}<span class="pl-destino-detalle pl-destino-salio">{{ p.texto }}</span>{% endif %}
+            {% if p.motivo %}<span class="pl-destino-detalle{% if p.estado == 'esperando' %} pl-destino-espera{% endif %}">{% if p.estado == 'esperando' %}{% trans "Último intento:" %} {% endif %}{{ p.motivo }}</span>{% endif %}
+            {% if p.puede_activar %}
+                <span class="pl-destino-enlaces">
+                    <form method="post" action="{{ url }}" data-pl-confirmar="{{ p.confirmar }}" data-pl-pasara="{{ p.pasara }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="activar_anuncio">
+                        <input type="hidden" name="pieza" value="{{ s.id }}">
+                        <input type="hidden" name="destino" value="{{ p.clave }}">
+                        <button type="submit" class="btn btn-primary pl-btn"><i class="fa fa-play me-2" aria-hidden="true"></i>{% trans "Activar" %}</button>
+                    </form>
+                </span>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

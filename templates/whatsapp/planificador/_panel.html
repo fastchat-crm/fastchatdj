@@ -88,6 +88,7 @@
                         <li><i class="fa fa-pen" aria-hidden="true"></i><span class="pl-destino-detalle">{% blocktrans trimmed with red=t.red %}Texto corregido para {{ red }}:{% endblocktrans %} {{ t.texto }}</span></li>
                     {% endfor %}
                 </ul>
+                {% if s.pauta %}{% include 'whatsapp/planificador/_pauta_panel.html' %}{% endif %}
                 {% if s.intentos != '—' %}<p class="pl-tenue mb-0"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% blocktrans trimmed with n=s.intentos %}Intentos: {{ n }}{% endblocktrans %}</p>{% endif %}
                 {% if s.ia %}
                     <p class="pl-ia"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Hecha con IA." %}</p>

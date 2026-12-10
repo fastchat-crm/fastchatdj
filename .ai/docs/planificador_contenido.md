@@ -36,6 +36,7 @@ y el video llegan en los lotes 2 a 4 (diseño: `staging_diseno/propuestas/planif
 | `whatsapp/test_planificador_tiktok.py` | Pruebas del video propio en TikTok (§ Video propio en TikTok) |
 | `templates/whatsapp/planificador/_fallo_red.html`, `_acciones_red.html` | Un destino que falló: cuándo, intentos, a quién le toca y qué hacer, y sus tres acciones con la ventana «Editar y reintentar» (§ Fallo parcial por red) |
 | `whatsapp/test_planificador_por_red.py` | Pruebas del fallo parcial por red (§ Fallo parcial por red) |
+| `whatsapp/pauta_publicacion.py`, `templates/whatsapp/planificador/_pauta_crear.html`, `_pauta_panel.html`, `static/js/whatsapp/pauta_crear.js`, `static/css/whatsapp/pauta_crear.css`, `whatsapp/test_pauta_publicacion.py` | «Pauta (opcional)» de Generar con IA: el anuncio en pausa después de publicar y «Activar» (§ Pauta (opcional) en Generar con IA) |
 
 ## 2. Modelos
 
@@ -1713,3 +1714,51 @@ el estado, la vista previa, el guardado automático del borrador y «Cambiar con
   al final; clic elige, el ojo oculta o muestra.
 - Pruebas: `whatsapp.test_arte_compositor` (`test_el_orden_y_la_negrita_se_validan_sin_lanzar`,
   `test_el_orden_decide_que_elemento_queda_encima`, `test_la_negrita_cambia_la_letra_del_subtitulo`).
+
+## Pauta (opcional) en Generar con IA (2026-12-10)
+
+Decisión del dueño (final): el anuncio **siempre se crea en PAUSA**; lo activa una persona con un clic. Sin migración:
+la elección vive en `datos_ia['pauta']` de la pieza (`{'pendiente': bool, 'destinos': {<id de la cuenta>: elección}}`).
+
+- **Pantalla.** Bloque «Pauta (opcional)» bajo «Cuándo y cómo» (`_pauta_crear.html`, incluido en el paso de redes de
+  Publicación/Historia con prefijo `ci` y en el paso «Elige redes y fecha» de Carrusel/Reel con prefijo `ct`). Sale una
+  tarjeta por cada cuenta de Facebook o Instagram marcada: «No pautar» (por defecto), «Campaña existente» (campaña y
+  conjunto de la cuenta publicitaria por la acción JSON `pauta_campanas`, solo lectura, 5 min en `estado_compartido`)
+  o «Crear campaña nueva» (objetivo interacción, mensajes o tráfico; USD por día de 1 a 1000; fecha de fin de mañana a
+  90 días; país, edad 18–65 e intereses, que la IA sugiere desde el copy con `pauta_intereses`, el Redactor con la clave
+  de uso general, y la persona edita). La ubicación sigue al tipo: publicación y carrusel → feed, historia →
+  historias, reel → reels. Cada tarjeta tiene su «Esto es lo que pasará». Sin cuenta publicitaria, sin datos de la
+  página o con un `act_` inválido, la tarjeta sale con el motivo y solo deja «No pautar». `pauta_crear.js` expone
+  `PautaCrear.datos(prefijo)`; `crear_con_ia.js` y `crear_con_ia_tipos.js` la mandan en `pauta` al enviar.
+- **De dónde sale la cuenta publicitaria.** La de «Conectar con Facebook» (`ConfigMeta.ad_account_id` y
+  `ads_access_token` de una cuenta de WhatsApp API del dueño de la página, `cuentas_publicitarias.cuentas_whatsapp`).
+  Página e Instagram: `ConfigMessenger.page_id`, `ConfigInstagram.page_id` e `ig_user_id`.
+- **Al enviar.** `revisar_eleccion` valida antes de guardar la pieza (un error no deja una pieza a medias);
+  `guardar_eleccion` la guarda «en espera» después. Reeditar conserva lo que ya se está creando o ya se creó.
+- **Después de publicar.** `planificador_publicar.publicar_pendientes`, al final de la corrida y dentro de un
+  `try` (nunca frena ni hace fallar la publicación), llama a `crear_pendientes`: hasta 5 anuncios por corrida, solo de
+  destinos `publicada` con `id_externo`. Pasos, todos con `status=PAUSED` y cada id guardado al momento (un reintento
+  sigue desde el que faltó): campaña (`/act_/campaigns`, `daily_budget` en centavos, `special_ad_categories=[]`) →
+  conjunto (`/act_/adsets`, público con `publisher_platforms` y posiciones del tipo, intereses resueltos con
+  `/search?type=adinterest`, `end_time` a las 23:59 del día de fin; mensajes con `destination_type` MESSENGER o
+  INSTAGRAM_DIRECT) → creativo (Facebook: `object_story_id` `<página>_<post>`; Instagram: `object_id` de la página,
+  `instagram_user_id` y `source_instagram_media_id`) → anuncio. En una campaña existente solo se crean el creativo y el
+  anuncio en el conjunto elegido. Un fallo transitorio (red, límite, códigos 1 y 2) reintenta a +15 y +30 min; tres
+  fallos o uno permanente dejan `error` con el motivo. Un `creando` de más de 15 min se retoma.
+- **Escrituras en Meta.** Solo por `MetaAdsService.escribir` (POST, `services_ads._post`), que no llama a Meta con un
+  `act_` inválido (`MOTIVO_ID_INVALIDO`) y traduce el error con `motivo_de_escritura`: un error de permiso (10, 200–299)
+  es «Falta el permiso ads_management: pídelo en App Review»; el resto, los textos de `motivo_de_error` o «Meta
+  rechazó el anuncio (código N)». Cada objeto creado deja `log()` a nombre de quien aprobó (o creó) la pieza.
+- **Planificador.** El detalle de la pieza muestra «Pauta» por cuenta (`para_panel`, `_pauta_panel.html`): en espera
+  (con su «Esto es lo que pasará»), creando, «Anuncio creado en pausa» con **Activar**, activo o el motivo del error.
+  «Activar» (POST `activar_anuncio` con `destino`, confirmación «Esto es lo que pasará: empieza a gastar hasta $X/día
+  hasta el dd/mm») lo puede el dueño o un supervisor de esa cuenta, o el superusuario; pone ACTIVE la campaña y el
+  conjunto creados aquí y el anuncio (en una campaña existente, solo el anuncio).
+- **Qué hace falta en Meta.** Hoy el token de anuncios solo tiene `ads_read`: crear y activar devuelven el motivo de
+  `ads_management` hasta que la app lo tenga aprobado en App Review y la cuenta se vuelva a conectar pidiendo ese
+  permiso (el alcance del login vive en `facebook/login_meta.py`, no se tocó aquí). El usuario del token también debe
+  poder anunciar con la página.
+- **No incluido.** La pauta no se guarda en el borrador automático (se elige al enviar); piezas hermanas (otro formato)
+  no llevan pauta; un POST cuya respuesta se pierde puede dejar un objeto en pausa repetido en Meta.
+- **Pruebas.** `whatsapp/test_pauta_publicacion.py` (todo HTTP simulado).
+

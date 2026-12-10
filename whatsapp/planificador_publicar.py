@@ -21,6 +21,8 @@
   9. Errores: transitorios con reintento a +5 y +15 min (3 intentos); cupo o tasa pospone sin gastar intento; acceso
      vencido (190) espera la reconexión; permanentes, error inmediato con el motivo en español.
  10. Recalcula el estado de la pieza.
+ 11. Pauta de «Generar con IA» (`pauta_publicacion.crear_pendientes`): al final, aparte de la publicación y sin
+     frenarla, crea en pausa el anuncio de cada red que ya salió y tiene pauta elegida.
 
 Historias con imagen (tipo `historia`): mismas reglas de arriba y tolerancia de 1 h. De una historia solo sale la
 imagen; el texto y el enlace de la pieza no se envían.
@@ -1514,6 +1516,11 @@ def publicar_pendientes(ahora=None, limite=LIMITE_POR_CORRIDA, servicios=None, p
             recalcular(pieza_id, ahora)
         except Exception as ex:
             logger.error('Planificador: no se pudo recalcular la pieza %s (%s)', pieza_id, type(ex).__name__)
+    try:
+        from . import pauta_publicacion
+        resumen['anuncios'] = pauta_publicacion.crear_pendientes(ahora)
+    except Exception as ex:
+        logger.error('Planificador: no se pudieron crear los anuncios en pausa (%s)', type(ex).__name__)
     return resumen
 
 

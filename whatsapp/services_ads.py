@@ -17,6 +17,10 @@ pedir y devuelve lo que ya tiene marcado `parcial`. Atribución: desde el 10-jun
 atribución de Ads Manager e ignora `use_unified_attribution_setting`; el parámetro se manda por compatibilidad.
 Los errores de `insights()` salen con un texto fijo (`motivo` y `message`), sin el error crudo de Meta: es lo único
 que puede llegar a una pantalla. Ver .ai/docs/funcionalidades.md § Anuncios de Meta.
+
+Escrituras (pauta de «Generar con IA», `whatsapp/pauta_publicacion.py`): `escribir` es el único camino de un POST a la
+Marketing API. No llama a Meta con un `act_` inválido (`MOTIVO_ID_INVALIDO`) y sus errores salen con
+`motivo_de_escritura` (el mismo mapa de `motivo_de_error`; un error de permiso dice que falta `ads_management`).
 """
 from __future__ import annotations
 
@@ -59,6 +63,9 @@ MOTIVO_ID_INVALIDO = ('El ID de cuenta publicitaria no es válido (debe ser act_
                       'configuración de Meta de la cuenta.')
 MOTIVO_SIN_RESPUESTA = 'Meta no respondió a la consulta de anuncios: se vuelve a intentar en la próxima corrida.'
 MOTIVO_RECHAZO = 'Meta rechazó la consulta de métricas de anuncios.'
+MOTIVO_SIN_ADS_MANAGEMENT = 'Falta el permiso ads_management: pídelo en App Review.'
+MOTIVO_RECHAZO_ESCRITURA = 'Meta rechazó el anuncio{codigo}.'
+CODIGOS_PERMISO_ESCRITURA = range(200, 300)
 
 
 def _normalizar_account_id(ad_account_id: str) -> str:
@@ -88,6 +95,19 @@ def motivo_de_error(error) -> str:
     if codigo is None:
         return MOTIVO_SIN_RESPUESTA
     return MOTIVO_RECHAZO
+
+
+def motivo_de_escritura(error) -> str:
+    """Texto fijo para un POST que falló: el de `motivo_de_error`, salvo un error de permiso (códigos 10 y 200–299, que
+    con un token de solo lectura es la falta de `ads_management`) y un rechazo, que nombra el código de Meta."""
+    codigo, subcodigo = error.get('codigo'), error.get('subcodigo')
+    if codigo in CODIGOS_SIN_PERMISO or (isinstance(codigo, int) and codigo in CODIGOS_PERMISO_ESCRITURA):
+        return MOTIVO_SIN_ADS_MANAGEMENT
+    motivo = motivo_de_error(error)
+    if motivo != MOTIVO_RECHAZO:
+        return motivo
+    detalle = f' (código {codigo}' + (f', subcódigo {subcodigo}' if subcodigo else '') + ')' if codigo else ''
+    return MOTIVO_RECHAZO_ESCRITURA.format(codigo=detalle)
 
 
 def leer_uso(cabeceras) -> dict:
@@ -176,6 +196,59 @@ class MetaAdsService:
             return {'error': True, 'message': msg or f'HTTP {resp.status_code}', 'codigo': codigo,
                     'subcodigo': subcodigo, 'limite': es_limite_de_meta(codigo)}
         return data
+
+    def _post(self, path: str, datos: dict) -> dict:
+        datos = dict(datos or {})
+        datos['access_token'] = self.token
+        url = f'{GRAPH_API_BASE}/{path}'
+        try:
+            resp = requests.post(url, data=datos, timeout=TIMEOUT)
+        except requests.RequestException as ex:
+            logger.warning('Marketing API: el POST a %s no llegó (%s)', path.split('/')[-1], type(ex).__name__)
+            return {'error': True, 'message': MOTIVO_SIN_RESPUESTA, 'motivo': MOTIVO_SIN_RESPUESTA, 'codigo': None}
+        self.ultimo_uso = leer_uso(getattr(resp, 'headers', None))
+        try:
+            data = resp.json()
+        except ValueError:
+            data = {'error': {'message': f'HTTP {resp.status_code}'}}
+        if resp.status_code >= 400 or not isinstance(data, dict) or 'error' in data:
+            error = (data.get('error') or {}) if isinstance(data, dict) else {}
+            error = error if isinstance(error, dict) else {}
+            fallo = {'error': True, 'codigo': error.get('code'), 'subcodigo': error.get('error_subcode'),
+                     'limite': es_limite_de_meta(error.get('code'))}
+            fallo['motivo'] = fallo['message'] = motivo_de_escritura(fallo)
+            logger.warning('Marketing API: el POST a %s falló (código %s)', path.split('/')[-1], fallo['codigo'])
+            return fallo
+        return data
+
+    def escribir(self, path: str, datos: dict) -> dict:
+        """Único POST a la Marketing API: crea o cambia algo en la cuenta publicitaria. Sin `act_` válido o sin token no
+        llama a Meta. Devuelve la respuesta de Meta o {'error': True, 'motivo', 'message', 'codigo', 'subcodigo'}."""
+        if not self.id_valido:
+            return {'error': True, 'message': MOTIVO_ID_INVALIDO, 'motivo': MOTIVO_ID_INVALIDO, 'codigo': None}
+        if not self.token:
+            return {'error': True, 'message': MOTIVO_VENCIDA, 'motivo': MOTIVO_VENCIDA, 'codigo': None}
+        return self._post(path, datos)
+
+    def listar_conjuntos(self, limite: int = 200) -> dict:
+        """Conjuntos de anuncios de la cuenta con su campaña y su presupuesto (solo metadatos)."""
+        if not self.id_valido:
+            return {'error': True, 'message': MOTIVO_ID_INVALIDO, 'motivo': MOTIVO_ID_INVALIDO}
+        data = self._get(f'{self.ad_account_id}/adsets', {
+            'fields': 'id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,end_time',
+            'limit': limite,
+        })
+        if data.get('error'):
+            return data
+        return {'error': False, 'rows': data.get('data', [])}
+
+    def buscar_interes(self, texto: str) -> Optional[dict]:
+        """{'id', 'name'} del primer interés de Meta que coincide con `texto`, o None."""
+        if not (texto or '').strip():
+            return None
+        data = self._get('search', {'type': 'adinterest', 'q': texto.strip()[:60], 'limit': 1})
+        filas = [f for f in (data.get('data') or []) if isinstance(f, dict) and f.get('id')] if not data.get('error') else []
+        return {'id': str(filas[0]['id']), 'name': str(filas[0].get('name') or texto)[:100]} if filas else None
 
     def probar_conexion(self) -> dict:
         """Verifica que el token pueda leer la cuenta publicitaria."""

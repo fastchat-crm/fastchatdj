@@ -337,10 +337,13 @@ def _datos_pieza(post, tipo, cuentas, ahora, titulo):
     return datos
 
 
-def _cuentas(post):
+def _cuentas(post, usuario=None, tipo=''):
+    from . import pauta_publicacion
     cuentas = [c for c in post.getlist('cuentas') if str(c).isdigit()]
     if not cuentas:
         raise ValueError(funciones_crear_ia.TEXTO_SIN_CUENTAS)
+    if usuario is not None:
+        pauta_publicacion.revisar_eleccion(usuario, post.get('pauta'), tipo, cuentas)
     return cuentas
 
 
@@ -351,8 +354,10 @@ def _validar(form):
 
 
 def _cerrar_envio(usuario, guardada, post, tokens):
+    from . import pauta_publicacion
     funciones_crear_ia.guardar_textos_post(guardada, post)
     funciones_crear_ia.guardar_consumos(usuario, guardada, post)
+    pauta_publicacion.guardar_eleccion(usuario, guardada, post.get('pauta'))
     for token in tokens:
         crear_con_ia.olvidar_imagen(usuario, token)
     return guardada
@@ -364,7 +369,7 @@ def enviar_carrusel(usuario, post, ahora):
     diapositivas = _leer_diapositivas(post.get('diapositivas'))
     if not MINIMO <= len(diapositivas) <= MAXIMO:
         raise ValueError(TEXTO_CANTIDAD)
-    cuentas = _cuentas(post)
+    cuentas = _cuentas(post, usuario, 'carrusel')
     diseno = crear_con_ia.diseno_arte(post.get('arte_diseno'))
     diseno.pop('libre', None)
     diseno.pop('encuadre', None)
@@ -424,7 +429,7 @@ def enviar_reel(usuario, post, ahora):
     modo = post.get('modo') or ''
     if modo not in MODOS_REEL:
         raise ValueError(TEXTO_SIN_MODO)
-    cuentas = _cuentas(post)
+    cuentas = _cuentas(post, usuario, 'reel')
     if modo == 'fotos':
         return _enviar_reel_fotos(usuario, post, ahora, cuentas)
     token = post.get('imagen_ia') or ''

@@ -2125,6 +2125,7 @@
         datos.publicar_ahora = ahora && ahora.checked ? '1' : '';
         datos.programada_para = $('[data-ci-fecha]').value;
         datos.hasta = $('[data-ci-hasta]').value;
+        if (window.PautaCrear) { datos.pauta = window.PautaCrear.datos('ci'); }
         if (!$('[data-ci-tiktok]').hidden) {
             datos.tiktok_modo = $('[data-ci-tiktok-modo]').value;
             datos.tiktok_privacidad = $('[data-ci-tiktok-privacidad]').value;

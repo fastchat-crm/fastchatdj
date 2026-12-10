@@ -1,0 +1,81 @@
+<div class="card ci-tarjeta pc mt-3" data-pauta="{{ prefijo }}" data-pauta-cuentas="{{ pauta.json }}" data-pauta-fin="{{ pauta.fin_defecto }}" hidden>
+    <div class="card-body">
+        <h2 class="ci-paso mb-1">Pauta <span class="ci-tenue">(opcional)</span></h2>
+        <p class="ci-tenue mb-3">Para Facebook e Instagram. El anuncio siempre se crea en pausa: nadie lo ve ni gasta hasta que tú lo actives con un clic desde el Planificador.</p>
+        <div class="row g-3" data-pauta-lista></div>
+    </div>
+    <template data-pauta-molde>
+        <div class="col-12 col-xl-6" data-pauta-fila>
+            <fieldset class="pc-red">
+                <legend class="pc-red-nombre"><i data-pauta-icono aria-hidden="true"></i><span data-pauta-nombre></span></legend>
+                <p class="ci-bloqueo pc-bloqueo" data-pauta-bloqueo role="note" hidden></p>
+                <div class="ci-segmento ci-segmento-chico pc-modos" role="radiogroup" aria-label="Pauta de esta cuenta">
+                    <input class="btn-check" type="radio" name="pc-modo-__N__" id="pc-__N__-no" value="no" data-pauta-modo checked>
+                    <label class="ci-segmento-boton" for="pc-__N__-no">No pautar</label>
+                    <input class="btn-check" type="radio" name="pc-modo-__N__" id="pc-__N__-existente" value="existente" data-pauta-modo>
+                    <label class="ci-segmento-boton" for="pc-__N__-existente">Campaña existente</label>
+                    <input class="btn-check" type="radio" name="pc-modo-__N__" id="pc-__N__-nueva" value="nueva" data-pauta-modo>
+                    <label class="ci-segmento-boton" for="pc-__N__-nueva">Crear campaña nueva</label>
+                </div>
+                <div class="mb-2" data-pauta-varias hidden>
+                    <label class="form-label" for="pc-__N__-cuenta">Cuenta publicitaria</label>
+                    <select class="form-select form-select-sm" id="pc-__N__-cuenta" data-pauta-campo="cuenta"></select>
+                </div>
+                <div data-pauta-panel="existente" hidden>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="pc-__N__-campana">Campaña</label>
+                            <select class="form-select form-select-sm" id="pc-__N__-campana" data-pauta-campo="campana"><option value="">Cargando…</option></select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="pc-__N__-conjunto">Conjunto de anuncios</label>
+                            <select class="form-select form-select-sm" id="pc-__N__-conjunto" data-pauta-campo="conjunto"><option value="">Elige la campaña</option></select>
+                        </div>
+                    </div>
+                    <div class="ci-fila ci-fila-apretada">
+                        <button type="button" class="btn btn-light btn-sm" data-pauta-recargar><i class="fa fa-rotate me-1" aria-hidden="true"></i>Volver a cargar</button>
+                        <span class="ci-tenue" data-pauta-estado role="status" aria-live="polite"></span>
+                    </div>
+                </div>
+                <div data-pauta-panel="nueva" hidden>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="pc-__N__-objetivo">Objetivo</label>
+                            <select class="form-select form-select-sm" id="pc-__N__-objetivo" data-pauta-campo="objetivo">{% for valor, nombre in pauta.objetivos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label" for="pc-__N__-presupuesto">USD por día</label>
+                            <input class="form-control form-control-sm" id="pc-__N__-presupuesto" type="number" min="1" max="1000" step="1" value="5" inputmode="decimal" data-pauta-campo="presupuesto">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label" for="pc-__N__-fin">Hasta el</label>
+                            <input class="form-control form-control-sm" id="pc-__N__-fin" type="date" min="{{ pauta.fin_minimo }}" max="{{ pauta.fin_maximo }}" value="{{ pauta.fin_defecto }}" data-pauta-campo="fin">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="pc-__N__-pais">País</label>
+                            <select class="form-select form-select-sm" id="pc-__N__-pais" data-pauta-campo="pais">{% for valor, nombre in pauta.paises %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label" for="pc-__N__-edad-min">Edad desde</label>
+                            <input class="form-control form-control-sm" id="pc-__N__-edad-min" type="number" min="{{ pauta.edad_minima }}" max="{{ pauta.edad_maxima }}" value="18" data-pauta-campo="edad_min">
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label" for="pc-__N__-edad-max">hasta</label>
+                            <input class="form-control form-control-sm" id="pc-__N__-edad-max" type="number" min="{{ pauta.edad_minima }}" max="{{ pauta.edad_maxima }}" value="55" data-pauta-campo="edad_max">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="pc-__N__-intereses">Intereses <span class="ci-tenue">· separados por coma</span></label>
+                            <div class="pc-intereses">
+                                <input class="form-control form-control-sm" id="pc-__N__-intereses" type="text" maxlength="400" placeholder="Ej.: Café, Cafeterías, Desayunos" data-pauta-campo="intereses">
+                                <button type="button" class="btn btn-light btn-sm" data-pauta-sugerir><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Sugerir con IA</button>
+                            </div>
+                            <span class="ci-tenue" data-pauta-estado-ia role="status" aria-live="polite"></span>
+                        </div>
+                    </div>
+                    <p class="ci-tenue mt-2 mb-0" data-pauta-ubicacion></p>
+                </div>
+                <p class="ci-pasara" data-pauta-pasara role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-pauta-pasara-texto></span></p>
+            </fieldset>
+        </div>
+    </template>
+</div>

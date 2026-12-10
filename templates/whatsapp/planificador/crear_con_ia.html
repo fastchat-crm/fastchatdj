@@ -3,6 +3,7 @@
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -531,6 +532,7 @@
                     </div>
                 </div>
             </div>
+            {% include 'whatsapp/planificador/_pauta_crear.html' with prefijo='ci' %}
             <div class="ci-pasara mb-2" data-ci-resumen role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong><ul class="ci-resumen-lista" data-ci-resumen-lista></ul><span data-ci-resumen-texto></span></div>
             <p class="ci-error" data-ci-error role="alert" hidden></p>
             <div class="ci-fila ci-fila-fin ci-pie">
@@ -580,6 +582,7 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.9"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.1"></script>
+    <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
 {% endblock %}

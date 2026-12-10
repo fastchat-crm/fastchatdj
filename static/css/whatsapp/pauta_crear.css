@@ -1,0 +1,58 @@
+.pc-red {
+    height: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    border: 2px solid var(--ci-borde, #e5e7eb);
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.pc-red-nombre {
+    float: none;
+    width: auto;
+    margin: 0 0 10px;
+    font-size: .9375rem;
+    font-weight: 700;
+}
+
+.pc-red-nombre i {
+    margin-right: 8px;
+}
+
+.pc-modos .ci-segmento-boton {
+    white-space: nowrap;
+}
+
+.pc-bloqueo {
+    margin-bottom: 10px;
+}
+
+.pc-intereses {
+    display: flex;
+    gap: 8px;
+}
+
+.pc-intereses .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pc-intereses .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    .pc-modos {
+        flex-wrap: wrap;
+    }
+
+    .pc-modos .ci-segmento-boton {
+        min-height: 44px;
+        line-height: 44px;
+    }
+
+    .pc-intereses {
+        flex-wrap: wrap;
+    }
+}
