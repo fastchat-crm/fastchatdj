@@ -368,7 +368,7 @@
     display: block;
     height: 100%;
     border-radius: 4px;
-    background: var(--k-navy);
+    background: var(--k-activo);
 }
 
 .pa-barra-funcion {

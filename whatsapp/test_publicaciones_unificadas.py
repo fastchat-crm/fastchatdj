@@ -444,7 +444,6 @@ class RenderTest(SinBaseDeDatos):
         self.rutas = self.parchear(mock.patch.object(bandeja, 'rutas_del_usuario', return_value=RUTAS_PUBLICACIONES))
         self.con_cuentas = self.parchear(mock.patch.object(pub, 'redes_con_cuentas', return_value=['instagram', 'facebook']))
         self.parchear(mock.patch.object(bandeja, 'secure_module', lambda vista_: vista_))
-        self.parchear(mock.patch('seguridad.perfiles.respuesta_por_perfil', return_value=None))
         self.parchear(mock.patch.object(vista, 'addData'))
         self.render = self.parchear(mock.patch.object(vista, 'render', return_value=HttpResponse('ok')))
         self.cuentas_de = self.parchear(mock.patch.object(pub, 'cuentas_de', side_effect=lambda usuario, redes: [

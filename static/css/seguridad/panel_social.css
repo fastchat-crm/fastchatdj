@@ -114,7 +114,7 @@
     place-items: center;
     color: #ffffff;
     font-size: 17px;
-    background: var(--k-navy);
+    background: var(--k-activo);
 }
 
 .ps-ico-grande {
@@ -214,10 +214,18 @@
     --ps-marca: var(--ps-yt);
 }
 
+.ps-ahora,
+.ps-pieza-mas .ps-pieza-enlace {
+    --k-turquesa: #ffffff;
+    --k-turquesa-rgb: 255, 255, 255;
+    --ps-sobre-navy: #ffffff;
+    --ps-sobre-navy-tenue: #dfe7ff;
+}
+
 .ps-ahora {
     position: relative;
     overflow: hidden;
-    background: var(--k-navy);
+    background: var(--k-activo);
     color: var(--ps-sobre-navy);
     border-radius: 14px;
     padding: 12px 16px;
@@ -935,7 +943,7 @@ a.ps-pieza-enlace:hover .ps-foto img {
     align-items: center;
     gap: 4px;
     padding: 10px;
-    background: var(--k-navy);
+    background: var(--k-activo);
     text-align: center;
 }
 
@@ -974,7 +982,7 @@ a.ps-pieza-enlace:hover .ps-foto img {
     display: grid;
     place-items: center;
     border-radius: 11px;
-    background: var(--k-navy);
+    background: var(--k-activo);
     color: #ffffff;
     font-family: var(--k-mono);
     font-size: .75rem;
@@ -1843,4 +1851,10 @@ a.ps-pieza-enlace:hover .ps-foto img {
 .ps-ahora-clara .ps-tranquilo .btn {
     flex: 0 0 auto;
     white-space: nowrap;
+}
+
+.ps-pieza-manana {
+    font-family: inherit;
+    font-weight: 600;
+    opacity: .9;
 }

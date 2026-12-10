@@ -226,7 +226,7 @@ class SistemaDeBotonesTest(SimpleTestCase):
     def test_la_base_activa_el_sistema_salvo_en_las_pantallas_de_otros_lotes(self):
         base = leer('templates/base.html')
         self.assertIn('<body{% if botones_fc %} class="fc-botones"{% endif %}>', base)
-        self.assertIn('/static/css/core/componentes.css?v1.5', base)
+        self.assertIn('/static/css/core/componentes.css?v1.6', base)
         from core.funciones import RUTAS_SIN_BOTONES_FC
         self.assertIn('/publicaciones/planificador/', RUTAS_SIN_BOTONES_FC)
         for ruta in ('/crm/pipeline/', '/whatsapp/pipeline/'):
@@ -259,8 +259,8 @@ class SecundarioOscuroTest(SimpleTestCase):
                     ruta = os.path.relpath(os.path.join(carpeta, nombre), RAIZ)
                     for version in re.findall(r'core/componentes\.css\?(v[\d.]+)', leer(ruta)):
                         versiones.setdefault(version, []).append(ruta)
-        self.assertEqual(set(versiones), {'v1.5'}, versiones)
-        self.assertIn('templates/base.html', versiones['v1.5'])
+        self.assertEqual(set(versiones), {'v1.6'}, versiones)
+        self.assertIn('templates/base.html', versiones['v1.6'])
 
 
 class CampanasTest(SimpleTestCase):

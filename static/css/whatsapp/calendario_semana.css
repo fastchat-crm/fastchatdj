@@ -87,13 +87,13 @@
 }
 
 .cs-boton-principal {
-    background: var(--k-navy, #1b2a41);
+    background: var(--k-activo, #2e55e4);
     color: #ffffff;
 }
 
 .cs-boton-principal:hover,
 .cs-boton-principal:focus {
-    background: var(--k-navy-hover, #14213a);
+    background: var(--k-activo-hover, #2546c4);
     color: #ffffff;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .cs-cambio-activa {
-    background: var(--k-navy, #1b2a41);
+    background: var(--k-activo, #2e55e4);
     color: #ffffff;
 }
 
@@ -242,8 +242,8 @@
 }
 
 .cs-activa {
-    border-color: var(--k-navy, #1b2a41);
-    box-shadow: 0 0 0 1px var(--k-navy, #1b2a41);
+    border-color: var(--k-activo, #2e55e4);
+    box-shadow: 0 0 0 1px var(--k-activo, #2e55e4);
 }
 
 .cs-post-cab {
@@ -387,7 +387,7 @@
 }
 
 .cs-insignia {
-    background: var(--k-navy, #1b2a41);
+    background: var(--k-activo, #2e55e4);
     color: #ffffff;
 }
 
@@ -551,7 +551,7 @@
 
 .cs-red-activa,
 .cs-red-activa:hover {
-    background: var(--k-navy, #1b2a41);
+    background: var(--k-activo, #2e55e4);
     color: #ffffff;
 }
 

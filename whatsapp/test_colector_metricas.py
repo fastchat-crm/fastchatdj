@@ -81,6 +81,24 @@ class LectoresTest(SimpleTestCase):
         self.assertEqual((segunda['me_gusta'], segunda['vistas'], segunda['alcance']), (None, 120, None))
         self.assertEqual(len(resultado['filas']), 2)
 
+    def test_instagram_codigo_100_pide_cada_metrica_y_guarda_las_vistas(self):
+        servicio = InstagramService()
+        pedidos = con_graph(servicio, [
+            ok(MEDIOS_IG), falla(100, '(#100) The metric shares is not supported for this media'),
+            ok({'1789': {'id': '1789', **insights(views=900)}, '1790': {'id': '1790', **insights(views=120)}}),
+            ok({'1789': {'id': '1789', **insights(reach=600)}}),
+            ok({'1789': {'id': '1789', **insights(saved=4)}}),
+            falla(100, '(#100) The metric shares is not supported for this media')])
+        resultado = colector.leer_instagram(servicio, 'ig-1', CONFIG, HOY)
+        self.assertEqual([p[1]['fields'] for p in pedidos[2:]],
+                         ['insights.metric(views){name,values}', 'insights.metric(reach){name,values}',
+                          'insights.metric(saved){name,values}', 'insights.metric(shares){name,values}'])
+        primera, segunda = resultado['filas']
+        self.assertEqual((primera['vistas'], primera['alcance'], primera['guardados'], primera['compartidos']), (900, 600, 4, None))
+        self.assertEqual(segunda['vistas'], 120)
+        self.assertEqual(primera['faltan'], ['compartidos'])
+        self.assertEqual(resultado['estado'], 'parcial')
+
     def test_instagram_sin_permiso_de_metricas_no_inventa_ceros(self):
         servicio = InstagramService()
         con_graph(servicio, [ok(MEDIOS_IG), falla(10, '(#10) Application does not have permission for this action')])

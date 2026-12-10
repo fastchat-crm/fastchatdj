@@ -5203,3 +5203,21 @@ msgstr "Only said thanks"
 #: bandeja_tres_paneles
 msgid "¿Cerramos la conversación?"
 msgstr "Shall we close the conversation?"
+
+msgid "El video dura %1: un reel dura de 3 a %2 s."
+msgstr "The video is %1 long: a reel lasts 3 to %2 s."
+
+msgid "Un reel es vertical 9:16 (1080 × 1920). Tu video es %1 × %2."
+msgstr "A reel is vertical 9:16 (1080 × 1920). Your video is %1 × %2."
+
+msgid "Un reel mide al menos 540 × 960 (mejor 1080 × 1920). Tu video es %1 × %2."
+msgstr "A reel is at least 540 × 960 (1080 × 1920 is best). Your video is %1 × %2."
+
+msgid "Un reel se sube en MP4 o MOV."
+msgstr "Upload a reel as MP4 or MOV."
+
+msgid "sube tu video vertical"
+msgstr "upload your vertical video"
+
+msgid "Instagram entrega las vistas en la foto diaria de cada madrugada"
+msgstr "Instagram delivers views in the daily snapshot taken every early morning"

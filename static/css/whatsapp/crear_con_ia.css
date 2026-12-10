@@ -1,7 +1,7 @@
 .ci {
     --ci-borde: #e5e7eb;
     --ci-tenue: #6b7280;
-    --ci-oscuro: #15161a;
+    --ci-oscuro: #2e55e4;
     --ci-azul: #2e55e4;
     --ci-fondo: #f3f5f7;
     padding-bottom: 24px;
@@ -865,9 +865,39 @@
 
 .ci-post-vacia {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: .5rem;
+    padding: 1rem;
     color: #9ca3af;
+    text-align: center;
+}
+
+.ci-post-vacia-titulo {
+    font-size: .95rem;
+    font-weight: 700;
+    color: #374151;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.ci-post-costo {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: .25rem;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    background: #eaf0fe;
+    color: #2e55e4;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.ci-post-acciones [data-ci-duplicar-borrador],
+.ci-post-acciones [data-ci-duplicar-pieza] {
+    flex: 0 0 auto;
 }
 
 .ci-post-titulo {

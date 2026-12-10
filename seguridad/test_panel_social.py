@@ -93,7 +93,7 @@ class TextosTest(SimpleTestCase):
             if ruta != 'templates/seguridad/index.html':
                 self.assertNotIn('style=', texto, ruta)
         inicio = leer('templates/seguridad/index.html')
-        self.assertIn('/static/css/seguridad/panel_social.css?v1.3', inicio)
+        self.assertIn('/static/css/seguridad/panel_social.css?v1.5', inicio)
         self.assertNotIn('modalGuiaFunciones', inicio)
         self.assertIn("{% include 'seguridad/_puntaje_inicio.html' %}", leer('templates/seguridad/_guia_inicio.html'))
 
@@ -322,6 +322,31 @@ class PanelTest(TestCase):
         self.assertIn('data-ar-mini', html)
         self.assertIn('/static/js/seguridad/actividad_redes.js?v1.0', html)
         self.assertIn('ar-sin-imagen', leer('static/css/seguridad/panel_social.css'))
+
+    def test_lo_publicado_hoy_sin_foto_sale_primero_y_no_se_duplica_cuando_llega_la_foto(self):
+        u = self.usuario('rosa')
+        ig = self.sesion(u, 'instagram')
+        self.metrica(ig, 'vieja', me_gusta=40)
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        pieza = PublicacionProgramada.objects.create(titulo='Hosting 2x1', texto='Hosting 2x1 hoy', estado='publicada',
+                                                     programada_para=self.ahora, usuario_creacion=u)
+        PublicacionProgramada.objects.filter(pk=pieza.pk).update(imagen='planificador/u/hoy.jpg')
+        DestinoPublicacion.objects.create(publicacion=pieza, sesion=ig, red='instagram', estado='publicada',
+                                          id_externo='hoy-1', publicada_en=self.ahora - timedelta(hours=1))
+        respuesta, html = self.panel(u)
+        mosaico = respuesta.context['panel']['mosaico']
+        nueva = mosaico['piezas'][0]
+        self.assertEqual((nueva['texto'], nueva['sin_cifras']), ('Hosting 2x1 hoy', True))
+        self.assertTrue(nueva['imagen'].endswith('planificador/u/hoy.jpg'))
+        self.assertEqual(mosaico['total'], 2)
+        self.assertIn('Cifras mañana', html)
+        self.metrica(ig, 'hoy-1', me_gusta=3, dias=0)
+        cache.clear()
+        respuesta, _html = self.panel(u)
+        mosaico = respuesta.context['panel']['mosaico']
+        textos = [p['texto'] for p in [mosaico['grande']] + mosaico['piezas']]
+        self.assertEqual(sorted(textos), ['Texto hoy-1', 'Texto vieja'])
+        self.assertFalse(any(p.get('sin_cifras') for p in [mosaico['grande']] + mosaico['piezas']))
 
     def test_imagen_fresca_de_la_cache_de_publicaciones(self):
         from whatsapp import estado_compartido

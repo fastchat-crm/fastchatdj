@@ -91,6 +91,12 @@
                 {% if s.intentos != '—' %}<p class="pl-tenue mb-0"><i class="fa fa-rotate-right me-2" aria-hidden="true"></i>{% blocktrans trimmed with n=s.intentos %}Intentos: {{ n }}{% endblocktrans %}</p>{% endif %}
                 {% if s.ia %}
                     <p class="pl-ia"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Hecha con IA." %}</p>
+                    {% if s.costo_ia %}
+                        <div class="pl-costo-ia">
+                            <p class="pl-costo-ia-titulo mb-1"><i class="fa fa-coins me-2" aria-hidden="true"></i>{% trans "Costo de IA" %}: <strong>{{ s.costo_ia.total_texto }}</strong></p>
+                            {% if s.costo_ia.lineas %}<ul class="pl-costo-ia-lista mb-0">{% for l in s.costo_ia.lineas %}<li>{{ l.texto }}</li>{% endfor %}</ul>{% else %}<p class="pl-tenue mb-0">{% trans "Sin consumo de IA registrado para este post." %}</p>{% endif %}
+                        </div>
+                    {% endif %}
                 {% endif %}
                 {% if s.estado != 'borrador' %}{% include 'whatsapp/planificador/_revision.html' %}{% endif %}
                 <p class="pl-tenue pl-pie mb-0"><i class="fa fa-clock-rotate-left me-2" aria-hidden="true"></i>{{ s.historial }}</p>

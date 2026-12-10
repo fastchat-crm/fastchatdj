@@ -48,10 +48,16 @@
 
 :root,
 [data-bs-theme=light] {
-    --k-navy: #15161a;
-    --k-navy-rgb: 21, 22, 26;
-    --k-navy-hover: #26282f;
-    --k-navy-activo: #0b0c0f;
+    --k-navy: #111827;
+    --k-navy-rgb: 17, 24, 39;
+    --k-navy-hover: #1f2937;
+    --k-navy-activo: #0b0f19;
+    --k-activo: #2e55e4;
+    --k-activo-hover: #2546c4;
+    --k-activo-texto: #ffffff;
+    --k-menu-fondo: #eef3ff;
+    --k-menu-texto: #1f2a44;
+    --k-menu-hover: #dce6ff;
     --k-azul: #2e55e4;
     --k-azul-rgb: 46, 85, 228;
     --k-azul-hover: #2546c4;
@@ -71,14 +77,14 @@
     --k-naranja-suave: #fdf4e6;
     --k-rojo: #c42b36;
     --k-rojo-suave: #fcebec;
-    --k-lienzo: #f3f5f7;
+    --k-lienzo: #f8fafc;
     --k-panel: #e9edf2;
     --k-superficie: #ffffff;
     --k-borde: #e5e7eb;
     --k-borde-control: #d1d5db;
     --k-texto: #111827;
     --k-texto-suave: #6b7280;
-    --k-sombra: 0 1px 2px rgba(16, 24, 40, .04), 0 2px 8px rgba(16, 24, 40, .04);
+    --k-sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .10);
     --k-fuente: "Poppins Tema", "Poppins", system-ui, sans-serif;
     --k-mono: "JetBrains Mono Tema", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -86,7 +92,7 @@
     --bs-body-font-family: var(--k-fuente);
     --bs-font-monospace: var(--k-mono);
     --bs-body-bg: var(--k-lienzo);
-    --bs-body-bg-rgb: 243, 245, 247;
+    --bs-body-bg-rgb: 248, 250, 252;
     --bs-body-color: var(--k-texto);
     --bs-body-color-rgb: 17, 24, 39;
     --bs-secondary-color: var(--k-texto-suave);
@@ -115,10 +121,10 @@
     --bs-heading-color: var(--k-texto);
 
     --bs-topbar-bg: var(--k-lienzo);
-    --bs-startbar-bg: var(--k-superficie);
-    --bs-menu-link-color: var(--k-navy);
-    --bs-menu-icon-color: var(--k-navy);
-    --bs-menu-label-color: #8a919e;
+    --bs-startbar-bg: var(--k-menu-fondo);
+    --bs-menu-link-color: var(--k-menu-texto);
+    --bs-menu-icon-color: var(--k-menu-texto);
+    --bs-menu-label-color: #4b5670;
 
     --fc-marca: var(--k-azul);
     --fc-marca-contraste: #ffffff;
@@ -151,8 +157,8 @@
     --fc-btn-secundario-texto: var(--k-texto);
     --fc-btn-radio: 8px;
 
-    --fc-menu-activo: var(--k-navy);
-    --fc-menu-activo-fondo: var(--k-azul-suave);
+    --fc-menu-activo: var(--k-activo);
+    --fc-menu-activo-fondo: var(--k-activo);
 }
 
 body {
@@ -243,12 +249,14 @@ code, kbd, pre, samp,
 }
 
 .startbar {
-    border-right: 1px solid var(--k-borde);
+    border-right: 1px solid #dbe3f5;
     box-shadow: none;
+    background: var(--k-menu-fondo);
 }
 
 .startbar .brand {
     border-bottom: 0;
+    background: var(--k-menu-fondo);
 }
 
 .startbar .brand .logo-lg {
@@ -259,76 +267,75 @@ code, kbd, pre, samp,
 
 .startbar .startbar-menu .navbar-nav .menu-label {
     padding-top: 18px;
-    color: #8a919e;
+    color: #4b5670;
     font-size: 10.5px;
     font-weight: 600;
     letter-spacing: .12em;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link {
-    border-radius: 8px;
-    color: var(--k-navy);
+    border-radius: 10px;
+    color: var(--k-menu-texto);
     font-size: 13px;
     font-weight: 500;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link .menu-icon {
-    color: var(--k-navy);
+    color: var(--k-menu-texto);
     font-size: 15px;
     opacity: 1;
 }
 
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .collapsing .nav-link:hover {
+    background-color: var(--k-menu-hover);
+    color: var(--k-menu-texto);
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover .menu-icon {
+    color: var(--k-menu-texto);
+}
+
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover {
-    background-color: var(--k-azul-suave);
-    color: var(--k-navy);
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active,
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true],
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:hover {
+    background-color: var(--k-activo);
+    color: var(--k-activo-texto);
+    font-weight: 600;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active .menu-icon,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover .menu-icon {
-    color: var(--k-navy);
-}
-
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active {
-    font-weight: 600;
-}
-
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover::before {
-    border-color: var(--k-turquesa) !important;
-    background-color: var(--k-turquesa) !important;
-}
-
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] {
-    background-color: var(--k-azul-suave);
-    font-weight: 600;
-}
-
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
-    border-color: var(--k-turquesa);
-    background-color: var(--k-turquesa);
-}
-
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active i,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active span,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] i,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] span,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]:after {
-    color: var(--k-navy);
+    color: var(--k-activo-texto);
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
+    border-color: var(--k-activo-texto) !important;
+    background-color: var(--k-activo-texto) !important;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover::before {
+    border-color: var(--k-activo) !important;
+    background-color: var(--k-activo) !important;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link,
 .startbar .startbar-menu .navbar-nav .nav-item .collapsing .nav-link {
+    color: var(--k-menu-texto);
     font-weight: 400;
 }
 
-.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active,
-.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link:hover {
-    background-color: var(--k-azul-suave);
-    color: var(--k-navy);
-    font-weight: 600;
-}
-
 .card {
-    border: 1px solid var(--k-borde);
+    border: 0;
     border-radius: 12px;
     box-shadow: var(--k-sombra);
 }
@@ -441,7 +448,7 @@ label.col-form-label {
 
 .nav-pills .nav-link.active,
 .nav-pills .show > .nav-link {
-    background: var(--k-navy);
+    background: var(--k-activo);
     color: #ffffff;
 }
 
@@ -543,8 +550,8 @@ label.col-form-label {
 }
 
 .pagination .page-item.active .page-link {
-    border-color: var(--k-navy);
-    background: var(--k-navy);
+    border-color: var(--k-activo);
+    background: var(--k-activo);
     color: #ffffff;
 }
 

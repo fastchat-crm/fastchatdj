@@ -10,7 +10,7 @@
     var ZOOM_PARA_MOVER = 1.15;
     var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
         cajas: {}, libre: null, deshacer: [], elegido: '', encuadre: null, destinoColor: 'color', pocoContraste: [],
-        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null};
+        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null, consumos: []};
     var ELEMENTOS = ['titulo', 'subtitulo', 'boton', 'precio', 'logo'];
     var NOMBRES = {titulo: 'Título', subtitulo: 'Subtítulo', boton: 'Botón', precio: 'Precio', logo: 'Logo'};
     var TEXTOS_ALINEABLES = ['titulo', 'subtitulo', 'logo'];
@@ -101,9 +101,17 @@
         };
     }
 
+    function anotarConsumos(json) {
+        (json && Array.isArray(json.consumos) ? json.consumos : []).forEach(function (id) {
+            if (estado.consumos.indexOf(id) === -1) { estado.consumos.push(id); }
+        });
+    }
+
     function pedirJson(datos) {
         return pedir(datos).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
-            return Array.isArray(json) ? (json[0] || {}) : json;
+            var primero = Array.isArray(json) ? (json[0] || {}) : json;
+            anotarConsumos(primero);
+            return primero;
         });
     }
 
@@ -1592,6 +1600,7 @@
         datos.action = 'enviar';
         datos.pieza = estado.pieza;
         datos.borrador = estado.borrador;
+        datos.consumos = JSON.stringify(estado.consumos);
         datos.cuentas = cuentas;
         datos.titulo = $('[data-ci-campo="titulo_arte"]').value.trim();
         datos.texto = textoPost();
@@ -1675,6 +1684,7 @@
             formatos: estado.formatosElegidos || {}, textos_red: copias, fecha: $('[data-ci-fecha]').value,
             hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
             horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe, video_ia: estado.videoIA || null,
+            consumos: estado.consumos.slice(),
             imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
                 return {token: imagen.token, propia: Boolean(imagen.propia)};
             })};
@@ -1727,6 +1737,7 @@
         var datos = guardado.datos || {};
         estado.restaurando = true;
         estado.borrador = String(guardado.id);
+        estado.consumos = Array.isArray(datos.consumos) ? datos.consumos.slice() : [];
         if (datos.tipo) { marcar('ci_tipo', datos.tipo); }
         segunTipo();
         $('[data-ci-idea]').value = datos.idea || '';
@@ -1784,6 +1795,20 @@
         estado.restaurando = false;
         texto('[data-ci-guardado]', 'Borrador recuperado');
         return true;
+    }
+
+    function duplicar(boton) {
+        boton.disabled = true;
+        var datos = {action: 'duplicar'};
+        if (boton.dataset.ciDuplicarBorrador) { datos.borrador = boton.dataset.ciDuplicarBorrador; }
+        if (boton.dataset.ciDuplicarPieza) { datos.pieza = boton.dataset.ciDuplicarPieza; }
+        pedirJson(datos).then(function (json) {
+            if (json.error || !json.to) { window.alert(json.message || 'No se pudo duplicar.'); boton.disabled = false; return; }
+            window.location.href = json.to;
+        }).catch(function () {
+            window.alert('No se pudo duplicar el post.');
+            boton.disabled = false;
+        });
     }
 
     function eliminarBorrador(boton) {
@@ -1890,6 +1915,8 @@
             enviar(boton);
         } else if (boton.dataset.ciEliminarBorrador) {
             eliminarBorrador(boton);
+        } else if (boton.dataset.ciDuplicarBorrador || boton.dataset.ciDuplicarPieza) {
+            duplicar(boton);
         } else if (boton.dataset.ciCopyPestana) {
             var red = boton.dataset.ciCopyPestana;
             $$('[data-ci-copy-pestana]').forEach(function (otra) {

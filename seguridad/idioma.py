@@ -213,6 +213,11 @@ TEXTOS_JS = (
     'Plegar',
     'Solo agradeció',
     '¿Cerramos la conversación?',
+    'El video dura %1: un reel dura de 3 a %2 s.',
+    'Un reel es vertical 9:16 (1080 × 1920). Tu video es %1 × %2.',
+    'Un reel mide al menos 540 × 960 (mejor 1080 × 1920). Tu video es %1 × %2.',
+    'Un reel se sube en MP4 o MOV.',
+    'sube tu video vertical',
 )
 
 

@@ -39,7 +39,7 @@ from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
 
-from . import bandeja, crear_con_ia, funciones_crear_ia, planificador, reel_clip, semaforo_publicaciones
+from . import bandeja, consumos_crear_ia, crear_con_ia, funciones_crear_ia, planificador, reel_clip, semaforo_publicaciones
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, SinPermiso, nombre_cuenta
 from . import calendario_semana
 
@@ -1244,6 +1244,10 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
     sin_estado = {**filtros, 'estado': '', 'cuenta': '' if filtros['cuenta'] == TODAS_LAS_CUENTAS else filtros['cuenta']}
     ia_disponible = form is not None and crear_con_ia.disponible(request.user)
     ia_admin = ia_disponible and es_administrador_ia(request.user, request)
+    if panel is not None and getattr(panel, 'ia', False) and (panel.puede_aprobar or es_administrador_ia(request.user, request)):
+        from .models import PublicacionProgramada
+        datos_costo = PublicacionProgramada.objects.filter(pk=panel.id).values_list('datos_ia', flat=True).first() or {}
+        panel.costo_ia = consumos_crear_ia.resumen(datos_costo.get('consumos'))
     return {
         'titulo': TITULO, 'ruta': URL, 'url': url, 'pestana': pestana, 'vista': vista,
         'qs_tablero': qs_tablero, 'qs_aqui': qs_aqui, 'qs_nav': qs_nav,

@@ -121,14 +121,20 @@ def mis_posts(usuario):
                        'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
                        'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
                        'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
-                       'editar': bool(reabrir_url),
+                       'editar': bool(reabrir_url), 'consumos': (pieza.datos_ia or {}).get('consumos') or [],
                        'url': reabrir_url or f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'})
     return salida
 
 
-def vista_mis_posts(usuario, filtro='todos'):
+def _ve_costos(usuario):
+    from . import consumos_crear_ia
+    return consumos_crear_ia.puede_ver(usuario)
+
+
+def vista_mis_posts(usuario, filtro='todos', ver_costos=False):
     """Mis posts: todo lo hecho con IA (borradores sin enviar y piezas) con píldoras por estado y su número, y las
-    tarjetas del filtro elegido (`?vista=posts&filtro=...`)."""
+    tarjetas del filtro elegido (`?vista=posts&filtro=...`). Con `ver_costos` (dueño, supervisor o administrador),
+    cada tarjeta lleva su costo de IA (`costo`, una sola consulta para todas)."""
     filtro = filtro if filtro in dict(FILTROS_POSTS) else 'todos'
     tarjetas = [{**b, 'filtro': 'borradores', 'estado': ESTADO_BORRADOR_IA, 'borrador': True, 'imagen': b['miniatura']}
                 for b in funciones_borradores_ia.lista(usuario)] + mis_posts(usuario)
@@ -136,6 +142,11 @@ def vista_mis_posts(usuario, filtro='todos'):
     for tarjeta in tarjetas:
         cuentas[tarjeta['filtro']] += 1
     cuentas['todos'] = len(tarjetas)
+    if ver_costos:
+        from . import consumos_crear_ia
+        costos = consumos_crear_ia.totales({(t.get('borrador', False), t['id']): t.get('consumos') for t in tarjetas})
+        for tarjeta in tarjetas:
+            tarjeta['costo'] = costos[(tarjeta.get('borrador', False), tarjeta['id'])]
     return {'filtro': filtro, 'total': len(tarjetas),
             'filtros': [{'clave': c, 'nombre': n, 'total': cuentas[c], 'activo': c == filtro,
                          'url': f'{URL_CREAR}?vista=posts' + ('' if c == 'todos' else f'&filtro={c}')}
@@ -175,6 +186,20 @@ def textos_post(post):
               if isinstance(red, str)}
     return {'idea': str(post.get('idea') or '')[:MAX_IDEA_GUARDADA], 'copy': str(post.get('copy') or '')[:5000],
             'hashtags': str(post.get('hashtags') or '')[:1000], 'textos_red': copias}
+
+
+def guardar_consumos(usuario, pieza, post):
+    """Une a `datos_ia['consumos']` de la pieza los consumos de IA del borrador enviado y los que mandó la pantalla
+    (validados contra la tabla: el costo nunca viene del navegador). Ver `consumos_crear_ia`."""
+    from . import consumos_crear_ia
+    from .models import PublicacionProgramada
+    borrador = funciones_borradores_ia.buscar(usuario, post.get('borrador')) if post.get('borrador') else None
+    datos_ia = dict(PublicacionProgramada.objects.filter(pk=pieza.pk).values_list('datos_ia', flat=True).first() or {})
+    datos_ia['consumos'] = consumos_crear_ia.unir(datos_ia.get('consumos'),
+                                                  (borrador.datos or {}).get('consumos') if borrador else [],
+                                                  consumos_crear_ia.validos(usuario, post.get('consumos')))
+    PublicacionProgramada.objects.filter(pk=pieza.pk).update(datos_ia=datos_ia)
+    pieza.datos_ia = datos_ia
 
 
 def guardar_textos_post(pieza, post):
@@ -278,7 +303,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
         'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
         'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
-        'posts': vista_mis_posts(usuario, filtro), 'marca_ia': resumen_marca(usuario),
+        'posts': vista_mis_posts(usuario, filtro, admin or _ve_costos(usuario)), 'marca_ia': resumen_marca(usuario),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
                                     and pieza is None else {}, default=str),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),
@@ -383,6 +408,7 @@ def enviar(usuario, post, pieza, ahora):
     elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
                                                    post.get('formatos_red'), textos_red, horizontales)
     guardar_textos_post(guardada, post)
+    guardar_consumos(usuario, guardada, post)
     if token:
         crear_con_ia.olvidar_imagen(usuario, token)
     for token_horizontal in _leer_json(post.get('horizontales'), {}).values():

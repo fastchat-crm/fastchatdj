@@ -177,7 +177,7 @@ class ArchivosTest(SimpleTestCase):
             self.assertIn('ficha_contacto.js?v1.5', contenido, plantilla)
             self.assertIn('ficha_contacto.css?v1.5', contenido, plantilla)
             self.assertEqual(contenido.count('id="fch-abrir"'), 1, plantilla)
-            self.assertIn('/static/css/core/componentes.css?v1.5', contenido, plantilla)
+            self.assertIn('/static/css/core/componentes.css?v1.6', contenido, plantilla)
             self.assertIn('<span class="fc-botones d-inline-block">', contenido, plantilla)
         self.assertNotIn('ficha_contacto', leer('static/js/whatsapp/historial_cliente.js'))
         self.assertNotIn('btn-outline', js)

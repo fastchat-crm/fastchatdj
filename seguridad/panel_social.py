@@ -415,7 +415,8 @@ def _tipo_pieza(tipo):
 def mosaico(usuario, sesiones, completa, rutas, ahora):
     """Publicaciones de los últimos 30 días con la última foto diaria de sus cifras (`MetricaPublicacionDia`): la de
     más interacciones en grande y las más recientes alrededor. Cuatro consultas como mucho: las publicaciones del mes,
-    sus últimas fotos y la imagen propia del Planificador (con sus carruseles)."""
+    sus últimas fotos y la imagen propia del Planificador (con sus carruseles). Una quinta suma lo que salió desde el
+    Planificador y todavía no tiene foto (la foto diaria se toma de madrugada): va primero, con «Cifras mañana»."""
     from seguridad.actividad_redes import imagenes_propias
     from whatsapp import bandeja
     from whatsapp import publicaciones_unificadas as pub
@@ -428,15 +429,16 @@ def mosaico(usuario, sesiones, completa, rutas, ahora):
     grupos = sorted(base.values_list('sesion_id', 'publicacion_id').annotate(ultima=Max('fecha'), publicada=Max('publicada_en'))
                     .order_by(), key=lambda g: (g[3], g[1]), reverse=True)
     puede_publicaciones = bandeja.puede_abrir(rutas, URL_PUBLICACIONES)
-    salida = {'piezas': [], 'grande': None, 'mas': 0, 'total': len(grupos),
+    nuevas = _sin_foto_todavia(cuentas, {(g[0], g[1]) for g in grupos}, ahora, puede_publicaciones)
+    salida = {'piezas': [], 'grande': None, 'mas': 0, 'total': len(grupos) + len(nuevas),
               'url': pub.url_publicaciones(bandeja.TODAS) if puede_publicaciones else ''}
-    if not grupos:
+    if not grupos and not nuevas:
         return salida
     filtro = Q()
     for sesion_id, publicacion_id, ultima, _publicada in grupos[:CANDIDATAS_MOSAICO]:
         filtro |= Q(sesion_id=sesion_id, publicacion_id=publicacion_id, fecha=ultima)
     fotos = {}
-    for foto in base.filter(filtro).order_by('-id'):
+    for foto in (base.filter(filtro).order_by('-id') if grupos else []):
         fotos.setdefault((foto.sesion_id, foto.publicacion_id), foto)
     propias = imagenes_propias([c.pk for c in cuentas], {clave[1] for clave in fotos})
     en_cache = _imagenes_en_cache(cuentas, usuario)
@@ -460,17 +462,53 @@ def mosaico(usuario, sesiones, completa, rutas, ahora):
             'me_gusta': cifra(foto.me_gusta), 'comentarios': cifra(foto.comentarios),
             'compartidos': cifra(foto.compartidos), 'alcance': cifra(alcance), 'interacciones': interacciones,
         })
+    if not piezas and not nuevas:
+        return salida
     if not piezas:
+        salida['grande'] = nuevas[0]
+        salida['piezas'] = nuevas[1:PIEZAS_CHICAS + 1]
+        salida['mas'] = max(len(nuevas) - 1 - len(salida['piezas']), 0)
         return salida
     grande = max(piezas, key=lambda p: p['interacciones'])
     if not grande['interacciones']:
         grande = piezas[0]
     grande['mejor'] = bool(grande['interacciones']) and len(piezas) > 1
-    resto = [p for p in piezas if p is not grande]
+    resto = nuevas + [p for p in piezas if p is not grande]
     salida['grande'] = grande
     salida['piezas'] = resto[:PIEZAS_CHICAS]
-    salida['mas'] = max(len(grupos) - 1 - len(salida['piezas']), 0)
+    salida['mas'] = max(len(grupos) + len(nuevas) - 1 - len(salida['piezas']), 0)
     return salida
+
+
+def _sin_foto_todavia(cuentas, con_foto, ahora, puede_publicaciones):
+    """Lo que salió desde el Planificador en los últimos DIAS_MOSAICO días y todavía no tiene foto diaria, de lo más
+    reciente a lo más antiguo, con su imagen propia y sin cifras («Cifras mañana»). Una consulta; nunca llama a las
+    redes. Cuando llega la foto, la publicación deja de salir aquí y sale con sus números."""
+    from whatsapp import publicaciones_unificadas as pub
+    from whatsapp.models import DestinoPublicacion
+    destinos = (DestinoPublicacion.objects
+                .filter(status=True, estado='publicada', sesion_id__in=[c.pk for c in cuentas],
+                        publicada_en__gte=ahora - timedelta(days=DIAS_MOSAICO))
+                .exclude(id_externo='').select_related('publicacion').prefetch_related('publicacion__medios')
+                .order_by('-publicada_en', '-id')[:CANDIDATAS_MOSAICO])
+    piezas = []
+    for destino in destinos:
+        if (destino.sesion_id, destino.id_externo) in con_foto:
+            continue
+        pieza = destino.publicacion
+        archivo = pieza.imagen if pieza.imagen else next((m.imagen for m in pieza.medios.all() if m.imagen), None)
+        enlace = destino.enlace_publicado if (destino.enlace_publicado or '').startswith('https://') else ''
+        url = (pub.url_publicaciones(destino.red, cuenta=destino.sesion_id)
+               if puede_publicaciones and destino.red in pub.REDES else '')
+        piezas.append({
+            'red': destino.red, 'icono': ICONO_RED.get(destino.red, 'fa fa-share-nodes'),
+            'nombre_red': NOMBRE_RED.get(destino.red, destino.red.title()),
+            'texto': (pieza.texto or pieza.titulo or '').strip()[:140], 'imagen': archivo.url if archivo else '',
+            'tipo': 'fa fa-play' if pieza.tipo in ('video', 'reel') else ('fa fa-clone' if pieza.tipo == 'carrusel' else ''),
+            'url': url or enlace, 'externo': not url and bool(enlace), 'sin_cifras': True,
+            'me_gusta': None, 'comentarios': None, 'compartidos': None, 'alcance': None, 'interacciones': 0,
+        })
+    return piezas
 
 
 def _cuadro_por_vencer(por_caducar, rutas):

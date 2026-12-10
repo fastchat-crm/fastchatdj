@@ -15,9 +15,11 @@
 Solo el dueño del borrador lo lee o lo cambia. Si la tabla aún no existe (antes de la migración), las lecturas devuelven
 vacío y el guardado avisa. Ver .ai/docs/planificador_contenido.md § Borradores de Crear con IA.
 """
+import hashlib
 import io
 import json
 import logging
+import secrets
 import uuid
 from datetime import timedelta
 
@@ -42,6 +44,8 @@ TEXTO_SIN_TABLA = 'Los borradores todavía no están activos. Avisa al administr
 TEXTO_GRANDE = 'El borrador es demasiado grande para guardarlo.'
 TEXTO_NO_ENCONTRADO = 'No encontramos ese borrador.'
 TEXTO_SIN_TITULO = 'Post sin título'
+TEXTO_COPIA = ' (copia)'
+TEXTO_SIN_ORIGEN = 'No encontramos ese post para duplicarlo.'
 
 
 def _modelo():
@@ -138,9 +142,32 @@ def _datos(crudo):
 
 
 def _titulo(datos):
+    propio = ' '.join(str(datos.get('titulo_borrador') or '').split())
+    if propio:
+        return propio[:120]
     campos = datos.get('campos') if isinstance(datos.get('campos'), dict) else {}
     titulo = str(campos.get('titulo_arte') or datos.get('idea') or '').strip()
     return ' '.join(titulo.split())[:120]
+
+
+def _firma_arte(datos, elegido):
+    """Huella de lo que se ve en el arte: la miniatura solo se vuelve a armar si cambia."""
+    crudo = json.dumps([elegido, datos.get('tipo'), datos.get('campos'), datos.get('diseno')], sort_keys=True,
+                       ensure_ascii=False, default=str)
+    return hashlib.sha1(crudo.encode('utf-8')).hexdigest()
+
+
+def _arte_de_miniatura(usuario, jpeg, datos):
+    """El arte con sus textos, como se ve en el editor; si no se puede componer, la imagen sola."""
+    campos = datos.get('campos') if isinstance(datos.get('campos'), dict) else {}
+    diseno = datos.get('diseno') if isinstance(datos.get('diseno'), dict) else {}
+    try:
+        arte, _info = crear_con_ia.componer_arte(usuario, jpeg, crear_con_ia.textos_arte(campos), diseno,
+                                                 datos.get('tipo') or 'publicacion', vista=True)
+        return arte
+    except Exception:
+        logger.warning('Borradores de Crear con IA: no se pudo componer la miniatura; va la imagen sola')
+        return jpeg
 
 
 def _miniatura(jpeg):
@@ -205,7 +232,15 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
             quedan = {i['token'] for i in imagenes}
             sobrantes = [i.get('ruta') for t, i in previas.items() if t not in quedan and _ruta_propia(usuario, i.get('ruta'))]
             elegido = elegido if elegido in quedan else (imagenes[0]['token'] if imagenes else '')
-            cambio_miniatura = elegido and (borrador.datos or {}).get('elegido') != elegido or (elegido and not borrador.miniatura)
+            from . import consumos_crear_ia
+            datos['consumos'] = consumos_crear_ia.unir((borrador.datos or {}).get('consumos'),
+                                                       consumos_crear_ia.validos(usuario, datos.get('consumos')))
+            if (borrador.datos or {}).get('titulo_borrador') and not datos.get('titulo_borrador'):
+                datos['titulo_borrador'] = borrador.datos['titulo_borrador']
+            firma = _firma_arte(datos, elegido) if elegido else ''
+            cambio_miniatura = bool(elegido) and ((borrador.datos or {}).get('firma_miniatura') != firma
+                                                  or not borrador.miniatura)
+            datos['firma_miniatura'] = firma
             datos['elegido'] = elegido
             borrador.tipo = crear_con_ia._tipo_pasos(datos.get('tipo'))
             borrador.titulo = _titulo(datos)
@@ -216,7 +251,8 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                 jpeg = next((_leer(i['ruta']) for i in imagenes if i['token'] == elegido), None)
                 if jpeg:
                     anterior = borrador.miniatura.name if borrador.miniatura else ''
-                    borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+                    borrador.miniatura.save('miniatura.jpg', _miniatura(_arte_de_miniatura(usuario, jpeg, datos)),
+                                            save=False)
                     sobrantes.append(anterior)
             borrador.save()
             _borrar_al_confirmar(sobrantes)
@@ -251,7 +287,8 @@ def lista(usuario):
     from .funciones_crear_ia import URL_CREAR
     return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO, 'tipo': b.get_tipo_display(),
              'miniatura': b.miniatura.url if b.miniatura else '', 'fecha': b.fecha_actividad,
-             'url': f'{URL_CREAR}?borrador={b.pk}'} for b in borradores]
+             'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
+            for b in borradores]
 
 
 def _archivos(borrador):
@@ -301,6 +338,109 @@ def datos_de_pieza(pieza):
         logger.warning('Borradores de Crear con IA: no se pudo leer la tabla')
         return None
     return datos if isinstance(datos, dict) else None
+
+
+def _copiar_video(ruta, ahora):
+    """Copia un video base a una ruta nueva (cada borrador con sus propios archivos), o '' si no hay o no se lee."""
+    from os.path import splitext
+    ruta = _video_valido(ruta)
+    if not ruta:
+        return ''
+    contenido = _leer(ruta)
+    if not contenido:
+        return ''
+    extension = splitext(ruta)[1].lower() or '.mp4'
+    destino = f'{crear_con_ia.DIR_VIDEOS_BASE}/{ahora:%Y}/{ahora:%m}/{uuid.uuid4().hex}{extension}'
+    return default_storage.save(destino, ContentFile(contenido))
+
+
+def _origen_de_pieza(usuario, pieza_id):
+    """(datos, [(jpeg, propia, video)]) para duplicar una pieza hecha con IA que `usuario` ve: los datos del borrador
+    que la envió (o los guardados en la pieza) y su imagen base sin texto."""
+    from whatsapp import planificador
+    pieza = planificador.buscar(usuario, pieza_id) if pieza_id else None
+    if pieza is None or not getattr(pieza, 'generado_con_ia', False):
+        raise ValueError(TEXTO_SIN_ORIGEN)
+    arte = (pieza.datos_ia or {}).get('arte') or {}
+    datos = dict(datos_de_pieza(pieza) or {})
+    crear = (pieza.datos_ia or {}).get('crear') if isinstance((pieza.datos_ia or {}).get('crear'), dict) else {}
+    datos.update({clave: valor for clave, valor in crear.items() if valor})
+    campos = {campo: arte.get(campo) or '' for campo in ('titulo_arte', 'subtitulo', 'boton', 'precio', 'escena')}
+    datos.setdefault('campos', campos)
+    if arte.get('diseno'):
+        datos['diseno'] = arte['diseno']
+    datos['tipo'] = crear_con_ia._tipo_pasos(pieza.tipo)
+    datos.setdefault('titulo_borrador', pieza.titulo or '')
+    base = crear_con_ia.base_de_pieza(pieza)
+    video = str(arte.get('video_base') or '')
+    return datos, ([(base, False, video)] if base else [])
+
+
+def _origen_de_borrador(usuario, borrador_id):
+    borrador = buscar(usuario, borrador_id)
+    if borrador is None:
+        raise ValueError(TEXTO_SIN_ORIGEN)
+    propias = {i.get('token'): bool(i.get('propia')) for i in (borrador.datos or {}).get('imagenes') or []
+               if isinstance(i, dict)}
+    imagenes = []
+    for imagen in borrador.imagenes or []:
+        if isinstance(imagen, dict) and _ruta_propia(usuario, imagen.get('ruta')):
+            jpeg = _leer(imagen['ruta'])
+            if jpeg:
+                imagenes.append((jpeg, propias.get(imagen.get('token'), False), imagen.get('video') or '',
+                                 imagen.get('token'), imagen.get('tipo')))
+    datos = dict(borrador.datos or {})
+    datos.setdefault('titulo_borrador', borrador.titulo or '')
+    return datos, imagenes
+
+
+def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
+    """«Duplicar como nuevo» en Mis posts: un borrador nuevo de `usuario` con la imagen o el video base, las variantes,
+    el diseño, los textos, el copy, los hashtags, el copy por red y la idea del original (un borrador suyo o una pieza
+    hecha con IA que ve). Copia cada archivo a una ruta nueva, no llama a la IA y empieza sin consumos; redes y fecha
+    se eligen de nuevo. Devuelve el borrador nuevo."""
+    ahora = ahora or timezone.now()
+    if borrador_id:
+        datos, imagenes = _origen_de_borrador(usuario, borrador_id)
+    else:
+        datos, imagenes = _origen_de_pieza(usuario, pieza_id)
+    titulo = ' '.join(str(datos.get('titulo_borrador') or _titulo(datos) or TEXTO_SIN_TITULO).split())
+    titulo = titulo if titulo.endswith(TEXTO_COPIA.strip()) else titulo[:120 - len(TEXTO_COPIA)] + TEXTO_COPIA
+    tipo = crear_con_ia._tipo_pasos(datos.get('tipo'))
+    nuevos, de_pantalla, cambios = [], [], {}
+    try:
+        with transaction.atomic():
+            from crm import equipos_marca as eq
+            perfil, _rol = eq.marca_del_usuario(usuario)
+            for orden, imagen in enumerate(imagenes):
+                jpeg, propia, video = imagen[0], imagen[1], imagen[2]
+                anterior = imagen[3] if len(imagen) > 3 else ''
+                token = secrets.token_urlsafe(18)
+                ruta = _guardar_imagen(usuario, token, jpeg, ahora)
+                copia_video = _copiar_video(video, ahora)
+                nuevos.append({'token': token, 'ruta': ruta, 'tipo': (imagen[4] if len(imagen) > 4 else '') or tipo,
+                               'video': copia_video})
+                de_pantalla.append({'token': token, 'propia': bool(propia)})
+                cambios[anterior or f'_origen_{orden}'] = token
+            elegido_viejo = datos.get('elegido') or ''
+            elegido = cambios.get(elegido_viejo) or (nuevos[0]['token'] if nuevos else '')
+            horizontales = {formato: cambios[token] for formato, token in (datos.get('horizontales') or {}).items()
+                            if isinstance(token, str) and token in cambios}
+            limpio = {**datos, 'titulo_borrador': titulo, 'imagenes': de_pantalla, 'elegido': elegido,
+                      'horizontales': horizontales, 'horizontal_de': cambios.get(datos.get('horizontal_de') or '', ''),
+                      'cuentas': [], 'formatos': {}, 'fecha': '', 'hasta': '', 'consumos': [], 'video_ia': None,
+                      'calidad': False, 'firma_miniatura': _firma_arte({**datos, 'tipo': tipo}, elegido) if elegido else '',
+                      'vista': 'arte' if elegido else 'crear', 'tipo': tipo}
+            borrador = _modelo()(usuario=usuario, perfil=perfil, tipo=tipo, titulo=titulo, datos=limpio,
+                                 imagenes=nuevos, fecha_actividad=ahora)
+            if elegido:
+                jpeg = next(i[0] for i, n in zip(imagenes, nuevos) if n['token'] == elegido)
+                borrador.miniatura.save('miniatura.jpg', _miniatura(_arte_de_miniatura(usuario, jpeg, limpio)), save=False)
+            borrador.save()
+    except DatabaseError:
+        logger.warning('Borradores de Crear con IA: no se pudo duplicar (¿falta la migración?)')
+        raise ValueError(TEXTO_SIN_TABLA) from None
+    return borrador
 
 
 def limpiar_vencidos(ahora=None, lote=LOTE_LIMPIEZA):

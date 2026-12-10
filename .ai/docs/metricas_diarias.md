@@ -238,3 +238,16 @@ dueño, no se cambiaron): lo que sumó cada día a partir de los totales (`metri
 alcances por red» (`resultados.resumen_red`, líneas 195 y 199); «Destacando» por crecimiento de interacciones en 3 días
 (`publicaciones_unificadas.anotar_metricas` y `marcar_destacando`, líneas 640-687); y la pieza «mejor» por interacciones
 del panel (`seguridad/panel_social.py`, líneas 438-455).
+
+## Instagram: código 100 en el pedido conjunto de métricas (2026-12-10)
+
+Meta rechazaba con código 100 el pedido `insights.metric(views,reach,saved,shares)` de la tanda (una métrica no vale
+para algún tipo de publicación) y la foto quedaba sin vistas ni alcance todos los días. Ahora, ante el código 100,
+`_insights_ig_por_metrica` pide cada métrica por separado (4 pedidos por tanda de 50), guarda lo que llegue y anota en
+`faltan` solo las que Meta volvió a rechazar (estado `parcial`).
+
+## Panel: lo publicado hoy en el mosaico
+
+`seguridad/panel_social.mosaico` suma con `_sin_foto_todavia` (una consulta, sin llamar a las redes) los destinos del
+Planificador publicados en los últimos 30 días que todavía no tienen foto: van primero, con su imagen propia y la
+etiqueta «Cifras mañana». Cuando llega la foto, salen con sus números y sin duplicarse.

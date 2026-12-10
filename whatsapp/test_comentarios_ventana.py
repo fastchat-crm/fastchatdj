@@ -826,7 +826,17 @@ class ReglasDelRepositorioTest(SimpleTestCase):
         cerrar = css.split('.cv-cabecera .cv-cerrar {', 1)[1].split('}', 1)[0]
         self.assertNotIn('invert(1)', cerrar)
         self.assertIn('background-color: var(--cv-superficie);', css.split('.cv-modal .cv-cabecera {', 1)[1].split('}', 1)[0])
-        self.assertIn('max-width: min(960px, calc(100vw - 32px));', css)
+        self.assertIn('max-width: min(1200px, calc(100vw - 32px));', css)
+        self.assertIn('height: min(900px, 90vh);', css)
+        escritorio = css.split('@media (min-width: 992px) {', 1)[1]
+        for regla in ('.cv-columnas {\n        flex-direction: row;', '.cv-publicacion {\n        flex: 0 0 44%;',
+                      '.cv-hilo {\n        flex: 1 1 auto;'):
+            self.assertIn(regla, escritorio)
+        self.assertIn('overflow-y: auto;', escritorio.split('.cv-publicacion {', 1)[1].split('}', 1)[0])
+        self.assertIn('@media (max-width: 991.98px) {', css)
+        ventana = leer('whatsapp/templates/whatsapp/comentarios/_ventana.html')
+        self.assertIn('class="col-12 cv-publicacion"', ventana)
+        self.assertIn('class="col-12 cv-hilo"', ventana)
         celular = css.split('@media (max-width: 575.98px) {', 1)[1]
         enlace = celular.split('.cv-meta-enlace {', 1)[1].split('}', 1)[0]
         self.assertIn('min-height: 44px;', enlace)

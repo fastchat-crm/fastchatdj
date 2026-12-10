@@ -61,6 +61,7 @@ LLAMADAS_ESTIMADAS = {'instagram': 3, 'facebook': 5, 'tiktok': PAGINAS_TIKTOK, '
 REDES_DE_META = ('instagram', 'facebook', 'meta')
 METRICAS_TIKTOK = ('vistas', 'me_gusta', 'comentarios', 'compartidos')
 CAMPOS_DE_TEXTO = ('tipo', 'texto_corto', 'enlace', 'miniatura')
+CODIGO_PARAMETRO_INVALIDO = 100
 METRICAS_INSIGHTS_IG = (('views', 'vistas'), ('reach', 'alcance'), ('saved', 'guardados'), ('shares', 'compartidos'))
 ACCIONES_GUARDADAS = ('onsite_conversion.messaging_conversation_started_7d', 'link_click', 'omni_purchase', 'purchase',
                       'lead', 'offsite_conversion.fb_pixel_purchase')
@@ -208,6 +209,23 @@ def _fila(publicacion_id, tipo='', publicada_en=None, texto='', enlace='', minia
             **{clave: metricas.get(clave) for clave in md.METRICAS_PUBLICACION}}
 
 
+def _insights_ig_por_metrica(servicio, config, ids, insights):
+    """Plan B cuando Meta rechaza el pedido conjunto de métricas (código 100, una métrica no vale para algún tipo de
+    publicación de la tanda): pide cada métrica por separado y suma lo que llegue a `insights`. Devuelve los nombres de
+    las métricas que Meta volvió a rechazar. Un pedido por métrica (hoy 4) por tanda de 50."""
+    rechazadas = set()
+    for nombre, _clave in METRICAS_INSIGHTS_IG:
+        r = servicio._graph_request('get', '', config, timeout=20, params={
+            'ids': ','.join(ids), 'fields': f'insights.metric({nombre}){{name,values}}'})
+        if not r.get('success'):
+            rechazadas.add(nombre)
+            continue
+        for medio_id, objeto in (r.get('data') or {}).items():
+            if isinstance(objeto, dict):
+                insights.setdefault(medio_id, {}).update(_metricas_insights(objeto))
+    return rechazadas
+
+
 def leer_instagram(servicio, session_id, config, hoy, freno=None):
     """Publicaciones de Instagram con me gusta y comentarios (`instagram_basic`) y, con `instagram_manage_insights`,
     vistas, alcance, guardados y compartidos (`GET /?ids=...&fields=insights.metric(...)`, tandas de 50)."""
@@ -238,6 +256,13 @@ def leer_instagram(servicio, session_id, config, hoy, freno=None):
             if codigo in CODIGOS_SIN_PERMISO:
                 faltan = [clave for _, clave in METRICAS_INSIGHTS_IG]
                 estado, motivo = 'sin_permiso', MOTIVO_PERMISO['instagram']
+            elif codigo == CODIGO_PARAMETRO_INVALIDO:
+                rechazadas = _insights_ig_por_metrica(servicio, config, ids[inicio:inicio + 50], insights)
+                faltan = sorted(set(faltan) | {clave for nombre, clave in METRICAS_INSIGHTS_IG if nombre in rechazadas})
+                if rechazadas:
+                    estado = 'parcial'
+                    motivo = 'Instagram no entrega algunas métricas para este tipo de publicación.'
+                continue
             else:
                 error = r.get('error') if isinstance(r.get('error'), dict) else {}
                 logger.warning('Instagram no entregó las métricas de %s publicaciones: código %s, subcódigo %s',

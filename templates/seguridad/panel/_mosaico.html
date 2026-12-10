@@ -14,6 +14,7 @@
                         <span class="ps-pieza-pie">
                             {% if p.texto %}<strong>{{ p.texto|truncatechars:70 }}</strong>{% endif %}
                             <span class="ps-pieza-cifras">
+                                {% if p.sin_cifras %}<span class="ps-pieza-manana"><i class="fa fa-clock" aria-hidden="true"></i>Cifras mañana</span>{% endif %}
                                 {% if p.me_gusta %}<span title="Me gusta"><i class="fa fa-heart" aria-hidden="true"></i>{{ p.me_gusta }}<span class="visually-hidden"> me gusta</span></span>{% endif %}
                                 {% if p.comentarios %}<span title="Comentarios"><i class="fa fa-comment" aria-hidden="true"></i>{{ p.comentarios }}<span class="visually-hidden"> comentarios</span></span>{% endif %}
                                 {% if p.alcance %}<span title="Alcance"><i class="fa fa-eye" aria-hidden="true"></i>{{ p.alcance }}<span class="visually-hidden"> de alcance</span></span>{% endif %}
@@ -29,9 +30,10 @@
                         {% include 'seguridad/panel/_foto.html' %}
                         <span class="ps-pieza-red ps-red-{{ p.red }}" aria-hidden="true"><i class="{{ p.icono }}"></i></span>
                         {% if p.tipo %}<span class="ps-pieza-tipo" aria-hidden="true"><i class="{{ p.tipo }}"></i></span>{% endif %}
-                        {% if p.me_gusta or p.comentarios or p.alcance %}
+                        {% if p.me_gusta or p.comentarios or p.alcance or p.sin_cifras %}
                             <span class="ps-pieza-pie">
                                 <span class="ps-pieza-cifras">
+                                    {% if p.sin_cifras %}<span class="ps-pieza-manana"><i class="fa fa-clock" aria-hidden="true"></i>Cifras mañana</span>{% endif %}
                                     {% if p.me_gusta %}<span><i class="fa fa-heart" aria-hidden="true"></i>{{ p.me_gusta }}<span class="visually-hidden"> me gusta</span></span>{% elif p.alcance %}<span><i class="fa fa-eye" aria-hidden="true"></i>{{ p.alcance }}<span class="visually-hidden"> de alcance</span></span>{% endif %}
                                     {% if p.comentarios %}<span><i class="fa fa-comment" aria-hidden="true"></i>{{ p.comentarios }}<span class="visually-hidden"> comentarios</span></span>{% endif %}
                                 </span>

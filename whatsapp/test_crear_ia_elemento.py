@@ -82,7 +82,7 @@ class PedirAlElementoTest(Pantallas):
     def test_el_texto_vuelve_como_propuesta_respeta_el_largo_y_no_se_aplica(self):
         with mock.patch(LLAMAR, return_value=(TITULO_LARGO, 5, 5)) as llamar:
             datos = self.pedir_texto().json()
-        self.assertEqual(sorted(datos), ['campo', 'error', 'propuesta'], datos)
+        self.assertEqual(sorted(datos), ['campo', 'consumos', 'error', 'propuesta'], datos)
         self.assertEqual(datos['propuesta'], 'Nuevo curso de moodle para toda')
         pedido = llamar.call_args.args[4] if len(llamar.call_args.args) > 4 else json.dumps(llamar.call_args.kwargs)
         self.assertIn('Más llamativo', pedido)

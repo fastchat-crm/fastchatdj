@@ -1602,3 +1602,23 @@ tenga su módulo en un rol (o un módulo padre, como `/publicaciones/`).
   Generar con IA» (traducción en `whatsapp/locale/en`). La pestaña interna sigue siendo «Crear post».
 - **Pruebas:** `whatsapp/test_crear_pasos.py` `GenerarConIARutaPropiaTest` (sin su módulo no entra, con él sí; la ruta
   vieja redirige con su consulta) y `scripts/test_agregar_menu_generar_con_ia.py`.
+
+## Mis posts: miniatura, duplicar y costo de IA (2026-12-10)
+
+- **Miniatura del borrador** (`funciones_borradores_ia.guardar`): es el arte con sus textos (`crear_con_ia.componer_arte`
+  a escala de vista) sobre la imagen elegida, o el cuadro del video. Se vuelve a armar solo si cambia la huella del arte
+  (`_firma_arte`: imagen elegida, tipo, campos y diseño, guardada en `datos['firma_miniatura']`). Sin imagen, la tarjeta
+  de Mis posts muestra el título del post sobre el marcador.
+- **«Duplicar como nuevo»** (acción POST `duplicar` de `view_crear_con_ia.py`, `funciones_borradores_ia.duplicar`): desde
+  un borrador propio o una pieza hecha con IA que la persona ve. Crea un borrador nuevo con la imagen o el video base,
+  las variantes, el diseño (libre, encuadre, placas), los textos, el copy, los hashtags, el copy por red y la idea. Cada
+  archivo se copia a una ruta nueva con un token nuevo (la limpieza de un borrador no toca al otro). No llama a la IA,
+  empieza sin consumos y con redes, fecha y formatos vacíos. Título «<título> (copia)» en `datos['titulo_borrador']`.
+- **Costo de IA por post** (`whatsapp/consumos_crear_ia.py`, sin tabla nueva): la vista abre una captura por petición
+  POST (`empezar` / `terminar`) y un receptor `post_save` de `crm.ConsumoTokenIA` anota el id de cada consumo creado en
+  esa petición (textos, variantes, horizontal, cambio por elemento, imagen, video). Las respuestas de IA devuelven
+  `consumos`; la pantalla los junta y los manda en el borrador (`datos['consumos']`) y al enviar. El servidor los valida
+  (`validos`: existen, son de la marca o sin marca, y tienen menos de 30 días); el costo siempre se lee de la tabla. Al
+  enviar, `funciones_crear_ia.guardar_consumos` une los del borrador y los de la pantalla en `datos_ia['consumos']` de la
+  pieza. Mis posts muestra «IA: $0,10» por tarjeta y el panel de la pieza del Planificador, «Costo de IA» con el
+  desglose por tipo y modelo (`resumen`). Lo ven el dueño, el supervisor y el administrador (`puede_ver`), no un asesor.

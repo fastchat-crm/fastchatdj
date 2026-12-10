@@ -2619,8 +2619,8 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
 }
 
 .pl-pildora.pl-pildora-activa {
-    border-color: var(--fc-chip-activo, #15161a);
-    background: var(--fc-chip-activo, #15161a);
+    border-color: var(--fc-chip-activo, #2e55e4);
+    background: var(--fc-chip-activo, #2e55e4);
     color: var(--fc-chip-activo-texto, #ffffff);
 }
 
@@ -2630,7 +2630,7 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
 
 .pl-pildora.pl-pildora-activa .pl-pildora-total {
     background: #ffffff;
-    color: var(--fc-chip-activo, #15161a);
+    color: var(--fc-chip-activo, #2e55e4);
 }
 
 .pl-barra {
@@ -3533,4 +3533,20 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
 
 .pl-red-youtube {
     color: #ff0000;
+}
+
+.pl-costo-ia {
+    margin: var(--fc-esp-2, 8px) 0 0;
+    padding: var(--fc-esp-2, 8px) var(--fc-esp-3, 12px);
+    border: 1px solid #e5e7eb;
+    border-radius: var(--fc-radio, 8px);
+    background: #fff;
+    font-size: .8125rem;
+    color: var(--fc-texto, #2b2d3b);
+}
+
+.pl-costo-ia-lista {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: #4b5563;
 }

@@ -1038,3 +1038,11 @@ Pedido del dueño: "tenemos diferentes conectar, cuando debíamos tener una sola
 **2026-12-06 (historial en Publicaciones):** `publicaciones_unificadas.listado` junta lo de hoy con el historial guardado
 (`PublicacionImportada`, sin duplicar; manda lo de hoy), la fecha y hora se muestran en la zona de cada cuenta y el
 periodo suma «Este año» (`periodo=anio`). Detalle en `.ai/docs/historial_publicaciones.md` § Publicaciones lee del historial.
+
+## Ventana «Publicación y comentarios» a dos columnas (2026-12-10)
+
+En escritorio (≥ 992 px) la ventana mide hasta 1200 × 900 px (90vh) y va a dos columnas: la publicación a la izquierda
+(44 %, imagen completa y texto, con su propio scroll) y los comentarios a la derecha (lista con su scroll y el campo de
+respuesta fijo abajo). Por debajo de 992 px queda en una columna con la publicación plegable. Solo CSS
+(`comentarios_ventana.css?v1.3`); el JS no cambió. Las vistas de Instagram que aún no tienen foto diaria muestran «—» con
+el aviso «Instagram entrega las vistas en la foto diaria de cada madrugada».

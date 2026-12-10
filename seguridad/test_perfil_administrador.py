@@ -986,7 +986,7 @@ class MenuActivoAzulTest(SimpleTestCase):
         base = self.leer('templates/base.html')
         hojas = re.findall(r'href="(/static/css/core/componentes\.css[^"]*|/static/css/core/menu_lateral\.css[^"]*|'
                            r'\{\{ tema_css_url \}\})"', base)
-        self.assertEqual(hojas, ['/static/css/core/componentes.css?v1.5', '/static/css/core/menu_lateral.css?v1.2',
+        self.assertEqual(hojas, ['/static/css/core/componentes.css?v1.6', '/static/css/core/menu_lateral.css?v1.2',
                                  '{{ tema_css_url }}'])
 
     def test_azul_y_contraste_en_claro_y_oscuro(self):

@@ -31,7 +31,7 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import cambio_video_ia, crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
+from . import cambio_video_ia, consumos_crear_ia, crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
 from .planificador import SinPermiso
 
 
@@ -42,11 +42,12 @@ def crearConIAView(request):
     if request.method == 'POST':
         from crm.equipos_marca_motor import ErrorMotor
         action = request.POST.get('action')
+        ficha = consumos_crear_ia.empezar()
         try:
             if action == 'ia_textos':
                 resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'), request.POST.get('tipo') or '')
                 log('Pidió los textos de un post a la IA en Crear con IA', request, 'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado})
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_variantes':
                 resultado = crear_con_ia.generar_variantes(
                     request.user, request.POST.get('escena'), request.POST.get('estilo') or '',
@@ -54,14 +55,14 @@ def crearConIAView(request):
                 for imagen in resultado['imagenes']:
                     imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
                 log('Generó variantes de imagen con IA en Crear con IA', request, 'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado})
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_elemento':
                 resultado = crear_con_ia.proponer_elemento(request.user, request.POST.get('campo') or '',
                                                            request.POST.get('actual'), request.POST.get('pedido'),
                                                            request.POST.get('idea'))
                 log(f'Pidió a la IA un cambio en el {resultado["campo"]} del arte en Crear con IA', request, 'change',
                     obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado})
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_cambiar_imagen':
                 pieza_ia = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
                 resultado = crear_con_ia.cambiar_imagen(
@@ -71,19 +72,20 @@ def crearConIAView(request):
                 resultado['imagen']['url'] = f'{url}?{urlencode({"ia_imagen": resultado["imagen"]["token"]})}'
                 log(f'Pidió a la IA un cambio en la imagen del arte en Crear con IA '
                     f'({"editada" if resultado["edita"] else "imagen nueva"})', request, 'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado})
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_video':
                 pieza_ia = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
                 resultado = cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
                                                   request.POST.get('segundo'), request.POST.get('pedido'), pieza_ia)
                 log(f'Pidió a la IA un cambio en el video en Crear con IA ({resultado["segundos"]} s)', request,
                     'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado})
+                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_video_estado':
                 resultado = cambio_video_ia.estado(request.user, request.POST.get('id') or '')
                 if resultado.get('token'):
                     resultado['url'] = f'{url}?{urlencode({"ia_imagen": resultado["token"]})}'
-                return JsonResponse({'error': resultado['estado'] == cambio_video_ia.ERROR, **resultado})
+                return JsonResponse({'error': resultado['estado'] == cambio_video_ia.ERROR, **resultado,
+                                     'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_horizontal':
                 resultado = crear_con_ia.generar_horizontal(request.user, request.POST.get('escena'),
                                                             request.POST.get('estilo') or '',
@@ -91,7 +93,8 @@ def crearConIAView(request):
                 log('Generó una imagen horizontal con IA para los formatos horizontales en Crear con IA', request,
                     'change', obj=request.user.pk)
                 return JsonResponse({'error': False, 'token': resultado['token'],
-                                     'url': f'{url}?{urlencode({"ia_imagen": resultado["token"]})}'})
+                                     'url': f'{url}?{urlencode({"ia_imagen": resultado["token"]})}',
+                                     'consumos': consumos_crear_ia.ids(ficha)})
             if action in ('arte_subir', 'video_subir'):
                 if action == 'arte_subir':
                     subida = crear_con_ia.guardar_base(request.user, request.FILES.get('foto'), request.POST.get('tipo') or '')
@@ -160,6 +163,10 @@ def crearConIAView(request):
                                                            request.POST.get('elegido') or '')
                 log(f'Guardó el borrador "{borrador.titulo}" en Crear con IA', request, 'change', obj=borrador.pk)
                 return JsonResponse({'error': False, 'borrador': borrador.pk})
+            if action == 'duplicar':
+                nuevo = funciones_borradores_ia.duplicar(request.user, request.POST.get('borrador'), request.POST.get('pieza'))
+                log(f'Duplicó como nuevo el post "{nuevo.titulo}" en Generar con IA', request, 'add', obj=nuevo.pk)
+                return JsonResponse([{'error': False, 'to': f'{url}?{urlencode({"borrador": nuevo.pk})}'}], safe=False)
             if action == 'eliminar_borrador':
                 borrador = funciones_borradores_ia.buscar(request.user, request.POST.get('borrador'))
                 if borrador is None:
@@ -204,6 +211,8 @@ def crearConIAView(request):
             salva_logs(request, __file__, request.method, action, type(ex).__name__,
                        'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
             return JsonResponse([{'error': True, 'message': 'No se pudo completar. Intenta de nuevo.'}], safe=False)
+        finally:
+            consumos_crear_ia.terminar(ficha)
     if request.method != 'GET':
         return HttpResponseNotAllowed(['GET', 'POST'])
     if request.GET.get('ia_imagen'):
