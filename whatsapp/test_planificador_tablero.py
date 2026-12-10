@@ -594,7 +594,7 @@ class TableroTest(TestCase):
     def test_crear_con_ia_es_la_accion_principal(self):
         html = self.tablero().content.decode()
         cabecera = html.split('pl-cabecera-acciones')[1].split('id="pl-tablero"')[0]
-        self.assertIn('class="btn pl-btn btn-primary" href="/publicaciones/generar-con-ia/"', cabecera)
+        self.assertIn('class="btn pl-btn btn-primary pl-btn-ia" href="/publicaciones/generar-con-ia/"', cabecera)
         self.assertIn('Generar con IA', cabecera)
         self.assertIn('class="btn pl-btn btn-light" href="?pestana=tablero&amp;nueva=1" data-pl-modal="nueva"', cabecera)
         self.assertEqual(cabecera.count('btn-primary'), 1)
