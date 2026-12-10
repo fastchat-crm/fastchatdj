@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/automatizacion/automatizacion.css?v1.2">
+    <link rel="stylesheet" href="/static/css/automatizacion/automatizacion.css?v1.3">
 {% endblock %}
 
 {% block content %}
@@ -19,6 +19,7 @@
     </div>
 
     {% if automatizaciones %}
+        {% include 'paginacion.html' with sin_vacio=True %}
         <div class="row">
             {% for a in automatizaciones %}
                 <div class="col-xl-4 col-lg-6">
@@ -52,7 +53,7 @@
                             </div>
                         {% endif %}
                         {% if a.descripcion %}<p class="aut-desc">{{ a.descripcion }}</p>{% endif %}
-                        <div class="aut-flujo">{{ a.resumen_acciones }}</div>
+                        <div class="aut-flujo">{{ a.resumen_pasos }}</div>
                         <div class="aut-stats">
                             <span>{{ a.total_ejecuciones }} ejecuci{% if a.total_ejecuciones == 1 %}ón{% else %}ones{% endif %}</span>
                             {% if a.pendientes %}<span class="aut-pendiente">{{ a.pendientes }} en curso</span>{% endif %}
@@ -65,6 +66,7 @@
                 </div>
             {% endfor %}
         </div>
+        {% include 'paginacion.html' with sin_vacio=True %}
     {% else %}
         <div class="aut-vacio">
             <i class="fa fa-bolt"></i>
@@ -77,16 +79,17 @@
         </div>
     {% endif %}
 
-    {% if ejecuciones %}
+    {% if ejecuciones.listado %}
         <div class="aut-card aut-card-plano mt-3">
             <div class="aut-card-head"><h6>Últimas ejecuciones</h6></div>
+            <div class="aut-paginacion">{% include 'paginacion.html' with page=ejecuciones.page paging=ejecuciones.paging url_vars=ejecuciones.url_vars parametro_pagina=ejecuciones.parametro_pagina sin_vacio=True %}</div>
             <div class="table-responsive">
                 <table class="aut-tabla">
                     <thead>
                         <tr><th>Automatización</th><th>Estado</th><th>Paso</th><th>Próxima corrida</th><th></th></tr>
                     </thead>
                     <tbody>
-                        {% for e in ejecuciones %}
+                        {% for e in ejecuciones.listado %}
                             <tr>
                                 <td>{{ e.automatizacion.nombre }}</td>
                                 <td><span class="aut-badge aut-badge-{{ e.estado }}">{{ e.get_estado_display }}</span></td>
@@ -103,6 +106,7 @@
                     </tbody>
                 </table>
             </div>
+            <div class="aut-paginacion">{% include 'paginacion.html' with page=ejecuciones.page paging=ejecuciones.paging url_vars=ejecuciones.url_vars parametro_pagina=ejecuciones.parametro_pagina sin_vacio=True %}</div>
         </div>
     {% endif %}
 </div>

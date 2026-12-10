@@ -157,9 +157,18 @@ Dos cosas que el armador cuida:
 Sin condiciones, la automatización corre cada vez que ocurre el evento. Con
 varias, deben cumplirse todas.
 
+## Listado
+
+`/automatizacion/` pagina en la base con el paginador del sistema (`core.funciones.paginador` +
+`paginacion.html`, arriba y abajo): 24 reglas por página (`POR_PAGINA`), con «en curso» anotado en la misma consulta
+(`Count` filtrado) y los pasos con un `Prefetch` (`resumen_pasos`), así la página no hace una consulta por regla.
+«Últimas ejecuciones» tiene su propio paginador de a 25 con el parámetro `pagina_ejecuciones`; cada paginador
+conserva la página del otro en la URL.
+
 ## Pruebas
 
-`automatizacion/test_dueno.py` (SQLite en memoria, `correr_pruebas.py automatizacion.test_dueno`).
+`automatizacion/test_dueno.py` y `automatizacion/test_listado.py` (SQLite en memoria,
+`correr_pruebas.py automatizacion.test_dueno automatizacion.test_listado`).
 
 ## Pendiente
 

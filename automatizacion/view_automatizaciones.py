@@ -1,13 +1,15 @@
 """Automatizaciones — `/automatizacion/`."""
 import json
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Count, Prefetch, Q
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from core.funciones import addData, log, secure_module
+from core.funciones import addData, log, paginador, secure_module
 
 from .motor import dueno_de_usuario, equipo_del_dueno
 
@@ -27,6 +29,9 @@ from .models import (
 
 # Operadores que no llevan valor a comparar: preguntan por presencia.
 OPERADORES_SIN_VALOR = ('existe', 'vacio')
+POR_PAGINA = 24
+EJECUCIONES_POR_PAGINA = 25
+PARAMETRO_EJECUCIONES = 'pagina_ejecuciones'
 
 
 def automatizaciones_visibles(request):
@@ -53,12 +58,21 @@ def automatizacionesView(request):
     }
     addData(request, data)
 
-    automatizaciones = list(
-        automatizaciones_visibles(request).prefetch_related('acciones').order_by('-activo', 'nombre')
+    pendientes = Q(ejecuciones__estado__in=['pendiente', 'esperando'], ejecuciones__status=True)
+    pasos = AccionAutomatizacion.objects.filter(status=True).order_by('orden', 'id')
+    consulta = (
+        automatizaciones_visibles(request)
+        .annotate(pendientes=Count('ejecuciones', filter=pendientes))
+        .prefetch_related(Prefetch('acciones', queryset=pasos, to_attr='pasos'))
+        .order_by('-activo', 'nombre', 'id')
     )
+    pagina_ejecuciones = request.GET.get(PARAMETRO_EJECUCIONES)
+    paginador(request, consulta, POR_PAGINA, data,
+              '&' + urlencode({PARAMETRO_EJECUCIONES: pagina_ejecuciones}) if pagina_ejecuciones else '')
+    automatizaciones = data['listado']
     etiquetas_operador = dict(OPERADOR_CHOICES)
     for a in automatizaciones:
-        a.pendientes = a.ejecuciones.filter(estado__in=['pendiente', 'esperando'], status=True).count()
+        a.resumen_pasos = ' → '.join(paso.resumen() for paso in a.pasos) or 'Sin acciones'
         # Texto legible de las condiciones para mostrarlo en la tarjeta.
         a.condiciones_texto = [
             '{} {} {}'.format(
@@ -94,11 +108,16 @@ def automatizacionesView(request):
         }
         for o in objetos_visibles(request).order_by('nombre_plural')
     ])
-    data['ejecuciones'] = (
+    ejecuciones = {}
+    paginador(
+        request,
         EjecucionAutomatizacion.objects
         .filter(automatizacion__in=automatizaciones_visibles(request), status=True)
-        .select_related('automatizacion').order_by('-id')[:25]
+        .select_related('automatizacion').order_by('-id'),
+        EJECUCIONES_POR_PAGINA, ejecuciones, f'&page={data["page"].number}' if data['listado'] else '',
+        parametro=PARAMETRO_EJECUCIONES,
     )
+    data['ejecuciones'] = ejecuciones
     return render(request, 'automatizacion/listado.html', data)
 
 
