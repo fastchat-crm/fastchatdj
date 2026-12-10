@@ -707,7 +707,7 @@ class PublicarFaltantesTest(Base):
         self.assertEqual((nota['red'], nota['usuario'], nota['persona']), ('instagram', self.dueno.pk, 'dueno'))
         presentada = presentar(pieza, self.ahora)
         self.assertEqual(presentada.linea_estado,
-                         ('publicada', f'Publicada en Facebook · Instagram descartada por dueno el {self.ahora:%d/%m}'))
+                         ('publicada', 'Publicada'))
         html = self.entrar().get(URL, {'pestana': 'tablero', 'pieza': pieza.pk}).content.decode()
         self.assertIn('No se publicó', html)
         self.assertIn('Lo dejó así dueno el', html)

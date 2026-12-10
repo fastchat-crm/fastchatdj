@@ -297,9 +297,10 @@ class DescartarRedTest(Base):
         self.assertFalse(fuente.base.filter(condicion_pestana('arreglar', self.ahora)).filter(pk=pieza.pk).exists())
         dia = f'{datetime.now():%d/%m}'
         self.assertEqual(presentar(pieza, self.ahora).linea_estado,
-                         ('publicada', f'Publicada en Facebook · Instagram descartada por Ana Ríos el {dia}'))
+                         ('publicada', 'Publicada'))
         lista = self.entrar().get(URL, {'pestana': 'tablero', 'estado': 'publicada'}).content.decode()
-        self.assertIn(f'pl-estado-publicada">Publicada en Facebook · Instagram descartada por Ana Ríos el {dia}', lista)
+        self.assertIn('pl-estado-publicada">Publicada<', lista)
+        self.assertIn(f'pl-pieza-descartadas">Instagram descartada por Ana Ríos el {dia}<', lista)
         self.assertNotIn('con error', lista)
         semana = self.entrar().get(URL, {'pestana': 'plan', 'semana': pieza.programada_para.strftime('%Y-%m-%d')})
         tarjeta = semana.content.decode().split('Pieza a medias')[1].split('</article>')[0]
@@ -319,8 +320,9 @@ class DescartarRedTest(Base):
         from whatsapp.view_planificador import presentar
         pieza = PublicacionProgramada.objects.get(pk=self.pieza.pk)
         self.assertEqual(presentar(pieza, self.ahora).linea_estado,
-                         ('error', f'Publicada en 1 de 2 · 1 con error · Facebook descartada por Ana Ríos el '
-                                   f'{datetime.now():%d/%m}'))
+                         ('error', 'Publicada en 1 de 2 · 1 con error'))
+        self.assertEqual(presentar(pieza, self.ahora).descartadas,
+                         f'Facebook descartada por Ana Ríos el {datetime.now():%d/%m}')
 
     def test_con_otra_red_pendiente_rehace_la_huella_y_la_tarea_sigue(self):
         DestinoPublicacion.objects.filter(pk=self.fb_destino.pk).update(estado='pendiente', id_externo='',

@@ -3550,3 +3550,10 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
     padding-left: 1.1rem;
     color: #4b5563;
 }
+
+.pl-pieza-descartadas {
+    display: block;
+    margin-top: 2px;
+    color: #6b7280;
+    font-size: 12px;
+}

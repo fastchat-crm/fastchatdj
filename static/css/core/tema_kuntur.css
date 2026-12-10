@@ -317,7 +317,6 @@ code, kbd, pre, samp,
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active,
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover {
     background-color: rgba(255, 255, 255, .10);
-    box-shadow: inset 3px 0 0 var(--k-menu-acento);
     color: #ffffff;
     font-weight: 600;
 }
@@ -326,6 +325,16 @@ code, kbd, pre, samp,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active i,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active span {
     color: var(--k-menu-acento);
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
+    border-color: transparent !important;
+    background-color: transparent !important;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true] + .collapse,
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse].active {
+    background-color: transparent;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,

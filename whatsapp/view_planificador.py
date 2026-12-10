@@ -403,7 +403,7 @@ def _persona(usuario):
 
 def _linea_estado(pieza, presentados, vencida, saliendo):
     """El chip de estado de la tarjeta: (clave de color, texto). Con error dice en qué redes salió y en cuáles falló."""
-    parcial = _resumen_redes(pieza, presentados)
+    parcial = _resumen_redes(pieza, presentados, corto=True)
     if pieza.estado == 'publicada' and parcial:
         return 'publicada', parcial
     if pieza.estado == 'publicada':
@@ -473,6 +473,7 @@ def presentar(pieza, ahora, seleccion=None, vista_completa=frozenset(), usuario_
         fallos=[d for d in presentados if d.motivo], medio=_medio_tarjeta(pieza, medios),
         fallidos=[d for d in presentados if getattr(d, 'acciones', False)],
         parcial=_resumen_redes(pieza, presentados),
+        descartadas=' · '.join(_descartada(nota) for nota in planificador.no_publicados(pieza)),
         hay_permiso=any(d.estado == 'error' and d.error_codigo == 'permiso' for d in destinos),
         en_curso=en_curso, solo_hora=False,
         saliendo=pieza.estado in ('programada', 'publicando') and momento <= ahora,
@@ -558,15 +559,19 @@ def con_permisos_del_intento(presentadas):
     return presentadas
 
 
-def _resumen_redes(pieza, presentados):
+def _resumen_redes(pieza, presentados, corto=False):
     """El estado de la pieza derivado de sus redes cuando salió solo en algunas: «Publicada en 2 de 3 · 1 con error»
     (y «· 1 publicándose») cuenta solo las redes que siguen en la pieza; las que alguien descartó a propósito se nombran
     aparte y sin alarma («Instagram descartada por Ana el 07/12»). Si lo único que falta son redes descartadas:
-    «Publicada en Facebook · Instagram descartada por Ana el 07/12». '' si no salió en ninguna o salió en todas."""
+    «Publicada en Facebook · Instagram descartada por Ana el 07/12». '' si no salió en ninguna o salió en todas.
+    Con `corto` (el chip de la tarjeta) las descartadas no se nombran: van en su propia línea, y si salió en todas
+    las que quedan dice solo «Publicada»."""
     descartadas = planificador.no_publicados(pieza)
     salieron = [d for d in presentados if d.estado in ('publicada', 'enviada')]
     if not salieron or (len(salieron) == len(presentados) and not descartadas):
         return ''
+    if len(salieron) == len(presentados) and corto:
+        return 'Publicada'
     if len(salieron) == len(presentados):
         partes = ['Publicada en ' + planificador._y(sorted({d.red_nombre for d in salieron}))]
     else:
@@ -577,8 +582,8 @@ def _resumen_redes(pieza, presentados):
             partes.append(f'{con_error} con error')
         if en_curso:
             partes.append(f'{en_curso} publicándose')
-    for nota in descartadas:
-        partes.append(_descartada(nota))
+    if not corto:
+        partes.extend(_descartada(nota) for nota in descartadas)
     return ' · '.join(partes)
 
 
