@@ -855,9 +855,9 @@ class PlantillasYEstilosTest(SimpleTestCase):
                              '.chat-sidebar .cs-chip.active:not(.cs-chip-alert),\n.chat-sidebar .cs-chip.active:not(.cs-chip-alert):hover'):
                 self.assertNotIn(fuera, regla(selector), (selector, fuera))
         componentes = leer('static/css/core/componentes.css')
-        self.assertIn('--fc-btn-primario: #2563eb;', componentes)
-        self.assertGreaterEqual(contraste('#ffffff', '#2563eb'), 4.5)
-        self.assertGreaterEqual(contraste('#2563eb', '#ffffff'), 4.5)
+        self.assertIn('--fc-btn-primario: #2e55e4;', componentes)
+        self.assertGreaterEqual(contraste('#ffffff', '#2e55e4'), 4.5)
+        self.assertGreaterEqual(contraste('#2e55e4', '#ffffff'), 4.5)
         self.assertGreaterEqual(contraste('#B91C1C', '#ffffff'), 4.5)
 
     def test_el_aviso_y_la_marca_cumplen_contraste_y_tacto(self):
