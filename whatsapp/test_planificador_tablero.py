@@ -555,6 +555,8 @@ class TableroTest(TestCase):
         self.assertEqual(len(self.lista(respuesta)), 24)
         html = respuesta.content.decode()
         self.assertIn('Mostrando 1 a 24 de 30', html)
+        self.assertEqual(html.count('<nav class="pl-paginacion'), 2)
+        self.assertEqual(html.count('Mostrando 1 a 24 de 30'), 2)
         self.assertIn('href="?pestana=tablero&amp;pagina=2">Siguiente', html)
         self.assertIn('href="?pestana=tablero&amp;estado=revisar&amp;pagina=2">Siguiente', self.tablero(estado='revisar').content.decode())
         segunda = self.tablero(estado='revisar', pagina='2')

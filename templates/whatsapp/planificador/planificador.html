@@ -78,6 +78,7 @@
         {% if pestana == 'tablero' %}
             <section id="pl-tablero" class="pl-tablero pl-agenda-lista" aria-label="{% trans "Agenda de contenido" %}">
                 {% if piezas %}
+                    {% include 'whatsapp/planificador/_paginacion.html' with arriba=True %}
                     <div class="pl-lista">
                         {% for g in agenda %}
                             <section class="pl-grupo pl-grupo-{{ g.clave }}" aria-labelledby="pl-grupo-{{ g.clave }}">
@@ -98,16 +99,7 @@
                 {% else %}
                     <p class="pl-vacio pl-vacio-pestana">{% if hay_filtros %}{% trans "Sin piezas con estos filtros." %}{% elif vacio_pestana %}{{ vacio_pestana|traducir }}{% else %}{% trans "Nada pendiente en la agenda." %}{% endif %}</p>
                 {% endif %}
-                {% if paginacion and paginacion.paginas > 1 %}
-                    <nav class="pl-paginacion" aria-label="{% trans "Páginas" %}">
-                        <span class="pl-tenue">{% blocktrans trimmed with desde=paginacion.desde hasta=paginacion.hasta total=paginacion.total %}Mostrando {{ desde }} a {{ hasta }} de {{ total }}{% endblocktrans %}</span>
-                        <div class="pl-acciones mt-0">
-                            {% if paginacion.anterior %}<a class="btn btn-light pl-btn" href="?{{ paginacion.anterior }}"><i class="fa fa-chevron-left me-2" aria-hidden="true"></i>{% trans "Anterior" %}</a>{% endif %}
-                            <span class="pl-pagina">{% blocktrans trimmed with n=paginacion.pagina total=paginacion.paginas %}Página {{ n }} de {{ total }}{% endblocktrans %}</span>
-                            {% if paginacion.siguiente %}<a class="btn btn-light pl-btn" href="?{{ paginacion.siguiente }}">{% trans "Siguiente" %}<i class="fa fa-chevron-right ms-2" aria-hidden="true"></i></a>{% endif %}
-                        </div>
-                    </nav>
-                {% endif %}
+                {% include 'whatsapp/planificador/_paginacion.html' %}
             </section>
         {% else %}
             <section id="pl-plan" aria-label="{% trans "Calendario de contenido" %}">

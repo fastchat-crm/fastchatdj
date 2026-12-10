@@ -112,22 +112,28 @@ def url_reabrir(pieza):
     return f'{URL_CREAR}?pieza={pieza.pk}' if crear_con_ia.arte_para_reabrir(pieza) is not None else ''
 
 
-def mis_posts(usuario):
-    """Las últimas piezas hechas con «Crear con IA» que el usuario ve, para Mis posts. Una pieza por aprobar o
-    programada con su imagen base se reabre en el editor; las demás (publicadas, con error o sin imagen base) se ven en
-    el Planificador."""
-    piezas = (planificador.piezas_visibles(usuario).filter(generado_con_ia=True)
-              .order_by('-fecha_registro', '-id')[:LIMITE_MIS_POSTS])
-    salida = []
-    for pieza in piezas:
-        reabrir_url = url_reabrir(pieza) if pieza.estado in ('borrador', 'programada') else ''
-        salida.append({'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': pieza.imagen.url if pieza.imagen else '',
-                       'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
-                       'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
-                       'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
-                       'editar': bool(reabrir_url), 'consumos': (pieza.datos_ia or {}).get('consumos') or [],
-                       'url': reabrir_url or f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'})
-    return salida
+def _tarjeta_pieza(pieza):
+    reabrir_url = url_reabrir(pieza) if pieza.estado in ('borrador', 'programada') else ''
+    return {'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': pieza.imagen.url if pieza.imagen else '',
+            'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
+            'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
+            'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
+            'editar': bool(reabrir_url), 'consumos': (pieza.datos_ia or {}).get('consumos') or [],
+            'url': reabrir_url or f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'}
+
+
+def _piezas_ia(usuario, filtro='todos'):
+    consulta = planificador.piezas_visibles(usuario).filter(generado_con_ia=True)
+    if filtro not in ('todos', 'borradores'):
+        consulta = consulta.filter(estado__in=[e for e, f in FILTRO_DE_ESTADO.items() if f == filtro])
+    return consulta
+
+
+def mis_posts(usuario, desde=0, hasta=LIMITE_MIS_POSTS, filtro='todos'):
+    """Las piezas hechas con «Crear con IA» que el usuario ve, de la más nueva a la más vieja, de `desde` a `hasta`
+    (la página de Mis posts). Una pieza por aprobar o programada con su imagen base se reabre en el editor; las demás
+    (publicadas, con error o sin imagen base) se ven en el Planificador."""
+    return [_tarjeta_pieza(p) for p in _piezas_ia(usuario, filtro).order_by('-fecha_registro', '-id')[desde:hasta]]
 
 
 def _ve_costos(usuario):
@@ -135,27 +141,41 @@ def _ve_costos(usuario):
     return consumos_crear_ia.puede_ver(usuario)
 
 
-def vista_mis_posts(usuario, filtro='todos', ver_costos=False):
+def vista_mis_posts(usuario, filtro='todos', ver_costos=False, pagina=1):
     """Mis posts: todo lo hecho con IA (borradores sin enviar y piezas) con píldoras por estado y su número, y las
-    tarjetas del filtro elegido (`?vista=posts&filtro=...`). Con `ver_costos` (solo el superusuario),
-    cada tarjeta lleva su costo de IA (`costo`, una sola consulta para todas)."""
+    tarjetas de la página pedida del filtro elegido (`?vista=posts&filtro=...&page=N`, de a `LIMITE_MIS_POSTS`):
+    primero los borradores y después las piezas. Los números salen de dos COUNT (los borradores y las piezas por
+    estado) y solo se leen las filas de la página. Con `ver_costos` (solo el superusuario), cada tarjeta de la página
+    lleva su costo de IA (`costo`, una sola consulta)."""
+    from django.db.models import Count
+    from core.paginacion import paginar
     filtro = filtro if filtro in dict(FILTROS_POSTS) else 'todos'
-    tarjetas = [{**b, 'filtro': 'borradores', 'estado': ESTADO_BORRADOR_IA, 'borrador': True, 'imagen': b['miniatura']}
-                for b in funciones_borradores_ia.lista(usuario)] + mis_posts(usuario)
     cuentas = {clave: 0 for clave, _n in FILTROS_POSTS}
-    for tarjeta in tarjetas:
-        cuentas[tarjeta['filtro']] += 1
-    cuentas['todos'] = len(tarjetas)
+    cuentas['borradores'] = funciones_borradores_ia.cuantos(usuario)
+    for fila in _piezas_ia(usuario).order_by().values('estado').annotate(n=Count('id', distinct=True)):
+        cuentas[FILTRO_DE_ESTADO.get(fila['estado'], 'revisar')] += fila['n']
+    cuentas['todos'] = sum(n for clave, n in cuentas.items() if clave != 'todos')
+    hoja = paginar(range(cuentas[filtro]), pagina, LIMITE_MIS_POSTS)
+    inicio, fin = hoja.start_index() - 1 if cuentas[filtro] else 0, hoja.end_index()
+    de_borradores = cuentas['borradores'] if filtro in ('todos', 'borradores') else 0
+    tarjetas = []
+    if inicio < de_borradores:
+        tarjetas = [{**b, 'filtro': 'borradores', 'estado': ESTADO_BORRADOR_IA, 'borrador': True, 'imagen': b['miniatura']}
+                    for b in funciones_borradores_ia.lista(usuario, inicio, min(fin, de_borradores))]
+    if filtro != 'borradores' and fin > de_borradores:
+        tarjetas += mis_posts(usuario, max(0, inicio - de_borradores), fin - de_borradores, filtro)
     if ver_costos:
         from . import consumos_crear_ia
         costos = consumos_crear_ia.totales({(t.get('borrador', False), t['id']): t.get('consumos') for t in tarjetas})
         for tarjeta in tarjetas:
             tarjeta['costo'] = costos[(tarjeta.get('borrador', False), tarjeta['id'])]
-    return {'filtro': filtro, 'total': len(tarjetas),
+    hoja.object_list = tarjetas
+    consulta = 'vista=posts&' + ('' if filtro == 'todos' else f'filtro={filtro}&')
+    return {'filtro': filtro, 'total': cuentas['todos'],
             'filtros': [{'clave': c, 'nombre': n, 'total': cuentas[c], 'activo': c == filtro,
                          'url': f'{URL_CREAR}?vista=posts' + ('' if c == 'todos' else f'&filtro={c}')}
                         for c, n in FILTROS_POSTS],
-            'tarjetas': [t for t in tarjetas if filtro == 'todos' or t['filtro'] == filtro]}
+            'tarjetas': tarjetas, 'paginacion': {'pagina': hoja, 'consulta': consulta, 'parametro': 'page'}}
 
 
 def exigir_cuenta_por_formatos(usuario, cuentas, formatos_crudo, pieza=None):
@@ -279,7 +299,7 @@ def fecha_del_dia(dia, inicial):
     return elegido if elegido.date() > inicial.date() else inicial
 
 
-def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', dia=''):
+def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', dia='', pagina=1):
     """Todo lo que pinta la pantalla: opciones de cada paso, estado de los proveedores, cuentas por red, Mis posts y, si
     se reabre una pieza, lo guardado."""
     from crm import claves_defecto
@@ -319,7 +339,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
         'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
         'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
-        'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario)), 'marca_ia': resumen_marca(usuario),
+        'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario), pagina), 'marca_ia': resumen_marca(usuario),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
                                     and pieza is None else {}, default=str),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),

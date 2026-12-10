@@ -59,6 +59,9 @@ class SinTabla:
     def __iter__(self):
         raise ProgrammingError('relation "whatsapp_borradorcrearia" does not exist')
 
+    def count(self):
+        raise ProgrammingError('relation "whatsapp_borradorcrearia" does not exist')
+
 
 @override_settings(MEDIA_ROOT=MEDIOS)
 class BorradoresCrearIATest(Pantallas):

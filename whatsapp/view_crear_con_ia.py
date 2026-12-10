@@ -298,6 +298,6 @@ def crearConIAView(request):
             'pauta': pauta_publicacion.contexto(request.user),
             **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
                                           borrador, request.GET.get('filtro') or 'todos',
-                                          request.GET.get('dia') or '')}
+                                          request.GET.get('dia') or '', request.GET.get('page') or 1)}
     addData(request, data)
     return render(request, 'whatsapp/planificador/crear_con_ia.html', data)
