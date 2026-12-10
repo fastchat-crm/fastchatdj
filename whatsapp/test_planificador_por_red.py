@@ -633,3 +633,17 @@ class EsperaConciliarTest(SimpleTestCase):
         self.assertEqual(espera(10), timedelta(minutes=5))
         self.assertEqual(espera(20), pp.LEASE)
         self.assertEqual(pp.espera_conciliar(N(ultimo_intento=None), ahora), pp.LEASE)
+
+
+class EnlaceRespaldoTest(SimpleTestCase):
+    def test_tiktok_lleva_al_perfil_y_youtube_linkedin_se_arman_con_su_id(self):
+        from types import SimpleNamespace as N
+        from whatsapp.planificador import enlace_respaldo as _enlace_respaldo
+        self.assertEqual(_enlace_respaldo(N(red='tiktok', id_externo='', sesion=N(nombre='hectorllerena27'))),
+                         'https://www.tiktok.com/@hectorllerena27')
+        self.assertEqual(_enlace_respaldo(N(red='tiktok', id_externo='', sesion=N(nombre='Mi cuenta <x>'))), '')
+        self.assertEqual(_enlace_respaldo(N(red='youtube', id_externo='dQw4w9WgXcQ', sesion=None)),
+                         'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+        self.assertEqual(_enlace_respaldo(N(red='linkedin', id_externo='urn:li:share:7123', sesion=None)),
+                         'https://www.linkedin.com/feed/update/urn:li:share:7123')
+        self.assertEqual(_enlace_respaldo(N(red='facebook', id_externo='1_2', sesion=None)), '')

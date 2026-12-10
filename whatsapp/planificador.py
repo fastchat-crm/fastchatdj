@@ -2768,3 +2768,18 @@ def hermanas_de(pieza):
         return []
     return list(PublicacionProgramada.objects.filter(status=True, datos_ia__grupo_ia=grupo).exclude(pk=pieza.pk)
                 .order_by('tipo', 'pk'))
+
+
+def enlace_respaldo(destino):
+    """Enlace cuando la red no devolvió uno: TikTok (sin id público en publicaciones «Solo yo») lleva al perfil de la
+    cuenta; YouTube y LinkedIn se arman con su id. '' si no hay con qué armarlo."""
+    import re
+    externo = (destino.id_externo or '').strip()
+    if destino.red == 'tiktok':
+        usuario = (getattr(destino.sesion, 'nombre', '') or '').strip().lstrip('@')
+        return f'https://www.tiktok.com/@{usuario}' if re.fullmatch(r'[A-Za-z0-9._]{2,24}', usuario) else ''
+    if destino.red == 'youtube' and re.fullmatch(r'[A-Za-z0-9_-]{11}', externo):
+        return f'https://www.youtube.com/watch?v={externo}'
+    if destino.red == 'linkedin' and re.fullmatch(r'urn:li:[A-Za-z]+:[0-9A-Za-z_-]+', externo):
+        return f'https://www.linkedin.com/feed/update/{externo}'
+    return ''
