@@ -19,6 +19,8 @@ Reglas:
   trae las cajas usadas, también en el modo automático, para empezar a editar desde donde estaba cada cosa. Un color
   propio por elemento (`color`; en el botón también `fondo`) es una clave de `COLORES_ELEMENTO` (paleta de la marca,
   blanco o negro), nunca un hex libre; si contrasta poco se avisa en `info['poco_contraste']` sin bloquear.
+  `orden` (entero 0–20) decide qué elemento se dibuja encima («Traer al frente» / «Enviar atrás») y `negrita` cambia
+  el peso del título o el subtítulo.
 """
 import io
 import math
@@ -110,6 +112,8 @@ LIBRE_DEFECTO = {
 COLORES_ELEMENTO = ('principal', 'secundario', 'acento', 'apoyo_1', 'apoyo_2', 'blanco', 'negro')
 ELEMENTOS_CON_COLOR = ('titulo', 'subtitulo', 'boton', 'precio')
 ELEMENTOS_CON_PLACA = ('titulo', 'subtitulo', 'precio')
+ELEMENTOS_CON_NEGRITA = ('titulo', 'subtitulo')
+ORDEN_MAXIMO = 20
 PLACAS = {'sin': 'Sin fondo', 'marca': 'Marca', 'blanco': 'Blanco', 'negro': 'Negro', 'translucido': 'Translúcido'}
 ALFA_TRANSLUCIDO = 0.55
 CONTRASTE_AVISO = 3.0
@@ -241,7 +245,34 @@ def libre_limpio(crudo):
             salida[elemento]['fondo'] = datos['fondo']
         if elemento in ELEMENTOS_CON_PLACA and datos.get('placa') in PLACAS:
             salida[elemento]['placa'] = datos['placa']
+        if elemento in ELEMENTOS_CON_NEGRITA and isinstance(datos.get('negrita'), bool):
+            salida[elemento]['negrita'] = datos['negrita']
+        orden = datos.get('orden')
+        if isinstance(orden, int) and not isinstance(orden, bool) and 0 <= orden <= ORDEN_MAXIMO:
+            salida[elemento]['orden'] = orden
     return salida
+
+
+def orden_de_dibujo(libre):
+    """Los elementos del modo libre en el orden en que se dibujan (el primero queda al fondo): por `orden` de cada
+    caja («Traer al frente» / «Enviar atrás» del editor) y, sin `orden`, en el de `ELEMENTOS_LIBRES`."""
+    libre = libre if isinstance(libre, dict) else {}
+
+    def clave(elemento):
+        indice = ELEMENTOS_LIBRES.index(elemento)
+        orden = (libre.get(elemento) or {}).get('orden')
+        return (orden if isinstance(orden, int) else indice, indice)
+
+    return sorted(ELEMENTOS_LIBRES, key=clave)
+
+
+def rol_de_texto(elemento, datos):
+    """Rol de letra del título o el subtítulo en el modo libre: el título es negrita salvo `negrita: False` (usa la
+    letra del texto) y el subtítulo es regular salvo `negrita: True` (usa la letra del botón, que es negrita)."""
+    negrita = (datos or {}).get('negrita')
+    if elemento == 'titulo':
+        return 'texto' if negrita is False else 'titulo'
+    return 'boton' if negrita is True else 'texto'
 
 
 def hex_a_rgb(valor, defecto='#000000'):
@@ -910,7 +941,7 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
     info = {'quitados': [], 'sobra': '', 'posicion': diseno['posicion'], 'velo': 0.0, 'libre': True, 'cajas': {},
             'desborda': [], 'inseguros': [], 'poco_contraste': []}
     libre = diseno['libre']
-    for elemento in ELEMENTOS_LIBRES:
+    for elemento in orden_de_dibujo(libre):
         if not contenido[elemento]:
             continue
         datos = libre.get(elemento) or dict(LIBRE_DEFECTO[elemento])
@@ -921,7 +952,7 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
         if any(caja.corta(segura) for segura in mq.seguras if segura.h > 0 and segura.w > 0):
             info['inseguros'].append(elemento)
         if elemento in ('titulo', 'subtitulo'):
-            rol = 'titulo' if elemento == 'titulo' else 'texto'
+            rol = rol_de_texto(elemento, datos)
             interlinea = config.get('interlinea', 1.08) if elemento == 'titulo' else 1.32
             lineas, tamano, alto_txt, cabe = _ajustar(contenido[elemento], letra, rol, caja, interlinea,
                                                       4 if elemento == 'titulo' else 5)

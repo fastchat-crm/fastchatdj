@@ -29,6 +29,18 @@
     var ESPERA_BORRADOR = 1500;
     var ESPERA_ADAPTAR = 600;
     var adaptacion = {corriendo: false, pendiente: false, temporizador: null};
+    var DEFECTO = leerJson(raiz.dataset.ciLibreDefecto);
+    var CON_NEGRITA = ['titulo', 'subtitulo'];
+    var NOMBRES_ALINEAR = {left: 'Alineado a la izquierda', center: 'Centrado', right: 'Alineado a la derecha'};
+    var ICONOS_CAPA = {titulo: 'fa-heading', subtitulo: 'fa-align-left', boton: 'fa-hand-pointer', precio: 'fa-tag',
+        logo: 'fa-copyright', foto: 'fa-image'};
+    var ANCHO_ARTE = 1080;
+    var MARGEN_SEGURO = 0.065;
+    var IMAN = 6;
+    var PULSACION_LARGA = 500;
+    var menu = {clave: '', tactil: false, desde: 0};
+    var edicionTexto = null;
+    var punteroTactil = false;
 
     function leerJson(texto) {
         try {
@@ -358,6 +370,8 @@
         if (caja.color) { copia.color = caja.color; }
         if (caja.fondo) { copia.fondo = caja.fondo; }
         if (caja.placa) { copia.placa = caja.placa; }
+        if (typeof caja.negrita === 'boolean') { copia.negrita = caja.negrita; }
+        if (typeof caja.orden === 'number') { copia.orden = caja.orden; }
         return copia;
     }
 
@@ -381,12 +395,16 @@
 
     function recibirCajas(cajas) {
         estado.cajas = cajas && typeof cajas === 'object' ? cajas : {};
+        if (!estado.libre) {
+            estado.cajasAuto = {};
+            Object.keys(estado.cajas).forEach(function (clave) { estado.cajasAuto[clave] = copiaCaja(estado.cajas[clave], clave); });
+        }
         if (estado.libre) {
             Object.keys(estado.cajas).forEach(function (clave) {
                 if (!estado.libre[clave]) { estado.libre[clave] = copiaCaja(estado.cajas[clave], clave); }
             });
         }
-        if (estado.elegido && !cajaDe(estado.elegido)) { estado.elegido = ''; }
+        if (estado.elegido && estado.elegido !== 'foto' && !cajaDe(estado.elegido)) { estado.elegido = ''; }
         pintarCajas();
     }
 
@@ -397,6 +415,31 @@
 
     function presentes() {
         return ELEMENTOS.filter(function (clave) { return Boolean(estado.cajas[clave] || (estado.libre && estado.libre[clave])); });
+    }
+
+    function ordenDe(clave) {
+        var caja = cajaDe(clave);
+        return caja && typeof caja.orden === 'number' ? caja.orden : ELEMENTOS.indexOf(clave);
+    }
+
+    function porOrden() {
+        return presentes().sort(function (a, b) {
+            return (ordenDe(a) - ordenDe(b)) || (ELEMENTOS.indexOf(a) - ELEMENTOS.indexOf(b));
+        });
+    }
+
+    function esNegrita(clave, caja) {
+        return caja && typeof caja.negrita === 'boolean' ? caja.negrita : clave === 'titulo';
+    }
+
+    function conMedio() {
+        return Boolean(estado.token || estado.pieza) && !(esVideo() && !estado.video);
+    }
+
+    function formatoLienzo() {
+        var medida = $('label[for="ci-tipo-' + estado.tipo + '"] .ci-tipo-medida');
+        var proporcion = medida ? medida.textContent.split('·')[0].trim() : '';
+        return proporcion ? 'Formato ' + proporcion : '';
     }
 
     function medioVisible() {
@@ -416,7 +459,7 @@
     function pintarCajas() {
         var capaEdicion = $('[data-ci-edicion]');
         var medio = medioVisible();
-        var claves = presentes();
+        var claves = porOrden();
         if (!capaEdicion || arrastre) { return; }
         if (!medio || !medio.offsetWidth || !claves.length) {
             capaEdicion.hidden = true;
@@ -433,12 +476,13 @@
         claves.forEach(function (clave) {
             var caja = cajaDe(clave);
             var nodo = document.createElement('div');
-            nodo.className = 'ci-caja' + (caja.oculto ? ' ci-caja-oculta' : '') + (clave === estado.elegido ? ' ci-caja-elegida' : '');
+            nodo.className = 'ci-caja' + (CAMPO_DE[clave] ? ' ci-caja-texto' : '') + (caja.oculto ? ' ci-caja-oculta' : '') +
+                (clave === estado.elegido ? ' ci-caja-elegida' : '');
             nodo.dataset.ciElemento = clave;
             nodo.tabIndex = 0;
             nodo.setAttribute('role', 'button');
             nodo.setAttribute('aria-pressed', clave === estado.elegido ? 'true' : 'false');
-            nodo.setAttribute('aria-label', NOMBRES[clave] + (caja.oculto ? ' (oculto)' : '') + ': arrastra para moverlo, usa las flechas para afinar y Supr para ocultarlo');
+            nodo.setAttribute('aria-label', NOMBRES[clave] + (caja.oculto ? ' (oculto)' : '') + ': arrastra para moverlo, flechas para afinar, Supr para ocultarlo y clic derecho o Mayús+F10 para más opciones');
             var nombre = document.createElement('span');
             nombre.className = 'ci-caja-nombre';
             nombre.textContent = NOMBRES[clave] + (caja.oculto ? ' · oculto' : '');
@@ -458,16 +502,39 @@
     }
 
     function pintarBarra() {
-        var elegido = estado.elegido && cajaDe(estado.elegido) ? estado.elegido : '';
-        var caja = elegido ? cajaDe(elegido) : null;
-        texto('[data-ci-barra-nombre]', elegido ? NOMBRES[elegido] + (caja.oculto ? ' · oculto' : '')
-            : 'Toca un elemento del arte para moverlo o cambiar su tamaño');
-        $('[data-ci-barra-elemento]').hidden = !elegido;
-        $('[data-ci-barra-alinear]').hidden = TEXTOS_ALINEABLES.indexOf(elegido) === -1;
-        $$('[data-ci-accion="alinear"]').forEach(function (boton) {
-            boton.setAttribute('aria-pressed', caja && caja.alinear === boton.dataset.ciValor ? 'true' : 'false');
+        var elegido = estado.elegido === 'foto' ? (conMedio() ? 'foto' : '') : (estado.elegido && cajaDe(estado.elegido) ? estado.elegido : '');
+        var caja = elegido && elegido !== 'foto' ? cajaDe(elegido) : null;
+        var esTexto = Boolean(CAMPO_DE[elegido]);
+        var nombre = formatoLienzo() || 'Arte';
+        if (elegido === 'foto') {
+            nombre = esVideo() ? 'Video' : 'Foto';
+        } else if (caja) {
+            nombre = NOMBRES[elegido] + (caja.oculto ? ' · oculto' : '');
+        }
+        var chip = $('[data-ci-barra-nombre]');
+        chip.textContent = nombre;
+        chip.title = elegido === 'foto' && !esVideo() ? 'Arrastra la foto para reencuadrarla' : elegido ? '' : 'Toca un texto, el logo o la foto para editarlo';
+        chip.classList.toggle('ci-barra-nombre-elemento', Boolean(caja));
+        $('[data-ci-barra-lienzo]').hidden = Boolean(elegido);
+        $$('[data-ci-espejo-radio]').forEach(function (lista) {
+            var valor = marcado(lista.dataset.ciEspejoRadio);
+            if (valor) { lista.value = valor; }
         });
-        texto('[data-ci-ocultar-texto]', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
+        $('[data-ci-barra-elemento]').hidden = !caja;
+        var negrita = $('[data-ci-accion="negrita"]');
+        negrita.hidden = CON_NEGRITA.indexOf(elegido) === -1;
+        negrita.setAttribute('aria-pressed', caja && esNegrita(elegido, caja) ? 'true' : 'false');
+        $('[data-ci-barra-alinear]').hidden = TEXTOS_ALINEABLES.indexOf(elegido) === -1;
+        var alineacion = (caja && caja.alinear) || 'left';
+        var cicloAlinear = $('[data-ci-accion="alinear-ciclo"]');
+        cicloAlinear.firstElementChild.className = 'fa fa-align-' + alineacion;
+        cicloAlinear.title = NOMBRES_ALINEAR[alineacion] + ' · clic para cambiar';
+        cicloAlinear.setAttribute('aria-label', NOMBRES_ALINEAR[alineacion] + ', clic para cambiar');
+        var ocultar = $('[data-ci-accion="ocultar"]');
+        ocultar.setAttribute('aria-label', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
+        ocultar.title = caja && caja.oculto ? 'Mostrar' : 'Ocultar (Supr)';
+        ocultar.firstElementChild.className = 'fa ' + (caja && caja.oculto ? 'fa-eye' : 'fa-eye-slash');
+        $('[data-ci-barra-ocultar]').hidden = !caja;
         var conColor = CON_COLOR.indexOf(elegido) !== -1;
         $('[data-ci-barra-color]').hidden = !conColor;
         $('[data-ci-barra-destino]').hidden = elegido !== 'boton';
@@ -478,24 +545,136 @@
         $$('[data-ci-accion="color"]').forEach(function (boton) {
             boton.setAttribute('aria-pressed', ((caja && caja[campo]) || '') === boton.dataset.ciValor ? 'true' : 'false');
         });
-        $('[data-ci-barra-aviso]').hidden = !(conColor && estado.pocoContraste.indexOf(elegido) !== -1);
+        var pocoContraste = conColor && estado.pocoContraste.indexOf(elegido) !== -1;
+        $('[data-ci-barra-aviso]').hidden = !pocoContraste;
+        pintarColorActual(caja ? caja[campo] || '' : '', pocoContraste);
+        if (!conColor) { cerrarColor(); }
         $('[data-ci-barra-placa]').hidden = CON_PLACA.indexOf(elegido) === -1;
-        $$('[data-ci-accion="placa"]').forEach(function (boton) {
-            boton.setAttribute('aria-pressed', ((caja && caja.placa) || '') === boton.dataset.ciValor ? 'true' : 'false');
-        });
-        $('[data-ci-ia-abrir="texto"]').hidden = !CAMPO_DE[elegido];
-        $('[data-ci-barra-imagen]').hidden = Boolean(elegido) || !(estado.token || estado.pieza) || (esVideo() && !estado.video);
-        $('[data-ci-ia-abrir="imagen"]').hidden = esVideo();
-        $('[data-ci-ia-abrir="video"]').hidden = !esVideo();
+        $('[data-ci-barra-placa-elegir]').value = (caja && caja.placa) || '';
+        $('[data-ci-barra-foto]').hidden = elegido !== 'foto';
+        $('[data-ci-ia-abrir="texto"]').hidden = !esTexto;
+        $('[data-ci-ia-abrir="imagen"]').hidden = !(elegido === 'foto' && !esVideo());
+        $('[data-ci-ia-abrir="video"]').hidden = !(elegido === 'foto' && esVideo());
+        $('[data-ci-barra-ia]').hidden = !(esTexto || elegido === 'foto');
         $('[data-ci-accion="deshacer"]').disabled = !estado.deshacer.length;
-        $('[data-ci-accion="automatico"]').hidden = !estado.libre;
+        $('[data-ci-accion="opciones"]').hidden = !elegido;
+        $('[data-ci-accion="automatico"]').hidden = !estado.libre || Boolean(elegido);
         $('[data-ci-accion="centrar"]').hidden = !estado.encuadre;
+        pintarCapas();
+        pintarMenu();
+    }
+
+    function pintarColorActual(valor, aviso) {
+        var actual = $('[data-ci-color-actual]');
+        var muestra = valor ? $('[data-ci-accion="color"][data-ci-valor="' + valor + '"]') : null;
+        actual.style.backgroundColor = muestra ? muestra.dataset.ciMuestra : '';
+        actual.textContent = muestra ? '' : 'A';
+        actual.classList.toggle('ci-color-auto', !muestra);
+        var boton = $('[data-ci-color-abrir]');
+        boton.classList.toggle('ci-color-boton-aviso', Boolean(aviso));
+        boton.title = aviso ? 'Color · se lee poco sobre lo que tiene debajo' : 'Color';
+    }
+
+    function abrirColor(x, y) {
+        var pop = $('[data-ci-color-pop]');
+        if (CON_COLOR.indexOf(estado.elegido) === -1) { return; }
+        pop.hidden = false;
+        pop.style.left = Math.max(8, Math.min(x, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+        pop.style.top = Math.max(8, Math.min(y, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+        $('[data-ci-color-abrir]').setAttribute('aria-expanded', 'true');
+        var elegida = $('[data-ci-accion="color"][aria-pressed="true"]', pop) || $('[data-ci-accion="color"]', pop);
+        if (elegida) { elegida.focus({preventScroll: true}); }
+    }
+
+    function cerrarColor() {
+        var pop = $('[data-ci-color-pop]');
+        if (!pop || pop.hidden) { return; }
+        pop.hidden = true;
+        $('[data-ci-color-abrir]').setAttribute('aria-expanded', 'false');
+    }
+
+    function pintarMenu() {
+        var nodoMenu = $('[data-ci-menu]');
+        if (!nodoMenu || nodoMenu.hidden) { return; }
+        var clave = menu.clave;
+        var caja = clave === 'foto' ? null : cajaDe(clave);
+        var lista = porOrden();
+        var visibles = {editar: Boolean(CAMPO_DE[clave]), ia: Boolean(CAMPO_DE[clave]) || clave === 'foto', subir: clave === 'foto',
+            reencuadrar: clave === 'foto' && !esVideo(), frente: Boolean(caja), atras: Boolean(caja), ocultar: Boolean(caja),
+            restablecer: caja ? true : clave === 'foto' && !esVideo(), color: CON_COLOR.indexOf(clave) !== -1, deshacer: true};
+        $$('[data-ci-menu-accion]', nodoMenu).forEach(function (item) {
+            var accion = item.dataset.ciMenuAccion;
+            item.hidden = !visibles[accion];
+            item.disabled = (accion === 'deshacer' && !estado.deshacer.length) ||
+                ((accion === 'frente' || accion === 'atras') && lista.length < 2) ||
+                (accion === 'frente' && lista[lista.length - 1] === clave) || (accion === 'atras' && lista[0] === clave);
+        });
+        var filas = {tamano: Boolean(caja), alinear: TEXTOS_ALINEABLES.indexOf(clave) !== -1, placa: CON_PLACA.indexOf(clave) !== -1};
+        $$('[data-ci-menu-fila]', nodoMenu).forEach(function (fila) { fila.hidden = !filas[fila.dataset.ciMenuFila]; });
+        $('[data-ci-menu-linea]').hidden = !caja;
+        var negrita = $('[data-ci-menu-editor="negrita"]', nodoMenu);
+        negrita.hidden = CON_NEGRITA.indexOf(clave) === -1;
+        negrita.setAttribute('aria-checked', caja && esNegrita(clave, caja) ? 'true' : 'false');
+        $$('[data-ci-menu-editor="alinear"]', nodoMenu).forEach(function (boton) {
+            boton.setAttribute('aria-checked', caja && caja.alinear === boton.dataset.ciValor ? 'true' : 'false');
+        });
+        $('[data-ci-menu-placa]').value = (caja && caja.placa) || '';
+        texto('[data-ci-menu-ocultar]', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
+        texto('[data-ci-menu-subir]', esVideo() ? 'Cambiar video' : 'Subir otra foto');
+        texto('[data-ci-menu-ia]', clave === 'foto' ? (esVideo() ? 'Cambiar video con IA…' : 'Cambiar foto con IA…') : 'Cambiar con IA…');
+    }
+
+    function filaCapa(lista, clave) {
+        var caja = clave === 'foto' ? null : cajaDe(clave);
+        var fila = document.createElement('li');
+        fila.className = 'ci-capa' + (clave === estado.elegido ? ' ci-capa-elegida' : '') + (caja && caja.oculto ? ' ci-capa-oculta' : '');
+        var elegirCapa = document.createElement('button');
+        elegirCapa.type = 'button';
+        elegirCapa.className = 'ci-capa-nombre';
+        elegirCapa.dataset.ciCapa = clave;
+        elegirCapa.setAttribute('aria-pressed', clave === estado.elegido ? 'true' : 'false');
+        var icono = document.createElement('i');
+        icono.className = 'fa ' + (clave === 'foto' && esVideo() ? 'fa-video' : ICONOS_CAPA[clave]);
+        icono.setAttribute('aria-hidden', 'true');
+        var nombre = document.createElement('span');
+        nombre.textContent = clave === 'foto' ? (esVideo() ? 'Video' : 'Foto') : NOMBRES[clave];
+        var detalle = document.createElement('span');
+        detalle.className = 'ci-capa-detalle';
+        var control = CAMPO_DE[clave] ? $('[data-ci-campo="' + CAMPO_DE[clave] + '"]') : null;
+        detalle.textContent = control ? control.value : (clave === 'foto' ? 'Fondo' : '');
+        elegirCapa.appendChild(icono);
+        elegirCapa.appendChild(nombre);
+        elegirCapa.appendChild(detalle);
+        fila.appendChild(elegirCapa);
+        if (caja) {
+            var ojo = document.createElement('button');
+            ojo.type = 'button';
+            ojo.className = 'btn btn-light btn-sm ci-capa-ojo';
+            ojo.dataset.ciCapaVer = clave;
+            ojo.setAttribute('aria-label', (caja.oculto ? 'Mostrar ' : 'Ocultar ') + NOMBRES[clave]);
+            ojo.title = caja.oculto ? 'Mostrar' : 'Ocultar';
+            var ojoIcono = document.createElement('i');
+            ojoIcono.className = 'fa ' + (caja.oculto ? 'fa-eye-slash' : 'fa-eye');
+            ojoIcono.setAttribute('aria-hidden', 'true');
+            ojo.appendChild(ojoIcono);
+            fila.appendChild(ojo);
+        }
+        lista.appendChild(fila);
+    }
+
+    function pintarCapas() {
+        var panel = $('[data-ci-capas]');
+        var lista = $('[data-ci-capas-lista]');
+        if (!panel || panel.hidden || !lista) { return; }
+        lista.textContent = '';
+        porOrden().reverse().forEach(function (clave) { filaCapa(lista, clave); });
+        if (conMedio()) { filaCapa(lista, 'foto'); }
     }
 
     function elegir(clave) {
         estado.elegido = clave || '';
         if (ia.modo === 'texto' && ia.elemento !== estado.elegido) { cerrarIA(); }
-        if (ia.modo === 'imagen' && estado.elegido) { cerrarIA(); }
+        if ((ia.modo === 'imagen' || ia.modo === 'video') && estado.elegido && estado.elegido !== 'foto') { cerrarIA(); }
         $$('.ci-caja').forEach(function (nodo) {
             var activa = nodo.dataset.ciElemento === estado.elegido;
             nodo.classList.toggle('ci-caja-elegida', activa);
@@ -798,8 +977,339 @@
             cambiar(estado.elegido, function (caja) { escalar(caja, accion === 'mas' ? 1.1 : 0.9); });
         } else if (accion === 'alinear') {
             cambiar(estado.elegido, function (caja) { caja.alinear = boton.dataset.ciValor; });
+        } else if (accion === 'alinear-ciclo') {
+            cambiar(estado.elegido, function (caja) {
+                var orden = ['left', 'center', 'right'];
+                caja.alinear = orden[(orden.indexOf(caja.alinear) + 1) % orden.length];
+            });
         } else if (accion === 'ocultar') {
             cambiar(estado.elegido, function (caja) { caja.oculto = !caja.oculto; });
+        } else if (accion === 'negrita') {
+            var clave = estado.elegido;
+            cambiar(clave, function (caja) { caja.negrita = !esNegrita(clave, caja); });
+        } else if (accion === 'reencuadrar') {
+            reencuadrar();
+        } else if (accion === 'acercar') {
+            acercarFoto(parseFloat(boton.dataset.ciValor) || 0);
+        } else if (accion === 'opciones') {
+            var caja = boton.getBoundingClientRect();
+            abrirMenu(estado.elegido, caja.left, caja.bottom + 4, false);
+        }
+    }
+
+    function moverCapa(clave, alFrente) {
+        var lista = porOrden();
+        if (lista.indexOf(clave) === -1) { return; }
+        guardarDeshacer();
+        entrarLibre();
+        lista.splice(lista.indexOf(clave), 1);
+        if (alFrente) { lista.push(clave); } else { lista.unshift(clave); }
+        lista.forEach(function (otra, indice) {
+            if (!estado.libre[otra]) { estado.libre[otra] = copiaCaja(cajaDe(otra), otra); }
+            estado.libre[otra].orden = indice;
+        });
+        pintarCajas();
+        componer();
+    }
+
+    function restablecer(clave) {
+        if (clave === 'foto') {
+            guardarDeshacer();
+            estado.encuadre = null;
+            var zoom = $('[data-ci-diseno="zoom"]');
+            if (zoom) { zoom.value = 1; }
+            pintarBarra();
+            componer();
+            return;
+        }
+        var base = (estado.cajasAuto && estado.cajasAuto[clave]) || DEFECTO[clave];
+        if (!base) { return; }
+        cambiar(clave, function (caja) {
+            ['x', 'y', 'w', 'h'].forEach(function (lado) {
+                if (typeof base[lado] === 'number') { caja[lado] = base[lado]; }
+            });
+            if (base.alinear) { caja.alinear = base.alinear; }
+            caja.oculto = false;
+        });
+    }
+
+    function reencuadrar() {
+        var zoom = $('[data-ci-diseno="zoom"]');
+        elegir('foto');
+        if (zoom && (parseFloat(zoom.value) || 1) < ZOOM_PARA_MOVER) {
+            guardarDeshacer();
+            zoom.value = ZOOM_PARA_MOVER;
+            componer();
+        }
+        texto('[data-ci-barra-nombre]', 'Arrastra la foto para elegir qué parte se ve');
+    }
+
+    function acercarFoto(paso) {
+        var zoom = $('[data-ci-diseno="zoom"]');
+        if (!zoom || !paso) { return; }
+        var actual = parseFloat(zoom.value) || 1;
+        var nuevo = Math.round(Math.min(Math.max(actual + paso * 0.1, 1), 2.5) * 100) / 100;
+        if (nuevo === actual) { return; }
+        guardarDeshacer();
+        zoom.value = nuevo;
+        pintarBarra();
+        componer();
+    }
+
+    function abrirMenu(clave, x, y, tactil) {
+        if (!clave || (clave === 'foto' ? !conMedio() : !cajaDe(clave))) { return; }
+        terminarTexto(true);
+        if (clave !== estado.elegido) { elegir(clave); }
+        var nodoMenu = $('[data-ci-menu]');
+        cerrarColor();
+        menu.clave = clave;
+        menu.tactil = Boolean(tactil);
+        menu.desde = Date.now();
+        menu.x = x;
+        menu.y = y;
+        nodoMenu.hidden = false;
+        pintarMenu();
+        var izquierda = Math.min(x + 2, window.innerWidth - nodoMenu.offsetWidth - 8);
+        var arriba = Math.min(y + 2, window.innerHeight - nodoMenu.offsetHeight - 8);
+        nodoMenu.style.left = Math.max(8, izquierda) + 'px';
+        nodoMenu.style.top = Math.max(8, arriba) + 'px';
+        var primero = itemsMenu()[0];
+        if (primero) { primero.focus({preventScroll: true}); }
+    }
+
+    function itemsMenu() {
+        return $$('[data-ci-menu-accion], [data-ci-menu-editor], [data-ci-menu-placa]', $('[data-ci-menu]')).filter(function (item) {
+            return !item.disabled && item.offsetParent !== null;
+        });
+    }
+
+    function cerrarMenu(devolverFoco) {
+        var nodoMenu = $('[data-ci-menu]');
+        if (!nodoMenu || nodoMenu.hidden) { return; }
+        nodoMenu.hidden = true;
+        if (devolverFoco) {
+            var nodo = $('.ci-caja[data-ci-elemento="' + menu.clave + '"]');
+            if (nodo) { nodo.focus({preventScroll: true}); }
+        }
+    }
+
+    function accionMenu(accion) {
+        if (menu.tactil && Date.now() - menu.desde < 350) { return; }
+        var clave = menu.clave;
+        cerrarMenu(['editar', 'ia', 'subir', 'color'].indexOf(accion) === -1);
+        if (accion === 'color') {
+            abrirColor(menu.x, menu.y);
+        } else if (accion === 'deshacer') {
+            accionEditor($('[data-ci-accion="deshacer"]'));
+        } else if (accion === 'editar') {
+            editarTexto(clave);
+        } else if (accion === 'ia') {
+            abrirIA(clave === 'foto' ? (esVideo() ? 'video' : 'imagen') : 'texto');
+        } else if (accion === 'subir') {
+            var entrada = $(esVideo() ? '#ci-video' : '#ci-foto');
+            if (entrada) { entrada.click(); }
+        } else if (accion === 'reencuadrar') {
+            reencuadrar();
+        } else if (accion === 'frente' || accion === 'atras') {
+            moverCapa(clave, accion === 'frente');
+        } else if (accion === 'ocultar') {
+            cambiar(clave, function (caja) { caja.oculto = !caja.oculto; });
+        } else if (accion === 'restablecer') {
+            restablecer(clave);
+        }
+    }
+
+    function editarTexto(clave) {
+        var campo = CAMPO_DE[clave];
+        var caja = cajaDe(clave);
+        var capaEdicion = $('[data-ci-edicion]');
+        var espejo = campo ? $('[data-ci-espejo="' + campo + '"]') : null;
+        if (!espejo || !caja || capaEdicion.hidden) { return; }
+        terminarTexto(true);
+        if (clave !== estado.elegido) { elegir(clave); }
+        var editor = $('[data-ci-texto-lienzo]');
+        var entrada = $('[data-ci-texto-lienzo-campo]');
+        var ancho = capaEdicion.offsetWidth;
+        editor.style.left = Math.max(0, capaEdicion.offsetLeft + Math.min(caja.x * ancho, ancho - 180)) + 'px';
+        editor.style.top = (capaEdicion.offsetTop + caja.y * capaEdicion.offsetHeight) + 'px';
+        editor.style.width = Math.min(Math.max(caja.w * ancho, 180), ancho) + 'px';
+        entrada.maxLength = espejo.maxLength > 0 ? espejo.maxLength : 120;
+        entrada.value = espejo.value;
+        entrada.setAttribute('aria-label', 'Texto de ' + NOMBRES[clave]);
+        edicionTexto = {clave: clave, campo: campo, original: espejo.value};
+        editor.hidden = false;
+        entrada.focus({preventScroll: true});
+        entrada.setSelectionRange(entrada.value.length, entrada.value.length);
+    }
+
+    function terminarTexto(guardar) {
+        if (!edicionTexto) { return; }
+        var datos = edicionTexto;
+        edicionTexto = null;
+        var entrada = $('[data-ci-texto-lienzo-campo]');
+        $('[data-ci-texto-lienzo]').hidden = true;
+        if (guardar && entrada.value !== datos.original) {
+            guardarDeshacer(fotoIA());
+            var espejo = $('[data-ci-espejo="' + datos.campo + '"]');
+            espejo.value = entrada.value;
+            espejo.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        var nodo = $('.ci-caja[data-ci-elemento="' + datos.clave + '"]');
+        if (nodo && document.activeElement === entrada) { nodo.focus({preventScroll: true}); }
+    }
+
+    function aplicarEscala(escala) {
+        var lienzo = $('[data-ci-lienzo]');
+        var ajustar = !(parseFloat(escala) > 0);
+        estado.escalaVista = ajustar ? 'ajustar' : escala;
+        lienzo.classList.toggle('ci-lienzo-ampliado', !ajustar);
+        var ancho = ajustar ? '' : Math.round(ANCHO_ARTE * parseFloat(escala)) + 'px';
+        $('[data-ci-previa]').style.width = ancho;
+        $('[data-ci-video-caja]').style.width = ancho;
+        $$('[data-ci-escala]').forEach(function (boton) {
+            boton.setAttribute('aria-pressed', boton.dataset.ciEscala === estado.escalaVista ? 'true' : 'false');
+        });
+        terminarTexto(true);
+        pintarCajas();
+    }
+
+    function imantarEje(inicio, lado, umbral, margen) {
+        var lineas = [['centro', 0.5], ['inicio', 0], ['inicio', margen], ['fin', 1], ['fin', 1 - margen]];
+        var mejor = null;
+        lineas.forEach(function (linea) {
+            var punto = linea[0] === 'centro' ? inicio + lado / 2 : linea[0] === 'inicio' ? inicio : inicio + lado;
+            var distancia = Math.abs(punto - linea[1]);
+            if (distancia <= umbral && (!mejor || distancia < mejor.distancia)) {
+                mejor = {distancia: distancia, linea: linea[1], tipo: linea[0] === 'centro' ? 'centro' : (linea[1] === 0 || linea[1] === 1) ? 'borde' : 'margen',
+                    inicio: linea[0] === 'centro' ? linea[1] - lado / 2 : linea[0] === 'inicio' ? linea[1] : linea[1] - lado};
+            }
+        });
+        return mejor;
+    }
+
+    function imantar(caja, ancho, alto) {
+        var menor = Math.min(ancho, alto);
+        var guias = [];
+        var enX = imantarEje(caja.x, caja.w, IMAN / ancho, MARGEN_SEGURO * menor / ancho);
+        var enY = imantarEje(caja.y, caja.h, IMAN / alto, MARGEN_SEGURO * menor / alto);
+        if (enX) {
+            caja.x = enX.inicio;
+            guias.push({eje: 'v', linea: enX.linea, tipo: enX.tipo});
+        }
+        if (enY) {
+            caja.y = enY.inicio;
+            guias.push({eje: 'h', linea: enY.linea, tipo: enY.tipo});
+        }
+        return guias;
+    }
+
+    function pintarGuias(guias) {
+        var capaEdicion = $('[data-ci-edicion]');
+        $$('.ci-guia', capaEdicion).forEach(function (guia) { guia.parentNode.removeChild(guia); });
+        (guias || []).forEach(function (datos) {
+            var guia = document.createElement('span');
+            guia.className = 'ci-guia ci-guia-' + datos.eje + ' ci-guia-' + datos.tipo;
+            guia.setAttribute('aria-hidden', 'true');
+            guia.style[datos.eje === 'v' ? 'left' : 'top'] = (datos.linea * 100) + '%';
+            capaEdicion.appendChild(guia);
+        });
+    }
+
+    function cancelarArrastre() {
+        if (!arrastre) { return; }
+        clearTimeout(arrastre.pulsacion);
+        if (arrastre.fondo) {
+            var previa = $('[data-ci-previa]');
+            previa.style.transform = '';
+            previa.style.clipPath = '';
+            $('[data-ci-edicion]').classList.remove('ci-edicion-moviendo');
+        }
+        var nodo = arrastre.nodo;
+        var inicial = arrastre.inicial;
+        arrastre = null;
+        pintarGuias([]);
+        if (nodo && inicial) { ubicar(nodo, inicial); }
+    }
+
+    function programarPulsacion(evento, clave) {
+        if (!arrastre || evento.pointerType === 'mouse') { return; }
+        arrastre.tactil = true;
+        arrastre.pulsacion = setTimeout(function () {
+            if (!arrastre || arrastre.movido) { return; }
+            var x = arrastre.x0;
+            var y = arrastre.y0;
+            cancelarArrastre();
+            abrirMenu(clave, x, y, true);
+        }, PULSACION_LARGA);
+    }
+
+    function teclado(evento) {
+        if ($('[data-ci-vista="arte"]').hidden) { return; }
+        var nodoMenu = $('[data-ci-menu]');
+        if (!nodoMenu.hidden) {
+            var items = itemsMenu();
+            var actual = items.indexOf(document.activeElement);
+            if (evento.key === 'Escape') {
+                evento.preventDefault();
+                cerrarMenu(true);
+            } else if ((evento.key === 'ArrowDown' || evento.key === 'ArrowUp') && evento.target.tagName !== 'SELECT') {
+                evento.preventDefault();
+                var siguiente = items[(actual + (evento.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length] || items[0];
+                if (siguiente) { siguiente.focus(); }
+            } else if (evento.key === 'Tab') {
+                cerrarMenu(false);
+            }
+            return;
+        }
+        var pop = $('[data-ci-color-pop]');
+        if (!pop.hidden && evento.key === 'Escape') {
+            evento.preventDefault();
+            cerrarColor();
+            $('[data-ci-color-abrir]').focus({preventScroll: true});
+            return;
+        }
+        var objetivo = evento.target;
+        if (objetivo && (objetivo.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(objetivo.tagName))) { return; }
+        if (objetivo !== document.body && !raiz.contains(objetivo)) { return; }
+        var enCaja = objetivo.closest ? objetivo.closest('.ci-caja') : null;
+        var clave = enCaja ? enCaja.dataset.ciElemento : estado.elegido;
+        if ((evento.ctrlKey || evento.metaKey) && !evento.shiftKey && (evento.key === 'z' || evento.key === 'Z')) {
+            evento.preventDefault();
+            accionEditor($('[data-ci-accion="deshacer"]'));
+            return;
+        }
+        if (evento.key === 'Escape') {
+            if (estado.elegido) { elegir(''); }
+            return;
+        }
+        if (enCaja && (evento.key === 'ContextMenu' || (evento.shiftKey && evento.key === 'F10'))) {
+            evento.preventDefault();
+            var rect = enCaja.getBoundingClientRect();
+            abrirMenu(clave, rect.left, rect.bottom, false);
+            return;
+        }
+        if (enCaja && (evento.key === 'Enter' || evento.key === ' ')) {
+            evento.preventDefault();
+            if (evento.key === 'Enter' && clave === estado.elegido && CAMPO_DE[clave]) { editarTexto(clave); } else { elegir(clave); }
+            return;
+        }
+        if (!clave || clave === 'foto' || !cajaDe(clave)) { return; }
+        var capaEdicion = $('[data-ci-edicion]');
+        var px = evento.shiftKey ? 10 : 1;
+        var flechas = {ArrowLeft: [-px, 0], ArrowRight: [px, 0], ArrowUp: [0, -px], ArrowDown: [0, px]};
+        if (flechas[evento.key]) {
+            evento.preventDefault();
+            if (clave !== estado.elegido) { elegir(clave); }
+            var ancho = capaEdicion.clientWidth || 540;
+            var alto = capaEdicion.clientHeight || 675;
+            cambiar(clave, function (caja) {
+                caja.x += flechas[evento.key][0] / ancho;
+                caja.y += flechas[evento.key][1] / alto;
+            });
+        } else if (evento.key === 'Delete' || evento.key === 'Backspace') {
+            evento.preventDefault();
+            if (clave !== estado.elegido) { elegir(clave); }
+            cambiar(clave, function (caja) { caja.oculto = true; });
         }
     }
 
@@ -812,36 +1322,13 @@
         }
     }
 
-    function moverConTeclado(evento) {
-        var nodo = evento.target.closest('.ci-caja');
-        if (!nodo) { return; }
-        var clave = nodo.dataset.ciElemento;
-        var paso = evento.shiftKey ? 0.05 : 0.01;
-        var flechas = {ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso]};
-        if (flechas[evento.key]) {
-            evento.preventDefault();
-            elegir(clave);
-            cambiar(clave, function (caja) {
-                caja.x += flechas[evento.key][0];
-                caja.y += flechas[evento.key][1];
-            });
-        } else if (evento.key === 'Delete' || evento.key === 'Backspace') {
-            evento.preventDefault();
-            elegir(clave);
-            cambiar(clave, function (caja) { caja.oculto = true; });
-        } else if (evento.key === 'Escape') {
-            elegir('');
-        } else if (evento.key === 'Enter' || evento.key === ' ') {
-            evento.preventDefault();
-            elegir(clave);
-        }
-    }
-
     function empezarFondo(evento) {
         var capaEdicion = $('[data-ci-edicion]');
-        if (esVideo()) { return; }
-        elegir('');
-        texto('[data-ci-barra-nombre]', 'Foto: arrástrala para moverla');
+        if (estado.elegido !== 'foto') { elegir('foto'); }
+        if (esVideo()) {
+            arrastre = {nada: true, x0: evento.clientX, y0: evento.clientY, movido: false};
+            return;
+        }
         evento.preventDefault();
         if (capaEdicion.setPointerCapture) { capaEdicion.setPointerCapture(evento.pointerId); }
         capaEdicion.classList.add('ci-edicion-moviendo');
@@ -852,7 +1339,8 @@
     function moverFondo(evento) {
         var px = evento.clientX - arrastre.x0;
         var py = evento.clientY - arrastre.y0;
-        if (!arrastre.movido && Math.abs(px) + Math.abs(py) < 3) { return; }
+        if (!arrastre.movido && Math.abs(px) + Math.abs(py) < (arrastre.tactil ? 8 : 3)) { return; }
+        clearTimeout(arrastre.pulsacion);
         if (!arrastre.movido) {
             var zoom = $('[data-ci-diseno="zoom"]');
             if (zoom && (parseFloat(zoom.value) || 1) < ZOOM_PARA_MOVER) {
@@ -884,8 +1372,14 @@
 
     function empezarArrastre(evento) {
         if (evento.button !== undefined && evento.button !== 0) { return; }
+        punteroTactil = evento.pointerType !== 'mouse';
+        cerrarMenu(false);
         var nodo = evento.target.closest('.ci-caja');
-        if (!nodo) { empezarFondo(evento); return; }
+        if (!nodo) {
+            empezarFondo(evento);
+            programarPulsacion(evento, 'foto');
+            return;
+        }
         var clave = nodo.dataset.ciElemento;
         var asa = evento.target.closest('[data-ci-asa]');
         var capaEdicion = $('[data-ci-edicion]');
@@ -896,14 +1390,24 @@
         arrastre = {clave: clave, nodo: nodo, asa: asa ? asa.dataset.ciAsa : '', x0: evento.clientX, y0: evento.clientY,
             ancho: capaEdicion.clientWidth || 1, alto: capaEdicion.clientHeight || 1, inicial: copiaCaja(cajaDe(clave), clave),
             antes: foto(), movido: false, actual: null};
+        programarPulsacion(evento, clave);
     }
 
     function seguirArrastre(evento) {
         if (!arrastre) { return; }
+        var umbral = arrastre.tactil ? 8 : 3;
+        if (arrastre.nada) {
+            if (Math.abs(evento.clientX - arrastre.x0) + Math.abs(evento.clientY - arrastre.y0) >= umbral) {
+                clearTimeout(arrastre.pulsacion);
+                arrastre.movido = true;
+            }
+            return;
+        }
         if (arrastre.fondo) { moverFondo(evento); return; }
         var dx = (evento.clientX - arrastre.x0) / arrastre.ancho;
         var dy = (evento.clientY - arrastre.y0) / arrastre.alto;
-        if (!arrastre.movido && Math.abs(evento.clientX - arrastre.x0) + Math.abs(evento.clientY - arrastre.y0) < 3) { return; }
+        if (!arrastre.movido && Math.abs(evento.clientX - arrastre.x0) + Math.abs(evento.clientY - arrastre.y0) < umbral) { return; }
+        clearTimeout(arrastre.pulsacion);
         arrastre.movido = true;
         var ini = arrastre.inicial;
         var caja = copiaCaja(ini, arrastre.clave);
@@ -918,6 +1422,11 @@
             if (asa.indexOf('n') !== -1) { caja.h = ini.h - dy; caja.y = ini.y + Math.min(dy, ini.h - MINIMO); }
         }
         arrastre.actual = acotar(caja);
+        if (!asa) {
+            var guias = imantar(arrastre.actual, arrastre.ancho, arrastre.alto);
+            acotar(arrastre.actual);
+            pintarGuias(guias);
+        }
         ubicar(arrastre.nodo, arrastre.actual);
     }
 
@@ -925,6 +1434,9 @@
         if (!arrastre) { return; }
         var hecho = arrastre;
         arrastre = null;
+        clearTimeout(hecho.pulsacion);
+        pintarGuias([]);
+        if (hecho.nada) { return; }
         if (hecho.fondo) { soltarFondo(hecho); return; }
         if (!hecho.movido || !hecho.actual) { return; }
         guardarDeshacer(hecho.antes);
@@ -1866,6 +2378,37 @@
         var boton = evento.target.closest('button, a');
         if (!boton || !raiz.contains(boton)) { return; }
         if (boton.dataset.ciIr) { ir(boton.dataset.ciIr); return; }
+        if (boton.dataset.ciMenuAccion) { accionMenu(boton.dataset.ciMenuAccion); return; }
+        if (boton.dataset.ciMenuEditor) {
+            if (menu.tactil && Date.now() - menu.desde < 350) { return; }
+            accionEditor({dataset: {ciAccion: boton.dataset.ciMenuEditor, ciValor: boton.dataset.ciValor || ''}});
+            return;
+        }
+        if (boton.hasAttribute('data-ci-color-abrir')) {
+            if ($('[data-ci-color-pop]').hidden) {
+                var rectColor = boton.getBoundingClientRect();
+                abrirColor(rectColor.left, rectColor.bottom + 6);
+            } else {
+                cerrarColor();
+            }
+            return;
+        }
+        if (boton.dataset.ciCapa) {
+            elegir(boton.dataset.ciCapa === estado.elegido ? '' : boton.dataset.ciCapa);
+            return;
+        }
+        if (boton.dataset.ciCapaVer) {
+            cambiar(boton.dataset.ciCapaVer, function (caja) { caja.oculto = !caja.oculto; });
+            return;
+        }
+        if (boton.dataset.ciEscala) { aplicarEscala(boton.dataset.ciEscala); return; }
+        if (boton.hasAttribute('data-ci-capas-abrir')) {
+            var panelCapas = $('[data-ci-capas]');
+            panelCapas.hidden = !panelCapas.hidden;
+            boton.setAttribute('aria-expanded', panelCapas.hidden ? 'false' : 'true');
+            pintarCapas();
+            return;
+        }
         if (boton.dataset.ciAccion) { accionEditor(boton); return; }
         if (boton.dataset.ciIaAbrir) { abrirIA(boton.dataset.ciIaAbrir); return; }
         if (boton.hasAttribute('data-ci-ia-cerrar')) { cerrarIA(); return; }
@@ -1949,6 +2492,30 @@
 
     raiz.addEventListener('change', function (evento) {
         var campo = evento.target;
+        if (campo.dataset.ciEspejoRadio) {
+            var radio = $('input[name="' + campo.dataset.ciEspejoRadio + '"][value="' + campo.value + '"]');
+            if (radio && !radio.checked && !radio.disabled) {
+                radio.checked = true;
+                radio.dispatchEvent(new Event('change', {bubbles: true}));
+            }
+            return;
+        }
+        if (campo.hasAttribute('data-ci-menu-placa')) {
+            var placaMenu = campo.value;
+            var claveMenu = menu.clave;
+            cerrarMenu(true);
+            cambiar(claveMenu, function (caja) {
+                if (placaMenu) { caja.placa = placaMenu; } else { delete caja.placa; }
+            });
+            return;
+        }
+        if (campo.hasAttribute('data-ci-barra-placa-elegir')) {
+            var valorPlaca = campo.value;
+            cambiar(estado.elegido, function (caja) {
+                if (valorPlaca) { caja.placa = valorPlaca; } else { delete caja.placa; }
+            });
+            return;
+        }
         if (campo.name === 'ci_tipo') {
             segunTipo();
         } else if (campo.dataset.ciSubir) {
@@ -2015,7 +2582,41 @@
     capaEdicion.addEventListener('pointermove', seguirArrastre);
     capaEdicion.addEventListener('pointerup', terminarArrastre);
     capaEdicion.addEventListener('pointercancel', terminarArrastre);
-    capaEdicion.addEventListener('keydown', moverConTeclado);
+    $('[data-ci-lienzo]').addEventListener('contextmenu', function (evento) {
+        evento.preventDefault();
+        if (evento.target.closest('[data-ci-texto-lienzo]')) { return; }
+        var tactil = punteroTactil || Boolean(arrastre && arrastre.tactil);
+        if (arrastre) { cancelarArrastre(); }
+        var nodo = evento.target.closest('.ci-caja');
+        abrirMenu(nodo ? nodo.dataset.ciElemento : 'foto', evento.clientX, evento.clientY, tactil);
+    });
+    capaEdicion.addEventListener('dblclick', function (evento) {
+        var nodo = evento.target.closest('.ci-caja');
+        if (nodo && CAMPO_DE[nodo.dataset.ciElemento]) { editarTexto(nodo.dataset.ciElemento); }
+    });
+    document.addEventListener('keydown', teclado);
+    document.addEventListener('pointerdown', function (evento) {
+        var nodoMenu = $('[data-ci-menu]');
+        if (!nodoMenu.hidden && !nodoMenu.contains(evento.target)) { cerrarMenu(false); }
+        var pop = $('[data-ci-color-pop]');
+        if (!pop.hidden && !pop.contains(evento.target) && !evento.target.closest('[data-ci-color-abrir]')) { cerrarColor(); }
+    }, true);
+    window.addEventListener('resize', function () { cerrarMenu(false); terminarTexto(true); });
+    window.addEventListener('scroll', function () { cerrarMenu(false); cerrarColor(); }, {passive: true});
+    $('.ci-editor-centro').addEventListener('pointerdown', function (evento) {
+        if (evento.target === evento.currentTarget || evento.target === $('[data-ci-lienzo]')) { elegir(''); }
+    });
+    var entradaTexto = $('[data-ci-texto-lienzo-campo]');
+    entradaTexto.addEventListener('keydown', function (evento) {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            terminarTexto(true);
+        } else if (evento.key === 'Escape') {
+            evento.preventDefault();
+            terminarTexto(false);
+        }
+    });
+    entradaTexto.addEventListener('blur', function () { terminarTexto(true); });
     capaEdicion.addEventListener('focusin', function (evento) {
         var nodo = evento.target.closest('.ci-caja');
         if (nodo && nodo.dataset.ciElemento !== estado.elegido) { elegir(nodo.dataset.ciElemento); }

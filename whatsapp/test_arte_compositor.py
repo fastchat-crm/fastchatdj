@@ -288,6 +288,51 @@ class EditorLibreTest(SimpleTestCase):
                                   1000)
         self.assertEqual(libre.getpixel((400, 100)), (0, 0, 255))
 
+    def test_el_orden_y_la_negrita_se_validan_sin_lanzar(self):
+        limpio = arte.libre_limpio({'titulo': {**LIBRE['titulo'], 'orden': 4, 'negrita': False},
+                                    'subtitulo': {**LIBRE['titulo'], 'orden': 99, 'negrita': 'si'},
+                                    'boton': {**LIBRE['boton'], 'orden': True, 'negrita': True},
+                                    'precio': {**LIBRE['boton'], 'orden': -1},
+                                    'logo': {**LIBRE['boton'], 'orden': '2'}})
+        self.assertEqual(limpio['titulo']['orden'], 4)
+        self.assertIs(limpio['titulo']['negrita'], False)
+        for elemento in ('subtitulo', 'boton', 'precio', 'logo'):
+            self.assertNotIn('orden', limpio[elemento], elemento)
+        self.assertNotIn('negrita', limpio['subtitulo'])
+        self.assertNotIn('negrita', limpio['boton'])
+        self.assertEqual(arte.orden_de_dibujo({}), list(arte.ELEMENTOS_LIBRES))
+        self.assertEqual(arte.orden_de_dibujo({'titulo': {'orden': 9}, 'logo': {'orden': 0}})[0], 'logo')
+        self.assertEqual(arte.orden_de_dibujo({'titulo': {'orden': 9}})[-1], 'titulo')
+        self.assertEqual(arte.rol_de_texto('titulo', {}), 'titulo')
+        self.assertEqual(arte.rol_de_texto('titulo', {'negrita': False}), 'texto')
+        self.assertEqual(arte.rol_de_texto('subtitulo', {}), 'texto')
+        self.assertEqual(arte.rol_de_texto('subtitulo', {'negrita': True}), 'boton')
+
+    def test_el_orden_decide_que_elemento_queda_encima(self):
+        caja = {'x': 0.35, 'y': 0.4, 'w': 0.3, 'h': 0.15, 'alinear': 'center', 'oculto': False}
+        fondo = Image.new('RGB', (1080, 1350), (240, 240, 240))
+        textos = {'boton': 'Reserva', 'precio': '$9'}
+        punto = (int(0.5 * 1080), int((caja['y'] + caja['h'] * 0.08) * 1350))
+        precio_encima, _i = arte.componer(fondo, textos, {'libre': {'boton': {**caja, 'fondo': 'negro'},
+                                                                    'precio': dict(caja)}}, MARCA, 1080, 1350)
+        boton_encima, _j = arte.componer(fondo, textos, {'libre': {'boton': {**caja, 'fondo': 'negro', 'orden': 1},
+                                                                   'precio': {**caja, 'orden': 0}}}, MARCA, 1080, 1350)
+        self.assertEqual(precio_encima.getpixel(punto), arte.hex_a_rgb('#2A9BC4'))
+        self.assertEqual(boton_encima.getpixel(punto), arte.OSCURO)
+        _arte, info = arte.componer(fondo, textos, {'libre': {'precio': {**caja, 'orden': 3}}}, MARCA, 1080, 1350)
+        self.assertEqual(info['cajas']['precio']['orden'], 3)
+
+    def test_la_negrita_cambia_la_letra_del_subtitulo(self):
+        blanco = Image.new('RGB', (1080, 1350), (255, 255, 255))
+        caja = {'x': 0.1, 'y': 0.3, 'w': 0.8, 'h': 0.1, 'alinear': 'left', 'oculto': False}
+        regular, _i = arte.componer(blanco, {'subtitulo': 'Para universidades'}, {'libre': {'subtitulo': caja},
+                                                                                  'fondo': 'sin_velo'}, MARCA, 1080, 1350)
+        negrita, info = arte.componer(blanco, {'subtitulo': 'Para universidades'},
+                                      {'libre': {'subtitulo': {**caja, 'negrita': True}}, 'fondo': 'sin_velo'}, MARCA,
+                                      1080, 1350)
+        self.assertNotEqual(np.asarray(regular).tobytes(), np.asarray(negrita).tobytes())
+        self.assertIs(info['cajas']['subtitulo']['negrita'], True)
+
     def test_otros_formatos_y_el_video_conservan_el_modo_libre(self):
         diseno = arte.diseno_para_formato({'libre': LIBRE, 'posicion': 'arriba'}, 'horizontal', 'linkedin')
         self.assertEqual(diseno['libre']['titulo'], LIBRE['titulo'])

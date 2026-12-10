@@ -1622,3 +1622,51 @@ tenga su módulo en un rol (o un módulo padre, como `/publicaciones/`).
   enviar, `funciones_crear_ia.guardar_consumos` une los del borrador y los de la pantalla en `datos_ia['consumos']` de la
   pieza. Mis posts muestra «IA: $0,10» por tarjeta y el panel de la pieza del Planificador, «Costo de IA» con el
   desglose por tipo y modelo (`resumen`). Lo ven el dueño, el supervisor y el administrador (`puede_ver`), no un asesor.
+
+## Editor de arte estilo Canva: barra contextual, clic derecho, guías, zoom y capas (2026-12-10)
+
+Pedido del dueño: «el editor de imágenes debería verse como las personalizaciones que nos da Canva» y «con click derecho
+tener opciones en el editor como quitar, como cambiar». Es un rediseño de la interfaz sobre el editor libre (lote 6):
+el estado, la vista previa, el guardado automático del borrador y «Cambiar con IA» (`ia_elemento`) siguen igual.
+
+- **Barra contextual** (`data-ci-barra`, una sola fila de botones de icono con tooltip sobre el lienzo; si no cabe se
+  desliza en horizontal; en celular, controles de 44 px): una píldora con lo elegido (en escritorio se oculta al elegir
+  un elemento, porque la etiqueta ya está sobre la caja). Sin nada elegido: la píldora dice el formato del lienzo (sale
+  de `.ci-tipo-medida`) y hay **Letra** y **Fondo del texto** (selects espejo de los radios de la columna izquierda:
+  `data-ci-espejo-radio`, al cambiar marcan el radio y disparan su `change`). Texto: tamaño (− / +, la caja escala
+  ±10 % y la letra se ajusta a ella), **negrita** (título y subtítulo), alinear (un botón que alterna izquierda, centro y
+  derecha), **color** (botón con la muestra actual que abre un popover `data-ci-color-pop` con Auto y la paleta; en el
+  botón también «Texto/Fondo del botón»; borde ámbar y aviso si contrasta poco), **fondo** del texto como desplegable
+  (Auto, Sin fondo, Marca, Blanco, Negro, Translúcido), «Con IA» (cambiar con IA) y ocultar.
+  Logo: tamaño, alinear, ocultar. **Foto** (clic en el fondo del arte, elige `estado.elegido = 'foto'`): Reencuadrar
+  (acerca a 1,15 si hace falta y se arrastra), alejar/acercar (±0,1 del zoom), Centrar, Subir otra (o Cambiar video) y
+  «Cambiar con IA» (imagen o video). Siempre: Deshacer, «…» (abre el menú) y «Volver al diseño automático».
+- **Menú de clic derecho** (`data-ci-menu`, `position: fixed`): se abre con clic derecho en **todo el escenario**
+  (`contextmenu` en `data-ci-lienzo`, también sobre la imagen base, así nunca sale el menú del navegador), con mantener
+  presionado 500 ms en táctil (si el dedo se mueve más de 8 px es arrastre), con «…» o con Mayús+F10 / tecla Menú sobre
+  una caja. Elemento: Editar texto (editor en el lienzo, `data-ci-texto-lienzo`; también doble clic o Enter sobre la caja
+  ya elegida; Enter guarda, Esc cancela, perder el foco guarda), Cambiar con IA…, fila Tamaño (− / + / negrita), fila
+  Alinear, Color…, Fondo (select), Traer al frente, Enviar atrás, Ocultar/Mostrar, Restablecer posición y Deshacer.
+  Foto: Cambiar foto con IA…, Reencuadrar, Subir otra, Restablecer (zoom 1 y sin encuadre) y Deshacer. Se cierra con
+  Esc, clic fuera, desplazamiento o cambio de tamaño; flechas arriba/abajo recorren las opciones.
+  **Duplicar** no se ofrece: el compositor tiene un juego fijo de cinco elementos (título, subtítulo, botón, precio,
+  logo) y un duplicado necesitaría un elemento nuevo en `libre` y en el render.
+- **Orden de capas**: `libre[elemento]['orden']` (entero 0–20, `arte_compositor.libre_limpio`); `orden_de_dibujo`
+  dibuja de menor a mayor y, sin `orden`, en el de `ELEMENTOS_LIBRES`. «Traer al frente / Enviar atrás» renumera los
+  elementos presentes 0..n. Las cajas del editor se apilan en el mismo orden (el de encima recibe el clic).
+- **Negrita**: `libre[titulo|subtitulo]['negrita']` (booleano, solo si se tocó). `rol_de_texto`: el título es negrita
+  salvo `False` (usa la letra del texto) y el subtítulo es regular salvo `True` (usa la letra del botón).
+- **Restablecer posición**: vuelve a la caja del diseño automático (`estado.cajasAuto`, las cajas que mandó la última
+  vista previa sin modo libre) o, si no hay, a `LIBRE_DEFECTO` (llega en `data-ci-libre-defecto`); conserva color,
+  fondo, negrita y orden.
+- **Guías e imán**: al arrastrar un elemento, su centro se pega al centro del lienzo y sus bordes a los bordes y a los
+  márgenes seguros (6,5 % del lado menor) cuando quedan a 6 px de pantalla o menos; se dibuja la línea (`.ci-guia`,
+  magenta; punteada más suave en los márgenes). Cambiar el tamaño con las asas no se imanta.
+- **Teclado** (en todo el documento mientras se ve el paso del arte, fuera de campos de texto): flechas mueven 1 px de
+  pantalla (Mayús: 10 px), Supr/Retroceso oculta, Ctrl+Z (Cmd+Z) deshace, Esc suelta la selección o cierra menú/popover.
+- **Zoom de la vista** (bajo el lienzo): Ajustar (como antes), 50 % y 100 % del tamaño real del arte (1080 px de ancho);
+  con 50/100 el lienzo se desplaza dentro de su marco (`.ci-lienzo-ampliado`). Solo cambia la vista, no el arte.
+- **Capas** (botón bajo el lienzo, `data-ci-capas`): lista de arriba hacia abajo con el texto de cada elemento y la foto
+  al final; clic elige, el ojo oculta o muestra.
+- Pruebas: `whatsapp.test_arte_compositor` (`test_el_orden_y_la_negrita_se_validan_sin_lanzar`,
+  `test_el_orden_decide_que_elemento_queda_encima`, `test_la_negrita_cambia_la_letra_del_subtitulo`).
