@@ -78,6 +78,24 @@ def _branding(red):
     return BRANDING_INBOX_CANAL[CANAL_DE_RED[red]]
 
 
+def tramo(consulta, desde, limite=CONVERSACIONES_POR_TRAMO):
+    """«Cargar más» de la lista de chats: `limite` filas de `consulta` a partir de `desde` y el `desde` del tramo
+    siguiente (None si no quedan). Una consulta con LIMIT `limite + 1`, sin COUNT."""
+    try:
+        desde = max(0, int(str(desde).strip()))
+    except (TypeError, ValueError):
+        desde = 0
+    filas = list(consulta[desde:desde + limite + 1])
+    return (filas[:limite], desde + limite) if len(filas) > limite else (filas, None)
+
+
+def url_del_tramo(request, desde):
+    """La misma dirección pedida (ruta y filtros) con `desde`: el enlace de «Cargar más»."""
+    consulta = request.GET.copy()
+    consulta['desde'] = desde
+    return f'{request.path}?{consulta.urlencode()}'
+
+
 def red_de_canal(canal_fijo):
     """Red de la bandeja para el `canal_fijo` de las vistas de conversaciones (None = WhatsApp)."""
     return next((red for red, canal in CANAL_DE_RED.items() if canal == (canal_fijo or None)), 'whatsapp')

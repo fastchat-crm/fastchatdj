@@ -1766,10 +1766,10 @@ había leído.
 
 La lista (`?load_conversations=true` en Abiertas, Cerradas y Por reconectar) ya no trae todas las conversaciones: con
 1.018 abiertas en producción cada recarga pintaba todas. Ahora cada vista entrega `bandeja.CONVERSACIONES_POR_TRAMO`
-(50) con `core.paginacion.tramo` (una consulta con LIMIT 51, sin COUNT; los totales de las pestañas siguen saliendo de
+(50) con `bandeja.tramo` (una consulta con LIMIT 51, sin COUNT; los totales de las pestañas siguen saliendo de
 sus contadores) y, si hay más, `conversaciones_partial.html` termina con el botón «Cargar más conversaciones»
 (`.cm-cargar-mas-fila`, `order-last` para quedar al final de la lista flexible) cuyo `data-url` es la misma consulta con
-`desde=50` (`core.paginacion.url_del_tramo`). `static/js/whatsapp/conversaciones_mas.js` (cargado en las tres
+`desde=50` (`bandeja.url_del_tramo`). `static/js/whatsapp/conversaciones_mas.js` (cargado en las tres
 plantillas) lo pide, agrega solo las tarjetas que no están ya en la lista (un mensaje nuevo por WebSocket puede haber
 subido una) y deja el botón del siguiente tramo. Buscar, filtrar o refrescar vuelven al primer tramo. Prueba:
 `whatsapp.test_paginacion_listados.ListaDeChats`.
