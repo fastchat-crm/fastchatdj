@@ -24,6 +24,7 @@ from .permisos_sesion import clientes_con_cuentas, es_solo_asesor, sesiones_de_r
 
 PLANTILLA_RED = 'whatsapp/resultados/red.html'
 PLANTILLA_PAUTA = 'whatsapp/resultados/pauta.html'
+DESCRIPCION_PAUTA = 'Gasto de tus anuncios de Meta y los chats y ventas que trajeron'
 URL_RED, URL_PAUTA = '/publicaciones/resultados/', '/whatsapp/campanas/resultados-pauta/'
 URL_RED_ADMIN, URL_PAUTA_ADMIN = '/seguridad/resultados-redes/', '/seguridad/resultados-pauta/'
 URL_CUENTAS_PUBLICITARIAS = '/whatsapp/campanas/cuentas-publicitarias/'
@@ -129,7 +130,8 @@ def resultados_pauta(request):
                      'Costo por chat', 'Costo por venta', f"Ventas {resumen['moneda']}", 'Ventas en otra moneda'],
                     [[f['nombre'], f['gasto'], f['chats'], '' if f['chats_meta'] is None else f['chats_meta'], f['ventas'],
                       f['costo_chat'], f['costo_venta'], f['valor'], f['otras']] for f in filas])
-    data = {'titulo': 'Resultados de pauta', 'ruta': request.path, **comun, 'url_conectar': URL_CUENTAS_PUBLICITARIAS,
+    data = {'titulo': 'Resultados de pauta', 'descripcion': DESCRIPCION_PAUTA, 'ruta': request.path, **comun,
+            'url_conectar': URL_CUENTAS_PUBLICITARIAS,
             'resumen': resumen, 'act': act,
             'acts': acts, 'ajenas': ajenas, 'sin_token': sin_token, 'aviso': res.aviso_pauta(act, sesiones) if act else None,
             'filtros': {'dias': dias}, 'dias_permitidos': res.DIAS_PERMITIDOS,

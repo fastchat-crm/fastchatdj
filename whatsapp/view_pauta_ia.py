@@ -28,6 +28,7 @@ from .view_resultados import SIN_ACCESO, _alcance, _entero
 PLANTILLA = 'whatsapp/pauta_ia/pauta_ia.html'
 URL_CLIENTE, URL_ADMIN = '/whatsapp/campanas/pauta-ia/', '/seguridad/pauta-ia/'
 TITULO = 'Pauta con IA'
+DESCRIPCION = 'Alertas y recomendaciones de tus anuncios de Meta, sin cambiar nada en Meta'
 ESTADOS_FILTRO = (('nuevo', 'Nuevas'), ('lo_hare', 'Lo haré'), ('descartado', 'Descartadas'))
 DECISIONES = {'lo_hare': 'lo_hare', 'descartar': 'descartado'}
 ORDEN_NIVEL = {'aviso': 0, 'alerta': 1, 'oportunidad': 2}
@@ -129,7 +130,7 @@ def pauta_ia(request):
     hoy = res.hoy_local()
     tarjetas = _tarjetas(sesiones, act, estado, hoy) if act else []
     revision = estado_compartido.get(pm.clave_revision(act)) if act else None
-    data = {'titulo': TITULO, 'ruta': request.path, **comun, 'act': act, 'acts': acts, 'ajenas': ajenas,
+    data = {'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': request.path, **comun, 'act': act, 'acts': acts, 'ajenas': ajenas,
             'sin_token': sin_token, 'estado': estado, 'estados': ESTADOS_FILTRO, 'tarjetas': tarjetas,
             'puede_decidir': not comun['es_admin'], 'umbrales': pm.umbrales(), 'max_lecturas': pm.MAX_LECTURAS_DIA,
             'lecturas_hoy': pm.lecturas_de_hoy(act, hoy) if act else 0,

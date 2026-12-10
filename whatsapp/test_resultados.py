@@ -325,6 +325,25 @@ class ResultadosTest(TestCase):
             self.assertFalse(guardar('')['error'])
         probar.assert_not_called()
 
+    def test_pauta_con_el_diseno_de_plantillas_meta_sin_titulo_repetido(self):
+        self.cargar_pauta()
+        with mock.patch.object(vista, 'render', wraps=vista.render) as pintar:
+            texto = self.html(vista.resultados_pauta(self.peticion(vista.URL_PAUTA, self.dueno)))
+        datos = pintar.call_args[0][2]
+        self.assertEqual((datos['titulo'], datos['descripcion']), ('Resultados de pauta', vista.DESCRIPCION_PAUTA))
+        self.assertNotIn('<h2 class="h4 fw-bold mb-1">Resultados de pauta</h2>', texto)
+        self.assertNotIn('pp-page', texto)
+        self.assertNotIn('<h3 class="pp-section-title">', texto)
+        for pieza in ('alert alert-info', 'card-header-tabs', 'thead class="table-light"', 'table table-hover',
+                      '/static/css/whatsapp/pauta.css?v'):
+            self.assertIn(pieza, texto)
+        self.assertNotIn('btn-outline', texto)
+        for plantilla in ('pauta.html', '_tabla_pauta.html'):
+            with open(vista.__file__.rsplit('/', 1)[0] + f'/templates/whatsapp/resultados/{plantilla}', encoding='utf-8') as archivo:
+                self.assertNotIn('btn-light', archivo.read(), plantilla)
+        vacio = self.html(vista.resultados_pauta(self.peticion(vista.URL_PAUTA, self.supervisor)))
+        self.assertIn('pauta-vacio', vacio)
+
     def test_pauta_sin_cuenta_publicitaria(self):
         texto = self.html(vista.resultados_pauta(self.peticion(vista.URL_PAUTA, self.supervisor)))
         self.assertIn('Conecta tu cuenta publicitaria de Meta', texto)

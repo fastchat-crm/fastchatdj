@@ -1,0 +1,20 @@
+.pauta .alert-info > .fa-2x { color: var(--k-azul); flex-shrink: 0; }
+.pauta .pp-kpi { border-color: var(--k-borde); box-shadow: var(--k-sombra); }
+.pauta .pauta-vacio { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 2.5rem 1rem; text-align: center; color: var(--k-texto-suave); }
+.pauta .pauta-vacio > .fa { font-size: 1.75rem; color: var(--k-texto-suave); }
+.pauta .pauta-vacio p { max-width: 60ch; }
+.pauta .pauta-vacio .btn { margin-top: .5rem; }
+.pauta .pauta-secciones .card-header { background: var(--k-superficie); }
+.pauta .pauta-secciones .card-header-tabs .nav-link { margin-bottom: -1px; }
+.pauta .pauta-tabla { border: 1px solid var(--k-borde); border-radius: 12px; overflow: hidden; }
+.pauta .pauta-tabla .table > :not(caption) > * > * { padding: .75rem 1rem; }
+.pauta .rr-reglas li:last-child { margin-bottom: 0; }
+.pauta .rp-tenue { color: var(--k-texto-suave); }
+@media (max-width: 767.98px) {
+    .pauta .pauta-aplicar { width: 100%; }
+    .pauta .pauta-acciones .btn { flex: 1 1 auto; }
+    .pauta .alert-info > .fa-2x { display: none; }
+    .pauta .pauta-secciones .card-header { padding-left: .75rem; padding-right: .75rem; }
+    .pauta .rp-pestanas.card-header-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .pauta .pauta-secciones .card-body { padding: 1rem .85rem; }
+}

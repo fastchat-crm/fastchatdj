@@ -1,23 +1,20 @@
 .pia .pia-leer { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.pia .pia-cupo { color: #4b5563; font-size: .82rem; }
-.pia .pia-tarjeta { border-left: 4px solid #cbd5e1; margin-bottom: 1rem; }
-.pia .pia-tarjeta.pia-alerta { border-left-color: #dc2626; }
-.pia .pia-tarjeta.pia-oportunidad { border-left-color: #0d6efd; }
-.pia .pia-tarjeta.pia-aviso { border-left-color: #d97706; }
+.pia .pia-cupo { color: var(--k-texto-suave); font-size: .82rem; }
+.pia .pia-tarjeta + .pia-tarjeta { border-top: 1px solid var(--k-borde); margin-top: 1.25rem; padding-top: 1.25rem; }
 .pia .pia-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .4rem; }
 .pia .pia-nivel { display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: .78rem; font-weight: 600; }
-.pia .pia-nivel-alerta { background: #fee2e2; color: #991b1b; }
-.pia .pia-nivel-oportunidad { background: #dbeafe; color: #1e40af; }
-.pia .pia-nivel-aviso { background: #fef3c7; color: #92400e; }
-.pia .pia-fechas { color: #4b5563; font-size: .82rem; }
+.pia .pia-nivel-alerta { background: var(--k-rojo-suave); color: var(--k-rojo); }
+.pia .pia-nivel-oportunidad { background: var(--k-azul-suave); color: var(--k-azul-activo); }
+.pia .pia-nivel-aviso { background: var(--k-naranja-suave); color: var(--k-naranja-texto); }
+.pia .pia-fechas { color: var(--k-texto-suave); font-size: .82rem; }
 .pia .pia-titulo { font-size: 1.05rem; font-weight: 700; margin: 0 0 .25rem; }
-.pia .pia-campana { color: #4b5563; font-size: .85rem; margin-bottom: .5rem; }
-.pia .pia-bloque { margin-top: .75rem; }
-.pia .pia-etiqueta { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #4b5563; margin-bottom: .25rem; }
+.pia .pia-campana { color: var(--k-texto-suave); font-size: .85rem; margin-bottom: .5rem; }
+.pia .pia-bloque + .pia-bloque { margin-top: .75rem; }
+.pia .pia-etiqueta { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--k-texto); margin-bottom: .25rem; }
 .pia .pia-evidencia { margin: 0 0 .25rem; padding-left: 1.1rem; }
 .pia .pia-evidencia li { margin-bottom: .2rem; }
-.pia .pia-ia { background: #f8fafc; border-radius: 8px; padding: .6rem .75rem; }
-.pia .pia-pasara { background: #eff6ff; border-radius: 8px; padding: .6rem .75rem; }
+.pia .pia-ia { background: var(--k-lienzo); border-radius: 8px; padding: .6rem .75rem; }
+.pia .pia-pasara { background: var(--k-azul-suave); border-radius: 8px; padding: .6rem .75rem; }
 .pia .pia-botones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
 .pia .pia-botones form { margin: 0; }
 @media (max-width: 767.98px) {

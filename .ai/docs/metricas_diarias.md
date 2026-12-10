@@ -139,6 +139,19 @@ Reglas:
 - Pruebas: `whatsapp/test_resultados.py` y `scripts/test_agregar_menu_resultados.py`.
 - Desde el lote P2a, "Resultados de pauta" muestra arriba "Tienes N alertas nuevas de act_…" con el botón azul "Ver en
   Pauta con IA" cuando la cuenta publicitaria elegida tiene hallazgos nuevos recientes (`view_pauta_ia.nuevas_de`, `pauta_monitor.desde_recientes`).
+- Diseño de las dos pantallas de pauta (2026-12-10, pedido del dueño: "no tienen el diseño como en Plantillas Meta, y
+  repites título"): siguen la estructura de Plantillas Meta. El título y la descripción salen solo en la barra superior
+  (`titulo` y `descripcion` de la vista: `view_resultados.DESCRIPCION_PAUTA` y `view_pauta_ia.DESCRIPCION`), sin un H2
+  que los repita. Debajo: aviso `alert-info` con la explicación (en Resultados de pauta, con el rango de fechas),
+  filtros en una `card` con `form-label`, fila de botones (azul "Cuentas publicitarias", gris "Descargar CSV"; en Pauta
+  con IA, azul "Leer con IA" con el cupo del día), avisos amarillos, estados vacíos centrados con icono y las secciones
+  en una `card` con `nav-tabs card-header-tabs` de la plantilla original (en el celular, desplazables en horizontal).
+  Las tablas usan `table-hover` y `thead.table-light`; la tabla de campañas y anuncios ya no repite el nombre de la
+  pestaña: muestra cuántas filas hay y "Descargar CSV". En Pauta con IA los hallazgos van uno tras otro con un filete
+  de 1 px (sin borde lateral de color) y el nivel en una píldora; evidencia a la izquierda y recomendación a la derecha
+  desde 992 px. Estilos comunes en `static/css/whatsapp/pauta.css` (tokens de `static/css/core/tema_kuntur.css`).
+  Datos, filtros, acciones, CSV y mensajes de error (permiso `ads_read`/`ads_management`, conexión vencida, `act_`
+  ajeno o sin token) no cambian.
 
 ## Pauta con IA, lote P2a Monitor (`whatsapp/pauta_monitor.py`, `whatsapp/view_pauta_ia.py`)
 

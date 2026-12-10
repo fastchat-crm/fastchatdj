@@ -4,6 +4,7 @@
     <link rel="stylesheet" href="/static/stylenew/panel_principal.css?v1.3">
     <link rel="stylesheet" href="/static/css/seguridad/resumen_plataforma.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/resultados.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/pauta.css?v1.0">
     {% if not prohibido %}
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
         <script src="/static/js/whatsapp/resultados.js?v1.0" defer></script>
@@ -11,51 +12,59 @@
 {% endblock %}
 
 {% block content %}
-    <div class="pp-page rp rr">
+    <div class="container-fluid p-0 rp rr pauta">
         {% if prohibido %}
-            <section class="pp-section rr-vacio"><p class="mb-0">{{ mensaje }}</p></section>
+            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-lock" aria-hidden="true"></i><p class="mb-0">{{ mensaje }}</p></div></div>
         {% else %}
-        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
-            <div>
-                <h2 class="h4 fw-bold mb-1">Resultados de pauta</h2>
-                <p class="rp-tenue mb-0">Lo que gastaste en anuncios de Meta y lo que trajo: chats en tus conversaciones y ventas ganadas en tu pipeline.{% if texto_rango %} Del {{ texto_rango }}.{% endif %}</p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                {% if not es_admin %}<a class="btn btn-secondary" href="{{ url_conectar }}"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Cuentas publicitarias</a>{% endif %}
-                {% if resumen.hay_datos %}
-                    <a class="btn btn-light" href="{{ ruta }}?action=csv&amp;que=campanas&amp;dias={{ filtros.dias }}&amp;cuenta_publicitaria={{ act }}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>Descargar CSV</a>
-                {% endif %}
+        <div class="alert alert-info d-flex align-items-center gap-3 mb-3">
+            <i class="fa fa-bullhorn fa-2x" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>¿Qué ves en esta pantalla?</strong>
+                <p class="small mb-0">Lo que gastaste en anuncios de Meta y lo que trajo: chats en tus conversaciones y ventas ganadas en tu pipeline.{% if texto_rango %} Del {{ texto_rango }}.{% endif %}</p>
             </div>
         </div>
 
-        <form class="row g-2 align-items-end rr-filtros" method="get" action="{{ ruta }}">
-            {% if es_admin %}
-                <div class="col-12 col-md-3">
-                    <label class="form-label small mb-1" for="rp-cliente">Cliente</label>
-                    <select class="form-select" id="rp-cliente" name="cliente">
-                        <option value="">Elige un cliente</option>
-                        {% for pk, nombre in clientes %}<option value="{{ pk }}"{% if pk == cliente %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-                    </select>
-                </div>
-            {% endif %}
-            <div class="col-6 col-md-2">
-                <label class="form-label small mb-1" for="rp-rango">Periodo</label>
-                <select class="form-select" id="rp-rango" name="dias">
-                    {% for d in dias_permitidos %}<option value="{{ d }}"{% if d == filtros.dias %} selected{% endif %}>{{ d }} días</option>{% endfor %}
-                </select>
+        <div class="card mb-3">
+            <div class="card-body">
+                <form class="row g-3 align-items-end mb-0" method="get" action="{{ ruta }}">
+                    {% if es_admin %}
+                        <div class="col-12 col-md-4 col-xl-3">
+                            <label class="form-label" for="rp-cliente">Cliente</label>
+                            <select class="form-select" id="rp-cliente" name="cliente">
+                                <option value="">Elige un cliente</option>
+                                {% for pk, nombre in clientes %}<option value="{{ pk }}"{% if pk == cliente %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="col-12 col-sm-6 col-md-3 col-xl-2">
+                        <label class="form-label" for="rp-rango">Periodo</label>
+                        <select class="form-select" id="rp-rango" name="dias">
+                            {% for d in dias_permitidos %}<option value="{{ d }}"{% if d == filtros.dias %} selected{% endif %}>{{ d }} días</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% if acts %}
+                        <div class="col-12 col-sm-6 col-md-4 col-xl-3">
+                            <label class="form-label" for="rp-cuenta">Cuenta publicitaria</label>
+                            <select class="form-select" id="rp-cuenta" name="cuenta_publicitaria">
+                                {% for a in acts %}<option value="{{ a }}"{% if a == act %} selected{% endif %}>{{ a }}{% if a == act and resumen %} · {{ resumen.moneda }}{% endif %}</option>{% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="col-12 col-md-auto">
+                        <button type="submit" class="btn btn-primary pauta-aplicar"><i class="fa fa-filter me-1" aria-hidden="true"></i>Aplicar</button>
+                    </div>
+                </form>
             </div>
-            {% if acts %}
-                <div class="col-6 col-md-3">
-                    <label class="form-label small mb-1" for="rp-cuenta">Cuenta publicitaria</label>
-                    <select class="form-select" id="rp-cuenta" name="cuenta_publicitaria">
-                        {% for a in acts %}<option value="{{ a }}"{% if a == act %} selected{% endif %}>{{ a }}{% if a == act and resumen %} · {{ resumen.moneda }}{% endif %}</option>{% endfor %}
-                    </select>
-                </div>
-            {% endif %}
-            <div class="col-12 col-md-2">
-                <button type="submit" class="btn btn-primary w-100"><i class="fa fa-filter me-1" aria-hidden="true"></i>Aplicar</button>
+        </div>
+
+        {% if not es_admin or resumen.hay_datos %}
+            <div class="d-flex flex-wrap gap-2 mb-3 pauta-acciones">
+                {% if not es_admin %}<a class="btn btn-primary" href="{{ url_conectar }}"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Cuentas publicitarias</a>{% endif %}
+                {% if resumen.hay_datos %}
+                    <a class="btn btn-secondary" href="{{ ruta }}?action=csv&amp;que=campanas&amp;dias={{ filtros.dias }}&amp;cuenta_publicitaria={{ act }}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>Descargar CSV</a>
+                {% endif %}
             </div>
-        </form>
+        {% endif %}
 
         {% for a in sin_token %}
             <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rr-aviso" role="status">
@@ -76,23 +85,26 @@
         {% endif %}
 
         {% if pauta_ia %}
-            <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
                 <span><i class="fa fa-bell me-1" aria-hidden="true"></i>Tienes {{ pauta_ia.nuevas }} alerta{{ pauta_ia.nuevas|pluralize }} nueva{{ pauta_ia.nuevas|pluralize }} de {{ act }}.</span>
                 <a class="btn btn-primary btn-sm" href="{{ pauta_ia.url }}">Ver en Pauta con IA</a>
             </div>
         {% endif %}
 
         {% if es_admin and not cliente %}
-            <section class="pp-section rr-vacio"><p class="mb-0">Elige un cliente para ver su pauta.</p></section>
+            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-user" aria-hidden="true"></i><p class="mb-0">Elige un cliente para ver su pauta.</p></div></div>
         {% elif not acts and ajenas %}
-            <section class="pp-section rr-vacio"><p class="mb-0">No hay cifras que mostrar: las cuentas publicitarias configuradas aquí se leen desde otra cuenta.</p></section>
+            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-eye-slash" aria-hidden="true"></i><p class="mb-0">No hay cifras que mostrar: las cuentas publicitarias configuradas aquí se leen desde otra cuenta.</p></div></div>
         {% elif not acts %}
-            <section class="pp-section rr-vacio">
-                <p class="mb-0">Conecta tu cuenta publicitaria de Meta para ver el gasto, los chats y las ventas de tus anuncios.</p>
-                {% if not es_admin %}<a class="btn btn-primary" href="{{ url_conectar }}">Conecta tu cuenta publicitaria</a>{% endif %}
-            </section>
+            <div class="card">
+                <div class="card-body pauta-vacio">
+                    <i class="fa fa-bullhorn" aria-hidden="true"></i>
+                    <p class="mb-0">Conecta tu cuenta publicitaria de Meta para ver el gasto, los chats y las ventas de tus anuncios.</p>
+                    {% if not es_admin %}<a class="btn btn-primary" href="{{ url_conectar }}">Conecta tu cuenta publicitaria</a>{% endif %}
+                </div>
+            </div>
         {% elif not resumen.hay_datos %}
-            <section class="pp-section rr-vacio"><p class="mb-0">Todavía no hay gasto guardado de {{ act }} en este periodo. El colector lee la pauta cada noche.</p></section>
+            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-inbox" aria-hidden="true"></i><p class="mb-0">Todavía no hay gasto guardado de {{ act }} en este periodo. El colector lee la pauta cada noche.</p></div></div>
         {% else %}
         <div class="pp-kpis">
             <div class="pp-kpi"><div class="pp-kpi-icon ic-amber"><i class="fa fa-wallet" aria-hidden="true"></i></div><div class="pp-kpi-body"><p class="pp-kpi-label">Gasto</p><p class="pp-kpi-value">{{ resumen.moneda }} {{ resumen.kpis.gasto.texto }}</p><div class="pp-kpi-hint">según Meta</div></div></div>
@@ -103,34 +115,28 @@
         </div>
         {% if resumen.dias_parciales %}<p class="rr-nota">Días con datos incompletos de Meta: {{ resumen.dias_parciales|join:", " }}.</p>{% endif %}
 
-        <ul class="nav nav-tabs mb-3 rp-pestanas" role="tablist" aria-label="Secciones de pauta">
-            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap active" data-bs-toggle="tab" data-bs-target="#rp-campanas" role="tab" aria-selected="true"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Campañas</button></li>
-            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rp-anuncios" role="tab" aria-selected="false"><i class="fa fa-rectangle-ad me-1" aria-hidden="true"></i>Anuncios</button></li>
-            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rp-diario" role="tab" aria-selected="false"><i class="fa fa-chart-column me-1" aria-hidden="true"></i>Día por día</button></li>
-            <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" data-bs-toggle="tab" data-bs-target="#rp-calculo" role="tab" aria-selected="false"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Cómo se calcula</button></li>
-        </ul>
-
-        <div class="tab-content">
-            <div class="tab-pane fade show active" id="rp-campanas" role="tabpanel">
-                <section class="pp-section">
+        <div class="card pauta-secciones">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs rp-pestanas" role="tablist" aria-label="Secciones de pauta">
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap active" id="rp-tab-campanas" data-bs-toggle="tab" data-bs-target="#rp-campanas" role="tab" aria-controls="rp-campanas" aria-selected="true"><i class="fa fa-bullhorn me-1" aria-hidden="true"></i>Campañas</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" id="rp-tab-anuncios" data-bs-toggle="tab" data-bs-target="#rp-anuncios" role="tab" aria-controls="rp-anuncios" aria-selected="false" tabindex="-1"><i class="fa fa-rectangle-ad me-1" aria-hidden="true"></i>Anuncios</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" id="rp-tab-diario" data-bs-toggle="tab" data-bs-target="#rp-diario" role="tab" aria-controls="rp-diario" aria-selected="false" tabindex="-1"><i class="fa fa-chart-column me-1" aria-hidden="true"></i>Día por día</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link fw-medium text-nowrap" id="rp-tab-calculo" data-bs-toggle="tab" data-bs-target="#rp-calculo" role="tab" aria-controls="rp-calculo" aria-selected="false" tabindex="-1"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>Cómo se calcula</button></li>
+                </ul>
+            </div>
+            <div class="card-body tab-content">
+                <div class="tab-pane fade show active" id="rp-campanas" role="tabpanel" aria-labelledby="rp-tab-campanas" tabindex="0">
                     {% include 'whatsapp/resultados/_tabla_pauta.html' with filas=resumen.campanas etiqueta='Campaña' que='campanas' %}
-                    <p class="rp-tenue mb-0 mt-2">{{ resumen.moneda }} {{ resumen.sin_chats }} se gastaron en anuncios sin chats registrados (por ejemplo, anuncios que llevan a la web): no podemos saber qué ventas trajeron. Además hubo {{ resumen.ventas_sin_anuncio }} venta{{ resumen.ventas_sin_anuncio|pluralize }} sin un anuncio de origen.</p>
-                </section>
-            </div>
-            <div class="tab-pane fade" id="rp-anuncios" role="tabpanel">
-                <section class="pp-section">
+                    <p class="rp-tenue small mb-0 mt-3">{{ resumen.moneda }} {{ resumen.sin_chats }} se gastaron en anuncios sin chats registrados (por ejemplo, anuncios que llevan a la web): no podemos saber qué ventas trajeron. Además hubo {{ resumen.ventas_sin_anuncio }} venta{{ resumen.ventas_sin_anuncio|pluralize }} sin un anuncio de origen.</p>
+                </div>
+                <div class="tab-pane fade" id="rp-anuncios" role="tabpanel" aria-labelledby="rp-tab-anuncios" tabindex="0">
                     {% include 'whatsapp/resultados/_tabla_pauta.html' with filas=resumen.anuncios etiqueta='Anuncio' que='anuncios' %}
-                </section>
-            </div>
-            <div class="tab-pane fade" id="rp-diario" role="tabpanel">
-                <section class="pp-section">
-                    <div class="pp-section-head"><h3 class="pp-section-title"><i class="fa fa-chart-column" aria-hidden="true"></i>Gasto y chats por día</h3></div>
+                </div>
+                <div class="tab-pane fade" id="rp-diario" role="tabpanel" aria-labelledby="rp-tab-diario" tabindex="0">
                     <div class="rr-grafico"><canvas id="rr-grafico-pauta" aria-label="Gasto y chats por día" role="img" data-gasto="Gasto {{ resumen.moneda }}"></canvas></div>
-                    <p class="rp-tenue mb-0 mt-2">Hoy no entra: Meta corrige los últimos días y cada noche se vuelven a pedir los 3 anteriores. Un día sin dato guardado queda en blanco, no en cero.</p>
-                </section>
-            </div>
-            <div class="tab-pane fade" id="rp-calculo" role="tabpanel">
-                <section class="pp-section">
+                    <p class="rp-tenue small mb-0 mt-3">Hoy no entra: Meta corrige los últimos días y cada noche se vuelven a pedir los 3 anteriores. Un día sin dato guardado queda en blanco, no en cero.</p>
+                </div>
+                <div class="tab-pane fade" id="rp-calculo" role="tabpanel" aria-labelledby="rp-tab-calculo" tabindex="0">
                     <ul class="rr-reglas">
                         <li><strong>Gasto.</strong> Lo que Meta dice que se gastó, en la moneda de la cuenta publicitaria.</li>
                         <li><strong>Chats.</strong> Conversaciones que empezaron con un clic en un anuncio y llegaron a tu bandeja con el dato del anuncio. Si la misma persona vuelve por el mismo anuncio en 24 horas, cuenta una vez. Al lado ves lo que reporta Meta, que cuenta a su manera.</li>
@@ -139,7 +145,7 @@
                         <li><strong>Lo que no medimos.</strong> Anuncios que llevan a la web o a un formulario, ventas cerradas fuera del pipeline y ventas en otra moneda (se muestran aparte, sin convertir).</li>
                         <li><strong>Pocos datos.</strong> Con menos de 10 chats el costo cambia mucho de un día a otro: tómalo como referencia.</li>
                     </ul>
-                </section>
+                </div>
             </div>
         </div>
         {% endif %}

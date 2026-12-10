@@ -1,10 +1,10 @@
-<div class="pp-section-head flex-wrap">
-    <h3 class="pp-section-title"><i class="fa {% if que == 'anuncios' %}fa-rectangle-ad{% else %}fa-bullhorn{% endif %}" aria-hidden="true"></i>{% if que == 'anuncios' %}Anuncios{% else %}Campañas{% endif %}</h3>
-    <a class="btn btn-light btn-sm" href="{{ ruta }}?action=csv&amp;que={{ que }}&amp;dias={{ filtros.dias }}&amp;cuenta_publicitaria={{ act }}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>CSV</a>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <p class="rp-tenue small mb-0">{{ filas|length }} {% if que == 'anuncios' %}anuncio{{ filas|length|pluralize }}{% else %}campaña{{ filas|length|pluralize }}{% endif %} en el periodo.</p>
+    <a class="btn btn-secondary btn-sm" href="{{ ruta }}?action=csv&amp;que={{ que }}&amp;dias={{ filtros.dias }}&amp;cuenta_publicitaria={{ act }}{% if cliente %}&amp;cliente={{ cliente }}{% endif %}"><i class="fa fa-download me-1" aria-hidden="true"></i>Descargar CSV</a>
 </div>
-<div class="table-responsive d-none d-md-block">
-    <table class="table align-middle rp-tabla mb-0">
-        <thead><tr><th scope="col">{{ etiqueta }}</th><th scope="col" class="text-end">Gasto {{ resumen.moneda }}</th><th scope="col" class="text-end">Chats</th><th scope="col" class="text-end">Ventas</th><th scope="col" class="text-end">Costo por chat</th><th scope="col" class="text-end">Costo por venta</th><th scope="col" class="text-end">Ventas {{ resumen.moneda }}</th></tr></thead>
+<div class="table-responsive pauta-tabla d-none d-md-block">
+    <table class="table table-hover align-middle rp-tabla mb-0">
+        <thead class="table-light"><tr><th scope="col">{{ etiqueta }}</th><th scope="col" class="text-end">Gasto {{ resumen.moneda }}</th><th scope="col" class="text-end">Chats</th><th scope="col" class="text-end">Ventas</th><th scope="col" class="text-end">Costo por chat</th><th scope="col" class="text-end">Costo por venta</th><th scope="col" class="text-end">Ventas {{ resumen.moneda }}</th></tr></thead>
         <tbody>
             {% for f in filas %}
                 <tr>

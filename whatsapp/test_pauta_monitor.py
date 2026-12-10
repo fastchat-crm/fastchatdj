@@ -454,6 +454,21 @@ class BaseDeDatosTest(TestCase):
         self.assertNotIn('act_222', texto)
         self.assertIn('SECRETO-DE-OTRO', self.html(vista.pauta_ia(self.peticion(self.otro))))
 
+    def test_diseno_de_plantillas_meta_sin_titulo_repetido(self):
+        self.hallazgo()
+        with mock.patch.object(vista, 'render', wraps=vista.render) as pintar:
+            texto = self.html(vista.pauta_ia(self.peticion(self.dueno)))
+        datos = pintar.call_args[0][2]
+        self.assertEqual((datos['titulo'], datos['descripcion']), ('Pauta con IA', vista.DESCRIPCION))
+        self.assertNotIn('<h2 class="h4 fw-bold mb-1">Pauta con IA</h2>', texto)
+        self.assertNotIn('pp-page', texto)
+        for pieza in ('alert alert-info', 'card-header-tabs', 'pia-lista', '/static/css/whatsapp/pauta.css?v'):
+            self.assertIn(pieza, texto)
+        self.assertNotIn('btn-outline', texto)
+        vacio = self.html(vista.pauta_ia(self.peticion(self.dueno, estado='descartado')))
+        self.assertIn('pauta-vacio', vacio)
+        self.assertIn('No hay recomendaciones en este estado.', vacio)
+
     def test_decidir_y_idor(self):
         propio = self.hallazgo()
         ajeno = self.hallazgo(sesion=self.wa_ajena, act='act_222', nombre='Ajeno')
