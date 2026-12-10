@@ -17,12 +17,14 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
-from . import arte_compositor, bandeja, crear_con_ia, funciones_borradores_ia, planificador
+from . import arte_compositor, bandeja, cambio_video_ia, crear_con_ia, funciones_borradores_ia, planificador
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
 
 URL_CREAR = '/publicaciones/planificador/crear/'
 URL_PLANIFICADOR = '/publicaciones/planificador/'
 URL_MI_MARCA = '/crm/perfil_empresa/'
+PEDIDOS_TEXTO = ('Más corto', 'Más llamativo', 'Más formal', 'Con emoji', 'Otra versión')
+PEDIDOS_IMAGEN = ('De noche', 'Más luz', 'Quita objetos del fondo', 'Otro ángulo')
 TIPOS = (
     ('publicacion', 'Publicación', 'fa fa-image', 'Imagen con tu título, botón y logo en el muro.', '4:5 · 1 imagen', True),
     ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
@@ -199,6 +201,9 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos'):
         'texto_ok': texto_ok, 'texto_estado': texto_estado, 'imagen_ok': imagen_ok, 'imagen_estado': imagen_estado,
         'aviso_texto': aviso_texto, 'aviso_imagen': aviso_imagen,
         'pasara': crear_con_ia.TEXTO_PASARA_VARIANTES, 'maximo_variantes': crear_con_ia.MAX_VARIANTES,
+        'pasara_cambio_imagen': crear_con_ia.texto_pasara_cambio_imagen(), 'pedidos_texto': PEDIDOS_TEXTO,
+        'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
+        'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
         'gancho_opciones': TEXTO_GANCHO, 'texto_video_ia': TEXTO_VIDEO_IA_PENDIENTE,
         'posts': vista_mis_posts(usuario, filtro), 'marca_ia': resumen_marca(usuario),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None

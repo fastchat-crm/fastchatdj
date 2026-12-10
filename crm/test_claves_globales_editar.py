@@ -506,7 +506,8 @@ class VideoTest(Base):
         self.assertIn('es de video', claves_defecto.problema(self.video, claves_defecto.GENERAL))
         self.assertIn('no genera imágenes', claves_defecto.problema(self.video, claves_defecto.IMAGENES))
         for modelo in ('MiniMax-H3', 'MiniMax-H3-Lite', 'MiniMax-H3-Highspeed', 'MiniMax-Hailuo'):
-            self.assertEqual(claves_defecto.capacidades(modelo), frozenset({'video'}))
+            self.assertIn('video', claves_defecto.capacidades(modelo))
+            self.assertNotIn('imagenes', claves_defecto.capacidades(modelo))
 
     def test_simular_y_confirmar_la_clave_de_video(self):
         sesion = {}

@@ -84,12 +84,12 @@ CAPACIDADES_MODELO = {
     'gemini-3.1-flash-lite-image': frozenset({'imagenes', 'edita'}),
     'image-01': frozenset({'imagenes'}),
     'image-01-live': frozenset({'imagenes'}),
-    'MiniMax-H3': frozenset({'video'}),
-    'MiniMax-H3-Lite': frozenset({'video'}),
-    'MiniMax-H3-Highspeed': frozenset({'video'}),
+    'MiniMax-H3': frozenset({'video', 'video_desde_imagen'}),
+    'MiniMax-H3-Lite': frozenset({'video', 'video_desde_imagen'}),
+    'MiniMax-H3-Highspeed': frozenset({'video', 'video_desde_imagen'}),
     'MiniMax-Hailuo': frozenset({'video'}),
-    'magnific-flux-2-pro': frozenset({'imagenes'}),
-    'magnific-kling-v2-6-pro': frozenset({'video'}),
+    'magnific-flux-2-pro': frozenset({'imagenes', 'edita'}),
+    'magnific-kling-v2-6-pro': frozenset({'video', 'video_desde_imagen'}),
 }
 MODELOS_IMAGEN = tuple(modelo for modelo, capacidad in CAPACIDADES_MODELO.items() if 'imagenes' in capacidad)
 MODELOS_VIDEO = tuple(modelo for modelo, capacidad in CAPACIDADES_MODELO.items() if 'video' in capacidad)

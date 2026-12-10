@@ -3,7 +3,8 @@
 Documentación leída el 2026-12-09:
 - Autenticación: cabecera `x-magnific-api-key` (https://docs.magnific.com/authentication).
 - Imagen: `POST /v1/ai/text-to-image/flux-2-pro` y `GET /v1/ai/text-to-image/flux-2-pro/{task-id}`
-  (https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro y .../get-flux-2-pro-task).
+  (https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro y .../get-flux-2-pro-task). Con `input_image`
+  (base64, JPEG/PNG/WebP) la misma tarea edita esa imagen (leído el 2026-12-10).
 - Video: `POST /v1/ai/image-to-video/kling-v2-6-pro` (texto o imagen) y `GET /v1/ai/image-to-video/kling-v2-6/{task-id}`
   (https://docs.magnific.com/api-reference/image-to-video/kling-v2-6-pro y .../kling-v2-6/task-by-id).
 - Flujo: el POST devuelve `data.task_id` y `data.status` (CREATED, IN_PROGRESS, COMPLETED, FAILED); el GET devuelve
@@ -16,6 +17,7 @@ Garantías, las mismas que en `agents_ai/generacion_imagen.py`:
 - La clave nunca aparece en logs ni en los mensajes de error.
 La clase `MagnificProvider` solo registra el proveedor: Magnific no responde chats ni hace embeddings.
 """
+import base64
 import logging
 import re
 import time
@@ -163,17 +165,24 @@ def descargar(enlace, apikey):
     return crudo
 
 
-def cuerpo_imagen(prompt, proporcion):
+def cuerpo_imagen(prompt, proporcion, imagen_entrada=None):
+    """Cuerpo de FLUX.2 Pro. Con `imagen_entrada` (JPEG, bytes) la tarea edita esa imagen siguiendo el prompt
+    (`input_image` en base64, https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro)."""
     if proporcion not in TAMANOS:
         raise ErrorMagnific('parametros')
     ancho, alto = TAMANOS[proporcion]
-    return {'prompt': prompt[:MAX_PROMPT], 'width': ancho, 'height': alto, 'prompt_upsampling': False}
+    cuerpo = {'prompt': prompt[:MAX_PROMPT], 'width': ancho, 'height': alto, 'prompt_upsampling': False}
+    if imagen_entrada:
+        if len(imagen_entrada) > MAX_BYTES_RESULTADO:
+            raise ErrorMagnific('parametros')
+        cuerpo['input_image'] = base64.b64encode(imagen_entrada).decode('ascii')
+    return cuerpo
 
 
-def imagen(apikey, prompt, proporcion, espera_seg=ESPERA_IMAGEN_SEG, dormir=time.sleep):
+def imagen(apikey, prompt, proporcion, espera_seg=ESPERA_IMAGEN_SEG, dormir=time.sleep, imagen_entrada=None):
     """Bytes de una imagen: crea la tarea, consulta cada `PAUSA_CONSULTA_SEG` hasta `espera_seg` y descarga la primera
-    URL. Sin topes ni consumo: eso lo decide `agents_ai.generacion_imagen`."""
-    tarea = crear_tarea(apikey, MODELO_IMAGEN, cuerpo_imagen(prompt, proporcion))
+    URL. Con `imagen_entrada` edita esa imagen. Sin topes ni consumo: eso lo decide `agents_ai.generacion_imagen`."""
+    tarea = crear_tarea(apikey, MODELO_IMAGEN, cuerpo_imagen(prompt, proporcion, imagen_entrada))
     limite = time.monotonic() + espera_seg
     while True:
         estado, enlaces = consultar_tarea(apikey, MODELO_IMAGEN, tarea)
@@ -191,9 +200,16 @@ def duracion_video(segundos):
     return DURACIONES_VIDEO[0] if segundos <= DURACIONES_VIDEO[0] else DURACIONES_VIDEO[1]
 
 
-def cuerpo_video(prompt, segundos, proporcion='9:16'):
-    return {'prompt': prompt[:MAX_PROMPT], 'duration': str(duracion_video(segundos)),
-            'aspect_ratio': PROPORCION_VIDEO.get(proporcion, PROPORCION_VIDEO['9:16']), 'generate_audio': False}
+def cuerpo_video(prompt, segundos, proporcion='9:16', imagen_inicial=None):
+    """Cuerpo de Kling 2.6 Pro. Con `imagen_inicial` (JPEG, bytes) el clip parte de esa imagen (`image` en base64,
+    hasta 10 MB; https://docs.magnific.com/api-reference/image-to-video/kling-v2-6-pro, leído el 2026-12-10)."""
+    cuerpo = {'prompt': prompt[:MAX_PROMPT], 'duration': str(duracion_video(segundos)),
+              'aspect_ratio': PROPORCION_VIDEO.get(proporcion, PROPORCION_VIDEO['9:16']), 'generate_audio': False}
+    if imagen_inicial:
+        if len(imagen_inicial) > MAX_BYTES_RESULTADO:
+            raise ErrorMagnific('parametros')
+        cuerpo['image'] = base64.b64encode(imagen_inicial).decode('ascii')
+    return cuerpo
 
 
 class MagnificProvider(BaseProvider):

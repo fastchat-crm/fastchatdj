@@ -61,6 +61,18 @@ def permite_editar(modelo):
     return 'edita' in capacidades(modelo)
 
 
+def video_desde_imagen(modelo):
+    """True si el modelo de video arma un clip a partir de una imagen inicial y un texto (MiniMax H3 con `first_frame`,
+    Kling 2.6 Pro de Magnific con `image`)."""
+    return 'video_desde_imagen' in capacidades(modelo)
+
+
+def edita_video(modelo):
+    """True si el modelo de video edita un video existente (video a video). Ningún modelo integrado lo hace hoy: se
+    marca con 'edita_video' en `crm/claves_defecto.CAPACIDADES_MODELO` cuando se integre uno."""
+    return 'edita_video' in capacidades(modelo)
+
+
 def etiqueta_capacidad(modelo):
     """Texto corto para las pantallas: 'Solo imágenes', 'Solo imágenes · permite editar', 'Solo video' o ''."""
     if es_modelo_video(modelo):

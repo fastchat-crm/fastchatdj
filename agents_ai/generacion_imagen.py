@@ -83,6 +83,14 @@ def es_clave_de_imagenes(clave):
     return getattr(clave, 'proveedor', None) in (9, PROVEEDOR_MAGNIFIC) and es_modelo_imagen(getattr(clave, 'modelo', ''))
 
 
+def edita_imagen(clave):
+    """True si `clave` genera imágenes aquí y su modelo tiene la capacidad 'edita' (`crm/claves_defecto.CAPACIDADES_MODELO`):
+    hoy Magnific FLUX.2 Pro (`input_image`). MiniMax image-01 solo acepta una referencia de personaje: con ella se genera
+    una imagen nueva."""
+    from agents_ai.providers.capacidades import permite_editar
+    return es_clave_de_imagenes(clave) and permite_editar(getattr(clave, 'modelo', ''))
+
+
 def _url_base(clave):
     base = (getattr(clave, 'base_url', '') or '').strip().rstrip('/')
     if base and not base_permitida(base):
@@ -157,15 +165,18 @@ def _leer_cuerpo(respuesta):
         return {}
 
 
-def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
+def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1, imagen_entrada=None):
     """Una llamada a MiniMax, sin topes ni consumo (la usa también la prueba del script). Devuelve una lista de
     JPEG (bytes), de 1 a 9. `4:5` pide 3:4 y recorta al centro; las demás proporciones son las de `image-01`. Con una
-    clave de Magnific cada imagen es una tarea de FLUX.2 Pro (`_imagenes_magnific`)."""
+    clave de Magnific cada imagen es una tarea de FLUX.2 Pro (`_imagenes_magnific`). `imagen_entrada` (JPEG, bytes)
+    pide editar esa imagen: solo con una clave que `edita_imagen`; con otra, `ErrorImagen('parametros')`."""
     if not es_clave_de_imagenes(clave):
         raise ErrorImagen('configuracion')
+    if imagen_entrada and not edita_imagen(clave):
+        raise ErrorImagen('parametros')
     from agents_ai.providers import magnific
     if magnific.es_de_magnific(clave):
-        return _imagenes_magnific(clave, prompt, proporcion, n)
+        return _imagenes_magnific(clave, prompt, proporcion, n, imagen_entrada)
     prompt = (prompt or '').strip()
     if (not prompt or proporcion not in PROPORCIONES + ('4:5',) or not isinstance(n, int) or isinstance(n, bool)
             or not 1 <= n <= MAX_N):
@@ -204,7 +215,7 @@ def solicitar_imagenes(clave, prompt, proporcion='1:1', n=1):
     return [_validar_jpeg(i, recortar_4_5=(proporcion == '4:5')) for i in imagenes[:n]]
 
 
-def _imagenes_magnific(clave, prompt, proporcion='1:1', n=1):
+def _imagenes_magnific(clave, prompt, proporcion='1:1', n=1, imagen_entrada=None):
     """Lista de JPEG (bytes) de Magnific: una tarea de FLUX.2 Pro por imagen, con su espera y su descarga
     (`agents_ai/providers/magnific.py`). Mismos controles de clave y de permiso que MiniMax."""
     from agents_ai.providers import magnific
@@ -221,7 +232,7 @@ def _imagenes_magnific(clave, prompt, proporcion='1:1', n=1):
     salida = []
     for _ in range(n):
         try:
-            crudo = magnific.imagen(clave.descripcion, prompt, proporcion)
+            crudo = magnific.imagen(clave.descripcion, prompt, proporcion, imagen_entrada=imagen_entrada)
         except magnific.ErrorMagnific as error:
             categoria = 'error' if error.categoria == 'tarea' else error.categoria
             raise ErrorImagen(categoria if categoria in MENSAJES else 'error', error.codigo, proveedor='Magnific') from None
@@ -286,9 +297,10 @@ def _permiso_del_cliente(perfil_id):
     return ia_disponible.autorizar(perfil_id, claves_defecto.IMAGENES, ia_disponible.CANAL_CONTENIDO)
 
 
-def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, origen=ORIGEN_CONSUMO):
+def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, origen=ORIGEN_CONSUMO, imagen_entrada=None):
     """Lista de JPEG (bytes), de 1 a 9. Lanza `ErrorImagen`. `perfil_id` aplica además los topes de ese cliente y
-    atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`."""
+    atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`. `imagen_entrada` edita esa imagen (ver
+    `edita_imagen`); si la clave con cupo no puede editar, `ErrorImagen('parametros')`."""
     from crm import topes_ia
     elegida = _clave_con_cupo(clave)
     if elegida is None:
@@ -298,7 +310,8 @@ def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, orige
         raise ErrorImagen('tope')
     try:
         with _permiso_del_cliente(perfil_id):
-            imagenes = solicitar_imagenes(elegida, prompt, proporcion, n)
+            extra = {'imagen_entrada': imagen_entrada} if imagen_entrada else {}
+            imagenes = solicitar_imagenes(elegida, prompt, proporcion, n, **extra)
     except ErrorImagen as error:
         _informar_error(elegida, error, origen)
         raise

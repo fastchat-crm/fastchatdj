@@ -419,6 +419,23 @@ PROPORCION_HORIZONTAL = '16:9'
 COMPOSICION_HORIZONTAL = 'Wide horizontal landscape composition that fills the whole frame.'
 TEXTO_SIN_IDEA = 'Describe tu post: de qué trata, a quién va y qué quieres lograr.'
 TEXTO_SIN_ESCENA = 'Cuenta qué debe mostrar la imagen.'
+ELEMENTOS_IA = {
+    'titulo_arte': ('El título', 'el título del arte: de 2 a 6 palabras, en tipo oración, sin mayúsculas sostenidas'),
+    'subtitulo': ('El subtítulo', 'el subtítulo del arte: hasta 10 palabras'),
+    'boton': ('El botón', 'el texto del botón: de 1 a 3 palabras'),
+    'precio': ('El precio', 'el precio del arte: solo un precio que ya esté en el texto actual, la idea o el pedido'),
+}
+MAX_PEDIDO_ELEMENTO = 300
+MAX_PEDIDOS_ELEMENTO = 20
+TEXTO_ELEMENTO_INVALIDO = 'Elige el título, el subtítulo, el botón o el precio.'
+TEXTO_SIN_PEDIDO = 'Escribe qué quieres cambiar o elige un ejemplo.'
+TEXTO_SIN_PROPUESTA = 'La IA no propuso un texto nuevo. Prueba con otro pedido.'
+TEXTO_MUCHOS_PEDIDOS = 'Llegaste al máximo de cambios con IA por hoy en este post. Puedes escribirlo a mano.'
+TEXTO_SIN_CAMBIO_IMAGEN = 'Cuenta qué quieres cambiar en la imagen.'
+TEXTO_PASARA_CAMBIO_EDITA = 'Se generará 1 imagen nueva con IA a partir de la tuya; cuenta para el tope de IA del mes.'
+TEXTO_PASARA_CAMBIO_NUEVA = ('Se generará 1 imagen nueva con IA con la misma escena y tu pedido (con la clave de imágenes de '
+                             'hoy no se edita la imagen original); cuenta para el tope de IA del mes.')
+LADO_EDICION = 1440
 
 
 def _clave_variante(usuario, token):
@@ -551,12 +568,27 @@ def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', v
             estado_compartido.delete(candado)
 
 
-def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo, proporcion=None):
+def _guardar_variante(usuario, crudo, tipo, proporcion):
+    """Deja una imagen generada en espera como variante (llave por token, `TTL_IMAGEN`) y devuelve {token, proporcion}, o
+    None si no es una imagen válida."""
     from django.core.exceptions import ValidationError
     from django.core.files.base import ContentFile
+    from whatsapp import estado_compartido, planificador
+    try:
+        _jpeg, medidas = planificador.convertir_jpeg(ContentFile(crudo, name='imagen.jpg'))
+    except ValidationError:
+        return None
+    token = secrets.token_urlsafe(18)
+    estado_compartido.set(_clave_variante(usuario, token),
+                          {'token': token, 'jpeg': base64.b64encode(crudo).decode('ascii'), 'tipo': tipo,
+                           'medidas': list(medidas)}, ttl=TTL_IMAGEN)
+    return {'token': token, 'proporcion': NOMBRE_PROPORCION.get(proporcion, proporcion)}
+
+
+def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo, proporcion=None):
     from agents_ai import generacion_imagen
     from crm import equipos_marca_motor as motor
-    from whatsapp import estado_compartido, planificador
+    from whatsapp import estado_compartido
     vueltas = f'crear_ia:imagen_pieza:{perfil.pk}:u{usuario.pk}'
 
     def devolver():
@@ -577,20 +609,166 @@ def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, v
     except generacion_imagen.ErrorImagen as error:
         devolver()
         raise ErrorIA(TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else TEXTO_FALLO_IMAGEN) from None
-    imagenes = []
-    for crudo in crudos[:variantes]:
-        try:
-            _jpeg, medidas = planificador.convertir_jpeg(ContentFile(crudo, name='imagen.jpg'))
-        except ValidationError:
-            continue
-        token = secrets.token_urlsafe(18)
-        estado_compartido.set(_clave_variante(usuario, token),
-                              {'token': token, 'jpeg': base64.b64encode(crudo).decode('ascii'), 'tipo': tipo,
-                               'medidas': list(medidas)}, ttl=TTL_IMAGEN)
-        imagenes.append({'token': token, 'proporcion': NOMBRE_PROPORCION.get(proporcion, proporcion)})
+    imagenes = [v for v in (_guardar_variante(usuario, crudo, tipo, proporcion) for crudo in crudos[:variantes]) if v]
     if not imagenes:
         raise ErrorIA(TEXTO_FALLO_IMAGEN)
     return {'imagenes': imagenes}
+
+
+def _normalizar_elemento(campo, valor, fuentes):
+    """El texto propuesto para un elemento del arte, con las mismas reglas de largo que `proponer_piezas`. El precio solo
+    queda si las fuentes (texto actual, idea y pedido) traen un número: la IA no inventa precios."""
+    valor = str(valor or '').strip()
+    if campo == 'titulo_arte':
+        return titulo_arte(valor)
+    if campo == 'subtitulo':
+        return _palabras(valor, 10)[:120]
+    if campo == 'boton':
+        return _palabras(valor, 3)[:30]
+    return valor[:30] if re.search(r'\d', fuentes) and re.search(r'\d', valor) else ''
+
+
+def proponer_elemento(usuario, campo, actual, pedido, idea=''):
+    """«Pedir a la IA» sobre un texto del arte: el título, el subtítulo, el botón o el precio con el pedido de la persona
+    («más corto», «con emoji»…), con la clave de uso general (el Redactor del equipo de la marca). Devuelve
+    {campo, propuesta}; no aplica nada: la persona decide con «Usar». Tope de `MAX_PEDIDOS_ELEMENTO` pedidos por día y
+    persona, más el tope por hora de la marca. Lanza `ErrorIA` o `ErrorMotor` (avisos en español)."""
+    from crm import equipos_marca as eq
+    from crm import equipos_marca_motor as motor
+    from whatsapp import estado_compartido
+    if campo not in ELEMENTOS_IA:
+        raise ErrorIA(TEXTO_ELEMENTO_INVALIDO)
+    pedido = motor.limpiar_dato(pedido, MAX_PEDIDO_ELEMENTO)
+    if not pedido:
+        raise ErrorIA(TEXTO_SIN_PEDIDO)
+    actual = motor.limpiar_dato(actual, 200)
+    idea = motor.limpiar_dato(idea, MAX_IDEA)
+    perfil, marca_equipo, base = _marca_y_permiso(usuario, [])
+    especialistas = {e['rol']: e for e in eq.especialistas_de(base, marca_equipo)}
+    if 'redactor' not in especialistas:
+        raise ErrorIA(TEXTO_SIN_EQUIPO)
+    contador = f'crear_ia:elemento:{perfil.pk}:u{usuario.pk}'
+
+    def devolver():
+        estado_compartido.incr(contador, ttl=TTL_VUELTAS_PIEZA, cantidad=-1)
+
+    if estado_compartido.incr(contador, ttl=TTL_VUELTAS_PIEZA) > MAX_PEDIDOS_ELEMENTO:
+        devolver()
+        raise ErrorIA(TEXTO_MUCHOS_PEDIDOS)
+    if _contar_hora(perfil) > MAX_TURNOS_HORA:
+        devolver()
+        raise ErrorMuchosPorHora()
+    nombre, regla = ELEMENTOS_IA[campo]
+    texto_pedido = (f'Idea del post: {idea or "(sin idea)"}\n{nombre} actual: «{actual or "(vacío)"}»\n'
+                    f'Pedido de la persona: {pedido}\n'
+                    f'Reescribe solo {regla}, siguiendo el pedido, y devuélvelo en el campo {campo}. {PEDIDO_PIEZAS}')
+    try:
+        datos = motor.pedir(especialistas['redactor'], base, motor.datos_de_marca(perfil, marca_equipo), texto_pedido,
+                            perfil=perfil).datos
+    except motor.ErrorMotor:
+        devolver()
+        raise
+    crudo = datos.get(campo) or (datos.get('llamada_a_la_accion') if campo == 'boton' else '')
+    propuesta = _normalizar_elemento(campo, crudo, f'{actual} {idea} {pedido}')
+    if not propuesta:
+        raise ErrorIA(TEXTO_SIN_PROPUESTA)
+    return {'campo': campo, 'propuesta': propuesta}
+
+
+def texto_pasara_cambio_imagen():
+    """«Esto es lo que pasará» de «Pedir a la IA un cambio en la imagen», según la clave de imágenes de la plataforma:
+    Magnific edita la imagen; con otra se genera una nueva con la misma escena y el pedido."""
+    from agents_ai import generacion_imagen
+    from crm import claves_defecto, ia_disponible
+    try:
+        clave = ia_disponible.clave_de(claves_defecto.IMAGENES)[0]
+    except Exception:
+        clave = None
+    return TEXTO_PASARA_CAMBIO_EDITA if clave is not None and generacion_imagen.edita_imagen(clave) else TEXTO_PASARA_CAMBIO_NUEVA
+
+
+def _imagen_para_editar(jpeg):
+    """La imagen que se manda a editar, como JPEG de hasta `LADO_EDICION` px por lado (el máximo de FLUX.2 Pro)."""
+    import io
+    from PIL import Image
+    imagen = Image.open(io.BytesIO(jpeg)).convert('RGB')
+    imagen.thumbnail((LADO_EDICION, LADO_EDICION))
+    salida = io.BytesIO()
+    imagen.save(salida, format='JPEG', quality=90)
+    return salida.getvalue()
+
+
+def cambiar_imagen(usuario, token, instruccion, escena='', estilo='fotografia', posicion='arriba', tipo='publicacion',
+                   pieza=None):
+    """«Pedir a la IA un cambio en la imagen»: si el modelo de la clave por defecto de imágenes edita (capacidad
+    'edita'), manda la imagen elegida (la variante `token` o, al reabrir una pieza, su imagen base) y la instrucción; si
+    no, genera una imagen nueva con la escena original y la instrucción, mismo estilo y posición.
+    Devuelve {imagen: {token, proporcion}, edita}; la imagen nueva espera como una variante más. Mismos permisos,
+    candado, vueltas por pieza y topes que `generar_variantes`. Lanza `ErrorIA` o `ErrorMotor`."""
+    from agents_ai import generacion_imagen
+    from crm import claves_defecto, ia_disponible
+    from crm import equipos_marca_motor as motor
+    from whatsapp import estado_compartido
+    instruccion = motor.limpiar_dato(instruccion, MAX_PEDIDO_ELEMENTO)
+    if not instruccion:
+        raise ErrorIA(TEXTO_SIN_CAMBIO_IMAGEN)
+    escena = motor.limpiar_dato(escena, MAX_ESCENA)
+    original = imagen_pendiente(usuario, token) if token else None
+    if original is None and pieza is not None:
+        original = base_de_pieza(pieza)
+    perfil, marca_equipo, _base = _marca_y_permiso(usuario, [])
+    estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
+    if not estado.ok:
+        raise ErrorIA(ia_disponible.texto(estado), estado=estado)
+    edita = original is not None and generacion_imagen.edita_imagen(estado.clave)
+    if not edita and not escena:
+        raise ErrorIA(TEXTO_SIN_ESCENA if original is not None else TEXTO_SIN_BASE)
+    candado, dueno = f'crear_ia:generando:{perfil.pk}', secrets.token_urlsafe(12)
+    if not estado_compartido.add(candado, dueno, ttl=TTL_CANDADO):
+        raise ErrorIA(TEXTO_GENERANDO)
+    try:
+        return _cambiar_imagen(usuario, perfil, marca_equipo, estado.clave, original if edita else None, instruccion,
+                               escena, _estilo(estilo), _posicion(posicion), _tipo_pasos(tipo))
+    finally:
+        if estado_compartido.get(candado) == dueno:
+            estado_compartido.delete(candado)
+
+
+def _cambiar_imagen(usuario, perfil, marca_equipo, clave, original, instruccion, escena, estilo, posicion, tipo):
+    from agents_ai import generacion_imagen
+    from crm import equipos_marca_motor as motor
+    from whatsapp import estado_compartido
+    vueltas = f'crear_ia:imagen_pieza:{perfil.pk}:u{usuario.pk}'
+
+    def devolver():
+        estado_compartido.incr(vueltas, ttl=TTL_VUELTAS_PIEZA, cantidad=-1)
+
+    if estado_compartido.incr(vueltas, ttl=TTL_VUELTAS_PIEZA) > MAX_TURNOS_PIEZA:
+        devolver()
+        raise ErrorIA(TEXTO_MUCHOS_TURNOS)
+    if _contar_hora(perfil) > MAX_TURNOS_HORA:
+        devolver()
+        raise ErrorMuchosPorHora()
+    if original is not None:
+        prompt = (f'Edit the input image following this request from the user (in Spanish): «{instruccion}». Keep the same '
+                  f'subject, framing and composition unless the request says otherwise, and keep {POSICIONES[posicion][1]} '
+                  f'free for the text.\n{SIN_LETRAS}')
+        entrada = _imagen_para_editar(original)
+    else:
+        prompt = prompt_variante(f'{escena}\nChange requested by the user (in Spanish): «{instruccion}».', estilo, posicion,
+                                 motor.datos_de_marca(perfil, marca_equipo), tipo)
+        entrada = None
+    proporcion = PROPORCION_TIPO[tipo]
+    try:
+        crudos = generacion_imagen.generar_imagenes(clave, prompt, proporcion, 1, perfil_id=perfil.pk,
+                                                    origen=generacion_imagen.ORIGEN_CONSUMO, imagen_entrada=entrada)
+    except generacion_imagen.ErrorImagen as error:
+        devolver()
+        raise ErrorIA(TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else TEXTO_FALLO_IMAGEN) from None
+    imagen = _guardar_variante(usuario, crudos[0], tipo, proporcion) if crudos else None
+    if imagen is None:
+        raise ErrorIA(TEXTO_FALLO_IMAGEN)
+    return {'imagen': imagen, 'edita': original is not None}
 
 
 def datos_arte(crudo):

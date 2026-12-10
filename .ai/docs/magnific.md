@@ -9,10 +9,10 @@ una clave global por modelo, elegible como clave de imágenes o de video de la p
 
 | Modelo del catálogo | Qué hace | API de Magnific |
 |---|---|---|
-| `magnific-flux-2-pro` | Imágenes (FLUX.2 [pro], 256–1440 px) | `POST /v1/ai/text-to-image/flux-2-pro` · `GET /v1/ai/text-to-image/flux-2-pro/{task-id}` |
-| `magnific-kling-v2-6-pro` | Video (Kling 2.6 Pro, 5 o 10 s, 9:16, 16:9 o 1:1, sin audio) | `POST /v1/ai/image-to-video/kling-v2-6-pro` · `GET /v1/ai/image-to-video/kling-v2-6/{task-id}` |
+| `magnific-flux-2-pro` | Imágenes (FLUX.2 [pro], 256–1440 px); edita una imagen de entrada (`input_image` en base64, hasta 4) | `POST /v1/ai/text-to-image/flux-2-pro` · `GET /v1/ai/text-to-image/flux-2-pro/{task-id}` |
+| `magnific-kling-v2-6-pro` | Video (Kling 2.6 Pro, 5 o 10 s, 9:16, 16:9 o 1:1, sin audio); también desde una imagen inicial (`image` en base64, hasta 10 MB). No edita video a video | `POST /v1/ai/image-to-video/kling-v2-6-pro` · `GET /v1/ai/image-to-video/kling-v2-6/{task-id}` |
 
-Capacidades en `crm/claves_defecto.CAPACIDADES_MODELO` (`imagenes` / `video`); precios **estimados** en
+Capacidades en `crm/claves_defecto.CAPACIDADES_MODELO` (`imagenes` + `edita` / `video` + `video_desde_imagen`, desde el 2026-12-10); precios **estimados** en
 `crm/costos_ia.PRECIOS_USD_POR_UNIDAD` (0,04 USD por imagen, 0,19 USD por segundo, estimado prudente; la página oficial de precios responde 403 y los terceros dan de 0,20 a 0,93 USD por clip de 5 s de Kling 2.6 Pro; el precio real de la cuenta está en el panel de Magnific): Magnific cobra en créditos según
 el plan y no publica precio por unidad. Ajústalos a lo que descuente la cuenta.
 

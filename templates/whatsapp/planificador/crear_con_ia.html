@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.4">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v1.6">
 {% endblock %}
 
 {% block content %}
@@ -272,6 +272,11 @@
                                 <button type="button" class="btn btn-light btn-sm" data-ci-accion="alinear" data-ci-valor="right" aria-label="Alinear a la derecha" title="Alinear a la derecha" aria-pressed="false"><i class="fa fa-align-right" aria-hidden="true"></i></button>
                             </span>
                             <button type="button" class="btn btn-light btn-sm" data-ci-accion="ocultar"><i class="fa fa-eye-slash me-1" aria-hidden="true"></i><span data-ci-ocultar-texto>Ocultar</span></button>
+                            <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="texto" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Pedir a la IA</button>
+                        </div>
+                        <div class="ci-barra-grupo" data-ci-barra-imagen hidden>
+                            <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="imagen"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Pedir a la IA un cambio en la imagen</button>
+                            <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="video"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Pedir a la IA un cambio en el video</button>
                         </div>
                         <div class="ci-barra-grupo ci-barra-color" data-ci-barra-color hidden>
                             <span class="ci-barra-etiqueta">Color</span>
@@ -288,6 +293,32 @@
                             <button type="button" class="btn btn-light btn-sm" data-ci-accion="centrar" hidden><i class="fa fa-crosshairs me-1" aria-hidden="true"></i>Centrar la imagen</button>
                             <button type="button" class="btn btn-light btn-sm" data-ci-accion="automatico" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Volver al diseño automático</button>
                         </div>
+                    </div>
+                    <div class="ci-ia-panel" data-ci-ia-panel role="region" aria-labelledby="ci-ia-titulo" hidden>
+                        <div class="ci-ia-cabecera">
+                            <span class="ci-ia-titulo" id="ci-ia-titulo" data-ci-ia-titulo>Pedir a la IA</span>
+                            <button type="button" class="btn btn-light btn-sm" data-ci-ia-cerrar aria-label="Cerrar"><i class="fa fa-xmark" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="texto" role="group" aria-label="Pedidos de ejemplo">{% for pedido in pedidos_texto %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
+                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="imagen" role="group" aria-label="Cambios de ejemplo" hidden>{% for pedido in pedidos_imagen %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
+                        <div class="ci-chips ci-ia-chips" data-ci-ia-chips="video" role="group" aria-label="Cambios de ejemplo para el video" hidden>{% for pedido in pedidos_video %}<button type="button" class="ci-chip" data-ci-ia-chip>{{ pedido }}</button>{% endfor %}</div>
+                        <div class="ci-ia-pedir">
+                            <label class="visually-hidden" for="ci-ia-pedido">Qué quieres cambiar</label>
+                            <input class="form-control form-control-sm" id="ci-ia-pedido" type="text" maxlength="300" data-ci-ia-pedido placeholder="Escribe qué quieres cambiar">
+                            <button type="button" class="btn btn-primary btn-sm" data-ci-ia-pedir><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Pedir</button>
+                        </div>
+                        <p class="ci-pasara ci-ia-pasara" data-ci-ia-pasara="imagen" role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ pasara_cambio_imagen }}</p>
+                        <p class="ci-pasara ci-ia-pasara" data-ci-ia-pasara="video" role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ pasara_cambio_video }}</p>
+                        <div class="ci-ia-propuesta" data-ci-ia-propuesta hidden>
+                            <span class="ci-ia-etiqueta">Propuesta de la IA · todavía no se aplicó</span>
+                            <p class="ci-ia-texto" data-ci-ia-texto></p>
+                            <video class="ci-ia-video" data-ci-ia-video muted loop playsinline controls hidden></video>
+                            <div class="ci-fila ci-fila-apretada">
+                                <button type="button" class="btn btn-primary btn-sm" data-ci-ia-usar><i class="fa fa-check me-1" aria-hidden="true"></i>Usar</button>
+                                <button type="button" class="btn btn-light btn-sm" data-ci-ia-descartar>Descartar</button>
+                            </div>
+                        </div>
+                        <p class="ci-estado-linea" data-ci-ia-estado role="status" aria-live="polite"></p>
                     </div>
                     <div class="ci-lienzo">
                         <img class="ci-previa" data-ci-previa alt="Vista previa del arte" width="540" height="675">
@@ -464,5 +495,5 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_con_ia.js?v1.4"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v1.5"></script>
 {% endblock %}

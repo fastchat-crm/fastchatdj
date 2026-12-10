@@ -4,7 +4,10 @@
 GET: la pantalla (`?pieza=<id>` reabre en el editor una pieza hecha aquí; `?vista=posts` abre Mis posts);
 `ia_imagen=<token>` devuelve la imagen pendiente solo a quien la generó o subió. POST (`action`): `ia_textos` (idea →
 título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de uso general), `ia_variantes` (imágenes sin
-letras con la clave de imágenes), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
+letras con la clave de imágenes), `ia_elemento` (propuesta de la IA para un texto del arte: título, subtítulo, botón o
+precio; no aplica nada), `ia_cambiar_imagen` (cambio en la imagen elegida con la clave por defecto de imágenes: si su
+modelo edita, se manda la imagen; si no, se genera una nueva con la escena y el pedido), `ia_video` / `ia_video_estado`
+(cambio en el video con la clave por defecto de VIDEO, asíncrono: `whatsapp/cambio_video_ia.py`), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
 imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
 en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red), `guardar_borrador` y
@@ -26,7 +29,7 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
+from . import cambio_video_ia, crear_con_ia, funciones_borradores_ia, funciones_crear_ia, planificador
 from .planificador import SinPermiso
 
 
@@ -50,6 +53,35 @@ def crearConIAView(request):
                     imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
                 log('Generó variantes de imagen con IA en Crear con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado})
+            if action == 'ia_elemento':
+                resultado = crear_con_ia.proponer_elemento(request.user, request.POST.get('campo') or '',
+                                                           request.POST.get('actual'), request.POST.get('pedido'),
+                                                           request.POST.get('idea'))
+                log(f'Pidió a la IA un cambio en el {resultado["campo"]} del arte en Crear con IA', request, 'change',
+                    obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action == 'ia_cambiar_imagen':
+                pieza_ia = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
+                resultado = crear_con_ia.cambiar_imagen(
+                    request.user, request.POST.get('imagen_ia') or '', request.POST.get('pedido'),
+                    request.POST.get('escena'), request.POST.get('estilo') or '', request.POST.get('posicion') or '',
+                    request.POST.get('tipo') or '', pieza_ia)
+                resultado['imagen']['url'] = f'{url}?{urlencode({"ia_imagen": resultado["imagen"]["token"]})}'
+                log(f'Pidió a la IA un cambio en la imagen del arte en Crear con IA '
+                    f'({"editada" if resultado["edita"] else "imagen nueva"})', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action == 'ia_video':
+                pieza_ia = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
+                resultado = cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
+                                                  request.POST.get('segundo'), request.POST.get('pedido'), pieza_ia)
+                log(f'Pidió a la IA un cambio en el video en Crear con IA ({resultado["segundos"]} s)', request,
+                    'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action == 'ia_video_estado':
+                resultado = cambio_video_ia.estado(request.user, request.POST.get('id') or '')
+                if resultado.get('token'):
+                    resultado['url'] = f'{url}?{urlencode({"ia_imagen": resultado["token"]})}'
+                return JsonResponse({'error': resultado['estado'] == cambio_video_ia.ERROR, **resultado})
             if action == 'ia_horizontal':
                 resultado = crear_con_ia.generar_horizontal(request.user, request.POST.get('escena'),
                                                             request.POST.get('estilo') or '',

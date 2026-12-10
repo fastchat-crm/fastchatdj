@@ -8,11 +8,15 @@
     var ESPERA = 300;
     var estado = {tipo: 'publicacion', token: '', pieza: '', video: '', imagenes: [], urls: [], adaptados: [], capaUrl: '', previaUrl: '',
         cajas: {}, libre: null, deshacer: [], elegido: '', encuadre: null, destinoColor: 'color', pocoContraste: [],
-        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false};
+        horizontales: {}, horizontalDe: '', horizontalFallo: '', borrador: '', vista: 'crear', restaurando: false, videoIA: null};
     var ELEMENTOS = ['titulo', 'subtitulo', 'boton', 'precio', 'logo'];
     var NOMBRES = {titulo: 'Título', subtitulo: 'Subtítulo', boton: 'Botón', precio: 'Precio', logo: 'Logo'};
     var TEXTOS_ALINEABLES = ['titulo', 'subtitulo', 'logo'];
     var CON_COLOR = ['titulo', 'subtitulo', 'boton', 'precio'];
+    var CAMPO_DE = {titulo: 'titulo_arte', subtitulo: 'subtitulo', boton: 'boton', precio: 'precio'};
+    var ia = {modo: '', elemento: '', campo: '', propuesta: '', video: null};
+    var ESPERA_SONDEO = 8000;
+    var temporizadorSondeo = null;
     var MINIMO = 0.03;
     var MAX_DESHACER = 30;
     var arrastre = null;
@@ -460,6 +464,10 @@
             boton.setAttribute('aria-pressed', ((caja && caja[campo]) || '') === boton.dataset.ciValor ? 'true' : 'false');
         });
         $('[data-ci-barra-aviso]').hidden = !(conColor && estado.pocoContraste.indexOf(elegido) !== -1);
+        $('[data-ci-ia-abrir="texto"]').hidden = !CAMPO_DE[elegido];
+        $('[data-ci-barra-imagen]').hidden = Boolean(elegido) || !(estado.token || estado.pieza) || (esVideo() && !estado.video);
+        $('[data-ci-ia-abrir="imagen"]').hidden = esVideo();
+        $('[data-ci-ia-abrir="video"]').hidden = !esVideo();
         $('[data-ci-accion="deshacer"]').disabled = !estado.deshacer.length;
         $('[data-ci-accion="automatico"]').hidden = !estado.libre;
         $('[data-ci-accion="centrar"]').hidden = !estado.encuadre;
@@ -467,6 +475,8 @@
 
     function elegir(clave) {
         estado.elegido = clave || '';
+        if (ia.modo === 'texto' && ia.elemento !== estado.elegido) { cerrarIA(); }
+        if (ia.modo === 'imagen' && estado.elegido) { cerrarIA(); }
         $$('.ci-caja').forEach(function (nodo) {
             var activa = nodo.dataset.ciElemento === estado.elegido;
             nodo.classList.toggle('ci-caja-elegida', activa);
@@ -522,6 +532,216 @@
         acotar(caja);
     }
 
+    function fotoIA() {
+        var campos = {};
+        CAMPOS.forEach(function (campo) { campos[campo] = $('[data-ci-campo="' + campo + '"]').value; });
+        return JSON.stringify({libre: estado.libre, encuadre: estado.encuadre, campos: campos, token: estado.token,
+            video: estado.video || ''});
+    }
+
+    function restaurarIA(previo) {
+        if (previo.campos && typeof previo.campos === 'object') {
+            CAMPOS.forEach(function (campo) {
+                if (typeof previo.campos[campo] === 'string') { $('[data-ci-campo="' + campo + '"]').value = previo.campos[campo]; }
+            });
+            espejar();
+        }
+        if (previo.token && previo.token !== estado.token) {
+            estado.token = previo.token;
+            pintarTira();
+        }
+        if (typeof previo.video === 'string' && previo.video !== (estado.video || '')) {
+            estado.video = previo.video;
+            mostrarVideo();
+        }
+        if (previo.campos || previo.token) { programarGuardado(); }
+    }
+
+    function cerrarIA() {
+        ia.modo = '';
+        ia.propuesta = '';
+        ia.video = null;
+        $('[data-ci-ia-panel]').hidden = true;
+    }
+
+    function mostrarPanel(modo) {
+        texto('[data-ci-ia-titulo]', modo === 'texto' ? 'Pedir a la IA · ' + NOMBRES[estado.elegido]
+            : modo === 'video' ? 'Pedir a la IA un cambio en el video' : 'Pedir a la IA un cambio en la imagen');
+        $$('[data-ci-ia-chips]').forEach(function (grupo) { grupo.hidden = grupo.dataset.ciIaChips !== modo; });
+        $$('[data-ci-ia-pasara]').forEach(function (nota) { nota.hidden = nota.dataset.ciIaPasara !== modo; });
+        $('[data-ci-ia-pedido]').placeholder = modo === 'texto' ? 'Ej.: hazlo más corto y directo'
+            : modo === 'video' ? 'Ej.: más movimiento de cámara' : 'Ej.: que sea de noche';
+        $('[data-ci-ia-panel]').hidden = false;
+    }
+
+    function ocultarPropuesta() {
+        $('[data-ci-ia-propuesta]').hidden = true;
+        var previa = $('[data-ci-ia-video]');
+        previa.hidden = true;
+        previa.removeAttribute('src');
+    }
+
+    function abrirIA(modo) {
+        var campo = CAMPO_DE[estado.elegido];
+        if (modo === 'texto' && !campo) { return; }
+        ia.modo = modo;
+        ia.elemento = estado.elegido;
+        ia.campo = campo || '';
+        ia.propuesta = '';
+        ia.video = null;
+        ocultarPropuesta();
+        mostrarPanel(modo);
+        $('[data-ci-ia-pedido]').value = '';
+        texto('[data-ci-ia-estado]', modo === 'video' && estado.videoIA ? 'Ya se está generando un cambio en tu video…' : '');
+        $('[data-ci-ia-pedido]').focus();
+    }
+
+    function pedirIA(boton) {
+        var pedido = $('[data-ci-ia-pedido]').value.trim();
+        if (!pedido) { texto('[data-ci-ia-estado]', 'Escribe qué quieres cambiar o elige un ejemplo.'); return; }
+        if (ia.modo === 'imagen') { cambiarImagenIA(boton, pedido); return; }
+        if (ia.modo === 'video') { pedirVideoIA(boton, pedido); return; }
+        var campo = ia.campo;
+        boton.disabled = true;
+        $('[data-ci-ia-propuesta]').hidden = true;
+        texto('[data-ci-ia-estado]', 'La IA está escribiendo una propuesta…');
+        pedirJson({action: 'ia_elemento', campo: campo, actual: $('[data-ci-campo="' + campo + '"]').value, pedido: pedido,
+            idea: $('[data-ci-idea]').value}).then(function (json) {
+            if (json.error) { texto('[data-ci-ia-estado]', json.message); return; }
+            if (ia.modo !== 'texto' || ia.campo !== campo) { return; }
+            ia.propuesta = json.propuesta || '';
+            texto('[data-ci-ia-texto]', ia.propuesta);
+            $('[data-ci-ia-propuesta]').hidden = !ia.propuesta;
+            texto('[data-ci-ia-estado]', '');
+        }).catch(function () {
+            texto('[data-ci-ia-estado]', 'No se pudo pedir el cambio. Inténtalo de nuevo.');
+        }).then(function () { boton.disabled = false; });
+    }
+
+    function pedirVideoIA(boton, pedido) {
+        if (estado.videoIA) { texto('[data-ci-ia-estado]', 'Ya se está generando un cambio en tu video: espera a que termine.'); return; }
+        var reproductor = $('[data-ci-video]');
+        boton.disabled = true;
+        ocultarPropuesta();
+        texto('[data-ci-ia-estado]', 'Pidiendo el clip…');
+        pedirJson({action: 'ia_video', imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, pedido: pedido,
+            segundo: reproductor && reproductor.currentTime ? reproductor.currentTime.toFixed(2) : '0'}).then(function (json) {
+            if (json.error) { texto('[data-ci-ia-estado]', json.message); return; }
+            estado.videoIA = {id: json.id, segundos: json.segundos || 0};
+            guardarYa();
+            texto('[data-ci-ia-estado]', 'Generando tu clip de ' + (json.segundos || '') + ' s con IA. Tarda unos minutos: puedes seguir trabajando.');
+            programarSondeo(ESPERA_SONDEO);
+        }).catch(function () {
+            texto('[data-ci-ia-estado]', 'No se pudo pedir el cambio. Inténtalo de nuevo.');
+        }).then(function () { boton.disabled = false; });
+    }
+
+    function programarSondeo(espera) {
+        clearTimeout(temporizadorSondeo);
+        temporizadorSondeo = setTimeout(sondearVideo, espera);
+    }
+
+    function minutos(segundos) {
+        var total = Math.max(0, parseInt(segundos, 10) || 0);
+        return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+    }
+
+    function sondearVideo() {
+        if (!estado.videoIA) { return; }
+        var pedido = estado.videoIA;
+        pedirJson({action: 'ia_video_estado', id: pedido.id}).then(function (json) {
+            if (!estado.videoIA || estado.videoIA.id !== pedido.id) { return; }
+            if (json.estado === 'generando') {
+                if (ia.modo === 'video') { texto('[data-ci-ia-estado]', 'Generando tu clip con IA… ' + minutos(json.transcurrido)); }
+                programarSondeo(ESPERA_SONDEO);
+                return;
+            }
+            estado.videoIA = null;
+            if (json.estado !== 'listo' || !json.token) {
+                if (ia.modo !== 'video') { abrirIA('video'); }
+                texto('[data-ci-ia-estado]', json.message || 'No se pudo generar el video.');
+                guardarYa();
+                return;
+            }
+            estado.imagenes.push({token: json.token, url: json.url, video: json.video || '', propia: true});
+            pintarTira();
+            if (ia.modo !== 'video') { abrirIA('video'); }
+            ia.video = {token: json.token, video: json.video || ''};
+            texto('[data-ci-ia-texto]', 'Tu clip nuevo está listo. Tu video no cambió: pulsa «Usar» para ponerlo.');
+            var previa = $('[data-ci-ia-video]');
+            previa.src = json.video || '';
+            previa.hidden = !json.video;
+            $('[data-ci-ia-propuesta]').hidden = false;
+            texto('[data-ci-ia-estado]', '');
+            guardarYa();
+        }).catch(function () {
+            programarSondeo(ESPERA_SONDEO * 2);
+        });
+    }
+
+    function descartarPropuesta() {
+        if (ia.video) {
+            var token = ia.video.token;
+            estado.imagenes = estado.imagenes.filter(function (imagen) { return imagen.token !== token; });
+            pintarTira();
+            guardarYa();
+        }
+        ia.propuesta = '';
+        ia.video = null;
+        ocultarPropuesta();
+        texto('[data-ci-ia-estado]', 'Descartado: no cambió nada.');
+    }
+
+    function usarPropuesta() {
+        if (ia.modo === 'video' && ia.video) {
+            guardarDeshacer(fotoIA());
+            estado.token = ia.video.token;
+            estado.video = ia.video.video;
+            ia.video = null;
+            ocultarPropuesta();
+            pintarTira();
+            mostrarVideo();
+            componer();
+            guardarYa();
+            texto('[data-ci-ia-estado]', 'Listo: tu video ahora es el clip nuevo. «Deshacer» vuelve al anterior.');
+            pintarBarra();
+            return;
+        }
+        if (ia.modo !== 'texto' || !ia.propuesta) { return; }
+        guardarDeshacer(fotoIA());
+        $('[data-ci-campo="' + ia.campo + '"]').value = ia.propuesta;
+        espejar();
+        componer();
+        guardarYa();
+        ia.propuesta = '';
+        $('[data-ci-ia-propuesta]').hidden = true;
+        texto('[data-ci-ia-estado]', 'Listo: se aplicó. «Deshacer» lo revierte.');
+        pintarBarra();
+    }
+
+    function cambiarImagenIA(boton, pedido) {
+        var escena = ($('[data-ci-campo="escena"]').value || '').trim() || $('[data-ci-idea]').value.trim();
+        boton.disabled = true;
+        texto('[data-ci-ia-estado]', '');
+        var listo = cargando(boton, 'La IA está cambiando tu imagen…', 'Puede tardar hasta un minuto. No cierres esta página.');
+        pedirJson({action: 'ia_cambiar_imagen', imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, pedido: pedido, escena: escena,
+            estilo: marcado('ci_estilo'), posicion: marcado('ci_arte_posicion') || marcado('ci_posicion'),
+            tipo: estado.tipo}).then(function (json) {
+            if (json.error) { texto('[data-ci-ia-estado]', json.message); return; }
+            if (!json.imagen || !json.imagen.token) { texto('[data-ci-ia-estado]', 'No llegó ninguna imagen. Inténtalo de nuevo.'); return; }
+            guardarDeshacer(fotoIA());
+            estado.imagenes.push({token: json.imagen.token, url: json.imagen.url});
+            estado.token = json.imagen.token;
+            pintarTira();
+            componer();
+            guardarYa();
+            texto('[data-ci-ia-estado]', 'Listo: la imagen nueva quedó elegida y está en la tira. «Deshacer» vuelve a la anterior.');
+            pintarBarra();
+        }).catch(function () {
+            texto('[data-ci-ia-estado]', 'No se pudo cambiar la imagen. Inténtalo de nuevo.');
+        }).then(function () { listo(); boton.disabled = false; });
+    }
+
     function accionEditor(boton) {
         var accion = boton.dataset.ciAccion;
         if (accion === 'deshacer') {
@@ -529,6 +749,7 @@
             var previo = leerJsonNulo(estado.deshacer.pop()) || {};
             estado.libre = previo.libre && typeof previo.libre === 'object' ? previo.libre : null;
             estado.encuadre = previo.encuadre && typeof previo.encuadre === 'object' ? previo.encuadre : null;
+            restaurarIA(previo);
             pintarCajas();
             componer();
         } else if (accion === 'centrar') {
@@ -1251,7 +1472,7 @@
             cuentas: $$('[data-ci-cuenta]:checked').map(function (c) { return c.value; }),
             formatos: estado.formatosElegidos || {}, textos_red: copias, fecha: $('[data-ci-fecha]').value,
             hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
-            horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe,
+            horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe, video_ia: estado.videoIA || null,
             imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
                 return {token: imagen.token, propia: Boolean(imagen.propia)};
             })};
@@ -1340,7 +1561,7 @@
         estado.imagenes = (guardado.imagenes || []).filter(function (imagen) {
             return horizontalesGuardadas.indexOf(imagen.token) === -1 || (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
         }).map(function (imagen) {
-            return {token: imagen.token, url: imagen.url, propia: Boolean(imagen.propia || propias[imagen.token])};
+            return {token: imagen.token, url: imagen.url, video: imagen.video || '', propia: Boolean(imagen.propia || propias[imagen.token])};
         });
         estado.token = disponibles[datos.elegido] ? datos.elegido : (estado.imagenes[0] ? estado.imagenes[0].token : '');
         estado.video = estado.token && disponibles[estado.token] ? disponibles[estado.token].video || '' : '';
@@ -1349,6 +1570,8 @@
             if (disponibles[datos.horizontales[clave]]) { estado.horizontales[clave] = datos.horizontales[clave]; }
         });
         estado.horizontalDe = Object.keys(estado.horizontales).length ? datos.horizontal_de || '' : '';
+        estado.videoIA = datos.video_ia && datos.video_ia.id ? {id: String(datos.video_ia.id), segundos: datos.video_ia.segundos || 0} : null;
+        if (estado.videoIA) { programarSondeo(1000); }
         pintarTira();
         mostrarVideo();
         espejar();
@@ -1414,6 +1637,16 @@
         if (!boton || !raiz.contains(boton)) { return; }
         if (boton.dataset.ciIr) { ir(boton.dataset.ciIr); return; }
         if (boton.dataset.ciAccion) { accionEditor(boton); return; }
+        if (boton.dataset.ciIaAbrir) { abrirIA(boton.dataset.ciIaAbrir); return; }
+        if (boton.hasAttribute('data-ci-ia-cerrar')) { cerrarIA(); return; }
+        if (boton.hasAttribute('data-ci-ia-chip')) {
+            $('[data-ci-ia-pedido]').value = boton.textContent.trim();
+            pedirIA($('[data-ci-ia-pedir]'));
+            return;
+        }
+        if (boton.hasAttribute('data-ci-ia-pedir')) { pedirIA(boton); return; }
+        if (boton.hasAttribute('data-ci-ia-usar')) { usarPropuesta(); return; }
+        if (boton.hasAttribute('data-ci-ia-descartar')) { descartarPropuesta(); return; }
         if (boton.hasAttribute('data-ci-ejemplo')) {
             $('[data-ci-idea]').value = boton.textContent.trim();
             $('[data-ci-idea]').focus();
@@ -1426,6 +1659,11 @@
         } else if (boton.classList.contains('ci-variante')) {
             if (boton.dataset.ciToken) {
                 estado.token = boton.dataset.ciToken;
+                var elegida = estado.imagenes.filter(function (imagen) { return imagen.token === estado.token; })[0];
+                if (esVideo() && elegida && elegida.video) {
+                    estado.video = elegida.video;
+                    mostrarVideo();
+                }
                 pintarTira();
                 componer();
             }
@@ -1544,6 +1782,15 @@
     video.addEventListener('timeupdate', function () {
         var hasta = parseFloat($('[data-ci-hasta]').value || '0');
         $('[data-ci-capa]').classList.toggle('ci-video-capa-oculta', hasta > 0 && video.currentTime >= hasta);
+    });
+
+    $('[data-ci-ia-pedido]').addEventListener('keydown', function (evento) {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            pedirIA($('[data-ci-ia-pedir]'));
+        } else if (evento.key === 'Escape') {
+            cerrarIA();
+        }
     });
 
     raiz.addEventListener('input', programarGuardado);

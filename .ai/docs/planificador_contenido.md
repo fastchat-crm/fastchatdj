@@ -1511,3 +1511,36 @@ al recargar.
 - **Sin migración no se rompe nada:** toda lectura de la tabla va en un savepoint y, si falta, devuelve vacío o None con
   `logger.warning`; el guardado responde «Los borradores todavía no están activos».
 - Pruebas: `whatsapp.test_borradores_crear_ia`.
+
+## «Pedir a la IA» sobre un elemento del arte (lote 1 del Plan de generación, 2026-12-10)
+
+En el editor de Crear con IA, la barra del elemento elegido ofrece **«Pedir a la IA»** y, sin elemento elegido,
+**«Pedir a la IA un cambio en la imagen»** (o **«… en el video»** en una pieza de tipo Video). Se abre un panel con
+chips de ejemplo y un campo libre (Enter pide, Esc cierra). Todo cambio con IA usa **siempre la clave por defecto de
+su función** (`crm/claves_defecto.py` vía `crm.ia_disponible`); el código no elige proveedor: decide la capacidad del
+modelo de esa clave (`crm/claves_defecto.CAPACIDADES_MODELO`, `agents_ai/providers/capacidades.py`).
+
+- **Textos** (título, subtítulo, botón, precio): acción `ia_elemento` → `crear_con_ia.proponer_elemento`, con el
+  Redactor y la clave de uso general. Manda el texto actual, la idea, la marca y el pedido («Más corto», «Más
+  llamativo», «Más formal», «Con emoji», «Otra versión» o libre) y devuelve solo ese campo con las reglas de largo de
+  siempre (título ≤ 6 palabras en tipo oración; subtítulo ≤ 10; botón ≤ 3; el precio solo si las fuentes traen un
+  número). **No aplica nada**: la pantalla muestra «Propuesta de la IA · todavía no se aplicó» con **Usar** /
+  **Descartar**; «Usar» pone el texto, entra en Deshacer, redibuja y guarda el borrador. Tope: `MAX_PEDIDOS_ELEMENTO`
+  (20) por persona y día, más el tope por hora de la marca.
+- **Imagen**: acción `ia_cambiar_imagen` → `crear_con_ia.cambiar_imagen`. Si el modelo de la clave por defecto de
+  IMÁGENES tiene la capacidad `edita` (hoy Magnific FLUX.2 Pro, `input_image`), se manda la imagen elegida (≤ 1440 px) y
+  el pedido; si no (MiniMax image-01), se genera una imagen nueva con la escena original y el pedido, mismo estilo y
+  posición. «Esto es lo que pasará» lo dice antes (`texto_pasara_cambio_imagen`). El resultado entra como una variante
+  más en la tira y queda elegida; «Deshacer» vuelve a la anterior. Mismos candado, vueltas por pieza
+  (`MAX_TURNOS_PIEZA`), topes y cortes que `ia_variantes`.
+- **Video** (tipo Video con video base): acciones `ia_video` y `ia_video_estado` → `whatsapp/cambio_video_ia.py`, con la
+  clave por defecto de VIDEO. Video a video solo si el modelo tiene `edita_video` (ninguno integrado hoy); si no, toma
+  el cuadro del segundo que se ve en el editor y pide un clip desde esa imagen y el pedido (`video_desde_imagen`:
+  MiniMax H3 con `first_frame`, Kling 2.6 Pro con `image`), de la duración del video o la más cercana (Kling 5 o 10 s;
+  MiniMax de 4 a 10). Es asíncrono: una tarea por persona a la vez en el estado compartido; la pantalla pregunta cada
+  8 s y cada pregunta consulta al proveedor a lo sumo una vez cada 5 s. Al terminar registra el consumo una vez,
+  descarga el MP4 (hosts del proveedor, con tope), lo revisa con ffprobe y lo deja como variante de video. El video
+  base **no cambia** hasta pulsar «Usar»; mientras tanto la variante y la tarea en curso quedan en el borrador
+  (`datos.video_ia`) y la consulta se retoma al reabrirlo. El administrador ve el costo estimado de un clip.
+- Pruebas: `whatsapp.test_crear_ia_elemento`.
+

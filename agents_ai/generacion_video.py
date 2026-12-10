@@ -13,6 +13,7 @@ Garantías, las mismas que en `agents_ai/generacion_imagen.py`:
   `TOKENS_POR_SEGUNDO` tokens de salida, con `unidad='segundo'` y el precio por segundo de
   `crm/costos_ia.PRECIOS_USD_POR_UNIDAD` congelado en `costo_usd`, y solo se registra consumo si salió el video.
 """
+import base64
 import logging
 import re
 from urllib.parse import quote, urlsplit
@@ -30,6 +31,7 @@ DURACION_PRUEBA = 4
 RESOLUCION_PRUEBA = '768P'
 PROMPT_PRUEBA_VIDEO = 'Una taza de café humeante sobre una mesa de madera, plano fijo'
 MAX_PROMPT = 1500
+MAX_BYTES_IMAGEN_INICIAL = 10 * 1024 * 1024
 TIEMPO_ESPERA = (4, 8)
 TOKENS_POR_SEGUNDO = 1000
 ORIGEN_CONSUMO = 'otro'
@@ -168,20 +170,35 @@ def _pedir(metodo, clave, ruta, uso='video', **extra):
 
 
 def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, resolucion=RESOLUCION_PRUEBA,
-                proporcion='9:16'):
+                proporcion='9:16', imagen_inicial=None):
     """Pide el clip y devuelve el id de la tarea. Sin topes ni consumo: eso lo decide quien llama. Con Magnific
     (Kling 2.6 Pro) la duración se ajusta a 5 o 10 s (`magnific.duracion_video`), `resolucion` no aplica y
-    `proporcion` elige 9:16, 16:9 o 1:1."""
+    `proporcion` elige 9:16, 16:9 o 1:1. `imagen_inicial` (JPEG, bytes) pide el clip a partir de esa imagen: solo con
+    un modelo que tenga la capacidad 'video_desde_imagen' (MiniMax H3: `image_url` con `role=first_frame` en un data
+    URI; Magnific: `image` en base64); si no, `ErrorVideo('parametros')`."""
+    from agents_ai.providers.capacidades import video_desde_imagen
     _exigir_clave_de_video(clave)
     prompt = (prompt or '').strip()
     if not prompt or not isinstance(duracion, int) or isinstance(duracion, bool) or not 4 <= duracion <= 15:
         raise ErrorVideo('parametros')
+    if imagen_inicial and not video_desde_imagen(getattr(clave, 'modelo', '')):
+        raise ErrorVideo('parametros')
     from agents_ai.providers import magnific
     if magnific.es_de_magnific(clave):
-        return _magnific(clave, magnific.crear_tarea, magnific.cuerpo_video(prompt, duracion, proporcion))
+        try:
+            cuerpo = magnific.cuerpo_video(prompt, duracion, proporcion, imagen_inicial)
+        except magnific.ErrorMagnific:
+            raise ErrorVideo('parametros', proveedor='Magnific') from None
+        return _magnific(clave, magnific.crear_tarea, cuerpo)
+    contenido = [{'type': 'text', 'text': prompt[:MAX_PROMPT]}]
+    if imagen_inicial:
+        if len(imagen_inicial) > MAX_BYTES_IMAGEN_INICIAL:
+            raise ErrorVideo('parametros')
+        contenido.append({'type': 'image_url', 'role': 'first_frame', 'image_url': {
+            'url': 'data:image/jpeg;base64,' + base64.b64encode(imagen_inicial).decode('ascii')}})
     datos = _pedir('POST', clave, 'video_generation', json={
-        'model': clave.modelo, 'content': [{'type': 'text', 'text': prompt[:MAX_PROMPT]}],
-        'resolution': resolucion, 'duration': duracion, 'generate_audio': False})
+        'model': clave.modelo, 'content': contenido, 'resolution': resolucion, 'duration': duracion,
+        'generate_audio': False})
     tarea = str(datos.get('task_id') or '').strip()
     if not ID_VALIDO.match(tarea):
         raise ErrorVideo('respuesta')
