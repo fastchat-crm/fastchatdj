@@ -851,8 +851,9 @@ ningún trámite tiene formulario, casilla ni «Marcar como hecho»: todos está
 Comprobado es «Listo», No está listo es «Falta» y No se pudo comprobar es «No se pudo comprobar» (aviso), nunca listo; el
 pie dice «Consultado por el sistema el …» en vez de «Comprobado por el sistema el …» (`_paso_comprobar.html` y
 `conexiones.js`, que también cambia la insignia). **Marcas a mano de antes**: cualquier estado guardado que no sea
-pendiente queda en gris (insignia `bg-secondary` «Sin comprobar», `comprobar_pasos.MANO_ANTES`; el detalle empieza por
-«Confirmado a mano antes, sin comprobar: pulsa «Comprobar»») mientras «Comprobar» no diga Comprobado, y no cuenta. En Meta tampoco deja lista ninguna capacidad («Conexión de un clic»): `estado_meta._un_clic` solo acepta la
+pendiente queda en gris (insignia `bg-secondary` «Sin comprobar», `comprobar_pasos.MANO_ANTES`, con «Confirmado a mano
+antes, sin comprobar: pulsa «Comprobar»» en el lugar del resultado) mientras «Comprobar» no dé ningún resultado, y no
+cuenta. Ver §10 sexdecies: con cualquier resultado ese aviso ya no se muestra. En Meta tampoco deja lista ninguna capacidad («Conexión de un clic»): `estado_meta._un_clic` solo acepta la
 lectura de Meta, el último «Comprobar» o la conexión de un cliente. Cualquier «Comprobar» reciente la reemplaza.
 
 | Red | Trámite | Cómo se comprueba | Fuente oficial |
@@ -918,3 +919,31 @@ Pantalla: `/whatsapp/sesiones/` → "Conectar una red" → "Enlazar por QR (modo
 - **Estilo**: botones `btn btn-primary` y `btn btn-light` del sistema `fc-botones`; la casilla marcada usa `--fc-btn-primario` (no el celeste del tema); el botón de cerrar mide 44 px por debajo de 992 px.
 - **Registros para diagnosticar**: `journalctl -u fastchatdj` muestra `WEBHOOK_EVENT type=qr_code` por cada código que entrega Node. En nginx, `baileys_start` responde unos 66 bytes y cada `baileys_status` con código unos 6,4 KB. Un 404 de 40 bytes en `/whatsapp/webhook_handler/` es "Sesión no encontrada" (Node reintenta eventos de una cuenta que ya se eliminó en Django), no una ruta rota.
 - Pruebas: `whatsapp/test_qr_baileys.py`.
+
+## 10 sexdecies. Trámites: el resultado manda y App Review sin cortar (2026-12-10)
+
+Pedido del dueño sobre la lista «Trámites en Meta» (vale para todas las redes con «Comprobar»):
+
+- **Sin el aviso viejo cuando hay resultado.** El aviso «Confirmado a mano antes, sin comprobar…» ya no se suma al
+  detalle del paso: va en `item['mano_antes']` (`comprobar_pasos._gris_mano_antes`) y `_paso_comprobar.html` lo pinta en
+  el lugar del resultado, solo si no hay ningún resultado de «Comprobar». Con un resultado (Comprobado, No está listo o
+  No se pudo comprobar) desaparece; el primer «Comprobar» sin recargar lo reemplaza porque `conexiones.js` reescribe ese
+  mismo texto. Una marca vieja con «No se pudo comprobar» queda con la insignia «No se pudo comprobar» (antes, gris). Lo
+  mismo en «Probar conexión» de TikTok (`conexiones._paso_live_tiktok`: cualquier resultado guardado manda, con
+  «Consultado el …» si no se pudo) y en el detalle de «Conexión de un clic» (`estado_meta._consultado`: «Meta no la dejó
+  leer en el último «Comprobar»» / «el último «Comprobar» no pudo deducirlo»).
+- **«No se pudo comprobar» una sola vez.** Cuando la insignia ya lo dice, el resultado no repite el título
+  (`item['resultado']['titulo']` vacío; en `conexiones.js`, título vacío si la fila tiene insignia).
+- **App Review entero.** `_meta_acceso_avanzado` devuelve los permisos sin aprobar como lista aparte (tercer valor de la
+  función); `comprobar_pasos.comprobar` la guarda en `lista` (hasta `MAX_LISTA` nombres de 80 caracteres) y la vista la
+  devuelve; la plantilla y el JS la pintan como chips (`cx-paso-lista`, `cx-chip cx-chip-falta`), sin cortar. El texto
+  del resultado se guarda hasta `LARGO_RESULTADO` (600) con `comprobar_pasos._corto`, que nunca parte una palabra (corta
+  en el último espacio y termina en «…»); los resultados viejos guardados cortados en 400 se muestran hasta la última
+  palabra entera (`_texto_guardado`). «Comprobar» de nuevo trae la lista completa.
+- **Qué significa «no aprobado».** El trámite lleva `practica` (`_tramite(..., practica=...)`), que `_estado_meta.html`
+  pinta en una línea: «Sin aprobar, en la práctica: mientras la app esté en modo Development solo se conectan las
+  personas con un rol en la app; un cliente sin rol necesita el Acceso avanzado de cada permiso y la app en modo Live.»
+- CSS `conexiones.css?v2.5` y `conexiones.js?v2.5`. Pruebas: `seguridad/test_tiktok_meta_comprobaciones.py`
+  (`test_app_review_pinta_todos_los_permisos_sin_cortar`, `test_un_texto_viejo_cortado_no_parte_una_palabra`,
+  `test_con_un_resultado_la_marca_a_mano_de_antes_no_se_menciona`, y las de marcas viejas ajustadas) y
+  `seguridad/test_estado_meta.py` (`test_con_un_resultado_de_comprobar_la_marca_a_mano_no_se_menciona`).

@@ -63,6 +63,11 @@ CUENTAS_META_POR_TIPO = 2
 # «App en modo Live» no empieza una lectura a Meta si ya pasaron más de estos segundos: con el tiempo máximo de una
 # lectura (`conexiones.TIEMPO_MAXIMO`, 3,05 + 6 s) termina antes de los 20 s del AJAX de la pantalla.
 PLAZO_META_LIVE_SEG = 10
+# Largo del texto guardado de cada resultado (antes se cortaba en `LARGO_ANTERIOR`, a veces a mitad de palabra) y
+# cuántos nombres sueltos guarda (los permisos sin aprobar de App Review van aparte, como lista, y se pintan enteros).
+LARGO_RESULTADO = 600
+LARGO_ANTERIOR = 400
+MAX_LISTA = 40
 
 
 def _sin_cuenta(red):
@@ -618,8 +623,8 @@ def _meta_acceso_avanzado(_red, _filas):
     sin_aprobar = [n for n in requeridos if estados.get(n) != pm.APROBADO]
     if sin_aprobar:
         return NO_LISTO, (f'Meta dice que {len(sin_aprobar)} de {len(requeridos)} permisos que usan tus clientes no '
-                          f"están aprobados en App Review: {', '.join(sin_aprobar)}. Pídelos en App Review > "
-                          'Permissions and Features.')
+                          'están aprobados en App Review (abajo, cada uno). Pídelos en App Review > Permissions and '
+                          'Features.'), sin_aprobar
     return COMPROBADO, (f'Meta dice que los {len(requeridos)} permisos que usan tus clientes están aprobados en App '
                         'Review (estado live en /{app-id}/permissions).')
 
@@ -837,6 +842,25 @@ def _validar(red, paso):
         raise conexiones.ErrorDeValidacion({'paso': 'Ese paso no existe en esta red.'})
 
 
+def _corto(texto, maximo):
+    """Texto de una línea de hasta `maximo` caracteres sin partir una palabra: si sobra, corta en el último espacio y
+    termina en «…»."""
+    from seguridad import conexiones
+    limpio = conexiones._texto(texto, len(str(texto or '')))
+    if len(limpio) <= maximo:
+        return limpio
+    return limpio[:maximo + 1].rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
+
+
+def _lista(valores):
+    """Nombres sueltos de un resultado (los permisos sin aprobar de App Review): textos cortos, como mucho
+    `MAX_LISTA`. Lo que no sea una lista de textos queda vacío."""
+    from seguridad import conexiones
+    if not isinstance(valores, (list, tuple)):
+        return []
+    return [conexiones._texto(v, 80) for v in valores if isinstance(v, str) and v.strip()][:MAX_LISTA]
+
+
 def comprobar(red, paso):
     """Comprueba un paso automático, guarda el resultado sin secretos y lo devuelve."""
     from seguridad import conexiones
@@ -845,16 +869,18 @@ def comprobar(red, paso):
         raise conexiones.ErrorDeValidacion({'paso': 'Ese paso se confirma a mano: la red no deja leerlo.'})
     filas = conexiones._filas()
     try:
-        estado, texto = funcion(red, paso)(red, filas)
+        estado, texto, *lista = funcion(red, paso)(red, filas)
     except conexiones.ErrorDeValidacion:
         raise
     except Exception as ex:
         logger.warning('comprobar_pasos: %s/%s no se pudo comprobar (%s)', red, paso, type(ex).__name__)
-        estado, texto = SIN_COMPROBAR, 'Falló la consulta en el servidor. Vuelve a intentarlo.'
-    dato = {'resultado': estado, 'texto': conexiones._texto(texto, 400),
+        estado, texto, lista = SIN_COMPROBAR, 'Falló la consulta en el servidor. Vuelve a intentarlo.', []
+    dato = {'resultado': estado, 'texto': _corto(texto, LARGO_RESULTADO),
             'fecha': datetime.now().isoformat(timespec='seconds')}
+    if lista and _lista(lista[0]):
+        dato['lista'] = _lista(lista[0])
     _guardar(red, paso, dato)
-    return {**dato, 'titulo': TITULO[estado]}
+    return {**dato, 'titulo': TITULO[estado], 'lista': dato.get('lista', [])}
 
 
 def marcar(red, paso, hecho, usuario):
@@ -877,16 +903,28 @@ MANO_ANTES_DETALLE = ('Confirmado a mano antes, sin comprobar: pulsa «Comprobar
 
 
 def _gris_mano_antes(item):
-    item.update(estado='aviso', estado_texto=MANO_ANTES, insignia='bg-secondary',
-                detalle=' '.join(t for t in (MANO_ANTES_DETALLE, item['detalle']) if t))
+    """Marca a mano de antes sin ningún resultado de «Comprobar»: gris, y el aviso va en `mano_antes`, que la plantilla
+    pinta en el lugar del resultado (así el primer «Comprobar» lo reemplaza sin recargar)."""
+    item.update(estado='aviso', estado_texto=MANO_ANTES, insignia='bg-secondary', mano_antes=MANO_ANTES_DETALLE)
+
+
+def _texto_guardado(dato):
+    """Texto de un resultado guardado. Los de antes de `LARGO_RESULTADO` se guardaban cortados en `LARGO_ANTERIOR`
+    caracteres, a veces a mitad de palabra: se cortan en la última palabra entera."""
+    from seguridad import conexiones
+    texto = conexiones._texto(dato.get('texto'), LARGO_RESULTADO)
+    if len(texto) == LARGO_ANTERIOR and 'lista' not in dato:
+        return _corto(texto, LARGO_ANTERIOR - 1)
+    return texto
 
 
 def agregar(red, items, filas):
     """Suma a cada paso su botón y su último resultado; un resultado automático manda sobre el estado guardado. En
     un trámite automático el estado sale solo del último «Comprobar»: Comprobado es listo, No está listo es falta y No
-    se pudo comprobar es «No se pudo comprobar» (aviso). Una marca a mano de antes (cualquier estado que no sea
-    pendiente) nunca cuenta: sin un «Comprobado» queda en gris («Sin comprobar»; el detalle empieza por «Confirmado a
-    mano antes»).
+    se pudo comprobar es «No se pudo comprobar» (aviso; la insignia ya lo dice, así que el resultado no repite el
+    título). Una marca a mano de antes (cualquier estado que no sea pendiente) nunca cuenta: sin ningún resultado de
+    «Comprobar» queda en gris («Sin comprobar», con «Confirmado a mano antes» en `mano_antes`); con cualquier resultado
+    ese aviso desaparece y manda el resultado.
     Devuelve {'sistema', 'mano', 'sin'}: pasos obligatorios listos comprobados por el sistema, confirmados a mano y
     listos solo por lo guardado (sin comprobar todavía)."""
     from seguridad import conexiones
@@ -901,19 +939,20 @@ def agregar(red, items, filas):
         fecha = conexiones._momento(dato.get('fecha'))
         item['resultado'] = None
         item['confirmado'] = None
+        item['mano_antes'] = ''
         marca_vieja = automatico and bool(item['tramite']) and item['estado'] != 'falta'
         if automatico and dato.get('resultado') in TITULO and fecha:
             item['resultado'] = {'resultado': dato['resultado'], 'titulo': TITULO[dato['resultado']],
-                                 'texto': conexiones._texto(dato.get('texto'), 400), 'fecha': fecha}
+                                 'texto': _texto_guardado(dato), 'lista': _lista(dato.get('lista')), 'fecha': fecha}
             if dato['resultado'] in ESTADO_ITEM:
                 estado = ESTADO_ITEM[dato['resultado']]
                 item.update(estado=estado, estado_texto=conexiones.TEXTO_PASO[estado],
                             insignia=conexiones.INSIGNIA_PASO[estado])
-            elif marca_vieja:
-                _gris_mano_antes(item)
             elif item['tramite']:
                 item.update(estado='aviso', estado_texto=TITULO[SIN_COMPROBAR],
                             insignia=conexiones.INSIGNIA_PASO['aviso'])
+            if item['estado_texto'] == TITULO[SIN_COMPROBAR]:
+                item['resultado']['titulo'] = ''
         elif marca_vieja:
             _gris_mano_antes(item)
         elif item['marcable'] and item['estado'] == 'ok' and dato.get('resultado') == A_MANO and fecha:

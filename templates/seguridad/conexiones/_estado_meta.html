@@ -91,6 +91,7 @@
                         <div class="col">
                             <div class="fw-medium">{{ item.texto }}{% if not item.obligatorio %} <span class="badge bg-light text-dark border">Opcional</span>{% endif %}</div>
                             {% if item.detalle %}<small class="text-muted text-break d-block">{{ item.detalle }}</small>{% endif %}
+                            {% if item.practica %}<small class="cx-practica d-block mt-1"><i class="fa fa-circle-info me-1" aria-hidden="true"></i>{{ item.practica }}</small>{% endif %}
                             {% if item.consola and not item.consola.en_plataforma %}
                                 <a class="btn btn-link btn-sm p-0" href="{{ item.consola.url }}" target="_blank" rel="noopener noreferrer"
                                    aria-label="{{ item.texto }}: ver en {{ item.consola.proveedor }} (se abre en otra pestaña)">Ver en {{ item.consola.proveedor }}<i class="fa fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></a>

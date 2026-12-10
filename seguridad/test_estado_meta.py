@@ -190,6 +190,21 @@ class CalcularTest(SimpleTestCase):
         self.assertEqual(un_clic['estado'], em.LISTO)
         self.assertIn('28/11/2026', un_clic['motivo'])
 
+    def test_con_un_resultado_de_comprobar_la_marca_a_mano_no_se_menciona(self):
+        from seguridad import comprobar_pasos as cp
+        hoy = datetime.now().isoformat(timespec='seconds')
+        pasos = {paso: {'resultado': cp.SIN_COMPROBAR, 'texto': 'Sin red.', 'fecha': hoy}
+                 for paso in ('verificacion_negocio', 'app_publicada')}
+        marca = json.dumps({'estado': 'aprobado', 'fecha': '2026-10-12'})
+        datos = filas(verificacion=pmeta.SIN_COMPROBAR, live=False, conexion_meta_comprobacion_pasos=json.dumps(pasos),
+                      conexion_meta_tramite_verificacion_negocio=marca, conexion_meta_tramite_app_publicada=marca)
+        un_clic = capacidades(em.calcular(datos, credenciales(), prueba(), permisos(), local(), CONSOLAS))['un_clic']
+        detalle = ' '.join(t for _, t in un_clic['detalle'])
+        self.assertEqual(un_clic['estado'], em.PENDIENTE)
+        self.assertNotIn('a mano', detalle)
+        self.assertIn('Verificación del negocio: Meta no la dejó leer en el último «Comprobar».', detalle)
+        self.assertIn('App publicada: el último «Comprobar» no pudo deducirlo.', detalle)
+
     def test_comprobar_reemplaza_las_casillas_de_un_clic(self):
         from seguridad import comprobar_pasos as cp
         hoy = datetime.now().isoformat(timespec='seconds')

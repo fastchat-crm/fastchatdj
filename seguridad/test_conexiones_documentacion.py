@@ -110,7 +110,7 @@ class DocumentacionTest(SimpleTestCase):
         css = (BASE / 'static/css/seguridad/conexiones.css').read_text()
         self.assertIn('#cx .cx-pasos > summary', css)
         self.assertNotRegex(css, r'/\*|00cdff')
-        self.assertIn('/static/css/seguridad/conexiones.css?v2.4',
+        self.assertIn('/static/css/seguridad/conexiones.css?v2.5',
                       (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
 
 

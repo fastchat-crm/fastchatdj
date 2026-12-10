@@ -835,6 +835,21 @@
 
     var INSIGNIA_PASO = {comprobado: ['Listo', 'bg-success'], no_listo: ['Falta', 'bg-warning text-dark'], sin_comprobar: ['No se pudo comprobar', 'bg-warning text-dark']};
 
+    function pintarLista(caja, lista) {
+        var zona = caja.querySelector('[data-cx-paso-lista]');
+        if (!zona) {
+            return;
+        }
+        zona.textContent = '';
+        (Array.isArray(lista) ? lista : []).forEach(function (nombre) {
+            var chip = document.createElement('span');
+            chip.className = 'cx-chip cx-chip-falta';
+            chip.textContent = String(nombre);
+            zona.appendChild(chip);
+        });
+        zona.hidden = !zona.childNodes.length;
+    }
+
     function comprobarPaso(boton) {
         var caja = boton.closest('[data-cx-paso-caja]');
         var resultado = caja ? caja.querySelector('[data-cx-paso-resultado]') : null;
@@ -853,9 +868,11 @@
             var insignia = caja.closest('li') ? caja.closest('li').querySelector('[data-cx-insignia]') : null;
             if (!respuesta || respuesta.error) {
                 pintarResultado(resultado, 'paso', 'cx-paso', {resultado: 'sin_comprobar', titulo: 'No se pudo comprobar', texto: (respuesta && respuesta.message) || FALLO}, '');
+                pintarLista(resultado, []);
                 return {resultado: 'sin_comprobar'};
             }
-            pintarResultado(resultado, 'paso', 'cx-paso', respuesta, respuesta.resultado === 'sin_comprobar' ? 'Consultado por el sistema' : 'Comprobado por el sistema');
+            pintarResultado(resultado, 'paso', 'cx-paso', $.extend({}, respuesta, {titulo: insignia && respuesta.resultado === 'sin_comprobar' ? '' : respuesta.titulo}), respuesta.resultado === 'sin_comprobar' ? 'Consultado por el sistema' : 'Comprobado por el sistema');
+            pintarLista(resultado, respuesta.lista);
             if (insignia && INSIGNIA_PASO[respuesta.resultado]) {
                 insignia.className = 'badge ' + INSIGNIA_PASO[respuesta.resultado][1];
                 insignia.textContent = INSIGNIA_PASO[respuesta.resultado][0];
@@ -864,6 +881,7 @@
             return respuesta;
         }, function (xhr) {
             pintarResultado(resultado, 'paso', 'cx-paso', {resultado: 'sin_comprobar', titulo: 'No se pudo comprobar', texto: textoDeFallo(xhr)}, '');
+            pintarLista(resultado, []);
             return $.Deferred().resolve({resultado: 'sin_comprobar', detener: xhr.status === 429 || xhr.status === 403}).promise();
         }).always(function () {
             boton.disabled = false;

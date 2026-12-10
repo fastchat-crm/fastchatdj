@@ -257,6 +257,13 @@ class TikTokLiveTest(Base):
         paso = cx._paso_live_tiktok(dict(self.filas), cx.TIKTOK_PRODUCCION)
         self.assertEqual(paso['estado'], 'aviso')
         self.assertIn('Confirmado a mano antes el 02/11/2026, sin comprobar', paso['detalle'])
+        self.filas[cp.llave('tiktok')] = json.dumps({'revision_app': {
+            'resultado': cp.SIN_COMPROBAR, 'texto': 'TikTok no respondió.',
+            'fecha': datetime.now().isoformat(timespec='seconds')}})
+        paso = cx._paso_live_tiktok(dict(self.filas), cx.TIKTOK_PRODUCCION)
+        self.assertEqual(paso['estado'], 'aviso')
+        self.assertIn('TikTok no respondió. (Consultado el', paso['detalle'])
+        self.assertNotIn('a mano', paso['detalle'])
         self.assertEqual(self.llamadas, [])
 
     def test_una_marca_a_mano_vieja_queda_gris_y_no_cuenta(self):
@@ -266,8 +273,12 @@ class TikTokLiveTest(Base):
         item = next(i for i in red['comprobacion'] if i['paso'] == 'revision_app')
         self.assertEqual((item['estado'], item['estado_texto'], item['insignia']),
                          ('aviso', 'Sin comprobar', 'bg-secondary'))
-        self.assertTrue(item['detalle'].startswith('Confirmado a mano antes, sin comprobar: pulsa «Comprobar».'))
-        self.assertIn('No cuenta como listo', item['detalle'])
+        self.assertNotIn('a mano', item['detalle'])
+        self.assertTrue(item['mano_antes'].startswith('Confirmado a mano antes, sin comprobar: pulsa «Comprobar».'))
+        self.assertIn('No cuenta como listo', item['mano_antes'])
+        html = render_to_string('seguridad/conexiones/_paso_comprobar.html', {'item': item, 'red': {'clave': 'tiktok'}})
+        self.assertIn('<span data-cx-paso-texto>Confirmado a mano antes, sin comprobar', html)
+        self.assertNotIn('Sin comprobar todavía', html)
         self.filas[cp.llave('tiktok')] = json.dumps({'revision_app': {
             'resultado': cp.COMPROBADO, 'texto': 'ok', 'fecha': datetime.now().isoformat(timespec='seconds')}})
         item = next(i for i in cx.red_para_pantalla('tiktok')['comprobacion'] if i['paso'] == 'revision_app')
@@ -277,9 +288,8 @@ class TikTokLiveTest(Base):
         self.cargar_tiktok()
         ahora = datetime.now().isoformat(timespec='seconds')
         for red, paso in (('tiktok', 'revision_app'), ('youtube', 'verificacion_app'), ('linkedin', 'nivel_estandar')):
-            for marca, esperado in ((cx.APROBADO, ('aviso', 'Sin comprobar', 'bg-secondary')),
-                                    (cx.EN_REVISION, ('aviso', 'Sin comprobar', 'bg-secondary')),
-                                    (None, ('aviso', 'No se pudo comprobar', 'bg-warning text-dark'))):
+            for marca in (cx.APROBADO, cx.EN_REVISION, None):
+                esperado = ('aviso', 'No se pudo comprobar', 'bg-warning text-dark')
                 self.filas.pop(f'conexion_{red}_tramite_{paso}', None)
                 if marca:
                     self.filas[f'conexion_{red}_tramite_{paso}'] = json.dumps({'estado': marca, 'fecha': '2026-11-02'})
@@ -292,6 +302,9 @@ class TikTokLiveTest(Base):
                 html = render_to_string('seguridad/conexiones/_paso_comprobar.html', {'item': item, 'red': red_pantalla})
                 self.assertIn('Consultado por el sistema el', html)
                 self.assertNotIn('Comprobado por el sistema', html)
+                self.assertNotIn('a mano', html + item['detalle'], (red, marca))
+                self.assertEqual(html.count('No se pudo comprobar'), 0, (red, marca))
+                self.assertIn('<b data-cx-paso-titulo></b> <span data-cx-paso-texto>Sin red.</span>', html)
 
 
 class TikTokAuditoriaTest(Base):
@@ -368,7 +381,8 @@ class MetaTest(Base):
         cuerpo = self.comprobar('meta', 'acceso_avanzado')
         self.assertEqual(cuerpo['resultado'], cp.NO_LISTO)
         self.assertIn(f'1 de {len(requeridos)} permisos', cuerpo['texto'])
-        self.assertIn('pages_messaging', cuerpo['texto'])
+        self.assertEqual(cuerpo['lista'], ['pages_messaging'])
+        self.assertEqual(json.loads(self.filas[cp.llave('meta')])['acceso_avanzado']['lista'], ['pages_messaging'])
         cache.clear()
         self.graph[f'/{APP_ID}/permissions'] = requests.Timeout('x')
         self.assertEqual(self.comprobar('meta', 'acceso_avanzado')['resultado'], cp.SIN_COMPROBAR)
@@ -533,6 +547,50 @@ class MetaTest(Base):
                                             perfil=perfiles.CLIENTE)
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(self.llamadas, [])
+
+    def test_app_review_pinta_todos_los_permisos_sin_cortar(self):
+        requeridos = [p['nombre'] for p in pm.CATALOGO if not p['opcional']]
+        self.graph[f'/{APP_ID}/permissions'] = respuesta_http(200, {'data': [
+            {'permission': p, 'status': 'unapproved'} for p in requeridos]})
+        cuerpo = self.comprobar('meta', 'acceso_avanzado')
+        self.assertEqual(cuerpo['lista'], requeridos)
+        self.assertLessEqual(len(cuerpo['texto']), cp.LARGO_RESULTADO)
+        red = cx.red_para_pantalla('meta')
+        html = render_to_string('seguridad/conexiones/_red.html',
+                                {'red': red, 'ruta': RUTA, 'hoy': date.today().isoformat()})
+        for nombre in requeridos:
+            self.assertIn(f'<span class="cx-chip cx-chip-falta">{nombre}</span>', html)
+        self.assertIn('Sin aprobar, en la práctica: mientras la app esté en modo Development solo se conectan las '
+                      'personas con un rol en la app', html)
+        self.assertEqual(html.count('cx-practica'), 1)
+
+    def test_un_texto_viejo_cortado_no_parte_una_palabra(self):
+        viejo = ('Meta dice que 9 de 12 permisos no están aprobados: ' + ', '.join(['instagram_manage_messages'] * 20))
+        self.filas[cp.llave('meta')] = json.dumps({'acceso_avanzado': {
+            'resultado': cp.NO_LISTO, 'texto': viejo[:cp.LARGO_ANTERIOR],
+            'fecha': datetime.now().isoformat(timespec='seconds')}})
+        avanzado = next(t for t in cx.red_para_pantalla('meta')['tramites_meta'] if t['paso'] == 'acceso_avanzado')
+        texto = avanzado['resultado']['texto']
+        self.assertTrue(texto.endswith('instagram_manage_messages…'), texto)
+        self.assertEqual(cp._corto('uno dos tres', 7), 'uno dos…')
+        self.assertEqual(cp._corto('uno dos', 20), 'uno dos')
+        self.assertEqual(cp._lista(['a', 3, '', 'b']), ['a', 'b'])
+        self.assertEqual(cp._lista('a,b'), [])
+
+    def test_con_un_resultado_la_marca_a_mano_de_antes_no_se_menciona(self):
+        self.filas['conexion_meta_tramite_verificacion_negocio'] = json.dumps({'estado': cx.APROBADO,
+                                                                                'fecha': '2026-11-02'})
+        item = next(t for t in cx.red_para_pantalla('meta')['tramites_meta'] if t['paso'] == 'verificacion_negocio')
+        self.assertEqual((item['estado_texto'], item['mano_antes'][:24]), (cp.MANO_ANTES, 'Confirmado a mano antes,'))
+        cuerpo = self.comprobar('meta', 'verificacion_negocio')
+        self.assertEqual(cuerpo['resultado'], cp.COMPROBADO)
+        red = cx.red_para_pantalla('meta')
+        item = next(t for t in red['tramites_meta'] if t['paso'] == 'verificacion_negocio')
+        html = render_to_string('seguridad/conexiones/_red.html',
+                                {'red': red, 'ruta': RUTA, 'hoy': date.today().isoformat()})
+        self.assertEqual((item['estado_texto'], item['mano_antes']), ('Listo', ''))
+        self.assertNotIn('Confirmado a mano antes', html)
+        self.assertIn('<b data-cx-paso-titulo>Comprobado:</b>', html)
 
     def test_la_pestana_estado_de_meta_tiene_comprobar_y_no_casillas(self):
         self.filas[cp.llave('meta')] = json.dumps({'acceso_avanzado': {

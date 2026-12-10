@@ -253,7 +253,7 @@ def _comprobar_paso(request):
     log(f"Conexiones: comprobó el paso «{paso}» de {red} ({resultado['titulo']})", request, 'view')
     fecha = conexiones._momento(resultado['fecha'])
     return JsonResponse({'error': False, 'red': red, 'paso': paso, 'resultado': resultado['resultado'],
-                         'titulo': resultado['titulo'], 'texto': resultado['texto'],
+                         'titulo': resultado['titulo'], 'texto': resultado['texto'], 'lista': resultado['lista'],
                          'fecha_texto': f'{fecha:%d/%m/%Y} a las {fecha:%H:%M}'})
 
 

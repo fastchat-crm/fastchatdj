@@ -16,7 +16,8 @@ y valido si estamos disponibles para funcionar". Diseño: /home/fastchat/staging
 - Lo que Meta no deja leer (la app publicada) se confirma solo con la evidencia de una conexión de un cliente
   (`marcar_conexion`, que llaman las vueltas de OAuth) o con «Comprobar» de los trámites de Meta
   (`comprobar_pasos`, § 10 quindecies): ya no hay casillas para marcar a mano. Una marca guardada antes se muestra
-  como «confirmada a mano antes, sin comprobar» y nunca deja una capacidad lista por sí sola.
+  como «confirmada a mano antes, sin comprobar» solo mientras «Comprobar» no dio ningún resultado, y nunca deja una
+  capacidad lista por sí sola.
 """
 import json
 import logging
@@ -280,6 +281,14 @@ def _comprobado(filas, paso):
     return None, None
 
 
+def _consultado(filas, paso):
+    """True si el trámite de Meta tiene cualquier resultado de «Comprobar» (también «No se pudo comprobar»): con uno,
+    una marca a mano de antes ya no se menciona."""
+    from seguridad import comprobar_pasos as cp, conexiones
+    dato = conexiones._json(filas, cp.llave('meta')).get(paso)
+    return isinstance(dato, dict) and dato.get('resultado') in cp.TITULO and bool(conexiones._momento(dato.get('fecha')))
+
+
 def _whatsapp(credenciales, prueba, local):
     definicion = CAPACIDADES[0]
     aviso = (local.get('avisos') or {}).get('whatsapp')
@@ -397,6 +406,9 @@ def _un_clic(credenciales, comprobacion, catalogo, filas, consolas):
         evidencias.append(_evidencia('meta', 'negocio en verificación' if negocio == 'pendiente'
                                      else 'negocio sin verificar', 'espera' if negocio == 'pendiente' else 'mal'))
         detalle.append(('espera' if negocio == 'pendiente' else 'mal', 'Meta todavía no verificó el negocio.'))
+    elif _consultado(filas, 'verificacion_negocio'):
+        detalle.append(('nada', 'Verificación del negocio: Meta no la dejó leer en el último «Comprobar». Vuelve a '
+                                'pulsarlo en los trámites de Meta.'))
     elif tramite_negocio['marcada']:
         detalle.append(('nada', 'Verificación del negocio: confirmada a mano antes, sin comprobar. Pulsa «Comprobar» en '
                                 'los trámites de Meta: no cuenta hasta que Meta la lea.'))
@@ -412,6 +424,9 @@ def _un_clic(credenciales, comprobacion, catalogo, filas, consolas):
     elif live == COMPROBADO:
         evidencias.append(_evidencia('sistema', 'conectó una cuenta alguien sin rol en la app', 'bien', cuando_live))
         detalle.append(('ok', f'App publicada (modo Live): lo dedujo «Comprobar» el {cuando_live:%d/%m/%Y}.'))
+    elif _consultado(filas, 'app_publicada'):
+        detalle.append(('nada', 'App publicada: el último «Comprobar» no pudo deducirlo. Se deduce cuando conecte una '
+                                'cuenta un cliente sin rol en la app.'))
     elif tramite_live['marcada']:
         detalle.append(('nada', 'App publicada: confirmada a mano antes, sin comprobar. Pulsa «Comprobar» en los '
                                 'trámites de Meta: no cuenta hasta que se deduzca.'))

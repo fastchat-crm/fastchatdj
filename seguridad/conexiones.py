@@ -210,8 +210,9 @@ def _campo(nombre, etiqueta, donde, secreto=False, grupo='principal', patron=Non
     }
 
 
-def _tramite(clave, nombre, tipo, ayuda, obligatorio=True):
-    return {'clave': clave, 'nombre': nombre, 'tipo': tipo, 'ayuda': ayuda, 'obligatorio': obligatorio}
+def _tramite(clave, nombre, tipo, ayuda, obligatorio=True, practica=''):
+    return {'clave': clave, 'nombre': nombre, 'tipo': tipo, 'ayuda': ayuda, 'obligatorio': obligatorio,
+            'practica': practica}
 
 
 def _dato(clave, etiqueta, donde, ruta=None, tipo='ruta', nota=''):
@@ -532,7 +533,10 @@ _DEFINICION = {
                      'Basic > Verification y se completa en el Business Manager.'),
             _tramite('acceso_avanzado', 'Permisos aprobados en App Review', 'revision',
                      'App Review > Permissions and Features > Request advanced access, para cada '
-                     'permiso que usarán tus clientes. «Comprobar» lee de Meta cuáles están aprobados.'),
+                     'permiso que usarán tus clientes. «Comprobar» lee de Meta cuáles están aprobados.',
+                     practica='Sin aprobar, en la práctica: mientras la app esté en modo Development solo se conectan '
+                              'las personas con un rol en la app; un cliente sin rol necesita el Acceso avanzado de '
+                              'cada permiso y la app en modo Live.'),
             _tramite('app_publicada', 'App en modo Live', 'hecho',
                      'En modo Development solo conectan las personas con un rol en la app: por eso se deduce '
                      'de una cuenta que conectó alguien sin rol.'),
@@ -1576,16 +1580,19 @@ def _paso_dominio_tiktok(filas):
 def _paso_live_tiktok(filas, entorno):
     """Estado Live de la app (revisión): TikTok no lo deja leer; lo deduce «Comprobar» de «Revisión de la app aprobada»
     en Estado (`comprobar_pasos._tiktok_live`). Aquí se informa su último resultado, sin otra llamada a TikTok. Una marca
-    manual guardada antes de este cambio se informa como tal. No hace fallar la prueba."""
+    manual guardada antes de este cambio se informa como tal solo si «Comprobar» no dio todavía ningún resultado. No hace
+    fallar la prueba."""
     titulo = 'Estado Live de la app (deducción)'
     if entorno == TIKTOK_SANDBOX:
         return _paso(titulo, 'opcional', 'No aplica mientras uses Sandbox: Sandbox no pasa por revisión.')
     comprobado = _json(filas, comprobar_pasos.llave('tiktok')).get('revision_app')
     comprobado = comprobado if isinstance(comprobado, dict) else {}
     momento = _momento(comprobado.get('fecha'))
-    if comprobado.get('resultado') in (comprobar_pasos.COMPROBADO, comprobar_pasos.NO_LISTO) and momento:
+    if comprobado.get('resultado') in comprobar_pasos.TITULO and momento:
         estado = 'ok' if comprobado['resultado'] == comprobar_pasos.COMPROBADO else 'aviso'
-        return _paso(titulo, estado, f"{_texto(comprobado.get('texto'), 300)} (Comprobado el {momento:%d/%m/%Y}.)")
+        hecho = 'Consultado' if comprobado['resultado'] == comprobar_pasos.SIN_COMPROBAR else 'Comprobado'
+        return _paso(titulo, estado, f"{comprobar_pasos._corto(comprobado.get('texto'), 300)} ({hecho} el "
+                                     f'{momento:%d/%m/%Y}.)')
     dato = _json(filas, _clave('tiktok', 'tramite_revision_app'))
     if dato.get('estado') == APROBADO:
         dia = _fecha(dato.get('fecha'))
@@ -2201,8 +2208,9 @@ def _tramites_meta(tramites, filas, app_id):
     items = [_item(t['nombre'], t['paso'], t['ayuda'], t['obligatorio'], 'automatico', 'estado', t['clave'])
              for t in tramites]
     comprobar_pasos.agregar('meta', items, filas)
-    for item in items:
+    for item, tramite in zip(items, tramites):
         item['consola'] = enlace_consola('meta', item['paso'], app_id)
+        item['practica'] = tramite.get('practica', '')
     return items
 
 

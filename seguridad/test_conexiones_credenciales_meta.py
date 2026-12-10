@@ -220,7 +220,7 @@ class PlantillaTest(SimpleTestCase):
                       '.cx-doc-discreto'):
             self.assertIn(f'#cx {clase}', css)
         self.assertIsNone(re.search(r'#[0-9a-fA-F]{3,8}\b|rgba?\(|/\*', css))
-        self.assertIn('conexiones.css?v2.4', (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
+        self.assertIn('conexiones.css?v2.5', (BASE / 'templates/seguridad/conexiones/panel.html').read_text())
 
 
 SECRETO_NUEVO = 'secreto-nuevo-de-ejemplo-para-guardar-7d2e'

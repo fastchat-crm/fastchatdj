@@ -722,3 +722,22 @@
         min-height: var(--fc-tactil);
     }
 }
+
+#cx .cx-paso-lista:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: .5rem 0;
+}
+
+#cx .cx-paso-lista .cx-chip {
+    min-height: 24px;
+    font-size: .75rem;
+    background: var(--fc-superficie);
+    overflow-wrap: anywhere;
+}
+
+#cx .cx-practica {
+    font-size: .8125rem;
+    color: var(--fc-texto);
+}

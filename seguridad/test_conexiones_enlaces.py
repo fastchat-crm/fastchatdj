@@ -317,7 +317,7 @@ class EstiloTest(SimpleTestCase):
         self.assertEqual(cx.INSIGNIA_PASO['falta'], 'bg-warning text-dark')
         plantilla = (Path(settings.BASE_DIR) / 'templates' / 'seguridad' / 'conexiones' / 'panel.html').read_text(
             encoding='utf-8')
-        self.assertIn('/static/css/seguridad/conexiones.css?v2.4', plantilla)
+        self.assertIn('/static/css/seguridad/conexiones.css?v2.5', plantilla)
         red = (Path(settings.BASE_DIR) / 'templates' / 'seguridad' / 'conexiones' / '_red.html').read_text(
             encoding='utf-8')
         self.assertNotIn('class="btn btn-primary btn-sm" href="{{ item.consola.url }}"', red)
