@@ -340,3 +340,17 @@ class AyudantesTest(SimpleTestCase):
         self.assertEqual(datos._tipo('instagram', 'carousel_album'), 'carrusel')
         self.assertEqual(datos._tipo('tiktok', ''), 'video')
         self.assertEqual(datos._corto(12345), '12.3 k')
+
+
+class DiaCargadoTest(SimpleTestCase):
+    def test_un_dia_con_muchas_piezas_muestra_tres_en_el_mes_y_el_resto_en_mas(self):
+        from types import SimpleNamespace as N
+        from whatsapp import calendario_semana as cs
+        dia = date(2026, 12, 10)
+        tarjetas = [N(fecha=dia, hora=f'{h:02d}:00', titulo=f'P{h}') for h in range(8, 20)]
+        mes = cs.armar_dias([dia], tarjetas, dia, mes=12)[0]
+        self.assertEqual([t.titulo for t in mes.visibles], ['P8', 'P9', 'P10'])
+        self.assertEqual(len(mes.resto), 9)
+        semana = cs.armar_dias([dia], tarjetas, dia)[0]
+        self.assertEqual(len(semana.visibles), cs.VISIBLES_SEMANA)
+        self.assertEqual(len(semana.resto), 12 - cs.VISIBLES_SEMANA)

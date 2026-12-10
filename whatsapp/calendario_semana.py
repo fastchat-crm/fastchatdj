@@ -88,9 +88,14 @@ def limites(dias):
     return datetime.combine(dias[0], time.min), datetime.combine(dias[-1] + timedelta(days=1), time.min)
 
 
+VISIBLES_MES = 3
+VISIBLES_SEMANA = 6
+
+
 def armar_dias(dias, tarjetas, hoy, mes=None, url_nueva=None, url_ia=None):
     """Días con sus tarjetas ordenadas por hora (las sin hora al final). `url_nueva(fecha)` da el enlace del "+" y
-    `url_ia(fecha)` el de "Sugerir con IA"; los dos solo desde hoy."""
+    `url_ia(fecha)` el de "Sugerir con IA"; los dos solo desde hoy. `visibles` son las primeras (3 en el mes, 6 en la
+    semana) y `resto` va en el desplegable «+N más», para que un día cargado no estire el calendario."""
     por_dia = {}
     for tarjeta in tarjetas:
         por_dia.setdefault(tarjeta.fecha, []).append(tarjeta)
@@ -102,6 +107,8 @@ def armar_dias(dias, tarjetas, hoy, mes=None, url_nueva=None, url_ia=None):
             fin_de_semana=dia.weekday() >= 5, del_mes=mes is None or dia.month == mes,
             titulo=f'{DIAS[dia.weekday()].capitalize()} {dia.day} de {MESES[dia.month - 1]}',
             tarjetas=propias, url_nueva=url_nueva(dia) if url_nueva and dia >= hoy else '',
+            visibles=propias[:VISIBLES_MES if mes is not None else VISIBLES_SEMANA],
+            resto=propias[VISIBLES_MES if mes is not None else VISIBLES_SEMANA:],
             url_ia=url_ia(dia) if url_ia and dia >= hoy else ''))
     return salida
 
