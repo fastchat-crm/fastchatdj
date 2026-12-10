@@ -229,6 +229,22 @@ def contactos_visibles(usuario):
     return Contacto.objects.filter(status=True, sesion__status=True, sesion__in=sesiones_visibles(usuario))
 
 
+def sesiones_con_historial(usuario):
+    """Las sesiones del usuario (dueño o miembro activo) aunque estén pausadas (`activo=False`): solo para mirar el
+    historial (contactos), nunca para enviar."""
+    return SesionWhatsApp.objects.filter(status=True).filter(
+        Q(usuario=usuario)
+        | Q(perfilsesionwhatsapp__usuario=usuario, perfilsesionwhatsapp__status=True)
+    ).distinct()
+
+
+def contactos_historial(usuario):
+    """Como `contactos_visibles`, pero también los de cuentas pausadas, para el listado de contactos como historial.
+    Enviar, secuencias y segmentos siguen usando `contactos_visibles` (solo sesiones activas)."""
+    from .models import Contacto
+    return Contacto.objects.filter(status=True, sesion__in=sesiones_con_historial(usuario))
+
+
 def etiquetas_del_equipo(usuario):
     """Etiquetas activas creadas por el usuario o por alguien de su equipo; todas para el superusuario."""
     from .models import EtiquetaContacto
