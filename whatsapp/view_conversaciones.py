@@ -11,6 +11,7 @@ from django.http import JsonResponse
 
 from autenticacion.models import Usuario
 from core.funciones import addData, paginador, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
+from core.paginacion import tramo, url_del_tramo
 from seguridad.templatetags.templatefunctions import encrypt
 from .forms import CambiarClasificacionForm, CambiarNombreContactoForm, AsignarAgenteForm
 from .funcionesWhatsappConversacion import (
@@ -35,7 +36,7 @@ from .funcionesWhatsappConversacion import (
 )
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
-from .bandeja import barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
+from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
 from .permisos_sesion import (
     sesiones_visibles,
     sesiones_legibles,
@@ -1855,7 +1856,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
             '-id',
         )
 
-        conv_list = list(qs)
+        conv_list, siguiente = tramo(qs, request.GET.get('desde'), CONVERSACIONES_POR_TRAMO)
         for _c in conv_list:
             if getattr(_c, 'atendida_por_meta', False) and getattr(_c, 'fecha_ultimo_entrante', None):
                 _c.vence_meta_en = _c.fecha_ultimo_entrante + _td(hours=24)
@@ -1877,6 +1878,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                                         'now': ahora_ts,
                                         'es_vista_completa': mostrar_supervisor,
                                         'sesion_numero': sesion_seleccionada.numero if sesion_seleccionada else '',
+                                        'url_mas': url_del_tramo(request, siguiente) if siguiente else '',
                                     },
                                     request=request),
             'listado_count':     len(conv_list),

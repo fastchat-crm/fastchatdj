@@ -6,3 +6,8 @@
     <p class="text-muted">{% trans "No hay conversaciones disponibles" %}</p>
 </div>
 {% endfor %}
+{% if url_mas %}
+<div class="cm-cargar-mas-fila order-last p-2 text-center">
+    <button type="button" class="btn btn-secondary btn-sm cm-cargar-mas" data-url="{{ url_mas }}">{% trans "Cargar más conversaciones" %}</button>
+</div>
+{% endif %}

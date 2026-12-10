@@ -9,10 +9,11 @@ from django.utils import timezone
 from django.http import JsonResponse
 
 from core.funciones import addData, paginador, log, leer_sesion_id, encrypt_sesion_id, decrypt_sesion_id
+from core.paginacion import tramo, url_del_tramo
 from seguridad.templatetags.templatefunctions import encrypt
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp
 from .services import WhatsAppService, get_whatsapp_service
-from .bandeja import barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
+from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
 from .permisos_sesion import (
     sesiones_legibles,
     rol_en_sesion,
@@ -471,11 +472,13 @@ def conversacionesFinalizadasSinGuardia(request, canal_fijo=None):
                 sup_ultimo_remitente=Subquery(ultimo_remitente_sup),
                 sup_fecha_ultimo=Subquery(ultima_fecha_sup),
             )
+        conversaciones, siguiente = tramo(conversaciones, request.GET.get('desde'), CONVERSACIONES_POR_TRAMO)
         return JsonResponse({
             'html': render_to_string(
                 'whatsapp/conversaciones/conversaciones_partial.html',
                 {
                     'conversaciones': conversaciones,
+                    'url_mas': url_del_tramo(request, siguiente) if siguiente else '',
                     'today': timezone.now().date(),
                     'show_date': True,
                     'es_vista_completa': mostrar_supervisor,
