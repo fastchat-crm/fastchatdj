@@ -839,7 +839,7 @@ class TableroTest(TestCase):
                       'aria-label="Revisar y aprobar', tarjeta)
         salida = open(os.path.join(RAIZ, 'templates/whatsapp/planificador/_salida.html'), encoding='utf-8').read()
         self.assertIn('rel="noopener noreferrer"', salida)
-        self.assertIn('planificador.css?v4.2', plantilla)
+        self.assertIn('planificador.css?v4.3', plantilla)
         self.assertFalse(os.path.exists(os.path.join(RAIZ, 'templates/whatsapp/planificador/_fila.html')))
         for viejo in ('.pl-franja', '.pl-fila', '.pl-columnas', '.pl-alerta', '.pl-resumen'):
             self.assertNotIn(viejo, css)

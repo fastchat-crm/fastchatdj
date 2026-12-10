@@ -3,7 +3,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/whatsapp/campanas_semaforo.css?v1.0">
-    <link rel="stylesheet" href="/static/css/whatsapp/planificador.css?v4.2">
+    <link rel="stylesheet" href="/static/css/whatsapp/planificador.css?v4.3">
     <link rel="stylesheet" href="/static/css/whatsapp/calendario_semana.css?v1.2">
     <link rel="stylesheet" href="/static/css/whatsapp/planificador_ia.css?v1.5">
 {% endblock %}
@@ -23,7 +23,7 @@
                 {% for e in enlaces_marca %}<a class="btn pl-btn btn-light btn-sm pc-enlace-marca" href="{{ e.url }}"><i class="{{ e.icono }} me-2" aria-hidden="true"></i>{{ e.nombre|traducir }}</a>{% endfor %}
                 {% if ia_posible %}
                     <a class="btn pl-btn btn-light" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
-                    {% if pestana != 'plan' %}<a class="btn pl-btn btn-primary" href="{{ url_crear_ia }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Generar con IA" %}</a>{% endif %}
+                    {% if pestana != 'plan' %}<a class="btn pl-btn btn-primary pl-btn-ia" href="{{ url_crear_ia }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Generar con IA" %}</a>{% endif %}
                 {% else %}
                     <a class="btn pl-btn btn-primary" href="?{{ qs_aqui }}&amp;nueva=1" data-pl-modal="nueva"><i class="fa fa-plus me-2" aria-hidden="true"></i>{% trans "Nueva pieza" %}</a>
                 {% endif %}

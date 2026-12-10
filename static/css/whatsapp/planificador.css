@@ -3557,3 +3557,45 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
     color: #6b7280;
     font-size: 12px;
 }
+
+.btn.pl-btn-ia {
+    min-height: 46px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 999px;
+    background: #6d28d9;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    box-shadow: 0 0 0 0 rgba(109, 40, 217, .45), 0 6px 18px rgba(109, 40, 217, .35);
+    animation: pl-ia-latido 2.4s ease-out infinite;
+}
+
+.btn.pl-btn-ia:hover,
+.btn.pl-btn-ia:focus-visible {
+    background: #5b21b6;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.btn.pl-btn-ia .fa {
+    font-size: 17px;
+}
+
+@keyframes pl-ia-latido {
+    0% {
+        box-shadow: 0 0 0 0 rgba(109, 40, 217, .45), 0 6px 18px rgba(109, 40, 217, .35);
+    }
+    70% {
+        box-shadow: 0 0 0 12px rgba(109, 40, 217, 0), 0 6px 18px rgba(109, 40, 217, .35);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(109, 40, 217, 0), 0 6px 18px rgba(109, 40, 217, .35);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn.pl-btn-ia {
+        animation: none;
+    }
+}
