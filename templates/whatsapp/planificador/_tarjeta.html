@@ -50,7 +50,7 @@
         {% include 'whatsapp/planificador/_salida.html' with x=p %}
         {% if p.con_menu %}
             <div class="dropdown pl-menu">
-                <button type="button" class="btn btn-light pl-btn pl-btn-icono" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% blocktrans trimmed with titulo=p.titulo %}Más acciones de {{ titulo }}{% endblocktrans %}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
+                <button type="button" class="btn btn-light pl-btn pl-btn-icono" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="{% blocktrans trimmed with titulo=p.titulo %}Más acciones de {{ titulo }}{% endblocktrans %}"><i class="fa fa-ellipsis" aria-hidden="true"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end pl-menu-lista">
                     {% if p.menu_ver %}<li><a class="dropdown-item" href="?{{ qs_tablero }}&amp;pieza={{ p.id }}#pl-detalle" aria-label="{% if p.estado == 'publicada' %}Ver todo de la pieza{% else %}Ver la pieza{% endif %} {{ p.titulo }}"><i class="fa fa-eye me-2" aria-hidden="true"></i>{% if p.estado == 'publicada' %}{% trans "Ver todo" %}{% else %}{% trans "Ver" %}{% endif %}</a></li>{% endif %}
                     {% if p.menu_hora %}<li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pl-hora-modal-{{ p.id }}"><i class="fa fa-clock me-2" aria-hidden="true"></i>{% trans "Cambiar fecha y hora" %}</button></li>{% endif %}
