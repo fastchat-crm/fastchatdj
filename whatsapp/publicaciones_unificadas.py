@@ -662,7 +662,9 @@ def anotar_respuestas_historia(historias):
 
 def anotar_comentarios(publicaciones):
     """Comentarios guardados en el CRM y nuevos (estado `nuevo`: nadie los respondió ni ocultó) de cada publicación,
-    en una consulta agrupada. Cuenta los que llegaron con su id y con su `id_comentarios` (reels y videos de Facebook)."""
+    en una consulta agrupada. Cuenta los que llegaron con su id y con su `id_comentarios` (reels y videos de Facebook).
+    La red tarda en contar los comentarios nuevos (y la lista queda `TTL_CACHE` s en caché): si el CRM ya tiene más,
+    la columna Comentarios muestra los del CRM para que no se vea 0 junto a «Comentarios (1)»."""
     from .models import ComentarioSocial
     if not publicaciones:
         return
@@ -682,6 +684,8 @@ def anotar_comentarios(publicaciones):
         if suyas:
             publicacion['comentarios_crm'] = sum(fila['total'] for fila in suyas)
             publicacion['comentarios_nuevos'] = sum(fila['nuevos'] for fila in suyas)
+            if isinstance(publicacion.get('comentarios'), int) and publicacion['comentarios'] < publicacion['comentarios_crm']:
+                publicacion['comentarios'] = publicacion['comentarios_crm']
 
 
 def anotar_reglas(publicaciones):

@@ -498,6 +498,16 @@ class NuevosPorPublicacionTest(Base):
         pub.anotar_comentarios(normales[:1])
         self.assertEqual((normales[0]['comentarios_crm'], normales[0]['comentarios_nuevos']), (3, 1))
 
+    def test_la_columna_comentarios_no_queda_por_debajo_de_los_del_crm(self):
+        atrasada = pub.normalizar('instagram', self.ig, graph('ig-1'), self.dueno)
+        atrasada['comentarios'] = 0
+        al_dia = pub.normalizar('instagram', self.ig, graph('ig-1'), self.dueno)
+        al_dia['comentarios'] = 9
+        sin_dato = pub.normalizar('instagram', self.ig, graph('ig-1'), self.dueno)
+        sin_dato['comentarios'] = None
+        pub.anotar_comentarios([atrasada, al_dia, sin_dato])
+        self.assertEqual([p['comentarios'] for p in (atrasada, al_dia, sin_dato)], [4, 9, None])
+
     def test_listado_marca_las_que_tienen_nuevos_y_el_filtro_deja_solo_esas(self):
         todas = self.publicaciones()
         self.assertEqual({p['id']: p['comentarios_nuevos'] for p in todas['publicaciones']}, {'ig-1': 2, 'pagina7_p9': 0})
