@@ -345,7 +345,7 @@ def _calcular():
     from django.db.models import Count, Max, Q
 
     from seguridad.models import FalloPermisoRed
-    recientes_ = FalloPermisoRed.objects.filter(fecha__gte=datetime.now() - timedelta(days=DIAS))
+    recientes_ = FalloPermisoRed.objects.filter(status=True, fecha__gte=datetime.now() - timedelta(days=DIAS))
     grupos = list(recientes_.order_by().values('red', 'permiso').annotate(
         veces=Count('id'), cuentas=Count('sesion_id', distinct=True), clientes=Count('cliente_id', distinct=True),
         ultima=Max('fecha')))

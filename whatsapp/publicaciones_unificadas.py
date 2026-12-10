@@ -643,7 +643,7 @@ def anotar_respuestas_historia(historias):
         return
     filas = (
         InteraccionHistoria.objects
-        .filter(tipo='respuesta', id_historia__in=sorted({h['id'] for h in historias}),
+        .filter(status=True, tipo='respuesta', id_historia__in=sorted({h['id'] for h in historias}),
                 mensaje__conversacion__contacto__sesion_id__in=sorted({h['cuenta_id'] for h in historias}))
         .order_by('-mensaje__fecha')
         .values_list('id_historia', 'mensaje__conversacion__contacto__sesion_id', 'mensaje__conversacion_id')

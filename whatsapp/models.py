@@ -3978,17 +3978,18 @@ class FichaTecnica(ModeloBase):
         return f"{self.get_red_display()} · {self.get_tipo_display()}"
 
 
-class InteraccionHistoria(models.Model):
+TIPO_INTERACCION_HISTORIA_CHOICES = (('respuesta', 'Respondió a tu historia'), ('mencion', 'Te mencionó en su historia'))
+
+
+class InteraccionHistoria(ModeloBase):
     """Mensaje directo que llegó respondiendo a una historia o mencionando a la cuenta en la suya.
 
     Lo crea `procesar_mensaje` con `_story_id` / `_mencion_historia` del webhook de Instagram y Messenger. El chat lo
     pinta como «Respondió a tu historia» con su miniatura y la pestaña Historias de Publicaciones cuenta las respuestas
     por `id_historia` (el `id_externo` de `HistoriaSocial`)."""
-    TIPO_CHOICES = (('respuesta', 'Respondió a tu historia'), ('mencion', 'Te mencionó en su historia'))
-
     mensaje = models.OneToOneField(MensajeWhatsApp, on_delete=models.CASCADE, related_name='interaccion_historia',
                                    verbose_name='Mensaje')
-    tipo = models.CharField('Tipo', max_length=10, choices=TIPO_CHOICES, default='respuesta')
+    tipo = models.CharField('Tipo', max_length=10, choices=TIPO_INTERACCION_HISTORIA_CHOICES, default='respuesta')
     id_historia = models.CharField('ID de la historia', max_length=150, blank=True, default='', db_index=True)
     imagen_url = models.TextField('Imagen que entregó Meta', blank=True, default='')
     creado = models.DateTimeField('Creado', auto_now_add=True)

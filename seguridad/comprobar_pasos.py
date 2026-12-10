@@ -537,7 +537,7 @@ def _evidencia_auditoria():
     destinos = DestinoPublicacion.objects.filter(status=True, red='tiktok')
     publica = (destinos.filter(estado='publicada').exclude(id_externo='').order_by('-publicada_en')
                .values_list('publicada_en', flat=True).first())
-    rechazo = (FalloPermisoRed.objects.filter(red='tiktok', codigo__endswith=CODIGO_SIN_AUDITAR)
+    rechazo = (FalloPermisoRed.objects.filter(status=True, red='tiktok', codigo__endswith=CODIGO_SIN_AUDITAR)
                .aggregate(m=Max('fecha'))['m'])
     privadas = 0
     for destino in (destinos.filter(estado='publicada', id_externo='').select_related('publicacion')

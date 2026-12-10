@@ -88,7 +88,7 @@ def _actividad(usuario, rutas, horas, ahora):
     comentarios = ComentarioSocial.objects.filter(status=True, sesion__in=sesiones, fecha_comentario__gte=corte)
     conteo = comentarios.aggregate(total=Count('id'), sin_responder=Count('id', filter=Q(estado='nuevo')))
     historias = (InteraccionHistoria.objects
-                 .filter(mensaje__conversacion__contacto__sesion__in=sesiones, mensaje__fecha__gte=corte)
+                 .filter(status=True, mensaje__conversacion__contacto__sesion__in=sesiones, mensaje__fecha__gte=corte)
                  .aggregate(respuestas=Count('id', filter=Q(tipo='respuesta')),
                             menciones=Count('id', filter=Q(tipo='mencion'))))
     mensajes = (MensajeWhatsApp.objects

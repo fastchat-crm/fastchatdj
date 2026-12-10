@@ -757,7 +757,7 @@ class VideoAutorizacion(ModeloBase):
         ordering = ['-fecha_registro', '-id']
 
 
-class FalloPermisoRed(models.Model):
+class FalloPermisoRed(ModeloBase):
     """Un fallo real de una red por un permiso (Graph 10, 190 y 200–299; scope de TikTok; 401/403 de Google y
     LinkedIn), para «Fallos recientes por permisos» de Conexiones de la plataforma. Lo escribe
     `seguridad/fallos_permisos.registrar` desde donde ya se capturan esos errores; el mensaje va sin tokens. Ver
