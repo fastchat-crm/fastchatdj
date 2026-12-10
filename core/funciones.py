@@ -247,36 +247,41 @@ def paginador_old(request, list_qs, cantidad, data, url_vars=''):
     get_filtros_anteriores(request, data, url_vars, en_paginador=True)
 
 
-def paginador(request, list_qs, cantidad, data, url_vars=''):
+def paginador(request, list_qs, cantidad, data, url_vars='', parametro='page', pagina=None):
     """
     Paginación optimizada que cambia su comportamiento basado en el volumen de datos.
     Para consultas pesadas (>10K registros) solo muestra anterior/siguiente.
+
+    Un COUNT y la página con LIMIT/OFFSET. Una página más allá de la última muestra la última. `parametro` es el
+    nombre del número de página en la URL (dos paginadores en una pantalla usan nombres distintos, cada uno con su
+    propio `data`); `pagina` fija el número sin leerlo de la URL. Deja en `data` `url_vars` (si no estaba) y
+    `parametro_pagina` para `paginacion.html`.
     """
     UMBRAL_CONSULTA_PESADA = 10000
 
     if cantidad <= 0:
         cantidad = 1
 
+    data.setdefault('url_vars', url_vars)
+    data['parametro_pagina'] = parametro
     try:
-        page_number = max(1, int(request.GET.get('page', 1)))
+        page_number = max(1, int(request.GET.get(parametro, 1) if pagina is None else pagina))
     except (TypeError, ValueError):
         page_number = 1
 
-    offset = (page_number - 1) * cantidad
-
-    # Obtener total y verificar si es una consulta pesada
     is_queryset = isinstance(list_qs, QuerySet)
 
     if is_queryset:
-        if not list_qs.exists():
-            return _empty_response(data)
         total_query = list_qs.count()
     else:
         total_query = len(list_qs)
-        if total_query == 0:
-            return _empty_response(data)
+    if total_query == 0:
+        return _empty_response(data)
 
     is_heavy_query = total_query > UMBRAL_CONSULTA_PESADA
+    if not is_heavy_query:
+        page_number = min(page_number, (total_query + cantidad - 1) // cantidad)
+    offset = (page_number - 1) * cantidad
 
     # Obtener registros de la página actual
     end_index = min(offset + cantidad, total_query)

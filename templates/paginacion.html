@@ -2,7 +2,6 @@
 
     <div class="dataTables_wrapper dt-bootstrap4" style="margin-bottom: 25px; margin-top: 20px">
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-            {# Información de resultados #}
             <div class="dataTables_info small" role="status" aria-live="polite">
                 {% blocktrans trimmed with desde=paging.desde hasta=paging.hasta total=paging.total %}Mostrando registros del {{ desde }} al {{ hasta }} de un total de {{ total }} registros{% endblocktrans %}
             </div>
@@ -10,9 +9,8 @@
             <div class="dataTables_paginate">
                 <nav aria-label="Page navigation">
                     <ul class="pagination pagination-sm mb-0">
-                        {# Botón Anterior #}
                         <li class="page-item {% if not page.has_previous %}disabled{% endif %}">
-                            <a class="page-link" href="?page={{ page.number|add:'-1' }}{{ url_vars }}"
+                            <a class="page-link" href="?{{ parametro_pagina|default:'page' }}={{ page.number|add:'-1' }}{{ url_vars }}"
                                {% if not page.has_previous %}tabindex="-1" aria-disabled="true"{% endif %}
                                aria-label="{% trans "Anterior" %}">
                                 <span aria-hidden="true">«</span>
@@ -20,11 +18,10 @@
                             </a>
                         </li>
 
-                        {# Números de página #}
                         {% if not paging.is_heavy_query %}
                             {% if paging.primera_pagina %}
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=1{{ url_vars }}">1</a>
+                                    <a class="page-link" href="?{{ parametro_pagina|default:'page' }}=1{{ url_vars }}">1</a>
                                 </li>
                                 {% if paging.paginas.0 > 2 %}
                                     <li class="page-item disabled">
@@ -35,7 +32,7 @@
 
                             {% for pagenumber in paging.paginas %}
                                 <li class="page-item {% if pagenumber == page.number %}active{% endif %}">
-                                    <a class="page-link" href="?page={{ pagenumber }}{{ url_vars }}"
+                                    <a class="page-link" href="?{{ parametro_pagina|default:'page' }}={{ pagenumber }}{{ url_vars }}"
                                        {% if pagenumber == page.number %}aria-current="page"{% endif %}>
                                         {{ pagenumber }}
                                         {% if pagenumber == page.number %}
@@ -51,16 +48,15 @@
                                     </li>
                                 {% endif %}
                                 <li class="page-item">
-                                    <a class="page-link" href="?page={{ paging.num_pages }}{{ url_vars }}">
+                                    <a class="page-link" href="?{{ parametro_pagina|default:'page' }}={{ paging.num_pages }}{{ url_vars }}">
                                         {{ paging.num_pages }}
                                     </a>
                                 </li>
                             {% endif %}
                         {% endif %}
 
-                        {# Botón Siguiente #}
                         <li class="page-item {% if not page.has_next %}disabled{% endif %}">
-                            <a class="page-link" href="?page={{ page.next_page_number }}{{ url_vars }}"
+                            <a class="page-link" href="?{{ parametro_pagina|default:'page' }}={{ page.next_page_number }}{{ url_vars }}"
                                {% if not page.has_next %}tabindex="-1" aria-disabled="true"{% endif %}
                                aria-label="{% trans "Siguiente" %}">
                                 <span aria-hidden="true">»</span>
@@ -72,7 +68,7 @@
             </div>
         </div>
     </div>
-{% else %}
+{% elif not sin_vacio %}
     <div class="text-center text-muted" style="margin-bottom: 25px; margin-top: 20px">
         <span>No existen resultados para esta búsqueda.</span>
         <a href="{{ request.path }}" class="text-success text-decoration-none">
@@ -83,7 +79,6 @@
 {% endif %}
 
 <style>
-    /* Estilos adaptados para la nueva plantilla */
     .dataTables_wrapper .dataTables_info {
         font-weight: 600;
         color: #6f8293;
