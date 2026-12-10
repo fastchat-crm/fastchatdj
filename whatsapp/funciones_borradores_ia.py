@@ -293,12 +293,13 @@ def cuantos(usuario):
 
 
 def lista(usuario, desde=0, hasta=LIMITE_LISTA):
-    """Los borradores sin enviar de `usuario` para Mis posts, del más reciente al más viejo: los de `desde` a `hasta`
-    (la página que se ve)."""
-    borradores = _leer_lista(_activos(usuario).order_by('-fecha_actividad', '-id')[desde:hasta])
+    """Los borradores sin enviar de `usuario` para Mis posts, del último creado al primero (decisión del dueño,
+    10-dic-2026): los de `desde` a `hasta` (la página que se ve)."""
+    borradores = _leer_lista(_activos(usuario).order_by('-id')[desde:hasta])
     from .funciones_crear_ia import URL_CREAR
     return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO,
              'tipo': NOMBRE_TIPO_PROPIO.get((b.datos or {}).get('tipo')) or b.get_tipo_display(),
+             'clave_tipo': (b.datos or {}).get('tipo') or b.tipo,
              'miniatura': b.miniatura.url if b.miniatura else '', 'fecha': b.fecha_actividad,
              'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
             for b in borradores]

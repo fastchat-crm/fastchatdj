@@ -214,3 +214,15 @@ class FechaDelDiaTest(TestCase):
         self.assertEqual(funciones_crear_ia.fecha_del_dia('2026-12-01', inicial), inicial)
         self.assertEqual(funciones_crear_ia.fecha_del_dia('raro', inicial), inicial)
         self.assertEqual(funciones_crear_ia.fecha_del_dia('', inicial), inicial)
+
+
+class MiniaturaTest(TestCase):
+    def test_carrusel_usa_su_primera_imagen_y_reel_sin_imagen_usa_su_video(self):
+        archivo = lambda url: SimpleNamespace(url=url)
+        carrusel = SimpleNamespace(imagen=None, pk=1, tipo='carrusel',
+                                   medios_activos=[SimpleNamespace(imagen=archivo('/media/1.jpg'))])
+        self.assertEqual(funciones_crear_ia._miniatura(carrusel), '/media/1.jpg')
+        reel = SimpleNamespace(imagen=None, pk=2, tipo='reel', medios_activos=[], video_subido=archivo('/media/r.mp4'),
+                               video=None)
+        self.assertEqual(funciones_crear_ia._miniatura(reel), '')
+        self.assertEqual(funciones_crear_ia._video(reel), '/media/r.mp4')

@@ -112,12 +112,30 @@ def url_reabrir(pieza):
     return f'{URL_CREAR}?pieza={pieza.pk}' if crear_con_ia.arte_para_reabrir(pieza) is not None else ''
 
 
+def _miniatura(pieza):
+    """La imagen de la tarjeta: la base de la pieza o, en un carrusel o reel, su primera imagen."""
+    if pieza.imagen:
+        return pieza.imagen.url
+    medios = planificador.medios_de(pieza)
+    return medios[0].imagen.url if medios else ''
+
+
+def _video(pieza):
+    """El video del reel (propio o armado) para la miniatura cuando no hay imagen; '' si no tiene."""
+    for archivo in (getattr(pieza, 'video_subido', None), getattr(pieza, 'video', None)):
+        if archivo:
+            return archivo.url
+    return ''
+
+
 def _tarjeta_pieza(pieza):
     reabrir_url = url_reabrir(pieza) if pieza.estado in ('borrador', 'programada') else ''
-    return {'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': pieza.imagen.url if pieza.imagen else '',
+    imagen = _miniatura(pieza)
+    video = '' if imagen else _video(pieza)
+    return {'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': imagen, 'video': video,
             'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
             'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
-            'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo),
+            'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo), 'clave_tipo': pieza.tipo,
             'editar': bool(reabrir_url), 'consumos': (pieza.datos_ia or {}).get('consumos') or [],
             'url': reabrir_url or f'{URL_PLANIFICADOR}?pestana=tablero&pieza={pieza.pk}'}
 
@@ -133,7 +151,9 @@ def mis_posts(usuario, desde=0, hasta=LIMITE_MIS_POSTS, filtro='todos'):
     """Las piezas hechas con «Crear con IA» que el usuario ve, de la más nueva a la más vieja, de `desde` a `hasta`
     (la página de Mis posts). Una pieza por aprobar o programada con su imagen base se reabre en el editor; las demás
     (publicadas, con error o sin imagen base) se ven en el Planificador."""
-    return [_tarjeta_pieza(p) for p in _piezas_ia(usuario, filtro).order_by('-fecha_registro', '-id')[desde:hasta]]
+    piezas = list(_piezas_ia(usuario, filtro).order_by('-id')[desde:hasta])
+    planificador.con_medios(piezas)
+    return [_tarjeta_pieza(p) for p in piezas]
 
 
 def _ve_costos(usuario):
