@@ -1262,8 +1262,9 @@ Una pieza puede ir también a una página de LinkedIn y a un canal de YouTube co
 solo amplía `DestinoPublicacion.RED_CHOICES`. Script: `staging_diseno/aplicar_planner_linkedin_youtube.sh`.
 
 - **Tipos** (`TIPOS_POR_RED_OAUTH`): LinkedIn, publicación (texto solo o con imagen, hasta 3.000 caracteres) y video
-  (solo MP4, `TEXTO_LINKEDIN_MP4`); YouTube, solo video. El video propio sale en TikTok, LinkedIn y YouTube
-  (`REDES_VIDEO_PROPIO`); `REDES_VIDEO` sigue siendo solo TikTok para lo propio de TikTok. Las cuentas salen de
+  (solo MP4, `TEXTO_LINKEDIN_MP4`); YouTube, solo video. El video propio sale como video en TikTok, LinkedIn y
+  YouTube (`REDES_VIDEO_PROPIO`) y, desde el 10-dic-2026, como reel en Instagram y Facebook (`REDES_DEL_VIDEO`; ver
+  «Un video a todas las redes»); `REDES_VIDEO` sigue siendo solo TikTok para lo propio de TikTok. Las cuentas salen de
   `cuentas_destino` (`REDES_OAUTH`: sin `config_oauth` no se ofrecen) y `cuenta_lista` mira su token.
 - **YouTube pide** (paso Contenido, `_youtube_opciones.html`; validado en el servidor con `youtube.views._validar`, las
   mismas reglas y textos de la pantalla de YouTube): título, privacidad elegida sin valor por defecto (público, no
@@ -1933,3 +1934,44 @@ uno" y sale un arte bonito». Dos bloques nuevos dentro del diseño de siempre (
   - Los archivos quedan en `media/planificador/musica_crear/<32 hex>.m4a|mp3`; el token vence a las 2 h. La música y
     las fotos del producto no se guardan en el borrador: al reabrirlo hay que volver a elegirlas.
 - Pruebas: `whatsapp/test_crear_ia_referencias_musica.py` (Magnific, IA, ffmpeg y ffprobe simulados; Redis falso).
+
+## Un video a todas las redes (2026-12-10)
+
+Decisión del dueño: un video va a todas las redes. Una pieza de tipo **Video** (subida en el Planificador o hecha en
+«Generar con IA») puede marcar también cuentas de Instagram y Facebook, y ahí sale **como reel** por el mismo camino del
+tipo Reel; en TikTok, LinkedIn y YouTube sigue saliendo como video. El tipo de la pieza no cambia (`tipo='video'`).
+
+- **Reglas** (`whatsapp/planificador.py`): `REDES_DEL_VIDEO` (las cinco redes), `TIPOS_CON_VIDEO` (`reel`, `video`),
+  `sale_como_reel(pieza, red)` (reel, o video en Instagram/Facebook) y `forma_en_red(pieza, red)` ('reel' o 'video';
+  '' para los demás tipos). `motivo_video_en_red(red, medidas)` da el motivo concreto, con la red delante, cuando el video
+  no cabe: Instagram, MP4 o MOV de 3 s a 15 min (`INSTAGRAM_REEL_SEGUNDOS`; la API de Instagram solo publica video como
+  reel); Facebook, MP4 o MOV vertical 9:16 de al menos 540 × 960, de 3 a 90 s (`REEL_SEGUNDOS`) y hasta 100 MB. Ejemplo:
+  «Facebook: el reel debe durar de 3 a 90 s; tu video dura 2 min 00 s.»
+- **Formulario** (`PiezaForm._limpiar_video`): valida esos topes en el servidor (error en `video_subido` con «Quita la
+  cuenta o sube otro video.»), el texto de Instagram (2.200 caracteres y 30 hashtags) y ya no exige TikTok: basta una
+  cuenta de cualquier red (`TEXTO_UNA_VIDEO`).
+- **Paso «Dónde»** del Planificador: `_tipos_de_red` deja a Instagram y Facebook admitir «video». En `planificador.js`
+  (`?v3.4`) `apagarPorVideo` lee la duración y las medidas del video elegido (`loadedmetadata`) y apaga la cuenta de
+  Instagram o Facebook que no cabe, con el motivo en su nota (`data-pl-motivo-video`, que `alternarTipo` respeta); el
+  aviso «Para guardar falta» ya no pide TikTok si hay otra cuenta.
+- **Revisión y «Esto es lo que pasará»**: `_revision_video_subido` suma «Instagram: sale como reel» / «Facebook: sale
+  como reel» o el motivo como error; `_que_pasara_video` junta las líneas de reel (`_que_pasara_reel`, con los segundos
+  del video subido) y las de TikTok. En el panel y la fila del tablero, cada cuenta de una pieza de video o reel dice
+  «como reel» / «como video» (`_destino(...).forma`).
+- **Generar con IA** (`funciones_crear_ia.py`, `crear_con_ia.js`): `REDES_DEL_TIPO['video']` = `REDES_DEL_VIDEO`, así
+  «¿Dónde lo vas a publicar?» ofrece Instagram y Facebook; cada caja trae su tope (`data-ci-red-reel-seg`, de
+  `SEGUNDOS_REEL_RED`). `duracionVideo()` lee la duración del video (subido o generado) con un `<video>` de solo
+  metadatos y `motivoVideo()` apaga la cuenta que no cabe con el motivo en `[data-ci-red-no]` en vez de «No admite este
+  tipo de pieza». El resumen dice «Instagram: 1 reel», «Facebook: 1 reel», «TikTok: 1 video». Tarjetas: Video «video en
+  TikTok, LinkedIn y YouTube; reel en Instagram y Facebook»; Reel «Solo Reels de Instagram y Facebook». El servidor
+  vuelve a validar todo con `PiezaForm` al enviar.
+- **Publicación** (`planificador_publicar.py`): todo lo que antes miraba `tipo == 'reel'` en Instagram y Facebook usa
+  `sale_como_reel`: contenedor `REELS` en Instagram (sondeo largo, motivos `*_reel`), los tres pasos de
+  `/video_reels` en Facebook con su conciliación, el cupo de 30 reels por página (cuenta reels y videos) y el permiso de
+  historias de la página. Un video sin archivo falla con `video_sin_archivo`.
+- **No hecho**: un Reel no sale todavía en TikTok, LinkedIn ni YouTube. Los publicadores podrían tomar su MP4, pero el
+  formulario del reel (Planificador y `crear_ia_carrusel_reel.py`) no pide las opciones que esas redes exigen (privacidad
+  y opciones de TikTok contra `creator_info`, título y declaraciones de YouTube) y el reel armado solo existe después de la
+  cola, cuando ya no se puede validar la duración máxima de la cuenta de TikTok.
+- Pruebas: `whatsapp.test_planificador_reel_subido.VideoATodasLasRedesTest`. Commits: 605ea0ec (Planificador y
+  publicador), a33ed094 (Generar con IA, servidor); el JS y la plantilla de Generar con IA entraron en 0ca4e9e0.
