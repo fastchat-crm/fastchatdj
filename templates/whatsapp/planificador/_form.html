@@ -41,7 +41,7 @@
                 </div>
                 <p class="pl-ayuda"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "Las cuentas que no admiten el tipo elegido salen apagadas y dicen por qué." %} <span class="pl-cuentas-resumen" id="pl-cuentas-resumen" aria-live="polite"></span></p>
                 <p class="pl-ayuda" data-pl-solo-carrusel{% if form.tipo.value != 'carrusel' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_redes_carrusel }}</p>
-                <p class="pl-ayuda" data-pl-solo-video{% if form.tipo.value != 'video' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "Tu propio video sale hoy en TikTok: elige una cuenta de TikTok. Instagram y Facebook llegarán después." %}</p>
+                <p class="pl-ayuda" data-pl-solo-video{% if form.tipo.value != 'video' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "Tu propio video sale como video en TikTok, LinkedIn y YouTube, y como reel en Instagram y Facebook. Si tu video no cumple lo que pide una red, esa cuenta se apaga con el motivo." %}</p>
                 <p class="pl-ayuda"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_tipos_red|traducir }}</p>
             {% else %}
                 <p class="pl-tenue mb-0">{% trans 'No tienes cuentas de Instagram, Facebook ni TikTok conectadas. <a href="/whatsapp/sesiones/">Conecta una</a> para programar publicaciones.' %}</p>

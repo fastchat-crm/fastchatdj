@@ -374,6 +374,7 @@ def _destino(destino, pieza):
         id_externo=destino.id_externo,
         enlace=(_enlace_seguro(destino.enlace_publicado) or planificador.enlace_respaldo(destino)) if _salio(destino, pieza) else '',
         comentarios='', comentarios_texto='Comentarios', red_nombre=NOMBRE_RED.get(destino.red, destino.red),
+        forma=planificador.forma_en_red(pieza, destino.red),
         enlace_texto=f'Ver en {NOMBRE_RED.get(destino.red, destino.red)}', publicada_en=destino.publicada_en,
         salio=_salio(destino, pieza), motivo=MOTIVO_CORTO.get(destino.error_codigo, 'Con error') if destino.estado in ('error', 'revisar') else '',
         detalle=destino.error_detalle if destino.estado in ('error', 'revisar') or destino.error_codigo else (
@@ -1067,7 +1068,7 @@ def _tipos_de_red(red):
     """Los tipos de pieza que la red admite (el paso «Dónde» apaga las cuentas que no admiten el tipo elegido)."""
     redes = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
              'carrusel': planificador.REDES_CARRUSEL, 'reel': planificador.REDES_REEL,
-             'video': planificador.REDES_VIDEO_PROPIO}
+             'video': planificador.REDES_DEL_VIDEO}
     return [tipo for tipo, _ in planificador.TIPOS_FORMULARIO if tipo not in redes or red in redes[tipo]]
 
 
@@ -1101,7 +1102,7 @@ def _video_form(form, pieza):
         extensiones=','.join(f'.{e}' for e in TIPOS_VIDEO), maximo_mb=planificador.MAXIMO_VIDEO_SUBIDO_MB,
         minimo_seg=planificador.VIDEO_SEGUNDOS[0], maximo_seg=planificador.VIDEO_SEGUNDOS[1],
         origen_reel=origen, origenes_reel=planificador.ORIGENES_REEL,
-        reel_maximo_seg=planificador.REEL_SEGUNDOS[1],
+        reel_maximo_seg=planificador.REEL_SEGUNDOS[1], ig_maximo_seg=planificador.INSTAGRAM_REEL_SEGUNDOS[1],
         privacidad=valor('tiktok_privacidad') or '', comentarios=bool(valor('tiktok_comentarios')),
         duo=bool(valor('tiktok_duo')), stitch=bool(valor('tiktok_stitch')), divulgar=bool(valor('tiktok_divulgar')),
         marca_propia=bool(valor('tiktok_marca_propia')), contenido_marca=bool(valor('tiktok_contenido_marca')),

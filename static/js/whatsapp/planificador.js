@@ -773,13 +773,18 @@
             pintar(lista);
         }
         formulario.querySelectorAll('input[name="cuentas"][data-pl-tipos]').forEach(function (casilla) {
-            var admite = (' ' + casilla.dataset.plTipos + ' ').indexOf(' ' + tipo.value + ' ') !== -1;
+            var motivo = tipo.value === 'video' ? (casilla.dataset.plMotivoVideo || '') : '';
+            var admite = !motivo && (' ' + casilla.dataset.plTipos + ' ').indexOf(' ' + tipo.value + ' ') !== -1;
             var nota = casilla.nextElementSibling ? casilla.nextElementSibling.querySelector('[data-pl-no-admite]') : null;
             casilla.disabled = !admite;
             if (!admite) {
                 casilla.checked = false;
             }
             if (nota) {
+                if (!nota.dataset.plTexto) {
+                    nota.dataset.plTexto = nota.textContent;
+                }
+                nota.textContent = motivo || nota.dataset.plTexto;
                 nota.hidden = admite;
             }
         });
@@ -1699,7 +1704,64 @@
         return segundos + ' s';
     }
 
+    function motivoVideoRed(form, red) {
+        var campo = form.querySelector('[data-pl-video]');
+        var reproductor = form.querySelector('[data-pl-video-reproductor]');
+        if (!campo || (red !== 'instagram' && red !== 'facebook')) {
+            return '';
+        }
+        var nombre = red === 'instagram' ? 'Instagram' : 'Facebook';
+        var archivo = campo.files && campo.files[0];
+        var extension = archivo ? (archivo.name.split('.').pop() || '').toLowerCase() : '';
+        if (archivo && ['mp4', 'mov'].indexOf(extension) === -1) {
+            return fcF('%1: el reel se sube en MP4 o MOV; tu video es %2.', nombre, extension.toUpperCase());
+        }
+        var segundos = parseInt(campo.dataset.plSegundos, 10);
+        var maximo = parseInt(red === 'instagram' ? campo.dataset.plIgMaximoSeg : campo.dataset.plReelMaximoSeg, 10);
+        if (!isNaN(segundos) && !isNaN(maximo) && (segundos < 3 || segundos > maximo)) {
+            var rango = maximo >= 60 && maximo % 60 === 0 ? '3 s a ' + (maximo / 60) + ' min' : '3 a ' + maximo + ' s';
+            return fcF('%1: el reel debe durar de %2', nombre, rango) + '; ' + fcF('tu video dura %s.', segundosTexto(segundos));
+        }
+        var ancho = reproductor ? reproductor.videoWidth : 0;
+        var alto = reproductor ? reproductor.videoHeight : 0;
+        if (red === 'facebook' && ancho && alto && Math.abs(ancho / alto - 9 / 16) > 0.01) {
+            return fcF('Facebook: el reel es vertical 9:16; tu video es %1 × %2.', ancho, alto);
+        }
+        if (red === 'facebook' && ancho && alto && (ancho < 540 || alto < 960)) {
+            return fcF('Facebook: el reel mide al menos 540 × 960; tu video es %1 × %2.', ancho, alto);
+        }
+        return '';
+    }
+
+    function apagarPorVideo(form) {
+        var video = esVideo(form);
+        form.querySelectorAll('input[name="cuentas"][data-pl-tipos]').forEach(function (casilla) {
+            var motivo = video ? motivoVideoRed(form, casilla.dataset.plRed) : '';
+            if (motivo) {
+                casilla.dataset.plMotivoVideo = motivo;
+            } else {
+                delete casilla.dataset.plMotivoVideo;
+            }
+            if (!video || (' ' + casilla.dataset.plTipos + ' ').indexOf(' video ') === -1) {
+                return;
+            }
+            var nota = casilla.nextElementSibling ? casilla.nextElementSibling.querySelector('[data-pl-no-admite]') : null;
+            casilla.disabled = !!motivo;
+            if (motivo) {
+                casilla.checked = false;
+            }
+            if (nota) {
+                if (!nota.dataset.plTexto) {
+                    nota.dataset.plTexto = nota.textContent;
+                }
+                nota.textContent = motivo || nota.dataset.plTexto;
+                nota.hidden = !motivo;
+            }
+        });
+    }
+
     function alternar(form) {
+        apagarPorVideo(form);
         var video = esVideo(form);
         var subido = reelSubido(form);
         var tipo = form.querySelector('input[name="tipo"]:checked');
@@ -1930,7 +1992,7 @@
                 error.textContent = problema;
                 error.hidden = !problema;
             }
-            validar(form);
+            alternar(form);
         };
     }
 
@@ -1952,8 +2014,8 @@
         }
         var cuenta = cuentaTiktok(form);
         if (!cuenta) {
-            if (video) {
-                lista.push(fcT('elige una cuenta de TikTok'));
+            if (video && !form.querySelector('input[name="cuentas"]:checked')) {
+                lista.push(fcT('elige al menos una cuenta'));
             }
         } else if (cuenta === 'varias') {
             lista.push(fcT('deja una sola cuenta de TikTok'));
@@ -2016,6 +2078,7 @@
         }
         if (campo.matches('[data-pl-video]')) {
             elegirVideo(form, campo);
+            apagarPorVideo(form);
         } else if (campo.name === 'cuentas') {
             alternar(form);
             return;

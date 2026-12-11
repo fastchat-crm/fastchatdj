@@ -34,9 +34,13 @@ https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/refe
 https://developers.facebook.com/docs/video-api/guides/reels-publishing
 
 Video: el video que sube la persona (`video_subido`, MP4, MOV o WebM, hasta 90 MB y de 3 s a 10 min) con las opciones
-de TikTok que eligió (`opciones_red['tiktok']`), validadas contra `creator_info` en el servidor; hoy sale solo en TikTok
-(Direct Post: https://developers.tiktok.com/doc/content-posting-api-reference-direct-post y
-https://developers.tiktok.com/doc/content-sharing-guidelines).
+de TikTok que eligió (`opciones_red['tiktok']`), validadas contra `creator_info` en el servidor. Un video va a todas las
+redes (decisión del dueño, 10-dic-2026): en TikTok, LinkedIn y YouTube sale como video (Direct Post:
+https://developers.tiktok.com/doc/content-posting-api-reference-direct-post y
+https://developers.tiktok.com/doc/content-sharing-guidelines) y en Instagram y Facebook sale como reel, por el mismo
+camino del reel (`sale_como_reel`): la API de Instagram solo publica video como reel (MP4 o MOV, de 3 s a 15 min) y
+Facebook lo publica como reel de la página (vertical 9:16 de al menos 540 × 960, de 3 a 90 s). Si el video no cumple
+el tope de una red, esa cuenta se apaga con el motivo concreto (`motivo_video_en_red`).
 """
 import hashlib
 import io
@@ -98,8 +102,9 @@ TEXTO_TIKTOK_TIPOS = ('TikTok recibe video, una foto o un carrusel de fotos; no 
 TEXTO_TIKTOK_SIN_IMAGEN = 'TikTok necesita una imagen.'
 TEXTO_MUSICA_TIKTOK = ('¿Quieres ponerle música de TikTok? Envíalo como borrador y termínalo en la app: por API no se '
                        'puede elegir un sonido de la biblioteca de TikTok.')
-TEXTO_VIDEO_SOLO_TIKTOK = 'Tu propio video sale en TikTok, LinkedIn y YouTube: quita %s.'
-TEXTO_UNA_VIDEO = 'Elige una cuenta de TikTok, LinkedIn o YouTube para tu video.'
+TEXTO_VIDEO_SOLO_TIKTOK = ('Tu propio video sale en TikTok, LinkedIn y YouTube, y como reel en Instagram y Facebook: '
+                           'quita %s.')
+TEXTO_UNA_VIDEO = 'Elige al menos una cuenta para tu video.'
 TEXTO_LINKEDIN_MP4 = 'LinkedIn solo acepta video MP4: sube el video en MP4 o quita la cuenta de LinkedIn.'
 TEXTO_UNA_TIKTOK = 'Elige una sola cuenta de TikTok por pieza: cada cuenta tiene sus propias opciones.'
 TEXTO_SIN_VIDEO = 'Sube el video que quieres publicar.'
@@ -149,8 +154,8 @@ AYUDA_TIPO = ('Publicación: sale en el feed (en TikTok, como publicación de un
               'vertical 9:16 (1080 × 1920), y se ve 24 horas en Instagram y Facebook; el texto y el enlace no se '
               'publican. Carrusel: de 2 a 10 imágenes con el texto, en Instagram, Facebook y TikTok. Reel: video vertical '
               '9:16 que sale como reel en Instagram y Facebook; subes el tuyo (de 3 a 90 s) o lo armamos con 3 a 5 '
-              'imágenes, tus textos y tu música. Video: subes tu propio video (MP4, MOV o WebM) y sale en TikTok, '
-              'LinkedIn y YouTube.')
+              'imágenes, tus textos y tu música. Video: subes tu propio video (MP4, MOV o WebM) y sale como video en '
+              'TikTok, LinkedIn y YouTube, y como reel en Instagram y Facebook.')
 TEXTO_REDES_CARRUSEL = ('El carrusel sale en Instagram, Facebook y TikTok (en TikTok, como publicación de fotos). '
                         'LinkedIn y YouTube todavía no publican carruseles desde la plataforma.')
 TEXTO_CARRUSEL_CANTIDAD = 'Un carrusel lleva de 2 a 10 imágenes'
@@ -166,6 +171,9 @@ TEXTO_REEL_SIN_VIDEO = 'Sube tu video vertical para el reel.'
 TEXTO_REEL_NO_SE_ARMA = 'Este reel usa tu propio video: no se arma.'
 REEL_SEGUNDOS = (3, 90)
 REEL_MAXIMO_MB = 100
+INSTAGRAM_REEL_SEGUNDOS = (3, 15 * 60)
+REDES_DEL_VIDEO = REDES_VIDEO_PROPIO + REDES_REEL
+TIPOS_CON_VIDEO = ('reel', 'video')
 REEL_THUMB_MS = 1500
 TEXTO_PIEZA_CAMBIO = 'La pieza cambió o se descartó mientras se armaba el video: no se guardó.'
 TEXTO_DERECHOS = 'Declaro que tengo los derechos para usar esta música en redes'
@@ -218,8 +226,10 @@ def sesiones_propias(usuario):
 
 def ids_vista_completa(usuario):
     """Ids de las cuentas donde el usuario aprueba (dueño o supervisor, también pausadas; la misma regla que
-    `permisos_sesion.es_vista_completa`); None para el superusuario, que aprueba en todas."""
-    if getattr(usuario, 'is_superuser', False):
+    `permisos_sesion.es_vista_completa`); None con `permisos_sesion.ve_todo` (superusuario en el perfil Administrador),
+    que aprueba en todas."""
+    from .permisos_sesion import ve_todo
+    if ve_todo(usuario):
         return None
     from .models import SesionWhatsApp
     return set(SesionWhatsApp.objects.filter(status=True).filter(
@@ -581,6 +591,51 @@ def errores_reel_subido(medidas):
     return errores
 
 
+def sale_como_reel(pieza, red):
+    """True si la pieza sale como reel en esa red: un reel, o un video en Instagram o Facebook (la API de Instagram solo
+    publica video como reel y Facebook lo publica como reel de la página)."""
+    return red in REDES_REEL and pieza.tipo in TIPOS_CON_VIDEO
+
+
+def forma_en_red(pieza, red):
+    """Cómo sale un video o un reel en esa red: 'reel' en Instagram y Facebook, 'video' en las demás. '' para otros
+    tipos, que salen igual en todas."""
+    if pieza.tipo not in TIPOS_CON_VIDEO:
+        return ''
+    return 'reel' if red in REDES_REEL else 'video'
+
+
+def _rango_segundos(minimo, maximo):
+    return f'{minimo} a {maximo} s' if maximo < 60 or maximo % 60 else f'{minimo} s a {maximo // 60} min'
+
+
+def motivo_video_en_red(red, medidas):
+    """Por qué el video propio (medidas de `validar_video`) no puede salir como reel en Instagram o Facebook, con la red
+    delante; '' si puede o si la red no lo publica como reel. Instagram: MP4 o MOV de 3 s a 15 min. Facebook: MP4 o MOV,
+    vertical 9:16 de al menos 540 × 960, de 3 a 90 s y hasta 100 MB."""
+    if red not in REDES_REEL or not medidas:
+        return ''
+    nombre = NOMBRE_RED[red]
+    extension = str(medidas.get('extension') or '')
+    if extension not in EXTENSIONES_REEL_SUBIDO:
+        return f'{nombre}: el reel se sube en MP4 o MOV; tu video es {extension.upper() or "de otro formato"}.'
+    segundos = medidas.get('segundos')
+    minimo, maximo = INSTAGRAM_REEL_SEGUNDOS if red == 'instagram' else REEL_SEGUNDOS
+    if isinstance(segundos, int) and not minimo <= segundos <= maximo:
+        return (f'{nombre}: el reel debe durar de {_rango_segundos(minimo, maximo)}; tu video dura '
+                f'{_segundos(segundos)}.')
+    if red == 'instagram':
+        return ''
+    ancho, alto = medidas.get('ancho') or 0, medidas.get('alto') or 0
+    if not ancho or not alto or abs(ancho / alto - 9 / 16) > MARGEN_VERTICAL:
+        return f'Facebook: el reel es vertical 9:16; tu video es {ancho or "—"} × {alto or "—"}.'
+    if ancho < REEL_MINIMO_LADOS[0] or alto < REEL_MINIMO_LADOS[1]:
+        return f'Facebook: el reel mide al menos 540 × 960; tu video es {ancho} × {alto}.'
+    if (medidas.get('bytes') or 0) > REEL_MAXIMO_MB * 1024 * 1024:
+        return f'Facebook: el reel pesa hasta {REEL_MAXIMO_MB} MB.'
+    return ''
+
+
 def textos_reel(pieza):
     """(gancho, frases, cierre) del guion del reel, limpios."""
     guion = pieza.guion if isinstance(pieza.guion, dict) else {}
@@ -784,11 +839,12 @@ def _revision_youtube(pieza):
 
 
 def _revision_video_subido(pieza, destinos):
-    """Lo que TikTok exige del video propio: la red, el video (de 3 s a 10 min, hasta 90 MB), el texto (2.200
-    caracteres) y la privacidad elegida; y el aviso de que, sin la auditoría, sale privado."""
+    """Lo que exige el video propio: la red, el video (de 3 s a 10 min, hasta 90 MB), el tope del reel en Instagram y
+    Facebook (`motivo_video_en_red`), el texto (2.200 caracteres y, en Instagram, 30 hashtags) y la privacidad elegida
+    en TikTok; y el aviso de que, sin la auditoría, sale privado."""
     from tiktok.api_contenido import LARGO_TITULO
     puntos = []
-    ajenas = sorted({NOMBRE_RED.get(d.red, d.red) for d in destinos if d.red not in REDES_VIDEO_PROPIO})
+    ajenas = sorted({NOMBRE_RED.get(d.red, d.red) for d in destinos if d.red not in REDES_DEL_VIDEO})
     if ajenas:
         puntos.append(('error', TEXTO_VIDEO_SOLO_TIKTOK % ', '.join(ajenas)))
     if any(d.red == 'linkedin' for d in destinos) and datos_video(pieza).get('extension') not in EXTENSIONES_VIDEO_LINKEDIN:
@@ -805,9 +861,17 @@ def _revision_video_subido(pieza, destinos):
         else:
             medidas = f' · {datos["ancho"]} × {datos["alto"]}' if datos.get('ancho') and datos.get('alto') else ''
             puntos.append(('ok', f'Video de {_segundos(segundos)}{medidas}'))
+    for red in [r for r in REDES_REEL if any(d.red == r for d in destinos)]:
+        motivo = motivo_video_en_red(red, datos) if pieza.video_subido else ''
+        puntos.append(('error', f'{motivo} Quita la cuenta o sube otro video.') if motivo
+                      else ('ok', f'{NOMBRE_RED[red]}: sale como reel'))
     texto = pieza.texto or ''
+    en_tiktok = ' (es la descripción en TikTok)' if any(d.red in REDES_VIDEO for d in destinos) else ''
     puntos.append(('ok' if len(texto) <= LARGO_TITULO else 'error',
-                   f'Texto: {_miles(len(texto))} de {_miles(LARGO_TITULO)} caracteres (es la descripción en TikTok)'))
+                   f'Texto: {_miles(len(texto))} de {_miles(LARGO_TITULO)} caracteres{en_tiktok}'))
+    hashtags = len(_HASHTAG.findall(texto))
+    if any(d.red == 'instagram' for d in destinos) and hashtags > limites_ig()[1]:
+        puntos.append(('error', f'{hashtags} hashtags: Instagram acepta hasta {limites_ig()[1]}'))
     return puntos
 
 
@@ -886,13 +950,16 @@ def _lineas_tiktok(pieza, destinos):
 
 
 def _que_pasara_video(pieza, destinos):
-    """Lo de TikTok, la hora y cuándo se borra el video del servidor."""
-    lineas = _lineas_tiktok(pieza, destinos)
+    """Lo de Instagram y Facebook (sale como reel), lo de TikTok, la hora y cuándo se borra el video del servidor."""
+    lineas = _que_pasara_reel(pieza, destinos) + _lineas_tiktok(pieza, destinos)
     if not lineas:
         return []
-    if pieza.programada_para:
+    if pieza.programada_para and all(d.red in REDES_VIDEO for d in destinos):
         lineas.append(gettext('Sale solo el %(fecha)s a las %(hora)s; si TikTok falla, se reintenta hasta %(tolerancia)s '
                               'después y nunca sale tarde.') % _datos_salida(pieza))
+    elif pieza.programada_para:
+        lineas.append(gettext('Sale solo el %(fecha)s a las %(hora)s; si la red falla, se reintenta hasta '
+                              '%(tolerancia)s después y nunca sale tarde.') % _datos_salida(pieza))
     lineas.append(gettext('El video se borra del servidor 30 días después de publicado.'))
     return lineas
 
@@ -973,7 +1040,7 @@ def que_pasara_armar(pieza, cupo):
 def _que_pasara_reel(pieza, destinos):
     if not video_de_reel(pieza):
         return []
-    segundos = pieza.duracion_seg or '—'
+    segundos = pieza.duracion_seg or datos_video(pieza).get('segundos') or '—'
     lineas = []
     for destino in destinos:
         cuenta = nombre_cuenta(destino.sesion)
@@ -1381,10 +1448,12 @@ class PiezaForm(forms.Form):
         return datos
 
     def _limpiar_video(self, datos, cuentas, redes, texto):
-        """Video propio, validado en el servidor: hoy solo TikTok (ninguna otra red), el video (nuevo o el que ya tiene
-        la pieza, de 3 s a 10 min) y el texto de hasta 2.200 caracteres. Las opciones de TikTok, en `_limpiar_tiktok`."""
+        """Video propio, validado en el servidor: las redes (TikTok, LinkedIn y YouTube como video; Instagram y Facebook
+        como reel, con su tope en `motivo_video_en_red`), el video (nuevo o el que ya tiene la pieza, de 3 s a 10 min)
+        y el texto de hasta 2.200 caracteres (en Instagram, también 30 hashtags). Las opciones de TikTok, en
+        `_limpiar_tiktok`."""
         from tiktok.api_contenido import LARGO_TITULO
-        ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in REDES_VIDEO_PROPIO})
+        ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in REDES_DEL_VIDEO})
         if ajenas:
             self.add_error('cuentas', TEXTO_VIDEO_SOLO_TIKTOK % ', '.join(ajenas))
         if 'tiktok' in redes and len(texto) > LARGO_TITULO:
@@ -1402,8 +1471,17 @@ class PiezaForm(forms.Form):
             self.add_error('video_subido', TEXTO_SIN_VIDEO)
         if 'tiktok' in redes:
             self._limpiar_tiktok(datos, cuentas, texto, medidas)
-        if not redes & set(REDES_VIDEO_PROPIO):
+        if not redes & set(REDES_DEL_VIDEO):
             self.add_error('cuentas', TEXTO_UNA_VIDEO)
+        for red in [r for r in REDES_REEL if r in redes]:
+            motivo = motivo_video_en_red(red, medidas)
+            if motivo:
+                self.add_error('video_subido', f'{motivo} Quita la cuenta o sube otro video.')
+        if 'instagram' in redes:
+            if len(texto) > limites_ig()[0]:
+                self.add_error('texto', f'Instagram acepta hasta {_miles(limites_ig()[0])} caracteres.')
+            if len(_HASHTAG.findall(texto)) > limites_ig()[1]:
+                self.add_error('texto', f'Instagram acepta hasta {limites_ig()[1]} hashtags.')
         if 'linkedin' in redes and medidas and medidas.get('extension') not in EXTENSIONES_VIDEO_LINKEDIN:
             self.add_error('video_subido', TEXTO_LINKEDIN_MP4)
         if 'linkedin' in redes and medidas:
@@ -1956,8 +2034,8 @@ def comprobar_permisos(usuario, pk):
     exigir_tocar(usuario, pieza, destinos)
     filas = []
     for destino in destinos:
-        funcion = ('historias' if pieza.tipo == 'historia' or (pieza.tipo == 'reel' and destino.red == 'facebook')
-                   else 'publicar')
+        funcion = ('historias' if pieza.tipo == 'historia' or (sale_como_reel(pieza, destino.red)
+                                                               and destino.red == 'facebook') else 'publicar')
         estado = permisos_de_cuenta(destino.sesion, forzar=True) or {}
         dato = next((f for f in estado.get('funciones', ()) if f['clave'] == funcion), None)
         resultado = dato['estado'] if dato else 'sin_verificar'

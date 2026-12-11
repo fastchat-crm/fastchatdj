@@ -318,12 +318,88 @@ class ColaTest(Base):
         self.assertTrue(pieza.video_subido)
 
 
-class VideoSinCambiosTest(Base):
-    def test_el_tipo_video_sigue_sin_salir_en_instagram_ni_facebook(self):
+class VideoATodasLasRedesTest(Base):
+    def test_el_tipo_video_sale_como_reel_en_instagram_y_facebook_sin_volverse_reel(self):
         form = self.formulario(archivo=video(), tipo='video', origen_reel=None)
-        self.assertFalse(form.is_valid())
-        self.assertIn(planificador.TEXTO_VIDEO_SOLO_TIKTOK % 'Facebook, Instagram', form.errors['cuentas'])
+        self.assertTrue(form.is_valid(), form.errors)
         self.assertFalse(form.reel_subido)
+        pieza = planificador.guardar(form, self.dueno)
+        self.assertEqual(pieza.tipo, 'video')
+        self.assertEqual([planificador.forma_en_red(pieza, d.red) for d in planificador.destinos_de(pieza)],
+                         ['reel', 'reel'])
+
+    def pieza_video(self, estado='borrador', cuando=None, **medidas):
+        datos = {'segundos': 20, 'ancho': 1080, 'alto': 1920, 'extension': 'mp4', 'bytes': len(MP4), 'nombre': 'v.mp4',
+                 **medidas}
+        pieza = PublicacionProgramada(titulo='Video', texto='Café de temporada', tipo='video',
+                                      programada_para=cuando or datetime.now() + timedelta(days=1),
+                                      usuario_creacion=self.dueno, opciones_red={'video': datos})
+        pieza.video_subido.save('video.mp4', ContentFile(MP4), save=False)
+        pieza.save()
+        for sesion in (self.ig, self.fb):
+            DestinoPublicacion.objects.create(publicacion=pieza, sesion=sesion,
+                                              red=planificador.PROVEEDOR_RED[sesion.proveedor])
+        if estado != 'borrador':
+            pieza.estado, pieza.aprobada_por, pieza.aprobada_en = estado, self.dueno, AHORA - timedelta(days=1)
+            pieza.huella_aprobada = planificador.huella(pieza)
+            pieza.save()
+        return pieza
+
+    def test_video_de_120_s_apaga_facebook_con_el_motivo_e_instagram_sigue(self):
+        form = self.formulario(archivo=video(), tipo='video', origen_reel=None, sondear=sondeo(duracion=120.0))
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['video_subido'],
+                         ['Facebook: el reel debe durar de 3 a 90 s; tu video dura 2 min 00 s. Quita la cuenta o sube '
+                          'otro video.'])
+        solo_ig = self.formulario(archivo=video(), tipo='video', origen_reel=None, sondear=sondeo(duracion=120.0),
+                                  cuentas=[self.ig.pk])
+        self.assertTrue(solo_ig.is_valid(), solo_ig.errors)
+
+    def test_motivo_concreto_por_red(self):
+        medidas = {'segundos': 20, 'ancho': 1080, 'alto': 1920, 'extension': 'mp4', 'bytes': 1000}
+        self.assertEqual(planificador.motivo_video_en_red('instagram', medidas), '')
+        self.assertEqual(planificador.motivo_video_en_red('facebook', medidas), '')
+        self.assertEqual(planificador.motivo_video_en_red('tiktok', {**medidas, 'segundos': 500}), '')
+        self.assertEqual(planificador.motivo_video_en_red('facebook', {**medidas, 'ancho': 1920, 'alto': 1080}),
+                         'Facebook: el reel es vertical 9:16; tu video es 1920 × 1080.')
+        self.assertEqual(planificador.motivo_video_en_red('instagram', {**medidas, 'ancho': 1920, 'alto': 1080}), '')
+        self.assertEqual(planificador.motivo_video_en_red('instagram', {**medidas, 'segundos': 16 * 60}),
+                         'Instagram: el reel debe durar de 3 s a 15 min; tu video dura 16 min 00 s.')
+        self.assertEqual(planificador.motivo_video_en_red('instagram', {**medidas, 'extension': 'webm'}),
+                         'Instagram: el reel se sube en MP4 o MOV; tu video es WEBM.')
+
+    def test_revision_y_lo_que_pasara_dicen_reel_por_red(self):
+        pieza = self.pieza_video()
+        destinos = planificador.destinos_de(pieza)
+        puntos = planificador.revision(pieza, destinos)
+        self.assertEqual(planificador.bloqueantes(puntos), [])
+        self.assertIn(('ok', 'Instagram: sale como reel'), puntos)
+        self.assertIn(('ok', 'Facebook: sale como reel'), puntos)
+        lineas = planificador.que_pasara(pieza, destinos)
+        self.assertTrue(any(l.startswith('Instagram (Café Aurora IG): sale un reel de 20 s') for l in lineas), lineas)
+        self.assertTrue(any(l.startswith('Facebook (Café Aurora): sale un reel de la página de 20 s') for l in lineas))
+        largo = self.pieza_video(segundos=120)
+        self.assertIn('Facebook: el reel debe durar de 3 a 90 s; tu video dura 2 min 00 s. Quita la cuenta o sube otro '
+                      'video.', planificador.bloqueantes(planificador.revision(largo, planificador.destinos_de(largo))))
+
+    def test_la_cuenta_de_instagram_y_facebook_admite_video_en_el_paso_donde(self):
+        from whatsapp.view_planificador import _destino, _tipos_de_red
+        self.assertIn('video', _tipos_de_red('facebook'))
+        self.assertIn('video', _tipos_de_red('instagram'))
+        pieza = self.pieza_video()
+        self.assertEqual([_destino(d, pieza).forma for d in planificador.destinos_de(pieza)], ['reel', 'reel'])
+
+    def test_publicar_un_video_en_instagram_y_facebook_usa_el_camino_del_reel(self):
+        pieza = self.pieza_video(estado='programada', cuando=AHORA - timedelta(minutes=5))
+        ig, fb = Graph(), Graph()
+        resumen = pp.publicar_pendientes(ahora=AHORA, servicios={'instagram': ig, 'facebook': fb},
+                                         pausa=lambda _s: None)
+        self.assertEqual(resumen['publicadas'], 2)
+        esperada = f'https://fastchat.ejemplo{pieza.video_subido.url}'
+        self.assertEqual(ig.de('crear_contenedor_reel')[0][2], esperada)
+        self.assertEqual(fb.de('subir_reel')[0][3], esperada)
+        self.assertEqual(len(fb.de('iniciar_reel')), 1)
+        self.assertEqual(self.recargar(pieza).estado, 'publicada')
 
 
 class RotacionTest(TestCase):

@@ -48,8 +48,10 @@ publicación, con los mismos permisos (`permisos_para(..., 'publicar')`).
     y se reintenta; tras un timeout del `/feed` se busca el post por el texto antes de publicar otra vez.
 Ningún mensaje guardado ni log lleva tokens (`_sin_token` y `cuentas_oauth.enmascarar`). `limpiar_medios()` borra la
 imagen de las piezas publicadas hace más de 30 días.
-Reels (tipo `reel`, con el MP4 que arma `whatsapp/reel_cola.py`): mismas reglas, tolerancia y errores que una
-publicación. Meta descarga el MP4 por su URL pública (`BASE_URL_PRODUCCION` + `/media/planificador/.../<uuid4>.mp4`).
+Reels (tipo `reel`, con el MP4 que arma `whatsapp/reel_cola.py` o el que subió la persona; y el tipo `video` en
+Instagram y Facebook, que sale como reel por este mismo camino: `planificador.sale_como_reel`): mismas reglas,
+tolerancia y errores que una publicación. Meta descarga el MP4 por su URL pública (`BASE_URL_PRODUCCION` +
+`/media/planificador/.../<uuid4>.mp4`).
   - Instagram: contenedor `media_type=REELS` con `video_url`, `caption`, `share_to_feed=true` y `thumb_offset`; su id va
     a `id_contenedor` y sigue el flujo del feed, con un sondeo más largo (hasta CONSULTAS_REEL consultas cada
     PAUSA_REEL_SEG s dentro del plazo de la corrida; si sigue IN_PROGRESS se revisa en 5 min sin gastar intento, con la
@@ -163,7 +165,7 @@ MOTIVOS = {
     'cupo_reels': 'Facebook permite 30 reels por día en esta página; se reintenta a las {hora}.',
     'revisar': 'No se confirmó si salió en {red}: revisa {cuenta} antes de reintentar.',
     'huella': 'La pieza cambió después de aprobarse: vuelve a aprobarla.',
-    'video_red': 'Por ahora el video propio sale solo en TikTok.',
+    'video_red': 'El video propio sale en TikTok, LinkedIn, YouTube y, como reel, en Instagram y Facebook.',
     'tiktok_tipo': planificador.TEXTO_TIKTOK_TIPOS,
     'tiktok_sin_imagen': planificador.TEXTO_TIKTOK_SIN_IMAGEN,
     'video_sin_archivo': 'La pieza no tiene video: edítala, sube el video y vuelve a aprobarla.',
@@ -234,7 +236,7 @@ def texto_para(pieza, red, destino=None):
     """Texto que sale en la red. En Facebook con imagen (o carrusel), el enlace va al final del texto (la foto no
     lleva link). Si alguien corrigió el texto solo para ese destino («Editar y reintentar»), sale ese."""
     texto = planificador.texto_base_destino(pieza, destino, red)
-    if red == 'facebook' and (pieza.imagen or pieza.tipo in ('carrusel', 'reel')) and pieza.enlace:
+    if red == 'facebook' and (pieza.imagen or pieza.tipo in ('carrusel', 'reel', 'video')) and pieza.enlace:
         return f'{texto}\n\n{pieza.enlace}'.strip()
     return texto
 
@@ -455,7 +457,8 @@ class Publicador:
                                                         hora=f'{self.ahora + espera:%H:%M}'))
             return 'reintentos'
         clave = clase if clase in ('permiso', 'formato') else 'permanente'
-        propio = f'{clave}_{destino.publicacion.tipo}'
+        tipo = 'reel' if planificador.sale_como_reel(destino.publicacion, destino.red) else destino.publicacion.tipo
+        propio = f'{clave}_{tipo}'
         motivo = propio if propio in MOTIVOS else clave
         self._log(destino, clave, codigo)
         texto = self._motivo_permiso(destino) if clave == 'permiso' else self._motivo(motivo, destino, codigo)
@@ -491,9 +494,10 @@ class Publicador:
         El botón "Abrir Conectar redes" del panel lleva a la tarjeta de la cuenta."""
         from .permisos_cuenta import permisos_para
         tipo = destino.publicacion.tipo
-        funcion = 'historias' if tipo == 'historia' or (tipo == 'reel' and destino.red == 'facebook') else 'publicar'
+        reel = planificador.sale_como_reel(destino.publicacion, destino.red)
+        funcion = 'historias' if tipo == 'historia' or (reel and destino.red == 'facebook') else 'publicar'
         permisos, confirmado = permisos_para(destino.sesion, funcion)
-        if tipo == 'reel' and destino.red == 'instagram' and not confirmado:
+        if reel and destino.red == 'instagram' and not confirmado:
             permisos = list(permisos) + [p for p in PERMISOS_EXTRA_REEL_IG if p not in permisos]
         if confirmado:
             return self._motivo('permiso_faltante', destino, permisos=', '.join(permisos))
@@ -532,6 +536,9 @@ class Publicador:
         if pieza.tipo == 'reel' and not planificador.video_de_reel(pieza):
             self._final(destino, 'sin_imagen', self._motivo('reel_sin_video', destino), 'pendiente', aprobacion)
             return 'errores'
+        if pieza.tipo == 'video' and destino.red in planificador.REDES_REEL and not pieza.video_subido:
+            self._final(destino, 'sin_imagen', self._motivo('video_sin_archivo', destino), 'pendiente', aprobacion)
+            return 'errores'
         historia = pieza.tipo == 'historia'
         if historia and destino.red not in planificador.REDES_HISTORIA:
             self._final(destino, 'tipo', self._motivo('historia_red', destino), 'pendiente', aprobacion)
@@ -544,7 +551,7 @@ class Publicador:
         if oauth and pieza.tipo not in planificador.TIPOS_POR_RED_OAUTH[destino.red]:
             self._final(destino, 'tipo', self._motivo('li_yt_tipo', destino), 'pendiente', aprobacion)
             return 'errores'
-        if ((pieza.tipo == 'video' and destino.red not in planificador.REDES_VIDEO_PROPIO)
+        if ((pieza.tipo == 'video' and destino.red not in planificador.REDES_DEL_VIDEO)
                 or (tiktok and pieza.tipo not in planificador.TIPOS_TIKTOK)):
             clave = 'video_red' if pieza.tipo == 'video' else 'tiktok_tipo'
             self._final(destino, 'tipo', self._motivo(clave, destino), 'pendiente', aprobacion)
@@ -556,7 +563,7 @@ class Publicador:
         if problema:
             self._posponer(destino, problema, self._motivo(problema, destino), POSPONER_CUENTA, 'pendiente', aprobacion)
             return 'pospuestas'
-        if (pieza.tipo == 'reel' and destino.red == 'facebook' and not destino.id_contenedor
+        if (planificador.sale_como_reel(pieza, destino.red) and destino.red == 'facebook' and not destino.id_contenedor
                 and self._cupo_reels_lleno(destino)):
             self._posponer(destino, 'cupo_reels', self._motivo('cupo_reels', destino,
                                                                hora=f'{self.ahora + POSPONER_CUPO:%H:%M}'),
@@ -580,7 +587,7 @@ class Publicador:
                     return self._publicar_li_yt(destino, pieza, anterior)
             if destino.red == 'facebook' and historia:
                 return self._publicar_historia_facebook(destino, pieza)
-            if destino.red == 'facebook' and pieza.tipo == 'reel':
+            if destino.red == 'facebook' and planificador.sale_como_reel(pieza, destino.red):
                 return self._publicar_reel_facebook(destino, pieza)
             if destino.red == 'facebook':
                 return self._publicar_facebook(destino, pieza, anterior)
@@ -629,7 +636,8 @@ class Publicador:
         """True si la página ya tiene LIMITE_REELS_FB reels publicados por la plataforma en las últimas 24 h (o saliendo
         ahora): Meta permite 30 reels por API cada 24 h por página."""
         desde = self.ahora - VENTANA_REELS_FB
-        hechos = self._destinos(status=True, red='facebook', sesion_id=destino.sesion_id, publicacion__tipo='reel').filter(
+        hechos = self._destinos(status=True, red='facebook', sesion_id=destino.sesion_id,
+                                publicacion__tipo__in=planificador.TIPOS_CON_VIDEO).filter(
             Q(estado='publicada', publicada_en__gte=desde) | Q(estado='publicando')).exclude(pk=destino.pk).count()
         return hechos >= LIMITE_REELS_FB
 
@@ -683,7 +691,7 @@ class Publicador:
         PAUSA_REEL_SEG s, porque Instagram descarga y procesa el video); '' si no se pudo consultar. Nunca pasa del plazo
         de la corrida."""
         servicio = self.servicio('instagram')
-        reel = destino.publicacion.tipo == 'reel'
+        reel = planificador.sale_como_reel(destino.publicacion, destino.red)
         consultas, pausa = (CONSULTAS_REEL, PAUSA_REEL_SEG) if reel else (CONSULTAS_CONTENEDOR, PAUSA_CONTENEDOR_SEG)
         estado = ''
         for vuelta in range(consultas):
@@ -700,10 +708,10 @@ class Publicador:
         return estado
 
     def _publicar_instagram(self, destino, pieza, anterior=None):
-        """Feed o historia: el mismo flujo de contenedor. La historia crea el contenedor con `media_type=STORIES` y
-        sin texto."""
+        """Feed, historia o reel: el mismo flujo de contenedor. La historia crea el contenedor con
+        `media_type=STORIES` y sin texto; un reel o un video (`sale_como_reel`), con `media_type=REELS` y su video."""
         servicio, cuenta = self.servicio('instagram'), destino.sesion.session_id
-        historia, reel = pieza.tipo == 'historia', pieza.tipo == 'reel'
+        historia, reel = pieza.tipo == 'historia', planificador.sale_como_reel(pieza, 'instagram')
         carrusel = urls_carrusel(pieza) if pieza.tipo == 'carrusel' else None
         if carrusel is not None:
             if not planificador.CARRUSEL_MINIMO <= len(carrusel) <= planificador.CARRUSEL_MAXIMO:
@@ -903,7 +911,8 @@ class Publicador:
     def _contenedor_no_listo(self, destino, estado):
         if estado == 'IN_PROGRESS':
             espera = POSPONER_CONTENEDOR
-            clave = 'reel_en_proceso' if destino.publicacion.tipo == 'reel' else 'contenedor_en_proceso'
+            clave = ('reel_en_proceso' if planificador.sale_como_reel(destino.publicacion, destino.red)
+                     else 'contenedor_en_proceso')
             self._posponer(destino, 'contenedor_en_proceso',
                            self._motivo(clave, destino, hora=f'{self.ahora + espera:%H:%M}'), espera)
             return 'pospuestas'
@@ -1368,7 +1377,7 @@ class Publicador:
             return self.conciliar_instagram(destino, destino.publicacion)
         if destino.publicacion.tipo == 'historia':
             return self.conciliar_historia_facebook(destino)
-        if destino.publicacion.tipo == 'reel':
+        if planificador.sale_como_reel(destino.publicacion, destino.red):
             return self.conciliar_reel_facebook(destino)
         return self.conciliar_facebook(destino, destino.publicacion)
 

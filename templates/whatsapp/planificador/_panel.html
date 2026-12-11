@@ -61,7 +61,7 @@
                     {% for d in s.destinos %}
                         <li>
                             <i class="{{ d.icono }} pl-red-{{ d.red }}" aria-hidden="true"></i>
-                            <span>{{ d.cuenta }}</span>
+                            <span>{{ d.cuenta }}{% if d.forma == 'reel' %} · {% trans "como reel" %}{% elif d.forma %} · {% trans "como video" %}{% endif %}</span>
                             <span class="cs-estado cs-{{ d.color }}"><span class="cs-punto" aria-hidden="true"></span>{{ d.estado_nombre|traducir }}</span>
                             {% if d.detalle %}<span class="pl-destino-detalle{% if d.color == 'amarillo' %} pl-destino-espera{% endif %}">{{ d.detalle }}</span>{% endif %}
                             {% if d.conectar %}<span class="pl-destino-enlaces"><a class="btn btn-light pl-btn" href="{{ d.conectar }}" aria-label="Abrir Conectar redes para activar el permiso de {{ d.cuenta }}"><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Abrir Conectar redes" %}</a></span>{% endif %}

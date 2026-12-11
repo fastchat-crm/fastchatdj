@@ -183,7 +183,7 @@ class ModeloTest(Base):
         self.assertNotIn(self.tiktok_ajena.pk, ofrecidas)
         from whatsapp.view_planificador import _tipos_de_red
         self.assertEqual(_tipos_de_red('tiktok'), ['publicacion', 'carrusel', 'video'])
-        self.assertEqual(_tipos_de_red('instagram'), ['publicacion', 'historia', 'carrusel', 'reel'])
+        self.assertEqual(_tipos_de_red('instagram'), ['publicacion', 'historia', 'carrusel', 'reel', 'video'])
 
 
 class FormularioTest(Base):
@@ -256,7 +256,6 @@ class FormularioTest(Base):
             (self.datos(tiktok_divulgar='1', tiktok_contenido_marca='1', tiktok_privacidad='SELF_ONLY'), {},
              'El contenido de marca no puede ser privado'),
             (self.datos(), {'duracion_maxima': 15}, 'Tu cuenta de TikTok publica videos de hasta 15 s: este dura 21 s.'),
-            (self.datos(cuentas=[self.tiktok.pk, self.ig.pk]), {}, 'Tu propio video sale en TikTok, LinkedIn y YouTube: quita Instagram.'),
             (self.datos(video_subido=SimpleUploadedFile('v.avi', VIDEO)), {}, 'Sube el video en MP4, MOV o WebM.'),
             (self.datos(video_subido=SimpleUploadedFile('v.mp4', b'no es un video')), {}, 'El archivo no es un video MP4 válido.'),
             (self.datos(tipo='historia'), {}, planificador.TEXTO_TIKTOK_TIPOS),
