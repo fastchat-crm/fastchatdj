@@ -916,3 +916,38 @@ en `/seguridad/arbol-de-grupos-url/`; además, "antes servía y podíamos mover 
   (Todos, Cliente, Administrador, Ambos; coincidencia exacta) y Rol. En Árbol de URLs, Perfil mira `Modulo.perfil`; en
   Árbol de grupos, el perfil de la sección. Con filtro de rol o perfil, las URL sin módulo no salen.
 - **Pruebas**: `seguridad/test_arbol_url.py` y `seguridad/test_arbol_modulos.py`.
+
+## 23. El perfil Normal ve solo lo de su usuario, también el superusuario (10-dic-2026)
+
+Pedido del dueño: "el perfil cliente solo debe ver lo de su usuario — revisa todas las URLs de usuario". El superusuario
+`admin`, en el perfil Normal, veía en `/publicaciones/todas/` las publicaciones de las cuentas de otro cliente porque
+`permisos_sesion.sesiones_vista_completa` devolvía todas las cuentas a cualquier superusuario, y casi todas las pantallas
+de datos (publicaciones, comentarios, cifras, calendario, analíticas, bandeja, supervisión, panel, actividad,
+planificador, CRM) se apoyan en ese y otros atajos `is_superuser`.
+
+- **Regla única** en `whatsapp/permisos_sesion.py`: `ve_todo(usuario)` = superusuario **y** perfil activo distinto del
+  Normal. Reemplaza el atajo `is_superuser` en todos los helpers de alcance (`sesiones_vista_completa`, `rol_en_sesion`,
+  `puede_asignar_masivo`, `puede_ver_conversacion`, `filtro_conversaciones_*`, `sesiones_legibles_vista_completa`,
+  `pipelines_visibles`, `conversaciones_del_equipo`, `cards_pipeline_visibles`, etiquetas, secuencias, segmentos,
+  respuestas rápidas y `sesion_propia`) y en los alcances de datos que tenían su propio atajo: `planificador.ids_vista_completa`,
+  `cuentas_oauth.puede_administrar`, monitoreo social, trazas, carga de asesores y logs de notificaciones de
+  `view_sesiones`, agente IA de una cuenta, cuentas de Facebook, Instagram y TikTok (listado, acciones por pk y
+  reactivar una cuenta borrada), `/voz/demo/` y su socket, buscador de personas (`core/funciones_api.filtro_persona_select`),
+  `core/ajax._puede_ver_dato_de`, `crm/permisos_cliente`, `crm/permisos_departamento` (flujos, endpoints, credenciales),
+  claves asignables a un agente, alertas de consumo, endpoints API, probar flujo, automatizaciones, objetos personalizados
+  y las citas del inicio. Para lo que abre todo Administrador de la plataforma (superusuario o grupo Administrador):
+  `alcance_de_plataforma(usuario)` en agenda (grupos, contactos para una cita, responsables) y en las personas que se
+  pueden sumar a una cuenta (`view_sesiones.usuarios_asignables`).
+- **De dónde sale el perfil** sin recibir `request`: `perfil_de_usuario(usuario)` lee la marca de `marcar_perfil` o,
+  si no hay, la petición en curso de `core.custom_middleware.get_current_request()` cuando es del mismo usuario (vale
+  también para otra copia del usuario leída de la base) y aplica `seguridad.perfiles.perfil_activo`. Los sockets
+  (`whatsapp/consumers.py`, `voz/consumers.py`) marcan al usuario con el perfil guardado en la sesión web
+  (`marcar_perfil_de_sesion`); sin perfil guardado, Normal, como `perfil_activo`.
+- **Sin petición ni marca** (crons, consola, pruebas sin petición) el perfil es None y `ve_todo` conserva el
+  comportamiento anterior: los procesos de fondo no tienen perfil y procesan todas las cuentas.
+- **No cambia**: el acceso a pantallas (`secure_module`, `tiene_acceso`, `bandeja.rutas_del_usuario`,
+  `redes.urls_permitidas`), lo que solo el superusuario puede hacer en la plataforma (costos de IA, claves y modelos,
+  tarifas, conexiones de la plataforma, Django admin, suplantar, detalle técnico de errores, catálogos) ni el perfil
+  Administrador, donde el superusuario sigue viendo todo. Los clientes del CRM creados a mano por un superusuario siguen
+  fuera de su equipo (`permisos_cliente._sin_superusuarios`); ve los que tienen origen en sus cuentas.
+- **Pruebas**: `whatsapp/test_alcance_perfil_cliente.py`.

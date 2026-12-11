@@ -33,8 +33,9 @@ def _supera_limite(request):
 
 def _puede_ver_dato_de(request, pk):
     """True si quien consulta puede ver username/documento del usuario `pk`:
-    el superusuario, o el propio usuario."""
-    if request.user.is_superuser:
+    el superusuario en el perfil Administrador (`ve_todo`), o el propio usuario."""
+    from whatsapp.permisos_sesion import ve_todo
+    if ve_todo(request.user):
         return True
     try:
         return int(pk) == request.user.pk

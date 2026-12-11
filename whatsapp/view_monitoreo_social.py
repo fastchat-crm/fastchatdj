@@ -20,7 +20,7 @@ from .models import (
     ConfigTikTok,
     EventoMetaRecibido,
 )
-from .permisos_sesion import sesiones_visibles
+from .permisos_sesion import sesiones_visibles, ve_todo
 
 BRANDING_MONITOREO = {
     'whatsapp': {
@@ -100,7 +100,7 @@ def _ids_del_payload(payload, canal):
 
 def monitoreo_webhook_canal(request, canal):
     branding = BRANDING_MONITOREO[canal]
-    es_super = request.user.is_superuser
+    es_super = ve_todo(request.user)
     if canal == 'whatsapp':
         qs = EventoMetaRecibido.objects.all()
         for prefijo in ('instagram:', 'messenger:', 'tiktok:'):

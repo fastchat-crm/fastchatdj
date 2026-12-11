@@ -105,10 +105,11 @@ def guardar_cuenta(request, sesion=None):
         if existente and existente.status:
             return {'success': False, 'error': 'Esa página de Facebook ya está conectada.'}
         if existente and not existente.status:
-            # Solo su dueño (o un superusuario) la reactiva: los contactos y
+            # Solo su dueño (o el superusuario en el perfil Administrador, `ve_todo`) la reactiva: los contactos y
             # conversaciones cuelgan de la sesión y pasarían a quien reconecta.
             # docs/SEGURIDAD.md §2.14.
-            if existente.usuario_id != request.user.id and not request.user.is_superuser:
+            from whatsapp.permisos_sesion import ve_todo
+            if existente.usuario_id != request.user.id and not ve_todo(request.user):
                 from core.funciones import log
                 log(f'Reconexión rechazada: la cuenta {session_id} (sesión {existente.id}) '
                     f'pertenecía a otro usuario', request, 'change', obj=existente.id)

@@ -3,6 +3,64 @@ from django.db.models import Q
 from .models import SesionWhatsApp
 
 
+# ── Perfil activo y alcance de datos ─────────────────────────────────────────
+# Regla del dueño (10-dic-2026): en el perfil Normal (cliente) cada usuario, también el superusuario o un Administrador
+# de la plataforma, ve solo lo de su usuario: las cuentas de las que es dueño o miembro activo y lo que cuelga de ellas.
+# Ver todas las cuentas es del perfil Administrador. Los helpers reciben `usuario`, no `request`: el perfil se lee de la
+# marca que deja `marcar_perfil` (sockets) o de la petición en curso (`core.custom_middleware.get_current_request`) si es
+# de ese mismo usuario. Sin petición ni marca (crons, consola, pruebas sin petición) el perfil es None y se conserva el
+# comportamiento anterior: los procesos de fondo no tienen un perfil y deben seguir viendo todo lo que procesan.
+
+ATRIBUTO_PERFIL = '_fc_perfil'
+
+
+def perfil_de_usuario(usuario):
+    """Perfil activo de `usuario` ('cliente' o 'administrativo'), o None si no hay petición ni marca de ese usuario."""
+    marcado = getattr(usuario, ATRIBUTO_PERFIL, None)
+    if marcado:
+        return marcado
+    from core.custom_middleware import get_current_request
+    request = get_current_request()
+    actual = getattr(request, 'user', None) if request is not None else None
+    if actual is None or not getattr(actual, 'is_authenticated', False):
+        return None
+    if actual.pk != getattr(usuario, 'pk', None):
+        return None
+    from seguridad.perfiles import perfil_activo
+    return perfil_activo(request)
+
+
+def marcar_perfil(usuario, perfil):
+    """Fija el perfil de `usuario` para el código sin petición HTTP (consumidores de WebSocket). Un perfil que el usuario
+    no tiene queda como cliente."""
+    from seguridad.perfiles import CLIENTE, perfiles_de
+    setattr(usuario, ATRIBUTO_PERFIL, perfil if perfil in perfiles_de(usuario) else CLIENTE)
+    return usuario
+
+
+def marcar_perfil_de_sesion(usuario, sesion_web):
+    """`marcar_perfil` con el perfil guardado en la sesión web (`scope['session']` de un socket)."""
+    from seguridad.perfiles import CLAVE_SESION
+    perfil = sesion_web.get(CLAVE_SESION) if sesion_web is not None else None
+    return marcar_perfil(usuario, perfil)
+
+
+def ve_todo(usuario):
+    """True si `usuario` ve las cuentas y los datos de todos los clientes: superusuario fuera del perfil Normal. Es el
+    único atajo de alcance para el superusuario; en el perfil Normal se le aplican las reglas de cualquier usuario."""
+    if not getattr(usuario, 'is_superuser', False):
+        return False
+    from seguridad.perfiles import CLIENTE
+    return perfil_de_usuario(usuario) != CLIENTE
+
+
+def alcance_de_plataforma(usuario):
+    """`ve_todo` para los alcances que abre todo Administrador de la plataforma (superusuario o grupo Administrador):
+    agenda y citas. En el perfil Normal, False."""
+    from seguridad.perfiles import CLIENTE, es_administrador_plataforma
+    return es_administrador_plataforma(usuario) and perfil_de_usuario(usuario) != CLIENTE
+
+
 def sesiones_visibles(usuario):
     qs = SesionWhatsApp.objects.filter(status=True, activo=True)
     return qs.filter(
@@ -17,7 +75,7 @@ def sesiones_visibles_activas(usuario):
 
 def sesiones_vista_completa(usuario):
     qs = SesionWhatsApp.objects.filter(status=True, activo=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(
         Q(usuario=usuario)
@@ -27,7 +85,7 @@ def sesiones_vista_completa(usuario):
 
 
 def rol_en_sesion(usuario, sesion):
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return 'superuser'
     if not sesion:
         return None
@@ -42,9 +100,9 @@ def puede_asignar_masivo(usuario, sesion):
     """Permiso por sesión para repartir de golpe las conversaciones sin asesor.
 
     No basta con ser supervisor: el perfil de la sesión debe tener marcado
-    `puede_asignar_masivo_asesores`. El superusuario siempre puede.
+    `puede_asignar_masivo_asesores`. Con `ve_todo` (superusuario en el perfil Administrador) siempre puede.
     """
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return True
     if not sesion:
         return False
@@ -68,7 +126,7 @@ def puede_ver_conversacion(usuario, conv):
     sesion = getattr(conv, 'sesion', None)
     if sesion is not None and not sesion.status:
         return False
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return True
     rol = rol_en_sesion(usuario, sesion)
     if rol == 'supervisor':
@@ -96,7 +154,7 @@ def filtro_conversaciones_visibles(usuario):
     superusuario (igual que el selector del inbox). Lo usa la bandeja única
     (`whatsapp/bandeja.py`): contadores por red y, a futuro, la opción "Todas".
     """
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return Q(contacto__sesion__in=sesiones_visibles(usuario))
     return Q(contacto__sesion__in=sesiones_vista_completa(usuario)) | (
         Q(contacto__sesion__in=sesiones_de_asesor(usuario))
@@ -122,7 +180,7 @@ def sesiones_legibles(usuario):
 def sesiones_legibles_vista_completa(usuario):
     """`sesiones_vista_completa` con el alcance de lectura: dueño o supervisor, también con la sesión en pausa."""
     qs = SesionWhatsApp.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(
         Q(usuario=usuario)
@@ -147,7 +205,7 @@ def filtro_conversaciones_legibles(usuario):
     sesión; el asesor, las suyas y las que nadie tomó; el superusuario, solo donde participa): pausar una
     cuenta no amplía ni reduce quién la lee. Lo usa la bandeja "Todas".
     """
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return Q(contacto__sesion__in=sesiones_legibles(usuario))
     return Q(contacto__sesion__in=sesiones_legibles_vista_completa(usuario)) | (
         Q(contacto__sesion__in=sesiones_legibles_de_asesor(usuario))
@@ -199,7 +257,7 @@ def equipo_de_sesion(sesion):
 def pipelines_visibles(usuario):
     """Pipelines creados por el usuario o por alguien de su equipo."""
     from .models import PipelineVenta
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return PipelineVenta.objects.all()
     return PipelineVenta.objects.filter(usuario_creacion_id__in=companeros_de_equipo(usuario))
 
@@ -207,7 +265,7 @@ def pipelines_visibles(usuario):
 def conversaciones_del_equipo(usuario):
     """Conversaciones de las sesiones del usuario (dueño o miembro)."""
     from .models import ConversacionWhatsApp
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return ConversacionWhatsApp.objects.all()
     return ConversacionWhatsApp.objects.filter(contacto__sesion__in=sesiones_del_usuario(usuario))
 
@@ -215,7 +273,7 @@ def conversaciones_del_equipo(usuario):
 def cards_pipeline_visibles(usuario):
     """Cards de pipeline cuya conversación pertenece a una sesión del usuario."""
     from .models import ConversacionEnPipeline
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return ConversacionEnPipeline.objects.all()
     return ConversacionEnPipeline.objects.filter(
         conversacion__contacto__sesion__in=sesiones_del_usuario(usuario)
@@ -246,28 +304,28 @@ def contactos_historial(usuario):
 
 
 def etiquetas_del_equipo(usuario):
-    """Etiquetas activas creadas por el usuario o por alguien de su equipo; todas para el superusuario."""
+    """Etiquetas activas creadas por el usuario o por alguien de su equipo; todas con `ve_todo`."""
     from .models import EtiquetaContacto
     qs = EtiquetaContacto.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(usuario_creacion_id__in=companeros_de_equipo(usuario))
 
 
 def secuencias_del_equipo(usuario):
-    """Secuencias activas creadas por el usuario o por alguien de su equipo; todas para el superusuario."""
+    """Secuencias activas creadas por el usuario o por alguien de su equipo; todas con `ve_todo`."""
     from .models import SecuenciaWhatsApp
     qs = SecuenciaWhatsApp.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(usuario_creacion_id__in=companeros_de_equipo(usuario))
 
 
 def segmentos_del_equipo(usuario):
-    """Segmentos activos creados por el usuario o por alguien de su equipo; todos para el superusuario."""
+    """Segmentos activos creados por el usuario o por alguien de su equipo; todos con `ve_todo`."""
     from .models import SegmentoContacto
     qs = SegmentoContacto.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(usuario_creacion_id__in=companeros_de_equipo(usuario))
 
@@ -280,7 +338,7 @@ def respuestas_rapidas_globales_visibles(usuario):
     """
     from .models import RespuestaRapidaGlobal
     qs = RespuestaRapidaGlobal.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return qs
     return qs.filter(
         Q(usuario_creacion_id__in=companeros_de_equipo(usuario))
@@ -290,7 +348,7 @@ def respuestas_rapidas_globales_visibles(usuario):
 
 
 def sesion_propia(request, sesion_id, proveedor=None, obligatoria=False):
-    """Sesión `sesion_id` solo si el usuario es su dueño (o superusuario); si no, None.
+    """Sesión `sesion_id` solo si el usuario es su dueño (o `ve_todo`); si no, None.
 
     Misma regla de dueño que el tablero de sesiones (`usuario=request.user`).
     Devolver None, y no un 403, deja intacta la respuesta "no encontrada" de
@@ -306,7 +364,7 @@ def sesion_propia(request, sesion_id, proveedor=None, obligatoria=False):
     qs = SesionWhatsApp.objects.filter(id=sesion_id)
     if proveedor:
         qs = qs.filter(proveedor=proveedor)
-    if not usuario.is_superuser:
+    if not ve_todo(usuario):
         qs = qs.filter(usuario=usuario)
     sesion = qs.first()
     if sesion is None and obligatoria:

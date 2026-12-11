@@ -78,17 +78,17 @@ class _Base(TestCase):
         self.nodo_b = OpcionDepartamentoChatBot.objects.create(departamento=self.depto_b, nombre='Consulta B',
                                                                tipo_nodo='http', endpoint=self.ep_b)
 
-    def cliente(self, usuario):
+    def cliente(self, usuario, perfil=None):
         from seguridad import perfiles
         cliente = Client()
         cliente.force_login(usuario)
         sesion = cliente.session
-        sesion[perfiles.CLAVE_SESION] = perfiles.CLIENTE
+        sesion[perfiles.CLAVE_SESION] = perfil or perfiles.CLIENTE
         sesion.save()
         return cliente
 
-    def post(self, usuario, **datos):
-        return self.cliente(usuario).post(URL, datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+    def post(self, usuario, perfil=None, **datos):
+        return self.cliente(usuario, perfil).post(URL, datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
 
     def get_json(self, usuario, **datos):
         return self.cliente(usuario).get(URL, datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest').json()
@@ -102,12 +102,16 @@ class AislamientoTest(_Base):
         for ajeno in ('ERP B', 'Cred B', 'EpPlatZz'):
             self.assertNotIn(ajeno, html)
 
-    def test_superusuario_ve_todo(self):
+    def test_superusuario_ve_todo_solo_en_el_perfil_administrador(self):
         from autenticacion.models import Usuario
+        from seguridad import perfiles
         jefe = Usuario.objects.create(username='jefe_ep', is_superuser=True, is_staff=True)
-        html = self.cliente(jefe).get(URL).content.decode()
+        html = self.cliente(jefe, perfiles.ADMINISTRATIVO).get(URL).content.decode()
         for nombre in ('ERP A', 'ERP B', 'EpPlatZz', 'Cred A', 'Cred B'):
             self.assertIn(nombre, html)
+        html = self.cliente(jefe).get(URL).content.decode()
+        for nombre in ('ERP A', 'ERP B', 'EpPlatZz', 'Cred A', 'Cred B'):
+            self.assertNotIn(nombre, html)
 
     def test_ids_ajenos_son_no_encontrado(self):
         from crm.models import CredencialApiChatbot, EndpointApiChatbot
@@ -179,7 +183,8 @@ class AislamientoTest(_Base):
                                                  usuario=self.b.dueno)
         cred = CredencialApiChatbot.objects.create(nombre='Cred A', tipo='bearer', secretos={'token': TOKEN_A},
                                                    usuario=self.b.dueno)
-        r = self.post(jefe, action='fusionar_duplicados').json()
+        from seguridad import perfiles
+        r = self.post(jefe, perfiles.ADMINISTRATIVO, action='fusionar_duplicados').json()
         self.assertEqual((r['cred_fusionadas'], r['ep_fusionados']), (0, 0))
         self.assertTrue(EndpointApiChatbot.objects.get(pk=otro.pk).status)
         self.assertTrue(CredencialApiChatbot.objects.get(pk=cred.pk).status)

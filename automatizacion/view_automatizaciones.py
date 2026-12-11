@@ -35,8 +35,9 @@ PARAMETRO_EJECUCIONES = 'pagina_ejecuciones'
 
 
 def automatizaciones_visibles(request):
+    from whatsapp.permisos_sesion import ve_todo
     qs = Automatizacion.objects.filter(status=True)
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         qs = qs.filter(usuario=request.user)
     return qs
 

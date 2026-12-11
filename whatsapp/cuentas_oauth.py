@@ -520,8 +520,9 @@ def cuenta_del_equipo(usuario, red, pk):
 
 
 def puede_administrar(usuario, sesion):
-    """Desconectar o reconectar: el responsable de la cuenta, un supervisor de ella o un superusuario."""
-    if getattr(usuario, 'is_superuser', False):
+    """Desconectar o reconectar: el responsable de la cuenta, un supervisor de ella o `ve_todo` (perfil Administrador)."""
+    from .permisos_sesion import ve_todo
+    if ve_todo(usuario):
         return True
     return sesion.usuario_id == usuario.pk or sesion.es_supervisor(usuario)
 

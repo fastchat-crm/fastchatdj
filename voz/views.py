@@ -74,6 +74,7 @@ def demo_web(request):
     param `agente_id` pasado al WebSocket.
     """
     from crm.models import AgentesIA
+    from whatsapp.permisos_sesion import ve_todo
     # Evitamos cualquier instanciacion de modelo: usamos values_list con los
     # campos planos que necesitamos y precomputamos el label en Python. En el
     # template solo iteramos tuplas primitivas (id, label) — cero chance de que
@@ -82,7 +83,7 @@ def demo_web(request):
     try:
         filas = list(
             AgentesIA.objects
-            .filter(status=True, **({} if request.user.is_superuser else {'perfil__usuario': request.user}))
+            .filter(status=True, **({} if ve_todo(request.user) else {'perfil__usuario': request.user}))
             .values_list('id', 'nombre', 'perfil__nombre_empresa')
             .order_by('nombre')
         )

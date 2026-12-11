@@ -24,9 +24,11 @@ def _documento_enmascarado(documento):
 def filtro_persona_select(request, idsexcluidas=None):
     from django.db.models import Q
     from autenticacion.models import Usuario
-    # Superusuario: cualquier usuario. Los demás: solo su equipo (dueño o miembros de sus sesiones) y
-    # ellos mismos, sin buscar por documento y con el documento enmascarado (docs/SEGURIDAD.md 2.23).
-    superusuario = request.user.is_superuser
+    # Superusuario en el perfil Administrador (`ve_todo`): cualquier usuario. Los demás, también el superusuario en el
+    # perfil Normal: solo su equipo (dueño o miembros de sus sesiones) y ellos mismos, sin buscar por documento y con
+    # el documento enmascarado (docs/SEGURIDAD.md 2.23).
+    from whatsapp.permisos_sesion import ve_todo
+    superusuario = ve_todo(request.user)
     idsexcluidas = list(idsexcluidas or [])
     try:
         idsagregados = request.GET.get('idsagregados', '')

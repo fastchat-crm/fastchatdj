@@ -40,11 +40,10 @@ def _contactos_para_cita(usuario):
     (dueño = `dueno_de`; pausadas incluidas, `sesiones_legibles`). El Administrador de la plataforma, cualquiera. Un
     contacto de otro cliente responde «no encontrado» y no dispara sus automatizaciones ni sus recordatorios."""
     from crm.permisos_departamento import dueno_de
-    from seguridad.perfiles import es_administrador_plataforma
     from whatsapp.models import Contacto
-    from whatsapp.permisos_sesion import sesiones_legibles
+    from whatsapp.permisos_sesion import alcance_de_plataforma, sesiones_legibles
     contactos = Contacto.objects.filter(status=True, sesion__status=True)
-    if es_administrador_plataforma(usuario):
+    if alcance_de_plataforma(usuario):
         return contactos
     return contactos.filter(sesion__in=sesiones_legibles(usuario), sesion__usuario_id=dueno_de(usuario))
 

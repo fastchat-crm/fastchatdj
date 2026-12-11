@@ -8,14 +8,15 @@ es superusuario solo ve y edita los departamentos que:
 - están ligados (M2M `departamentos` o `departamento_default`) a una sesión
   donde es dueño o miembro (`PerfilSesionWhatsApp`).
 
-El superusuario ve todo. Se incluyen sesiones pausadas (`activo=False`) para
+El superusuario en el perfil Administrador (`ve_todo`) ve todo. Se incluyen sesiones pausadas (`activo=False`) para
 que pausar una sesión no le quite al dueño el acceso a sus flujos.
 """
 from django.db.models import Q
 
 
 def _es_superusuario(usuario):
-    return bool(getattr(usuario, 'is_superuser', False))
+    from whatsapp.permisos_sesion import ve_todo
+    return ve_todo(usuario)
 
 
 def _sesiones_del_usuario(usuario):
@@ -53,7 +54,7 @@ def dueno_de(usuario):
 
 
 def endpoints_visibles(usuario):
-    """Endpoints API de la organización del usuario (dueño = `calcular_dueno`). El superusuario ve todos. Los de
+    """Endpoints API de la organización del usuario (dueño = `calcular_dueno`). El superusuario en el perfil Administrador ve todos. Los de
     plataforma (sin dueño) no se listan ni se editan desde un cliente."""
     from .models import EndpointApiChatbot
     if _es_superusuario(usuario):
@@ -62,7 +63,7 @@ def endpoints_visibles(usuario):
 
 
 def credenciales_visibles(usuario):
-    """Credenciales API de la organización del usuario; el superusuario ve todas."""
+    """Credenciales API de la organización del usuario; el superusuario en el perfil Administrador ve todas."""
     from .models import CredencialApiChatbot
     if _es_superusuario(usuario):
         return CredencialApiChatbot.objects.all()
@@ -123,10 +124,11 @@ def grupos_agenda_visibles(usuario):
     """Grupos de agenda de la organización del usuario: ligados a una cuenta de su dueño (`dueno_de`; el grupo que el
     administrador le armó y le conectó), o creados o a cargo de alguien de su equipo exclusivo
     (`equipo_exclusivo_del_dueno`: nunca un miembro compartido con otro dueño). El Administrador de la plataforma
-    (`perfiles.es_administrador_plataforma`) ve todos. Es el alcance de Configuración de agenda y Citas."""
+    en el perfil Administrador (`permisos_sesion.alcance_de_plataforma`) ve todos. Es el alcance de Configuración de
+    agenda y Citas."""
     from agenda.models import GrupoAgenda
-    from seguridad.perfiles import es_administrador_plataforma
-    if es_administrador_plataforma(usuario):
+    from whatsapp.permisos_sesion import alcance_de_plataforma
+    if alcance_de_plataforma(usuario):
         return GrupoAgenda.objects.all()
     if not getattr(usuario, 'is_authenticated', False):
         return GrupoAgenda.objects.none()

@@ -20,6 +20,15 @@ from django.utils import timezone
 from whatsapp import notas_actividades as na
 from whatsapp.test_cuentas_oauth import base_en_memoria
 
+
+def en_perfil_administrador(cliente):
+    """El superusuario ve todas las cuentas solo en el perfil Administrador (`permisos_sesion.ve_todo`)."""
+    from seguridad.perfiles import ADMINISTRATIVO, CLAVE_SESION
+    sesion = cliente.session
+    sesion[CLAVE_SESION] = ADMINISTRATIVO
+    sesion.save()
+
+
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -285,6 +294,7 @@ class ConBase(TestCase):
         from whatsapp.models import ActividadPipeline, ConversacionEnPipeline
         jefe = Usuario.objects.create_user(username='jefe', password='x', is_staff=True, is_superuser=True)
         self.client.force_login(jefe)
+        en_perfil_administrador(self.client)
         ganada = ConversacionEnPipeline.objects.create(conversacion=self.conv_ig, etapa=self.e2, usuario_creacion=self.yo)
         ActividadPipeline.objects.create(card=self.card, tipo='llamar', vence_en=self.ahora - timedelta(days=1))
         respuesta = self.client.get('/whatsapp/pipeline/')
@@ -324,6 +334,7 @@ class ConBase(TestCase):
         from whatsapp.models import ConversacionEnPipeline
         jefe = Usuario.objects.create_user(username='jefe2', password='x', is_staff=True, is_superuser=True)
         self.client.force_login(jefe)
+        en_perfil_administrador(self.client)
         respuesta = self.client.post('/whatsapp/pipeline/', {'action': 'agregar_card', 'conversacion_id': self.conv_ig.pk, 'etapa_id': self.e1.pk})
         self.assertFalse(respuesta.json()['error'])
         self.assertEqual(ConversacionEnPipeline.objects.filter(conversacion=self.conv_ig, etapa=self.e1).count(), 1)

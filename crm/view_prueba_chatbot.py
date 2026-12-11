@@ -38,8 +38,9 @@ def _obtener_sesion_para_usuario(sesion_enc_id: str, user) -> SesionWhatsApp | N
         sesion_id = int(get_decrypt(sesion_enc_id)[1])
     except Exception:
         return None
+    from whatsapp.permisos_sesion import ve_todo
     qs = SesionWhatsApp.objects.filter(pk=sesion_id, status=True)
-    if not user.is_superuser:
+    if not ve_todo(user):
         qs = qs.filter(
             Q(usuario=user) | Q(perfilsesionwhatsapp__usuario=user, perfilsesionwhatsapp__status=True)
         ).distinct()

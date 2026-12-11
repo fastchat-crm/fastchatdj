@@ -168,8 +168,9 @@ def _accion_descartar_borrador(request):
 def _cuenta_para_probar(request, real):
     from whatsapp.models import SesionWhatsApp
     from .permisos_departamento import _sesiones_del_usuario
+    from whatsapp.permisos_sesion import ve_todo
     cuentas = SesionWhatsApp.objects.filter(status=True)
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         cuentas = cuentas.filter(pk__in=_sesiones_del_usuario(request.user))
     vinculada = cuentas.filter(Q(departamentos=real) | Q(departamento_default=real)).order_by('id').first()
     if vinculada or not real.usuario_creacion_id:

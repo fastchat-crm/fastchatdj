@@ -371,10 +371,11 @@ def _sin_selector_de_clave(form, request):
 
 def _equipo_para_alertas(usuario):
     """Personas que pueden recibir las alertas de consumo: el equipo exclusivo del dueño de su organización (nunca
-    alguien que también atiende cuentas de otro dueño); el superusuario, todas."""
+    alguien que también atiende cuentas de otro dueño); el superusuario en el perfil Administrador, todas."""
     from autenticacion.models import Usuario as UsuarioModel
+    from whatsapp.permisos_sesion import ve_todo
     usuarios = UsuarioModel.objects.filter(is_active=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return usuarios
     from crm.permisos_departamento import dueno_de, equipo_exclusivo_del_dueno
     return usuarios.filter(pk__in=equipo_exclusivo_del_dueno(dueno_de(usuario)))

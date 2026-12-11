@@ -11,6 +11,7 @@ from core.funciones import addData, log, paginador, secure_module
 from seguridad.conexiones import aviso_red_no_habilitada
 from seguridad.perfiles import es_administrador_plataforma
 from whatsapp.models import SesionWhatsApp
+from whatsapp.permisos_sesion import ve_todo
 from seguridad.idioma import con_idioma
 
 from .funciones_cuentas import autodetectar_desde_token, guardar_cuenta, probar_conexion
@@ -40,7 +41,7 @@ def cuentasView(request):
     qs = SesionWhatsApp.objects.filter(
         status=True, proveedor='messenger'
     ).select_related('config_messenger', 'usuario')
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         qs = qs.filter(usuario=request.user)
 
     url_vars = ''
@@ -65,7 +66,7 @@ def cuentasView(request):
 
 def _sesion_del_usuario(request, pk):
     qs = SesionWhatsApp.objects.filter(pk=pk, status=True, proveedor='messenger')
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         qs = qs.filter(usuario=request.user)
     return qs.select_related('config_messenger').first()
 

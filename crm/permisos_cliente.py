@@ -11,7 +11,8 @@ no es superusuario ve un cliente si:
   la plataforma es dueña de sesiones de varias empresas.
 
 De un cliente con orígenes en varios equipos cada equipo ve la ficha, pero solo sus propios
-orígenes: nunca sesiones, departamentos ni conversaciones del otro. El superusuario ve todo.
+orígenes: nunca sesiones, departamentos ni conversaciones del otro. El superusuario en el perfil
+Administrador (`permisos_sesion.ve_todo`) ve todo; en el perfil Normal, lo de su equipo como cualquier usuario.
 """
 from django.db.models import Prefetch, Q
 
@@ -19,7 +20,8 @@ CAMPOS_ORIGEN = ('contacto_origen', 'conversacion_origen', 'sesion_origen', 'dep
 
 
 def _es_superusuario(usuario):
-    return bool(getattr(usuario, 'is_superuser', False))
+    from whatsapp.permisos_sesion import ve_todo
+    return ve_todo(usuario)
 
 
 def _sin_superusuarios(ids):

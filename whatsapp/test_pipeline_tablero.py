@@ -62,6 +62,10 @@ class TableroTest(TestCase):
         mock.patch('whatsapp.view_pipeline.log').start()
         self.addCleanup(mock.patch.stopall)
         self.client.force_login(self.dueno)
+        from seguridad.perfiles import ADMINISTRATIVO, CLAVE_SESION
+        sesion = self.client.session
+        sesion[CLAVE_SESION] = ADMINISTRATIVO
+        sesion.save()
 
     def columna(self, html, etapa):
         inicio = html.index(f'data-etapa="{etapa.id}" data-total=')

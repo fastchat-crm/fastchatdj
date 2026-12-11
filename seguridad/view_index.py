@@ -83,12 +83,14 @@ def index(request):
 
 
 def _citas_proximas(persona):
-    """Citas de agenda en las próximas 24 h. Superusuario o permiso crm.puede_ver_citas_all: todas; el resto, solo
-    las de los recursos que tiene asignados."""
+    """Citas de agenda en las próximas 24 h. Superusuario en el perfil Administrador (`ve_todo`) o permiso
+    crm.puede_ver_citas_all dado a un usuario que no es superusuario (al superusuario `has_perm` le responde que sí
+    siempre): todas; el resto, solo las de los recursos que tiene asignados."""
     ahora = timezone.now()
     try:
         from agenda.models import Turno
-        if persona.is_superuser or persona.has_perm('crm.puede_ver_citas_all'):
+        from whatsapp.permisos_sesion import ve_todo
+        if ve_todo(persona) or (not persona.is_superuser and persona.has_perm('crm.puede_ver_citas_all')):
             turnos_qs = Turno.objects.filter(status=True)
         else:
             turnos_qs = Turno.objects.filter(status=True, recurso__usuario=persona)

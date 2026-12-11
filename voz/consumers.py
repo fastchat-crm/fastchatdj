@@ -354,10 +354,12 @@ class VozWebConsumer(AsyncWebsocketConsumer):
         )
 
     def _agente_permitido(self, agente_id: int, usuario) -> bool:
-        """Agentes del PerfilNegocioIA del usuario (superusuario: cualquiera)."""
+        """Agentes del PerfilNegocioIA del usuario (superusuario en el perfil Administrador: cualquiera)."""
         from crm.models import AgentesIA
+        from whatsapp.permisos_sesion import marcar_perfil_de_sesion, ve_todo
+        marcar_perfil_de_sesion(usuario, self.scope.get('session'))
         qs = AgentesIA.objects.filter(pk=agente_id, status=True)
-        if not usuario.is_superuser:
+        if not ve_todo(usuario):
             qs = qs.filter(perfil__usuario=usuario)
         return qs.exists()
 

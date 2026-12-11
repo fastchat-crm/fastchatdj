@@ -268,8 +268,9 @@ def claves_asignables(usuario):
     """API keys que `usuario` puede asignar a sus agentes, editar o borrar por id: las de su perfil; el superusuario,
     todas. Las globales no se eligen a mano; solo el Administrador las pone como respaldo, y en la cadena de una key de un
     cliente entran solo si ese cliente puede usar la IA de la plataforma (`crm/topes_ia._cadena_permitida`)."""
+    from whatsapp.permisos_sesion import ve_todo
     consulta = ApiKeyIA.objects.filter(status=True)
-    if getattr(usuario, 'is_superuser', False):
+    if ve_todo(usuario):
         return consulta
     if not getattr(usuario, 'is_authenticated', False):
         return consulta.none()

@@ -6,7 +6,7 @@ from django.conf import settings
 from django.template import Context, Template
 from django.template.loader import render_to_string
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp
-from .permisos_sesion import puede_ver_conversacion, rol_en_sesion
+from .permisos_sesion import marcar_perfil_de_sesion, puede_ver_conversacion, rol_en_sesion
 from .services import WhatsAppService, get_whatsapp_service
 
 
@@ -39,6 +39,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         u = self.user
         if not u or not getattr(u, 'id', None):
             return False
+        marcar_perfil_de_sesion(u, self.scope.get('session'))
         conv = ConversacionWhatsApp.objects.filter(
             id=self.conversacion_id
         ).select_related('contacto__sesion').first()
@@ -165,6 +166,7 @@ class SessionConsumer(AsyncWebsocketConsumer):
         u = self.user
         if not u or not getattr(u, 'id', None):
             return False
+        marcar_perfil_de_sesion(u, self.scope.get('session'))
         sesion = SesionWhatsApp.objects.filter(id=self.session_id).first()
         if not sesion:
             return False
@@ -223,6 +225,7 @@ class SessionRoomConsumer(AsyncWebsocketConsumer):
         u = self.user
         if not u or not getattr(u, 'id', None):
             return False
+        marcar_perfil_de_sesion(u, self.scope.get('session'))
         sesion = SesionWhatsApp.objects.filter(id=self.session_id).first()
         if not sesion:
             return False

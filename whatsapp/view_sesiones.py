@@ -40,7 +40,7 @@ from seguridad.redes import (REDES as REDES_DE_LA_PLATAFORMA, flujos_permitidos,
 from autenticacion.models import Usuario
 
 from . import alertas_sesion
-from .permisos_sesion import companeros_de_equipo, sesion_propia
+from .permisos_sesion import alcance_de_plataforma, companeros_de_equipo, sesion_propia, ve_todo
 from .models import SesionWhatsApp, ConfigBaileys, ConfigMeta, PerfilSesionWhatsApp, ROLES_SESION, MODOS_BOT
 from .services import WhatsAppService
 
@@ -599,7 +599,7 @@ def _accion_editar(request):
     if agente_id.isdigit():
         from crm.models import AgentesIA
         agentes_permitidos = AgentesIA.objects.filter(id=int(agente_id), status=True)
-        if not request.user.is_superuser and int(agente_id) != sesion.agente_ia_id:
+        if not ve_todo(request.user) and int(agente_id) != sesion.agente_ia_id:
             agentes_permitidos = agentes_permitidos.filter(perfil__usuario=request.user)
         agente = agentes_permitidos.first()
         if agente is None:
@@ -987,10 +987,11 @@ _ID_CANONICO = re.compile(r'[1-9][0-9]{0,9}')
 
 
 def usuarios_asignables(usuario):
-    """Personas que `usuario` puede sumar a sus sesiones o ver en el buscador: la administración de la plataforma, a
-    cualquier cuenta activa; el resto, solo a quienes ya comparten alguna sesión con él (`companeros_de_equipo`)."""
+    """Personas que `usuario` puede sumar a sus sesiones o ver en el buscador: la administración de la plataforma en el
+    perfil Administrador (`alcance_de_plataforma`), a cualquier cuenta activa; el resto, también la administración en el
+    perfil Normal, solo a quienes ya comparten alguna sesión con él (`companeros_de_equipo`)."""
     activos = Usuario.objects.filter(status=True, is_active=True)
-    if es_administrador_plataforma(usuario):
+    if alcance_de_plataforma(usuario):
         return activos
     return activos.filter(pk__in=companeros_de_equipo(usuario))
 
@@ -1748,7 +1749,7 @@ def sesionesView(request):
         if not sesion_ca or not (
             sesion_ca.usuario_id == request.user.id
             or sesion_ca.es_participante(request.user)
-            or request.user.is_superuser
+            or ve_todo(request.user)
         ):
             log('Sesión no encontrada o sin acceso al ver carga de asesores.', request)
             return redirect('/whatsapp/sesiones/')
@@ -1774,7 +1775,7 @@ def sesionesView(request):
         if not sesion_det or not (
             sesion_det.usuario_id == request.user.id
             or sesion_det.es_participante(request.user)
-            or request.user.is_superuser
+            or ve_todo(request.user)
         ):
             return JsonResponse({'error': True, 'message': 'Cuenta no encontrada o sin acceso.'})
         estado_det = request.GET.get('estado', '')
@@ -1792,7 +1793,7 @@ def sesionesView(request):
         if not sesion_logs or not (
             sesion_logs.usuario_id == request.user.id
             or sesion_logs.es_participante(request.user)
-            or request.user.is_superuser
+            or ve_todo(request.user)
         ):
             return JsonResponse({'error': True, 'message': 'Cuenta no encontrada o sin acceso.'})
         from crm.models import LogNotificacionAsignacion

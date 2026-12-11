@@ -31,13 +31,15 @@ from core.funciones import addData, paginador, secure_module, log
 from .forms import EndpointApiChatbotForm, CredencialApiChatbotForm
 from .models import EndpointApiChatbot, OpcionDepartamentoChatBot
 from .permisos_departamento import credenciales_visibles, departamentos_visibles, dueno_de, endpoints_visibles
+from whatsapp.permisos_sesion import ve_todo
 
 NO_ENCONTRADO = 'No encontrado.'
 
 
 def _dueno_nuevo(usuario):
-    """Dueño de lo que crea `usuario`: su organización; si es superusuario, la plataforma (None)."""
-    return None if usuario.is_superuser else dueno_de(usuario)
+    """Dueño de lo que crea `usuario`: su organización; si es superusuario en el perfil Administrador, la plataforma
+    (None)."""
+    return None if ve_todo(usuario) else dueno_de(usuario)
 
 
 def _fusionar_duplicados(request):
@@ -316,7 +318,7 @@ def endpoint_api_view(request):
                     return JsonResponse({'result': False, 'message': NO_ENCONTRADO})
                 tipos = dict(OpcionDepartamentoChatBot.TIPOS_NODO)
                 nodos = ep.nodos.filter(status=True)
-                if not request.user.is_superuser:
+                if not ve_todo(request.user):
                     nodos = nodos.filter(departamento__in=departamentos_visibles(request.user))
                 nodos = nodos.select_related('departamento').order_by(
                     'departamento__nombre', 'orden', 'id'

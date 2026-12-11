@@ -10,6 +10,7 @@ from django.shortcuts import render
 
 from core.funciones import addData, log, paginador, secure_module
 from whatsapp.models import SesionWhatsApp
+from whatsapp.permisos_sesion import ve_todo
 
 
 @login_required
@@ -32,7 +33,7 @@ def cuentasView(request):
     qs = SesionWhatsApp.objects.filter(
         status=True, proveedor='tiktok', config_oauth__isnull=True
     ).select_related('config_tiktok', 'usuario')
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         qs = qs.filter(usuario=request.user)
 
     url_vars = ''
@@ -57,7 +58,7 @@ def cuentasView(request):
 
 def _sesion_del_usuario(request, pk):
     qs = SesionWhatsApp.objects.filter(pk=pk, status=True, proveedor='tiktok')
-    if not request.user.is_superuser:
+    if not ve_todo(request.user):
         qs = qs.filter(usuario=request.user)
     return qs.select_related('config_tiktok').first()
 

@@ -8,7 +8,7 @@ from django.template.loader import get_template
 
 from core.funciones import addData, paginador, secure_module, leer_sesion_id, encrypt_sesion_id
 from .models import TrazaMensajeIA, SesionWhatsApp, ETAPAS_TRAZA
-from .permisos_sesion import es_vista_completa, sesiones_del_usuario
+from .permisos_sesion import es_vista_completa, sesiones_del_usuario, ve_todo
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ def _sesiones_alcance(usuario):
     dueños o supervisores (`es_vista_completa`), incluidas las pausadas. Un asesor no ve trazas:
     son diagnóstico del perfil administrativo. docs/SEGURIDAD.md, 2.17."""
     sesiones = SesionWhatsApp.objects.filter(status=True)
-    if usuario.is_superuser:
+    if ve_todo(usuario):
         return sesiones
     ids = [s.pk for s in sesiones.filter(pk__in=sesiones_del_usuario(usuario)) if es_vista_completa(usuario, s)]
     return sesiones.filter(pk__in=ids)
@@ -29,7 +29,7 @@ def _sesiones_alcance(usuario):
 def _filtro_alcance(usuario):
     """Trazas que ve `usuario`: las de `_sesiones_alcance` y las del webservice de sus API keys;
     el superusuario, todas. Vale para el listado, `resumen_vivo` y `ver_timeline`."""
-    if usuario.is_superuser:
+    if ve_todo(usuario):
         return Q()
     from crm.models import ApiKeyIA
     apikeys = ApiKeyIA.objects.filter(perfil__usuario=usuario, status=True).values('pk')

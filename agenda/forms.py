@@ -19,10 +19,10 @@ def alcance_agenda(request):
     if not getattr(usuario, 'is_authenticated', False):
         return GrupoAgenda.objects.none(), Usuario.objects.none()
     from crm.permisos_departamento import dueno_de, equipo_exclusivo_del_dueno, grupos_agenda_visibles
-    from seguridad.perfiles import es_administrador_plataforma
+    from whatsapp.permisos_sesion import alcance_de_plataforma
     grupos = grupos_agenda_visibles(usuario).filter(status=True)
     usuarios = Usuario.objects.filter(is_active=True)
-    if not es_administrador_plataforma(usuario):
+    if not alcance_de_plataforma(usuario):
         usuarios = usuarios.filter(pk__in=equipo_exclusivo_del_dueno(dueno_de(usuario)))
     return grupos, usuarios
 
