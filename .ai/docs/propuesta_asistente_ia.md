@@ -253,3 +253,82 @@ Cada lote se arma en staging, pasa `scripts/validar_estructura.py`, lleva captur
   - la IA sin acción para pasar a humano;
   - las plantillas muertas del editor.
 - No se comprobó: el comportamiento en la pantalla (no se abrió el navegador), qué cliente es dueño de cada flujo (`usuario_creacion_id` está vacío en los 7 vivos) y si las cuentas 37 y 39 se volverán a encender.
+
+---
+
+## 11. Lote 0: hecho (10-dic-2026)
+
+Limpieza del motor, sin migraciones. Pendiente de reinicio para que corra en producción (ver «Reinicio»).
+
+| Qué | Dónde | Cómo se comprueba |
+|---|---|---|
+| **Saludo después de decidir quién atiende.** `_bot_atiende = modo_bot != 'ninguno' and ai_activo`. El saludo (`mensaje_bienvenida`) y el aviso «Recibimos tu imagen…» salen solo si el bot atiende; el reclamo atómico de `bienvenida_enviado` también, así el saludo sale en el primer mensaje que el bot contesta | `whatsapp/procesar_mensaje.py:783-806` | `SaludoDespuesDelModo`: con `ninguno` no sale nada y `bienvenida_enviado` queda en falso; con el bot pausado no sale nada en `tradicional`, `hibrido` ni `ia`, ni el aviso de la imagen; con el bot activo saluda una vez y sigue el flujo; en `ia` sin asistente sigue saludando como antes |
+| **Bot pausado = nadie contesta, en cualquier modo.** La comprobación de `ai_activo` sale de la rama de flujos y vale para todos los modos (traza `motor_flujo_pausado`) | `procesar_mensaje.py:949-960` | ídem |
+| **Menú viejo de departamentos retirado** (`estado_mensaje`: `MENU_DEPARTAMENTOS`, `DEPARTAMENTO_ESCOGIDO`, `OPCION_ESCOGIDA`). Contestaba en modo `ia` cuando la IA no atendía (sin asistente o con el bot pausado) y la cuenta tenía departamentos. En la base solo lo usaba la cuenta 9 (QR, borrada); 2.003 conversaciones tienen el valor por defecto y 1 quedó en `DEPARTAMENTO_ESCOGIDO`. El campo sigue en el modelo (sin migración); ningún código lo lee | `procesar_mensaje.py` (bloque de 90 líneas e imports `Window`, `RowNumber`, `get_numero_emoji_ws`) | `MenuViejoRetirado`: en `ia` con departamentos, pausado o sin asistente, no sale ningún menú; el archivo ya no contiene `estado_mensaje` |
+| **Plantillas muertas del editor borradas**: `diagrama.html`, `_diagrama_node.html` y `form_change.html`. Nadie las usa en HEAD ni en el código que corre: `action=diagrama` redirige al editor desde el 27-may (`fe5a1f15`) y `form_change.html` dejó de usarse en abril; los servicios se reiniciaron el 10-dic | `templates/crm/departamento_chatbots/` | `grep` sin referencias (solo se incluían entre ellas) |
+| Pruebas aisladas | `whatsapp/test_quien_atiende_lote0.py` | Redis falso (`estado_compartido._conexion`), envíos simulados (ni Node ni Graph), SQLite en memoria |
+
+**Aceptación.** Las pruebas de los 7 flujos y del webhook pasan antes y después del cambio con el mismo resultado
+(ver «Pruebas» al final de la sección 12).
+
+**Reinicio.** Cambiaron `whatsapp/procesar_mensaje.py`, `whatsapp/webhook_baileys_view.py` y
+`crm/motor_flujo_chatbot.py`: hace falta reiniciar gunicorn (webhooks), daphne y el proceso
+`cron_jobs/reanudar_flujos.py` (corre desde el 1-dic e importa el motor). Borrar las plantillas no necesita reinicio.
+
+---
+
+## 12. Paridad WhatsApp QR (Baileys) con WhatsApp Meta
+
+Pedido del dueño (10-dic): WhatsApp por QR debe comportarse igual que WhatsApp Meta (mismo bot, menús, leads al
+embudo y seguimientos), como «Conversa», que el instituto usó un año sin Meta y con la que vende.
+
+**Uso real (consulta de solo lectura, 10-dic):** hay 23 cuentas `baileys` y **todas están borradas** (`status=False`);
+ninguna viva. La última conversación por QR es del 2026-03-25 (cuenta 3, 365 conversaciones). Las cuentas vivas son 2
+de WhatsApp Meta (37 y 39, `tradicional`, apagadas) y 5 de Messenger, Instagram y TikTok en `ia` sin asistente. La
+paridad es para las cuentas QR que se conecten de nuevo.
+
+**Recorrido:** los dos webhooks traducen al mismo formato interno y llaman a `process_incoming_message`
+(`whatsapp/webhook_baileys_view.py:661` y `whatsapp/meta_webhook_view.py`). Desde ahí el camino es uno solo: contacto,
+conversación, mensaje, modo, flujo o IA, envío por `get_whatsapp_service(sesion)` y pase a humano. Las únicas ramas por
+proveedor del motor de flujos son los envíos interactivos (`es_meta`).
+
+| Paso | Meta | QR (Baileys) | Brecha |
+|---|---|---|---|
+| Entrada y autenticación | Firma de Meta, `EventoMetaRecibido`, traductor a formato interno | `exigir_clave_node`; los chats `@lid` usan el teléfono real (`_resolver_lid`, `webhook_baileys_view.py:102`) | Ninguna |
+| Contacto, conversación, mensaje, duplicados | `_process_incoming_message` (candado en Redis + BD) | El mismo | Ninguna |
+| Nombre del contacto | `pushName` | `pushName` o la libreta del teléfono (`ConfigBaileys.contacts_list`) | Ninguna |
+| Saludo, modo y pausa | Comunes | Comunes | **Arreglada en el lote 0** (ver sección 11) |
+| Menú del flujo | Botones (≤3) o lista (≤10); la respuesta trae `_boton_id` (`meta_webhook_view.py:547`) | Texto numerado (`enviar_menu_interactivo`); responde con el número o el texto, sin tildes ni mayúsculas (`motor_flujo_chatbot.py`, pases 1 y 2 del menú) | **Arreglada:** el motor cortaba el título de cada opción a 24 letras (límite de Meta) también en QR, donde el menú es texto («Información de matrículas 2…»). Ahora pasa el título completo (`motor_flujo_chatbot.py:1471`); Meta lo acorta al enviar con `titulo_boton_interactivo` (20 en botones, 24 en listas, quitando primero los emojis) |
+| Botón con enlace (`cta_url`) | Botón interactivo | Texto + enlace | Ninguna (es lo que permite QR) |
+| Pasos Mensaje, Captura, Horario, Cola, Fin, http, espera | Mismo motor | Mismo motor | Ninguna. Prueba `MismoMenuPorQRyMeta`: el mismo flujo, por QR y por Meta, llega al mismo paso al responder «2» |
+| Grupos | No existen en la API de Meta | Llegaban al bot: `Contacto.save()` guarda el id del grupo como teléfono (`<id>@s.whatsapp.net`), así que el flujo o la IA contestaban a un número que no existe, gastando tokens (y Node no envía a grupos: `ANTIBAN_PERMITIR_GRUPOS=false`) | **Arreglada:** el mensaje del grupo queda en la bandeja y el bot no contesta (`procesar_mensaje.py:708`, traza `grupo_sin_respuesta_del_bot`) |
+| Multimedia y audio | `descargar_media` + `sync_transcribe_audio` (`meta/whatsapp.py:679`) | Node manda el archivo; `sync_transcribe_audio` (`whatsapp/services.py:300`) | Ninguna |
+| Asistente de IA | Pipeline común; envío y «escribiendo…» con el mismo servicio | El mismo | Ninguna |
+| Pase a humano, asignación y aviso al asesor | `auto_asignar_agente`; aviso por WhatsApp al asesor | El mismo; arma el JID `@s.whatsapp.net` para QR (`crm/helpers_asignacion.py:335`) | Ninguna |
+| El asesor contesta desde la bandeja | Pausa el bot (`view_conversaciones.py:907`) | Igual | Ninguna |
+| **El asesor contesta desde el teléfono** | Solo en coexistencia: `_procesar_eco_smb` guarda el mensaje y **no pausa** el bot | `process_sent_message` guarda el mensaje y **no pausa** el bot | **Abierta (lote QR-1).** Con QR es lo normal: el asesor contesta desde su celular y el bot sigue hablando encima. No se arregla aquí porque Node manda por el mismo camino los ecos de lo que envía la plataforma: pausar por cualquier `fromMe` apagaría el bot con su propio eco |
+| Origen del anuncio (Click to WhatsApp) | `_referral` → `origen_campana` y CAPI (`meta_webhook_view.py:558`) | Node no reenvía `contextInfo.externalAdReply`; Django no lo lee | **Abierta (lote QR-2)** |
+| Ventana de 24 h y plantillas | Solo Meta (`funcionesWhatsappConversacion.py:204`, `capacidades.py`) | No aplica: texto libre siempre | Ninguna (correcto así) |
+| Secuencias | `ejecutar_secuencias.py` con espera de 6 h si la ventana venció | Además espera si la cuenta está en pausa o sin conexión | Ninguna |
+| Mensajes programados, reconexión, despedida, recordatorios de turnos, automatizaciones (`_accion_enviar_whatsapp`), reanudar esperas del flujo | Sin ramas por proveedor | Igual | Ninguna |
+| Embudo de ventas (tarjeta) | Ninguna conversación de WhatsApp crea tarjeta sola: solo a mano (`view_pipeline.py:186`), API (`api_rest.py:267`), notas (`notas_actividades.py:151`) y el chat web (`crm/lead_panel.py`) | Igual | Igual en los dos. Lo que pide el dueño («leads al embudo») falta en ambos: va en los lotes 4 y 7 (acción «Mover negocio» y regla «conversación nueva → tarjeta en Nuevo lead») |
+| Ajustes de la cuenta (modo, asistente, departamentos, saludo, horario, reactivar tras N horas) | Mismo formulario y `_accion_editar` (`view_sesiones.py:503`) | Igual | Ninguna |
+| «Probar bot» | `motor_simulado.py` usa la cuenta real: simula botones | Simula el menú en texto | Ninguna |
+| Conexión de la cuenta | Token | QR, alertas de desconexión, `reconectar_sesiones.py`, límite de envíos de Node con aviso al cliente | Propio de cada proveedor |
+| Registro | — | `process_sent_message` imprimía en el log del servicio cada mensaje saliente completo (texto y archivo en base64) | **Arreglada:** se quitó el `print` (`webhook_baileys_view.py:711`) |
+
+**Lotes propuestos para lo abierto** (uno activo a la vez, en este orden):
+
+| Lote | Qué | Esfuerzo | Aceptación |
+|---|---|---|---|
+| **QR-1. El asesor contesta desde el teléfono** | Node marca el origen del saliente (`origen: 'plataforma'` en lo que sale por su API, `'telefono'` en lo que el celular escribe) en los eventos `message`/`message_sent`; Django pausa el bot (`ai_activo=False`, como la bandeja) solo con `telefono`. Lo mismo para el eco de coexistencia de Meta | S-M (Node + Django, reinicio de los dos) | Prueba con eventos falsos: el eco de un envío del bot no pausa; un mensaje escrito en el teléfono pausa y queda la traza; `horas_reactivar_bot` lo devuelve al bot |
+| **QR-2. Origen del anuncio por QR** | Node reenvía `contextInfo.externalAdReply` (URL, `sourceId`, `ctwaClid`) como `_referral`; Django reusa `origen_campana.desde_referral` (sin CAPI, que es de Meta) | S | Prueba: un entrante con `externalAdReply` deja el origen de campaña en la conversación; sin él no cambia nada |
+
+**Pruebas** (`DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python /home/fastchat/staging_diseno/correr_pruebas.py …`):
+- Antes del cambio (HEAD `8ddb715b`): `crm.test_arreglos_flujo_l0 crm.test_borrador_flujo crm.test_esperas_flujo
+  crm.test_flujo_cola crm.test_flujo_horario whatsapp.test_candados_compartidos crm.test_ia_webhook_plataforma
+  crm.test_errores_ia whatsapp.test_acuses_sociales whatsapp.test_menu_bienvenida` → `Ran 310 tests`, `OK (skipped=1)`.
+- Después, en una sola corrida: los mismos módulos + `whatsapp.test_quien_atiende_lote0` (12 pruebas nuevas) +
+  `whatsapp.test_bandeja_pausadas whatsapp.test_ventana_social core.test_red_segura crm.test_probar_editor
+  crm.test_endpoints_api_dueno crm.test_prueba_sin_efectos seguridad.test_xss_notificaciones` → `Ran 480 tests`,
+  `OK (skipped=1)`.

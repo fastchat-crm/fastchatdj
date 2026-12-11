@@ -708,7 +708,6 @@ def process_sent_message(session, event_data, channel_layer):
     Procesa un mensaje enviado a través de WhatsApp
     """
     try:
-        print('process_sent_message', event_data)
         # Extraer datos del mensaje
         message_id = event_data.get('messageId') or event_data.get('id')
         from_number = event_data.get('to') or event_data.get('from')

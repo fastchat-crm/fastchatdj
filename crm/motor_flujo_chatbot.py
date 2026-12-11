@@ -1466,7 +1466,9 @@ class MotorFlujo:
                         pass
                 if not bid:
                     bid = f'op_{hijo_id}' if hijo_id else f'op_{titulo[:30]}'
-                opciones_meta.append({'id': bid[:256], 'title': titulo[:24]})
+                # Título completo: Meta lo acorta al enviar (20 en botones, 24 en listas,
+                # `titulo_boton_interactivo`); en QR (Baileys) el menú es texto y no hay límite.
+                opciones_meta.append({'id': bid[:256], 'title': titulo})
             self.enviar_menu_interactivo(mensaje, opciones_meta)
         elif nodo.tipo_nodo == 'pregunta':
             pregunta = cfg.get('pregunta') or nodo.respuesta or '¿Puedes indicarme el dato?'

@@ -203,7 +203,20 @@ ChatBot tradicional
 - **Navegación de menús por texto/número**: al elegir una opción de un menú de
   varias opciones (árbol `opcion_padre`), el motor navega al **hijo elegido**
   puntualmente (no al primero). Lo resuelve `_hijo_menu_elegido` + `_avanzar`
-  — clave para Baileys, donde no hay `boton_id` interactivo.
+  — clave para Baileys, donde no hay `boton_id` interactivo. El menú pasa el
+  título completo de cada opción: por QR sale como texto numerado sin cortar y
+  Meta lo acorta al enviar (`titulo_boton_interactivo`: 20 en botones, 24 en listas).
+
+### Quién contesta antes del motor (`whatsapp/procesar_mensaje.py`, lote 0 del Asistente, 10-dic-2026)
+- `_bot_atiende = modo_bot != 'ninguno' and ai_activo`. Solo si el bot atiende sale el saludo
+  (`mensaje_bienvenida`, una vez por conversación con el reclamo atómico de `bienvenida_enviado`) y el aviso de
+  multimedia no descargada.
+- Con `modo_bot='ninguno'` el mensaje queda en la bandeja (traza `modo_bot_ninguno`). Con el bot pausado
+  (`ai_activo=False`) tampoco contesta nadie, en ningún modo (traza `motor_flujo_pausado`).
+- Se retiró el menú viejo de departamentos (`ConversacionWhatsApp.estado_mensaje`): el campo queda en el modelo y
+  ningún código lo lee. En modo `ia` sin asistente solo sale el saludo.
+- Los mensajes de grupos (`@g.us`, solo llegan por QR) quedan en la bandeja y el bot no les contesta.
+- Paridad QR (Baileys) con Meta y lo que falta: `.ai/docs/propuesta_asistente_ia.md` §12.
 
 ---
 

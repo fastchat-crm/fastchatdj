@@ -15,8 +15,7 @@ import logging
 import os
 
 from django.db import transaction
-from django.db.models import Count, Q, Window
-from django.db.models.functions import RowNumber
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.html import escape
@@ -29,7 +28,7 @@ from crm.acciones_fin import ejecutar_acciones_fin
 from crm.models import ReglaFinConversacion, ConsumoTokenIA
 from core.constantes import PROMPT_TEMPLATES
 from core.funciones import notificacion
-from core.funciones_adicionales import get_image_as_base64, get_numero_emoji_ws
+from core.funciones_adicionales import get_image_as_base64
 
 from . import estado_compartido
 from .models import (
@@ -702,6 +701,18 @@ def _process_incoming_message(session, event_data, channel_layer):
 
             transaction.on_commit(_push_to_team)
 
+        # ── Grupos de WhatsApp (solo llegan por QR/Baileys) ──
+        # El mensaje queda en la bandeja, pero el bot no contesta: `Contacto.save()` guarda el
+        # id del grupo como teléfono (`<id>@s.whatsapp.net`), así que la respuesta iba a un número
+        # que no existe y la IA gastaba tokens en ella. Con Meta no llegan grupos.
+        if (from_number or '').endswith('@g.us'):
+            _traza(
+                etapa='webhook_recibido', sesion=session, conversacion=conversation, mensaje=message,
+                numero=from_number, nivel='info',
+                detalle={'accion': 'grupo_sin_respuesta_del_bot'},
+            )
+            return JsonResponse({'status': 'ok', 'grupo': True, 'sin_respuesta': True})
+
         # ── Cortar envío si Node ya nos avisó que está rate-limited ──
         # Evita amplificar la saturación enviando bienvenida/IA/avisos durante la ventana.
         _rate_info = cache.get(f'wa_rate_limited_{session.id}')
@@ -745,10 +756,6 @@ def _process_incoming_message(session, event_data, channel_layer):
         except Exception:
             logger.exception("Guard opt-out falló (continúa flujo normal)")
 
-        primer_mensaje = not conversation.bienvenida_enviado
-        numero_opcion_respondido = (message_text or '').replace(' ', '')
-        numero_opcion_respondido = numero_opcion_respondido.isdigit() and numero_opcion_respondido or -1
-
         # ── GUARD: Horario de atención ───────────────────────────────────
         # Política:
         #   modo_bot = 'tradicional' → SIEMPRE deja correr el motor del flujo
@@ -774,10 +781,16 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         from crm.topes_ia import tiene_claves
         _ia_activa = bool(session.agente_ia and tiene_claves(session.agente_ia))
+        # Quién atiende (lote 0): con modo «ninguno» o con el bot pausado por un asesor
+        # (`ai_activo=False`) el bot no habla: ni saludo ni avisos automáticos.
+        _modo_bot = (session.modo_bot or 'ia')
+        _bot_atiende = _modo_bot != 'ninguno' and conversation.ai_activo
         # Claim atómico anti doble-bienvenida: dos mensajes del cliente en ráfaga
         # (IDs distintos, ambos pasan el dedup) leían bienvenida_enviado=False a
         # la vez y ambos enviaban. El UPDATE condicional solo deja pasar a uno.
-        _claim_bienvenida = (
+        # Solo se reclama cuando el bot atiende: el saludo sale en el primer
+        # mensaje que el bot contesta, no antes de decidir quién atiende.
+        _claim_bienvenida = _bot_atiende and (
             ConversacionWhatsApp.objects
             .filter(pk=conversation.pk, bienvenida_enviado=False)
             .update(bienvenida_enviado=True)
@@ -789,7 +802,7 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         # Auto-respuesta amigable cuando el medio no fue capturado (imagen/video/documento/sticker)
         # Audio se procesa por transcripción; los demás no se leen automáticamente.
-        if message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
+        if _bot_atiende and message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
             try:
                 _media_key = f'notif_media_skipped_{conversation.id}'
                 if not cache.get(_media_key):
@@ -924,7 +937,6 @@ def _process_incoming_message(session, event_data, channel_layer):
         # interfiere con el pipeline IA: si no maneja el mensaje y el
         # No interfiere con IA: modos 'tradicional' e 'ia' son exclusivos.
         # ────────────────────────────────────────────────────────────
-        _modo_bot = (session.modo_bot or 'ia')
         if _modo_bot == 'ninguno':
             _traza(
                 etapa='modo_bot_ninguno', sesion=session, conversacion=conversation, mensaje=message,
@@ -932,19 +944,21 @@ def _process_incoming_message(session, event_data, channel_layer):
                 detalle={'modo_bot': 'ninguno', 'accion': 'mensaje_guardado_sin_respuesta'},
             )
             return JsonResponse({'status': 'ok', 'modo': 'ninguno', 'sin_respuesta': True})
+        # Bot pausado por un asesor: en cualquier modo el mensaje queda en la bandeja y nadie
+        # automático contesta (antes, en modo 'ia', podía contestar el menú viejo de departamentos).
+        if not conversation.ai_activo:
+            _traza(
+                etapa='motor_flujo_pausado', sesion=session, conversacion=conversation, mensaje=message,
+                numero=from_number, nivel='info',
+                detalle={
+                    'modo_bot': _modo_bot,
+                    'ai_activo': False,
+                    'accion': 'mensaje_guardado_sin_respuesta',
+                    'motivo': 'bot_pausado_por_asesor_humano',
+                },
+            )
+            return JsonResponse({'status': 'ok', 'modo': f'{_modo_bot}_pausado'})
         if _modo_bot in ('tradicional', 'hibrido'):
-            if not conversation.ai_activo:
-                _traza(
-                    etapa='motor_flujo_pausado', sesion=session, conversacion=conversation, mensaje=message,
-                    numero=from_number, nivel='info',
-                    detalle={
-                        'modo_bot': _modo_bot,
-                        'ai_activo': False,
-                        'accion': 'mensaje_guardado_sin_respuesta',
-                        'motivo': 'bot_pausado_por_asesor_humano',
-                    },
-                )
-                return JsonResponse({'status': 'ok', 'modo': f'{_modo_bot}_pausado'})
             _ex_motor = None
             try:
                 from crm.motor_flujo_chatbot import procesar_mensaje_tradicional
@@ -991,14 +1005,7 @@ def _process_incoming_message(session, event_data, channel_layer):
                          'fallback_ia_flag': bool(_res_motor and _res_motor.fallback_ia)},
             )
 
-        departamentos = conversation.sesion.departamentos.all().annotate(
-            numero_opcion=Window(
-                expression=RowNumber(),
-                order_by='id'
-            )
-        )
-        departamentos_msg = 'Escribe el número del departamento para continuar:\n'
-        if _ia_activa and conversation.ai_activo:
+        if _ia_activa:
             agente = session.agente_ia
             _traza(
                 etapa='agente_asignado', sesion=session, conversacion=conversation, mensaje=message,
@@ -1342,97 +1349,6 @@ def _process_incoming_message(session, event_data, channel_layer):
                 whatsapp_service.quit_presence_update(
                     conversation.sesion.session_id, contacto.from_number
                 )
-        elif departamentos and conversation.estado_mensaje == 'MENU_DEPARTAMENTOS':
-            departamentos_msg += '\n'.join([f'{get_numero_emoji_ws(x.numero_opcion)}. {x.nombre}' for x in departamentos])
-            departamento = departamentos.filter(numero_opcion=numero_opcion_respondido).first()
-            if primer_mensaje:
-                whatsapp_service.send_text_message(
-                    conversation.sesion.session_id, contacto.from_number,
-                    departamentos_msg, not primer_mensaje
-                )
-            elif not departamento:
-                whatsapp_service.send_text_message(
-                    conversation.sesion.session_id, contacto.from_number,
-                    departamentos_msg, not primer_mensaje
-                )
-            elif departamento:
-                opcionesdepartamento = departamento.opciondepartamentochatbot_set.filter(opcion_padre__isnull=True).annotate(
-                    numero_opcion=Window(
-                        expression=RowNumber(),
-                        order_by='orden'
-                    )
-                )
-                opciones_msg = f'{departamento.mensaje_saludo}\n'
-                opciones_msg += "\n".join([f'{get_numero_emoji_ws(x.numero_opcion)}. {x.nombre}' for x in opcionesdepartamento])
-                whatsapp_service.send_text_message(
-                    conversation.sesion.session_id, contacto.from_number,
-                    opciones_msg, True
-                )
-                if opcionesdepartamento:
-                    conversation.estado_mensaje = 'DEPARTAMENTO_ESCOGIDO'
-                    conversation.modelo = departamento
-                else:
-                    conversation.estado_mensaje = 'MENU_DEPARTAMENTOS'
-                    conversation.modelo = None
-                conversation.save()
-        elif conversation.estado_mensaje == 'DEPARTAMENTO_ESCOGIDO':
-            departamento = conversation.modelo
-            opcionesdepartamento = departamento.opciondepartamentochatbot_set.filter(opcion_padre__isnull=True).annotate(
-                numero_opcion=Window(
-                    expression=RowNumber(),
-                    order_by='orden'
-                )
-            )
-            opcion = opcionesdepartamento.filter(numero_opcion=numero_opcion_respondido).first()
-            if opcion:
-                subopciones = opcion.subopciones.all().annotate(
-                    numero_opcion=Window(
-                        expression=RowNumber(),
-                        order_by='orden'
-                    )
-                )
-                msg = f'{opcion.respuesta}\n'
-                msg += "\n".join([f'{get_numero_emoji_ws(x.numero_opcion)}. {x.nombre}' for x in subopciones])
-                whatsapp_service.send_text_message(
-                    conversation.sesion.session_id, contacto.from_number,
-                    msg, True
-                )
-                if subopciones:
-                    conversation.estado_mensaje = 'OPCION_ESCOGIDA'
-                    conversation.modelo = opcion
-                else:
-                    conversation.estado_mensaje = 'MENU_DEPARTAMENTOS'
-                    conversation.modelo = None
-                conversation.save()
-        elif conversation.estado_mensaje == 'OPCION_ESCOGIDA':
-            opcion = conversation.modelo
-            opciones = opcion.subopciones.annotate(
-                numero_opcion=Window(
-                    expression=RowNumber(),
-                    order_by='orden'
-                )
-            )
-            opcion = opciones.filter(numero_opcion=numero_opcion_respondido).first()
-            if opcion:
-                subopciones = opcion.subopciones.all().annotate(
-                    numero_opcion=Window(
-                        expression=RowNumber(),
-                        order_by='orden'
-                    )
-                )
-                msg = f'{opcion.respuesta}\n'
-                msg += "\n".join([f'{get_numero_emoji_ws(x.numero_opcion)}. {x.nombre}' for x in subopciones])
-                whatsapp_service.send_text_message(
-                    conversation.sesion.session_id, contacto.from_number,
-                    msg, True
-                )
-                if subopciones:
-                    conversation.estado_mensaje = 'OPCION_ESCOGIDA'
-                    conversation.modelo = opcion
-                else:
-                    conversation.estado_mensaje = 'MENU_DEPARTAMENTOS'
-                    conversation.modelo = None
-                conversation.save()
 
         logger.info(f"Mensaje recibido de {from_number} en la sesión {session.session_id}")
 
