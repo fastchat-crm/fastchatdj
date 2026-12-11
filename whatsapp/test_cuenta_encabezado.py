@@ -56,7 +56,7 @@ class CuentaDelEncabezadoTest(SimpleTestCase):
         for ruta in ('whatsapp/view_publicaciones_unificadas.py', 'whatsapp/view_contactos_unificados.py'):
             fuente = leer(ruta)
             self.assertIn("if 'cuenta' not in request.GET:\n        cuenta_id = bandeja.cuenta_del_encabezado(request, cuentas)", fuente)
-            self.assertIn("'cuenta=&' if 'cuenta' in request.GET", fuente)
+            self.assertIn("('&cuenta=' if 'cuenta' in request.GET", fuente)
         self.assertIn("cuenta = bandeja.cuenta_del_encabezado(request, cuentas)", leer('whatsapp/view_bandeja.py'))
         self.assertIn("cuenta_del_encabezado(\n            request, [s for s in sesiones if s.proveedor in PROVEEDOR_POR_CANAL.values()])",
                       leer('whatsapp/view_comentarios.py'))
@@ -98,7 +98,7 @@ class PantallasTest(TestCase):
         datos = self.contactos({'cuenta': ''}, self.ig.pk)
         self.assertEqual(datos['total'], 2)
         self.assertNotIn('cuenta', datos['barra']['filtros'])
-        self.assertTrue(datos['consulta_pagina'].endswith('cuenta=&'))
+        self.assertTrue(datos['url_vars'].endswith('&cuenta='))
 
     def test_una_cuenta_que_no_es_de_la_pantalla_no_filtra(self):
         self.assertEqual(self.contactos({}, 999)['total'], 2)

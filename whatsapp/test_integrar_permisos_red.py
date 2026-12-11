@@ -214,7 +214,7 @@ class LlaveEnPantallasTest(ConBase):
         self.assertEqual((respuesta.status_code, respuesta.content), (200, b'VISTA conversacionesSinGuardia'))
         respuesta = self.cliente(self.sin).get('/conversaciones/instagram/abiertas/')
         self.assertEqual(respuesta.status_code, 403)
-        self.assertIn('Sección fuera de tu perfil', respuesta.content.decode())
+        self.assertIn('Esta sección no está en tu perfil', respuesta.content.decode())
         self.assertNotIn(('conversacionesSinGuardia', '/conversaciones/instagram/abiertas/'), self.llamadas[1:])
 
     def test_comentarios(self):

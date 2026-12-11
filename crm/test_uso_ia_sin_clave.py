@@ -114,7 +114,8 @@ class NombreSeguroTest(Base):
 
 class UsoYAlertasTest(Base):
     def test_panel_de_uso_por_clave(self):
-        resumen = uso_ia.resumen_uso(30, datetime.now())
+        ahora = datetime.now()
+        resumen = uso_ia.resumen_uso(uso_ia.leer_periodo({'periodo': '30'}, ahora.date()), ahora)
         self.assertEqual({f['nombre'] for f in resumen['por_clave']}, {self.nombre_global, self.nombre_propia})
         self.sin_secretos(repr(resumen), 'resumen_uso')
         self.sin_secretos(render_to_string('crm/centro_ia/_uso_costos.html', {'u': resumen}), '_uso_costos.html')

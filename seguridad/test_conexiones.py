@@ -218,10 +218,12 @@ class AccesoTest(SinBase):
 
     def test_administrador_sin_superusuario_no_entra_ni_por_ajax(self):
         usuario = UsuarioFalso(superusuario=False, grupos=(perfiles.GRUPO_ADMINISTRACION,))
-        with mock.patch('core.funciones.GroupModulo'), mock.patch('core.funciones.Modulo'), \
-                mock.patch.object(cx, 'guardar_tramite') as guardar:
+        with mock.patch('core.funciones_menu.modulos_del_rol', return_value=[]), \
+                mock.patch('django.shortcuts.render', return_value=HttpResponse('sin seccion', status=403)) as pantalla, \
+                mock.patch('core.funciones.addData'), mock.patch.object(cx, 'guardar_tramite') as guardar:
             respuesta = vista.conexiones_view(self.peticion(usuario=usuario))
-            self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO))
+            self.assertEqual(respuesta.status_code, 403)
+            self.assertEqual(pantalla.call_args.args[1], 'seguridad/sin_seccion.html')
             respuesta = vista.conexiones_view(self.peticion(usuario=usuario, ajax=True))
             self.assertEqual(respuesta.status_code, 403)
             respuesta, cuerpo = self.responder({'action': 'guardar_tramite', 'red': 'meta'}, usuario=usuario)

@@ -139,12 +139,9 @@ class AccesoTest(Base):
                                 200)
         self.assertFalse(VideoAutorizacion.objects.exists())
 
-    def test_la_ruta_es_administrativa_y_esta_en_conexiones_de_la_plataforma(self):
-        from seguridad import etapas
-        self.assertIn(RUTA, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS)
+    def test_la_semilla_la_pone_en_conexiones_de_la_plataforma(self):
         from seguridad.management.commands.seed_modulos import seccion_de_semilla
         self.assertEqual(seccion_de_semilla(RUTA)['nombre'], 'Conexiones de la plataforma')
-        self.assertEqual(etapas.seccion_de_url(RUTA), perfiles.SECCION_ADMINISTRATIVA)
 
 
 class SubidaTest(Base):

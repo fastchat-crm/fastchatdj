@@ -861,9 +861,7 @@ class ScriptsTest(Pantallas):
     def test_los_scripts_no_cambian_la_estructura_del_menu_por_tipo(self):
         from seguridad import etapas
         self.assertEqual(etapas.seccion_de_url('/crm/mi-equipo-de-marca/'), etapas.ASISTENTE_IA)
-        self.assertEqual(etapas.seccion_de_url('/crm/equipos-marca/'), perfiles.SECCION_ADMINISTRATIVA)
-        self.assertEqual(etapas.seccion_de_url('/crm/equipos-marca/equipo/'), perfiles.SECCION_ADMINISTRATIVA)
         from seguridad.management.commands.seed_modulos import seccion_de_semilla
         self.assertEqual(seccion_de_semilla('/crm/equipos-marca/')['nombre'], seccion_de_semilla('/crm/centro-ia/')['nombre'])
-        self.assertTrue(perfiles.es_ruta_administrativa('/crm/equipos-marca/equipo/'))
-        self.assertFalse(perfiles.es_ruta_administrativa('/crm/mi-equipo-de-marca/'))
+        self.assertEqual(seccion_de_semilla('/crm/equipos-marca/equipo/')['perfil'], perfiles.ADMINISTRATIVO)
+        self.assertIsNone(seccion_de_semilla('/crm/mi-equipo-de-marca/'))
