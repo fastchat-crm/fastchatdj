@@ -1,6 +1,6 @@
 # Estudio: «PostIA», el generador de posts del community manager
 
-Fecha: 2026-12-09. Proyecto revisado: `docs/posteos-ia/` (copia local, fuera de git: `/docs/` está en `.gitignore`).
+Fecha: 2026-12-09. Proyecto revisado: `/home/fastchat/staging_diseno/posteos-ia/` (copia local, fuera de git: `/docs/` está en `.gitignore`).
 Solo se leyó; no se ejecutó nada. Pedido del dueño: «revisemos ese proyecto que hizo nuestro CM, para tomar sus
 recomendaciones y adaptaciones para nuestro planificador con IA; mira cómo tiene el donde a el texto, cómo trabaja las
 cosas… qué podemos aprender de él para posteos y nuestro sistema».
@@ -31,7 +31,7 @@ Estudios previos que este no repite: `estudio_moai_ia.md` (claves por función, 
 ## 1. Qué es y cómo funciona
 
 Aplicación web independiente (FastAPI + Pillow + numpy, puerto 8002) con interfaz propia en HTML/JS sin dependencias.
-Guarda marcas y posts como archivos JSON en `datos/`. README: `docs/posteos-ia/README.md`.
+Guarda marcas y posts como archivos JSON en `datos/`. README: `/home/fastchat/staging_diseno/posteos-ia/README.md`.
 
 **Flujo (4 pantallas):**
 
@@ -134,7 +134,7 @@ headline», `:16-25`) + paleta de la marca + «Absolutely no text, no letters, n
 - **Tareas largas:** nuestra imagen espera en estado compartido con candado y vencimiento (`crear_con_ia.py:1-12`).
   PostIA bloquea la petición web hasta 4 minutos mientras Magnific responde (`ia_imagen.py:100-116`).
 
-**Fallas vistas en sus propios ejemplos** (`docs/posteos-ia/datos/posts/`):
+**Fallas vistas en sus propios ejemplos** (`/home/fastchat/staging_diseno/posteos-ia/datos/posts/`):
 - En el post de EXDUCERE (`ce684db51546`), el prompt habla de «café de altura de Loja» y la imagen trae **bolsas de
   café junto a un portátil** (vista de historia y LinkedIn). La escena se armó con la descripción de otra marca
   (hipótesis: se interpretó la idea con la marca de ejemplo seleccionada y el post se guardó con EXDUCERE; el botón
@@ -204,7 +204,7 @@ Ordenadas por valor sobre esfuerzo. Ninguna de las cuatro primeras depende de Ma
   `.py`, `.json`, `.js`, `.md`, `.sh` y `.bat`). Pero el proyecto guarda las claves en texto plano y deja cambiarlas
   desde la web sin login (`conexiones.py:213-224`, `main.py:68-75`): **no copiar ese mecanismo**. La clave de Magnific
   que se pegó hoy en el chat conviene **regenerarla** al registrarla en el Centro de IA.
-- **Carpeta pesada:** `docs/posteos-ia/.venv` es un entorno de Windows (~35 MB). No se versiona (`/docs/` está en
+- **Carpeta pesada:** `/home/fastchat/staging_diseno/posteos-ia/.venv` es un entorno de Windows (~35 MB). No se versiona (`/docs/` está en
   `.gitignore`), pero no hay que copiarlo al código.
 - **Licencias de fuentes:** son de Google Fonts (OFL), pero **la carpeta `app/fuentes/` no trae los archivos de
   licencia**; si las usamos, hay que incluir el `OFL.txt` de cada familia. Las fuentes propias que suba un cliente son

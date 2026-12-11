@@ -2,7 +2,7 @@
 
 La IA de imagen nunca escribe letras: aquí se ponen encima título, subtítulo, botón, precio y logo. Funciones puras
 con Pillow (sin `request` ni base de datos): reciben la imagen, los textos, el diseño y la marca, y devuelven el arte.
-La lógica de maqueta y contraste sigue a PostIA del CM (`docs/posteos-ia/app/compositor.py` y `formatos.py`), con los
+La lógica de maqueta y contraste sigue a PostIA del CM (`/home/fastchat/staging_diseno/posteos-ia/app/compositor.py` y `formatos.py`), con los
 porcentajes y los esquemas de `.ai/docs/diagramacion_redes_ecuador_2026.md`.
 
 Reglas:
