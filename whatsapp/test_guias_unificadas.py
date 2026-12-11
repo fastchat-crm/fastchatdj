@@ -312,24 +312,24 @@ class PantallaGuiasTest(TestCase):
                 self.assertEqual([m['texto'] for m in respuesta.context['migas']], ['Inicio', 'Planificador', 'Guías de uso'])
                 self.assertEqual(respuesta.context['group'], etapas.PLANIFICADOR)
 
-    def test_perfil_normal_el_menu_tiene_una_entrada_marcada_y_sin_subtitulo(self, _log):
+    def test_perfil_normal_el_menu_sale_de_las_tablas_con_una_entrada_marcada(self, _log):
+        seccion = next(s for s in _semilla() if s['nombre'] == 'Planificador')
+        esperadas = [nombre for _url, nombre, _orden in sorted(seccion['modulos'], key=lambda m: m[2])]
         cliente = _cliente_http(self.jefe, CLIENTE)
         for url in ('/whatsapp/centro/', '/whatsapp/centro/tiktok/', '/whatsapp/centro/crm/'):
             with self.subTest(url=url):
                 html = cliente.get(url).content.decode()
                 conexiones = self.menu(html, 'Planificador')
-                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
+                self.assertEqual(re.findall(r'>([^<>]+)</a>', conexiones), esperadas)
                 self.assertNotIn('data-red-titulo=', conexiones)
-                self.assertRegex(conexiones, r'<a class="nav-link active"\s+href="/whatsapp/centro/\?[^"]*">Guías de uso</a>')
+                self.assertRegex(conexiones, r'<a class="nav-link active"\s+href="/whatsapp/centro/\?[^"]*">Guía de WhatsApp</a>')
                 self.assertEqual(conexiones.count('nav-link active'), 1)
                 asistente = self.menu(html, 'AsistenteIA')
-                self.assertNotIn('Guías de uso', asistente)
                 self.assertNotIn('nav-link active', asistente)
-                self.assertNotIn('>Secuencias</a>', html)
 
     def test_sin_redes_conectadas_la_entrada_sigue_en_el_menu(self, _log):
         html = _cliente_http(self.jefe, CLIENTE).get('/whatsapp/centro/').content.decode()
-        self.assertIn('>Guías de uso</a>', self.menu(html, 'Planificador'))
+        self.assertIn('>Guía de WhatsApp</a>', self.menu(html, 'Planificador'))
         # El menú depende solo del rol (2026-12-09): sin redes también sale la Planificación de contenido.
         self.assertIn('/publicaciones/planificador/', self.menu(html, 'Planificador'))
 
@@ -412,8 +412,8 @@ class PantallaGuiasTest(TestCase):
                 self.assertEqual((respuesta.status_code, respuesta['Location']), (302, nueva + '?a=1'))
                 self.assertEqual(cliente.post(vieja).status_code, 307)
 
-    def test_secuencias_sigue_abriendo_con_su_permiso_y_su_miga(self, _log):
+    def test_secuencias_abre_con_su_permiso_su_miga_y_su_entrada_marcada(self, _log):
         respuesta = _cliente_http(self.marca, CLIENTE).get('/whatsapp/secuencias/')
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual([m['texto'] for m in respuesta.context['migas']], ['Inicio', 'Campañas', 'Secuencias'])
-        self.assertNotIn('>Secuencias</a>', self.menu(respuesta.content.decode(), 'Campañas'))
+        self.assertRegex(self.menu(respuesta.content.decode(), 'Campañas'), r'<a class="nav-link active"\s+href="/whatsapp/secuencias/\?')
