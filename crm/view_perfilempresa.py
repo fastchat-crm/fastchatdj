@@ -13,14 +13,18 @@ from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, Respu
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import funciones_marca, funciones_marca_ia
+from crm import funciones_marca, funciones_marca_ia, ia_disponible
+from crm import funciones_manual_marca as manual_marca
+from crm import equipos_marca_motor as motor
+from core.funciones_adicionales import salva_logs
 from crm import equipos_marca as eq
 from crm import equipos_marca_identidad as identidad
 
 MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de la plataforma: las agrega el administrador.'
 ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', 'guardar_tipografia', 'actualizar_perfil_negocio',
                         'addproducto', 'changeproducto', 'deleteproducto', 'addservicio', 'changeservicio',
-                        'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta') + tuple(funciones_marca_ia.ACCIONES)
+                        'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta', 'guardar_manual',
+                        'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -58,6 +62,26 @@ def perfil_empresa(request):
             action = request.POST.get('action')
             if action == 'probar':
                 return funciones_marca_ia.probar(request, perfil)
+            if action == 'leer_manual':
+                try:
+                    eq.exigir_ajustar(request.user, perfil)
+                    _marca_equipo, base = eq.equipo_de(perfil)
+                    if request.FILES or request.POST.get('detalles') is not None:
+                        with transaction.atomic():
+                            manual_marca.guardar(perfil, base, request.FILES.get('pdf'), request.FILES.getlist('imagenes'),
+                                                 request.POST.get('detalles'), request.user)
+                            log(f"Guardó el manual de su marca: {perfil.nombre_empresa}", request, 'change', obj=perfil.pk)
+                    manual_marca.leer(perfil, base, request.user)
+                    log(f"Pidió a la IA leer el manual de su marca: {perfil.nombre_empresa}", request, 'change', obj=perfil.pk)
+                    messages.success(request, "La IA leyó tu manual. Revisa la propuesta y marca lo que quieres guardar.")
+                    res_json.append({'error': False, 'reload': True})
+                except (eq.ErrorEquipo, motor.ErrorMotor, ValueError) as ex:
+                    res_json.append({'error': True, 'message': ia_disponible.mensaje(ex, request)})
+                except Exception as ex:
+                    salva_logs(request, __file__, request.method, action, type(ex).__name__,
+                               'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
+                    res_json.append({'error': True, 'message': 'No se pudo leer el manual. Intenta de nuevo.'})
+                return JsonResponse(res_json, safe=False)
             try:
                 with transaction.atomic():
                     if action in ACCIONES_DE_LA_MARCA:
@@ -103,6 +127,31 @@ def perfil_empresa(request):
                         log(f"Eligió la letra «{letra}» para su marca", request, 'change', obj=perfil.pk)
                         messages.success(request, "Letra de tu marca guardada.")
                         res_json.append({'error': False, 'reload': True})
+                    elif action == 'guardar_manual':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        manual_marca.guardar(perfil, base, request.FILES.get('pdf'), request.FILES.getlist('imagenes'),
+                                             request.POST.get('detalles'), request.user)
+                        log(f"Guardó el manual de su marca: {perfil.nombre_empresa}", request, 'change', obj=perfil.pk)
+                        messages.success(request, "Manual de marca guardado.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'aplicar_manual':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        guardados = manual_marca.aplicar(perfil, base, request.POST.getlist('aceptar'), request.user)
+                        log(f"Aceptó del manual de marca: {', '.join(guardados)}", request, 'change', obj=perfil.pk)
+                        messages.success(request, f"Guardado: {', '.join(guardados)}. La IA ya lo usa en tus publicaciones.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'descartar_manual':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        manual_marca.descartar(perfil, base, request.user)
+                        log(f"Descartó la propuesta del manual de marca: {perfil.nombre_empresa}", request, 'change',
+                            obj=perfil.pk)
+                        messages.success(request, "Propuesta descartada. No se cambió nada.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'quitar_archivo_manual':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        nombre = manual_marca.quitar_archivo(perfil, base, request.POST.get('id'), request.user)
+                        log(f"Quitó «{nombre}» del manual de su marca", request, 'del', obj=perfil.pk)
+                        res_json = {'error': False}
                     elif action in funciones_marca_ia.ACCIONES:
                         messages.success(request, funciones_marca_ia.guardar(action, perfil, request))
                         res_json.append({'error': False, 'reload': True})
@@ -332,6 +381,7 @@ def perfil_empresa(request):
             data['respuestas'] = perfil.get_respuestas()
             data['puede_catalogos'] = _puede_editar_catalogos(request.user)
             data.update(funciones_marca_ia.datos_pantalla(perfil, request))
+            data['manual'] = manual_marca.datos_pantalla(perfil, request.user)
     except Exception as ex:
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")

@@ -2,7 +2,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
-    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.5">
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.6">
 {% endblock %}
 
 {% block content %}
@@ -180,6 +180,7 @@
                                 </div>
                             </div>
                         </div>
+                        {% include 'crm/perfil/_manual_marca.html' %}
                     </div>
 
                     {% if marca.disponibles.tipografia %}
@@ -332,6 +333,6 @@
     {{ form_material.media }}
     {% include 'base_formulario_modal.html' %}
     <script src="/static/js/forms.js?version=5"></script>
-    <script src="/static/js/crm/mi_marca.js?v1.0"></script>
+    <script src="/static/js/crm/mi_marca.js?v1.1"></script>
     <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
 {% endblock %}

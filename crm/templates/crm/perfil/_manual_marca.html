@@ -1,0 +1,118 @@
+<div class="mm-bloque" id="mm-manual">
+    <div class="mm-bloque-cab">
+        <div>
+            <h5 class="mm-bloque-titulo">Manual de marca</h5>
+            <p class="mm-ayuda mb-0">Sube el PDF de tu manual o fotos de sus páginas, o escribe sus reglas. La IA lo lee y te propone qué guardar; tú eliges qué se aplica.</p>
+        </div>
+    </div>
+    <form method="post" action="{{ ruta }}" enctype="multipart/form-data" id="mm-form-manual">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="leer_manual">
+        <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-manual-pdf">PDF del manual</label>
+                    <input type="file" class="form-control" id="mm-manual-pdf" name="pdf" accept=".pdf,application/pdf">
+                    <p class="mm-ayuda mb-0">Hasta 20 MB; leemos las primeras 40 páginas.{% if manual.hay_pdf %} Si subes otro, reemplaza al actual.{% endif %}</p>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label mm-etiqueta" for="mm-manual-imagenes">Imágenes del manual</label>
+                    <input type="file" class="form-control" id="mm-manual-imagenes" name="imagenes" accept=".png,.jpg,.jpeg,.webp" multiple>
+                    <p class="mm-ayuda mb-0">PNG, JPG o WEBP, hasta {{ manual.max_imagenes }} en total. De ellas medimos los colores.</p>
+                </div>
+                {% if manual.archivos %}
+                    <div class="col-12">
+                        <ul class="mm-manual-archivos" aria-label="Archivos del manual">
+                            {% for a in manual.archivos %}
+                                <li class="mm-manual-archivo">
+                                    <i class="fa {% if a.tipo == 'pdf' %}fa-file-pdf{% else %}fa-image{% endif %}" aria-hidden="true"></i>
+                                    <a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.nombre }}</a>
+                                    <small class="mm-ayuda">{{ a.tamano|filesizeformat }}</small>
+                                    {% if marca.puede_editar %}
+                                        <button type="button" class="btn btn-danger btn-sm" data-mm-eliminar="quitar_archivo_manual" data-mm-id="{{ a.id }}" data-mm-nombre="{{ a.nombre }}" aria-label="Quitar {{ a.nombre }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+                <div class="col-12">
+                    <label class="form-label mm-etiqueta" for="mm-manual-detalles">Detalles del manual</label>
+                    <textarea class="form-control" id="mm-manual-detalles" name="detalles" rows="4" maxlength="{{ manual.max_detalles }}"
+                              placeholder="Ej.: el logo siempre sobre fondo blanco o azul; colores #1E4A8F y #E8BD31; títulos en Montserrat; nunca deformar ni rotar el logo.">{{ manual.detalles }}</textarea>
+                    <p class="mm-ayuda mb-0">Si prefieres escribir las reglas: uso del logo, colores, letras, qué sí y qué no. La IA de tus publicaciones también usa lo que escribas aquí.</p>
+                </div>
+            </div>
+            {% if marca.puede_editar %}
+                <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center mt-3">
+                    <button type="submit" class="btn btn-secondary btn-sm" data-mm-accion="guardar_manual">Guardar sin leer</button>
+                    <button type="submit" class="btn btn-primary btn-sm" data-mm-accion="leer_manual"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Leer con IA</button>
+                </div>
+                <p class="mm-ayuda text-md-end mb-0 mt-2">La IA lee el texto del PDF, sus letras y los colores que medimos en las páginas e imágenes; no mira las imágenes.</p>
+            {% endif %}
+        </fieldset>
+    </form>
+</div>
+
+{% if manual.borrador %}
+    <div class="mm-bloque mm-propuesta" id="mm-manual-propuesta">
+        <h5 class="mm-bloque-titulo">Propuesta de la IA: esto es lo que pasará</h5>
+        <p class="mm-ayuda">Marca lo que quieres guardar. Lo que no marques queda como está.{% if manual.leido %} Leído: {{ manual.leido }}.{% endif %}</p>
+        <form method="post" action="{{ ruta }}" id="mm-form-propuesta">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="aplicar_manual">
+            <fieldset {% if not marca.puede_editar %}disabled{% endif %}>
+                {% if manual.filas %}
+                    <ul class="list-group mm-propuesta-lista">
+                        {% for f in manual.filas %}
+                            <li class="list-group-item mm-propuesta-fila">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="aceptar" value="{{ f.campo }}" id="mm-aceptar-{{ f.campo }}" {% if f.bloqueo %}disabled{% endif %}>
+                                    <label class="form-check-label mm-etiqueta" for="mm-aceptar-{{ f.campo }}">{{ f.etiqueta }}</label>
+                                </div>
+                                <div class="mm-cambio">
+                                    <span class="mm-cambio-antes">
+                                        {% if f.tipo == 'color' and f.antes %}<span class="mm-muestra" data-mm-color="{{ f.antes }}" aria-hidden="true"></span>{% endif %}
+                                        <span class="mm-cambio-texto">{{ f.antes|default:'Vacío'|linebreaksbr }}</span>
+                                    </span>
+                                    <i class="fa fa-arrow-right mm-cambio-flecha" aria-hidden="true"></i>
+                                    <span class="visually-hidden">pasa a</span>
+                                    <span class="mm-cambio-despues">
+                                        {% if f.tipo == 'color' %}<span class="mm-muestra" data-mm-color="{{ f.despues }}" aria-hidden="true"></span>{% endif %}
+                                        <span class="mm-cambio-texto">{{ f.despues|linebreaksbr }}</span>
+                                    </span>
+                                </div>
+                                {% if f.bloqueo %}<small class="mm-ayuda">{{ f.bloqueo }}</small>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="mm-vacio mb-0">La propuesta no cambia nada de lo que ya tienes guardado.</p>
+                {% endif %}
+                {% if marca.puede_editar %}
+                    <div class="d-flex flex-wrap gap-2 justify-content-end align-items-center mt-3">
+                        <button type="submit" class="btn btn-secondary btn-sm" data-mm-accion="descartar_manual">Descartar propuesta</button>
+                        {% if manual.filas %}
+                            <button type="submit" class="btn btn-primary btn-sm" data-mm-accion="aplicar_manual">Guardar lo marcado</button>
+                        {% endif %}
+                    </div>
+                {% endif %}
+                {% if manual.costo %}
+                    <p class="mm-ayuda text-md-end mb-0 mt-2">Costo de esta lectura: {{ manual.costo }}</p>
+                {% endif %}
+            </fieldset>
+        </form>
+    </div>
+{% endif %}
+
+{% if manual.guardado %}
+    <div class="mm-bloque">
+        <h5 class="mm-bloque-titulo">Lo que la IA ya usa de tu manual</h5>
+        <dl class="mm-manual-guardado mb-0">
+            {% for g in manual.guardado %}
+                <dt class="mm-etiqueta">{{ g.etiqueta }}</dt>
+                <dd>{{ g.texto|linebreaksbr }}</dd>
+            {% endfor %}
+        </dl>
+    </div>
+{% endif %}

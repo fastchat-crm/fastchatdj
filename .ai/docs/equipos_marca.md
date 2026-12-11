@@ -183,3 +183,32 @@ sin tablas nuevas:
   `ProductoIA.foto`, `ServicioIA.foto`. `funciones_marca.disponibles()` los detecta y la pantalla solo muestra lo que existe.
 - Pruebas: `crm/test_mi_marca.py`.
 
+
+### Manual de marca (Logos y manual, 2026-12-10)
+
+Pedido del dueño: subir el manual de marca (PDF o imágenes de sus páginas) o escribir sus reglas, y que la IA lo lea.
+Bloque «Manual de marca» de la pestaña «Logos y manual» (`crm/templates/crm/perfil/_manual_marca.html`,
+`crm/funciones_manual_marca.py`). **Sin migración**: todo vive en `MarcaEquipo.preferencias['manual']`
+(`archivos`, `detalles`, `slogan`, `reglas`, `reglas_logo`, `usos_prohibidos`, `borrador`).
+
+- **Subir** (`action=guardar_manual`, o `leer_manual` que guarda y lee): un PDF (≤ 20 MB, cabecera `%PDF-`, se abre con
+  PyMuPDF, sin contraseña; uno nuevo reemplaza al anterior) e imágenes PNG/JPG/WEBP (≤ 10 MB cada una, hasta 8,
+  verificadas con Pillow: vale el contenido, no el nombre). Van a `media/manual_marca/<32 hex>/<nombre-saneado>.<ext>`.
+  «Quitar» (`quitar_archivo_manual`) saca el archivo de la lista y lo deja en disco.
+- **Leer con IA** (`leer_manual`): `extraer` toma del PDF el texto y las fuentes incrustadas de las primeras 40 páginas,
+  mide los colores dominantes (Pillow `quantize`, sin blancos) de las primeras 12 páginas y de las imágenes, y busca
+  códigos HEX, RGB, CMYK y Pantone en el texto y los detalles. A la IA de texto de la marca (clave de uso general:
+  `equipos_marca_claves.clave_para`, mismo estado, topes, permiso y consumo que los especialistas; `rol_experto =
+  manual_marca`, cuenta en `limite_de_pruebas`) solo va texto: no se le mandan imágenes porque la plataforma no registra
+  qué modelos de texto ven imágenes, y no se llama a otro proveedor. Devuelve JSON con colores, letra (una de
+  `funciones_marca.LETRAS`), tono, eslogan, uso del logo, usos prohibidos y «Reglas del manual»; `validar_propuesta`
+  descarta lo que no cumple. Queda como `borrador`: no cambia nada.
+- **Esto es lo que pasará** (`aplicar_manual`): una fila por campo que cambia (antes → después), con casillas sin marcar;
+  solo se guarda lo marcado. Colores con `identidad.guardar_colores` (solo dueño o superusuario: al supervisor le salen
+  bloqueados), letra en `PerfilNegocioIA.tipografia`, tono en `MarcaEquipo.tono`, el resto en el manual.
+  `descartar_manual` borra el borrador. El costo de la lectura (`whatsapp.consumos_crear_ia.resumen`) solo lo ve el
+  superusuario.
+- **Llega a los especialistas**: `datos_de_marca` arma `DatosMarca.manual` con `texto_para_motor` (lo aceptado más los
+  detalles que escribió la marca, hasta 1.500 caracteres) y `_bloque_marca` lo manda a todos (redactor, directora de
+  arte…) como «Manual de marca (respétalo en textos y artes)». El borrador no aceptado nunca llega.
+- Pruebas: `crm/test_manual_marca.py`.

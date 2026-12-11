@@ -81,6 +81,7 @@ class DatosMarca:
     productos: list = field(default_factory=list)
     servicios: list = field(default_factory=list)
     colores: list = field(default_factory=list)
+    manual: str = ''
 
 
 MARCA_DE_EJEMPLO = DatosMarca(
@@ -92,7 +93,9 @@ MARCA_DE_EJEMPLO = DatosMarca(
 
 
 def datos_de_marca(perfil, marca_equipo):
-    """Los datos de una marca reales, leídos de su perfil (descripción, público, productos) y de su equipo."""
+    """Los datos de una marca reales, leídos de su perfil (descripción, público, productos) y de su equipo. `manual`:
+    lo aceptado de su manual de marca y lo que escribió en sus detalles (`crm/funciones_manual_marca.py`)."""
+    from .funciones_manual_marca import texto_para_motor
     voz = marca_equipo
     return DatosMarca(
         nombre=perfil.nombre_empresa or '', industria=perfil.industria.nombre if perfil.industria_id else '',
@@ -102,7 +105,8 @@ def datos_de_marca(perfil, marca_equipo):
         hashtags=getattr(voz, 'hashtags', ''), cierre=getattr(voz, 'cierre', ''), emojis=getattr(voz, 'usar_emojis', True),
         preferencias=(getattr(voz, 'preferencias', None) or {}),
         productos=[p.nombre for p in perfil.get_productos()[:10]], servicios=[s.nombre for s in perfil.get_servicios()[:10]],
-        colores=identidad.lista_para_motor(perfil, marca_equipo))
+        colores=identidad.lista_para_motor(perfil, marca_equipo),
+        manual=texto_para_motor(getattr(voz, 'preferencias', None) or {}))
 
 
 def limpiar_dato(texto, maximo=MAX_CAMPO):
@@ -135,7 +139,8 @@ def _bloque_marca(marca, especialista):
               _linea('Palabras que usa', marca.palabras_si, 500), _linea('Palabras que evita', marca.palabras_no, 500),
               _linea('Hashtags de la marca', marca.hashtags, 300), _linea('Cierre habitual', marca.cierre, 200),
               'Emojis: ' + ('con moderación' if marca.emojis else 'no usar'),
-              _linea('Productos', ', '.join(map(str, marca.productos)), 600), _linea('Servicios', ', '.join(map(str, marca.servicios)), 600)]
+              _linea('Productos', ', '.join(map(str, marca.productos)), 600), _linea('Servicios', ', '.join(map(str, marca.servicios)), 600),
+              _linea('Manual de marca (respétalo en textos y artes)', marca.manual, 1500)]
     for seccion, titulo in (('publicaciones', 'Cómo escribe sus publicaciones'), ('video', 'Estructura de su video'),
                             ('imagenes', 'Estilo de sus imágenes')):
         valor = prefs.get(seccion)

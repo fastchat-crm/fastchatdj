@@ -87,6 +87,22 @@
         }
     });
 
+    raiz.querySelectorAll('[data-mm-color]').forEach(function (muestra) {
+        var color = muestra.getAttribute('data-mm-color') || '';
+        if (HEX.test(color)) {
+            muestra.style.backgroundColor = color;
+        }
+    });
+
+    raiz.querySelectorAll('[data-mm-accion]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var campo = boton.form ? boton.form.querySelector('input[name=action]') : null;
+            if (campo) {
+                campo.value = boton.getAttribute('data-mm-accion');
+            }
+        });
+    });
+
     var archivo = document.getElementById('mm-logo');
     if (archivo) {
         archivo.addEventListener('change', function () {
