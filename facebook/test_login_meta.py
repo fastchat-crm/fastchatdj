@@ -453,7 +453,9 @@ class MigracionTokens(TransactionTestCase):
             self._paso('descifrar')
             self.assertEqual((self._crudo(fb_tabla, fb.pk), self._crudo(ig_tabla, ig.pk)), ('EAAGviejo', 'EAAGclaro'))
         finally:
-            self._migrar(self.HOJA)
+            from django.db.migrations.executor import MigrationExecutor
+            ejecutor = MigrationExecutor(connection)
+            ejecutor.migrate(ejecutor.loader.graph.leaf_nodes())
 
     def test_sin_migraciones_pendientes(self):
         from django.apps import apps
