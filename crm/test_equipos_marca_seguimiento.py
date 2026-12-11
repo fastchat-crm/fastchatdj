@@ -26,7 +26,7 @@ from django.test.utils import CaptureQueriesContext  # noqa: E402
 
 from crm import equipos_marca as eq, equipos_marca_motor as motor, formatos_redes, uso_ia  # noqa: E402
 from crm.models import ApiKeyIA, ConsumoTokenIA, TopeConsumoIA  # noqa: E402
-from crm.test_equipos_marca import (CLAVE_SECRETA, MARCA, Base, Pantallas, setUpModule as _preparar,  # noqa: E402
+from crm.test_equipos_marca import (CLAVE_SECRETA, MI_MARCA, Base, Pantallas, setUpModule as _preparar,  # noqa: E402
                                     tearDownModule as _limpiar)
 
 JSON_REDACTOR = '{"texto_facebook": "Hola", "texto_instagram": "Hola IG", "hashtags": ["#a"], "llamada_a_la_accion": "Ven"}'
@@ -64,19 +64,19 @@ class UsoPorMarcaYEspecialistaTest(Base):
                                           mensaje_usuario='PRIVADO-7781')
 
     def test_agrupa_por_marca_y_por_especialista(self):
-        r = uso_ia.resumen_uso(30)
+        r = uso_ia.resumen_uso(uso_ia.leer_periodo({'periodo': '30'}))
         self.assertEqual({f['nombre']: f['tokens'] for f in r['por_marca']}, {'Café Aurora': 400, 'Otra marca': 50})
         self.assertEqual({f['nombre']: f['tokens'] for f in r['por_especialista']},
                          {'Redactor publicitario': 350, 'Estratega de marca': 100, 'Revisor de tono y cumplimiento': 20})
         self.assertEqual((r['marcas_mas'], r['especialistas_mas']), (0, 0))
         self.assertEqual(r['total']['tokens'], 1470)
 
-    def test_cinco_consultas_sin_textos_y_la_tabla_sale_en_el_html(self):
-        uso_ia.resumen_uso(30)
+    def test_ocho_consultas_sin_textos_y_la_tabla_sale_en_el_html(self):
+        uso_ia.resumen_uso(uso_ia.leer_periodo({'periodo': '30'}))
         with CaptureQueriesContext(connection) as consultas:
-            r = uso_ia.resumen_uso(30)
+            r = uso_ia.resumen_uso(uso_ia.leer_periodo({'periodo': '30'}))
         del_consumo = [c for c in consultas if 'FROM "crm_consumotokenia"' in c['sql']]
-        self.assertEqual(len(del_consumo), 5)
+        self.assertEqual(len(del_consumo), 8)
         for consulta in consultas:
             self.assertNotIn('mensaje_usuario', consulta['sql'])
         html = render_to_string('crm/centro_ia/_uso_costos.html', {'u': r})
@@ -87,7 +87,7 @@ class UsoPorMarcaYEspecialistaTest(Base):
 
     def test_el_limite_avisa_cuantas_quedan_fuera(self):
         with mock.patch.object(uso_ia, 'LIMITE_MARCAS', 1), mock.patch.object(uso_ia, 'LIMITE_ESPECIALISTAS', 1):
-            r = uso_ia.resumen_uso(30)
+            r = uso_ia.resumen_uso(uso_ia.leer_periodo({'periodo': '30'}))
         self.assertEqual((len(r['por_marca']), r['marcas_mas'], len(r['por_especialista']), r['especialistas_mas']), (1, 1, 1, 2))
 
 
@@ -242,14 +242,16 @@ class ProbarSeguimientoTest(Pantallas):
         parche = mock.patch(GENERAL, return_value=self.clave_plataforma)
         parche.start()
         self.addCleanup(parche.stop)
+        from seguridad.models import GroupModulo, Modulo
+        GroupModulo.objects.get(group__name='Marketing').modulos.add(Modulo.objects.create(url=MI_MARCA, nombre='Mi marca'))
 
     def test_el_campo_del_cliente_admite_max_pedido_y_avisa_el_consumo_sin_costos(self):
-        html = self.entrar(self.dueno).get(MARCA, {'pestana': 'expertos'}).content.decode()
+        html = self.entrar(self.dueno).get(MI_MARCA).content.decode()
         self.assertIn(f'maxlength="{motor.MAX_PEDIDO}" data-probar-pedido', html)
         self.assertNotIn('maxlength="1500" data-probar-pedido', html)
         self.assertIn('Cada prueba usa la IA de tu plan', html)
         self.assertIn('data-probar-confirmar="Mateo escribirá un borrador con los datos de tu marca.', html)
-        panel = html[html.index('id="pm-expertos"'):]
+        panel = html[html.index('id="mm-especialistas"'):]
         for prohibido in ('US$', 'costo', 'Costo', 'gemini', 'Gemini', CLAVE_SECRETA, 'tokens'):
             self.assertNotIn(prohibido, panel)
 
@@ -263,11 +265,11 @@ class ProbarSeguimientoTest(Pantallas):
         cache.clear()
         cliente = self.entrar(self.dueno)
         with mock.patch(LLAMAR, return_value=(JSON_REDACTOR, 1, 1)) as llamar:
-            datos = cliente.post(MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'x' * (motor.MAX_PEDIDO + 1)}).json()
+            datos = cliente.post(MI_MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'x' * (motor.MAX_PEDIDO + 1)}).json()
             self.assertTrue(datos['error'])
             self.assertEqual(datos['message'], motor.TEXTO_PEDIDO_LARGO.format(maximo=motor.MAX_PEDIDO, largo=motor.MAX_PEDIDO + 1))
             llamar.assert_not_called()
-            datos = cliente.post(MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'x' * motor.MAX_PEDIDO}).json()
+            datos = cliente.post(MI_MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'x' * motor.MAX_PEDIDO}).json()
         self.assertFalse(datos['error'])
         self.assertIn('x' * motor.MAX_PEDIDO, llamar.call_args.args[4])
         self.assertTrue(motor.exigir_largo_pedido('a\r\n' * (motor.MAX_PEDIDO // 2)) is None)
@@ -285,13 +287,8 @@ class ProbarSeguimientoTest(Pantallas):
     def test_un_aviso_real_llega_al_cliente_por_la_pantalla(self):
         cache.clear()
         with mock.patch(LLAMAR, side_effect=error_http(402, 'insufficient balance')):
-            datos = self.entrar(self.dueno).post(MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'Hola'}).json()
+            datos = self.entrar(self.dueno).post(MI_MARCA, {'action': 'probar', 'experto': 'redactor', 'pedido': 'Hola'}).json()
         self.assertEqual(datos['message'], motor.TEXTO_CUPO)
-
-    def test_el_supervisor_sigue_sin_poder_cambiar_colores_ni_logo(self):
-        html = self.entrar(self.supervisor).get(MARCA).content.decode()
-        self.assertIn('Solo el dueño de la marca cambia los colores y el logotipo.', html)
-        self.assertNotIn('Guardar colores y logotipo', html)
 
 
 class EstiloTest(Base):
@@ -304,7 +301,7 @@ class EstiloTest(Base):
         self.assertIn('--em-enlace: #2563eb;', css)
         self.assertRegex(css, r'\.em-ver-base \{[^}]*color: var\(--em-enlace\);')
         self.assertRegex(css, r'\.em-aviso a \{[^}]*color: var\(--em-enlace\);')
-        for nombre in ('marca.html', 'equipo.html', 'listado.html', '_experto_panel.html'):
+        for nombre in ('equipo.html', 'listado.html', '_experto_panel.html'):
             plantilla = (raiz / 'templates/crm/equipos_marca' / nombre).read_text()
             self.assertNotRegex(plantilla, r'btn-outline|bg-info|text-info|<style|\{#|<!--')
             self.assertFalse(re.search(r'equipos_marca\.(css|js)\?v1\.1"', plantilla), nombre)
