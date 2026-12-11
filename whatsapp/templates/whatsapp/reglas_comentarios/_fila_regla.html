@@ -1,4 +1,4 @@
-                        <article data-id="{{ r.id }}" class="ra-regla ra-fila{% if not r.activa %} ra-regla-pausada{% endif %}" data-red="{{ r.canal }}" aria-labelledby="ra-regla-{{ r.id }}{% if prefijo %}-{{ prefijo }}{% endif %}">
+{% load i18n %}                        <article data-id="{{ r.id }}" class="ra-regla ra-fila{% if not r.activa %} ra-regla-pausada{% endif %}" data-red="{{ r.canal }}" aria-labelledby="ra-regla-{{ r.id }}{% if prefijo %}-{{ prefijo }}{% endif %}">
                             <div class="ra-regla-cabecera">
                                 <span class="ra-red ra-red-{{ r.canal }}" title="{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}"><i class="{% if r.canal == 'instagram' %}fab fa-instagram{% else %}fab fa-facebook{% endif %}" aria-hidden="true"></i><span class="visually-hidden">{% if r.canal == 'instagram' %}Instagram{% else %}Facebook{% endif %}</span></span>
                                 <div class="ra-regla-nombre">
@@ -72,7 +72,7 @@
                                         <span class="ra-hace-titulo"><i class="fa fa-paper-plane" aria-hidden="true"></i>Escribe por privado (DM)</span>
                                         {% if r.vista_apertura %}<p class="ra-hace-texto">Primero «{{ r.vista_apertura }}» con el botón «{{ r.boton_apertura }}»; al tocarlo: «{{ r.vista_dm }}»</p>{% else %}<p class="ra-hace-texto">«{{ r.vista_dm }}»</p>{% endif %}
                                         {% if r.exigir_seguir or r.tarjeta_titulo or r.enlaces_activos or r.mensaje_seguimiento %}
-                                        <span class="ra-hace-nota">{% if r.exigir_seguir %}Solo a quien sigue la cuenta. {% endif %}{% if r.tarjeta_titulo %}Con tarjeta e imagen. {% endif %}{% if r.enlaces_activos %}{{ r.enlaces_activos|length }} botón{{ r.enlaces_activos|length|pluralize:"es" }} con link. {% endif %}{% if r.mensaje_seguimiento %}Seguimiento a los {{ r.minutos_seguimiento }} min.{% endif %}</span>
+                                        <span class="ra-hace-nota">{% if r.exigir_seguir %}Solo a quien sigue la cuenta. {% endif %}{% if r.tarjeta_titulo %}Con tarjeta e imagen. {% endif %}{% if r.enlaces_activos %}{% blocktrans trimmed count n=r.enlaces_activos|length %}{{ n }} botón con link.{% plural %}{{ n }} botones con link.{% endblocktrans %} {% endif %}{% if r.mensaje_seguimiento %}Seguimiento a los {{ r.minutos_seguimiento }} min.{% endif %}</span>
                                         {% endif %}
                                     </div>
                                 </div>
