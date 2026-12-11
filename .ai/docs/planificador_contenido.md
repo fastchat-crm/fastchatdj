@@ -1910,13 +1910,21 @@ uno" y sale un arte bonito». Dos bloques nuevos dentro del diseño de siempre (
     `video_animar` (Kling o MiniMax, recortada a 9:16 por `cuadro_vertical`, sin costo de imagen); con «mejorar»,
     `tipos_imagen` hace el cuadro 9:16 mejorado y luego se anima.
 - **Música** del Reel (`data-cm="ct-r"`, en el paso 2, para los tres orígenes) y del Video (`data-cm="ci"`, en el paso
-  2 del tipo Video): «Sin música», «Subir música» (`musica_subir`: `planificador.validar_musica` + declaración de
-  derechos, `TEXTO_DERECHOS`) o «Crear música con IA» (`musica_ia`: Google Lyria de Magnific, 30 s instrumental, con
+  2 del tipo Video y de Publicación › Video): «Música: No / Sí» y, con Sí, «Subir música» (`musica_subir`:
+  `planificador.validar_musica` + declaración de derechos, `TEXTO_DERECHOS`) o «Crear música con IA» (`musica_ia`:
+  Google Lyria de Magnific, 30 s instrumental, con
   el ánimo elegido y la idea; ver `whatsapp/musica_crear_ia.py` y `.ai/docs/magnific.md`). Vista previa con
   `<audio controls>`, «Otra versión» y «Quitar». Tope `MAX_MUSICAS_DIA` = 10 por persona, candado por marca, topes del
   cliente; el consumo es unidad «segundo» con el modelo `magnific-google-lyria` (precio estimado sin confirmar:
   0,06 USD por pista; para los topes cuenta como 1 imagen) y en el costo del post sale como «Música». El «Esto es lo
-  que pasará» suma el costo estimado solo para el superusuario.
+  que pasará» suma el costo estimado solo para el superusuario. El «Esto es lo que pasará» de «Generar video con IA»
+  (Video y Reel) dice «sin sonido» o «con música» según la elección (evento `ci-musica`,
+  `CIReferencias.sonido`) y, con música con IA, suma el precio de la pista (`data-cm-precio`, solo superusuario).
+- **Publicación › Imagen / Video** (paso 2, `name="ci_medio"`): en Publicación, «Video» usa el mismo bloque del tipo
+  Video («Subir mi video» / «Generar video con IA», primer cuadro y música) y la pieza se guarda como tipo `video`
+  (vertical 9:16: reel en Instagram y Facebook, video en TikTok, LinkedIn y YouTube; la nota lo dice). En Historia,
+  «Video» está apagado con su nota: el publicador solo sube historias con imagen (Instagram `media_type=STORIES` con
+  `image_url`, Facebook `photo_stories`); hace falta agregar la historia en video al publicador antes de ofrecerla.
   - Envío: el token `musica` viaja con `reel_enviar` y `enviar`. Reel con fotos: la pista va a
     `PublicacionProgramada.musica` con la declaración de derechos (el reel se arma en la cola y `reel.armar` ya la
     mezcla). Reel o Video con video: `musica_crear_ia.mezclar` pone la música en el MP4 con ffmpeg (`comando_mezcla`:

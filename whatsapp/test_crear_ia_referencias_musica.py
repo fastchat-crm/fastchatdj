@@ -178,13 +178,15 @@ class ReferenciasTest(BaseTiposIA):
     def test_la_pantalla_trae_la_foto_del_producto_y_la_musica(self):
         html = self.entrar(self.dueno).get('/publicaciones/generar-con-ia/').content.decode()
         for marca in ('Foto de tu producto', 'Que la IA la mejore', 'Usarla tal cual', 'data-cp="ci"', 'data-cp="ct-c"',
-                      'data-cp="ct-r"', 'data-cm="ci"', 'data-cm="ct-r"', 'Sin música', 'Subir música',
-                      'Crear música con IA', '/static/js/whatsapp/crear_ia_referencias.js?v1.0',
+                      'data-cp="ct-r"', 'data-cm="ci"', 'data-cm="ct-r"', 'name="ci_cm_si"', 'Subir música',
+                      'Crear música con IA', '/static/js/whatsapp/crear_ia_referencias.js?v1.1',
+                      'data-ci-medio-caja', 'name="ci_medio"',
                       '/static/css/whatsapp/crear_ia_referencias.css?v1.0', crear_con_ia.TEXTO_PRODUCTO_SIN_EDICION,
                       musica_crear_ia.TEXTO_NO_DISPONIBLE):
             self.assertIn(marca, html)
         self.assertIn('data-cp-sin-edicion', html)
         self.assertNotIn('Costo estimado', html[html.index('data-cm="ci"'):])
+        self.assertNotIn('data-cm-precio', html)
 
     def test_subir_fotos_del_producto_valida_cantidad_tipo_y_contenido(self):
         tokens = self.productos((200, 80, 40), (40, 160, 90))
@@ -329,6 +331,8 @@ class MusicaTest(BaseTiposIA):
         self.assertFalse(ConsumoTokenIA.objects.filter(modelo=magnific.MODELO_MUSICA).exists())
 
     def test_lo_que_pasara_muestra_el_costo_solo_al_superusuario(self):
+        self.assertEqual(musica_crear_ia.contexto(self.dueno)['precio'], '')
+        self.assertEqual(musica_crear_ia.contexto(self.root)['precio'], 0.06)
         self.assertNotIn('Costo estimado', musica_crear_ia.texto_pasara(self.dueno))
         self.assertIn('30 s', musica_crear_ia.texto_pasara(self.dueno))
         self.assertIn('≈$0,06 por pista (sin confirmar)', musica_crear_ia.texto_pasara(self.root))

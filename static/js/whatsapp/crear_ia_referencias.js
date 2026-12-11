@@ -69,7 +69,8 @@
     function claseProducto(bloque) {
         var clase = bloque.caja.dataset.cpClase;
         if (clase && clase !== 'auto') { return clase; }
-        return tipoMarcado() === 'video' ? 'video' : 'publicacion';
+        var medio = raiz.querySelector('input[name="ci_medio"]:checked');
+        return tipoMarcado() === 'video' || (tipoMarcado() === 'publicacion' && medio && medio.value === 'video') ? 'video' : 'publicacion';
     }
 
     function modoProducto(bloque) {
@@ -152,17 +153,24 @@
     });
 
     raiz.addEventListener('change', function (evento) {
-        if (evento.target.name !== 'ci_tipo') { return; }
+        if (evento.target.name !== 'ci_tipo' && evento.target.name !== 'ci_medio') { return; }
         Object.keys(productos).forEach(function (clave) { pintarProducto(productos[clave]); });
     });
 
     function modoMusica(bloque) {
+        var si = bloque.caja.querySelector('[data-cm-si]:checked');
         var marcado = bloque.caja.querySelector('[data-cm-modo]:checked');
-        return marcado ? marcado.value : 'sin';
+        return si && si.value === 'si' && marcado ? marcado.value : 'sin';
+    }
+
+    function avisarMusica(bloque) {
+        raiz.dispatchEvent(new CustomEvent('ci-musica', {detail: {clave: bloque.caja.dataset.cm}}));
     }
 
     function pintarMusica(bloque) {
         var modo = modoMusica(bloque);
+        var si = bloque.caja.querySelector('[data-cm-si]:checked');
+        bloque.caja.querySelector('[data-cm-opciones]').hidden = !(si && si.value === 'si');
         Array.prototype.slice.call(bloque.caja.querySelectorAll('[data-cm-panel]')).forEach(function (panel) {
             panel.hidden = panel.dataset.cmPanel !== modo;
         });
@@ -198,6 +206,7 @@
                 segundos: json.musica.segundos, origen: 'subir'};
             texto(estado, 'Listo: escúchala antes de enviar.');
             pintarMusica(bloque);
+            avisarMusica(bloque);
         }).catch(function () {
             texto(estado, 'No se pudo subir la música. Inténtalo de nuevo.');
         });
@@ -223,6 +232,7 @@
             texto(estado, 'Listo: escúchala. Si no te gusta, pide otra versión.');
             texto(bloque.caja.querySelector('[data-cm-generar-texto]'), 'Crear otra música con IA');
             pintarMusica(bloque);
+            avisarMusica(bloque);
         }).catch(function () {
             texto(estado, 'No se pudo crear la música. Inténtalo de nuevo.');
         }).then(function () {
@@ -241,9 +251,10 @@
         });
         soltar(caja.querySelector('.cr-soltar'), function (archivos) { subirMusica(bloque, archivos[0]); });
         caja.addEventListener('change', function (evento) {
-            if (evento.target.hasAttribute('data-cm-modo')) {
+            if (evento.target.hasAttribute('data-cm-modo') || evento.target.hasAttribute('data-cm-si')) {
                 texto(caja.querySelector('[data-cm-estado]'), '');
                 pintarMusica(bloque);
+                avisarMusica(bloque);
             }
         });
         caja.addEventListener('click', function (evento) {
@@ -253,9 +264,10 @@
                 crearMusica(bloque, boton);
             } else if (boton.hasAttribute('data-cm-quitar')) {
                 bloque.actual = null;
-                caja.querySelector('[data-cm-modo][value="sin"]').checked = true;
+                caja.querySelector('[data-cm-si][value="no"]').checked = true;
                 texto(caja.querySelector('[data-cm-estado]'), 'Sin música.');
                 pintarMusica(bloque);
+                avisarMusica(bloque);
             }
         });
         pintarMusica(bloque);
@@ -272,6 +284,12 @@
         avisoProducto: function (clave, valor) {
             var bloque = productos[clave];
             if (bloque) { texto(bloque.caja.querySelector('[data-cp-estado]'), valor); }
+        },
+        sonido: function (clave) {
+            var bloque = musicas[clave];
+            var modo = bloque ? modoMusica(bloque) : 'sin';
+            var precio = bloque ? parseFloat((bloque.caja.dataset.cmPrecio || '').replace(',', '.')) || 0 : 0;
+            return {conMusica: modo !== 'sin', ia: modo === 'ia', costo: modo === 'ia' && !(bloque.actual && bloque.actual.origen === 'ia') ? precio : 0};
         },
         envio: function (clave, consumos) {
             var bloque = musicas[clave];

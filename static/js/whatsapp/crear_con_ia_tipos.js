@@ -734,10 +734,13 @@
         var mia = primerReel() === 'mia';
         $$('[data-ct-r-solo-ia]').forEach(function (nodo) { nodo.hidden = mia; });
         $('[data-ct-r-mia]').hidden = !mia;
+        var sonido = window.CIReferencias ? window.CIReferencias.sonido('ct-r') : {conMusica: false, ia: false, costo: 0};
         texto('[data-ct-r-pasara-ia]', (mia ? 'no se genera ninguna imagen: tu foto se recorta al centro a 9:16 y la IA de video la anima en un clip de ' + segundos + ' s'
             : 'se generará 1 imagen vertical 9:16 con IA y luego un clip de video de ' + segundos + ' s a partir de ella') +
-            ' (tarda unos minutos y puedes seguir trabajando; el clip no trae sonido). Cuenta para el tope de IA del mes.' +
-            costoEstimado((mia ? 0 : precioImagen) + precioSegundo * segundos));
+            (sonido.conMusica ? ', con música: el clip sale de la IA sin sonido y al enviar se le pone la música que elijas abajo' +
+                (sonido.ia ? ' (1 pista de 30 s creada con IA)' : '') : ', sin sonido') +
+            ' (tarda unos minutos y puedes seguir trabajando). Cuenta para el tope de IA del mes.' +
+            costoEstimado((mia ? 0 : precioImagen) + precioSegundo * segundos + sonido.costo));
         $('[data-ct-r-animar]').hidden = mia || !reel.cuadro || Boolean(reel.tarea);
         texto('[data-ct-r-generar-texto]', mia ? 'Animar mi imagen con IA' : (reel.cuadro && !reel.cuadroPropio ? 'Generar otro video con IA' : 'Generar video con IA'));
         $('[data-ct-r-generar]').disabled = Boolean(reel.tarea) || caja.hasAttribute('data-ct-sin-video') ||

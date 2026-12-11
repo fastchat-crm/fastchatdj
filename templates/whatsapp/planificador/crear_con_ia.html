@@ -131,6 +131,13 @@
                     <div class="card ci-tarjeta h-100">
                         <div class="card-body">
                             <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">2</span><span data-ci-titulo-medio>Imagen</span></h2>
+                            <div class="ci-segmento" role="radiogroup" aria-label="¿Imagen o video?" data-ci-medio-caja hidden>
+                                <input class="btn-check" type="radio" name="ci_medio" id="ci-medio-imagen" value="imagen" checked>
+                                <label class="ci-segmento-boton" for="ci-medio-imagen"><i class="fa fa-image me-2" aria-hidden="true"></i>Imagen</label>
+                                <input class="btn-check" type="radio" name="ci_medio" id="ci-medio-video" value="video">
+                                <label class="ci-segmento-boton" for="ci-medio-video"><i class="fa fa-film me-2" aria-hidden="true"></i>Video</label>
+                            </div>
+                            <p class="ci-nota" data-ci-medio-nota hidden></p>
                             <div class="ci-segmento" role="tablist" aria-label="Origen de la imagen">
                                 <button type="button" class="ci-segmento-boton ci-segmento-activo" data-ci-origen="ia" role="tab" aria-selected="true" data-ci-solo-imagen>Generar imagen con IA</button>
                                 <button type="button" class="ci-segmento-boton" data-ci-origen="foto" role="tab" aria-selected="false" data-ci-solo-imagen>Subir mi foto</button>
@@ -344,7 +351,7 @@
             </div>
             <div class="row g-3 mb-3" data-ci-redes>
                 {% for g in cuentas_red %}
-                    <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}">
+                    <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}" data-ci-red-reel-seg="{{ g.reel_seg }}">
                         <div class="ci-red h-100" role="group" aria-labelledby="ci-red-{{ g.red }}">
                             <p class="ci-red-nombre" id="ci-red-{{ g.red }}"><i class="{{ g.icono }} me-2" aria-hidden="true"></i>{{ g.nombre }}</p>
                             <p class="ci-red-no" data-ci-red-no hidden>No admite este tipo de pieza.</p>
@@ -489,9 +496,9 @@
 
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
-    <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.4"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.4"></script>
+    <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.1"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.5"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.5"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
 {% endblock %}

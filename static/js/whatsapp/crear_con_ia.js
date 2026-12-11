@@ -478,10 +478,12 @@
         var segundos = parseInt(campoV('segundos').value, 10) || 5;
         var precioImagen = parseFloat((vPanel.dataset.ciVPrecioImagen || '').replace(',', '.')) || 0;
         var precioSegundo = parseFloat((vPanel.dataset.ciVPrecioSegundo || '').replace(',', '.')) || 0;
-        var costo = (mia ? 0 : precioImagen) + precioSegundo * segundos;
+        var sonido = window.CIReferencias ? window.CIReferencias.sonido('ci') : {conMusica: false, costo: 0};
+        var costo = (mia ? 0 : precioImagen) + precioSegundo * segundos + sonido.costo;
         texto('[data-ci-v-pasara]', (mia ? 'no se genera ninguna imagen: tu foto se recorta al centro a 9:16 y la IA de video la anima en un clip de '
             : 'se generará 1 imagen vertical 9:16 con IA y luego la IA de video la anima en un clip de ') + segundos +
-            ' s, sin sonido. Tarda unos minutos y puedes seguir trabajando. Al terminar, el video se abre en «Ajusta tu video» como si lo hubieras subido: ahí le pones el título y el logo y después eliges TikTok, LinkedIn o YouTube. Cuenta para el tope de IA del mes.' +
+            (sonido.conMusica ? ' s, con música: el clip sale de la IA sin sonido y al enviar se le pone la música que elijas abajo' +
+                (sonido.ia ? ' (1 pista de 30 s creada con IA)' : '') + '.' : ' s, sin sonido.') + ' Tarda unos minutos y puedes seguir trabajando. Al terminar, el video se abre en «Ajusta tu video» como si lo hubieras subido: ahí le pones el título y el logo y después eliges TikTok, LinkedIn o YouTube. Cuenta para el tope de IA del mes.' +
             (vPanel.hasAttribute('data-ci-v-ve-costos') && costo > 0 ? ' Costo estimado: ≈' + dinero(costo) + '.' : ''));
         texto('[data-ci-v-generar-texto]', mia ? 'Animar mi imagen con IA' : (cuadro && !cuadro.propia ? 'Generar otro video con IA' : 'Generar video con IA'));
         $('[data-ci-v-generar]').disabled = Boolean(estado.videoGen) || vPanel.hasAttribute('data-ci-v-sin-video') ||
@@ -667,7 +669,19 @@
     }
 
     function segunTipo() {
-        estado.tipo = marcado('ci_tipo') || 'publicacion';
+        var elegido = marcado('ci_tipo') || 'publicacion';
+        var conMedio = elegido === 'publicacion' || elegido === 'historia';
+        var opcionVideo = $('#ci-medio-video');
+        var sinHistoria = elegido === 'historia';
+        opcionVideo.disabled = sinHistoria;
+        if (sinHistoria && opcionVideo.checked) { $('#ci-medio-imagen').checked = true; }
+        $('[data-ci-medio-caja]').hidden = !conMedio;
+        var medio = conMedio ? (marcado('ci_medio') || 'imagen') : 'imagen';
+        estado.tipo = medio === 'video' ? 'video' : elegido;
+        var nota = $('[data-ci-medio-nota]');
+        nota.hidden = !conMedio || (medio !== 'video' && !sinHistoria);
+        nota.textContent = sinHistoria ? 'Las historias en video todavía no se publican desde aquí: para un video usa Publicación › Video o Reel.'
+            : 'Tu publicación sale como video vertical 9:16: reel en Instagram y Facebook, y video en TikTok, LinkedIn y YouTube.';
         var video = esVideo();
         $$('[data-ci-solo-video]').forEach(function (nodo) { nodo.hidden = !video; });
         $$('[data-ci-solo-imagen]').forEach(function (nodo) { nodo.hidden = video; });
@@ -852,7 +866,7 @@
         var redes = [];
         $$('[data-ci-cuenta]:checked').forEach(function (cuenta) {
             var caja = cuenta.closest('[data-ci-red-caja]');
-            if (caja && tiposDeRed(caja).indexOf(estado.tipo) !== -1 && redes.indexOf(cuenta.dataset.ciCuenta) === -1) {
+            if (caja && !cuenta.disabled && tiposDeRed(caja).indexOf(estado.tipo) !== -1 && redes.indexOf(cuenta.dataset.ciCuenta) === -1) {
                 redes.push(cuenta.dataset.ciCuenta);
             }
         });
@@ -867,14 +881,48 @@
         return null;
     }
 
+    function duracionVideo() {
+        if (!esVideo() || !estado.video) { return null; }
+        if (estado.videoMeta && estado.videoMeta.url === estado.video) { return estado.videoMeta.segundos; }
+        var url = estado.video;
+        estado.videoMeta = {url: url, segundos: null};
+        var sonda = document.createElement('video');
+        sonda.preload = 'metadata';
+        sonda.onloadedmetadata = function () {
+            if (estado.videoMeta && estado.videoMeta.url === url && isFinite(sonda.duration)) {
+                estado.videoMeta.segundos = Math.round(sonda.duration);
+                pintarRedes();
+            }
+        };
+        sonda.src = url;
+        return null;
+    }
+
+    function motivoVideo(caja) {
+        var rango = (caja.dataset.ciRedReelSeg || '').split('-');
+        var segundos = duracionVideo();
+        if (rango.length !== 2 || segundos === null) { return ''; }
+        var minimo = parseInt(rango[0], 10);
+        var maximo = parseInt(rango[1], 10);
+        if (segundos >= minimo && segundos <= maximo) { return ''; }
+        var tope = maximo >= 60 && maximo % 60 === 0 ? minimo + ' s a ' + (maximo / 60) + ' min' : minimo + ' a ' + maximo + ' s';
+        var dura = segundos >= 60 ? Math.floor(segundos / 60) + ' min ' + String(segundos % 60).padStart(2, '0') + ' s' : segundos + ' s';
+        return nombreRed(caja.dataset.ciRedCaja) + ': el reel debe durar de ' + tope + '; tu video dura ' + dura + '.';
+    }
+
     function pintarRedes() {
         var previos = estado.formatosElegidos || {};
         $$('[data-ci-red-caja]').forEach(function (caja) {
             var red = caja.dataset.ciRedCaja;
             var admite = tiposDeRed(caja).indexOf(estado.tipo) !== -1;
+            var motivo = admite ? motivoVideo(caja) : '';
+            if (motivo) { admite = false; }
             var cuadro = $('.ci-red', caja);
+            var nota = $('[data-ci-red-no]', caja);
+            if (!nota.dataset.ciTexto) { nota.dataset.ciTexto = nota.textContent; }
+            nota.textContent = motivo || nota.dataset.ciTexto;
             cuadro.classList.toggle('ci-red-apagada', !admite);
-            $('[data-ci-red-no]', caja).hidden = admite;
+            nota.hidden = admite;
             $$('[data-ci-cuenta]', caja).forEach(function (cuenta) { cuenta.disabled = !admite; });
             cuadro.classList.toggle('ci-red-elegida', admite && $$('[data-ci-cuenta]:checked', caja).length > 0);
             var zona = $('[data-ci-formatos-de]', caja);
@@ -991,8 +1039,7 @@
     function lineaResumen(red) {
         var nombre = nombreRed(red);
         if (esVideo()) {
-            if (red === 'instagram') { return nombre + ': sale como reel (se ve en el feed y en Reels)'; }
-            if (red === 'facebook') { return nombre + ': reel si dura de 3 a 90 s; si no, video del feed'; }
+            if (red === 'instagram' || red === 'facebook') { return nombre + ': 1 reel'; }
             return nombre + ': 1 video';
         }
         if (esHistoria()) { return nombre + ': 1 historia (24 h)'; }
@@ -1760,7 +1807,7 @@
 
     raiz.addEventListener('change', function (evento) {
         var campo = evento.target;
-        if (campo.name === 'ci_tipo') {
+        if (campo.name === 'ci_tipo' || campo.name === 'ci_medio') {
             segunTipo();
         } else if (campo.dataset.ciSubir) {
             subir(campo);
@@ -1826,6 +1873,10 @@
     video.addEventListener('timeupdate', function () {
         var hasta = parseFloat($('[data-ci-hasta]').value || '0');
         $e('[data-ci-capa]').classList.toggle('ci-video-capa-oculta', hasta > 0 && video.currentTime >= hasta);
+    });
+
+    raiz.addEventListener('ci-musica', function (evento) {
+        if (evento.detail && evento.detail.clave === 'ci') { pintarVideoIA(); }
     });
 
     raiz.addEventListener('input', programarGuardado);

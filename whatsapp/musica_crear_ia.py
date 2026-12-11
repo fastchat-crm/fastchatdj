@@ -182,12 +182,17 @@ def texto_pasara(usuario):
 
 
 def contexto(usuario, admin=False):
-    """Lo que pinta el bloque «Música»: si se puede crear con IA, su aviso, el «Esto es lo que pasará», los ánimos y la
-    declaración de derechos de la música subida."""
-    from . import planificador
+    """Lo que pinta el bloque «Música» (No / Sí → subir o crear con IA): si se puede crear con IA, su aviso, el «Esto es
+    lo que pasará», el precio estimado de una pista (solo para quien ve costos; lo suma el «Esto es lo que pasará» del
+    video), los ánimos y la declaración de derechos de la música subida."""
+    from agents_ai.providers import magnific
+    from crm import costos_ia
+    from . import consumos_crear_ia, planificador
     disponible = hay_clave()
     aviso = '' if disponible else (TEXTO_NO_DISPONIBLE_ADMIN if admin else TEXTO_NO_DISPONIBLE)
+    precio = costos_ia.precio_por_unidad(magnific.MODELO_MUSICA, 'segundo') if consumos_crear_ia.puede_ver(usuario) else None
     return {'disponible': disponible, 'aviso': aviso, 'pasara': texto_pasara(usuario),
+            'precio': round(precio * magnific.SEGUNDOS_MUSICA, 4) if precio else '',
             'animos': [(valor, nombre) for valor, (nombre, _p) in ANIMOS.items()],
             'derechos': planificador.TEXTO_DERECHOS, 'maximo_mb': planificador.MAXIMO_MUSICA_MB}
 

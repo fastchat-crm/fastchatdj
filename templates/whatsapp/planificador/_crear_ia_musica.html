@@ -1,33 +1,43 @@
-<div class="cm mt-3" data-cm="{{ p }}" data-cm-idea="{{ idea }}">
-    <span class="form-label d-block"><i class="fa fa-music me-2" aria-hidden="true"></i>Música</span>
-    <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Música del video">
-        <input class="btn-check" type="radio" name="{{ p }}_cm_modo" id="{{ p }}-cm-sin" value="sin" data-cm-modo checked>
-        <label class="ci-segmento-boton" for="{{ p }}-cm-sin">Sin música</label>
-        <input class="btn-check" type="radio" name="{{ p }}_cm_modo" id="{{ p }}-cm-subir" value="subir" data-cm-modo>
-        <label class="ci-segmento-boton" for="{{ p }}-cm-subir">Subir música</label>
-        <input class="btn-check" type="radio" name="{{ p }}_cm_modo" id="{{ p }}-cm-ia" value="ia" data-cm-modo{% if not musica.disponible or not puede_crear %} disabled{% endif %}>
-        <label class="ci-segmento-boton" for="{{ p }}-cm-ia">Crear música con IA</label>
-    </div>
-    {% if musica.aviso %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso }}</p>{% endif %}
-    <div data-cm-panel="subir" hidden>
-        <label class="cr-soltar" for="{{ p }}-cm-archivo"><i class="fa fa-music" aria-hidden="true"></i><span><b>Arrastra o haz clic para subir tu música</b><small>MP3 o M4A · hasta {{ musica.maximo_mb }} MB · se recorta a la duración del video</small></span></label>
-        <input class="visually-hidden" id="{{ p }}-cm-archivo" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" data-cm-archivo>
-        <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="{{ p }}-cm-derechos" data-cm-derechos>
-            <label class="form-check-label" for="{{ p }}-cm-derechos">{{ musica.derechos }}</label>
-        </div>
-    </div>
-    <div data-cm-panel="ia" hidden>
-        <div class="row g-2 align-items-end">
-            <div class="col-12 col-sm-6">
-                <label class="form-label" for="{{ p }}-cm-animo">Ánimo</label>
-                <select class="form-select form-select-sm" id="{{ p }}-cm-animo" data-cm-animo>{% for valor, nombre in musica.animos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
-            </div>
-            <div class="col-12 col-sm-6">
-                <button type="button" class="btn btn-primary btn-sm w-100" data-cm-generar{% if not musica.disponible or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i><span data-cm-generar-texto>Crear música con IA</span></button>
+<div class="cm mt-3" data-cm="{{ p }}" data-cm-idea="{{ idea }}"{% if musica.disponible and puede_crear %} data-cm-ia{% endif %}{% if musica.precio %} data-cm-precio="{{ musica.precio }}"{% endif %}>
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-sm-4"><span class="form-label d-block mb-0"><i class="fa fa-music me-2" aria-hidden="true"></i>Música</span></div>
+        <div class="col-12 col-sm-8">
+            <div class="ci-segmento ci-segmento-chico mb-0" role="radiogroup" aria-label="¿Le pones música?">
+                <input class="btn-check" type="radio" name="{{ p }}_cm_si" id="{{ p }}-cm-no" value="no" data-cm-si checked>
+                <label class="ci-segmento-boton" for="{{ p }}-cm-no">No</label>
+                <input class="btn-check" type="radio" name="{{ p }}_cm_si" id="{{ p }}-cm-si" value="si" data-cm-si>
+                <label class="ci-segmento-boton" for="{{ p }}-cm-si">Sí</label>
             </div>
         </div>
-        <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara }}</p>
+    </div>
+    <div class="mt-2" data-cm-opciones hidden>
+        <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="De dónde sale la música">
+            <input class="btn-check" type="radio" name="{{ p }}_cm_modo" id="{{ p }}-cm-subir" value="subir" data-cm-modo{% if not musica.disponible or not puede_crear %} checked{% endif %}>
+            <label class="ci-segmento-boton" for="{{ p }}-cm-subir">Subir música</label>
+            <input class="btn-check" type="radio" name="{{ p }}_cm_modo" id="{{ p }}-cm-ia" value="ia" data-cm-modo{% if musica.disponible and puede_crear %} checked{% else %} disabled{% endif %}>
+            <label class="ci-segmento-boton" for="{{ p }}-cm-ia">Crear música con IA</label>
+        </div>
+        {% if musica.aviso %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso }}</p>{% endif %}
+        <div data-cm-panel="subir" hidden>
+            <label class="cr-soltar" for="{{ p }}-cm-archivo"><i class="fa fa-music" aria-hidden="true"></i><span><b>Arrastra o haz clic para subir tu música</b><small>MP3 o M4A · hasta {{ musica.maximo_mb }} MB · se recorta a la duración del video</small></span></label>
+            <input class="visually-hidden" id="{{ p }}-cm-archivo" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" data-cm-archivo>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="{{ p }}-cm-derechos" data-cm-derechos>
+                <label class="form-check-label" for="{{ p }}-cm-derechos">{{ musica.derechos }}</label>
+            </div>
+        </div>
+        <div data-cm-panel="ia" hidden>
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-sm-6">
+                    <label class="form-label" for="{{ p }}-cm-animo">Ánimo</label>
+                    <select class="form-select form-select-sm" id="{{ p }}-cm-animo" data-cm-animo>{% for valor, nombre in musica.animos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <button type="button" class="btn btn-primary btn-sm w-100" data-cm-generar{% if not musica.disponible or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i><span data-cm-generar-texto>Crear música con IA</span></button>
+                </div>
+            </div>
+            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara }}</p>
+        </div>
     </div>
     <div class="mt-2" data-cm-previa hidden>
         <p class="cm-nombre" data-cm-nombre></p>
