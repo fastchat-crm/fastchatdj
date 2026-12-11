@@ -227,6 +227,7 @@ class LiberarCandadoEcoMetaTest(_ConRedisFalso):
                                 ('whatsapp.models.ConversacionWhatsApp', self.Conversacion),
                                 ('whatsapp.models.MensajeWhatsApp', self.Mensaje),
                                 ('whatsapp.meta_webhook_view.get_channel_layer', mock.Mock()),
+                                ('whatsapp.funciones_atencion.pausar_por_respuesta_del_telefono', mock.Mock()),
                                 ('django.db.transaction.on_commit', mock.Mock())):
             parche = mock.patch(objetivo, valor)
             parche.start()

@@ -1015,6 +1015,10 @@ def _procesar_eco_smb(value: dict, sesion: SesionWhatsApp):
                 mensaje_id_externo=mid,
             )
             logger.info("Eco SMB persistido: conv=%s mid=%s tipo=%s", conversacion.id, mid, tipo)
+            # El eco solo trae lo que el negocio escribió en la app de WhatsApp Business (lo enviado por la API no
+            # llega como eco): el asesor contestó desde el teléfono y el bot se pausa (lote QR-1).
+            from .funciones_atencion import pausar_por_respuesta_del_telefono
+            pausar_por_respuesta_del_telefono(conversacion, sesion, mensaje)
 
             def _difundir(conv_id=conversacion.id, msg=mensaje):
                 try:

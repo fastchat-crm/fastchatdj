@@ -306,7 +306,7 @@ proveedor del motor de flujos son los envíos interactivos (`es_meta`).
 | Asistente de IA | Pipeline común; envío y «escribiendo…» con el mismo servicio | El mismo | Ninguna |
 | Pase a humano, asignación y aviso al asesor | `auto_asignar_agente`; aviso por WhatsApp al asesor | El mismo; arma el JID `@s.whatsapp.net` para QR (`crm/helpers_asignacion.py:335`) | Ninguna |
 | El asesor contesta desde la bandeja | Pausa el bot (`view_conversaciones.py:907`) | Igual | Ninguna |
-| **El asesor contesta desde el teléfono** | Solo en coexistencia: `_procesar_eco_smb` guarda el mensaje y **no pausa** el bot | `process_sent_message` guarda el mensaje y **no pausa** el bot | **Abierta (lote QR-1).** Con QR es lo normal: el asesor contesta desde su celular y el bot sigue hablando encima. No se arregla aquí porque Node manda por el mismo camino los ecos de lo que envía la plataforma: pausar por cualquier `fromMe` apagaría el bot con su propio eco |
+| **El asesor contesta desde el teléfono** | Solo en coexistencia: `_procesar_eco_smb` guarda el mensaje y **no pausa** el bot | `process_sent_message` guarda el mensaje y **no pausa** el bot | **Arreglada en el lote QR-1 (§14).** Antes: Con QR es lo normal: el asesor contesta desde su celular y el bot sigue hablando encima. No se arregla aquí porque Node manda por el mismo camino los ecos de lo que envía la plataforma: pausar por cualquier `fromMe` apagaría el bot con su propio eco |
 | Origen del anuncio (Click to WhatsApp) | `_referral` → `origen_campana` y CAPI (`meta_webhook_view.py:558`) | Node no reenvía `contextInfo.externalAdReply`; Django no lo lee | **Abierta (lote QR-2)** |
 | Ventana de 24 h y plantillas | Solo Meta (`funcionesWhatsappConversacion.py:204`, `capacidades.py`) | No aplica: texto libre siempre | Ninguna (correcto así) |
 | Secuencias | `ejecutar_secuencias.py` con espera de 6 h si la ventana venció | Además espera si la cuenta está en pausa o sin conexión | Ninguna |
@@ -405,3 +405,38 @@ del Inicio, script con vista previa, aplicar y revertir sin tocar roles ni `stat
   `seguridad.test_menu_por_tipo` y `seguridad.test_menu_redes`: **los mismos 24 con el `seguridad/etapas.py` de HEAD**
   (comparación de nombres idéntica), así que vienen de antes; y `core.test_estructura` por los `print(` de
   `docs/posteos-ia/app/` (archivos sin seguimiento de otro trabajo).
+
+---
+
+## 14. Lote QR-1 «El asesor contesta desde el teléfono»: hecho (11-dic-2026)
+
+**Qué cambia para el asesor.** Si contesta a un cliente desde su celular (WhatsApp por QR) o desde la app de WhatsApp
+Business (Meta en coexistencia), el bot de esa conversación se pausa solo, igual que cuando contesta desde la bandeja:
+el bot deja de hablar encima. En las trazas queda «El asesor contestó desde el teléfono». El menú del chat que estaba
+en curso queda en manos del asesor (`en_handoff`); cuando el bot vuelve, empieza de nuevo. Vuelve con el botón Bot de
+la bandeja, al reabrir una conversación «resuelta» o tras `horas_reactivar_bot` horas sin mensajes (contadas desde el
+último, también el del asesor). Lo que envía la plataforma (bot, bandeja, campañas, secuencias) nunca pausa.
+
+**Cómo se distingue.**
+- Node (`fastchatnj/src/services/whatsappService.js`): Baileys emite lo que sale por su API como `append`, que Node no
+  reenvía; lo escrito en el teléfono u otro dispositivo vinculado llega como `notify` con `fromMe`. Node agrega
+  `origen` a esos eventos `message` (`origenDelMensaje`: `plataforma` si el id está en `enviadosRecientes`, si no
+  `telefono`) y `origen: 'plataforma'` a `message_sent`. Documentado en `fastchatnj/README.md`.
+- Django: `whatsapp/webhook_baileys_view.process_sent_message` pausa solo con `origen == 'telefono'`; **un Node sin el
+  campo no pausa nada** (comportamiento de antes). Un saliente ya guardado (eco de lo enviado por la plataforma) sale
+  antes por el control de duplicados.
+- Meta: `smb_message_echoes` solo trae lo que el negocio escribe en la app de WhatsApp Business (lo enviado por la API
+  no llega como eco, y si su id ya está guardado se descarta), así que `_procesar_eco_smb` pausa en cada eco nuevo.
+- Lógica en `whatsapp/funciones_atencion.py` (`pausar_por_respuesta_del_telefono`), usada por los dos.
+
+**Reinicio.** Django: gunicorn y daphne (`systemctl restart fastchatdj fastchatdjdaphne`). Node (servicio systemd
+`fastchatnj`, `ExecStart=node /home/fastchat/fastchatnj/index.js`; no usa pm2): `systemctl restart fastchatnj`. Los tres de una vez,
+con comprobación: `./reiniciar_servicios.sh` (como root, desde `/home/fastchat/fastchatdj`). El orden da igual: Django ya entiende el campo y lo ignora si falta; Node nuevo con Django viejo solo manda un campo de más. Al
+reiniciar Node las cuentas QR se reconectan con su sesión guardada (sin QR nuevo) y `enviadosRecientes` empieza vacío,
+lo que no cambia el origen de nada (lo enviado por la API no pasa por `notify`). Hoy no hay cuentas QR vivas.
+
+**Pruebas:** `whatsapp/test_respuesta_desde_telefono.py` (8): `telefono` pausa y marca el menú; un segundo mensaje no
+repite la traza; `plataforma` y Node sin `origen` no pausan; el eco de un mensaje ya guardado no pausa; sin menú solo
+pausa; el cliente escribe enseguida y nadie automático contesta; tras `horas_reactivar_bot` vuelve el bot y se libera
+el menú; el eco de la app de Meta pausa una sola vez. Node no tiene pruebas (`node --check` sin errores).
+

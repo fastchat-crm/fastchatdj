@@ -30,6 +30,7 @@ from .models import (
 )
 from .services import WhatsAppService
 from . import alertas_sesion
+from .funciones_atencion import ORIGEN_TELEFONO, pausar_por_respuesta_del_telefono
 from .auth_node import exigir_clave_node
 from .trazas import registrar as _traza, notificar_superusers_error
 from .procesar_mensaje import (
@@ -819,6 +820,11 @@ def process_sent_message(session, event_data, channel_layer):
 
         # Actualizar estadísticas
         update_conversation_stats(conversation)
+
+        # El asesor contestó desde el teléfono (Node marca `origen='telefono'`): el bot se pausa como si
+        # contestara desde la bandeja. Sin `origen` (Node viejo) o con 'plataforma' no cambia nada.
+        if event_data.get('origen') == ORIGEN_TELEFONO:
+            pausar_por_respuesta_del_telefono(conversation, session, message)
 
         # Notificar a través de WebSockets
         async_to_sync(channel_layer.group_send)(

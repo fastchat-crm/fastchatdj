@@ -216,6 +216,13 @@ ChatBot tradicional
 - Se retiró el menú viejo de departamentos (`ConversacionWhatsApp.estado_mensaje`): el campo queda en el modelo y
   ningún código lo lee. En modo `ia` sin asistente solo sale el saludo.
 - Los mensajes de grupos (`@g.us`, solo llegan por QR) quedan en la bandeja y el bot no les contesta.
+- **El asesor contesta desde el teléfono** (lote QR-1, 11-dic-2026): `whatsapp/funciones_atencion.pausar_por_respuesta_del_telefono`
+  pausa el bot como si contestara desde la bandeja (`ai_activo=False`) y deja el menú en curso con `en_handoff=True`
+  (al volver el bot empieza de nuevo). Traza `motor_flujo_pausado` con `accion=bot_pausado_por_telefono` y el motivo
+  «El asesor contestó desde el teléfono», una sola vez por pausa. Lo llaman: QR, `process_sent_message` con el evento de
+  Node `origen='telefono'` (Node sin `origen` o con `plataforma` no pausa); Meta en coexistencia, el eco
+  `smb_message_echoes` (solo trae lo escrito en la app). Vuelve al bot con el botón Bot, la reapertura de una «resuelta»
+  o `horas_reactivar_bot` contadas desde el último mensaje.
 - Paridad QR (Baileys) con Meta y lo que falta: `.ai/docs/propuesta_asistente_ia.md` §12.
 
 ---
