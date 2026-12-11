@@ -387,6 +387,34 @@ class MusicaTest(BaseTiposIA):
                                  'programada_para': fecha()}).json()
         self.assertEqual(vencida[0]['message'], musica_crear_ia.TEXTO_VENCIDA)
 
+    def test_la_historia_con_video_arma_el_mp4_con_musica_y_sigue_siendo_historia(self):
+        ruta_video = default_storage.save('planificador/video_base/historia.mp4', ContentFile(MP4))
+        token_video = 'TokenDeVideoDeHistoria001'
+        crear_con_ia.recordar_variante(self.dueno, token_video, jpeg(1080, 1920), 'video', (), ruta_video)
+        token_musica, _ruta = self.pista()
+
+        def ffmpeg(orden, timeout):
+            with open(orden[-1], 'wb') as salida:
+                salida.write(MP4)
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch('whatsapp.crear_con_ia.video_final', return_value=MP4) as final, \
+                mock.patch('whatsapp.reel.sondear_video', return_value=VERTICAL), \
+                mock.patch('whatsapp.reel.sondear_audio', return_value=None), \
+                mock.patch('whatsapp.reel.ejecutar_en_grupo', side_effect=ffmpeg) as ejecutar:
+            respuesta_ = self.post({'action': 'enviar', 'tipo': 'historia', 'medio': 'video', 'imagen_ia': token_video,
+                                    'musica': token_musica, 'datos_arte': json.dumps({'titulo_arte': 'Promo 2x1'}),
+                                    'arte_diseno': json.dumps({'posicion': 'arriba'}), 'cuentas': [self.sesion.pk],
+                                    'programada_para': fecha()}).json()
+        self.assertFalse(respuesta_[0]['error'], respuesta_)
+        self.assertEqual((final.call_args.args[1], final.call_args.args[5]), (ruta_video, 'historia'))
+        ejecutar.assert_called_once()
+        pieza = PublicacionProgramada.objects.get()
+        self.assertEqual(pieza.tipo, 'historia')
+        self.assertTrue(pieza.video_subido)
+        self.assertEqual(pieza.datos_ia['arte']['video_base'], ruta_video)
+        self.assertEqual(pieza.datos_ia['arte']['musica']['origen'], 'ia')
+
     def test_si_ffmpeg_falla_no_se_envia(self):
         token_musica, _ruta = self.pista()
         with mock.patch('whatsapp.reel.sondear_video', return_value=VERTICAL), \

@@ -148,7 +148,7 @@
         if (nodo) { nodo.textContent = valor || ''; }
     }
 
-    function esVideo() { return estado.tipo === 'video'; }
+    function esVideo() { return estado.tipo === 'video' || estado.medio === 'video'; }
 
     function ir(vista) {
         if (vista === 'arte' && !estado.token && !estado.pieza) {
@@ -223,7 +223,7 @@
     }
 
     function base() {
-        return {imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, tipo: estado.tipo,
+        return {imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, tipo: estado.tipo, medio: estado.medio || '',
             datos_arte: JSON.stringify(datosArte()), arte_diseno: JSON.stringify(diseno()),
             horizontales: calidadActiva() ? JSON.stringify(estado.horizontales) : ''};
     }
@@ -379,15 +379,27 @@
         editor.ocultarPropuesta();
         editor.texto('[data-ci-ia-estado]', 'Pidiendo el clip…');
         pedirJson({action: 'ia_video', imagen_ia: estado.token, pieza: estado.token ? '' : estado.pieza, pedido: pedido,
+            borrador: estado.borrador, tipo: estado.tipo, pieza_abierta: estado.pieza || '',
             segundo: reproductor && reproductor.currentTime ? reproductor.currentTime.toFixed(2) : '0'}).then(function (json) {
             if (json.error) { editor.texto('[data-ci-ia-estado]', json.message); return; }
             estado.videoIA = {id: json.id, segundos: json.segundos || 0};
+            adoptarBorrador(json.borrador);
             guardarYa();
             editor.texto('[data-ci-ia-estado]', 'Generando tu clip de ' + (json.segundos || '') + ' s con IA. Tarda unos minutos: puedes seguir trabajando.');
             programarSondeo(ESPERA_SONDEO);
         }).catch(function () {
             editor.texto('[data-ci-ia-estado]', 'No se pudo pedir el cambio. Inténtalo de nuevo.');
         }).then(function () { boton.disabled = false; });
+    }
+
+    function adoptarBorrador(id) {
+        if (!id || estado.pieza || estado.borrador === String(id)) { return; }
+        estado.borrador = String(id);
+    }
+
+    function sumarImagen(json) {
+        var previa = estado.imagenes.some(function (imagen) { return imagen.token === json.token; });
+        if (!previa) { estado.imagenes.push({token: json.token, url: json.url, video: json.video || '', propia: true}); }
     }
 
     function programarSondeo(espera) {
@@ -417,7 +429,7 @@
                 guardarYa();
                 return;
             }
-            estado.imagenes.push({token: json.token, url: json.url, video: json.video || '', propia: true});
+            sumarImagen(json);
             pintarTira();
             if (editor.ia.modo !== 'video') { editor.abrirIA('video'); }
             editor.ia.video = {token: json.token, video: json.video || ''};
@@ -517,7 +529,7 @@
             }
             estado.videoGen = null;
             if (json.estado === 'listo' && json.token) {
-                estado.imagenes.push({token: json.token, url: json.url, video: json.video || '', propia: true});
+                sumarImagen(json);
                 estado.token = json.token;
                 estado.video = json.video || '';
                 pintarTira();
@@ -539,12 +551,13 @@
         var cuadro = estado.vCuadro;
         if (!cuadro || !cuadro.token) { return Promise.resolve(); }
         return pedirJson({action: 'video_animar', imagen_ia: cuadro.token, movimiento: campoV('movimiento').value,
-            segundos: campoV('segundos').value}).then(function (json) {
+            segundos: campoV('segundos').value, borrador: estado.borrador, tipo: estado.tipo}).then(function (json) {
             if (json.error || !json.id) {
                 texto('[data-ci-estado-imagen]', json.message || 'No se pudo pedir el video.');
                 return;
             }
             estado.videoGen = {id: String(json.id), segundos: json.segundos, inicio: Date.now()};
+            adoptarBorrador(json.borrador);
             texto('[data-ci-estado-imagen]', '');
             pintarVideoIA();
             guardarYa();
@@ -671,16 +684,13 @@
     function segunTipo() {
         var elegido = marcado('ci_tipo') || 'publicacion';
         var conMedio = elegido === 'publicacion' || elegido === 'historia';
-        var opcionVideo = $('#ci-medio-video');
-        var sinHistoria = elegido === 'historia';
-        opcionVideo.disabled = sinHistoria;
-        if (sinHistoria && opcionVideo.checked) { $('#ci-medio-imagen').checked = true; }
         $('[data-ci-medio-caja]').hidden = !conMedio;
         var medio = conMedio ? (marcado('ci_medio') || 'imagen') : 'imagen';
-        estado.tipo = medio === 'video' ? 'video' : elegido;
+        estado.tipo = medio === 'video' && elegido === 'publicacion' ? 'video' : elegido;
+        estado.medio = medio === 'video' && elegido === 'historia' ? 'video' : '';
         var nota = $('[data-ci-medio-nota]');
-        nota.hidden = !conMedio || (medio !== 'video' && !sinHistoria);
-        nota.textContent = sinHistoria ? 'Las historias en video todavía no se publican desde aquí: para un video usa Publicación › Video o Reel.'
+        nota.hidden = !conMedio || medio !== 'video';
+        nota.textContent = elegido === 'historia' ? 'Tu historia sale como video vertical 9:16 de 3 a 60 s en Instagram y Facebook, y dura 24 h.'
             : 'Tu publicación sale como video vertical 9:16: reel en Instagram y Facebook, y video en TikTok, LinkedIn y YouTube.';
         var video = esVideo();
         $$('[data-ci-solo-video]').forEach(function (nodo) { nodo.hidden = !video; });
@@ -874,7 +884,7 @@
     }
 
     function opcionesRed(red) {
-        var lista = formatos[estado.tipo] || [];
+        var lista = esVideo() ? (formatos.video || []) : (formatos[estado.tipo] || []);
         for (var i = 0; i < lista.length; i += 1) {
             if (lista[i].red === red) { return lista[i]; }
         }
@@ -899,15 +909,15 @@
     }
 
     function motivoVideo(caja) {
-        var rango = (caja.dataset.ciRedReelSeg || '').split('-');
+        var rango = ((esHistoria() ? caja.dataset.ciRedHistoriaSeg : caja.dataset.ciRedReelSeg) || '').split('-');
         var segundos = duracionVideo();
         if (rango.length !== 2 || segundos === null) { return ''; }
         var minimo = parseInt(rango[0], 10);
         var maximo = parseInt(rango[1], 10);
         if (segundos >= minimo && segundos <= maximo) { return ''; }
-        var tope = maximo >= 60 && maximo % 60 === 0 ? minimo + ' s a ' + (maximo / 60) + ' min' : minimo + ' a ' + maximo + ' s';
+        var tope = maximo > 90 && maximo % 60 === 0 ? minimo + ' s a ' + (maximo / 60) + ' min' : minimo + ' a ' + maximo + ' s';
         var dura = segundos >= 60 ? Math.floor(segundos / 60) + ' min ' + String(segundos % 60).padStart(2, '0') + ' s' : segundos + ' s';
-        return nombreRed(caja.dataset.ciRedCaja) + ': el reel debe durar de ' + tope + '; tu video dura ' + dura + '.';
+        return nombreRed(caja.dataset.ciRedCaja) + ': ' + (esHistoria() ? 'la historia' : 'el reel') + ' debe durar de ' + tope + '; tu video dura ' + dura + '.';
     }
 
     function pintarRedes() {
@@ -1038,6 +1048,7 @@
 
     function lineaResumen(red) {
         var nombre = nombreRed(red);
+        if (esVideo() && esHistoria()) { return nombre + ': 1 historia en video (24 h)'; }
         if (esVideo()) {
             if (red === 'instagram' || red === 'facebook') { return nombre + ': 1 reel'; }
             return nombre + ': 1 video';
@@ -1451,6 +1462,7 @@
             if (typeof token === 'string' && token && tokens.indexOf(token) === -1) { tokens.push(token); }
         });
         if (esVideo() && estado.vCuadro && tokens.indexOf(estado.vCuadro.token) === -1) { tokens.push(estado.vCuadro.token); }
+        producto().tokens.forEach(function (token) { if (tokens.indexOf(token) === -1) { tokens.push(token); } });
         return tokens;
     }
 
@@ -1471,7 +1483,7 @@
         var copias = estado.textosRed || {};
         $$('[data-ci-copy-red]').forEach(function (caja) { copias[caja.dataset.ciCopyRed] = caja.value; });
         var calidad = $('[data-ci-calidad]');
-        return {tipo: estado.tipo, vista: estado.vista, idea: $('[data-ci-idea]').value, campos: campos,
+        return {tipo: estado.tipo, medio: estado.medio || '', vista: estado.vista, idea: $('[data-ci-idea]').value, campos: campos,
             posicion: marcado('ci_posicion'), estilo: marcado('ci_estilo'), variantes: $('[data-ci-variantes]').value,
             copy: $('[data-ci-copy]').value, hashtags: $('[data-ci-hashtags]').value, diseno: diseno(),
             cuentas: $$('[data-ci-cuenta]:checked').map(function (c) { return c.value; }),
@@ -1479,6 +1491,7 @@
             hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
             horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe, video_ia: estado.videoIA || null,
             consumos: estado.consumos.slice(), generar_video: esVideo() ? generarVideoGuardado() : null,
+            referencias: window.CIReferencias ? window.CIReferencias.instantanea(['ci']) : {},
             imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
                 return {token: imagen.token, propia: Boolean(imagen.propia)};
             })};
@@ -1535,6 +1548,7 @@
         estado.borrador = String(guardado.id);
         estado.consumos = Array.isArray(datos.consumos) ? datos.consumos.slice() : [];
         if (datos.tipo) { marcar('ci_tipo', datos.tipo); }
+        marcar('ci_medio', datos.medio === 'video' ? 'video' : 'imagen');
         segunTipo();
         $('[data-ci-idea]').value = datos.idea || '';
         var campos = datos.campos || {};
@@ -1568,9 +1582,13 @@
         (guardado.imagenes || []).forEach(function (imagen) { disponibles[imagen.token] = imagen; });
         var generar = datos.generar_video || {};
         var cuadroGuardado = typeof generar.cuadro === 'string' ? generar.cuadro : '';
+        var referencias = datos.referencias || {};
+        var fotosProducto = ((referencias.productos || {}).ci || {}).tokens || [];
+        if (window.CIReferencias) { window.CIReferencias.restaurar(referencias, disponibles, guardado.musicas || {}); }
         estado.imagenes = (guardado.imagenes || []).filter(function (imagen) {
             var enPantalla = (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
-            return (horizontalesGuardadas.indexOf(imagen.token) === -1 && imagen.token !== cuadroGuardado) || enPantalla;
+            return (horizontalesGuardadas.indexOf(imagen.token) === -1 && imagen.token !== cuadroGuardado &&
+                fotosProducto.indexOf(imagen.token) === -1) || enPantalla;
         }).map(function (imagen) {
             return {token: imagen.token, url: imagen.url, video: imagen.video || '', propia: Boolean(imagen.propia || propias[imagen.token])};
         });
@@ -1596,6 +1614,7 @@
         estado.horizontalDe = Object.keys(estado.horizontales).length ? datos.horizontal_de || '' : '';
         estado.videoIA = datos.video_ia && datos.video_ia.id ? {id: String(datos.video_ia.id), segundos: datos.video_ia.segundos || 0} : null;
         if (estado.videoIA) { programarSondeo(1000); }
+        if (datos.aviso_generacion) { texto('[data-ci-estado-imagen]', datos.aviso_generacion); }
         pintarTira();
         mostrarVideo();
         pintarVideoIA();
@@ -1604,6 +1623,7 @@
         var vista = datos.vista === 'arte' || datos.vista === 'redes' ? datos.vista : 'crear';
         if (vista !== 'crear' && !estado.token) { vista = 'crear'; }
         ir(vista);
+        if (estado.videoIA && vista === 'arte') { editor.abrirIA('video'); }
         estado.restaurando = false;
         texto('[data-ci-guardado]', 'Borrador recuperado');
         return true;
@@ -1666,6 +1686,11 @@
         if (abierta.imagen) { estado.imagenes = [{token: '', url: abierta.imagen, propia: true}]; }
         segunTipo();
         ir('arte');
+        if (abierta.video_ia && abierta.video_ia.id) {
+            estado.videoIA = {id: String(abierta.video_ia.id), segundos: abierta.video_ia.segundos || 0};
+            editor.abrirIA('video');
+            programarSondeo(1000);
+        }
         return true;
     }
 
@@ -1877,6 +1902,10 @@
 
     raiz.addEventListener('ci-musica', function (evento) {
         if (evento.detail && evento.detail.clave === 'ci') { pintarVideoIA(); }
+    });
+
+    raiz.addEventListener('ci-referencias', function (evento) {
+        if (evento.detail && evento.detail.clave === 'ci') { programarGuardado(); }
     });
 
     raiz.addEventListener('input', programarGuardado);

@@ -94,6 +94,8 @@ def cuentas_por_red(usuario, pieza=None, elegidas=()):
         grupo = grupos.setdefault(red, {'red': red, 'nombre': NOMBRE_RED.get(red, red.title()), 'icono': ICONO_RED.get(red, ''),
                                          'tipos': ' '.join(t for t, redes in REDES_DEL_TIPO.items() if red in redes),
                                          'reel_seg': '-'.join(str(s) for s in planificador.SEGUNDOS_REEL_RED.get(red, ())),
+                                         'historia_seg': ('-'.join(str(s) for s in planificador.SEGUNDOS_HISTORIA_VIDEO)
+                                                          if red in planificador.REDES_HISTORIA else ''),
                                          'cuentas': []})
         grupo['cuentas'].append({'id': cuenta.pk, 'nombre': nombre_cuenta(cuenta), 'marcada': cuenta.pk in elegidas,
                                  'conectada': planificador.cuenta_lista(cuenta) is None,
@@ -394,8 +396,10 @@ def _hasta(valor):
 def enviar(usuario, post, pieza, ahora):
     """Paso final «Enviar a publicación»: compone el arte a escala completa sobre la imagen elegida (o el cuadro del
     video), arma la pieza como si se hubiera subido a mano y la guarda en borrador («Por aprobar»), con los datos del
-    arte para reabrirla, el arte y el copy de cada red y las piezas hermanas de otros formatos. Devuelve (pieza,
-    redes adaptadas). Lanza `ValueError` con lo que hay que corregir; `SinPermiso` si no puede tocar la pieza."""
+    arte para reabrirla, el arte y el copy de cada red y las piezas hermanas de otros formatos. Historia con video
+    (`medio=video`) arma el MP4 9:16 como el tipo Video (`video_subido`, con la música si la hay) y sigue siendo
+    historia; no lleva arte por red ni piezas hermanas. Devuelve (pieza, redes adaptadas). Lanza `ValueError` con lo
+    que hay que corregir; `SinPermiso` si no puede tocar la pieza."""
     if pieza is not None:
         planificador.exigir_tocar(usuario, pieza)
     tipo = crear_con_ia._tipo_pasos(post.get('tipo'))
@@ -434,14 +438,15 @@ def enviar(usuario, post, pieza, ahora):
     datos, archivos = crear_con_ia.con_imagen(datos, MultiValueDict(), jpeg, pieza)
     arte_previo = ((pieza.datos_ia or {}).get('arte') or {}) if pieza is not None else {}
     video_base, hasta = '', _hasta(post.get('hasta'))
-    if tipo == 'video':
+    historia_video = tipo == 'historia' and post.get('medio') == 'video'
+    if tipo == 'video' or historia_video:
         video_base = (crear_con_ia.video_de_variante(usuario, token) if token else '') or str(arte_previo.get('video_base') or '')
         if not video_base and not (pieza is not None and pieza.video_subido):
             raise ValueError('Sube tu video para armar la pieza.')
         if video_base:
             from . import musica_crear_ia
             try:
-                mp4 = crear_con_ia.video_final(usuario, video_base, base, textos, diseno, hasta=hasta)
+                mp4 = crear_con_ia.video_final(usuario, video_base, base, textos, diseno, tipo, hasta=hasta)
                 if post.get('musica'):
                     mp4 = musica_crear_ia.mezclar(usuario, mp4, post.get('musica'))
             except crear_con_ia.ErrorIA as ex:
@@ -470,8 +475,12 @@ def enviar(usuario, post, pieza, ahora):
         arte['hasta'] = hasta
     guardada = planificador.guardar(form, usuario, pieza, arte=arte, con_ia=True)
     horizontales = crear_con_ia.bases_horizontales(usuario, post.get('horizontales'))
-    elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
-                                                   post.get('formatos_red'), textos_red, horizontales)
+    if historia_video:
+        planificador.guardar_arte_por_red(usuario, guardada, {}, textos_red)
+        elegidos = {}
+    else:
+        elegidos = crear_con_ia.guardar_redes_del_arte(usuario, guardada, base, diseno, json.dumps(textos_crudos),
+                                                       post.get('formatos_red'), textos_red, horizontales)
     guardar_textos_post(guardada, post)
     guardar_consumos(usuario, guardada, post)
     pauta_publicacion.guardar_eleccion(usuario, guardada, post.get('pauta'))

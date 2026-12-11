@@ -351,7 +351,7 @@
             </div>
             <div class="row g-3 mb-3" data-ci-redes>
                 {% for g in cuentas_red %}
-                    <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}" data-ci-red-reel-seg="{{ g.reel_seg }}">
+                    <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}" data-ci-red-reel-seg="{{ g.reel_seg }}" data-ci-red-historia-seg="{{ g.historia_seg }}">
                         <div class="ci-red h-100" role="group" aria-labelledby="ci-red-{{ g.red }}">
                             <p class="ci-red-nombre" id="ci-red-{{ g.red }}"><i class="{{ g.icono }} me-2" aria-hidden="true"></i>{{ g.nombre }}</p>
                             <p class="ci-red-no" data-ci-red-no hidden>No admite este tipo de pieza.</p>
@@ -497,7 +497,7 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.1"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.5"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.6"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.5"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>

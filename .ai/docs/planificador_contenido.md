@@ -1924,8 +1924,12 @@ uno" y sale un arte bonito». Dos bloques nuevos dentro del diseño de siempre (
 - **Publicación › Imagen / Video** (paso 2, `name="ci_medio"`): en Publicación, «Video» usa el mismo bloque del tipo
   Video («Subir mi video» / «Generar video con IA», primer cuadro y música) y la pieza se guarda como tipo `video`
   (vertical 9:16: reel en Instagram y Facebook, video en TikTok, LinkedIn y YouTube; la nota lo dice). En Historia,
-  «Video» está apagado con su nota: el publicador solo sube historias con imagen (Instagram `media_type=STORIES` con
-  `image_url`, Facebook `photo_stories`); hace falta agregar la historia en video al publicador antes de ofrecerla.
+  «Video» usa el mismo bloque pero la pieza sigue siendo `historia` (`estado.medio = 'video'`, `medio=video` en el
+  POST): `funciones_crear_ia.enviar` arma el MP4 9:16 con la zona segura de historias (`video_final` y `capa_video`
+  con tipo `historia`), le mezcla la música y lo deja en `video_subido`; no hay arte por red ni piezas hermanas. Las
+  cajas de red usan `data-ci-red-historia-seg` (3 a 60 s en Instagram y Facebook) y el resumen dice «1 historia en
+  video (24 h)». La publicación de historias en video es de `planificador_publicar.py` (Instagram `STORIES` con
+  `video_url`, Facebook `video_stories`).
   - Envío: el token `musica` viaja con `reel_enviar` y `enviar`. Reel con fotos: la pista va a
     `PublicacionProgramada.musica` con la declaración de derechos (el reel se arma en la cola y `reel.armar` ya la
     mezcla). Reel o Video con video: `musica_crear_ia.mezclar` pone la música en el MP4 con ffmpeg (`comando_mezcla`:

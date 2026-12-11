@@ -1320,13 +1320,14 @@ def guardar_video(usuario, archivo):
     return {'token': token}
 
 
-def capa_video(usuario, base, textos, diseno, escala=ESCALA_VISTA):
+def capa_video(usuario, base, textos, diseno, escala=ESCALA_VISTA, tipo='video'):
     """PNG transparente con solo el arte (título, botón, logo, franja) para ponerlo encima del video que se reproduce en
-    el editor de video, a media escala. No llama a la IA."""
+    el editor de video, a media escala, en el lienzo del tipo (Historia con video usa su zona segura; lo demás, la del
+    video). No llama a la IA."""
     from whatsapp import arte_compositor, arte_video
     if not base:
         raise ErrorIA(TEXTO_SIN_BASE)
-    ancho, alto, zona = arte_compositor.lienzo_de('video')
+    ancho, alto, zona = arte_compositor.lienzo_de('historia' if tipo == 'historia' else 'video')
     try:
         png = arte_video.capa(base, textos, diseno, marca_para_arte(usuario), ancho, alto, zona)
     except arte_video.ErrorVideo as ex:

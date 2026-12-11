@@ -238,7 +238,8 @@ def crearConIAView(request):
                                                                 diseno, request.POST.get('red') or '', formato, tipo,
                                                                 vista=not completo)
                 else:
-                    contenido, tipo_contenido = crear_con_ia.capa_video(request.user, base, textos, diseno), 'image/png'
+                    contenido, tipo_contenido = crear_con_ia.capa_video(request.user, base, textos, diseno,
+                                                                        tipo=tipo), 'image/png'
                 respuesta = HttpResponse(contenido, content_type=tipo_contenido)
                 respuesta['Cache-Control'] = 'private, no-store'
                 respuesta['X-Content-Type-Options'] = 'nosniff'
