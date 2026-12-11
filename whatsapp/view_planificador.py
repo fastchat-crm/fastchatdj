@@ -34,7 +34,7 @@ from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedire
 from django.shortcuts import render
 from django.utils import timezone
 
-from core.funciones import addData, log, secure_module
+from core.funciones import addData, log, paginador, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
@@ -986,14 +986,17 @@ def _acciones_fila(p):
 
 def _agenda(request, fuente, filtros, conteo, ahora, vista_completa, yo):
     """La agenda: los grupos de `GRUPOS_AGENDA` en orden (Atrasadas y con error primero), paginada de a `LIMITE_PAGINA`
-    filas en total. Con un estado elegido, solo las piezas de ese estado (y todas las publicadas, no solo las
+    filas en total con el paginador del sistema (`core.funciones.paginador` sobre `range(total)` y `paginacion.html`
+    con el parámetro `pagina`). Con un estado elegido, solo las piezas de ese estado (y todas las publicadas, no solo las
     recientes). Una consulta por grupo que entra en la página."""
     todas = not filtros['estado']
     totales = ({clave: conteo.get(f'g_{clave}', 0) for clave, _, _ in GRUPOS_AGENDA} if todas
                else fuente.grupos(filtros, ahora))
     total = sum(totales.values())
-    paginas = max(1, -(-total // LIMITE_PAGINA))
-    pagina = min(_pagina(request), paginas)
+    paginacion = paginador(None, range(total), LIMITE_PAGINA, {}, f'&{_qs_tablero(filtros)}', parametro='pagina',
+                           pagina=_pagina(request))
+    pagina = paginacion['page'].number if total else 1
+    paginacion['pagina'] = pagina
     desde = (pagina - 1) * LIMITE_PAGINA
     hasta = desde + LIMITE_PAGINA
     grupos, piezas, inicio = [], [], 0
@@ -1012,10 +1015,6 @@ def _agenda(request, fuente, filtros, conteo, ahora, vista_completa, yo):
     con_respuestas_historia(piezas)
     con_metricas(piezas)
     con_permisos_del_intento(piezas)
-    paginacion = SimpleNamespace(
-        pagina=pagina, paginas=paginas, total=total, desde=desde + 1 if total else 0, hasta=min(hasta, total),
-        anterior=_qs_tablero(filtros, pagina - 1) if pagina > 1 else '',
-        siguiente=_qs_tablero(filtros, pagina + 1) if pagina < paginas else '')
     return grupos, piezas, paginacion
 
 
@@ -1247,7 +1246,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
     conteo = fuente.conteo(filtros, ahora) if pestana == 'tablero' else {}
     if pestana == 'tablero':
         agenda, piezas, paginacion = _agenda(request, fuente, filtros, conteo, ahora, vista_completa, yo)
-    qs_tablero = _qs_tablero(filtros, paginacion.pagina if paginacion else 1)
+    qs_tablero = _qs_tablero(filtros, paginacion['pagina'] if paginacion else 1)
     qs_nav = urlencode({'vista': vista, clave: valor}) + (f'&{qs_filtros_cal}' if qs_filtros_cal else '')
     qs_aqui = qs_tablero if pestana == 'tablero' else f'{qs_nav}&pestana=plan'
     if pestana == 'tablero':

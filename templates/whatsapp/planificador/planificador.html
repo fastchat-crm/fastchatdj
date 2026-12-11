@@ -78,7 +78,7 @@
         {% if pestana == 'tablero' %}
             <section id="pl-tablero" class="pl-tablero pl-agenda-lista" aria-label="{% trans "Agenda de contenido" %}">
                 {% if piezas %}
-                    {% include 'whatsapp/planificador/_paginacion.html' with arriba=True %}
+                    {% if paginacion.page.has_next or paginacion.page.has_previous %}{% include 'paginacion.html' with page=paginacion.page paging=paginacion.paging url_vars=paginacion.url_vars parametro_pagina=paginacion.parametro_pagina sin_vacio=True %}{% endif %}
                     <div class="pl-lista">
                         {% for g in agenda %}
                             <section class="pl-grupo pl-grupo-{{ g.clave }}" aria-labelledby="pl-grupo-{{ g.clave }}">
@@ -99,7 +99,7 @@
                 {% else %}
                     <p class="pl-vacio pl-vacio-pestana">{% if hay_filtros %}{% trans "Sin piezas con estos filtros." %}{% elif vacio_pestana %}{{ vacio_pestana|traducir }}{% else %}{% trans "Nada pendiente en la agenda." %}{% endif %}</p>
                 {% endif %}
-                {% include 'whatsapp/planificador/_paginacion.html' %}
+                {% if piezas %}{% include 'paginacion.html' with page=paginacion.page paging=paginacion.paging url_vars=paginacion.url_vars parametro_pagina=paginacion.parametro_pagina sin_vacio=True %}{% endif %}
             </section>
         {% else %}
             <section id="pl-plan" aria-label="{% trans "Calendario de contenido" %}">

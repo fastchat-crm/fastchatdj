@@ -145,7 +145,7 @@ class AgendaTest(TestCase):
         self.assertEqual(grupos[3].detalle, 'lunes 7 de diciembre al viernes 11 de diciembre')
         self.assertEqual(grupos[-1].detalle, 'Últimos 7 días')
         self.assertEqual((piezas[2].dia_fila, piezas[4].dia_fila, piezas[6].dia_fila), ('Hoy', 'Mañana', 'Lun 7'))
-        self.assertEqual(paginacion.total, 10)
+        self.assertEqual(paginacion['paging']['total'], 10)
         solo = {**filtros, 'estado': 'publicada'}
         grupos, piezas, _p = view_planificador._agenda(peticion, fuente, solo, fuente.conteo(solo, AHORA), AHORA, None,
                                                         self.dueno.pk)
@@ -162,10 +162,10 @@ class AgendaTest(TestCase):
         conteo = fuente.conteo(filtros, AHORA)
         grupos, piezas, paginacion = view_planificador._agenda(RequestFactory().get(URL, {'pagina': '2'}), fuente, filtros,
                                                                conteo, AHORA, None, self.dueno.pk)
-        self.assertEqual(paginacion.paginas, 2)
+        self.assertEqual(paginacion['paging']['num_pages'], 2)
         self.assertEqual([g.clave for g in grupos], ['despues'])
         self.assertEqual([p.titulo for p in piezas], [f'Futura {n:02d}' for n in range(4, 10)])
-        self.assertEqual(paginacion.anterior, 'pestana=tablero')
+        self.assertEqual((paginacion['pagina'], paginacion['url_vars']), (2, '&pestana=tablero'))
 
     def test_pildoras_y_filtros_en_la_pagina(self):
         ahora = datetime.now()
@@ -265,7 +265,7 @@ class AgendaTest(TestCase):
         self.assertRegex(modal, r'name="tipo" id="pl-tipo-reel" value="reel" data-pl-tipo-nombre="Reel" checked')
         self.assertNotRegex(modal, r'id="pl-tipo-publicacion" value="publicacion" [^>]*checked')
         self.assertRegex(modal, f'id="pl-cuenta-{self.ig.pk}" name="cuentas" value="{self.ig.pk}" data-pl-red="instagram" '
-                                r'[^>]*data-pl-tipos="publicacion historia carrusel reel"')
+                                r'[^>]*data-pl-tipos="publicacion historia carrusel reel video"')
         self.assertIn('id="pl-cuando-ahora"', modal)
         self.assertIn('id="pl-fecha" name="programada_para"', modal)
         self.assertIn('Guardar para revisar', modal)

@@ -1849,7 +1849,9 @@ reencuadre de la foto, Deshacer y «Cambiar con IA»). El código no está dupli
   (`core.funciones.paginador` sobre `range(total)` + `paginacion.html`) arriba y abajo.
 - Tablero: la agenda ya paginaba en la base de a `LIMITE_PAGINA` (24) con un COUNT agregado por grupo y un LIMIT por
   grupo que entra en la página (también «Publicadas», que con el estado elegido trae todas las publicadas, no solo las
-  recientes). El paginador (`_paginacion.html`) ahora va arriba y abajo. El calendario mes/semana trae las piezas del
+  recientes). Desde el 2026-12-10 usa el paginador del sistema (`core.funciones.paginador` sobre `range(total)` con el
+  parámetro `pagina` + `paginacion.html`): abajo siempre que hay piezas y arriba solo con más de una página.
+  `_paginacion.html` ya no se usa y se puede borrar tras un reinicio. El calendario mes/semana trae las piezas del
   rango y muestra 3 por día (6 en la semana) con «+N más».
 
 ## Generar video con IA en el tipo Video (2026-12-10)
