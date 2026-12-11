@@ -1141,21 +1141,6 @@ a[data-pl-modal][aria-busy="true"] .spinner-border {
     font-size: 1.0625rem;
 }
 
-.pl-paginacion {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--fc-esp-3, 12px);
-    margin-top: var(--fc-esp-4, 16px);
-    font-size: .875rem;
-}
-
-.pl-pagina {
-    align-self: center;
-    color: var(--fc-texto-suave, #4f566e);
-}
-
 .pl-vacio-tablero {
     display: flex;
     align-items: center;
