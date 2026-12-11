@@ -1969,9 +1969,28 @@ tipo Reel; en TikTok, LinkedIn y YouTube sigue saliendo como video. El tipo de l
   `sale_como_reel`: contenedor `REELS` en Instagram (sondeo largo, motivos `*_reel`), los tres pasos de
   `/video_reels` en Facebook con su conciliación, el cupo de 30 reels por página (cuenta reels y videos) y el permiso de
   historias de la página. Un video sin archivo falla con `video_sin_archivo`.
+- **Publicación con video** (pedido del 10-dic-2026): en «Generar con IA», Publicación › Video guarda la pieza como tipo
+  `video` (acuerdo con quien hace esa pantalla): reel en Instagram y Facebook, video en TikTok, LinkedIn y YouTube. En
+  Facebook sale como reel porque el publicador de Facebook solo tiene `/video_reels` (no sube video de feed): si el
+  video no es 9:16 de 3 a 90 s, la cuenta de Facebook se apaga con el motivo.
+- **Historia en video** (mismo pedido): la pieza sigue siendo `tipo='historia'` con el MP4 en `video_subido` (la imagen,
+  si llega, queda de miniatura). `historia_en_video(pieza)`; `PiezaForm._limpiar_historia_video` (llega un video, o la
+  historia ya lo tiene y no llega otra imagen) valida solo Instagram y Facebook y el tope de
+  `motivo_video_en_red(red, medidas, 'historia')`: las dos, MP4 o MOV de 3 a 60 s (`SEGUNDOS_HISTORIA_VIDEO`);
+  Facebook, además, vertical 9:16 de al menos 540 × 960 («Facebook: la historia debe durar de 3 a 60 s; tu video dura
+  1 min 15 s.»). `_guardar_video` conserva el video (`form.historia_video`), la huella incluye el video, la revisión dice
+  «Instagram: sale como historia en video (24 h)» y «Esto es lo que pasará», «Instagram (cuenta): sale 1 historia en
+  video de 20 s, sin texto ni enlace; se ve 24 horas». La fila del tablero dice «Historia en video · N s».
+  Publicación: Instagram crea el contenedor `STORIES` con `video_url` (`crear_contenedor_historia_video`), lo sondea como
+  un reel (`lleva_video`) y lo publica; la conciliación busca en `/stories` una historia `VIDEO`. Facebook
+  (`_publicar_historia_video_facebook`): `video_stories` start → `subir_reel` (rupload por URL) → finish, con el
+  `video_id` en `id_contenedor` en el acto y, antes de repetir, la búsqueda de la historia por ese `video_id`
+  (`historia_de_foto`). Motivos propios `formato_historia_video`, `permanente_historia_video` e `historia_video`. El
+  Planificador «Nueva pieza» no tiene todavía el campo de video en Historia: la historia en video se hace en «Generar
+  con IA» (pantalla de referencias-musica), que usa `SEGUNDOS_HISTORIA_VIDEO` para apagar la cuenta con el motivo.
 - **No hecho**: un Reel no sale todavía en TikTok, LinkedIn ni YouTube. Los publicadores podrían tomar su MP4, pero el
   formulario del reel (Planificador y `crear_ia_carrusel_reel.py`) no pide las opciones que esas redes exigen (privacidad
   y opciones de TikTok contra `creator_info`, título y declaraciones de YouTube) y el reel armado solo existe después de la
   cola, cuando ya no se puede validar la duración máxima de la cuenta de TikTok.
-- Pruebas: `whatsapp.test_planificador_reel_subido.VideoATodasLasRedesTest`. Commits: 605ea0ec (Planificador y
+- Pruebas: `whatsapp.test_planificador_reel_subido.VideoATodasLasRedesTest` y `HistoriaEnVideoTest`. Commits: 605ea0ec (Planificador y
   publicador), a33ed094 (Generar con IA, servidor); el JS y la plantilla de Generar con IA entraron en 0ca4e9e0.
