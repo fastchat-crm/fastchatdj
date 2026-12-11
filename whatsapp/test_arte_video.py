@@ -113,5 +113,5 @@ class EditorDeVideoTest(AjustaTuArteTest):
             'hasta': '3', 'datos_arte': json.dumps({'titulo_arte': 'Mira esto'}),
             'arte_diseno': json.dumps({'posicion': 'arriba'}), 'programada_para': '2099-01-01T10:00'}).json()
         self.assertTrue(enviado[0]['error'])
-        self.assertIn('TikTok', enviado[0]['message'])
+        self.assertIn('dura 2 s', enviado[0]['message'])
         self.assertFalse(crear_con_ia.ruta_video_de_variante(self.supervisor, respuesta['token']))
