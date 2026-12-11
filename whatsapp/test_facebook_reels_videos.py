@@ -136,6 +136,7 @@ class PedirFacebookTest(SinBaseDeDatos):
 class ListadoTest(SinBaseDeDatos):
     def listar(self, segmento, resultado):
         with mock.patch.object(pub, 'publicaciones_en_vivo', return_value={FACEBOOK.pk: resultado}), \
+                mock.patch.object(pub, 'publicaciones_guardadas', return_value=[]), \
                 mock.patch.object(pub.historias_sociales, 'historias_de', return_value=[]), \
                 mock.patch.object(pub, 'anotar_comentarios'), mock.patch.object(pub, 'anotar_reglas'), \
                 mock.patch.object(pub, 'anotar_metricas'):
