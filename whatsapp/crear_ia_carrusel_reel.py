@@ -116,16 +116,18 @@ def _redactor(usuario):
     return perfil, base, motor.datos_de_marca(perfil, marca_equipo), especialistas['redactor']
 
 
-def proponer_diapositivas(usuario, idea, cantidad=CANTIDAD_DEFECTO):
+def proponer_diapositivas(usuario, idea, cantidad=CANTIDAD_DEFECTO, productos=0):
     """La idea → {diapositivas: [{titulo, texto, escena}], copy, hashtags, boton} con la clave de uso general (una sola
-    llamada al Redactor). No guarda nada. Lanza `ErrorIA` o `ErrorMotor`."""
+    llamada al Redactor). Con `productos` (fotos del producto subidas en el paso 1) los textos hablan de ese producto
+    (`crear_con_ia.nota_productos`). No guarda nada. Lanza `ErrorIA` o `ErrorMotor`."""
     from crm import equipos_marca_motor as motor
     idea = motor.limpiar_dato(idea, crear_con_ia.MAX_IDEA)
     if not idea:
         raise ErrorIA(crear_con_ia.TEXTO_SIN_IDEA)
     cantidad = _cantidad(cantidad)
     perfil, base, marca, redactor = _redactor(usuario)
-    pedido = f'Idea del carrusel (4:5, {cantidad} diapositivas): {idea}\n' + PEDIDO_DIAPOSITIVAS.format(n=cantidad)
+    pedido = (f'Idea del carrusel (4:5, {cantidad} diapositivas): {idea}\n' + PEDIDO_DIAPOSITIVAS.format(n=cantidad)
+              + crear_con_ia.nota_productos(productos))
     datos = motor.pedir(redactor, base, marca, pedido, perfil=perfil).datos
     diapositivas = []
     for cruda in datos.get('diapositivas') if isinstance(datos.get('diapositivas'), list) else []:
@@ -144,15 +146,18 @@ def proponer_diapositivas(usuario, idea, cantidad=CANTIDAD_DEFECTO):
             'boton': crear_con_ia._palabras(datos.get('boton') or datos.get('llamada_a_la_accion'), 3)[:30]}
 
 
-def proponer_reel(usuario, idea):
+def proponer_reel(usuario, idea, productos=0):
     """La idea → los textos del reel: título, subtítulo y botón del arte, escena y movimiento para la IA de video,
-    gancho, frases y cierre para armarlo con fotos, copy y hashtags. Una sola llamada al Redactor. No guarda nada."""
+    gancho, frases y cierre para armarlo con fotos, copy y hashtags. Una sola llamada al Redactor. Con `productos`, los
+    textos hablan del producto de las fotos subidas. No guarda nada."""
     from crm import equipos_marca_motor as motor
     idea = motor.limpiar_dato(idea, crear_con_ia.MAX_IDEA)
     if not idea:
         raise ErrorIA(crear_con_ia.TEXTO_SIN_IDEA)
     perfil, base, marca, redactor = _redactor(usuario)
-    datos = motor.pedir(redactor, base, marca, f'Idea del reel vertical 9:16: {idea}\n{PEDIDO_REEL}', perfil=perfil).datos
+    datos = motor.pedir(redactor, base, marca,
+                        f'Idea del reel vertical 9:16: {idea}\n{PEDIDO_REEL}{crear_con_ia.nota_productos(productos)}',
+                        perfil=perfil).datos
     frases = [planificador._linea(f) for f in datos.get('frases') or [] if isinstance(f, str) and f.strip()]
     titulo = crear_con_ia.titulo_arte(datos.get('titulo_arte') or crear_con_ia._titulo(idea))
     return {
@@ -167,21 +172,38 @@ def proponer_reel(usuario, idea):
     }
 
 
-def generar_imagen(usuario, escena, estilo='fotografia', posicion='arriba', tipo='carrusel'):
+def _indice(valor):
+    try:
+        return max(int(valor or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def generar_imagen(usuario, escena, estilo='fotografia', posicion='arriba', tipo='carrusel', productos=None, indice=0):
     """Una imagen sin letras con la clave por defecto de imágenes: 4:5 para una diapositiva, 9:16 para el cuadro del
     reel. Queda como variante (token). Mismos permisos, candado por marca y topes del cliente que las variantes, con su
-    propio tope diario. Devuelve {token, proporcion}. Lanza `ErrorIA` o `ErrorMotor`."""
+    propio tope diario. Con `productos` (tokens de las fotos del producto) la imagen es esa foto mejorada por la IA: la
+    diapositiva `indice` parte de la foto `indice` (en ronda), el cuadro del reel o del video, de todas; si la clave no
+    edita, vuelve esa foto tal cual (`tal_cual` y `aviso`) sin gastar IA. Devuelve {token, proporcion}. Lanza `ErrorIA`
+    o `ErrorMotor`."""
     from agents_ai import generacion_imagen
     from crm import claves_defecto, ia_disponible
     from crm import equipos_marca_motor as motor
-    escena = motor.limpiar_dato(escena, crear_con_ia.MAX_ESCENA)
+    tokens_producto = crear_con_ia.leer_productos(productos)
+    escena = motor.limpiar_dato(escena, crear_con_ia.MAX_ESCENA) or (crear_con_ia.ESCENA_PRODUCTO if tokens_producto else '')
     if not escena:
         raise ErrorIA(crear_con_ia.TEXTO_SIN_ESCENA)
     lienzo = LIENZO_TIPO.get(tipo, 'publicacion')
     perfil, marca_equipo, _base = crear_con_ia._marca_y_permiso(usuario, [])
+    if tokens_producto and tipo == 'carrusel':
+        tokens_producto = [tokens_producto[_indice(indice) % len(tokens_producto)]]
+    referencias = crear_con_ia.referencias_de(usuario, tokens_producto)
     estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
     if not estado.ok:
         raise ErrorIA(ia_disponible.texto(estado), estado=estado)
+    if referencias and not generacion_imagen.edita_imagen(estado.clave):
+        return {'token': tokens_producto[0], 'proporcion': '', 'tal_cual': True,
+                'aviso': crear_con_ia.TEXTO_PRODUCTO_SIN_EDICION}
     vueltas = f'crear_ia:tipos_imagenes:{perfil.pk}:u{usuario.pk}'
     if estado_compartido.incr(vueltas, ttl=TTL_DIA) > MAX_IMAGENES_DIA:
         estado_compartido.incr(vueltas, ttl=TTL_DIA, cantidad=-1)
@@ -192,11 +214,16 @@ def generar_imagen(usuario, escena, estilo='fotografia', posicion='arriba', tipo
         raise ErrorIA(crear_con_ia.TEXTO_GENERANDO)
     proporcion = crear_con_ia.PROPORCION_TIPO[lienzo]
     try:
-        prompt = crear_con_ia.prompt_variante(escena, estilo, posicion, motor.datos_de_marca(perfil, marca_equipo), lienzo)
+        marca = motor.datos_de_marca(perfil, marca_equipo)
+        if referencias:
+            prompt = crear_con_ia.prompt_producto(escena, estilo, posicion, marca, lienzo, len(referencias))
+        else:
+            prompt = crear_con_ia.prompt_variante(escena, estilo, posicion, marca, lienzo)
         if tipo == 'carrusel':
             prompt += '\n' + ESTILO_SERIE
+        extra = {'imagen_entrada': referencias} if referencias else {}
         crudos = generacion_imagen.generar_imagenes(estado.clave, prompt, proporcion, 1, perfil_id=perfil.pk,
-                                                    origen=generacion_imagen.ORIGEN_CONSUMO)
+                                                    origen=generacion_imagen.ORIGEN_CONSUMO, **extra)
     except generacion_imagen.ErrorImagen as error:
         estado_compartido.incr(vueltas, ttl=TTL_DIA, cantidad=-1)
         raise ErrorIA(crear_con_ia.TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else crear_con_ia.TEXTO_FALLO_IMAGEN) from None
@@ -465,7 +492,13 @@ def _enviar_reel_fotos(usuario, post, ahora, cuentas):
     datos['origen_reel'] = 'armado'
     for campo in ('gancho', 'frase_1', 'frase_2', 'frase_3', 'cierre'):
         datos[campo] = planificador._linea(post.get(campo))
-    form = planificador.PiezaForm(datos, MultiValueDict({'imagenes': archivos}), usuario=usuario, pieza=None, ahora=ahora)
+    subidos = MultiValueDict({'imagenes': archivos})
+    if post.get('musica'):
+        from . import musica_crear_ia
+        musica, _nombre = musica_crear_ia.archivo_para_pieza(usuario, post.get('musica'))
+        subidos.setlist('musica', [musica])
+        datos['derechos_musica'] = 'on'
+    form = planificador.PiezaForm(datos, subidos, usuario=usuario, pieza=None, ahora=ahora)
     _validar(form)
     guardada = planificador.guardar(form, usuario, None, con_ia=True)
     return _cerrar_envio(usuario, guardada, post, tokens)
@@ -492,8 +525,11 @@ def enviar_reel(usuario, post, ahora):
     diseno.pop('libre', None)
     diseno.pop('encuadre', None)
     hasta = funciones_crear_ia._hasta(post.get('hasta'))
+    from . import musica_crear_ia
     try:
         mp4 = crear_con_ia.video_final(usuario, ruta, base, textos, diseno, 'video', hasta=hasta)
+        if post.get('musica'):
+            mp4 = musica_crear_ia.mezclar(usuario, mp4, post.get('musica'))
     except ErrorIA as ex:
         raise ValueError(str(ex)) from None
     datos = _datos_pieza(post, 'reel', cuentas, ahora, textos['titulo'])
@@ -504,6 +540,8 @@ def enviar_reel(usuario, post, ahora):
     arte = {**crear_con_ia.datos_arte(json.dumps(textos_crudos)), 'diseno': diseno, 'video_base': ruta, 'origen': modo}
     if hasta:
         arte['hasta'] = hasta
+    if post.get('musica'):
+        arte['musica'] = musica_crear_ia.para_arte(usuario, post.get('musica'))
     guardada = planificador.guardar(form, usuario, None, arte=arte, con_ia=True)
     return _cerrar_envio(usuario, guardada, post, [token])
 

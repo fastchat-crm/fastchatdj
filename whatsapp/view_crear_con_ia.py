@@ -21,6 +21,10 @@ general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del re
 `video_animar` (el cuadro, hecho con IA o la foto propia, → clip con la clave de VIDEO; se pregunta con
 `ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
 `reel_enviar` (la pieza «Por aprobar» en el Planificador).
+Referencias y música: `producto_subir` (de 1 a 4 fotos del producto en el paso 1; `productos` con sus tokens viaja con
+`ia_textos`, `carrusel_textos`, `reel_textos` (solo la cantidad), `ia_variantes` y `tipos_imagen` para que la IA mejore
+esas fotos), `musica_subir` (música propia con la declaración de derechos) y `musica_ia` (pista con IA,
+`whatsapp/musica_crear_ia.py`); el token `musica` viaja con `enviar` y `reel_enviar`.
 «Pauta (opcional)» (`whatsapp/pauta_publicacion.py`): `pauta_campanas` (campañas y conjuntos de la cuenta publicitaria,
 solo lectura, en caché unos minutos) y `pauta_intereses` (intereses sugeridos por la IA de textos desde el copy); la
 elección viaja en `pauta` con `enviar`, `carrusel_enviar` y `reel_enviar` y el anuncio se crea siempre en pausa.
@@ -40,7 +44,7 @@ from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
 from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, funciones_borradores_ia,
-               funciones_crear_ia, pauta_publicacion, planificador)
+               funciones_crear_ia, musica_crear_ia, pauta_publicacion, planificador)
 from .planificador import SinPermiso
 
 
@@ -54,13 +58,15 @@ def crearConIAView(request):
         ficha = consumos_crear_ia.empezar()
         try:
             if action == 'ia_textos':
-                resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'), request.POST.get('tipo') or '')
+                resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'), request.POST.get('tipo') or '',
+                                                         request.POST.get('productos'))
                 log('Pidió los textos de un post a la IA en Crear con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_variantes':
                 resultado = crear_con_ia.generar_variantes(
                     request.user, request.POST.get('escena'), request.POST.get('estilo') or '',
-                    request.POST.get('posicion') or '', request.POST.get('variantes') or 2, request.POST.get('tipo') or '')
+                    request.POST.get('posicion') or '', request.POST.get('variantes') or 2, request.POST.get('tipo') or '',
+                    productos=request.POST.get('productos'))
                 for imagen in resultado['imagenes']:
                     imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
                 log('Generó variantes de imagen con IA en Crear con IA', request, 'change', obj=request.user.pk)
@@ -98,9 +104,11 @@ def crearConIAView(request):
             if action in ('carrusel_textos', 'reel_textos'):
                 if action == 'carrusel_textos':
                     resultado = crear_ia_carrusel_reel.proponer_diapositivas(request.user, request.POST.get('idea'),
-                                                                             request.POST.get('cantidad'))
+                                                                             request.POST.get('cantidad'),
+                                                                             request.POST.get('productos'))
                 else:
-                    resultado = crear_ia_carrusel_reel.proponer_reel(request.user, request.POST.get('idea'))
+                    resultado = crear_ia_carrusel_reel.proponer_reel(request.user, request.POST.get('idea'),
+                                                                     request.POST.get('productos'))
                 log(f'Pidió a la IA los textos de un {"carrusel" if action == "carrusel_textos" else "reel"} en '
                     f'Generar con IA', request, 'change', obj=request.user.pk)
                 ids = consumos_crear_ia.ids(ficha)
@@ -110,9 +118,11 @@ def crearConIAView(request):
                 tipo = request.POST.get('tipo') if crear_ia_carrusel_reel.es_tipo_imagen(request.POST.get('tipo')) else 'carrusel'
                 imagen = crear_ia_carrusel_reel.generar_imagen(request.user, request.POST.get('escena'),
                                                                request.POST.get('estilo') or '',
-                                                               request.POST.get('posicion') or '', tipo)
+                                                               request.POST.get('posicion') or '', tipo,
+                                                               request.POST.get('productos'), request.POST.get('indice'))
                 imagen['url'] = f'{url}?{urlencode({"ia_imagen": imagen["token"]})}'
-                log(f'Generó con IA una imagen para un {tipo} en Generar con IA', request, 'change', obj=request.user.pk)
+                log(f'{"Usó la foto de su producto" if imagen.get("tal_cual") else "Generó con IA una imagen"} para un '
+                    f'{tipo} en Generar con IA', request, 'change', obj=request.user.pk)
                 ids = consumos_crear_ia.ids(ficha)
                 return JsonResponse({'error': False, 'imagen': imagen, 'consumos': ids,
                                      'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
@@ -161,6 +171,25 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': resultado['token'],
                                      'url': f'{url}?{urlencode({"ia_imagen": resultado["token"]})}',
                                      'consumos': consumos_crear_ia.ids(ficha)})
+            if action == 'producto_subir':
+                fotos = crear_con_ia.guardar_productos(request.user, request.FILES.getlist('fotos'),
+                                                       request.POST.get('tipo') or '')
+                for foto in fotos:
+                    foto['url'] = f'{url}?{urlencode({"ia_imagen": foto["token"]})}'
+                log(f'Subió {len(fotos)} foto(s) de su producto en Generar con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, 'fotos': fotos})
+            if action in ('musica_subir', 'musica_ia'):
+                if action == 'musica_subir':
+                    musica = musica_crear_ia.guardar_subida(request.user, request.FILES.get('musica'),
+                                                            request.POST.get('derechos') == '1')
+                    log(f'Subió la música "{musica["nombre"]}" para un video en Generar con IA', request, 'change',
+                        obj=request.user.pk)
+                else:
+                    musica = musica_crear_ia.generar(request.user, request.POST.get('idea'), request.POST.get('animo'))
+                    log('Creó una música con IA para un video en Generar con IA', request, 'change', obj=request.user.pk)
+                ids = consumos_crear_ia.ids(ficha)
+                return JsonResponse({'error': False, 'musica': musica, 'consumos': ids,
+                                     'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
             if action in ('arte_subir', 'video_subir'):
                 if action == 'arte_subir':
                     subida = crear_con_ia.guardar_base(request.user, request.FILES.get('foto'), request.POST.get('tipo') or '')
@@ -297,6 +326,8 @@ def crearConIAView(request):
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
             'pauta': pauta_publicacion.contexto(request.user),
+            'producto': crear_con_ia.contexto_producto(request.user),
+            'musica': musica_crear_ia.contexto(request.user, es_administrador_ia(request.user, request)),
             **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
                                           borrador, request.GET.get('filtro') or 'todos',
                                           request.GET.get('dia') or '', request.GET.get('page') or 1)}

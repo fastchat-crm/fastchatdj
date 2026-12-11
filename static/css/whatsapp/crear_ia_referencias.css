@@ -1,0 +1,120 @@
+.cr-soltar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    margin-bottom: 8px;
+    padding: 8px 14px;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #374151;
+    font-size: .8125rem;
+    cursor: pointer;
+}
+
+.cr-soltar i {
+    color: #0d6efd;
+    font-size: 1.125rem;
+}
+
+.cr-soltar b,
+.cr-soltar small {
+    display: block;
+}
+
+.cr-soltar small {
+    color: #6b7280;
+    font-size: .75rem;
+}
+
+.cr-soltar-activa {
+    border-color: #0d6efd;
+    background: #eff6ff;
+}
+
+.cp-fotos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.cp-foto {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f1f5f9;
+}
+
+.cp-foto img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cp-quitar {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #dc3545;
+    color: #ffffff;
+    font-size: .75rem;
+    line-height: 24px;
+}
+
+.cp .ci-segmento-boton,
+.cm .ci-segmento-boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    line-height: 1.2;
+}
+
+.cm-nombre {
+    margin: 0 0 6px;
+    color: #374151;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+
+.cm-audio {
+    display: block;
+    width: 100%;
+    height: 38px;
+    margin-bottom: 8px;
+}
+
+@media (max-width: 575.98px) {
+    .cr-soltar {
+        min-height: 64px;
+    }
+
+    .cp-foto {
+        width: 72px;
+        height: 72px;
+    }
+
+    .cp-quitar {
+        width: 32px;
+        height: 32px;
+        line-height: 32px;
+    }
+
+    .cm-audio {
+        height: 44px;
+    }
+}

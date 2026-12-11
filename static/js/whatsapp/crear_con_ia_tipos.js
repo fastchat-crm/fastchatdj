@@ -84,6 +84,14 @@
             headers: {'X-Requested-With': 'XMLHttpRequest'}});
     }
 
+    function producto(clave) {
+        return window.CIReferencias ? window.CIReferencias.producto(clave) : {tokens: [], urls: [], modo: 'mejorar', cantidad: 0};
+    }
+
+    function avisoProducto(clave, valor) {
+        if (window.CIReferencias && valor) { window.CIReferencias.avisoProducto(clave, valor); }
+    }
+
     function pedirJson(datos) {
         return pedir(datos).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
             var primero = Array.isArray(json) ? (json[0] || {}) : (json || {});
@@ -477,7 +485,8 @@
         boton.disabled = true;
         texto('[data-ct-c-estado]', '');
         var carga = cargando(boton, 'Escribiendo tus diapositivas…', 'La IA arma el título y el texto de cada una.');
-        pedirJson({action: 'carrusel_textos', idea: idea, cantidad: $('[data-ct-c-cantidad]').value}).then(function (json) {
+        pedirJson({action: 'carrusel_textos', idea: idea, cantidad: $('[data-ct-c-cantidad]').value,
+            productos: producto('ct-c').cantidad}).then(function (json) {
             if (json.error) {
                 texto('[data-ct-c-estado]', json.message || 'No se pudieron proponer las diapositivas.');
                 return;
@@ -508,9 +517,20 @@
     }
 
     function generarImagen(diapositiva) {
+        var prod = producto('ct-c');
+        var indice = estado.carrusel.diapositivas.indexOf(diapositiva);
+        if (prod.tokens.length && prod.modo === 'tal_cual' && indice >= 0 && indice < prod.tokens.length) {
+            diapositiva.token = prod.tokens[indice];
+            diapositiva.url = prod.urls[indice];
+            diapositiva.firma = '';
+            return Promise.resolve(diapositiva);
+        }
+        var mejorar = prod.tokens.length && prod.modo === 'mejorar';
         return pedirJson({action: 'tipos_imagen', tipo: 'carrusel', escena: escenaDe(diapositiva),
-            estilo: $('[data-ct-c-estilo]').value, posicion: diseno('c').posicion}).then(function (json) {
+            estilo: $('[data-ct-c-estilo]').value, posicion: diseno('c').posicion,
+            productos: mejorar ? JSON.stringify(prod.tokens) : '', indice: Math.max(indice, 0)}).then(function (json) {
             if (json.error || !json.imagen) { throw new Error(json.message || 'No se pudo generar la imagen.'); }
+            if (json.imagen.tal_cual) { avisoProducto('ct-c', json.imagen.aviso); }
             diapositiva.token = json.imagen.token;
             diapositiva.url = json.imagen.url;
             diapositiva.firma = '';
@@ -781,7 +801,7 @@
         }
         boton.disabled = true;
         var carga = cargando(boton, 'Escribiendo los textos de tu reel…', '');
-        pedirJson({action: 'reel_textos', idea: idea}).then(function (json) {
+        pedirJson({action: 'reel_textos', idea: idea, productos: producto('ct-r').cantidad}).then(function (json) {
             if (json.error) {
                 texto('[data-ct-r-estado-textos]', json.message || 'No se pudieron generar los textos.');
                 return;
@@ -881,6 +901,23 @@
     }
 
     function generarReel(boton) {
+        var prod = producto('ct-r');
+        if (primerReel() !== 'mia' && prod.tokens.length && prod.modo === 'tal_cual') {
+            estado.reel.cuadro = prod.tokens[0];
+            estado.reel.cuadroUrl = prod.urls[0];
+            estado.reel.cuadroPropio = true;
+            estado.reel.video = estado.reel.videoUrl = '';
+            capa();
+            boton.disabled = true;
+            texto('[data-ct-r-estado]', '');
+            var animando = cargando(boton, 'Pidiendo el clip de video…', 'La IA de video anima la foto de tu producto.', true);
+            animar(null).then(function () {
+                animando.cerrar();
+                boton.disabled = false;
+                pintarReel();
+            });
+            return;
+        }
         if (primerReel() === 'mia') {
             if (!estado.reel.cuadro || !estado.reel.cuadroPropio) {
                 texto('[data-ct-r-estado]', 'Sube la foto que la IA va a animar.');
@@ -897,20 +934,22 @@
             return;
         }
         var escena = $('[data-ct-r-campo="escena"]').value.trim() || $('[data-ct-r-idea]').value.trim();
-        if (!escena) {
+        if (!escena && !prod.tokens.length) {
             texto('[data-ct-r-estado]', 'Cuenta qué debe mostrar el video.');
             $('[data-ct-r-campo="escena"]').focus();
             return;
         }
         boton.disabled = true;
         texto('[data-ct-r-estado]', '');
-        var carga = cargando(boton, 'Generando la imagen 9:16 de tu reel…', 'Después la IA de video la anima.', true);
+        var carga = cargando(boton, prod.tokens.length ? 'La IA está mejorando la foto de tu producto…' : 'Generando la imagen 9:16 de tu reel…',
+            'Después la IA de video la anima.', true);
         pedirJson({action: 'tipos_imagen', tipo: 'reel', escena: escena, estilo: $('[data-ct-r-estilo]').value,
-            posicion: diseno('r').posicion}).then(function (json) {
+            posicion: diseno('r').posicion, productos: prod.tokens.length ? JSON.stringify(prod.tokens) : ''}).then(function (json) {
             if (json.error || !json.imagen) { throw new Error(json.message || 'No se pudo generar la imagen.'); }
+            if (json.imagen.tal_cual) { avisoProducto('ct-r', json.imagen.aviso); }
             estado.reel.cuadro = json.imagen.token;
             estado.reel.cuadroUrl = json.imagen.url;
-            estado.reel.cuadroPropio = false;
+            estado.reel.cuadroPropio = !!json.imagen.tal_cual;
             estado.reel.video = estado.reel.videoUrl = '';
             capa();
             carga.texto('Pidiendo el clip de video…');
@@ -1153,6 +1192,11 @@
             }));
         } else {
             datos.action = 'reel_enviar';
+            if (window.CIReferencias) {
+                var extra = window.CIReferencias.envio('ct-r', estado.consumos);
+                datos.musica = extra.musica;
+                datos.consumos = extra.consumos;
+            }
             datos.modo = estado.reel.modo === 'fotos' ? 'fotos' : (estado.reel.cuadro && estado.reel.video ? 'ia' : 'video');
             datos.titulo = $('[data-ct-r-campo="titulo_arte"]').value || $('[data-ct-r-campo="gancho"]').value;
             datos.imagen_ia = estado.reel.video;

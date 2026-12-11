@@ -90,6 +90,9 @@ PRECIOS_USD_POR_MILLON = {
 #   Premium mensual: 20 USD por 240.000 créditos al año ≈ 0,001 USD por crédito (el caso más caro de los planes).
 #   FLUX.2 Pro 1K = 50 créditos ≈ 0,05 USD por imagen (magnific.com/pricing). Kling 2.6 Pro ≈ 45 créditos por segundo
 #   sin audio ≈ 0,045 USD/s (dato sin confirmar en la página oficial, que da 403): ajústalo a lo que descuente la cuenta.
+# - Magnific Google Lyria (música, pista fija de 30 s): sin confirmar. La documentación no publica los créditos por pista
+#   (docs.magnific.com/pricing, 2026-12-10). ESTIMACIÓN de 0,06 USD por pista (0,002 por segundo), lo que cobra Google por
+#   30 s de Lyria; ajústala a lo que descuente la cuenta.
 PRECIOS_USD_POR_UNIDAD = {
     'image-01':                (0.0035, 'imagen'),
     'image-01-live':           (0.0035, 'imagen'),
@@ -102,6 +105,7 @@ PRECIOS_USD_POR_UNIDAD = {
     'hailuo':                  (0.045,  'segundo'),
     'magnific-flux-2-pro':     (0.05,   'imagen'),
     'magnific-kling-v2-6-pro': (0.045,  'segundo'),
+    'magnific-google-lyria':   (0.002,  'segundo'),
 }
 UNIDADES_NO_TOKEN = ('imagen', 'segundo')
 

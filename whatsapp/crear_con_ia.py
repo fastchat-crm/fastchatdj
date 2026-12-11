@@ -15,6 +15,7 @@ persona pulsa "Usar esta imagen" y "Guardar borrador" (`con_imagen` la entrega a
 import base64
 import binascii
 import io
+import os
 import re
 import secrets
 from datetime import datetime
@@ -476,11 +477,12 @@ def posicion_sugerida(propuesta, tipo='publicacion'):
     return posicion
 
 
-def proponer_piezas(usuario, idea, tipo='publicacion'):
+def proponer_piezas(usuario, idea, tipo='publicacion', productos=0):
     """Paso 1 del flujo por pasos: la idea → las piezas del post por separado, con la clave de uso general (el Redactor y
     la Directora de arte del equipo de la marca). Devuelve {titulo_arte, subtitulo, boton, precio, posicion, copy,
-    hashtags, escena}; la escena va en inglés, sin letras y con el espacio libre de la posición. Lanza `ErrorIA` o
-    `ErrorMotor` (avisos en español). No guarda nada."""
+    hashtags, escena}; la escena va en inglés, sin letras y con el espacio libre de la posición. Con `productos` (cuántas
+    fotos del producto subió la persona) los textos se escriben para ese producto (`nota_productos`) y la escena describe
+    el entorno de la foto mejorada. Lanza `ErrorIA` o `ErrorMotor` (avisos en español). No guarda nada."""
     from crm import equipos_marca as eq
     from crm import equipos_marca_motor as motor
     idea = motor.limpiar_dato(idea, MAX_IDEA)
@@ -496,7 +498,8 @@ def proponer_piezas(usuario, idea, tipo='publicacion'):
     tipo = _tipo_pasos(tipo)
     formato = {'historia': 'una historia vertical 9:16', 'video': 'el primer cuadro de un video vertical 9:16'}.get(
         tipo, 'una publicación del feed 4:5')
-    datos = motor.pedir(especialistas['redactor'], base, marca, f'Idea del post, para {formato}: {idea}\n{PEDIDO_PIEZAS}',
+    datos = motor.pedir(especialistas['redactor'], base, marca,
+                        f'Idea del post, para {formato}: {idea}\n{PEDIDO_PIEZAS}{nota_productos(productos)}',
                         perfil=perfil).datos
     titulo = titulo_arte(datos.get('titulo_arte') or _titulo(idea))
     posicion = posicion_sugerida(str(datos.get('posicion') or '').strip().lower().replace(' ', '_'), tipo)
@@ -508,7 +511,8 @@ def proponer_piezas(usuario, idea, tipo='publicacion'):
     if arte is not None and arte['activo']:
         pedido = (f'Idea del post: {idea}\nTitular que irá encima: {titulo}\n'
                   + PEDIDO_ESCENA.format(zona=POSICIONES[posicion][1])
-                  + (f' {ZONA_SEGURA_HISTORIA}' if tipo in VERTICALES else ''))
+                  + (f' {ZONA_SEGURA_HISTORIA}' if tipo in VERTICALES else '')
+                  + (f' {PEDIDO_ESCENA_PRODUCTO}' if cantidad_productos(productos) else ''))
         try:
             escena = str(motor.pedir(arte, base, marca, pedido, perfil=perfil).datos.get('prompt_imagen') or '')
         except motor.ErrorMotor:
@@ -538,15 +542,20 @@ def prompt_variante(escena, estilo, posicion, marca, tipo='publicacion'):
 
 
 def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', variantes=2, tipo='publicacion',
-                      proporcion=None):
+                      proporcion=None, productos=None):
     """Paso 2 del flujo por pasos: de 1 a `MAX_VARIANTES` imágenes sin letras con la clave de imágenes, en una sola
     llamada al proveedor. Devuelve {imagenes: [{token, proporcion}]}: cada una espera en el estado compartido con su
     llave y vencimiento (`TTL_IMAGEN`) hasta que se use al guardar el borrador. Mismos permisos, candado por marca y
-    topes que `generar_imagen`. Lanza `ErrorIA` o `ErrorMotor`."""
+    topes que `generar_imagen`. Con `productos` (JSON con los tokens de las fotos del producto, hasta
+    `MAX_PRODUCTOS`) cada variante es esa foto mejorada por la IA (FLUX.2 Pro con las fotos como referencia); si la
+    clave de imágenes no edita, no se gasta IA y vuelven las fotos tal cual con `tal_cual` y `aviso`. Lanza `ErrorIA` o
+    `ErrorMotor`."""
+    from agents_ai import generacion_imagen
     from crm import claves_defecto, ia_disponible
     from crm import equipos_marca_motor as motor
     from whatsapp import estado_compartido
-    escena = motor.limpiar_dato(escena, MAX_ESCENA)
+    tokens_producto = leer_productos(productos)
+    escena = motor.limpiar_dato(escena, MAX_ESCENA) or (ESCENA_PRODUCTO if tokens_producto else '')
     if not escena:
         raise ErrorIA(TEXTO_SIN_ESCENA)
     try:
@@ -554,15 +563,19 @@ def generar_variantes(usuario, escena, estilo='fotografia', posicion='arriba', v
     except (TypeError, ValueError):
         variantes = 2
     perfil, marca_equipo, _base = _marca_y_permiso(usuario, [])
+    referencias = referencias_de(usuario, tokens_producto)
     estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
     if not estado.ok:
         raise ErrorIA(ia_disponible.texto(estado), estado=estado)
+    if referencias and not generacion_imagen.edita_imagen(estado.clave):
+        return {'imagenes': [{'token': t, 'proporcion': ''} for t in tokens_producto], 'tal_cual': True,
+                'aviso': TEXTO_PRODUCTO_SIN_EDICION}
     candado, dueno = f'crear_ia:generando:{perfil.pk}', secrets.token_urlsafe(12)
     if not estado_compartido.add(candado, dueno, ttl=TTL_CANDADO):
         raise ErrorIA(TEXTO_GENERANDO)
     try:
         return _variantes(usuario, perfil, marca_equipo, estado.clave, escena, _estilo(estilo), _posicion(posicion),
-                          variantes, _tipo_pasos(tipo), proporcion)
+                          variantes, _tipo_pasos(tipo), proporcion, referencias)
     finally:
         if estado_compartido.get(candado) == dueno:
             estado_compartido.delete(candado)
@@ -585,7 +598,8 @@ def _guardar_variante(usuario, crudo, tipo, proporcion):
     return {'token': token, 'proporcion': NOMBRE_PROPORCION.get(proporcion, proporcion)}
 
 
-def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo, proporcion=None):
+def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, variantes, tipo, proporcion=None,
+               referencias=None):
     from agents_ai import generacion_imagen
     from crm import equipos_marca_motor as motor
     from whatsapp import estado_compartido
@@ -599,13 +613,18 @@ def _variantes(usuario, perfil, marca_equipo, clave, escena, estilo, posicion, v
     if _contar_hora(perfil) > MAX_TURNOS_HORA:
         devolver()
         raise ErrorMuchosPorHora()
-    prompt = prompt_variante(escena, estilo, posicion, motor.datos_de_marca(perfil, marca_equipo), tipo)
+    marca = motor.datos_de_marca(perfil, marca_equipo)
+    if referencias:
+        prompt = prompt_producto(escena, estilo, posicion, marca, tipo, len(referencias))
+    else:
+        prompt = prompt_variante(escena, estilo, posicion, marca, tipo)
     if proporcion == PROPORCION_HORIZONTAL:
         prompt += '\n' + COMPOSICION_HORIZONTAL
     proporcion = proporcion or PROPORCION_TIPO[tipo]
+    extra = {'imagen_entrada': referencias} if referencias else {}
     try:
         crudos = generacion_imagen.generar_imagenes(clave, prompt, proporcion, variantes, perfil_id=perfil.pk,
-                                                    origen=generacion_imagen.ORIGEN_CONSUMO)
+                                                    origen=generacion_imagen.ORIGEN_CONSUMO, **extra)
     except generacion_imagen.ErrorImagen as error:
         devolver()
         raise ErrorIA(TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else TEXTO_FALLO_IMAGEN) from None
@@ -864,6 +883,144 @@ def guardar_base(usuario, archivo, tipo='publicacion'):
                           {'token': token, 'jpeg': base64.b64encode(crudo).decode('ascii'), 'tipo': _tipo_pasos(tipo),
                            'medidas': list(medidas)}, ttl=TTL_IMAGEN)
     return {'token': token}
+
+
+MAX_PRODUCTOS = 4
+EXTENSIONES_FOTO = ('jpg', 'jpeg', 'png', 'webp')
+MODOS_PRODUCTO = ('mejorar', 'tal_cual')
+TEXTO_PRODUCTOS_CANTIDAD = f'Sube de 1 a {MAX_PRODUCTOS} fotos de tu producto.'
+TEXTO_PRODUCTO_INVALIDO = 'La foto «{nombre}» no sirve: sube un JPG, PNG o WebP de hasta 20 MB.'
+TEXTO_PRODUCTO_VENCIDO = 'La foto de tu producto ya no está disponible: vuelve a subirla.'
+TEXTO_PRODUCTO_SIN_EDICION = ('La IA de imágenes de la plataforma no puede mejorar fotos por ahora: se usa tu foto tal '
+                              'cual, sin gastar IA.')
+ESCENA_PRODUCTO = 'A clean, attractive setting that fits the brand, with soft professional lighting.'
+PEDIDO_ESCENA_PRODUCTO = ('La imagen será la foto del producto de la persona, mejorada: describe solo el entorno, la luz y el '
+                          'fondo alrededor de ese producto; no describas otro producto.')
+PASARA_PRODUCTO = {
+    'publicacion': {
+        'mejorar': 'Al pulsar «Generar imagen con IA», la IA mejora tu foto (luz, fondo y encuadre) y deja espacio para '
+                   'el texto; tu producto se mantiene igual. Cada variante cuenta como 1 imagen con IA.',
+        'tal_cual': 'Al pulsar «Generar imagen con IA», tu foto pasa tal cual al arte: no se gasta IA de imágenes.',
+    },
+    'carrusel': {
+        'mejorar': 'Cada diapositiva parte de una de tus fotos, mejorada por la IA; tu producto se mantiene igual. Cada '
+                   'diapositiva cuenta como 1 imagen con IA.',
+        'tal_cual': 'Tus fotos van tal cual en las primeras diapositivas, sin gastar IA; las demás se generan con IA.',
+    },
+    'video': {
+        'mejorar': 'La IA mejora tu foto (1 imagen con IA) y la usa como primer cuadro; luego la IA de video la anima.',
+        'tal_cual': 'Tu foto es el primer cuadro tal cual, sin gastar IA de imágenes; la IA de video la anima.',
+    },
+}
+
+
+def cantidad_productos(valor):
+    """Cuántas fotos del producto dice el navegador que hay (0 a `MAX_PRODUCTOS`); lo demás es 0."""
+    try:
+        return min(max(int(valor or 0), 0), MAX_PRODUCTOS)
+    except (TypeError, ValueError):
+        return 0
+
+
+def nota_productos(productos):
+    """Lo que se suma al pedido de textos cuando la persona subió fotos de su producto: el arte se hace sobre esa
+    foto, así que el titular y el botón deben encajar con ese producto (una promo «2x1», por ejemplo)."""
+    cantidad = cantidad_productos(productos)
+    if not cantidad:
+        return ''
+    fotos = 'una foto' if cantidad == 1 else f'{cantidad} fotos'
+    return (f'\nLa persona subió {fotos} de su producto: el arte se hace sobre esa foto. El título, el subtítulo y el botón '
+            'hablan de ese producto y de la promoción de la idea tal como viene (por ejemplo «2x1»); no inventes otro '
+            'producto.')
+
+
+def guardar_productos(usuario, archivos, tipo='publicacion'):
+    """«Foto de tu producto (opcional)» del paso 1: de 1 a `MAX_PRODUCTOS` fotos JPG, PNG o WebP de hasta 20 MB. Cada
+    una pasa por `guardar_base` (misma conversión que una subida) y espera como una variante más. Devuelve [{token,
+    nombre}]. Lanza `ErrorIA` con la foto que no sirve; no guarda ninguna si una falla."""
+    archivos = [a for a in archivos or [] if a is not None]
+    if not 1 <= len(archivos) <= MAX_PRODUCTOS:
+        raise ErrorIA(TEXTO_PRODUCTOS_CANTIDAD)
+    for archivo in archivos:
+        nombre = os.path.basename(str(getattr(archivo, 'name', '') or ''))
+        extension = nombre.rsplit('.', 1)[-1].lower() if '.' in nombre else ''
+        if extension not in EXTENSIONES_FOTO or (getattr(archivo, 'size', 0) or 0) > MAXIMO_FOTO:
+            raise ErrorIA(TEXTO_PRODUCTO_INVALIDO.format(nombre=re.sub(r'[\x00-\x1f]', '', nombre)[:60] or 'sin nombre'))
+    salida = []
+    for archivo in archivos:
+        nombre = re.sub(r'[\x00-\x1f]', '', os.path.basename(str(getattr(archivo, 'name', '') or '')))[:60]
+        try:
+            subida = guardar_base(usuario, archivo, tipo)
+        except ErrorIA:
+            for previa in salida:
+                olvidar_imagen(usuario, previa['token'])
+            raise ErrorIA(TEXTO_PRODUCTO_INVALIDO.format(nombre=nombre or 'sin nombre')) from None
+        salida.append({'token': subida['token'], 'nombre': nombre})
+    return salida
+
+
+def leer_productos(crudo):
+    """Tokens de las fotos del producto que manda el navegador (JSON con una lista), únicos y válidos. Más de
+    `MAX_PRODUCTOS` → `ErrorIA`."""
+    import json
+    if isinstance(crudo, str):
+        try:
+            crudo = json.loads(crudo or '[]')
+        except ValueError:
+            crudo = []
+    tokens = []
+    for token in crudo if isinstance(crudo, list) else []:
+        if isinstance(token, str) and RE_TOKEN.match(token) and token not in tokens:
+            tokens.append(token)
+    if len(tokens) > MAX_PRODUCTOS:
+        raise ErrorIA(TEXTO_PRODUCTOS_CANTIDAD)
+    return tokens
+
+
+def referencias_de(usuario, tokens):
+    """JPEG de cada foto del producto, achicados como toda imagen que se manda a editar. Una vencida → `ErrorIA`."""
+    salida = []
+    for token in tokens:
+        jpeg = imagen_pendiente(usuario, token)
+        if jpeg is None:
+            raise ErrorIA(TEXTO_PRODUCTO_VENCIDO)
+        salida.append(_imagen_para_editar(jpeg))
+    return salida
+
+
+def prompt_producto(escena, estilo, posicion, marca, tipo='publicacion', cantidad=1):
+    """Prompt para mejorar la foto del producto con FLUX.2 Pro (las fotos van como imágenes de entrada): el producto se
+    mantiene reconocible, la IA mejora luz, fondo y encuadre, deja libre el espacio del texto y no agrega letras; la
+    etiqueta propia del producto se respeta."""
+    referencia = ('the product in the input image' if cantidad <= 1 else
+                  f'the product shown in the {cantidad} input images (use them as references of the same product line)')
+    partes = [f'Turn {referencia} into a professional social media ad photo. Keep the product exactly recognizable: same '
+              'shape, colors, packaging and label; do not replace it or change its proportions. Improve the lighting, '
+              'the background and the composition.',
+              f'Setting: {escena}', ESTILOS[_estilo(estilo)][1] + '.',
+              'Composition: ' + POSICIONES[_posicion(posicion)][1] + '.']
+    if _tipo_pasos(tipo) in VERTICALES:
+        partes.append(ZONA_SEGURA_HISTORIA)
+    if marca.colores:
+        partes.append('Brand colors as accents: ' + ', '.join(str(c) for c in marca.colores[:4]) + '.')
+    partes.append('Do not add any new text, letters, numbers, logos, watermarks or captions; keep only the product\'s own '
+                  'label as it is.')
+    return '\n'.join(p for p in partes if p)
+
+
+def contexto_producto(usuario=None):
+    """Lo que pinta el bloque «Foto de tu producto»: si la clave de imágenes de la plataforma edita (si no, la opción
+    «Que la IA la mejore» queda apagada con su aviso), el máximo de fotos y el «Esto es lo que pasará» de cada tipo."""
+    import json
+    from agents_ai import generacion_imagen
+    from crm import claves_defecto, ia_disponible
+    try:
+        clave = ia_disponible.clave_de(claves_defecto.IMAGENES)[0]
+    except Exception:
+        clave = None
+    edita = clave is not None and generacion_imagen.edita_imagen(clave)
+    return {'edita': edita, 'maximo': MAX_PRODUCTOS, 'aviso': '' if edita else TEXTO_PRODUCTO_SIN_EDICION,
+            'textos': json.dumps(PASARA_PRODUCTO)}
 
 
 def diseno_arte(crudo):

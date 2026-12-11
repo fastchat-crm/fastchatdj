@@ -1,0 +1,17 @@
+<div class="cp mt-2" data-cp="{{ p }}" data-cp-clase="{{ clase }}" data-cp-maximo="{{ producto.maximo }}" data-cp-textos="{{ producto.textos }}"{% if not producto.edita %} data-cp-sin-edicion{% endif %}>
+    <span class="form-label d-block">Foto de tu producto <span class="ci-tenue">· opcional</span></span>
+    <label class="cr-soltar" for="{{ p }}-producto"><i class="fa fa-camera" aria-hidden="true"></i><span><b>Sube de 1 a {{ producto.maximo }} fotos de tu producto</b><small>JPG, PNG o WebP · hasta 20 MB cada una · la IA hace el arte con ella</small></span></label>
+    <input class="visually-hidden" id="{{ p }}-producto" type="file" accept="image/jpeg,image/png,image/webp" multiple data-cp-archivo>
+    <ul class="cp-fotos" data-cp-lista aria-label="Fotos de tu producto" hidden></ul>
+    <div data-cp-opciones hidden>
+        <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Qué hace la IA con tu foto">
+            <input class="btn-check" type="radio" name="{{ p }}_cp_modo" id="{{ p }}-cp-mejorar" value="mejorar" data-cp-modo{% if producto.edita %} checked{% else %} disabled{% endif %}>
+            <label class="ci-segmento-boton" for="{{ p }}-cp-mejorar">Que la IA la mejore</label>
+            <input class="btn-check" type="radio" name="{{ p }}_cp_modo" id="{{ p }}-cp-tal-cual" value="tal_cual" data-cp-modo{% if not producto.edita %} checked{% endif %}>
+            <label class="ci-segmento-boton" for="{{ p }}-cp-tal-cual">Usarla tal cual</label>
+        </div>
+        {% if not producto.edita %}<p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ producto.aviso }}</p>{% endif %}
+        <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-cp-pasara></span></p>
+    </div>
+    <p class="ci-estado-linea" data-cp-estado role="status" aria-live="polite"></p>
+</div>

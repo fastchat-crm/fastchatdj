@@ -310,8 +310,9 @@ def _permiso_del_cliente(perfil_id):
 
 def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, origen=ORIGEN_CONSUMO, imagen_entrada=None):
     """Lista de JPEG (bytes), de 1 a 9. Lanza `ErrorImagen`. `perfil_id` aplica además los topes de ese cliente y
-    atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`. `imagen_entrada` edita esa imagen (ver
-    `edita_imagen`); si la clave con cupo no puede editar, `ErrorImagen('parametros')`."""
+    atribuye el consumo a ese cliente si la base tiene `ConsumoTokenIA.perfil`. `imagen_entrada` edita esa imagen, o
+    combina una lista de hasta 4 referencias (Magnific FLUX.2 Pro; ver `edita_imagen`); si la clave con cupo no puede
+    editar, `ErrorImagen('parametros')`."""
     from crm import topes_ia
     elegida = _clave_con_cupo(clave)
     if elegida is None:
@@ -327,8 +328,10 @@ def generar_imagenes(clave, prompt, proporcion='1:1', n=1, perfil_id=None, orige
         _informar_error(elegida, error, origen)
         raise
     try:
-        enviado = str(prompt or '') + (f'\n\n[Imagen de entrada: {max(1, round(len(imagen_entrada) / 1024))} KB]'
-                                       if isinstance(imagen_entrada, (bytes, bytearray)) else '')
+        entradas = [i for i in (imagen_entrada if isinstance(imagen_entrada, (list, tuple)) else [imagen_entrada])
+                    if isinstance(i, (bytes, bytearray))]
+        enviado = str(prompt or '') + ''.join(f'\n\n[Imagen de entrada {n}: {max(1, round(len(i) / 1024))} KB]'
+                                              for n, i in enumerate(entradas, 1))
         registrar_consumo(elegida, origen, imagenes=len(imagenes), perfil_id=perfil_id, prompt=enviado,
                           respuesta=_traza_imagenes(imagenes), edicion=bool(imagen_entrada))
     except Exception:

@@ -30,6 +30,7 @@
                                     </select>
                                 </div>
                             </div>
+                            {% include 'whatsapp/planificador/_crear_ia_producto.html' with p='ct-c' clase='carrusel' %}
                             <div class="ci-fila">
                                 <button type="button" class="btn btn-primary" data-ct-c-proponer{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Proponer diapositivas</button>
                                 <button type="button" class="btn btn-light" data-ct-c-mano>Escribirlas yo</button>
@@ -141,6 +142,7 @@
                             <h2 class="ci-paso"><span class="ci-numero" aria-hidden="true">1</span>Describe tu reel</h2>
                             <label class="visually-hidden" for="ct-r-idea">Idea del reel</label>
                             <textarea class="form-control" id="ct-r-idea" rows="3" maxlength="1500" data-ct-r-idea placeholder="Ej.: Así preparamos tu café cada mañana, con promo 2x1 el sábado."></textarea>
+                            {% include 'whatsapp/planificador/_crear_ia_producto.html' with p='ct-r' clase='video' %}
                             <div class="ci-fila">
                                 <button type="button" class="btn btn-primary" data-ct-r-textos{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar textos</button>
                                 <span class="ci-tenue">{{ texto_estado }}</span>
@@ -237,8 +239,9 @@
                                         <input class="form-control" id="ct-r-cierre" type="text" maxlength="110" data-ct-r-campo="cierre">
                                     </div>
                                 </div>
-                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> el reel queda «Por aprobar» con tus fotos y frases. El video vertical se arma en el Planificador con «Armar video» y usa 1 de los reels de tu mes; ahí también puedes ponerle música.</p>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> el reel queda «Por aprobar» con tus fotos, tus frases y la música que elijas abajo. El video vertical se arma en el Planificador con «Armar video» y usa 1 de los reels de tu mes.</p>
                             </div>
+                            {% include 'whatsapp/planificador/_crear_ia_musica.html' with p='ct-r' idea='[data-ct-r-idea]' %}
                             <p class="ci-estado-linea" data-ct-r-estado role="status" aria-live="polite"></p>
                         </div>
                     </div>

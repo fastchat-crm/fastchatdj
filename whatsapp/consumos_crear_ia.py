@@ -7,7 +7,8 @@
 - `validos(usuario, crudo)`: de los ids que manda el navegador solo quedan los que existen, son de la marca de
   `usuario` (o sin marca, como el consumo de video) y tienen menos de DIAS_VALIDOS días. El costo nunca viene del
   navegador: se lee de la tabla.
-- `resumen(ids)`: total en USD y desglose por tipo y modelo («Textos · modelo · 2.400 tokens · $0,002»).
+- `resumen(ids)`: total en USD y desglose por tipo y modelo («Textos · modelo · 2.400 tokens · $0,002»). La música con IA
+  se cuenta por segundos como el video, pero su línea dice «Música».
 
 La pieza guarda los ids en `datos_ia['consumos']`; un duplicado empieza sin ninguno. Ver
 .ai/docs/planificador_contenido.md § Mis posts: miniatura, duplicar y costo de IA.
@@ -26,6 +27,7 @@ logger = logging.getLogger(__name__)
 MAX_CONSUMOS = 200
 DIAS_VALIDOS = 30
 NOMBRE_TIPO = {'imagen': 'Imágenes', 'segundo': 'Video', 'tokens': 'Textos'}
+NOMBRE_MUSICA = 'Música'
 ORDEN_TIPO = ('tokens', 'imagen', 'segundo')
 
 _captura = contextvars.ContextVar('consumos_crear_ia', default=None)
@@ -138,12 +140,14 @@ def resumen(lista_ids):
         else:
             grupo['cantidad'] += int(fila['unidades'] or 0)
         grupo['costo'] += fila['costo_usd'] or Decimal('0')
+    from agents_ai.providers.magnific import MODELO_MUSICA
     lineas = []
     for (unidad, modelo), grupo in sorted(grupos.items(), key=lambda par: (ORDEN_TIPO.index(par[0][0]), par[0][1])):
         cantidad = _cantidad(unidad, grupo['cantidad'])
         costo = float(grupo['costo'])
-        lineas.append({'tipo': NOMBRE_TIPO[unidad], 'modelo': modelo, 'cantidad': cantidad, 'costo': costo,
-                       'texto': f'{NOMBRE_TIPO[unidad]} · {modelo} · {cantidad} · {dinero(costo)}'})
+        tipo = NOMBRE_MUSICA if modelo == MODELO_MUSICA else NOMBRE_TIPO[unidad]
+        lineas.append({'tipo': tipo, 'modelo': modelo, 'cantidad': cantidad, 'costo': costo,
+                       'texto': f'{tipo} · {modelo} · {cantidad} · {dinero(costo)}'})
     total = sum(linea['costo'] for linea in lineas)
     return {'total': total, 'total_texto': dinero(total), 'lineas': lineas}
 

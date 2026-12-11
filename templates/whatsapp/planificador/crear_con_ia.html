@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_referencias.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -90,6 +91,7 @@
                                 {% if url_mi_marca %}<a class="ci-chip ci-chip-fuerte" href="{{ url_mi_marca }}?material=1#mm-productos">+ Producto (opcional)</a>{% endif %}
                                 {% for idea in ideas %}<button type="button" class="ci-chip" data-ci-ejemplo>{{ idea }}</button>{% endfor %}
                             </div>
+                            {% include 'whatsapp/planificador/_crear_ia_producto.html' with p='ci' clase='auto' %}
                             <div class="ci-fila">
                                 <button type="button" class="btn btn-primary" data-ci-textos{% if aviso_texto or not puede_crear %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i><span data-ci-textos-nombre>Generar textos</span></button>
                                 <span class="ci-tenue">{{ texto_estado }}</span>
@@ -217,6 +219,9 @@
                                     <span class="ct-progreso-giro" aria-hidden="true"></span>
                                     <span data-ci-v-progreso-texto>Generando tu video con IA…</span>
                                 </div>
+                            </div>
+                            <div data-ci-solo-video hidden>
+                                {% include 'whatsapp/planificador/_crear_ia_musica.html' with p='ci' idea='[data-ci-idea]' %}
                             </div>
                             {% if aviso_imagen %}<p class="ci-bloqueo" role="note" data-ci-solo-imagen><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
                             <p class="ci-estado-linea" data-ci-estado-imagen role="status" aria-live="polite"></p>
@@ -484,8 +489,9 @@
 
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.3"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.3"></script>
+    <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.4"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.4"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
 {% endblock %}

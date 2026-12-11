@@ -1,12 +1,20 @@
-"""Magnific (antes Freepik): imágenes con FLUX.2 [pro] y video con Kling 2.6 Pro, por su API asíncrona.
+"""Magnific (antes Freepik): imágenes con FLUX.2 [pro], video con Kling 2.6 Pro y música con Google Lyria, por su API
+asíncrona.
 
 Documentación leída el 2026-12-09:
 - Autenticación: cabecera `x-magnific-api-key` (https://docs.magnific.com/authentication).
 - Imagen: `POST /v1/ai/text-to-image/flux-2-pro` y `GET /v1/ai/text-to-image/flux-2-pro/{task-id}`
   (https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro y .../get-flux-2-pro-task). Con `input_image`
-  (base64, JPEG/PNG/WebP) la misma tarea edita esa imagen (leído el 2026-12-10).
+  (base64, JPEG/PNG/WebP) la misma tarea edita esa imagen (leído el 2026-12-10). Acepta hasta 4 imágenes de referencia:
+  `input_image`, `input_image_2`, `input_image_3` e `input_image_4` (misma página, leída el 2026-12-10).
 - Video: `POST /v1/ai/image-to-video/kling-v2-6-pro` (texto o imagen) y `GET /v1/ai/image-to-video/kling-v2-6/{task-id}`
   (https://docs.magnific.com/api-reference/image-to-video/kling-v2-6-pro y .../kling-v2-6/task-by-id).
+- Música: `POST /v1/ai/music-generation/google-lyria` y `GET /v1/ai/music-generation/google-lyria/{task-id}`
+  (https://docs.magnific.com/api-reference/music-generation/google-lyria/overview, .../generate y .../task-by-id, leídos
+  el 2026-12-10): `prompt` (1 a 2500 caracteres), `negative_prompt` y `seed` opcionales; cada tarea da una sola pista
+  instrumental de 30 s fija (no hay parámetro de duración). El formato del audio no está documentado: quien llama lo
+  convierte. La página de ElevenLabs (`/v1/ai/music-generation`) que lista `llms.txt` responde «Page Not Found» ese día.
+  Precio: la API descuenta créditos (https://docs.magnific.com/pricing) pero no publica cuántos por pista.
 - Flujo: el POST devuelve `data.task_id` y `data.status` (CREATED, IN_PROGRESS, COMPLETED, FAILED); el GET devuelve
   además `data.generated`, una lista de URLs del resultado.
 
@@ -37,10 +45,17 @@ CABECERA_CLAVE = 'x-magnific-api-key'
 PREFIJO_MODELO = 'magnific-'
 MODELO_IMAGEN = 'magnific-flux-2-pro'
 MODELO_VIDEO = 'magnific-kling-v2-6-pro'
+MODELO_MUSICA = 'magnific-google-lyria'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
+    MODELO_MUSICA: ('music-generation/google-lyria', 'music-generation/google-lyria'),
 }
+USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video'}
+MAX_IMAGENES_ENTRADA = 4
+CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
+SEGUNDOS_MUSICA = 30
+ESPERA_MUSICA_SEG = 150
 SUFIJOS_RESULTADO = ('freepik.com', 'magnific.com', 'magnific.ai')
 TAMANOS = {
     '1:1': (1024, 1024), '16:9': (1440, 816), '9:16': (816, 1440), '4:3': (1280, 960), '3:4': (960, 1280),
@@ -113,11 +128,12 @@ def _pedir(metodo, apikey, ruta, uso, **extra):
     return data
 
 
-def crear_tarea(apikey, modelo, cuerpo):
-    """Crea la tarea de `modelo` y devuelve su id."""
+def crear_tarea(apikey, modelo, cuerpo, uso=None):
+    """Crea la tarea de `modelo` y devuelve su id. `uso` cambia el de `USO_MODELO` (la música puede ir con la clave de
+    imágenes)."""
     if modelo not in RUTAS:
         raise ErrorMagnific('configuracion')
-    data = _pedir('POST', apikey, RUTAS[modelo][0], 'video' if modelo == MODELO_VIDEO else 'imagenes', json=cuerpo)
+    data = _pedir('POST', apikey, RUTAS[modelo][0], uso or USO_MODELO[modelo], json=cuerpo)
     tarea = str(data.get('task_id') or '').strip()
     if not ID_VALIDO.match(tarea):
         raise ErrorMagnific('respuesta')
@@ -165,17 +181,27 @@ def descargar(enlace, apikey):
     return crudo
 
 
+def imagenes_de_entrada(imagen_entrada):
+    """Lista de imágenes de entrada (bytes): una sola o una lista de hasta `MAX_IMAGENES_ENTRADA`."""
+    if not imagen_entrada:
+        return []
+    lista = list(imagen_entrada) if isinstance(imagen_entrada, (list, tuple)) else [imagen_entrada]
+    return [i for i in lista if i]
+
+
 def cuerpo_imagen(prompt, proporcion, imagen_entrada=None):
-    """Cuerpo de FLUX.2 Pro. Con `imagen_entrada` (JPEG, bytes) la tarea edita esa imagen siguiendo el prompt
-    (`input_image` en base64, https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro)."""
+    """Cuerpo de FLUX.2 Pro. Con `imagen_entrada` (JPEG, bytes, o una lista de hasta 4) la tarea edita esa imagen o
+    combina esas referencias siguiendo el prompt (`input_image`, `input_image_2`… en base64,
+    https://docs.magnific.com/api-reference/text-to-image/post-flux-2-pro)."""
     if proporcion not in TAMANOS:
         raise ErrorMagnific('parametros')
     ancho, alto = TAMANOS[proporcion]
     cuerpo = {'prompt': prompt[:MAX_PROMPT], 'width': ancho, 'height': alto, 'prompt_upsampling': False}
-    if imagen_entrada:
-        if len(imagen_entrada) > MAX_BYTES_RESULTADO:
-            raise ErrorMagnific('parametros')
-        cuerpo['input_image'] = base64.b64encode(imagen_entrada).decode('ascii')
+    entradas = imagenes_de_entrada(imagen_entrada)
+    if len(entradas) > MAX_IMAGENES_ENTRADA or any(len(i) > MAX_BYTES_RESULTADO for i in entradas):
+        raise ErrorMagnific('parametros')
+    for campo, entrada in zip(CAMPOS_IMAGEN_ENTRADA, entradas):
+        cuerpo[campo] = base64.b64encode(entrada).decode('ascii')
     return cuerpo
 
 
@@ -210,6 +236,34 @@ def cuerpo_video(prompt, segundos, proporcion='9:16', imagen_inicial=None):
             raise ErrorMagnific('parametros')
         cuerpo['image'] = base64.b64encode(imagen_inicial).decode('ascii')
     return cuerpo
+
+
+def cuerpo_musica(prompt, evitar=''):
+    """Cuerpo de Google Lyria: `prompt` (1 a 2500 caracteres) y, si viene, `negative_prompt`. Sin duración: la pista
+    dura siempre `SEGUNDOS_MUSICA`."""
+    prompt = (prompt or '').strip()
+    if not prompt:
+        raise ErrorMagnific('parametros')
+    cuerpo = {'prompt': prompt[:MAX_PROMPT]}
+    if (evitar or '').strip():
+        cuerpo['negative_prompt'] = evitar.strip()[:MAX_PROMPT]
+    return cuerpo
+
+
+def musica(apikey, prompt, evitar='', uso='video', espera_seg=ESPERA_MUSICA_SEG, dormir=time.sleep):
+    """Bytes de una pista instrumental de Google Lyria: crea la tarea, consulta cada `PAUSA_CONSULTA_SEG` hasta
+    `espera_seg` y descarga la primera URL. Sin topes ni consumo: eso lo decide `whatsapp/musica_crear_ia.py`."""
+    tarea = crear_tarea(apikey, MODELO_MUSICA, cuerpo_musica(prompt, evitar), uso=uso)
+    limite = time.monotonic() + espera_seg
+    while True:
+        estado, enlaces = consultar_tarea(apikey, MODELO_MUSICA, tarea)
+        if estado == 'listo':
+            if not enlaces:
+                raise ErrorMagnific('respuesta')
+            return descargar(enlaces[0], apikey)
+        if time.monotonic() >= limite:
+            raise ErrorMagnific('conexion')
+        dormir(PAUSA_CONSULTA_SEG)
 
 
 class MagnificProvider(BaseProvider):

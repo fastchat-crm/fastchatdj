@@ -1872,3 +1872,45 @@ en el próximo lote»; ahora «Generar video con IA» funciona igual que el del 
   `reel.primer` y `reel.cuadro_propio` en el borrador).
 - Pruebas: `whatsapp/test_crear_ia_video_ia.py` (proveedores simulados; base común `BaseTiposIA` en
   `test_crear_ia_carrusel_reel.py`).
+
+## Referencias y música en Generar con IA (2026-12-10)
+
+Pedido real de un cliente: «tomo una foto del producto (una hamburguesa), digo "mejora esta foto y promociona dos por
+uno" y sale un arte bonito». Dos bloques nuevos dentro del diseño de siempre (parciales
+`_crear_ia_producto.html` y `_crear_ia_musica.html`, JS `crear_ia_referencias.js` y CSS `crear_ia_referencias.css`;
+`crear_con_ia.js?v2.4` y `crear_con_ia_tipos.js?v1.4` leen `window.CIReferencias`).
+
+- **Foto de tu producto (opcional)**, en el paso 1 de Publicación/Historia/Video (`data-cp="ci"`), Carrusel (`ct-c`) y
+  Reel (`ct-r`). De 1 a 4 fotos JPG, PNG o WebP de hasta 20 MB (`producto_subir` → `crear_con_ia.guardar_productos`:
+  extensión, tamaño y que Pillow la lea; si una falla no queda ninguna). Cada foto espera como una variante (token,
+  1 h). Elección «Que la IA la mejore» (por defecto) o «Usarla tal cual», con su «Esto es lo que pasará» por tipo
+  (`PASARA_PRODUCTO`). Si la clave de imágenes de la plataforma no edita (`generacion_imagen.edita_imagen`), «mejorar»
+  queda apagado con su aviso y el servidor igual devuelve la foto tal cual (`tal_cual`, `aviso`) sin gastar IA.
+  - Los textos (`ia_textos`, `carrusel_textos`, `reel_textos`) reciben `productos` (cuántas fotos) y el pedido al
+    Redactor suma `nota_productos` (el título y el botón hablan de ese producto y de la promo tal como viene, p. ej.
+    «2x1»); la Directora de arte describe solo el entorno (`PEDIDO_ESCENA_PRODUCTO`).
+  - Publicación/Historia: «Generar imagen con IA» con fotos y «mejorar» manda `productos` a `ia_variantes`; cada
+    variante es una edición de FLUX.2 Pro con todas las fotos como referencia (`input_image` a `input_image_4`) y el
+    prompt `prompt_producto` (producto reconocible, mejor luz y fondo, espacio libre para el texto, sin letras nuevas).
+    «Tal cual» pasa las fotos al editor sin llamar al servidor.
+  - Carrusel: con «mejorar», la diapositiva `indice` parte de la foto `indice` (en ronda) por `tipos_imagen`; con «tal
+    cual», las primeras diapositivas toman las fotos y las demás se generan con IA.
+  - Reel y Video («Generar con IA»): con «tal cual» la foto es el primer cuadro y va directo a `reel_animar` /
+    `video_animar` (Kling o MiniMax, recortada a 9:16 por `cuadro_vertical`, sin costo de imagen); con «mejorar»,
+    `tipos_imagen` hace el cuadro 9:16 mejorado y luego se anima.
+- **Música** del Reel (`data-cm="ct-r"`, en el paso 2, para los tres orígenes) y del Video (`data-cm="ci"`, en el paso
+  2 del tipo Video): «Sin música», «Subir música» (`musica_subir`: `planificador.validar_musica` + declaración de
+  derechos, `TEXTO_DERECHOS`) o «Crear música con IA» (`musica_ia`: Google Lyria de Magnific, 30 s instrumental, con
+  el ánimo elegido y la idea; ver `whatsapp/musica_crear_ia.py` y `.ai/docs/magnific.md`). Vista previa con
+  `<audio controls>`, «Otra versión» y «Quitar». Tope `MAX_MUSICAS_DIA` = 10 por persona, candado por marca, topes del
+  cliente; el consumo es unidad «segundo» con el modelo `magnific-google-lyria` (precio estimado sin confirmar:
+  0,06 USD por pista; para los topes cuenta como 1 imagen) y en el costo del post sale como «Música». El «Esto es lo
+  que pasará» suma el costo estimado solo para el superusuario.
+  - Envío: el token `musica` viaja con `reel_enviar` y `enviar`. Reel con fotos: la pista va a
+    `PublicacionProgramada.musica` con la declaración de derechos (el reel se arma en la cola y `reel.armar` ya la
+    mezcla). Reel o Video con video: `musica_crear_ia.mezclar` pone la música en el MP4 con ffmpeg (`comando_mezcla`:
+    video copiado sin recodificar, música en bucle con fundido de entrada y de salida, `-t` = duración del video; si el
+    video trae audio queda de fondo al 25 %). `datos_ia['arte']['musica']` guarda nombre, origen y segundos.
+  - Los archivos quedan en `media/planificador/musica_crear/<32 hex>.m4a|mp3`; el token vence a las 2 h. La música y
+    las fotos del producto no se guardan en el borrador: al reabrirlo hay que volver a elegirlas.
+- Pruebas: `whatsapp/test_crear_ia_referencias_musica.py` (Magnific, IA, ffmpeg y ffprobe simulados; Redis falso).

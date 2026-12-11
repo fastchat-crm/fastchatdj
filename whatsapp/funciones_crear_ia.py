@@ -438,8 +438,11 @@ def enviar(usuario, post, pieza, ahora):
         if not video_base and not (pieza is not None and pieza.video_subido):
             raise ValueError('Sube tu video para armar la pieza.')
         if video_base:
+            from . import musica_crear_ia
             try:
                 mp4 = crear_con_ia.video_final(usuario, video_base, base, textos, diseno, hasta=hasta)
+                if post.get('musica'):
+                    mp4 = musica_crear_ia.mezclar(usuario, mp4, post.get('musica'))
             except crear_con_ia.ErrorIA as ex:
                 raise ValueError(str(ex)) from None
             archivos['video_subido'] = SimpleUploadedFile('video.mp4', mp4, content_type='video/mp4')
@@ -459,6 +462,9 @@ def enviar(usuario, post, pieza, ahora):
             'base': crear_con_ia.guardar_base_de_pieza(base) if token else arte_previo.get('base', '')}
     if video_base:
         arte['video_base'] = video_base
+        if post.get('musica'):
+            from . import musica_crear_ia
+            arte['musica'] = musica_crear_ia.para_arte(usuario, post.get('musica'))
     if hasta:
         arte['hasta'] = hasta
     guardada = planificador.guardar(form, usuario, pieza, arte=arte, con_ia=True)
