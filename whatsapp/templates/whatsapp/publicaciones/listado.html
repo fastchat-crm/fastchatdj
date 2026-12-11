@@ -54,7 +54,7 @@
         {% else %}
             <div class="pub-resumen">
                 <h2 class="h5 mb-0">{{ segmento.resumen|traducir }}</h2>
-                <p class="pub-tenue mb-0">{% if con_historial %}{% trans "Las de hoy y las del historial guardado, por fecha de publicación" %}{% else %}{% blocktrans trimmed with n=limite_por_cuenta %}Entre las {{ n }} más recientes de cada cuenta{% endblocktrans %}{% endif %}</p>
+                <p class="pub-tenue mb-0">{% if con_historial and barra.por_fecha %}{% trans "Las de hoy y las del historial guardado, por fecha de publicación" %}{% elif con_historial %}{% blocktrans trimmed with n=max_historial %}Las de hoy y las {{ n }} más recientes del historial guardado, en el orden elegido{% endblocktrans %}{% else %}{% blocktrans trimmed with n=limite_por_cuenta %}Entre las {{ n }} más recientes de cada cuenta{% endblocktrans %}{% endif %}</p>
             </div>
             {% if segmento.nota %}<p class="pub-tenue pub-nota"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ segmento.nota|traducir }}</p>{% endif %}
 

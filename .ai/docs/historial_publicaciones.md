@@ -236,7 +236,9 @@ lo caro (comentarios, reglas, enlaces firmados, cifras diarias, fechas y `accion
 historias ya están acotados y se suman en memoria; «Con comentarios nuevos» usa `nuevos_por_publicacion` (una consulta
 agrupada con solo las publicaciones que tienen nuevos) y «Destacando» anota solo las candidatas (publicadas en los
 últimos `DIAS_DESTACANDO` días o con foto diaria en esos días). En los órdenes por cifra se ordena en memoria (hasta
-`MAX_HISTORIAL`) y también solo la página lleva enlaces, reglas y fechas. Con 260 publicaciones guardadas, la página 2
+`MAX_HISTORIAL`) y también solo la página lleva enlaces, reglas y fechas. Es inevitable: las en vivo llegan de Graph
+(no están en la base) y las vistas y el crecimiento salen de las fotos diarias; por eso, con historial y un orden por
+cifra, el resumen dice «Las de hoy y las 1000 más recientes del historial guardado, en el orden elegido». Con 260 publicaciones guardadas, la página 2
 bajó de 405 ms a 140 ms en la prueba (`whatsapp.test_paginacion_listados`). El paginador del sistema
 (`core.funciones.paginador` sobre `range(total)` en `_pagina`, con `templates/paginacion.html`) va arriba y abajo.
 
