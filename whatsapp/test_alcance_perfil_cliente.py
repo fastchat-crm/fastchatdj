@@ -12,8 +12,9 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'fastchatdj.ajustes_prueba_memoria')
 django.setup()
 
+from django.contrib.auth import SESSION_KEY  # noqa: E402
 from django.contrib.sessions.middleware import SessionMiddleware  # noqa: E402
-from django.test import RequestFactory, TestCase  # noqa: E402
+from django.test import Client, RequestFactory, TestCase  # noqa: E402
 
 from autenticacion.models import Usuario  # noqa: E402
 from core import custom_middleware  # noqa: E402
@@ -159,3 +160,23 @@ class AlcancePerfilClienteTest(TestCase):
         completa = set(permisos_sesion.sesiones_vista_completa(cliente).filter(pk__in=equipo)
                        .values_list('pk', flat=True))
         self.assertEqual(completa, {self.propia.pk, self.supervisada.pk})
+
+    def test_entrar_como_el_cliente_muestra_sus_cuentas_y_regresar_devuelve_el_perfil(self):
+        web = Client()
+        web.force_login(self.admin)
+        sesion = web.session
+        sesion[CLAVE_SESION] = CLIENTE
+        sesion.save()
+        respuesta = web.post('/seguridad/cambiar-sesion/', {'pk': self.cliente.pk, 'path': '/publicaciones/todas/'})
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(web.session[SESSION_KEY], str(self.cliente.pk))
+        request = RequestFactory().get('/publicaciones/todas/')
+        request.session = web.session
+        request.user = Usuario.objects.get(pk=self.cliente.pk)
+        custom_middleware._local.request = request
+        visibles = set(publicaciones_unificadas.cuentas_visibles(request.user))
+        self.assertEqual(visibles, {self.supervisada, self.ajena}, 'suplantando se ve lo del cliente, no lo del admin')
+        custom_middleware._local.request = None
+        web.get('/seguridad/regresar-sesion/')
+        self.assertEqual(web.session[SESSION_KEY], str(self.admin.pk))
+        self.assertEqual(web.session[CLAVE_SESION], CLIENTE)
