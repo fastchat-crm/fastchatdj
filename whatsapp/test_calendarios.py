@@ -354,3 +354,19 @@ class DiaCargadoTest(SimpleTestCase):
         semana = cs.armar_dias([dia], tarjetas, dia)[0]
         self.assertEqual(len(semana.visibles), cs.VISIBLES_SEMANA)
         self.assertEqual(len(semana.resto), 12 - cs.VISIBLES_SEMANA)
+
+    def test_mas_del_dia_abre_un_modal_con_todas_las_tarjetas_del_dia(self):
+        from types import SimpleNamespace as N
+        from django.template.loader import render_to_string
+        from whatsapp import calendario_semana as cs
+        dia = date(2026, 12, 10)
+        tarjetas = [N(fecha=dia, hora=f'{h:02d}:00', titulo=f'P{h}', url='#', redes=[], estado=N(color='gris', texto='Publicada'))
+                    for h in range(8, 20)]
+        celda = cs.armar_dias([dia], tarjetas, dia, mes=12)[0]
+        html = render_to_string('whatsapp/calendario/_mas_del_dia.html', {'dia': celda})
+        self.assertIn('data-cs-mas', html)
+        self.assertIn('+9 más', html)
+        self.assertIn('<dialog class="cs-mas-modal"', html)
+        self.assertNotIn('<details', html)
+        self.assertEqual(html.count('class="cs-post '), 12)
+        self.assertIn('12 publicaciones', html)

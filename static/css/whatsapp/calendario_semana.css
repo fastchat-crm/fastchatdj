@@ -678,40 +678,85 @@
     position: relative;
 }
 
-.cs-mas {
-    position: relative;
-}
-
 .cs-mas-boton {
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
     padding: 3px 10px;
+    border: 0;
     border-radius: 999px;
     background: var(--k-azul-suave, #eaf0fe);
     color: var(--k-azul, #2e55e4);
     font-size: 12px;
     font-weight: 600;
-    list-style: none;
     cursor: pointer;
 }
 
-.cs-mas-boton::-webkit-details-marker {
-    display: none;
+.cs-mas-boton:hover,
+.cs-mas-boton:focus-visible {
+    background: var(--k-azul, #2e55e4);
+    color: #ffffff;
 }
 
-.cs-mas[open] .cs-mas-lista {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 30;
+.cs-mas-modal {
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(80vh, 720px);
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 24px 64px rgba(16, 24, 40, .28);
+    overflow: hidden;
+}
+
+.cs-mas-modal[open] {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    width: max(100%, 240px);
-    max-height: 320px;
+}
+
+.cs-mas-modal::backdrop {
+    background: rgba(16, 24, 40, .45);
+}
+
+.cs-mas-modal-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #e6eaf2;
+}
+
+.cs-mas-modal-titulo {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.cs-mas-modal-total {
+    margin-left: 6px;
+    color: #667085;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.cs-mas-cerrar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: #f2f4f7;
+    color: #344054;
+    cursor: pointer;
+}
+
+.cs-mas-modal .cs-mas-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    padding: 16px;
     overflow-y: auto;
-    padding: 8px;
-    border-radius: 12px;
-    background: #ffffff;
-    box-shadow: 0 8px 24px rgba(16, 24, 40, .16);
 }

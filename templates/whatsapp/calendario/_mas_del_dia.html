@@ -1,0 +1,8 @@
+{% load i18n idioma %}<button type="button" class="cs-mas-boton" data-cs-mas aria-haspopup="dialog">{% blocktrans trimmed count n=dia.resto|length %}+{{ n }} más{% plural %}+{{ n }} más{% endblocktrans %}</button>
+<dialog class="cs-mas-modal" aria-label="{{ dia.titulo|traducir }}">
+    <div class="cs-mas-modal-cab">
+        <h4 class="cs-mas-modal-titulo">{{ dia.titulo|traducir }} <span class="cs-mas-modal-total">{% blocktrans trimmed count n=dia.tarjetas|length %}{{ n }} publicación{% plural %}{{ n }} publicaciones{% endblocktrans %}</span></h4>
+        <button type="button" class="cs-mas-cerrar" data-cs-mas-cerrar aria-label="{% trans "Cerrar" %}"><i class="fa fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="cs-mas-lista">{% for t in dia.tarjetas %}{% include 'whatsapp/calendario/_tarjeta.html' %}{% endfor %}</div>
+</dialog>
