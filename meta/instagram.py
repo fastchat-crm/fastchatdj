@@ -259,6 +259,23 @@ class InstagramService(ServicioCanalBase):
             return {'success': False, 'error': self._ERROR_CONFIG, 'creation_id': None}
         return self._crear_contenedor(config, imagen_url, '', historia=True)
 
+    def crear_contenedor_historia_video(self, session_id, video_url):
+        """Fase 1 de una historia en video: `POST /{ig_user_id}/media` con `media_type=STORIES` y `video_url` (URL
+        pública del MP4 o MOV, de 3 a 60 s, 9:16 recomendado), sin `caption`. Instagram descarga y procesa el video:
+        `status_code` pasa de IN_PROGRESS a FINISHED (o ERROR) y se publica con `publicar_contenedor`. Pide
+        `instagram_basic`, `instagram_content_publish` y `pages_read_engagement`. Docs:
+        https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'error': self._ERROR_CONFIG, 'creation_id': None}
+        res = self._graph_request('post', f'{config.ig_user_id}/media', config, timeout=30,
+                                  json={'video_url': video_url, 'media_type': 'STORIES'})
+        data = res.pop('data')
+        res['creation_id'] = data.get('id') if res['success'] else None
+        if res['success'] and not res['creation_id']:
+            return {'success': False, 'error': 'Meta no devolvió el creation_id del container.', 'creation_id': None}
+        return res
+
     def crear_contenedor_carrusel(self, session_id, imagenes_url, caption=''):
         """Fase 1 de un carrusel (de 2 a 10 imágenes): un contenedor hijo por imagen (`POST /{ig_user_id}/media` con
         `image_url` e `is_carousel_item=true`) y después el contenedor `media_type=CAROUSEL` con `children` (los ids en
@@ -655,6 +672,37 @@ class MessengerService(InstagramService):
         })
         data = res.pop('data')
         res['post_id'] = data.get('post_id') if res['success'] else None
+        return res
+
+    def iniciar_historia_video(self, session_id):
+        """Paso 1 de una historia en video de la página: `POST /{page_id}/video_stories` con `upload_phase=start`.
+        Devuelve `video_id` (con él se sube con `subir_reel`, que usa el mismo `rupload`, y se publica) y `upload_url`.
+        Un video iniciado y sin publicar no sale solo. Docs: https://developers.facebook.com/docs/page-stories-api"""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'error': self._ERROR_CONFIG, 'video_id': None}
+        res = self._graph_request('post', f'{config.page_id}/video_stories', config, timeout=30,
+                                  json={'upload_phase': 'start'})
+        data = res.pop('data')
+        res['video_id'] = str(data.get('video_id') or '') if res['success'] else None
+        if res['success'] and not res['video_id']:
+            return {'success': False, 'error': 'Meta no devolvió el video_id de la historia.', 'video_id': None}
+        return res
+
+    def publicar_historia_video(self, session_id, video_id):
+        """Paso 3: `POST /{page_id}/video_stories` con `upload_phase=finish` y `video_id`. Devuelve `post_id`, el id de
+        la historia. Mismos permisos que `publicar_historia`. Una historia no lleva texto ni enlace."""
+        config = self._config(session_id)
+        if not config:
+            return {'success': False, 'error': self._ERROR_CONFIG, 'post_id': None}
+        res = self._graph_request('post', f'{config.page_id}/video_stories', config, timeout=30, json={
+            'upload_phase': 'finish', 'video_id': str(video_id),
+        })
+        data = res.pop('data')
+        if res['success'] and data.get('success') is False:
+            return {'success': False, 'status': res.get('status'), 'error': 'Meta no aceptó publicar la historia.',
+                    'post_id': None}
+        res['post_id'] = str(data.get('post_id') or '') if res['success'] else None
         return res
 
     def iniciar_reel(self, session_id):

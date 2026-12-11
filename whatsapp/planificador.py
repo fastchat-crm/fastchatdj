@@ -173,6 +173,7 @@ REEL_SEGUNDOS = (3, 90)
 REEL_MAXIMO_MB = 100
 INSTAGRAM_REEL_SEGUNDOS = (3, 15 * 60)
 SEGUNDOS_REEL_RED = {'instagram': INSTAGRAM_REEL_SEGUNDOS, 'facebook': REEL_SEGUNDOS}
+SEGUNDOS_HISTORIA_VIDEO = (3, 60)
 REDES_DEL_VIDEO = REDES_VIDEO_PROPIO + REDES_REEL
 TIPOS_CON_VIDEO = ('reel', 'video')
 REEL_THUMB_MS = 1500
@@ -356,6 +357,8 @@ def huella(pieza, destinos=None):
                           video_de_reel(pieza).name if video_de_reel(pieza) else ''])
     if pieza.tipo == 'video':
         contenido.append([pieza.video_subido.name if pieza.video_subido else '', opciones_tiktok(pieza)])
+    elif historia_en_video(pieza):
+        contenido.append(pieza.video_subido.name)
     elif opciones_tiktok(pieza):
         contenido.append(opciones_tiktok(pieza))
     if isinstance(pieza.opciones_red, dict) and pieza.opciones_red.get(CLAVE_TEXTO_RED):
@@ -456,11 +459,24 @@ def _miles(numero):
 
 
 def _revision_historia(pieza, destinos, medidas=None):
-    """Puntos propios de una historia: red, imagen (obligatoria; vertical 9:16 recomendada) y qué no se publica."""
+    """Puntos propios de una historia: red, imagen (obligatoria; vertical 9:16 recomendada) o video (con el tope de
+    cada red) y qué no se publica."""
     puntos = []
     ajenas = sorted({NOMBRE_RED.get(d.red, d.red) for d in destinos if d.red not in REDES_HISTORIA})
     if ajenas:
         puntos.append(('error', f'Las historias solo salen en Instagram y Facebook: quita {", ".join(ajenas)}.'))
+    if historia_en_video(pieza):
+        datos = datos_video(pieza)
+        if isinstance(datos.get('segundos'), int):
+            puntos.append(('ok', f'Video de {_segundos(datos["segundos"])}'
+                                 + (f' · {datos["ancho"]} × {datos["alto"]}' if datos.get('ancho') else '')))
+        for red in [r for r in REDES_HISTORIA if any(d.red == r for d in destinos)]:
+            motivo = motivo_video_en_red(red, datos, 'historia')
+            puntos.append(('error', f'{motivo} Quita la cuenta o sube otro video.') if motivo
+                          else ('ok', f'{NOMBRE_RED[red]}: sale como historia en video (24 h)'))
+        if pieza.texto or pieza.enlace:
+            puntos.append(('aviso', 'El texto y el enlace no se publican en la historia: solo sale el video.'))
+        return puntos
     if pieza.imagen:
         medidas = medidas or dimensiones(pieza)
         if medidas is None:
@@ -598,6 +614,17 @@ def sale_como_reel(pieza, red):
     return red in REDES_REEL and pieza.tipo in TIPOS_CON_VIDEO
 
 
+def historia_en_video(pieza):
+    """True si la historia sale en video (`video_subido`): Instagram `media_type=STORIES` con `video_url` y Facebook
+    `/{page_id}/video_stories`. Sin video, la historia es la imagen de siempre."""
+    return pieza.tipo == 'historia' and bool(pieza.video_subido)
+
+
+def lleva_video(pieza, red):
+    """True si en esa red se publica un video que la red procesa antes de salir: un reel o una historia en video."""
+    return sale_como_reel(pieza, red) or (historia_en_video(pieza) and red in REDES_HISTORIA)
+
+
 def forma_en_red(pieza, red):
     """Cómo sale un video o un reel en esa red: 'reel' en Instagram y Facebook, 'video' en las demás. '' para otros
     tipos, que salen igual en todas."""
@@ -607,33 +634,36 @@ def forma_en_red(pieza, red):
 
 
 def _rango_segundos(minimo, maximo):
-    return f'{minimo} a {maximo} s' if maximo < 60 or maximo % 60 else f'{minimo} s a {maximo // 60} min'
+    return f'{minimo} a {maximo} s' if maximo <= 90 or maximo % 60 else f'{minimo} s a {maximo // 60} min'
 
 
-def motivo_video_en_red(red, medidas):
-    """Por qué el video propio (medidas de `validar_video`) no puede salir como reel en Instagram o Facebook, con la red
-    delante; '' si puede o si la red no lo publica como reel. Instagram: MP4 o MOV de 3 s a 15 min. Facebook: MP4 o MOV,
-    vertical 9:16 de al menos 540 × 960, de 3 a 90 s y hasta 100 MB."""
+def motivo_video_en_red(red, medidas, tipo='video'):
+    """Por qué el video propio (medidas de `validar_video`) no puede salir como reel (`tipo` 'video' o 'reel') o como
+    historia en video (`tipo` 'historia') en Instagram o Facebook, con la red delante; '' si puede o si la red no es
+    Instagram ni Facebook. Reel: Instagram, MP4 o MOV de 3 s a 15 min; Facebook, MP4 o MOV vertical 9:16 de al menos
+    540 × 960, de 3 a 90 s y hasta 100 MB. Historia: las dos, MP4 o MOV de 3 a 60 s; Facebook, además, 9:16 de al
+    menos 540 × 960."""
     if red not in REDES_REEL or not medidas:
         return ''
-    nombre = NOMBRE_RED[red]
+    nombre, historia = NOMBRE_RED[red], tipo == 'historia'
+    cosa = 'la historia' if historia else 'el reel'
     extension = str(medidas.get('extension') or '')
     if extension not in EXTENSIONES_REEL_SUBIDO:
-        return f'{nombre}: el reel se sube en MP4 o MOV; tu video es {extension.upper() or "de otro formato"}.'
+        return f'{nombre}: {cosa} se sube en MP4 o MOV; tu video es {extension.upper() or "de otro formato"}.'
     segundos = medidas.get('segundos')
-    minimo, maximo = SEGUNDOS_REEL_RED[red]
+    minimo, maximo = SEGUNDOS_HISTORIA_VIDEO if historia else SEGUNDOS_REEL_RED[red]
     if isinstance(segundos, int) and not minimo <= segundos <= maximo:
-        return (f'{nombre}: el reel debe durar de {_rango_segundos(minimo, maximo)}; tu video dura '
+        return (f'{nombre}: {cosa} debe durar de {_rango_segundos(minimo, maximo)}; tu video dura '
                 f'{_segundos(segundos)}.')
     if red == 'instagram':
         return ''
     ancho, alto = medidas.get('ancho') or 0, medidas.get('alto') or 0
     if not ancho or not alto or abs(ancho / alto - 9 / 16) > MARGEN_VERTICAL:
-        return f'Facebook: el reel es vertical 9:16; tu video es {ancho or "—"} × {alto or "—"}.'
+        return f'Facebook: {cosa} es vertical 9:16; tu video es {ancho or "—"} × {alto or "—"}.'
     if ancho < REEL_MINIMO_LADOS[0] or alto < REEL_MINIMO_LADOS[1]:
-        return f'Facebook: el reel mide al menos 540 × 960; tu video es {ancho} × {alto}.'
+        return f'Facebook: {cosa} mide al menos 540 × 960; tu video es {ancho} × {alto}.'
     if (medidas.get('bytes') or 0) > REEL_MAXIMO_MB * 1024 * 1024:
-        return f'Facebook: el reel pesa hasta {REEL_MAXIMO_MB} MB.'
+        return f'Facebook: {cosa} pesa hasta {REEL_MAXIMO_MB} MB.'
     return ''
 
 
@@ -1069,6 +1099,18 @@ def que_pasara(pieza, destinos):
                                   'después y nunca sale tarde.') % _datos_salida(pieza))
         lineas.append(gettext('El video se borra del servidor 30 días después de publicado.'))
         return lineas
+    if historia_en_video(pieza):
+        segundos = datos_video(pieza).get('segundos')
+        duracion = f' de {_segundos(segundos)}' if isinstance(segundos, int) else ''
+        lineas = [f'{NOMBRE_RED[d.red]} ({nombre_cuenta(d.sesion)}): sale 1 historia en video{duracion}, sin texto ni '
+                  f'enlace; se ve 24 horas. La red procesa el video unos minutos antes de publicarlo.'
+                  for d in destinos if d.red in REDES_HISTORIA]
+        if lineas and pieza.programada_para:
+            lineas.append(gettext('Sale sola el %(fecha)s a las %(hora)s; si la red falla, se reintenta hasta '
+                                  '%(tolerancia)s después y nunca sale tarde.') % _datos_salida(pieza))
+        if lineas:
+            lineas.append(gettext('El video se borra del servidor 30 días después de publicado.'))
+        return lineas
     if pieza.tipo == 'publicacion':
         lineas = _lineas_tiktok(pieza, destinos)
         if lineas and pieza.programada_para:
@@ -1361,7 +1403,7 @@ class PiezaForm(forms.Form):
         self.pieza, self.ahora, self.jpeg = pieza, ahora or timezone.now(), None
         self.carrusel, self.carrusel_cambio, self.errores_carrusel = [], False, []
         self.guion_reel, self.musica_nueva, self.usuario = None, None, usuario
-        self.reel_subido, self.medidas_reel = False, None
+        self.reel_subido, self.medidas_reel, self.historia_video = False, None, False
         self.fields['cuentas'].queryset = cuentas_para(usuario, pieza)
         self.fields['imagen'].widget.attrs['accept'] = ','.join(f'.{e}' for e in extensiones_imagen())
         self.fields['tipo'].help_text = AYUDA_TIPO
@@ -1430,6 +1472,10 @@ class PiezaForm(forms.Form):
             self._limpiar_carrusel(datos, redes, texto, reel=True)
             self._limpiar_reel(datos)
             return datos
+        if datos.get('tipo') == 'historia' and (datos.get('video_subido') or (
+                self.pieza is not None and historia_en_video(self.pieza) and not self.jpeg)):
+            self._limpiar_historia_video(datos, redes)
+            return datos
         if datos.get('tipo') == 'historia':
             if medidas is None:
                 self.add_error('imagen', TEXTO_HISTORIA_SIN_IMAGEN)
@@ -1497,6 +1543,31 @@ class PiezaForm(forms.Form):
             self.add_error('texto', f'LinkedIn acepta hasta {_miles(LIMITE_TEXTO_LINKEDIN)} caracteres.')
         if 'youtube' in redes:
             self._limpiar_youtube(datos, texto, archivo or (self.pieza.video_subido if self.pieza is not None else None))
+
+    def _limpiar_historia_video(self, datos, redes):
+        """Historia en video (llega un video o la historia ya lo tiene y no llega otra imagen), validada en el
+        servidor: solo Instagram y Facebook y el video (nuevo o el que ya tiene) con el tope de cada red
+        (`motivo_video_en_red` con tipo 'historia': de 3 a 60 s; en Facebook, vertical 9:16). La imagen, si llega, queda
+        de miniatura."""
+        ajenas = sorted({NOMBRE_RED.get(r, r) for r in redes if r not in REDES_HISTORIA})
+        if ajenas:
+            self.add_error('cuentas', f'Las historias solo salen en Instagram y Facebook: quita {", ".join(ajenas)}.')
+        archivo = datos.get('video_subido')
+        if archivo:
+            try:
+                medidas = validar_video(archivo)
+            except ValidationError as error:
+                self.add_error('video_subido', error.messages)
+                return
+        else:
+            medidas = datos_video(self.pieza)
+        for red in [r for r in REDES_HISTORIA if r in redes]:
+            motivo = motivo_video_en_red(red, medidas, 'historia')
+            if motivo:
+                self.add_error('video_subido', f'{motivo} Quita la cuenta o sube otro video.')
+        self.historia_video = True
+        if archivo:
+            self.video_nuevo = (archivo, medidas)
 
     def _origen_reel(self, datos):
         """'subido' o 'armado'. Sin la opción en el envío (una pantalla abierta antes del cambio), lo deduce: subido si
@@ -1824,7 +1895,7 @@ def _guardar_video(form, pieza, creados):
         opciones[CLAVE_YOUTUBE] = form.opciones_youtube
     else:
         opciones.pop(CLAVE_YOUTUBE, None)
-    if pieza.tipo != 'video' and not form.reel_subido:
+    if pieza.tipo != 'video' and not form.reel_subido and not form.historia_video:
         if pieza.video_subido:
             sobrantes.append(pieza.video_subido.name)
         pieza.video_subido = ''

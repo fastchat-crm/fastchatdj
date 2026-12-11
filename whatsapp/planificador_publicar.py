@@ -155,6 +155,9 @@ MOTIVOS = {
     'historia_red': 'Las historias solo salen en Instagram y Facebook.',
     'formato_historia': '{red} rechazó la imagen de la historia{codigo}: revisa el formato.',
     'permanente_historia': '{red} rechazó la historia{codigo}.',
+    'formato_historia_video': '{red} rechazó el video de la historia{codigo}: revisa el formato.',
+    'permanente_historia_video': '{red} rechazó la historia en video{codigo}.',
+    'historia_video': '{red} no pudo procesar el video de la historia: revisa el formato y vuelve a subirlo.',
     'tipo': planificador.TEXTO_TIPO_NO_DISPONIBLE,
     'reel_red': 'El reel solo sale en Instagram y Facebook.',
     'reel_sin_video': 'El reel no tiene video: súbelo o ármalo de nuevo y vuelve a aprobarlo.',
@@ -457,7 +460,8 @@ class Publicador:
                                                         hora=f'{self.ahora + espera:%H:%M}'))
             return 'reintentos'
         clave = clase if clase in ('permiso', 'formato') else 'permanente'
-        tipo = 'reel' if planificador.sale_como_reel(destino.publicacion, destino.red) else destino.publicacion.tipo
+        tipo = ('reel' if planificador.sale_como_reel(destino.publicacion, destino.red) else 'historia_video'
+                if planificador.historia_en_video(destino.publicacion) else destino.publicacion.tipo)
         propio = f'{clave}_{tipo}'
         motivo = propio if propio in MOTIVOS else clave
         self._log(destino, clave, codigo)
@@ -691,7 +695,7 @@ class Publicador:
         PAUSA_REEL_SEG s, porque Instagram descarga y procesa el video); '' si no se pudo consultar. Nunca pasa del plazo
         de la corrida."""
         servicio = self.servicio('instagram')
-        reel = planificador.sale_como_reel(destino.publicacion, destino.red)
+        reel = planificador.lleva_video(destino.publicacion, destino.red)
         consultas, pausa = (CONSULTAS_REEL, PAUSA_REEL_SEG) if reel else (CONSULTAS_CONTENEDOR, PAUSA_CONTENEDOR_SEG)
         estado = ''
         for vuelta in range(consultas):
@@ -712,6 +716,7 @@ class Publicador:
         `media_type=STORIES` y sin texto; un reel o un video (`sale_como_reel`), con `media_type=REELS` y su video."""
         servicio, cuenta = self.servicio('instagram'), destino.sesion.session_id
         historia, reel = pieza.tipo == 'historia', planificador.sale_como_reel(pieza, 'instagram')
+        video_historia = planificador.historia_en_video(pieza)
         carrusel = urls_carrusel(pieza) if pieza.tipo == 'carrusel' else None
         if carrusel is not None:
             if not planificador.CARRUSEL_MINIMO <= len(carrusel) <= planificador.CARRUSEL_MAXIMO:
@@ -721,7 +726,7 @@ class Publicador:
             if not planificador.video_de_reel(pieza):
                 self._final(destino, 'sin_imagen', self._motivo('reel_sin_video', destino))
                 return 'errores'
-        elif not pieza.imagen:
+        elif not (pieza.imagen or video_historia):
             self._final(destino, 'sin_imagen', self._motivo('historia_sin_imagen' if historia else 'sin_imagen', destino))
             return 'errores'
         creation_id = destino.id_contenedor
@@ -735,7 +740,9 @@ class Publicador:
             elif estado != 'FINISHED':
                 return self._contenedor_no_listo(destino, estado)
         if not creation_id:
-            if historia:
+            if video_historia:
+                respuesta = servicio.crear_contenedor_historia_video(cuenta, url_video(pieza)) or {}
+            elif historia:
                 respuesta = servicio.crear_contenedor_historia(cuenta, url_publica(pieza, 'instagram', destino)) or {}
             elif reel:
                 respuesta = servicio.crear_contenedor_reel(cuenta, url_video(pieza),
@@ -755,7 +762,8 @@ class Publicador:
             destino.id_contenedor = creation_id
             estado = self._esperar_contenedor(destino, creation_id)
             if estado == 'ERROR':
-                self._final(destino, 'contenedor', self._motivo('reel_video' if reel else 'contenedor', destino))
+                self._final(destino, 'contenedor', self._motivo('reel_video' if reel else 'historia_video' if video_historia
+                                                                else 'contenedor', destino))
                 return 'errores'
             if estado != 'FINISHED':
                 return self._contenedor_no_listo(destino, estado)
@@ -775,6 +783,8 @@ class Publicador:
         """Historia de una página: sube la foto sin publicar, guarda su id en `id_contenedor` y la publica con
         `photo_stories`. Si el destino ya tiene foto (un intento anterior la subió), antes busca la historia hecha con
         ella. Una foto subida y sin publicar nunca sale sola, así que un fallo al subirla se reintenta sin riesgo."""
+        if planificador.historia_en_video(pieza):
+            return self._publicar_historia_video_facebook(destino, pieza)
         servicio, cuenta = self.servicio('facebook'), destino.sesion.session_id
         if not pieza.imagen:
             self._final(destino, 'sin_imagen', self._motivo('historia_sin_imagen', destino))
@@ -798,6 +808,42 @@ class Publicador:
         if respuesta.get('success') and id_historia:
             resultado = self._publicada(destino, id_historia)
             encontrada = self._historia_de_foto(destino, foto_id)
+            if encontrada and encontrada[1]:
+                self._destinos(pk=destino.pk, id_externo=str(id_historia)[:150]).update(enlace_publicado=encontrada[1])
+            return resultado
+        if respuesta.get('success') or clasificar(respuesta)[0] == 'desconocido':
+            return self.conciliar_historia_facebook(destino, tras_timeout=True)
+        return self._fallo(destino, respuesta)
+
+    def _publicar_historia_video_facebook(self, destino, pieza):
+        """Historia en video de una página (Page Stories API) en tres pasos, como el reel: inicia (`video_stories` con
+        `upload_phase=start`), Meta descarga el MP4 por su URL (`subir_reel`, el mismo `rupload`) y publica
+        (`upload_phase=finish`). El `video_id` va a `id_contenedor` en el acto: si el destino ya lo tiene, antes se busca
+        la historia hecha con ese video (`historia_de_foto`, por `media_id`) y solo si no aparece se sube y publica otra
+        vez con el mismo `video_id`. Un video iniciado o subido y sin publicar nunca sale solo."""
+        servicio, cuenta = self.servicio('facebook'), destino.sesion.session_id
+        video_id = destino.id_contenedor
+        if video_id:
+            encontrada = self._historia_de_foto(destino, video_id)
+            if encontrada:
+                return self._publicada(destino, *encontrada)
+            if encontrada is False:
+                return self._fallo(destino, {'success': False, 'status': 503, 'error': 'No se pudo revisar el intento anterior'})
+        else:
+            respuesta = servicio.iniciar_historia_video(cuenta) or {}
+            if not respuesta.get('success') or not respuesta.get('video_id'):
+                return self._fallo(destino, respuesta, contenedor=True)
+            video_id = str(respuesta['video_id'])[:100]
+            self._destinos(pk=destino.pk).update(id_contenedor=video_id)
+            destino.id_contenedor = video_id
+        respuesta = servicio.subir_reel(cuenta, video_id, url_video(pieza)) or {}
+        if not respuesta.get('success'):
+            return self._fallo(destino, respuesta, contenedor=True)
+        respuesta = servicio.publicar_historia_video(cuenta, video_id) or {}
+        id_historia = respuesta.get('post_id')
+        if respuesta.get('success') and id_historia:
+            resultado = self._publicada(destino, id_historia)
+            encontrada = self._historia_de_foto(destino, video_id)
             if encontrada and encontrada[1]:
                 self._destinos(pk=destino.pk, id_externo=str(id_historia)[:150]).update(enlace_publicado=encontrada[1])
             return resultado
@@ -891,18 +937,20 @@ class Publicador:
         return str(respuesta['post_id']), respuesta.get('url') or ''
 
     def _buscar_historia_instagram(self, destino, desde=None):
-        """(id, enlace) de la historia con imagen publicada desde el último intento que ninguna pieza tiene anotada;
+        """(id, enlace) de la historia (con imagen o, si la pieza es una historia en video, con video) publicada desde el
+        último intento que ninguna pieza tiene anotada;
         None si no hay exactamente una (una historia no lleva texto con qué reconocerla); False si no se pudo
         consultar."""
         respuesta = self.servicio('instagram').listar_historias(destino.sesion.session_id) or {}
         if not respuesta.get('success'):
             return False
         limite = (desde or destino.ultimo_intento or self.ahora) - HOLGURA_CONCILIAR
+        medio = 'VIDEO' if planificador.historia_en_video(destino.publicacion) else 'IMAGE'
         nuevas = {}
         for historia in respuesta.get('historias') or []:
             fecha = _fecha_graph(historia.get('timestamp'))
             if (historia.get('id') and fecha is not None and fecha >= limite
-                    and str(historia.get('media_type') or 'IMAGE').upper() == 'IMAGE'):
+                    and str(historia.get('media_type') or 'IMAGE').upper() == medio):
                 nuevas[str(historia['id'])] = historia.get('permalink') or ''
         anotadas = set(self._destinos(red='instagram', id_externo__in=list(nuevas)).values_list('id_externo', flat=True))
         libres = [(id_historia, enlace) for id_historia, enlace in nuevas.items() if id_historia not in anotadas]

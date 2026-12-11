@@ -627,6 +627,11 @@ def _medio_tarjeta(pieza, medios):
             return SimpleNamespace(clave='sin_video', etiqueta='Video · falta subirlo', icono='fa fa-video', galeria=[])
         return SimpleNamespace(clave='video', etiqueta=f'Video{f" · {segundos} s" if segundos else ""}', icono='fa fa-video',
                                galeria=[SimpleNamespace(url=pieza.video_subido.url, video=True)])
+    if planificador.historia_en_video(pieza):
+        segundos = planificador.datos_video(pieza).get('segundos')
+        return SimpleNamespace(clave='video', etiqueta=f'Historia en video{f" · {segundos} s" if segundos else ""}',
+                               icono='fa fa-mobile-screen',
+                               galeria=[SimpleNamespace(url=pieza.video_subido.url, video=True)])
     if pieza.tipo == 'reel' and planificador.video_de_reel(pieza):
         segundos = f' · {pieza.duracion_seg} s' if pieza.duracion_seg else ''
         return SimpleNamespace(clave='video', etiqueta=f'Video{segundos}', icono='fa fa-film',

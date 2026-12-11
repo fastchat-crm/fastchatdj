@@ -113,6 +113,18 @@ class Graph:
     def publicar_reel(self, sid, video_id, descripcion=''):
         return self._r('publicar_reel', sid, video_id, descripcion, defecto=ok(post_id=''))
 
+    def crear_contenedor_historia_video(self, sid, url):
+        return self._r('crear_contenedor_historia_video', sid, url, defecto=ok(creation_id='HIST1'))
+
+    def iniciar_historia_video(self, sid):
+        return self._r('iniciar_historia_video', sid, defecto=ok(video_id='888'))
+
+    def publicar_historia_video(self, sid, video_id):
+        return self._r('publicar_historia_video', sid, video_id, defecto=ok(post_id='5550001'))
+
+    def historia_de_foto(self, sid, photo_id):
+        return self._r('historia_de_foto', sid, photo_id, defecto=ok(post_id='', url=''))
+
     def estado_reel(self, sid, video_id):
         return self._r('estado_reel', sid, video_id, defecto=ok(
             video_status='ready', subida='complete', proceso='complete', publicacion='complete', publicado=True,
@@ -290,6 +302,64 @@ class PublicarTest(Base):
         esperada = f'https://fastchat.ejemplo{pieza.video_subido.url}'
         self.assertEqual(ig.de('crear_contenedor_reel')[0][2], esperada)
         self.assertEqual(fb.de('subir_reel')[0][3], esperada)
+        self.assertEqual(self.recargar(pieza).estado, 'publicada')
+
+
+class HistoriaEnVideoTest(Base):
+    def historia(self, **cambios):
+        return self.formulario(archivo=video(), tipo='historia', origen_reel=None, **cambios)
+
+    def test_historia_con_video_se_guarda_y_dice_lo_que_pasara(self):
+        form = self.historia()
+        self.assertTrue(form.is_valid(), form.errors)
+        pieza = planificador.guardar(form, self.dueno)
+        self.assertEqual(pieza.tipo, 'historia')
+        self.assertTrue(planificador.historia_en_video(pieza))
+        destinos = planificador.destinos_de(pieza)
+        puntos = planificador.revision(pieza, destinos)
+        self.assertEqual(planificador.bloqueantes(puntos), [])
+        self.assertIn(('ok', 'Instagram: sale como historia en video (24 h)'), puntos)
+        self.assertIn(('ok', 'Facebook: sale como historia en video (24 h)'), puntos)
+        lineas = planificador.que_pasara(pieza, destinos)
+        self.assertTrue(any(l.startswith('Instagram (Café Aurora IG): sale 1 historia en video de 20 s') for l in lineas),
+                        lineas)
+        self.assertTrue(any(l.startswith('Facebook (Café Aurora): sale 1 historia en video de 20 s') for l in lineas))
+
+    def test_mas_de_60_s_da_el_motivo_por_red(self):
+        form = self.historia(sondear=sondeo(duracion=75.0))
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['video_subido'],
+                         ['Instagram: la historia debe durar de 3 a 60 s; tu video dura 1 min 15 s. Quita la cuenta o '
+                          'sube otro video.',
+                          'Facebook: la historia debe durar de 3 a 60 s; tu video dura 1 min 15 s. Quita la cuenta o '
+                          'sube otro video.'])
+
+    def test_horizontal_solo_lo_rechaza_facebook(self):
+        form = self.historia(sondear=sondeo(ancho=1920, alto=1080))
+        self.assertEqual(form.errors['video_subido'],
+                         ['Facebook: la historia es vertical 9:16; tu video es 1920 × 1080. Quita la cuenta o sube otro '
+                          'video.'])
+        self.assertTrue(self.historia(sondear=sondeo(ancho=1920, alto=1080), cuentas=[self.ig.pk]).is_valid())
+
+    def test_publica_la_historia_en_video_en_instagram_y_facebook(self):
+        form = self.historia()
+        self.assertTrue(form.is_valid(), form.errors)
+        pieza = planificador.guardar(form, self.dueno)
+        pieza.programada_para = AHORA - timedelta(minutes=5)
+        pieza.estado, pieza.aprobada_por, pieza.aprobada_en = 'programada', self.dueno, AHORA - timedelta(days=1)
+        pieza.huella_aprobada = planificador.huella(pieza)
+        pieza.save()
+        ig, fb = Graph(), Graph()
+        resumen = pp.publicar_pendientes(ahora=AHORA, servicios={'instagram': ig, 'facebook': fb},
+                                         pausa=lambda _s: None)
+        self.assertEqual(resumen['publicadas'], 2)
+        esperada = f'https://fastchat.ejemplo{pieza.video_subido.url}'
+        self.assertEqual(ig.de('crear_contenedor_historia_video')[0][2], esperada)
+        self.assertEqual(ig.de('publicar_contenedor')[0][2], 'HIST1')
+        self.assertEqual(fb.de('iniciar_historia_video'), [('iniciar_historia_video', 'messenger-Café Aurora')])
+        self.assertEqual(fb.de('subir_reel')[0][2:], ('888', esperada))
+        self.assertEqual(fb.de('publicar_historia_video')[0][2], '888')
+        self.assertFalse(fb.de('iniciar_reel'))
         self.assertEqual(self.recargar(pieza).estado, 'publicada')
 
 
