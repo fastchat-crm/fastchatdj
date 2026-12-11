@@ -38,6 +38,12 @@
             <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="imagen" title="Cambiar con IA" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Con IA</button>
             <button type="button" class="btn btn-primary btn-sm" data-ci-ia-abrir="video" title="Cambiar con IA" hidden><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Con IA</button>
         </div>
+        <div class="ci-barra-grupo" data-ci-barra-varios hidden>
+            <label class="visually-hidden" for="{{ p }}-barra-alinear-grupo">Alinear los elementos elegidos</label>
+            <select class="form-select form-select-sm ci-barra-select" id="{{ p }}-barra-alinear-grupo" data-ci-barra-alinear-grupo title="Alinea los elementos elegidos entre sí"><option value="">Alinear…</option><option value="izquierda">A la izquierda</option><option value="centro">Al centro</option><option value="derecha">A la derecha</option><option value="arriba">Arriba</option><option value="medio">Al medio</option><option value="abajo">Abajo</option></select>
+            <button type="button" class="btn btn-light btn-sm" data-ci-accion="frente" aria-label="Traer al frente" title="Traer al frente"><i class="fa fa-arrows-up-to-line" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-light btn-sm" data-ci-accion="atras" aria-label="Enviar atrás" title="Enviar atrás"><i class="fa fa-arrows-down-to-line" aria-hidden="true"></i></button>
+        </div>
         <div class="ci-barra-grupo" data-ci-barra-ocultar hidden>
             <button type="button" class="btn btn-light btn-sm" data-ci-accion="ocultar" aria-label="Ocultar" title="Ocultar (Supr)"><i class="fa fa-eye-slash" aria-hidden="true"></i></button>
         </div>
@@ -90,7 +96,10 @@
     <button type="button" class="cia-ampliar" data-cia-ampliar="{{ ampliar }}" aria-label="{{ alt_ampliar }}" title="Ampliar" hidden><i class="fa fa-expand" aria-hidden="true"></i></button>
 </div>
 <div class="ci-lienzo-pie">
-    <button type="button" class="btn btn-light btn-sm" data-ci-capas-abrir aria-expanded="false" aria-controls="{{ p }}-capas"><i class="fa fa-layer-group me-1" aria-hidden="true"></i>Capas</button>
+    <div class="ci-pie-grupo">
+        <button type="button" class="btn btn-light btn-sm" data-ci-capas-abrir aria-expanded="false" aria-controls="{{ p }}-capas"><i class="fa fa-layer-group me-1" aria-hidden="true"></i>Capas</button>
+        <button type="button" class="btn btn-light btn-sm ci-varios-tactil" data-ci-varios aria-pressed="false" title="Con esto activo, cada toque suma o quita un elemento"><i class="fa fa-object-group me-1" aria-hidden="true"></i>Elegir varios</button>
+    </div>
     <div class="ci-escala" role="group" aria-label="Tamaño de la vista">
         <button type="button" class="btn btn-light btn-sm" data-ci-escala="ajustar" aria-pressed="true">Ajustar</button>
         <button type="button" class="btn btn-light btn-sm" data-ci-escala="0.5" aria-pressed="false">50%</button>
@@ -130,6 +139,10 @@
         <button type="button" class="ci-menu-icono" role="menuitemradio" data-ci-menu-editor="alinear" data-ci-valor="center" aria-label="Centrar" title="Centrar" aria-checked="false"><i class="fa fa-align-center" aria-hidden="true"></i></button>
         <button type="button" class="ci-menu-icono" role="menuitemradio" data-ci-menu-editor="alinear" data-ci-valor="right" aria-label="Alinear a la derecha" title="Alinear a la derecha" aria-checked="false"><i class="fa fa-align-right" aria-hidden="true"></i></button>
     </div>
+    <div class="ci-menu-fila" data-ci-menu-fila="grupo" hidden>
+        <label class="ci-menu-fila-nombre" for="{{ p }}-menu-alinear-grupo">Alinear</label>
+        <select class="form-select form-select-sm" id="{{ p }}-menu-alinear-grupo" data-ci-menu-alinear-grupo><option value="">Elegir…</option><option value="izquierda">A la izquierda</option><option value="centro">Al centro</option><option value="derecha">A la derecha</option><option value="arriba">Arriba</option><option value="medio">Al medio</option><option value="abajo">Abajo</option></select>
+    </div>
     <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="color"><i class="fa fa-palette" aria-hidden="true"></i><span>Color…</span></button>
     <div class="ci-menu-fila" data-ci-menu-fila="placa">
         <label class="ci-menu-fila-nombre" for="{{ p }}-menu-placa">Fondo</label>
@@ -145,5 +158,5 @@
     <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="restablecer"><i class="fa fa-arrows-rotate" aria-hidden="true"></i><span>Restablecer posición</span></button>
     <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="deshacer"><i class="fa fa-rotate-left" aria-hidden="true"></i><span>Deshacer</span><span class="ci-menu-atajo">Ctrl+Z</span></button>
 </div>
-<p class="ci-ayuda-edicion">Clic derecho o mantén presionado: más opciones · Doble clic: escribir · Supr oculta · Ctrl+Z deshace</p>
+<p class="ci-ayuda-edicion">Ctrl+clic: elegir varios y moverlos juntos · Clic derecho o mantén presionado: más opciones · Doble clic: escribir · Supr oculta · Ctrl+Z deshace</p>
 <p class="ci-aviso-arte" data-ci-aviso-arte role="note" hidden></p>

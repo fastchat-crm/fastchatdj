@@ -1715,6 +1715,17 @@ el estado, la vista previa, el guardado automático del borrador y «Cambiar con
   con 50/100 el lienzo se desplaza dentro de su marco (`.ci-lienzo-ampliado`). Solo cambia la vista, no el arte.
 - **Capas** (botón bajo el lienzo, `data-ci-capas`): lista de arriba hacia abajo con el texto de cada elemento y la foto
   al final; clic elige, el ojo oculta o muestra.
+- **Elegir varios** (2026-12-10): Ctrl+clic, Cmd+clic o Mayús+clic en una caja o en una fila de Capas suma o quita
+  ese elemento (textos, botón, precio y logo; la foto no entra). En teclado, Ctrl/Mayús+Enter o Espacio sobre la caja
+  enfocada; Tab no rompe un grupo ya armado. En celular, «Elegir varios» bajo el lienzo (`data-ci-varios`, solo sin
+  puntero fino) hace que cada toque sume o quite. Estado: `estado.grupo` (claves, 2 o más) y `estado.elegido` sigue
+  siendo el principal, así la IA, el color y el menú de un elemento no cambian; `elegir()` siempre vuelve a uno solo y
+  `cargar()` (otra diapositiva) suelta el grupo. Con el grupo: arrastrar cualquiera mueve todos con el mismo
+  desplazamiento, acotado al lienzo y con imán sobre el marco del grupo; flechas mueven todos; Supr oculta todos; un
+  clic sin mover sobre uno del grupo lo deja solo; Esc suelta. Cada arrastre, empujón, alineación u ocultar es un solo
+  paso de deshacer. La barra muestra «N elementos», «Alinear…» (izquierda, centro, derecha, arriba, medio, abajo, contra
+  el marco del grupo), traer al frente, enviar atrás y ocultar; sin asas de tamaño (`.ci-edicion-grupo`). El clic
+  derecho sobre uno del grupo abre el menú reducido: Alinear, frente, atrás, ocultar y deshacer.
 - Pruebas: `whatsapp.test_arte_compositor` (`test_el_orden_y_la_negrita_se_validan_sin_lanzar`,
   `test_el_orden_decide_que_elemento_queda_encima`, `test_la_negrita_cambia_la_letra_del_subtitulo`).
 

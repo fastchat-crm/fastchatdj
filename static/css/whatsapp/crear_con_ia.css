@@ -1241,6 +1241,10 @@
     visibility: visible;
 }
 
+.ci-edicion-grupo .ci-asa {
+    visibility: hidden;
+}
+
 .ci-asa-nw {
     left: -7px;
     top: -7px;
@@ -1651,12 +1655,20 @@
     max-width: 760px;
 }
 
-.ci-escala {
+.ci-escala,
+.ci-pie-grupo {
     display: inline-flex;
     gap: 4px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+    .ci-pie-grupo .ci-varios-tactil {
+        display: none;
+    }
+}
+
 .ci-escala .btn[aria-pressed="true"],
+.ci-pie-grupo [data-ci-varios][aria-pressed="true"],
 .ci-lienzo-pie [data-ci-capas-abrir][aria-expanded="true"] {
     background: #2e55e4;
     border-color: #2e55e4;

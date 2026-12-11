@@ -110,10 +110,11 @@
 
     function montar(raiz, opciones) {
         var o = opciones || {};
-        var estado = {cajas: {}, cajasAuto: {}, libre: null, encuadre: null, elegido: '', deshacer: [], destinoColor: 'color',
-            pocoContraste: [], escalaVista: 'ajustar'};
+        var estado = {cajas: {}, cajasAuto: {}, libre: null, encuadre: null, elegido: '', grupo: [], tocarVarios: false, deshacer: [],
+            destinoColor: 'color', pocoContraste: [], escalaVista: 'ajustar'};
         var ia = {modo: '', elemento: '', campo: '', propuesta: '', video: null};
-        var menu = {clave: '', tactil: false, desde: 0};
+        var menu = {clave: '', tactil: false, desde: 0, grupo: false};
+        var POSICIONES_GRUPO = {izquierda: ['x', 0], centro: ['x', 0.5], derecha: ['x', 1], arriba: ['y', 0], medio: ['y', 0.5], abajo: ['y', 1]};
         var arrastre = null;
         var edicionTexto = null;
         var punteroTactil = false;
@@ -192,6 +193,9 @@
                 });
             }
             if (estado.elegido && estado.elegido !== 'foto' && !cajaDe(estado.elegido)) { estado.elegido = ''; }
+            estado.grupo = estado.grupo.filter(function (clave) { return Boolean(cajaDe(clave)); });
+            if (estado.grupo.length < 2) { estado.grupo = []; }
+            if (estado.grupo.length && estado.grupo.indexOf(estado.elegido) === -1) { estado.elegido = estado.grupo[estado.grupo.length - 1]; }
             pintarCajas();
         }
 
@@ -205,6 +209,35 @@
         function cajaDe(clave) {
             if (estado.libre && estado.libre[clave]) { return estado.libre[clave]; }
             return estado.cajas[clave] || null;
+        }
+
+        function esGrupo() {
+            return estado.grupo.length > 1;
+        }
+
+        function seleccion() {
+            if (esGrupo()) { return estado.grupo.slice(); }
+            return estado.elegido && estado.elegido !== 'foto' && cajaDe(estado.elegido) ? [estado.elegido] : [];
+        }
+
+        function enSeleccion(clave) {
+            return esGrupo() ? estado.grupo.indexOf(clave) !== -1 : clave === estado.elegido;
+        }
+
+        function marcoDe(cajas) {
+            var marco = {x: 1, y: 1, fx: 0, fy: 0};
+            cajas.forEach(function (caja) {
+                marco.x = Math.min(marco.x, caja.x);
+                marco.y = Math.min(marco.y, caja.y);
+                marco.fx = Math.max(marco.fx, caja.x + caja.w);
+                marco.fy = Math.max(marco.fy, caja.y + caja.h);
+            });
+            return {x: marco.x, y: marco.y, w: Math.max(marco.fx - marco.x, 0), h: Math.max(marco.fy - marco.y, 0)};
+        }
+
+        function todosOcultos() {
+            var claves = seleccion();
+            return claves.length > 0 && claves.every(function (clave) { return cajaDe(clave).oculto; });
         }
 
         function presentes() {
@@ -257,16 +290,17 @@
             capaEdicion.style.width = medio.offsetWidth + 'px';
             capaEdicion.style.height = medio.offsetHeight + 'px';
             capaEdicion.textContent = '';
+            capaEdicion.classList.toggle('ci-edicion-grupo', esGrupo());
             claves.forEach(function (clave) {
                 var caja = cajaDe(clave);
                 var nodo = document.createElement('div');
                 nodo.className = 'ci-caja' + (CAMPO_DE[clave] ? ' ci-caja-texto' : '') + (caja.oculto ? ' ci-caja-oculta' : '') +
-                    (clave === estado.elegido ? ' ci-caja-elegida' : '');
+                    (enSeleccion(clave) ? ' ci-caja-elegida' : '');
                 nodo.dataset.ciElemento = clave;
                 nodo.tabIndex = 0;
                 nodo.setAttribute('role', 'button');
-                nodo.setAttribute('aria-pressed', clave === estado.elegido ? 'true' : 'false');
-                nodo.setAttribute('aria-label', NOMBRES[clave] + (caja.oculto ? ' (oculto)' : '') + ': arrastra para moverlo, flechas para afinar, Supr para ocultarlo y clic derecho o Mayús+F10 para más opciones');
+                nodo.setAttribute('aria-pressed', enSeleccion(clave) ? 'true' : 'false');
+                nodo.setAttribute('aria-label', NOMBRES[clave] + (caja.oculto ? ' (oculto)' : '') + ': arrastra para moverlo, flechas para afinar, Supr para ocultarlo, Ctrl+clic o Ctrl+Enter para elegir varios y clic derecho o Mayús+F10 para más opciones');
                 var nombre = document.createElement('span');
                 nombre.className = 'ci-caja-nombre';
                 nombre.textContent = NOMBRES[clave] + (caja.oculto ? ' · oculto' : '');
@@ -287,7 +321,8 @@
 
         function pintarBarra() {
             if (!$('[data-ci-barra-nombre]')) { return; }
-            var elegido = estado.elegido === 'foto' ? (conMedio() ? 'foto' : '') : (estado.elegido && cajaDe(estado.elegido) ? estado.elegido : '');
+            var grupo = esGrupo();
+            var elegido = grupo ? '' : estado.elegido === 'foto' ? (conMedio() ? 'foto' : '') : (estado.elegido && cajaDe(estado.elegido) ? estado.elegido : '');
             var caja = elegido && elegido !== 'foto' ? cajaDe(elegido) : null;
             var esTexto = Boolean(CAMPO_DE[elegido]);
             var nombre = llamar('nombreLienzo') || 'Arte';
@@ -297,10 +332,13 @@
                 nombre = NOMBRES[elegido] + (caja.oculto ? ' · oculto' : '');
             }
             var chip = $('[data-ci-barra-nombre]');
-            chip.textContent = nombre;
-            chip.title = elegido === 'foto' && !esVideo() ? 'Arrastra la foto para reencuadrarla' : elegido ? '' : 'Toca un texto, el logo o la foto para editarlo';
+            chip.textContent = grupo ? estado.grupo.length + ' elementos' : nombre;
+            chip.title = grupo ? 'Ctrl+clic para sumar o quitar elementos · Esc para soltarlos'
+                : elegido === 'foto' && !esVideo() ? 'Arrastra la foto para reencuadrarla'
+                    : caja ? 'Ctrl+clic para elegir varios' : 'Toca un texto, el logo o la foto para editarlo · Ctrl+clic para elegir varios';
             chip.classList.toggle('ci-barra-nombre-elemento', Boolean(caja));
-            $('[data-ci-barra-lienzo]').hidden = Boolean(elegido);
+            $('[data-ci-barra-lienzo]').hidden = Boolean(elegido) || grupo;
+            $('[data-ci-barra-varios]').hidden = !grupo;
             $$('[data-ci-espejo-radio]').forEach(function (selector) {
                 var valor = llamar('leerGlobal', selector.dataset.ciEspejoRadio);
                 if (valor) { selector.value = valor; }
@@ -316,10 +354,11 @@
             cicloAlinear.title = NOMBRES_ALINEAR[alineacion] + ' · clic para cambiar';
             cicloAlinear.setAttribute('aria-label', NOMBRES_ALINEAR[alineacion] + ', clic para cambiar');
             var ocultar = $('[data-ci-accion="ocultar"]');
-            ocultar.setAttribute('aria-label', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
-            ocultar.title = caja && caja.oculto ? 'Mostrar' : 'Ocultar (Supr)';
-            ocultar.firstElementChild.className = 'fa ' + (caja && caja.oculto ? 'fa-eye' : 'fa-eye-slash');
-            $('[data-ci-barra-ocultar]').hidden = !caja;
+            var oculto = grupo ? todosOcultos() : Boolean(caja && caja.oculto);
+            ocultar.setAttribute('aria-label', (oculto ? 'Mostrar' : 'Ocultar') + (grupo ? ' los ' + estado.grupo.length : ''));
+            ocultar.title = oculto ? 'Mostrar' : 'Ocultar (Supr)';
+            ocultar.firstElementChild.className = 'fa ' + (oculto ? 'fa-eye' : 'fa-eye-slash');
+            $('[data-ci-barra-ocultar]').hidden = !caja && !grupo;
             var conColor = CON_COLOR.indexOf(elegido) !== -1;
             $('[data-ci-barra-color]').hidden = !conColor;
             $('[data-ci-barra-destino]').hidden = elegido !== 'boton';
@@ -342,8 +381,8 @@
             $('[data-ci-ia-abrir="video"]').hidden = !(elegido === 'foto' && esVideo());
             $('[data-ci-barra-ia]').hidden = !(esTexto || elegido === 'foto');
             $('[data-ci-accion="deshacer"]').disabled = !estado.deshacer.length;
-            $('[data-ci-accion="opciones"]').hidden = !elegido;
-            $('[data-ci-accion="automatico"]').hidden = !estado.libre || Boolean(elegido);
+            $('[data-ci-accion="opciones"]').hidden = !elegido && !grupo;
+            $('[data-ci-accion="automatico"]').hidden = !estado.libre || Boolean(elegido) || grupo;
             $('[data-ci-accion="centrar"]').hidden = !estado.encuadre;
             pintarCapas();
             pintarMenu();
@@ -385,23 +424,27 @@
         function pintarMenu() {
             var nodoMenu = $('[data-ci-menu]');
             if (!nodoMenu || nodoMenu.hidden) { return; }
-            var clave = menu.clave;
+            var grupo = menu.grupo && esGrupo();
+            var clave = grupo ? '' : menu.clave;
             var caja = clave === 'foto' ? null : cajaDe(clave);
             var orden = porOrden();
-            var visibles = {editar: Boolean(CAMPO_DE[clave]), ia: Boolean(CAMPO_DE[clave]) || clave === 'foto', subir: clave === 'foto',
+            var visibles = grupo ? {frente: true, atras: true, ocultar: true, deshacer: true} : {editar: Boolean(CAMPO_DE[clave]),
+                ia: Boolean(CAMPO_DE[clave]) || clave === 'foto', subir: clave === 'foto',
                 reencuadrar: clave === 'foto' && !esVideo(), frente: Boolean(caja), atras: Boolean(caja), ocultar: Boolean(caja),
                 restablecer: caja ? true : clave === 'foto' && !esVideo(), color: CON_COLOR.indexOf(clave) !== -1, deshacer: true,
                 ampliar: clave === 'foto' && puedeAmpliar()};
             $$('[data-ci-menu-accion]', nodoMenu).forEach(function (item) {
                 var accion = item.dataset.ciMenuAccion;
                 item.hidden = !visibles[accion];
-                item.disabled = (accion === 'deshacer' && !estado.deshacer.length) ||
+                item.disabled = (accion === 'deshacer' && !estado.deshacer.length) || (!grupo && (
                     ((accion === 'frente' || accion === 'atras') && orden.length < 2) ||
-                    (accion === 'frente' && orden[orden.length - 1] === clave) || (accion === 'atras' && orden[0] === clave);
+                    (accion === 'frente' && orden[orden.length - 1] === clave) || (accion === 'atras' && orden[0] === clave)));
             });
-            var filas = {tamano: Boolean(caja), alinear: TEXTOS_ALINEABLES.indexOf(clave) !== -1, placa: CON_PLACA.indexOf(clave) !== -1};
+            var filas = grupo ? {grupo: true} : {tamano: Boolean(caja), alinear: TEXTOS_ALINEABLES.indexOf(clave) !== -1,
+                placa: CON_PLACA.indexOf(clave) !== -1};
             $$('[data-ci-menu-fila]', nodoMenu).forEach(function (fila) { fila.hidden = !filas[fila.dataset.ciMenuFila]; });
-            $('[data-ci-menu-linea]').hidden = !caja;
+            $('[data-ci-menu-linea]').hidden = !caja && !grupo;
+            nodoMenu.setAttribute('aria-label', grupo ? 'Opciones de ' + estado.grupo.length + ' elementos' : 'Opciones');
             var negrita = $('[data-ci-menu-editor="negrita"]', nodoMenu);
             negrita.hidden = CON_NEGRITA.indexOf(clave) === -1;
             negrita.setAttribute('aria-checked', caja && esNegrita(clave, caja) ? 'true' : 'false');
@@ -409,7 +452,7 @@
                 boton.setAttribute('aria-checked', caja && caja.alinear === boton.dataset.ciValor ? 'true' : 'false');
             });
             $('[data-ci-menu-placa]').value = (caja && caja.placa) || '';
-            texto('[data-ci-menu-ocultar]', caja && caja.oculto ? 'Mostrar' : 'Ocultar');
+            texto('[data-ci-menu-ocultar]', (grupo ? todosOcultos() : caja && caja.oculto) ? 'Mostrar' : 'Ocultar');
             texto('[data-ci-menu-subir]', esVideo() ? 'Cambiar video' : 'Subir otra foto');
             texto('[data-ci-menu-ia]', clave === 'foto' ? (esVideo() ? 'Cambiar video con IA…' : 'Cambiar foto con IA…') : 'Cambiar con IA…');
         }
@@ -417,12 +460,13 @@
         function filaCapa(listaCapas, clave) {
             var caja = clave === 'foto' ? null : cajaDe(clave);
             var fila = document.createElement('li');
-            fila.className = 'ci-capa' + (clave === estado.elegido ? ' ci-capa-elegida' : '') + (caja && caja.oculto ? ' ci-capa-oculta' : '');
+            fila.className = 'ci-capa' + (enSeleccion(clave) ? ' ci-capa-elegida' : '') + (caja && caja.oculto ? ' ci-capa-oculta' : '');
             var elegirCapa = document.createElement('button');
             elegirCapa.type = 'button';
             elegirCapa.className = 'ci-capa-nombre';
             elegirCapa.dataset.ciCapa = clave;
-            elegirCapa.setAttribute('aria-pressed', clave === estado.elegido ? 'true' : 'false');
+            elegirCapa.setAttribute('aria-pressed', enSeleccion(clave) ? 'true' : 'false');
+            if (caja) { elegirCapa.title = 'Ctrl+clic para elegir varios'; }
             var icono = document.createElement('i');
             icono.className = 'fa ' + (clave === 'foto' && esVideo() ? 'fa-video' : ICONOS_CAPA[clave]);
             icono.setAttribute('aria-hidden', 'true');
@@ -460,16 +504,71 @@
             if (conMedio()) { filaCapa(listaCapas, 'foto'); }
         }
 
-        function elegir(clave) {
-            estado.elegido = clave || '';
-            if (ia.modo === 'texto' && ia.elemento !== estado.elegido) { cerrarIA(); }
-            if ((ia.modo === 'imagen' || ia.modo === 'video') && estado.elegido && estado.elegido !== 'foto') { cerrarIA(); }
+        function marcar() {
+            var capaEdicion = $('[data-ci-edicion]');
+            if (capaEdicion) { capaEdicion.classList.toggle('ci-edicion-grupo', esGrupo()); }
             $$('.ci-caja').forEach(function (nodo) {
-                var activa = nodo.dataset.ciElemento === estado.elegido;
+                var activa = enSeleccion(nodo.dataset.ciElemento);
                 nodo.classList.toggle('ci-caja-elegida', activa);
                 nodo.setAttribute('aria-pressed', activa ? 'true' : 'false');
             });
             pintarBarra();
+        }
+
+        function elegir(clave) {
+            estado.elegido = clave || '';
+            estado.grupo = [];
+            if (ia.modo === 'texto' && ia.elemento !== estado.elegido) { cerrarIA(); }
+            if ((ia.modo === 'imagen' || ia.modo === 'video') && estado.elegido && estado.elegido !== 'foto') { cerrarIA(); }
+            marcar();
+        }
+
+        function alternar(clave) {
+            if (!clave || clave === 'foto' || !cajaDe(clave)) { return; }
+            var claves = seleccion();
+            var indice = claves.indexOf(clave);
+            if (indice === -1) { claves.push(clave); } else { claves.splice(indice, 1); }
+            if (claves.length < 2) { elegir(claves[0] || ''); return; }
+            terminarTexto(true);
+            cerrarIA();
+            cerrarColor();
+            estado.grupo = claves;
+            estado.elegido = indice === -1 ? clave : claves[claves.length - 1];
+            marcar();
+        }
+
+        function cambiarGrupo(ajuste) {
+            var claves = seleccion();
+            if (!claves.length) { return; }
+            var marco = marcoDe(claves.map(cajaDe));
+            guardarDeshacer();
+            entrarLibre();
+            claves.forEach(function (clave) {
+                if (!estado.libre[clave]) { estado.libre[clave] = copiaCaja(cajaDe(clave), clave); }
+                ajuste(estado.libre[clave], marco);
+                acotar(estado.libre[clave]);
+            });
+            pintarCajas();
+            componer();
+        }
+
+        function alinearGrupo(lado) {
+            var regla = POSICIONES_GRUPO[lado];
+            if (!regla) { return; }
+            var largo = regla[0] === 'x' ? 'w' : 'h';
+            cambiarGrupo(function (caja, marco) { caja[regla[0]] = marco[regla[0]] + (marco[largo] - caja[largo]) * regla[1]; });
+        }
+
+        function moverGrupo(dx, dy) {
+            cambiarGrupo(function (caja, marco) {
+                caja.x += Math.min(Math.max(dx, -marco.x), 1 - marco.x - marco.w);
+                caja.y += Math.min(Math.max(dy, -marco.y), 1 - marco.y - marco.h);
+            });
+        }
+
+        function ocultarGrupo(ocultos) {
+            var valor = ocultos === undefined ? !todosOcultos() : ocultos;
+            cambiarGrupo(function (caja) { caja.oculto = valor; });
         }
 
         function guardarDeshacer(antes) {
@@ -633,7 +732,9 @@
                     caja.alinear = orden[(orden.indexOf(caja.alinear) + 1) % orden.length];
                 });
             } else if (accion === 'ocultar') {
-                cambiar(estado.elegido, function (caja) { caja.oculto = !caja.oculto; });
+                if (esGrupo()) { ocultarGrupo(); } else { cambiar(estado.elegido, function (caja) { caja.oculto = !caja.oculto; }); }
+            } else if (accion === 'frente' || accion === 'atras') {
+                moverCapa(seleccion(), accion === 'frente');
             } else if (accion === 'negrita') {
                 var clave = estado.elegido;
                 cambiar(clave, function (caja) { caja.negrita = !esNegrita(clave, caja); });
@@ -647,13 +748,15 @@
             }
         }
 
-        function moverCapa(clave, alFrente) {
+        function moverCapa(claves, alFrente) {
+            claves = [].concat(claves);
             var orden = porOrden();
-            if (orden.indexOf(clave) === -1) { return; }
+            var mover = orden.filter(function (clave) { return claves.indexOf(clave) !== -1; });
+            if (!mover.length) { return; }
+            var resto = orden.filter(function (clave) { return claves.indexOf(clave) === -1; });
             guardarDeshacer();
             entrarLibre();
-            orden.splice(orden.indexOf(clave), 1);
-            if (alFrente) { orden.push(clave); } else { orden.unshift(clave); }
+            orden = alFrente ? resto.concat(mover) : mover.concat(resto);
             orden.forEach(function (otra, indice) {
                 if (!estado.libre[otra]) { estado.libre[otra] = copiaCaja(cajaDe(otra), otra); }
                 estado.libre[otra].orden = indice;
@@ -704,7 +807,7 @@
         }
 
         function itemsMenu() {
-            return $$('[data-ci-menu-accion], [data-ci-menu-editor], [data-ci-menu-placa]', $('[data-ci-menu]')).filter(function (item) {
+            return $$('[data-ci-menu-accion], [data-ci-menu-editor], [data-ci-menu-placa], [data-ci-menu-alinear-grupo]', $('[data-ci-menu]')).filter(function (item) {
                 return !item.disabled && item.offsetParent !== null;
             });
         }
@@ -712,10 +815,11 @@
         function abrirMenu(clave, x, y, tactil) {
             if (!clave || (clave === 'foto' ? !conMedio() : !cajaDe(clave))) { return; }
             terminarTexto(true);
-            if (clave !== estado.elegido) { elegir(clave); }
+            if (!enSeleccion(clave)) { elegir(clave); }
             var nodoMenu = $('[data-ci-menu]');
             cerrarColor();
             menu.clave = clave;
+            menu.grupo = esGrupo();
             menu.tactil = Boolean(tactil);
             menu.desde = Date.now();
             menu.x = x;
@@ -757,9 +861,9 @@
             } else if (accion === 'reencuadrar') {
                 reencuadrar();
             } else if (accion === 'frente' || accion === 'atras') {
-                moverCapa(clave, accion === 'frente');
+                moverCapa(menu.grupo ? seleccion() : clave, accion === 'frente');
             } else if (accion === 'ocultar') {
-                cambiar(clave, function (caja) { caja.oculto = !caja.oculto; });
+                if (menu.grupo) { ocultarGrupo(); } else { cambiar(clave, function (caja) { caja.oculto = !caja.oculto; }); }
             } else if (accion === 'restablecer') {
                 restablecer(clave);
             } else if (accion === 'ampliar' && puedeAmpliar()) {
@@ -772,7 +876,7 @@
             var capaEdicion = $('[data-ci-edicion]');
             if (!CAMPO_DE[clave] || !caja || capaEdicion.hidden) { return; }
             terminarTexto(true);
-            if (clave !== estado.elegido) { elegir(clave); }
+            if (clave !== estado.elegido || esGrupo()) { elegir(clave); }
             var editor = $('[data-ci-texto-lienzo]');
             var entrada = $('[data-ci-texto-lienzo-campo]');
             var ancho = capaEdicion.offsetWidth;
@@ -872,9 +976,11 @@
             }
             var nodo = arrastre.nodo;
             var inicial = arrastre.inicial;
+            var miembros = arrastre.grupo || [];
             arrastre = null;
             pintarGuias([]);
             if (nodo && inicial) { ubicar(nodo, inicial); }
+            miembros.forEach(function (miembro) { if (miembro.nodo) { ubicar(miembro.nodo, miembro.inicial); } });
         }
 
         function programarPulsacion(evento, clave) {
@@ -937,7 +1043,9 @@
             }
             if (enCaja && (evento.key === 'Enter' || evento.key === ' ')) {
                 evento.preventDefault();
-                if (evento.key === 'Enter' && clave === estado.elegido && CAMPO_DE[clave]) { editarTexto(clave); } else { elegir(clave); }
+                if (evento.ctrlKey || evento.metaKey || evento.shiftKey) {
+                    alternar(clave);
+                } else if (evento.key === 'Enter' && clave === estado.elegido && CAMPO_DE[clave]) { editarTexto(clave); } else { elegir(clave); }
                 return;
             }
             if (!clave || clave === 'foto' || !cajaDe(clave)) { return; }
@@ -946,17 +1054,21 @@
             var flechas = {ArrowLeft: [-px, 0], ArrowRight: [px, 0], ArrowUp: [0, -px], ArrowDown: [0, px]};
             if (flechas[evento.key]) {
                 evento.preventDefault();
-                if (clave !== estado.elegido) { elegir(clave); }
+                if (!enSeleccion(clave)) { elegir(clave); }
                 var ancho = capaEdicion.clientWidth || 540;
                 var alto = capaEdicion.clientHeight || 675;
+                if (esGrupo()) {
+                    moverGrupo(flechas[evento.key][0] / ancho, flechas[evento.key][1] / alto);
+                    return;
+                }
                 cambiar(clave, function (caja) {
                     caja.x += flechas[evento.key][0] / ancho;
                     caja.y += flechas[evento.key][1] / alto;
                 });
             } else if (evento.key === 'Delete' || evento.key === 'Backspace') {
                 evento.preventDefault();
-                if (clave !== estado.elegido) { elegir(clave); }
-                cambiar(clave, function (caja) { caja.oculto = true; });
+                if (!enSeleccion(clave)) { elegir(clave); }
+                if (esGrupo()) { ocultarGrupo(true); } else { cambiar(clave, function (caja) { caja.oculto = true; }); }
             }
         }
 
@@ -1018,13 +1130,26 @@
             var clave = nodo.dataset.ciElemento;
             var asa = evento.target.closest('[data-ci-asa]');
             var capaEdicion = $('[data-ci-edicion]');
-            elegir(clave);
+            var sumar = evento.ctrlKey || evento.metaKey || evento.shiftKey || estado.tocarVarios;
             evento.preventDefault();
+            if (sumar) {
+                alternar(clave);
+                if (!enSeleccion(clave)) { return; }
+            } else if (!esGrupo() || !enSeleccion(clave)) {
+                elegir(clave);
+            } else {
+                estado.elegido = clave;
+            }
             nodo.focus({preventScroll: true});
             if (nodo.setPointerCapture) { nodo.setPointerCapture(evento.pointerId); }
-            arrastre = {clave: clave, nodo: nodo, asa: asa ? asa.dataset.ciAsa : '', x0: evento.clientX, y0: evento.clientY,
-                ancho: capaEdicion.clientWidth || 1, alto: capaEdicion.clientHeight || 1, inicial: copiaCaja(cajaDe(clave), clave),
-                antes: foto(), movido: false, actual: null};
+            var miembros = esGrupo() ? seleccion().map(function (otra) {
+                return {clave: otra, nodo: $('.ci-caja[data-ci-elemento="' + otra + '"]'), inicial: copiaCaja(cajaDe(otra), otra)};
+            }) : null;
+            arrastre = {clave: clave, nodo: miembros ? null : nodo, asa: asa && !miembros ? asa.dataset.ciAsa : '', x0: evento.clientX,
+                y0: evento.clientY, ancho: capaEdicion.clientWidth || 1, alto: capaEdicion.clientHeight || 1,
+                inicial: miembros ? null : copiaCaja(cajaDe(clave), clave), antes: foto(), movido: false, actual: null,
+                grupo: miembros, marco: miembros ? marcoDe(miembros.map(function (miembro) { return miembro.inicial; })) : null,
+                sumado: Boolean(sumar)};
             programarPulsacion(evento, clave);
         }
 
@@ -1044,6 +1169,7 @@
             if (!arrastre.movido && Math.abs(evento.clientX - arrastre.x0) + Math.abs(evento.clientY - arrastre.y0) < umbral) { return; }
             clearTimeout(arrastre.pulsacion);
             arrastre.movido = true;
+            if (arrastre.grupo) { arrastrarGrupo(dx, dy); return; }
             var ini = arrastre.inicial;
             var caja = copiaCaja(ini, arrastre.clave);
             var asa = arrastre.asa;
@@ -1065,6 +1191,22 @@
             ubicar(arrastre.nodo, arrastre.actual);
         }
 
+        function arrastrarGrupo(dx, dy) {
+            var marco = arrastre.marco;
+            var movido = {x: marco.x + Math.min(Math.max(dx, -marco.x), 1 - marco.x - marco.w),
+                y: marco.y + Math.min(Math.max(dy, -marco.y), 1 - marco.y - marco.h), w: marco.w, h: marco.h};
+            var guias = imantar(movido, arrastre.ancho, arrastre.alto);
+            arrastre.actuales = arrastre.grupo.map(function (miembro) {
+                var caja = copiaCaja(miembro.inicial, miembro.clave);
+                caja.x = miembro.inicial.x + movido.x - marco.x;
+                caja.y = miembro.inicial.y + movido.y - marco.y;
+                acotar(caja);
+                if (miembro.nodo) { ubicar(miembro.nodo, caja); }
+                return {clave: miembro.clave, caja: caja};
+            });
+            pintarGuias(guias);
+        }
+
         function terminarArrastre() {
             if (!arrastre) { return; }
             var hecho = arrastre;
@@ -1073,6 +1215,18 @@
             pintarGuias([]);
             if (hecho.nada) { return; }
             if (hecho.fondo) { soltarFondo(hecho); return; }
+            if (hecho.grupo) {
+                if (!hecho.movido || !hecho.actuales) {
+                    if (!hecho.sumado) { elegir(hecho.clave); }
+                    return;
+                }
+                guardarDeshacer(hecho.antes);
+                entrarLibre();
+                hecho.actuales.forEach(function (miembro) { estado.libre[miembro.clave] = miembro.caja; });
+                pintarCajas();
+                componer();
+                return;
+            }
             if (!hecho.movido || !hecho.actual) { return; }
             guardarDeshacer(hecho.antes);
             entrarLibre();
@@ -1100,7 +1254,17 @@
                 return;
             }
             if (boton.dataset.ciCapa) {
-                elegir(boton.dataset.ciCapa === estado.elegido ? '' : boton.dataset.ciCapa);
+                var capa = boton.dataset.ciCapa;
+                if (capa !== 'foto' && (evento.ctrlKey || evento.metaKey || evento.shiftKey || estado.tocarVarios)) {
+                    alternar(capa);
+                } else {
+                    elegir(capa === estado.elegido && !esGrupo() ? '' : capa);
+                }
+                return;
+            }
+            if (boton.hasAttribute('data-ci-varios')) {
+                estado.tocarVarios = !estado.tocarVarios;
+                boton.setAttribute('aria-pressed', estado.tocarVarios ? 'true' : 'false');
                 return;
             }
             if (boton.dataset.ciCapaVer) {
@@ -1143,6 +1307,13 @@
                 });
                 return;
             }
+            if (campo.hasAttribute('data-ci-barra-alinear-grupo') || campo.hasAttribute('data-ci-menu-alinear-grupo')) {
+                var lado = campo.value;
+                campo.value = '';
+                if (campo.hasAttribute('data-ci-menu-alinear-grupo')) { cerrarMenu(true); }
+                alinearGrupo(lado);
+                return;
+            }
             if (campo.hasAttribute('data-ci-barra-placa-elegir')) {
                 var valorPlaca = campo.value;
                 cambiar(estado.elegido, function (caja) {
@@ -1171,7 +1342,7 @@
         });
         capaEdicion.addEventListener('focusin', function (evento) {
             var nodo = evento.target.closest('.ci-caja');
-            if (nodo && nodo.dataset.ciElemento !== estado.elegido) { elegir(nodo.dataset.ciElemento); }
+            if (nodo && !esGrupo() && !enSeleccion(nodo.dataset.ciElemento)) { elegir(nodo.dataset.ciElemento); }
         });
         document.addEventListener('keydown', teclado);
         document.addEventListener('pointerdown', function (evento) {
@@ -1231,6 +1402,7 @@
                 estado.encuadre = datos.encuadre && typeof datos.encuadre === 'object' ? datos.encuadre : null;
                 if (Array.isArray(datos.deshacer)) { estado.deshacer = datos.deshacer; }
                 estado.cajas = {};
+                estado.grupo = [];
                 estado.cajasAuto = datos.cajasAuto && typeof datos.cajasAuto === 'object' ? datos.cajasAuto : {};
                 estado.pocoContraste = [];
                 if (datos.respuesta) { recibir(datos.respuesta); } else { avisoArte({}); pintarCajas(); }
