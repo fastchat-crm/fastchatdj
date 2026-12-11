@@ -142,6 +142,16 @@ class MiMarcaTest(Pantallas):
         self.perfil.refresh_from_db()
         self.assertEqual(self.perfil.nombre_empresa, 'Café Aurora')
 
+    def test_un_color_mal_escrito_no_guarda_nada(self):
+        datos = {'action': 'guardar_tu_marca', 'nombre_empresa': 'Café Aurora', 'descripcion_empresa': 'No debe quedar',
+                 'color_principal': 'rojo', 'color_secundario': '#64748b'}
+        respuesta = self.post(self.dueno, datos)
+        self.assertTrue(respuesta[0]['error'])
+        self.assertIn('#RRGGBB', respuesta[0]['message'])
+        self.assertIsNone(tema_resolucion._leer_guardado(self.dueno.pk))
+        self.perfil.refresh_from_db()
+        self.assertNotEqual(self.perfil.descripcion_empresa, 'No debe quedar')
+
     def test_el_supervisor_cambia_la_voz_pero_no_los_colores(self):
         datos = {'action': 'guardar_tu_marca', 'nombre_empresa': 'Café Aurora', 'descripcion_empresa': 'Nueva',
                  'color_principal': '#111111', 'color_secundario': '#222222'}
