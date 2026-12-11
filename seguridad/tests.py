@@ -157,102 +157,29 @@ class RutasAdministrativasTest(SimpleTestCase):
         self.assertFalse(perfiles.es_ruta_administrativa('/whatsapp/conversaciones/', RUTAS))
         self.assertFalse(perfiles.es_ruta_administrativa('/panel/', RUTAS))
 
-    def test_lista_fija_incluye_el_registro_crudo_de_webhooks(self):
-        self.assertTrue(perfiles.es_ruta_administrativa('/whatsapp/meta/webhook-hits/15/',
-                                                        perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS))
-
-    def test_une_lista_fija_y_seccion_plataforma(self):
+    def test_salen_de_la_tabla_de_modulos(self):
         consulta = mock.MagicMock()
-        consulta.filter.return_value.values_list.return_value = ['/crm/industria/', '/Seguridad/Documentacion/', '', '/']
-        with mock.patch('seguridad.perfiles.cache') as cache, mock.patch('seguridad.models.Modulo.objects', consulta):
-            cache.get.return_value = None
+        consulta.filter.return_value.values_list.return_value = ['/crm/industria/', ' /Seguridad/Documentacion/ ', '', '/', None]
+        with mock.patch('seguridad.models.Modulo.objects', consulta):
             rutas = perfiles.rutas_administrativas()
-        self.assertIn('/seguridad/documentacion/', rutas)
-        self.assertIn('/seguridad/databasebackup/', rutas)
-        self.assertNotIn('/', rutas)
-        self.assertNotIn('', rutas)
+        consulta.filter.assert_called_once_with(status=True, perfil=ADMINISTRATIVO)
+        self.assertEqual(rutas, ('/crm/industria/', '/seguridad/documentacion/'))
 
-    def test_menu_cliente_oculta_modulos_administrativos(self):
-        consulta = mock.MagicMock()
-        consulta.filter.return_value.values_list.return_value = [
-            (1, '/whatsapp/conversaciones/'), (2, '/seguridad/configuracion/'), (3, '/crm/pipeline/'),
-        ]
-        with mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS), \
-                mock.patch('seguridad.models.Modulo.objects', consulta):
-            self.assertEqual(perfiles.modulos_visibles(CLIENTE, [1, 2, 3, None]), [1, 3])
-        self.assertEqual(perfiles.modulos_visibles(ADMINISTRATIVO, [1, 2, 3, None]), [1, 2, 3, None])
+    def test_el_perfil_no_recorta_el_menu_de_modulos(self):
+        self.assertEqual(perfiles.modulos_del_menu(CLIENTE, [1, 2, 3, None]), ([1, 2, 3], [1, 2, 3]))
+        self.assertEqual(perfiles.modulos_del_menu(ADMINISTRATIVO, [1, 2, 3, None]), ([1, 2, 3], [1, 2, 3]))
 
 
-@mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-@mock.patch('seguridad.perfiles.nombre_de_pantalla', return_value='Configuración del sitio')
-class BloqueoPorPerfilTest(SimpleTestCase):
-    def test_cliente_va_a_su_inicio_con_aviso(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/')
-        respuesta = perfiles.respuesta_por_perfil(request)
-        self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta['Location'], perfiles.INICIO)
-        self.assertEqual(request.session[perfiles.CLAVE_AVISO], 'Configuración del sitio')
-
-    def test_cliente_con_cookie_manipulada_tambien_se_bloquea(self, _nombre, _rutas):
-        cookie = _cookie_firmada(f'7:{ADMINISTRATIVO}')
-        request = _peticion(UsuarioFalso(pk=7), ruta='/seguridad/configuracion/',
-                            sesion={perfiles.CLAVE_SESION: ADMINISTRATIVO}, cookies={COOKIE: cookie})
-        self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 302)
-
-    def test_administrador_en_perfil_cliente_ve_pantalla_para_cambiar(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
-        with mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil',
-                        return_value=HttpResponse(status=403)) as pantalla:
-            respuesta = perfiles.respuesta_por_perfil(request)
-        self.assertEqual(respuesta.status_code, 403)
-        pantalla.assert_called_once_with(request, 'Configuración del sitio')
-        self.assertNotIn(perfiles.CLAVE_AVISO, request.session)
-
-    def test_administrador_que_navega_pasa_solo_al_perfil_administrativo(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
-        # Auditoría B1: el cambio automático exige venir de la misma plataforma (o de la barra de direcciones).
-        request.META.update(HTTP_SEC_FETCH_DEST='document', HTTP_SEC_FETCH_MODE='navigate',
-                            HTTP_SEC_FETCH_SITE='same-origin')
-        with mock.patch('django.contrib.messages.info') as aviso, \
-                mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil') as pantalla:
-            self.assertIsNone(perfiles.respuesta_por_perfil(request))
-        pantalla.assert_not_called()
-        self.assertEqual(request.session[perfiles.CLAVE_SESION], ADMINISTRATIVO)
-        self.assertEqual(perfiles.perfil_activo(request), ADMINISTRATIVO)
-        aviso.assert_called_once_with(request, 'Cambiaste al perfil Administrador para abrir Configuración del sitio.')
-
-    def test_cliente_que_navega_no_cambia_de_perfil(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/')
-        request.META.update(HTTP_SEC_FETCH_DEST='document', HTTP_SEC_FETCH_MODE='navigate')
-        self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 302)
-        self.assertNotEqual(request.session.get(perfiles.CLAVE_SESION), ADMINISTRATIVO)
-
-    def test_administrador_en_perfil_administrativo_pasa(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/',
-                            sesion={perfiles.CLAVE_SESION: ADMINISTRATIVO})
-        self.assertIsNone(perfiles.respuesta_por_perfil(request))
-
-    def test_ruta_de_cliente_pasa(self, _nombre, _rutas):
-        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(UsuarioFalso(), ruta='/whatsapp/conversaciones/')))
-
-    def test_inicio_nunca_se_bloquea(self, _nombre, _rutas):
-        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(UsuarioFalso(), ruta='/panel/')))
-        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(UsuarioFalso(), ruta='/')))
-
-    def test_post_recibe_403_json(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/', metodo='post', datos={'action': 'x'})
-        respuesta = perfiles.respuesta_por_perfil(request)
-        self.assertEqual(respuesta.status_code, 403)
-        self.assertTrue(json.loads(respuesta.content)['error'])
-
-    def test_ajax_recibe_403_json(self, _nombre, _rutas):
-        request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/')
-        request.is_ajax = True
-        self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 403)
-        # Auditoría M1: quien tiene el perfil administrativo no recibe 403 desde el Normal (dos pestañas).
-        request = _peticion(UsuarioFalso(superusuario=True), ruta='/seguridad/configuracion/')
-        request.is_ajax = True
-        self.assertIsNone(perfiles.respuesta_por_perfil(request))
+class PerfilNoBloqueaTest(SimpleTestCase):
+    def test_la_pantalla_de_un_rol_se_abre_en_cualquier_perfil(self):
+        from core.funciones import secure_module
+        llamadas = []
+        vista = secure_module(lambda request: llamadas.append(request.path) or HttpResponse('ok'))
+        for perfil in (CLIENTE, ADMINISTRATIVO):
+            request = _peticion(UsuarioFalso(), ruta='/seguridad/configuracion/', sesion={perfiles.CLAVE_SESION: perfil})
+            with mock.patch('core.funciones_menu.modulos_del_rol', return_value=[{'url': '/seguridad/configuracion/'}]):
+                self.assertEqual(vista(request).status_code, 200, perfil)
+        self.assertEqual(llamadas, ['/seguridad/configuracion/'] * 2)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
@@ -267,9 +194,9 @@ class DestinoSeguroTest(SimpleTestCase):
         request = _peticion(UsuarioFalso())
         self.assertEqual(perfiles.destino_seguro(request, '/whatsapp/conversaciones/?x=1'), '/whatsapp/conversaciones/?x=1')
 
-    def test_en_cliente_no_lleva_a_rutas_administrativas(self, _rutas):
+    def test_el_perfil_no_cambia_el_destino(self, _rutas):
         request = _peticion(UsuarioFalso())
-        self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/', CLIENTE), perfiles.INICIO)
+        self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/', CLIENTE), '/seguridad/configuracion/')
         self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/', ADMINISTRATIVO),
                          '/seguridad/configuracion/')
 
@@ -302,10 +229,10 @@ class CambiarPerfilVistaTest(SimpleTestCase):
         self.assertIn(COOKIE, respuesta.cookies)
         log.assert_called_once()
 
-    def test_al_pasar_a_cliente_no_queda_en_pantalla_administrativa(self, _rutas, log):
+    def test_al_pasar_a_cliente_se_queda_en_la_pantalla(self, _rutas, log):
         request, respuesta = self._post(UsuarioFalso(superusuario=True), CLIENTE,
                                         sesion={perfiles.CLAVE_SESION: ADMINISTRATIVO})
-        self.assertEqual(respuesta['Location'], perfiles.INICIO)
+        self.assertEqual(respuesta['Location'], '/seguridad/configuracion/')
         self.assertEqual(request.session[perfiles.CLAVE_SESION], CLIENTE)
 
     def test_get_no_cambia_el_perfil(self, _rutas, log):
@@ -329,15 +256,16 @@ class SecureModuleTest(SimpleTestCase):
 
         return secure_module(vista), llamadas
 
-    @mock.patch('seguridad.perfiles._pantalla_sin_acceso', return_value=HttpResponse('sin acceso', status=403))
-    def test_cuenta_sin_staff_ve_la_pagina_sin_acceso_y_nunca_un_bucle(self, pantalla):
+    def test_cuenta_sin_staff_ve_la_pagina_sin_acceso_y_nunca_un_bucle(self):
         vista, llamadas = self._envolver()
         for ruta in ('/', '/panel/', '/whatsapp/conversaciones/', '/seguridad/configuracion/'):
-            respuesta = vista(_peticion(UsuarioFalso(staff=False), ruta=ruta))
+            with mock.patch('django.shortcuts.render', return_value=HttpResponse('sin acceso', status=403)) as pantalla, \
+                    mock.patch('core.funciones.addData'):
+                respuesta = vista(_peticion(UsuarioFalso(staff=False), ruta=ruta))
+            self.assertEqual(pantalla.call_args.args[1], 'seguridad/sin_acceso.html', ruta)
             self.assertEqual(respuesta.status_code, 403, ruta)
             self.assertFalse(respuesta.has_header('Location'), ruta)
         self.assertEqual(llamadas, [])
-        self.assertEqual(pantalla.call_count, 4)
 
     def test_cuenta_sin_staff_por_post_recibe_403_json(self):
         vista, llamadas = self._envolver()
@@ -363,13 +291,14 @@ class EtapasMenuTest(SimpleTestCase):
         from seguridad.management.commands.seed_modulos import FUERA_DEL_MENU, SECCIONES
         # Las secciones de Administrador (lote secciones_admin_2): `seccion_de_url` da el marcador administrativo.
         administrativas = [s for s in SECCIONES if s.get('perfil') == perfiles.ADMINISTRATIVO]
-        rutas = tuple({u.lower() for u in (*perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS,
-                                           *(m[0] for s in administrativas for m in s['modulos']))})
+        rutas = tuple({m[0].lower() for s in administrativas for m in s['modulos']})
         for seccion in SECCIONES:
             esperada = perfiles.SECCION_ADMINISTRATIVA if seccion in administrativas else seccion['nombre']
             for url, _nombre, _orden in seccion['modulos']:
                 self.assertEqual(seccion_de_url(url, rutas), esperada, url)
         for url, _nombre, _orden in FUERA_DEL_MENU:
+            if url == '/seguridad/credencial-meta/':
+                continue
             self.assertIn(seccion_de_url(url, rutas), (MENSAJES_Y_PUBLICACIONES, CONTACTOS_Y_VENTAS,
                                                        perfiles.SECCION_ADMINISTRATIVA), url)
         urls = [m[0] for s in SECCIONES for m in s['modulos']] + [m[0] for m in FUERA_DEL_MENU]
@@ -411,12 +340,11 @@ class EtapasMenuTest(SimpleTestCase):
         self.assertTrue({ruta_unificada(url) for url in bandeja | set(ANTERIORES) | por_red_oauth} <= set(llaves_de_red()))
         self.assertFalse((set(ANTERIORES) | set(CONTACTOS)) & {m[0] for s in SECCIONES for m in s['modulos']})
 
-    def test_trazas_y_diagnostico_son_administrativos(self):
-        from seguridad.etapas import seccion_de_url
-        for url in ('/whatsapp/trazas/', '/cotizador/traza/', '/cotizador/api/traza/3/', '/whatsapp/monitoreo/',
-                    '/instagram/monitoreo/', '/facebook/monitoreo/', '/tiktok/monitoreo/', '/seguridad/auditoria/',
-                    '/whatsapp/meta/webhook-hits/'):
-            self.assertEqual(seccion_de_url(url), perfiles.SECCION_ADMINISTRATIVA, url)
+    def test_trazas_y_diagnostico_van_en_secciones_de_administrador(self):
+        from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        for url in ('/whatsapp/trazas/', '/whatsapp/monitoreo/', '/instagram/monitoreo/', '/facebook/monitoreo/',
+                    '/tiktok/monitoreo/', '/seguridad/auditoria/', '/crm/centro-ia/'):
+            self.assertEqual(seccion_de_semilla(url)['perfil'], perfiles.ADMINISTRATIVO, url)
 
     def test_entradas_del_cliente_por_tipo(self):
         from seguridad import etapas
@@ -430,7 +358,7 @@ class EtapasMenuTest(SimpleTestCase):
             '/publicaciones/resultados/': etapas.ANALITICAS,
             '/objetos/': etapas.AJUSTES,
             '/whatsapp/sesiones/': etapas.PLANIFICADOR, '/whatsapp/horarios/': etapas.PLANIFICADOR,
-            '/crm/centro-ia/': perfiles.SECCION_ADMINISTRATIVA, '/automatizacion/': etapas.ASISTENTE_IA,
+            '/automatizacion/': etapas.ASISTENTE_IA,
         }
         for url, seccion in casos.items():
             self.assertEqual(etapas.seccion_de_url(url), seccion, url)

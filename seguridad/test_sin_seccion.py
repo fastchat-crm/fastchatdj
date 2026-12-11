@@ -82,14 +82,10 @@ class SecureModuleSinPermisoTest(SimpleTestCase):
         request = RequestFactory().get('/whatsapp/campanas/')
         request.user = _usuario()
         request.session = {}
-        modulos = mock.MagicMock()
-        modulos.annotate.return_value.filter.return_value.exists.return_value = False
         llamada = []
         vista = funciones.secure_module(lambda r: llamada.append(r) or HttpResponse('vista'))
-        with mock.patch.object(funciones, 'GroupModulo'), mock.patch.object(funciones, 'Modulo') as Modulo, \
-                mock.patch.object(perfiles, 'respuesta_por_perfil', return_value=None), \
+        with mock.patch('core.funciones_menu.modulos_del_rol', return_value=[{'url': '/whatsapp/sesiones/'}]), \
                 mock.patch.object(perfiles, 'respuesta_sin_seccion', return_value=HttpResponse('sin', status=403)) as sin:
-            Modulo.objects.filter.return_value = modulos
             respuesta = vista(request)
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(llamada, [])

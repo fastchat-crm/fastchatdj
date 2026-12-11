@@ -1,5 +1,5 @@
 """Perfil Administrador con menú propio (2026-11-27): menú solo de administración, selector Normal | Administrador
-en el menú del avatar, inicio por perfil, la regla "el Administrador abre una pantalla de cliente" y Configurar IA.
+en el menú del avatar, inicio por perfil, el perfil que solo cambia el menú (2026-12-09) y Configurar IA.
   DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python \
       /home/fastchat/staging_diseno/correr_pruebas.py seguridad.test_perfil_administrador
 Las clases SimpleTestCase no tocan la base; las TestCase usan la SQLite en memoria. Ver .ai/docs/perfiles.md §15.
@@ -36,7 +36,6 @@ REPORTES_IA = ['Uso y costos', 'Consumo por usuario', 'Alertas de consumo', 'Tra
 RUTAS_MENU_IA = [url for url, _nombre, _orden in etapas.ENTRADAS_CONFIGURAR_IA]
 RUTAS_IA = [url for url in RUTAS_MENU_IA if url.startswith('/crm/centro-ia/') and '?' not in url]
 INICIO_ADMIN = '/panel/'
-RUTAS = tuple(sorted(set(perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS) | {'/seguridad/documentacion/'}))
 NAVEGACION = {'HTTP_SEC_FETCH_DEST': 'document', 'HTTP_SEC_FETCH_MODE': 'navigate', 'HTTP_SEC_FETCH_SITE': 'same-origin'}
 
 _entorno = {}
@@ -74,6 +73,16 @@ def _secciones_admin_de_la_semilla():
 
 def _menu_admin_de_la_semilla(visibles=None):
     return etapas.armar_secciones_administrativas(_secciones_admin_de_la_semilla(), visibles)
+
+
+def _rutas_admin_de_la_semilla():
+    return tuple(sorted({m.url.lower() for s in _secciones_admin_de_la_semilla() for m in s.modulos}))
+
+
+def _grupos_admin():
+    """Las secciones de Administrador como las entrega `core.funciones_menu.arbol_menu` (con `modulos_activos`)."""
+    return [SimpleNamespace(nombre=s.nombre, icono=s.icono, modulos_activos=s.modulos)
+            for s in _secciones_admin_de_la_semilla()]
 
 
 def _grupos_cliente():
@@ -143,7 +152,7 @@ class MenuAdministradorTest(SimpleTestCase):
         self.assertEqual([s.nombre for s in secciones], SECCIONES_ADMINISTRADOR)
         for seccion in secciones:
             for modulo in seccion.modulos_activos:
-                self.assertTrue(perfiles.es_ruta_administrativa(modulo.url, RUTAS), modulo.url)
+                self.assertTrue(perfiles.es_ruta_administrativa(modulo.url, _rutas_admin_de_la_semilla()), modulo.url)
         urls = {m.url for s in secciones for m in s.modulos_activos}
         for url in ('/conversaciones/', '/publicaciones/', '/contactos/', '/whatsapp/campanas/', '/whatsapp/sesiones/',
                     '/crm/entrenamiento/', '/crm/perfil_empresa/'):
@@ -183,8 +192,6 @@ class MenuAdministradorTest(SimpleTestCase):
     def test_las_rutas_de_ia_son_administrativas_y_de_su_seccion(self):
         from seguridad.management.commands.seed_modulos import seccion_de_semilla
         for url in RUTAS_MENU_IA:
-            self.assertTrue(perfiles.es_ruta_administrativa(url, perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS), url)
-            self.assertEqual(etapas.seccion_de_url(url), perfiles.SECCION_ADMINISTRATIVA)
             esperada = etapas.REPORTES_IA if url.startswith('/crm/centro-ia/uso/') else etapas.CONFIGURAR_IA
             self.assertEqual(seccion_de_semilla(url)['nombre'], esperada, url)
         for url in ('/crm/centro-ia/', '/crm/equipos-marca/', '/crm/centro-ia/ver-clave/'):
@@ -205,30 +212,23 @@ class MenuRenderTest(SimpleTestCase):
     """El menú lateral de templates/base.html en cada perfil."""
 
     def test_administrador_solo_ve_administracion_con_un_rotulo_arriba(self):
-        grupos = _menu_admin_de_la_semilla()
+        grupos = _grupos_admin()
         menu = _menu_lateral(_html_base(grupos, ADMINISTRATIVO, True))
         self.assertRegex(menu, r'<li class="menu-label pt-0 mt-0">\s*<span>Administración</span>')
         self.assertNotIn('<span>Menu</span>', menu)
-        self.assertNotIn('<span>Panel</span>', menu)
-        self.assertNotIn('data-menu-titulo', menu)
-        self.assertNotIn('data-red-titulo', menu)
         nombres = re.findall(r'<i class="[^"]+ menu-icon"></i>\s*<span>([^<]+)</span>', menu)
-        self.assertEqual(nombres, SECCIONES_ADMINISTRADOR)
+        self.assertEqual(nombres, ['Panel'] + SECCIONES_ADMINISTRADOR)
         for seccion in SECCIONES_CLIENTE:
             self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
-        self.assertRegex(menu, r'<a class="nav-link [^"]*" href="/seguridad/resumen-plataforma/">\s*'
-                               r'<i class="fa fa-gauge-high')
         ia = menu[menu.index('id="sidebarIA·Configuración"'):]
         ia = ia[:ia.index('</ul>')]
-        self.assertEqual(re.findall(r'>([^<>]+)</a>', ia), CONFIGURAR_IA)
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', ia), ['Centro de IA'] + CONFIGURAR_IA)
         reportes = menu[menu.index('id="sidebarIA·Reportes"'):]
         reportes = reportes[:reportes.index('</ul>')]
         self.assertEqual(re.findall(r'>([^<>]+)</a>', reportes), REPORTES_IA)
-        # La URL ya trae `?`: el menú le suma sus parámetros con `&`, no con otro `?` (sería tab="alertas?").
         self.assertIn('href="/crm/centro-ia/uso/?tab=alertas&amp;', reportes)
         self.assertNotIn('?tab=alertas?', reportes)
-        self.assertNotIn('>Centro de IA</a>', menu)
-        self.assertIn('data-buscar="Claves y proveedores"', ia)
+        self.assertIn('data-buscar="claves y proveedores"', ia)
 
     def test_normal_igual_que_antes_sin_administracion(self):
         menu = _menu_lateral(_html_base(_grupos_cliente(), CLIENTE, False, ruta='/whatsapp/campanas/'))
@@ -241,9 +241,8 @@ class MenuRenderTest(SimpleTestCase):
             self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
 
     def test_la_entrada_activa_y_su_seccion_abierta_en_el_administrador(self):
-        grupos = _menu_admin_de_la_semilla()
-        menu = _menu_lateral(_html_base(grupos, ADMINISTRATIVO, True, ruta='/crm/centro-ia/modelos/',
-                                        group=etapas.CONFIGURAR_IA))
+        menu = _menu_lateral(_html_base(_grupos_admin(), ADMINISTRATIVO, True, ruta='/crm/centro-ia/modelos/',
+                                        group=etapas.CONFIGURAR_IA, modulo_activo_url='/crm/centro-ia/modelos/'))
         self.assertIn('class="collapse show"\n                                 id="sidebarIA·Configuración"', menu)
         self.assertEqual(re.findall(r'<a class="nav-link active"[^>]*>([^<]+)</a>', menu), ['Modelos y precios'])
 
@@ -318,25 +317,13 @@ class InicioPorPerfilTest(SimpleTestCase):
         self.assertEqual(perfiles.inicio_de(ADMINISTRATIVO), '/panel/')
         self.assertEqual(perfiles.inicio_de(None), '/panel/')
 
-    @mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-    def test_raiz_y_panel_pintan_el_panel_del_administrador(self, _rutas):
-        # Desde el 2026-12-07 el inicio del Administrador es su propio panel en /panel/ (seguridad/panel_admin.py): ni
-        # "/" ni "/panel/" redirigen al resumen de la plataforma, y no cambian el perfil.
-        for ruta in ('/', '/panel/'):
-            peticion = _peticion(ruta, cabeceras=NAVEGACION)
-            self.assertIsNone(perfiles.respuesta_por_perfil(peticion), ruta)
-            self.assertEqual(peticion.session[perfiles.CLAVE_SESION], ADMINISTRATIVO, ruta)
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, cabeceras=NAVEGACION)), ruta)
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, ajax=True, cabeceras=NAVEGACION)), ruta)
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, metodo='post')), ruta)
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta)), ruta)
-        self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(perfiles.RESUMEN_PLATAFORMA, cabeceras=NAVEGACION)))
+    def test_raiz_y_panel_no_cambian_el_perfil(self):
+        for ruta in ('/', '/panel/', perfiles.RESUMEN_PLATAFORMA):
+            self.assertEqual(perfiles.perfil_activo(_peticion(ruta, cabeceras=NAVEGACION)), ADMINISTRATIVO, ruta)
+            self.assertEqual(perfiles.perfil_activo(_peticion(ruta, perfil=CLIENTE, cabeceras=NAVEGACION)), CLIENTE, ruta)
 
-    @mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-    def test_sin_superusuario_no_redirige_para_no_entrar_en_bucle(self, _rutas):
+    def test_el_miembro_del_grupo_administrador_tambien_inicia_en_el_panel(self):
         miembro = UsuarioFalso(superusuario=False, grupos=(perfiles.GRUPO_ADMINISTRACION,))
-        for ruta in ('/', '/panel/'):
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, usuario=miembro, cabeceras=NAVEGACION)), ruta)
         self.assertEqual(perfiles.inicio_de(perfiles.perfil_activo(_peticion('/', usuario=miembro))), INICIO_ADMIN)
 
     def test_la_miga_de_inicio_apunta_al_inicio_del_perfil(self):
@@ -372,54 +359,11 @@ class InicioPorPerfilTest(SimpleTestCase):
         self.assertRegex(html, r'href="/panel/"\s+class="btn btn-default btn-sm">')
 
 
-@mock.patch('seguridad.perfiles.nombre_de_pantalla', return_value='Configuración del sitio')
-@mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
 class AdministradorAbreRutaDeClienteTest(SimpleTestCase):
-    """En perfil Administrador, una pantalla de cliente se abre y el perfil pasa a Normal, solo en GET de página
-    completa; POST, AJAX, fetch y precargas se atienden sin cambiar de perfil."""
+    """Desde el 2026-12-09 el perfil solo cambia el menú: una pantalla de cliente se atiende en el perfil Administrador
+    sin cambiarlo y sin escribir la cookie de la última elección."""
 
-    def perfil_tras(self, request):
-        self.assertIsNone(perfiles.respuesta_por_perfil(request))
-        return request.session[perfiles.CLAVE_SESION]
-
-    def test_get_de_pagina_completa_pasa_a_normal(self, _rutas, _nombre):
-        for cabeceras in (NAVEGACION, {**NAVEGACION, 'HTTP_SEC_FETCH_SITE': 'cross-site'}):
-            request = _peticion('/whatsapp/campanas/', cabeceras=cabeceras)
-            self.assertEqual(self.perfil_tras(request), CLIENTE)
-            self.assertEqual(request._fc_perfil_activo, CLIENTE)
-
-    def test_post_ajax_fetch_y_precargas_no_cambian_el_perfil(self, _rutas, _nombre):
-        casos = (
-            _peticion('/whatsapp/campanas/', metodo='post', datos={'action': 'x'}),
-            _peticion('/whatsapp/campanas/', ajax=True),
-            _peticion('/whatsapp/campanas/', cabeceras={'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}),
-            _peticion('/whatsapp/campanas/', cabeceras={'HTTP_SEC_FETCH_DEST': 'empty', 'HTTP_SEC_FETCH_MODE': 'cors'}),
-            _peticion('/whatsapp/campanas/', cabeceras={'HTTP_SEC_FETCH_DEST': 'iframe', 'HTTP_SEC_FETCH_MODE': 'navigate'}),
-            _peticion('/whatsapp/campanas/', cabeceras={**NAVEGACION, 'HTTP_SEC_PURPOSE': 'prefetch'}),
-            _peticion('/whatsapp/campanas/', cabeceras={**NAVEGACION, 'HTTP_PURPOSE': 'prefetch'}),
-            _peticion('/whatsapp/campanas/', cabeceras={**NAVEGACION, 'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}),
-            _peticion('/whatsapp/campanas/'),
-            _peticion('/whatsapp/campanas/', metodo='head', cabeceras=NAVEGACION),
-        )
-        for request in casos:
-            self.assertEqual(self.perfil_tras(request), ADMINISTRATIVO, (request.method, dict(request.headers)))
-
-    def test_pantallas_administrativas_y_comunes_no_cambian_el_perfil(self, _rutas, _nombre):
-        for ruta in ('/seguridad/configuracion/', '/crm/centro-ia/claves/', '/perfilpanel/'):
-            self.assertEqual(self.perfil_tras(_peticion(ruta, cabeceras=NAVEGACION)), ADMINISTRATIVO, ruta)
-
-    def test_el_cambio_no_escribe_la_cookie_de_la_ultima_eleccion(self, _rutas, _nombre):
-        from core.funciones import secure_module
-
-        def vista(request):
-            return HttpResponse('ok')
-        request = _peticion('/whatsapp/campanas/', cabeceras=NAVEGACION)
-        respuesta = secure_module(vista)(request)
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertNotIn(COOKIE, respuesta.cookies)
-        self.assertEqual(request.session[perfiles.CLAVE_SESION], CLIENTE)
-
-    def test_por_secure_module_la_vista_se_atiende_en_los_dos_casos(self, _rutas, _nombre):
+    def test_la_vista_se_atiende_sin_cambiar_el_perfil(self):
         from core.funciones import secure_module
         llamadas = []
 
@@ -428,36 +372,26 @@ class AdministradorAbreRutaDeClienteTest(SimpleTestCase):
             return HttpResponse('ok')
         envuelta = secure_module(vista)
         self.assertEqual(envuelta(_peticion('/whatsapp/campanas/', metodo='post')).status_code, 200)
-        self.assertEqual(envuelta(_peticion('/whatsapp/campanas/', cabeceras=NAVEGACION)).status_code, 200)
-        self.assertEqual(llamadas, [('POST', ADMINISTRATIVO), ('GET', CLIENTE)])
-
-    def test_el_normal_sigue_sin_abrir_rutas_administrativas(self, _rutas, _nombre):
-        for ruta in ('/seguridad/configuracion/', *RUTAS_IA):
-            solo_normal = UsuarioFalso(superusuario=False)
-            respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, usuario=solo_normal))
-            self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO), ruta)
-            respuesta = perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, metodo='post', usuario=solo_normal))
-            self.assertEqual(respuesta.status_code, 403, ruta)
-            self.assertTrue(json.loads(respuesta.content)['error'])
-            # Auditoría M1: quien tiene el perfil administrativo no recibe 403 en el Normal (dos pestañas).
-            self.assertIsNone(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE, metodo='post')), ruta)
-            with mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil', return_value=HttpResponse(status=403)):
-                self.assertEqual(perfiles.respuesta_por_perfil(_peticion(ruta, perfil=CLIENTE)).status_code, 403, ruta)
+        request = _peticion('/whatsapp/campanas/', cabeceras=NAVEGACION)
+        respuesta = envuelta(request)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn(COOKIE, respuesta.cookies)
+        self.assertEqual(llamadas, [('POST', ADMINISTRATIVO), ('GET', ADMINISTRATIVO)])
+        self.assertEqual(request.session[perfiles.CLAVE_SESION], ADMINISTRATIVO)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
-@mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
 class DestinoPorPerfilTest(SimpleTestCase):
-    def test_cada_perfil_solo_vuelve_a_sus_pantallas(self, _rutas):
+    def test_vuelve_a_cualquier_ruta_local_en_los_dos_perfiles(self):
         request = _peticion('/seguridad/perfil-activo/', metodo='post')
         inicio = perfiles.INICIO_ADMINISTRATIVO
         self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/?x=1', ADMINISTRATIVO, inicio),
                          '/seguridad/configuracion/?x=1')
-        self.assertEqual(perfiles.destino_seguro(request, '/whatsapp/campanas/', ADMINISTRATIVO, inicio), inicio)
-        self.assertEqual(perfiles.destino_seguro(request, '/panel/', ADMINISTRATIVO, inicio), inicio)
+        self.assertEqual(perfiles.destino_seguro(request, '/whatsapp/campanas/', ADMINISTRATIVO, inicio),
+                         '/whatsapp/campanas/')
         self.assertEqual(perfiles.destino_seguro(request, '//otro.com/', ADMINISTRATIVO, inicio), inicio)
         self.assertEqual(perfiles.destino_seguro(request, '/whatsapp/campanas/#x', CLIENTE), '/whatsapp/campanas/#x')
-        self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/', CLIENTE), perfiles.INICIO)
+        self.assertEqual(perfiles.destino_seguro(request, '/seguridad/configuracion/', CLIENTE), '/seguridad/configuracion/')
 
 
 def _cliente_http(usuario, perfil, **kwargs):
@@ -504,7 +438,7 @@ class InterruptorPostTest(BaseConUsuarios):
         cliente = _cliente_http(self.jefe, CLIENTE)
         for siguiente, esperado in (('/crm/centro-ia/uso/', '/crm/centro-ia/uso/'),
                                     ('https://otro.com/', perfiles.INICIO_ADMINISTRATIVO),
-                                    ('/whatsapp/campanas/', perfiles.INICIO_ADMINISTRATIVO)):
+                                    ('/whatsapp/campanas/', '/whatsapp/campanas/')):
             respuesta = cliente.post('/seguridad/perfil-activo/', {'perfil': ADMINISTRATIVO, 'next': siguiente})
             self.assertEqual(respuesta['Location'], esperado, siguiente)
 
@@ -563,11 +497,10 @@ class MenuConAddDataTest(BaseConUsuarios):
         # Sin redes no salen las entradas multirred, pero desde el 2026-12-05 cada sección de cliente tiene alguna genérica
         # (Conversaciones, Analítica de mensajes, Conexión de redes sociales), así que salen todas.
         self.assertEqual([g.nombre for g in data['grupos']], SECCIONES_CLIENTE)
-        self.assertNotIn('menu_administrativo', data)
+        self.assertFalse(data['menu_administrativo'])
         self.assertEqual(data['inicio_perfil'], perfiles.INICIO)
         self.assertEqual(data['migas'][0], {'texto': 'Inicio', 'url': perfiles.INICIO})
-        administrativas = {m.id for url, m in self.modulos.items() if perfiles.es_ruta_administrativa(url)}
-        self.assertFalse(administrativas & set(data['modulos_permitidos_id']))
+        self.assertEqual(set(data['modulos_permitidos_id']), {m.id for m in self.modulos.values()})
 
     def test_en_el_panel_la_miga_es_solo_inicio_y_el_resumen_cuelga_de_el(self):
         data = self.datos(ADMINISTRATIVO, ruta=perfiles.INICIO_ADMINISTRATIVO)
@@ -641,7 +574,8 @@ class ConfigurarIATest(BaseConUsuarios):
         for ruta in RUTAS_IA:
             cliente = _cliente_http(self.comun, CLIENTE)
             respuesta = cliente.get(ruta)
-            self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO), ruta)
+            self.assertEqual(respuesta.status_code, 403, ruta)
+            self.assertNotIn('Location', respuesta, ruta)
             respuesta = cliente.post(ruta, {'action': 'precios_topes'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
             self.assertEqual(respuesta.status_code, 403, ruta)
 
@@ -746,7 +680,7 @@ class FichaClienteTest(BaseConUsuarios):
 
     def test_solo_el_administrador_y_un_cliente_que_existe(self):
         respuesta = _cliente_http(self.comun, CLIENTE).get(f'/autenticacion/personas/?action=ficha&pk={self.cliente.pk}')
-        self.assertEqual((respuesta.status_code, respuesta['Location']), (302, perfiles.INICIO))
+        self.assertEqual(respuesta.status_code, 403)
         respuesta = _cliente_http(self.jefe, ADMINISTRATIVO).get('/autenticacion/personas/?action=ficha&pk=999999')
         self.assertEqual((respuesta.status_code, respuesta['Location']), (302, '/autenticacion/personas/'))
 

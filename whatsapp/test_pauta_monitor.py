@@ -537,11 +537,10 @@ class BaseDeDatosTest(TestCase):
     def test_rutas_y_menu(self):
         from django.urls import resolve
         from seguridad import etapas
-        from seguridad.perfiles import es_ruta_administrativa
         for ruta in (vista.URL_CLIENTE, vista.URL_ADMIN):
             self.assertIs(resolve(ruta).func, vista.pautaIaView)
         self.assertEqual(etapas.seccion_de_url(vista.URL_CLIENTE), etapas.CAMPANAS)
-        self.assertTrue(es_ruta_administrativa(vista.URL_ADMIN, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
-        self.assertFalse(es_ruta_administrativa(vista.URL_CLIENTE, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
         from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        self.assertEqual(seccion_de_semilla(vista.URL_ADMIN)['perfil'], 'administrativo')
+        self.assertIsNone(seccion_de_semilla(vista.URL_CLIENTE))
         self.assertEqual(seccion_de_semilla(vista.URL_ADMIN)['nombre'], 'Resultados de clientes')

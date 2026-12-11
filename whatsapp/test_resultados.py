@@ -373,15 +373,14 @@ class ResultadosTest(TestCase):
     def test_rutas_y_menu(self):
         from django.urls import resolve
         from seguridad import etapas
-        from seguridad.perfiles import es_ruta_administrativa
         for ruta, funcion in ((vista.URL_RED, vista.resultadosRedView), (vista.URL_PAUTA, vista.resultadosPautaView),
                               (vista.URL_RED_ADMIN, vista.resultadosRedView), (vista.URL_PAUTA_ADMIN, vista.resultadosPautaView)):
             self.assertIs(resolve(ruta).func, funcion)
         self.assertEqual(etapas.seccion_de_url(vista.URL_RED), etapas.ANALITICAS)
         self.assertEqual(etapas.seccion_de_url(vista.URL_PAUTA), etapas.CAMPANAS)
-        self.assertTrue(es_ruta_administrativa(vista.URL_RED_ADMIN, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
-        self.assertFalse(es_ruta_administrativa(vista.URL_RED, etapas.PANTALLAS_SOLO_ADMINISTRATIVAS))
         from seguridad.management.commands.seed_modulos import seccion_de_semilla
+        self.assertEqual(seccion_de_semilla(vista.URL_RED_ADMIN)['perfil'], 'administrativo')
+        self.assertIsNone(seccion_de_semilla(vista.URL_RED))
         self.assertEqual(seccion_de_semilla(vista.URL_PAUTA_ADMIN)['nombre'], 'Resultados de clientes')
 
     def test_run_checks_sin_errores(self):

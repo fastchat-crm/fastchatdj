@@ -1,5 +1,5 @@
 """Hallazgos «Medio» M1-M5 y B1 de `staging_diseno/propuestas/auditoria_perfiles_urls_2026-12-05.md`.
-Las clases SimpleTestCase no tocan la base; las TestCase usan la SQLite en memoria:
+Las pruebas usan la SQLite en memoria:
 
     DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python \\
         /home/fastchat/staging_diseno/correr_pruebas.py seguridad.test_auditoria_medio
@@ -15,11 +15,10 @@ django.setup()
 
 from django.core.cache import cache  # noqa: E402
 from django.http import HttpResponse  # noqa: E402
-from django.test import Client, RequestFactory, SimpleTestCase, TestCase  # noqa: E402
+from django.test import Client, RequestFactory, TestCase  # noqa: E402
 
 from seguridad import perfiles  # noqa: E402
-from seguridad.perfiles import ADMINISTRATIVO, CLIENTE  # noqa: E402
-from seguridad.test_perfil_administrador import NAVEGACION, RUTAS, UsuarioFalso, _peticion  # noqa: E402
+from seguridad.perfiles import ADMINISTRATIVO  # noqa: E402
 
 _entorno = {}
 
@@ -43,66 +42,6 @@ def dar_modulo(usuario, url, activo=True):
     if not activo:
         GroupModulo.objects.filter(pk=rol.pk).update(status=False)
     usuario.groups.add(grupo)
-
-
-@mock.patch('seguridad.perfiles.nombre_de_pantalla', return_value='Configuración del sitio')
-@mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-class DosPestanasTest(SimpleTestCase):
-    """M1: abrir una pantalla de cliente en otra pestaña ya no deja la pestaña administrativa con 403."""
-
-    def test_dos_pestanas_ya_no_se_pisan(self, _rutas, _nombre):
-        sesion = {perfiles.CLAVE_SESION: CLIENTE}
-
-        def pedir(ruta, metodo='get', cabeceras=NAVEGACION):
-            request = _peticion(ruta, metodo=metodo, cabeceras=cabeceras)
-            request.session = sesion
-            return perfiles.respuesta_por_perfil(request)
-
-        self.assertIsNone(pedir('/seguridad/configuracion/'))
-        self.assertEqual(sesion[perfiles.CLAVE_SESION], ADMINISTRATIVO)
-        self.assertIsNone(pedir('/whatsapp/campanas/'))
-        self.assertEqual(sesion[perfiles.CLAVE_SESION], CLIENTE)
-        with self.assertLogs('seguridad.perfiles', level='INFO') as registro:
-            self.assertIsNone(pedir('/seguridad/configuracion/', metodo='post', cabeceras={}))
-        self.assertIn('Acción administrativa desde el perfil Normal', registro.output[-1])
-        self.assertEqual(sesion[perfiles.CLAVE_SESION], CLIENTE)
-        request = _peticion('/seguridad/configuracion/', perfil=CLIENTE, ajax=True)
-        self.assertIsNone(perfiles.respuesta_por_perfil(request))
-
-    def test_quien_solo_tiene_el_normal_sigue_con_403(self, _rutas, _nombre):
-        solo_normal = UsuarioFalso(superusuario=False)
-        for request in (_peticion('/seguridad/configuracion/', perfil=CLIENTE, metodo='post', usuario=solo_normal),
-                        _peticion('/seguridad/configuracion/', perfil=CLIENTE, ajax=True, usuario=solo_normal)):
-            respuesta = perfiles.respuesta_por_perfil(request)
-            self.assertEqual(respuesta.status_code, 403)
-            self.assertEqual(json.loads(respuesta.content)['message'],
-                             'Esta acción es exclusiva de la administración de la plataforma.')
-
-
-@mock.patch('seguridad.perfiles._pantalla_cambio_de_perfil', return_value=HttpResponse('cambiar', status=403))
-@mock.patch('seguridad.perfiles.nombre_de_pantalla', return_value='Configuración del sitio')
-@mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS)
-class CambioDesdeOtroSitioTest(SimpleTestCase):
-    """B1: el cambio automático a Administrador solo desde la misma plataforma o la barra de direcciones."""
-
-    def test_desde_otro_sitio_sale_la_pantalla_de_cambio(self, _rutas, _nombre, pantalla):
-        for sitio in ('cross-site', 'same-site'):
-            request = _peticion('/seguridad/configuracion/', perfil=CLIENTE,
-                                cabeceras={**NAVEGACION, 'HTTP_SEC_FETCH_SITE': sitio})
-            self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 403, sitio)
-            self.assertEqual(request.session[perfiles.CLAVE_SESION], CLIENTE, sitio)
-        sin_sitio = {k: v for k, v in NAVEGACION.items() if k != 'HTTP_SEC_FETCH_SITE'}
-        request = _peticion('/seguridad/configuracion/', perfil=CLIENTE, cabeceras=sin_sitio)
-        self.assertEqual(perfiles.respuesta_por_perfil(request).status_code, 403)
-        self.assertEqual(pantalla.call_count, 3)
-
-    def test_desde_la_plataforma_o_la_barra_cambia(self, _rutas, _nombre, pantalla):
-        for sitio in ('same-origin', 'none'):
-            request = _peticion('/seguridad/configuracion/', perfil=CLIENTE,
-                                cabeceras={**NAVEGACION, 'HTTP_SEC_FETCH_SITE': sitio})
-            self.assertIsNone(perfiles.respuesta_por_perfil(request), sitio)
-            self.assertEqual(request.session[perfiles.CLAVE_SESION], ADMINISTRATIVO, sitio)
-        pantalla.assert_not_called()
 
 
 class AltaManualWhatsAppTest(TestCase):
