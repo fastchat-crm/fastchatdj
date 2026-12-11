@@ -13,6 +13,7 @@ Reglas que no se rompen:
   `ConfigMeta`).
 - En los gráficos y promedios de pauta no entran fechas desde hoy ni días cuyo estado guardado no tiene gasto (None).
 """
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -23,6 +24,7 @@ from django.utils import timezone
 
 from . import metricas_diarias as md
 
+ID_PAUTA_VALIDO = re.compile(r'act_\d+')
 REDES = ('instagram', 'facebook', 'tiktok', 'youtube', 'linkedin')
 NOMBRE_RED = {'instagram': 'Instagram', 'facebook': 'Facebook', 'tiktok': 'TikTok', 'youtube': 'YouTube',
               'linkedin': 'LinkedIn'}
@@ -294,7 +296,7 @@ def cuentas_publicitarias(sesiones):
     configuradas, sin_token = set(), set()
     for config in ConfigMeta.objects.filter(sesion__in=sesiones).exclude(ad_account_id=''):
         act = _act(config.ad_account_id)
-        if not act:
+        if not act or not ID_PAUTA_VALIDO.fullmatch(act):
             continue
         (configuradas if MetaAdsService(config).configurado else sin_token).add(act)
     for act in configuradas - set(duenas):
@@ -305,6 +307,22 @@ def cuentas_publicitarias(sesiones):
     visibles = sorted(a for a in configuradas if duenas.get(a) in ids)
     ajenas = sorted(a for a in configuradas if a not in visibles)
     return visibles, ajenas, sorted(sin_token - configuradas)
+
+
+def cuentas_invalidas(sesiones):
+    """Los ID de cuenta publicitaria mal escritos en la configuración de Meta de las cuentas del alcance (por ejemplo
+    «admin»): Meta no los acepta, así que no se leen ni salen como «se lee desde otra cuenta». Cada uno con la cuenta
+    donde está escrito, para decir dónde corregirlo."""
+    from types import SimpleNamespace
+    from .models import ConfigMeta
+    filas = []
+    for config in (ConfigMeta.objects.filter(sesion__in=sesiones).exclude(ad_account_id='')
+                   .select_related('sesion').order_by('sesion__nombre', 'id')):
+        act = _act(config.ad_account_id)
+        if act and not ID_PAUTA_VALIDO.fullmatch(act):
+            filas.append(SimpleNamespace(valor=(config.ad_account_id or '').strip(), cuenta=config.sesion.nombre,
+                                         pausada=not config.sesion.activo))
+    return filas
 
 
 def ultimo_intento_pauta(act, sesiones):

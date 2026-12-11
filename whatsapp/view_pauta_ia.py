@@ -130,7 +130,7 @@ def pauta_ia(request):
     hoy = res.hoy_local()
     tarjetas = _tarjetas(sesiones, act, estado, hoy) if act else []
     revision = estado_compartido.get(pm.clave_revision(act)) if act else None
-    data = {'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': request.path, **comun, 'act': act, 'acts': acts, 'ajenas': ajenas,
+    data = {'titulo': TITULO, 'descripcion': DESCRIPCION, 'ruta': request.path, **comun, 'act': act, 'acts': acts, 'ajenas': ajenas, 'invalidas': res.cuentas_invalidas(sesiones),
             'sin_token': sin_token, 'estado': estado, 'estados': ESTADOS_FILTRO, 'tarjetas': tarjetas,
             'puede_decidir': not comun['es_admin'], 'umbrales': pm.umbrales(), 'max_lecturas': pm.MAX_LECTURAS_DIA,
             'lecturas_hoy': pm.lecturas_de_hoy(act, hoy) if act else 0,

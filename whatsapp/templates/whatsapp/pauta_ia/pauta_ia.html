@@ -68,8 +68,14 @@
         {% for a in sin_token %}
             <div class="alert alert-warning rr-aviso" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> está configurada sin una conexión que pueda leerla.</div>
         {% endfor %}
+        {% for c in invalidas %}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rr-aviso" role="status">
+                <span><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>En la configuración de Meta de <strong>{{ c.cuenta }}</strong>{% if c.pausada %} (pausada){% endif %} el ID de cuenta publicitaria es <strong>«{{ c.valor }}»</strong>, y ese no es un ID válido: debe ser <code>act_</code> seguido de números (por ejemplo <code>act_1234567890</code>). Lo ves en el Administrador de anuncios de Meta, en el selector de cuenta de arriba a la izquierda. Mientras no se corrija no se lee el gasto ni hay alertas de esa cuenta.</span>
+                {% if not es_admin %}<a class="btn btn-primary btn-sm" href="{{ url_conectar }}">Corregir la cuenta publicitaria</a>{% endif %}
+            </div>
+        {% endfor %}
         {% for a in ajenas %}
-            <div class="alert alert-warning rr-aviso" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> se lee desde otra cuenta: por eso no mostramos sus alertas.</div>
+            <div class="alert alert-warning rr-aviso" role="status"><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> no se lee desde tus cuentas: la conexión de Meta que la lee es de otro cliente, o todavía ninguna la ha leído. Por eso no mostramos sus alertas. Si esa cuenta publicitaria es tuya, pídele al administrador que la pase a tu conexión; si no lo es, borra ese ID de tu configuración de Meta.</div>
         {% endfor %}
 
         <div class="card pauta-secciones">

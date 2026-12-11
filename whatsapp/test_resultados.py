@@ -256,6 +256,20 @@ class ResultadosTest(TestCase):
         self.assertEqual(filas[0][:3], ['Anuncio', 'Gasto USD', 'Chats'])
         self.assertEqual({f[0] for f in filas[1:]}, {'Anuncio 9001', 'Anuncio 9002'})
 
+    def test_id_de_cuenta_publicitaria_invalido_se_explica_y_no_cuenta_como_ajena(self):
+        from whatsapp.models import ConfigMeta, SesionWhatsApp
+        self.cargar_pauta()
+        mal = SesionWhatsApp.objects.create(nombre='WA mal escrita', numero='wa-mal', session_id='wa-mal-s', usuario=self.dueno,
+                                            proveedor='meta', estado='conectado')
+        ConfigMeta.objects.create(sesion=mal, waba_id='w8', phone_number_id='8', access_token='T8', ad_account_id='admin')
+        sesiones = list(SesionWhatsApp.objects.filter(usuario=self.dueno))
+        _visibles, ajenas, _sin_token = res.cuentas_publicitarias(sesiones)
+        self.assertNotIn('act_admin', ajenas)
+        self.assertEqual([(c.valor, c.cuenta) for c in res.cuentas_invalidas(sesiones)], [('admin', 'WA mal escrita')])
+        texto = self.html(vista.resultados_pauta(self.peticion(vista.URL_PAUTA, self.dueno)))
+        self.assertIn('«admin»', texto)
+        self.assertIn('no es un ID válido', texto)
+
     def test_act_copiado_de_otro_cliente_no_muestra_cifras(self):
         from whatsapp.models import ConfigMeta, MetricaAnuncioDia, SesionWhatsApp
         self.cargar_pauta()
@@ -267,7 +281,7 @@ class ResultadosTest(TestCase):
         visibles, ajenas, _sin_token = res.cuentas_publicitarias(list(SesionWhatsApp.objects.filter(usuario=self.dueno)))
         self.assertEqual((visibles, ajenas), (['act_111'], ['act_222']))
         texto = self.html(vista.resultados_pauta(self.peticion(vista.URL_PAUTA, self.dueno, cuenta_publicitaria='act_222')))
-        self.assertIn('se lee desde otra cuenta', texto)
+        self.assertIn('no se lee desde tus cuentas', texto)
         for ajeno in ('777', '9900', 'ANUNCIO-AJENO', '500,00'):
             self.assertNotIn(ajeno, texto)
         self.assertIn('35,00', texto)

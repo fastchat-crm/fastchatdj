@@ -72,9 +72,15 @@
                 {% if not es_admin %}<a class="btn btn-primary btn-sm" href="{{ url_conectar }}">Conecta tu cuenta publicitaria</a>{% endif %}
             </div>
         {% endfor %}
+        {% for c in invalidas %}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rr-aviso" role="status">
+                <span><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>En la configuración de Meta de <strong>{{ c.cuenta }}</strong>{% if c.pausada %} (pausada){% endif %} el ID de cuenta publicitaria es <strong>«{{ c.valor }}»</strong>, y ese no es un ID válido: debe ser <code>act_</code> seguido de números (por ejemplo <code>act_1234567890</code>). Lo ves en el Administrador de anuncios de Meta, en el selector de cuenta de arriba a la izquierda. Mientras no se corrija no se lee el gasto ni hay alertas de esa cuenta.</span>
+                {% if not es_admin %}<a class="btn btn-primary btn-sm" href="{{ url_conectar }}">Corregir la cuenta publicitaria</a>{% endif %}
+            </div>
+        {% endfor %}
         {% for a in ajenas %}
             <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 rr-aviso" role="status">
-                <span><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> está configurada aquí, pero esta cuenta publicitaria se lee desde otra cuenta: por eso no mostramos sus cifras.</span>
+                <span><i class="fa fa-triangle-exclamation me-1" aria-hidden="true"></i>La cuenta publicitaria <strong>{{ a }}</strong> está configurada aquí, pero no se lee desde tus cuentas: la conexión de Meta que la lee es de otro cliente, o todavía ninguna la ha leído. Por eso no mostramos sus cifras. Si esa cuenta publicitaria es tuya, pídele al administrador que la pase a tu conexión; si no lo es, borra ese ID de tu configuración de Meta.</span>
             </div>
         {% endfor %}
         {% if aviso %}
@@ -94,7 +100,7 @@
         {% if es_admin and not cliente %}
             <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-user" aria-hidden="true"></i><p class="mb-0">Elige un cliente para ver su pauta.</p></div></div>
         {% elif not acts and ajenas %}
-            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-eye-slash" aria-hidden="true"></i><p class="mb-0">No hay cifras que mostrar: las cuentas publicitarias configuradas aquí se leen desde otra cuenta.</p></div></div>
+            <div class="card"><div class="card-body pauta-vacio"><i class="fa fa-eye-slash" aria-hidden="true"></i><p class="mb-0">No hay cifras que mostrar: las cuentas publicitarias configuradas aquí no se leen desde tus cuentas (mira el aviso de arriba).</p></div></div>
         {% elif not acts %}
             <div class="card">
                 <div class="card-body pauta-vacio">

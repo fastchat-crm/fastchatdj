@@ -133,7 +133,7 @@ def resultados_pauta(request):
     data = {'titulo': 'Resultados de pauta', 'descripcion': DESCRIPCION_PAUTA, 'ruta': request.path, **comun,
             'url_conectar': URL_CUENTAS_PUBLICITARIAS,
             'resumen': resumen, 'act': act,
-            'acts': acts, 'ajenas': ajenas, 'sin_token': sin_token, 'aviso': res.aviso_pauta(act, sesiones) if act else None,
+            'acts': acts, 'ajenas': ajenas, 'invalidas': res.cuentas_invalidas(sesiones), 'sin_token': sin_token, 'aviso': res.aviso_pauta(act, sesiones) if act else None,
             'filtros': {'dias': dias}, 'dias_permitidos': res.DIAS_PERMITIDOS,
             'grafico': resumen['grafico'] if resumen else {'dias': [], 'gasto': [], 'chats': []},
             'pauta_ia': _aviso_pauta_ia(request, sesiones, act, comun),
