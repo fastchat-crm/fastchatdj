@@ -381,16 +381,16 @@ class PantallaGuiasTest(TestCase):
                 respuesta = cliente.get(url)
                 self.assertEqual(respuesta.status_code, 403)
                 self.assertTemplateUsed(respuesta, 'seguridad/sin_seccion.html')
-                self.assertEqual(respuesta.context['titulo'], 'Sección fuera de tu perfil')
+                self.assertEqual(respuesta.context['titulo'], 'Sin acceso a esta pantalla')
                 html = respuesta.content.decode()
-                self.assertIn('<title>Sección fuera de tu perfil |', html)
+                self.assertIn('<title>Sin acceso a esta pantalla |', html)
                 self.assertNotIn('<title>Guías de uso', html)
                 self.assertIn('Esta sección no está en tu perfil', html)
                 self.assertNotIn('Guías de uso', [m['texto'] for m in respuesta.context['migas']])
         sin_guias = self._usuario_con('sin_guias', 'Solo campañas', ['/whatsapp/campanas/'])
         respuesta = _cliente_http(sin_guias, CLIENTE).get('/whatsapp/centro/crm/')
         self.assertEqual(respuesta.status_code, 403)
-        self.assertEqual(respuesta.context['titulo'], 'Sección fuera de tu perfil')
+        self.assertEqual(respuesta.context['titulo'], 'Sin acceso a esta pantalla')
 
     def _usuario_con(self, usuario, rol, urls):
         from django.contrib.auth.models import Group
