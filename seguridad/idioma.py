@@ -218,6 +218,17 @@ TEXTOS_JS = (
     'Un reel mide al menos 540 × 960 (mejor 1080 × 1920). Tu video es %1 × %2.',
     'Un reel se sube en MP4 o MOV.',
     'sube tu video vertical',
+    'Respuesta automática «%s»',
+    'Ver la regla',
+    'Respondió el comentario',
+    'Le escribió por privado',
+    'No se envió nada: la regla solo puso una etiqueta o la red rechazó el envío.',
+    '%1: el reel se sube en MP4 o MOV; tu video es %2.',
+    '%1: el reel debe durar de %2',
+    'tu video dura %s.',
+    'Facebook: el reel es vertical 9:16; tu video es %1 × %2.',
+    'Facebook: el reel mide al menos 540 × 960; tu video es %1 × %2.',
+    'elige al menos una cuenta',
 )
 
 

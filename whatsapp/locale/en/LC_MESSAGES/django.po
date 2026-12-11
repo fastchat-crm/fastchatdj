@@ -5221,3 +5221,39 @@ msgstr "upload your vertical video"
 
 msgid "Instagram entrega las vistas en la foto diaria de cada madrugada"
 msgstr "Instagram delivers views in the daily snapshot taken every early morning"
+
+msgid "Respuesta automática «%s»"
+msgstr "Automatic reply “%s”"
+
+msgid "Ver la regla"
+msgstr "View the rule"
+
+msgid "Respondió el comentario"
+msgstr "Replied to the comment"
+
+msgid "Le escribió por privado"
+msgstr "Sent them a private message"
+
+msgid "No se envió nada: la regla solo puso una etiqueta o la red rechazó el envío."
+msgstr "Nothing was sent: the rule only added a tag or the network rejected the message."
+
+msgid "Las de hoy y las %(n)s más recientes del historial guardado, en el orden elegido"
+msgstr "Today's and the %(n)s most recent from the saved history, in the chosen order"
+
+msgid "%1: el reel se sube en MP4 o MOV; tu video es %2."
+msgstr "%1: upload the reel as MP4 or MOV; your video is %2."
+
+msgid "%1: el reel debe durar de %2"
+msgstr "%1: the reel must last %2"
+
+msgid "tu video dura %s."
+msgstr "your video lasts %s."
+
+msgid "Facebook: el reel es vertical 9:16; tu video es %1 × %2."
+msgstr "Facebook: the reel is vertical 9:16; your video is %1 × %2."
+
+msgid "Facebook: el reel mide al menos 540 × 960; tu video es %1 × %2."
+msgstr "Facebook: the reel is at least 540 × 960; your video is %1 × %2."
+
+msgid "elige al menos una cuenta"
+msgstr "choose at least one account"
