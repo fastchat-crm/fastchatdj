@@ -175,7 +175,7 @@ class DisponibilidadTest(ClipBase):
         self.assertIn('Usa tu saldo de IA', cliente)
         self.assertNotIn('USD', cliente)
         self.assertNotIn('MiniMax', cliente)
-        with mock.patch('crm.costos_ia.costo_usd', return_value=0.4567):
+        with mock.patch('agents_ai.generacion_video.costo_estimado_usd', return_value=0.4567):
             admin = ' '.join(reel_clip.que_pasara(7, admin=True, clave=self.clave))
         self.assertIn('≈0,46 USD', admin)
         self.assertIn('7 segundos', admin)
@@ -388,7 +388,7 @@ class ArmadoTest(ClipBase):
 class PantallaTest(ClipBase):
     def html(self, pieza, usuario=None, admin=False):
         with mock.patch('seguridad.perfiles.es_administrador_plataforma', return_value=admin), \
-                mock.patch('crm.costos_ia.costo_usd', return_value=0.4567):
+                mock.patch('agents_ai.generacion_video.costo_estimado_usd', return_value=0.4567):
             return self.entrar(usuario).get(URL, {'pieza': pieza.pk}).content.decode()
 
     def test_cliente_ve_selector_y_saldo_sin_costo_ni_modelo(self):

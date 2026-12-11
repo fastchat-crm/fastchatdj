@@ -859,8 +859,8 @@ class PantallaTest(Base):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|arrastrá|quitá|armá)\b', texto), ruta)
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador.css?v4.1', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.3', plantilla)
+        self.assertIn('/static/css/whatsapp/planificador.css?v4.3', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.4', plantilla)
 
     def test_el_punto_del_carrusel_mide_44_en_celular(self):
         with open(os.path.join(RAIZ, 'static/css/whatsapp/planificador.css'), encoding='utf-8') as archivo:

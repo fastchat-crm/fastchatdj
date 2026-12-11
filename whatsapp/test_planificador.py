@@ -772,7 +772,7 @@ class PantallaTest(Base):
                       'id="pl-texto-cuenta"', 'id="pl-previa"', 'data-pl-pasos',
                       f'id="pl-cuenta-{self.ig.pk}" name="cuentas" value="{self.ig.pk}" data-pl-red="instagram"',
                       f'id="pl-cuenta-{self.fb.pk}" name="cuentas" value="{self.fb.pk}" data-pl-red="facebook"',
-                      'data-pl-tipos="publicacion historia carrusel reel"', 'id="pl-sec-redes"'):
+                      'data-pl-tipos="publicacion historia carrusel reel video"', 'id="pl-sec-redes"'):
             self.assertIn(marca, modal, marca)
         partes_en_orden = ('id="pl-sec-tipo"', '¿Dónde sale?', 'id="pl-sec-contenido"', 'id="pl-texto"', 'id="pl-imagen"',
                            'id="pl-sec-cuando"', 'class="modal-footer pl-pie-pasos"', 'data-bs-dismiss="modal">Cancelar<',
@@ -887,14 +887,16 @@ class PantallaTest(Base):
 
     def test_miga_en_la_seccion_contenido(self):
         from autenticacion.models import PerfilAdministrativo
-        from seguridad.models import Modulo, ModuloGrupo
+        from seguridad.models import GroupModulo, Modulo, ModuloGrupo
         PerfilAdministrativo.objects.create(usuario=self.dueno)
         contenido = ModuloGrupo.objects.create(nombre='Contenido', icono='fa fa-photo-film', prioridad=20)
         contenido.modulos.add(Modulo.objects.get(url='/publicaciones/'))
         respuesta = self.entrar(self.dueno).get(URL)
         self.assertEqual([m['texto'] for m in respuesta.context['migas']],
                          ['Inicio', 'Contenido', 'Publicaciones', 'Planificador de contenido'])
-        contenido.modulos.add(Modulo.objects.create(url='/publicaciones/planificador/', nombre='Planificador', orden=4))
+        planificador = Modulo.objects.create(url='/publicaciones/planificador/', nombre='Planificador', orden=4)
+        contenido.modulos.add(planificador)
+        GroupModulo.objects.get(group__name='Marketing').modulos.add(planificador)
         respuesta = self.entrar(self.dueno).get(URL)
         self.assertEqual([m['texto'] for m in respuesta.context['migas']], ['Inicio', 'Contenido', 'Planificador'])
 
