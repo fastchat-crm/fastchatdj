@@ -179,7 +179,7 @@ class ReferenciasTest(BaseTiposIA):
         html = self.entrar(self.dueno).get('/publicaciones/generar-con-ia/').content.decode()
         for marca in ('Foto de tu producto', 'Que la IA la mejore', 'Usarla tal cual', 'data-cp="ci"', 'data-cp="ct-c"',
                       'data-cp="ct-r"', 'data-cm="ci"', 'data-cm="ct-r"', 'name="ci_cm_si"', 'Subir música',
-                      'Crear música con IA', '/static/js/whatsapp/crear_ia_referencias.js?v1.1',
+                      'Crear música con IA', '/static/js/whatsapp/crear_ia_referencias.js?v1.2',
                       'data-ci-medio-caja', 'name="ci_medio"',
                       '/static/css/whatsapp/crear_ia_referencias.css?v1.0', crear_con_ia.TEXTO_PRODUCTO_SIN_EDICION,
                       musica_crear_ia.TEXTO_NO_DISPONIBLE):

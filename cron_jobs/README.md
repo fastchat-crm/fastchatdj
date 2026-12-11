@@ -32,6 +32,7 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `aprender_conversaciones.py` | Minería nocturna: genera FAQs desde chats exitosos + resumen por contacto (gasta tokens LLM) | El bot no aprende solo; todo es curación manual | 1 vez/día 3am |
 | `publicar_programadas.py` | Publica en Facebook e Instagram las piezas aprobadas del Planificador (`/publicaciones/planificador/`) cuando llega su hora y borra las imágenes publicadas hace más de 30 días | Las piezas aprobadas quedan en "programada" y vencen sin salir | Cada minuto (desde el 2026-12-04) |
 | `armar_reels.py` | Arma de a uno, en todo el servidor, los videos de los reels que el cliente puso en cola en el Planificador, y borra los MP4 vencidos (30 días después de publicados, 24 horas después de descartados) | Los reels quedan "en cola" y nunca tienen video | Cada 1 min |
+| `sondear_generaciones_ia.py` | Termina los videos con IA de «Generar con IA» aunque la persona haya recargado o se haya ido: los descarga, registra el consumo una vez, los deja en su borrador y avisa con la campana y un push | Si la persona se va, el video se genera (y se cobra al volver) pero no llega al borrador ni hay aviso; después de 2 h se pierde | Cada 1 min |
 | `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 |
 | `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min |
 | `actualizar_tarifas_meta.py` | Baja la tarjeta oficial de precios de Meta y actualiza «Tarifas Meta» (lo mismo que el botón «Actualizar desde Meta») | Las tarifas solo cambian cuando alguien pulsa el botón; el costo estimado de las plantillas usa la tarjeta vieja | Diario 06:10 |
@@ -567,3 +568,16 @@ pantalla y en `logCron` y sale con código 1. Una sola a la vez (candado en la c
 50 horas. Una vez al día (**NO instalado**; lo instala el dueño):
 
 `10 6 * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-actualizar_tarifas_meta.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/actualizar_tarifas_meta.py >> /var/log/fastchat_crons.log 2>&1`
+
+## sondear_generaciones_ia.py
+
+Termina en segundo plano los clips de video con IA de «Generar con IA» (cambio de video, «Generar video con IA» del tipo
+Video y el reel con IA). La lógica vive en `whatsapp/generaciones_ia_fondo.py`: recorre el índice
+`crear_ia:video_ia:pendientes` del estado compartido, avanza cada tarea con `cambio_video_ia.avanzar` (el mismo camino
+que la pregunta del navegador, con candado y relectura: el consumo se registra una sola vez), deja el clip o el error en
+el borrador y, si la pantalla no estaba mirando, crea la notificación de la campana y manda el push. Deja una línea en
+el log solo cuando cerró alguna tarea. **No instalado** al 2026-12-10: el dueño agrega la línea:
+
+`* * * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-sondear-generaciones-ia.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/sondear_generaciones_ia.py >> /var/log/fastchat_crons.log 2>&1`
+
+Detalle en `.ai/docs/planificador_contenido.md` § Generaciones en segundo plano.

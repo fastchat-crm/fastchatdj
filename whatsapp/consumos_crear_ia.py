@@ -48,6 +48,11 @@ def ids(ficha):
     return list(ficha[0])
 
 
+def actuales():
+    """Copia de los ids anotados en la captura abierta, o [] si no hay ninguna (un cron sin petición)."""
+    return list(_captura.get() or [])
+
+
 def _anotar(sender, instance, created, **kwargs):
     lista = _captura.get()
     if created and lista is not None and instance.pk not in lista:

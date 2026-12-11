@@ -12,6 +12,18 @@
   borrador queda unido a la pieza, sale de la lista y borra sus imágenes: la pieza guarda su propia imagen base) y
   `limpiar_vencidos` (sin actividad en DIAS_INACTIVO días; la llama `cron_jobs/armar_reels.py`).
 
+- Generaciones en segundo plano (pedido del dueño 2026-12-10): `con_borrador` asegura un borrador antes de pedir un
+  clip de video (lo crea en el servidor si la pantalla todavía no tenía) y anota la tarea en él; `unir_video` (lo llama
+  `cambio_video_ia._cerrar`, sea el navegador o el cron quien termine) pone el clip en el borrador: imagen en disco,
+  token en la tira, el reel o el video elegido, la tarea en blanco y el consumo; si falló, deja `aviso_generacion`.
+  Cada resultado queda en `resultados_ia` (de la tarea) y `guardar` lo vuelve a aplicar si una pantalla vieja manda la
+  tarea todavía abierta, así el clip no se pierde.
+- Fotos del producto y música: la pantalla manda en `datos['referencias']` las fotos del producto (sus tokens también
+  van en `tokens`, así pasan a disco como las demás imágenes) y la música elegida; `guardar` copia en
+  `musicas_guardadas` la ruta de cada música (el archivo ya está en disco, en `planificador/musica_crear/`) y
+  `musica_guardada` la vuelve a poner en el estado compartido cuando su token vence. `para_reabrir` devuelve la
+  dirección de cada música para la pantalla.
+
 Solo el dueño del borrador lo lee o lo cambia. Si la tabla aún no existe (antes de la migración), las lecturas devuelven
 vacío y el guardado avisa. Ver .ai/docs/planificador_contenido.md § Borradores de Crear con IA.
 """
@@ -33,7 +45,8 @@ from . import crear_con_ia
 logger = logging.getLogger(__name__)
 
 DIR_BORRADORES = 'crear_ia'
-MAX_IMAGENES = 12
+MAX_IMAGENES = 24
+MAX_RESULTADOS = 10
 MAX_DATOS = 60000
 DIAS_INACTIVO = 30
 LIMITE_LISTA = 24
@@ -217,6 +230,17 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                 from crm import equipos_marca as eq
                 perfil, _rol = eq.marca_del_usuario(usuario)
                 borrador = modelo(usuario=usuario, perfil=perfil)
+            previos = borrador.datos or {}
+            resultados = previos.get('resultados_ia') if isinstance(previos.get('resultados_ia'), dict) else {}
+            for resultado in resultados.values():
+                token, elegir = _aplicar_resultado(datos, resultado)
+                if token and token not in tokens:
+                    tokens.append(token)
+                if token and elegir:
+                    elegido = token
+            if resultados:
+                datos['resultados_ia'] = resultados
+            datos['musicas_guardadas'] = _musicas(usuario, datos, previos)
             previas = {i.get('token'): i for i in (borrador.imagenes or []) if isinstance(i, dict)}
             imagenes, nuevas = [], []
             for token in tokens:
@@ -279,7 +303,13 @@ def para_reabrir(usuario, borrador):
         crear_con_ia.recordar_variante(usuario, imagen['token'], jpeg, imagen.get('tipo') or 'publicacion', (), video)
         imagenes.append({'token': imagen['token'], 'url': f'{URL_CREAR}?{urlencode({"ia_imagen": imagen["token"]})}',
                          'propia': bool(video), 'video': default_storage.url(video) if video else ''})
-    return {'id': borrador.pk, 'datos': borrador.datos or {}, 'imagenes': imagenes}
+    musicas = {}
+    for token, guardada in ((borrador.datos or {}).get('musicas_guardadas') or {}).items():
+        if _musica_valida(guardada) and default_storage.exists(guardada['ruta']):
+            _recordar_musica(usuario, token, guardada)
+            musicas[token] = {'url': default_storage.url(guardada['ruta']), 'nombre': guardada.get('nombre') or '',
+                              'segundos': guardada.get('segundos') or 0}
+    return {'id': borrador.pk, 'datos': borrador.datos or {}, 'imagenes': imagenes, 'musicas': musicas}
 
 
 def cuantos(usuario):
@@ -448,6 +478,12 @@ def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
                       'tipo': datos.get('tipo') if datos.get('tipo') in NOMBRE_TIPO_PROPIO else tipo}
             from .crear_ia_carrusel_reel import cambiar_tokens
             cambiar_tokens(limpio, cambios)
+            limpio.pop('resultados_ia', None)
+            limpio.pop('aviso_generacion', None)
+            referencias = limpio.get('referencias') if isinstance(limpio.get('referencias'), dict) else {}
+            for producto in (referencias.get('productos') or {}).values():
+                if isinstance(producto, dict) and isinstance(producto.get('tokens'), list):
+                    producto['tokens'] = [cambios[t] for t in producto['tokens'] if t in cambios]
             if limpio['tipo'] in NOMBRE_TIPO_PROPIO:
                 limpio['vista'] = 'crear'
             borrador = _modelo()(usuario=usuario, perfil=perfil, tipo=tipo, titulo=titulo, datos=limpio,
@@ -459,6 +495,176 @@ def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
     except DatabaseError:
         logger.warning('Borradores de Crear con IA: no se pudo duplicar (¿falta la migración?)')
         raise ValueError(TEXTO_SIN_TABLA) from None
+    return borrador
+
+
+def _musica_valida(guardada):
+    from .musica_crear_ia import DIR_MUSICA
+    ruta = str((guardada or {}).get('ruta') or '') if isinstance(guardada, dict) else ''
+    return ruta.startswith(DIR_MUSICA + '/') and '..' not in ruta
+
+
+def _recordar_musica(usuario, token, guardada):
+    from . import estado_compartido
+    from .musica_crear_ia import TTL_MUSICA, _llave
+    estado_compartido.set(_llave(usuario, token), {'token': token, 'ruta': guardada['ruta'],
+                                                   'nombre': guardada.get('nombre') or '',
+                                                   'segundos': guardada.get('segundos') or 0,
+                                                   'origen': guardada.get('origen') or ''}, ttl=TTL_MUSICA)
+
+
+def _musicas(usuario, datos, previos):
+    """{token: {ruta, nombre, segundos, origen}} de las músicas que la pantalla tiene elegidas en `datos['referencias']`:
+    del estado compartido o, si el token venció, de lo que el borrador ya tenía guardado."""
+    from . import musica_crear_ia
+    referencias = datos.get('referencias') if isinstance(datos.get('referencias'), dict) else {}
+    anteriores = previos.get('musicas_guardadas') if isinstance(previos.get('musicas_guardadas'), dict) else {}
+    salida = {}
+    for musica in (referencias.get('musicas') or {}).values() if isinstance(referencias.get('musicas'), dict) else ():
+        token = musica.get('token') if isinstance(musica, dict) else None
+        if not isinstance(token, str) or not crear_con_ia.RE_TOKEN.match(token) or token in salida:
+            continue
+        guardada = musica_crear_ia.buscar(usuario, token) or anteriores.get(token)
+        if _musica_valida(guardada):
+            salida[token] = {c: guardada.get(c) for c in ('ruta', 'nombre', 'segundos', 'origen')}
+    return salida
+
+
+def musica_guardada(usuario, token):
+    """La música de un borrador activo de `usuario` con ese token ({token, ruta, nombre, segundos, origen}) y la vuelve
+    a poner en el estado compartido; None si no está."""
+    for borrador in _leer_lista(_activos(usuario).order_by('-fecha_actividad')[:LIMITE_LISTA]):
+        guardada = ((borrador.datos or {}).get('musicas_guardadas') or {}).get(token)
+        if _musica_valida(guardada):
+            _recordar_musica(usuario, token, guardada)
+            return {**guardada, 'token': token}
+    return None
+
+
+def asegurar(usuario, borrador_id, tipo):
+    """El borrador activo `borrador_id` de `usuario` o, si no tiene (o ya no es suyo), uno nuevo del `tipo` de la
+    pantalla, para que una generación en segundo plano tenga dónde quedar. None si la tabla todavía no existe."""
+    borrador = buscar(usuario, borrador_id) if borrador_id else None
+    if borrador is not None:
+        return borrador
+    from crm import equipos_marca as eq
+    perfil, _rol = eq.marca_del_usuario(usuario)
+    tipo = str(tipo or '')[:20]
+    try:
+        with transaction.atomic():
+            return _modelo().objects.create(usuario=usuario, perfil=perfil, tipo=crear_con_ia._tipo_pasos(tipo),
+                                            datos={'tipo': tipo or 'publicacion', 'vista': 'crear'},
+                                            fecha_actividad=timezone.now())
+    except DatabaseError:
+        logger.warning('Borradores de Crear con IA: no se pudo crear el borrador de una generación')
+        return None
+
+
+def _lugar_tarea(datos, destino):
+    """(dict, clave) donde la pantalla guarda la tarea de ese destino dentro de `datos`."""
+    if destino == 'video_ia':
+        return datos, 'video_ia'
+    campo = 'reel' if destino == 'reel' else 'generar_video'
+    if not isinstance(datos.get(campo), dict):
+        datos[campo] = {}
+    return datos[campo], 'tarea'
+
+
+def anotar_tarea(usuario, borrador, destino, tarea):
+    """Anota en el borrador la tarea recién pedida ({id, segundos}), así reabrirlo la retoma aunque la pantalla se
+    cierre antes de guardar."""
+    if borrador is None:
+        return
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        lugar, clave = _lugar_tarea(datos, destino)
+        lugar[clave] = {'id': str(tarea['id']), 'segundos': tarea.get('segundos') or 0}
+        if destino == 'reel' and not lugar.get('modo'):
+            lugar['modo'] = 'ia'
+        borrador.datos = datos
+        borrador.fecha_actividad = timezone.now()
+        borrador.save()
+
+
+def con_borrador(usuario, borrador_id, tipo, destino, lanzar):
+    """Asegura el borrador (`asegurar`), pide la generación con `lanzar(id del borrador)` y anota la tarea en él, todo
+    en una transacción: si el pedido falla, el borrador recién creado no queda. Devuelve (resultado, id del borrador)."""
+    with transaction.atomic():
+        borrador = asegurar(usuario, borrador_id, tipo)
+        resultado = lanzar(borrador.pk if borrador is not None else None)
+        anotar_tarea(usuario, borrador, destino, resultado)
+    return resultado, (borrador.pk if borrador is not None else None)
+
+
+def _aplicar_resultado(datos, resultado):
+    """Pone en `datos` el resultado de una tarea solo si la pantalla todavía la tiene abierta: la tarea en blanco y, si
+    terminó bien, el clip en su lugar (la tira; en el Video, además, como elegido; en el Reel, como su video); si falló,
+    el aviso. Devuelve (token del clip o '', True si el clip pasa a ser el elegido)."""
+    from . import cambio_video_ia
+    if not isinstance(resultado, dict):
+        return '', False
+    destino = resultado.get('destino')
+    lugar, clave = _lugar_tarea(datos, destino)
+    abierta = lugar.get(clave) if isinstance(lugar.get(clave), dict) else {}
+    if str(abierta.get('id') or '') != str(resultado.get('id') or ''):
+        return '', False
+    lugar[clave] = None
+    token = resultado.get('token') or ''
+    if resultado.get('estado') != cambio_video_ia.LISTO or not token:
+        datos['aviso_generacion'] = resultado.get('motivo') or cambio_video_ia.TEXTO_FALLO
+        return '', False
+    if destino == 'reel':
+        lugar['video'] = token
+        lugar['modo'] = 'ia'
+        return token, False
+    imagenes = datos.get('imagenes') if isinstance(datos.get('imagenes'), list) else []
+    if not any(isinstance(i, dict) and i.get('token') == token for i in imagenes):
+        imagenes.append({'token': token, 'propia': True})
+    datos['imagenes'] = imagenes
+    if destino == 'generar_video':
+        datos['vista'] = 'arte'
+        return token, True
+    return token, False
+
+
+def unir_video(usuario, cambio, ahora=None):
+    """Pone en el borrador de la tarea `cambio` (ya cerrada) su resultado: el clip pasa a disco como las demás imágenes
+    (primer cuadro en `crear_ia/`, el MP4 queda en `planificador/video_base/`), su token entra en la tira, el reel o el
+    elegido, y su consumo en `consumos`; si falló, queda `aviso_generacion`. Guarda el resultado en `resultados_ia`.
+    Devuelve el borrador o None (sin borrador, de otra persona o ya enviado)."""
+    from . import cambio_video_ia, consumos_crear_ia
+    borrador = buscar(usuario, cambio.get('borrador')) if cambio.get('borrador') else None
+    if borrador is None:
+        return None
+    ahora = ahora or timezone.now()
+    resultado = {c: cambio.get(c) for c in ('id', 'destino', 'estado', 'token', 'motivo')}
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        token, elegir = _aplicar_resultado(datos, resultado)
+        imagenes = list(borrador.imagenes or [])
+        if token and not any(isinstance(i, dict) and i.get('token') == token for i in imagenes):
+            jpeg = crear_con_ia.imagen_pendiente(usuario, token)
+            if jpeg:
+                imagenes.append({'token': token, 'ruta': _guardar_imagen(usuario, token, jpeg, ahora), 'tipo': 'video',
+                                 'video': _video_valido(cambio.get('video'))})
+        if token and elegir:
+            datos['elegido'] = token
+        resultados = dict(datos.get('resultados_ia') or {})
+        resultados[str(resultado['id'])] = resultado
+        datos['resultados_ia'] = dict(list(resultados.items())[-MAX_RESULTADOS:])
+        datos['consumos'] = consumos_crear_ia.unir(datos.get('consumos'), cambio.get('consumos'))
+        borrador.datos = datos
+        borrador.imagenes = imagenes
+        borrador.fecha_actividad = ahora
+        if token and elegir and not borrador.miniatura:
+            jpeg = next((_leer(i['ruta']) for i in imagenes if i.get('token') == token), None)
+            if jpeg:
+                borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+        borrador.save()
+    if resultado['estado'] == cambio_video_ia.LISTO and not token:
+        logger.info('Crear con IA: el clip %s terminó pero su borrador ya no lo esperaba', resultado['id'])
     return borrador
 
 

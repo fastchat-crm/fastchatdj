@@ -31,7 +31,6 @@ Ver .ai/docs/planificador_contenido.md § Carrusel y Reel en Generar con IA.
 """
 import json
 import secrets
-import time
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
@@ -263,11 +262,12 @@ def cuadro_vertical(jpeg):
     return crear_con_ia._imagen_para_editar(salida.getvalue())
 
 
-def animar_imagen(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0]):
+def animar_imagen(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0], borrador=None, destino='reel'):
     """Anima la imagen de la variante `token` (el cuadro hecho con IA o la foto propia, recortada a 9:16) con la clave
     por defecto de VIDEO (capacidad `video_desde_imagen`). La usan el Reel y el Video. Crea la tarea y la deja como un
-    cambio de video (`cambio_video_ia`): la pantalla pregunta su estado con `ia_video_estado`, que registra el consumo
-    al terminar. Devuelve {id, segundos}. Lanza `ErrorIA`."""
+    cambio de video (`cambio_video_ia.registrar`, con el `borrador` y el `destino` del clip: 'reel' o 'generar_video'):
+    la pantalla pregunta su estado con `ia_video_estado` y, si se fue, la termina el cron; el consumo se registra al
+    terminar. Devuelve {id, segundos}. Lanza `ErrorIA`."""
     from agents_ai import generacion_video as video
     from agents_ai.providers.capacidades import video_desde_imagen
     from crm import claves_defecto, ia_disponible
@@ -302,10 +302,8 @@ def animar_imagen(usuario, token, movimiento='', segundos=SEGUNDOS_CLIP[0]):
     except video.ErrorVideo as error:
         estado_compartido.delete(cambio_video_ia._llave_en_curso(usuario))
         raise ErrorIA(cambio_video_ia.TEXTO_CONTENIDO if error.categoria == 'contenido' else cambio_video_ia.TEXTO_FALLO) from None
-    estado_compartido.set(cambio_video_ia._llave(usuario, id_cambio), {
-        'id': id_cambio, 'tarea': tarea, 'clave': clave.pk, 'modelo': clave.modelo, 'perfil': perfil.pk,
-        'duracion': segundos, 'inicio': time.time(), 'estado': cambio_video_ia.GENERANDO, 'token': '', 'motivo': ''},
-        ttl=cambio_video_ia.VIGENCIA_SEG)
+    cambio_video_ia.registrar(usuario, id_cambio, {'tarea': tarea, 'clave': clave.pk, 'modelo': clave.modelo,
+                                                   'perfil': perfil.pk, 'duracion': segundos}, borrador, destino)
     return {'id': id_cambio, 'segundos': segundos}
 
 

@@ -1494,7 +1494,7 @@ al recargar.
   llama 1,5 s después de cada cambio (input/change, editor, paso) y en el acto después de generar textos, variantes,
   la horizontal o subir una foto o video. Las imágenes nuevas pasan del estado compartido a disco
   (`media/crear_ia/u<id>/<aaaa>/<mm>/<uuid4>.jpg`) con su mismo token; las que ya no están en pantalla se borran al
-  confirmar la transacción. Máximo `MAX_IMAGENES` (12) y `MAX_DATOS` (60 000 caracteres). No guarda mientras se reabre una
+  confirmar la transacción. Máximo `MAX_IMAGENES` (24, con las fotos del producto) y `MAX_DATOS` (60 000 caracteres). No guarda mientras se reabre una
   pieza ya enviada (`?pieza=`). La URL queda con `?borrador=<id>` (`history.replaceState`) y la barra dice «Borrador
   guardado hh:mm».
 - **Tokens que no vencen:** `crear_con_ia.imagen_pendiente` y `video_de_variante`, si el token ya no está en el estado
@@ -1998,3 +1998,50 @@ tipo Reel; en TikTok, LinkedIn y YouTube sigue saliendo como video. El tipo de l
   cola, cuando ya no se puede validar la duración máxima de la cuenta de TikTok.
 - Pruebas: `whatsapp.test_planificador_reel_subido.VideoATodasLasRedesTest` y `HistoriaEnVideoTest`. Commits: 605ea0ec (Planificador y
   publicador), a33ed094 (Generar con IA, servidor); el JS y la plantilla de Generar con IA entraron en 0ca4e9e0.
+
+## Generaciones en segundo plano (2026-12-10)
+
+Pedido del dueño: «si recargo o me voy, el video se termina pero nunca llega al borrador ni me avisan; las fotos del
+producto y la música tampoco quedan». Diseño aprobado: sin Celery, con el estado compartido (Redis) y un cron por
+minuto.
+
+- **Índice de tareas:** cada clip de video con IA (cambio de video `ia_video`, `video_animar` del tipo Video y
+  `reel_animar`) se registra con `cambio_video_ia.registrar`: la tarea recuerda `usuario`, `borrador`, `destino`
+  (`video_ia`, `generar_video` o `reel`) y, si se pidió sobre una pieza reabierta, `pieza`; entra al conjunto
+  `crear_ia:video_ia:pendientes` del estado compartido (`sumar_a_conjunto` / `quitar_de_conjunto` / `miembros`, SADD,
+  SREM y SMEMBERS). Vence a las 2 h como la tarea.
+- **Un borrador antes de pedir:** las tres acciones pasan por `funciones_borradores_ia.con_borrador`: usa el borrador de
+  la pantalla o crea uno en el servidor (`asegurar`), pide el clip con su id y anota la tarea en `datos`
+  (`anotar_tarea`: `video_ia`, `generar_video.tarea` o `reel.tarea`), todo en una transacción (si el pedido falla, el
+  borrador nuevo no queda). La respuesta trae `borrador` y la pantalla lo adopta. En una pieza reabierta no hay
+  borrador: va `pieza_abierta` y la tarea queda en `crear_ia:video_ia:pieza:<usuario>:<pieza>` (`de_pieza`;
+  `funciones_crear_ia.reabrir` la devuelve en `video_ia` y la pantalla retoma la pregunta).
+- **Quien llega primero cierra:** el navegador (`ia_video_estado` → `cambio_video_ia.estado`) y el cron
+  (`cron_jobs/sondear_generaciones_ia.py` → `generaciones_ia_fondo.sondear_pendientes`) usan el mismo
+  `cambio_video_ia.avanzar`: freno de una consulta cada 5 s, candado `:procesando` (5 min) y relectura de la tarea antes
+  de consultar, así el consumo (`reel_clip._registrar_consumo`, además con su marca por tarea) y la descarga pasan una
+  sola vez. Pasados `ESPERA_MAX_SEG` (20 min) la tarea se cierra con «El video tardó demasiado y se canceló».
+- **Al cerrar** (`cambio_video_ia._cerrar`): suelta el turno de la persona, saca la tarea del índice y llama a
+  `funciones_borradores_ia.unir_video`: el primer cuadro del clip pasa a disco como las demás imágenes del borrador
+  (el MP4 queda en `planificador/video_base/`), el token entra en la tira (`video_ia`), además como elegido con la vista
+  en «Ajusta tu arte» (`generar_video`) o como video del reel (`reel`), la tarea queda en blanco y el consumo se suma a
+  `datos['consumos']`; si falló, `aviso_generacion` con el motivo (la pantalla lo muestra al reabrir). El resultado
+  queda en `datos['resultados_ia']` (los últimos 10): si una pantalla vieja guarda con la tarea todavía abierta,
+  `guardar` lo vuelve a aplicar y el clip no se pierde.
+- **Aviso:** si el cron cerró la tarea y la pantalla no preguntó por ella en los últimos 30 s (latido
+  `:latido` que deja cada `ia_video_estado`), crea una `seguridad.Notificacion` (campana) «Tu video está listo» (tipo
+  3) o «No se pudo generar tu video» con el motivo (tipo 4), con enlace `/publicaciones/generar-con-ia/?borrador=<id>`
+  (o `?pieza=<id>`), y manda el push (`core.notificacion_config.enviar_not_push`). Sin costos ni claves en el texto.
+- **Reabrir:** con la tarea en curso, la pantalla retoma la pregunta y muestra el tiempo transcurrido (el del servidor);
+  si ya terminó, muestra el clip en su lugar. En el cambio de video abre el panel «Pedir a la IA» de video.
+- **Fotos del producto y música:** la pantalla manda en `datos['referencias']` (`CIReferencias.instantanea`) las fotos
+  del producto por bloque (`ci`, `ct-c`, `ct-r`: tokens y modo) y la música (Sí/No, subir o IA, token, nombre,
+  segundos); los tokens de las fotos van también en `tokens`, así pasan a disco como las demás imágenes (no se pintan en
+  la tira). `guardar` copia en `musicas_guardadas` la ruta de cada música elegida y `musica_crear_ia.buscar`, si el token
+  venció, la recupera de ahí (`musica_guardada`). Al reabrir, `para_reabrir` devuelve `musicas` con su dirección y
+  `CIReferencias.restaurar` vuelve a poner fotos, modo y música. Al duplicar se copian las fotos con tokens nuevos.
+- **Música con IA:** se crea en la misma petición (Lyria responde en menos de un minuto), no hay tarea que esperar.
+- **Cron:** `* * * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-sondear-generaciones-ia.lock
+  /home/fastchat/fastchatdj/venv/bin/python cron_jobs/sondear_generaciones_ia.py >> /var/log/fastchat_crons.log 2>&1`.
+  Sin él todo sigue como antes: el navegador termina la tarea si la persona está en la página o vuelve antes de 2 h.
+- Pruebas: `whatsapp.test_generaciones_segundo_plano`.

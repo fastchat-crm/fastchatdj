@@ -287,7 +287,8 @@ def reabrir(usuario, pieza):
             'video_url': default_storage.url(video) if video.startswith(crear_con_ia.DIR_VIDEOS_BASE + '/') else '',
             'hasta': str(arte.get('hasta') or ''), 'imagen': pieza.imagen.url if pieza.imagen else '',
             'tiktok_modo': iniciales.get('tiktok_modo') or 'directo',
-            'tiktok_privacidad': iniciales.get('tiktok_privacidad') or '', **_textos_al_reabrir(pieza)}
+            'tiktok_privacidad': iniciales.get('tiktok_privacidad') or '',
+            'video_ia': cambio_video_ia.de_pieza(usuario, pieza.pk), **_textos_al_reabrir(pieza)}
 
 
 def resumen_marca(usuario):

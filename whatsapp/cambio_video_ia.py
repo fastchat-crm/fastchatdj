@@ -14,8 +14,16 @@ Flujo, siempre con la clave por defecto de VIDEO (`crm.claves_defecto`, la misma
      (`crear_con_ia`: token con su primer cuadro y la ruta del video en `planificador/video_base/`). El video base de la
      pieza NO cambia: lo cambia la pantalla solo cuando la persona pulsa «Usar». Mientras tanto la variante queda en el
      borrador.
+  4. En segundo plano (pedido del dueño 2026-12-10: «si recargo o me voy, el video se pierde»): cada tarea, la de este
+     cambio y la de animar una imagen (`crear_ia_carrusel_reel.animar_imagen`), se registra con `registrar`: recuerda su
+     borrador (`borrador`) y dónde va el clip en él (`destino`: 'video_ia', 'generar_video' o 'reel'), y entra en el
+     índice `LLAVE_PENDIENTES` (un conjunto en el estado compartido). El cron `cron_jobs/sondear_generaciones_ia.py`
+     (`whatsapp/generaciones_ia_fondo.py`) recorre ese índice cada minuto con `avanzar`, lo mismo que hace la pregunta
+     del navegador: quien llega primero cierra la tarea (candado `:procesando` y relectura), así el consumo y la descarga
+     pasan una sola vez. Al cerrar, el clip o el aviso del error quedan en el borrador
+     (`funciones_borradores_ia.unir_video`) y la tarea sale del índice.
 Nunca se muestran al cliente claves, modelos ni costos; el administrador de la plataforma ve el costo estimado.
-Ver .ai/docs/planificador_contenido.md § «Pedir a la IA».
+Ver .ai/docs/planificador_contenido.md § «Pedir a la IA» y § «Generaciones en segundo plano».
 """
 import logging
 import os
@@ -45,6 +53,10 @@ TEXTO_TARDO = 'El video tardó demasiado y se canceló. Inténtalo de nuevo.'
 TEXTO_DESCARGA = 'El video se generó, pero no se pudo descargar. Inténtalo de nuevo.'
 TEXTO_NO_ENCONTRADO = 'Ese cambio de video ya no está disponible.'
 PEDIDOS = ('Más movimiento', 'Cámara lenta', 'Acercar la cámara', 'De noche')
+LLAVE_PENDIENTES = 'crear_ia:video_ia:pendientes'
+DESTINOS = ('video_ia', 'generar_video', 'reel')
+CANDADO_PROCESO_SEG = 5 * 60
+LATIDO_SEG = 30
 
 
 def _llave(usuario, id_cambio):
@@ -53,6 +65,14 @@ def _llave(usuario, id_cambio):
 
 def _llave_en_curso(usuario):
     return f'crear_ia:video_ia:en_curso:{usuario.pk}'
+
+
+def _llave_pieza(usuario, pieza_id):
+    return f'crear_ia:video_ia:pieza:{usuario.pk}:{pieza_id}'
+
+
+def _miembro(usuario, id_cambio):
+    return f'{usuario.pk}:{id_cambio}'
 
 
 def _ruta_absoluta(ruta):
@@ -95,9 +115,33 @@ def video_base_de_pieza(pieza):
     return ruta if ruta.startswith(crear_con_ia.DIR_VIDEOS_BASE + '/') and '..' not in ruta else ''
 
 
-def pedir(usuario, token, segundo, pedido, pieza=None):
+def registrar(usuario, id_cambio, datos, borrador=None, destino='video_ia', pieza=None):
+    """Guarda la tarea recién creada (`datos`: tarea, clave, modelo, perfil y duración) con su borrador, su destino y,
+    si se pidió sobre una pieza reabierta, esa pieza; la suma al índice que revisa el cron. Devuelve la tarea."""
+    cambio = {**datos, 'id': id_cambio, 'usuario': usuario.pk, 'borrador': int(borrador) if borrador else None,
+              'destino': destino if destino in DESTINOS else DESTINOS[0], 'pieza': int(pieza) if pieza else None,
+              'inicio': time.time(), 'estado': GENERANDO, 'token': '', 'motivo': ''}
+    estado_compartido.set(_llave(usuario, id_cambio), cambio, ttl=VIGENCIA_SEG)
+    estado_compartido.sumar_a_conjunto(LLAVE_PENDIENTES, _miembro(usuario, id_cambio), ttl=VIGENCIA_SEG)
+    if cambio['pieza']:
+        estado_compartido.set(_llave_pieza(usuario, cambio['pieza']), id_cambio, ttl=VIGENCIA_SEG)
+    return cambio
+
+
+def de_pieza(usuario, pieza_id):
+    """{id, segundos} del cambio de video pedido sobre la pieza reabierta `pieza_id` que la pantalla aún no mostró
+    (generándose o ya cerrado), para retomarlo al volver a abrirla; None si no hay."""
+    id_cambio = estado_compartido.get(_llave_pieza(usuario, pieza_id)) if pieza_id else None
+    cambio = estado_compartido.get(_llave(usuario, id_cambio)) if isinstance(id_cambio, str) else None
+    if not isinstance(cambio, dict) or cambio.get('id') != id_cambio:
+        return None
+    return {'id': id_cambio, 'segundos': cambio.get('duracion') or 0}
+
+
+def pedir(usuario, token, segundo, pedido, pieza=None, borrador=None, pieza_abierta=None):
     """Crea la tarea del clip nuevo para el video base de la variante `token` (o, al reabrir una pieza que la persona
-    puede tocar, el de esa pieza) y devuelve {id, segundos}. Lanza `crear_con_ia.ErrorIA` (aviso en español)."""
+    puede tocar, el de esa pieza) y devuelve {id, segundos}. `borrador` es el borrador donde queda el clip y
+    `pieza_abierta`, la pieza reabierta en el editor (sin borrador). Lanza `crear_con_ia.ErrorIA` (aviso en español)."""
     from agents_ai import generacion_video as video
     from agents_ai.providers.capacidades import edita_video, video_desde_imagen
     from crm import claves_defecto, ia_disponible
@@ -138,17 +182,24 @@ def pedir(usuario, token, segundo, pedido, pieza=None):
         estado_compartido.delete(_llave_en_curso(usuario))
         logger.warning('Crear con IA: no se pudo pedir el cambio de video (%s)', error.categoria)
         raise crear_con_ia.ErrorIA(TEXTO_CONTENIDO if error.categoria == 'contenido' else TEXTO_FALLO) from None
-    estado_compartido.set(_llave(usuario, id_cambio), {
-        'id': id_cambio, 'tarea': tarea, 'clave': clave.pk, 'modelo': clave.modelo, 'perfil': perfil.pk,
-        'duracion': segundos, 'inicio': time.time(), 'estado': GENERANDO, 'token': '', 'motivo': ''}, ttl=VIGENCIA_SEG)
+    registrar(usuario, id_cambio, {'tarea': tarea, 'clave': clave.pk, 'modelo': clave.modelo, 'perfil': perfil.pk,
+                                   'duracion': segundos}, borrador, 'video_ia', pieza_abierta)
     return {'id': id_cambio, 'segundos': segundos}
 
 
 def _cerrar(usuario, cambio, **cambios):
+    """Deja la tarea en su estado final, suelta el turno de la persona, la saca del índice y pone el clip (o el aviso)
+    en su borrador."""
+    from . import funciones_borradores_ia
     cambio = {**cambio, **cambios}
     estado_compartido.set(_llave(usuario, cambio['id']), cambio, ttl=VIGENCIA_SEG)
     if estado_compartido.get(_llave_en_curso(usuario)) == cambio['id']:
         estado_compartido.delete(_llave_en_curso(usuario))
+    estado_compartido.quitar_de_conjunto(LLAVE_PENDIENTES, _miembro(usuario, cambio['id']))
+    try:
+        funciones_borradores_ia.unir_video(usuario, cambio)
+    except Exception:
+        logger.exception('Crear con IA: no se pudo poner el clip %s en su borrador', cambio['id'])
     return cambio
 
 
@@ -169,7 +220,7 @@ def _descargar(clave, enlace, destino):
 
 
 def _guardar_resultado(usuario, ruta_mp4):
-    """Guarda el MP4 como video base y lo deja como variante (token con su primer cuadro). Devuelve el token."""
+    """Guarda el MP4 como video base y lo deja como variante (token con su primer cuadro). Devuelve (token, ruta)."""
     from django.core.files import File
     from django.core.files.storage import default_storage
     from whatsapp import arte_video
@@ -182,7 +233,7 @@ def _guardar_resultado(usuario, ruta_mp4):
         raise
     token = secrets.token_urlsafe(18)
     crear_con_ia.recordar_variante(usuario, token, jpeg, 'video', (), ruta)
-    return token
+    return token, ruta
 
 
 def _respuesta(usuario, cambio):
@@ -190,58 +241,92 @@ def _respuesta(usuario, cambio):
     salida = {'id': cambio['id'], 'estado': cambio['estado'], 'segundos': cambio.get('duracion'),
               'transcurrido': int(max(0, time.time() - float(cambio.get('inicio') or 0)))}
     if cambio['estado'] == LISTO and cambio.get('token'):
-        ruta = crear_con_ia.video_de_variante(usuario, cambio['token'])
+        ruta = cambio.get('video') or crear_con_ia.video_de_variante(usuario, cambio['token'])
         salida.update({'token': cambio['token'], 'video': default_storage.url(ruta) if ruta else ''})
     if cambio['estado'] == ERROR:
         salida['message'] = cambio.get('motivo') or TEXTO_FALLO
     return salida
 
 
-def estado(usuario, id_cambio, ahora=None, descargar_clip=None, sondear=None):
-    """Estado del cambio `id_cambio` de `usuario`: {id, estado (generando, listo o error), segundos, transcurrido, y al
-    terminar token y video, o el aviso}. Hace a lo sumo una consulta corta al proveedor cada `SEGUNDOS_ENTRE_CONSULTAS`."""
+def avanzar(usuario, id_cambio, ahora=None, descargar_clip=None, sondear=None):
+    """Lo comparten la pregunta del navegador y el cron: (tarea, cerrada_aqui). Si la tarea sigue generándose hace a lo
+    sumo una consulta corta al proveedor cada `SEGUNDOS_ENTRE_CONSULTAS`, con el candado `:procesando` y relectura,
+    para que el consumo y la descarga pasen una sola vez aunque el navegador y el cron lleguen juntos. (None, False) si
+    la tarea no existe o venció."""
+    llave = _llave(usuario, id_cambio)
+    cambio = estado_compartido.get(llave)
+    if not isinstance(cambio, dict) or cambio.get('id') != id_cambio:
+        return None, False
+    if cambio['estado'] != GENERANDO or not estado_compartido.add(f'{llave}:consulta', 1, SEGUNDOS_ENTRE_CONSULTAS):
+        return cambio, False
+    dueno = secrets.token_hex(8)
+    if not estado_compartido.add(f'{llave}:procesando', dueno, CANDADO_PROCESO_SEG):
+        return cambio, False
+    try:
+        cambio = estado_compartido.get(llave)
+        if not isinstance(cambio, dict) or cambio.get('estado') != GENERANDO:
+            return cambio, False
+        return _consultar(usuario, cambio, ahora, descargar_clip, sondear)
+    finally:
+        if estado_compartido.get(f'{llave}:procesando') == dueno:
+            estado_compartido.delete(f'{llave}:procesando')
+
+
+def _consultar(usuario, cambio, ahora, descargar_clip, sondear):
     from agents_ai import generacion_video as video
     from crm import claves_defecto, ia_disponible
     from crm.models import ApiKeyIA
-    from whatsapp import reel_clip
-    if not isinstance(id_cambio, str) or not id_cambio.isalnum() or len(id_cambio) > 32:
-        raise crear_con_ia.ErrorIA(TEXTO_NO_ENCONTRADO)
-    cambio = estado_compartido.get(_llave(usuario, id_cambio))
-    if not isinstance(cambio, dict) or cambio.get('id') != id_cambio:
-        raise crear_con_ia.ErrorIA(TEXTO_NO_ENCONTRADO)
-    if cambio['estado'] != GENERANDO:
-        return _respuesta(usuario, cambio)
-    if not estado_compartido.add(f'{_llave(usuario, id_cambio)}:consulta', 1, SEGUNDOS_ENTRE_CONSULTAS):
-        return _respuesta(usuario, cambio)
+    from whatsapp import consumos_crear_ia, reel_clip
     ahora = ahora or time.time()
     vencido = ahora - float(cambio.get('inicio') or 0) > ESPERA_MAX_SEG
     clave = ApiKeyIA.objects.filter(pk=cambio.get('clave'), status=True).first()
     if clave is None or clave.modelo != cambio.get('modelo'):
-        return _respuesta(usuario, _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_FALLO))
+        return _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_FALLO), True
     try:
         with ia_disponible.autorizar(cambio.get('perfil'), claves_defecto.VIDEO, ia_disponible.CANAL_CONTENIDO):
             situacion, enlace = video.consultar_tarea(clave, cambio['tarea'])
     except video.ErrorVideo as error:
         if error.categoria in ('conexion', 'cuota') and not vencido:
-            return _respuesta(usuario, cambio)
+            return cambio, False
         motivo = TEXTO_CONTENIDO if error.categoria == 'contenido' else TEXTO_FALLO
-        return _respuesta(usuario, _cerrar(usuario, cambio, estado=ERROR, motivo=motivo))
+        return _cerrar(usuario, cambio, estado=ERROR, motivo=motivo), True
     if situacion == 'en_curso':
         if vencido:
-            return _respuesta(usuario, _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_TARDO))
-        return _respuesta(usuario, cambio)
+            return _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_TARDO), True
+        return cambio, False
+    antes = consumos_crear_ia.actuales()
     reel_clip._registrar_consumo(cambio)
+    cambio = {**cambio, 'consumos': [i for i in consumos_crear_ia.actuales() if i not in antes]}
     carpeta = tempfile.mkdtemp(prefix='crear_ia_video_')
     try:
         ruta = os.path.join(carpeta, 'clip.mp4')
         if not (descargar_clip or _descargar)(clave, enlace, ruta) or (sondear or reel_clip.sondear_video)(ruta) is None:
-            return _respuesta(usuario, _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_DESCARGA))
+            return _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_DESCARGA), True
         try:
-            token = _guardar_resultado(usuario, ruta)
+            token, ruta_video = _guardar_resultado(usuario, ruta)
         except Exception:
-            logger.exception('Crear con IA: no se pudo guardar el clip del cambio de video %s', id_cambio)
-            return _respuesta(usuario, _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_DESCARGA))
+            logger.exception('Crear con IA: no se pudo guardar el clip del cambio de video %s', cambio['id'])
+            return _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_DESCARGA), True
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)
-    return _respuesta(usuario, _cerrar(usuario, cambio, estado=LISTO, token=token))
+    return _cerrar(usuario, cambio, estado=LISTO, token=token, video=ruta_video), True
 
+
+def mirando(usuario, id_cambio):
+    """True si la pantalla preguntó por esa tarea hace menos de `LATIDO_SEG` (la persona sigue en la página)."""
+    return bool(estado_compartido.get(f'{_llave(usuario, id_cambio)}:latido'))
+
+
+def estado(usuario, id_cambio, ahora=None, descargar_clip=None, sondear=None):
+    """Estado del cambio `id_cambio` de `usuario` para la pantalla: {id, estado (generando, listo o error), segundos,
+    transcurrido, y al terminar token y video, o el aviso}. Deja el latido de que la persona está mirando (así el cron
+    no le manda aviso) y avanza la tarea con `avanzar`."""
+    if not isinstance(id_cambio, str) or not id_cambio.isalnum() or len(id_cambio) > 32:
+        raise crear_con_ia.ErrorIA(TEXTO_NO_ENCONTRADO)
+    estado_compartido.set(f'{_llave(usuario, id_cambio)}:latido', 1, LATIDO_SEG)
+    cambio, _cerrada = avanzar(usuario, id_cambio, ahora, descargar_clip, sondear)
+    if cambio is None:
+        raise crear_con_ia.ErrorIA(TEXTO_NO_ENCONTRADO)
+    if cambio['estado'] != GENERANDO and cambio.get('pieza'):
+        estado_compartido.delete(_llave_pieza(usuario, cambio['pieza']))
+    return _respuesta(usuario, cambio)

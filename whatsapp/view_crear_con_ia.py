@@ -8,7 +8,9 @@ título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de us
 letras con la clave de imágenes), `ia_elemento` (propuesta de la IA para un texto del arte: título, subtítulo, botón o
 precio; no aplica nada), `ia_cambiar_imagen` (cambio en la imagen elegida con la clave por defecto de imágenes: si su
 modelo edita, se manda la imagen; si no, se genera una nueva con la escena y el pedido), `ia_video` / `ia_video_estado`
-(cambio en el video con la clave por defecto de VIDEO, asíncrono: `whatsapp/cambio_video_ia.py`), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
+(cambio en el video con la clave por defecto de VIDEO, asíncrono: `whatsapp/cambio_video_ia.py`; `ia_video`, `reel_animar` y
+`video_animar` aseguran antes un borrador con `funciones_borradores_ia.con_borrador` y lo devuelven en `borrador`, así el
+cron `sondear_generaciones_ia.py` deja ahí el clip si la persona se fue; en una pieza reabierta va `pieza_abierta`), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
 imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
 en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red), `guardar_borrador` y
@@ -90,11 +92,23 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_video':
                 pieza_ia = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
-                resultado = cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
-                                                  request.POST.get('segundo'), request.POST.get('pedido'), pieza_ia)
+                abierta = (planificador.buscar(request.user, request.POST.get('pieza_abierta'))
+                           if request.POST.get('pieza_abierta') else None)
+                if abierta is not None:
+                    resultado = cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
+                                                      request.POST.get('segundo'), request.POST.get('pedido'), pieza_ia,
+                                                      pieza_abierta=abierta.pk)
+                    borrador_id = None
+                else:
+                    resultado, borrador_id = funciones_borradores_ia.con_borrador(
+                        request.user, request.POST.get('borrador'), request.POST.get('tipo') or 'video', 'video_ia',
+                        lambda borrador: cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
+                                                               request.POST.get('segundo'), request.POST.get('pedido'),
+                                                               pieza_ia, borrador=borrador))
                 log(f'Pidió a la IA un cambio en el video en Crear con IA ({resultado["segundos"]} s)', request,
                     'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
+                return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
+                                     'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_video_estado':
                 resultado = cambio_video_ia.estado(request.user, request.POST.get('id') or '')
                 if resultado.get('token'):
@@ -127,11 +141,17 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'imagen': imagen, 'consumos': ids,
                                      'costo': crear_ia_carrusel_reel.costo(request.user, ids)})
             if action in ('reel_animar', 'video_animar'):
-                resultado = crear_ia_carrusel_reel.animar_imagen(request.user, request.POST.get('imagen_ia') or '',
-                                                                 request.POST.get('movimiento'), request.POST.get('segundos'))
+                destino = 'reel' if action == 'reel_animar' else 'generar_video'
+                resultado, borrador_id = funciones_borradores_ia.con_borrador(
+                    request.user, request.POST.get('borrador'),
+                    'reel' if action == 'reel_animar' else request.POST.get('tipo') or 'video', destino,
+                    lambda borrador: crear_ia_carrusel_reel.animar_imagen(
+                        request.user, request.POST.get('imagen_ia') or '', request.POST.get('movimiento'),
+                        request.POST.get('segundos'), borrador=borrador, destino=destino))
                 log(f'Pidió a la IA animar la imagen de un {"reel" if action == "reel_animar" else "video"} en Generar '
                     f'con IA ({resultado["segundos"]} s)', request, 'change', obj=request.user.pk)
-                return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
+                return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
+                                     'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'pauta_campanas':
                 return JsonResponse({'error': False, 'campanas': pauta_publicacion.campanas(
                     request.user, request.POST.get('cuenta'), request.POST.get('refrescar') == '1')})

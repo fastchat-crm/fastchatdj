@@ -49,6 +49,10 @@
         return radio ? radio.value : 'publicacion';
     }
 
+    function avisarCambio(clave) {
+        raiz.dispatchEvent(new CustomEvent('ci-referencias', {detail: {clave: clave}}));
+    }
+
     function soltar(zona, alSoltar) {
         ['dragenter', 'dragover'].forEach(function (tipo) {
             zona.addEventListener(tipo, function (evento) {
@@ -124,6 +128,7 @@
             json.fotos.forEach(function (foto) { bloque.fotos.push({token: foto.token, url: foto.url}); });
             texto(estado, sobran ? 'Solo se subieron ' + lista.length + ': el máximo es ' + bloque.maximo + ' fotos.' : '');
             pintarProducto(bloque);
+            avisarCambio(bloque.caja.dataset.cp);
         }).catch(function () {
             texto(estado, 'No se pudo subir la foto. Inténtalo de nuevo.');
         });
@@ -145,6 +150,7 @@
             bloque.fotos.splice(parseInt(quitar.dataset.cpQuitar, 10), 1);
             texto(caja.querySelector('[data-cp-estado]'), '');
             pintarProducto(bloque);
+            avisarCambio(caja.dataset.cp);
         });
         caja.addEventListener('change', function (evento) {
             if (evento.target.hasAttribute('data-cp-modo')) { pintarProducto(bloque); }
@@ -165,6 +171,7 @@
 
     function avisarMusica(bloque) {
         raiz.dispatchEvent(new CustomEvent('ci-musica', {detail: {clave: bloque.caja.dataset.cm}}));
+        avisarCambio(bloque.caja.dataset.cm);
     }
 
     function pintarMusica(bloque) {
@@ -290,6 +297,51 @@
             var modo = bloque ? modoMusica(bloque) : 'sin';
             var precio = bloque ? parseFloat((bloque.caja.dataset.cmPrecio || '').replace(',', '.')) || 0 : 0;
             return {conMusica: modo !== 'sin', ia: modo === 'ia', costo: modo === 'ia' && !(bloque.actual && bloque.actual.origen === 'ia') ? precio : 0};
+        },
+        instantanea: function (claves) {
+            var salida = {productos: {}, musicas: {}};
+            claves.forEach(function (clave) {
+                var producto = productos[clave];
+                if (producto && producto.fotos.length) {
+                    salida.productos[clave] = {tokens: producto.fotos.map(function (f) { return f.token; }), modo: modoProducto(producto)};
+                }
+                var musica = musicas[clave];
+                if (musica) {
+                    var si = musica.caja.querySelector('[data-cm-si]:checked');
+                    var modo = musica.caja.querySelector('[data-cm-modo]:checked');
+                    var actual = musica.actual || {};
+                    salida.musicas[clave] = {si: Boolean(si && si.value === 'si'), modo: modo ? modo.value : '',
+                        token: actual.token || '', nombre: actual.nombre || '', segundos: actual.segundos || 0, origen: actual.origen || ''};
+                }
+            });
+            return salida;
+        },
+        restaurar: function (guardado, disponibles, musicasGuardadas) {
+            var datos = guardado || {};
+            Object.keys(datos.productos || {}).forEach(function (clave) {
+                var producto = productos[clave];
+                var previo = datos.productos[clave] || {};
+                if (!producto) { return; }
+                producto.fotos = (previo.tokens || []).filter(function (token) { return disponibles[token]; }).map(function (token) {
+                    return {token: token, url: disponibles[token].url};
+                });
+                var modo = producto.caja.querySelector('[data-cp-modo][value="' + previo.modo + '"]');
+                if (modo && !modo.disabled) { modo.checked = true; }
+                pintarProducto(producto);
+            });
+            Object.keys(datos.musicas || {}).forEach(function (clave) {
+                var musica = musicas[clave];
+                var previa = datos.musicas[clave] || {};
+                if (!musica) { return; }
+                var si = musica.caja.querySelector('[data-cm-si][value="' + (previa.si ? 'si' : 'no') + '"]');
+                if (si) { si.checked = true; }
+                var modo = musica.caja.querySelector('[data-cm-modo][value="' + previa.modo + '"]');
+                if (modo && !modo.disabled) { modo.checked = true; }
+                var archivo = (musicasGuardadas || {})[previa.token];
+                musica.actual = archivo ? {token: previa.token, url: archivo.url, nombre: archivo.nombre || previa.nombre,
+                    segundos: archivo.segundos || previa.segundos, origen: previa.origen} : null;
+                pintarMusica(musica);
+            });
         },
         envio: function (clave, consumos) {
             var bloque = musicas[clave];

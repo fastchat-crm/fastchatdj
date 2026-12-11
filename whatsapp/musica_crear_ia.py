@@ -6,7 +6,8 @@ vista es `whatsapp/view_crear_con_ia.py` (acciones `musica_subir` y `musica_ia`)
 
 - `guardar_subida`: la música propia pasa por la validación del Planificador (`planificador.validar_musica`: MP3 o M4A,
   hasta 15 MB, cabecera y ffprobe, hasta 10 minutos) y por la declaración de derechos; queda en `DIR_MUSICA` con un
-  token que espera en el estado compartido (`TTL_MUSICA`), como las variantes de imagen.
+  token que espera en el estado compartido (`TTL_MUSICA`), como las variantes de imagen; el borrador guarda su ruta y
+  `buscar` la recupera de ahí si el token venció (`funciones_borradores_ia.musica_guardada`).
 - `generar`: una pista instrumental con Google Lyria de Magnific (`agents_ai.providers.magnific.musica`, 30 s fijos).
   La clave es la de VIDEO o, si esa no es de Magnific, la de IMÁGENES (`clave_musica`), con los permisos de quien crea
   con IA, los cortes de `crm.ia_disponible`, los topes del cliente, un candado por marca y `MAX_MUSICAS_DIA` por
@@ -81,11 +82,16 @@ def _guardar(usuario, ruta, nombre, segundos, origen):
 
 
 def buscar(usuario, token):
-    """{ruta, nombre, segundos, origen} de la música `token` de `usuario`, o None (otro usuario, vencida o ruta rara)."""
+    """{ruta, nombre, segundos, origen} de la música `token` de `usuario`, o None (otro usuario, vencida o ruta rara).
+    Si el token venció en el estado compartido, la busca en los borradores de esa persona
+    (`funciones_borradores_ia.musica_guardada`)."""
     if not isinstance(token, str) or not crear_con_ia.RE_TOKEN.match(token):
         return None
     guardada = estado_compartido.get(_llave(usuario, token))
     if not isinstance(guardada, dict) or not secrets.compare_digest(str(guardada.get('token') or ''), token):
+        from . import funciones_borradores_ia
+        guardada = funciones_borradores_ia.musica_guardada(usuario, token)
+    if not isinstance(guardada, dict):
         return None
     ruta = str(guardada.get('ruta') or '')
     if not ruta.startswith(DIR_MUSICA + '/') or '..' in ruta:

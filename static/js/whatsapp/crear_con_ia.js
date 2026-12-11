@@ -1491,7 +1491,7 @@
             hasta: $('[data-ci-hasta]').value, calidad: Boolean(calidad && calidad.checked),
             horizontales: estado.horizontales || {}, horizontal_de: estado.horizontalDe, video_ia: estado.videoIA || null,
             consumos: estado.consumos.slice(), generar_video: esVideo() ? generarVideoGuardado() : null,
-            referencias: window.CIReferencias ? window.CIReferencias.instantanea(['ci']) : {},
+            referencias: window.CIReferencias && window.CIReferencias.instantanea ? window.CIReferencias.instantanea(['ci']) : {},
             imagenes: estado.imagenes.filter(function (imagen) { return imagen.token; }).map(function (imagen) {
                 return {token: imagen.token, propia: Boolean(imagen.propia)};
             })};
@@ -1584,7 +1584,7 @@
         var cuadroGuardado = typeof generar.cuadro === 'string' ? generar.cuadro : '';
         var referencias = datos.referencias || {};
         var fotosProducto = ((referencias.productos || {}).ci || {}).tokens || [];
-        if (window.CIReferencias) { window.CIReferencias.restaurar(referencias, disponibles, guardado.musicas || {}); }
+        if (window.CIReferencias && window.CIReferencias.restaurar) { window.CIReferencias.restaurar(referencias, disponibles, guardado.musicas || {}); }
         estado.imagenes = (guardado.imagenes || []).filter(function (imagen) {
             var enPantalla = (datos.imagenes || []).some(function (otra) { return otra && otra.token === imagen.token; });
             return (horizontalesGuardadas.indexOf(imagen.token) === -1 && imagen.token !== cuadroGuardado &&

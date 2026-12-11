@@ -11,7 +11,8 @@ Con `ESTADO_COMPARTIDO_SOLO_LOCAL = True` (los ajustes de pruebas) no se crea
 ningún cliente de Redis: todo va directo a la caché local.
 
 API: get(clave, default=None), set(clave, valor, ttl), add(clave, valor, ttl)
-(SET NX EX atómico), delete(clave), delete_many(claves), incr(clave, ttl, cantidad=1).
+(SET NX EX atómico), delete(clave), delete_many(claves), incr(clave, ttl, cantidad=1) y un conjunto de textos
+(SADD/SREM/SMEMBERS): sumar_a_conjunto(clave, miembro, ttl), quitar_de_conjunto(clave, miembro), miembros(clave).
 `timeout=` se acepta como alias de `ttl`.
 """
 import json
@@ -133,3 +134,39 @@ def incr(clave, ttl=None, timeout=None, cantidad=1):
         except ValueError:
             cache.set(PREFIJO + clave, cantidad, timeout=segundos)
             return cantidad
+
+
+def sumar_a_conjunto(clave, miembro, ttl=None, timeout=None):
+    """Suma el texto `miembro` al conjunto `clave` (SADD) y renueva su vencimiento."""
+    segundos = _segundos(ttl, timeout)
+    try:
+        conexion = _conexion()
+        conexion.sadd(PREFIJO + clave, str(miembro))
+        conexion.expire(PREFIJO + clave, segundos)
+    except Exception as ex:
+        _fallo(ex)
+        actuales = cache.get(PREFIJO + clave) or []
+        if str(miembro) not in actuales:
+            actuales = list(actuales) + [str(miembro)]
+        cache.set(PREFIJO + clave, actuales, timeout=segundos)
+
+
+def quitar_de_conjunto(clave, miembro):
+    """Quita `miembro` del conjunto `clave` (SREM)."""
+    try:
+        _conexion().srem(PREFIJO + clave, str(miembro))
+    except Exception as ex:
+        _fallo(ex)
+        actuales = cache.get(PREFIJO + clave)
+        if actuales and str(miembro) in actuales:
+            cache.set(PREFIJO + clave, [m for m in actuales if m != str(miembro)])
+
+
+def miembros(clave):
+    """Los textos del conjunto `clave` (SMEMBERS), ordenados; [] si no existe."""
+    try:
+        crudos = _conexion().smembers(PREFIJO + clave) or ()
+        return sorted(m.decode('utf-8') if isinstance(m, bytes) else str(m) for m in crudos)
+    except Exception as ex:
+        _fallo(ex)
+        return sorted(cache.get(PREFIJO + clave) or [])

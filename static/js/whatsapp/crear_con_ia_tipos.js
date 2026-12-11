@@ -887,13 +887,14 @@
 
     function animar(boton) {
         if (!estado.reel.cuadro) { return Promise.resolve(); }
-        return pedirJson({action: 'reel_animar', imagen_ia: estado.reel.cuadro,
+        return pedirJson({action: 'reel_animar', imagen_ia: estado.reel.cuadro, borrador: estado.borrador,
             movimiento: $('[data-ct-r-campo="movimiento"]').value, segundos: $('[data-ct-r-segundos]').value}).then(function (json) {
             if (json.error || !json.id) {
                 texto('[data-ct-r-estado]', json.message || 'No se pudo pedir el video.');
                 return;
             }
             estado.reel.tarea = {id: String(json.id), segundos: json.segundos};
+            if (json.borrador) { estado.borrador = String(json.borrador); }
             texto('[data-ct-r-progreso-texto]', 'Generando tu clip de ' + json.segundos + ' s con IA… Tarda unos minutos.');
             pintarReel();
             guardarYa();
@@ -1254,6 +1255,7 @@
             copy: $('[data-ct-copy]').value, hashtags: $('[data-ct-hashtags]').value,
             cuentas: $$('[data-ct-cuenta]:checked').map(function (c) { return c.value; }),
             fecha: $('[data-ct-fecha]').value, consumos: estado.consumos.slice(),
+            referencias: window.CIReferencias && window.CIReferencias.instantanea ? window.CIReferencias.instantanea(['ct-c', 'ct-r']) : {},
             imagenes: tokens.map(function (token) { return {token: token, propia: false}; }),
             carrusel: {idea: $('[data-ct-c-idea]').value, cantidad: $('[data-ct-c-cantidad]').value,
                 estilo: $('[data-ct-c-estilo]').value, diseno: diseno('c'), elegida: estado.carrusel.elegida,
@@ -1276,6 +1278,8 @@
         sumar(estado.reel.cuadro);
         sumar(estado.reel.video);
         estado.reel.fotos.forEach(function (f) { sumar(f.token); });
+        producto('ct-c').tokens.forEach(sumar);
+        producto('ct-r').tokens.forEach(sumar);
         return tokens;
     }
 
@@ -1372,6 +1376,7 @@
             return {token: token, url: disponibles[token].url};
         });
         estado.reel.tarea = reel.tarea && reel.tarea.id ? {id: String(reel.tarea.id), segundos: reel.tarea.segundos || 0} : null;
+        if (window.CIReferencias && window.CIReferencias.restaurar) { window.CIReferencias.restaurar(datos.referencias || {}, disponibles, guardado.musicas || {}); }
         $('[data-ct-copy]').value = datos.copy || '';
         $('[data-ct-hashtags]').value = datos.hashtags || '';
         if (datos.fecha) { $('[data-ct-fecha]').value = datos.fecha; }
@@ -1387,6 +1392,7 @@
         todasLasPrevias();
         capa();
         if (estado.reel.tarea) { sondear(); }
+        if (datos.aviso_generacion) { texto('[data-ct-r-estado]', datos.aviso_generacion); }
         estado.restaurando = false;
         actualizarCosto();
         var aviso = raiz.querySelector('[data-ci-guardado]');
@@ -1495,6 +1501,10 @@
 
     raiz.addEventListener('change', function (evento) {
         if (evento.target.name === 'ci_tipo') { segunTipo(); }
+    });
+
+    raiz.addEventListener('ci-referencias', function (evento) {
+        if (evento.detail && String(evento.detail.clave).indexOf('ct-') === 0) { programarGuardado(); }
     });
 
     function cambiarImagenDiapositiva(boton, pedido) {
