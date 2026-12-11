@@ -138,7 +138,7 @@ class BotonAgenteGuiadoTest(SimpleTestCase):
     def test_agentes_de_ia_tiene_el_boton_con_el_estilo_publicado(self):
         texto = leer('crm/templates/crm/entrenamiento/form.html')
         self.assertIn('<a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">', texto)
-        self.assertIn('Crear agente guiado', texto)
+        self.assertIn('Crear asistente', texto)
 
 
 class VocabularioPrimeraTandaTest(SimpleTestCase):
@@ -237,7 +237,7 @@ class BotonGuiadoPorRolTest(SimpleTestCase):
     def test_el_boton_solo_sale_si_el_rol_tiene_el_asistente(self):
         texto = leer('crm/templates/crm/entrenamiento/form.html')
         bloque = texto[texto.index('{% if puede_asistente_guiado %}'):]
-        self.assertIn('Crear agente guiado', bloque[:bloque.index('{% endif %}')])
+        self.assertIn('Crear asistente', bloque[:bloque.index('{% endif %}')])
         self.assertIn("puede_abrir_ruta(request.user, '/crm/entrenamiento/wizard/')", leer('crm/view_mientrenamiento.py'))
 
     def test_regla_de_acceso(self):

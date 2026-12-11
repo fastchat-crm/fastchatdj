@@ -245,6 +245,11 @@ Asistente IA. En producción lo agrega `scripts/agregar_menu_constructor.py` (vi
 respaldo a JSON en `/home/fastchat/respaldos/menu`, `--revertir RESPALDO`) a los roles que ya tienen
 `/crm/entrenamiento/`.
 
+Lote 1 del Asistente (10-dic-2026): sale de la sección Asistente IA (`scripts/menu_asistente_dos_puertas.py`, lo corre
+el dueño; los roles no cambian) y se abre desde la tarjeta «Completar mi cuenta con IA» del Inicio, dentro de «Tu
+configuración»: `puntaje_del_inicio` devuelve `constructor` = `/crm/constructor/` solo si el rol la abre (vacío si
+no). Ver `.ai/docs/propuesta_asistente_ia.md` §13.
+
 ### Montos con punto de miles
 
 `esquemas._numero` lee "1.000" y "1,000" como mil (un solo separador con tres cifras detrás, o repetido, es de miles),

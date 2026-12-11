@@ -1,0 +1,255 @@
+.ia-seccion {
+    margin-bottom: 16px;
+}
+
+.ia-pestanas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: thin;
+}
+
+.ia-pestanas .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    color: var(--fc-texto-suave);
+    font-weight: 600;
+}
+
+.ia-pestanas .nav-link.active {
+    color: var(--bs-primary);
+    border-bottom-color: var(--bs-primary);
+}
+
+.ia-pestana-total {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--fc-superficie-alterna);
+    color: var(--fc-texto-suave);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.ia-pestanas .nav-link.active .ia-pestana-total {
+    background: rgba(var(--bs-primary-rgb), .12);
+    color: var(--bs-primary);
+}
+
+.ia-lista {
+    overflow: visible;
+}
+
+.ia-lista-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--fc-borde);
+}
+
+.ia-lista-titulo {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--fc-texto);
+}
+
+.ia-lista-ayuda {
+    margin: 0;
+    max-width: 640px;
+    font-size: 14px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-lista-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ia-lista-botones .btn i,
+.ia-acciones .btn i {
+    margin-right: 6px;
+}
+
+.ia-fila {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--fc-borde);
+}
+
+.ia-fila:last-child {
+    border-bottom: 0;
+}
+
+.ia-fila-titulos {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background: var(--fc-superficie-alterna);
+    color: var(--fc-texto-tenue);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.ia-celda-nombre {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 12px;
+    min-width: 0;
+}
+
+.ia-nombre {
+    font-weight: 700;
+    color: var(--fc-texto);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ia-nombre:hover,
+.ia-nombre:focus-visible {
+    color: var(--bs-primary);
+}
+
+.ia-descripcion {
+    font-size: 13px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-aviso {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--bs-danger);
+}
+
+.ia-celda {
+    padding-top: 8px;
+    padding-right: 8px;
+    min-width: 0;
+}
+
+.ia-rotulo {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-modo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--fc-superficie-alterna);
+    color: var(--fc-texto-suave);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ia-modo i {
+    font-size: 8px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-modo-piloto {
+    background: rgba(var(--bs-success-rgb), .12);
+    color: var(--bs-success-text-emphasis, #146c43);
+}
+
+.ia-modo-piloto i {
+    color: var(--bs-success);
+}
+
+.ia-canales {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ia-canal {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 2px 8px;
+    border: 1px solid var(--fc-borde);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-canal-contesta {
+    color: var(--fc-texto);
+}
+
+.ia-canal-nombre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ia-sin-canal,
+.ia-fecha {
+    font-size: 13px;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ia-vacio {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--fc-texto-tenue);
+}
+
+.ia-vacio i {
+    font-size: 32px;
+    margin-bottom: 8px;
+}
+
+.ia-vacio h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--fc-texto);
+}
+
+@media (min-width: 992px) {
+    .ia-celda {
+        padding-top: 0;
+    }
+
+    .ia-acciones {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .ia-pestanas .nav-link,
+    .ia-lista-botones .btn,
+    .ia-acciones .btn {
+        min-height: 44px;
+    }
+
+    .ia-acciones {
+        justify-content: flex-start;
+    }
+}

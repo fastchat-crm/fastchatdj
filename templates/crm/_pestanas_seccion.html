@@ -1,0 +1,13 @@
+{% if pestanas %}
+    <nav class="ia-seccion" aria-label="{{ pestanas_titulo }}">
+        <ul class="nav nav-tabs ia-pestanas">
+            {% for p in pestanas %}
+                <li class="nav-item">
+                    <a class="nav-link{% if p.activa %} active{% endif %}" href="{{ p.url }}"{% if p.activa %} aria-current="page"{% endif %}>
+                        <i class="{{ p.icono }}" aria-hidden="true"></i>{{ p.nombre }}<span class="ia-pestana-total">{{ p.total }}</span>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </nav>
+{% endif %}

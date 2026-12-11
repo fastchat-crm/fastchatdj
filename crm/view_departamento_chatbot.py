@@ -13,6 +13,7 @@ from autenticacion.models import Usuario
 from core.custom_models import FormError
 from core.funciones import addData, paginador, salva_auditoria, secure_module, redirectAfterPostGet, log
 from core.funciones_adicionales import salva_logs, customgetattr
+from .funciones_asistente import pestanas_automatizaciones
 from .forms import IndustriaForm, ActividadEconomicaForm, DepartamentoChatBotForm
 from .funciones_departamento_chatbot import (
     sincronizar_opciones,
@@ -957,4 +958,9 @@ def _vista_departamentos(request):
         else:
             data["apikeys_ia"] = []
             data["tiene_perfil_ia"] = False
+        # La lista es la pestaña «Menús del chat» de Automatizaciones (lote 1 del Asistente); el lienzo sigue aquí.
+        data["titulo"] = 'Automatizaciones'
+        data["descripcion"] = 'Menús del chat y reglas que trabajan solas'
+        data["pestanas"] = pestanas_automatizaciones(request.user, 'menus')
+        data["pestanas_titulo"] = 'Automatizaciones'
         return render(request, 'crm/departamento_chatbots/view.html', data)

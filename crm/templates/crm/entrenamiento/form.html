@@ -5,211 +5,113 @@
     <link rel="stylesheet" href="/static/stylenew/entrenamiento.css?v1.1">
     <link rel="stylesheet" href="/static/stylenew/agentesia_form.css?v1.0">
     <link rel="stylesheet" href="/static/stylenew/entrenamiento_agentes.css?v1.1">
+    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
 {% endblock %}
 
 {% block content %}
-    <div class="alert alert-info" role="alert">
-        <i class="fa fa-comment"></i> Aquí puedes configurar la inteligencia artificial de tu empresa: personaliza el
-        perfil del negocio, agrega productos y servicios, y define respuestas a preguntas frecuentes para entrenar la IA según tus criterios.
-    </div>
+    {% include 'crm/_pestanas_seccion.html' %}
 
     <div>
-        {# ── Tab Agentes ──────────────────────────────────────────────── #}
-        <div id="agentes">
-            <div class="seccion-ia mb-4">
-                <div class="seccion-ia-header d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0 text-primary"><i class="fas fa-robot me-2"></i>Agentes AI</h5>
-                        <small class="text-muted">Configura cómo responde la IA en cada conversación.</small>
-                    </div>
-                    <div class="d-flex gap-2">
-                        {% if perfil_activo == 'administrativo' %}
-                        <a href="javascript:void(0)" class="btn btn-sm btn-warning"
-                           onclick="optimizarAgentesDefaults()"
-                           title="Baja los parámetros de token de los agentes que aún usan valores viejos (10/300/800/2000) a los nuevos defaults optimizados (5/150/400/1200). No toca agentes con tuning manual.">
-                            <i class="fa fa-bolt"></i> Optimizar agentes
-                        </a>
-                        {% endif %}
-                        {% if puede_asistente_guiado %}
-                            <a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">
-                                <i class="fa fa-wand-magic-sparkles"></i> Crear agente guiado
-                            </a>
-                        {% endif %}
-                        <a href="?action=procedimiento" class="btn btn-sm btn-dark">
-                            <i class="fa fa-plus"></i> Agente
-                        </a>
-                    </div>
+        <div id="agentes" class="card ia-lista">
+            <div class="ia-lista-cabecera">
+                <div>
+                    <h2 class="ia-lista-titulo">Asistentes</h2>
+                    <p class="ia-lista-ayuda">Quién contesta por ti y en qué cuentas. El modo sale de cada cuenta: con «Piloto automático» el asistente responde solo.</p>
                 </div>
-                <div class="seccion-ia-body" id="bloque_agentes_ia">
-                    <div class="pt-0">
-                        {% if agentes %}
-                            <div class="row g-3">
-                                {% for l in agentes %}
-                                    <div class="col-xl-4 col-lg-6 col-md-6">
-                                        <div class="card agent-card h-100">
-                                            {# Header: icon + title + status dot #}
-                                            <div class="agent-card-header">
-                                                <div class="agent-icon {% cycle 'icon-1' 'icon-2' 'icon-3' 'icon-4' 'icon-5' 'icon-6' %}">
-                                                    <i class="fas fa-{% cycle 'robot' 'comments' 'chart-line' 'pen-fancy' 'language' 'cogs' %}"></i>
-                                                </div>
-                                                <div class="agent-title-group">
-                                                    <h5 title="{{ l.nombre }}">{{ l.nombre|default:'Sin nombre' }}</h5>
-                                                    <div class="agent-desc">{{ l.descripcion|default:'Sin descripción.'|truncatechars:80 }}</div>
-                                                </div>
-                                                <div class="agent-status-dot {{ l.estado_agente }}"
-                                                     title="{% if l.estado_agente == 'ok' %}Listo para responder{% elif l.estado_agente == 'err' %}No puede responder ahora: avisa al administrador de la plataforma{% else %}Todavía no puede responder: lo activa el administrador de la plataforma{% endif %}">
-                                                </div>
-                                            </div>
-
-                                            <div class="agent-card-body">
-                                                {# Checklist de configuración #}
-                                                <div class="agent-checklist" title="Estado de configuración del agente">
-                                                    {% if perfil_activo == 'administrativo' %}
-                                                    <span class="chk-item {% if l.keys_activas %}ok{% else %}off{% endif %}" title="{{ l.keys_activas }} API Key(s) activa(s) de {{ l.keys_total }}">
-                                                        <i class="fas fa-{% if l.keys_activas %}check-circle{% else %}times-circle{% endif %}"></i> API
-                                                    </span>
-                                                    {% endif %}
-                                                    <span class="chk-item {% if l.prompt_configurado %}ok{% else %}off{% endif %}" title="{% if l.prompt_configurado %}Prompt template configurado{% else %}Sin prompt{% endif %}">
-                                                        <i class="fas fa-{% if l.prompt_configurado %}check-circle{% else %}times-circle{% endif %}"></i> Prompt
-                                                    </span>
-                                                    <span class="chk-item {% if l.contexto_estatico or l.num_archivos or l.num_textos %}ok{% else %}off{% endif %}" title="{% if l.contexto_estatico %}Contexto estático {{ l.contexto_estatico|length|filesizeformat }}{% else %}Sin procesar{% endif %} · {{ l.num_archivos }} archivo(s), {{ l.num_textos }} texto(s)">
-                                                        <i class="fas fa-{% if l.contexto_estatico or l.num_archivos or l.num_textos %}check-circle{% else %}times-circle{% endif %}"></i> Docs
-                                                    </span>
-                                                    <span class="chk-item {% if l.num_enlaces_api %}ok{% else %}off{% endif %}" title="{{ l.num_enlaces_api }} enlace(s) API configurado(s)">
-                                                        <i class="fas fa-{% if l.num_enlaces_api %}check-circle{% else %}minus-circle{% endif %}"></i> API ext
-                                                    </span>
-                                                    <span class="chk-item {% if l.num_faqs_aprobadas %}ok{% else %}off{% endif %}" title="{{ l.num_faqs_aprobadas }} FAQ(s) aprobada(s){% if l.num_faqs_pendientes %} · {{ l.num_faqs_pendientes }} pendiente(s){% endif %}">
-                                                        <i class="fas fa-{% if l.num_faqs_aprobadas %}check-circle{% else %}minus-circle{% endif %}"></i> FAQs
-                                                        {% if l.num_faqs_aprobadas %}<strong>{{ l.num_faqs_aprobadas }}</strong>{% endif %}
-                                                        {% if l.num_faqs_pendientes %}<span class="badge bg-warning text-dark ms-1">{{ l.num_faqs_pendientes }}</span>{% endif %}
-                                                    </span>
-                                                    <span class="chk-item {% if l.num_herramientas_activas %}ok{% else %}off{% endif %}" title="{{ l.num_herramientas_activas }} herramienta(s) activa(s)">
-                                                        <i class="fas fa-{% if l.num_herramientas_activas %}check-circle{% else %}minus-circle{% endif %}"></i> Tools
-                                                        {% if l.num_herramientas_activas %}<strong>{{ l.num_herramientas_activas }}</strong>{% endif %}
-                                                    </span>
-                                                </div>
-
-                                                {% if perfil_activo == 'administrativo' %}
-                                                <div class="agent-keys mb-2">
-                                                    {% for k in l.modelos_en_uso %}
-                                                        <span class="api-key-badge ok" title="{{ k.provider }} · {{ k.modelo }}">
-                                                            <i class="fas fa-microchip"></i>
-                                                            {{ k.alias }} · <code>{{ k.modelo }}</code>
-                                                        </span>
-                                                    {% endfor %}
-                                                    {% if l.keys_total == 0 %}
-                                                        <span class="api-key-badge no-keys">
-                                                            <i class="fas fa-exclamation-triangle"></i> Sin API Key
-                                                        </span>
-                                                    {% elif l.keys_activas == 0 %}
-                                                        <span class="api-key-badge err">
-                                                            <i class="fas fa-exclamation-triangle"></i> {{ l.keys_total }} key(s) inactiva(s)
-                                                        </span>
-                                                    {% endif %}
-                                                </div>
-                                                {% endif %}
-
-                                                <div class="agent-keys mb-2">
-                                                    {% if l.num_sesiones %}
-                                                        <span class="api-key-badge ok"
-                                                              title="{% for su in l.sesiones_uso %}{{ su.canal }}: {{ su.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}">
-                                                            <i class="fas fa-share-alt"></i>
-                                                            En {{ l.num_sesiones }} sesi{% if l.num_sesiones == 1 %}ón{% else %}ones{% endif %}
-                                                        </span>
-                                                        {% for su in l.sesiones_uso|slice:":3" %}
-                                                            <span class="api-key-badge" title="{{ su.canal }} · {{ su.nombre }}">
-                                                                <i class="fas fa-plug"></i> {{ su.canal }}
-                                                            </span>
-                                                        {% endfor %}
-                                                    {% else %}
-                                                        <span class="api-key-badge no-keys" title="Asigna este agente a una sesión en el tablero de sesiones">
-                                                            <i class="fas fa-unlink"></i> Sin sesiones asignadas
-                                                        </span>
-                                                    {% endif %}
-                                                </div>
-
-                                                {# Action buttons #}
-                                                <div class="agent-actions">
-                                                    <a href="?action=procedimiento&id={{ l.pk }}" class="btn-ag edit">
-                                                        <i class="fas fa-edit"></i> Editar
-                                                    </a>
-                                                    {% if l.chat_url %}
-                                                    <a href="{{ l.chat_url }}" class="btn-ag chat" target="_blank"
-                                                       title="Probar el agente en chat">
-                                                        <i class="fas fa-comments"></i> Probar
-                                                    </a>
-                                                    {% endif %}
-                                                    <div class="dropdown">
-                                                        <button type="button" class="btn-ag more"
-                                                                data-bs-toggle="dropdown" data-bs-strategy="fixed"
-                                                                aria-expanded="false" title="Más acciones">
-                                                            <i class="fas fa-ellipsis-h"></i>
-                                                        </button>
-                                                        <ul class="dropdown-menu dropdown-menu-end">
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="procesarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}', this)">
-                                                                    <i class="fas fa-cogs me-2 text-warning"></i> Procesar
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="verContexto({{ l.pk }}, '{{ l.nombre|escapejs }}')">
-                                                                    <i class="fas fa-eye me-2 text-primary"></i> Ver contexto
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="inspeccionarRag({{ l.pk }})">
-                                                                    <i class="fas fa-database me-2 text-info"></i> Inspeccionar RAG
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="duplicarAgente({{ l.pk }}, '{{ l.nombre }}')">
-                                                                    <i class="fas fa-clone me-2 text-secondary"></i> Duplicar
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="reprocesarRag({{ l.pk }}, '{{ l.nombre }}')">
-                                                                    <i class="fas fa-sync-alt me-2 text-secondary"></i> Reprocesar RAG
-                                                                </a>
-                                                            </li>
-                                                            <li>
-                                                                <a class="dropdown-item" href="javascript:void(0)"
-                                                                   onclick="evaluarAgente({{ l.pk }}, '{{ l.nombre }}')">
-                                                                    <i class="fas fa-vial me-2 text-success"></i> Evaluar
-                                                                </a>
-                                                            </li>
-                                                            <li><hr class="dropdown-divider"></li>
-                                                            <li>
-                                                                <a class="dropdown-item item-danger" href="javascript:void(0)"
-                                                                   onclick="eliminarajax({{ l.pk }}, '{{ l.nombre }}', 'deleteagente')">
-                                                                    <i class="fas fa-trash me-2"></i> Eliminar
-                                                                </a>
-                                                            </li>
-                                                        </ul>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        {% else %}
-                            <div class="empty-state">
-                                <i class="fas fa-robot"></i>
-                                <h4>No hay agentes configurados</h4>
-                                <p class="mb-3">Comienza creando tu primer agente AI para automatizar respuestas.</p>
-                                <a href="?action=procedimiento" class="btn btn-primary">
-                                    <i class="fas fa-plus me-2"></i>Crear Primer Agente
-                                </a>
-                            </div>
-                        {% endif %}
-                    </div>
+                <div class="ia-lista-botones">
+                    {% if perfil_activo == 'administrativo' %}
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="optimizarAgentesDefaults()"
+                                title="Baja los parámetros de token de los agentes que aún usan valores viejos (10/300/800/2000) a los nuevos defaults optimizados (5/150/400/1200). No toca agentes con tuning manual.">
+                            <i class="fa fa-bolt" aria-hidden="true"></i>Optimizar agentes
+                        </button>
+                    {% endif %}
+                    <a href="?action=procedimiento" class="btn btn-sm btn-secondary">
+                        <i class="fa fa-plus" aria-hidden="true"></i>En blanco
+                    </a>
+                    {% if puede_asistente_guiado %}
+                        <a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">
+                            <i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Crear asistente
+                        </a>
+                    {% endif %}
                 </div>
             </div>
+            {% if agentes %}
+                <div class="row g-0 ia-fila ia-fila-titulos d-none d-lg-flex" aria-hidden="true">
+                    <div class="col-lg-3">Nombre</div>
+                    <div class="col-lg-2">Modo</div>
+                    <div class="col-lg-3">Canales</div>
+                    <div class="col-lg-1">Actualizado</div>
+                    <div class="col-lg-3 text-lg-end">Acciones</div>
+                </div>
+                <ul class="list-unstyled mb-0" id="bloque_agentes_ia">
+                    {% for l in agentes %}
+                        <li class="row g-0 align-items-center ia-fila">
+                            <div class="col-12 col-lg-3 ia-celda-nombre">
+                                <a href="?action=procedimiento&id={{ l.pk }}" class="ia-nombre" title="{{ l.nombre }}">{{ l.nombre|default:'Sin nombre' }}</a>
+                                <span class="ia-descripcion">{{ l.descripcion|default:'Sin descripción.'|truncatechars:90 }}</span>
+                                {% if perfil_activo == 'administrativo' %}
+                                    {% if l.keys_total == 0 %}
+                                        <span class="ia-aviso"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i>Sin API Key</span>
+                                    {% elif l.keys_activas == 0 %}
+                                        <span class="ia-aviso"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i>{{ l.keys_total }} key(s) inactiva(s)</span>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                            <div class="col-6 col-lg-2 ia-celda">
+                                <span class="ia-rotulo d-lg-none">Modo</span>
+                                <span class="ia-modo{% if l.resumen.piloto %} ia-modo-piloto{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{{ l.resumen.modo }}</span>
+                            </div>
+                            <div class="col-6 col-lg-3 ia-celda">
+                                <span class="ia-rotulo d-lg-none">Canales</span>
+                                {% if l.resumen.canales %}
+                                    <span class="ia-canales">
+                                        {% for c in l.resumen.canales %}
+                                            <span class="ia-canal{% if c.contesta %} ia-canal-contesta{% endif %}" title="{{ c.nombre }}: {{ c.atencion }}">
+                                                {% if c.proveedor == 'instagram' %}<i class="fab fa-instagram" aria-hidden="true"></i>{% elif c.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger" aria-hidden="true"></i>{% elif c.proveedor == 'tiktok' %}<i class="fab fa-tiktok" aria-hidden="true"></i>{% else %}<i class="fab fa-whatsapp" aria-hidden="true"></i>{% endif %}<span class="ia-canal-nombre">{{ c.nombre }}</span>
+                                            </span>
+                                        {% endfor %}
+                                    </span>
+                                {% else %}
+                                    <span class="ia-sin-canal">Sin cuentas</span>
+                                {% endif %}
+                            </div>
+                            <div class="col-6 col-lg-1 ia-celda">
+                                <span class="ia-rotulo d-lg-none">Actualizado</span>
+                                <span class="ia-fecha">{{ l.fecha_modificacion|default:l.fecha_registro|date:"d M Y" }}</span>
+                            </div>
+                            <div class="col-6 col-lg-3 ia-celda ia-acciones">
+                                <a href="?action=procedimiento&id={{ l.pk }}" class="btn btn-sm btn-primary">Editar</a>
+                                {% if l.chat_url %}
+                                    <a href="{{ l.chat_url }}" class="btn btn-sm btn-secondary" target="_blank" rel="noopener" title="Probar el asistente en un chat">Probar</a>
+                                {% endif %}
+                                <div class="dropdown">
+                                    <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="dropdown" data-bs-strategy="fixed"
+                                            aria-expanded="false" aria-label="Más acciones de {{ l.nombre }}">
+                                        <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="procesarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}', this)"><i class="fas fa-cogs me-2" aria-hidden="true"></i>Procesar</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="verContexto({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-eye me-2" aria-hidden="true"></i>Ver contexto</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="inspeccionarRag({{ l.pk }})"><i class="fas fa-database me-2" aria-hidden="true"></i>Inspeccionar RAG</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="duplicarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-clone me-2" aria-hidden="true"></i>Duplicar</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="reprocesarRag({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>Reprocesar RAG</a></li>
+                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="evaluarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-vial me-2" aria-hidden="true"></i>Evaluar</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item item-danger" href="javascript:void(0)" onclick="eliminarajax({{ l.pk }}, '{{ l.nombre|escapejs }}', 'deleteagente')"><i class="fas fa-trash me-2" aria-hidden="true"></i>Eliminar</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="ia-vacio">
+                    <i class="fas fa-robot" aria-hidden="true"></i>
+                    <h3>Todavía no tienes un asistente</h3>
+                    <p>Crea uno y elige en qué cuentas contesta.</p>
+                    <a href="{% if puede_asistente_guiado %}/crm/entrenamiento/wizard/{% else %}?action=procedimiento{% endif %}" class="btn btn-primary">Crear asistente</a>
+                </div>
+            {% endif %}
         </div>
 
         {% if perfil_activo == 'administrativo' %}

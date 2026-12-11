@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 TTL_SEG = 60
 CLAVE_CACHE = 'constructor_puntaje:{}'
+URL_CONSTRUCTOR = '/crm/constructor/'
 CLAVE_VERSION = 'constructor_puntaje_version:{}'
 MAX_PASOS = 3
 URLS_CUENTAS = ('/whatsapp/sesiones/', '/whatsapp/sesiones/instagram/', '/whatsapp/sesiones/facebook/', '/whatsapp/sesiones/tiktok/')
@@ -246,7 +247,11 @@ def puntaje_del_inicio(preparado, guia=None):
         logger.exception('No se pudo calcular el puntaje de configuración del inicio')
         return None
     siguiente = (guia or {}).get('siguiente') or {}
-    return armar(valores, lambda url: puede_abrir(permitidas, url), CHEQUEOS_DE_LA_GUIA.get(siguiente.get('clave'), ()))
+    resultado = armar(valores, lambda url: puede_abrir(permitidas, url), CHEQUEOS_DE_LA_GUIA.get(siguiente.get('clave'), ()))
+    # Tarjeta «Completar mi cuenta con IA» (lote 1 del Asistente): el Constructor sale del menú y se abre desde aquí,
+    # solo si el rol tiene la pantalla.
+    resultado['constructor'] = URL_CONSTRUCTOR if puede_abrir(permitidas, URL_CONSTRUCTOR) else ''
+    return resultado
 
 
 def invalidar(*duenos):

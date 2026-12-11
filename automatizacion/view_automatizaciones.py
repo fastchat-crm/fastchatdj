@@ -10,6 +10,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from core.funciones import addData, log, paginador, secure_module
+from crm.funciones_asistente import pestanas_automatizaciones
 
 from .motor import dueno_de_usuario, equipo_del_dueno
 
@@ -54,7 +55,7 @@ def automatizacionesView(request):
 
     data = {
         'titulo': 'Automatizaciones',
-        'descripcion': 'Cuando pasa algo, haz que el sistema reaccione solo',
+        'descripcion': 'Menús del chat y reglas que trabajan solas',
         'ruta': request.path,
     }
     addData(request, data)
@@ -86,6 +87,9 @@ def automatizacionesView(request):
         a.condiciones_json = json.dumps(a.condiciones or [])
 
     data['automatizaciones'] = automatizaciones
+    # Pestañas de Automatizaciones (lote 1 del Asistente): «Menús del chat» (el lienzo de siempre) y «Reglas».
+    data['pestanas'] = pestanas_automatizaciones(request.user, 'reglas')
+    data['pestanas_titulo'] = 'Automatizaciones'
     data['eventos'] = EVENTO_CHOICES
     data['tipos_accion'] = ACCION_CHOICES
     data['unidades'] = UNIDAD_CHOICES

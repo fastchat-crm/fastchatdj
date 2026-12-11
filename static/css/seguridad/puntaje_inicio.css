@@ -149,3 +149,33 @@
         width: 100%;
     }
 }
+
+.puntaje-constructor {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--fc-borde, #e2e7f1);
+    border-radius: 8px;
+    background: var(--fc-superficie-alterna, #f4f6f9);
+}
+
+.puntaje-constructor-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-weight: 700;
+    color: var(--fc-texto, #2b2d3b);
+}
+
+.puntaje-constructor-texto {
+    margin: 0 0 10px;
+    font-size: .875rem;
+    color: #4b5563;
+}
+
+@media (max-width: 575.98px) {
+    .puntaje-constructor .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+}

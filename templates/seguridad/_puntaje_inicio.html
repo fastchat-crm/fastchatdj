@@ -8,6 +8,13 @@
                 <p class="puntaje-frase">
                     {% if puntaje.completo %}Tu cuenta tiene todo lo necesario para empezar.{% elif puntaje.pasos %}Cada parte suma puntos. Empieza por estos pasos.{% else %}Lo que falta está en pantallas que tu usuario no tiene. Pide acceso al administrador de tu equipo.{% endif %}
                 </p>
+                {% if puntaje.constructor %}
+                    <div class="puntaje-constructor">
+                        <p class="puntaje-constructor-titulo"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Completar mi cuenta con IA</p>
+                        <p class="puntaje-constructor-texto">Cuéntale a la IA de tu negocio y te propone etapas de venta, etiquetas y respuestas rápidas. Revisas todo antes de guardar.</p>
+                        <a href="{{ puntaje.constructor }}" class="btn btn-primary">Completar con IA</a>
+                    </div>
+                {% endif %}
             </div>
             {% if puntaje.pasos %}
                 <div class="col-12 col-xl-8">

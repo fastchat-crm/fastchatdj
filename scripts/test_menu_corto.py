@@ -139,7 +139,6 @@ class MenuCortoTest(TestCase):
                       'Analytics -> Analítica de mensajes (/whatsapp/analytics/)',
                       'Objetos personalizados (/objetos/): Contactos y ventas -> Ajustes',
                       'Reglas de comentarios Instagram (/instagram/reglas-comentarios/): Campañas -> Mensajes y publicaciones',
-                      'Entrenamiento IA -> Agentes de IA (/crm/entrenamiento/)',
                       'Clientes -> Clientes de la plataforma (/autenticacion/personas/)',
                       'SE OCULTAN DEL MENÚ POR CÓDIGO',
                       '/crm/entrenamiento/wizard/'):

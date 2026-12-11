@@ -105,7 +105,7 @@ def agente_wizard_view(request):
     apikeys = (list(solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).values('id', 'alias', 'proveedor'))
                if ve_ia else [])
     data = {
-        'titulo': 'Crear Agente IA — modo rápido',
+        'titulo': 'Crear asistente',
         'personalidad_presets': PERSONALIDAD_PRESETS,
         'apikeys': apikeys,
         've_ia_infraestructura': ve_ia,

@@ -3,9 +3,8 @@ from datetime import date
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Q
 from django.http import JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 
 from core.funciones import addData, secure_module, log
 from seguridad.perfiles import es_administrador_plataforma
@@ -189,21 +188,6 @@ def ragColeccionView(request):
         } for f in coleccion.fuentes_activas()]
         return JsonResponse({'error': False, 'fuentes': fuentes, 'nombre': coleccion.nombre})
 
-    from whatsapp.models import SesionWhatsApp
-    colecciones = (
-        RagColeccion.objects.filter(perfil=perfil, status=True)
-        .select_related('apikey')
-        .annotate(
-            n_fuentes=Count('fuentes', filter=Q(fuentes__status=True), distinct=True),
-            n_pendientes=Count('fuentes', filter=Q(fuentes__status=True, fuentes__estado='pendiente'), distinct=True),
-            n_errores=Count('fuentes', filter=Q(fuentes__status=True, fuentes__estado='error'), distinct=True),
-            n_sesiones=Count('sesiones', filter=Q(sesiones__status=True), distinct=True),
-        )
-        .order_by('-fecha_registro')
-    )
-    data['colecciones'] = colecciones
-    data['apikeys'] = ApiKeyIA.objects.filter(perfil=perfil, status=True, estado=True)
-    data['sesiones_usuario'] = SesionWhatsApp.objects.filter(
-        usuario=request.user, status=True,
-    ).select_related('rag_coleccion').order_by('nombre')
-    return render(request, 'crm/rag/listado.html', data)
+    # La pantalla «Conocimiento» se retiró (lote 1 del Asistente: 0 colecciones y el chat no la lee). El conocimiento
+    # vive en cada asistente; las acciones de arriba siguen respondiendo igual.
+    return redirect('/crm/entrenamiento/')

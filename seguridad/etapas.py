@@ -206,8 +206,9 @@ NOMBRES_MENU = {URL_CONECTAR_REDES: 'Conexión de redes sociales', URL_ENDPOINTS
 
 # Menú corto, Fase A (aprobado por el dueño, 2026-11-27: "Fase A ya, Fase B después"). Nombres con las mismas palabras
 # en todo el producto: se pintan en el menú y `scripts/menu_corto.py` los guarda también en `Modulo.nombre`.
+# /crm/entrenamiento/ ya no se renombra aquí: se llama «Asistente» en `Modulo.nombre` (lote 1 del Asistente,
+# `scripts/menu_asistente_dos_puertas.py`; decisión del dueño, 10-dic-2026).
 RENOMBRES_MENU = {
-    '/crm/entrenamiento/': 'Agentes de IA',
     '/crm/rag/': 'Conocimiento',
     '/crm/departamentos_chatbots/': 'Flujos de chatbot',
     '/autenticacion/personas/': 'Clientes de la plataforma',
@@ -265,7 +266,7 @@ RENOMBRES_BASE = {**RENOMBRES_MENU, **RENOMBRES_CUENTAS, **RENOMBRES_GUIAS}
 # Publicaciones; Configuración de agenda, con su botón en Citas; Horarios de atención, en la tarjeta de cada cuenta; la
 # guía del CRM e IA, como pestaña de Guías de uso (`whatsapp/view_centro.guias_disponibles`, solo las que el rol tiene;
 # las de Instagram, Facebook y TikTok tampoco se listan, pero por GUIAS_DE_RED: la primera que el usuario ve es la
-# entrada); Crear agente (rápido), con el botón "Crear agente guiado" de Agentes de IA (solo si el rol lo tiene). Los dos
+# entrada); Crear agente (rápido), con el botón «Crear asistente» del Asistente (solo si el rol lo tiene). Los dos
 # árboles de Plataforma son de diagnóstico: se abren por su URL.
 # El Centro de IA completo (/crm/centro-ia/) se reparte en las entradas de IA · Configuración e IA · Reportes
 # (ENTRADAS_CONFIGURAR_IA).

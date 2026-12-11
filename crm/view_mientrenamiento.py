@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.template.loader import get_template
 
 from core.custom_forms import FormError
+from crm.funciones_asistente import canales_y_modo, pestanas_asistente
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
     ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, claves_asignables
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
@@ -385,8 +386,8 @@ def _equipo_para_alertas(usuario):
 @secure_module
 def entrenamiento_ia_view(request):
     data = {
-        'titulo': 'Entrenamiento de IA',
-        'descripcion': 'Personalización de mi perfil de IA',
+        'titulo': 'Asistente',
+        'descripcion': 'Quién contesta por ti y en qué cuentas',
         'ruta': request.path,
     }
     addData(request, data)
@@ -2616,7 +2617,11 @@ def entrenamiento_ia_view(request):
                     {'nombre': s.nombre or s.numero, 'canal': s.get_proveedor_display()}
                     for s in sesiones_ag
                 ]
+                # Columnas «Modo» y «Canales» de la lista (lote 1): todas las cuentas vivas con el asistente.
+                a.resumen = canales_y_modo(a.sesionwhatsapp_set.filter(status=True).order_by('proveedor', 'nombre'))
             data['agentes'] = agentes
+            data['pestanas'] = pestanas_asistente(request.user, 'asistentes')
+            data['pestanas_titulo'] = 'Asistente'
             data['apis'] = perfil.get_apis()
             # Usuarios para modal de alertas: solo el equipo (el superusuario, todos), nunca los de otros clientes.
             data['usuarios_sistema'] = _equipo_para_alertas(request.user).order_by('first_name', 'last_name')

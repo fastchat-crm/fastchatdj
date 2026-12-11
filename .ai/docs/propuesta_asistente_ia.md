@@ -332,3 +332,76 @@ proveedor del motor de flujos son los envíos interactivos (`es_meta`).
   `whatsapp.test_bandeja_pausadas whatsapp.test_ventana_social core.test_red_segura crm.test_probar_editor
   crm.test_endpoints_api_dueno crm.test_prueba_sin_efectos seguridad.test_xss_notificaciones` → `Ran 480 tests`,
   `OK (skipped=1)`.
+
+---
+
+## 13. Lote 1 «Dos puertas»: hecho (10-dic-2026)
+
+Decisiones del dueño (10-dic): la entrada se llama **«Asistente»**; la única entrada de reglas es
+**Automatizaciones** (`/automatizacion/`) con las pestañas «Menús del chat» y «Reglas». Sin migraciones.
+
+**Lo que ve el dueño**
+
+| Pantalla | Qué cambia |
+|---|---|
+| **Asistente** (`/crm/entrenamiento/`) | Título «Asistente». Pestañas **Asistentes · Sistemas conectados** con su total. Lista estilo GHL con **Nombre · Modo · Canales · Actualizado · Acciones** (Editar, Probar y ⋯ con las acciones de antes). Botones «Crear asistente» (el asistente guiado) y «En blanco». En celular cada asistente es un bloque con sus rótulos; sin scroll horizontal |
+| Modo y canales | `crm/funciones_asistente.canales_y_modo`: un canal por cuenta viva con ese asistente y lo que hace ahí («Responde el asistente» en `ia`, «Menú del chat y luego el asistente» en `hibrido`, «Atiende el menú del chat» en `tradicional`, «Bot apagado» en `ninguno`, «Cuenta en pausa» si `activo=False`). **Piloto automático** si contesta en al menos una cuenta encendida; si no, **Apagado**. Solo lee: el modo se sigue cambiando en Conexiones hasta el lote 3. En producción hoy los 11 agentes salen «Apagado» (la única cuenta viva con agente, la 39, está en `tradicional` y apagada) |
+| **Sistemas conectados** (`/crm/endpoints_api/`) | La pantalla de endpoints y credenciales de siempre, en su URL, como segunda pestaña del Asistente |
+| **Automatizaciones** (`/automatizacion/`) | Pestañas **Menús del chat · Reglas** con su total. La pestaña Reglas es la pantalla de antes («Reglas» en su cabecera) |
+| **Menús del chat** (`/crm/departamentos_chatbots/`) | La lista de flujos de siempre, con el título «Automatizaciones» y el botón «Nuevo menú del chat». El lienzo y el resto de acciones siguen en su URL (los botones de Meta y los estados en curso no cambian) |
+| **Inicio** | Dentro de «Tu configuración», la tarjeta **«Completar mi cuenta con IA»** → `/crm/constructor/`, solo si el rol tiene el Constructor (`crm/constructor/puntaje.puntaje_del_inicio`, clave `constructor`) |
+| `/crm/rag/` | Abrirla redirige a `/crm/entrenamiento/` (0 colecciones; el chat no la lee). Las acciones por POST siguen respondiendo. `crm/templates/crm/rag/listado.html` queda sin uso: se puede borrar después del reinicio |
+| `/crm/entrenamiento/wizard/` | Sigue abriendo, titulado «Crear asistente», desde el botón del Asistente. **No redirige todavía:** el modal «Crear asistente» es del lote 2; redirigir ahora dejaría sin la creación guiada (y `crm/test_aislamiento_clientes.py` prueba la página) |
+
+Cada pestaña sale solo si el rol puede abrir su URL (`seguridad.redes.puede_abrir_ruta`, las tablas de Seguridad), y la
+activa siempre. Las pestañas son enlaces entre las pantallas de siempre (`templates/crm/_pestanas_seccion.html`,
+`static/css/crm/asistente.css`): ninguna pantalla cambia de URL ni de permiso.
+
+**Menú (solo por tablas, lo corre el dueño).** `scripts/menu_asistente_dos_puertas.py` quita de la sección «Asistente
+IA» (id 69) Constructor con IA, Crear agente (rápido), Conocimiento, Conexiones con otros sistemas (API) y Flujos de
+chatbot, y renombra `/crm/entrenamiento/` a «Asistente». No toca roles (`GroupModulo`) ni `Modulo.status`, ni las
+secciones inactivas. Por defecto solo muestra el plan; `--aplicar` respalda a `/home/fastchat/respaldos/menu/` y
+aplica en una transacción; `--revertir RESPALDO` lo deja como estaba. Vista previa contra producción (10-dic, sesión de
+solo lectura):
+
+```
+Salen de la sección: Constructor con IA (217), Crear agente (rápido) (126), Conocimiento (161),
+  Conexiones con otros sistemas (API) (127), Flujos de chatbot (129).
+Nombre de /crm/entrenamiento/: «Agentes de IA» -> «Asistente».
+Administrador: Constructor con IA, Agentes de IA, Crear agente (rápido), Conocimiento, Conexiones con otros sistemas (API), Flujos de chatbot, Automatizaciones
+            -> Asistente, Automatizaciones
+Asesores: Constructor con IA -> —        (sigue con el permiso: la abre desde la tarjeta del Inicio)
+Cliente: (igual que Administrador) -> Asistente, Automatizaciones
+```
+
+Para que el nombre lo decida la tabla se quitó `/crm/entrenamiento/` de `etapas.RENOMBRES_MENU` (el código lo pintaba
+«Agentes de IA» por encima de `Modulo.nombre`). Hasta correr el script el menú sigue diciendo «Agentes de IA», que es el
+nombre guardado hoy. `seed_modulos` (instalaciones nuevas) no se tocó: choca con el lote del dueño «menú sin ocultas»
+(`wip/menu-sin-ocultas`), que reescribe esa sección; se alinea al integrar ese lote.
+
+**Pendiente o fuera de este lote**
+- El menú lateral no marca «Automatizaciones» en Menús del chat ni «Asistente» en Sistemas conectados (no hay entrada
+  que cubra esas URL). Si el dueño lo quiere, va con la regla de pestañas del menú (como Contactos).
+- El título de Sistemas conectados sigue siendo «Conexiones con otros sistemas (API)» (`etapas.NOMBRES_MENU`); cambia en
+  el lote 4, cuando la biblioteca pase a Asistente › Acciones.
+- La guía del CRM e IA (`whatsapp/view_centro.py`) sigue nombrando «Agentes de IA» y «Crear agente guiado».
+
+**Comando para el dueño** (desde `/home/fastchat/fastchatdj`, con el venv):
+
+```
+venv/bin/python scripts/menu_asistente_dos_puertas.py            # vista previa
+venv/bin/python scripts/menu_asistente_dos_puertas.py --aplicar  # aplica con respaldo
+```
+
+**Reinicio:** cambian vistas y `seguridad/etapas.py` (gunicorn y daphne); las plantillas y el CSS no lo necesitan.
+
+**Pruebas:** `crm/test_asistente_dos_puertas.py` (modo y canales, pestañas por rol, las URL que salen del menú, tarjeta
+del Inicio, script con vista previa, aplicar y revertir sin tocar roles ni `status`). Corridas (SQLite en memoria):
+- `crm.test_asistente_dos_puertas seguridad.test_menu_corto scripts.test_menu_corto crm.test_constructor_puntaje
+  automatizacion.test_listado automatizacion.test_dueno crm.test_aislamiento_clientes seguridad.test_perfil_administrador
+  crm.test_endpoints_api_dueno seguridad.test_arbol_modulos` → `Ran 218 tests`, `OK`.
+- 27 módulos más que tocan el menú, el inicio, los flujos y el editor → `Ran 610 tests`, 20 fallas y 4 errores en
+  `scripts.test_crear_grupo_cliente`, `scripts.test_reagrupar_menu_por_tipo`, `seguridad.test_cierre_menores_2`,
+  `seguridad.test_menu_por_tipo` y `seguridad.test_menu_redes`: **los mismos 24 con el `seguridad/etapas.py` de HEAD**
+  (comparación de nombres idéntica), así que vienen de antes; y `core.test_estructura` por los `print(` de
+  `docs/posteos-ia/app/` (archivos sin seguimiento de otro trabajo).

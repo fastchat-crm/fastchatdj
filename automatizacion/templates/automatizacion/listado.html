@@ -2,14 +2,16 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/automatizacion/automatizacion.css?v1.3">
+    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
 {% endblock %}
 
 {% block content %}
+{% include 'crm/_pestanas_seccion.html' %}
 <div class="container-fluid">
 
     <div class="aut-hero">
         <div>
-            <h4><i class="fa fa-bolt me-2"></i>Automatizaciones</h4>
+            <h4><i class="fa fa-bolt me-2"></i>Reglas</h4>
             <p>Cuando pasa algo en el sistema, haz que reaccione solo: esperar dos días y pedir
                una reseña, etiquetar y asignar, avisar por correo. Sin que nadie tenga que acordarse.</p>
         </div>

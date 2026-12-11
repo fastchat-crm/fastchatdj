@@ -27,6 +27,7 @@ from django.contrib import messages
 
 from core.custom_models import FormError
 from core.funciones import addData, paginador, secure_module, log
+from .funciones_asistente import pestanas_asistente
 
 from .forms import EndpointApiChatbotForm, CredencialApiChatbotForm
 from .models import EndpointApiChatbot, OpcionDepartamentoChatBot
@@ -380,4 +381,7 @@ def endpoint_api_view(request):
         .order_by('nombre')
     )
     paginador(request, listado, 20, data, url_vars)
+    # Pestaña «Sistemas conectados» del Asistente (lote 1): la pantalla sigue en su URL.
+    data['pestanas'] = pestanas_asistente(request.user, 'sistemas')
+    data['pestanas_titulo'] = 'Asistente'
     return render(request, 'crm/endpoints_api/listado.html', data)

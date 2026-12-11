@@ -3,8 +3,10 @@
 {% block head %}
     <link rel="stylesheet" href="{% static 'stylenew/dpto_a_agente_ia.css' %}?v1.1">
     <link rel="stylesheet" href="/static/css/crm/asistente_chat.css?v1.0">
+    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
 {% endblock %}
 {% block content %}
+    {% include 'crm/_pestanas_seccion.html' %}
 
     <div class="card mb-3">
         <div class="card-body">
@@ -41,7 +43,7 @@
     <div class="row align-items-center mb-3">
         <div class="col-md-12 mb-2 mb-md-0 d-flex gap-2 flex-wrap">
             <a href="?action=add&full=1" class="btn btn-success btn-sm">
-                <i class="fas fa-plus-circle me-2"></i> Nuevo {{ titulo }}
+                <i class="fas fa-plus-circle me-2"></i> Nuevo menú del chat
             </a>
             {% if ia_disponible %}
                 <a href="javascript:void(0);" class="btn btn-warning btn-sm"
@@ -206,7 +208,7 @@
             <div class="card-body text-center py-5 text-muted">
                 <i class="fas fa-inbox fa-3x mb-3 d-block opacity-50"></i>
                 <h6>No hay departamentos</h6>
-                <p class="mb-0 small">Crea uno con el botón "Nuevo {{ titulo }}" o generalo con IA.</p>
+                <p class="mb-0 small">Crea uno con el botón "Nuevo menú del chat" o generalo con IA.</p>
             </div>
         </div>
     {% endif %}
