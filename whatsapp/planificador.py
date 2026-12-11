@@ -172,6 +172,7 @@ TEXTO_REEL_NO_SE_ARMA = 'Este reel usa tu propio video: no se arma.'
 REEL_SEGUNDOS = (3, 90)
 REEL_MAXIMO_MB = 100
 INSTAGRAM_REEL_SEGUNDOS = (3, 15 * 60)
+SEGUNDOS_REEL_RED = {'instagram': INSTAGRAM_REEL_SEGUNDOS, 'facebook': REEL_SEGUNDOS}
 REDES_DEL_VIDEO = REDES_VIDEO_PROPIO + REDES_REEL
 TIPOS_CON_VIDEO = ('reel', 'video')
 REEL_THUMB_MS = 1500
@@ -620,7 +621,7 @@ def motivo_video_en_red(red, medidas):
     if extension not in EXTENSIONES_REEL_SUBIDO:
         return f'{nombre}: el reel se sube en MP4 o MOV; tu video es {extension.upper() or "de otro formato"}.'
     segundos = medidas.get('segundos')
-    minimo, maximo = INSTAGRAM_REEL_SEGUNDOS if red == 'instagram' else REEL_SEGUNDOS
+    minimo, maximo = SEGUNDOS_REEL_RED[red]
     if isinstance(segundos, int) and not minimo <= segundos <= maximo:
         return (f'{nombre}: el reel debe durar de {_rango_segundos(minimo, maximo)}; tu video dura '
                 f'{_segundos(segundos)}.')

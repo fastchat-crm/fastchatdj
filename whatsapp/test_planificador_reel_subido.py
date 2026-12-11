@@ -389,6 +389,13 @@ class VideoATodasLasRedesTest(Base):
         pieza = self.pieza_video()
         self.assertEqual([_destino(d, pieza).forma for d in planificador.destinos_de(pieza)], ['reel', 'reel'])
 
+    def test_generar_con_ia_ofrece_instagram_y_facebook_para_video_con_su_tope(self):
+        from whatsapp import funciones_crear_ia
+        grupos = {g['red']: g for g in funciones_crear_ia.cuentas_por_red(self.dueno)}
+        self.assertIn('video', grupos['instagram']['tipos'].split())
+        self.assertIn('video', grupos['facebook']['tipos'].split())
+        self.assertEqual((grupos['instagram']['reel_seg'], grupos['facebook']['reel_seg']), ('3-900', '3-90'))
+
     def test_publicar_un_video_en_instagram_y_facebook_usa_el_camino_del_reel(self):
         pieza = self.pieza_video(estado='programada', cuando=AHORA - timedelta(minutes=5))
         ig, fb = Graph(), Graph()

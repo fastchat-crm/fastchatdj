@@ -33,15 +33,15 @@ TIPOS = (
     ('publicacion', 'Publicación', 'fa fa-image', 'Imagen con tu título, botón y logo en el muro.', '4:5 · 1 imagen', True),
     ('historia', 'Historia', 'fa fa-mobile-screen', 'Vertical, dura 24 horas. El texto va dentro de la imagen.',
      '9:16 · 24 h', True),
-    ('video', 'Video', 'fa fa-video', 'Tu video vertical con el título y el logo encima: TikTok, LinkedIn y YouTube.',
-     '9:16 · MP4', True),
+    ('video', 'Video', 'fa fa-video', 'Tu video vertical con el título y el logo encima: video en TikTok, LinkedIn y '
+     'YouTube; reel en Instagram y Facebook.', '9:16 · MP4', True),
     ('carrusel', 'Carrusel', 'fa fa-clone', 'De 2 a 10 diapositivas con tu marca: la IA propone textos e imágenes.',
      '4:5 · 2 a 10', True),
-    ('reel', 'Reel', 'fa fa-film', 'Vertical para Reels de Instagram y Facebook: tu video, uno con IA o tus fotos.',
+    ('reel', 'Reel', 'fa fa-film', 'Solo Reels de Instagram y Facebook: tu video, uno con IA o tus fotos.',
      '9:16 · 3 a 90 s', True),
 )
 REDES_DEL_TIPO = {'publicacion': planificador.REDES_PUBLICACION, 'historia': planificador.REDES_HISTORIA,
-                  'video': planificador.REDES_VIDEO_PROPIO}
+                  'video': planificador.REDES_DEL_VIDEO}
 IDEAS = ('Promo 2×1 este fin de semana', 'Feliz Navidad a nuestros clientes', 'Presentamos un producto nuevo',
          'Buscamos personal', 'Taller gratuito el sábado')
 TEXTO_GANCHO = (('', 'Todo el video'), ('3', 'Solo los primeros 3 s'), ('5', 'Solo los primeros 5 s'),
@@ -93,6 +93,7 @@ def cuentas_por_red(usuario, pieza=None, elegidas=()):
             continue
         grupo = grupos.setdefault(red, {'red': red, 'nombre': NOMBRE_RED.get(red, red.title()), 'icono': ICONO_RED.get(red, ''),
                                          'tipos': ' '.join(t for t, redes in REDES_DEL_TIPO.items() if red in redes),
+                                         'reel_seg': '-'.join(str(s) for s in planificador.SEGUNDOS_REEL_RED.get(red, ())),
                                          'cuentas': []})
         grupo['cuentas'].append({'id': cuenta.pk, 'nombre': nombre_cuenta(cuenta), 'marcada': cuenta.pk in elegidas,
                                  'conectada': planificador.cuenta_lista(cuenta) is None,
