@@ -255,10 +255,7 @@ class CrearAgenteRapidoTest(DosClientes):
         from crm.models import AgentesIA, ApiKeyIA
         clave_a = ApiKeyIA.objects.create(perfil=self.perfil_a, alias='Clave propia de A', proveedor=3, estado=True)
         pagina = self.cliente.get(WIZARD)
-        self.assertEqual(pagina.status_code, 200)
-        self.assertEqual(pagina.context['apikeys'], [])
-        self.assertNotContains(pagina, 'Clave propia de A')
-        self.assertNotContains(pagina, 'name="apikey_id"')
+        self.assertEqual((pagina.status_code, pagina['Location']), (302, '/crm/entrenamiento/?crear=1'))
         with mock.patch('agents_ai.indexador_conocimiento.provisionar_e_indexar_inicial'):
             respuesta = self.json_de(self.cliente.post(WIZARD, {'nombre': 'Vendedor', 'personalidad_preset': 'amable',
                                                                 'contexto_negocio': 'Vendemos café',
@@ -273,7 +270,6 @@ class CrearAgenteRapidoTest(DosClientes):
         perfil = PerfilNegocioIA.objects.create(usuario=self.admin)
         clave = ApiKeyIA.objects.create(perfil=perfil, alias='Clave admin', proveedor=3, estado=True)
         admin = self.como(self.admin)
-        self.assertContains(admin.get(WIZARD), 'Clave admin')
         with mock.patch('agents_ai.indexador_conocimiento.provisionar_e_indexar_inicial'):
             respuesta = self.json_de(admin.post(WIZARD, {'nombre': 'Soporte', 'personalidad_preset': 'amable',
                                                          'apikey_id': clave.pk}))

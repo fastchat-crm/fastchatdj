@@ -137,7 +137,7 @@ class NombresYSeccionesTest(SimpleTestCase):
 class BotonAgenteGuiadoTest(SimpleTestCase):
     def test_agentes_de_ia_tiene_el_boton_con_el_estilo_publicado(self):
         texto = leer('crm/templates/crm/entrenamiento/form.html')
-        self.assertIn('<a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">', texto)
+        self.assertIn('data-bs-target="#modalCrearAsistente"', texto)
         self.assertIn('Crear asistente', texto)
 
 

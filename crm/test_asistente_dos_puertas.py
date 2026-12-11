@@ -162,7 +162,8 @@ class UrlsQueSalenDelMenuTest(ConDatos):
     def test_cada_una_abre_su_pestana_su_pagina_o_redirige(self):
         respuesta = self.cliente.get(RAG)
         self.assertEqual((respuesta.status_code, respuesta['Location']), (302, ASISTENTE))
-        self.assertIn('Crear asistente', self.pagina(WIZARD))
+        respuesta = self.cliente.get(WIZARD)
+        self.assertEqual((respuesta.status_code, respuesta['Location']), (302, f'{ASISTENTE}?crear=1'))
         self.assertIn('Sistemas conectados', self.pagina(SISTEMAS))
         self.assertIn('Menús del chat', self.pagina(MENUS))
         self.assertEqual(self.cliente.get(CONSTRUCTOR).status_code, 200)

@@ -37,37 +37,43 @@
 <input type="hidden" name="action" value="{{ action }}"/>
 <input type="hidden" name="detalles_json" id="detalles_json" value="">
 
-{# ── TABS ──────────────────────────────────────────────────────── #}
-<ul class="nav nav-tabs mb-3" id="agenteTabs" role="tablist">
+<ul class="nav nav-tabs mb-3 ia-pestanas" id="agenteTabs" role="tablist">
     <li class="nav-item">
         <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#at-basico" type="button">
-            <i class="fas fa-cog me-1"></i> Configuración
+            <i class="fas fa-user-tie" aria-hidden="true"></i>Personalidad y objetivo
         </button>
     </li>
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-conocimiento" type="button">
-            <i class="fas fa-database me-1"></i> Conocimiento
+            <i class="fas fa-book" aria-hidden="true"></i>Conocimiento
+            {% if faqs_contadores.pendiente %}<span class="ia-pestana-total" title="Preguntas frecuentes por aprobar">{{ faqs_contadores.pendiente }}</span>{% endif %}
         </button>
     </li>
     {% if filtro %}
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-herramientas" type="button">
-            <i class="fas fa-plug me-1"></i> Herramientas / APIs
-            {% if herramientas %}<span class="badge bg-primary ms-1" style="font-size:.6rem">{{ herramientas|length }}</span>{% endif %}
+            <i class="fas fa-bolt" aria-hidden="true"></i>Acciones
+            {% if herramientas %}<span class="ia-pestana-total">{{ herramientas|length }}</span>{% endif %}
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-canales" type="button">
+            <i class="fas fa-plug" aria-hidden="true"></i>Canales y horario
         </button>
     </li>
     {% endif %}
+    {% if perfil_activo == 'administrativo' %}
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-prompt" type="button">
-            <i class="fas fa-terminal me-1"></i> Prompt
-            <span class="badge bg-warning text-dark ms-1" style="font-size:.6rem" title="Donde vive el power">★</span>
+            <i class="fas fa-terminal" aria-hidden="true"></i>Prompt
         </button>
     </li>
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-comportamiento" type="button">
-            <i class="fas fa-sliders-h me-1"></i> Avanzado
+            <i class="fas fa-sliders-h" aria-hidden="true"></i>Avanzado
         </button>
     </li>
+    {% endif %}
 </ul>
 
 <div class="tab-content">
@@ -77,17 +83,22 @@
 
         <div class="guide-callout mb-3">
             <i class="fas fa-lightbulb me-1"></i>
-            Define quién es este agente y qué hace. Estos datos se muestran al usuario y también
-            se usan en el prompt para que el agente sepa describirse a sí mismo cuando le pregunten.
+            Define quién es este asistente y qué hace. Los usa para presentarse y para decidir qué responder.
         </div>
 
         <div class="row g-2">
             <div class="col-12">
-                <p class="section-header">Información del agente</p>
+                <p class="section-header">El asistente</p>
                 <label class="form-label small fw-semibold mb-1">{{ form.nombre.label }}</label>
                 {{ form.nombre }}
                 <div class="form-text">Nombre visible en el chat y en el panel. Ej: <em>Asistente de Ventas</em>, <em>Soporte Técnico</em>.</div>
                 <div class="invalid-feedback" id="errorMessagenombre"></div>
+            </div>
+            <div class="col-12 mt-2">
+                <label class="form-label small fw-semibold mb-1" for="id_descripcion">{{ form.descripcion.label }}</label>
+                {{ form.descripcion }}
+                <div class="form-text">Qué atiende y qué tiene que lograr: vender, agendar, calificar y pasar a un asesor. El asistente lo usa para presentarse y decidir qué responder.</div>
+                <div class="invalid-feedback" id="errorMessagedescripcion"></div>
             </div>
             {% if perfil_activo == 'administrativo' %}
             <div class="col-12 mt-2">
@@ -164,16 +175,14 @@
             </script>
             {% endif %}
 
-            <div class="d-none">
             {# ── Persona del bot — preset visual + manual avanzado ──────── #}
             <div class="col-12 mt-3">
                 <p class="section-header mt-2">
-                    <i class="fas fa-comment-dots me-1 text-primary"></i>Personalidad del bot
+                    <i class="fas fa-comment-dots me-1 text-primary"></i>Personalidad
                 </p>
                 <p class="small text-muted mb-2">
-                    Elige cómo quieres que escriba tu agente. Cada preset llena de un click el nombre,
-                    personalidad, tono, estilo y creatividad. ¿Quieres ajustar algo a mano? Elige
-                    <em>Personalizado</em>.
+                    Elige cómo escribe tu asistente. Cada opción llena de una vez el nombre con el que se presenta, la
+                    personalidad, el tono y el estilo. ¿Quieres ajustar algo a mano? Elige <em>Personalizado</em>.
                 </p>
             </div>
 
@@ -222,12 +231,11 @@
                     <div class="col-12">
                         <label class="form-label small fw-semibold mb-1">
                             {{ form.mensaje_bienvenida.label }}
-                            <span class="badge bg-success ms-1" style="font-size:.65rem;">SIN tokens LLM</span>
                         </label>
                         {{ form.mensaje_bienvenida }}
                         <div class="form-text small">
-                            Si lo llenas, este texto se envía LITERAL como primer mensaje cuando el cliente saluda — <strong>cero tokens LLM</strong>.
-                            Vacío = el bot improvisa un saludo humanizado. Tiene prioridad sobre el de la sesión.
+                            Si lo llenas, este texto se envía tal cual como primer mensaje cuando el cliente saluda.
+                            Vacío: el asistente saluda con sus palabras. Tiene prioridad sobre el de la cuenta.
                         </div>
                     </div>
                     <div class="col-12">
@@ -254,7 +262,6 @@
                     </div>
                 </div>
             </div>
-            </div>
         </div>
     </div>
 
@@ -266,19 +273,19 @@
             <div class="card-body py-2">
                 <div class="row align-items-center g-2">
                     <div class="col-md-7">
-                        <span class="fw-semibold"><i class="fas fa-database me-1 text-success"></i>Índice RAG (Weaviate)</span>
-                        <div class="text-muted small">Los documentos, enlaces y textos de abajo se embeben al RAG de este agente. <strong><span id="ragCount">{{ rag_index_count|default:"—" }}</span></strong> fragmentos indexados.</div>
+                        <span class="fw-semibold"><i class="fas fa-database me-1 text-success"></i>Lo que ya sabe</span>
+                        <div class="text-muted small">El asistente busca en los documentos, enlaces y textos de abajo. <strong><span id="ragCount">{{ rag_index_count|default:"—" }}</span></strong> fragmentos leídos.</div>
                         {% if rag_fuentes %}
                         <div class="mt-2" id="ragFuentesList">
                             {% for f in rag_fuentes %}<span class="badge bg-light text-dark border me-1 mb-1"><i class="fas fa-file-alt me-1 text-muted"></i>{{ f.categoria|default:f.source }} <span class="text-muted">({{ f.count }})</span></span>{% endfor %}
                         </div>
                         {% else %}
-                        <div class="mt-2 text-muted small" id="ragFuentesList">Aún no hay documentos indexados. Agrega fuentes y pulsa "Reindexar al RAG".</div>
+                        <div class="mt-2 text-muted small" id="ragFuentesList">Todavía no leyó ningún documento. Agrega fuentes y pulsa «Volver a leer las fuentes».</div>
                         {% endif %}
                     </div>
                     <div class="col-md-5 text-md-end">
                         <button type="button" class="btn btn-success btn-sm" id="btnReindexRag" data-agente="{{ filtro.id }}">
-                            <i class="fas fa-sync me-1"></i> Reindexar al RAG
+                            <i class="fas fa-sync me-1"></i> Volver a leer las fuentes
                         </button>
                         <div class="small mt-1" id="ragReindexStatus"></div>
                     </div>
@@ -300,7 +307,7 @@
                 var st = document.getElementById('ragReindexStatus');
                 var id = btn.getAttribute('data-agente');
                 btn.disabled = true;
-                if (st) st.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Indexando al RAG...';
+                if (st) st.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Leyendo las fuentes...';
                 $.ajax({
                     url: '{{ ruta_post }}',
                     method: 'POST',
@@ -325,7 +332,7 @@
                                 }).join('');
                             } else {
                                 lst.className = 'mt-2 text-muted small';
-                                lst.textContent = 'Aún no hay documentos indexados. Agrega fuentes y pulsa "Reindexar al RAG".';
+                                lst.textContent = 'Todavía no leyó ningún documento. Agrega fuentes y pulsa «Volver a leer las fuentes».';
                             }
                         }
                     }
@@ -348,7 +355,7 @@
                 <button type="button" class="btn btn-primary btn-sm" id="btnSubirDoc"><i class="fa fa-upload me-1"></i> Subir documento</button>
             </div>
         </div>
-        <div class="form-text small mb-1">Sube PDF, Excel, CSV, DOCX, JSON o TXT. Se embebe automáticamente al RAG de este agente (su propio nodo en Weaviate).</div>
+        <div class="form-text small mb-1">Sube PDF, Excel, CSV, DOCX, JSON o TXT. El asistente lo lee al subirlo.</div>
         <div class="small mb-2" id="subirDocStatus"></div>
 
         {% if filtro %}
@@ -384,7 +391,7 @@
                 fd.append('archivo', input.files[0]);
                 fd.append('csrfmiddlewaretoken', csrf());
                 btn.disabled = true;
-                if (st) st.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Subiendo e indexando al RAG...';
+                if (st) st.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Subiendo y leyendo el documento...';
                 $.ajax({ url: '{{ ruta_post }}', method: 'POST', data: fd, processData: false, contentType: false })
                 .done(function(r) {
                     btn.disabled = false; input.value = '';
@@ -501,7 +508,7 @@
                             '<div class="vd-nombre"><i class="fas fa-align-left me-1 text-muted"></i>Contexto del negocio (texto directo)</div>' +
                             (res.contexto_estatico_chunks > 0
                                 ? '<span class="vd-estado vd-ok"><i class="fas fa-check-circle me-1"></i>' + res.contexto_estatico_chunks + ' fragmentos</span>'
-                                : '<span class="vd-estado vd-info"><i class="fas fa-info-circle me-1"></i>Inyectado al prompt</span>') +
+                                : '<span class="vd-estado vd-info"><i class="fas fa-info-circle me-1"></i>Lo usa al responder</span>') +
                         '</div>' +
                         '<div class="d-flex align-items-center gap-2 flex-wrap mt-1">' +
                             '<span class="text-muted small">' + esc(res.contexto_estatico_chars) + ' caracteres</span>' +
@@ -548,9 +555,62 @@
                 durante la conversación). Para agentes de consulta normal déjalo desactivado.
             </div>
         </div>
+    {% if filtro %}
+    <section class="ia-faqs" id="at-faqs" aria-labelledby="ia-faqs-titulo">
+        <link rel="stylesheet" href="{% static 'stylenew/faq_agente.css' %}">
+        <h3 class="ia-seccion-titulo" id="ia-faqs-titulo">Preguntas frecuentes</h3>
+
+        <p class="ia-ayuda">El asistente responde con las preguntas aprobadas. Las pendientes, también las que propone la IA, esperan a que las apruebes.</p>
+
+        <div id="faq-content">
+            {% include 'crm/entrenamiento/faq/lista.html' with faqs=faqs agente=filtro contadores=contadores estado_filtro=estado_filtro %}
+        </div>
+    </section>
+
+    <script>
+    (function() {
+        'use strict';
+        const RUTA = '{{ ruta }}';
+        const CSRF = '{{ csrf_token }}';
+        const AGENTE_ID = '{{ filtro.id }}';
+
+        function cargarLista(estado) {
+            const params = {action: 'faq_lista', agente_id: AGENTE_ID};
+            if (estado) params.estado = estado;
+            $.ajax({
+                type: 'GET', url: RUTA, data: params, dataType: 'json',
+                success: function(r) {
+                    if (r.result) { $('#faq-content').html(r.data); }
+                    else { alertaWarning(r.message || 'Error cargando FAQs.'); }
+                },
+                error: function(xhr) {
+                    alertaWarning('Error de conexión al cargar FAQs (' + xhr.status + ').');
+                },
+            });
+        }
+        window.fCargarLista = cargarLista;
+
+        function abrirForm(faqId) {
+            const params = {action: 'faq_form', agente_id: AGENTE_ID};
+            if (faqId) params.id = faqId;
+            $.ajax({
+                type: 'GET', url: RUTA, data: params, dataType: 'json',
+                success: function(r) {
+                    if (r.result) { $('#faq-content').html(r.data); }
+                    else { alertaWarning(r.message || 'Error abriendo formulario.'); }
+                },
+                error: function(xhr) {
+                    alertaWarning('Error de conexión (' + xhr.status + ').');
+                },
+            });
+        }
+        window.fAbrirForm = abrirForm;
+    })();
+    </script>
+    {% endif %}
     </div>
 
-    {# ── TAB 3: PROMPT ─────────────────────────────────────────────── #}
+    {% if perfil_activo == 'administrativo' %}
     <div class="tab-pane fade" id="at-prompt">
         <link rel="stylesheet" href="/static/css/crm/agente_prompt.css?v1.2">
 
@@ -637,8 +697,9 @@
         });
     })();
     </script>
+    {% endif %}
 
-    {# ── TAB 4: CIERRE (PLANTILLA) ─────────────────────────────────── #}
+    {% if perfil_activo == 'administrativo' %}
     <div class="tab-pane fade" id="at-cierre">
 
         {% if not filtro or not filtro.pk %}
@@ -834,76 +895,16 @@
 
         {% endif %}
     </div>
-
-    {# ── TAB: PREGUNTAS FRECUENTES (FAQ curables) ──────────────── #}
-    {% if filtro %}
-    <div class="tab-pane fade" id="at-faqs">
-        <link rel="stylesheet" href="{% static 'stylenew/faq_agente.css' %}">
-
-        <div class="guide-callout">
-            <i class="fas fa-lightbulb me-1"></i>
-            Las Preguntas Frecuentes se <strong>inyectan literal en el prompt</strong> del agente (top
-            {{ filtro.faqs_en_prompt|default:5 }} por prioridad). Las demás quedan disponibles vía búsqueda.
-            <strong>Origen automático</strong>: conversaciones positivas, correcciones del auditor IA y feedback humano.
-        </div>
-
-        <div id="faq-content">
-            {% include 'crm/entrenamiento/faq/lista.html' with faqs=faqs agente=filtro contadores=contadores estado_filtro=estado_filtro %}
-        </div>
-    </div>
-
-    <script>
-    (function() {
-        'use strict';
-        const RUTA = '{{ ruta }}';
-        const CSRF = '{{ csrf_token }}';
-        const AGENTE_ID = '{{ filtro.id }}';
-
-        function cargarLista(estado) {
-            const params = {action: 'faq_lista', agente_id: AGENTE_ID};
-            if (estado) params.estado = estado;
-            $.ajax({
-                type: 'GET', url: RUTA, data: params, dataType: 'json',
-                success: function(r) {
-                    if (r.result) { $('#faq-content').html(r.data); }
-                    else { alertaWarning(r.message || 'Error cargando FAQs.'); }
-                },
-                error: function(xhr) {
-                    alertaWarning('Error de conexión al cargar FAQs (' + xhr.status + ').');
-                },
-            });
-        }
-        window.fCargarLista = cargarLista;
-
-        function abrirForm(faqId) {
-            const params = {action: 'faq_form', agente_id: AGENTE_ID};
-            if (faqId) params.id = faqId;
-            $.ajax({
-                type: 'GET', url: RUTA, data: params, dataType: 'json',
-                success: function(r) {
-                    if (r.result) { $('#faq-content').html(r.data); }
-                    else { alertaWarning(r.message || 'Error abriendo formulario.'); }
-                },
-                error: function(xhr) {
-                    alertaWarning('Error de conexión (' + xhr.status + ').');
-                },
-            });
-        }
-        window.fAbrirForm = abrirForm;
-    })();
-    </script>
     {% endif %}
 
-    {# ── TAB: HERRAMIENTAS (APIs externas vía tool-calling) ──────── #}
     {% if filtro %}
     <div class="tab-pane fade" id="at-herramientas">
         <link rel="stylesheet" href="{% static 'stylenew/herramienta_agente.css' %}">
 
         <div class="guide-callout">
             <i class="fas fa-lightbulb me-1"></i>
-            Conecta el agente a <strong>APIs externas</strong>: el LLM decide cuándo llamar cada
-            herramienta según la conversación, le pide al usuario los datos que falten de forma
-            natural, consulta la API y usa la respuesta para responder.
+            Conecta el asistente con otros sistemas: decide cuándo consultarlos según la conversación,
+            le pide al cliente los datos que falten y usa la respuesta para contestar.
         </div>
 
         {# ── Simulador de chat (pruebas reales, pega a la API) ────── #}
@@ -1168,8 +1169,7 @@
     </script>
     {% endif %}
 
-    {# ── TAB 5: ASISTENTE IA ──────────────────────────────────────── #}
-    {% if filtro %}
+    {% if filtro and perfil_activo == 'administrativo' %}
     <div class="tab-pane fade" id="at-auditor">
         <link rel="stylesheet" href="{% static 'stylenew/auditor.css' %}">
 
@@ -1206,7 +1206,7 @@
     </div>
     {% endif %}
 
-    {# ── TAB: AVANZADO (ex-Comportamiento + Humanizacion timing) ──── #}
+    {% if perfil_activo == 'administrativo' %}
     <div class="tab-pane fade" id="at-comportamiento">
         <div class="guide-callout">
             <i class="fas fa-sliders-h me-1"></i>
@@ -1422,6 +1422,29 @@
             es el mismo independientemente de qué key respondió.
         </div>
     </div>
+    {% endif %}
+
+    {% if filtro %}
+    <div class="tab-pane fade" id="at-canales">
+        <p class="ia-ayuda">Dónde contesta este asistente y qué hace en cada cuenta. El modo, el horario y el mensaje fuera de horario se eligen en cada cuenta.</p>
+        {% if canales.canales %}
+            <ul class="list-unstyled ia-canales-lista">
+                {% for c in canales.canales %}
+                    <li class="ia-canal-fila{% if c.contesta %} ia-canal-fila-activa{% endif %}">
+                        <span class="ia-canal-red" aria-hidden="true">{% if c.proveedor == 'instagram' %}<i class="fab fa-instagram"></i>{% elif c.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger"></i>{% elif c.proveedor == 'tiktok' %}<i class="fab fa-tiktok"></i>{% else %}<i class="fab fa-whatsapp"></i>{% endif %}</span>
+                        <span class="ia-canal-texto"><strong>{{ c.nombre }}</strong><span>{{ c.atencion }}</span></span>
+                        <span class="ia-modo{% if c.contesta %} ia-modo-piloto{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{% if c.contesta %}Piloto automático{% else %}Apagado{% endif %}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="ia-vacio-texto">Todavía no contesta en ninguna cuenta.</p>
+        {% endif %}
+        {% if puede_conexiones %}
+            <a href="/whatsapp/sesiones/" class="btn btn-sm btn-secondary">Elegir cuentas en Conexión de redes sociales</a>
+        {% endif %}
+    </div>
+    {% endif %}
 
 </div>{# /tab-content #}
 
@@ -1865,7 +1888,7 @@
 </script>
 
 {# ===== ASISTENTE IA (AUDITOR) ===== #}
-{% if filtro %}
+{% if filtro and perfil_activo == 'administrativo' %}
 <script>
 (function() {
     'use strict';

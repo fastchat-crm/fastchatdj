@@ -440,3 +440,44 @@ repite la traza; `plataforma` y Node sin `origen` no pausan; el eco de un mensaj
 pausa; el cliente escribe enseguida y nadie automático contesta; tras `horas_reactivar_bot` vuelve el bot y se libera
 el menú; el eco de la app de Meta pausa una sola vez. Node no tiene pruebas (`node --check` sin errores).
 
+
+---
+
+## 15. Lote 2 «El asistente en una pantalla»: hecho (11-dic-2026)
+
+Sin migraciones. Ningún dato cambia: en producción siguen 11 asistentes, 40 fuentes, 45 preguntas frecuentes (20
+pendientes) y 9 herramientas (consulta de solo lectura del 11-dic); el lote solo cambia pantallas y lo que se guarda
+al editar.
+
+**Lo que ve el dueño**
+
+| Dónde | Qué |
+|---|---|
+| Lista del Asistente | «Crear asistente» abre una ventana de dos pasos. 1) Nombre y «Cuéntanos de tu negocio»; «Proponer con IA» o «Completar a mano». 2) Revisar la propuesta: nombre con el que se presenta, personalidad, objetivo, bienvenida y hasta 5 preguntas frecuentes (editar, quitar, agregar) y **«Esto es lo que pasará»**, al día con cada cambio. **Nada se guarda hasta «Crear asistente»**; entonces se crea el asistente y sus preguntas quedan **pendientes** de aprobar en Conocimiento. No contesta en ninguna cuenta hasta elegirlo. En el perfil Normal el menú ⋯ ofrece Editar, Probar, Duplicar y Eliminar; Procesar, Ver contexto, Inspeccionar RAG, Reprocesar RAG y Evaluar quedan para el perfil Administrador |
+| `/crm/entrenamiento/wizard/` | Redirige a `/crm/entrenamiento/?crear=1`, que abre la ventana. El POST del asistente guiado sigue respondiendo. `crm/templates/crm/entrenamiento/agente/wizard.html` queda sin uso: se puede borrar después del reinicio |
+| Editor del asistente | Pestañas **Personalidad y objetivo** (nombre, **objetivo** = `AgentesIA.descripcion`, que el prompt ya usa como `{descripcion_agente}`, y las personalidades, que estaban ocultas desde julio) · **Conocimiento** (documentos y, debajo, **Preguntas frecuentes** con aprobar y descartar; el número de la pestaña son las pendientes) · **Acciones** (las herramientas de siempre) · **Canales y horario** (cada cuenta con el asistente, qué hace ahí y su modo; se cambian en Conexión de redes sociales hasta el lote 3). Al lado, **«Probar aquí»**: la conversación de prueba de siempre (`/crm/entrenamiento/chat/<id>/`, ahora también `?action=historial` en JSON), sin salir del editor; debajo del formulario en el celular |
+| Perfil Administrador | Además, **Prompt** y **Avanzado** (parámetros, memoria, humanización), y la clave y el modelo |
+
+**El perfil Normal no ve ni cambia** el prompt, el modelo, la clave, los parámetros ni el auditor: la pantalla no los
+pinta (tampoco las pestañas viejas ocultas de cierre y auditor) y, al guardar, `crm/funciones_asistente.ajustar_formulario_asistente`
+saca del formulario esos campos (el asistente conserva lo que tenía) y el objetivo si la pantalla no lo manda. El
+servidor responde 403 a `preview_prompt` y a `auditoria_generar`/`aplicar`/`revertir` fuera del perfil Administrador.
+Textos sin jerga: «Volver a leer las fuentes» por «Reindexar al RAG», sin «Prompt ★», «tokens LLM» ni «APIs
+externas».
+
+**La IA de «Crear asistente»** (`borrador_asistente`): la clave de uso general de la plataforma con todo lo que decide
+`ia_disponible.estado` para ese cliente (`claves_defecto.clave_general_para_contenido`), dentro de
+`ia_disponible.autorizar(..., CANAL_CONTENIDO)`; el consumo queda con origen `otro` y el preview «Crear asistente ·
+nombre». Si no hay IA disponible o falla, la ventana sigue con lo escrito y un aviso; un fallo del proveedor se anota
+en la clave (`topes_ia.registrar_error_de_clave`). Se le pide no inventar precios, horarios ni direcciones.
+
+**Pruebas:** `crm/test_asistente_una_pantalla.py` (borrador sin guardar, crear con preguntas pendientes, sin nombre no
+crea, el asistente guiado lleva a la ventana, pestañas y «Probar aquí», el Normal no ve prompt/modelo/clave/parámetros
+en el HTML, guardar desde el Normal conserva prompt y parámetros, 403 al pedir el prompt, menú ⋯ por perfil,
+historial de la prueba). Se ajustaron `crm/test_aislamiento_clientes.py`, `crm/test_asistente_dos_puertas.py` y
+`seguridad/test_menu_corto.py` (el asistente guiado ahora redirige; el botón abre la ventana).
+
+**Reinicio:** gunicorn y daphne (`systemctl restart fastchatdj fastchatdjdaphne`). Node no cambia.
+
+**Pendiente:** las acciones del asistente con «Esto es lo que pasaría» al probar (lote 4); escribir el modo y las
+cuentas desde «Canales y horario» y el modo Sugerir (lote 3).

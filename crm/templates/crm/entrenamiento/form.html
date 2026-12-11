@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="/static/stylenew/agentesia_form.css?v1.0">
     <link rel="stylesheet" href="/static/stylenew/entrenamiento_agentes.css?v1.1">
     <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
+    <link rel="stylesheet" href="/static/css/crm/crear_asistente.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -29,9 +30,9 @@
                         <i class="fa fa-plus" aria-hidden="true"></i>En blanco
                     </a>
                     {% if puede_asistente_guiado %}
-                        <a href="/crm/entrenamiento/wizard/" class="btn btn-sm btn-primary">
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalCrearAsistente">
                             <i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Crear asistente
-                        </a>
+                        </button>
                     {% endif %}
                 </div>
             </div>
@@ -90,12 +91,14 @@
                                         <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end">
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="procesarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}', this)"><i class="fas fa-cogs me-2" aria-hidden="true"></i>Procesar</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="verContexto({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-eye me-2" aria-hidden="true"></i>Ver contexto</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="inspeccionarRag({{ l.pk }})"><i class="fas fa-database me-2" aria-hidden="true"></i>Inspeccionar RAG</a></li>
                                         <li><a class="dropdown-item" href="javascript:void(0)" onclick="duplicarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-clone me-2" aria-hidden="true"></i>Duplicar</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="reprocesarRag({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>Reprocesar RAG</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="evaluarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-vial me-2" aria-hidden="true"></i>Evaluar</a></li>
+                                        {% if perfil_activo == 'administrativo' %}
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="procesarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}', this)"><i class="fas fa-cogs me-2" aria-hidden="true"></i>Procesar</a></li>
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="verContexto({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-eye me-2" aria-hidden="true"></i>Ver contexto</a></li>
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="inspeccionarRag({{ l.pk }})"><i class="fas fa-database me-2" aria-hidden="true"></i>Inspeccionar RAG</a></li>
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="reprocesarRag({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>Reprocesar RAG</a></li>
+                                            <li><a class="dropdown-item" href="javascript:void(0)" onclick="evaluarAgente({{ l.pk }}, '{{ l.nombre|escapejs }}')"><i class="fas fa-vial me-2" aria-hidden="true"></i>Evaluar</a></li>
+                                        {% endif %}
                                         <li><hr class="dropdown-divider"></li>
                                         <li><a class="dropdown-item item-danger" href="javascript:void(0)" onclick="eliminarajax({{ l.pk }}, '{{ l.nombre|escapejs }}', 'deleteagente')"><i class="fas fa-trash me-2" aria-hidden="true"></i>Eliminar</a></li>
                                     </ul>
@@ -109,7 +112,11 @@
                     <i class="fas fa-robot" aria-hidden="true"></i>
                     <h3>Todavía no tienes un asistente</h3>
                     <p>Crea uno y elige en qué cuentas contesta.</p>
-                    <a href="{% if puede_asistente_guiado %}/crm/entrenamiento/wizard/{% else %}?action=procedimiento{% endif %}" class="btn btn-primary">Crear asistente</a>
+                    {% if puede_asistente_guiado %}
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCrearAsistente">Crear asistente</button>
+                    {% else %}
+                        <a href="?action=procedimiento" class="btn btn-primary">Crear asistente</a>
+                    {% endif %}
                 </div>
             {% endif %}
         </div>
@@ -130,6 +137,84 @@
         </div>
         {% endif %}
     </div>
+
+    {% if puede_asistente_guiado %}
+    <div class="modal fade" id="modalCrearAsistente" tabindex="-1" aria-labelledby="crearAsistenteTitulo" aria-hidden="true"
+         data-abrir="{% if abrir_crear %}1{% endif %}" data-ruta="{{ request.path }}">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title ca-titulo" id="crearAsistenteTitulo">Crear asistente</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <ol class="ca-pasos" aria-label="Pasos">
+                        <li class="ca-paso activo" data-paso="1">Tu negocio</li>
+                        <li class="ca-paso" data-paso="2">Revisar la propuesta</li>
+                    </ol>
+                    <div class="ca-alerta d-none" id="caError" role="alert"></div>
+                    <div data-panel="1">
+                        <div class="mb-3">
+                            <label class="form-label" for="caNombre">Nombre del asistente</label>
+                            <input type="text" class="form-control" id="caNombre" maxlength="120" placeholder="Ej: Sofía – ventas" autocomplete="off">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="caNegocio">Cuéntanos de tu negocio</label>
+                            <textarea class="form-control" id="caNegocio" rows="7" maxlength="6000"
+                                      placeholder="Qué vendes o atiendes, precios, horarios, dónde estás, cómo se paga y qué preguntan más tus clientes."></textarea>
+                            <div class="form-text">La IA propone la personalidad, el objetivo, el saludo y preguntas frecuentes. Tú revisas todo antes de crear.</div>
+                        </div>
+                    </div>
+                    <div class="d-none" data-panel="2">
+                        <div class="ca-aviso d-none" id="caAviso" role="status"></div>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="caNombreBot">Nombre con el que se presenta</label>
+                                <input type="text" class="form-control" id="caNombreBot" maxlength="60">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="caPreset">Personalidad</label>
+                                <select class="form-select" id="caPreset">
+                                    {% for clave, etiqueta in presets_asistente %}<option value="{{ clave }}">{{ etiqueta }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="caObjetivo">Objetivo</label>
+                                <textarea class="form-control" id="caObjetivo" rows="2" maxlength="600"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="caBienvenida">Mensaje de bienvenida</label>
+                                <textarea class="form-control" id="caBienvenida" rows="2" maxlength="600"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <div class="ca-faqs-cabecera">
+                                    <span class="form-label mb-0">Preguntas frecuentes</span>
+                                    <button type="button" class="btn btn-sm btn-secondary" id="caAgregarFaq">Agregar pregunta</button>
+                                </div>
+                                <div id="caFaqs"></div>
+                            </div>
+                        </div>
+                        <section class="ca-que-pasara" aria-labelledby="caQuePasaraTitulo">
+                            <h3 class="ca-que-pasara-titulo" id="caQuePasaraTitulo">Esto es lo que pasará</h3>
+                            <ul id="caQuePasara"></ul>
+                            <p class="ca-nota">Nada se guarda hasta que pulses «Crear asistente».</p>
+                        </section>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div data-pie="1">
+                        <button type="button" class="btn btn-secondary" id="caAMano">Completar a mano</button>
+                        <button type="button" class="btn btn-primary" id="caProponer">Proponer con IA</button>
+                    </div>
+                    <div class="d-none" data-pie="2">
+                        <button type="button" class="btn btn-secondary" id="caAtras">Atrás</button>
+                        <button type="button" class="btn btn-primary" id="caCrear">Crear asistente</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="modal fade" id="modalConsumo" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -2917,4 +3002,5 @@ print(r.json())</code></pre>
         });
     }
     </script>
+    <script src="/static/js/crm/crear_asistente.js?v1.0"></script>
 {% endblock %}

@@ -11,7 +11,10 @@ from django.contrib import messages
 from django.template.loader import get_template
 
 from core.custom_forms import FormError
-from crm.funciones_asistente import canales_y_modo, pestanas_asistente
+from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_ADMINISTRADOR,
+                                     ajustar_formulario_asistente, borrador_asistente, canales_y_modo,
+                                     crear_asistente, normalizar_borrador, pestanas_asistente, que_pasara)
+from seguridad.perfiles import ADMINISTRATIVO
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
     ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, claves_asignables
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
@@ -405,6 +408,8 @@ def entrenamiento_ia_view(request):
                 return JsonResponse({'error': True, 'result': False,
                                      'message': MENSAJES_IA_INFRAESTRUCTURA.get(action, MENSAJE_IA_INFRAESTRUCTURA)},
                                     status=403)
+            if action in ACCIONES_SOLO_ADMINISTRADOR and data.get('perfil_activo') != ADMINISTRATIVO:
+                return JsonResponse({'error': True, 'result': False, 'message': MENSAJE_SOLO_ADMINISTRADOR}, status=403)
             if action == 'listar_modelos':
                 # Catálogo de modelos EN VIVO desde la API del proveedor (para el
                 # combo del form de API Key). Read-only + E/S de red → se resuelve
@@ -536,6 +541,7 @@ def entrenamiento_ia_view(request):
                     if action == 'addagente':
                         form = AgentesIAForm(request.POST, request.FILES, request=request)
                         _sin_selector_de_clave(form, request)
+                        ajustar_formulario_asistente(form, request.POST, data.get('perfil_activo') == ADMINISTRATIVO)
                         if form.is_valid():
                             form.instance.perfil = perfil
                             agente = form.save()
@@ -574,6 +580,7 @@ def entrenamiento_ia_view(request):
                         filtro = AgentesIA.objects.get(pk=int(request.POST['pk']), perfil=perfil)
                         form = AgentesIAForm(request.POST, request.FILES, instance=filtro, request=request)
                         _sin_selector_de_clave(form, request)
+                        ajustar_formulario_asistente(form, request.POST, data.get('perfil_activo') == ADMINISTRATIVO)
                         if form.is_valid() and filtro:
                             agente = form.save()
 
@@ -614,6 +621,30 @@ def entrenamiento_ia_view(request):
                                 res_json.append({'error': False, "reload": True})
                         else:
                             raise FormError(form)
+                    elif action == 'borrador_asistente':
+                        # «Crear asistente» (lote 2): la IA propone y nada del asistente se guarda todavía.
+                        borrador, aviso = borrador_asistente(perfil, request.POST.get('nombre'),
+                                                             request.POST.get('negocio'),
+                                                             con_ia=request.POST.get('sin_ia') != '1')
+                        return JsonResponse({'result': True, 'borrador': borrador, 'aviso': aviso,
+                                             'que_pasara': que_pasara(borrador)})
+                    elif action == 'resumen_asistente':
+                        # El dueño editó la propuesta: «Esto es lo que pasará» al día, sin guardar nada.
+                        try:
+                            borrador = json.loads(request.POST.get('borrador') or '{}')
+                        except json.JSONDecodeError:
+                            borrador = {}
+                        borrador = normalizar_borrador(borrador if isinstance(borrador, dict) else {})
+                        return JsonResponse({'result': True, 'que_pasara': que_pasara(borrador)})
+                    elif action == 'crear_asistente':
+                        try:
+                            borrador = json.loads(request.POST.get('borrador') or '{}')
+                        except json.JSONDecodeError:
+                            raise ValueError('La propuesta llegó incompleta. Vuelve a intentarlo.')
+                        agente = crear_asistente(perfil, borrador if isinstance(borrador, dict) else {})
+                        log(f"Creó el asistente {agente} desde «Crear asistente»", request, "add", obj=agente.id)
+                        return JsonResponse([{'error': False,
+                                              'to': f'{request.path}?action=procedimiento&id={agente.id}'}], safe=False)
                     elif action == 'deleteagente':
                         filtro = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
                         filtro.status = False
@@ -1692,8 +1723,15 @@ def entrenamiento_ia_view(request):
                             _ak = filtro.apikey_activa()
                             if _ak:
                                 data['agente_apikey'] = {'id': _ak.id, 'proveedor': _ak.proveedor, 'modelo': _ak.modelo or ''}
-                        data['titulo_pagina'] = f'Editar agente IA — {filtro}' if filtro else 'Nuevo agente IA'
+                        data['titulo_pagina'] = f'Asistente «{filtro}»' if filtro else 'Nuevo asistente'
                         data['ruta_post'] = request.path
+                        if filtro:
+                            # Pestaña «Canales y horario» y panel «Probar aquí» (lote 2).
+                            data['canales'] = canales_y_modo(
+                                filtro.sesionwhatsapp_set.filter(status=True).order_by('proveedor', 'nombre'))
+                            ok_chat, enc_chat = get_encrypt(filtro.id)
+                            data['chat_url'] = f'/crm/entrenamiento/chat/{enc_chat}/' if ok_chat else ''
+                            data['puede_conexiones'] = puede_abrir_ruta(request.user, '/whatsapp/sesiones/')
                         return render(request, 'crm/entrenamiento/agente/form_pagina.html', data)
                     except AgentesIA.DoesNotExist:
                         messages.error(request, "Agente no encontrado")
@@ -2622,6 +2660,11 @@ def entrenamiento_ia_view(request):
             data['agentes'] = agentes
             data['pestanas'] = pestanas_asistente(request.user, 'asistentes')
             data['pestanas_titulo'] = 'Asistente'
+            # «Crear asistente» en ventana (lote 2): `?crear=1` la abre (adonde lleva el asistente guiado viejo).
+            from core.constantes import PERSONALIDAD_PRESETS
+            data['abrir_crear'] = request.GET.get('crear') == '1'
+            data['presets_asistente'] = [(clave, valor['label']) for clave, valor in PERSONALIDAD_PRESETS.items()
+                                         if clave != 'personalizado']
             data['apis'] = perfil.get_apis()
             # Usuarios para modal de alertas: solo el equipo (el superusuario, todos), nunca los de otros clientes.
             data['usuarios_sistema'] = _equipo_para_alertas(request.user).order_by('first_name', 'last_name')

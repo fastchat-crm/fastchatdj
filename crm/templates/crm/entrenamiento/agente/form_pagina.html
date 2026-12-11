@@ -5,17 +5,21 @@
     <script src="{% static 'jquery-3.7.1.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'stylenew/entrenamiento.css' %}">
     <link rel="stylesheet" href="{% static 'stylenew/agentesia_form.css' %}?v1.1">
+    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
+    <link rel="stylesheet" href="/static/css/crm/asistente_editor.css?v1.0">
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid py-3">
     <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
-        <a href="/crm/entrenamiento/" class="btn btn-light btn-sm">
-            <i class="fa fa-arrow-left me-1"></i> Volver al listado
+        <a href="/crm/entrenamiento/" class="btn btn-secondary btn-sm">
+            <i class="fa fa-arrow-left me-1"></i> Volver a Asistentes
         </a>
         <h5 class="mb-0">{{ titulo_pagina }}</h5>
     </div>
 
+    <div class="row g-3">
+    <div class="col-12{% if chat_url %} col-xl-8{% endif %}">
     <form method="post" action="{{ ruta_post }}" enctype="multipart/form-data" id="form-procedimiento-agente">
         {% csrf_token %}
         <input type="hidden" name="redirect_to" value="/crm/entrenamiento/">
@@ -27,10 +31,29 @@
                 <i class="fa fa-times me-1"></i> Cancelar
             </a>
             <button type="submit" class="btn btn-primary">
-                <i class="fa fa-save me-1"></i> Guardar agente
+                <i class="fa fa-save me-1"></i> Guardar asistente
             </button>
         </div>
     </form>
+    </div>
+    {% if chat_url %}
+        <div class="col-12 col-xl-4">
+            <aside class="ia-probar" id="iaProbar" data-url="{{ chat_url }}" aria-labelledby="iaProbarTitulo">
+                <div class="ia-probar-cabecera">
+                    <h2 class="ia-probar-titulo" id="iaProbarTitulo">Probar aquí</h2>
+                    <button type="button" class="btn btn-sm btn-secondary" id="iaProbarReiniciar">Empezar de nuevo</button>
+                </div>
+                <p class="ia-probar-ayuda">Escribe como si fueras un cliente. Responde con lo último que guardaste y no le escribe a nadie.</p>
+                <div class="ia-probar-mensajes" id="iaProbarMensajes" aria-live="polite"></div>
+                <form class="ia-probar-form" id="iaProbarForm">
+                    <label class="visually-hidden" for="iaProbarTexto">Mensaje de prueba</label>
+                    <textarea class="form-control" id="iaProbarTexto" rows="2" maxlength="2000" placeholder="Escribe un mensaje"></textarea>
+                    <button type="submit" class="btn btn-primary">Enviar</button>
+                </form>
+            </aside>
+        </div>
+    {% endif %}
+    </div>
 </div>
 
 <script>
@@ -47,4 +70,5 @@ $(function() {
     });
 });
 </script>
+<script src="/static/js/crm/probar_aqui.js?v1.0"></script>
 {% endblock %}

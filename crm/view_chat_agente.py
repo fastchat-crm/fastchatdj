@@ -350,6 +350,10 @@ def chat_agente_view(request, agente_enc_id):
         elif isinstance(m, AIMessage) and not m.content.startswith('LISTA_GUARDADA:'):
             mensajes_previos.append({'tipo': 'ia', 'texto': m.content})
 
+    # Panel «Probar aquí» del editor del asistente (lote 2): la misma conversación de prueba, en JSON.
+    if request.GET.get('action') == 'historial':
+        return JsonResponse({'result': True, 'mensajes': mensajes_previos})
+
     data['agente'] = agente
     data['agente_enc_id'] = agente_enc_id
     data['mensajes_previos'] = mensajes_previos

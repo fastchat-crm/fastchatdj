@@ -16,11 +16,11 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
 
 from core.constantes import PERSONALIDAD_PRESETS
-from core.funciones import addData, secure_module, get_encrypt
-from crm.models import AgentesIA, ApiKeyIA, PerfilNegocioIA
+from core.funciones import secure_module, get_encrypt
+from crm.models import AgentesIA, PerfilNegocioIA
 from seguridad.perfiles import es_administrador_plataforma
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 @login_required
 @secure_module
 def agente_wizard_view(request):
-    """GET: render wizard.  POST: crea el agente y redirige al form completo."""
+    """GET: lleva a «Crear asistente» en la lista del Asistente. POST: crea el agente y redirige al form completo."""
     perfil = PerfilNegocioIA.objects.filter(usuario=request.user).first()
     if not perfil:
         messages.error(request, 'Configura tu perfil de empresa antes de crear un agente.')
@@ -100,15 +100,5 @@ def agente_wizard_view(request):
             'mensaje': f'Listo, {nombre} creado. Probalo ahora mismo en el chat — lo avanzado lo afinas después en el editor.',
         })
 
-    # GET — render wizard
-    from agents_ai.providers.capacidades import solo_chat
-    apikeys = (list(solo_chat(ApiKeyIA.objects.filter(perfil=perfil, status=True)).values('id', 'alias', 'proveedor'))
-               if ve_ia else [])
-    data = {
-        'titulo': 'Crear asistente',
-        'personalidad_presets': PERSONALIDAD_PRESETS,
-        'apikeys': apikeys,
-        've_ia_infraestructura': ve_ia,
-    }
-    addData(request, data)
-    return render(request, 'crm/entrenamiento/agente/wizard.html', data)
+    # GET: «Crear asistente» vive ahora en una ventana de la lista del Asistente (lote 2). El POST sigue igual.
+    return redirect('/crm/entrenamiento/?crear=1')

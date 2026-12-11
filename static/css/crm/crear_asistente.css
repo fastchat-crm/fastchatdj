@@ -1,0 +1,137 @@
+.ca-titulo {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.ca-pasos {
+    display: flex;
+    gap: 16px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    counter-reset: paso;
+    font-size: 14px;
+    color: var(--fc-texto-tenue);
+}
+
+.ca-paso {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    counter-increment: paso;
+}
+
+.ca-paso::before {
+    content: counter(paso);
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--fc-superficie-alterna);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ca-paso.activo {
+    color: var(--fc-texto);
+    font-weight: 600;
+}
+
+.ca-paso.activo::before {
+    background: rgba(var(--bs-primary-rgb), .12);
+    color: var(--bs-primary);
+}
+
+.ca-alerta,
+.ca-aviso {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.ca-alerta {
+    background: rgba(var(--bs-danger-rgb), .08);
+    color: var(--bs-danger);
+}
+
+.ca-aviso {
+    background: var(--fc-superficie-alterna);
+    color: var(--fc-texto-suave);
+}
+
+.ca-faqs-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.ca-faq {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--fc-borde);
+    border-radius: 8px;
+}
+
+.ca-faq-quitar {
+    align-self: flex-end;
+}
+
+.ca-que-pasara {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--fc-superficie-alterna);
+}
+
+.ca-que-pasara-titulo {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--fc-texto);
+}
+
+.ca-que-pasara ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+    font-size: 14px;
+    color: var(--fc-texto-suave);
+}
+
+.ca-nota {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fc-texto);
+}
+
+#modalCrearAsistente .modal-footer > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+@media (max-width: 575.98px) {
+    #modalCrearAsistente .modal-footer > div,
+    #modalCrearAsistente .modal-footer .btn {
+        width: 100%;
+    }
+
+    #modalCrearAsistente .btn {
+        min-height: 44px;
+    }
+
+    #modalCrearAsistente .form-control,
+    #modalCrearAsistente .form-select {
+        font-size: 16px;
+    }
+}

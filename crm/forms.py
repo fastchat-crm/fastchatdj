@@ -283,7 +283,7 @@ class AgentesIAForm(ModelFormBase):
         # NOTA: `modelo` ya NO está aquí — ahora vive en ApiKeyIA (diferentes
         # providers por key, cada uno con sus propios modelos).
         fields = (
-            'nombre', 'apikey', 'prompt_template', 'anotar_listas',
+            'nombre', 'descripcion', 'apikey', 'prompt_template', 'anotar_listas',
             'cfg_faiss_k', 'cfg_faiss_fetch_k', 'cfg_max_context_chars', 'cfg_max_static_chars',
             'cfg_history_turns', 'cfg_user_snippet', 'cfg_ai_snippet',
             'cfg_max_output_tokens', 'cfg_topic_anchor_chars', 'memoria_rag_activa',
@@ -390,6 +390,14 @@ class AgentesIAForm(ModelFormBase):
                 )
             if k in ('nombre_bot',):
                 self.fields[k].widget.attrs['col'] = '6'
+            if k == 'nombre':
+                self.fields[k].label = 'Nombre del asistente'
+            if k == 'descripcion':
+                # Objetivo del asistente (lote 2): el prompt lo usa como {descripcion_agente}.
+                self.fields[k].label = 'Objetivo del asistente'
+                self.fields[k].widget.attrs['rows'] = '3'
+                self.fields[k].widget.attrs['placeholder'] = (
+                    'Ej: Atender consultas de lentes y armazones, dar precios y agendar la prueba de vista.')
             if k == 'personalidad_preset':
                 # El preset se elige clickeando una card visual; el <select>
                 # lo dejamos visible como fallback accesible y para form post.
