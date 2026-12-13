@@ -655,8 +655,6 @@ def entrenamiento_ia_view(request):
                             resultado = probar_accion(accion, valores if isinstance(valores, dict) else {},
                                                       request.user, de_verdad=request.POST.get('de_verdad') == '1')
                             return JsonResponse({'result': True, **resultado})
-                        if TIPOS_ACCION[tipo_de(accion)]['tecnica'] and not es_admin:
-                            raise ValueError('Las acciones con sistemas conectados se cambian en el perfil Administrador.')
                         if action == 'accion_estado':
                             accion.activo = request.POST.get('activa') == '1'
                             accion.save(update_fields=['activo'])
@@ -664,6 +662,9 @@ def entrenamiento_ia_view(request):
                             log(f"{estado.capitalize()} la acción «{accion.nombre_amigable}» del asistente {agente}",
                                 request, "change", obj=agente.id)
                         else:
+                            if TIPOS_ACCION[tipo_de(accion)]['tecnica'] and not es_admin:
+                                raise ValueError('Las acciones con sistemas conectados se quitan en el perfil '
+                                                 'Administrador.')
                             accion.status = False
                             accion.save(request)
                             log(f"Quitó la acción «{accion.nombre_amigable}» del asistente {agente}", request, "del",
@@ -1750,7 +1751,7 @@ def entrenamiento_ia_view(request):
                             # Acciones del asistente (lote 4) aparte de las herramientas HTTP de siempre.
                             _es_admin = data.get('perfil_activo') == ADMINISTRATIVO
                             data['herramientas'] = herramientas_http_de(filtro)
-                            data['acciones'] = [presentar_accion(h, _es_admin) for h in acciones_de(filtro)]
+                            data['acciones'] = [presentar_accion(h, _es_admin, request.user) for h in acciones_de(filtro)]
                             data['tipos_accion'] = tipos_disponibles(_es_admin)
                             data['sistemas_accion'] = (endpoints_visibles(request.user).filter(status=True)
                                                        .order_by('nombre') if _es_admin else [])

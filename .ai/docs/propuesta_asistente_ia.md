@@ -567,23 +567,24 @@ Igual con WhatsApp QR (Baileys) y con Meta: nada depende del proveedor.
 
 | Perfil | Qué ve |
 |---|---|
-| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. Las acciones con sistemas conectadas las ve y las prueba (simuladas), sin ruta, sin URL ni secreto, y no las cambia. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
+| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. Las acciones con sistemas conectados las ve, las enciende, las apaga y las prueba, sin ruta, sin URL ni secreto; si el sistema es de su organización, la tarjeta enlaza a «Configurar «sistema»» en `/crm/endpoints_api/?criterio=<nombre>` (`enlace_del_sistema`). La ruta y los datos que pide la acción, y quitarla, quedan en el Administrador. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
 | Administrador | Lo mismo, más consultar y enviar a un sistema (elige el sistema, la ruta y los datos), «Consultar el sistema de verdad» en Probar (solo lee, hay que marcarlo) y la sección «Herramientas HTTP (avanzado)» con el editor y el simulador de siempre |
 
-**Sistemas conectados:** la pantalla `/crm/endpoints_api/` no cambia en este lote (el dueño decidió el 06-dic que
-cada cliente administra sus endpoints y credenciales, con el secreto visible y «Copiar»). Quedó en consulta al líder
-si se pasa al perfil Administrador.
+**Sistemas conectados:** la pantalla `/crm/endpoints_api/` no cambia (decisión del dueño del 06-dic, confirmada el
+13-dic): cada cliente administra sus sistemas y credenciales en el perfil Normal, con el secreto completo y «Copiar»;
+para sus propios sistemas no necesita el Administrador. Solo la pestaña Acciones queda en lenguaje sencillo.
 
 **Pendiente:** que el botón Bot de la bandeja, el motor de menús y los topes de IA usen `pasar_a_humano` y
 `devolver_al_bot` como camino único (hoy los dos existen para el asistente; los demás caminos siguen como estaban:
 `crm.topes_ia.pasar_a_humano` es el corte por tope, otra cosa); acciones «etiquetar» y «mover negocio» (lote 7, con
 los pasos de Reglas).
 
-**Pruebas:** `crm/test_asistente_acciones.py` (13): guardar las sencillas en Normal y las técnicas solo en
+**Pruebas:** `crm/test_asistente_acciones.py` (14): guardar las sencillas en Normal y las técnicas solo en
 Administrador; datos válidos; el constructor de herramientas lleva a la acción y en Probar simula; pasar a un humano
 asigna y pausa, sin asesores no; devolver al bot; crear lead; consultar un sistema propio y no uno ajeno; agendar sin
 agenda; en Sugerir queda propuesta en QR y en Meta y el asesor la aprueba desde la bandeja; descartar no hace nada;
 la bandeja trae las propuestas; el HTML del perfil Normal sin ruta, URL, secreto ni herramientas HTTP; guardar,
-probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado.
+probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado; en el Normal enciende y apaga las de
+sistemas (no las quita) y la tarjeta enlaza solo a un sistema propio, no a uno de la plataforma.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

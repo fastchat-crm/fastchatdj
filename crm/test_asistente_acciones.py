@@ -252,7 +252,8 @@ class PantallaTest(ConDatos):
                                          descripcion='x', url='https://interna.ejemplo.com/saldo')
         html = self.editor(self.normal)
         for texto in ('Lo que el asistente puede hacer', 'Estado del pedido', 'Esto es lo que pasará', 'Saldo viejo',
-                      'Agregar acción', 'Pasar a un humano'):
+                      'Agregar acción', 'Pasar a un humano', 'href="/crm/endpoints_api/?criterio=Pedidos"',
+                      'Configurar «Pedidos»', 'data-accion-estado="0"'):
             self.assertIn(texto, html)
         for prohibido in ('/pedidos/{numero}', 'pedidos.mirada.test', 'interna.ejemplo.com', 'Herramientas HTTP (avanzado)',
                           'id="sim-chat"', 'secreto-123', 'value="consultar_sistema"'):
@@ -260,6 +261,27 @@ class PantallaTest(ConDatos):
         admin = self.editor(self.admin)
         for texto in ('Herramientas HTTP (avanzado)', 'value="consultar_sistema"', 'pedidos.mirada.test'):
             self.assertIn(texto, admin)
+        self.assertNotIn('Configurar «Pedidos»', admin)
+
+    def test_el_normal_enciende_y_apaga_las_de_sistemas_y_enlaza_solo_su_sistema(self):
+        from crm.models import EndpointApiChatbot
+        propio = self.accion('consultar_sistema', es_admin=True, nombre='Pedido', sistema_id=self.sistema.pk,
+                             campos='numero')
+        self.assertEqual(acciones.enlace_del_sistema(propio, self.jefe),
+                         {'nombre': 'Pedidos', 'url': '/crm/endpoints_api/?criterio=Pedidos'})
+        plataforma = EndpointApiChatbot.objects.create(nombre='Plataforma', base_url='https://plataforma.test')
+        de_plataforma = self.accion('enviar_a_sistema', es_admin=True, nombre='Registro', sistema_id=plataforma.pk,
+                                    campos='nombre')
+        self.assertIsNone(acciones.enlace_del_sistema(de_plataforma, self.jefe))
+        self.assertIsNone(acciones.presentar(self.accion('crear_lead'), False, self.jefe)['sistema'])
+        with mock.patch('crm.view_mientrenamiento.log'):
+            r = self.normal.post(LISTA, {'action': 'accion_estado', 'agente': self.agente.pk, 'id': propio.pk,
+                                         'activa': '0'}).json()
+            self.assertFalse(r[0]['error'])
+            r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk, 'id': propio.pk}).json()
+            self.assertTrue(r[0]['error'])
+        propio.refresh_from_db()
+        self.assertEqual((propio.activo, propio.status), (False, True))
 
     def test_guardar_probar_apagar_y_quitar_desde_la_pantalla(self):
         from crm.models import HerramientaAgente

@@ -23,7 +23,12 @@
                 <button type="button" class="btn btn-sm btn-secondary" data-accion-probar>Probar</button>
                 {% if a.editable %}
                     <button type="button" class="btn btn-sm btn-secondary" data-accion-editar>Editar</button>
-                    <button type="button" class="btn btn-sm btn-secondary" data-accion-estado="{% if a.activa %}0{% else %}1{% endif %}">{% if a.activa %}Apagar{% else %}Encender{% endif %}</button>
+                {% endif %}
+                <button type="button" class="btn btn-sm btn-secondary" data-accion-estado="{% if a.activa %}0{% else %}1{% endif %}">{% if a.activa %}Apagar{% else %}Encender{% endif %}</button>
+                {% if a.sistema and perfil_activo != 'administrativo' %}
+                    <a class="btn btn-sm btn-secondary" href="{{ a.sistema.url }}"><i class="fa fa-plug" aria-hidden="true"></i>Configurar «{{ a.sistema.nombre }}»</a>
+                {% endif %}
+                {% if a.editable %}
                     <button type="button" class="btn btn-sm btn-danger" data-accion-quitar>Quitar</button>
                 {% endif %}
             </div>

@@ -147,11 +147,26 @@ def que_pasara(herramienta):
     return lineas
 
 
-def presentar(herramienta, es_administrador):
+def enlace_del_sistema(herramienta, usuario):
+    """Si la acción usa un sistema de la organización del usuario, el enlace para configurarlo en «Sistemas
+    conectados» (`/crm/endpoints_api/`), donde el cliente administra sus sistemas y secretos (decisión del 06-dic).
+    Los de la plataforma no se configuran desde un cliente."""
+    from urllib.parse import urlencode
+    from .permisos_departamento import dueno_de
+    sistema = _sistema(herramienta) if TIPOS.get(tipo_de(herramienta), {}).get('tecnica') else None
+    if sistema is None or usuario is None or sistema.usuario_id is None or sistema.usuario_id != dueno_de(usuario):
+        return None
+    return {'nombre': sistema.nombre, 'url': '/crm/endpoints_api/?' + urlencode({'criterio': sistema.nombre})}
+
+
+def presentar(herramienta, es_administrador, usuario=None):
+    """Una tarjeta de la pestaña Acciones. En el perfil Normal las acciones con sistemas conectados se encienden,
+    apagan y prueban, y enlazan al sistema propio; la ruta y los datos que pide se cambian en el Administrador."""
     tipo = tipo_de(herramienta)
     info = TIPOS.get(tipo, {})
     config = _config(herramienta)
     return {
+        'sistema': enlace_del_sistema(herramienta, usuario),
         'id': herramienta.pk, 'tipo': tipo, 'nombre': herramienta.nombre_amigable or info.get('nombre', ''),
         'para_que': info.get('para_que', ''), 'que_pasara': que_pasara(herramienta), 'activa': herramienta.activo,
         'editable': es_administrador or not info.get('tecnica'),
