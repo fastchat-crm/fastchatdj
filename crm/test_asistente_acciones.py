@@ -103,16 +103,42 @@ class ConDatos(TestCase):
 
 
 class GuardarAccionTest(ConDatos):
-    def test_normal_agrega_las_sencillas_y_no_las_tecnicas(self):
+    def test_normal_agrega_las_sencillas(self):
         pasar = self.accion('pasar_a_humano', frases='asesor, reclamo')
         self.assertEqual((pasar.funcion_codigo, pasar.nombre, pasar.url, pasar.activo),
                          ('accion:pasar_a_humano', 'pasar_a_humano', '', True))
         self.assertIn('asesor, reclamo', pasar.descripcion)
         self.assertIn(acciones.NOTA_SUGERIR, acciones.que_pasara(pasar))
         with self.assertRaises(acciones.ErrorAccion):
-            self.accion('consultar_sistema', sistema_id=self.sistema.pk)
-        with self.assertRaises(acciones.ErrorAccion):
             self.accion('pasar_a_humano')
+
+    def test_normal_conecta_su_sistema_y_no_uno_ajeno_ni_de_la_plataforma(self):
+        from crm.models import EndpointApiChatbot
+        propio = self.accion('consultar_sistema', nombre='Mi pedido', sistema_id=self.sistema.pk, ruta='/otra/ruta',
+                             campos='numero')
+        self.assertEqual((propio.headers['sistema_id'], propio.headers['ruta'], propio.headers['campos']),
+                         (self.sistema.pk, '', ['numero']))
+        plataforma = EndpointApiChatbot.objects.create(nombre='Plataforma', base_url='https://plataforma.test')
+        for sistema in (self.otro_sistema, plataforma):
+            with self.subTest(sistema=sistema.nombre), self.assertRaises(acciones.ErrorAccion):
+                self.accion('enviar_a_sistema', nombre=f'Envío {sistema.nombre}', sistema_id=sistema.pk,
+                            campos='nombre')
+        self.assertEqual([s.pk for s in acciones.sistemas_para_acciones(self.jefe, False)], [self.sistema.pk])
+        self.assertEqual(acciones.tipos_disponibles(False), [(c, i['nombre']) for c, i in acciones.TIPOS.items()
+                                                              if not i['tecnica']])
+        de_plataforma = self.accion('consultar_sistema', es_admin=True, nombre='Tarifas', sistema_id=plataforma.pk)
+        with self.assertRaises(acciones.ErrorAccion):
+            self.accion('consultar_sistema', id=de_plataforma.pk, sistema_id=self.sistema.pk)
+
+    def test_normal_edita_sin_perder_la_ruta_del_administrador(self):
+        consulta = self.accion('consultar_sistema', es_admin=True, nombre='Pedido', sistema_id=self.sistema.pk,
+                               ruta='/pedidos/{numero}', campos='numero')
+        editada = self.accion('consultar_sistema', id=consulta.pk, nombre='Estado del pedido',
+                              sistema_id=self.sistema.pk, campos='numero, cedula')
+        self.assertEqual((editada.pk, editada.nombre_amigable, editada.headers['ruta'], editada.headers['campos']),
+                         (consulta.pk, 'Estado del pedido', '/pedidos/{numero}', ['numero', 'cedula']))
+        with self.assertRaises(acciones.ErrorAccion):
+            self.accion('enviar_a_sistema', id=consulta.pk, sistema_id=self.sistema.pk)
 
     def test_admin_conecta_un_sistema_propio_con_sus_datos(self):
         consulta = self.accion('consultar_sistema', es_admin=True, nombre='Estado del pedido',
@@ -253,15 +279,16 @@ class PantallaTest(ConDatos):
         html = self.editor(self.normal)
         for texto in ('Lo que el asistente puede hacer', 'Estado del pedido', 'Esto es lo que pasará', 'Saldo viejo',
                       'Agregar acción', 'Pasar a un humano', 'href="/crm/endpoints_api/?criterio=Pedidos"',
-                      'Configurar «Pedidos»', 'data-accion-estado="0"'):
+                      'Configurar «Pedidos»', 'data-accion-estado="0"', 'value="consultar_sistema"',
+                      'Sistemas conectados</a>'):
             self.assertIn(texto, html)
         for prohibido in ('/pedidos/{numero}', 'pedidos.mirada.test', 'interna.ejemplo.com', 'Herramientas HTTP (avanzado)',
-                          'id="sim-chat"', 'secreto-123', 'value="consultar_sistema"'):
+                          'id="sim-chat"', 'secreto-123', 'id="accionRuta"', 'id="probarDeVerdad"'):
             self.assertNotIn(prohibido, html)
         admin = self.editor(self.admin)
-        for texto in ('Herramientas HTTP (avanzado)', 'value="consultar_sistema"', 'pedidos.mirada.test'):
+        for texto in ('Herramientas HTTP (avanzado)', 'value="consultar_sistema"', 'pedidos.mirada.test',
+                      'id="accionRuta"', 'id="probarDeVerdad"'):
             self.assertIn(texto, admin)
-        self.assertNotIn('Configurar «Pedidos»', admin)
 
     def test_el_normal_enciende_y_apaga_las_de_sistemas_y_enlaza_solo_su_sistema(self):
         from crm.models import EndpointApiChatbot
@@ -278,10 +305,15 @@ class PantallaTest(ConDatos):
             r = self.normal.post(LISTA, {'action': 'accion_estado', 'agente': self.agente.pk, 'id': propio.pk,
                                          'activa': '0'}).json()
             self.assertFalse(r[0]['error'])
-            r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk, 'id': propio.pk}).json()
+            r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk,
+                                         'id': de_plataforma.pk}).json()
             self.assertTrue(r[0]['error'])
+            r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk, 'id': propio.pk}).json()
+            self.assertFalse(r[0]['error'])
         propio.refresh_from_db()
-        self.assertEqual((propio.activo, propio.status), (False, True))
+        de_plataforma.refresh_from_db()
+        self.assertEqual((propio.activo, propio.status, de_plataforma.status), (False, False, True))
+        self.assertFalse(acciones.presentar(de_plataforma, False, self.jefe)['editable'])
 
     def test_guardar_probar_apagar_y_quitar_desde_la_pantalla(self):
         from crm.models import HerramientaAgente
@@ -291,8 +323,12 @@ class PantallaTest(ConDatos):
             self.assertFalse(r[0]['error'])
             accion = HerramientaAgente.objects.get(agente=self.agente, funcion_codigo='accion:pasar_a_humano')
             r = self.normal.post(LISTA, {'action': 'accion_guardar', 'agente': self.agente.pk,
-                                         'tipo': 'consultar_sistema', 'sistema_id': self.sistema.pk}).json()
+                                         'tipo': 'consultar_sistema', 'sistema_id': self.otro_sistema.pk}).json()
             self.assertTrue(r[0]['error'])
+            r = self.normal.post(LISTA, {'action': 'accion_guardar', 'agente': self.agente.pk, 'nombre': 'Pedido',
+                                         'tipo': 'consultar_sistema', 'sistema_id': self.sistema.pk,
+                                         'campos': 'numero'}).json()
+            self.assertFalse(r[0]['error'])
             prueba = self.normal.post(LISTA, {'action': 'accion_probar', 'agente': self.agente.pk, 'id': accion.pk,
                                               'valores': json.dumps({'motivo': 'quiere precio'})}).json()
             self.assertEqual(prueba['que_pasaria'], ['Pasar la conversación a un asesor (motivo: quiere precio).'])
@@ -315,6 +351,9 @@ class PantallaTest(ConDatos):
                                           'valores': json.dumps({'numero': '5'})}).json()
             con = self.admin.post(LISTA, {'action': 'accion_probar', 'agente': self.agente.pk, 'id': consulta.pk,
                                           'valores': json.dumps({'numero': '5'}), 'de_verdad': '1'}).json()
+            normal = self.normal.post(LISTA, {'action': 'accion_probar', 'agente': self.agente.pk, 'id': consulta.pk,
+                                              'valores': json.dumps({'numero': '5'}), 'de_verdad': '1'}).json()
+        self.assertTrue(normal[0]['error'])
         self.assertEqual((sin['de_verdad'], sin['resultado']), (False, ''))
         self.assertTrue(con['de_verdad'])
         self.assertIn('listo', con['resultado'])

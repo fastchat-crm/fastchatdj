@@ -17,10 +17,9 @@ from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_A
                                      que_pasara_canales,
                                      crear_asistente, normalizar_borrador, pestanas_asistente, que_pasara)
 from seguridad.perfiles import ADMINISTRATIVO
-from crm.acciones_asistente import (TIPOS as TIPOS_ACCION, acciones_de, guardar_accion, herramientas_http_de,
-                                    presentar as presentar_accion, probar as probar_accion, tipo_de,
-                                    tipos_disponibles)
-from crm.permisos_departamento import endpoints_visibles
+from crm.acciones_asistente import (acciones_de, guardar_accion, herramientas_http_de,
+                                    presentar as presentar_accion, probar as probar_accion,
+                                    puede_cambiar as puede_cambiar_accion, sistemas_para_acciones, tipos_disponibles)
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
     ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, claves_asignables
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
@@ -653,7 +652,8 @@ def entrenamiento_ia_view(request):
                             except json.JSONDecodeError:
                                 valores = {}
                             resultado = probar_accion(accion, valores if isinstance(valores, dict) else {},
-                                                      request.user, de_verdad=request.POST.get('de_verdad') == '1')
+                                                      request.user, de_verdad=request.POST.get('de_verdad') == '1',
+                                                      es_administrador=es_admin)
                             return JsonResponse({'result': True, **resultado})
                         if action == 'accion_estado':
                             accion.activo = request.POST.get('activa') == '1'
@@ -662,9 +662,9 @@ def entrenamiento_ia_view(request):
                             log(f"{estado.capitalize()} la acción «{accion.nombre_amigable}» del asistente {agente}",
                                 request, "change", obj=agente.id)
                         else:
-                            if TIPOS_ACCION[tipo_de(accion)]['tecnica'] and not es_admin:
-                                raise ValueError('Las acciones con sistemas conectados se quitan en el perfil '
-                                                 'Administrador.')
+                            if not puede_cambiar_accion(accion, request.user, es_admin):
+                                raise ValueError('Esta acción usa un sistema de la plataforma: la quita el '
+                                                 'administrador.')
                             accion.status = False
                             accion.save(request)
                             log(f"Quitó la acción «{accion.nombre_amigable}» del asistente {agente}", request, "del",
@@ -1752,9 +1752,8 @@ def entrenamiento_ia_view(request):
                             _es_admin = data.get('perfil_activo') == ADMINISTRATIVO
                             data['herramientas'] = herramientas_http_de(filtro)
                             data['acciones'] = [presentar_accion(h, _es_admin, request.user) for h in acciones_de(filtro)]
-                            data['tipos_accion'] = tipos_disponibles(_es_admin)
-                            data['sistemas_accion'] = (endpoints_visibles(request.user).filter(status=True)
-                                                       .order_by('nombre') if _es_admin else [])
+                            data['sistemas_accion'] = list(sistemas_para_acciones(request.user, _es_admin))
+                            data['tipos_accion'] = tipos_disponibles(bool(data['sistemas_accion']))
                             # Catálogo de departamentos para el botón
                             # "Regenerar desde depto" en el tab Herramientas.
                             from crm.models import DepartamentoChatBot

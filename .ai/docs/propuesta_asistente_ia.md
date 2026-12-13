@@ -547,8 +547,8 @@ Las herramientas HTTP de antes (9 en producción) no cambian y siguen funcionand
 | Pasar a un humano (con frases que la activan) | Normal y Administrador | `whatsapp.funciones_atencion.pasar_a_humano`: asigna solo si no hay asesor, pausa el bot y el menú en curso (`en_handoff`); sin asesores no pausa y el asistente le dice al cliente que le escribirán | Sí |
 | Crear un lead | Normal y Administrador | `alta_en_pipeline`: primera etapa del embudo del equipo; si ya está, no duplica | Sí |
 | Agendar una cita | Normal y Administrador | Agenda de la cuenta (`grupo_agenda`): sin hora devuelve horarios libres; con hora reserva el `Turno` (`origen='chatbot'`) | Sí |
-| Consultar un sistema | Solo Administrador | El paso `http` de siempre (`ejecutar_http`) contra el sistema conectado: GET con la ruta y los datos | No |
-| Enviar a un sistema | Solo Administrador | Igual, con POST y los datos en el cuerpo | Sí |
+| Consultar un sistema | Normal con los sistemas de su organización; Administrador con cualquiera, también los de la plataforma | El paso `http` de siempre (`ejecutar_http`) contra el sistema conectado: GET con la ruta y los datos | No |
+| Enviar a un sistema | Igual que consultar | Igual, con POST y los datos en el cuerpo | Sí |
 
 Un sistema conectado solo se usa si es de la organización de la conversación o de la plataforma
 (`endpoint_permitido`), igual que en los menús del chat.
@@ -567,8 +567,8 @@ Igual con WhatsApp QR (Baileys) y con Meta: nada depende del proveedor.
 
 | Perfil | Qué ve |
 |---|---|
-| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. Las acciones con sistemas conectados las ve, las enciende, las apaga y las prueba, sin ruta, sin URL ni secreto; si el sistema es de su organización, la tarjeta enlaza a «Configurar «sistema»» en `/crm/endpoints_api/?criterio=<nombre>` (`enlace_del_sistema`). La ruta y los datos que pide la acción, y quitarla, quedan en el Administrador. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
-| Administrador | Lo mismo, más consultar y enviar a un sistema (elige el sistema, la ruta y los datos), «Consultar el sistema de verdad» en Probar (solo lee, hay que marcarlo) y la sección «Herramientas HTTP (avanzado)» con el editor y el simulador de siempre |
+| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. También agrega y edita consultar y enviar a un sistema con los sistemas de su organización (los que administra en `/crm/endpoints_api/`, `sistemas_para_acciones`): elige el sistema por su nombre y escribe los datos que pide al cliente; no ve ruta, URL ni secreto, y al editar se conserva la ruta que haya puesto el Administrador. La tarjeta nombra el sistema y enlaza a «Configurar «sistema»» en `/crm/endpoints_api/?criterio=<nombre>` (`enlace_del_sistema`). Las acciones con un sistema de la plataforma las enciende, apaga y prueba, pero no las edita ni las quita (`puede_cambiar`). Probar siempre simula. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
+| Administrador | Lo mismo, con cualquier sistema visible, también los de la plataforma, y la ruta, «Consultar el sistema de verdad» en Probar (solo lee, hay que marcarlo) y la sección «Herramientas HTTP (avanzado)» con el editor y el simulador de siempre |
 
 **Sistemas conectados:** la pantalla `/crm/endpoints_api/` no cambia (decisión del dueño del 06-dic, confirmada el
 13-dic): cada cliente administra sus sistemas y credenciales en el perfil Normal, con el secreto completo y «Copiar»;
@@ -579,12 +579,14 @@ para sus propios sistemas no necesita el Administrador. Solo la pestaña Accione
 `crm.topes_ia.pasar_a_humano` es el corte por tope, otra cosa); acciones «etiquetar» y «mover negocio» (lote 7, con
 los pasos de Reglas).
 
-**Pruebas:** `crm/test_asistente_acciones.py` (14): guardar las sencillas en Normal y las técnicas solo en
+**Pruebas:** `crm/test_asistente_acciones.py` (16): guardar las sencillas en Normal; el Normal conecta su sistema y
+no uno de otra organización ni de la plataforma (`endpoint_permitido` como guardia), y al editar no pierde la ruta del
 Administrador; datos válidos; el constructor de herramientas lleva a la acción y en Probar simula; pasar a un humano
 asigna y pausa, sin asesores no; devolver al bot; crear lead; consultar un sistema propio y no uno ajeno; agendar sin
 agenda; en Sugerir queda propuesta en QR y en Meta y el asesor la aprueba desde la bandeja; descartar no hace nada;
 la bandeja trae las propuestas; el HTML del perfil Normal sin ruta, URL, secreto ni herramientas HTTP; guardar,
-probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado; en el Normal enciende y apaga las de
-sistemas (no las quita) y la tarjeta enlaza solo a un sistema propio, no a uno de la plataforma.
+probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado y solo en el Administrador; en el Normal enciende
+y apaga las de sistemas, quita las de su sistema y no las de la plataforma, y la tarjeta enlaza solo a un sistema
+propio.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

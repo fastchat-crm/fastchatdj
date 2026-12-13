@@ -96,6 +96,8 @@
         }
         if (formulario.ruta) {
             formulario.ruta.value = a ? a.ruta : '';
+        }
+        if (formulario.campos) {
             formulario.campos.value = a ? a.campos : '';
         }
         mostrar(formulario.error, '');
@@ -121,8 +123,10 @@
         };
         if (formulario.sistema) {
             campos.sistema_id = formulario.sistema.value;
-            campos.ruta = formulario.ruta.value;
             campos.campos = formulario.campos.value;
+        }
+        if (formulario.ruta) {
+            campos.ruta = formulario.ruta.value;
         }
         enviar(campos).then(irAAcciones).catch(function (fallo) {
             mostrar(formulario.error, fallo.message);
@@ -183,8 +187,10 @@
         });
         probar.resultado.classList.add('d-none');
         probar.respuesta.classList.add('d-none');
-        probar.deVerdad.checked = false;
-        probar.deVerdadCaja.classList.toggle('d-none', a.tipo !== 'consultar_sistema');
+        if (probar.deVerdad) {
+            probar.deVerdad.checked = false;
+            probar.deVerdadCaja.classList.toggle('d-none', a.tipo !== 'consultar_sistema');
+        }
         mostrar(probar.error, '');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProbarAccion')).show();
     }
@@ -199,7 +205,7 @@
         });
         probar.boton.disabled = true;
         enviar({action: 'accion_probar', id: enPrueba.id, valores: JSON.stringify(valores),
-                de_verdad: probar.deVerdad.checked ? '1' : '0'}).then(function (r) {
+                de_verdad: probar.deVerdad && probar.deVerdad.checked ? '1' : '0'}).then(function (r) {
             var lista = probar.resultado.querySelector('ul');
             lista.innerHTML = '';
             (r.que_pasaria || []).forEach(function (linea) {

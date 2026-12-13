@@ -25,7 +25,7 @@
                     <button type="button" class="btn btn-sm btn-secondary" data-accion-editar>Editar</button>
                 {% endif %}
                 <button type="button" class="btn btn-sm btn-secondary" data-accion-estado="{% if a.activa %}0{% else %}1{% endif %}">{% if a.activa %}Apagar{% else %}Encender{% endif %}</button>
-                {% if a.sistema and perfil_activo != 'administrativo' %}
+                {% if a.sistema %}
                     <a class="btn btn-sm btn-secondary" href="{{ a.sistema.url }}"><i class="fa fa-plug" aria-hidden="true"></i>Configurar «{{ a.sistema.nombre }}»</a>
                 {% endif %}
                 {% if a.editable %}
@@ -72,17 +72,20 @@
                         <div class="mb-3">
                             <label class="form-label" for="accionSistema">Sistema conectado</label>
                             <select class="form-select" id="accionSistema">
-                                {% for s in sistemas_accion %}<option value="{{ s.pk }}">{{ s.nombre }} · {{ s.base_url }}</option>{% endfor %}
+                                {% for s in sistemas_accion %}<option value="{{ s.pk }}">{% if perfil_activo == 'administrativo' %}{{ s.nombre }} · {{ s.base_url }}{% else %}{{ s.nombre }}{% endif %}</option>{% endfor %}
                             </select>
+                            {% if perfil_activo != 'administrativo' %}<div class="form-text">Tus sistemas se configuran en <a href="/crm/endpoints_api/">Sistemas conectados</a>.</div>{% endif %}
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="accionRuta">Ruta</label>
-                            <input type="text" class="form-control" id="accionRuta" maxlength="300" placeholder="/pedidos/{numero}">
-                        </div>
+                        {% if perfil_activo == 'administrativo' %}
+                            <div class="mb-3">
+                                <label class="form-label" for="accionRuta">Ruta</label>
+                                <input type="text" class="form-control" id="accionRuta" maxlength="300" placeholder="/pedidos/{numero}">
+                            </div>
+                        {% endif %}
                         <div class="mb-3">
                             <label class="form-label" for="accionCampos">Datos que pide al cliente</label>
                             <input type="text" class="form-control" id="accionCampos" maxlength="300" placeholder="numero, cedula">
-                            <div class="form-text">Separados por coma, en minúsculas. Los que están en la ruta entre llaves van ahí; los demás, como consulta o cuerpo.</div>
+                            <div class="form-text">Separados por coma, en minúsculas y sin espacios, por ejemplo: numero_pedido, cedula.</div>
                         </div>
                     </div>
                 {% endif %}
@@ -111,10 +114,12 @@
                     <ul></ul>
                     <pre class="ia-probar-respuesta d-none" id="probarRespuesta"></pre>
                 </section>
-                <div class="form-check mt-3 d-none" id="probarDeVerdadCaja">
-                    <input class="form-check-input" type="checkbox" id="probarDeVerdad">
-                    <label class="form-check-label" for="probarDeVerdad">Consultar el sistema de verdad (solo lee, no cambia nada)</label>
-                </div>
+                {% if perfil_activo == 'administrativo' %}
+                    <div class="form-check mt-3 d-none" id="probarDeVerdadCaja">
+                        <input class="form-check-input" type="checkbox" id="probarDeVerdad">
+                        <label class="form-check-label" for="probarDeVerdad">Consultar el sistema de verdad (solo lee, no cambia nada)</label>
+                    </div>
+                {% endif %}
                 <div class="ca-alerta d-none" id="probarError" role="alert"></div>
             </div>
             <div class="modal-footer">

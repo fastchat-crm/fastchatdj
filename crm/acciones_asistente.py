@@ -159,9 +159,26 @@ def enlace_del_sistema(herramienta, usuario):
     return {'nombre': sistema.nombre, 'url': '/crm/endpoints_api/?' + urlencode({'criterio': sistema.nombre})}
 
 
+def sistemas_para_acciones(usuario, es_administrador):
+    """Sistemas conectados que se pueden elegir en una acción. En el perfil Normal, solo los de la organización del
+    usuario (los que administra en `/crm/endpoints_api/`); los de la plataforma se conectan solo en el Administrador."""
+    from .models import EndpointApiChatbot
+    from .permisos_departamento import dueno_de, endpoints_visibles
+    if es_administrador:
+        return endpoints_visibles(usuario).filter(status=True).order_by('nombre')
+    return EndpointApiChatbot.objects.filter(usuario_id=dueno_de(usuario), status=True).order_by('nombre')
+
+
+def puede_cambiar(herramienta, usuario, es_administrador):
+    """Editar o quitar la acción. Las de sistemas, en el perfil Normal, solo si el sistema es de su organización."""
+    if es_administrador or not TIPOS.get(tipo_de(herramienta), {}).get('tecnica'):
+        return True
+    return enlace_del_sistema(herramienta, usuario) is not None
+
+
 def presentar(herramienta, es_administrador, usuario=None):
-    """Una tarjeta de la pestaña Acciones. En el perfil Normal las acciones con sistemas conectados se encienden,
-    apagan y prueban, y enlazan al sistema propio; la ruta y los datos que pide se cambian en el Administrador."""
+    """Una tarjeta de la pestaña Acciones. En el perfil Normal no lleva ruta, URL ni secreto: la acción con un sistema
+    lo nombra y enlaza a su página en «Sistemas conectados»."""
     tipo = tipo_de(herramienta)
     info = TIPOS.get(tipo, {})
     config = _config(herramienta)
@@ -169,17 +186,18 @@ def presentar(herramienta, es_administrador, usuario=None):
         'sistema': enlace_del_sistema(herramienta, usuario),
         'id': herramienta.pk, 'tipo': tipo, 'nombre': herramienta.nombre_amigable or info.get('nombre', ''),
         'para_que': info.get('para_que', ''), 'que_pasara': que_pasara(herramienta), 'activa': herramienta.activo,
-        'editable': es_administrador or not info.get('tecnica'),
+        'editable': puede_cambiar(herramienta, usuario, es_administrador) if usuario else es_administrador or not
+        info.get('tecnica'),
         'parametros': [p.get('nombre') for p in (herramienta.parametros or []) if p.get('nombre')],
         'cuando': config.get('cuando', ''), 'frases': config.get('frases', ''),
         'sistema_id': config.get('sistema_id') or '', 'ruta': config.get('ruta', '') if es_administrador else '',
-        'campos': ', '.join(config.get('campos') or []) if es_administrador else '',
+        'campos': ', '.join(config.get('campos') or []),
     }
 
 
-def tipos_disponibles(es_administrador):
-    """[(clave, nombre)] de las acciones que se pueden agregar desde el perfil activo."""
-    return [(clave, info['nombre']) for clave, info in TIPOS.items() if es_administrador or not info['tecnica']]
+def tipos_disponibles(con_sistemas):
+    """[(clave, nombre)] de las acciones que se pueden agregar: las de sistemas solo si hay sistemas para elegir."""
+    return [(clave, info['nombre']) for clave, info in TIPOS.items() if con_sistemas or not info['tecnica']]
 
 
 def _slug(texto):
@@ -202,16 +220,15 @@ def _campos(texto):
 
 
 def guardar_accion(agente, datos, usuario, es_administrador):
-    """Crea o cambia una acción del asistente desde el formulario. Las técnicas (consultar o enviar a un sistema) solo
-    en el perfil Administrador. Devuelve la `HerramientaAgente`."""
+    """Crea o cambia una acción del asistente desde el formulario. Consultar o enviar a un sistema: en el perfil Normal
+    solo con un sistema de la organización del usuario y sin ruta (la ruta la pone el Administrador y se conserva al
+    editar); los de la plataforma solo en el Administrador. Devuelve la `HerramientaAgente`."""
     from .models import HerramientaAgente
-    from .permisos_departamento import endpoints_visibles
+    from .permisos_departamento import dueno_de, endpoint_permitido
     tipo = datos.get('tipo')
     if tipo not in TIPOS:
         raise ErrorAccion('Elige qué acción quieres agregar.')
     info = TIPOS[tipo]
-    if info['tecnica'] and not es_administrador:
-        raise ErrorAccion('Las acciones con sistemas conectados se configuran en el perfil Administrador.')
     nombre_visible = ' '.join((datos.get('nombre') or info['nombre']).split())[:120]
     cuando = (datos.get('cuando') or '').strip()[:600]
     config = {'tipo': tipo, 'cuando': cuando}
@@ -224,11 +241,25 @@ def guardar_accion(agente, datos, usuario, es_administrador):
         if config['frases']:
             descripcion.append(f'Úsala también si el cliente dice algo como: {config["frases"]}.')
     nombre = tipo
+    existente = None
+    if datos.get('id'):
+        existente = acciones_de(agente).filter(pk=datos['id']).first()
+        if existente is None:
+            raise ErrorAccion('Esa acción ya no existe. Recarga la página.')
+        if tipo_de(existente) != tipo:
+            raise ErrorAccion('No se puede cambiar qué hace una acción: quítala y agrega otra.')
+        if not puede_cambiar(existente, usuario, es_administrador):
+            raise ErrorAccion('Esta acción usa un sistema de la plataforma: la cambia el administrador.')
     if info['tecnica']:
-        sistema = endpoints_visibles(usuario).filter(pk=datos.get('sistema_id') or 0, status=True).first()
-        if sistema is None:
-            raise ErrorAccion('Elige un sistema conectado.')
-        ruta = (datos.get('ruta') or '').strip()[:300]
+        sistema = sistemas_para_acciones(usuario, es_administrador).filter(pk=datos.get('sistema_id') or 0).first()
+        dueno = sistema.usuario_id if es_administrador and sistema is not None else dueno_de(usuario)
+        if sistema is None or not endpoint_permitido(sistema, dueno):
+            raise ErrorAccion('Elige uno de tus sistemas conectados.' if not es_administrador
+                              else 'Elige un sistema conectado.')
+        if es_administrador:
+            ruta = (datos.get('ruta') or '').strip()[:300]
+        else:
+            ruta = _config(existente).get('ruta', '') if existente is not None else ''
         if ruta and not ruta.startswith('/'):
             raise ErrorAccion('La ruta empieza con «/», por ejemplo /pedidos/{numero}.')
         campos = _campos(datos.get('campos'))
@@ -237,12 +268,7 @@ def guardar_accion(agente, datos, usuario, es_administrador):
         parametros = [{'nombre': campo, 'tipo': 'string', 'requerido': True,
                        'descripcion': f'{campo.replace("_", " ")} que da el cliente'} for campo in campos]
         nombre = f'{tipo}_{_slug(nombre_visible)}'
-    existente = None
-    if datos.get('id'):
-        existente = acciones_de(agente).filter(pk=datos['id']).first()
-        if existente is None:
-            raise ErrorAccion('Esa acción ya no existe. Recarga la página.')
-    else:
+    if existente is None:
         existente = HerramientaAgente.objects.filter(agente=agente, nombre=nombre).first()
         if existente is not None and existente.status and not es_accion(existente):
             raise ErrorAccion('Ya hay una herramienta con ese nombre. Elige otro nombre visible.')
@@ -441,13 +467,16 @@ def _sistema_conectado(herramienta, valores, conversacion, dueno_id=None):
     return f'OK. Respuesta de {sistema.nombre}: {json.dumps(cuerpo, ensure_ascii=False, default=str)[:3000]}'
 
 
-def probar(herramienta, valores, usuario, de_verdad=False):
+def probar(herramienta, valores, usuario, de_verdad=False, es_administrador=False):
     """Botón «Probar» del editor: «esto es lo que pasaría» con estos datos. Solo «Consultar un sistema» puede ir de
-    verdad, y solo si quien prueba lo confirma (`de_verdad`); lo demás nunca escribe nada desde aquí."""
+    verdad, solo en el perfil Administrador y solo si quien prueba lo confirma (`de_verdad`); lo demás nunca escribe
+    nada desde aquí."""
     from .permisos_departamento import endpoints_visibles
     valores = {clave: str(valor).strip() for clave, valor in (valores or {}).items() if str(valor).strip()}
     respuesta = {'que_pasaria': [describir(herramienta, valores)], 'resultado': '', 'de_verdad': False}
     if de_verdad:
+        if not es_administrador:
+            raise ErrorAccion('En el perfil Normal «Probar» solo simula.')
         if tipo_de(herramienta) != CONSULTAR:
             raise ErrorAccion('Solo «Consultar un sistema» se puede probar de verdad: lo demás escribe en algún lado.')
         sistema = _sistema(herramienta)
