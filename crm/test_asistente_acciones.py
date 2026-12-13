@@ -114,10 +114,21 @@ class GuardarAccionTest(ConDatos):
 
     def test_normal_conecta_su_sistema_y_no_uno_ajeno_ni_de_la_plataforma(self):
         from crm.models import EndpointApiChatbot
-        propio = self.accion('consultar_sistema', nombre='Mi pedido', sistema_id=self.sistema.pk, ruta='/otra/ruta',
-                             campos='numero')
-        self.assertEqual((propio.headers['sistema_id'], propio.headers['ruta'], propio.headers['campos']),
-                         (self.sistema.pk, '', ['numero']))
+        propio = self.accion('consultar_sistema', nombre='Mi pedido', sistema_id=self.sistema.pk,
+                             campos='Número de pedido, cédula del cliente', ruta='/pedidos/{número de pedido}')
+        self.assertEqual((propio.headers['sistema_id'], propio.headers['ruta'], propio.headers['campos'],
+                          propio.headers['creada_en']),
+                         (self.sistema.pk, '/pedidos/{numero_de_pedido}', ['numero_de_pedido', 'cedula_del_cliente'],
+                          'normal'))
+        self.assertIn('Le pide al cliente: Número de pedido, cédula del cliente.', acciones.que_pasara(propio))
+        tarjeta = acciones.presentar(propio, False, self.jefe)
+        self.assertEqual((tarjeta['editable'], tarjeta['ruta'], tarjeta['campos']),
+                         (True, '/pedidos/{Número de pedido}', 'Número de pedido, cédula del cliente'))
+        sin_ruta = self.accion('enviar_a_sistema', nombre='Registro', sistema_id=self.sistema.pk, campos='nombre')
+        self.assertEqual((sin_ruta.headers['ruta'], sin_ruta.headers['metodo']), ('', 'POST'))
+        with self.assertRaises(acciones.ErrorAccion):
+            self.accion('consultar_sistema', nombre='Otro', sistema_id=self.sistema.pk, campos='nombre',
+                        ruta='/pedidos/{código}')
         plataforma = EndpointApiChatbot.objects.create(nombre='Plataforma', base_url='https://plataforma.test')
         for sistema in (self.otro_sistema, plataforma):
             with self.subTest(sistema=sistema.nombre), self.assertRaises(acciones.ErrorAccion):
@@ -130,15 +141,25 @@ class GuardarAccionTest(ConDatos):
         with self.assertRaises(acciones.ErrorAccion):
             self.accion('consultar_sistema', id=de_plataforma.pk, sistema_id=self.sistema.pk)
 
-    def test_normal_edita_sin_perder_la_ruta_del_administrador(self):
-        consulta = self.accion('consultar_sistema', es_admin=True, nombre='Pedido', sistema_id=self.sistema.pk,
-                               ruta='/pedidos/{numero}', campos='numero')
-        editada = self.accion('consultar_sistema', id=consulta.pk, nombre='Estado del pedido',
-                              sistema_id=self.sistema.pk, campos='numero, cedula')
-        self.assertEqual((editada.pk, editada.nombre_amigable, editada.headers['ruta'], editada.headers['campos']),
-                         (consulta.pk, 'Estado del pedido', '/pedidos/{numero}', ['numero', 'cedula']))
+    def test_normal_edita_las_suyas_y_no_las_del_administrador(self):
+        suya = self.accion('consultar_sistema', nombre='Pedido', sistema_id=self.sistema.pk, campos='número')
+        editada = self.accion('consultar_sistema', id=suya.pk, nombre='Estado del pedido', sistema_id=self.sistema.pk,
+                              campos='número, cédula', ruta='/pedidos/{número}')
+        self.assertEqual((editada.pk, editada.nombre_amigable, editada.headers['ruta'], editada.headers['campos'],
+                          editada.headers['creada_en']),
+                         (suya.pk, 'Estado del pedido', '/pedidos/{numero}', ['numero', 'cedula'], 'normal'))
         with self.assertRaises(acciones.ErrorAccion):
-            self.accion('enviar_a_sistema', id=consulta.pk, sistema_id=self.sistema.pk)
+            self.accion('enviar_a_sistema', id=suya.pk, sistema_id=self.sistema.pk, campos='x')
+        del_admin = self.accion('consultar_sistema', es_admin=True, nombre='Stock', sistema_id=self.sistema.pk,
+                                ruta='/stock/{codigo}', campos='codigo')
+        self.assertEqual(del_admin.headers['creada_en'], 'administrador')
+        self.assertFalse(acciones.presentar(del_admin, False, self.jefe)['editable'])
+        self.assertEqual(acciones.presentar(del_admin, False, self.jefe)['ruta'], '')
+        with self.assertRaises(acciones.ErrorAccion):
+            self.accion('consultar_sistema', id=del_admin.pk, sistema_id=self.sistema.pk, campos='codigo')
+        self.accion('consultar_sistema', es_admin=True, id=suya.pk, sistema_id=self.sistema.pk, campos='numero')
+        suya.refresh_from_db()
+        self.assertEqual(suya.headers['creada_en'], 'normal')
 
     def test_admin_conecta_un_sistema_propio_con_sus_datos(self):
         consulta = self.accion('consultar_sistema', es_admin=True, nombre='Estado del pedido',
@@ -148,7 +169,7 @@ class GuardarAccionTest(ConDatos):
         self.assertEqual([p['nombre'] for p in consulta.parametros], ['numero', 'cedula'])
         self.assertNotIn(acciones.NOTA_SUGERIR, acciones.que_pasara(consulta))
         with self.assertRaises(acciones.ErrorAccion):
-            self.accion('enviar_a_sistema', es_admin=True, nombre='x', sistema_id=self.sistema.pk, campos='Mal Campo')
+            self.accion('enviar_a_sistema', es_admin=True, nombre='x', sistema_id=self.sistema.pk, campos='¿?, 123')
         from crm.models import HerramientaAgente
         self.assertEqual(HerramientaAgente.objects.filter(agente=self.agente).count(), 1)
 
@@ -238,6 +259,20 @@ class SugerirTest(ConDatos):
                 self.assertEqual(conv.asignado_a_id, self.ana.pk)
                 self.assertEqual(atencion.propuestas_pendientes(conv), [])
 
+    def test_enviar_creada_en_el_normal_queda_como_propuesta(self):
+        sesion, conv = self.cuentas['meta'], self.convs['meta']
+        fa.poner_sugerir(sesion, True)
+        envio = self.accion('enviar_a_sistema', nombre='Registro', sistema_id=self.sistema.pk,
+                            campos='nombre completo')
+        with mock.patch('crm.motor_flujo_chatbot.ejecutar_http') as http:
+            respuesta = acciones.ejecutar_accion(envio, {'nombre_completo': 'Ana Torres'}, conv)
+        http.assert_not_called()
+        self.assertTrue(respuesta.startswith('PROPUESTA'))
+        self.assertIn('Ana Torres', atencion.propuestas_pendientes(conv)[0]['texto'])
+        with mock.patch('crm.motor_flujo_chatbot.ejecutar_http', return_value=('ok', {'id': 9}, 201, '')) as http:
+            atencion.resolver_propuesta(conv, atencion.propuestas_pendientes(conv)[0]['id'], True)
+        self.assertEqual(http.call_args.args[0].config['body'], {'nombre_completo': 'Ana Torres'})
+
     def test_descartar_no_hace_nada_y_consultar_si_corre(self):
         sesion, conv = self.cuentas['baileys'], self.convs['baileys']
         fa.poner_sugerir(sesion, True)
@@ -283,7 +318,7 @@ class PantallaTest(ConDatos):
                       'Sistemas conectados</a>'):
             self.assertIn(texto, html)
         for prohibido in ('/pedidos/{numero}', 'pedidos.mirada.test', 'interna.ejemplo.com', 'Herramientas HTTP (avanzado)',
-                          'id="sim-chat"', 'secreto-123', 'id="accionRuta"', 'id="probarDeVerdad"'):
+                          'id="sim-chat"', 'secreto-123', 'id="probarDeVerdad"'):
             self.assertNotIn(prohibido, html)
         admin = self.editor(self.admin)
         for texto in ('Herramientas HTTP (avanzado)', 'value="consultar_sistema"', 'pedidos.mirada.test',
@@ -292,8 +327,9 @@ class PantallaTest(ConDatos):
 
     def test_el_normal_enciende_y_apaga_las_de_sistemas_y_enlaza_solo_su_sistema(self):
         from crm.models import EndpointApiChatbot
-        propio = self.accion('consultar_sistema', es_admin=True, nombre='Pedido', sistema_id=self.sistema.pk,
-                             campos='numero')
+        propio = self.accion('consultar_sistema', nombre='Pedido', sistema_id=self.sistema.pk, campos='numero')
+        del_admin = self.accion('consultar_sistema', es_admin=True, nombre='Stock', sistema_id=self.sistema.pk,
+                                campos='codigo')
         self.assertEqual(acciones.enlace_del_sistema(propio, self.jefe),
                          {'nombre': 'Pedidos', 'url': '/crm/endpoints_api/?criterio=Pedidos'})
         plataforma = EndpointApiChatbot.objects.create(nombre='Plataforma', base_url='https://plataforma.test')
@@ -305,14 +341,20 @@ class PantallaTest(ConDatos):
             r = self.normal.post(LISTA, {'action': 'accion_estado', 'agente': self.agente.pk, 'id': propio.pk,
                                          'activa': '0'}).json()
             self.assertFalse(r[0]['error'])
-            r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk,
-                                         'id': de_plataforma.pk}).json()
-            self.assertTrue(r[0]['error'])
+            for ajena in (de_plataforma, del_admin):
+                r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk,
+                                             'id': ajena.pk}).json()
+                self.assertTrue(r[0]['error'])
+            r = self.normal.post(LISTA, {'action': 'accion_estado', 'agente': self.agente.pk, 'id': del_admin.pk,
+                                         'activa': '0'}).json()
+            self.assertFalse(r[0]['error'])
             r = self.normal.post(LISTA, {'action': 'accion_quitar', 'agente': self.agente.pk, 'id': propio.pk}).json()
             self.assertFalse(r[0]['error'])
         propio.refresh_from_db()
         de_plataforma.refresh_from_db()
-        self.assertEqual((propio.activo, propio.status, de_plataforma.status), (False, False, True))
+        del_admin.refresh_from_db()
+        self.assertEqual((propio.activo, propio.status, de_plataforma.status, del_admin.status, del_admin.activo),
+                         (False, False, True, True, False))
         self.assertFalse(acciones.presentar(de_plataforma, False, self.jefe)['editable'])
 
     def test_guardar_probar_apagar_y_quitar_desde_la_pantalla(self):

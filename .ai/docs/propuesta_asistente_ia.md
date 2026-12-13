@@ -567,7 +567,7 @@ Igual con WhatsApp QR (Baileys) y con Meta: nada depende del proveedor.
 
 | Perfil | Qué ve |
 |---|---|
-| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. También agrega y edita consultar y enviar a un sistema con los sistemas de su organización (los que administra en `/crm/endpoints_api/`, `sistemas_para_acciones`): elige el sistema por su nombre y escribe los datos que pide al cliente; no ve ruta, URL ni secreto, y al editar se conserva la ruta que haya puesto el Administrador. La tarjeta nombra el sistema y enlaza a «Configurar «sistema»» en `/crm/endpoints_api/?criterio=<nombre>` (`enlace_del_sistema`). Las acciones con un sistema de la plataforma las enciende, apaga y prueba, pero no las edita ni las quita (`puede_cambiar`). Probar siempre simula. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
+| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. También agrega y edita consultar y enviar a un sistema con los sistemas de su organización (los que administra en `/crm/endpoints_api/`, `sistemas_para_acciones`): elige el sistema por su nombre, escribe con sus palabras los datos que pide al cliente («número de pedido, cédula») y, si hace falta, una ruta opcional con los datos entre llaves (`/pedidos/{número de pedido}`). Cada dato se pasa al sistema con un nombre sin tildes ni espacios (`numero_de_pedido`) y «Esto es lo que pasará» y Probar lo muestran como lo escribió (`headers['etiquetas']`). La tarjeta nombra el sistema y enlaza a «Configurar «sistema»» en `/crm/endpoints_api/?criterio=<nombre>` (`enlace_del_sistema`); no muestra ruta, URL ni secreto. Edita y quita solo las que creó en el Normal (`headers['creada_en']`); las que creó el Administrador y las de sistemas de la plataforma las enciende, apaga y prueba, pero no las cambia (`puede_cambiar`). Probar siempre simula; «Enviar» en Sugerir queda como propuesta. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
 | Administrador | Lo mismo, con cualquier sistema visible, también los de la plataforma, y la ruta, «Consultar el sistema de verdad» en Probar (solo lee, hay que marcarlo) y la sección «Herramientas HTTP (avanzado)» con el editor y el simulador de siempre |
 
 **Sistemas conectados:** la pantalla `/crm/endpoints_api/` no cambia (decisión del dueño del 06-dic, confirmada el
@@ -579,14 +579,15 @@ para sus propios sistemas no necesita el Administrador. Solo la pestaña Accione
 `crm.topes_ia.pasar_a_humano` es el corte por tope, otra cosa); acciones «etiquetar» y «mover negocio» (lote 7, con
 los pasos de Reglas).
 
-**Pruebas:** `crm/test_asistente_acciones.py` (16): guardar las sencillas en Normal; el Normal conecta su sistema y
-no uno de otra organización ni de la plataforma (`endpoint_permitido` como guardia), y al editar no pierde la ruta del
-Administrador; datos válidos; el constructor de herramientas lleva a la acción y en Probar simula; pasar a un humano
+**Pruebas:** `crm/test_asistente_acciones.py` (17): guardar las sencillas en Normal; el Normal crea con su sistema,
+datos en palabras y ruta opcional, y no con uno de otra organización ni de la plataforma (`endpoint_permitido` como
+guardia); edita las suyas y no las del Administrador; «Enviar» creada en el Normal queda como propuesta en Sugerir y
+al aprobarla manda los datos; datos válidos; el constructor de herramientas lleva a la acción y en Probar simula; pasar a un humano
 asigna y pausa, sin asesores no; devolver al bot; crear lead; consultar un sistema propio y no uno ajeno; agendar sin
 agenda; en Sugerir queda propuesta en QR y en Meta y el asesor la aprueba desde la bandeja; descartar no hace nada;
 la bandeja trae las propuestas; el HTML del perfil Normal sin ruta, URL, secreto ni herramientas HTTP; guardar,
 probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado y solo en el Administrador; en el Normal enciende
-y apaga las de sistemas, quita las de su sistema y no las de la plataforma, y la tarjeta enlaza solo a un sistema
-propio.
+y apaga las de sistemas, quita las suyas y no las del Administrador ni las de la plataforma, y la tarjeta enlaza solo
+a un sistema propio.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

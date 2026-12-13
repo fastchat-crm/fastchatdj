@@ -76,7 +76,8 @@ TIPOS = {
     },
 }
 
-_CAMPO = re.compile(r'^[a-z][a-z0-9_]{0,39}$')
+_LLAVE = re.compile(r'\{([^{}]+)\}')
+CREADA_NORMAL, CREADA_ADMINISTRADOR = 'normal', 'administrador'
 
 
 class ErrorAccion(ValueError):
@@ -135,7 +136,7 @@ def que_pasara(herramienta):
     elif tipo in (CONSULTAR, ENVIAR):
         sistema = _sistema(herramienta)
         nombre = sistema.nombre if sistema else 'un sistema que ya no existe'
-        campos = ', '.join(config.get('campos') or []) or 'nada'
+        campos = ', '.join(_etiquetas(config)) or 'nada'
         lineas = [f'Le pide al cliente: {campos}.']
         lineas.append(f'Consulta «{nombre}» y responde con lo que encuentra. No cambia nada.' if tipo == CONSULTAR
                       else f'Envía esos datos a «{nombre}».')
@@ -170,10 +171,12 @@ def sistemas_para_acciones(usuario, es_administrador):
 
 
 def puede_cambiar(herramienta, usuario, es_administrador):
-    """Editar o quitar la acción. Las de sistemas, en el perfil Normal, solo si el sistema es de su organización."""
+    """Editar o quitar la acción. Las de sistemas, en el perfil Normal, solo las que el cliente creó en el Normal y con
+    un sistema de su organización; las que creó el Administrador se encienden, apagan y prueban, pero no se cambian."""
     if es_administrador or not TIPOS.get(tipo_de(herramienta), {}).get('tecnica'):
         return True
-    return enlace_del_sistema(herramienta, usuario) is not None
+    return (_config(herramienta).get('creada_en') == CREADA_NORMAL
+            and enlace_del_sistema(herramienta, usuario) is not None)
 
 
 def presentar(herramienta, es_administrador, usuario=None):
@@ -189,9 +192,11 @@ def presentar(herramienta, es_administrador, usuario=None):
         'editable': puede_cambiar(herramienta, usuario, es_administrador) if usuario else es_administrador or not
         info.get('tecnica'),
         'parametros': [p.get('nombre') for p in (herramienta.parametros or []) if p.get('nombre')],
+        'etiquetas': dict(zip(config.get('campos') or [], _etiquetas(config))),
         'cuando': config.get('cuando', ''), 'frases': config.get('frases', ''),
-        'sistema_id': config.get('sistema_id') or '', 'ruta': config.get('ruta', '') if es_administrador else '',
-        'campos': ', '.join(config.get('campos') or []),
+        'sistema_id': config.get('sistema_id') or '',
+        'ruta': _ruta_en_palabras(config) if es_administrador or config.get('creada_en') == CREADA_NORMAL else '',
+        'campos': ', '.join(_etiquetas(config)),
     }
 
 
@@ -205,24 +210,66 @@ def _slug(texto):
     return limpio[:30] or 'sistema'
 
 
+def _nombre_de_dato(texto):
+    """«Número de pedido» → `numero_de_pedido`: el nombre con que el asistente pasa el dato al sistema."""
+    import unicodedata
+    sin_tildes = unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode('ascii')
+    nombre = re.sub(r'[^a-z0-9]+', '_', sin_tildes.lower()).strip('_')[:40]
+    return nombre if nombre[:1].isalpha() else ''
+
+
 def _campos(texto):
+    """Los datos que el cliente escribe en palabras, separados por coma o en líneas: [(nombre, etiqueta)]."""
     campos = []
-    for crudo in re.split(r'[,\n]', texto or ''):
-        campo = crudo.strip().lower()
-        if not campo:
+    for crudo in re.split(r'[,\n;]', texto or ''):
+        etiqueta = ' '.join(crudo.split())[:60]
+        if not etiqueta:
             continue
-        if not _CAMPO.match(campo):
-            raise ErrorAccion(f'«{crudo.strip()}» no sirve como dato: usa minúsculas, números y guion bajo, sin '
-                              'espacios.')
-        if campo not in campos:
-            campos.append(campo)
-    return campos[:10]
+        nombre = _nombre_de_dato(etiqueta)
+        if not nombre:
+            raise ErrorAccion(f'«{etiqueta}» no sirve como dato: escribe con palabras qué le pide al cliente, por '
+                              'ejemplo «número de pedido».')
+        if nombre not in [n for n, _e in campos]:
+            campos.append((nombre, etiqueta))
+    if len(campos) > 10:
+        raise ErrorAccion('Pide como máximo 10 datos al cliente.')
+    return campos
+
+
+def _etiquetas(config):
+    """Los datos de la acción como los escribió quien la configuró."""
+    etiquetas = config.get('etiquetas') or {}
+    return [etiquetas.get(campo) or campo.replace('_', ' ') for campo in config.get('campos') or []]
+
+
+def _ruta_en_palabras(config):
+    """La ruta guardada con los datos como los escribió el cliente, para volver a editarla."""
+    etiquetas = dict(zip(config.get('campos') or [], _etiquetas(config)))
+    return _LLAVE.sub(lambda marca: '{' + etiquetas.get(marca.group(1), marca.group(1)) + '}', config.get('ruta') or '')
+
+
+def _ruta(texto, campos):
+    """La ruta opcional, con los datos entre llaves en palabras: /pedidos/{número de pedido} → /pedidos/{numero_de_pedido}."""
+    ruta = (texto or '').strip()[:300]
+    if not ruta:
+        return ''
+    if not ruta.startswith('/'):
+        raise ErrorAccion('La ruta empieza con «/», por ejemplo /pedidos/{número de pedido}.')
+    nombres = [n for n, _e in campos]
+
+    def cambiar(marca):
+        nombre = _nombre_de_dato(marca.group(1))
+        if nombre not in nombres:
+            raise ErrorAccion(f'La ruta usa «{marca.group(1)}», que no está en los datos que pide al cliente.')
+        return '{' + nombre + '}'
+    return _LLAVE.sub(cambiar, ruta)
 
 
 def guardar_accion(agente, datos, usuario, es_administrador):
     """Crea o cambia una acción del asistente desde el formulario. Consultar o enviar a un sistema: en el perfil Normal
-    solo con un sistema de la organización del usuario y sin ruta (la ruta la pone el Administrador y se conserva al
-    editar); los de la plataforma solo en el Administrador. Devuelve la `HerramientaAgente`."""
+    solo con un sistema de la organización del usuario, con los datos en palabras y la ruta opcional; los de la
+    plataforma solo en el Administrador. En el Normal se editan solo las que el cliente creó (`puede_cambiar`).
+    Devuelve la `HerramientaAgente`."""
     from .models import HerramientaAgente
     from .permisos_departamento import dueno_de, endpoint_permitido
     tipo = datos.get('tipo')
@@ -249,24 +296,22 @@ def guardar_accion(agente, datos, usuario, es_administrador):
         if tipo_de(existente) != tipo:
             raise ErrorAccion('No se puede cambiar qué hace una acción: quítala y agrega otra.')
         if not puede_cambiar(existente, usuario, es_administrador):
-            raise ErrorAccion('Esta acción usa un sistema de la plataforma: la cambia el administrador.')
+            raise ErrorAccion('Esta acción la configuró el administrador: aquí se enciende, se apaga y se prueba.')
     if info['tecnica']:
         sistema = sistemas_para_acciones(usuario, es_administrador).filter(pk=datos.get('sistema_id') or 0).first()
         dueno = sistema.usuario_id if es_administrador and sistema is not None else dueno_de(usuario)
         if sistema is None or not endpoint_permitido(sistema, dueno):
             raise ErrorAccion('Elige uno de tus sistemas conectados.' if not es_administrador
                               else 'Elige un sistema conectado.')
-        if es_administrador:
-            ruta = (datos.get('ruta') or '').strip()[:300]
-        else:
-            ruta = _config(existente).get('ruta', '') if existente is not None else ''
-        if ruta and not ruta.startswith('/'):
-            raise ErrorAccion('La ruta empieza con «/», por ejemplo /pedidos/{numero}.')
         campos = _campos(datos.get('campos'))
-        config.update(sistema_id=sistema.pk, ruta=ruta, campos=campos,
+        ruta = _ruta(datos.get('ruta'), campos)
+        creada_en = (_config(existente).get('creada_en') or CREADA_ADMINISTRADOR if existente is not None
+                     else CREADA_ADMINISTRADOR if es_administrador else CREADA_NORMAL)
+        config.update(sistema_id=sistema.pk, ruta=ruta, campos=[n for n, _e in campos],
+                      etiquetas={n: e for n, e in campos}, creada_en=creada_en,
                       metodo='GET' if tipo == CONSULTAR else 'POST')
-        parametros = [{'nombre': campo, 'tipo': 'string', 'requerido': True,
-                       'descripcion': f'{campo.replace("_", " ")} que da el cliente'} for campo in campos]
+        parametros = [{'nombre': nombre, 'tipo': 'string', 'requerido': True,
+                       'descripcion': f'{etiqueta} (lo da el cliente)'} for nombre, etiqueta in campos]
         nombre = f'{tipo}_{_slug(nombre_visible)}'
     if existente is None:
         existente = HerramientaAgente.objects.filter(agente=agente, nombre=nombre).first()

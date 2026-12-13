@@ -76,16 +76,15 @@
                             </select>
                             {% if perfil_activo != 'administrativo' %}<div class="form-text">Tus sistemas se configuran en <a href="/crm/endpoints_api/">Sistemas conectados</a>.</div>{% endif %}
                         </div>
-                        {% if perfil_activo == 'administrativo' %}
-                            <div class="mb-3">
-                                <label class="form-label" for="accionRuta">Ruta</label>
-                                <input type="text" class="form-control" id="accionRuta" maxlength="300" placeholder="/pedidos/{numero}">
-                            </div>
-                        {% endif %}
                         <div class="mb-3">
                             <label class="form-label" for="accionCampos">Datos que pide al cliente</label>
-                            <input type="text" class="form-control" id="accionCampos" maxlength="300" placeholder="numero, cedula">
-                            <div class="form-text">Separados por coma, en minúsculas y sin espacios, por ejemplo: numero_pedido, cedula.</div>
+                            <input type="text" class="form-control" id="accionCampos" maxlength="600" placeholder="número de pedido, cédula">
+                            <div class="form-text">Escríbelos con tus palabras, separados por coma.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="accionRuta">Ruta (opcional)</label>
+                            <input type="text" class="form-control" id="accionRuta" maxlength="300" placeholder="/pedidos/{número de pedido}">
+                            <div class="form-text">Déjala vacía si el sistema no la necesita. Para poner un dato en la ruta, escríbelo entre llaves.</div>
                         </div>
                     </div>
                 {% endif %}

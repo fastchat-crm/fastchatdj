@@ -175,7 +175,7 @@
             var etiqueta = document.createElement('label');
             etiqueta.className = 'form-label';
             etiqueta.htmlFor = 'probar_' + nombre;
-            etiqueta.textContent = nombre.replace(/_/g, ' ');
+            etiqueta.textContent = (a.etiquetas && a.etiquetas[nombre]) || nombre.replace(/_/g, ' ');
             var entrada = document.createElement('input');
             entrada.type = 'text';
             entrada.className = 'form-control';

@@ -663,8 +663,8 @@ def entrenamiento_ia_view(request):
                                 request, "change", obj=agente.id)
                         else:
                             if not puede_cambiar_accion(accion, request.user, es_admin):
-                                raise ValueError('Esta acción usa un sistema de la plataforma: la quita el '
-                                                 'administrador.')
+                                raise ValueError('Esta acción la configuró el administrador: aquí se enciende, se '
+                                                 'apaga y se prueba.')
                             accion.status = False
                             accion.save(request)
                             log(f"Quitó la acción «{accion.nombre_amigable}» del asistente {agente}", request, "del",
