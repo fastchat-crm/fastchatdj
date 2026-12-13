@@ -72,7 +72,7 @@ class CanalesYModoTest(SimpleTestCase):
                 self.assertEqual(resumen['canales'][0]['atencion'], texto)
 
     def test_sin_cuentas_apagado_y_sin_canales(self):
-        self.assertEqual(fa.canales_y_modo([]), {'modo': 'Apagado', 'piloto': False, 'canales': []})
+        self.assertEqual(fa.canales_y_modo([]), {'modo': 'Apagado', 'piloto': False, 'sugerir': False, 'canales': []})
 
     def test_un_canal_por_cuenta_con_su_red(self):
         resumen = fa.canales_y_modo([cuenta('tradicional', proveedor='meta', nombre='Soporte'),

@@ -36,6 +36,7 @@ from .models import (
     MensajeWhatsApp,
     EstadisticasConversacion,
 )
+from .funciones_atencion import EnvioEnBorrador, guardar_borrador_asistente
 from .services import get_whatsapp_service
 from .trazas import registrar as _traza, notificar_superusers_error, fallback_permitido
 
@@ -785,12 +786,15 @@ def _process_incoming_message(session, event_data, channel_layer):
         # (`ai_activo=False`) el bot no habla: ni saludo ni avisos automáticos.
         _modo_bot = (session.modo_bot or 'ia')
         _bot_atiende = _modo_bot != 'ninguno' and conversation.ai_activo
+        # Modo «Sugerir» (lote 3): nada automático sale al cliente; el asistente deja un borrador al asesor.
+        from crm.funciones_asistente import es_sugerir
+        _sugerir = es_sugerir(session)
         # Claim atómico anti doble-bienvenida: dos mensajes del cliente en ráfaga
         # (IDs distintos, ambos pasan el dedup) leían bienvenida_enviado=False a
         # la vez y ambos enviaban. El UPDATE condicional solo deja pasar a uno.
         # Solo se reclama cuando el bot atiende: el saludo sale en el primer
         # mensaje que el bot contesta, no antes de decidir quién atiende.
-        _claim_bienvenida = _bot_atiende and (
+        _claim_bienvenida = _bot_atiende and not _sugerir and (
             ConversacionWhatsApp.objects
             .filter(pk=conversation.pk, bienvenida_enviado=False)
             .update(bienvenida_enviado=True)
@@ -802,7 +806,7 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         # Auto-respuesta amigable cuando el medio no fue capturado (imagen/video/documento/sticker)
         # Audio se procesa por transcripción; los demás no se leen automáticamente.
-        if _bot_atiende and message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
+        if _bot_atiende and not _sugerir and message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
             try:
                 _media_key = f'notif_media_skipped_{conversation.id}'
                 if not cache.get(_media_key):
@@ -958,7 +962,7 @@ def _process_incoming_message(session, event_data, channel_layer):
                 },
             )
             return JsonResponse({'status': 'ok', 'modo': f'{_modo_bot}_pausado'})
-        if _modo_bot in ('tradicional', 'hibrido'):
+        if _modo_bot in ('tradicional', 'hibrido') and not _sugerir:
             _ex_motor = None
             try:
                 from crm.motor_flujo_chatbot import procesar_mensaje_tradicional
@@ -1007,6 +1011,9 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         if _ia_activa:
             agente = session.agente_ia
+            if _sugerir:
+                # Envíos, «escribiendo…» y avisos quedan en silencio: la respuesta va al borrador del asesor.
+                whatsapp_service = EnvioEnBorrador(whatsapp_service)
             _traza(
                 etapa='agente_asignado', sesion=session, conversacion=conversation, mensaje=message,
                 numero=from_number, nivel='info',
@@ -1172,6 +1179,9 @@ def _process_incoming_message(session, event_data, channel_layer):
                         else:
                             burbujas = [resultado.respuesta or '']
                             _params_delays = {}
+                        if _sugerir:
+                            guardar_borrador_asistente(conversation, session, resultado.respuesta or '', message)
+                            burbujas = []
 
                         import time as _timing
                         _send_ok = False
@@ -1308,7 +1318,7 @@ def _process_incoming_message(session, event_data, channel_layer):
 
                 # ── Fin de conversación detectado ─────────────────────────
                 fin_detectado = fin_por_frase or (resultado is not None and resultado.fin_detectado)
-                if fin_detectado and regla_fin and respuesta_enviada:
+                if fin_detectado and regla_fin and respuesta_enviada and not _sugerir:
                     try:
                         # estado_conversacion=1 junto a conversacion_finalizada:
                         # sin ambos, la conv queda en estado inconsistente

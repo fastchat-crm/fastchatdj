@@ -204,7 +204,7 @@ class EditorEnUnaPantallaTest(ConDatos):
         html = self.html(self.normal, self.editor)
         for texto in ('Personalidad y objetivo', 'Conocimiento', 'Acciones', 'Canales y horario', 'Probar aquí',
                       'Preguntas frecuentes', 'Objetivo del asistente', 'WA Ventas', 'Meta Soporte',
-                      'Atiende el menú del chat', 'id="iaProbar"', '/crm/entrenamiento/chat/'):
+                      'Responder solo', 'id="iaProbar"', '/crm/entrenamiento/chat/'):
             self.assertIn(texto, html)
         self.assertNotIn('Prompt ★', html)
 

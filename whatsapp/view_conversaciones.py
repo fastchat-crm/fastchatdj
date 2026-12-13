@@ -33,6 +33,7 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
     MENSAJE_SESION_PAUSADA,
 )
+from .funciones_atencion import borrador_asistente, descartar_borrador_asistente
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
 from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, tramo, url_del_tramo, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -574,11 +575,18 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                 **_ventana_social_para_chat(conversacion),
                 'es_tradicional': (conversacion.sesion.modo_bot or '') == 'tradicional',
                 'referral': referral_data,
+                'borrador_asistente': borrador_asistente(conversacion),
                 'clasificacion_id': conversacion.clasificacion,
                 'clasificacion_label': conversacion.get_clasificacion_display(),
                 'clasificacion_color': conversacion.get_estado_color_clasificacion(),
                 **_estadisticas_conversacion(conversacion),
             })
+        elif action == 'borrador-asistente':
+            # Modo «Sugerir» (lote 3): el borrador vigente del asistente, para refrescarlo al llegar un mensaje.
+            conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET.get('pk') or 0))
+            if not puede_ver_conversacion(request.user, conversacion):
+                return JsonResponse({'result': False, 'message': 'No autorizado.'})
+            return JsonResponse({'result': True, 'texto': borrador_asistente(conversacion)})
         elif action == 'ver_estadisticas':
             try:
                 conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
@@ -904,11 +912,16 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     if not conversacion.primer_agente:
                         conversacion.primer_agente = request.user
                         campos.append('primer_agente')
-                    if conversacion.ai_activo:
+                    # En modo «Sugerir» (lote 3) el asistente nunca le escribe al cliente: el asesor envía cada
+                    # respuesta y el asistente sigue preparando borradores, así que no se pausa. El borrador ya usado
+                    # o reemplazado por lo que escribió el asesor se descarta.
+                    from crm.funciones_asistente import es_sugerir
+                    if conversacion.ai_activo and not es_sugerir(conversacion.sesion):
                         conversacion.ai_activo = False
                         campos.append('ai_activo')
                     if campos:
                         conversacion.save(update_fields=campos)
+                    descartar_borrador_asistente(conversacion)
 
                     log(f"Mensaje enviado a {conversacion.contacto_numero}", request, "add", obj=conversacion.id)
 
@@ -1196,6 +1209,14 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                         return JsonResponse(res_json, safe=False)
                     else:
                         raise NameError(f'Error al asignar: {form.errors}')
+                elif action == 'descartar-borrador':
+                    filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
+                    if not puede_ver_conversacion(request.user, filtro):
+                        raise ValueError('No tienes acceso a esta conversación.')
+                    if descartar_borrador_asistente(filtro):
+                        log(f"Borrador del asistente descartado en la conversación {filtro.id}", request, "change",
+                            obj=filtro.id)
+                    return JsonResponse({'error': False})
                 elif action == 'toggle-bot':
                     filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
                     filtro.ai_activo = not filtro.ai_activo

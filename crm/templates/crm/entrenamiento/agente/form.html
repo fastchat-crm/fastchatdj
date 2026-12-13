@@ -1426,22 +1426,46 @@
 
     {% if filtro %}
     <div class="tab-pane fade" id="at-canales">
-        <p class="ia-ayuda">Dónde contesta este asistente y qué hace en cada cuenta. El modo, el horario y el mensaje fuera de horario se eligen en cada cuenta.</p>
-        {% if canales.canales %}
-            <ul class="list-unstyled ia-canales-lista">
-                {% for c in canales.canales %}
-                    <li class="ia-canal-fila{% if c.contesta %} ia-canal-fila-activa{% endif %}">
-                        <span class="ia-canal-red" aria-hidden="true">{% if c.proveedor == 'instagram' %}<i class="fab fa-instagram"></i>{% elif c.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger"></i>{% elif c.proveedor == 'tiktok' %}<i class="fab fa-tiktok"></i>{% else %}<i class="fab fa-whatsapp"></i>{% endif %}</span>
-                        <span class="ia-canal-texto"><strong>{{ c.nombre }}</strong><span>{{ c.atencion }}</span></span>
-                        <span class="ia-modo{% if c.contesta %} ia-modo-piloto{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{% if c.contesta %}Piloto automático{% else %}Apagado{% endif %}</span>
-                    </li>
+        <p class="ia-ayuda">Elige en qué cuentas contesta este asistente y cómo. Con «Sugerir» no le escribe al cliente: deja un borrador en la conversación y el asesor lo revisa y lo envía.</p>
+        {% if filas_canales %}
+            <div class="ia-canales-editor" id="iaCanales" data-agente="{{ filtro.pk }}" data-ruta="{{ ruta_post }}">
+                {% for f in filas_canales %}
+                    <div class="row g-2 align-items-center ia-canal-editable" data-sesion="{{ f.sesion.pk }}">
+                        <div class="col-12 col-md-7">
+                            <div class="form-check form-switch ia-canal-usa">
+                                <input class="form-check-input" type="checkbox" role="switch" id="canalUsa{{ f.sesion.pk }}" data-usa{% if f.usa %} checked{% endif %}>
+                                <label class="form-check-label" for="canalUsa{{ f.sesion.pk }}">
+                                    <span class="ia-canal-red" aria-hidden="true">{% if f.sesion.proveedor == 'instagram' %}<i class="fab fa-instagram"></i>{% elif f.sesion.proveedor == 'messenger' %}<i class="fab fa-facebook-messenger"></i>{% elif f.sesion.proveedor == 'tiktok' %}<i class="fab fa-tiktok"></i>{% else %}<i class="fab fa-whatsapp"></i>{% endif %}</span>
+                                    <span class="ia-canal-texto"><strong>{{ f.sesion.nombre|default:f.sesion.numero }}</strong><span>{% if f.otro %}Hoy usa «{{ f.otro.nombre }}»{% elif not f.sesion.activo %}Cuenta en pausa{% elif f.usa %}Usa este asistente{% else %}Sin este asistente{% endif %}{% if f.sesion.es_baileys %} · WhatsApp QR{% elif f.sesion.es_meta %} · WhatsApp API{% endif %}</span></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label class="visually-hidden" for="canalModo{{ f.sesion.pk }}">Modo en {{ f.sesion.nombre|default:f.sesion.numero }}</label>
+                            <select class="form-select" id="canalModo{{ f.sesion.pk }}" data-modo{% if not f.usa %} disabled{% endif %}>
+                                {% for clave, nombre in modos_cuenta %}<option value="{{ clave }}"{% if clave == f.modo %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
                 {% endfor %}
-            </ul>
+                <div class="ia-canales-acciones">
+                    <button type="button" class="btn btn-primary" id="iaCanalesRevisar">Guardar canales</button>
+                </div>
+                <section class="ia-que-pasara d-none" id="iaCanalesQuePasara" aria-labelledby="iaCanalesQuePasaraTitulo">
+                    <h3 class="ia-seccion-titulo" id="iaCanalesQuePasaraTitulo">Esto es lo que pasará</h3>
+                    <ul></ul>
+                    <div class="ia-canales-acciones">
+                        <button type="button" class="btn btn-secondary" id="iaCanalesVolver">Volver</button>
+                        <button type="button" class="btn btn-primary" id="iaCanalesConfirmar">Confirmar</button>
+                    </div>
+                </section>
+                <div class="ia-canales-aviso d-none" id="iaCanalesAviso" role="status"></div>
+            </div>
         {% else %}
-            <p class="ia-vacio-texto">Todavía no contesta en ninguna cuenta.</p>
+            <p class="ia-vacio-texto">Todavía no tienes cuentas de mensajes conectadas.</p>
         {% endif %}
         {% if puede_conexiones %}
-            <a href="/whatsapp/sesiones/" class="btn btn-sm btn-secondary">Elegir cuentas en Conexión de redes sociales</a>
+            <a href="/whatsapp/sesiones/" class="btn btn-sm btn-secondary">Horario y bienvenida de cada cuenta en Conexión de redes sociales</a>
         {% endif %}
     </div>
     {% endif %}

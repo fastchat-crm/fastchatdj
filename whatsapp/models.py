@@ -196,6 +196,12 @@ class SesionWhatsApp(ModeloBase):
     def es_baileys(self):
         return self.proveedor == 'baileys'
 
+    def modo_del_asistente(self):
+        """«Responder solo», «Sugerir» o «Apagado»: lo que hace el asistente en la cuenta (Asistente › Canales y
+        horario, lote 3). Para la tarjeta de Conexión de redes sociales."""
+        from crm.funciones_asistente import NOMBRE_MODO, modo_de_cuenta
+        return NOMBRE_MODO[modo_de_cuenta(self)]
+
     @property
     def es_instagram(self):
         return self.proveedor == 'instagram'

@@ -171,3 +171,79 @@
         font-size: 16px;
     }
 }
+
+.ia-canal-editable {
+    margin: 0;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--fc-borde);
+}
+
+.ia-canal-usa {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding-left: 0;
+}
+
+.ia-canal-usa .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+    float: none;
+}
+
+.ia-canal-usa .form-check-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ia-canales-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.ia-que-pasara {
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--fc-superficie-alterna);
+}
+
+.ia-que-pasara .ia-seccion-titulo {
+    margin-top: 0;
+}
+
+.ia-que-pasara ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    color: var(--fc-texto-suave);
+}
+
+.ia-canales-aviso {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--fc-superficie-alterna);
+    font-size: 14px;
+}
+
+.ia-canales-aviso-error {
+    background: rgba(var(--bs-danger-rgb), .08);
+    color: var(--bs-danger);
+}
+
+@media (max-width: 991.98px) {
+    .ia-canales-acciones .btn,
+    .ia-canales-editor .form-select {
+        min-height: 44px;
+    }
+
+    .ia-canales-editor .form-select {
+        font-size: 16px;
+    }
+}

@@ -1,0 +1,41 @@
+.cm-sugerencia {
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    border: 1px solid rgba(var(--bs-primary-rgb), .25);
+    border-radius: 10px;
+    background: rgba(var(--bs-primary-rgb), .06);
+}
+
+.cm-sugerencia-titulo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bs-primary);
+}
+
+.cm-sugerencia-texto {
+    max-height: 120px;
+    margin: 0 0 8px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--fc-texto, #2b2d3b);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.cm-sugerencia-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+@media (max-width: 767.98px) {
+    .cm-sugerencia-acciones .btn {
+        min-height: 44px;
+        flex: 1 1 0;
+    }
+}

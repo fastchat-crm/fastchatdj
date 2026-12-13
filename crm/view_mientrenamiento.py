@@ -11,8 +11,10 @@ from django.contrib import messages
 from django.template.loader import get_template
 
 from core.custom_forms import FormError
-from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_ADMINISTRADOR,
-                                     ajustar_formulario_asistente, borrador_asistente, canales_y_modo,
+from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_ADMINISTRADOR, NOMBRE_MODO,
+                                     ajustar_formulario_asistente, aplicar_canales, borrador_asistente,
+                                     cambios_de_canales, canales_y_modo, filas_de_canales, leer_pedidos,
+                                     que_pasara_canales,
                                      crear_asistente, normalizar_borrador, pestanas_asistente, que_pasara)
 from seguridad.perfiles import ADMINISTRATIVO
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
@@ -628,6 +630,17 @@ def entrenamiento_ia_view(request):
                                                              con_ia=request.POST.get('sin_ia') != '1')
                         return JsonResponse({'result': True, 'borrador': borrador, 'aviso': aviso,
                                              'que_pasara': que_pasara(borrador)})
+                    elif action in ('canales_previa', 'canales_guardar'):
+                        # «Canales y horario» (lote 3): qué cuentas usan el asistente y con qué modo.
+                        agente = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
+                        cambios = cambios_de_canales(agente, request.user, leer_pedidos(request.POST.get('canales')))
+                        lineas = que_pasara_canales(cambios)
+                        if action == 'canales_previa':
+                            return JsonResponse({'result': True, 'que_pasara': lineas, 'cambios': len(cambios)})
+                        aplicar_canales(cambios)
+                        log(f"Canales del asistente {agente}: {' '.join(lineas)}"[:900], request, "change", obj=agente.id)
+                        return JsonResponse([{'error': False, 'message': 'Canales guardados.', 'que_pasara': lineas}],
+                                            safe=False)
                     elif action == 'resumen_asistente':
                         # El dueño editó la propuesta: «Esto es lo que pasará» al día, sin guardar nada.
                         try:
@@ -1732,6 +1745,8 @@ def entrenamiento_ia_view(request):
                             ok_chat, enc_chat = get_encrypt(filtro.id)
                             data['chat_url'] = f'/crm/entrenamiento/chat/{enc_chat}/' if ok_chat else ''
                             data['puede_conexiones'] = puede_abrir_ruta(request.user, '/whatsapp/sesiones/')
+                            data['filas_canales'] = filas_de_canales(filtro, request.user)
+                            data['modos_cuenta'] = list(NOMBRE_MODO.items())
                         return render(request, 'crm/entrenamiento/agente/form_pagina.html', data)
                     except AgentesIA.DoesNotExist:
                         messages.error(request, "Agente no encontrado")

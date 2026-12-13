@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/static/css/whatsapp/ficha_cliente.css?v1.2">
 <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
+<link rel="stylesheet" href="/static/css/whatsapp/sugerencia_asistente.css?v1.0">
 {% endblock %}
 
 {% block barra_chat %}
@@ -474,6 +475,15 @@
                     <button type="button" class="btn btn-sm btn-link text-danger p-0" id="footer-file-remove">
                         <i class="fa fa-times"></i>
                     </button>
+                </div>
+
+                <div class="cm-sugerencia d-none" id="sugerencia-asistente" data-ruta="{{ request.path }}" role="status" aria-live="polite">
+                    <p class="cm-sugerencia-titulo"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>{% trans "El asistente sugiere" %}</p>
+                    <p class="cm-sugerencia-texto" id="sugerencia-asistente-texto"></p>
+                    <div class="cm-sugerencia-acciones">
+                        <button type="button" class="btn btn-sm btn-secondary" id="sugerencia-descartar">{% trans "Descartar" %}</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="sugerencia-usar">{% trans "Usar respuesta" %}</button>
+                    </div>
                 </div>
 
                 <div class="cm-composer-row">
@@ -1036,6 +1046,7 @@
 <script src="/static/js/whatsapp/conversaciones_mas.js?v1.0" defer></script>
 <script src="/static/js/forms.js?version=5"></script>
 <script src="/static/js/whatsapp/historial_cliente.js?v1.0"></script>
+<script src="/static/js/whatsapp/sugerencia_asistente.js?v1.0"></script>
 <script src="/static/js/whatsapp/ficha_contacto.js?v1.5" defer></script>
 <script>
     function formModal(id, text, action) {
@@ -1482,6 +1493,7 @@
                     // Actualizar los mensajes
                     $('#mensajes-container').html(data.html);
                     setTimeout(() => { scrollToBottom(); }, 1500);
+                    if (window.sugerenciaAsistente) { window.sugerenciaAsistente.refrescar(); }
 
                     // Refrescar estadísticas cuando llega un mensaje IA (from_me=true, ia_generado)
                     if (data.from_me) {
@@ -2863,6 +2875,7 @@
                     _convAiActivo = response.ai_activo;
                     $('#bot-toggle-container').removeClass('d-none').show();
                     actualizarBotUI(response.ai_activo);
+                    if (window.sugerenciaAsistente) { window.sugerenciaAsistente.mostrar(response.conversacion_id, response.borrador_asistente || ''); }
 
                     // Bloquear cierre
                     _bloquearCierreActual = response.bloquear_cierre || false;

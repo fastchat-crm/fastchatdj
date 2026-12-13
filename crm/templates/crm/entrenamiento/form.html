@@ -5,7 +5,7 @@
     <link rel="stylesheet" href="/static/stylenew/entrenamiento.css?v1.1">
     <link rel="stylesheet" href="/static/stylenew/agentesia_form.css?v1.0">
     <link rel="stylesheet" href="/static/stylenew/entrenamiento_agentes.css?v1.1">
-    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.0">
+    <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.1">
     <link rel="stylesheet" href="/static/css/crm/crear_asistente.css?v1.0">
 {% endblock %}
 
@@ -60,7 +60,7 @@
                             </div>
                             <div class="col-6 col-lg-2 ia-celda">
                                 <span class="ia-rotulo d-lg-none">Modo</span>
-                                <span class="ia-modo{% if l.resumen.piloto %} ia-modo-piloto{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{{ l.resumen.modo }}</span>
+                                <span class="ia-modo{% if l.resumen.piloto %} ia-modo-piloto{% elif l.resumen.sugerir %} ia-modo-sugerir{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{{ l.resumen.modo }}</span>
                             </div>
                             <div class="col-6 col-lg-3 ia-celda">
                                 <span class="ia-rotulo d-lg-none">Canales</span>

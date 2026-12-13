@@ -223,6 +223,12 @@ ChatBot tradicional
   Node `origen='telefono'` (Node sin `origen` o con `plataforma` no pausa); Meta en coexistencia, el eco
   `smb_message_echoes` (solo trae lo escrito en la app). Vuelve al bot con el botón Bot, la reapertura de una «resuelta»
   o `horas_reactivar_bot` contadas desde el último mensaje.
+- **Modo «Sugerir»** (lote 3, 12-dic-2026; `crm.funciones_asistente.es_sugerir`, fila `asistente_sugerir_sesion_<id>`
+  de `ParametroSistema`): nada automático sale al cliente. Sin saludo, sin aviso de multimedia, sin menú del chat
+  (el motor no corre) y, en el camino de la IA, `EnvioEnBorrador` (`whatsapp/funciones_atencion.py`) descarta los
+  envíos y el «escribiendo…»; la respuesta queda como borrador (`guardar_borrador_asistente`) y no se cierra la
+  conversación por «fin detectado». En «Sugerir» ni la respuesta del asesor desde la bandeja ni la del teléfono
+  pausan el bot. Igual con QR (Baileys) y con Meta.
 - Paridad QR (Baileys) con Meta y lo que falta: `.ai/docs/propuesta_asistente_ia.md` §12.
 
 ---

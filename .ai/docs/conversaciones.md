@@ -786,6 +786,15 @@ card del sidebar (`.meta-caducada[data-vence]` en `conversacion_item.html`) vía
 "Vencido" estático. El backend igual bloquea el envío (`_bloqueo_ventana_meta` →
 `requiere_plantilla:True`); el bloqueo del composer es la capa visual.
 
+**Sugerencia del asistente (modo «Sugerir», lote 3 del Asistente, 12-dic-2026):** encima del composer,
+`#sugerencia-asistente` muestra el borrador vigente de la conversación (`ver_mensajes` → `borrador_asistente`;
+`?action=borrador-asistente&pk=` lo refresca al llegar un mensaje por el WebSocket del chat). «Usar respuesta» lo
+copia al input y el asesor lo envía con el `send` de siempre; «Descartar» → POST `descartar-borrador`. JS en
+`static/js/whatsapp/sugerencia_asistente.js`, estilos en `static/css/whatsapp/sugerencia_asistente.css`. Si la
+cuenta está en «Sugerir», `send` **no pausa el bot** (el asistente nunca le escribe al cliente y sigue preparando
+borradores). El borrador se guarda como traza (`whatsapp/funciones_atencion.py`). Detalle en
+`.ai/docs/propuesta_asistente_ia.md` §16.
+
 **Finalizadas** (footer reemplazado):
 - `#bloqueo-reactivar-aviso` (oculto por defecto) — alerta amarilla cuando la
   ventana 6h venció. Bloquea cualquier intento de reactivar.

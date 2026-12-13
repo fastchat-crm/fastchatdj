@@ -481,3 +481,48 @@ historial de la prueba). Se ajustaron `crm/test_aislamiento_clientes.py`, `crm/t
 
 **Pendiente:** las acciones del asistente con «Esto es lo que pasaría» al probar (lote 4); escribir el modo y las
 cuentas desde «Canales y horario» y el modo Sugerir (lote 3).
+
+---
+
+## 16. Lote 3 «Canales y modo Sugerir»: hecho (12-dic-2026)
+
+**Sin migración (cambio de plan).** La propuesta pedía el campo `SesionWhatsApp.solo_sugerir`. La guardia del repo
+(`scripts/guardia_ia.py`) no deja escribir migraciones a mano y las migraciones no van en git; además este equipo es
+producción y desarrollo a la vez: un campo nuevo sin su migración rompe todas las pruebas con base y la web al
+reiniciar. Por eso:
+- el modo «Sugerir» de cada cuenta va en `ParametroSistema`, fila `asistente_sugerir_sesion_<id>` (booleana, no
+  editable a mano), como la IA de la plataforma de cada cliente (`crm/claves_defecto.py`);
+- el borrador va como traza de la conversación (`TrazaMensajeIA`, etapa `borrador_sugerido` con el texto;
+  `borrador_descartado` al descartarlo). Vale el último mientras nadie del negocio haya escrito después.
+Si el dueño prefiere los campos en el modelo, el cambio queda en `crm.funciones_asistente.es_sugerir/poner_sugerir`
+y `whatsapp.funciones_atencion.guardar_borrador_asistente/borrador_asistente/descartar_borrador_asistente`.
+
+**Lo que ve el dueño**
+
+| Dónde | Qué |
+|---|---|
+| Asistente › **Canales y horario** | Cada cuenta de mensajes del usuario (WhatsApp QR, WhatsApp API, Instagram, Messenger, TikTok) con un interruptor «usa este asistente» y el modo: **Responder solo**, **Sugerir** o **Apagado** (las que no lo usan proponen Sugerir). «Guardar canales» muestra **«Esto es lo que pasará»** (qué cuenta empieza o deja de usarlo, qué asistente reemplaza, qué modo queda y si el menú del chat sigue primero) y escribe solo al confirmar. Solo las cuentas del usuario; otra cuenta en el pedido se ignora |
+| Cómo se escribe en la cuenta | Responder solo o Sugerir: `agente_ia` = el asistente y `modo_bot` `hibrido` si la cuenta tenía menú del chat (`tradicional`/`hibrido`), si no `ia`. Apagado: `ia`→`ninguno`, `hibrido`→`tradicional` (el menú sigue). Quitar la cuenta: sin asistente y el modo de apagado. Ningún menú se pierde |
+| Lista del Asistente | Modo «Sugerir» (pastilla azul) si deja borradores y no responde solo en ninguna cuenta |
+| Conexión de redes sociales | Cada tarjeta dice «Asistente: Sofía · Sugerir» con enlace a su pestaña Canales; «Sin asistente: no responde» en `ia` sin asistente (hoy Messenger, Instagram y TikTok) y «Sin asistente: solo atiende el menú del chat» en `hibrido` sin asistente |
+| Bandeja | Encima del redactor, «El asistente sugiere» con el borrador, **Usar respuesta** (lo copia al redactor) y **Descartar**. Nada sale hasta que el asesor pulsa enviar |
+
+**Modo Sugerir en el motor** (`whatsapp/procesar_mensaje.py`): sin saludo, sin aviso de multimedia, sin menú del
+chat; en el camino del asistente `EnvioEnBorrador` descarta todo envío y el «escribiendo…» (también los avisos de
+error y el «Procesando…» del audio, que sí se transcribe) y la respuesta queda como borrador; no se guarda como
+mensaje enviado ni dispara el cierre por «fin detectado». El consumo de IA se registra igual. Los avisos del sistema
+que el cliente pidió (baja, recordatorios, enlaces de captación, reglas de comentarios) no cambian.
+
+**QR y Meta iguales:** el borrador no depende del proveedor. Cuando el asesor envía desde la bandeja sale por la API
+de la plataforma: en QR es `message_sent`/`origen='plataforma'` (Node no reenvía lo que envía su API) y en Meta no
+hay eco, así que nada lo confunde con el teléfono (QR-1). En «Sugerir», además, ni el envío desde la bandeja ni la
+respuesta desde el teléfono pausan el bot: el asistente sigue preparando borradores.
+
+**Pruebas:** `crm/test_asistente_canales_sugerir.py` (14): reglas de cada modo sin perder el menú, vista previa sin
+escribir, guardar solo en las cuentas propias y verlo en Conexiones, apagar y quitar, el editor con cuentas y modos;
+en QR y en Meta no sale nada y queda el borrador; el asesor envía desde la bandeja y el bot no se pausa; descartar;
+responder desde el teléfono no pausa y retira el borrador; sin Sugerir responde solo; `EnvioEnBorrador`; la bandeja
+tiene la sugerencia junto al redactor. Corrida amplia (flujos, webhooks, QR-1, bandeja, Conexiones, idioma, lotes 0–2):
+`Ran 692 tests`, `OK (skipped=1)`.
+
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
