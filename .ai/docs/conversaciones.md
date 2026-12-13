@@ -795,6 +795,14 @@ cuenta está en «Sugerir», `send` **no pausa el bot** (el asistente nunca le e
 borradores). El borrador se guarda como traza (`whatsapp/funciones_atencion.py`). Detalle en
 `.ai/docs/propuesta_asistente_ia.md` §16.
 
+**Propuestas del asistente (lote 4, 13-dic-2026):** en «Sugerir» una acción del asistente que escribiría algo (pasar
+a un humano, crear un lead, agendar, enviar a un sistema) no se hace: queda como propuesta (traza `accion_propuesta`).
+La misma caja `#sugerencia-asistente` las lista (`#sugerencia-propuestas`; `ver_mensajes` → `propuestas_asistente`,
+`borrador-asistente` → `propuestas`) con **Aprobar** y **Descartar** → POST `resolver-propuesta` (`id`, `propuesta`,
+`aprobar`), que comprueba `puede_ver_conversacion`, hace la acción de verdad al aprobar y audita con `log()`
+(`whatsapp.funciones_atencion.propuestas_pendientes` / `resolver_propuesta`). Detalle en
+`.ai/docs/propuesta_asistente_ia.md` §17.
+
 **Finalizadas** (footer reemplazado):
 - `#bloqueo-reactivar-aviso` (oculto por defecto) — alerta amarilla cuando la
   ventana 6h venció. Bloquea cualquier intento de reactivar.

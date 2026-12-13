@@ -223,6 +223,10 @@ def build_tool_desde_herramienta(herramienta, conversacion=None) -> StructuredTo
 
     def _run(**kwargs) -> str:
         valores = {k: v for k, v in kwargs.items() if k != '_placeholder' and v is not None}
+        if (getattr(herramienta, 'funcion_codigo', '') or '').startswith('accion:'):
+            # Acciones del asistente (lote 4): simulan en «Probar» y son propuesta en modo «Sugerir».
+            from crm.acciones_asistente import ejecutar_accion
+            return ejecutar_accion(herramienta, valores, conversacion=conversacion)
         if (getattr(herramienta, 'funcion_codigo', '') or '').strip():
             return _ejecutar_funcion_interna(herramienta, valores, conversacion=conversacion)
         return ejecutar_herramienta(herramienta, valores, conversacion=conversacion)

@@ -39,3 +39,36 @@
         flex: 1 1 0;
     }
 }
+
+.cm-sugerencia-propuestas {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.cm-sugerencia-propuesta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid rgba(var(--bs-primary-rgb), .15);
+    font-size: 14px;
+}
+
+.cm-sugerencia-propuesta-botones {
+    display: flex;
+    gap: 6px;
+}
+
+@media (max-width: 767.98px) {
+    .cm-sugerencia-propuesta-botones {
+        width: 100%;
+    }
+
+    .cm-sugerencia-propuesta-botones .btn {
+        flex: 1 1 0;
+        min-height: 44px;
+    }
+}

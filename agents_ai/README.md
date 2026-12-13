@@ -62,7 +62,7 @@ Centro de IA.
 ## Subpaquetes
 
 - [`agentes/`](agentes/__init__.py) — bots que hablan con un LLM: `resumidor.py`, `auditor.py`, `humanizacion.py` (y a futuro el consultor como fachada del grafo).
-- [`herramientas/`](herramientas/__init__.py) — `builder.py`: tools LangChain dinámicas desde `HerramientaAgente`. Una función interna con endpoint solo usa endpoints de la organización de la conversación (dueño de su sesión) o de plataforma (`usuario` vacío), nunca los de otra.
+- [`herramientas/`](herramientas/__init__.py) — `builder.py`: tools LangChain dinámicas desde `HerramientaAgente`. Una función interna con endpoint solo usa endpoints de la organización de la conversación (dueño de su sesión) o de plataforma (`usuario` vacío), nunca los de otra. Las acciones del asistente (`funcion_codigo='accion:<tipo>'`, lote 4) no pasan por HTTP ni por las funciones internas: van a `crm.acciones_asistente.ejecutar_accion`, que simula en «Probar», deja propuesta en modo «Sugerir» y si no las hace de verdad.
 - [`providers/`](providers/README.md) — abstracción de proveedores LLM (Gemini, OpenAI, Claude, Ollama, DeepSeek, Huawei MaaS).
 - [`consultor/`](consultor/README.md) — piezas del motor conversacional (clasificación de mensajes, retrieval).
 - [`memoria/`](memoria/README.md) — memoria conversacional + memoria RAG por agente.

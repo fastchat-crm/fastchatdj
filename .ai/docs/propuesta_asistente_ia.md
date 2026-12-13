@@ -526,3 +526,64 @@ tiene la sugerencia junto al redactor. Corrida amplia (flujos, webhooks, QR-1, b
 `Ran 692 tests`, `OK (skipped=1)`.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 17. Lote 4 «Acciones»: hecho (13-dic-2026)
+
+**Sin migración.** La propuesta pedía `HerramientaAgente.endpoint`. Después del incidente del lote 3 (un campo nuevo
+reiniciado antes de su migración tumbó producción) este lote no toca ningún campo de `models.py`:
+- cada acción del asistente es una `HerramientaAgente` con `funcion_codigo='accion:<tipo>'` y `url` vacía;
+- su configuración va en `headers` (en las acciones no son encabezados HTTP): `tipo`, `cuando`, `frases` y, en las
+  técnicas, `sistema_id` (el `EndpointApiChatbot`, «Sistema conectado»), `ruta`, `metodo` y `campos`;
+- `parametros` lleva lo que el asistente le pide al cliente, como en cualquier herramienta.
+Si el dueño quiere el campo `endpoint` más adelante, el cambio queda en `crm/acciones_asistente.py` (`_sistema`).
+Las herramientas HTTP de antes (9 en producción) no cambian y siguen funcionando igual.
+
+**Las acciones** (`crm/acciones_asistente.py`, `TIPOS`)
+
+| Acción | Quién la agrega | Qué hace de verdad | ¿Escribe? |
+|---|---|---|---|
+| Pasar a un humano (con frases que la activan) | Normal y Administrador | `whatsapp.funciones_atencion.pasar_a_humano`: asigna solo si no hay asesor, pausa el bot y el menú en curso (`en_handoff`); sin asesores no pausa y el asistente le dice al cliente que le escribirán | Sí |
+| Crear un lead | Normal y Administrador | `alta_en_pipeline`: primera etapa del embudo del equipo; si ya está, no duplica | Sí |
+| Agendar una cita | Normal y Administrador | Agenda de la cuenta (`grupo_agenda`): sin hora devuelve horarios libres; con hora reserva el `Turno` (`origen='chatbot'`) | Sí |
+| Consultar un sistema | Solo Administrador | El paso `http` de siempre (`ejecutar_http`) contra el sistema conectado: GET con la ruta y los datos | No |
+| Enviar a un sistema | Solo Administrador | Igual, con POST y los datos en el cuerpo | Sí |
+
+Un sistema conectado solo se usa si es de la organización de la conversación o de la plataforma
+(`endpoint_permitido`), igual que en los menús del chat.
+
+**Al usarse** (`ejecutar_accion`, llamada desde `agents_ai/herramientas/builder.py`):
+- **Probar** (el chat de prueba no tiene una conversación real): solo simula y dice qué pasaría. Nunca escribe.
+- **Modo Sugerir:** las acciones que escriben quedan como **propuesta** (traza `accion_propuesta`) y el asistente le
+  dice al cliente que un asesor lo confirma. En la bandeja, «El asistente sugiere» lista las propuestas con
+  **Aprobar** (la acción se hace de verdad, `resolver_propuesta`) y **Descartar** (traza `accion_resuelta`). Consultar
+  un sistema solo lee, así que corre también en Sugerir.
+- **Responder solo:** se hace de verdad y queda en `LogHerramientaAgente`. Si falla, el asistente le dice al cliente
+  que un asesor lo revisa.
+Igual con WhatsApp QR (Baileys) y con Meta: nada depende del proveedor.
+
+**Lo que ve el dueño** (pestaña Acciones del editor, `crm/templates/crm/entrenamiento/agente/_acciones.html`)
+
+| Perfil | Qué ve |
+|---|---|
+| Normal | «Lo que el asistente puede hacer»: tarjetas con para qué sirve, **Esto es lo que pasará**, Probar, Editar, Apagar y Quitar. Agrega pasar a un humano, crear un lead y agendar. Las acciones con sistemas conectadas las ve y las prueba (simuladas), sin ruta, sin URL ni secreto, y no las cambia. Las herramientas HTTP de antes salen solo con su nombre en «Otras acciones» |
+| Administrador | Lo mismo, más consultar y enviar a un sistema (elige el sistema, la ruta y los datos), «Consultar el sistema de verdad» en Probar (solo lee, hay que marcarlo) y la sección «Herramientas HTTP (avanzado)» con el editor y el simulador de siempre |
+
+**Sistemas conectados:** la pantalla `/crm/endpoints_api/` no cambia en este lote (el dueño decidió el 06-dic que
+cada cliente administra sus endpoints y credenciales, con el secreto visible y «Copiar»). Quedó en consulta al líder
+si se pasa al perfil Administrador.
+
+**Pendiente:** que el botón Bot de la bandeja, el motor de menús y los topes de IA usen `pasar_a_humano` y
+`devolver_al_bot` como camino único (hoy los dos existen para el asistente; los demás caminos siguen como estaban:
+`crm.topes_ia.pasar_a_humano` es el corte por tope, otra cosa); acciones «etiquetar» y «mover negocio» (lote 7, con
+los pasos de Reglas).
+
+**Pruebas:** `crm/test_asistente_acciones.py` (13): guardar las sencillas en Normal y las técnicas solo en
+Administrador; datos válidos; el constructor de herramientas lleva a la acción y en Probar simula; pasar a un humano
+asigna y pausa, sin asesores no; devolver al bot; crear lead; consultar un sistema propio y no uno ajeno; agendar sin
+agenda; en Sugerir queda propuesta en QR y en Meta y el asesor la aprueba desde la bandeja; descartar no hace nada;
+la bandeja trae las propuestas; el HTML del perfil Normal sin ruta, URL, secreto ni herramientas HTTP; guardar,
+probar, apagar y quitar desde la pantalla; consultar de verdad solo confirmado.
+
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

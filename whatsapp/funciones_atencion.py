@@ -110,3 +110,100 @@ def descartar_borrador_asistente(conversacion):
               numero=getattr(conversacion.contacto, 'from_number', None), nivel='info',
               detalle={'accion': 'borrador_descartado'})
     return True
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Lote 4: pasar a un humano, devolver al bot y propuestas de acciones en modo «Sugerir»
+# ---------------------------------------------------------------------------------------------------------------
+
+def pasar_a_humano(conversacion, motivo=''):
+    """Única forma de pasar a un asesor desde el asistente. Asigna un asesor solo si la conversación no tiene (el que
+    ya está la sigue atendiendo), pausa el bot y deja el menú en curso en manos del asesor. Si no hay asesores
+    disponibles no pausa nada: devuelve None y quien llama le dice al cliente que un asesor le escribirá."""
+    from crm.helpers_asignacion import auto_asignar_agente
+    from crm.models import EstadoFlujoChatbot
+    from .models import ConversacionWhatsApp
+    from .trazas import registrar
+    asesor = auto_asignar_agente(conversacion, motivo='asistente', avisar_cliente=False, pausar_ia=True,
+                                 avisar_si_ya_asignado=True)
+    if asesor is None:
+        registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
+                  numero=conversacion.contacto.from_number, nivel='warning',
+                  detalle={'accion': 'pasar_a_humano_sin_asesores', 'motivo': (motivo or '')[:300]})
+        return None
+    with transaction.atomic():
+        ConversacionWhatsApp.objects.filter(pk=conversacion.pk).update(ai_activo=False)
+        EstadoFlujoChatbot.objects.filter(conversacion_id=conversacion.pk, en_handoff=False,
+                                          finalizado=False).update(en_handoff=True)
+    conversacion.ai_activo = False
+    registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
+              numero=conversacion.contacto.from_number, nivel='info',
+              detalle={'accion': 'pasar_a_humano', 'motivo': (motivo or '')[:300], 'asesor': asesor.pk})
+    return asesor
+
+
+def devolver_al_bot(conversacion):
+    """Única forma de devolver la conversación al bot: lo reactiva y libera el menú que estaba en manos del asesor."""
+    from crm.motor_flujo_chatbot import liberar_handoff
+    from .models import ConversacionWhatsApp
+    ConversacionWhatsApp.objects.filter(pk=conversacion.pk).update(ai_activo=True)
+    conversacion.ai_activo = True
+    liberar_handoff(conversacion)
+
+
+ETAPA_PROPUESTA = 'accion_propuesta'
+ETAPA_PROPUESTA_RESUELTA = 'accion_resuelta'
+MAX_PROPUESTAS = 5
+
+
+def registrar_propuesta(conversacion, herramienta, valores, texto):
+    """En «Sugerir» una acción que escribiría algo queda como propuesta para que el asesor la apruebe."""
+    from .trazas import registrar
+    registrar(etapa=ETAPA_PROPUESTA, sesion=conversacion.contacto.sesion, conversacion=conversacion,
+              numero=conversacion.contacto.from_number, nivel='info',
+              detalle={'herramienta_id': herramienta.pk, 'valores': valores, 'texto': (texto or '')[:500]})
+
+
+def _detalle(traza):
+    import json
+    try:
+        detalle = json.loads(traza.detalle or '{}')
+    except ValueError:
+        return {}
+    return detalle if isinstance(detalle, dict) else {}
+
+
+def propuestas_pendientes(conversacion):
+    """Propuestas sin aprobar ni descartar, de la más nueva a la más vieja: [{'id', 'texto'}]."""
+    from .models import TrazaMensajeIA
+    trazas = TrazaMensajeIA.objects.filter(conversacion=conversacion,
+                                           etapa__in=(ETAPA_PROPUESTA, ETAPA_PROPUESTA_RESUELTA)).order_by('-id')[:50]
+    resueltas, pendientes = set(), []
+    for traza in trazas:
+        detalle = _detalle(traza)
+        if traza.etapa == ETAPA_PROPUESTA_RESUELTA:
+            resueltas.add(detalle.get('propuesta_id'))
+        elif traza.pk not in resueltas and len(pendientes) < MAX_PROPUESTAS:
+            pendientes.append({'id': traza.pk, 'texto': detalle.get('texto', '')})
+    return pendientes
+
+
+def resolver_propuesta(conversacion, propuesta_id, aprobar):
+    """El asesor aprueba (la acción se hace de verdad) o descarta una propuesta. Devuelve el texto del resultado."""
+    from crm.acciones_asistente import ejecutar_de_verdad
+    from crm.models import HerramientaAgente
+    from .models import TrazaMensajeIA
+    from .trazas import registrar
+    if not any(p['id'] == propuesta_id for p in propuestas_pendientes(conversacion)):
+        raise ValueError('Esa propuesta ya no está pendiente. Recarga la conversación.')
+    detalle = _detalle(TrazaMensajeIA.objects.get(pk=propuesta_id))
+    resultado = 'Propuesta descartada.'
+    if aprobar:
+        herramienta = HerramientaAgente.objects.filter(pk=detalle.get('herramienta_id'), status=True).first()
+        if herramienta is None:
+            raise ValueError('La acción ya no existe en el asistente.')
+        resultado = ejecutar_de_verdad(herramienta, detalle.get('valores') or {}, conversacion)
+    registrar(etapa=ETAPA_PROPUESTA_RESUELTA, sesion=conversacion.contacto.sesion, conversacion=conversacion,
+              numero=conversacion.contacto.from_number, nivel='info',
+              detalle={'propuesta_id': propuesta_id, 'aprobada': bool(aprobar), 'resultado': resultado[:500]})
+    return resultado

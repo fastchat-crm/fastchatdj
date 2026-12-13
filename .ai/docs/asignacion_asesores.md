@@ -229,6 +229,12 @@ ChatBot tradicional
   envíos y el «escribiendo…»; la respuesta queda como borrador (`guardar_borrador_asistente`) y no se cierra la
   conversación por «fin detectado». En «Sugerir» ni la respuesta del asesor desde la bandeja ni la del teléfono
   pausan el bot. Igual con QR (Baileys) y con Meta.
+- **Acción «Pasar a un humano» del asistente** (lote 4, 13-dic-2026; `whatsapp.funciones_atencion.pasar_a_humano`):
+  `auto_asignar_agente` sin aviso al cliente (lo dice el asistente) asigna solo si la conversación no tiene asesor;
+  con asesor pausa la IA (`ai_activo=False`) y deja el menú en curso en manos del asesor (`en_handoff=True`). Sin
+  asesores no pausa nada y queda la traza `pasar_a_humano_sin_asesores`. `devolver_al_bot` reactiva la IA y llama a
+  `liberar_handoff`. En «Sugerir» queda como propuesta que el asesor aprueba en la bandeja. No es el corte por tope
+  (`crm.topes_ia.pasar_a_humano`). Detalle en `.ai/docs/propuesta_asistente_ia.md` §17.
 - Paridad QR (Baileys) con Meta y lo que falta: `.ai/docs/propuesta_asistente_ia.md` §12.
 
 ---

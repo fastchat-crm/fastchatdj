@@ -17,6 +17,10 @@ from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_A
                                      que_pasara_canales,
                                      crear_asistente, normalizar_borrador, pestanas_asistente, que_pasara)
 from seguridad.perfiles import ADMINISTRATIVO
+from crm.acciones_asistente import (TIPOS as TIPOS_ACCION, acciones_de, guardar_accion, herramientas_http_de,
+                                    presentar as presentar_accion, probar as probar_accion, tipo_de,
+                                    tipos_disponibles)
+from crm.permisos_departamento import endpoints_visibles
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
     ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, claves_asignables
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
@@ -630,6 +634,42 @@ def entrenamiento_ia_view(request):
                                                              con_ia=request.POST.get('sin_ia') != '1')
                         return JsonResponse({'result': True, 'borrador': borrador, 'aviso': aviso,
                                              'que_pasara': que_pasara(borrador)})
+                    elif action in ('accion_guardar', 'accion_estado', 'accion_quitar', 'accion_probar'):
+                        # «Acciones» del asistente (lote 4).
+                        agente = AgentesIA.objects.get(pk=int(request.POST['agente']), perfil=perfil)
+                        es_admin = data.get('perfil_activo') == ADMINISTRATIVO
+                        if action == 'accion_guardar':
+                            accion = guardar_accion(agente, request.POST, request.user, es_admin)
+                            log(f"Guardó la acción «{accion.nombre_amigable}» del asistente {agente}", request, "change",
+                                obj=agente.id)
+                            return JsonResponse([{'error': False, 'to': f'{request.path}?action=procedimiento&id='
+                                                                        f'{agente.id}&pestana=acciones'}], safe=False)
+                        accion = acciones_de(agente).filter(pk=int(request.POST['id'])).first()
+                        if accion is None:
+                            raise ValueError('Esa acción ya no existe. Recarga la página.')
+                        if action == 'accion_probar':
+                            try:
+                                valores = json.loads(request.POST.get('valores') or '{}')
+                            except json.JSONDecodeError:
+                                valores = {}
+                            resultado = probar_accion(accion, valores if isinstance(valores, dict) else {},
+                                                      request.user, de_verdad=request.POST.get('de_verdad') == '1')
+                            return JsonResponse({'result': True, **resultado})
+                        if TIPOS_ACCION[tipo_de(accion)]['tecnica'] and not es_admin:
+                            raise ValueError('Las acciones con sistemas conectados se cambian en el perfil Administrador.')
+                        if action == 'accion_estado':
+                            accion.activo = request.POST.get('activa') == '1'
+                            accion.save(update_fields=['activo'])
+                            estado = 'encendió' if accion.activo else 'apagó'
+                            log(f"{estado.capitalize()} la acción «{accion.nombre_amigable}» del asistente {agente}",
+                                request, "change", obj=agente.id)
+                        else:
+                            accion.status = False
+                            accion.save(request)
+                            log(f"Quitó la acción «{accion.nombre_amigable}» del asistente {agente}", request, "del",
+                                obj=agente.id)
+                        return JsonResponse([{'error': False, 'to': f'{request.path}?action=procedimiento&id='
+                                                                    f'{agente.id}&pestana=acciones'}], safe=False)
                     elif action in ('canales_previa', 'canales_guardar'):
                         # «Canales y horario» (lote 3): qué cuentas usan el asistente y con qué modo.
                         agente = AgentesIA.objects.get(pk=int(request.POST['id']), perfil=perfil)
@@ -1707,7 +1747,13 @@ def entrenamiento_ia_view(request):
                             data['detalles_existentes'] = filtro.obtener_detalles_agente()
                             data['regla_fin'] = getattr(filtro, 'regla_fin', None)
                             data['acciones_fin'] = data['regla_fin'].acciones.filter(status=True) if data['regla_fin'] else []
-                            data['herramientas'] = filtro.herramientas.filter(status=True).order_by('nombre')
+                            # Acciones del asistente (lote 4) aparte de las herramientas HTTP de siempre.
+                            _es_admin = data.get('perfil_activo') == ADMINISTRATIVO
+                            data['herramientas'] = herramientas_http_de(filtro)
+                            data['acciones'] = [presentar_accion(h, _es_admin) for h in acciones_de(filtro)]
+                            data['tipos_accion'] = tipos_disponibles(_es_admin)
+                            data['sistemas_accion'] = (endpoints_visibles(request.user).filter(status=True)
+                                                       .order_by('nombre') if _es_admin else [])
                             # Catálogo de departamentos para el botón
                             # "Regenerar desde depto" en el tab Herramientas.
                             from crm.models import DepartamentoChatBot

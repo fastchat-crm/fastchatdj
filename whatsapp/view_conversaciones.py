@@ -33,7 +33,8 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
     MENSAJE_SESION_PAUSADA,
 )
-from .funciones_atencion import borrador_asistente, descartar_borrador_asistente
+from .funciones_atencion import (borrador_asistente, descartar_borrador_asistente, propuestas_pendientes,
+                                 resolver_propuesta)
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
 from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, tramo, url_del_tramo, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -576,6 +577,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                 'es_tradicional': (conversacion.sesion.modo_bot or '') == 'tradicional',
                 'referral': referral_data,
                 'borrador_asistente': borrador_asistente(conversacion),
+                'propuestas_asistente': propuestas_pendientes(conversacion),
                 'clasificacion_id': conversacion.clasificacion,
                 'clasificacion_label': conversacion.get_clasificacion_display(),
                 'clasificacion_color': conversacion.get_estado_color_clasificacion(),
@@ -586,7 +588,8 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
             conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET.get('pk') or 0))
             if not puede_ver_conversacion(request.user, conversacion):
                 return JsonResponse({'result': False, 'message': 'No autorizado.'})
-            return JsonResponse({'result': True, 'texto': borrador_asistente(conversacion)})
+            return JsonResponse({'result': True, 'texto': borrador_asistente(conversacion),
+                                 'propuestas': propuestas_pendientes(conversacion)})
         elif action == 'ver_estadisticas':
             try:
                 conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
@@ -1209,6 +1212,16 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                         return JsonResponse(res_json, safe=False)
                     else:
                         raise NameError(f'Error al asignar: {form.errors}')
+                elif action == 'resolver-propuesta':
+                    # Modo «Sugerir» (lote 4): el asesor aprueba o descarta lo que el asistente propuso hacer.
+                    filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
+                    if not puede_ver_conversacion(request.user, filtro):
+                        raise ValueError('No tienes acceso a esta conversación.')
+                    aprobar = request.POST.get('aprobar') == '1'
+                    resultado = resolver_propuesta(filtro, int(request.POST['propuesta']), aprobar)
+                    log(f"{'Aprobó' if aprobar else 'Descartó'} una propuesta del asistente en la conversación "
+                        f"{filtro.id}: {resultado}"[:900], request, "change", obj=filtro.id)
+                    return JsonResponse({'error': False, 'message': resultado})
                 elif action == 'descartar-borrador':
                     filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
                     if not puede_ver_conversacion(request.user, filtro):

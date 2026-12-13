@@ -1,0 +1,121 @@
+<section class="ia-acciones-asistente" id="iaAcciones" data-ruta="{{ ruta_post }}" data-agente="{{ filtro.pk }}" aria-labelledby="iaAccionesTitulo">
+    <div class="ia-acciones-cabecera">
+        <div>
+            <h3 class="ia-seccion-titulo" id="iaAccionesTitulo">Lo que el asistente puede hacer</h3>
+            <p class="ia-ayuda">Además de responder, el asistente puede hacer estas acciones. Cada una dice qué pasa al usarla y se puede probar sin cambiar nada.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" data-accion-nueva>
+            <i class="fa fa-plus" aria-hidden="true"></i>Agregar acción
+        </button>
+    </div>
+    {% for a in acciones %}
+        <article class="ia-accion" data-accion="{{ a.id }}">
+            <div class="ia-accion-cabecera">
+                <h4 class="ia-accion-titulo">{{ a.nombre }}</h4>
+                <span class="ia-modo{% if a.activa %} ia-modo-piloto{% endif %}"><i class="fa fa-circle" aria-hidden="true"></i>{% if a.activa %}Encendida{% else %}Apagada{% endif %}</span>
+            </div>
+            <p class="ia-accion-para">{{ a.para_que }}</p>
+            <p class="ia-accion-subtitulo">Esto es lo que pasará</p>
+            <ul class="ia-accion-lista">
+                {% for linea in a.que_pasara %}<li>{{ linea }}</li>{% endfor %}
+            </ul>
+            <div class="ia-accion-botones">
+                <button type="button" class="btn btn-sm btn-secondary" data-accion-probar>Probar</button>
+                {% if a.editable %}
+                    <button type="button" class="btn btn-sm btn-secondary" data-accion-editar>Editar</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-accion-estado="{% if a.activa %}0{% else %}1{% endif %}">{% if a.activa %}Apagar{% else %}Encender{% endif %}</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-accion-quitar>Quitar</button>
+                {% endif %}
+            </div>
+        </article>
+    {% empty %}
+        <p class="ia-vacio-texto">Todavía no tiene acciones: por ahora solo responde. Agrega «Pasar a un humano» para que pueda derivar a un asesor.</p>
+    {% endfor %}
+    {{ acciones|json_script:"iaAccionesDatos" }}
+    <div class="ia-canales-aviso d-none" id="iaAccionesAviso" role="status"></div>
+</section>
+
+<div class="modal fade" id="modalAccion" tabindex="-1" aria-labelledby="modalAccionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title ca-titulo" id="modalAccionTitulo">Acción del asistente</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="accionId">
+                <div class="mb-3">
+                    <label class="form-label" for="accionTipo">Qué hace</label>
+                    <select class="form-select" id="accionTipo">
+                        {% for clave, nombre in tipos_accion %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="accionNombre">Nombre visible</label>
+                    <input type="text" class="form-control" id="accionNombre" maxlength="120">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="accionCuando">Cuándo usarla</label>
+                    <textarea class="form-control" id="accionCuando" rows="2" maxlength="600" placeholder="Ej: cuando el cliente quiera saber dónde está su pedido."></textarea>
+                </div>
+                <div class="mb-3" data-campo-tipo="pasar_a_humano">
+                    <label class="form-label" for="accionFrases">Frases que la activan</label>
+                    <input type="text" class="form-control" id="accionFrases" maxlength="300" placeholder="Ej: asesor, hablar con una persona, reclamo">
+                </div>
+                {% if sistemas_accion %}
+                    <div data-campo-tipo="consultar_sistema enviar_a_sistema">
+                        <div class="mb-3">
+                            <label class="form-label" for="accionSistema">Sistema conectado</label>
+                            <select class="form-select" id="accionSistema">
+                                {% for s in sistemas_accion %}<option value="{{ s.pk }}">{{ s.nombre }} · {{ s.base_url }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="accionRuta">Ruta</label>
+                            <input type="text" class="form-control" id="accionRuta" maxlength="300" placeholder="/pedidos/{numero}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="accionCampos">Datos que pide al cliente</label>
+                            <input type="text" class="form-control" id="accionCampos" maxlength="300" placeholder="numero, cedula">
+                            <div class="form-text">Separados por coma, en minúsculas. Los que están en la ruta entre llaves van ahí; los demás, como consulta o cuerpo.</div>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="ca-alerta d-none" id="accionError" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="accionGuardar">Guardar acción</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalProbarAccion" tabindex="-1" aria-labelledby="modalProbarAccionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title ca-titulo" id="modalProbarAccionTitulo">Probar acción</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="ia-ayuda">Escribe datos de ejemplo, como si los diera un cliente. No cambia nada.</p>
+                <div id="probarCampos"></div>
+                <section class="ia-que-pasara d-none" id="probarResultado" aria-live="polite">
+                    <h3 class="ia-seccion-titulo">Esto es lo que pasaría</h3>
+                    <ul></ul>
+                    <pre class="ia-probar-respuesta d-none" id="probarRespuesta"></pre>
+                </section>
+                <div class="form-check mt-3 d-none" id="probarDeVerdadCaja">
+                    <input class="form-check-input" type="checkbox" id="probarDeVerdad">
+                    <label class="form-check-label" for="probarDeVerdad">Consultar el sistema de verdad (solo lee, no cambia nada)</label>
+                </div>
+                <div class="ca-alerta d-none" id="probarError" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" id="probarEjecutar">Probar</button>
+            </div>
+        </div>
+    </div>
+</div>

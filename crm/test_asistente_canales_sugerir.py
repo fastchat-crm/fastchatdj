@@ -238,7 +238,7 @@ class SugerirTest(ConDatos):
         self.assertEqual(atencion.borrador_asistente(conv), '')
         conv = self.entrante(self.qr, texto='¿Y armazones?', mid='in-2')
         self.assertEqual(self.normal.get(BANDEJA, {'action': 'borrador-asistente', 'pk': conv.pk}, **AJAX).json(),
-                         {'result': True, 'texto': RESPUESTA})
+                         {'result': True, 'texto': RESPUESTA, 'propuestas': []})
         canal = mock.Mock(group_send=mock.AsyncMock())
         baileys_mod.process_sent_message(self.qr, {'id': 'TEL-9', 'from': NUMERO, 'fromMe': True,
                                                    'message': {'conversation': 'Te llamo'}, 'origen': 'telefono'}, canal)
@@ -269,6 +269,7 @@ class ServicioEnBorradorTest(SimpleTestCase):
         plantilla = open(os.path.join(raiz, 'whatsapp/templates/whatsapp/conversaciones/listado.html'),
                          encoding='utf-8').read()
         self.assertLess(plantilla.index('id="sugerencia-asistente"'), plantilla.index('id="footer-mensaje-input"'))
-        self.assertIn("window.sugerenciaAsistente.mostrar(response.conversacion_id, response.borrador_asistente || '')",
+        self.assertIn("window.sugerenciaAsistente.mostrar(response.conversacion_id, response.borrador_asistente || '', "
+                      "response.propuestas_asistente || [])",
                       plantilla)
         self.assertIn('/static/js/whatsapp/sugerencia_asistente.js', plantilla)

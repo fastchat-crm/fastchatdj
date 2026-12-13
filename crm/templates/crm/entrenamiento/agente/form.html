@@ -53,7 +53,7 @@
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-herramientas" type="button">
             <i class="fas fa-bolt" aria-hidden="true"></i>Acciones
-            {% if herramientas %}<span class="ia-pestana-total">{{ herramientas|length }}</span>{% endif %}
+            {% if acciones %}<span class="ia-pestana-total">{{ acciones|length }}</span>{% endif %}
         </button>
     </li>
     <li class="nav-item">
@@ -899,6 +899,10 @@
 
     {% if filtro %}
     <div class="tab-pane fade" id="at-herramientas">
+        {% include 'crm/entrenamiento/agente/_acciones.html' %}
+        {% if perfil_activo == 'administrativo' %}
+        <section class="ia-herramientas-http" aria-labelledby="iaHttpTitulo">
+        <h3 class="ia-seccion-titulo" id="iaHttpTitulo">Herramientas HTTP (avanzado)</h3>
         <link rel="stylesheet" href="{% static 'stylenew/herramienta_agente.css' %}">
 
         <div class="guide-callout">
@@ -940,9 +944,19 @@
         <div id="h-content">
             {% include 'crm/entrenamiento/herramienta/lista.html' with herramientas=herramientas agente=filtro deptos_disponibles_regen=deptos_disponibles_regen %}
         </div>
+        </section>
+        {% elif herramientas %}
+        <section class="ia-herramientas-http" aria-labelledby="iaHttpTitulo">
+            <h3 class="ia-seccion-titulo" id="iaHttpTitulo">Otras acciones</h3>
+            <p class="ia-ayuda">Las configuró el administrador de la plataforma.</p>
+            <ul class="ia-accion-lista">
+                {% for h in herramientas %}<li><strong>{{ h.nombre_amigable }}</strong>{% if not h.activo %} · apagada{% endif %}</li>{% endfor %}
+            </ul>
+        </section>
+        {% endif %}
     </div>
 
-    {# Scripts y estilos de Herramientas (cargan en tab-show) #}
+    {% if perfil_activo == 'administrativo' %}
     <script>
     (function() {
         'use strict';
@@ -1167,6 +1181,7 @@
         });
     })();
     </script>
+    {% endif %}
     {% endif %}
 
     {% if filtro and perfil_activo == 'administrativo' %}
