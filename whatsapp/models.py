@@ -101,10 +101,6 @@ class SesionWhatsApp(ModeloBase):
         verbose_name='Modo del bot',
         help_text='Define si la sesión responde con flujo tradicional, agente IA, híbrido o sólo humanos.'
     )
-    solo_sugerir = models.BooleanField(
-        default=False, verbose_name='El asistente solo sugiere',
-        help_text='Modo «Sugerir»: el asistente no le escribe al cliente; deja un borrador y el asesor lo envía.'
-    )
     departamento_default = models.ForeignKey(
         'crm.DepartamentoChatBot', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='sesiones_default',
@@ -599,10 +595,6 @@ class ConversacionWhatsApp(ModeloBase):
     fromMe = models.BooleanField('¿From Me?', default=False)
     # IA y asignación
     ai_activo = models.BooleanField('Bot activo', default=True)
-    borrador_asistente = models.TextField(
-        'Borrador del asistente', blank=True, default='',
-        help_text='Respuesta que propuso el asistente en modo «Sugerir»; el asesor la usa o la descarta.'
-    )
     asignado_a = models.ForeignKey(
         Usuario, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='conversaciones_asignadas', verbose_name='Asignado a'
