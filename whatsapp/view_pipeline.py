@@ -173,7 +173,7 @@ def pipelineView(request):
                             'pipeline': nueva.pipeline.nombre,
                             'valor': float(card.valor_estimado or 0),
                             'moneda': card.moneda or 'USD',
-                        })
+                        }, usuario=card.conversacion.contacto.sesion.usuario_id)
                     return JsonResponse({'error': False})
 
                 if action == 'agregar_card':

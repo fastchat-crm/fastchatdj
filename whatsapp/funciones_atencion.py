@@ -312,29 +312,28 @@ def _aprobar_paso_de_regla(conversacion, detalle):
     return texto
 
 
-def _es_del_asesor(mensaje, sesion):
-    return not mensaje.ia_generado and not mensaje.es_automatico and (
-        mensaje.agente_id is not None or mensaje.remitente in ((sesion.numero or ''), ''))
-
-
 def avisar_respuesta_del_asesor(conversacion, mensaje, origen):
     """Lote 7: dispara «El asesor respondió» para las reglas (desde la bandeja, el teléfono por QR o la app en Meta).
-    Lleva si es su primera respuesta en la conversación. Nunca falla: es un aviso."""
+    Lleva si es su primera respuesta en la conversación. Si ninguna regla escucha este evento no consulta la base.
+    Nunca falla: es un aviso."""
     try:
-        from automatizacion.motor import disparar
+        from django.db.models import Q
+        from automatizacion.motor import disparar, eventos_con_reglas
         from automatizacion.reglas import EVENTO_ASESOR_RESPONDIO
         from .models import MensajeWhatsApp
+        if EVENTO_ASESOR_RESPONDIO not in eventos_con_reglas():
+            return
         contacto = conversacion.contacto
         sesion = contacto.sesion
-        humanos = sum(1 for m in MensajeWhatsApp.objects.filter(conversacion=conversacion, ia_generado=False,
-                                                                es_automatico=False).only(
-            'ia_generado', 'es_automatico', 'agente_id', 'remitente') if _es_del_asesor(m, sesion))
+        hubo_otra = (MensajeWhatsApp.objects.filter(conversacion=conversacion, ia_generado=False, es_automatico=False)
+                     .filter(Q(agente__isnull=False) | Q(remitente__in=[sesion.numero or '', '']))
+                     .exclude(pk=getattr(mensaje, 'pk', None)).exists())
         disparar(EVENTO_ASESOR_RESPONDIO, {
             'conversacion_id': conversacion.pk, 'contacto_id': contacto.pk,
             'contacto_nombre': contacto.contacto_nombre or '', 'numero': contacto.contacto_numero or '',
             'canal': contacto.canal or '', 'sesion_id': sesion.pk, 'sesion': sesion.nombre or '',
             'texto': (getattr(mensaje, 'mensaje', '') or '')[:1000], 'origen': origen,
-            'primera_respuesta': 'si' if humanos <= 1 else 'no',
+            'primera_respuesta': 'no' if hubo_otra else 'si',
         }, usuario=sesion.usuario_id)
     except Exception:
         logger.exception('No se pudo avisar la respuesta del asesor conv=%s', getattr(conversacion, 'pk', None))

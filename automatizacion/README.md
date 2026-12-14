@@ -189,7 +189,9 @@ Las reglas no deciden quién contesta: corren con el cron (menos de un minuto de
 conversación está en «Sugerir», el paso queda como propuesta en la bandeja (`registrar_propuesta_de_regla`) y el log
 lo dice; «Aprobar» lo hace de verdad (`motor.ejecutar_accion`). Sin conversación donde proponerlo, no se hace.
 **Eventos frecuentes**: `mensaje_recibido` y `asesor_respondio` solo consultan la base si alguna regla encendida los
-escucha (`motor.eventos_con_reglas`, en el estado compartido, se borra al guardar una regla).
+escucha (`motor.eventos_con_reglas`, en el estado compartido, se borra al guardar una regla);
+`avisar_respuesta_del_asesor` lo mira antes de calcular `primera_respuesta` (un `exists` de otro mensaje del asesor).
+`oportunidad_ganada` lleva el dueño de la cuenta también desde el tablero (`whatsapp/view_pipeline.py`).
 
 **Pantalla:** «Reglas listas para usar» (`?action=reglas_listas`, se carga aparte para no sumar consultas al
 listado): seis plantillas armadas con las etiquetas y el embudo por defecto de la organización (`reglas.catalogo`):

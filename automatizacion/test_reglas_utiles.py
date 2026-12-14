@@ -324,3 +324,52 @@ class EnPalabrasTest(ConReglas):
         asesor = reglas.que_pasara(self.encender('cotizacion_enviada'))[0]
         self.assertTrue(cliente.startswith('Cuándo: El cliente escribió, si lo que escribió el cliente contiene'), cliente)
         self.assertTrue(asesor.startswith('Cuándo: El asesor respondió, si lo que escribió el asesor contiene'), asesor)
+
+
+class AsesorRespondioSinReglasTest(ConReglas):
+    def test_sin_reglas_que_escuchen_la_respuesta_del_asesor_no_consulta_la_base(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        numero = self.numero()
+        self.entrante(self.qr, f'A-{numero}', texto='hola', numero=numero)
+        conv = self.conversacion_de(self.qr, numero)
+        mensaje = MensajeWhatsApp.objects.create(conversacion=conv, remitente=self.qr.numero, mensaje='Hola, soy Ana',
+                                                 fecha=conv.contacto.fecha_ultimo_mensaje, agente=self.ana)
+        motor.eventos_con_reglas()
+        with CaptureQueriesContext(connection) as consultas, \
+                mock.patch('automatizacion.motor.disparar', wraps=DISPARAR) as disparar:
+            atencion.avisar_respuesta_del_asesor(conv, mensaje, 'bandeja')
+        self.assertEqual(len(consultas), 0)
+        disparar.assert_not_called()
+
+    def test_con_regla_la_primera_respuesta_y_las_siguientes(self):
+        self.encender('asesor_al_embudo')
+        numero = self.numero()
+        self.entrante(self.qr, f'A-{numero}', texto='hola', numero=numero)
+        conv = self.conversacion_de(self.qr, numero)
+        primeras = []
+        for texto in ('Hola, soy Ana', 'Te escribo de nuevo'):
+            mensaje = MensajeWhatsApp.objects.create(conversacion=conv, remitente=self.qr.numero, mensaje=texto,
+                                                     fecha=conv.contacto.fecha_ultimo_mensaje, agente=self.ana)
+            with mock.patch('automatizacion.motor.disparar', wraps=DISPARAR) as disparar:
+                atencion.avisar_respuesta_del_asesor(conv, mensaje, 'bandeja')
+            primeras.append(disparar.call_args.args[1]['primera_respuesta'])
+        self.assertEqual(primeras, ['si', 'no'])
+
+
+class TableroGanadoTest(ConReglas):
+    def test_mover_al_ganado_desde_el_tablero_dispara_las_reglas_del_dueno(self):
+        ganado = EtapaPipeline.objects.create(pipeline=self.pipeline, nombre='Cerrado Ganado', orden=9, es_ganado=True)
+        regla = Automatizacion.objects.create(usuario=self.dueno, nombre='Ganada', evento='oportunidad_ganada')
+        AccionAutomatizacion.objects.create(automatizacion=regla, tipo='agregar_etiqueta',
+                                            parametros={'etiqueta': 'Interesado'}, orden=0)
+        numero = self.numero()
+        self.entrante(self.qr, f'A-{numero}', texto='hola', numero=numero)
+        conv = self.conversacion_de(self.qr, numero)
+        card = ConversacionEnPipeline.objects.create(conversacion=conv, etapa=self.nuevo, usuario_creacion=self.dueno)
+        with mock.patch('whatsapp.services_capi.reportar_purchase'):
+            r = self.cliente().post('/whatsapp/pipeline/', {'action': 'mover_card', 'card_id': card.pk,
+                                                            'etapa_id': ganado.pk}).json()
+        self.assertFalse(r['error'])
+        ejecucion = EjecucionAutomatizacion.objects.get(automatizacion=regla)
+        self.assertEqual((ejecucion.contexto['etapa'], ejecucion.contexto['conversacion_id']), ('Cerrado Ganado', conv.pk))

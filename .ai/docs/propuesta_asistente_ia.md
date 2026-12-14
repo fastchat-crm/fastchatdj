@@ -701,8 +701,10 @@ contesta; pasar a un asesor y devolver al bot usan `pasar_a_humano` y `devolver_
 (Baileys) y Meta (el eco de la app también dispara «El asesor respondió»). Una regla solo corre con los datos de su
 organización (cuentas, etiquetas y embudos).
 
-**Hallazgo, sin tocar:** el tablero del embudo (`whatsapp/view_pipeline.py`, `mover_card`) dispara «Se ganó una
-oportunidad» sin dueño, así que esas reglas nunca corren desde el tablero (sí desde `mover_a_etapa`).
+**Arreglado después del lote:** el tablero del embudo (`whatsapp/view_pipeline.py`, `mover_card`) disparaba «Se ganó
+una oportunidad» sin dueño y esas reglas nunca corrían desde el tablero; ahora pasa el dueño de la cuenta, como
+`mover_a_etapa`. «El asesor respondió» no consulta la base si ninguna regla lo escucha y sabe si es la primera
+respuesta con una sola consulta (`exists`).
 
 **Pendiente:** «Iniciar menú» y «Pausar el asistente» como pasos; retirar Secuencias (la propuesta lo ponía en este
 lote; queda para cuando el dueño lo confirme).
