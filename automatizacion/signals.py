@@ -133,3 +133,12 @@ def registro_creado(sender, instance, created, **kwargs):
         }, usuario=dueno_de_usuario(instance.objeto.usuario_id))
     except Exception:
         logger.exception('No se pudo emitir registro_creado para el registro %s', instance.pk)
+
+
+@receiver(post_save, sender='automatizacion.Automatizacion', dispatch_uid='automatizacion_eventos_activos_guardar')
+def regla_guardada(sender, instance, **kwargs):
+    """Lote 7: una regla nueva, encendida, apagada o borrada (borrado lógico) cambia qué eventos escuchan las reglas
+    (`motor.eventos_con_reglas`)."""
+    from whatsapp import estado_compartido
+    from .motor import CLAVE_EVENTOS_ACTIVOS
+    estado_compartido.delete(CLAVE_EVENTOS_ACTIVOS)

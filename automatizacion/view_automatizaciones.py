@@ -15,18 +15,20 @@ from crm.funciones_asistente import pestanas_automatizaciones
 from .motor import dueno_de_usuario, equipo_del_dueno
 
 from .models import (
-    ACCION_CHOICES,
     ACCION_ESPERAR,
     ACCION_NOTIFICAR,
-    CAMPOS_POR_EVENTO,
     ESTADO_CANCELADA,
-    EVENTO_CHOICES,
-    OPERADOR_CHOICES,
     UNIDAD_CHOICES,
     AccionAutomatizacion,
     Automatizacion,
     EjecucionAutomatizacion,
 )
+from .reglas import ACCION_MOVER_NEGOCIO, ErrorRegla, dueno_y_equipo, encender_plantilla, entero, etapas_de, \
+    opciones_de_etapa, plantillas_para, probar, probar_plantilla, que_pasara, resumen_paso
+from .reglas import ACCIONES as ACCION_CHOICES
+from .reglas import CAMPOS as CAMPOS_POR_EVENTO
+from .reglas import EVENTOS as EVENTO_CHOICES
+from .reglas import OPERADORES as OPERADOR_CHOICES
 
 # Operadores que no llevan valor a comparar: preguntan por presencia.
 OPERADORES_SIN_VALOR = ('existe', 'vacio')
@@ -52,6 +54,12 @@ def _automatizacion(request, pk):
 def automatizacionesView(request):
     if request.method == 'POST':
         return _procesar_accion(request)
+    if request.GET.get('action') == 'reglas_listas':
+        # Lote 7: las reglas listas para usar se cargan aparte para no sumar consultas al listado.
+        from django.template.loader import render_to_string
+        return JsonResponse({'result': True, 'html': render_to_string(
+            'automatizacion/_reglas_listas_tarjetas.html', {'plantillas': plantillas_para(request.user.pk)},
+            request=request)})
 
     data = {
         'titulo': 'Automatizaciones',
@@ -73,8 +81,12 @@ def automatizacionesView(request):
               '&' + urlencode({PARAMETRO_EJECUCIONES: pagina_ejecuciones}) if pagina_ejecuciones else '')
     automatizaciones = data['listado']
     etiquetas_operador = dict(OPERADOR_CHOICES)
+    eventos = dict(EVENTO_CHOICES)
     for a in automatizaciones:
-        a.resumen_pasos = ' → '.join(paso.resumen() for paso in a.pasos) or 'Sin acciones'
+        a.resumen_pasos = ' → '.join(resumen_paso(paso) for paso in a.pasos) or 'Sin acciones'
+        # Lote 7: «Esto es lo que pasará» en palabras y el nombre del disparador (también los nuevos).
+        a.que_pasara = que_pasara(a, a.pasos)
+        a.evento_texto = eventos.get(a.evento, a.evento)
         # Texto legible de las condiciones para mostrarlo en la tarjeta.
         a.condiciones_texto = [
             '{} {} {}'.format(
@@ -90,6 +102,8 @@ def automatizacionesView(request):
     # Pestañas de Automatizaciones (lote 1 del Asistente): «Menús del chat» (el lienzo de siempre) y «Reglas».
     data['pestanas'] = pestanas_automatizaciones(request.user, 'reglas')
     data['pestanas_titulo'] = 'Automatizaciones'
+    # Lote 7: etapas de los embudos de la organización para el paso «Mover el negocio».
+    data['etapas_regla'] = opciones_de_etapa(dueno_y_equipo(request.user.pk)[1])
     data['eventos'] = EVENTO_CHOICES
     data['tipos_accion'] = ACCION_CHOICES
     data['unidades'] = UNIDAD_CHOICES
@@ -148,6 +162,26 @@ def _procesar_accion(request):
                 return _mover_accion(request)
             if action == 'cancelar_ejecucion':
                 return _cancelar_ejecucion(request)
+            if action == 'plantilla_encender':
+                # Lote 7: enciende una regla lista para usar (la crea con los datos de la organización o la reactiva).
+                try:
+                    regla = encender_plantilla(request.user, (request.POST.get('clave') or '').strip(), request)
+                except ErrorRegla as ex:
+                    return JsonResponse({'error': True, 'message': str(ex)})
+                log(f'Regla lista encendida: {regla.nombre}', request, 'add', obj=regla.id)
+                return JsonResponse({'error': False, 'message': f'«{regla.nombre}» encendida.', 'reload': True})
+            if action == 'regla_probar':
+                # Lote 7: con un mensaje de ejemplo dice si la regla se activaría y qué haría. No toca nada.
+                texto = request.POST.get('texto') or ''
+                if request.POST.get('clave'):
+                    resultado = probar_plantilla(request.user.pk, request.POST['clave'], texto)
+                    if resultado is None:
+                        return JsonResponse({'error': True, 'message': 'Esa regla lista ya no existe.'})
+                    return JsonResponse({'error': False, **resultado})
+                automatizacion = _automatizacion(request, entero(request.POST.get('pk')))
+                if not automatizacion:
+                    return JsonResponse({'error': True, 'message': 'No se encontró la regla.'})
+                return JsonResponse({'error': False, **probar(automatizacion, texto)})
     except Exception as ex:
         return JsonResponse({'error': True, 'message': f'Error al procesar la solicitud: {ex}'})
 
@@ -245,8 +279,8 @@ def _serializar_accion(accion):
     return {
         'id': accion.id,
         'tipo': accion.tipo,
-        'tipo_label': accion.get_tipo_display(),
-        'resumen': accion.resumen(),
+        'tipo_label': dict(ACCION_CHOICES).get(accion.tipo, accion.tipo),
+        'resumen': resumen_paso(accion),
         'parametros': accion.parametros or {},
         'orden': accion.orden,
     }
@@ -300,6 +334,14 @@ def _guardar_accion(request):
             cantidad = 0
         if cantidad <= 0:
             return JsonResponse({'error': True, 'message': 'La espera tiene que ser mayor a cero.'})
+
+    if tipo == ACCION_MOVER_NEGOCIO:
+        equipo = _equipo_de(automatizacion)
+        etapas = etapas_de(equipo)
+        if not etapas.filter(pk=entero(parametros.get('etapa_id'))).exists():
+            return JsonResponse({'error': True, 'message': 'Elige una etapa de tus embudos.'})
+        if parametros.get('desde_etapa_id') and not etapas.filter(pk=entero(parametros.get('desde_etapa_id'))).exists():
+            return JsonResponse({'error': True, 'message': 'Elige una etapa de origen de tus embudos.'})
 
     if tipo == ACCION_NOTIFICAR:
         try:

@@ -170,6 +170,35 @@ conserva la página del otro en la URL.
 `automatizacion/test_dueno.py` y `automatizacion/test_listado.py` (SQLite en memoria,
 `correr_pruebas.py automatizacion.test_dueno automatizacion.test_listado`).
 
+## Reglas útiles (lote 7 del Asistente, 14-dic-2026)
+
+Todo en `reglas.py`, sin tocar `models.py` ni migraciones: los códigos nuevos son textos y la pantalla valida contra
+`reglas.EVENTOS`, `reglas.ACCIONES` y `reglas.OPERADORES` (los de `models.py` más los nuevos).
+
+| Qué | Código | Detalle |
+|---|---|---|
+| Disparador «El cliente escribió» | `mensaje_recibido` | `whatsapp/procesar_mensaje.py`, junto a la decisión única `quien_atiende` (lote 6). Contexto: `texto`, `primer_mensaje` (si/no), `quien` (el motivo de la decisión), `conversacion_id`, `contacto_id`, `contacto_nombre`, `numero`, `canal`, `sesion_id`, `sesion` |
+| Disparador «El asesor respondió» | `asesor_respondio` | `whatsapp.funciones_atencion.avisar_respuesta_del_asesor`: `send` de la bandeja, teléfono por QR y eco de Meta. Contexto: `texto`, `origen` (bandeja/telefono), `primera_respuesta` (si/no) y los datos del contacto |
+| Paso «Mover el negocio a una etapa» | `mover_negocio` | `whatsapp.notas_actividades.mover_a_etapa`. Parámetros: `etapa_id`, opcional `desde_etapa_id` (solo si está ahí) o `solo_si_no_esta`. Solo etapas de embudos del equipo del dueño. Si la etapa es de «ganado», informa la compra a Meta y dispara `oportunidad_ganada` con el dueño |
+| Paso «Pasar a un asesor» | `pasar_a_humano` | `funciones_atencion.pasar_a_humano` (camino único del lote 6), motivo `automatizacion`, sin aviso al cliente. Sin asesores no cambia nada (queda en el log) |
+| Paso «Devolver al bot» | `devolver_al_bot` | `funciones_atencion.devolver_al_bot` (camino único del lote 6) |
+| Condición «contiene alguna de» | `contiene_alguna` | Palabras separadas por coma; basta una |
+
+Las reglas no deciden quién contesta: corren con el cron (menos de un minuto después) y sus pasos usan los caminos
+únicos. **«Sugerir»**: antes de un paso que escribe o envía (`reglas.ACCIONES_QUE_ESCRIBEN`), si la cuenta de la
+conversación está en «Sugerir», el paso queda como propuesta en la bandeja (`registrar_propuesta_de_regla`) y el log
+lo dice; «Aprobar» lo hace de verdad (`motor.ejecutar_accion`). Sin conversación donde proponerlo, no se hace.
+**Eventos frecuentes**: `mensaje_recibido` y `asesor_respondio` solo consultan la base si alguna regla encendida los
+escucha (`motor.eventos_con_reglas`, en el estado compartido, se borra al guardar una regla).
+
+**Pantalla:** «Reglas listas para usar» (`?action=reglas_listas`, se carga aparte para no sumar consultas al
+listado): seis plantillas armadas con las etiquetas y el embudo por defecto de la organización (`reglas.catalogo`):
+etiquetar «Interesado» cuando pregunta el precio, pasar a un asesor cuando lo pide, etiquetar «Soporte» con un
+reclamo, etiquetar «Agenda» cuando quiere una cita, agregar al embudo en la primera etapa cuando el asesor responde por
+primera vez y pasar a la segunda etapa cuando el asesor envía el precio. Cada una con **«Esto es lo que pasará»**,
+**Probar** (un mensaje de ejemplo: si se activaría y qué haría, sin escribir nada) y **Encender** / **Apagar**; la
+etiqueta que falta se crea al encenderla. Cada regla del listado también muestra «Esto es lo que pasará» y «Probar».
+
 ## Pendiente
 
 - Acción para **actualizar** un registro existente (hoy solo se puede crear).

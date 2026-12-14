@@ -276,7 +276,9 @@ def resolver_propuesta(conversacion, propuesta_id, aprobar):
         raise ValueError('Esa propuesta ya no está pendiente. Recarga la conversación.')
     detalle = _detalle(TrazaMensajeIA.objects.get(pk=propuesta_id))
     resultado = 'Propuesta descartada.'
-    if aprobar:
+    if aprobar and detalle.get('accion_regla_id'):
+        resultado = _aprobar_paso_de_regla(conversacion, detalle)
+    elif aprobar:
         herramienta = HerramientaAgente.objects.filter(pk=detalle.get('herramienta_id'), status=True).first()
         if herramienta is None:
             raise ValueError('La acción ya no existe en el asistente.')
@@ -285,3 +287,54 @@ def resolver_propuesta(conversacion, propuesta_id, aprobar):
               numero=conversacion.contacto.from_number, nivel='info',
               detalle={'propuesta_id': propuesta_id, 'aprobada': bool(aprobar), 'resultado': resultado[:500]})
     return resultado
+
+
+def registrar_propuesta_de_regla(conversacion, accion, contexto, texto):
+    """Lote 7: en «Sugerir» un paso de una regla que escribiría o enviaría algo queda como propuesta en la bandeja."""
+    from .trazas import registrar
+    registrar(etapa=ETAPA_PROPUESTA, sesion=conversacion.contacto.sesion, conversacion=conversacion,
+              numero=conversacion.contacto.from_number, nivel='info',
+              detalle={'accion_regla_id': accion.pk, 'regla': accion.automatizacion.nombre,
+                       'contexto': contexto, 'texto': f'Regla «{accion.automatizacion.nombre}»: {texto}'[:500]})
+
+
+def _aprobar_paso_de_regla(conversacion, detalle):
+    from automatizacion.models import AccionAutomatizacion
+    from automatizacion.motor import dueno_de_usuario, ejecutar_accion
+    accion = (AccionAutomatizacion.objects.filter(pk=detalle['accion_regla_id'], status=True,
+                                                  automatizacion__status=True)
+              .select_related('automatizacion').first())
+    if accion is None or dueno_de_usuario(accion.automatizacion.usuario_id) != conversacion.contacto.sesion.usuario_id:
+        raise ValueError('Esa regla ya no existe.')
+    ok, texto = ejecutar_accion(accion, {**(detalle.get('contexto') or {}), 'conversacion_id': conversacion.pk})
+    if not ok:
+        raise ValueError(f'No se pudo hacer: {texto}')
+    return texto
+
+
+def _es_del_asesor(mensaje, sesion):
+    return not mensaje.ia_generado and not mensaje.es_automatico and (
+        mensaje.agente_id is not None or mensaje.remitente in ((sesion.numero or ''), ''))
+
+
+def avisar_respuesta_del_asesor(conversacion, mensaje, origen):
+    """Lote 7: dispara «El asesor respondió» para las reglas (desde la bandeja, el teléfono por QR o la app en Meta).
+    Lleva si es su primera respuesta en la conversación. Nunca falla: es un aviso."""
+    try:
+        from automatizacion.motor import disparar
+        from automatizacion.reglas import EVENTO_ASESOR_RESPONDIO
+        from .models import MensajeWhatsApp
+        contacto = conversacion.contacto
+        sesion = contacto.sesion
+        humanos = sum(1 for m in MensajeWhatsApp.objects.filter(conversacion=conversacion, ia_generado=False,
+                                                                es_automatico=False).only(
+            'ia_generado', 'es_automatico', 'agente_id', 'remitente') if _es_del_asesor(m, sesion))
+        disparar(EVENTO_ASESOR_RESPONDIO, {
+            'conversacion_id': conversacion.pk, 'contacto_id': contacto.pk,
+            'contacto_nombre': contacto.contacto_nombre or '', 'numero': contacto.contacto_numero or '',
+            'canal': contacto.canal or '', 'sesion_id': sesion.pk, 'sesion': sesion.nombre or '',
+            'texto': (getattr(mensaje, 'mensaje', '') or '')[:1000], 'origen': origen,
+            'primera_respuesta': 'si' if humanos <= 1 else 'no',
+        }, usuario=sesion.usuario_id)
+    except Exception:
+        logger.exception('No se pudo avisar la respuesta del asesor conv=%s', getattr(conversacion, 'pk', None))

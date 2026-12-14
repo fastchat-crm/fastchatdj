@@ -298,3 +298,75 @@
 .aut-paginacion {
     padding: 0 1rem;
 }
+
+.aut-listas {
+    margin-bottom: 8px;
+}
+
+.aut-seccion-titulo {
+    margin: 20px 0 4px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.aut-seccion-ayuda {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--bs-secondary-color);
+}
+
+.aut-que-pasara-titulo {
+    margin: 10px 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+
+.aut-que-pasara {
+    margin: 0 0 12px;
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--bs-body-color);
+}
+
+.aut-que-pasara li + li {
+    margin-top: 2px;
+}
+
+.aut-plantilla-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.aut-plantilla-botones .btn {
+    flex: 1 1 0;
+}
+
+.aut-modal-titulo {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.aut-probar-resultado {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(var(--bs-primary-rgb), .06);
+}
+
+@media (max-width: 767.98px) {
+    .aut-plantilla-botones .btn {
+        min-height: 44px;
+    }
+}
+
+.aut-cond-chips .aut-chip {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

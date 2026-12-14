@@ -774,6 +774,17 @@ def _process_incoming_message(session, event_data, channel_layer):
         # modo «Sugerir» nada sale al cliente y el asistente deja un borrador al asesor.
         _decision = quien_atiende(session, conversation, _ia_activa)
         registrar_quien_atiende(_decision, session, conversation, message, from_number)
+        # Reglas (lote 7): «El cliente escribió», con quién contesta. Solo crea la ejecución; las reglas no deciden
+        # quién atiende: sus pasos usan los caminos únicos (`pasar_a_humano`, `devolver_al_bot`).
+        from automatizacion.motor import disparar
+        from automatizacion.reglas import EVENTO_MENSAJE_RECIBIDO
+        disparar(EVENTO_MENSAJE_RECIBIDO, {
+            'conversacion_id': conversation.id, 'contacto_id': contacto.id,
+            'contacto_nombre': contacto.contacto_nombre or '', 'numero': contacto.contacto_numero or '',
+            'canal': contacto.canal or '', 'sesion_id': session.id, 'sesion': session.nombre or '',
+            'texto': (message_text or '')[:1000], 'primer_mensaje': 'si' if created else 'no',
+            'quien': _decision.motivo,
+        }, usuario=session.usuario_id)
         _modo_bot = _decision.modo
         _sugerir = _decision.sugerir
         # Claim atómico anti doble-bienvenida: dos mensajes del cliente en ráfaga

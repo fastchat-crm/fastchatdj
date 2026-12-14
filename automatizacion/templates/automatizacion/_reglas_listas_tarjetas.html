@@ -1,0 +1,27 @@
+<div class="row">
+    {% for p in plantillas %}
+        <div class="col-xl-4 col-lg-6">
+            <article class="aut-card aut-plantilla">
+                <div class="aut-card-top">
+                    <span class="aut-estado {% if p.activa %}aut-estado-on{% else %}aut-estado-off{% endif %}">{% if p.activa %}Encendida{% elif p.falta %}No disponible{% else %}Apagada{% endif %}</span>
+                </div>
+                <h6>{{ p.nombre }}</h6>
+                {% if p.para_que %}<p class="aut-desc">{{ p.para_que }}</p>{% endif %}
+                <p class="aut-que-pasara-titulo">Esto es lo que pasará</p>
+                <ul class="aut-que-pasara">
+                    {% for linea in p.que_pasara %}<li>{{ linea }}</li>{% endfor %}
+                </ul>
+                {% if not p.falta %}
+                    <div class="aut-plantilla-botones">
+                        <button type="button" class="btn btn-sm btn-secondary" data-regla-probar data-clave="{{ p.clave }}" data-nombre="{{ p.nombre }}">Probar</button>
+                        {% if p.activa %}
+                            <button type="button" class="btn btn-sm btn-secondary" data-regla-apagar="{{ p.regla_id }}">Apagar</button>
+                        {% else %}
+                            <button type="button" class="btn btn-sm btn-primary" data-plantilla-encender="{{ p.clave }}">Encender</button>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </article>
+        </div>
+    {% endfor %}
+</div>

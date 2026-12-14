@@ -29,6 +29,8 @@
         sistema: document.getElementById('accionSistema'),
         ruta: document.getElementById('accionRuta'),
         campos: document.getElementById('accionCampos'),
+        etiqueta: document.getElementById('accionEtiqueta'),
+        etapa: document.getElementById('accionEtapa'),
         error: document.getElementById('accionError')
     };
     var probar = {
@@ -100,6 +102,12 @@
         if (formulario.campos) {
             formulario.campos.value = a ? a.campos : '';
         }
+        if (a && a.etiqueta_id) {
+            formulario.etiqueta.value = a.etiqueta_id;
+        }
+        if (a && a.etapa_id) {
+            formulario.etapa.value = a.etapa_id;
+        }
         mostrar(formulario.error, '');
         mostrarCamposDelTipo();
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAccion')).show();
@@ -119,7 +127,8 @@
         var campos = {
             action: 'accion_guardar', id: formulario.id.value, tipo: formulario.tipo.value,
             nombre: formulario.nombre.value, cuando: formulario.cuando.value,
-            frases: formulario.frases ? formulario.frases.value : ''
+            frases: formulario.frases ? formulario.frases.value : '',
+            etiqueta_id: formulario.etiqueta.value, etapa_id: formulario.etapa.value
         };
         if (formulario.sistema) {
             campos.sistema_id = formulario.sistema.value;

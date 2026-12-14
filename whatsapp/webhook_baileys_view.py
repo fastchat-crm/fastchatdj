@@ -825,6 +825,8 @@ def process_sent_message(session, event_data, channel_layer):
         # contestara desde la bandeja. Sin `origen` (Node viejo) o con 'plataforma' no cambia nada.
         if event_data.get('origen') == ORIGEN_TELEFONO:
             pausar_por_respuesta_del_telefono(conversation, session, message)
+            from .funciones_atencion import avisar_respuesta_del_asesor
+            avisar_respuesta_del_asesor(conversation, message, ORIGEN_TELEFONO)
 
         # Notificar a través de WebSockets
         async_to_sync(channel_layer.group_send)(

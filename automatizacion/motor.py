@@ -85,6 +85,9 @@ def _cumple(condicion, contexto):
         return texto_esperado in texto_actual
     if operador == 'no_contiene':
         return texto_esperado not in texto_actual
+    if operador == 'contiene_alguna':
+        # Lote 7: palabras separadas por coma; basta una («precio, cuánto, costo»).
+        return any(palabra.strip() and palabra.strip() in texto_actual for palabra in texto_esperado.split(','))
     return False
 
 
@@ -137,6 +140,23 @@ def _dueno_de_accion(accion):
 # Disparo
 # ---------------------------------------------------------------------------
 
+EVENTOS_FRECUENTES = ('mensaje_recibido', 'asesor_respondio')
+CLAVE_EVENTOS_ACTIVOS = 'automatizacion:eventos_activos'
+
+
+def eventos_con_reglas():
+    """Eventos con alguna regla encendida (de cualquier organización), en el estado compartido entre procesos. Lote 7:
+    «El cliente escribió» y «El asesor respondió» llegan con cada mensaje y, si ninguna regla los escucha, no consultan
+    la base. Se borra al guardar o borrar una regla (`signals.py`); dura cinco minutos."""
+    from whatsapp import estado_compartido
+    eventos = estado_compartido.get(CLAVE_EVENTOS_ACTIVOS)
+    if eventos is None:
+        eventos = sorted(set(Automatizacion.objects.filter(activo=True, status=True)
+                             .values_list('evento', flat=True)))
+        estado_compartido.set(CLAVE_EVENTOS_ACTIVOS, eventos, ttl=300)
+    return eventos
+
+
 def disparar(evento, contexto=None, usuario=None):
     """Crea una ejecución por cada automatización activa del dueño de los datos que matchee.
 
@@ -153,6 +173,11 @@ def disparar(evento, contexto=None, usuario=None):
     if not dueno_id:
         logger.warning('Evento %s sin dueño: no se dispara ninguna automatización.', evento)
         return 0
+    try:
+        if evento in EVENTOS_FRECUENTES and evento not in eventos_con_reglas():
+            return 0
+    except Exception:
+        logger.exception('No se pudo leer qué eventos tienen reglas; se consulta la base')
     try:
         # Punto de guardado: se llama dentro de la transacción del webhook o de la petición (ATOMIC_REQUESTS).
         # Sin él, un error de base tragado aquí dejaba esa transacción inservible para el código que sigue.
@@ -361,6 +386,60 @@ def _accion_crear_registro(accion, contexto):
     return True, f'{objeto.nombre_singular} #{registro.id} creado.'
 
 
+def _conversacion_de(accion, contexto):
+    from .reglas import conversacion_del_contexto
+    return conversacion_del_contexto(contexto, _dueno_de_accion(accion))
+
+
+def _accion_mover_negocio(accion, contexto):
+    """Lote 7: mueve el negocio a una etapa de un embudo de la organización (`notas_actividades.mover_a_etapa`)."""
+    from whatsapp.models import ConversacionEnPipeline
+    from whatsapp.notas_actividades import mover_a_etapa
+    from .reglas import etapas_de
+    p = accion.parametros or {}
+    dueno = _dueno_de_accion(accion)
+    conv = _conversacion_de(accion, contexto)
+    if not conv:
+        return False, 'El evento no trae una conversación con negocio que mover.'
+    etapas = etapas_de(equipo_del_dueno(dueno))
+    etapa = etapas.filter(pk=p.get('etapa_id') or 0).first()
+    if not etapa:
+        return False, 'La etapa ya no existe en tus embudos.'
+    if p.get('solo_si_no_esta') and ConversacionEnPipeline.objects.filter(
+            status=True, conversacion=conv, etapa__pipeline_id=etapa.pipeline_id).exists():
+        return True, 'El negocio ya estaba en ese embudo: no se movió.'
+    desde = etapas.filter(pk=p['desde_etapa_id']).first() if p.get('desde_etapa_id') else None
+    if p.get('desde_etapa_id') and not desde:
+        return False, 'La etapa de origen ya no existe en tus embudos.'
+    _card, texto = mover_a_etapa(conv, etapa, usuario=None, motivo=f'Regla «{accion.automatizacion.nombre}»',
+                                 solo_desde=desde)
+    return True, texto
+
+
+def _accion_pasar_a_humano(accion, contexto):
+    """Lote 7: el paso a un asesor único del lote 6 (`funciones_atencion.pasar_a_humano`), sin aviso al cliente."""
+    from whatsapp.funciones_atencion import pasar_a_humano
+    conv = _conversacion_de(accion, contexto)
+    if not conv:
+        return False, 'El evento no trae una conversación que pasar a un asesor.'
+    asesor = pasar_a_humano(conv, motivo=f'Regla «{accion.automatizacion.nombre}»',
+                            asignacion={'motivo': 'automatizacion', 'avisar_cliente': False,
+                                        'avisar_si_ya_asignado': True})
+    if asesor is None:
+        return True, 'No hay asesores disponibles: el bot sigue atendiendo.'
+    return True, f'La atiende {asesor.get_full_name() or asesor.username}; el bot quedó en pausa.'
+
+
+def _accion_devolver_al_bot(accion, contexto):
+    """Lote 7: la vuelta al bot única del lote 6 (`funciones_atencion.devolver_al_bot`)."""
+    from whatsapp.funciones_atencion import devolver_al_bot
+    conv = _conversacion_de(accion, contexto)
+    if not conv:
+        return False, 'El evento no trae una conversación que devolver al bot.'
+    devolver_al_bot(conv)
+    return True, 'El bot vuelve a atender la conversación.'
+
+
 EJECUTORES = {
     ACCION_ENVIAR_WHATSAPP: _accion_enviar_whatsapp,
     ACCION_ENVIAR_EMAIL: _accion_enviar_email,
@@ -369,7 +448,38 @@ EJECUTORES = {
     ACCION_CREAR_REGISTRO: _accion_crear_registro,
     ACCION_WEBHOOK: _accion_webhook,
     ACCION_NOTIFICAR: _accion_notificar,
+    'mover_negocio': _accion_mover_negocio,
+    'pasar_a_humano': _accion_pasar_a_humano,
+    'devolver_al_bot': _accion_devolver_al_bot,
 }
+
+
+def ejecutar_accion(accion, contexto):
+    """Hace un paso de verdad, sin mirar el modo Sugerir. Lo usa el asesor al aprobar una propuesta de una regla."""
+    ejecutor = EJECUTORES.get(accion.tipo)
+    if not ejecutor:
+        return False, 'Tipo de acción desconocido.'
+    return ejecutor(accion, contexto or {})
+
+
+def _proponer_si_sugerir(accion, contexto):
+    """Lote 7: en una cuenta en modo «Sugerir», un paso que escribe o envía queda como propuesta para el asesor
+    (`funciones_atencion.registrar_propuesta_de_regla`). Devuelve None si hay que hacerlo, o (ok, detalle)."""
+    from crm.funciones_asistente import es_sugerir
+    from .reglas import ACCIONES_QUE_ESCRIBEN, describir_accion
+    if accion.tipo not in ACCIONES_QUE_ESCRIBEN:
+        return None
+    conv = _conversacion_de(accion, contexto)
+    contacto = conv.contacto if conv else _contacto_de(contexto, _dueno_de_accion(accion))
+    sesion = getattr(contacto, 'sesion', None)
+    if sesion is None or not es_sugerir(sesion):
+        return None
+    if conv is None:
+        return True, 'Cuenta en modo Sugerir y sin conversación donde proponerlo: no se hizo.'
+    from whatsapp.funciones_atencion import registrar_propuesta_de_regla
+    texto = describir_accion(accion, contexto)
+    registrar_propuesta_de_regla(conv, accion, contexto, texto)
+    return True, f'Propuesta para el asesor: {texto}'
 
 
 def _log(ejecucion, accion_tipo, ok, detalle):
@@ -407,7 +517,8 @@ def ejecutar(ejecucion):
             continue
 
         try:
-            ok, detalle = ejecutor(accion, ejecucion.contexto or {})
+            propuesta = _proponer_si_sugerir(accion, ejecucion.contexto or {})
+            ok, detalle = propuesta if propuesta is not None else ejecutor(accion, ejecucion.contexto or {})
         except Exception as ex:
             logger.exception('Acción %s falló en la ejecución %s', accion.tipo, ejecucion.id)
             ok, detalle = False, f'Error inesperado: {ex}'

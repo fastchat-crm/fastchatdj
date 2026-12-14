@@ -33,8 +33,8 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
     MENSAJE_SESION_PAUSADA,
 )
-from .funciones_atencion import (borrador_asistente, descartar_borrador_asistente, devolver_al_bot,
-                                 propuestas_pendientes, resolver_propuesta)
+from .funciones_atencion import (avisar_respuesta_del_asesor, borrador_asistente, descartar_borrador_asistente,
+                                 devolver_al_bot, propuestas_pendientes, resolver_propuesta)
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
 from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, tramo, url_del_tramo, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -925,6 +925,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     if campos:
                         conversacion.save(update_fields=campos)
                     descartar_borrador_asistente(conversacion)
+                    avisar_respuesta_del_asesor(conversacion, mensaje, 'bandeja')
 
                     log(f"Mensaje enviado a {conversacion.contacto_numero}", request, "add", obj=conversacion.id)
 

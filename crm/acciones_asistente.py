@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 PREFIJO = 'accion:'
 PASAR, LEAD, AGENDAR, CONSULTAR, ENVIAR = 'pasar_a_humano', 'crear_lead', 'agendar_cita', 'consultar_sistema', \
     'enviar_a_sistema'
+ETIQUETAR, MOVER = 'etiquetar', 'mover_negocio'
 NOTA_SUGERIR = ('En las cuentas en modo Sugerir no lo hace sola: queda como propuesta y el asesor la aprueba en la '
                 'bandeja.')
 NOTA_PROBAR = 'En «Probar» solo se simula: no cambia nada.'
@@ -58,6 +59,19 @@ TIPOS = {
             {'nombre': 'hora', 'tipo': 'string', 'requerido': False,
              'descripcion': 'Hora en formato HH:MM, solo si el cliente ya la eligió'},
         ],
+    },
+    ETIQUETAR: {
+        'nombre': 'Etiquetar al cliente', 'escribe': True, 'tecnica': False,
+        'para_que': 'El asistente le pone una etiqueta al contacto cuando pasa lo que tú digas (por ejemplo, '
+                    '«Interesado» cuando pregunta el precio).',
+        'llm': 'Pone una etiqueta al contacto para que el equipo lo vea en la bandeja.',
+        'parametros': [],
+    },
+    MOVER: {
+        'nombre': 'Mover el negocio', 'escribe': True, 'tecnica': False,
+        'para_que': 'El asistente mueve el negocio del cliente a una etapa de tu embudo de ventas.',
+        'llm': 'Mueve el negocio del cliente a una etapa del embudo de ventas.',
+        'parametros': [],
     },
     CONSULTAR: {
         'nombre': 'Consultar un sistema', 'escribe': False, 'tecnica': True,
@@ -133,6 +147,10 @@ def que_pasara(herramienta):
         lineas = ['Mira los horarios libres de la agenda de la cuenta para el servicio y el día que pida el cliente.',
                   'Con la hora que el cliente confirma, reserva la cita.',
                   'Si la cuenta no tiene agenda, le dice al cliente que un asesor le ayudará.']
+    elif tipo == ETIQUETAR:
+        lineas = [f'Agrega la etiqueta «{_nombre_etiqueta(config)}» al contacto. Si ya la tiene, no pasa nada.']
+    elif tipo == MOVER:
+        lineas = [f'Mueve el negocio a {_nombre_etapa(config)}. Si no estaba en ese embudo, lo agrega ahí.']
     elif tipo in (CONSULTAR, ENVIAR):
         sistema = _sistema(herramienta)
         nombre = sistema.nombre if sistema else 'un sistema que ya no existe'
@@ -194,6 +212,7 @@ def presentar(herramienta, es_administrador, usuario=None):
         'parametros': [p.get('nombre') for p in (herramienta.parametros or []) if p.get('nombre')],
         'etiquetas': dict(zip(config.get('campos') or [], _etiquetas(config))),
         'cuando': config.get('cuando', ''), 'frases': config.get('frases', ''),
+        'etiqueta_id': config.get('etiqueta_id') or '', 'etapa_id': config.get('etapa_id') or '',
         'sistema_id': config.get('sistema_id') or '',
         'ruta': _ruta_en_palabras(config) if es_administrador or config.get('creada_en') == CREADA_NORMAL else '',
         'campos': ', '.join(_etiquetas(config)),
@@ -288,6 +307,9 @@ def guardar_accion(agente, datos, usuario, es_administrador):
         if config['frases']:
             descripcion.append(f'Úsala también si el cliente dice algo como: {config["frases"]}.')
     nombre = tipo
+    if tipo in (ETIQUETAR, MOVER):
+        nombre, config = _destino_de_negocio(tipo, datos, usuario, config)
+        descripcion.append(f'Hace esto: {nombre_visible}.')
     existente = None
     if datos.get('id'):
         existente = acciones_de(agente).filter(pk=datos['id']).first()
@@ -347,6 +369,33 @@ def _texto_de_valores(valores):
     return ', '.join(f'{clave}: {valor}' for clave, valor in valores.items() if valor not in (None, '')) or 'sin datos'
 
 
+def _nombre_etiqueta(config):
+    from whatsapp.models import EtiquetaContacto
+    etiqueta = EtiquetaContacto.objects.filter(pk=config.get('etiqueta_id') or 0).first()
+    return etiqueta.nombre if etiqueta else 'una etiqueta que ya no existe'
+
+
+def _nombre_etapa(config):
+    from whatsapp.models import EtapaPipeline
+    etapa = EtapaPipeline.objects.filter(pk=config.get('etapa_id') or 0).select_related('pipeline').first()
+    return f'«{etapa.nombre}» del embudo «{etapa.pipeline.nombre}»' if etapa else 'una etapa que ya no existe'
+
+
+def _destino_de_negocio(tipo, datos, usuario, config):
+    """La etiqueta o la etapa de la acción, de la organización del usuario (lote 7). Devuelve (nombre interno, config)."""
+    from automatizacion.reglas import dueno_y_equipo, entero, etapas_de, etiquetas_de
+    _dueno, equipo = dueno_y_equipo(usuario.pk)
+    if tipo == ETIQUETAR:
+        etiqueta = etiquetas_de(equipo).filter(pk=entero(datos.get('etiqueta_id'))).first()
+        if etiqueta is None:
+            raise ErrorAccion('Elige una etiqueta de tu equipo.')
+        return f'etiquetar_{etiqueta.pk}', {**config, 'etiqueta_id': etiqueta.pk}
+    etapa = etapas_de(equipo).filter(pk=entero(datos.get('etapa_id'))).first()
+    if etapa is None:
+        raise ErrorAccion('Elige una etapa de tu embudo.')
+    return f'mover_negocio_{etapa.pk}', {**config, 'etapa_id': etapa.pk}
+
+
 def describir(herramienta, valores):
     """Una frase con lo que haría la acción con estos datos (simulación y propuesta)."""
     tipo = tipo_de(herramienta)
@@ -354,6 +403,10 @@ def describir(herramienta, valores):
         return f'Pasar la conversación a un asesor (motivo: {valores.get("motivo") or "sin motivo"}).'
     if tipo == LEAD:
         return f'Agregar al cliente al embudo de ventas (interés: {valores.get("interes") or "sin detalle"}).'
+    if tipo == ETIQUETAR:
+        return f'Ponerle la etiqueta «{_nombre_etiqueta(_config(herramienta))}» al contacto.'
+    if tipo == MOVER:
+        return f'Mover el negocio a {_nombre_etapa(_config(herramienta))}.'
     if tipo == AGENDAR:
         cuando = ' '.join(v for v in (valores.get('fecha'), valores.get('hora')) if v) or 'sin fecha'
         return f'Agendar «{valores.get("servicio") or "sin servicio"}» el {cuando}.'
@@ -396,7 +449,7 @@ def ejecutar_de_verdad(herramienta, valores, conversacion):
     propuesta."""
     tipo = tipo_de(herramienta)
     manejador = {PASAR: _pasar, LEAD: _lead, AGENDAR: _agendar, CONSULTAR: _sistema_conectado,
-                 ENVIAR: _sistema_conectado}.get(tipo)
+                 ENVIAR: _sistema_conectado, ETIQUETAR: _etiquetar, MOVER: _mover}.get(tipo)
     if manejador is None or not herramienta.activo:
         return 'ERROR: esta acción no está disponible.'
     try:
@@ -405,6 +458,33 @@ def ejecutar_de_verdad(herramienta, valores, conversacion):
         logger.exception('La acción %s falló en la conversación %s', herramienta.pk, getattr(conversacion, 'pk', None))
         _registrar(herramienta, conversacion, f'accion://{tipo}', valores, 0, '', False, type(ex).__name__)
         return 'ERROR: la acción no se pudo completar. Dile al cliente que un asesor lo revisa.'
+
+
+def _equipo_de_la_cuenta(conversacion):
+    from automatizacion.motor import equipo_del_dueno
+    return equipo_del_dueno(conversacion.contacto.sesion.usuario_id)
+
+
+def _etiquetar(herramienta, valores, conversacion):
+    from automatizacion.reglas import etiquetas_de
+    etiqueta = etiquetas_de(_equipo_de_la_cuenta(conversacion)).filter(
+        pk=_config(herramienta).get('etiqueta_id') or 0).first()
+    if etiqueta is None:
+        return 'ERROR: la etiqueta ya no existe.'
+    conversacion.contacto.etiquetas.add(etiqueta)
+    _registrar(herramienta, conversacion, 'accion://etiquetar', valores, 200, etiqueta.pk, True)
+    return f'Listo: el contacto tiene la etiqueta «{etiqueta.nombre}».'
+
+
+def _mover(herramienta, valores, conversacion):
+    from automatizacion.reglas import etapas_de
+    from whatsapp.notas_actividades import mover_a_etapa
+    etapa = etapas_de(_equipo_de_la_cuenta(conversacion)).filter(pk=_config(herramienta).get('etapa_id') or 0).first()
+    if etapa is None:
+        return 'ERROR: la etapa ya no existe en el embudo.'
+    _card, texto = mover_a_etapa(conversacion, etapa, usuario=None, motivo='Asistente')
+    _registrar(herramienta, conversacion, 'accion://mover_negocio', valores, 200, etapa.pk, True)
+    return f'Listo: {texto}'
 
 
 def _pasar(herramienta, valores, conversacion):

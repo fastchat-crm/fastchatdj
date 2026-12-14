@@ -67,6 +67,18 @@
                     <label class="form-label" for="accionFrases">Frases que la activan</label>
                     <input type="text" class="form-control" id="accionFrases" maxlength="300" placeholder="Ej: asesor, hablar con una persona, reclamo">
                 </div>
+                <div class="mb-3" data-campo-tipo="etiquetar">
+                    <label class="form-label" for="accionEtiqueta">Etiqueta</label>
+                    <select class="form-select" id="accionEtiqueta">
+                        {% for e in etiquetas_accion %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% empty %}<option value="">Tu equipo todavía no tiene etiquetas</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3" data-campo-tipo="mover_negocio">
+                    <label class="form-label" for="accionEtapa">Etapa del embudo</label>
+                    <select class="form-select" id="accionEtapa">
+                        {% for e in etapas_accion %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% empty %}<option value="">Tu equipo todavía no tiene un embudo con etapas</option>{% endfor %}
+                    </select>
+                </div>
                 {% if sistemas_accion %}
                     <div data-campo-tipo="consultar_sistema enviar_a_sistema">
                         <div class="mb-3">

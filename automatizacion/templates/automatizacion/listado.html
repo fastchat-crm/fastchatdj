@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/automatizacion/automatizacion.css?v1.3">
+    <link rel="stylesheet" href="/static/css/automatizacion/automatizacion.css?v1.5">
     <link rel="stylesheet" href="/static/css/crm/asistente.css?v1.1">
 {% endblock %}
 
@@ -19,6 +19,10 @@
             <i class="fa fa-plus me-1"></i>Nueva automatización
         </button>
     </div>
+
+    {% include 'automatizacion/_reglas_listas.html' %}
+
+    <h5 class="aut-seccion-titulo">Tus reglas</h5>
 
     {% if automatizaciones %}
         {% include 'paginacion.html' with sin_vacio=True %}
@@ -47,7 +51,7 @@
                         </div>
                         <h6>{{ a.nombre }}</h6>
                         <p class="aut-disparador">
-                            <i class="fa fa-play-circle me-1"></i>{{ a.get_evento_display }}
+                            <i class="fa fa-play-circle me-1"></i>{{ a.evento_texto }}
                         </p>
                         {% if a.condiciones_texto %}
                             <div class="aut-cond-chips">
@@ -56,14 +60,20 @@
                         {% endif %}
                         {% if a.descripcion %}<p class="aut-desc">{{ a.descripcion }}</p>{% endif %}
                         <div class="aut-flujo">{{ a.resumen_pasos }}</div>
+                        <p class="aut-que-pasara-titulo">Esto es lo que pasará</p>
+                        <ul class="aut-que-pasara">
+                            {% for linea in a.que_pasara %}<li>{{ linea }}</li>{% endfor %}
+                        </ul>
                         <div class="aut-stats">
                             <span>{{ a.total_ejecuciones }} ejecuci{% if a.total_ejecuciones == 1 %}ón{% else %}ones{% endif %}</span>
                             {% if a.pendientes %}<span class="aut-pendiente">{{ a.pendientes }} en curso</span>{% endif %}
                         </div>
-                        <button type="button" class="btn btn-sm btn-primary w-100 aut-acciones"
-                                data-pk="{{ a.id }}">
-                            <i class="fa fa-list-ol me-1"></i>Acciones
-                        </button>
+                        <div class="aut-plantilla-botones">
+                            <button type="button" class="btn btn-sm btn-secondary" data-regla-probar data-pk="{{ a.id }}" data-nombre="{{ a.nombre }}">Probar</button>
+                            <button type="button" class="btn btn-sm btn-primary aut-acciones" data-pk="{{ a.id }}">
+                                <i class="fa fa-list-ol me-1"></i>Acciones
+                            </button>
+                        </div>
                     </div>
                 </div>
             {% endfor %}
@@ -428,7 +438,7 @@ function autPintarParametros() {
         $('#accionParametros').html(autHtmlNotificar());
         return;
     }
-    $('#accionParametros').html(AUT_CAMPOS[tipo] || '');
+    $('#accionParametros').html(typeof AUT_CAMPOS[tipo] === 'function' ? AUT_CAMPOS[tipo]() : (AUT_CAMPOS[tipo] || ''));
 }
 
 $('#accionTipo').on('change', autPintarParametros);
@@ -504,4 +514,5 @@ $(document).on('click', '.accion-mover', function () {
         function () { autCargarAcciones(); });
 });
 </script>
+<script src="/static/js/automatizacion/reglas_utiles.js?v1.0"></script>
 {% endblock %}

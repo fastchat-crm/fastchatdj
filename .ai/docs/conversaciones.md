@@ -795,6 +795,13 @@ cuenta está en «Sugerir», `send` **no pausa el bot** (el asistente nunca le e
 borradores). El borrador se guarda como traza (`whatsapp/funciones_atencion.py`). Detalle en
 `.ai/docs/propuesta_asistente_ia.md` §16.
 
+**Reglas (lote 7, 14-dic-2026):** el `send` de la bandeja, la respuesta desde el teléfono por QR
+(`process_sent_message` con `origen='telefono'`) y el eco de la app en Meta disparan «El asesor respondió»
+(`funciones_atencion.avisar_respuesta_del_asesor`, con `primera_respuesta`); el mensaje entrante dispara «El cliente
+escribió» junto a `quien_atiende`. En «Sugerir» los pasos de una regla que escriben aparecen en la misma lista de
+propuestas («Regla «…»: …») y «Aprobar» los hace de verdad. Detalle en `automatizacion/README.md` y
+`.ai/docs/propuesta_asistente_ia.md` §20.
+
 **Propuestas del asistente (lote 4, 13-dic-2026):** en «Sugerir» una acción del asistente que escribiría algo (pasar
 a un humano, crear un lead, agendar, enviar a un sistema) no se hace: queda como propuesta (traza `accion_propuesta`).
 La misma caja `#sugerencia-asistente` las lista (`#sugerencia-propuestas`; `ver_mensajes` → `propuestas_asistente`,

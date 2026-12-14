@@ -4,12 +4,15 @@ Todo parte del alcance de siempre (`permisos_sesion`): una nota solo existe dent
 quien la escribe, una actividad dentro de una tarjeta visible, y una mención o un responsable solo puede ser alguien
 de `companeros_de_equipo` (la misma empresa y cuentas). Las notas viven en su propia tabla y nunca se envían al cliente.
 """
+import logging
 from datetime import datetime, time, timedelta
 
 from django.db.models import Min, Q
 from django.utils import timezone
 
 from .permisos_sesion import cards_pipeline_visibles, companeros_de_equipo, pipelines_visibles
+
+logger = logging.getLogger(__name__)
 
 MAXIMO_NOTA = 2000
 MAXIMO_TITULO = 200
@@ -151,3 +154,44 @@ def alta_en_pipeline(usuario, conversacion):
     card = ConversacionEnPipeline.objects.create(conversacion=conversacion, etapa=etapa, usuario_creacion=usuario)
     HistorialEtapaPipeline.objects.create(card=card, etapa_nueva=etapa, usuario=usuario, motivo='Alta desde la ficha')
     return card, True
+
+
+def mover_a_etapa(conversacion, etapa, usuario=None, motivo='', solo_desde=None):
+    """Mueve el negocio de la conversación a `etapa` (lote 7: reglas y acciones del asistente). Si la conversación no
+    está en ese pipeline, la agrega en esa etapa. Con `solo_desde` (una etapa del mismo pipeline) solo la mueve si
+    está justo ahí. Si la etapa es de «ganado» informa la compra a Meta y dispara «Se ganó una oportunidad» con el
+    dueño de la cuenta, como el tablero. Quien llama ya comprobó que la etapa es de la organización.
+
+    Devuelve (tarjeta o None, texto de lo que pasó)."""
+    from .models import ConversacionEnPipeline, HistorialEtapaPipeline
+    card = (ConversacionEnPipeline.objects.filter(status=True, conversacion=conversacion,
+                                                  etapa__pipeline_id=etapa.pipeline_id)
+            .select_related('etapa').first())
+    if solo_desde is not None and (card is None or card.etapa_id != solo_desde.pk):
+        return None, f'No estaba en «{solo_desde.nombre}»: no se movió.'
+    if card is not None and card.etapa_id == etapa.pk:
+        return card, f'Ya estaba en «{etapa.nombre}».'
+    anterior = card.etapa if card is not None else None
+    if card is None:
+        card = ConversacionEnPipeline.objects.create(conversacion=conversacion, etapa=etapa, usuario_creacion=usuario)
+    else:
+        card.etapa = etapa
+        card.fecha_cambio_etapa = timezone.now()
+        card.save(update_fields=['etapa', 'fecha_cambio_etapa'])
+    HistorialEtapaPipeline.objects.create(card=card, etapa_anterior=anterior, etapa_nueva=etapa, usuario=usuario,
+                                          motivo=(motivo or '')[:255])
+    if etapa.es_ganado:
+        try:
+            from .services_capi import reportar_purchase
+            reportar_purchase(conversacion, value=float(card.valor_estimado or 0), currency=card.moneda or 'USD')
+        except Exception:
+            logger.exception('No se pudo informar la compra a Meta conv=%s', conversacion.pk)
+        from automatizacion.models import EVENTO_OPORTUNIDAD_GANADA
+        from automatizacion.motor import disparar
+        disparar(EVENTO_OPORTUNIDAD_GANADA, {
+            'card_id': card.id, 'conversacion_id': conversacion.pk, 'contacto_id': conversacion.contacto_id,
+            'etapa': etapa.nombre, 'etapa_anterior': getattr(anterior, 'nombre', ''), 'pipeline': etapa.pipeline.nombre,
+            'valor': float(card.valor_estimado or 0), 'moneda': card.moneda or 'USD',
+        }, usuario=conversacion.contacto.sesion.usuario_id)
+    return card, (f'Movido de «{anterior.nombre}» a «{etapa.nombre}».' if anterior
+                  else f'Agregado al embudo en «{etapa.nombre}».')

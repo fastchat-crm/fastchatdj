@@ -1,0 +1,31 @@
+<section class="aut-listas" aria-labelledby="autListasTitulo">
+    <h5 class="aut-seccion-titulo" id="autListasTitulo">Reglas listas para usar</h5>
+    <p class="aut-seccion-ayuda">Armadas con tus etiquetas y tu embudo. Mira lo que pasará, pruébalas con un mensaje de ejemplo y enciéndelas cuando quieras.</p>
+    <div id="autListas" aria-busy="true"><p class="aut-seccion-ayuda">Cargando…</p></div>
+</section>
+
+<div class="modal fade" id="reglaProbarModal" tabindex="-1" aria-labelledby="reglaProbarTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title aut-modal-titulo" id="reglaProbarTitulo">Probar regla</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="aut-seccion-ayuda" id="reglaProbarNombre"></p>
+                <label class="form-label" for="reglaProbarTexto">Mensaje de ejemplo</label>
+                <textarea class="form-control" id="reglaProbarTexto" rows="2" maxlength="500" placeholder="Ej: hola, ¿cuánto cuesta el examen de la vista?"></textarea>
+                <div class="form-text">Es una simulación: no se escribe ni se cambia nada.</div>
+                <section class="aut-probar-resultado d-none" id="reglaProbarResultado" aria-live="polite">
+                    <p class="aut-que-pasara-titulo" id="reglaProbarEstado"></p>
+                    <ul class="aut-que-pasara"></ul>
+                </section>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" id="reglaProbarEjecutar">Probar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{{ etapas_regla|json_script:"autEtapasDatos" }}

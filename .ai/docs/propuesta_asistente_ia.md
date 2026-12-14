@@ -679,3 +679,33 @@ asesores de verdad. Tampoco «quitar el asesor» en la bandeja (sigue con `liber
 por el mismo camino.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 20. Lote 7 «Reglas útiles»: hecho (14-dic-2026)
+
+**Sin migración.** Los disparadores, pasos y la condición nuevos viven en `automatizacion/reglas.py` (los campos
+`evento` y `tipo` son textos); `models.py` no cambia. Detalle técnico en `automatizacion/README.md`.
+
+**Lo que ve el dueño** (Automatizaciones › Reglas)
+
+| Dónde | Qué |
+|---|---|
+| Reglas listas para usar | Seis reglas armadas con las etiquetas y el embudo de su organización (en producción: Interesado, Soporte, Agenda y el embudo «Asistencia Médica - Proceso de Venta»: «Nuevo Lead» → «Cotización Enviada»). Cada una con «Esto es lo que pasará», **Probar** con un mensaje de ejemplo (simula, no toca nada) y **Encender** / **Apagar**. Si falta la etiqueta se crea al encender; sin embudo, las del embudo dicen qué falta |
+| Tus reglas | Cada regla con «Esto es lo que pasará» y Probar. El armador ofrece «El cliente escribió», «El asesor respondió», «Mover el negocio a una etapa», «Pasar a un asesor», «Devolver al bot» y la condición «contiene alguna de» |
+| Asistente › Acciones | «Etiquetar al cliente» y «Mover el negocio» como acciones del asistente (perfil Normal), con las etiquetas y etapas de su organización; en «Sugerir» quedan como propuesta |
+| Bandeja | En «Sugerir», los pasos de una regla que escriben aparecen como propuesta («Regla «…»: …») con Aprobar y Descartar |
+
+**Camino único:** «El cliente escribió» se dispara junto a `quien_atiende` (lote 6) y las reglas nunca deciden quién
+contesta; pasar a un asesor y devolver al bot usan `pasar_a_humano` y `devolver_al_bot`. Igual con WhatsApp QR
+(Baileys) y Meta (el eco de la app también dispara «El asesor respondió»). Una regla solo corre con los datos de su
+organización (cuentas, etiquetas y embudos).
+
+**Hallazgo, sin tocar:** el tablero del embudo (`whatsapp/view_pipeline.py`, `mover_card`) dispara «Se ganó una
+oportunidad» sin dueño, así que esas reglas nunca corren desde el tablero (sí desde `mover_a_etapa`).
+
+**Pendiente:** «Iniciar menú» y «Pausar el asistente» como pasos; retirar Secuencias (la propuesta lo ponía en este
+lote; queda para cuando el dueño lo confirme).
+
+**Pruebas:** `automatizacion/test_reglas_utiles.py` (14). **Reinicio:** `systemctl restart fastchatdj
+fastchatdjdaphne`. Node no cambia. No hay migración que correr.

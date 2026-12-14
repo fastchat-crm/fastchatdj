@@ -1774,6 +1774,11 @@ def entrenamiento_ia_view(request):
                             data['acciones'] = [presentar_accion(h, _es_admin, request.user) for h in acciones_de(filtro)]
                             data['sistemas_accion'] = list(sistemas_para_acciones(request.user, _es_admin))
                             data['tipos_accion'] = tipos_disponibles(bool(data['sistemas_accion']))
+                            # Etiquetar y mover el negocio (lote 7): con las etiquetas y embudos de la organización.
+                            from automatizacion.reglas import dueno_y_equipo, etiquetas_de, opciones_de_etapa
+                            _equipo = dueno_y_equipo(request.user.pk)[1]
+                            data['etiquetas_accion'] = list(etiquetas_de(_equipo).values('id', 'nombre'))
+                            data['etapas_accion'] = opciones_de_etapa(_equipo)
                             # Catálogo de departamentos para el botón
                             # "Regenerar desde depto" en el tab Herramientas.
                             from crm.models import DepartamentoChatBot
