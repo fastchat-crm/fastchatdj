@@ -1,0 +1,83 @@
+<section class="ia-lagunas" id="iaLagunas" data-ruta="{{ ruta_post }}" data-agente="{{ filtro.pk }}" aria-labelledby="iaLagunasTitulo">
+    <div class="ia-pendiente-resumen" role="status">
+        <span class="ia-pendiente-titulo">Por revisar</span>
+        <a class="ia-pendiente-item" href="#iaLagunas"><strong>{{ lagunas_total }}</strong> {% if lagunas_total == 1 %}pregunta que no supo responder{% else %}preguntas que no supo responder{% endif %}</a>
+        <a class="ia-pendiente-item" href="#at-faqs"><strong>{{ faqs_contadores.pendiente }}</strong> {% if faqs_contadores.pendiente == 1 %}pregunta frecuente por aprobar{% else %}preguntas frecuentes por aprobar{% endif %}</a>
+    </div>
+
+    <h3 class="ia-seccion-titulo" id="iaLagunasTitulo">Preguntas que no supo responder</h3>
+    <p class="ia-ayuda">Preguntas de tus clientes de los últimos 90 días que el asistente no pudo contestar o que un asesor marcó como mal respondidas. Respóndelas una vez y el asistente aprende.</p>
+
+    {% for g in lagunas_pag.listado %}
+        <article class="ia-accion ia-laguna" data-laguna="{{ g.clave }}">
+            <div class="ia-accion-cabecera">
+                <h4 class="ia-accion-titulo">«{{ g.pregunta }}»</h4>
+                <span class="ia-laguna-veces">{% if g.veces == 1 %}1 vez{% else %}{{ g.veces }} veces{% endif %}</span>
+            </div>
+            <p class="ia-laguna-meta">Última vez: {{ g.fecha|date:"d/m/Y H:i" }} · {{ g.cuentas|join:", " }}</p>
+            <p class="ia-laguna-texto"><span class="ia-laguna-quien">El asistente respondió:</span> {{ g.respuesta_bot|truncatechars:240 }}</p>
+            {% if g.sugerencia %}
+                <p class="ia-laguna-texto"><span class="ia-laguna-quien">{{ g.de_quien|capfirst }}:</span> {{ g.sugerencia|truncatechars:240 }}</p>
+            {% endif %}
+            <div class="ia-accion-botones">
+                <button type="button" class="btn btn-sm btn-primary" data-laguna-responder>Responder</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-laguna-descartar>Descartar</button>
+            </div>
+        </article>
+    {% empty %}
+        <p class="ia-vacio-texto">No hay preguntas sin responder en los últimos 90 días.</p>
+    {% endfor %}
+    {% include 'paginacion.html' with page=lagunas_pag.page paging=lagunas_pag.paging url_vars=lagunas_pag.url_vars parametro_pagina=lagunas_pag.parametro_pagina %}
+    {{ lagunas_datos|json_script:"iaLagunasDatos" }}
+    <div class="ia-canales-aviso d-none" id="iaLagunasAviso" role="status"></div>
+</section>
+
+<div class="modal fade" id="modalLaguna" tabindex="-1" aria-labelledby="modalLagunaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title ca-titulo" id="modalLagunaTitulo">Responder la pregunta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="lagunaPregunta">Pregunta del cliente</label>
+                    <textarea class="form-control" id="lagunaPregunta" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="lagunaRespuesta">Respuesta</label>
+                    <textarea class="form-control" id="lagunaRespuesta" rows="4" maxlength="3000" placeholder="Escribe lo que el asistente debe responder."></textarea>
+                    <div class="form-text d-none" id="lagunaSugerencia"></div>
+                </div>
+                <fieldset class="mb-3">
+                    <legend class="form-label ia-leyenda">Guardar como</legend>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="lagunaComo" id="lagunaComoFaq" value="faq" checked>
+                        <label class="form-check-label" for="lagunaComoFaq">Pregunta frecuente (queda pendiente de aprobar)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="lagunaComo" id="lagunaComoFuente" value="fuente">
+                        <label class="form-check-label" for="lagunaComoFuente">Agregar a un texto de conocimiento</label>
+                    </div>
+                </fieldset>
+                <div class="mb-3 d-none" id="lagunaFuenteCaja">
+                    <label class="form-label" for="lagunaFuente">Texto de conocimiento</label>
+                    <select class="form-select" id="lagunaFuente">
+                        {% for f in fuentes_texto %}<option value="{{ f.id }}">{{ f.titulo }}</option>{% endfor %}
+                        <option value="nueva">Nuevo texto: «Respuestas a preguntas de clientes»</option>
+                    </select>
+                </div>
+                <section class="ia-que-pasara d-none" id="lagunaQuePasara" aria-live="polite">
+                    <h3 class="ia-seccion-titulo">Esto es lo que pasará</h3>
+                    <ul></ul>
+                </section>
+                <div class="ca-alerta d-none" id="lagunaError" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="lagunaRevisar">Revisar</button>
+                <button type="button" class="btn btn-primary d-none" id="lagunaConfirmar">Confirmar y guardar</button>
+            </div>
+        </div>
+    </div>
+</div>

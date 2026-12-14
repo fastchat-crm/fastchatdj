@@ -591,3 +591,48 @@ y apaga las de sistemas, quita las suyas y no las del Administrador ni las de la
 a un sistema propio.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 18. Lote 5 «Conocimiento con lagunas»: hecho (14-dic-2026)
+
+**Sin tabla nueva ni migración.** Las lagunas salen de lo que ya se guarda (`crm/lagunas_asistente.py`):
+- respuestas del asistente (`MensajeWhatsApp.ia_generado`) de los últimos 90 días que dicen que no tiene el dato
+  (`NO_SUPO`: «No tengo esa información», «no lo tengo a mano», «lo consulto y te aviso», «no cuento con esa
+  información»…; no cuenta «no contamos con milkshakes», que sí es una respuesta), con la pregunta del cliente que
+  vino justo antes;
+- respuestas que un asesor marcó como incorrectas (`FeedbackMensajeBot.es_correcto=False`), con su corrección.
+La misma pregunta escrita distinto (tildes, signos, mayúsculas) cuenta una vez, con cuántas veces pasó y en qué
+cuentas. Si un asesor contestó después en la conversación, su respuesta queda como propuesta.
+
+**Alcance:** solo las conversaciones que el usuario ve (`conversaciones_del_equipo`): en el perfil Normal, las de su
+organización; el asistente tiene que ser suyo (`perfil`). Al guardar se vuelve a comprobar que los mensajes sigan
+pendientes y sean visibles: no se puede resolver un mensaje ajeno. Igual con WhatsApp QR (Baileys) y con Meta.
+
+**Lo que ve el dueño** (pestaña Conocimiento, `crm/templates/crm/entrenamiento/agente/_lagunas.html`)
+
+| Dónde | Qué |
+|---|---|
+| Arriba de la pestaña | «Por revisar: N preguntas que no supo responder · M preguntas frecuentes por aprobar», con enlaces. El número de la pestaña suma las dos |
+| «Preguntas que no supo responder» | Una tarjeta por pregunta: cuántas veces, última vez y en qué cuentas (WhatsApp QR / WhatsApp API), lo que respondió el asistente y, si hay, la respuesta o corrección del asesor. **Responder** y **Descartar**. Diez por página con la paginación del sistema (`pagina_lagunas`) |
+| Responder | Pregunta y respuesta editables (la del asesor viene propuesta) y «Guardar como»: **pregunta frecuente** (queda **pendiente** y se aprueba abajo, como las del lote 2) o **texto de conocimiento** (uno de los textos del asistente o uno nuevo, «Respuestas a preguntas de clientes»). «Revisar» muestra **«Esto es lo que pasará»** sin escribir nada; se guarda con «Confirmar y guardar» |
+| Descartar | La pregunta sale de la lista sin crear nada (un saludo, algo que el negocio no ofrece) |
+
+Resolver o descartar deja una traza por cada respuesta del asistente (`TrazaMensajeIA`, etapas `laguna_resuelta` y
+`laguna_descartada`, con quién y cómo) y eso la saca de la lista. Agregar a un texto rehace el conocimiento del
+asistente como al guardar sus textos (y el índice RAG después del commit).
+
+**En producción (14-dic):** hay 2 respuestas «No tengo esa información» y 1 marcada como incorrecta, todas de abril
+y mayo (la última respuesta de IA es del 28-may), fuera de los 90 días: la lista empieza vacía y se llena con el uso.
+Las 20 preguntas frecuentes pendientes (aprendidas de conversaciones) sí se ven en «Por revisar».
+
+**Pendiente:** productos y servicios de Perfil de empresa de solo lectura en la pestaña; una propuesta de respuesta
+con IA cuando ningún asesor contestó. `/crm/rag/` ya redirige desde el lote 1.
+
+**Pruebas:** `crm/test_asistente_lagunas.py` (11): reconoce cuándo no supo y cuándo sí respondió; agrupa la misma
+pregunta de QR y Meta con la respuesta del asesor; la corrección de un asesor es laguna; «Esto es lo que pasará» no
+escribe; responder crea la pregunta frecuente pendiente y la saca de la lista; responder en un texto existente o
+nuevo; descartar; el Normal solo ve y resuelve las de su organización (no otro asistente ni otra organización); la
+pestaña muestra lo pendiente con números y pagina de 10 en 10; sin lagunas lo dice.
+
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

@@ -46,7 +46,7 @@
     <li class="nav-item">
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#at-conocimiento" type="button">
             <i class="fas fa-book" aria-hidden="true"></i>Conocimiento
-            {% if faqs_contadores.pendiente %}<span class="ia-pestana-total" title="Preguntas frecuentes por aprobar">{{ faqs_contadores.pendiente }}</span>{% endif %}
+            {% with por_revisar=faqs_contadores.pendiente|add:lagunas_total %}{% if por_revisar %}<span class="ia-pestana-total" title="Por revisar: preguntas sin responder y preguntas frecuentes por aprobar">{{ por_revisar }}</span>{% endif %}{% endwith %}
         </button>
     </li>
     {% if filtro %}
@@ -269,6 +269,8 @@
     <div class="tab-pane fade" id="at-conocimiento">
 
         {% if filtro %}
+        {% include 'crm/entrenamiento/agente/_lagunas.html' %}
+        <h3 class="ia-seccion-titulo">Documentos, enlaces y textos</h3>
         <div class="card border-success border-opacity-25 mb-3">
             <div class="card-body py-2">
                 <div class="row align-items-center g-2">

@@ -17,6 +17,8 @@ from crm.funciones_asistente import (ACCIONES_SOLO_ADMINISTRADOR, MENSAJE_SOLO_A
                                      que_pasara_canales,
                                      crear_asistente, normalizar_borrador, pestanas_asistente, que_pasara)
 from seguridad.perfiles import ADMINISTRATIVO
+from crm.lagunas_asistente import (descartar as descartar_laguna, lagunas_de, opciones_de_fuente,
+                                   que_pasara as que_pasara_laguna, responder as responder_laguna)
 from crm.acciones_asistente import (acciones_de, guardar_accion, herramientas_http_de,
                                     presentar as presentar_accion, probar as probar_accion,
                                     puede_cambiar as puede_cambiar_accion, sistemas_para_acciones, tipos_disponibles)
@@ -25,7 +27,7 @@ from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, Respu
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA, ReglaFinConversacion, AccionFinConversacion, ConsumoTokenIA, \
     AlertaConsumoIA, AuditoriaAgenteIA
-from core.funciones import addData, secure_module, log, get_encrypt
+from core.funciones import addData, secure_module, log, get_encrypt, paginador
 from seguridad.redireccion import url_interna
 
 
@@ -633,6 +635,24 @@ def entrenamiento_ia_view(request):
                                                              con_ia=request.POST.get('sin_ia') != '1')
                         return JsonResponse({'result': True, 'borrador': borrador, 'aviso': aviso,
                                              'que_pasara': que_pasara(borrador)})
+                    elif action in ('laguna_previa', 'laguna_guardar', 'laguna_descartar'):
+                        # «Preguntas que no supo responder» de la pestaña Conocimiento (lote 5).
+                        agente = AgentesIA.objects.get(pk=int(request.POST['agente']), perfil=perfil)
+                        if action == 'laguna_previa':
+                            return JsonResponse({'result': True,
+                                                 'que_pasara': que_pasara_laguna(agente, request.user, request.POST)})
+                        destino = f'{request.path}?action=procedimiento&id={agente.id}&pestana=conocimiento'
+                        if action == 'laguna_descartar':
+                            cuantas = descartar_laguna(agente, request.user, request.POST)
+                            log(f"Descartó una pregunta sin respuesta ({cuantas} respuestas) del asistente {agente}",
+                                request, "change", obj=agente.id)
+                            return JsonResponse([{'error': False, 'to': destino}], safe=False)
+                        aviso = responder_laguna(agente, request.user, request.POST)
+                        log(f"Respondió una pregunta sin respuesta del asistente {agente}: "
+                            f"{request.POST.get('pregunta', '')[:200]}", request, "add", obj=agente.id)
+                        if request.POST.get('como') == 'fuente':
+                            _reindex_pendiente = agente
+                        res_json = {'error': False, 'message': aviso, 'to': destino}
                     elif action in ('accion_guardar', 'accion_estado', 'accion_quitar', 'accion_probar'):
                         # «Acciones» del asistente (lote 4).
                         agente = AgentesIA.objects.get(pk=int(request.POST['agente']), perfil=perfil)
@@ -1760,6 +1780,17 @@ def entrenamiento_ia_view(request):
                             data['deptos_disponibles_regen'] = DepartamentoChatBot.objects.filter(
                                 status=True,
                             ).order_by('nombre')
+                            # «Preguntas que no supo responder» (lote 5), con la paginación del sistema.
+                            data['lagunas_pag'] = _lagunas_pag = {}
+                            _lagunas = lagunas_de(filtro, request.user)
+                            paginador(request, _lagunas, 10, _lagunas_pag,
+                                      f'&action=procedimiento&id={filtro.id}&pestana=conocimiento',
+                                      parametro='pagina_lagunas')
+                            data['lagunas_total'] = len(_lagunas)
+                            data['lagunas_datos'] = [{'clave': g['clave'], 'pregunta': g['pregunta'],
+                                                      'sugerencia': g['sugerencia'], 'de_quien': g['de_quien']}
+                                                     for g in _lagunas_pag.get('listado') or []]
+                            data['fuentes_texto'] = opciones_de_fuente(filtro)
                             _faqs_qs = filtro.faqs.filter(status=True)
                             data['faqs_contadores'] = {
                                 'pendiente':   _faqs_qs.filter(estado='pendiente').count(),
