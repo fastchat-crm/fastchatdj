@@ -425,7 +425,6 @@ retornan `JsonResponse({error, ...})`. Origen: `crm/view_mientrenamiento.py`.
 |---|---|---|
 | `form.html` | GET `/` | Dashboard: cards de agentes + apikeys |
 | `agente/form_pagina.html` | GET `?action=procedimiento` | Editor 8-tabs full-page |
-| `agente/wizard.html` | `agente_wizard_view` | Wizard rápido |
 | `agente/form.html` | embedded | Form base |
 | `chat.html` | `chat_agente_view` | Chat de prueba |
 | `faq/lista.html` | tab FAQs | Lista + aprobar |

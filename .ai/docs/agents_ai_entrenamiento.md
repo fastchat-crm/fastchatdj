@@ -209,9 +209,8 @@ FAISS propio en `media/vectorstores/rag_col_<id>/`, `apikey` opcional (fallback 
 la primera activa del perfil, `apikey_efectiva()`). Se vincula a sesiones vía
 `SesionWhatsApp.rag_coleccion` (FK, `related_name='sesiones'`). Motor:
 `agents_ai/rag/colecciones.py` (`indexar_coleccion` / `consultar_coleccion`).
-UI: `/crm/rag/` (`crm/view_rag.py`, template `templates/crm/rag/listado.html`);
-la card de la sesión en `/whatsapp/sesiones/` (`_card.html`) muestra la colección
-vinculada con link a `/crm/rag/`.
+UI: `/crm/rag/` redirige a `/crm/entrenamiento/` desde el lote 1 del Asistente (`crm/view_rag.py`; sus acciones por
+POST siguen); la plantilla `templates/crm/rag/listado.html` se borró en el lote 9 (14-dic-2026).
 Migraciones pendientes de correr por el developer. Fase 2 (pendiente): grafo de
 consulta router→retrieve→respond con memoria resumida, consumido desde
 `AgenteConsultor` cuando la sesión tenga colección.
@@ -522,7 +521,6 @@ retornan `JsonResponse({error, ...})`. Origen: `crm/view_mientrenamiento.py`.
 |---|---|---|
 | `form.html` | GET `/` | Dashboard: cards de agentes + apikeys |
 | `agente/form_pagina.html` | GET `?action=procedimiento` | Editor 8-tabs full-page |
-| `agente/wizard.html` | `agente_wizard_view` | Wizard rápido |
 | `agente/form.html` | embedded | Form base |
 | `chat.html` | `chat_agente_view` | Chat de prueba |
 | `faq/lista.html` | tab FAQs | Lista + aprobar |
