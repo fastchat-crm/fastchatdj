@@ -579,7 +579,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                 'referral': referral_data,
                 'borrador_asistente': borrador_asistente(conversacion),
                 'propuestas_asistente': propuestas_pendientes(conversacion),
-                'quien_atiende': barra_quien_atiende(conversacion),
+                'quien_atiende': barra_quien_atiende(conversacion, request.user),
                 'clasificacion_id': conversacion.clasificacion,
                 'clasificacion_label': conversacion.get_clasificacion_display(),
                 'clasificacion_color': conversacion.get_estado_color_clasificacion(),
@@ -597,7 +597,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
             conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET.get('pk') or 0))
             if not puede_ver_conversacion(request.user, conversacion):
                 return JsonResponse({'result': False, 'message': 'No autorizado.'})
-            return JsonResponse({'result': True, 'quien_atiende': barra_quien_atiende(conversacion),
+            return JsonResponse({'result': True, 'quien_atiende': barra_quien_atiende(conversacion, request.user),
                                  'ai_activo': conversacion.ai_activo})
         elif action == 'ver_estadisticas':
             try:
@@ -1228,7 +1228,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     if not puede_ver_conversacion(request.user, filtro):
                         raise ValueError('No tienes acceso a esta conversación.')
                     hacer = request.POST.get('hacer', '')
-                    barra = cambiar_quien_atiende(filtro, hacer)
+                    barra = cambiar_quien_atiende(filtro, hacer, request.user)
                     log(f"{'Pausó el asistente' if hacer == 'pausar' else 'Devolvió al bot'} en la conversación "
                         f"{filtro.id}", request, "change", obj=filtro.id)
                     return JsonResponse({'error': False, 'quien_atiende': barra, 'ai_activo': filtro.ai_activo})

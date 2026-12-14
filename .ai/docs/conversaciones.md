@@ -801,8 +801,12 @@ con lo que pasará con el próximo mensaje del cliente, desde la misma decisión
 (`funciones_atencion.barra_quien_atiende` → `quien_atiende`): «Responde el Asistente», «El Asistente prepara
 borradores: tú los envías», «Menú del chat», «Menú del chat y Asistente», «Pausado: lo atiendes tú» (o el asesor
 asignado) y «Nadie responde automáticamente…» (cuenta apagada o sin Asistente listo). Botón según el caso: «Pausar
-asistente» (POST `quien-atiende` con `hacer=pausar` → `pasar_a_humano(asignar=False)`: pausa el bot y el menú en curso
-sin asignar a nadie) o «Devolver al bot» (`hacer=devolver` → `devolver_al_bot`), con `log()`. Viene en `ver_mensajes`
+asistente» (POST `quien-atiende` con `hacer=pausar`: si la conversación no tiene asesor queda asignada a quien lo pulsa,
+`asignar_a_quien_pausa`, con fecha e historial, sin notificarse a sí mismo ni escribirle al cliente; si ya tiene otro, no
+se le quita; luego `pasar_a_humano(asignar=False)` pausa el bot y el menú en curso) o «Devolver al bot»
+(`hacer=devolver` → `devolver_al_bot`), con `log()`. La barra dice «Pausado: lo atiendes tú» si la atiende quien mira,
+«lo atiende <nombre>» si es otro y «sin asesor asignado» si no tiene. El botón viejo «Bot ACTIVO / PAUSADO» se quitó de
+la cabecera (decisión del dueño, 14-dic); la acción `toggle-bot` sigue en la vista. Viene en `ver_mensajes`
 (`quien_atiende`) y se refresca con `?action=quien-atiende&pk=` al llegar un mensaje por el WebSocket, al enviar, con
 el botón Bot y al asignar o quitar el asesor (`actualizarBotUI`). Igual con WhatsApp QR, Meta e Instagram.
 

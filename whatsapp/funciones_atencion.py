@@ -343,11 +343,12 @@ def avisar_respuesta_del_asesor(conversacion, mensaje, origen):
         logger.exception('No se pudo avisar la respuesta del asesor conv=%s', getattr(conversacion, 'pk', None))
 
 
-def barra_quien_atiende(conversacion):
+def barra_quien_atiende(conversacion, usuario=None):
     """Lote 8: la barra «Quién atiende y por qué» del chat abierto en la bandeja. Sale de la misma decisión que el
     mensaje entrante (`quien_atiende`), así que dice lo que pasará con el próximo mensaje del cliente. Devuelve
     {'motivo', 'titulo', 'detalle', 'accion' ('pausar', 'devolver' o ''), 'accion_texto', 'tono' ('bot', 'humano'
-    o 'nadie')}. Igual con WhatsApp QR (Baileys), Meta e Instagram."""
+    o 'nadie')}. `usuario` es quien mira la bandeja: si la atiende él, dice «lo atiendes tú». Igual con WhatsApp QR
+    (Baileys), Meta e Instagram."""
     from django.utils.translation import gettext as _
     from crm.topes_ia import tiene_claves
     sesion = conversacion.contacto.sesion
@@ -365,8 +366,9 @@ def barra_quien_atiende(conversacion):
         MENU_Y_ASISTENTE: (_('Menú del chat y Asistente'),
                            _('El menú contesta primero; lo que no sea del menú lo responde %(nombre)s.') % {
                                'nombre': nombre}, pausar, 'bot'),
-        PAUSADO: (_('Pausado: lo atiende %(asesor)s') % {'asesor': asesor.get_full_name() or asesor.username}
-                  if asesor else _('Pausado: lo atiendes tú'),
+        PAUSADO: (_('Pausado: lo atiendes tú') if asesor and usuario is not None and asesor.pk == usuario.pk
+                  else _('Pausado: lo atiende %(asesor)s') % {'asesor': asesor.get_full_name() or asesor.username}
+                  if asesor else _('Pausado: sin asesor asignado'),
                   _('Nadie automático contesta en esta conversación.'), devolver, 'humano'),
         SIN_ASISTENTE: (_('Nadie responde automáticamente: la cuenta no tiene un Asistente listo'),
                         _('Elige un Asistente con claves en Asistente › Canales y horario.'), ('', ''), 'nadie'),
@@ -378,17 +380,40 @@ def barra_quien_atiende(conversacion):
             'accion_texto': accion_texto, 'tono': tono}
 
 
-def cambiar_quien_atiende(conversacion, hacer):
-    """Lote 8: el botón de la barra. «pausar» deja la conversación en manos del equipo sin asignar a nadie
-    (`pasar_a_humano`); «devolver» la devuelve al bot (`devolver_al_bot`). Devuelve la barra nueva."""
+def asignar_a_quien_pausa(conversacion, usuario):
+    """Lote 8 (decisión del dueño): quien pulsa «Pausar asistente» queda asignado si la conversación no tiene asesor;
+    si ya tiene otro, no se le quita. Como la asignación manual de la bandeja: bloqueo de fila, fecha e historial.
+    No se notifica a sí mismo ni le escribe al cliente. Devuelve True si lo asignó."""
+    from django.utils import timezone
+    from .models import ConversacionWhatsApp, HistorialAsignacion
+    with transaction.atomic():
+        fila = ConversacionWhatsApp.objects.select_for_update().get(pk=conversacion.pk)
+        if fila.asignado_a_id is not None:
+            conversacion.asignado_a = fila.asignado_a
+            return False
+        fila.asignado_a = usuario
+        fila.fecha_asignacion = timezone.now()
+        fila.save(update_fields=['asignado_a', 'fecha_asignacion'])
+        HistorialAsignacion.objects.create(conversacion=fila, asignado_a=usuario, asignado_por=usuario,
+                                           nota=fila.nota_interna or '')
+    conversacion.asignado_a = usuario
+    conversacion.fecha_asignacion = fila.fecha_asignacion
+    return True
+
+
+def cambiar_quien_atiende(conversacion, hacer, usuario):
+    """Lote 8: el botón de la barra. «pausar» deja la conversación a quien lo pulsa (si no tenía asesor;
+    `asignar_a_quien_pausa`) y pausa el bot y el menú en curso (`pasar_a_humano` sin el asignador automático);
+    «devolver» la devuelve al bot (`devolver_al_bot`). Devuelve la barra nueva."""
     if hacer == 'pausar':
-        if barra_quien_atiende(conversacion)['accion'] != 'pausar':
+        if barra_quien_atiende(conversacion, usuario)['accion'] != 'pausar':
             raise ValueError('El bot ya no contesta esta conversación. Recarga la conversación.')
+        asignar_a_quien_pausa(conversacion, usuario)
         pasar_a_humano(conversacion, motivo='bandeja', asignar=False)
     elif hacer == 'devolver':
-        if barra_quien_atiende(conversacion)['accion'] != 'devolver':
+        if barra_quien_atiende(conversacion, usuario)['accion'] != 'devolver':
             raise ValueError('Esta conversación ya no está pausada. Recarga la conversación.')
         devolver_al_bot(conversacion)
     else:
         raise ValueError('Acción no reconocida.')
-    return barra_quien_atiende(conversacion)
+    return barra_quien_atiende(conversacion, usuario)

@@ -718,7 +718,9 @@ fastchatdjdaphne`. Node no cambia. No hay migración que correr.
 
 **Sin migración.** **Bandeja:** franja compacta arriba del hilo del chat abierto que dice quién contesta el próximo
 mensaje y por qué, desde la misma decisión del webhook (`quien_atiende`, lote 6), con un botón según el caso:
-«Pausar asistente» (`pasar_a_humano` sin asignar) o «Devolver al bot» (`devolver_al_bot`). Igual con WhatsApp QR,
+«Pausar asistente» o «Devolver al bot» (`devolver_al_bot`). Decisión del dueño (14-dic): quien pulsa «Pausar
+asistente» queda asignado si el chat no tenía asesor (si tenía otro, no se le quita) y el botón viejo «Bot ACTIVO /
+PAUSADO» se quitó de la cabecera. Igual con WhatsApp QR,
 Meta e Instagram; se refresca sola al llegar mensajes, al enviar y con el botón Bot. Detalle en
 `.ai/docs/conversaciones.md`.
 
