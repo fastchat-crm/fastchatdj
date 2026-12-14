@@ -3,7 +3,8 @@
 «Nueva pieza» del Planificador, que es el modal de carga directa.
 
 GET: la pantalla (`?pieza=<id>` reabre en el editor una pieza hecha aquí; `?vista=posts` abre Mis posts);
-`ia_imagen=<token>` devuelve la imagen pendiente solo a quien la generó o subió. POST (`action`): `ia_textos` (idea →
+`ia_imagen=<token>` devuelve la imagen pendiente solo a quien la generó o subió; `borrador_arte=<id>` devuelve el arte completo
+de un borrador propio (Fancybox de Mis posts). POST (`action`): `ia_textos` (idea →
 título, subtítulo, botón, precio, copy, hashtags y escena, con la clave de uso general), `ia_variantes` (imágenes sin
 letras con la clave de imágenes), `ia_elemento` (propuesta de la IA para un texto del arte: título, subtítulo, botón o
 precio; no aplica nada), `ia_cambiar_imagen` (cambio en la imagen elegida con la clave por defecto de imágenes: si su
@@ -355,6 +356,15 @@ def crearConIAView(request):
         jpeg = crear_con_ia.imagen_pendiente(request.user, request.GET.get('ia_imagen'))
         if jpeg is None:
             return JsonResponse({'error': True, 'message': crear_con_ia.TEXTO_IMAGEN_VENCIDA}, status=404)
+        respuesta = HttpResponse(jpeg, content_type='image/jpeg')
+        respuesta['Cache-Control'] = 'private, no-store'
+        respuesta['X-Content-Type-Options'] = 'nosniff'
+        return respuesta
+    if request.GET.get('borrador_arte'):
+        propio = funciones_borradores_ia.buscar(request.user, request.GET.get('borrador_arte'))
+        jpeg = funciones_borradores_ia.arte_completo(request.user, propio) if propio is not None else None
+        if jpeg is None:
+            return JsonResponse({'error': True, 'message': funciones_borradores_ia.TEXTO_NO_ENCONTRADO}, status=404)
         respuesta = HttpResponse(jpeg, content_type='image/jpeg')
         respuesta['Cache-Control'] = 'private, no-store'
         respuesta['X-Content-Type-Options'] = 'nosniff'

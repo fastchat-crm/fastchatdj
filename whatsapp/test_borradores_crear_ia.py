@@ -156,6 +156,33 @@ class BorradoresCrearIATest(Pantallas):
             self.assertFalse(default_storage.exists(ruta), ruta)
         self.assertNotIn(f'?borrador={borrador.pk}', self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode())
 
+    def test_la_imagen_de_cada_post_se_abre_con_fancybox_a_tamano_completo(self):
+        import io
+        from unittest import mock
+
+        from PIL import Image
+
+        from whatsapp import funciones_crear_ia
+        borrador = BorradorCrearIA.objects.get(pk=self.guardar([self.subir()]).json()['borrador'])
+        pieza = self.pieza_ia('publicada', 'Pieza con imagen')
+        pieza.imagen.save('arte.jpg', SimpleUploadedFile('arte.jpg', jpeg(), content_type='image/jpeg'))
+        html = self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode()
+        self.assertIn(f'href="{CREAR}?borrador_arte={borrador.pk}" data-fancybox="ci-post-b{borrador.pk}"', html)
+        self.assertIn(f'href="{pieza.imagen.url}" data-fancybox="ci-post-p{pieza.pk}"', html)
+        self.assertIn('data-caption="Pieza con imagen"', html)
+        self.assertIn(f'href="{CREAR}?borrador={borrador.pk}"', html)
+        completo = self.entrar(self.dueno).get(CREAR, {'borrador_arte': borrador.pk})
+        self.assertEqual(completo['Content-Type'], 'image/jpeg')
+        self.assertEqual(Image.open(io.BytesIO(completo.content)).size, (1080, 1350))
+        self.assertEqual(self.entrar(self.ajeno).get(CREAR, {'borrador_arte': borrador.pk}).status_code, 404)
+        medios = [mock.Mock(imagen=mock.Mock(url=f'/media/c{i}.jpg')) for i in range(3)]
+        carrusel = mock.Mock(tipo='carrusel')
+        with mock.patch.object(funciones_crear_ia.planificador, 'medios_de', return_value=medios):
+            galeria = funciones_crear_ia._galeria(carrusel, '/media/c0.jpg', '')
+        self.assertEqual([g['url'] for g in galeria], ['/media/c0.jpg', '/media/c1.jpg', '/media/c2.jpg'])
+        self.assertEqual(funciones_crear_ia._galeria(mock.Mock(tipo='reel'), '', '/media/v.mp4'),
+                         [{'url': '/media/v.mp4', 'video': True}])
+
     def test_quitar_una_imagen_de_la_pantalla_la_borra_del_disco(self):
         uno, dos = self.subir(), self.subir()
         borrador = BorradorCrearIA.objects.get(pk=self.guardar([uno, dos]).json()['borrador'])

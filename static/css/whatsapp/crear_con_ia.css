@@ -2115,3 +2115,8 @@
 .ci-descarga-video[hidden] {
     display: none;
 }
+
+.ci-post-ampliar {
+    display: block;
+    cursor: zoom-in;
+}

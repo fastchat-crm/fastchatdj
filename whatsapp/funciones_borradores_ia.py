@@ -184,6 +184,39 @@ def _arte_de_miniatura(usuario, jpeg, datos):
         return jpeg
 
 
+def arte_completo(usuario, borrador):
+    """JPEG (bytes) del arte del borrador a escala completa, con sus textos, para verlo en grande en Mis posts; None si no
+    tiene imagen. Compone de nuevo (no llama a la IA)."""
+    datos = borrador.datos or {}
+    for imagen in borrador.imagenes or []:
+        if isinstance(imagen, dict) and imagen.get('token') == datos.get('elegido') and _ruta_propia(usuario, imagen.get('ruta')):
+            jpeg = _leer(imagen['ruta'])
+            if not jpeg:
+                return None
+            campos = datos.get('campos') if isinstance(datos.get('campos'), dict) else {}
+            diseno = datos.get('diseno') if isinstance(datos.get('diseno'), dict) else {}
+            try:
+                return crear_con_ia.componer_arte(usuario, jpeg, crear_con_ia.textos_arte(campos), diseno,
+                                                  datos.get('tipo') or 'publicacion')[0]
+            except Exception:
+                logger.warning('Borradores de Crear con IA: no se pudo componer el arte completo; va la imagen sola')
+                return jpeg
+    return None
+
+
+def _galeria(borrador):
+    """Lo que Fancybox abre desde Mis posts: el video del borrador o su arte completo (`?borrador_arte=`)."""
+    from .funciones_crear_ia import URL_CREAR
+    datos = borrador.datos or {}
+    for imagen in borrador.imagenes or []:
+        if isinstance(imagen, dict) and imagen.get('token') == datos.get('elegido'):
+            video = _video_valido(imagen.get('video'))
+            if video:
+                return [{'url': default_storage.url(video), 'video': True}]
+            return [{'url': f'{URL_CREAR}?borrador_arte={borrador.pk}', 'video': False}]
+    return []
+
+
 def _miniatura(jpeg):
     from PIL import Image
     imagen = Image.open(io.BytesIO(jpeg))
@@ -330,7 +363,8 @@ def lista(usuario, desde=0, hasta=LIMITE_LISTA):
     return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO,
              'tipo': NOMBRE_TIPO_PROPIO.get((b.datos or {}).get('tipo')) or b.get_tipo_display(),
              'clave_tipo': (b.datos or {}).get('tipo') or b.tipo,
-             'miniatura': b.miniatura.url if b.miniatura else '', 'fecha': b.fecha_actividad,
+             'miniatura': b.miniatura.url if b.miniatura else '', 'galeria': _galeria(b) if b.miniatura else [],
+             'fecha': b.fecha_actividad,
              'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
             for b in borradores]
 

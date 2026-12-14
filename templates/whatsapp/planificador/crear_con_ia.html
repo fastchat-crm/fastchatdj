@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.3">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.4">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -479,8 +479,9 @@
                 {% for p in posts.tarjetas %}
                     <div class="col-6 col-md-4 col-xl-3"{% if p.borrador %} data-ci-borrador-tarjeta="{{ p.id }}"{% endif %}>
                         <div class="ci-post">
+                            {% if p.galeria %}<a class="ci-post-ampliar" href="{{ p.galeria.0.url }}" data-fancybox="ci-post-{% if p.borrador %}b{% else %}p{% endif %}{{ p.id }}"{% if p.galeria.0.video %} data-type="html5video"{% endif %} data-caption="{{ p.titulo }}" aria-label="Ver en grande: {{ p.titulo }}">{% if p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% else %}<video class="ci-post-img" src="{{ p.video }}#t=0.5" preload="metadata" muted playsinline aria-label="{{ p.titulo }}"></video>{% endif %}</a>{% for m in p.galeria|slice:"1:" %}<a href="{{ m.url }}" data-fancybox="ci-post-{% if p.borrador %}b{% else %}p{% endif %}{{ p.id }}" data-caption="{{ p.titulo }}" hidden tabindex="-1" aria-hidden="true"></a>{% endfor %}{% endif %}
                             <a class="ci-post-abrir" href="{{ p.url }}">
-                                {% if p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% elif p.video %}<video class="ci-post-img" src="{{ p.video }}#t=0.5" preload="metadata" muted playsinline aria-label="{{ p.titulo }}"></video>{% else %}<span class="ci-post-img ci-post-vacia" aria-hidden="true"><i class="fa {% if p.borrador %}fa-pen-ruler{% else %}fa-image{% endif %}"></i><span class="ci-post-vacia-titulo">{{ p.titulo }}</span></span>{% endif %}
+                                {% if p.galeria %}{% elif p.imagen %}<img class="ci-post-img" src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy">{% elif p.video %}<video class="ci-post-img" src="{{ p.video }}#t=0.5" preload="metadata" muted playsinline aria-label="{{ p.titulo }}"></video>{% else %}<span class="ci-post-img ci-post-vacia" aria-hidden="true"><i class="fa {% if p.borrador %}fa-pen-ruler{% else %}fa-image{% endif %}"></i><span class="ci-post-vacia-titulo">{{ p.titulo }}</span></span>{% endif %}
                                 <span class="ci-etiqueta-estado ci-estado-{{ p.filtro }}">{{ p.estado }}</span>
                                 <span class="ci-post-titulo">{{ p.titulo }}</span>
                                 {% if p.clave_tipo %}<span class="ci-post-tipo ci-post-tipo-{{ p.clave_tipo }}"><i class="fa {% if p.clave_tipo == 'carrusel' %}fa-clone{% elif p.clave_tipo == 'reel' %}fa-film{% elif p.clave_tipo == 'video' %}fa-video{% elif p.clave_tipo == 'historia' %}fa-mobile-screen{% else %}fa-image{% endif %} me-1" aria-hidden="true"></i>{{ p.tipo }}</span>{% endif %}
@@ -515,5 +516,5 @@
     <script src="/static/js/whatsapp/crear_con_ia.js?v2.8"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.7"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
+    <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.2"></script>
 {% endblock %}

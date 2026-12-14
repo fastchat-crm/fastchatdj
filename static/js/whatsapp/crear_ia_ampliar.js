@@ -132,6 +132,16 @@
     document.addEventListener('loadeddata', refrescar, true);
     document.addEventListener('emptied', refrescar, true);
 
+    Fancybox.bind('[data-ci-vista="posts"] [data-fancybox^="ci-post-"]', {
+        mainClass: 'cia-fancybox',
+        on: {
+            done: function (fancybox, slide) {
+                var video = slide && slide.$content ? slide.$content.querySelector('video') : null;
+                if (video) { video.play().catch(function () {}); }
+            }
+        }
+    });
+
     window.CrearIAAmpliar = {arte: function () { ampliar('arte'); }, carrusel: function () { ampliar('carrusel'); }, refrescar: refrescar};
     refrescar();
 })();

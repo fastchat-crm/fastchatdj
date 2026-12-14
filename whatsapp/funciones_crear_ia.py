@@ -129,11 +129,23 @@ def _video(pieza):
     return ''
 
 
+def _galeria(pieza, imagen, video):
+    """Lo que Fancybox abre desde Mis posts: todas las imágenes de un carrusel, la imagen de la pieza o su video."""
+    if video:
+        return [{'url': video, 'video': True}]
+    if pieza.tipo == 'carrusel':
+        medios = planificador.medios_de(pieza)
+        if medios:
+            return [{'url': m.imagen.url, 'video': False} for m in medios]
+    return [{'url': imagen, 'video': False}] if imagen else []
+
+
 def _tarjeta_pieza(pieza):
     reabrir_url = url_reabrir(pieza) if pieza.estado in ('borrador', 'programada') else ''
     imagen = _miniatura(pieza)
     video = '' if imagen else _video(pieza)
     return {'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': imagen, 'video': video,
+            'galeria': _galeria(pieza, imagen, video),
             'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
             'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
             'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo), 'clave_tipo': pieza.tipo,
