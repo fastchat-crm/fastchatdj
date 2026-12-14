@@ -7,6 +7,7 @@ palabras que la lista («Activa» / «Con error»). Sin base de datos:
 """
 import json
 import os
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -28,8 +29,10 @@ def leer(ruta):
 
 
 def _clave(estado=True):
+    """Una clave de un cliente (`perfil_id`): desde la Revisión 2026-12-08, ronda 5, una clave sin perfil es de la
+    plataforma y probarla es del Administrador (`view_centro_ia._permiso_de_prueba`)."""
     return SimpleNamespace(id=7, alias='Clave inventada', modelo='gpt-4o-mini', proveedor='openai', estado=estado,
-                           get_proveedor_display=lambda: 'OpenAI')
+                           perfil_id=1, get_proveedor_display=lambda: 'OpenAI')
 
 
 class ResultadoDeProbarTest(SimpleTestCase):
@@ -96,7 +99,10 @@ class VentanasDelNavegadorTest(SimpleTestCase):
         self.assertIn("'Motivo: ' + [r.titulo || 'La clave no respondió', r.message].filter(Boolean).join('. ');", bloque)
         self.assertNotIn('innerHTML', bloque)
         self.assertIn("(res.activo === false ? 'cia-resultado-error' : 'cia-resultado-aviso')", fuente)
-        self.assertIn('/static/css/crm/centro_ia.css?v3.7', fuente)
+        version = re.search(r'/static/css/crm/centro_ia\.css\?v(\d+)\.(\d+)', fuente)
+        self.assertIsNotNone(version, 'la plantilla carga centro_ia.css con su ?v')
+        self.assertGreaterEqual(tuple(int(n) for n in version.groups()), (3, 7),
+                                'al menos la versión de la hoja que trae .cia-resultado-aviso')
         css = leer('static/css/crm/centro_ia.css')
         self.assertIn('.cia-resultado-aviso {\n    background: #fffbeb;\n    color: #854d0e;\n}', css)
 
