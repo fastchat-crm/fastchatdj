@@ -24,7 +24,7 @@ from .models import (
     EjecucionAutomatizacion,
 )
 from .reglas import ACCION_MOVER_NEGOCIO, ErrorRegla, dueno_y_equipo, encender_plantilla, entero, etapas_de, \
-    opciones_de_etapa, plantillas_para, probar, probar_plantilla, que_pasara, resumen_paso
+    menus_de, opciones_de_etapa, opciones_de_menu, plantillas_para, probar, probar_plantilla, que_pasara, resumen_paso
 from .reglas import ACCIONES as ACCION_CHOICES
 from .reglas import CAMPOS as CAMPOS_POR_EVENTO
 from .reglas import EVENTOS as EVENTO_CHOICES
@@ -103,7 +103,9 @@ def automatizacionesView(request):
     data['pestanas'] = pestanas_automatizaciones(request.user, 'reglas')
     data['pestanas_titulo'] = 'Automatizaciones'
     # Lote 7: etapas de los embudos de la organización para el paso «Mover el negocio».
-    data['etapas_regla'] = opciones_de_etapa(dueno_y_equipo(request.user.pk)[1])
+    _dueno, _equipo = dueno_y_equipo(request.user.pk)
+    data['etapas_regla'] = opciones_de_etapa(_equipo)
+    data['menus_regla'] = opciones_de_menu(_dueno, _equipo)
     data['eventos'] = EVENTO_CHOICES
     data['tipos_accion'] = ACCION_CHOICES
     data['unidades'] = UNIDAD_CHOICES
@@ -342,6 +344,11 @@ def _guardar_accion(request):
             return JsonResponse({'error': True, 'message': 'Elige una etapa de tus embudos.'})
         if parametros.get('desde_etapa_id') and not etapas.filter(pk=entero(parametros.get('desde_etapa_id'))).exists():
             return JsonResponse({'error': True, 'message': 'Elige una etapa de origen de tus embudos.'})
+
+    if tipo == 'iniciar_menu' and parametros.get('departamento_id'):
+        dueno = dueno_de_usuario(automatizacion.usuario_id)
+        if not menus_de(dueno, equipo_del_dueno(dueno)).filter(pk=entero(parametros.get('departamento_id'))).exists():
+            return JsonResponse({'error': True, 'message': 'Elige un menú del chat de tu organización.'})
 
     if tipo == ACCION_NOTIFICAR:
         try:

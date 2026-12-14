@@ -440,6 +440,45 @@ def _accion_devolver_al_bot(accion, contexto):
     return True, 'El bot vuelve a atender la conversación.'
 
 
+def _accion_iniciar_menu(accion, contexto):
+    """Lote 8: arranca el menú del chat elegido (o el de la cuenta) por el camino del motor de menús
+    (`reiniciar_flujo_tradicional`). Con el bot pausado no hace nada: el menú no le habla encima al asesor."""
+    from crm.motor_flujo_chatbot import reiniciar_flujo_tradicional
+    from .reglas import menus_de
+    p = accion.parametros or {}
+    conv = _conversacion_de(accion, contexto)
+    if not conv:
+        return False, 'El evento no trae una conversación donde iniciar el menú.'
+    menu = None
+    if p.get('departamento_id'):
+        dueno = _dueno_de_accion(accion)
+        menu = menus_de(dueno, equipo_del_dueno(dueno)).filter(pk=p['departamento_id']).first()
+        if menu is None:
+            return False, 'Ese menú del chat ya no existe en tu organización.'
+    if not conv.ai_activo:
+        return True, 'La conversación está pausada: no se inició el menú.'
+    resultado = reiniciar_flujo_tradicional(conv, depto=menu)
+    if getattr(resultado, 'error', ''):
+        return True, f'No se inició el menú: {resultado.error}'
+    return True, f'Menú del chat {("«" + menu.nombre + "» ") if menu else ""}iniciado.'
+
+
+def _accion_pausar_asistente(accion, contexto):
+    """Lote 8: pausa el asistente por el camino único (`pasar_a_humano`), sin asignar a nadie salvo que la regla
+    lo pida."""
+    from whatsapp.funciones_atencion import pasar_a_humano
+    conv = _conversacion_de(accion, contexto)
+    if not conv:
+        return False, 'El evento no trae una conversación que pausar.'
+    asignar = bool((accion.parametros or {}).get('asignar'))
+    asesor = pasar_a_humano(conv, motivo=f'regla:{accion.automatizacion.nombre}', asignar=asignar,
+                            asignacion={'motivo': 'automatizacion', 'avisar_cliente': False,
+                                        'avisar_si_ya_asignado': True}, pausar_sin_asesor=True)
+    if asesor:
+        return True, f'Asistente pausado; la atiende {asesor.get_full_name() or asesor.username}.'
+    return True, 'Asistente pausado.' + (' No había asesores disponibles para asignar.' if asignar else '')
+
+
 EJECUTORES = {
     ACCION_ENVIAR_WHATSAPP: _accion_enviar_whatsapp,
     ACCION_ENVIAR_EMAIL: _accion_enviar_email,
@@ -451,6 +490,8 @@ EJECUTORES = {
     'mover_negocio': _accion_mover_negocio,
     'pasar_a_humano': _accion_pasar_a_humano,
     'devolver_al_bot': _accion_devolver_al_bot,
+    'iniciar_menu': _accion_iniciar_menu,
+    'pausar_asistente': _accion_pausar_asistente,
 }
 
 

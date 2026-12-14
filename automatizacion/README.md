@@ -183,6 +183,8 @@ Todo en `reglas.py`, sin tocar `models.py` ni migraciones: los códigos nuevos s
 | Paso «Pasar a un asesor» | `pasar_a_humano` | `funciones_atencion.pasar_a_humano` (camino único del lote 6), motivo `automatizacion`, sin aviso al cliente. Sin asesores no cambia nada (queda en el log) |
 | Paso «Devolver al bot» | `devolver_al_bot` | `funciones_atencion.devolver_al_bot` (camino único del lote 6) |
 | Condición «contiene alguna de» | `contiene_alguna` | Palabras separadas por coma; basta una |
+| Paso «Iniciar menú» (lote 8) | `iniciar_menu` | `crm.motor_flujo_chatbot.reiniciar_flujo_tradicional`, el camino del motor de menús. Parámetro opcional `departamento_id` (un menú de la organización, `reglas.menus_de`); sin él, el de la cuenta. Con el bot pausado o una cuenta sin menús no hace nada (queda en el log) |
+| Paso «Pausar el asistente» (lote 8) | `pausar_asistente` | `funciones_atencion.pasar_a_humano(motivo='regla:<nombre>', asignar=…)`: sin asignar a nadie salvo `asignar` |
 
 Las reglas no deciden quién contesta: corren con el cron (menos de un minuto después) y sus pasos usan los caminos
 únicos. **«Sugerir»**: antes de un paso que escribe o envía (`reglas.ACCIONES_QUE_ESCRIBEN`), si la cuenta de la

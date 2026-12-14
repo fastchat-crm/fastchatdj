@@ -129,19 +129,23 @@ def descartar_borrador_asistente(conversacion):
 ASIGNACION_DEL_ASISTENTE = {'motivo': 'asistente', 'avisar_cliente': False, 'avisar_si_ya_asignado': True}
 
 
-def pasar_a_humano(conversacion, motivo='', asignacion=None, pausar_sin_asesor=False, pausar_menu=True):
+def pasar_a_humano(conversacion, motivo='', asignacion=None, pausar_sin_asesor=False, pausar_menu=True,
+                   asignar=True):
     """Paso a un asesor. Asigna un asesor solo si la conversación no tiene (el que ya está la sigue atendiendo), pausa
     el bot y, con `pausar_menu`, deja el menú en curso en manos del asesor. Devuelve el asesor o None.
 
     `asignacion` son los parámetros de `auto_asignar_agente` tal como los usa cada camino (por defecto los de la
     acción del asistente: sin aviso al cliente, que lo da el asistente). Sin asesores disponibles, por defecto no pausa
     nada y quien llama le dice al cliente que un asesor le escribirá; con `pausar_sin_asesor` (el tope de consumo de
-    la IA) pausa igual."""
+    la IA) pausa igual. Con `asignar=False` (botón «Pausar asistente» de la bandeja, paso «Pausar el asistente» de las
+    reglas) solo pausa: no asigna a nadie."""
     from crm.helpers_asignacion import auto_asignar_agente
     from crm.models import EstadoFlujoChatbot
     from .trazas import registrar
-    asesor = auto_asignar_agente(conversacion, pausar_ia=True, **(asignacion or ASIGNACION_DEL_ASISTENTE))
-    if asesor is None and not pausar_sin_asesor:
+    asesor = None
+    if asignar:
+        asesor = auto_asignar_agente(conversacion, pausar_ia=True, **(asignacion or ASIGNACION_DEL_ASISTENTE))
+    if asesor is None and asignar and not pausar_sin_asesor:
         registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
                   numero=conversacion.contacto.from_number, nivel='warning',
                   detalle={'accion': 'pasar_a_humano_sin_asesores', 'motivo': (motivo or '')[:300]})
@@ -154,7 +158,7 @@ def pasar_a_humano(conversacion, motivo='', asignacion=None, pausar_sin_asesor=F
             EstadoFlujoChatbot.objects.filter(conversacion_id=conversacion.pk, en_handoff=False,
                                               finalizado=False).update(en_handoff=True)
     registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
-              numero=conversacion.contacto.from_number, nivel='info' if asesor else 'warning',
+              numero=conversacion.contacto.from_number, nivel='info' if asesor or not asignar else 'warning',
               detalle={'accion': 'pasar_a_humano', 'motivo': (motivo or '')[:300],
                        'asesor': getattr(asesor, 'pk', None)})
     return asesor
@@ -337,3 +341,54 @@ def avisar_respuesta_del_asesor(conversacion, mensaje, origen):
         }, usuario=sesion.usuario_id)
     except Exception:
         logger.exception('No se pudo avisar la respuesta del asesor conv=%s', getattr(conversacion, 'pk', None))
+
+
+def barra_quien_atiende(conversacion):
+    """Lote 8: la barra «Quién atiende y por qué» del chat abierto en la bandeja. Sale de la misma decisión que el
+    mensaje entrante (`quien_atiende`), así que dice lo que pasará con el próximo mensaje del cliente. Devuelve
+    {'motivo', 'titulo', 'detalle', 'accion' ('pausar', 'devolver' o ''), 'accion_texto', 'tono' ('bot', 'humano'
+    o 'nadie')}. Igual con WhatsApp QR (Baileys), Meta e Instagram."""
+    from django.utils.translation import gettext as _
+    from crm.topes_ia import tiene_claves
+    sesion = conversacion.contacto.sesion
+    agente = sesion.agente_ia
+    decision = quien_atiende(sesion, conversacion, bool(agente and tiene_claves(agente)))
+    nombre = getattr(agente, 'nombre', '') or _('el Asistente')
+    asesor = conversacion.asignado_a
+    pausar, devolver = (_('Pausar asistente'), 'pausar'), (_('Devolver al bot'), 'devolver')
+    textos = {
+        ASISTENTE: (_('Responde el Asistente'), _('%(nombre)s contesta solo los mensajes del cliente.') % {
+            'nombre': nombre}, pausar, 'bot'),
+        ASISTENTE_BORRADOR: (_('El Asistente prepara borradores: tú los envías'),
+                             _('Modo Sugerir: nada sale al cliente sin que lo envíes.'), pausar, 'bot'),
+        MENU: (_('Menú del chat'), _('Contesta el menú del chat de la cuenta.'), pausar, 'bot'),
+        MENU_Y_ASISTENTE: (_('Menú del chat y Asistente'),
+                           _('El menú contesta primero; lo que no sea del menú lo responde %(nombre)s.') % {
+                               'nombre': nombre}, pausar, 'bot'),
+        PAUSADO: (_('Pausado: lo atiende %(asesor)s') % {'asesor': asesor.get_full_name() or asesor.username}
+                  if asesor else _('Pausado: lo atiendes tú'),
+                  _('Nadie automático contesta en esta conversación.'), devolver, 'humano'),
+        SIN_ASISTENTE: (_('Nadie responde automáticamente: la cuenta no tiene un Asistente listo'),
+                        _('Elige un Asistente con claves en Asistente › Canales y horario.'), ('', ''), 'nadie'),
+        CUENTA_APAGADA: (_('Nadie responde automáticamente: la cuenta tiene el Asistente apagado'),
+                         _('Los mensajes quedan en la bandeja para tu equipo.'), ('', ''), 'nadie'),
+    }
+    titulo, detalle, (accion_texto, accion), tono = textos[decision.motivo]
+    return {'motivo': decision.motivo, 'titulo': titulo, 'detalle': detalle, 'accion': accion,
+            'accion_texto': accion_texto, 'tono': tono}
+
+
+def cambiar_quien_atiende(conversacion, hacer):
+    """Lote 8: el botón de la barra. «pausar» deja la conversación en manos del equipo sin asignar a nadie
+    (`pasar_a_humano`); «devolver» la devuelve al bot (`devolver_al_bot`). Devuelve la barra nueva."""
+    if hacer == 'pausar':
+        if barra_quien_atiende(conversacion)['accion'] != 'pausar':
+            raise ValueError('El bot ya no contesta esta conversación. Recarga la conversación.')
+        pasar_a_humano(conversacion, motivo='bandeja', asignar=False)
+    elif hacer == 'devolver':
+        if barra_quien_atiende(conversacion)['accion'] != 'devolver':
+            raise ValueError('Esta conversación ya no está pausada. Recarga la conversación.')
+        devolver_al_bot(conversacion)
+    else:
+        raise ValueError('Acción no reconocida.')
+    return barra_quien_atiende(conversacion)

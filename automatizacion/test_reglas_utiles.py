@@ -373,3 +373,80 @@ class TableroGanadoTest(ConReglas):
         self.assertFalse(r['error'])
         ejecucion = EjecucionAutomatizacion.objects.get(automatizacion=regla)
         self.assertEqual((ejecucion.contexto['etapa'], ejecucion.contexto['conversacion_id']), ('Cerrado Ganado', conv.pk))
+
+
+class PasosLote8Test(ConReglas):
+    def regla(self, tipo, parametros=None, palabra='menu'):
+        regla = Automatizacion.objects.create(usuario=self.dueno, nombre=f'Regla {tipo}', evento='mensaje_recibido',
+                                              condiciones=[{'campo': 'texto', 'operador': 'contiene', 'valor': palabra}])
+        AccionAutomatizacion.objects.create(automatizacion=regla, tipo=tipo, parametros=parametros or {}, orden=0)
+        return regla
+
+    def test_iniciar_menu_de_la_cuenta_y_el_elegido_en_qr_y_meta(self):
+        self.regla('iniciar_menu')
+        for sesion in (self.qr, self.meta):
+            with self.subTest(cuenta=sesion.proveedor):
+                self.ajustar(sesion, modo_bot='hibrido')
+                numero = self.numero()
+                self.entrante(sesion, f'A-{numero}', texto='¿y el menu?', numero=numero)
+                self.salio()
+                self.assertEqual(self.correr()['completadas'], 1)
+                textos, botones = self.salio()
+                self.assertTrue(self.vio_menu(sesion, textos, botones), (textos, botones))
+        self.assertIn('Inicia el menú del chat de la cuenta', reglas.que_pasara(Automatizacion.objects.get())[1])
+        elegido = reglas.describir_accion(AccionAutomatizacion(tipo='iniciar_menu',
+                                                               parametros={'departamento_id': self.depto.pk}))
+        self.assertIn(f'«{self.depto.nombre}»', elegido)
+
+    def test_iniciar_menu_no_habla_con_el_bot_pausado_ni_usa_menus_ajenos(self):
+        from crm.models import DepartamentoChatBot
+        regla = self.regla('iniciar_menu')
+        numero = self.numero()
+        self.entrante(self.qr, f'A-{numero}', texto='hola', numero=numero)
+        conv = self.conversacion_de(self.qr, numero)
+        conv.ai_activo = False
+        conv.save(update_fields=['ai_activo'])
+        self.entrante(self.qr, f'B-{numero}', texto='el menu', numero=numero)
+        self.salio()
+        self.correr()
+        self.assertEqual(self.salio(), ([], []))
+        ajeno = DepartamentoChatBot.objects.create(nombre='Menú ajeno', usuario_creacion=self.otro)
+        with mock.patch('automatizacion.view_automatizaciones.log'):
+            r = self.cliente().post('/automatizacion/', {
+                'action': 'add_accion', 'automatizacion_id': regla.pk, 'tipo': 'iniciar_menu',
+                'parametros': '{"departamento_id": %d}' % ajeno.pk}).json()
+        self.assertTrue(r['error'])
+        paso = AccionAutomatizacion(automatizacion=regla, tipo='iniciar_menu', parametros={'departamento_id': ajeno.pk})
+        self.assertEqual(motor.ejecutar_accion(paso, {'conversacion_id': conv.pk})[0], False)
+
+    def test_pausar_el_asistente_sin_asignar_y_asignando_si_la_regla_lo_dice(self):
+        self.regla('pausar_asistente', palabra='pausa')
+        self.asesor(self.qr)
+        numero = self.numero()
+        self.entrante(self.qr, f'A-{numero}', texto='pausa por favor', numero=numero)
+        with mock.patch('whatsapp.funciones_atencion.pasar_a_humano', wraps=atencion.pasar_a_humano) as espia:
+            self.correr()
+        self.assertEqual(espia.call_args.kwargs['motivo'], 'regla:Regla pausar_asistente')
+        conv = self.conversacion_de(self.qr, numero)
+        self.assertEqual((conv.ai_activo, conv.asignado_a_id), (False, None))
+        Automatizacion.objects.all().update(status=False)
+        self.regla('pausar_asistente', {'asignar': '1'}, palabra='asesor')
+        numero = self.numero()
+        self.entrante(self.qr, f'B-{numero}', texto='quiero un asesor', numero=numero)
+        self.correr()
+        conv = self.conversacion_de(self.qr, numero)
+        self.assertEqual((conv.ai_activo, conv.asignado_a_id), (False, self.ana.pk))
+        textos = reglas.que_pasara(Automatizacion.objects.get(status=True))
+        self.assertIn('Además asigna un asesor disponible si no tiene uno.', textos[1])
+
+    def test_en_sugerir_los_dos_pasos_quedan_como_propuesta(self):
+        self.regla('iniciar_menu')
+        poner_sugerir(SesionWhatsApp.objects.get(pk=self.meta.pk), True)
+        self.ajustar(self.meta, modo_bot='hibrido')
+        numero = self.numero()
+        self.entrante(self.meta, f'A-{numero}', texto='el menu', numero=numero)
+        self.salio()
+        self.correr()
+        conv = self.conversacion_de(self.meta, numero)
+        self.assertEqual(self.salio(), ([], []))
+        self.assertIn('Inicia el menú del chat', atencion.propuestas_pendientes(conv)[0]['texto'])

@@ -711,3 +711,20 @@ lote; queda para cuando el dueño lo confirme).
 
 **Pruebas:** `automatizacion/test_reglas_utiles.py` (14). **Reinicio:** `systemctl restart fastchatdj
 fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 21. Lote 8 «Quién atiende y por qué» + pasos «Iniciar menú» y «Pausar el asistente»: hecho (14-dic-2026)
+
+**Sin migración.** **Bandeja:** franja compacta arriba del hilo del chat abierto que dice quién contesta el próximo
+mensaje y por qué, desde la misma decisión del webhook (`quien_atiende`, lote 6), con un botón según el caso:
+«Pausar asistente» (`pasar_a_humano` sin asignar) o «Devolver al bot» (`devolver_al_bot`). Igual con WhatsApp QR,
+Meta e Instagram; se refresca sola al llegar mensajes, al enviar y con el botón Bot. Detalle en
+`.ai/docs/conversaciones.md`.
+
+**Reglas:** pasos «Iniciar menú» (el elegido o el de la cuenta, por el camino del motor de menús; con el bot pausado no
+hace nada) y «Pausar el asistente» (sin asignar a nadie salvo que la regla lo pida), con «Esto es lo que pasará» y
+propuesta en «Sugerir». Detalle en `automatizacion/README.md`.
+
+**Pruebas:** `whatsapp/test_barra_quien_atiende.py` y `automatizacion/test_reglas_utiles.py` (pasos del lote 8).
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

@@ -33,8 +33,9 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
     MENSAJE_SESION_PAUSADA,
 )
-from .funciones_atencion import (avisar_respuesta_del_asesor, borrador_asistente, descartar_borrador_asistente,
-                                 devolver_al_bot, propuestas_pendientes, resolver_propuesta)
+from .funciones_atencion import (avisar_respuesta_del_asesor, barra_quien_atiende, borrador_asistente,
+                                 cambiar_quien_atiende, descartar_borrador_asistente, devolver_al_bot,
+                                 propuestas_pendientes, resolver_propuesta)
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
 from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, tramo, url_del_tramo, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -578,6 +579,7 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                 'referral': referral_data,
                 'borrador_asistente': borrador_asistente(conversacion),
                 'propuestas_asistente': propuestas_pendientes(conversacion),
+                'quien_atiende': barra_quien_atiende(conversacion),
                 'clasificacion_id': conversacion.clasificacion,
                 'clasificacion_label': conversacion.get_clasificacion_display(),
                 'clasificacion_color': conversacion.get_estado_color_clasificacion(),
@@ -590,6 +592,13 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                 return JsonResponse({'result': False, 'message': 'No autorizado.'})
             return JsonResponse({'result': True, 'texto': borrador_asistente(conversacion),
                                  'propuestas': propuestas_pendientes(conversacion)})
+        elif action == 'quien-atiende':
+            # Barra «Quién atiende y por qué» (lote 8): se refresca al llegar un mensaje o al cambiar el bot.
+            conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET.get('pk') or 0))
+            if not puede_ver_conversacion(request.user, conversacion):
+                return JsonResponse({'result': False, 'message': 'No autorizado.'})
+            return JsonResponse({'result': True, 'quien_atiende': barra_quien_atiende(conversacion),
+                                 'ai_activo': conversacion.ai_activo})
         elif action == 'ver_estadisticas':
             try:
                 conversacion = get_object_or_404(ConversacionWhatsApp, pk=int(request.GET['pk']))
@@ -1213,6 +1222,16 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                         return JsonResponse(res_json, safe=False)
                     else:
                         raise NameError(f'Error al asignar: {form.errors}')
+                elif action == 'quien-atiende':
+                    # Botón de la barra «Quién atiende y por qué» (lote 8): pausar el asistente o devolver al bot.
+                    filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))
+                    if not puede_ver_conversacion(request.user, filtro):
+                        raise ValueError('No tienes acceso a esta conversación.')
+                    hacer = request.POST.get('hacer', '')
+                    barra = cambiar_quien_atiende(filtro, hacer)
+                    log(f"{'Pausó el asistente' if hacer == 'pausar' else 'Devolvió al bot'} en la conversación "
+                        f"{filtro.id}", request, "change", obj=filtro.id)
+                    return JsonResponse({'error': False, 'quien_atiende': barra, 'ai_activo': filtro.ai_activo})
                 elif action == 'resolver-propuesta':
                     # Modo «Sugerir» (lote 4): el asesor aprueba o descarta lo que el asistente propuso hacer.
                     filtro = ConversacionWhatsApp.objects.get(pk=int(request.POST['id']))

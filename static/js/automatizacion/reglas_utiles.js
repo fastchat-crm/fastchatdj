@@ -1,5 +1,6 @@
 (function () {
     var etapas = JSON.parse((document.getElementById('autEtapasDatos') || {}).textContent || '[]');
+    var menus = JSON.parse((document.getElementById('autMenusDatos') || {}).textContent || '[]');
 
     function opcionesDeEtapa(vacia) {
         var html = vacia ? '<option value="">' + autEsc(vacia) + '</option>' : '';
@@ -24,6 +25,18 @@
             + ' uno y el bot deja de contestar. Si no hay asesores, no cambia nada.</p>';
         AUT_CAMPOS.devolver_al_bot = '<p class="text-muted small mb-0 pt-3">El bot vuelve a contestar y el menú'
             + ' empieza de nuevo.</p>';
+        AUT_CAMPOS.iniciar_menu = function () {
+            var opciones = '<option value="">' + autEsc('El menú de la cuenta') + '</option>';
+            menus.forEach(function (menu) {
+                opciones += '<option value="' + autEsc(menu.id) + '">' + autEsc(menu.nombre) + '</option>';
+            });
+            return '<label class="form-label small fw-semibold">Menú del chat</label>'
+                + '<select class="form-select form-select-sm" data-param="departamento_id">' + opciones + '</select>'
+                + '<div class="form-text">Si el bot está pausado o la cuenta no usa menús, no hace nada.</div>';
+        };
+        AUT_CAMPOS.pausar_asistente = '<label class="form-label small fw-semibold">¿Asignar un asesor?</label>'
+            + '<select class="form-select form-select-sm" data-param="asignar">'
+            + '<option value="">No, solo pausar</option><option value="1">Sí, si no tiene uno</option></select>';
     }
 
     var listas = document.getElementById('autListas');

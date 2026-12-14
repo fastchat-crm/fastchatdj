@@ -795,6 +795,17 @@ cuenta está en «Sugerir», `send` **no pausa el bot** (el asistente nunca le e
 borradores). El borrador se guarda como traza (`whatsapp/funciones_atencion.py`). Detalle en
 `.ai/docs/propuesta_asistente_ia.md` §16.
 
+**Barra «Quién atiende y por qué» (lote 8 del Asistente, 14-dic-2026):** franja compacta arriba del hilo
+(`whatsapp/bandeja/_quien_atiende.html`, `static/js/whatsapp/quien_atiende.js`, `static/css/whatsapp/quien_atiende.css`)
+con lo que pasará con el próximo mensaje del cliente, desde la misma decisión del webhook
+(`funciones_atencion.barra_quien_atiende` → `quien_atiende`): «Responde el Asistente», «El Asistente prepara
+borradores: tú los envías», «Menú del chat», «Menú del chat y Asistente», «Pausado: lo atiendes tú» (o el asesor
+asignado) y «Nadie responde automáticamente…» (cuenta apagada o sin Asistente listo). Botón según el caso: «Pausar
+asistente» (POST `quien-atiende` con `hacer=pausar` → `pasar_a_humano(asignar=False)`: pausa el bot y el menú en curso
+sin asignar a nadie) o «Devolver al bot» (`hacer=devolver` → `devolver_al_bot`), con `log()`. Viene en `ver_mensajes`
+(`quien_atiende`) y se refresca con `?action=quien-atiende&pk=` al llegar un mensaje por el WebSocket, al enviar, con
+el botón Bot y al asignar o quitar el asesor (`actualizarBotUI`). Igual con WhatsApp QR, Meta e Instagram.
+
 **Reglas (lote 7, 14-dic-2026):** el `send` de la bandeja, la respuesta desde el teléfono por QR
 (`process_sent_message` con `origen='telefono'`) y el eco de la app en Meta disparan «El asesor respondió»
 (`funciones_atencion.avisar_respuesta_del_asesor`, con `primera_respuesta`); el mensaje entrante dispara «El cliente

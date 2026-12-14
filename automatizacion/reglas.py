@@ -22,12 +22,15 @@ EVENTO_ASESOR_RESPONDIO = 'asesor_respondio'
 ACCION_MOVER_NEGOCIO = 'mover_negocio'
 ACCION_PASAR_A_HUMANO = 'pasar_a_humano'
 ACCION_DEVOLVER_AL_BOT = 'devolver_al_bot'
+ACCION_INICIAR_MENU = 'iniciar_menu'
+ACCION_PAUSAR_ASISTENTE = 'pausar_asistente'
 OPERADOR_CONTIENE_ALGUNA = 'contiene_alguna'
 
 EVENTOS = ((EVENTO_MENSAJE_RECIBIDO, 'El cliente escribió'), (EVENTO_ASESOR_RESPONDIO, 'El asesor respondió'),
            *EVENTO_CHOICES)
 ACCIONES = (*ACCION_CHOICES, (ACCION_MOVER_NEGOCIO, 'Mover el negocio a una etapa'),
-            (ACCION_PASAR_A_HUMANO, 'Pasar a un asesor'), (ACCION_DEVOLVER_AL_BOT, 'Devolver al bot'))
+            (ACCION_PASAR_A_HUMANO, 'Pasar a un asesor'), (ACCION_DEVOLVER_AL_BOT, 'Devolver al bot'),
+            (ACCION_INICIAR_MENU, 'Iniciar menú'), (ACCION_PAUSAR_ASISTENTE, 'Pausar el asistente'))
 OPERADORES = (*OPERADOR_CHOICES, (OPERADOR_CONTIENE_ALGUNA, 'contiene alguna de'))
 CAMPOS = {
     **CAMPOS_POR_EVENTO,
@@ -41,7 +44,7 @@ CAMPOS = {
 }
 ACCIONES_QUE_ESCRIBEN = {ACCION_ENVIAR_WHATSAPP, ACCION_ENVIAR_EMAIL, ACCION_AGREGAR_ETIQUETA, ACCION_ASIGNAR_ASESOR,
                          ACCION_CREAR_REGISTRO, ACCION_WEBHOOK, ACCION_MOVER_NEGOCIO, ACCION_PASAR_A_HUMANO,
-                         ACCION_DEVOLVER_AL_BOT}
+                         ACCION_DEVOLVER_AL_BOT, ACCION_INICIAR_MENU, ACCION_PAUSAR_ASISTENTE}
 NOTA_SUGERIR = ('En las cuentas en modo Sugerir no lo hace sola: queda como propuesta y el asesor la aprueba en la '
                 'bandeja.')
 NOTA_TIEMPO = 'Corre sola en menos de un minuto y solo con las conversaciones de tus cuentas.'
@@ -81,6 +84,20 @@ def etapas_de(equipo):
     from whatsapp.models import EtapaPipeline
     return (EtapaPipeline.objects.filter(status=True, pipeline__status=True, pipeline__usuario_creacion_id__in=equipo)
             .select_related('pipeline').order_by('pipeline__nombre', 'orden', 'id'))
+
+
+def menus_de(dueno_id, equipo):
+    """Menús del chat (departamentos) de la organización: los creó su equipo o los usa una de sus cuentas. Lote 8."""
+    from django.db.models import Q
+    from crm.models import DepartamentoChatBot
+    ids = DepartamentoChatBot.objects.filter(
+        Q(usuario_creacion_id__in=equipo) | Q(sesionwhatsapp__usuario_id=dueno_id)
+        | Q(sesiones_default__usuario_id=dueno_id), borrador_de__isnull=True, status=True).values('pk')
+    return DepartamentoChatBot.objects.filter(pk__in=ids).order_by('nombre')
+
+
+def opciones_de_menu(dueno_id, equipo):
+    return [{'id': d.pk, 'nombre': d.nombre} for d in menus_de(dueno_id, equipo)]
 
 
 def opciones_de_etapa(equipo):
@@ -143,6 +160,16 @@ def describir_accion(accion, contexto=None):
                 'asesores disponibles, no cambia nada.')
     if tipo == ACCION_DEVOLVER_AL_BOT:
         return 'Devuelve la conversación al bot: vuelve a contestar y el menú empieza de nuevo.'
+    if tipo == ACCION_INICIAR_MENU:
+        from crm.models import DepartamentoChatBot
+        menu = DepartamentoChatBot.objects.filter(pk=p.get('departamento_id')).first() if p.get('departamento_id') \
+            else None
+        cual = f'«{menu.nombre}»' if menu else ('que ya no existe' if p.get('departamento_id') else 'de la cuenta')
+        return (f'Inicia el menú del chat {cual} en la conversación: el cliente recibe su primer mensaje. Si el bot '
+                'está pausado o la cuenta no usa menús, no hace nada.')
+    if tipo == ACCION_PAUSAR_ASISTENTE:
+        return ('Pausa el asistente en la conversación: nadie automático contesta hasta que alguien la devuelva al '
+                'bot.' + (' Además asigna un asesor disponible si no tiene uno.' if p.get('asignar') else ''))
     return f'Hace «{tipo}».'
 
 
@@ -171,7 +198,8 @@ def que_pasara(automatizacion, acciones=None):
 
 
 def resumen_paso(accion):
-    if accion.tipo in (ACCION_MOVER_NEGOCIO, ACCION_PASAR_A_HUMANO, ACCION_DEVOLVER_AL_BOT):
+    if accion.tipo in (ACCION_MOVER_NEGOCIO, ACCION_PASAR_A_HUMANO, ACCION_DEVOLVER_AL_BOT, ACCION_INICIAR_MENU,
+                       ACCION_PAUSAR_ASISTENTE):
         return dict(ACCIONES)[accion.tipo]
     return accion.resumen()
 

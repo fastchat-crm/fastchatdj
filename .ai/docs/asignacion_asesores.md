@@ -237,7 +237,8 @@ ChatBot tradicional
   (`whatsapp/test_motor_un_camino.py`). La vuelta al bot (botón Bot, reapertura de una «resuelta», reactivación por
   horas) pasa por `devolver_al_bot`, y el tope de consumo de la IA y el filtro de contenido (`crm.topes_ia._derivar`)
   por `pasar_a_humano` con sus mismos parámetros de asignación (`asignacion`), pausando aunque no haya asesor y sin
-  tocar el menú en curso. El paso «Pasar a un asesor» del menú del chat sigue en el motor
+  tocar el menú en curso. Con `asignar=False` (lote 8: botón «Pausar asistente» de la bandeja y paso «Pausar el
+  asistente» de las reglas) solo pausa, sin asignar a nadie. El paso «Pasar a un asesor» del menú del chat sigue en el motor
   (`MotorFlujo._auto_asignar`): el «Probar» del editor (`crm/motor_simulado.py`) lo reemplaza para no asignar a nadie.
 - **Acción «Pasar a un humano» del asistente** (lote 4, 13-dic-2026; `whatsapp.funciones_atencion.pasar_a_humano`):
   `auto_asignar_agente` sin aviso al cliente (lo dice el asistente) asigna solo si la conversación no tiene asesor;

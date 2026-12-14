@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/css/whatsapp/respuestas_rapidas.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/bandeja.css?v1.3">
 <link rel="stylesheet" href="/static/css/whatsapp/sugerencia_asistente.css?v1.1">
+<link rel="stylesheet" href="/static/css/whatsapp/quien_atiende.css?v1.2">
 {% endblock %}
 
 {% block barra_chat %}
@@ -416,6 +417,8 @@
                         <div id="cr-agentes-list" class="d-flex flex-wrap gap-2"></div>
                     </div>
                 </div>
+
+        {% include 'whatsapp/bandeja/_quien_atiende.html' %}
 
         <div class="cm-messages" id="chat-messages">
             <div class="cm-empty-state" id="cm-empty-state">
@@ -1048,6 +1051,7 @@
 <script src="/static/js/forms.js?version=5"></script>
 <script src="/static/js/whatsapp/historial_cliente.js?v1.0"></script>
 <script src="/static/js/whatsapp/sugerencia_asistente.js?v1.1"></script>
+<script src="/static/js/whatsapp/quien_atiende.js?v1.1"></script>
 <script src="/static/js/whatsapp/ficha_contacto.js?v1.5" defer></script>
 <script>
     function formModal(id, text, action) {
@@ -1495,6 +1499,7 @@
                     $('#mensajes-container').html(data.html);
                     setTimeout(() => { scrollToBottom(); }, 1500);
                     if (window.sugerenciaAsistente) { window.sugerenciaAsistente.refrescar(); }
+                    if (window.quienAtiende) { window.quienAtiende.refrescar(); }
 
                     // Refrescar estadísticas cuando llega un mensaje IA (from_me=true, ia_generado)
                     if (data.from_me) {
@@ -2437,6 +2442,7 @@
                     const rest = _waLeerCola().filter(function (it) { return it.qid !== item.qid; });
                     _waGuardarCola(rest);
                     const $burb = $('#mensajes-container [data-qid="' + item.qid + '"]');
+                    if (!response.error && window.quienAtiende) { window.quienAtiende.refrescar(); }
                     if (!response.error && response.mensaje_html) {
                         if ($burb.length) {
                             $burb.replaceWith(response.mensaje_html);
@@ -2875,7 +2881,8 @@
                     // Bot toggle
                     _convAiActivo = response.ai_activo;
                     $('#bot-toggle-container').removeClass('d-none').show();
-                    actualizarBotUI(response.ai_activo);
+                    actualizarBotUI(response.ai_activo, true);
+                    if (window.quienAtiende) { window.quienAtiende.mostrar(response.conversacion_id, response.quien_atiende); }
                     if (window.sugerenciaAsistente) { window.sugerenciaAsistente.mostrar(response.conversacion_id, response.borrador_asistente || '', response.propuestas_asistente || []); }
 
                     // Bloquear cierre
@@ -3077,7 +3084,8 @@
             });
         };
 
-        window.actualizarBotUI = function(activo) {
+        window.actualizarBotUI = function(activo, sinRefrescarBarra) {
+            if (!sinRefrescarBarra && window.quienAtiende) { window.quienAtiende.refrescar(); }
             const btn = $('#btn-toggle-bot');
             const label = $('#bot-estado-label');
             btn.removeClass('bot-on bot-off');
