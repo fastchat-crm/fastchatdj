@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.2">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.3">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-    <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-abierta="{{ abierta_json }}" data-ci-borrador="{{ borrador_json }}"
+    <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-descarga="{{ descarga_lista }}" data-ci-abierta="{{ abierta_json }}" data-ci-borrador="{{ borrador_json }}"
          data-ci-historia="{{ posiciones_historia }}" data-ci-pasara="{{ pasara }}" data-ci-vista-inicial="{{ vista_inicial }}"
          data-ci-planificador="{{ url_planificador }}" data-ci-libre-defecto="{{ libre_defecto }}"{% if aviso_imagen %} data-ci-sin-imagen="{{ aviso_imagen }}"{% endif %}{% if aviso_texto %} data-ci-sin-texto="{{ aviso_texto }}"{% endif %}>
         {% csrf_token %}
@@ -445,6 +445,21 @@
             {% include 'whatsapp/planificador/_pauta_crear.html' with prefijo='ci' %}
             <div class="ci-pasara mb-2" data-ci-resumen role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong><ul class="ci-resumen-lista" data-ci-resumen-lista></ul><span data-ci-resumen-texto></span></div>
             <p class="ci-error" data-ci-error role="alert" hidden></p>
+            <div class="ci-descarga-todas" data-ci-descarga-todas>
+                <div class="ci-descarga-todas-texto">
+                    <strong>Solo quiero descargarlo</strong>
+                    <span class="ci-tenue">Un .zip con todas las redes y formatos, una carpeta por red y el copy de cada una. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.</span>
+                    <details class="ci-descarga-detalle">
+                        <summary>Ver qué incluye</summary>
+                        <ul class="ci-descarga-lista" data-ci-descarga-lista></ul>
+                    </details>
+                    <div class="ci-descarga-video" data-ci-video-formatos hidden>
+                        <span class="ci-tenue">O un formato a la vez:</span>
+                        {% for clave, nombre in formatos_video %}<button type="button" class="btn btn-light btn-sm" data-ci-video-formato="{{ clave }}">{{ nombre }}</button>{% endfor %}
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary" data-ci-descargar-redes><i class="fa fa-file-zipper me-2" aria-hidden="true"></i>Descargar para todas las redes</button>
+            </div>
             <div class="ci-fila ci-fila-fin ci-pie">
                 <button type="button" class="btn btn-light" data-ci-descargar-todo><i class="fa fa-download me-2" aria-hidden="true"></i>Descargar todo</button>
                 <button type="button" class="btn btn-primary" data-ci-enviar><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Enviar a publicación</button>
@@ -497,8 +512,8 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.7"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.6"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.8"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.7"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.1"></script>
 {% endblock %}

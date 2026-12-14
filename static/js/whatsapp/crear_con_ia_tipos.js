@@ -1046,6 +1046,7 @@
             });
         });
         texto('[data-ct-redes-nota]', NOTA_REDES[estado.tipo] || '');
+        $('[data-ct-descarga-todas]').hidden = estado.tipo !== 'carrusel';
         var tiktok = $('[data-ct-tiktok]');
         tiktok.hidden = estado.tipo !== 'carrusel' || redesMarcadas().indexOf('tiktok') === -1;
         if (!tiktok.hidden) { creadorTiktok(); }
@@ -1153,6 +1154,44 @@
         contenedor.classList.toggle('ct-miniaturas-reel', estado.tipo === 'reel');
     }
 
+    function diapositivasJson() {
+        return JSON.stringify(estado.carrusel.diapositivas.map(function (d) {
+            return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
+                diseno: propioDe(d)};
+        }));
+    }
+
+    function descargarDiapositivas(boton) {
+        var error = $('[data-ct-error]');
+        error.hidden = true;
+        var falta = faltaCarrusel();
+        if (falta) {
+            error.textContent = falta;
+            error.hidden = false;
+            return;
+        }
+        var carga = cargando(boton, 'Armando tu .zip…', 'Todas las diapositivas en 4:5 y en 1:1, numeradas. No cierres esta página.', true);
+        pedir({action: 'carrusel_zip', texto: textoPost(), arte_diseno: JSON.stringify(diseno('c')),
+            diapositivas: diapositivasJson()}).then(function (respuesta) {
+            if (!respuesta.ok) {
+                return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
+            }
+            return respuesta.blob();
+        }).then(function (blob) {
+            var url = URL.createObjectURL(blob);
+            var enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = 'carrusel.zip';
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }).catch(function (fallo) {
+            error.textContent = (fallo && fallo.message) || 'No se pudo armar el .zip. Inténtalo de nuevo.';
+            error.hidden = false;
+        }).then(function () { carga.cerrar(); });
+    }
+
     function textoPost() {
         return [$('[data-ct-copy]').value.trim(), $('[data-ct-hashtags]').value.trim()].filter(Boolean).join('\n\n');
     }
@@ -1190,10 +1229,7 @@
             datos.titulo = (estado.carrusel.diapositivas[0] || {}).titulo || '';
             datos.estilo = $('[data-ct-c-estilo]').value;
             datos.arte_diseno = JSON.stringify(diseno('c'));
-            datos.diapositivas = JSON.stringify(estado.carrusel.diapositivas.map(function (d) {
-                return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
-                    diseno: propioDe(d)};
-            }));
+            datos.diapositivas = diapositivasJson();
         } else {
             datos.action = 'reel_enviar';
             if (window.CIReferencias) {
@@ -1428,6 +1464,7 @@
             guardarYa();
         }
         else if (boton.hasAttribute('data-ct-enviar')) { enviar(boton); }
+        else if (boton.hasAttribute('data-ct-descargar')) { descargarDiapositivas(boton); }
     });
 
     caja.addEventListener('input', function (evento) {

@@ -376,6 +376,13 @@
         {% include 'whatsapp/planificador/_pauta_crear.html' with prefijo='ct' %}
         <div class="ci-pasara mt-3 mb-2" data-ct-resumen role="note" hidden><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong><ul class="ci-resumen-lista" data-ct-resumen-lista></ul><span data-ct-resumen-texto></span></div>
         <p class="ci-error" data-ct-error role="alert" hidden></p>
+        <div class="ci-descarga-todas" data-ct-descarga-todas>
+            <div class="ci-descarga-todas-texto">
+                <strong>Solo quiero descargarlo</strong>
+                <span class="ci-tenue" data-ct-descarga-texto>Un .zip con todas tus diapositivas en 4:5 y en 1:1, numeradas en orden, y el texto del post. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.</span>
+            </div>
+            <button type="button" class="btn btn-secondary" data-ct-descargar><i class="fa fa-file-zipper me-2" aria-hidden="true"></i>Descargar diapositivas</button>
+        </div>
         <div class="ci-fila ci-fila-fin ci-pie">
             <button type="button" class="btn btn-primary" data-ct-enviar><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Enviar a publicación</button>
         </div>

@@ -16,6 +16,7 @@
     var relojGen = null;
     var vPanel = raiz.querySelector('[data-ci-v]');
     var formatos = leerJson(raiz.dataset.ciFormatos);
+    var descargaLista = leerJson(raiz.dataset.ciDescarga);
     var temporizador = null;
     var temporizadorCapa = null;
     var temporizadorBorrador = null;
@@ -995,6 +996,7 @@
         pintarCopys();
         extras();
         pintarResumen();
+        pintarDescarga();
     }
 
     function esHistoria() {
@@ -1362,6 +1364,69 @@
                 texto('[data-ci-estado-adaptar]', (error && error.message) || 'No se pudo armar el .zip. Inténtalo de nuevo.');
             });
         }).then(function () { if (listo) { listo(); } });
+    }
+
+    function pintarDescarga() {
+        var caja = $('[data-ci-descarga-todas]');
+        if (!caja) { return; }
+        var lista = descargaLista[esVideo() ? 'video' : estado.tipo];
+        caja.hidden = !lista;
+        var vacio = $('[data-ci-descarga-lista]', caja);
+        vacio.textContent = '';
+        (lista || []).forEach(function (red) {
+            var item = document.createElement('li');
+            item.textContent = red.nombre + ': ' + red.formatos.map(function (f) { return f.nombre + ' ' + f.medidas; }).join(' · ');
+            vacio.appendChild(item);
+        });
+        $('[data-ci-video-formatos]', caja).hidden = !esVideo();
+    }
+
+    function pedirArchivo(datos, nombre, mensaje, detalle) {
+        var error = $('[data-ci-error]');
+        error.hidden = true;
+        var listo = cargando(document.body, mensaje, detalle, true);
+        return pedir(datos).then(function (respuesta) {
+            if (!respuesta.ok) {
+                return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
+            }
+            return respuesta.blob();
+        }).then(function (blob) {
+            var url = URL.createObjectURL(blob);
+            var enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = nombre;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            guardarBorrador();
+        }).catch(function (fallo) {
+            error.textContent = (fallo && fallo.message) || 'No se pudo armar la descarga. Inténtalo de nuevo.';
+            error.hidden = false;
+        }).then(function () { listo(); });
+    }
+
+    function datosDescarga(accion) {
+        var datos = base();
+        datos.action = accion;
+        datos.textos_red = JSON.stringify(textosRed());
+        datos.texto = textoPost();
+        datos.hasta = $('[data-ci-hasta]').value;
+        return datos;
+    }
+
+    function descargarParaTodas() {
+        var datos = datosDescarga('descargar_zip');
+        datos.modo = 'todas';
+        pedirArchivo(datos, 'para-todas-las-redes.zip', esVideo() ? 'Armando tus videos…' : 'Armando tu .zip…',
+            esVideo() ? 'Se arma el video en 4 formatos; puede tardar un poco. No cierres esta página.'
+                : 'Todas las redes y formatos a tamaño completo, con el copy de cada red.');
+    }
+
+    function descargarVideoFormato(clave) {
+        var datos = datosDescarga('video_formato');
+        datos.formato_video = clave;
+        pedirArchivo(datos, 'video-' + clave + '.mp4', 'Armando tu video…', 'Sin recortar: el video queda entero y el resto se rellena. No cierres esta página.');
     }
 
     function textosRed() {
@@ -1794,6 +1859,10 @@
             descargar(boton.dataset.ciDescargar, boton.dataset.ciDescargarFormato);
         } else if (boton.hasAttribute('data-ci-descargar-todo')) {
             descargarTodo(boton);
+        } else if (boton.hasAttribute('data-ci-descargar-redes')) {
+            descargarParaTodas();
+        } else if (boton.dataset.ciVideoFormato) {
+            descargarVideoFormato(boton.dataset.ciVideoFormato);
         } else if (boton.hasAttribute('data-ci-enviar')) {
             enviar(boton);
         } else if (boton.dataset.ciEliminarBorrador) {
