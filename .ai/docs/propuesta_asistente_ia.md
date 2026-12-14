@@ -730,3 +730,22 @@ propuesta en «Sugerir». Detalle en `automatizacion/README.md`.
 
 **Pruebas:** `whatsapp/test_barra_quien_atiende.py` y `automatizacion/test_reglas_utiles.py` (pasos del lote 8).
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 22. Lote 9: chat web por el camino único (mínima), dos pruebas y plantillas viejas (14-dic-2026)
+
+**Chat web (alternativa mínima, decisión del dueño).** El widget no comparte la bandeja: no tiene cuenta ni
+conversación hasta que el visitante deja correo o teléfono (entonces `registrar_lead` lo pone en la cuenta «Cotizador
+Web») y el asesor no puede responderle desde la bandeja. Por eso: cada mensaje pasa por `quien_atiende` y deja la
+misma traza que WhatsApp (`canal: chat_web`); **pausar y Sugerir no aplican al chat web** (la traza los anota con
+`aplicado: False` y el asistente contesta como siempre); «El cliente escribió» se dispara solo con la conversación del
+lead. La barra «Quién atiende y por qué» no aplica (el widget no está en la bandeja). Pendiente: un lote «chat web en
+la bandeja con respuesta del asesor». Pruebas: `crm/test_chat_web_caracterizacion.py` (6, antes del cambio) y
+`crm/test_chat_web_quien_atiende.py` (5).
+
+**Pruebas que fallaban:** `crm.test_probar_clave_ventana` al día con la clave de la plataforma (Revisión 2026-12-08,
+ronda 5) y la versión de `centro_ia.css`; `seguridad.test_menu_corto` ya pasaba. **Plantillas borradas:**
+`crm/templates/crm/entrenamiento/agente/wizard.html` y `templates/crm/rag/listado.html`.
+
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

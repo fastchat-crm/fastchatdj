@@ -240,6 +240,14 @@ ChatBot tradicional
   tocar el menú en curso. Con `asignar=False` (lote 8: botón «Pausar asistente» de la bandeja y paso «Pausar el
   asistente» de las reglas) solo pausa, sin asignar a nadie. El paso «Pasar a un asesor» del menú del chat sigue en el motor
   (`MotorFlujo._auto_asignar`): el «Probar» del editor (`crm/motor_simulado.py`) lo reemplaza para no asignar a nadie.
+- **Chat web (widget, lote 9, 14-dic-2026; alternativa mínima, decisión del dueño):** cada mensaje del widget
+  (`crm/chat_widget.widget_mensaje_view`) pasa por `quien_atiende` y deja la misma traza `quien_atiende`, con
+  `canal: chat_web` (`funciones_atencion.quien_atiende_chat_web`), usando la cuenta «Cotizador Web» y la conversación
+  del lead si existen (`crm.lead_panel.conversacion_del_lead`, por el `session_id` que `registrar_lead` guarda en
+  `PerfilContacto.intereses_json`). **Pausar y Sugerir no aplican al chat web:** el widget no tiene canal de salida para
+  el asesor, así que el asistente le contesta igual al visitante y la traza lleva `aplicado: False` con la nota. Queda
+  para un lote futuro «chat web en la bandeja con respuesta del asesor». «El cliente escribió» se dispara solo con la
+  conversación del lead (`disparar_chat_web`).
 - **Acción «Pasar a un humano» del asistente** (lote 4, 13-dic-2026; `whatsapp.funciones_atencion.pasar_a_humano`):
   `auto_asignar_agente` sin aviso al cliente (lo dice el asistente) asigna solo si la conversación no tiene asesor;
   con asesor pausa la IA (`ai_activo=False`) y deja el menú en curso en manos del asesor (`en_handoff=True`). Sin

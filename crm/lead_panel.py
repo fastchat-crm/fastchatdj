@@ -67,6 +67,26 @@ def _sesion_web(empresa, agente_id=None):
     return ses
 
 
+def sesion_web_existente(agente):
+    """La cuenta «Cotizador Web» de la empresa del agente si ya existe (no la crea). Lote 9."""
+    from whatsapp.models import SesionWhatsApp
+    empresa_id = getattr(agente, 'perfil_id', None)
+    if not empresa_id:
+        return None
+    return SesionWhatsApp.objects.filter(session_id=f'web-cotizador-emp{empresa_id}').first()
+
+
+def conversacion_del_lead(sesion, session_id):
+    """La conversación del lead del widget con ese `session_id` (lo guarda `registrar_lead` en
+    `PerfilContacto.intereses_json`), o None. Lote 9."""
+    from whatsapp.models import Contacto, PerfilContacto
+    perfil = (PerfilContacto.objects.filter(contacto__sesion=sesion, intereses_json__session_id=session_id)
+              .select_related('contacto').order_by('-id').first())
+    contacto = perfil.contacto if perfil else Contacto.objects.filter(
+        sesion=sesion, contacto_numero=f'web:{session_id}'[:50]).first()
+    return contacto.conversaciones.order_by('-id').first() if contacto else None
+
+
 def _nota_lead(datos: dict) -> str:
     filas = [
         ('Origen', 'Cotizador web'),
@@ -132,6 +152,8 @@ def registrar_lead(agente, session_id: str, **datos):
         perfil_c, _ = PerfilContacto.objects.get_or_create(contacto=contacto)
         intereses = dict(perfil_c.intereses_json or {})
         intereses.setdefault('origen', 'cotizador_web')
+        if session_id:
+            intereses['session_id'] = session_id
         for k in ('email', 'cedula', 'edad', 'genero', 'plan_interes'):
             v = datos.get(k)
             if v:

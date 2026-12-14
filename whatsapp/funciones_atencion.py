@@ -224,13 +224,16 @@ def quien_atiende(sesion, conversacion, ia_activa, sugerir=None):
     return Decision(motivo, tuple(pasos), not sugerir, sugerir, modo)
 
 
-def registrar_quien_atiende(decision, sesion, conversacion, mensaje, numero):
-    """Deja en las trazas quién contesta el mensaje y por qué."""
+def registrar_quien_atiende(decision, sesion, conversacion, mensaje, numero, extra=None):
+    """Deja en las trazas quién contesta el mensaje y por qué. `extra` agrega datos del canal (lote 9: el chat web
+    anota si la decisión se aplicó). `sesion` y `conversacion` pueden faltar (chat web sin lead)."""
     from .trazas import registrar
+    detalle = {'motivo': decision.motivo, 'por_que': POR_QUE[decision.motivo], 'pasos': list(decision.pasos),
+               'modo_bot': decision.modo, 'sugerir': decision.sugerir,
+               'ai_activo': getattr(conversacion, 'ai_activo', True)}
+    detalle.update(extra or {})
     registrar(etapa='quien_atiende', sesion=sesion, conversacion=conversacion, mensaje=mensaje, numero=numero,
-              nivel='info', detalle={'motivo': decision.motivo, 'por_que': POR_QUE[decision.motivo],
-                                     'pasos': list(decision.pasos), 'modo_bot': decision.modo,
-                                     'sugerir': decision.sugerir, 'ai_activo': conversacion.ai_activo})
+              nivel='info', detalle=detalle)
 
 
 ETAPA_PROPUESTA = 'accion_propuesta'
@@ -417,3 +420,50 @@ def cambiar_quien_atiende(conversacion, hacer, usuario):
     else:
         raise ValueError('Acción no reconocida.')
     return barra_quien_atiende(conversacion, usuario)
+
+
+NOTA_CHAT_WEB = 'Chat web sin canal de salida: el asistente le contesta igual al visitante.'
+
+
+def quien_atiende_chat_web(agente, session_id, ia_activa):
+    """Lote 9 (alternativa mínima, decisión del dueño): el mensaje del chat web pasa por la misma decisión
+    (`quien_atiende`) y deja la misma traza, con la cuenta «Cotizador Web» y la conversación del lead si existen. La
+    decisión no se aplica: el widget no tiene canal de salida para el asesor y el asistente contesta como siempre; si
+    la decisión dice otra cosa (pausado, borrador, menú, cuenta apagada) la traza lleva `aplicado: False` y la nota.
+    Devuelve (decision, sesion o None, conversacion del lead o None). Nunca falla."""
+    from types import SimpleNamespace
+    try:
+        from crm.lead_panel import conversacion_del_lead, sesion_web_existente
+        sesion = sesion_web_existente(agente)
+        conversacion = conversacion_del_lead(sesion, session_id) if sesion is not None and session_id else None
+        decision = quien_atiende(sesion or SimpleNamespace(modo_bot='ia'),
+                                 conversacion or SimpleNamespace(ai_activo=True), ia_activa,
+                                 sugerir=None if sesion is not None else False)
+        aplicado = decision.motivo == ASISTENTE
+        extra = {'canal': 'chat_web', 'aplicado': aplicado}
+        if not aplicado:
+            extra['nota'] = NOTA_CHAT_WEB
+        registrar_quien_atiende(decision, sesion, conversacion, None, f'web:{session_id or "sin-sesion"}', extra)
+        return decision, sesion, conversacion
+    except Exception:
+        logger.exception('Chat web: no se pudo registrar quién atiende (agente %s)', getattr(agente, 'pk', None))
+        return None, None, None
+
+
+def disparar_chat_web(conversacion, texto, decision, primer_mensaje=False):
+    """Lote 9: «El cliente escribió» para las reglas desde el chat web, solo con la conversación del lead (sin
+    contacto los pasos de las reglas no tienen a quién aplicarse). `disparar` no consulta la base si ninguna regla
+    lo escucha y nunca falla."""
+    if conversacion is None:
+        return
+    from automatizacion.motor import disparar
+    from automatizacion.reglas import EVENTO_MENSAJE_RECIBIDO
+    contacto = conversacion.contacto
+    sesion = contacto.sesion
+    disparar(EVENTO_MENSAJE_RECIBIDO, {
+        'conversacion_id': conversacion.pk, 'contacto_id': contacto.pk,
+        'contacto_nombre': contacto.contacto_nombre or '', 'numero': contacto.contacto_numero or '',
+        'canal': 'chat_web', 'sesion_id': sesion.pk, 'sesion': sesion.nombre or '',
+        'texto': (texto or '')[:1000], 'primer_mensaje': 'si' if primer_mensaje else 'no',
+        'quien': getattr(decision, 'motivo', ''),
+    }, usuario=sesion.usuario_id)

@@ -167,6 +167,12 @@ def widget_mensaje_view(request):
     from crm.topes_ia import claves_para, evaluar_topes, pasar_a_humano
     from crm import ia_disponible
     claves = claves_para(agente)
+    # Lote 9 (alternativa mínima): la misma decisión y la misma traza que WhatsApp; no cambia lo que recibe el
+    # visitante. Las reglas se enteran solo si hay conversación del lead.
+    from whatsapp.funciones_atencion import disparar_chat_web, quien_atiende_chat_web
+    decision, _sesion_web, conversacion_lead = quien_atiende_chat_web(agente, session_id, bool(claves))
+    if conversacion_lead is not None:
+        disparar_chat_web(conversacion_lead, mensaje, decision)
     if not claves and not agente.perfil_id and ia_disponible.usa_claves_sin_cuenta(agente):
         # Revisión 2026-12-08 (ronda final): un agente sin cuenta solo usa la plataforma en los mensajes entrantes.
         logger.warning('chat-widget: el agente sin cuenta %s no responde con la IA de la plataforma en el chat web',
@@ -230,7 +236,11 @@ def widget_mensaje_view(request):
         email = detectar_email(mensaje)
         telefono = detectar_telefono(mensaje)
         if (email or telefono) and session_id:
-            registrar_lead(agente, session_id, **_datos_lead(lead_context, email, telefono, mensaje))
+            contacto_lead = registrar_lead(agente, session_id, **_datos_lead(lead_context, email, telefono, mensaje))
+            if contacto_lead is not None and conversacion_lead is None:
+                # El lead entró al panel con este mensaje: las reglas ya tienen conversación.
+                disparar_chat_web(contacto_lead.conversaciones.order_by('-id').first(), mensaje, decision,
+                                  primer_mensaje=True)
     except Exception:
         logger.exception('chat-widget: captura de lead falló (no crítico)')
 
