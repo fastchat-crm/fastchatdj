@@ -54,7 +54,8 @@ LOGOS = {'auto': 'Auto', 'sup_izq': 'Sup. izq.', 'sup_der': 'Sup. der.', 'inf_iz
          'inf_centro': 'Inf. centro', 'inf_der': 'Inf. der.', 'ninguno': 'Sin logo'}
 LOGO_AUTO = {'arriba': 'inf_der', 'abajo': 'inf_der', 'izquierda': 'sup_izq', 'derecha': 'sup_der',
              'centro': 'inf_centro', 'sin_texto': 'inf_der'}
-LOGO_POR_RED = {'facebook': 'inf_der', 'instagram': 'inf_der', 'linkedin': 'sup_izq', 'tiktok': 'ninguno'}
+LOGO_POR_RED = {'facebook': 'inf_der', 'instagram': 'inf_der', 'linkedin': 'sup_izq', 'tiktok': 'ninguno',
+                'youtube': 'inf_der', 'pinterest': 'inf_der', 'x': 'inf_der'}
 FONDOS = {'auto': 'Automático', 'franja': 'Franja de color', 'sin_velo': 'Sin fondo'}
 COLORES = ('principal', 'secundario', 'acento', 'oscuro')
 COLORES_DEFECTO = {'principal': '#1E3A8A', 'secundario': '#0EA5E9', 'acento': '#F59E0B'}
@@ -1052,6 +1053,11 @@ FORMATOS = {
     'historia': {'nombre': 'Historia 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'historia'},
     'tiktok': {'nombre': 'Vertical 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'tiktok'},
     'video_horizontal': {'nombre': 'Horizontal 16:9', 'ancho': 1920, 'alto': 1080, 'zona': ''},
+    'youtube_miniatura': {'nombre': 'Miniatura 16:9', 'ancho': 1280, 'alto': 720, 'zona': ''},
+    'youtube_shorts': {'nombre': 'Shorts 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'tiktok'},
+    'whatsapp_estado': {'nombre': 'Estado 9:16', 'ancho': 1080, 'alto': 1920, 'zona': 'historia'},
+    'pinterest': {'nombre': 'Pin 2:3', 'ancho': 1000, 'alto': 1500, 'zona': ''},
+    'x_horizontal': {'nombre': 'Imagen 16:9', 'ancho': 1600, 'alto': 900, 'zona': ''},
 }
 HORIZONTAL_DESDE = 1.3
 

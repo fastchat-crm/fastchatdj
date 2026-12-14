@@ -19,8 +19,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
-from . import (arte_compositor, bandeja, cambio_video_ia, crear_con_ia, funciones_borradores_ia, pauta_publicacion,
-               planificador)
+from . import (arte_compositor, bandeja, cambio_video_ia, crear_con_ia, crear_ia_descargas, funciones_borradores_ia,
+               pauta_publicacion, planificador)
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, nombre_cuenta
 
 URL_CREAR = '/publicaciones/generar-con-ia/'
@@ -355,6 +355,8 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
         'colores': crear_con_ia.colores_para_pantalla(usuario),
         'colores_elemento': crear_con_ia.colores_elemento(usuario),
         'formatos': json.dumps(formatos),
+        'descarga_lista': json.dumps(crear_ia_descargas.lista_de_todos_los_tipos()),
+        'formatos_video': [(clave, datos['nombre']) for clave, datos in crear_ia_descargas.FORMATOS_VIDEO.items()],
         'video_formato': arte_compositor.FORMATOS['tiktok'],
         'cuentas_red': cuentas_por_red(usuario, pieza, (abierta or {}).get('cuentas') or ()),
         'texto_ok': texto_ok, 'texto_estado': texto_estado, 'imagen_ok': imagen_ok, 'imagen_estado': imagen_estado,

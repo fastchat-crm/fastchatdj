@@ -13,7 +13,9 @@ modelo edita, se manda la imagen; si no, se genera una nueva con la escena y el 
 cron `sondear_generaciones_ia.py` deja ahí el clip si la persona se fue; en una pieza reabierta va `pieza_abierta`), `arte_subir` (foto propia), `video_subir` (video propio: su primer cuadro hace de
 imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el formato de una red), `video_capa` (el
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
-en horizontales»), `descargar_zip` (todas las redes y formatos en un .zip con el copy de cada red), `guardar_borrador` y
+en horizontales»), `descargar_zip` (todas las redes y formatos marcados en un .zip con el copy de cada red; con `modo=todas`,
+las de `whatsapp/crear_ia_descargas.py`: todas las redes sin marcar nada, o el video en cuatro formatos), `video_formato` (un
+video en un formato), `carrusel_zip` (diapositivas 4:5 y 1:1 en un .zip), `guardar_borrador` y
 `eliminar_borrador` (borradores automáticos, `whatsapp/funciones_borradores_ia.py`; `?borrador=<id>` lo reabre) y
 `enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` sobre su propio módulo `/publicaciones/generar-con-ia/` (ya no cuelga del
 Planificador);
@@ -45,7 +47,8 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, funciones_borradores_ia,
+from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
+               funciones_borradores_ia,
                funciones_crear_ia, musica_crear_ia, pauta_publicacion, planificador)
 from .planificador import SinPermiso
 
@@ -220,11 +223,19 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': subida['token'],
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
-            if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip'):
+            if action == 'carrusel_zip':
+                contenido = crear_ia_carrusel_reel.zip_de_diapositivas(request.user, request.POST)
+                log('Descargó las diapositivas de su carrusel en un .zip desde Generar con IA', request, 'change',
+                    obj=request.user.pk)
+                respuesta = HttpResponse(contenido, content_type='application/zip')
+                respuesta['Content-Disposition'] = 'attachment; filename="carrusel.zip"'
+                respuesta['Cache-Control'] = 'private, no-store'
+                return respuesta
+            if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip', 'video_formato'):
+                pieza_arte = planificador.buscar(request.user, request.POST.get('pieza')) if request.POST.get('pieza') else None
                 base = crear_con_ia.imagen_pendiente(request.user, request.POST.get('imagen_ia') or '')
-                if base is None and request.POST.get('pieza'):
-                    pieza_arte = planificador.buscar(request.user, request.POST.get('pieza'))
-                    base = crear_con_ia.base_de_pieza(pieza_arte) if pieza_arte is not None else None
+                if base is None and pieza_arte is not None:
+                    base = crear_con_ia.base_de_pieza(pieza_arte)
                 try:
                     datos_texto = json.loads(request.POST.get('datos_arte') or '{}')
                 except ValueError:
@@ -235,6 +246,14 @@ def crearConIAView(request):
                 completo = request.POST.get('completo') == '1'
                 info, tipo_contenido = {}, 'image/jpeg'
                 horizontales = crear_con_ia.bases_horizontales(request.user, request.POST.get('horizontales'))
+                if action == 'video_formato' or (action == 'descargar_zip' and request.POST.get('modo') == 'todas'):
+                    contenido, tipo_contenido, nombre = crear_ia_descargas.armar(
+                        request.user, request.POST, pieza_arte, base, textos, diseno, tipo, horizontales)
+                    log('Descargó su contenido ya armado desde Generar con IA', request, 'change', obj=request.user.pk)
+                    respuesta = HttpResponse(contenido, content_type=tipo_contenido)
+                    respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
+                    respuesta['Cache-Control'] = 'private, no-store'
+                    return respuesta
                 if action == 'descargar_zip':
                     try:
                         textos_red = json.loads(request.POST.get('textos_red') or '{}')
@@ -316,7 +335,8 @@ def crearConIAView(request):
                                     safe=False)
             return JsonResponse({'error': True, 'message': 'Acción no válida.'}, status=400)
         except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
-            estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip') else 200
+            estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip', 'video_formato',
+                                        'carrusel_zip') else 200
             return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)}, status=estado)
         except SinPermiso as ex:
             return JsonResponse({'error': True, 'message': str(ex)}, status=403)

@@ -2047,3 +2047,29 @@ minuto.
   /home/fastchat/fastchatdj/venv/bin/python cron_jobs/sondear_generaciones_ia.py >> /var/log/fastchat_crons.log 2>&1`.
   Sin él todo sigue como antes: el navegador termina la tarea si la persona está en la página o vuelve antes de 2 h.
 - Pruebas: `whatsapp.test_generaciones_segundo_plano`.
+
+## Solo generar y descargar (14-dic-2026)
+
+Quien solo quiere generar con IA, sin publicar, baja el contenido listo para todas las redes sin volver a gastar IA.
+Lógica en `whatsapp/crear_ia_descargas.py` (sin request) y, para el carrusel, `crear_ia_carrusel_reel.zip_de_diapositivas`.
+
+- **Último paso, bloque «Solo quiero descargarlo»** (`data-ci-descarga-todas`, y `data-ct-descarga-todas` en carrusel).
+  «Descargar para todas las redes» pide `descargar_zip` con `modo=todas`: no exige redes marcadas en «Dónde», ni cuentas
+  conectadas ni enviar. El «Descargar todo» de las redes marcadas (`descargar_zip` sin `modo`) sigue igual. Lo generado
+  queda en su borrador (autoguardado) y se vuelve a bajar desde Mis posts sin gastar IA.
+- **Imágenes (publicación e historia)**: `.zip` con una carpeta por red (`<red>/<formato>_<ancho>x<alto>.jpg`) y su
+  `<red>/copy.txt` (el copy de esa red o el general). Los formatos salen de `crear_con_ia.formatos_descarga_de`:
+  los de publicación (`FORMATOS_RED`) más `FORMATOS_SOLO_DESCARGA`: YouTube (miniatura 16:9 1280×720 y Shorts 9:16),
+  Estados de WhatsApp (9:16), Pinterest (2:3, 1000×1500) y X (16:9, 1600×900). Esas cuatro redes son **solo
+  descarga**: no están en `FORMATOS_RED`, así que no aparecen en «Dónde» ni agregan publicación. Los formatos nuevos
+  viven en `arte_compositor.FORMATOS`; `adaptar_arte` y `zip_de_artes` también los aceptan (una descarga suelta).
+- **Video (tipo Video, o historia en video)**: cuatro formatos (`FORMATOS_VIDEO`: 9:16, 4:5, 1:1, 16:9). El video queda
+  entero y centrado, el sobrante se rellena con el mismo video desenfocado (`arte_video.renderizar(desenfocar=True)`) y
+  encima va la capa del arte de ese formato (`arte_video.capa`, reuso). Acciones: `video_formato` (un MP4 por formato) y
+  `descargar_zip` con `modo=todas` (`video/video_<formato>_<ancho>x<alto>.mp4`, `LEEME.txt` con qué archivo va en cada
+  red y `<red>/copy.txt`). Es una sola petición, con el tope de tiempo de un video de «Enviar»
+  (`arte_video.TIEMPO_MAXIMO`, repartido entre los cuatro formatos): sin cola ni cron nuevos.
+- **Carrusel**: acción `carrusel_zip`: todas las diapositivas compuestas con el diseño de «Enviar» en `4x5/diapositiva_01.jpg`…
+  y `1x1/…`, numeradas en orden, más `copy.txt`.
+- Reel con fotos y reel con IA no tienen descarga propia en este lote.
+- Pruebas: `whatsapp/test_solo_descargar.py`.

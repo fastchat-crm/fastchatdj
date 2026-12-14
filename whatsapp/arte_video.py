@@ -8,6 +8,8 @@ nuevas. Funciones puras, sin request; las llaman `whatsapp/crear_con_ia.py` y la
   color» y el logo usa la decisión blanco/color tomada sobre el cuadro real.
 - `renderizar`: recorta el video al centro del lienzo destino (sin estirar ni difuminar), le pone la capa (todo el clip
   o solo los primeros segundos, para el «gancho» de reels y TikTok) y lo deja en MP4 H.264 + AAC con tope de tiempo.
+  Con `desenfocar` no recorta: el video queda entero y centrado y el espacio sobrante se rellena con el mismo video
+  desenfocado (descargas de Crear con IA en 9:16, 1:1, 4:5 y 16:9).
 """
 import io
 import os
@@ -84,12 +86,26 @@ def capa(fondo_jpeg, textos, diseno, marca, ancho, alto, zona=''):
     return salida.getvalue()
 
 
-def renderizar(ruta, capa_png, ancho, alto, hasta=None, tiempo=TIEMPO_MAXIMO):
+def _filtro_con_relleno(ancho, alto, habilitar):
+    chico_ancho, chico_alto = max(2, ancho // 8), max(2, alto // 8)
+    return (f'[0:v]split=2[a][b];'
+            f'[a]scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},'
+            f'scale={chico_ancho}:{chico_alto},boxblur=6:2,scale={ancho}:{alto},setsar=1[f];'
+            f'[b]scale={ancho}:{alto}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[p];'
+            f'[f][p]overlay=(W-w)/2:(H-h)/2[v];'
+            f'[v][1:v]overlay=0:0{habilitar}[s]')
+
+
+def renderizar(ruta, capa_png, ancho, alto, hasta=None, tiempo=TIEMPO_MAXIMO, desenfocar=False):
     """MP4 (bytes) del video recortado al centro del lienzo `ancho`×`alto` con la capa encima (todo el clip o hasta el
-    segundo `hasta`). Conserva el audio si lo hay."""
+    segundo `hasta`). Con `desenfocar`, el video entero queda centrado y el sobrante se rellena con el mismo video
+    desenfocado. Conserva el audio si lo hay."""
     habilitar = f":enable='lt(t,{float(hasta):.2f})'" if hasta else ''
-    filtro = (f'[0:v]scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},setsar=1[v];'
-              f'[v][1:v]overlay=0:0{habilitar}[s]')
+    if desenfocar:
+        filtro = _filtro_con_relleno(ancho, alto, habilitar)
+    else:
+        filtro = (f'[0:v]scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},setsar=1[v];'
+                  f'[v][1:v]overlay=0:0{habilitar}[s]')
     with tempfile.TemporaryDirectory() as carpeta:
         ruta_capa = os.path.join(carpeta, 'capa.png')
         salida = os.path.join(carpeta, 'video.mp4')

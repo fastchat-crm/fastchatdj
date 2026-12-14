@@ -1075,7 +1075,20 @@ FORMATOS_RED = {
         'facebook': ('historia',),
     },
 }
-NOMBRE_RED_ARTE = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'tiktok': 'TikTok'}
+FORMATOS_SOLO_DESCARGA = {
+    'publicacion': {
+        'youtube': ('youtube_miniatura', 'youtube_shorts'),
+        'whatsapp': ('whatsapp_estado',),
+        'pinterest': ('pinterest',),
+        'x': ('x_horizontal',),
+    },
+    'historia': {
+        'whatsapp': ('whatsapp_estado',),
+        'youtube': ('youtube_shorts',),
+    },
+}
+NOMBRE_RED_ARTE = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'tiktok': 'TikTok',
+                   'youtube': 'YouTube', 'whatsapp': 'Estados de WhatsApp', 'pinterest': 'Pinterest', 'x': 'X'}
 TEXTO_FORMATO_INVALIDO = 'Ese formato no es para esa red.'
 TIPO_DE_FORMATO = {'historia': 'historia'}
 
@@ -1089,6 +1102,20 @@ def formatos_de(tipo, red):
     """Los formatos de imagen de una red para un tipo de pieza, el primero es el recomendado (el lienzo más usado en esa
     red según el estudio de diagramación); () si esa red no lleva una imagen del arte en ese tipo."""
     return FORMATOS_RED.get(_tipo_pasos(tipo), {}).get(red, ())
+
+
+def formatos_descarga_de(tipo, red):
+    """Los formatos que se pueden descargar de una red: los de publicación (`formatos_de`) más los que solo existen para
+    descargar (`FORMATOS_SOLO_DESCARGA`: YouTube, Estados de WhatsApp, Pinterest y X). Nada de esto agrega publicación
+    a esas redes."""
+    tipo = _tipo_pasos(tipo)
+    return formatos_de(tipo, red) + FORMATOS_SOLO_DESCARGA.get(tipo, {}).get(red, ())
+
+
+def redes_de_descarga(tipo):
+    """Todas las redes con arte descargable para un tipo de pieza, en orden estable."""
+    tipo = _tipo_pasos(tipo)
+    return list(dict.fromkeys(list(FORMATOS_RED.get(tipo, {})) + list(FORMATOS_SOLO_DESCARGA.get(tipo, {}))))
 
 
 def opciones_formatos(tipo, redes):
@@ -1138,7 +1165,7 @@ def adaptar_arte(usuario, base, textos, diseno, red, formato, tipo='publicacion'
     from whatsapp import arte_compositor
     if not base:
         raise ErrorIA(TEXTO_SIN_BASE)
-    if formato not in formatos_de(tipo, red):
+    if formato not in formatos_descarga_de(tipo, red):
         raise ErrorIA(TEXTO_FORMATO_INVALIDO)
     return arte_compositor.componer_formato(base, textos, diseno, marca_para_arte(usuario), formato, red,
                                             ESCALA_VISTA if vista else 1.0)
@@ -1210,7 +1237,7 @@ def zip_de_artes(usuario, base, textos, diseno, tipo, pares_crudo, textos_red, t
         pares = []
     validos = []
     for par in pares if isinstance(pares, list) else ():
-        if isinstance(par, list) and len(par) == 2 and str(par[1]) in formatos_de(tipo, str(par[0])):
+        if isinstance(par, list) and len(par) == 2 and str(par[1]) in formatos_descarga_de(tipo, str(par[0])):
             if (str(par[0]), str(par[1])) not in validos:
                 validos.append((str(par[0]), str(par[1])))
     if not validos:

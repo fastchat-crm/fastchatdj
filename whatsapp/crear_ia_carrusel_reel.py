@@ -476,6 +476,43 @@ def enviar_carrusel(usuario, post, ahora):
     return _cerrar_envio(usuario, guardada, post, [d['token'] for d in diapositivas])
 
 
+FORMATOS_ZIP_CARRUSEL = (('4x5', 'feed'), ('1x1', 'cuadrado'))
+TEXTO_ZIP_CARRUSEL_VACIO = 'Genera o sube las imágenes de tus diapositivas antes de descargarlas.'
+
+
+def zip_de_diapositivas(usuario, post):
+    """«Solo descargar» del carrusel: bytes de un .zip con todas las diapositivas compuestas con la marca, en 4:5 y en 1:1
+    (`4x5/diapositiva_01.jpg`, `1x1/diapositiva_01.jpg`, numeradas en el orden del carrusel) y el texto del post en
+    `copy.txt`. Mismo diseño que `enviar_carrusel`; no llama a la IA ni guarda nada. Lanza `ErrorIA` (aviso en español)."""
+    import io
+    import zipfile
+    diapositivas = _leer_diapositivas(post.get('diapositivas'))
+    if not MINIMO <= len(diapositivas) <= MAXIMO:
+        raise ErrorIA(TEXTO_CANTIDAD)
+    diseno = crear_con_ia.diseno_arte(post.get('arte_diseno'))
+    diseno.pop('libre', None)
+    diseno.pop('encuadre', None)
+    marca = crear_con_ia.marca_para_arte(usuario)
+    salida = io.BytesIO()
+    with zipfile.ZipFile(salida, 'w', zipfile.ZIP_DEFLATED) as archivo:
+        for numero, diapositiva in enumerate(diapositivas, 1):
+            if not diapositiva['token']:
+                raise ErrorIA(TEXTO_DIAPOSITIVA_SIN_IMAGEN.format(n=numero))
+            base = crear_con_ia.imagen_pendiente(usuario, diapositiva['token'])
+            if base is None:
+                raise ErrorIA(TEXTO_DIAPOSITIVA_VENCIDA.format(n=numero))
+            textos = crear_con_ia.textos_arte({'titulo_arte': diapositiva['titulo'], 'subtitulo': diapositiva['texto'],
+                                               'boton': diapositiva['boton'], 'precio': diapositiva['precio']})
+            for carpeta, formato in FORMATOS_ZIP_CARRUSEL:
+                jpeg, _info = arte_compositor.componer_formato(base, textos, {**diseno, **diapositiva['diseno']}, marca,
+                                                               formato)
+                archivo.writestr(f'{carpeta}/diapositiva_{numero:02d}.jpg', jpeg)
+        copy = str(post.get('texto') or '').strip()[:5000]
+        if copy:
+            archivo.writestr('copy.txt', copy)
+    return salida.getvalue()
+
+
 def _enviar_reel_fotos(usuario, post, ahora, cuentas):
     tokens = [str(t)[:64] for t in _leer_lista(post.get('fotos')) if isinstance(t, str)]
     if not FOTOS_MINIMO <= len(tokens) <= FOTOS_MAXIMO:
