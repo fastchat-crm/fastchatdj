@@ -636,3 +636,46 @@ nuevo; descartar; el Normal solo ve y resuelve las de su organización (no otro 
 pestaña muestra lo pendiente con números y pagina de 10 en 10; sin lagunas lo dice.
 
 **Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.
+
+---
+
+## 19. Lote 6 «Motor en un camino»: hecho (14-dic-2026)
+
+**Primero las pruebas, después el cambio.** `whatsapp/test_motor_un_camino.py` (13 pruebas, commit propio antes de
+tocar el motor) fija lo que hacía el mensaje entrante, por WhatsApp QR (Baileys) y por Meta: matriz modo × bot pausado
+× Sugerir (saludo, menú, respuesta del asistente o borrador, y la traza de cada camino), menú en curso (opción válida y
+texto que no es opción), paso «Pasar a un asesor» con y sin asesores, botón Bot, reapertura de una «resuelta»,
+reactivación por horas (y antes de las horas), tope de consumo con y sin asesores y el eco de la app en Meta. Con los
+grupos, el título de 24 caracteres, la pausa por respuesta desde el teléfono y la acción del asistente de los lotes
+0, QR-1 y 4, la línea base fue `Ran 780 tests, OK (skipped=2)`; después del cambio, los mismos 780, sin tocar ninguna
+prueba.
+
+**Un solo lugar que decide** (`whatsapp.funciones_atencion.quien_atiende`): con la cuenta (`modo_bot`, Sugerir) y la
+conversación (`ai_activo`) devuelve el motivo, los pasos en orden (menú → asistente) y si sale el saludo.
+`procesar_mensaje.py` lo calcula una vez, donde antes armaba `_bot_atiende`, y todas las ramas (saludo, aviso de
+multimedia, cuenta apagada, bot pausado, menú del chat, asistente) leen esa decisión. La traza `quien_atiende` deja el
+motivo y la explicación en palabras (`POR_QUE`) en cada mensaje.
+
+| Motivo | Cuándo | Qué pasa |
+|---|---|---|
+| `cuenta_apagada` | `modo_bot='ninguno'` | Nada automático; el mensaje queda en la bandeja |
+| `pausado_por_asesor` | `ai_activo=False` | Nada automático |
+| `menu` | `tradicional`, o `hibrido` sin asistente con claves | Menú del chat |
+| `menu_y_asistente` | `hibrido` con asistente | Menú; lo que el menú no maneja lo contesta el asistente |
+| `asistente` | `ia` con asistente | El asistente responde |
+| `asistente_borrador` | Sugerir con asistente (cualquier modo salvo `ninguno`) | Borrador al asesor; nada sale al cliente |
+| `sin_asistente` | `ia` sin asistente con claves (o Sugerir sin él) | Solo el saludo, como antes |
+
+**Paso a un asesor y vuelta al bot únicos:** el botón Bot, la reapertura de una «resuelta» y la reactivación por
+horas usan `devolver_al_bot` (que ahora no falla si no puede liberar el menú: lo registra). El tope de consumo de la IA
+y el filtro de contenido (`crm.topes_ia._derivar`) usan `pasar_a_humano`, con los mismos parámetros de asignación de
+siempre (`asignacion`), pausando aunque no haya asesor (`pausar_sin_asesor`) y sin tocar el menú en curso
+(`pausar_menu=False`). **No se unificó** el paso «Pasar a un asesor» del menú del chat (nodo handoff, cola y handoff
+por reintentos agotados): va por `MotorFlujo._auto_asignar`, que el «Probar» del editor reemplaza para no asignar a
+nadie, y manda sus propios mensajes al cliente dentro del flujo; pasarlo por `pasar_a_humano` haría que Probar asigne
+asesores de verdad. Tampoco «quitar el asesor» en la bandeja (sigue con `liberar_handoff`, igual que antes).
+
+**Pendiente:** la barra «Quién atiende y por qué» en la bandeja (puede leer `quien_atiende` y `POR_QUE`) y el chat web
+por el mismo camino.
+
+**Reinicio:** `systemctl restart fastchatdj fastchatdjdaphne`. Node no cambia. No hay migración que correr.

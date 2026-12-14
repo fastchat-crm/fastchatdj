@@ -311,7 +311,7 @@ que crea el `ClienteOrigen` amarrado a la conversación (unique `cliente+convers
 | `cambiar-clasificacion` | 483 | `clasificacion` | Form save + log |
 | `cambiar-nombre-contacto` | 497 | `Contacto.contacto_nombre` | Form save + log |
 | `asignar-conversacion` | 512 | `asignado_a`, `fecha_asignacion`, **`ai_activo=False`**, `nota_interna` | Crea `HistorialAsignacion` + `Notificacion` al agente; envía mensaje de handoff vía service con `simularEscritura=True` y lo **persiste + difunde por WS** (`_persistir_y_difundir_automatico` — sin eso el mensaje llegaba al cliente pero no aparecía en el historial del panel, sobre todo en Meta que no rebota por webhook). Idem la presentación de `tomar-conversacion` |
-| `toggle-bot` | 594 | Invierte `ai_activo` | — |
+| `toggle-bot` | 594 | Invierte `ai_activo`; al activarlo vuelve al bot por `funciones_atencion.devolver_al_bot` (libera el menú en manos del asesor; lote 6) | — |
 | `toggle-bloquear-cierre` | 601 | Invierte `bloquear_cierre` | — |
 | `reiniciar-flujo` | 608 | Llama `crm.motor_flujo_chatbot.reiniciar_flujo_tradicional()` | Solo si `sesion.modo_bot in ('tradicional','hibrido')`. **Gate ventana Meta 24h**: antes de intentar enviar corre `_bloqueo_ventana_meta(conv)`; si está caducada devuelve `{error:True, requiere_plantilla:True}` con copy "envía una plantilla aprobada" en vez de reventar en el transporte (el free-form del saludo lo rechaza Meta). En éxito devuelve `respuestas_enviadas` (int) — el JS solo loguea el conteo si viene `!= null` |
 | `marcar-resuelto` | 633 | `conversacion.cerrar(enviar_despedida=True)` | Resume IA + envía despedida + cierra |

@@ -823,10 +823,13 @@ def _derivar(conversacion, resultado, ttl, motivo, avisar_siempre=False):
     asesor = None
     if conversacion is not None:
         try:
-            from crm.helpers_asignacion import auto_asignar_agente
+            # El paso a un asesor de siempre (lote 6): pausa aunque no haya asesor y no toca el menú en curso.
+            from whatsapp.funciones_atencion import pasar_a_humano as pasar_a_un_asesor
             opciones = {'avisar_si_ya_asignado': True} if avisar_siempre else {}
             with transaction.atomic():
-                asesor = auto_asignar_agente(conversacion, motivo=motivo, pausar_ia=True, **opciones)
+                asesor = pasar_a_un_asesor(conversacion, motivo=resultado.codigo or motivo,
+                                           asignacion={'motivo': motivo, **opciones}, pausar_sin_asesor=True,
+                                           pausar_menu=False)
         except Exception as propio:
             _registrar_fallo(propio, 'Topes IA: no se pudo asignar un asesor a la conversación %s', conversacion.id)
         if conversacion.ai_activo:

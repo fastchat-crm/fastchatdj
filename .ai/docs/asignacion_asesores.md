@@ -229,6 +229,16 @@ ChatBot tradicional
   envíos y el «escribiendo…»; la respuesta queda como borrador (`guardar_borrador_asistente`) y no se cierra la
   conversación por «fin detectado». En «Sugerir» ni la respuesta del asesor desde la bandeja ni la del teléfono
   pausan el bot. Igual con QR (Baileys) y con Meta.
+- **Quién atiende, en un solo lugar** (lote 6, 14-dic-2026; `whatsapp.funciones_atencion.quien_atiende`): el
+  webhook decide una vez por mensaje, con la cuenta (`modo_bot`, modo Sugerir) y la conversación (`ai_activo`), y deja
+  la traza `quien_atiende` con el motivo (`cuenta_apagada`, `pausado_por_asesor`, `menu`, `menu_y_asistente`,
+  `asistente`, `asistente_borrador`, `sin_asistente`) y su explicación (`POR_QUE`). Los pasos van en orden: menú del
+  chat y, en `hibrido`, el asistente con lo que el menú no maneja. Lo que sale al cliente no cambió
+  (`whatsapp/test_motor_un_camino.py`). La vuelta al bot (botón Bot, reapertura de una «resuelta», reactivación por
+  horas) pasa por `devolver_al_bot`, y el tope de consumo de la IA y el filtro de contenido (`crm.topes_ia._derivar`)
+  por `pasar_a_humano` con sus mismos parámetros de asignación (`asignacion`), pausando aunque no haya asesor y sin
+  tocar el menú en curso. El paso «Pasar a un asesor» del menú del chat sigue en el motor
+  (`MotorFlujo._auto_asignar`): el «Probar» del editor (`crm/motor_simulado.py`) lo reemplaza para no asignar a nadie.
 - **Acción «Pasar a un humano» del asistente** (lote 4, 13-dic-2026; `whatsapp.funciones_atencion.pasar_a_humano`):
   `auto_asignar_agente` sin aviso al cliente (lo dice el asistente) asigna solo si la conversación no tiene asesor;
   con asesor pausa la IA (`ai_activo=False`) y deja el menú en curso en manos del asesor (`en_handoff=True`). Sin

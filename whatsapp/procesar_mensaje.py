@@ -36,7 +36,8 @@ from .models import (
     MensajeWhatsApp,
     EstadisticasConversacion,
 )
-from .funciones_atencion import EnvioEnBorrador, guardar_borrador_asistente
+from .funciones_atencion import (CUENTA_APAGADA, PASO_ASISTENTE, PASO_MENU, PAUSADO, EnvioEnBorrador,
+                                 devolver_al_bot, guardar_borrador_asistente, quien_atiende, registrar_quien_atiende)
 from .services import get_whatsapp_service
 from .trazas import registrar as _traza, notificar_superusers_error, fallback_permitido
 
@@ -110,15 +111,6 @@ def _atender_error_de_ia(ex, apikey, agente, session, conversation, message, fro
             logger.error("No se pudo anotar el error en la API Key %s\n%s", apikey.id,
                          errores_ia.traza_propia(propio, apikey.descripcion))
     return 'seguir'
-
-
-def _liberar_handoff(conversation):
-    """El bot vuelve a atender: también se libera el handoff del flujo (si no, el flujo seguía mudo)."""
-    try:
-        from crm.motor_flujo_chatbot import liberar_handoff
-        liberar_handoff(conversation)
-    except Exception:
-        logger.exception('No se pudo liberar el handoff conv=%s', conversation.id)
 
 
 def process_incoming_message(session, event_data, channel_layer):
@@ -450,10 +442,7 @@ def _process_incoming_message(session, event_data, channel_layer):
             if getattr(conversation, 'estado_atencion', '') == 'resuelta':
                 conversation.estado_atencion = 'abierta'
                 campos_conv.append('estado_atencion')
-                if not conversation.ai_activo:
-                    conversation.ai_activo = True
-                    campos_conv.append('ai_activo')
-                _liberar_handoff(conversation)
+                devolver_al_bot(conversation)
                 _traza(
                     etapa='webhook_recibido', sesion=session, conversacion=conversation,
                     numero=from_number, nivel='info',
@@ -480,9 +469,7 @@ def _process_incoming_message(session, event_data, channel_layer):
                     )
                     silencio = timezone.now() - fecha_previa if fecha_previa else None
                     if silencio is not None and silencio >= timedelta(hours=horas_reactivar):
-                        conversation.ai_activo = True
-                        campos_conv.append('ai_activo')
-                        _liberar_handoff(conversation)
+                        devolver_al_bot(conversation)
                         _traza(
                             etapa='webhook_recibido', sesion=session, conversacion=conversation,
                             numero=from_number, nivel='info',
@@ -782,19 +769,19 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         from crm.topes_ia import tiene_claves
         _ia_activa = bool(session.agente_ia and tiene_claves(session.agente_ia))
-        # Quién atiende (lote 0): con modo «ninguno» o con el bot pausado por un asesor
-        # (`ai_activo=False`) el bot no habla: ni saludo ni avisos automáticos.
-        _modo_bot = (session.modo_bot or 'ia')
-        _bot_atiende = _modo_bot != 'ninguno' and conversation.ai_activo
-        # Modo «Sugerir» (lote 3): nada automático sale al cliente; el asistente deja un borrador al asesor.
-        from crm.funciones_asistente import es_sugerir
-        _sugerir = es_sugerir(session)
+        # Quién atiende (lote 6): una sola decisión para todo el mensaje (menú → asistente → asesor), con su motivo en
+        # la traza `quien_atiende`. Con modo «ninguno» o con el bot pausado por un asesor nadie automático habla; en
+        # modo «Sugerir» nada sale al cliente y el asistente deja un borrador al asesor.
+        _decision = quien_atiende(session, conversation, _ia_activa)
+        registrar_quien_atiende(_decision, session, conversation, message, from_number)
+        _modo_bot = _decision.modo
+        _sugerir = _decision.sugerir
         # Claim atómico anti doble-bienvenida: dos mensajes del cliente en ráfaga
         # (IDs distintos, ambos pasan el dedup) leían bienvenida_enviado=False a
         # la vez y ambos enviaban. El UPDATE condicional solo deja pasar a uno.
         # Solo se reclama cuando el bot atiende: el saludo sale en el primer
         # mensaje que el bot contesta, no antes de decidir quién atiende.
-        _claim_bienvenida = _bot_atiende and not _sugerir and (
+        _claim_bienvenida = _decision.saluda and (
             ConversacionWhatsApp.objects
             .filter(pk=conversation.pk, bienvenida_enviado=False)
             .update(bienvenida_enviado=True)
@@ -806,7 +793,7 @@ def _process_incoming_message(session, event_data, channel_layer):
 
         # Auto-respuesta amigable cuando el medio no fue capturado (imagen/video/documento/sticker)
         # Audio se procesa por transcripción; los demás no se leen automáticamente.
-        if _bot_atiende and not _sugerir and message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
+        if _decision.saluda and message_type in ('imagen', 'video', 'documento', 'sticker') and not file_url:
             try:
                 _media_key = f'notif_media_skipped_{conversation.id}'
                 if not cache.get(_media_key):
@@ -941,7 +928,7 @@ def _process_incoming_message(session, event_data, channel_layer):
         # interfiere con el pipeline IA: si no maneja el mensaje y el
         # No interfiere con IA: modos 'tradicional' e 'ia' son exclusivos.
         # ────────────────────────────────────────────────────────────
-        if _modo_bot == 'ninguno':
+        if _decision.motivo == CUENTA_APAGADA:
             _traza(
                 etapa='modo_bot_ninguno', sesion=session, conversacion=conversation, mensaje=message,
                 numero=from_number, nivel='info',
@@ -950,7 +937,7 @@ def _process_incoming_message(session, event_data, channel_layer):
             return JsonResponse({'status': 'ok', 'modo': 'ninguno', 'sin_respuesta': True})
         # Bot pausado por un asesor: en cualquier modo el mensaje queda en la bandeja y nadie
         # automático contesta (antes, en modo 'ia', podía contestar el menú viejo de departamentos).
-        if not conversation.ai_activo:
+        if _decision.motivo == PAUSADO:
             _traza(
                 etapa='motor_flujo_pausado', sesion=session, conversacion=conversation, mensaje=message,
                 numero=from_number, nivel='info',
@@ -962,7 +949,7 @@ def _process_incoming_message(session, event_data, channel_layer):
                 },
             )
             return JsonResponse({'status': 'ok', 'modo': f'{_modo_bot}_pausado'})
-        if _modo_bot in ('tradicional', 'hibrido') and not _sugerir:
+        if PASO_MENU in _decision.pasos:
             _ex_motor = None
             try:
                 from crm.motor_flujo_chatbot import procesar_mensaje_tradicional
@@ -1009,7 +996,7 @@ def _process_incoming_message(session, event_data, channel_layer):
                          'fallback_ia_flag': bool(_res_motor and _res_motor.fallback_ia)},
             )
 
-        if _ia_activa:
+        if PASO_ASISTENTE in _decision.pasos:
             agente = session.agente_ia
             if _sugerir:
                 # Envíos, «escribiendo…» y avisos quedan en silencio: la respuesta va al borrador del asesor.

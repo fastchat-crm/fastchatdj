@@ -33,8 +33,8 @@ from .funcionesWhatsappConversacion import (
     sesion_pausada,
     MENSAJE_SESION_PAUSADA,
 )
-from .funciones_atencion import (borrador_asistente, descartar_borrador_asistente, propuestas_pendientes,
-                                 resolver_propuesta)
+from .funciones_atencion import (borrador_asistente, descartar_borrador_asistente, devolver_al_bot,
+                                 propuestas_pendientes, resolver_propuesta)
 from .models import ConversacionWhatsApp, MensajeWhatsApp, SesionWhatsApp, SENTIMIENTO_CHOICES, RespuestaRapidaGlobal
 from .services import WhatsAppService, get_whatsapp_service
 from .bandeja import CONVERSACIONES_POR_TRAMO, barra_conversaciones, tramo, url_del_tramo, branding_inbox, cuenta_en_pausa_pedida, sesion_global_vigente
@@ -1235,8 +1235,8 @@ def conversacionesSinGuardia(request, canal_fijo=None, template='whatsapp/conver
                     filtro.ai_activo = not filtro.ai_activo
                     filtro.save(request)
                     if filtro.ai_activo:
-                        from crm.motor_flujo_chatbot import liberar_handoff
-                        liberar_handoff(filtro)
+                        # La vuelta al bot de siempre (lote 6): libera el menú que estaba en manos del asesor.
+                        devolver_al_bot(filtro)
                     estado = 'activado' if filtro.ai_activo else 'pausado'
                     log(f"Bot {estado} para conversación {filtro.id}", request, "change", obj=filtro.id)
                     return JsonResponse({'error': False, 'ai_activo': filtro.ai_activo})

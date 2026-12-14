@@ -9,8 +9,18 @@ la reapertura de una «resuelta» o `horas_reactivar_bot` sin mensajes.
 
 Solo se llama con un saliente que escribió una persona: en QR, el evento de Node con `origen='telefono'` (un Node sin
 ese campo no pausa nada); en Meta, el eco `smb_message_echoes`, que solo trae lo enviado desde la app.
+
+Lote 6 («Motor en un camino», 14-dic-2026): `quien_atiende` es el único lugar que decide quién contesta un mensaje
+entrante (menú → asistente → asesor) y su motivo queda en la traza `quien_atiende`; `pasar_a_humano` y
+`devolver_al_bot` son el paso a un asesor y la vuelta al bot que usan el asistente, el tope de consumo de la IA, el
+botón Bot, la reapertura de una «resuelta» y la reactivación por horas.
 """
+import logging
+from collections import namedtuple
+
 from django.db import transaction
+
+logger = logging.getLogger(__name__)
 
 MOTIVO_TELEFONO = 'El asesor contestó desde el teléfono'
 ORIGEN_TELEFONO = 'telefono'
@@ -116,39 +126,107 @@ def descartar_borrador_asistente(conversacion):
 # Lote 4: pasar a un humano, devolver al bot y propuestas de acciones en modo «Sugerir»
 # ---------------------------------------------------------------------------------------------------------------
 
-def pasar_a_humano(conversacion, motivo=''):
-    """Única forma de pasar a un asesor desde el asistente. Asigna un asesor solo si la conversación no tiene (el que
-    ya está la sigue atendiendo), pausa el bot y deja el menú en curso en manos del asesor. Si no hay asesores
-    disponibles no pausa nada: devuelve None y quien llama le dice al cliente que un asesor le escribirá."""
+ASIGNACION_DEL_ASISTENTE = {'motivo': 'asistente', 'avisar_cliente': False, 'avisar_si_ya_asignado': True}
+
+
+def pasar_a_humano(conversacion, motivo='', asignacion=None, pausar_sin_asesor=False, pausar_menu=True):
+    """Paso a un asesor. Asigna un asesor solo si la conversación no tiene (el que ya está la sigue atendiendo), pausa
+    el bot y, con `pausar_menu`, deja el menú en curso en manos del asesor. Devuelve el asesor o None.
+
+    `asignacion` son los parámetros de `auto_asignar_agente` tal como los usa cada camino (por defecto los de la
+    acción del asistente: sin aviso al cliente, que lo da el asistente). Sin asesores disponibles, por defecto no pausa
+    nada y quien llama le dice al cliente que un asesor le escribirá; con `pausar_sin_asesor` (el tope de consumo de
+    la IA) pausa igual."""
     from crm.helpers_asignacion import auto_asignar_agente
     from crm.models import EstadoFlujoChatbot
-    from .models import ConversacionWhatsApp
     from .trazas import registrar
-    asesor = auto_asignar_agente(conversacion, motivo='asistente', avisar_cliente=False, pausar_ia=True,
-                                 avisar_si_ya_asignado=True)
-    if asesor is None:
+    asesor = auto_asignar_agente(conversacion, pausar_ia=True, **(asignacion or ASIGNACION_DEL_ASISTENTE))
+    if asesor is None and not pausar_sin_asesor:
         registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
                   numero=conversacion.contacto.from_number, nivel='warning',
                   detalle={'accion': 'pasar_a_humano_sin_asesores', 'motivo': (motivo or '')[:300]})
         return None
     with transaction.atomic():
-        ConversacionWhatsApp.objects.filter(pk=conversacion.pk).update(ai_activo=False)
-        EstadoFlujoChatbot.objects.filter(conversacion_id=conversacion.pk, en_handoff=False,
-                                          finalizado=False).update(en_handoff=True)
-    conversacion.ai_activo = False
+        if conversacion.ai_activo:
+            conversacion.ai_activo = False
+            conversacion.save(update_fields=['ai_activo'])
+        if pausar_menu:
+            EstadoFlujoChatbot.objects.filter(conversacion_id=conversacion.pk, en_handoff=False,
+                                              finalizado=False).update(en_handoff=True)
     registrar(etapa='motor_flujo_pausado', sesion=conversacion.contacto.sesion, conversacion=conversacion,
-              numero=conversacion.contacto.from_number, nivel='info',
-              detalle={'accion': 'pasar_a_humano', 'motivo': (motivo or '')[:300], 'asesor': asesor.pk})
+              numero=conversacion.contacto.from_number, nivel='info' if asesor else 'warning',
+              detalle={'accion': 'pasar_a_humano', 'motivo': (motivo or '')[:300],
+                       'asesor': getattr(asesor, 'pk', None)})
     return asesor
 
 
 def devolver_al_bot(conversacion):
-    """Única forma de devolver la conversación al bot: lo reactiva y libera el menú que estaba en manos del asesor."""
+    """Única forma de devolver la conversación al bot: lo reactiva y libera el menú que estaba en manos del asesor
+    (el menú empieza de nuevo con el próximo mensaje). Lo usan el botón Bot, la reapertura de una «resuelta» y la
+    reactivación por horas."""
     from crm.motor_flujo_chatbot import liberar_handoff
-    from .models import ConversacionWhatsApp
-    ConversacionWhatsApp.objects.filter(pk=conversacion.pk).update(ai_activo=True)
-    conversacion.ai_activo = True
-    liberar_handoff(conversacion)
+    if not conversacion.ai_activo:
+        conversacion.ai_activo = True
+        conversacion.save(update_fields=['ai_activo'])
+    try:
+        liberar_handoff(conversacion)
+    except Exception:
+        logger.exception('No se pudo liberar el menú en manos del asesor conv=%s', conversacion.pk)
+
+
+CUENTA_APAGADA, PAUSADO, MENU, MENU_Y_ASISTENTE, ASISTENTE, ASISTENTE_BORRADOR, SIN_ASISTENTE = (
+    'cuenta_apagada', 'pausado_por_asesor', 'menu', 'menu_y_asistente', 'asistente', 'asistente_borrador',
+    'sin_asistente')
+PASO_MENU, PASO_ASISTENTE = 'menu', 'asistente'
+POR_QUE = {
+    CUENTA_APAGADA: 'La cuenta tiene el bot apagado: el mensaje queda en la bandeja.',
+    PAUSADO: 'Un asesor atiende esta conversación: el bot no contesta.',
+    MENU: 'Contesta el menú del chat.',
+    MENU_Y_ASISTENTE: 'Contesta el menú del chat; si el mensaje no es parte del menú, el asistente.',
+    ASISTENTE: 'Contesta el asistente.',
+    ASISTENTE_BORRADOR: 'Modo Sugerir: el asistente deja un borrador al asesor y no le escribe al cliente.',
+    SIN_ASISTENTE: 'La cuenta usa asistente pero no tiene uno con claves: nadie automático contesta.',
+}
+Decision = namedtuple('Decision', 'motivo pasos saluda sugerir modo')
+
+
+def quien_atiende(sesion, conversacion, ia_activa, sugerir=None):
+    """El único lugar que decide quién contesta un mensaje entrante: menú del chat, asistente o nadie (asesor).
+
+    Lee la cuenta (`modo_bot`, modo Sugerir) y la conversación (`ai_activo`, pausada por un asesor). Devuelve
+    `Decision(motivo, pasos, saluda, sugerir, modo)`: `pasos` en orden ('menu' y/o 'asistente'; en 'hibrido' el
+    asistente contesta lo que el menú no maneja) y si sale el saludo. `ia_activa`: la cuenta tiene asistente con
+    claves. Igual para WhatsApp QR (Baileys), Meta y las redes: nada depende del proveedor."""
+    from crm.funciones_asistente import es_sugerir
+    modo = sesion.modo_bot or 'ia'
+    sugerir = es_sugerir(sesion) if sugerir is None else sugerir
+    if modo == 'ninguno':
+        return Decision(CUENTA_APAGADA, (), False, sugerir, modo)
+    if not conversacion.ai_activo:
+        return Decision(PAUSADO, (), False, sugerir, modo)
+    pasos = []
+    if modo in ('tradicional', 'hibrido') and not sugerir:
+        pasos.append(PASO_MENU)
+    if ia_activa and not (modo == 'tradicional' and not sugerir):
+        pasos.append(PASO_ASISTENTE)
+    if pasos == [PASO_MENU]:
+        motivo = MENU
+    elif pasos == [PASO_MENU, PASO_ASISTENTE]:
+        motivo = MENU_Y_ASISTENTE
+    elif pasos:
+        motivo = ASISTENTE_BORRADOR if sugerir else ASISTENTE
+    else:
+        motivo = SIN_ASISTENTE
+    return Decision(motivo, tuple(pasos), not sugerir, sugerir, modo)
+
+
+def registrar_quien_atiende(decision, sesion, conversacion, mensaje, numero):
+    """Deja en las trazas quién contesta el mensaje y por qué."""
+    from .trazas import registrar
+    registrar(etapa='quien_atiende', sesion=sesion, conversacion=conversacion, mensaje=mensaje, numero=numero,
+              nivel='info', detalle={'motivo': decision.motivo, 'por_que': POR_QUE[decision.motivo],
+                                     'pasos': list(decision.pasos), 'modo_bot': decision.modo,
+                                     'sugerir': decision.sugerir, 'ai_activo': conversacion.ai_activo})
 
 
 ETAPA_PROPUESTA = 'accion_propuesta'
