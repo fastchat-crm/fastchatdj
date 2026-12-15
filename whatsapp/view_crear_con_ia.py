@@ -16,7 +16,7 @@ imagen), `arte_componer` (vista previa del arte), `arte_adaptar` (el arte en el 
 arte transparente para ponerlo encima del video en el editor), `ia_horizontal` (imagen nueva 16:9 para «Mejor calidad
 en horizontales»), `descargar_zip` (todas las redes y formatos marcados en un .zip con el copy de cada red; con `modo=todas`,
 las de `whatsapp/crear_ia_descargas.py`: todas las redes sin marcar nada, o el video en cuatro formatos), `video_formato` (un
-video en un formato), `carrusel_zip` (diapositivas 4:5 y 1:1 en un .zip), `guardar_borrador` y
+video en un formato; también el video de un reel), `reel_armado` (el reel ya armado de Mis posts en 4 formatos), `carrusel_zip` (diapositivas 4:5 y 1:1 en un .zip), `guardar_borrador` y
 `eliminar_borrador` (borradores automáticos, `whatsapp/funciones_borradores_ia.py`; `?borrador=<id>` lo reabre) y
 `enviar` (guarda la pieza en «Por aprobar» y enlaza el borrador). Permiso: `secure_module` sobre su propio módulo `/publicaciones/generar-con-ia/` (ya no cuelga del
 Planificador);
@@ -224,6 +224,14 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': subida['token'],
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
+            if action == 'reel_armado':
+                contenido, tipo_contenido, nombre = crear_ia_descargas.armar_reel(request.user, request.POST)
+                log('Descargó su reel ya armado en otros formatos desde Generar con IA', request, 'change',
+                    obj=request.user.pk)
+                respuesta = HttpResponse(contenido, content_type=tipo_contenido)
+                respuesta['Content-Disposition'] = f'attachment; filename="{nombre}"'
+                respuesta['Cache-Control'] = 'private, no-store'
+                return respuesta
             if action == 'carrusel_zip':
                 contenido = crear_ia_carrusel_reel.zip_de_diapositivas(request.user, request.POST)
                 log('Descargó las diapositivas de su carrusel en un .zip desde Generar con IA', request, 'change',
@@ -337,7 +345,7 @@ def crearConIAView(request):
             return JsonResponse({'error': True, 'message': 'Acción no válida.'}, status=400)
         except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
             estado = 404 if action in ('arte_componer', 'arte_adaptar', 'video_capa', 'descargar_zip', 'video_formato',
-                                        'carrusel_zip') else 200
+                                        'carrusel_zip', 'reel_armado') else 200
             return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)}, status=estado)
         except SinPermiso as ex:
             return JsonResponse({'error': True, 'message': str(ex)}, status=403)

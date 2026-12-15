@@ -380,8 +380,12 @@
             <div class="ci-descarga-todas-texto">
                 <strong>Solo quiero descargarlo</strong>
                 <span class="ci-tenue" data-ct-descarga-texto>Un .zip con todas tus diapositivas en 4:5 y en 1:1, numeradas en orden, y el texto del post. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.</span>
+                <div class="ci-descarga-video" data-ct-reel-formatos hidden>
+                    <span class="ci-tenue">O un formato a la vez:</span>
+                    {% for clave, nombre in formatos_video %}<button type="button" class="btn btn-light btn-sm" data-ct-reel-formato="{{ clave }}">{{ nombre }}</button>{% endfor %}
+                </div>
             </div>
-            <button type="button" class="btn btn-secondary" data-ct-descargar><i class="fa fa-file-zipper me-2" aria-hidden="true"></i>Descargar diapositivas</button>
+            <button type="button" class="btn btn-secondary" data-ct-descargar><i class="fa fa-file-zipper me-2" aria-hidden="true"></i><span data-ct-descargar-rotulo>Descargar diapositivas</span></button>
         </div>
         <div class="ci-fila ci-fila-fin ci-pie">
             <button type="button" class="btn btn-primary" data-ct-enviar><i class="fa fa-paper-plane me-2" aria-hidden="true"></i>Enviar a publicación</button>

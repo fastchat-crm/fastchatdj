@@ -471,6 +471,7 @@
                 <div class="col"><h1 class="ci-titulo mb-0" id="ci-titulo-posts">Mis posts</h1></div>
                 <div class="col-auto"><a class="btn btn-primary" href="{{ url_crear }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Crear post</a></div>
             </div>
+            <p class="ci-error" data-ci-posts-error role="alert" hidden></p>
             <nav class="ci-filtros" aria-label="Filtrar Mis posts">
                 {% for f in posts.filtros %}<a class="ci-pildora{% if f.activo %} ci-pildora-activa{% endif %}" href="{{ f.url }}"{% if f.activo %} aria-current="page"{% endif %}>{{ f.nombre }} <span class="ci-filtro-total">{{ f.total }}</span></a>{% endfor %}
             </nav>
@@ -497,6 +498,7 @@
                                 {% else %}
                                     <a class="btn btn-light btn-sm" href="{{ p.url }}"><i class="fa fa-calendar me-2" aria-hidden="true"></i>Ver en el Planificador</a>
                                 {% endif %}
+                                {% if p.clave_tipo == 'reel' and not p.borrador %}<button type="button" class="btn btn-light btn-sm" data-ci-reel-zip="{{ p.id }}" data-ci-reel-armado="{% if p.reel_armado %}1{% endif %}" aria-label="Descargar el reel {{ p.titulo }} en todos los formatos" title="Descargar el reel ya armado en 9:16, 4:5, 1:1 y 16:9"><i class="fa fa-file-zipper" aria-hidden="true"></i></button>{% endif %}
                                 <button type="button" class="btn btn-light btn-sm" {% if p.borrador %}data-ci-duplicar-borrador="{{ p.id }}"{% else %}data-ci-duplicar-pieza="{{ p.id }}"{% endif %} aria-label="Duplicar como nuevo {{ p.titulo }}" title="Duplicar como nuevo: copia la imagen, el diseño y los textos sin gastar IA"><i class="fa fa-copy" aria-hidden="true"></i></button>
                             </div>
                         </div>
@@ -513,8 +515,8 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.8"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.7"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v2.9"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.8"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.2"></script>
 {% endblock %}

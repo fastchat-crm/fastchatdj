@@ -126,8 +126,7 @@ class ZipParaTodasLasRedesTest(BaseTiposIA):
         self.assertEqual(ajeno.status_code, 404)
 
 
-@override_settings(MEDIA_ROOT=MEDIOS)
-class VideoEnTodosLosFormatosTest(BaseTiposIA):
+class ConVideo:
     def subir_video(self):
         carpeta = tempfile.mkdtemp()
         with open(video_rojo(carpeta), 'rb') as archivo:
@@ -137,6 +136,9 @@ class VideoEnTodosLosFormatosTest(BaseTiposIA):
         self.assertFalse(datos['error'], datos)
         return datos['token']
 
+
+@override_settings(MEDIA_ROOT=MEDIOS)
+class VideoEnTodosLosFormatosTest(ConVideo, BaseTiposIA):
     def pedir(self, token, **extra):
         return self.post({'imagen_ia': token, 'tipo': 'video', 'datos_arte': json.dumps({'titulo_arte': 'Mira esto'}),
                           'arte_diseno': json.dumps({'posicion': 'abajo', 'fondo': 'franja'}), 'texto': 'Copy general',
@@ -212,3 +214,71 @@ class CarruselParaDescargarTest(BaseTiposIA):
         ajeno = self.post({'action': 'carrusel_zip', 'diapositivas': json.dumps(
             [{'token': token, 'titulo': 'Uno'}, {'token': token, 'titulo': 'Dos'}])}, self.supervisor)
         self.assertEqual(ajeno.status_code, 404)
+
+
+@override_settings(MEDIA_ROOT=MEDIOS)
+class ReelParaDescargarTest(ConVideo, BaseTiposIA):
+    def pedir_reel(self, token, **extra):
+        return self.post({'imagen_ia': token, 'tipo': 'reel', 'modo_reel': 'video',
+                          'datos_arte': json.dumps({'titulo_arte': 'Así nace tu café'}),
+                          'arte_diseno': json.dumps({'posicion': 'arriba', 'fondo': 'franja'}), 'texto': 'Copy del reel',
+                          **extra})
+
+    def pieza_reel(self, con_video):
+        from datetime import timedelta
+
+        from django.core.files.base import ContentFile
+        from django.utils import timezone
+
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        pieza = PublicacionProgramada.objects.create(titulo='Mi reel', texto='Texto del reel', tipo='reel', estado='borrador',
+                                                     generado_con_ia=True, usuario_creacion=self.dueno,
+                                                     programada_para=timezone.now() + timedelta(days=2))
+        DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+        if con_video:
+            with open(video_rojo(tempfile.mkdtemp()), 'rb') as archivo:
+                pieza.video_subido.save('reel.mp4', ContentFile(archivo.read()))
+        return pieza
+
+    def test_el_video_del_reel_baja_por_formato_y_en_zip(self):
+        token = self.subir_video()
+        respuesta = self.pedir_reel(token, action='video_formato', formato_video='4x5')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(medidas(respuesta.content), (1080, 1350))
+        archivo = zipfile.ZipFile(io.BytesIO(self.pedir_reel(token, action='descargar_zip', modo='todas').content))
+        self.assertEqual(len([n for n in archivo.namelist() if n.endswith('.mp4')]), 4)
+        self.assertEqual(archivo.read('instagram/copy.txt').decode(), 'Copy del reel')
+
+    def test_un_reel_sin_video_o_con_fotos_avisa_primero_arma_el_reel(self):
+        token = self.subir_video()
+        fotos = self.pedir_reel(token, action='video_formato', formato_video='9x16', modo_reel='fotos')
+        self.assertEqual(fotos.status_code, 404)
+        self.assertEqual(fotos.json()['message'], crear_ia_descargas.TEXTO_ARMA_REEL)
+        sin_video = self.pedir_reel(self.subir(), action='descargar_zip', modo='todas')
+        self.assertEqual(sin_video.json()['message'], crear_ia_descargas.TEXTO_ARMA_REEL)
+
+    def test_el_reel_ya_armado_de_mis_posts_baja_en_los_cuatro_formatos(self):
+        pieza = self.pieza_reel(True)
+        suelto = self.post({'action': 'reel_armado', 'pieza': pieza.pk, 'formato_video': '1x1'})
+        self.assertEqual(medidas(suelto.content), (1080, 1080))
+        respuesta = self.post({'action': 'reel_armado', 'pieza': pieza.pk})
+        self.assertEqual(respuesta['Content-Type'], 'application/zip')
+        archivo = zipfile.ZipFile(io.BytesIO(respuesta.content))
+        self.assertEqual(sorted(n for n in archivo.namelist() if n.endswith('.mp4')),
+                         ['video/video_16x9_1920x1080.mp4', 'video/video_1x1_1080x1080.mp4',
+                          'video/video_4x5_1080x1350.mp4', 'video/video_9x16_1080x1920.mp4'])
+        self.assertIn('LEEME.txt', archivo.namelist())
+        self.assertEqual(archivo.read('youtube/copy.txt').decode(), 'Texto del reel')
+        html = self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode()
+        self.assertRegex(html, rf'data-ci-reel-zip="{pieza.pk}" data-ci-reel-armado="1"')
+
+    def test_el_reel_sin_mp4_todavia_o_ajeno_avisa_y_no_arma_nada(self):
+        sin_mp4 = self.pieza_reel(False)
+        respuesta = self.post({'action': 'reel_armado', 'pieza': sin_mp4.pk})
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertEqual(respuesta.json()['message'], crear_ia_descargas.TEXTO_ARMA_REEL)
+        html = self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode()
+        self.assertRegex(html, rf'data-ci-reel-zip="{sin_mp4.pk}" data-ci-reel-armado=""')
+        inexistente = self.post({'action': 'reel_armado', 'pieza': 999999})
+        self.assertEqual(inexistente.status_code, 404)
+        self.assertEqual(inexistente.json()['message'], crear_ia_descargas.TEXTO_ARMA_REEL)

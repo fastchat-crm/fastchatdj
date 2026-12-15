@@ -2073,3 +2073,9 @@ Lógica en `whatsapp/crear_ia_descargas.py` (sin request) y, para el carrusel, `
   y `1x1/…`, numeradas en orden, más `copy.txt`.
 - Reel con fotos y reel con IA no tienen descarga propia en este lote.
 - Pruebas: `whatsapp/test_solo_descargar.py`.
+- **Reel (15-dic-2026)**: en el último paso del reel con video propio o hecho con IA, «Descargar reel» (`descargar_zip` con
+  `modo=todas` y `tipo=reel`, o `video_formato`) arma el video en 9:16, 4:5, 1:1 y 16:9 como el tipo Video, con la capa del
+  arte. Con fotos, o sin video, avisa «Primero arma el reel» y no genera nada. En Mis posts, cada pieza reel trae un botón
+  `data-ci-reel-zip` (acción `reel_armado`): baja el MP4 final ya armado (`video_subido` o el de la cola, `video`) en los
+  cuatro formatos, sin capa nueva (el arte ya va puesto), con `LEEME.txt` y el texto del post; si aún no tiene MP4,
+  avisa lo mismo. Sin IA y sin cola nueva (`arte_video.renderizar` acepta `capa_png=None` con `desenfocar`).

@@ -145,7 +145,7 @@ def _tarjeta_pieza(pieza):
     imagen = _miniatura(pieza)
     video = '' if imagen else _video(pieza)
     return {'id': pieza.pk, 'titulo': pieza.titulo, 'imagen': imagen, 'video': video,
-            'galeria': _galeria(pieza, imagen, video),
+            'galeria': _galeria(pieza, imagen, video), 'reel_armado': bool(_video(pieza)),
             'fecha': pieza.programada_para, 'estado': NOMBRE_ESTADO.get(pieza.estado, pieza.estado),
             'filtro': FILTRO_DE_ESTADO.get(pieza.estado, 'revisar'),
             'tipo': dict(planificador.TIPOS_FORMULARIO).get(pieza.tipo, pieza.tipo), 'clave_tipo': pieza.tipo,

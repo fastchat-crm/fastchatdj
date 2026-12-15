@@ -41,6 +41,8 @@ USO_VIDEO = {'9x16': 'Reels, TikTok, YouTube Shorts y Estados', '4x5': 'feed de 
 TEXTO_SIN_VIDEO = 'Sube o genera tu video antes de descargarlo.'
 TEXTO_FORMATO_VIDEO = 'Elige un formato de video: 9:16, 4:5, 1:1 o 16:9.'
 TEXTO_VIDEO_TARDO = 'El video tardó demasiado en armarse. Descarga un formato a la vez o usa un video más corto.'
+TEXTO_ARMA_REEL = ('Primero arma el reel: con tu video o el hecho con IA se descarga aquí; con tus fotos, el reel se arma '
+                   'al enviarlo a publicación y luego lo bajas desde Mis posts.')
 TEXTO_TIPO_SIN_ZIP = 'Este tipo de pieza no tiene descarga para todas las redes.'
 
 
@@ -50,8 +52,8 @@ def copy_de(red, textos_red, texto_general):
 
 
 def es_video(tipo, medio=''):
-    """True si la pieza es un video: tipo Video o una historia en video."""
-    return tipo == 'video' or (tipo == 'historia' and medio == 'video')
+    """True si la pieza es un video: tipo Video, reel o una historia en video."""
+    return tipo in ('video', 'reel') or (tipo == 'historia' and medio == 'video')
 
 
 def lista_para_pantalla(tipo):
@@ -106,7 +108,7 @@ def zip_para_todas_las_redes(usuario, base, textos, diseno, tipo, textos_red, te
     return salida.getvalue()
 
 
-def ruta_de_video(usuario, token, pieza=None):
+def ruta_de_video(usuario, token, pieza=None, aviso=''):
     """Ruta (en el almacenamiento) del video de la pieza: el de la variante `token` o, al reabrir una pieza, el guardado en
     `datos_ia['arte']['video_base']`. Lanza `ErrorIA` si no hay."""
     ruta = crear_con_ia.video_de_variante(usuario, token) if token else ''
@@ -114,7 +116,7 @@ def ruta_de_video(usuario, token, pieza=None):
         previa = str(((pieza.datos_ia or {}).get('arte') or {}).get('video_base') or '')
         ruta = previa if previa.startswith(crear_con_ia.DIR_VIDEOS_BASE + '/') and '..' not in previa else ''
     if not ruta:
-        raise ErrorIA(TEXTO_SIN_VIDEO)
+        raise ErrorIA(aviso or TEXTO_SIN_VIDEO)
     return ruta
 
 
@@ -155,6 +157,11 @@ def zip_de_videos(usuario, ruta, base, textos, diseno, tipo, textos_red, texto_g
     """Bytes de un .zip con el video en los cuatro formatos (`video/video_<formato>_<ancho>x<alto>.mp4`), `LEEME.txt` y el
     copy de cada red (`<red>/copy.txt`). El tiempo total de armado es el de un solo video de «Enviar»
     (`arte_video.TIEMPO_MAXIMO`): si se acaba, lanza `ErrorIA` y no se descarga nada a medias."""
+    return _zip_con(lambda clave, restante: _armar_video(usuario, ruta, base, textos, diseno, clave, tipo, hasta, restante),
+                    textos_red, texto_general)
+
+
+def _zip_con(armar_uno, textos_red, texto_general):
     limite = time.monotonic() + arte_video.TIEMPO_MAXIMO
     salida = io.BytesIO()
     with zipfile.ZipFile(salida, 'w', zipfile.ZIP_STORED) as archivo:
@@ -162,15 +169,52 @@ def zip_de_videos(usuario, ruta, base, textos, diseno, tipo, textos_red, texto_g
             restante = int(limite - time.monotonic())
             if restante < 5:
                 raise ErrorIA(TEXTO_VIDEO_TARDO)
-            mp4 = _armar_video(usuario, ruta, base, textos, diseno, clave, tipo, hasta, restante)
             lienzo = arte_compositor.FORMATOS[FORMATOS_VIDEO[clave]['formato']]
-            archivo.writestr(f'video/video_{clave}_{lienzo["ancho"]}x{lienzo["alto"]}.mp4', mp4)
+            archivo.writestr(f'video/video_{clave}_{lienzo["ancho"]}x{lienzo["alto"]}.mp4', armar_uno(clave, restante))
         archivo.writestr('LEEME.txt', leeme_de_videos(textos_red))
         for red in VIDEO_POR_RED:
             copy = copy_de(red, textos_red, texto_general)
             if copy:
                 archivo.writestr(f'{red}/copy.txt', copy)
     return salida.getvalue()
+
+
+def _render_armado(ruta, clave, tiempo):
+    """El MP4 de un reel ya armado en un formato: entero, relleno desenfocado y sin capa nueva (el arte ya va puesto)."""
+    from django.core.files.storage import default_storage
+    if clave not in FORMATOS_VIDEO:
+        raise ErrorIA(TEXTO_FORMATO_VIDEO)
+    lienzo = arte_compositor.FORMATOS[FORMATOS_VIDEO[clave]['formato']]
+    try:
+        return arte_video.renderizar(default_storage.path(ruta), None, lienzo['ancho'], lienzo['alto'], tiempo=tiempo,
+                                     desenfocar=True)
+    except arte_video.ErrorVideo as ex:
+        raise ErrorIA(str(ex)) from None
+
+
+def ruta_de_reel_armado(usuario, pieza_id):
+    """(pieza, ruta del MP4 final) del reel `pieza_id` del usuario: el que subió o hizo con IA (`video_subido`) o el que
+    armó la cola de reels (`video`). Lanza `ErrorIA` («Primero arma el reel») si no existe, no es un reel o aún no
+    tiene MP4."""
+    from . import planificador
+    pieza = planificador.buscar(usuario, pieza_id) if pieza_id else None
+    if pieza is None or pieza.tipo != 'reel':
+        raise ErrorIA(TEXTO_ARMA_REEL)
+    for archivo in (pieza.video_subido, pieza.video):
+        if archivo and archivo.name:
+            return pieza, archivo.name
+    raise ErrorIA(TEXTO_ARMA_REEL)
+
+
+def armar_reel(usuario, post):
+    """(bytes, tipo de contenido, nombre) del reel ya armado de Mis posts (`pieza`): un formato (`formato_video`) o el .zip
+    con los cuatro, el `LEEME.txt` y el copy del post. Sin IA y sin cola."""
+    pieza, ruta = ruta_de_reel_armado(usuario, post.get('pieza'))
+    clave = post.get('formato_video') or ''
+    if clave:
+        return _render_armado(ruta, clave, arte_video.TIEMPO_MAXIMO), 'video/mp4', f'reel-{clave}.mp4'
+    return (_zip_con(lambda c, restante: _render_armado(ruta, c, restante), {}, str(pieza.texto or '')), 'application/zip',
+            'reel-para-todas-las-redes.zip')
 
 
 def armar(usuario, post, pieza, base, textos, diseno, tipo, horizontales=None):
@@ -185,8 +229,10 @@ def armar(usuario, post, pieza, base, textos, diseno, tipo, horizontales=None):
     textos_red = textos_red if isinstance(textos_red, dict) else {}
     texto = post.get('texto') or ''
     video = es_video(tipo, post.get('medio') or '')
+    if tipo == 'reel' and post.get('modo_reel') == 'fotos':
+        raise ErrorIA(TEXTO_ARMA_REEL)
     if post.get('action') == 'video_formato' or video:
-        ruta = ruta_de_video(usuario, post.get('imagen_ia') or '', pieza)
+        ruta = ruta_de_video(usuario, post.get('imagen_ia') or '', pieza, TEXTO_ARMA_REEL if tipo == 'reel' else '')
         hasta = funciones_crear_ia._hasta(post.get('hasta'))
         if post.get('action') == 'video_formato':
             clave = post.get('formato_video') or ''

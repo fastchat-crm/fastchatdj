@@ -86,32 +86,35 @@ def capa(fondo_jpeg, textos, diseno, marca, ancho, alto, zona=''):
     return salida.getvalue()
 
 
-def _filtro_con_relleno(ancho, alto, habilitar):
+def _filtro_con_relleno(ancho, alto, habilitar, con_capa=True):
     chico_ancho, chico_alto = max(2, ancho // 8), max(2, alto // 8)
     return (f'[0:v]split=2[a][b];'
             f'[a]scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},'
             f'scale={chico_ancho}:{chico_alto},boxblur=6:2,scale={ancho}:{alto},setsar=1[f];'
             f'[b]scale={ancho}:{alto}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[p];'
             f'[f][p]overlay=(W-w)/2:(H-h)/2[v];'
-            f'[v][1:v]overlay=0:0{habilitar}[s]')
+            + (f'[v][1:v]overlay=0:0{habilitar}[s]' if con_capa else '[v]null[s]'))
 
 
 def renderizar(ruta, capa_png, ancho, alto, hasta=None, tiempo=TIEMPO_MAXIMO, desenfocar=False):
     """MP4 (bytes) del video recortado al centro del lienzo `ancho`×`alto` con la capa encima (todo el clip o hasta el
     segundo `hasta`). Con `desenfocar`, el video entero queda centrado y el sobrante se rellena con el mismo video
-    desenfocado. Conserva el audio si lo hay."""
+    desenfocado; ahí `capa_png` puede ser None (un reel ya armado trae su arte puesto). Conserva el audio si lo hay."""
     habilitar = f":enable='lt(t,{float(hasta):.2f})'" if hasta else ''
     if desenfocar:
-        filtro = _filtro_con_relleno(ancho, alto, habilitar)
+        filtro = _filtro_con_relleno(ancho, alto, habilitar, capa_png is not None)
     else:
         filtro = (f'[0:v]scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},setsar=1[v];'
                   f'[v][1:v]overlay=0:0{habilitar}[s]')
     with tempfile.TemporaryDirectory() as carpeta:
         ruta_capa = os.path.join(carpeta, 'capa.png')
         salida = os.path.join(carpeta, 'video.mp4')
-        with open(ruta_capa, 'wb') as archivo:
-            archivo.write(capa_png)
-        _correr(['-i', ruta, '-i', ruta_capa, '-filter_complex', filtro, '-map', '[s]', '-map', '0:a?',
+        entradas = ['-i', ruta]
+        if capa_png is not None:
+            with open(ruta_capa, 'wb') as archivo:
+                archivo.write(capa_png)
+            entradas += ['-i', ruta_capa]
+        _correr([*entradas, '-filter_complex', filtro, '-map', '[s]', '-map', '0:a?',
                  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
                  '-movflags', '+faststart', '-t', '600', salida], tiempo)
         with open(salida, 'rb') as archivo:

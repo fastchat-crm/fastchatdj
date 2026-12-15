@@ -1429,6 +1429,35 @@
         pedirArchivo(datos, 'video-' + clave + '.mp4', 'Armando tu video…', 'Sin recortar: el video queda entero y el resto se rellena. No cierres esta página.');
     }
 
+    function descargarReelArmado(boton) {
+        var aviso = $('[data-ci-posts-error]');
+        aviso.hidden = true;
+        if (!boton.dataset.ciReelArmado) {
+            aviso.textContent = 'Primero arma el reel: todavía no tiene su video. Cuando esté listo podrás descargarlo en todos los formatos.';
+            aviso.hidden = false;
+            return;
+        }
+        var listo = cargando(document.body, 'Armando tu .zip…', 'Tu reel en 9:16, 4:5, 1:1 y 16:9, sin gastar IA. No cierres esta página.', true);
+        pedir({action: 'reel_armado', pieza: boton.dataset.ciReelZip}).then(function (respuesta) {
+            if (!respuesta.ok) {
+                return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
+            }
+            return respuesta.blob();
+        }).then(function (blob) {
+            var url = URL.createObjectURL(blob);
+            var enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = 'reel-para-todas-las-redes.zip';
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }).catch(function (fallo) {
+            aviso.textContent = (fallo && fallo.message) || 'No se pudo armar la descarga. Inténtalo de nuevo.';
+            aviso.hidden = false;
+        }).then(function () { listo(); });
+    }
+
     function textosRed() {
         var datos = {};
         $$('[data-ci-copy-red]').forEach(function (caja) { datos[caja.dataset.ciCopyRed] = caja.value; });
@@ -1861,6 +1890,8 @@
             descargarTodo(boton);
         } else if (boton.hasAttribute('data-ci-descargar-redes')) {
             descargarParaTodas();
+        } else if (boton.dataset.ciReelZip) {
+            descargarReelArmado(boton);
         } else if (boton.dataset.ciVideoFormato) {
             descargarVideoFormato(boton.dataset.ciVideoFormato);
         } else if (boton.hasAttribute('data-ci-enviar')) {

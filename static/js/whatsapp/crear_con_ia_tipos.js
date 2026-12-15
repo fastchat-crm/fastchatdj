@@ -1046,7 +1046,10 @@
             });
         });
         texto('[data-ct-redes-nota]', NOTA_REDES[estado.tipo] || '');
-        $('[data-ct-descarga-todas]').hidden = estado.tipo !== 'carrusel';
+        var reel = estado.tipo === 'reel';
+        texto('[data-ct-descarga-texto]', reel ? 'Un .zip con tu reel en 9:16, 4:5, 1:1 y 16:9, sin recortar: el video queda entero y el resto se rellena. Incluye el texto del post y una guía de qué archivo va en cada red. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.' : 'Un .zip con todas tus diapositivas en 4:5 y en 1:1, numeradas en orden, y el texto del post. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.');
+        texto('[data-ct-descargar-rotulo]', reel ? 'Descargar reel' : 'Descargar diapositivas');
+        $('[data-ct-reel-formatos]').hidden = !reel;
         var tiktok = $('[data-ct-tiktok]');
         tiktok.hidden = estado.tipo !== 'carrusel' || redesMarcadas().indexOf('tiktok') === -1;
         if (!tiktok.hidden) { creadorTiktok(); }
@@ -1159,6 +1162,38 @@
             return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
                 diseno: propioDe(d)};
         }));
+    }
+
+    function descargarReel(formato) {
+        var error = $('[data-ct-error]');
+        error.hidden = true;
+        if (estado.reel.modo === 'fotos' || !estado.reel.video) {
+            error.textContent = 'Primero arma el reel: con tu video o el hecho con IA se descarga aquí; con tus fotos, el reel se arma al enviarlo a publicación y luego lo bajas desde Mis posts.';
+            error.hidden = false;
+            return;
+        }
+        var datos = {action: formato ? 'video_formato' : 'descargar_zip', modo: 'todas', tipo: 'reel', modo_reel: estado.reel.modo,
+            imagen_ia: estado.reel.video, datos_arte: JSON.stringify(datosArteReel()), arte_diseno: JSON.stringify(diseno('r')),
+            hasta: $('[data-ct-r-hasta]').value, texto: textoPost(), formato_video: formato || ''};
+        var carga = cargando(document.body, 'Armando tu reel…', 'Sin recortar: el video queda entero y el resto se rellena. No cierres esta página.', true);
+        pedir(datos).then(function (respuesta) {
+            if (!respuesta.ok) {
+                return respuesta.json().then(function (json) { throw new Error((json && json.message) || ''); });
+            }
+            return respuesta.blob();
+        }).then(function (blob) {
+            var url = URL.createObjectURL(blob);
+            var enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = formato ? 'reel-' + formato + '.mp4' : 'reel-para-todas-las-redes.zip';
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }).catch(function (fallo) {
+            error.textContent = (fallo && fallo.message) || 'No se pudo armar la descarga. Inténtalo de nuevo.';
+            error.hidden = false;
+        }).then(function () { carga.cerrar(); });
     }
 
     function descargarDiapositivas(boton) {
@@ -1464,7 +1499,8 @@
             guardarYa();
         }
         else if (boton.hasAttribute('data-ct-enviar')) { enviar(boton); }
-        else if (boton.hasAttribute('data-ct-descargar')) { descargarDiapositivas(boton); }
+        else if (boton.hasAttribute('data-ct-descargar')) { if (estado.tipo === 'reel') { descargarReel(''); } else { descargarDiapositivas(boton); } }
+        else if (boton.dataset.ctReelFormato) { descargarReel(boton.dataset.ctReelFormato); }
     });
 
     caja.addEventListener('input', function (evento) {
