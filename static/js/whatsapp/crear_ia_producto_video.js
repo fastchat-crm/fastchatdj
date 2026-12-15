@@ -36,6 +36,7 @@
         var fotos = [];
         var inicio = 0;
         var reloj = 0;
+        var referencia = null;
 
         function $(selector) { return caja.querySelector(selector); }
         function $$(selector) { return Array.prototype.slice.call(caja.querySelectorAll(selector)); }
@@ -54,6 +55,23 @@
             return Boolean(a && a.ocupado && a.ocupado());
         }
 
+        function modo() { var radio = marcado('modo'); return radio ? radio.value : ''; }
+        function refSegundos() {
+            var radio = marcado('refseg');
+            var pedidos = radio ? parseInt(radio.value, 10) : 10;
+            return referencia && referencia.duracion ? Math.max(2, Math.min(pedidos, Math.floor(referencia.duracion))) : pedidos;
+        }
+
+        function pintarModo() {
+            var copiando = Boolean(modo());
+            var caja_ref = $('[data-vp-ref-caja]');
+            if (caja_ref) { caja_ref.hidden = !copiando; }
+            $('[data-vp-camara-caja]').hidden = copiando;
+            $('[data-vp-camara-titulo]').classList.toggle('d-none', copiando);
+            pintarPasara();
+            botones();
+        }
+
         function pintarPasara() {
             var camara = marcado('camara');
             var duracion = marcado('duracion');
@@ -64,9 +82,17 @@
                 .replace('{fotos}', cantidad > 1 ? 'tus ' + cantidad + ' fotos' : 'tu foto')
                 .replace('{camara}', nombreCamara)
                 .replace('{sonido}', $('[data-vp-sonido]').checked ? ', con sonido de ambiente y efectos' : ', sin sonido');
+            var cobrados = segundos;
+            if (modo()) {
+                var ref = refSegundos();
+                cobrados = Math.min(30, segundos + ref);
+                texto = (caja.dataset.vpPasaraCopia || '').split('{segundos}').join(String(segundos))
+                    .replace('{modo}', modo() === 'movimiento' ? 'el movimiento de la cámara' : 'el estilo')
+                    .split('{ref}').join(String(ref)).split('{cobro}').join(String(cobrados));
+            }
             var precio = parseFloat(caja.dataset.vpPrecio);
             if (caja.hasAttribute('data-vp-ve-costos') && precio > 0) {
-                texto += ' Costo estimado ≈ $' + (precio * segundos).toFixed(2).replace('.', ',') + (caja.hasAttribute('data-vp-por-confirmar') ? ' (precio por confirmar).' : '.');
+                texto += ' Costo estimado ≈ $' + (precio * cobrados).toFixed(2).replace('.', ',') + (caja.hasAttribute('data-vp-por-confirmar') ? ' (precio por confirmar).' : '.');
             }
             $('[data-vp-pasara]').textContent = texto;
         }
@@ -99,7 +125,7 @@
         }
 
         function botones() {
-            $('[data-vp-generar]').disabled = !fotos.length || ocupado() || caja.hasAttribute('data-vp-sin-motor');
+            $('[data-vp-generar]').disabled = !fotos.length || ocupado() || caja.hasAttribute('data-vp-sin-motor') || Boolean(modo() && !referencia);
         }
 
         function agregarFoto(foto) {
@@ -152,6 +178,25 @@
             });
         }
 
+        function subirReferencia(archivo) {
+            texto('[data-vp-estado-ref]', 'Subiendo tu video de referencia…');
+            referencia = null;
+            pedir({action: 'edicion_subir', archivo: archivo}).then(function (json) {
+                if (json.error || json.tipo !== 'video') { throw new Error(json.tipo && json.tipo !== 'video' ? 'La referencia debe ser un video.' : json.message || ''); }
+                referencia = {fuente: json.fuente, duracion: json.duracion};
+                var nombre = $('[data-vp-ref-nombre]');
+                nombre.textContent = (archivo.name || 'Video') + ' · ' + Math.round(json.duracion) + ' s';
+                nombre.hidden = false;
+                texto('[data-vp-estado-ref]', json.duracion < 2 ? 'Ese video dura menos de 2 segundos: elige otro.' : '');
+                if (json.duracion < 2) { referencia = null; }
+                pintarPasara();
+                botones();
+            }).catch(function (fallo) {
+                texto('[data-vp-estado-ref]', (fallo && fallo.message) || 'No pudimos leer ese video. Sube un MP4, MOV o WebM normal.');
+                botones();
+            });
+        }
+
         function progreso() {
             window.clearInterval(reloj);
             var a = anfitrion();
@@ -170,6 +215,7 @@
             var a = anfitrion();
             if (!a) { error('Esta pantalla todavía no está lista. Recarga la página.'); return; }
             if (!fotos.length) { error('Elige al menos una foto de tu producto.'); return; }
+            if (modo() && !referencia) { error('Sube el video de referencia o elige «No copiar».'); return; }
             if (ocupado()) { error('Ya se está generando un video: espera a que termine.'); return; }
             var camara = marcado('camara');
             var duracion = marcado('duracion');
@@ -179,6 +225,7 @@
                 productos: JSON.stringify(fotos.filter(function (f) { return f.producto; }).map(function (f) { return f.producto; })),
                 camara: camara ? camara.value : '', segundos: duracion ? duracion.value : '5', proporcion: $('[data-vp-proporcion]').value,
                 sonido: $('[data-vp-sonido]').checked ? '1' : '', escena: $('[data-vp-escena]').value, destino: destino,
+                modo: modo(), referencia: modo() && referencia ? referencia.fuente : '', ref_segundos: modo() ? refSegundos() : '',
                 borrador: a.borrador ? a.borrador() : '', tipo: a.tipo ? a.tipo() : 'video'}).then(function (json) {
                 if (json.error || !json.id) { throw new Error(json.message || ''); }
                 inicio = Date.now();
@@ -200,6 +247,11 @@
                     fotos = fotos.filter(function (f) { return f.producto !== campo.value; });
                 }
                 pintarFotos();
+            } else if (campo.matches('[data-vp-modo]')) {
+                pintarModo();
+            } else if (campo.matches('[data-vp-ref-archivo]')) {
+                if (campo.files && campo.files[0]) { subirReferencia(campo.files[0]); }
+                campo.value = '';
             } else if (campo.matches('[data-vp-archivo]')) {
                 if (campo.files && campo.files[0]) { subir(campo.files[0]); }
                 campo.value = '';

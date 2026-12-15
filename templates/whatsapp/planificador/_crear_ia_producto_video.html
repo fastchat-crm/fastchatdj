@@ -1,5 +1,5 @@
 {% if producto_video %}
-<div class="vp" data-vp="{{ p }}" data-vp-destino="{{ destino }}" data-vp-maximo="{{ producto_video.maximo|default:4 }}" data-vp-pasara="{{ producto_video.pasara }}"{% if producto_video.ve_costos %} data-vp-ve-costos{% endif %}{% if producto_video.precio_segundo %} data-vp-precio="{{ producto_video.precio_segundo }}"{% endif %}{% if producto_video.por_confirmar %} data-vp-por-confirmar{% endif %}{% if not producto_video.sirve or not puede_crear %} data-vp-sin-motor{% endif %}>
+<div class="vp" data-vp="{{ p }}" data-vp-destino="{{ destino }}" data-vp-maximo="{{ producto_video.maximo|default:4 }}" data-vp-pasara="{{ producto_video.pasara }}" data-vp-pasara-copia="{{ producto_video.referencia.pasara_copia }}"{% if producto_video.ve_costos %} data-vp-ve-costos{% endif %}{% if producto_video.precio_segundo %} data-vp-precio="{{ producto_video.precio_segundo }}"{% endif %}{% if producto_video.por_confirmar %} data-vp-por-confirmar{% endif %}{% if not producto_video.sirve or not puede_crear %} data-vp-sin-motor{% endif %}>
     <h3 class="vp-titulo">Tu producto en el video</h3>
     <p class="ci-tenue vp-nota">La IA usa las fotos de tu producto como referencia: el producto sale igual que en tus fotos y la cámara se mueve como tú elijas.</p>
     {% if not producto_video.sirve %}<div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ producto_video.aviso }}</div>{% endif %}
@@ -21,10 +21,32 @@
         <div class="vp-fotos" data-vp-vistas-lista></div>
     </div>
     <p class="ci-estado-linea" data-vp-estado-fotos role="status" aria-live="polite"></p>
-    <span class="form-label d-block" id="vp-{{ p }}-camara-titulo">Cómo se mueve la cámara</span>
-    <div class="vp-camaras" role="radiogroup" aria-labelledby="vp-{{ p }}-camara-titulo">
+    <span class="form-label d-block" id="vp-{{ p }}-camara-titulo" data-vp-camara-titulo>Cómo se mueve la cámara</span>
+    <div class="vp-camaras" data-vp-camara-caja role="radiogroup" aria-labelledby="vp-{{ p }}-camara-titulo">
         {% for clave, nombre in producto_video.camaras %}<input class="btn-check" type="radio" name="vp_{{ p }}_camara" id="vp-{{ p }}-camara-{{ clave }}" value="{{ clave }}" data-vp-camara{% if clave == 'acercarse' %} checked{% endif %}><label class="vp-camara" for="vp-{{ p }}-camara-{{ clave }}">{{ nombre }}</label>{% endfor %}
     </div>
+    {% if producto_video.referencia.disponible %}
+    <div class="vp-copiar">
+        <span class="form-label d-block" id="vp-{{ p }}-modo-titulo">Copiar de otro video <span class="ci-tenue">· opcional</span></span>
+        <div class="ci-segmento ci-segmento-chico vp-modos" role="radiogroup" aria-labelledby="vp-{{ p }}-modo-titulo">
+            <input class="btn-check" type="radio" name="vp_{{ p }}_modo" id="vp-{{ p }}-modo-no" value="" data-vp-modo checked><label class="ci-segmento-boton" for="vp-{{ p }}-modo-no">No copiar</label>
+            {% for clave, nombre in producto_video.referencia.modos %}<input class="btn-check" type="radio" name="vp_{{ p }}_modo" id="vp-{{ p }}-modo-{{ clave }}" value="{{ clave }}" data-vp-modo><label class="ci-segmento-boton" for="vp-{{ p }}-modo-{{ clave }}">{{ nombre }}</label>{% endfor %}
+        </div>
+        <div class="vp-referencia" data-vp-ref-caja hidden>
+            <div class="ed-acciones">
+                <label class="btn btn-light btn-sm mb-0" for="vp-{{ p }}-ref-archivo"><i class="fa fa-film me-2" aria-hidden="true"></i>Subir video de referencia</label>
+                <input class="visually-hidden" id="vp-{{ p }}-ref-archivo" type="file" accept="video/mp4,video/quicktime,video/webm" data-vp-ref-archivo>
+            </div>
+            <p class="vp-ref-nombre" data-vp-ref-nombre hidden></p>
+            <span class="form-label d-block" id="vp-{{ p }}-refseg-titulo">Cuánto del video usar</span>
+            <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-labelledby="vp-{{ p }}-refseg-titulo">
+                {% for d in producto_video.referencia.segundos %}<input class="btn-check" type="radio" name="vp_{{ p }}_refseg" id="vp-{{ p }}-refseg-{{ d }}" value="{{ d }}" data-vp-refseg{% if d == 10 %} checked{% endif %}><label class="ci-segmento-boton" for="vp-{{ p }}-refseg-{{ d }}">{{ d }} s</label>{% endfor %}
+            </div>
+            <p class="ci-tenue vp-nota">La IA genera un video nuevo que imita el movimiento (o el estilo) de tu video; no es el mismo video retocado. Usa solo el tramo que necesitas: se cobra el clip más los segundos de la referencia.</p>
+            <p class="ci-estado-linea" data-vp-estado-ref role="status" aria-live="polite"></p>
+        </div>
+    </div>
+    {% endif %}
     <div class="row g-2 mt-1">
         <div class="col-12 col-sm-6">
             <span class="form-label d-block" id="vp-{{ p }}-dur-titulo">Duración</span>

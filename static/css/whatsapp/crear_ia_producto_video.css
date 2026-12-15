@@ -156,3 +156,27 @@
         min-height: 44px;
     }
 }
+
+.vp-copiar {
+    margin-top: 12px;
+}
+
+.vp-modos {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.vp-referencia {
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid var(--ci-borde);
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.vp-ref-nombre {
+    margin: 4px 0 10px;
+    font-size: .875rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}

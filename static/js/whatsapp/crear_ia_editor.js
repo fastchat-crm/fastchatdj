@@ -454,7 +454,7 @@
             $('[data-ci-menu-placa]').value = (caja && caja.placa) || '';
             texto('[data-ci-menu-ocultar]', (grupo ? todosOcultos() : caja && caja.oculto) ? 'Mostrar' : 'Ocultar');
             texto('[data-ci-menu-subir]', esVideo() ? 'Cambiar video' : 'Subir otra foto');
-            texto('[data-ci-menu-ia]', clave === 'foto' ? (esVideo() ? 'Cambiar video con IA…' : 'Cambiar foto con IA…') : 'Cambiar con IA…');
+            texto('[data-ci-menu-ia]', clave === 'foto' ? (esVideo() ? 'Rehacer este video con IA…' : 'Cambiar foto con IA…') : 'Cambiar con IA…');
         }
 
         function filaCapa(listaCapas, clave) {
@@ -603,7 +603,7 @@
 
         function mostrarPanel(modo) {
             texto('[data-ci-ia-titulo]', modo === 'texto' ? 'Pedir a la IA · ' + NOMBRES[estado.elegido]
-                : modo === 'video' ? 'Pedir a la IA un cambio en el video' : 'Pedir a la IA un cambio en la imagen');
+                : modo === 'video' ? 'Rehacer este video con IA' : 'Pedir a la IA un cambio en la imagen');
             $$('[data-ci-ia-chips]').forEach(function (grupo) { grupo.hidden = grupo.dataset.ciIaChips !== modo; });
             $$('[data-ci-ia-pasara]').forEach(function (nota) { nota.hidden = nota.dataset.ciIaPasara !== modo; });
             $('[data-ci-ia-pedido]').placeholder = modo === 'texto' ? 'Ej.: hazlo más corto y directo'
@@ -629,7 +629,7 @@
             ocultarPropuesta();
             mostrarPanel(modo);
             $('[data-ci-ia-pedido]').value = '';
-            texto('[data-ci-ia-estado]', modo === 'video' && llamar('videoEnCurso') ? 'Ya se está generando un cambio en tu video…' : '');
+            texto('[data-ci-ia-estado]', modo === 'video' && llamar('videoEnCurso') ? 'Ya se está rehaciendo tu video con IA…' : '');
             $('[data-ci-ia-pedido]').focus();
         }
 
