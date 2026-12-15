@@ -216,3 +216,12 @@
         width: 100%;
     }
 }
+
+.ang-segmento .ci-segmento-boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px 6px;
+    line-height: 1.2;
+}

@@ -36,7 +36,7 @@ GIROS = (
 )
 ALTURAS = (
     ('abajo', 'Desde abajo', -30, 'low-angle shot'),
-    ('ojos', 'A la altura de los ojos', 0, 'eye-level shot'),
+    ('ojos', 'A los ojos', 0, 'eye-level shot'),
     ('alto', 'Alto', 30, 'elevated shot'),
     ('arriba', 'Desde arriba', 60, 'high-angle shot'),
 )
