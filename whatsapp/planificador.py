@@ -1404,6 +1404,11 @@ class PiezaForm(forms.Form):
         self.carrusel, self.carrusel_cambio, self.errores_carrusel = [], False, []
         self.guion_reel, self.musica_nueva, self.usuario = None, None, usuario
         self.reel_subido, self.medidas_reel, self.historia_video = False, None, False
+        self.textos_red, self.textos_red_envia = {}, False
+        self.fields['texto_por_red'] = forms.BooleanField(required=False)
+        self.fields['texto_por_red_envia'] = forms.BooleanField(required=False)
+        for red in NOMBRE_RED:
+            self.fields[f'texto_red_{red}'] = forms.CharField(required=False, max_length=LIMITE_TEXTO)
         self.fields['cuentas'].queryset = cuentas_para(usuario, pieza)
         self.fields['imagen'].widget.attrs['accept'] = ','.join(f'.{e}' for e in extensiones_imagen())
         self.fields['tipo'].help_text = AYUDA_TIPO
@@ -1438,6 +1443,7 @@ class PiezaForm(forms.Form):
         cuentas = datos.get('cuentas') or []
         redes = {PROVEEDOR_RED.get(c.proveedor) for c in cuentas}
         texto = datos.get('texto') or ''
+        self._limpiar_textos_red(datos, redes)
         if self.jpeg:
             medidas = self.jpeg[1]
         elif self.pieza is not None and self.pieza.imagen:
@@ -1493,6 +1499,33 @@ class PiezaForm(forms.Form):
         if not texto and medidas is None and not datos.get('enlace') and not self.errors:
             raise forms.ValidationError('Escribe un texto, agrega un enlace o sube una imagen.')
         return datos
+
+    def _limpiar_textos_red(self, datos, redes):
+        """Los textos que salen solo en una red («Adaptar el texto a cada red»). Solo si el formulario los envía
+        (`texto_por_red_envia`): sin ese aviso (el formulario de antes, «Generar con IA») no se toca lo ya guardado.
+        Cada texto debe caber en su red; el que es igual al general no se guarda."""
+        from . import planificador_redes
+        self.textos_red_envia = bool(datos.get('texto_por_red_envia'))
+        self.textos_red = {}
+        tipo = datos.get('tipo')
+        if not self.textos_red_envia or not datos.get('texto_por_red') or tipo == 'historia':
+            return
+        general = (datos.get('texto') or '').strip()
+        for red in sorted(r for r in redes if r in NOMBRE_RED):
+            propio = (datos.get(f'texto_red_{red}') or '').replace('\r\n', '\n').replace('\r', '\n').strip()
+            if not propio or propio == general:
+                continue
+            campo = f'texto_red_{red}'
+            ficha = planificador_redes.como_sale(red, tipo)
+            try:
+                validar_texto_red(red, propio, tipo)
+            except CambioNoPermitido as error:
+                self.add_error(campo, str(error))
+                continue
+            if ficha is not None and ficha.limite and len(propio) > ficha.limite:
+                self.add_error(campo, f'{NOMBRE_RED[red]} acepta hasta {_miles(ficha.limite)} caracteres.')
+                continue
+            self.textos_red[red] = propio
 
     def _limpiar_video(self, datos, cuentas, redes, texto):
         """Video propio, validado en el servidor: las redes (TikTok, LinkedIn y YouTube como video; Instagram y Facebook
@@ -1795,6 +1828,9 @@ def datos_iniciales(pieza):
         datos.update({'yt_titulo': youtube.get('titulo'), 'yt_etiquetas': ', '.join(youtube.get('etiquetas') or []),
                       'yt_privacidad': youtube.get('privacidad'), 'yt_notificar': bool(youtube.get('notificar')),
                       **{f'yt_{c}': 'si' if youtube.get(c) else 'no' for c in ('para_ninos', 'sintetico', 'promocion')}})
+    propios = {r: t for r, t in ((r, texto_de_red(pieza, r)) for r in NOMBRE_RED) if t}
+    if propios:
+        datos.update({'texto_por_red': True, **{f'texto_red_{r}': t for r, t in propios.items()}})
     opciones = opciones_tiktok(pieza)
     if opciones:
         datos.update({f'tiktok_{clave}': opciones.get(clave) for clave in
@@ -1964,6 +2000,7 @@ def _guardar(form, usuario, pieza, creados, con_ia=False, arte=None):
         del_reel = _guardar_reel(form, pieza, usuario, creados) + _guardar_video(form, pieza, creados)
         if video_antes and video_antes != (pieza.video.name if pieza.video else ''):
             contenido_nuevo = True
+        contenido_nuevo = _guardar_textos_red(form, pieza) or contenido_nuevo
         pieza.save(usuario_id=usuario.id)
         sobrantes = _guardar_medios(form, pieza, usuario.id, creados) + del_reel
         elegidas = {c.id: c for c in datos['cuentas']}
@@ -1984,6 +2021,21 @@ def _guardar(form, usuario, pieza, creados, con_ia=False, arte=None):
             almacen = almacen_de_imagenes()
             transaction.on_commit(lambda: [almacen.delete(nombre) for nombre in sobrantes])
     return pieza
+
+
+def _guardar_textos_red(form, pieza):
+    """Deja los textos por red como dice el formulario (`opciones_red['texto_red']`, sin migración): solo si el
+    formulario los envió. Devuelve True si cambiaron."""
+    if not form.textos_red_envia:
+        return False
+    opciones = dict(pieza.opciones_red) if isinstance(pieza.opciones_red, dict) else {}
+    antes = opciones.get(CLAVE_TEXTO_RED) or {}
+    if form.textos_red:
+        opciones[CLAVE_TEXTO_RED] = dict(form.textos_red)
+    else:
+        opciones.pop(CLAVE_TEXTO_RED, None)
+    pieza.opciones_red = opciones
+    return antes != form.textos_red
 
 
 def _guardar_medios(form, pieza, usuario_id, creados=None):

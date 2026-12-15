@@ -12,6 +12,7 @@ y el video llegan en los lotes 2 a 4 (diseño: `staging_diseno/propuestas/planif
 | `whatsapp/migrations/0075_planificador_contenido.py` | Las cuatro tablas (con la M2M de cuentas del plan). SQL equivalente: `staging_diseno/lote_planificador_1_migracion.sql` |
 | `whatsapp/migrations/0080_mediopublicacion_carrusel.py` | Tabla `MedioPublicacion` (imágenes del carrusel) y el tipo `carrusel` en `PublicacionProgramada.tipo` (§ 11) |
 | `whatsapp/planificador.py` | Reglas de la pieza: alcance, cuentas destino, quién aprueba, revisión antes de publicar, huella, tolerancia, JPEG, formulario y cambios de estado |
+| `whatsapp/planificador_redes.py`, `whatsapp/planificador_ia_texto.py` | «Nueva pieza»: cómo sale la pieza en cada red (nombre, medida, límites) y «Proponer con IA» de título, texto y hashtags (§ «Nueva pieza»: cómo sale en cada red, 2026-12-15) |
 | `whatsapp/planificador_publicar.py` | La tarea: reserva, tolerancia, Facebook, Instagram en dos fases, conciliación, reintentos, cupo, limpieza de medios |
 | `whatsapp/semaforo_publicaciones.py` | Semáforo de la pieza (reglas puras, mismo `Semaforo` y clases `cs-*` de las campañas) |
 | `whatsapp/view_planificador.py` | La pantalla `/publicaciones/planificador/` (GET por pestañas y POST de acciones) |
@@ -2284,3 +2285,44 @@ editable en Modelos y precios.
 - **«Esto es lo que pasará»** antes de gastar; el costo solo sale al superusuario y solo si hay precio. Consumo con el modelo real
   (`magnific-seedance-2-5-pro`, unidad segundo, `cambio_video_ia.modelo_clave` conserva el de la clave).
 - Pruebas: `whatsapp/test_video_producto.py` y `test_video_producto_pantalla.py` (Magnific simulado).
+
+## «Nueva pieza»: cómo sale en cada red, «Proponer con IA» y texto por red (2026-12-15)
+
+Pedido del dueño: ver bien qué tipo se guarda al elegir las redes, que la IA proponga título y descripción en lugar de
+solo escribirlos a mano y ordenar el paso «Contenido». Sin campos nuevos ni migraciones. Pruebas:
+`whatsapp/test_planificador_nueva_pieza.py` (IA simulada).
+
+- **Paso 2 «Dónde», «Así sale en cada red»** (`whatsapp/planificador_redes.py`): por cada cuenta marcada y según el tipo
+  del paso 1, cómo la muestra la red (Instagram: «Post en el feed», «Carrusel en el feed», «Historia», «Reel»;
+  Facebook: «Publicación», «Carrusel de fotos», «Historia», «Reel»; TikTok: «Publicación de una foto», «Carrusel de
+  fotos», «Video»; LinkedIn: «Publicación», «Video»; YouTube: «Video», con la nota de cuándo YouTube lo trata como
+  Short), con medida y límites. No hay reglas nuevas: `como_sale(red, tipo)` junta las fichas técnicas de Instagram y
+  Facebook (`fichas_tecnicas.ficha`), `limites_ig`, `LIMITE_TEXTO`, `LIMITE_TEXTO_LINKEDIN`, los videos de TikTok,
+  LinkedIn y YouTube, `SEGUNDOS_REEL_RED` y `tiktok.api_contenido` (`LARGO_TITULO` en video, `LARGO_DESCRIPCION_FOTO`
+  en fotos). Lo que el código no tiene (la medida de una foto en TikTok o LinkedIn) no se muestra. `formas_de(red)`
+  trae todas las formas de la red (`opciones_cuentas[].formas`); el JS muestra la del tipo elegido
+  (`.pl-como-fila`) y el contador de caracteres usa el límite más estricto de las filas visibles.
+  `limites_texto(redes, tipo)` es la misma cuenta para la IA.
+- **«Proponer con IA» en piezas nuevas** (paso 3, solo sin `pieza_form`; al editar sigue «Editar con IA»):
+  POST `action=ia_texto` (`idea`, `titulo`, `texto`, `tipo`, `redes`, `adaptar`) a `whatsapp/planificador_ia_texto.py`.
+  Mismos permisos y tope por hora que «Editar con IA» (`crear_con_ia._marca_y_permiso`, dueño o supervisor, equipo
+  publicado) y el motor de equipos de marca (`motor.pedir` con el Redactor, clave de uso general; registra el consumo
+  con el modelo real y respeta el tope del mes). Sin idea usa el título; sin las dos pide la idea sin llamar a la IA.
+  Devuelve `titulo`, `texto` (con los hashtags al final), `hashtags`, `textos_red`, `caracteres` y `max_hashtags`; el
+  texto se recorta en palabra completa al límite de la red más restrictiva y se quitan los hashtags que sobran
+  (Instagram: 2.200 y 30). Nunca devuelve modelo, tokens ni costo (eso lo ve solo el superusuario en el consumo de
+  IA). Es un borrador: aparece con «Esto es lo que pasará» y Antes / Propuesta, y nada llega a los campos hasta
+  «Usar esta propuesta». Sin IA conectada o sin permiso, el botón sale deshabilitado con el aviso exacto
+  (`ia_texto_aviso`). Esto reabre, solo para el texto, lo que el lote 5 había quitado del modal.
+- **«Adaptar el texto a cada red»** (casilla en «Opcional» del paso 3): una pestaña por red elegida con su texto; una
+  pestaña sin cambios sale con el texto general (y lo sigue mientras no se edite). «Proponer versiones con IA» pide
+  una versión por red (más profesional en LinkedIn, más breve en TikTok...) que llega como propuesta, no escrita. Se
+  guarda en `opciones_red['texto_red']` (`{red: texto}`, el mismo JSON que ya usa «Generar con IA»; entra en la
+  huella de aprobación) con `PiezaForm.textos_red`: solo si el formulario envía `texto_por_red_envia` (sin ese campo, el
+  formulario de antes y «Generar con IA» no tocan lo guardado), solo de redes elegidas, sin los iguales al texto
+  general, validados con `validar_texto_red` y el límite de su red. La publicación real ya lee
+  `texto_base_destino` / `planificador_publicar.texto_para`, así que cada destino sale con el texto de su red; sin
+  texto por red todo sale como antes. Al editar, `datos_iniciales` trae esos textos a las pestañas.
+- **Orden del paso 3**: Proponer con IA → título y texto → imagen, carrusel o video → «Opcional» (enlace y texto por red)
+  → opciones de TikTok y YouTube al final. Los resúmenes de la barra de pasos dicen lo elegido (redes, título y
+  caracteres). Estilos en `static/css/whatsapp/planificador_pieza.css`.

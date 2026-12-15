@@ -40,8 +40,8 @@ from crm.ia_disponible import mensaje as mensaje_ia
 from seguridad.etapas import URL_CONECTAR_REDES
 from seguridad.idioma import con_idioma
 
-from . import (bandeja, consumos_crear_ia, crear_con_ia, funciones_crear_ia, pauta_publicacion, planificador, reel_clip,
-               semaforo_publicaciones)
+from . import (bandeja, consumos_crear_ia, crear_con_ia, funciones_crear_ia, pauta_publicacion, planificador,
+               planificador_ia_texto, planificador_redes, reel_clip, semaforo_publicaciones)
 from .planificador import ICONO_RED, NOMBRE_RED, PROVEEDOR_RED, CambioNoPermitido, SinPermiso, nombre_cuenta
 from . import calendario_semana
 
@@ -1065,7 +1065,8 @@ def _opciones_cuentas(form, cuentas):
                             icono=ICONO_RED[PROVEEDOR_RED[c.proveedor]], marcada=str(c.id) in marcadas,
                             conectada=planificador.cuenta_lista(c) is None,
                             carrusel=PROVEEDOR_RED[c.proveedor] in planificador.REDES_CARRUSEL,
-                            tipos=' '.join(_tipos_de_red(PROVEEDOR_RED[c.proveedor]))) for c in cuentas]
+                            tipos=' '.join(_tipos_de_red(PROVEEDOR_RED[c.proveedor])),
+                            formas=planificador_redes.formas_de(PROVEEDOR_RED[c.proveedor])) for c in cuentas]
 
 
 def _tipos_de_red(red):
@@ -1256,6 +1257,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
     if pestana == 'tablero' and not request.GET.get('pieza'):
         panel = None
     sin_estado = {**filtros, 'estado': '', 'cuenta': '' if filtros['cuenta'] == TODAS_LAS_CUENTAS else filtros['cuenta']}
+    opciones_form = _opciones_cuentas(form, cuentas) if form is not None else []
     ia_disponible = form is not None and crear_con_ia.disponible(request.user)
     ia_admin = ia_disponible and es_administrador_ia(request.user, request)
     if panel is not None and getattr(panel, 'ia', False) and consumos_crear_ia.puede_ver(request.user):
@@ -1284,7 +1286,7 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'qs_sin_filtros': _qs_tablero({'estado': '', 'red': '', 'tipo': '', 'q': '',
                                        'cuenta': TODAS_LAS_CUENTAS if filtros['cuenta'] else ''}),
         'seleccionada': panel, 'form': form, 'pieza_form': pieza_form,
-        'opciones_cuentas': _opciones_cuentas(form, cuentas) if form is not None else [],
+        'opciones_cuentas': opciones_form,
         'valor_fecha': _valor_fecha(form) if form is not None else '',
         'extensiones': ','.join(f'.{e}' for e in planificador.extensiones_imagen()),
         'extensiones_carrusel': ','.join(f'.{e}' for e in planificador.extensiones_carrusel()),
@@ -1303,6 +1305,12 @@ def contexto(request, fuente, ahora, form=None, pieza_form=None):
         'ia_no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request))
         if form is not None and not ia_disponible and request.GET.get('ia') else '',
         'ia_texto_pasara': crear_con_ia.TEXTO_PASARA_IMAGEN,
+        'ia_texto_nueva': form is not None and pieza_form is None,
+        'ia_texto_aviso': ((crear_con_ia.aviso_texto(request.user, ia_admin) if ia_disponible else crear_con_ia.motivo_no_disponible(
+            request.user, es_administrador_ia(request.user, request))) if form is not None and pieza_form is None else ''),
+        'ia_texto_pasara_nueva': planificador_ia_texto.TEXTO_PASARA,
+        'redes_texto': planificador_redes.redes_con_texto(form, [c.red for c in opciones_form]) if form is not None else [],
+        'texto_por_red_activo': form is not None and bool(form['texto_por_red'].value()),
         'enlaces_marca': [SimpleNamespace(url=u, nombre=n, icono=i) for u, n, i in ENLACES_MARCA
                           if bandeja.puede_abrir(bandeja.rutas_del_usuario(request.user), u)],
         'url_crear_ia': funciones_crear_ia.URL_CREAR,
@@ -1470,6 +1478,15 @@ def _post(request):
         return _proponer_con_ia(request)
     if accion == 'ia_imagen':
         return _generar_imagen_con_ia(request)
+    if accion == 'ia_texto':
+        from crm.equipos_marca_motor import ErrorMotor
+        try:
+            propuesta = planificador_ia_texto.proponer(request.user, request.POST)
+        except (crear_con_ia.ErrorIA, ErrorMotor) as ex:
+            return JsonResponse({'error': True, 'message': mensaje_ia(ex, request)})
+        log('Pidió una propuesta de título, texto y hashtags a la IA en una pieza nueva', request, 'change',
+            obj=request.user.pk)
+        return JsonResponse({'error': False, **propuesta})
     pk = (request.POST.get('pieza') or '').strip()
     ahora = timezone.now()
     if accion == 'guardar':
