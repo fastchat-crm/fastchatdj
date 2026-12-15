@@ -269,24 +269,42 @@ class AngulosFlujoTest(Pantallas):
         self.assertTrue(borrador.miniatura)
         self.assertIn(consumo.pk, borrador.datos['consumos'])
 
-    def test_con_instrucciones_usa_seedream_en_un_paso_con_la_foto_y_el_texto(self):
+    def test_con_instrucciones_primero_gira_la_camara_y_despues_retoca_sin_mover_el_producto(self):
         falso = FalsoMagnific()
         pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'izquierda', 'altura': 'alto', 'distancia': 'medio'}]),
                             instrucciones='fondo blanco de estudio, sombra suave')
         self.assertFalse(pedida['error'], pedida)
         url, cuerpo = falso.creadas[0]
+        self.assertEqual(url, 'https://api.magnific.com/v1/ai/image-change-camera')
+        self.assertEqual((cuerpo['horizontal_angle'], cuerpo['vertical_angle']), (270, 30))
+        sigue = self.estado(falso, pedida['id'])
+        self.assertEqual(sigue['estado'], 'generando', sigue)
+        url, cuerpo = falso.creadas[1]
         self.assertEqual(url, 'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit')
-        self.assertIn('left side view elevated shot medium shot', cuerpo['prompt'])
+        self.assertIn('same camera angle', cuerpo['prompt'])
         self.assertIn('fondo blanco de estudio, sombra suave', cuerpo['prompt'])
         self.assertEqual(len(cuerpo['reference_images']), 1)
         self.assertNotIn('horizontal_angle', cuerpo)
+        self.sin_pausa(pedida['id'])
         listo = self.estado(falso, pedida['id'])
         self.assertEqual(listo['estado'], 'listo', listo)
-        self.assertEqual(falso.consultas[0], 'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit/t1')
-        consumo = ConsumoTokenIA.objects.get(accion='cambiar_angulo')
-        self.assertEqual(consumo.modelo, 'magnific-seedream-v4-5-edit')
-        self.assertEqual(float(consumo.costo_usd), 0.04)
-        self.assertIn('fondo blanco', consumo.prompt_full)
+        self.assertEqual(falso.consultas, ['https://api.magnific.com/v1/ai/image-change-camera/t1',
+                                           'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit/t2'])
+        modelos = sorted(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').values_list('modelo', flat=True))
+        self.assertEqual(modelos, ['magnific-change-camera', 'magnific-seedream-v4-5-edit'])
+        borrador = BorradorCrearIA.objects.get(pk=pedida['borrador'])
+        self.assertEqual(len(borrador.imagenes), 1)
+        ids = set(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').values_list('pk', flat=True))
+        self.assertTrue(ids <= set(borrador.datos['consumos']))
+
+    def test_los_colores_de_mi_marca_viajan_en_hexadecimal_al_retoque(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]),
+                            instrucciones=angulos_producto.FRASE_MARCA)
+        self.estado(falso, pedida['id'])
+        prompt = falso.creadas[1][1]['prompt']
+        self.assertIn('Colores de mi marca: principal #', prompt)
+        self.assertNotIn('Colores de mi marca', json.dumps(self.estado(falso, pedida['id'])))
 
     def test_sin_instrucciones_sigue_con_change_camera(self):
         falso = FalsoMagnific()
@@ -502,7 +520,8 @@ class AngulosFlujoTest(Pantallas):
         self.assertIn('Es casi la misma vista de tu foto', html)
         self.assertIn('Funciona mejor con', html)
         self.assertIn('data-ang-instrucciones', html)
-        self.assertEqual(html.count('data-ang-chip='), 4)
+        self.assertEqual(html.count('data-ang-chip='), 5)
+        self.assertIn('Fondo con los colores de mi marca', html)
         self.assertIn('/static/js/whatsapp/crear_ia_angulos.js?v', html)
         self.assertIn('/static/css/whatsapp/crear_ia_angulos.css?v', html)
         zona = html.split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]

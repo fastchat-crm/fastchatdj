@@ -6,7 +6,8 @@
     if (!panel) { return; }
 
     var ESPERA_SONDEO = 4000;
-    var estado = {token: '', producto: '', borrador: '', tarea: '', vistas: [], tokens: [], consumos: [], temporizador: 0, generando: false};
+    var SEGUNDOS_ESTIMADOS = 35;
+    var estado = {token: '', producto: '', borrador: '', tarea: '', vistas: [], tokens: [], consumos: [], temporizador: 0, generando: false, transcurrido: 0};
 
     function $(selector, ambito) { return (ambito || panel).querySelector(selector); }
     function $$(selector, ambito) { return Array.prototype.slice.call((ambito || panel).querySelectorAll(selector)); }
@@ -214,6 +215,40 @@
         });
     }
 
+    function avance(segundos) {
+        return Math.min(95, Math.round(100 * (1 - Math.exp(-(segundos || 0) / SEGUNDOS_ESTIMADOS))));
+    }
+
+    function espera() {
+        var caja = document.createElement('div');
+        caja.className = 'ang-vista-img ang-vista-espera ang-vista-generando';
+        caja.setAttribute('role', 'status');
+        var icono = document.createElement('i');
+        icono.className = 'fa fa-wand-magic-sparkles ang-generando-icono';
+        icono.setAttribute('aria-hidden', 'true');
+        var letrero = document.createElement('span');
+        letrero.className = 'ang-generando-texto';
+        letrero.textContent = estado.transcurrido ? 'Generando… ' + estado.transcurrido + ' s' : 'Generando…';
+        var barra = document.createElement('span');
+        barra.className = 'ang-generando-barra';
+        var relleno = document.createElement('span');
+        relleno.className = 'ang-generando-relleno';
+        relleno.style.width = Math.max(4, avance(estado.transcurrido)) + '%';
+        barra.appendChild(relleno);
+        caja.appendChild(icono);
+        caja.appendChild(letrero);
+        caja.appendChild(barra);
+        return caja;
+    }
+
+    function ampliar(clave) {
+        if (typeof Fancybox === 'undefined') { return; }
+        var listas = estado.vistas.filter(function (v) { return v.estado === 'listo' && v.url; });
+        var indice = listas.findIndex(function (v) { return (v.token || v.url) === clave; });
+        Fancybox.show(listas.map(function (v) { return {src: v.url, type: 'image', caption: v.etiqueta}; }),
+            {mainClass: 'cia-fancybox', startIndex: Math.max(0, indice)});
+    }
+
     function tarjeta(vista) {
         var columna = document.createElement('div');
         columna.className = 'col-6';
@@ -222,14 +257,27 @@
         caja.className = 'ang-vista';
         var imagen;
         if (vista.estado === 'listo' && vista.url) {
-            imagen = document.createElement('img');
-            imagen.className = 'ang-vista-img';
-            imagen.src = vista.url;
-            imagen.alt = vista.etiqueta;
-        } else {
+            imagen = document.createElement('button');
+            imagen.type = 'button';
+            imagen.className = 'ang-vista-ampliar';
+            imagen.dataset.angAmpliar = vista.token || vista.url;
+            imagen.setAttribute('aria-label', 'Ver en grande: ' + vista.etiqueta);
+            imagen.title = 'Ver en grande';
+            var foto = document.createElement('img');
+            foto.className = 'ang-vista-img';
+            foto.src = vista.url;
+            foto.alt = vista.etiqueta;
+            var lupa = document.createElement('i');
+            lupa.className = 'fa fa-up-right-and-down-left-from-center ang-vista-lupa';
+            lupa.setAttribute('aria-hidden', 'true');
+            imagen.appendChild(foto);
+            imagen.appendChild(lupa);
+        } else if (vista.estado === 'error') {
             imagen = document.createElement('div');
             imagen.className = 'ang-vista-img ang-vista-espera';
-            imagen.textContent = vista.estado === 'error' ? (vista.message || 'No se pudo generar esta vista.') : 'Generando…';
+            imagen.textContent = vista.message || 'No se pudo generar esta vista.';
+        } else {
+            imagen = espera();
         }
         var nombre = document.createElement('span');
         nombre.className = 'ang-vista-nombre';
@@ -259,6 +307,7 @@
 
     function pintarVistas(vistas) {
         var lista = $('[data-ang-resultados]');
+        estado.vistas = vistas;
         lista.textContent = '';
         vistas.forEach(function (vista) { lista.appendChild(tarjeta(vista)); });
         $('[data-ang-resultados-caja]').hidden = !vistas.length;
@@ -289,8 +338,8 @@
         pedir({action: 'angulos_estado', id: estado.tarea}).then(function (json) {
             if (json.error) { throw new Error(json.message || ''); }
             anotarConsumos(json);
-            estado.vistas = json.vistas;
             estado.generando = json.estado === 'generando';
+            estado.transcurrido = parseInt(json.transcurrido, 10) || 0;
             pintarVistas(json.vistas);
             if (estado.generando) {
                 texto('[data-ang-estado]', 'La IA está armando tus vistas… ' + json.transcurrido + ' s. Puedes seguir trabajando: quedan en tu borrador.');
@@ -316,6 +365,7 @@
         var datos = {action: 'angulos_pedir', token: estado.token, producto: estado.producto, borrador: estado.borrador,
             poses: modo === 'set' ? 'set' : JSON.stringify([pose()]), nombre: estado.nombre || '', instrucciones: instrucciones()};
         estado.generando = true;
+        estado.transcurrido = 0;
         botones();
         texto('[data-ang-estado]', 'Pidiendo tus vistas a la IA…');
         var provisional = [];
@@ -462,6 +512,11 @@
             if (boton.dataset.angAtajo === 'altura') { camara.v = parseFloat(boton.dataset.valor); } else { camara.z = parseFloat(boton.dataset.valor); }
             pintarCamara();
         });
+    });
+
+    panel.addEventListener('click', function (evento) {
+        var boton = evento.target.closest('[data-ang-ampliar]');
+        if (boton) { ampliar(boton.dataset.angAmpliar); }
     });
 
     pintarCamara();

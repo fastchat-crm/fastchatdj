@@ -133,6 +133,16 @@ def prompt_respaldo(la_pose, instrucciones=''):
     return texto + ' Same lighting style and a clean, neutral studio background.'
 
 
+def prompt_ajuste(instrucciones):
+    """Segundo paso de una vista con instrucciones: la foto ya girada por Change Camera se retoca con Seedream sin mover la
+    cámara ni cambiar el producto; solo fondo, luz, sombra y lo que la persona pidió."""
+    instrucciones = ' '.join(str(instrucciones or '').split())[:MAX_INSTRUCCIONES]
+    return ('Keep this exact photo composition: the same product, the same camera angle, framing, size and position. Do not '
+            'rotate, redraw or move the product; keep its shape, proportions, colors, materials and every label, logo and '
+            'print exactly as they are. No added text, no watermark. Only apply these changes from the user (in Spanish): '
+            f'«{instrucciones}».')
+
+
 def motor_de(clave):
     """'camara' si la clave es de Magnific (Change Camera), 'respaldo' si solo se puede con Gemini o FLUX, '' si la clave
     de imágenes no sirve para cambiar el ángulo."""
@@ -185,12 +195,13 @@ def crear_tarea(clave, url_imagen, la_pose, semilla, perfil_id):
         raise ErrorImagen('sin_permiso', proveedor='Magnific') from None
 
 
-def crear_tarea_edicion(clave, jpeg, la_pose, instrucciones, semilla, perfil_id, ancho=1024, alto=1024):
+def crear_tarea_edicion(clave, jpeg, la_pose, instrucciones, semilla, perfil_id, ancho=1024, alto=1024, prompt=''):
     """Id de la tarea de Seedream 4.5 Edit (Magnific) que muestra la foto desde `la_pose` siguiendo las instrucciones de
-    texto: un solo paso, con la foto como imagen de referencia. Mismos topes y permiso que `crear_tarea`."""
+    texto, con la foto como imagen de referencia; con `prompt` se usa ese texto tal cual (el retoque del segundo paso,
+    `prompt_ajuste`). Mismos topes y permiso que `crear_tarea`."""
     elegida = _con_topes(clave, perfil_id)
     try:
-        cuerpo = magnific.cuerpo_edicion(prompt_respaldo(la_pose, instrucciones), jpeg,
+        cuerpo = magnific.cuerpo_edicion(prompt or prompt_respaldo(la_pose, instrucciones), jpeg,
                                          magnific.aspecto_mas_cercano(ancho, alto), semilla)
         with generacion_imagen._permiso_del_cliente(perfil_id):
             return magnific.crear_tarea(elegida.descripcion, magnific.MODELO_EDICION, cuerpo)

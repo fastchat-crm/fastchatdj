@@ -2138,6 +2138,19 @@ el mismo producto visto desde ese ángulo. «Set para carrusel» pide 4 vistas (
 - **Costo**: la etiqueta «Costo de IA de estas vistas» solo sale al superusuario (el mismo que ve `costo_ia`) y solo si el monto es
   mayor que cero.
 
+- **Instrucciones en dos pasos (15-dic-2026, tarde)**: en la primera prueba real con instrucciones, Seedream en un solo paso
+  devolvió casi la misma foto (no respeta el ángulo). Ahora, con instrucciones y la foto en URL pública, cada vista va en **dos
+  pasos**: (1) Change Camera gira la cámara con los grados exactos; (2) al terminar, `_avanzar_vista` crea una tarea de Seedream
+  4.5 Edit sobre ese resultado con `generacion_camara.prompt_ajuste` («misma composición, mismo ángulo; solo aplica…») y
+  `vista['ajuste']`. Se registran los dos consumos (Change Camera + Seedream) y el costo del administrador suma los dos precios.
+  Si el segundo paso no se puede crear, queda la vista girada. Sin URL pública, Seedream lo hace en un solo paso como antes.
+- **Colores de mi marca**: el primer atajo es «Fondo con los colores de mi marca» (`FRASE_MARCA`). Si las instrucciones
+  mencionan «marca», `_con_colores` agrega a lo que recibe la IA (`tarea['instrucciones_ia']`) los colores de Mi marca en #rrggbb
+  (`edicion_video.colores_de_marca`), para el fondo o la escena y nunca sobre el producto. La pantalla solo ve el texto de la persona.
+- **Generando y ampliar**: la tarjeta «Generando…» tiene un ícono que late, un brillo que la recorre (sin degradados) y una barra
+  con los segundos que lleva (avance estimado `1 - e^(-t/35)`, tope 95 %); sin animación con `prefers-reduced-motion`. Una vista
+  lista es un botón que la abre en grande con Fancybox (`Fancybox.show` con todas las vistas listas, en orden).
+
 ## Editar video (15-dic-2026)
 
 Pestaña **Editar video** de Generar con IA (junto a Crear post, Ángulos y Mis posts, recordada en `localStorage`): una línea de
@@ -2177,4 +2190,8 @@ acciones `edicion_*`), pantalla `_crear_ia_editar.html`, `crear_ia_editar.js` y 
   versión; «Solo descargar» saca de ahí los 4 formatos.
 - Fuera de este lote: las transiciones no se ven en la vista previa; el video armado es siempre 9:16 (los otros formatos salen por
   «Solo descargar»); sin recorte de encuadre dentro de la escena (se rellena con `increase` + `crop`).
+- **Miniatura en Mis posts**: antes de armar, el borrador usa de miniatura el cuadro de la primera escena (la imagen subida o el JPG
+  que se sacó del clip al subirlo; `_portada_edicion`, anotado en `datos['edicion_miniatura']`) y cambia si cambia la primera
+  escena. Al armar, la miniatura pasa al primer cuadro de la versión nueva y `elegido` apunta a ella, así la tarjeta abre el video
+  en Fancybox y muestra «Editar video».
 - Pruebas: `whatsapp/test_edicion_video.py` (clips diminutos con lavfi; el modelo de voz va simulado).
