@@ -279,6 +279,9 @@ class AngulosFlujoTest(Pantallas):
         self.assertEqual((cuerpo['horizontal_angle'], cuerpo['vertical_angle']), (270, 30))
         sigue = self.estado(falso, pedida['id'])
         self.assertEqual(sigue['estado'], 'generando', sigue)
+        giro = [v for v in sigue['vistas'] if v['etiqueta'].endswith(angulos_producto.SUFIJO_GIRO)]
+        self.assertEqual([v['estado'] for v in giro], ['listo'])
+        self.assertTrue(giro[0]['token'])
         url, cuerpo = falso.creadas[1]
         self.assertEqual(url, 'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit')
         self.assertIn('same camera angle', cuerpo['prompt'])
@@ -293,7 +296,9 @@ class AngulosFlujoTest(Pantallas):
         modelos = sorted(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').values_list('modelo', flat=True))
         self.assertEqual(modelos, ['magnific-change-camera', 'magnific-seedream-v4-5-edit'])
         borrador = BorradorCrearIA.objects.get(pk=pedida['borrador'])
-        self.assertEqual(len(borrador.imagenes), 1)
+        self.assertEqual(len(borrador.imagenes), 2)
+        self.assertIn(giro[0]['token'], [v['token'] for v in borrador.datos['angulos']['vistas']])
+        self.assertEqual(len(listo['vistas']), 2)
         ids = set(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').values_list('pk', flat=True))
         self.assertTrue(ids <= set(borrador.datos['consumos']))
 

@@ -728,9 +728,15 @@ def unir_angulos(usuario, tarea, ahora=None):
         datos = dict(borrador.datos or {})
         imagenes = list(borrador.imagenes or [])
         vistas = []
+        filas = []
         for vista in tarea.get('vistas') or []:
-            fila = {'n': vista['n'], 'etiqueta': vista['pose']['etiqueta'], 'estado': vista['estado'],
-                    'token': vista.get('token') or '', 'message': vista.get('motivo') or ''}
+            filas.append({'n': vista['n'], 'etiqueta': vista['pose']['etiqueta'], 'estado': vista['estado'],
+                          'token': vista.get('token') or '', 'message': vista.get('motivo') or ''})
+            if vista.get('giro'):
+                from .angulos_producto import SUFIJO_GIRO
+                filas.append({'n': f'{vista["n"]}g', 'etiqueta': f'{vista["pose"]["etiqueta"]}{SUFIJO_GIRO}',
+                              'estado': 'listo', 'token': vista['giro'], 'message': ''})
+        for fila in filas:
             jpeg = crear_con_ia.imagen_pendiente(usuario, fila['token']) if fila['token'] else None
             if jpeg and not any(isinstance(i, dict) and i.get('token') == fila['token'] for i in imagenes):
                 imagenes.append({'token': fila['token'], 'ruta': _guardar_imagen(usuario, fila['token'], jpeg, ahora),

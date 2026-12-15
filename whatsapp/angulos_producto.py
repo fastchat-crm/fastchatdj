@@ -53,6 +53,7 @@ VIDA_TEMPORAL_SEG = 3 * 3600
 FRASE_MARCA = 'Fondo con los colores de mi marca'
 EJEMPLOS_INSTRUCCIONES = (FRASE_MARCA, 'Fondo blanco de estudio', 'Sombra suave debajo', 'Que el logo se lea nítido',
                           'Luz natural de ventana')
+SUFIJO_GIRO = ' · solo giro, sin tus instrucciones'
 TEXTO_SIN_FOTO = 'Elige la foto de tu producto: una de Material de la empresa o una que subas.'
 TEXTO_FOTO_INVALIDA = 'No pudimos leer esa foto. Sube un JPG, PNG o WebP de hasta 20 MB.'
 TEXTO_CLAVE_NO_SIRVE = ('La IA de imágenes de la plataforma no puede cambiar el ángulo de una foto por ahora. Avisa al '
@@ -251,7 +252,8 @@ def pedir(usuario, token, producto_id, poses_crudas, borrador=None, nombre='', i
     """Crea la tarea de vistas para la foto elegida y devuelve {id, vistas: [{n, etiqueta}]}. `poses_crudas` es el JSON
     de la pantalla o 'set' (las 4 del carrusel). Lanza `crear_con_ia.ErrorIA` (aviso en español, sin clave, modelo ni
     costo). Con `instrucciones` (texto libre) la vista va en dos pasos: Change Camera gira la cámara (exacto, no acepta
-    texto) y Seedream 4.5 Edit retoca ese resultado con las instrucciones sin mover el producto (`ajuste`). Sin URL pública
+    texto) y Seedream 4.5 Edit retoca ese resultado con las instrucciones sin mover el producto (`ajuste`). El resultado
+    del primer paso también queda como vista (`giro`, «solo giro»), sin costo extra. Sin URL pública
     de la foto, Seedream lo hace en un solo paso."""
     from agents_ai import generacion_camara
     from agents_ai.generacion_imagen import ErrorImagen
@@ -375,15 +377,19 @@ def _avanzar_vista(usuario, tarea, vista, clave, vencido):
         vista['consumos'] = list(vista.get('consumos') or []) + [i for i in consumos_crear_ia.actuales() if i not in antes]
         if vista['motor'] == 'camara' and vista.get('ajuste') and not vencido:
             vista['ajuste'] = False
+            giro = _guardar_vista(usuario, jpeg)
             try:
                 ancho, alto = Image.open(io.BytesIO(jpeg)).size
                 instrucciones_ia = tarea.get('instrucciones_ia') or tarea.get('instrucciones') or ''
-                vista.update(motor='edicion', tarea=generacion_camara.crear_tarea_edicion(
+                vista.update(motor='edicion', giro=giro, tarea=generacion_camara.crear_tarea_edicion(
                     clave, jpeg, vista['pose'], instrucciones_ia, tarea.get('semilla'), perfil_id, ancho, alto,
                     prompt=generacion_camara.prompt_ajuste(instrucciones_ia)))
                 return True
             except ErrorImagen:
                 logger.warning('Ángulos del producto: no se pudo aplicar las instrucciones; queda la vista girada')
+                if giro:
+                    vista.update(estado=LISTO, token=giro)
+                    return True
     else:
         foto = _leer_temporal(tarea.get('foto') or '')
         respaldo = generacion_camara.respaldo_de(clave)
@@ -468,6 +474,9 @@ def estado(usuario, id_tarea):
         if v['estado'] == ERROR:
             fila['message'] = v.get('motivo') or TEXTO_FALLO
         vistas.append(fila)
+        if v.get('giro'):
+            vistas.append({'n': f'{v["n"]}g', 'etiqueta': f'{v["pose"]["etiqueta"]}{SUFIJO_GIRO}', 'estado': LISTO,
+                           'token': v['giro'], 'url': f'{URL_CREAR}?{urlencode({"ia_imagen": v["giro"]})}'})
     return {'id': tarea['id'], 'estado': tarea['estado'], 'vistas': vistas, 'consumos': tarea.get('consumos') or [],
             'transcurrido': int(max(0, time.time() - float(tarea.get('inicio') or 0)))}
 
