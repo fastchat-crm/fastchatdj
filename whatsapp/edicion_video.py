@@ -22,6 +22,7 @@ import tempfile
 from . import crear_con_ia, reel
 from .crear_con_ia import ErrorIA
 
+ALTO_REF = reel.ALTO
 DIR_FUENTES = 'editar_video'
 MAX_ESCENAS = 12
 MAX_SEGUNDOS = 90
@@ -40,19 +41,36 @@ EXTENSIONES_IMAGEN = ('jpg', 'jpeg', 'png', 'webp')
 CODECS_VIDEO = ('h264', 'hevc', 'vp8', 'vp9', 'av1', 'mpeg4')
 CODECS_AUDIO = ('aac', 'mp3', 'opus', 'vorbis', 'pcm_s16le', 'flac', 'ac3', 'eac3')
 FORMATOS_CONTENEDOR = ('mov', 'mp4', 'matroska', 'webm')
-RE_FUENTE = re.compile(r'^[0-9a-f]{32}\.(mp4|mov|webm|jpg)$')
+RE_FUENTE = re.compile(r'^[0-9a-f]{32}\.(mp4|mov|webm|jpg|mp3|wav|m4a)$')
+EXTENSIONES_AUDIO = ('mp3', 'wav', 'm4a')
+VELOCIDADES = (0.5, 1.0, 1.5, 2.0)
+TIPOS_AUDIO = ('audio', 'musica', 'voz', 'efecto')
+MAX_PISTAS_AUDIO = 8
+MAX_BYTES_AUDIO = 30 * 1024 * 1024
+MAX_SEGUNDOS_AUDIO = 10 * 60
+TAM_TEXTO = (1.5, 8.0)
+TAM_TEXTO_DEFECTO = 64 / ALTO_REF * 100
+TAM_SUBTITULO = 50 / ALTO_REF * 100
 TRANSICIONES = {'ninguna': '', 'fundido': 'fade', 'deslizar': 'slideleft', 'zoom': 'zoomin'}
 POSICIONES = ('arriba', 'centro', 'abajo')
 ANIMACIONES = ('aparecer', 'subir')
 COLORES = ('principal', 'secundario', 'acento', 'oscuro', 'blanco')
 MAX_TEXTO = 120
+MARGEN_X = 8.0
+ZONA_SUP_PCT = round(reel.ZONA_SUPERIOR * 100 / reel.ALTO, 2)
+ZONA_INF_PCT = round(reel.ZONA_INFERIOR * 100 / reel.ALTO, 2)
 MAX_SUBTITULO = 90
 TEXTO_SIN_ESCENAS = 'Agrega al menos una escena: sube un clip o una imagen.'
 TEXTO_MUCHAS_ESCENAS = f'Una edición lleva hasta {MAX_ESCENAS} escenas.'
 TEXTO_MUY_LARGO = f'El video no puede pasar de {MAX_SEGUNDOS} segundos: recorta las escenas o quita alguna.'
 TEXTO_EDICION_INVALIDA = 'No se pudo leer la edición. Recarga la página e inténtalo de nuevo.'
 TEXTO_FUENTE_FALTA = 'Falta un clip o una imagen de la edición: vuelve a subirlo y a ponerlo en la escena.'
-TEXTO_ARCHIVO = 'Sube un clip MP4, MOV o WebM de hasta 100 MB, o una imagen JPG, PNG o WebP de hasta 20 MB.'
+TEXTO_ARCHIVO = ('Sube un clip MP4, MOV o WebM de hasta 100 MB, una imagen JPG, PNG o WebP de hasta 20 MB, o un audio MP3, '
+                 'WAV o M4A de hasta 30 MB.')
+TEXTO_AUDIO = 'No se pudo leer ese audio. Usa un MP3, WAV o M4A normal de hasta 10 minutos y 30 MB.'
+TEXTO_DERECHOS = 'Marca que tienes los derechos de este audio antes de subirlo.'
+TEXTO_AUDIO_FALTA = 'Falta un audio de la edición: vuelve a subirlo o a crearlo.'
+TEXTO_MUCHAS_PISTAS = f'Una edición lleva hasta {MAX_PISTAS_AUDIO} pistas de audio.'
 TEXTO_CLIP_RARO = 'No se pudo leer ese clip. Usa un MP4, MOV o WebM normal (un video y, si tiene, un audio).'
 TEXTO_CLIP_LARGO = f'Ese clip dura más de {MAX_SEGUNDOS_CLIP // 60} minutos: recórtalo antes de subirlo.'
 TEXTO_IMAGEN = 'No pudimos leer esa imagen. Sube un JPG, PNG o WebP de hasta 20 MB.'
@@ -116,7 +134,7 @@ def _miniatura(ruta_video, destino):
     return True
 
 
-def guardar_subida(usuario, archivo):
+def guardar_subida(usuario, archivo, derechos=False):
     """«Subir clip o imagen»: valida tamaño, extensión y contenido (ffprobe en un clip, Pillow en una imagen) y lo deja en la
     carpeta de la persona con un nombre propio. Devuelve {fuente, tipo, duracion, ancho, alto, audio, url, miniatura}. Lanza
     `ErrorIA` (aviso en español)."""
@@ -130,6 +148,8 @@ def guardar_subida(usuario, archivo):
     if archivo is None or not tamano:
         raise ErrorIA(TEXTO_ARCHIVO)
     base = secrets.token_hex(16)
+    if extension in EXTENSIONES_AUDIO:
+        return _guardar_audio(usuario, archivo, nombre, extension, tamano, base, derechos)
     if extension in EXTENSIONES_IMAGEN:
         if tamano > MAX_BYTES_IMAGEN:
             raise ErrorIA(TEXTO_ARCHIVO)
@@ -163,6 +183,57 @@ def guardar_subida(usuario, archivo):
         url_miniatura = ''
     return {'fuente': os.path.basename(ruta), 'tipo': 'video', 'url': default_storage.url(ruta), 'miniatura': url_miniatura,
             **{c: medidas[c] for c in ('duracion', 'ancho', 'alto', 'audio')}}
+
+
+def _nombre_visible(nombre):
+    """El nombre del archivo subido solo para mostrarlo (letras, números, espacios, punto, guion y guion bajo, hasta 60)."""
+    limpio = re.sub(r'[^\w .\-]', '', os.path.splitext(os.path.basename(str(nombre or '')))[0], flags=re.UNICODE)
+    return ' '.join(limpio.split())[:60] or 'Mi audio'
+
+
+def sondear_audio(ruta, ejecutar=subprocess.run):
+    """{duracion, codec} de un audio con ffprobe, o None si no cumple: solo audio (sin video, datos ni subtítulos; se tolera la
+    carátula de un MP3), de un códec normal y un contenedor conocido."""
+    import json
+    orden = ['ffprobe', '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name:'
+             'stream_disposition=attached_pic', '-of', 'json', ruta]
+    try:
+        resultado = ejecutar(orden, timeout=20, capture_output=True, check=False, stdin=subprocess.DEVNULL)
+        datos = json.loads(resultado.stdout or b'{}')
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    if resultado.returncode != 0:
+        return None
+    streams = datos.get('streams') or []
+    audios = [s for s in streams if s.get('codec_type') == 'audio']
+    otros = [s for s in streams if s.get('codec_type') != 'audio'
+             and not (s.get('codec_type') == 'video' and (s.get('disposition') or {}).get('attached_pic'))]
+    formatos = str((datos.get('format') or {}).get('format_name') or '').split(',')
+    try:
+        duracion = float((datos.get('format') or {}).get('duration') or 0)
+    except (TypeError, ValueError):
+        return None
+    if (len(audios) != 1 or otros or audios[0].get('codec_name') not in CODECS_AUDIO or duracion <= 0
+            or not any(f in ('mp3', 'wav', 'mov', 'mp4', 'm4a', 'flac', 'ogg') for f in formatos)):
+        return None
+    return {'duracion': round(duracion, 2), 'codec': audios[0].get('codec_name')}
+
+
+def _guardar_audio(usuario, archivo, nombre, extension, tamano, base, derechos):
+    """Sube un audio propio (MP3, WAV o M4A): pide la declaración de derechos, valida tamaño y contenido con ffprobe y lo deja
+    en la carpeta de la persona con un nombre del servidor. Devuelve {fuente, tipo: 'audio', duracion, nombre, url}."""
+    from django.core.files.storage import default_storage
+    if tamano > MAX_BYTES_AUDIO:
+        raise ErrorIA(TEXTO_AUDIO)
+    if not derechos:
+        raise ErrorIA(TEXTO_DERECHOS)
+    ruta = default_storage.save(f'{carpeta_de(usuario)}/{base}.{extension}', archivo)
+    medidas = sondear_audio(default_storage.path(ruta))
+    if medidas is None or medidas['duracion'] < 0.5 or medidas['duracion'] > MAX_SEGUNDOS_AUDIO:
+        default_storage.delete(ruta)
+        raise ErrorIA(TEXTO_AUDIO)
+    return {'fuente': os.path.basename(ruta), 'tipo': 'audio', 'duracion': medidas['duracion'], 'audio': True,
+            'nombre': _nombre_visible(nombre), 'url': default_storage.url(ruta)}
 
 
 def copiar_video(usuario, ruta_origen):
@@ -218,7 +289,7 @@ def limpiar(crudo, usuario):
             raise ErrorIA(TEXTO_EDICION_INVALIDA)
         fuente = str(cruda.get('fuente') or '')
         absoluta = ruta_absoluta(usuario, fuente)
-        if not absoluta:
+        if not absoluta or fuente.rsplit('.', 1)[-1] in EXTENSIONES_AUDIO:
             raise ErrorIA(TEXTO_FUENTE_FALTA)
         transicion = cruda.get('transicion') if cruda.get('transicion') in TRANSICIONES else 'ninguna'
         if fuente.endswith('.jpg'):
@@ -230,8 +301,11 @@ def limpiar(crudo, usuario):
             raise ErrorIA(TEXTO_CLIP_RARO)
         entrada = _numero(cruda.get('entrada'), 0, max(0, medidas['duracion'] - MINIMO_ESCENA), 0)
         salida = _numero(cruda.get('salida'), entrada + MINIMO_ESCENA, medidas['duracion'], medidas['duracion'])
+        velocidad = _numero(cruda.get('velocidad'), 0.5, 2.0, 1.0)
         escenas.append({'fuente': fuente, 'tipo': 'video', 'entrada': entrada, 'salida': salida, 'transicion': transicion,
-                        'silencio': bool(cruda.get('silencio')), 'audio': medidas['audio'], 'clip': medidas['duracion']})
+                        'silencio': bool(cruda.get('silencio')), 'audio': medidas['audio'], 'clip': medidas['duracion'],
+                        'velocidad': velocidad if velocidad in VELOCIDADES else 1.0,
+                        'volumen': _numero(cruda.get('volumen'), 0, 2, 1.0)})
     escenas[0]['transicion'] = 'ninguna'
     total = tiempos(escenas)[-1][1]
     if total > MAX_SEGUNDOS + 0.01:
@@ -243,10 +317,16 @@ def limpiar(crudo, usuario):
             fin = min(_numero(cruda.get('fin'), 0, total, min(total, inicio + 3)), total)
             if fin <= inicio:
                 continue
-            textos.append({'texto': _texto(cruda.get('texto'), MAX_TEXTO), 'inicio': inicio, 'fin': fin,
-                           'posicion': cruda.get('posicion') if cruda.get('posicion') in POSICIONES else 'abajo',
-                           'animacion': cruda.get('animacion') if cruda.get('animacion') in ANIMACIONES else 'aparecer',
-                           'color': cruda.get('color') if cruda.get('color') in COLORES else 'principal'})
+            texto = {'texto': _texto(cruda.get('texto'), MAX_TEXTO), 'inicio': inicio, 'fin': fin,
+                     'posicion': cruda.get('posicion') if cruda.get('posicion') in POSICIONES else 'abajo',
+                     'animacion': cruda.get('animacion') if cruda.get('animacion') in ANIMACIONES else 'aparecer',
+                     'color': cruda.get('color') if cruda.get('color') in COLORES else 'principal'}
+            if cruda.get('x') is not None and cruda.get('y') is not None:
+                texto['x'] = _numero(cruda.get('x'), MARGEN_X, 100 - MARGEN_X, 50)
+                texto['y'] = _numero(cruda.get('y'), ZONA_SUP_PCT, 100 - ZONA_INF_PCT, 50)
+            if cruda.get('tam') is not None:
+                texto['tam'] = _numero(cruda.get('tam'), TAM_TEXTO[0], TAM_TEXTO[1], round(TAM_TEXTO_DEFECTO, 2))
+            textos.append(texto)
     for cruda in (datos.get('subtitulos') if isinstance(datos.get('subtitulos'), list) else []):
         if isinstance(cruda, dict) and _texto(cruda.get('texto'), MAX_SUBTITULO):
             inicio = _numero(cruda.get('inicio'), 0, total, 0)
@@ -256,11 +336,56 @@ def limpiar(crudo, usuario):
             subtitulos.append({'texto': _texto(cruda.get('texto'), MAX_SUBTITULO), 'inicio': inicio, 'fin': fin})
     if len(textos) > MAX_TEXTOS or len(subtitulos) > MAX_SUBTITULOS:
         raise ErrorIA(TEXTO_MUCHOS_TEXTOS)
+    audios = _limpiar_audios(datos.get('audios'), usuario, total)
     musica = datos.get('musica') if isinstance(datos.get('musica'), dict) else {}
     token = str(musica.get('token') or '') if crear_con_ia.RE_TOKEN.match(str(musica.get('token') or '')) else ''
-    return {'escenas': escenas, 'textos': textos, 'subtitulos': subtitulos,
+    return {'escenas': escenas, 'textos': textos, 'subtitulos': subtitulos, 'audios': audios,
             'musica': {'token': token, 'volumen': _numero(musica.get('volumen'), 0, 1, 0.3)} if token else {},
             'mantener_audio': datos.get('mantener_audio') is not False, 'total': round(total, 2)}
+
+
+def _limpiar_audios(crudo, usuario, total):
+    """Las pistas de audio validadas: cada una con su fuente real (un audio subido a la carpeta de la persona o una música ya
+    creada o subida en Crear con IA), el tramo que se usa, dónde empieza en el video, volumen y fundidos."""
+    from . import musica_crear_ia
+    if not isinstance(crudo, list):
+        return []
+    if len(crudo) > MAX_PISTAS_AUDIO:
+        raise ErrorIA(TEXTO_MUCHAS_PISTAS)
+    salida = []
+    for cruda in crudo:
+        if not isinstance(cruda, dict):
+            continue
+        token = str(cruda.get('token') or '')
+        fuente = str(cruda.get('fuente') or '')
+        if token:
+            guardada = musica_crear_ia.buscar(usuario, token) if crear_con_ia.RE_TOKEN.match(token) else None
+            from django.core.files.storage import default_storage
+            if guardada is None or not default_storage.exists(guardada['ruta']):
+                raise ErrorIA(TEXTO_AUDIO_FALTA)
+            absoluta = default_storage.path(guardada['ruta'])
+            origen = {'token': token}
+        else:
+            if fuente.rsplit('.', 1)[-1] not in EXTENSIONES_AUDIO:
+                raise ErrorIA(TEXTO_AUDIO_FALTA)
+            absoluta = ruta_absoluta(usuario, fuente)
+            if not absoluta:
+                raise ErrorIA(TEXTO_AUDIO_FALTA)
+            origen = {'fuente': fuente}
+        medidas = sondear_audio(absoluta)
+        if medidas is None:
+            raise ErrorIA(TEXTO_AUDIO)
+        tipo = cruda.get('tipo') if cruda.get('tipo') in TIPOS_AUDIO else ('musica' if token else 'audio')
+        entrada = _numero(cruda.get('entrada'), 0, max(0, medidas['duracion'] - 0.2), 0)
+        salida_pista = _numero(cruda.get('salida'), entrada + 0.2, medidas['duracion'], medidas['duracion'])
+        largo = salida_pista - entrada
+        salida.append({**origen, 'tipo': tipo, 'nombre': _texto(cruda.get('nombre'), 60) or 'Audio',
+                       'inicio': _numero(cruda.get('inicio'), 0, MAX_SEGUNDOS, 0), 'entrada': entrada, 'salida': salida_pista,
+                       'duracion': medidas['duracion'], 'volumen': _numero(cruda.get('volumen'), 0, 2, 1.0),
+                       'fade_in': _numero(cruda.get('fade_in'), 0, min(10, largo), 0),
+                       'fade_out': _numero(cruda.get('fade_out'), 0, min(10, largo), 0),
+                       'repetir': bool(cruda.get('repetir')) if 'repetir' in cruda else tipo == 'musica'})
+    return salida
 
 
 def superposicion(escena_anterior, escena):
@@ -271,7 +396,10 @@ def superposicion(escena_anterior, escena):
 
 
 def duracion_escena(escena):
-    return float(escena['duracion']) if escena.get('tipo') == 'imagen' else float(escena['salida']) - float(escena['entrada'])
+    """Segundos que dura la escena en el video armado: la imagen, su duración; el clip, lo recortado entre la velocidad."""
+    if escena.get('tipo') == 'imagen':
+        return float(escena['duracion'])
+    return (float(escena['salida']) - float(escena['entrada'])) / float(escena.get('velocidad') or 1.0)
 
 
 def tiempos(escenas):
@@ -298,7 +426,7 @@ def _envolver(texto, ancho_caracteres, max_lineas):
     return '\n'.join(lineas)
 
 
-def _capas_de_texto(edicion, carpeta, colores, escala, ruta_fuente):
+def _capas_de_texto(edicion, carpeta, colores, escala, ruta_fuente, ancho=ANCHO, alto=ALTO):
     """Filtros `drawtext` de los textos con tiempo y de los subtítulos, con el texto en archivos (sin escapes). Los textos
     quedan dentro de la zona segura de `reel.py` (arriba, centro o abajo); los subtítulos van abajo, en caja de la marca."""
     from . import arte_compositor
@@ -310,27 +438,33 @@ def _capas_de_texto(edicion, carpeta, colores, escala, ruta_fuente):
                                                                    for s in edicion['subtitulos']]
     for indice, elemento in enumerate(elementos):
         subtitulo = elemento['tipo'] == 'subtitulo'
-        tamano = max(10, int((50 if subtitulo else 64) * escala))
+        por_cien = elemento.get('tam') or (TAM_SUBTITULO if subtitulo else TAM_TEXTO_DEFECTO)
+        tamano = max(10, int(por_cien / 100 * alto))
+        caracteres = max(8, int(0.84 * ancho / (0.58 * tamano)))
         archivo = os.path.join(carpeta, f'texto_{indice}.txt')
         with open(archivo, 'w', encoding='utf-8') as salida:
-            salida.write(_envolver(elemento['texto'], 30 if subtitulo else 22, 2 if subtitulo else 4))
+            salida.write(_envolver(elemento['texto'], caracteres, 2 if subtitulo else 4))
         caja = colores.get(elemento['color']) or colores['principal']
         texto_rgb = arte_compositor.mejor_texto(arte_compositor.luminancia(arte_compositor.hex_a_rgb(caja)))
         color_texto = '0x%02X%02X%02X' % tuple(texto_rgb)
         a, b = float(elemento['inicio']), float(elemento['fin'])
         aparece = f'min(1,max(0,(t-{a:.2f})/0.35))'
         y_base = {'arriba': str(margen_alto), 'centro': '(h-text_h)/2', 'abajo': f'h-{margen_bajo}-text_h'}[elemento['posicion']]
+        x_expr = '(w-text_w)/2'
+        if elemento.get('x') is not None and elemento.get('y') is not None:
+            x_expr = f"min(max({elemento['x'] / 100:.4f}*w-text_w/2,{int(ancho * 0.03)}),w-{int(ancho * 0.03)}-text_w)"
+            y_base = f"min(max({elemento['y'] / 100:.4f}*h-text_h/2,{margen_alto}),h-{margen_bajo}-text_h)"
         y = f"({y_base})+{int(60 * escala)}*(1-{aparece})" if elemento['animacion'] == 'subir' else y_base
         filtros.append(
             f"drawtext=fontfile='{ruta_fuente}':textfile='{archivo}':fontsize={tamano}:"
             f"fontcolor={color_texto}:box=1:boxcolor={_color_ffmpeg(caja, 0.88)}:boxborderw={max(4, int(22 * escala))}:"
-            f"line_spacing={max(2, int(10 * escala))}:x=(w-text_w)/2:y='{y}':alpha='{aparece}':"
+            f"line_spacing={max(2, int(10 * escala))}:x='{x_expr}':y='{y}':alpha='{aparece}':"
             f"enable='between(t,{a:.2f},{b:.2f})'")
     return filtros
 
 
 def comando(edicion, rutas, carpeta, salida, colores, musica=None, ancho=ANCHO, alto=ALTO, hilos=reel.HILOS,
-            tope=reel.TOPE_SEG, ruta_fuente=reel.FUENTE):
+            tope=reel.TOPE_SEG, ruta_fuente=reel.FUENTE, rutas_audio=None):
     """(orden de ffmpeg, duración total). `rutas` es la ruta absoluta de cada escena, en el mismo orden; `musica`, la ruta de
     la pista (o None); `colores` {principal, secundario, acento, oscuro, blanco} en #rrggbb. La orden lleva `timeout` y
     `nice` como el armado de reels, con `-threads` acotados. `ancho` y `alto` valen 1080×1920 salvo en las pruebas."""
@@ -342,15 +476,20 @@ def comando(edicion, rutas, carpeta, salida, colores, musica=None, ancho=ANCHO, 
     mantener = edicion.get('mantener_audio', True)
     for i, (escena, ruta) in enumerate(zip(escenas, rutas)):
         dur = duracion_escena(escena)
+        velocidad = float(escena.get('velocidad') or 1.0)
         if escena['tipo'] == 'imagen':
             entradas += ['-loop', '1', '-framerate', str(FPS), '-t', f'{dur:.3f}', '-i', ruta]
         else:
-            entradas += ['-ss', f'{escena["entrada"]:.3f}', '-t', f'{dur:.3f}', '-i', ruta]
+            entradas += ['-ss', f'{escena["entrada"]:.3f}', '-t', f'{dur * velocidad:.3f}', '-i', ruta]
+        ritmo = f'setpts=(PTS-STARTPTS)/{velocidad:.3f}' if velocidad != 1.0 else 'setpts=PTS-STARTPTS'
         filtros.append(f'[{i}:v]scale={ancho}:{alto}:force_original_aspect_ratio=increase:flags=bicubic,crop={ancho}:{alto},'
-                       f'setsar=1,fps={FPS},format=yuv420p,setpts=PTS-STARTPTS[v{i}]')
+                       f'setsar=1,fps={FPS},format=yuv420p,{ritmo}[v{i}]')
         con_audio = escena['tipo'] == 'video' and escena.get('audio') and mantener and not escena.get('silencio')
         if con_audio:
-            filtros.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=duration={dur:.3f},'
+            tempo = f',atempo={velocidad:.3f}' if velocidad != 1.0 else ''
+            volumen = float(escena.get('volumen') if escena.get('volumen') is not None else 1.0)
+            tono = f',volume={volumen:.2f}' if volumen != 1.0 else ''
+            filtros.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=stereo{tempo}{tono},atrim=duration={dur:.3f},'
                            f'asetpts=PTS-STARTPTS[a{i}]')
         else:
             filtros.append(f'anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f},asetpts=PTS-STARTPTS[a{i}]')
@@ -365,9 +504,32 @@ def comando(edicion, rutas, carpeta, salida, colores, musica=None, ancho=ANCHO, 
             filtros.append(f'[{video}][v{i}]concat=n=2:v=1:a=0[x{i}]')
             filtros.append(f'[{audio}][a{i}]concat=n=2:v=0:a=1[ax{i}]')
         video, audio = f'x{i}', f'ax{i}'
-    capas = _capas_de_texto(edicion, carpeta, colores, escala, ruta_fuente)
+    capas = _capas_de_texto(edicion, carpeta, colores, escala, ruta_fuente, ancho, alto)
     filtros.append(f'[{video}]' + (','.join(capas + ['format=yuv420p']) if capas else 'format=yuv420p') + '[vf]')
     indice_musica = len(escenas)
+    mezcla = []
+    for pista, ruta_pista in zip(edicion.get('audios') or [], rutas_audio or []):
+        largo = min(float(pista['salida']) - float(pista['entrada']), total - float(pista['inicio']))
+        if pista.get('repetir'):
+            largo = total - float(pista['inicio'])
+        if largo <= 0.05 or not ruta_pista:
+            continue
+        n = indice_musica
+        indice_musica += 1
+        entradas += (['-stream_loop', '-1'] if pista.get('repetir') else ['-ss', f'{pista["entrada"]:.3f}']) + ['-i', ruta_pista]
+        cadena = f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=duration={largo:.3f},asetpts=PTS-STARTPTS'
+        if float(pista.get('fade_in') or 0) > 0:
+            cadena += f',afade=t=in:d={min(float(pista["fade_in"]), largo):.2f}'
+        if float(pista.get('fade_out') or 0) > 0:
+            fo = min(float(pista['fade_out']), largo)
+            cadena += f',afade=t=out:st={max(0.0, largo - fo):.3f}:d={fo:.2f}'
+        retardo = int(round(float(pista['inicio']) * 1000))
+        cadena += f',volume={float(pista.get("volumen", 1.0)):.2f}' + (f',adelay={retardo}|{retardo}' if retardo else '')
+        filtros.append(cadena + f'[p{n}]')
+        mezcla.append(f'[p{n}]')
+    if mezcla:
+        filtros.append(f'[{audio}]' + ''.join(mezcla) + f'amix=inputs={1 + len(mezcla)}:duration=first:dropout_transition=0:normalize=0[am]')
+        audio = 'am'
     if musica:
         entradas += ['-stream_loop', '-1', '-i', musica]
         volumen = float((edicion.get('musica') or {}).get('volumen', 0.3))
@@ -411,9 +573,19 @@ def armar(usuario, edicion, destino, ancho=ANCHO, alto=ALTO, ejecutar=reel.ejecu
         if guardada is None or not default_storage.exists(guardada['ruta']):
             raise ErrorIA(musica_crear_ia.TEXTO_VENCIDA)
         musica = default_storage.path(guardada['ruta'])
+    rutas_audio = []
+    for pista in edicion.get('audios') or []:
+        if pista.get('token'):
+            guardada = musica_crear_ia.buscar(usuario, pista['token'])
+            rutas_audio.append(default_storage.path(guardada['ruta']) if guardada else '')
+        else:
+            rutas_audio.append(ruta_absoluta(usuario, pista.get('fuente') or ''))
+    if not all(rutas_audio):
+        raise ErrorIA(TEXTO_AUDIO_FALTA)
     carpeta = tempfile.mkdtemp(prefix='edvid_')
     try:
-        orden, total = comando(edicion, rutas, carpeta, destino, colores_de_marca(usuario), musica, ancho, alto, tope=tope)
+        orden, total = comando(edicion, rutas, carpeta, destino, colores_de_marca(usuario), musica, ancho, alto, tope=tope,
+                               rutas_audio=rutas_audio)
         try:
             resultado = ejecutar(orden, timeout=tope + reel.GRACIA_SEG + 5)
         except subprocess.TimeoutExpired:

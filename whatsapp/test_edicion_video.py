@@ -41,6 +41,14 @@ def clip(ruta, segundos=2, audio=True, tamano='320x240', color='red'):
     return ruta
 
 
+def audio(ruta, segundos=3, frecuencia=330):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    subprocess.run([arte_video.FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
+                    f'sine=frequency={frecuencia}:duration={segundos}', '-c:a', 'aac' if ruta.endswith('.m4a') else 'libmp3lame', ruta],
+                   check=True)
+    return ruta
+
+
 def medidas(ruta):
     salida = subprocess.run(['/usr/bin/ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
                              'stream=width,height:format=duration', '-of', 'json', ruta], capture_output=True, text=True)
@@ -140,6 +148,92 @@ class ValidacionTest(SimpleTestCase):
         with open(texto, 'wb') as archivo:
             archivo.write(b'esto no es un video')
         self.assertIsNone(ev.sondear_clip(texto))
+
+    def test_velocidad_y_volumen_por_clip_cambian_la_duracion_y_el_audio(self):
+        limpia = ev.limpiar({'escenas': [{'fuente': self.a, 'entrada': 0, 'salida': 2, 'velocidad': 2, 'volumen': 0.5},
+                                         {'fuente': self.a, 'entrada': 0, 'salida': 2, 'velocidad': 1.7, 'volumen': 9}]},
+                            self.usuario)
+        rapida, rara = limpia['escenas']
+        self.assertEqual((rapida['velocidad'], rapida['volumen']), (2.0, 0.5))
+        self.assertEqual((rara['velocidad'], rara['volumen']), (1.0, 2.0))
+        self.assertEqual(ev.duracion_escena(rapida), 1.0)
+        self.assertEqual(limpia['total'], 3.0)
+        rutas = [os.path.join(MEDIOS, ev.carpeta_de(self.usuario), self.a)] * 2
+        orden, total = ev.comando(limpia, rutas, tempfile.mkdtemp(), '/tmp/s.mp4', COLORES)
+        grafo = orden[orden.index('-filter_complex') + 1]
+        self.assertIn('setpts=(PTS-STARTPTS)/2.000', grafo)
+        self.assertIn('atempo=2.000', grafo)
+        self.assertIn('volume=0.50', grafo)
+        self.assertIn('volume=2.00', grafo)
+        self.assertEqual(orden[orden.index('-t') + 1], '2.000')
+        self.assertEqual(total, 3.0)
+        lenta = ev.limpiar({'escenas': [{'fuente': self.a, 'entrada': 0, 'salida': 1, 'velocidad': 0.5}]}, self.usuario)
+        self.assertEqual(lenta['total'], 2.0)
+
+    def test_el_texto_se_coloca_libre_dentro_de_la_zona_segura_y_el_viejo_sigue_valiendo(self):
+        limpia = ev.limpiar(self.edicion(textos=[
+            {'texto': 'Libre', 'inicio': 0, 'fin': 3, 'x': 50, 'y': 40, 'tam': 5},
+            {'texto': 'Fuera', 'inicio': 0, 'fin': 3, 'x': 500, 'y': -20, 'tam': 99},
+            {'texto': 'Viejo', 'inicio': 0, 'fin': 3, 'posicion': 'arriba'},
+            {'texto': 'Sin y', 'inicio': 0, 'fin': 3, 'x': 50}]), self.usuario)
+        libre, fuera, viejo, sin_y = limpia['textos']
+        self.assertEqual((libre['x'], libre['y'], libre['tam']), (50, 40, 5))
+        self.assertEqual((fuera['x'], fuera['y'], fuera['tam']), (100 - ev.MARGEN_X, ev.ZONA_SUP_PCT, 8))
+        self.assertNotIn('x', viejo)
+        self.assertEqual(viejo['posicion'], 'arriba')
+        self.assertNotIn('x', sin_y)
+        rutas = [os.path.join(MEDIOS, ev.carpeta_de(self.usuario), e['fuente']) for e in limpia['escenas']]
+        carpeta = tempfile.mkdtemp()
+        orden, _total = ev.comando(limpia, rutas, carpeta, '/tmp/s.mp4', COLORES)
+        grafo = orden[orden.index('-filter_complex') + 1]
+        self.assertIn('min(max(0.5000*w-text_w/2', grafo)
+        self.assertIn('min(max(0.4000*h-text_h/2', grafo)
+        self.assertIn(f'fontsize={int(5 / 100 * ev.ALTO)}', grafo)
+        self.assertIn(f"y='min(max(0.1354*h-text_h/2,{reel.ZONA_SUPERIOR})", grafo)
+        shutil.rmtree(carpeta, ignore_errors=True)
+
+    def test_las_pistas_de_audio_se_validan_y_se_mezclan_con_retardo_volumen_y_fundidos(self):
+        carpeta = os.path.join(MEDIOS, ev.carpeta_de(self.usuario))
+        pista = 'e' * 32 + '.m4a'
+        audio(os.path.join(carpeta, pista), 4)
+        limpia = ev.limpiar(self.edicion(audios=[
+            {'fuente': pista, 'tipo': 'voz', 'nombre': 'Locución', 'inicio': 1.5, 'entrada': 0.5, 'salida': 99, 'volumen': 0.8,
+             'fade_in': 0.4, 'fade_out': 9, 'repetir': False}]), self.usuario)
+        un = limpia['audios'][0]
+        self.assertEqual((un['tipo'], un['inicio'], un['entrada'], un['salida'], un['volumen']), ('voz', 1.5, 0.5, un['duracion'], 0.8))
+        self.assertLessEqual(un['fade_out'], un['salida'] - un['entrada'])
+        self.assertFalse(un['repetir'])
+        rutas = [os.path.join(carpeta, e['fuente']) for e in limpia['escenas']]
+        orden, _total = ev.comando(limpia, rutas, tempfile.mkdtemp(), '/tmp/s.mp4', COLORES,
+                                   rutas_audio=[os.path.join(carpeta, pista)])
+        grafo = orden[orden.index('-filter_complex') + 1]
+        self.assertIn('adelay=1500|1500', grafo)
+        self.assertIn('afade=t=in:d=0.40', grafo)
+        self.assertIn('afade=t=out', grafo)
+        self.assertIn('volume=0.80', grafo)
+        self.assertIn('amix=inputs=2', grafo)
+        self.assertEqual(orden.count('-i'), 4)
+
+    def test_audios_que_no_valen_se_rechazan(self):
+        carpeta = os.path.join(MEDIOS, ev.carpeta_de(self.usuario))
+        pista = 'f' * 32 + '.mp3'
+        audio(os.path.join(carpeta, pista), 2)
+        for audios in ([{'fuente': 'g' * 32 + '.mp3'}], [{'fuente': self.a}], [{'fuente': '../x.mp3'}]):
+            with self.assertRaises(ErrorIA, msg=str(audios)):
+                ev.limpiar(self.edicion(audios=audios), self.usuario)
+        with self.assertRaises(ErrorIA) as muchas:
+            ev.limpiar(self.edicion(audios=[{'fuente': pista}] * (ev.MAX_PISTAS_AUDIO + 1)), self.usuario)
+        self.assertEqual(str(muchas.exception), ev.TEXTO_MUCHAS_PISTAS)
+        with self.assertRaises(ErrorIA):
+            ev.limpiar({'escenas': [{'fuente': pista}]}, self.usuario)
+        falso = os.path.join(carpeta, 'h' * 32 + '.mp3')
+        with open(falso, 'wb') as archivo:
+            archivo.write(b'no es audio')
+        with self.assertRaises(ErrorIA):
+            ev.limpiar(self.edicion(audios=[{'fuente': 'h' * 32 + '.mp3'}]), self.usuario)
+        self.assertIsNone(ev.sondear_audio(falso))
+        self.assertIsNone(ev.sondear_audio(os.path.join(carpeta, self.a)))
+        self.assertEqual(ev.sondear_audio(os.path.join(carpeta, pista))['codec'], 'mp3')
 
     def test_la_orden_de_ffmpeg_trae_transiciones_textos_musica_y_topes(self):
         limpia = ev.limpiar(self.edicion(textos=[{'texto': 'Oferta de hoy', 'inicio': 0.5, 'fin': 3, 'posicion': 'arriba',
@@ -268,6 +362,58 @@ class EdicionFlujoTest(BaseTiposIA):
         self.assertEqual(antes, despues)
         asesor = self.post({'action': 'edicion_subir', 'archivo': SimpleUploadedFile('a.png', jpeg(100, 100))}, self.asesor).json()
         self.assertTrue(asesor['error'])
+
+    def test_subir_un_audio_pide_derechos_valida_el_contenido_y_le_pone_nombre_propio(self):
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        ruta = audio(os.path.join(carpeta, 'Mi canción íntima.mp3'), 3)
+        with open(ruta, 'rb') as archivo:
+            contenido = archivo.read()
+        sin = self.post({'action': 'edicion_subir', 'archivo': SimpleUploadedFile('Mi canción.mp3', contenido)}).json()
+        self.assertEqual(sin['message'], ev.TEXTO_DERECHOS)
+        ficha = self.post({'action': 'edicion_subir', 'derechos': '1',
+                           'archivo': SimpleUploadedFile('Mi canción íntima.mp3', contenido)}).json()
+        self.assertFalse(ficha['error'], ficha)
+        self.assertEqual(ficha['tipo'], 'audio')
+        self.assertRegex(ficha['fuente'], r'^[0-9a-f]{32}\.mp3$')
+        self.assertEqual(ficha['nombre'], 'Mi canción íntima')
+        self.assertAlmostEqual(ficha['duracion'], 3, delta=0.3)
+        falso = self.post({'action': 'edicion_subir', 'derechos': '1', 'archivo': SimpleUploadedFile('x.mp3', b'texto')}).json()
+        self.assertEqual(falso['message'], ev.TEXTO_AUDIO)
+        with mock.patch.object(ev, 'MAX_BYTES_AUDIO', 10):
+            grande = self.post({'action': 'edicion_subir', 'derechos': '1', 'archivo': SimpleUploadedFile('y.mp3', contenido)}).json()
+        self.assertEqual(grande['message'], ev.TEXTO_AUDIO)
+        self.assertEqual(len([f for f in default_storage.listdir(ev.carpeta_de(self.dueno))[1] if f.endswith('.mp3')]), 1)
+
+    def test_una_musica_con_ia_o_subida_entra_como_pista_por_su_token(self):
+        from whatsapp import musica_crear_ia
+        os.makedirs(os.path.join(MEDIOS, musica_crear_ia.DIR_MUSICA), exist_ok=True)
+        ruta = f'{musica_crear_ia.DIR_MUSICA}/{"c" * 32}.m4a'
+        audio(default_storage.path(ruta), 3)
+        token = musica_crear_ia._guardar(self.dueno, ruta, 'Música con IA', 3, 'ia')
+        edicion = self.edicion(audios=[{'token': token, 'tipo': 'musica', 'nombre': 'Música con IA', 'volumen': 0.4}])
+        limpia = ev.limpiar(edicion, self.dueno)
+        self.assertEqual((limpia['audios'][0]['token'], limpia['audios'][0]['repetir'], limpia['audios'][0]['volumen']), (token, True, 0.4))
+        with self.assertRaises(ErrorIA):
+            ev.limpiar(self.edicion(audios=[{'token': 'Z' * 20}]), self.dueno)
+
+    def test_el_armado_mezcla_una_pista_de_audio_con_velocidad_y_texto_libre(self):
+        carpeta = os.path.join(MEDIOS, ev.carpeta_de(self.dueno))
+        pista = 'd' * 32 + '.mp3'
+        audio(os.path.join(carpeta, pista), 5)
+        edicion = self.edicion(audios=[{'fuente': pista, 'tipo': 'voz', 'inicio': 0.5, 'volumen': 1, 'fade_out': 0.5}],
+                               textos=[{'texto': 'Libre', 'inicio': 0, 'fin': 2, 'x': 30, 'y': 45, 'tam': 4}])
+        edicion['escenas'][0]['velocidad'] = 2
+        pedido = self.post({'action': 'edicion_armar', 'edicion': json.dumps(edicion)}).json()
+        self.assertFalse(pedido['error'], pedido)
+        self.assertEqual(self.correr()['listos'], 1)
+        listo = self.post({'action': 'edicion_estado', 'id': pedido['id']}).json()
+        self.assertEqual(listo['estado'], 'listo', listo)
+        ruta = default_storage.path(listo['url'].split('/media/', 1)[1])
+        self.assertAlmostEqual(medidas(ruta)[2], 2.5, delta=0.25)
+        flujos = subprocess.run(['/usr/bin/ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', ruta],
+                                capture_output=True, text=True).stdout.split()
+        self.assertEqual(sorted(flujos), ['audio', 'video'])
 
     def test_abrir_un_video_ya_hecho_lo_copia_y_no_toca_el_original(self):
         original = f'planificador/video_base/{"d" * 32}.mp4'

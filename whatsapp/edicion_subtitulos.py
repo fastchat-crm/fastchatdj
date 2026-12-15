@@ -62,7 +62,7 @@ def partir(texto, inicio, fin, maximo=MAX_CARACTERES):
 def _extraer(ruta, escena, destino, ejecutar):
     orden = ['nice', '-n', str(reel.PRIORIDAD)] if shutil.which('nice') else []
     orden += ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', f'{escena["entrada"]:.3f}', '-t',
-              f'{edicion_video.duracion_escena(escena):.3f}', '-i', ruta, '-vn', '-ac', '1', '-ar', '16000', '-threads', '2',
+              f'{float(escena["salida"]) - float(escena["entrada"]):.3f}', '-i', ruta, '-vn', '-ac', '1', '-ar', '16000', '-threads', '2',
               destino]
     try:
         resultado = ejecutar(orden, timeout=EXTRACCION_SEG)
@@ -98,8 +98,9 @@ def transcribir(usuario, edicion, modelo=None, ejecutar=reel.ejecutar_en_grupo, 
                         raise ErrorIA(TEXTO_TOPE)
                     texto = ' '.join(str(segmento.text or '').split())
                     if texto:
-                        subtitulos += partir(texto, min(inicio_escena + segmento.start, fin_escena),
-                                             min(inicio_escena + segmento.end, fin_escena))
+                        ritmo = float(escenas[i].get('velocidad') or 1.0)
+                        subtitulos += partir(texto, min(inicio_escena + segmento.start / ritmo, fin_escena),
+                                             min(inicio_escena + segmento.end / ritmo, fin_escena))
             except ErrorIA:
                 raise
             except Exception:

@@ -239,7 +239,7 @@ def crearConIAView(request):
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
             if action == 'edicion_subir':
-                fuente = edicion_video.guardar_subida(request.user, request.FILES.get('archivo'))
+                fuente = edicion_video.guardar_subida(request.user, request.FILES.get('archivo'), request.POST.get('derechos') == '1')
                 log('Subió un clip o una imagen para Editar video en Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **fuente})
             if action == 'edicion_abrir':
