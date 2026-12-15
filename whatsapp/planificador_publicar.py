@@ -93,6 +93,7 @@ LEASE = timedelta(minutes=10)
 ESPERAS_CONCILIAR = ((timedelta(minutes=2), timedelta(minutes=1)), (timedelta(minutes=6), timedelta(minutes=2)),
                      (timedelta(minutes=15), timedelta(minutes=5)))
 ESPERAS_REINTENTO = (timedelta(minutes=5), timedelta(minutes=15))
+REPUBLICAR_HISTORIA_FB = timedelta(minutes=10)
 POSPONER_CUENTA = timedelta(minutes=15)
 POSPONER_CUPO = timedelta(minutes=60)
 POSPONER_CONTENEDOR = timedelta(minutes=5)
@@ -1079,7 +1080,9 @@ class Publicador:
         """Estado real de una historia de Facebook. Sin foto subida no se publicó nada y vuelve a la cola. Con foto,
         se busca la historia hecha con ella. Si no aparece tras un timeout de `photo_stories`, puede estar saliendo
         todavía: se espera un lease más; si no aparece al vencer la reserva, vuelve a la cola y el siguiente intento
-        la busca otra vez antes de publicar con la misma foto."""
+        la busca otra vez antes de publicar con la misma foto. «No aparece» no es «no salió» (Meta tarda en listarla):
+        antes de REPUBLICAR_HISTORIA_FB desde el intento se sigue preguntando (1, 2 y 5 min) y no se vuelve a publicar,
+        para no dejar una historia duplicada (decisión del dueño, 15-dic-2026)."""
         if not destino.id_contenedor:
             self._a_cola(destino)
             return 'conciliadas'
@@ -1088,6 +1091,13 @@ class Publicador:
             return self._publicada(destino, *encontrada)
         if encontrada is False or tras_timeout:
             return self._esperar_conciliacion(destino)
+        restante = destino.ultimo_intento + REPUBLICAR_HISTORIA_FB - self.ahora if destino.ultimo_intento else None
+        if restante is not None and restante > timedelta(0):
+            self._log(destino, 'historia sin aparecer todavía')
+            self._actualizar(destino, 'publicando', bloqueado_hasta=self.momento() + min(espera_conciliar(destino, self.ahora),
+                                                                                         restante),
+                             bloqueado_por=self.proceso)
+            return 'pospuestas'
         self._a_cola(destino)
         return 'conciliadas'
 

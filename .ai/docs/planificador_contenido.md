@@ -427,8 +427,10 @@ errores y reintentos que las publicaciones:
 - *Facebook*: `MessengerService.subir_foto_historia` y el id de la foto se guarda en `id_contenedor` en el acto;
   después `publicar_historia`. La foto es la llave de idempotencia: si el destino ya se intentó, antes de publicar se
   busca la historia hecha con esa foto (`historia_de_foto`, campo `media_id` de `/{page_id}/stories`). Sin respuesta
-  de `photo_stories`, el destino sigue `publicando` un lease más y se vuelve a buscar; si no aparece, vuelve a la cola
-  y se publica con la misma foto (no se sube otra). Un fallo al subir la foto se reintenta sin riesgo: una foto sin
+  de `photo_stories`, el destino sigue `publicando` y se vuelve a buscar a 1, 2 y 5 min; **no se vuelve a publicar
+  antes de 10 min desde el intento** (`REPUBLICAR_HISTORIA_FB`, decisión del dueño 15-dic-2026: «no aparece» no es «no
+  salió» y Meta tarda en listarla; con esperas cortas salía duplicada). La última espera se ajusta para caer justo a los
+  10 min; si entonces no aparece, vuelve a la cola y se publica con la misma foto (no se sube otra). Un fallo al subir la foto se reintenta sin riesgo: una foto sin
   publicar no sale sola. Si Meta rechaza la historia, la foto se conserva; para cambiarla se edita la pieza.
 - *Enlace*: una historia puede no traer enlace permanente. Se guarda el que haya (`permalink` de Instagram, `url` de
   la historia de Facebook) y, si no hay, el destino queda publicado sin enlace; nunca es un error.

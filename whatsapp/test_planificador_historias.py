@@ -714,6 +714,20 @@ class PublicarFacebookTest(Base):
         self.assertEqual((self.destino(pieza).estado, self.destino(pieza).id_externo), ('publicada', 'H9'))
         self.assertEqual(self.recargar(pieza).estado, 'publicada')
 
+    def test_si_la_historia_no_aparece_antes_de_10_minutos_sigue_preguntando_sin_volver_a_publicar(self):
+        pieza = self.lista()
+        self.correr(graph_fb=Graph(publicar_historia=SIN_RESPUESTA))
+        for minutos in (2, 5, 9):
+            ronda = Graph()
+            self.correr(graph_fb=ronda, ahora=AHORA + timedelta(minutes=minutos))
+            self.assertNotIn('publicar_historia', ronda.nombres(), minutos)
+            self.assertNotIn('subir_foto_historia', ronda.nombres(), minutos)
+            self.assertEqual(self.destino(pieza).estado, 'publicando', minutos)
+        despues = Graph()
+        self.correr(graph_fb=despues, ahora=AHORA + timedelta(minutes=11))
+        self.assertEqual(despues.nombres().count('publicar_historia'), 1)
+        self.assertEqual(despues.de('publicar_historia')[0][2], 'F1')
+
     def test_si_la_historia_no_aparece_al_vencer_la_reserva_se_publica_con_la_misma_foto(self):
         pieza = self.lista()
         self.correr(graph_fb=Graph(publicar_historia=SIN_RESPUESTA))
