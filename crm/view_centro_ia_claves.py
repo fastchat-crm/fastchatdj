@@ -356,7 +356,7 @@ def modelos_sin_precio():
         if (modelo.lower() in con_precio or costos_ia.es_local(modelo)
                 or costos_ia.costo_usd(modelo, 1_000_000, 1_000_000) > 0):
             continue
-        faltan.append({'modelo': modelo, 'tokens': fila['tokens'] or 0})
+        faltan.append({'modelo': modelo, 'tokens': fila['tokens'] or 0, 'enlace': costos_ia.enlace_precios(modelo)})
     return faltan[:LIMITE_SIN_PRECIO]
 
 

@@ -1,3 +1,41 @@
+{% if unidades %}
+<div class="cia-card">
+    <div class="cia-card-head">
+        <div>
+            <h6>Precios por unidad</h6>
+            <small>Escribe cuánto cobra cada modelo por imagen, por segundo de video, por pista de música o por vista de ángulos, en USD. Hasta que escribas el tuyo, el consumo se calcula con la estimación que ves en gris y la fila dice «Por confirmar». Revisa cada precio en la página oficial del proveedor (enlaces revisados el {{ revision_enlaces }}).</small>
+        </div>
+    </div>
+    <div class="cia-card-body">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 cia-uso-tabla">
+                <thead><tr><th scope="col">Modelo</th><th scope="col">Se cobra</th><th scope="col">Precio (USD)</th><th scope="col">Estado</th><th scope="col">Proveedor</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody>
+                    {% for u in unidades %}
+                        <tr>
+                            <td class="fw-medium text-nowrap">{{ u.modelo }}
+                                <form class="cia-pt-form" method="post" id="ciaPu{{ forloop.counter }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="modelo" value="{{ u.modelo }}">
+                                    <input type="hidden" name="pk" value="{{ u.id }}">
+                                </form>
+                            </td>
+                            <td class="text-nowrap">{{ u.rotulo }}</td>
+                            <td><input class="form-control form-control-sm cia-pt-num" form="ciaPu{{ forloop.counter }}" name="precio" inputmode="decimal" value="{{ u.precio }}" placeholder="{{ u.sugerido }}" aria-label="Precio {{ u.rotulo }} de {{ u.modelo }} en USD"></td>
+                            <td class="text-nowrap">{% if u.por_confirmar %}<span class="badge text-bg-warning">Por confirmar</span> <small class="text-muted">estimado {{ u.sugerido }}</small>{% elif u.propio %}<span class="badge text-bg-secondary">Confirmado por ti</span>{% else %}<span class="badge text-bg-light">Precio de lista</span>{% endif %}</td>
+                            <td class="text-nowrap">{% if u.enlace %}<a href="{{ u.enlace }}" target="_blank" rel="noopener noreferrer">Ver precios oficiales</a>{% endif %}</td>
+                            <td class="text-end text-nowrap">
+                                <button type="submit" form="ciaPu{{ forloop.counter }}" name="action" value="guardar_precio" class="btn btn-sm btn-primary">Guardar</button>
+                                {% if u.propio %}<button type="submit" form="ciaPu{{ forloop.counter }}" name="action" value="eliminar_precio" class="btn btn-sm btn-danger">Quitar</button>{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
 <div class="cia-card">
     <div class="cia-card-head">
         <div>
@@ -23,7 +61,7 @@
         {% if precios %}
             <div class="table-responsive">
                 <table class="table align-middle mb-0 cia-uso-tabla">
-                    <thead><tr><th scope="col">Modelo</th><th scope="col">Entrada</th><th scope="col">Salida</th><th scope="col">Suscripción</th><th scope="col">Notas</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                    <thead><tr><th scope="col">Modelo</th><th scope="col">Entrada</th><th scope="col">Salida</th><th scope="col">Suscripción</th><th scope="col">Notas</th><th scope="col">Proveedor</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
                     <tbody>
                         {% for p in precios %}
                             <tr>
@@ -38,6 +76,7 @@
                                 <td><input class="form-control form-control-sm cia-pt-num" form="ciaPr{{ p.id }}" name="precio_salida" inputmode="decimal" value="{{ p.precio_salida|stringformat:'s' }}" aria-label="Precio de salida de {{ p.modelo }}"></td>
                                 <td><input class="form-check-input" type="checkbox" form="ciaPr{{ p.id }}" name="suscripcion"{% if p.suscripcion %} checked{% endif %} aria-label="Bajo suscripción: {{ p.modelo }}"></td>
                                 <td><input class="form-control form-control-sm cia-pt-notas" form="ciaPr{{ p.id }}" name="notas" maxlength="255" value="{{ p.notas }}" aria-label="Notas de {{ p.modelo }}"></td>
+                                <td class="text-nowrap">{% if p.enlace %}<a href="{{ p.enlace }}" target="_blank" rel="noopener noreferrer">Ver precios oficiales</a>{% endif %}</td>
                                 <td class="text-end text-nowrap">
                                     <button type="submit" form="ciaPr{{ p.id }}" name="action" value="guardar_precio" class="btn btn-sm btn-primary">Guardar</button>
                                     <button type="submit" form="ciaPr{{ p.id }}" name="action" value="eliminar_precio" class="btn btn-sm btn-danger">Quitar</button>

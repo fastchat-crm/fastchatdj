@@ -112,7 +112,27 @@ PRECIOS_USD_POR_UNIDAD = {
     'magnific-google-lyria':   (0.002,  'segundo'),
     'magnific-change-camera':  (0.05,   'imagen'),
 }
-PRECIOS_POR_CONFIRMAR = ('magnific-change-camera',)
+PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-google-lyria', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
+# Cómo se escribe y se muestra el precio de cada modelo de unidad. Una fila de `PrecioModeloIA` de un modelo de esta tabla
+# guarda en `precio_entrada` los USD por UNIDAD DE PRESENTACIÓN (imagen, segundo de video, pista o vista), no por millón de
+# tokens; `precio_salida` va en 0. La pista de Lyria dura 30 s fijos: se escribe por pista y se cuenta por segundo
+# (precio / 30). Quitar la fila devuelve el modelo a la estimación de esta tabla.
+PRESENTACION_UNIDAD = {'magnific-google-lyria': ('por pista', 30), 'magnific-change-camera': ('por vista', 1)}
+ROTULO_UNIDAD = {'imagen': 'por imagen', 'segundo': 'por segundo de video'}
+# Páginas oficiales de precios por proveedor (id de `crm.models.PROVEEDOR_CHOICES`), para que el administrador revise lo que
+# cobra cada uno. Revisadas con curl el 2026-12-15 (respondieron 200; las de Google, OpenAI y MiniMax redirigen a la página
+# de precios nueva). Ollama (5 y 8) se paga por suscripción o es local y no lleva enlace. Huawei MaaS no publica una página
+# de precios propia que se pueda verificar: va el calculador general de precios de Huawei Cloud.
+REVISION_ENLACES = '2026-12-15'
+ENLACES_PRECIOS = {
+    2: 'https://ai.google.dev/gemini-api/docs/pricing',
+    3: 'https://developers.openai.com/api/docs/pricing',
+    4: 'https://platform.claude.com/docs/en/about-claude/pricing',
+    6: 'https://api-docs.deepseek.com/quick_start/pricing',
+    7: 'https://www.huaweicloud.com/intl/en-us/pricing/calculator.html',
+    9: 'https://platform.minimax.io/docs/pricing/overview',
+    10: 'https://docs.magnific.com/pricing',
+}
 UNIDADES_NO_TOKEN = ('imagen', 'segundo')
 
 # Precio por defecto si el modelo no está en la tabla (conservador ~ gpt-4o-mini)
@@ -197,13 +217,15 @@ def limpiar_cache_precios():
 def _tarifa_en_base(m: str, solo_exacto: bool = False):
     """Precio editable del modelo: coincidencia exacta o, si no, por el prefijo más largo; None si no hay fila."""
     precios = precios_en_base()
+    if _fila_unidad(m)[0] is not None:
+        return None
     if m in precios:
         return precios[m]
     if solo_exacto:
         return None
     mejor = None
     for clave, precio in precios.items():
-        if m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
+        if clave not in PRECIOS_USD_POR_UNIDAD and m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
             mejor = (clave, precio)
     return mejor[1] if mejor else None
 
@@ -252,25 +274,101 @@ def costo_referencia_usd(tokens_entrada: int, tokens_salida: int,
     return (ti * p_in + to * p_out) / 1_000_000.0
 
 
+def _fila_unidad(m):
+    """(clave, (USD por unidad de la tabla, unidad)) de `PRECIOS_USD_POR_UNIDAD` para el modelo `m` (minúsculas): exacta o
+    por el prefijo más largo; (None, None) si no es un modelo de unidad."""
+    if m in PRECIOS_USD_POR_UNIDAD:
+        return m, PRECIOS_USD_POR_UNIDAD[m]
+    mejor = None
+    for clave, valor in PRECIOS_USD_POR_UNIDAD.items():
+        if m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
+            mejor = (clave, valor)
+    return mejor if mejor else (None, None)
+
+
+def es_modelo_de_unidad(modelo):
+    return _fila_unidad((modelo or '').strip().lower())[0] is not None
+
+
+def _precio_propio(m, clave):
+    """USD por unidad de presentación que escribió el administrador (fila de `PrecioModeloIA` del modelo o de su clave en la
+    tabla), o None si no escribió ninguno."""
+    precios = precios_en_base()
+    for candidata in (m, clave):
+        if candidata in precios:
+            return precios[candidata][0]
+    return None
+
+
 def precio_por_unidad(modelo: str, unidad: str):
-    """USD por imagen o por segundo de `modelo` en `PRECIOS_USD_POR_UNIDAD` (exacto o por el prefijo más largo), o
-    None si no está o es de otra unidad."""
+    """USD por imagen o por segundo de `modelo`: el que escribió el administrador en Modelos y precios (fila de
+    `PrecioModeloIA`, con la caché de 60 s; en la pista de música se escribe por pista y aquí vuelve por segundo) o, si no
+    escribió ninguno, el de `PRECIOS_USD_POR_UNIDAD` (exacto o por el prefijo más largo). None si no está o es de otra unidad."""
     m = (modelo or '').strip().lower()
     if not m or unidad not in UNIDADES_NO_TOKEN:
         return None
-    fila = PRECIOS_USD_POR_UNIDAD.get(m)
-    if fila is None:
-        mejor = None
-        for clave, valor in PRECIOS_USD_POR_UNIDAD.items():
-            if m.startswith(clave) and (mejor is None or len(clave) > len(mejor[0])):
-                mejor = (clave, valor)
-        fila = mejor[1] if mejor else None
-    return fila[0] if fila and fila[1] == unidad else None
+    clave, fila = _fila_unidad(m)
+    if fila is None or fila[1] != unidad:
+        return None
+    propio = _precio_propio(m, clave)
+    if propio is None:
+        return fila[0]
+    return propio / PRESENTACION_UNIDAD.get(clave, ('', 1))[1]
 
 
 def precio_por_confirmar(modelo):
-    """True si el precio de `modelo` en `PRECIOS_USD_POR_UNIDAD` es una estimación sin confirmar con el proveedor."""
-    return (modelo or '').strip().lower() in PRECIOS_POR_CONFIRMAR
+    """True si el precio de `modelo` es una estimación sin confirmar: está en `PRECIOS_POR_CONFIRMAR` y el administrador
+    todavía no escribió el suyo."""
+    m = (modelo or '').strip().lower()
+    clave = _fila_unidad(m)[0]
+    return clave in PRECIOS_POR_CONFIRMAR and _precio_propio(m, clave) is None
+
+
+def _texto_precio(valor):
+    return f'{float(valor):.4f}'.rstrip('0').rstrip('.') or '0'
+
+
+def filas_unidad(propias=None):
+    """Lo que pinta «Precios por unidad» en Modelos y precios: una fila por modelo de `PRECIOS_USD_POR_UNIDAD` con su
+    unidad de presentación, el precio estimado como sugerencia, el precio que escribió el administrador (`propias`: {modelo en
+    minúsculas: fila de PrecioModeloIA}), si sigue por confirmar y el enlace oficial."""
+    propias = propias or {}
+    filas = []
+    for clave, (precio, unidad) in PRECIOS_USD_POR_UNIDAD.items():
+        rotulo, divisor = PRESENTACION_UNIDAD.get(clave, (ROTULO_UNIDAD[unidad], 1))
+        propia = propias.get(clave)
+        filas.append({'modelo': clave, 'rotulo': rotulo, 'sugerido': _texto_precio(precio * divisor),
+                      'precio': _texto_precio(propia.precio_entrada) if propia is not None else '',
+                      'propio': propia is not None, 'id': propia.pk if propia is not None else '',
+                      'por_confirmar': clave in PRECIOS_POR_CONFIRMAR and propia is None,
+                      'enlace': enlace_precios(clave)})
+    return filas
+
+
+PREFIJOS_PROVEEDOR = (('magnific-', 10), ('minimax', 9), ('image-01', 9), ('hailuo', 9), ('gemini', 2), ('gpt-', 3),
+                      ('o1', 3), ('text-embedding', 3), ('claude', 4), ('deepseek-chat', 6), ('deepseek-reasoner', 6))
+
+
+def enlace_precios(modelo, proveedores=None):
+    """Página oficial de precios del proveedor de `modelo`, o '' si no lleva (gratuito, local o por suscripción) o no se
+    conoce. `proveedores` es {modelo en minúsculas: id de proveedor} de las claves reales (`ApiKeyIA`); sin él, o sin ese modelo,
+    se adivina por el nombre."""
+    m = (modelo or '').strip().lower()
+    proveedor = (proveedores or {}).get(m)
+    if proveedor is None:
+        proveedor = next((pid for prefijo, pid in PREFIJOS_PROVEEDOR if m.startswith(prefijo)), None)
+    return ENLACES_PRECIOS.get(proveedor, '')
+
+
+def proveedores_de(modelos):
+    """{modelo en minúsculas: id de proveedor} de las claves reales (`ApiKeyIA`) de esos modelos. {} si la lectura falla."""
+    try:
+        from crm.models import ApiKeyIA
+        bajos = {(m or '').strip().lower() for m in modelos}
+        return {k.modelo.strip().lower(): k.proveedor for k in ApiKeyIA.objects.filter(status=True).only('modelo', 'proveedor')
+                if k.modelo.strip().lower() in bajos}
+    except Exception:
+        return {}
 
 
 def texto_precio_imagen(modelo):
@@ -281,10 +379,12 @@ def texto_precio_imagen(modelo):
 
 
 def costo_unidades(modelo: str, unidad: str, unidades, tokens_entrada: int = 0, tokens_salida: int = 0) -> float:
-    """Costo USD de imágenes o segundos de video. Una fila exacta en `PrecioModeloIA` manda (por tokens); si no, el
-    precio por unidad; si el modelo no tiene, el cálculo por tokens equivalentes."""
+    """Costo USD de imágenes o segundos de video. En un modelo de `PRECIOS_USD_POR_UNIDAD` manda el precio por unidad (el
+    que escribió el administrador o el de la tabla); en otro, una fila exacta de `PrecioModeloIA` manda por tokens; si el
+    modelo no tiene precio, el cálculo por tokens equivalentes."""
     m = (modelo or '').strip().lower()
-    precio = None if _tarifa_en_base(m, solo_exacto=True) is not None else precio_por_unidad(m, unidad)
+    precio = precio_por_unidad(m, unidad) if es_modelo_de_unidad(m) else (
+        None if _tarifa_en_base(m, solo_exacto=True) is not None else precio_por_unidad(m, unidad))
     if precio is None or unidades is None:
         return costo_usd(modelo, tokens_entrada, tokens_salida)
     return float(unidades) * precio

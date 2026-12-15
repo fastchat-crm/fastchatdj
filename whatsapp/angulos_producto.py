@@ -117,8 +117,9 @@ def contexto(usuario, admin=False):
              'Tarda unos minutos y puedes seguir trabajando. Nada cambia hasta que la uses. Cuenta para el tope de IA del mes.')
     return {'opciones': generacion_camara.opciones(), 'productos': productos_de(usuario), 'sirve': sirve,
             'aviso': '' if sirve else TEXTO_CLAVE_NO_SIRVE, 've_costos': bool(admin),
-            'costo': (f'Costo estimado ≈ {precio:.2f} USD por vista, que se suma al consumo de IA del cliente '
-                      f'(precio por confirmar).'.replace('.', ',', 1) if admin and precio else ''),
+            'costo': (f'Costo estimado ≈ {precio:.2f} USD por vista, que se suma al consumo de IA del cliente'
+                      f'{" (precio por confirmar)" if costos_ia.precio_por_confirmar(magnific.MODELO_CAMARA) else ""}.'
+                      .replace('.', ',', 1) if admin and precio else ''),
             'pasara_una': texto.format(n='1', s=''), 'pasara_varias': texto.format(n='{n}', s='es'),
             'maximo': MAX_VISTAS}
 

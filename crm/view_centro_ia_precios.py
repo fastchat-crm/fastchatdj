@@ -40,8 +40,10 @@ def _ok(mensaje):
     return JsonResponse({'error': False, 'message': mensaje})
 
 
-def _precio(valor, etiqueta):
-    texto = (valor or '').strip().replace(',', '.') or '0'
+def _precio(valor, etiqueta, unidad='por millón de tokens', obligatorio=False):
+    texto = (valor or '').strip().replace(',', '.') or ('' if obligatorio else '0')
+    if not texto:
+        raise ValueError(f'{etiqueta}: escribe el precio en USD {unidad}, por ejemplo 0.05.')
     try:
         numero = Decimal(texto)
     except InvalidOperation:
@@ -49,7 +51,7 @@ def _precio(valor, etiqueta):
     if not numero.is_finite() or numero < 0:
         raise ValueError(f'{etiqueta}: no puede ser negativo.')
     if numero > PRECIO_MAXIMO:
-        raise ValueError(f'{etiqueta}: el máximo es {PRECIO_MAXIMO} USD por millón de tokens.')
+        raise ValueError(f'{etiqueta}: el máximo es {PRECIO_MAXIMO} USD {unidad}.')
     if -numero.as_tuple().exponent > 4:
         raise ValueError(f'{etiqueta}: use como máximo 4 decimales.')
     return numero
@@ -77,9 +79,15 @@ def contexto(parte=''):
         filas.append({'tope': tope, 'tipo': 'Agente' if tope.agente_id else 'Cliente',
                       'nombre': tope.agente.nombre if tope.agente_id else _nombre_perfil(tope.perfil),
                       'usado': usado, 'pct': min(100, round(usado * 100 / tope.tope_tokens)) if tope.tope_tokens else 0})
-    precios = [] if parte == 'topes' else list(
-        PrecioModeloIA.objects.filter(status=True).order_by('modelo')[:LIMITE_FILAS])
-    return {'precios': precios, 'filas_topes': filas, 'precio_maximo': PRECIO_MAXIMO, 'parte': parte}
+    todas = [] if parte == 'topes' else list(PrecioModeloIA.objects.filter(status=True).order_by('modelo')[:LIMITE_FILAS])
+    propias = {p.modelo.strip().lower(): p for p in todas if costos_ia.es_modelo_de_unidad(p.modelo)}
+    precios = [p for p in todas if p.modelo.strip().lower() not in propias]
+    proveedores = costos_ia.proveedores_de([p.modelo for p in precios])
+    for fila in precios:
+        fila.enlace = costos_ia.enlace_precios(fila.modelo, proveedores)
+    unidades = [] if parte == 'topes' else costos_ia.filas_unidad(propias)
+    return {'precios': precios, 'unidades': unidades, 'revision_enlaces': costos_ia.REVISION_ENLACES, 'filas_topes': filas,
+            'precio_maximo': PRECIO_MAXIMO, 'parte': parte}
 
 
 def _nombre_perfil(perfil):
@@ -102,6 +110,25 @@ def guardar_precio(request):
     modelo = (request.POST.get('modelo') or '').strip()
     if not NOMBRE_MODELO.match(modelo):
         return _error('Modelo: escribe el nombre del modelo (letras, números, punto, guion, dos puntos y barra).')
+    if 'precio' in request.POST:
+        # «Precios por unidad»: USD por imagen, segundo, pista o vista (ver `costos_ia.PRESENTACION_UNIDAD`); desde que se
+        # escribe, el modelo deja de estar «por confirmar».
+        clave = modelo.lower()
+        if clave not in costos_ia.PRECIOS_USD_POR_UNIDAD:
+            return _error('Ese modelo no se cobra por unidad: usa la tabla de precios por millón de tokens.')
+        unidad = costos_ia.PRESENTACION_UNIDAD.get(
+            clave, (costos_ia.ROTULO_UNIDAD[costos_ia.PRECIOS_USD_POR_UNIDAD[clave][1]],))[0]
+        try:
+            precio = _precio(request.POST.get('precio'), 'Precio', unidad, obligatorio=True)
+        except ValueError as ex:
+            return _error(str(ex))
+        fila = PrecioModeloIA.objects.filter(status=True, modelo__iexact=clave).first() or PrecioModeloIA(modelo=clave)
+        fila.precio_entrada, fila.precio_salida, fila.suscripcion = precio, Decimal('0'), False
+        fila.notas = f'USD {unidad} (precio escrito por el administrador)'
+        fila.save(request=request)
+        costos_ia.limpiar_cache_precios()
+        log(f'Precio del modelo {fila.modelo}: {precio} USD {unidad}', request, 'change', obj=fila.id)
+        return _ok('Precio guardado.')
     try:
         entrada = _precio(request.POST.get('precio_entrada'), 'Precio de entrada')
         salida = _precio(request.POST.get('precio_salida'), 'Precio de salida')
