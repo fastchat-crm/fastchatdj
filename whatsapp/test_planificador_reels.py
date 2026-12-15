@@ -860,7 +860,7 @@ class PantallaTest(Base):
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
         self.assertIn('/static/css/whatsapp/planificador.css?v4.3', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.4', plantilla)
+        self.assertIn('/static/js/whatsapp/planificador.js?v3.5', plantilla)
 
     def test_el_punto_del_carrusel_mide_44_en_celular(self):
         with open(os.path.join(RAIZ, 'static/css/whatsapp/planificador.css'), encoding='utf-8') as archivo:

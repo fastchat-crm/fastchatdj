@@ -60,6 +60,12 @@
         }
         var instagram = modal.querySelector('input[name="cuentas"][data-pl-red="instagram"]:checked');
         var limite = parseInt(instagram ? cuenta.dataset.plLimiteIg : cuenta.dataset.plLimite, 10);
+        modal.querySelectorAll('.pl-como-fila:not([hidden])').forEach(function (fila) {
+            var propio = parseInt(fila.dataset.plLimite, 10);
+            if (propio && propio < limite) {
+                limite = propio;
+            }
+        });
         var largo = texto.value.length;
         cuenta.textContent = fcF('%1 de %2 caracteres', miles(largo), miles(limite));
         cuenta.classList.toggle('pl-excedido', largo > limite);
@@ -244,6 +250,8 @@
             contar();
         }
     });
+
+    modal.addEventListener('pl:como', contar);
 
     modal.addEventListener('change', function (evento) {
         if (evento.target.name === 'cuentas') {
@@ -1400,6 +1408,7 @@
     if (!modal) {
         return;
     }
+    var NOMBRES_RED = {instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn', youtube: 'YouTube'};
     var NOMBRES = {2: fcT('Siguiente: dónde'), 3: fcT('Siguiente: contenido'), 4: fcT('Siguiente: cuándo')};
 
     function formulario() {
@@ -1428,10 +1437,20 @@
         var cuentas = form.querySelectorAll('input[name="cuentas"]:checked').length;
         var ahora = form.querySelector('#pl-cuando-ahora');
         var texto = form.querySelector('#pl-texto');
+        var titulo = form.querySelector('#pl-titulo');
+        var nombres = [];
+        form.querySelectorAll('input[name="cuentas"]:checked').forEach(function (casilla) {
+            var nombre = NOMBRES_RED[casilla.dataset.plRed] || casilla.dataset.plRed;
+            if (nombres.indexOf(nombre) === -1) {
+                nombres.push(nombre);
+            }
+        });
+        var conIa = form.querySelector('input[data-pl-ia-texto]') && form.querySelector('input[data-pl-ia-texto]').value === '1';
+        var largo = texto ? texto.value.trim().length : 0;
         var resumenes = {
             1: tipo ? tipo.dataset.plTipoNombre : '—',
-            2: cuentas === 1 ? fcT('1 cuenta') : fcF('%s cuentas', cuentas),
-            3: form.querySelector('[data-pl-ia-texto]') && form.querySelector('[data-pl-ia-texto]').value === '1' ? fcT('Con IA') : (texto && texto.value.trim() ? fcT('A mano') : '—'),
+            2: cuentas === 0 ? '—' : nombres.join(', ') + (cuentas > nombres.length ? ' · ' + fcF('%s cuentas', cuentas) : ''),
+            3: (titulo && titulo.value.trim() ? titulo.value.trim() : '—') + (largo ? ' · ' + fcF('%s caracteres', largo) : '') + (conIa ? ' · ' + fcT('Con IA') : ''),
             4: ahora && ahora.checked ? fcT('Ahora') : textoFecha((form.querySelector('#pl-fecha') || {}).value)
         };
         Object.keys(resumenes).forEach(function (numero) {
@@ -1442,7 +1461,7 @@
         });
         var pie = form.querySelector('[data-pl-pie-resumen]');
         if (pie) {
-            pie.textContent = (tipo ? tipo.dataset.plTipoNombre : '') + (cuentas ? ' · ' + resumenes[2] : '');
+            pie.textContent = (tipo ? tipo.dataset.plTipoNombre : '') + (cuentas ? ' · ' + (cuentas === 1 ? fcT('1 cuenta') : fcF('%s cuentas', cuentas)) : '');
         }
     }
 
@@ -1566,6 +1585,13 @@
             video(form);
         }
         resumir(form);
+    });
+
+    modal.addEventListener('input', function (evento) {
+        var form = formulario();
+        if (form && form.dataset.plPaso && (evento.target.id === 'pl-titulo' || evento.target.id === 'pl-texto')) {
+            resumir(form);
+        }
     });
 
     modal.addEventListener('keydown', function (evento) {
@@ -2205,5 +2231,332 @@
         document.querySelectorAll('.pl-modal-red').forEach(function (modal) {
             delete modal.dataset.plEnviado;
         });
+    });
+})();
+
+(function () {
+    'use strict';
+    var modal = document.getElementById('pl-modal-pieza');
+    if (!modal) {
+        return;
+    }
+    var NOMBRES = {instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn', youtube: 'YouTube'};
+    var propuesta = null;
+
+    function formulario() {
+        return modal.querySelector('form[data-pl-pasos]');
+    }
+
+    function tipo(form) {
+        var elegido = form.querySelector('input[name="tipo"]:checked');
+        return elegido ? elegido.value : 'publicacion';
+    }
+
+    function redes(form) {
+        var lista = [];
+        form.querySelectorAll('input[name="cuentas"]:checked').forEach(function (casilla) {
+            if (lista.indexOf(casilla.dataset.plRed) === -1) {
+                lista.push(casilla.dataset.plRed);
+            }
+        });
+        return lista;
+    }
+
+    function como(form) {
+        var marcadas = [];
+        form.querySelectorAll('input[name="cuentas"]:checked').forEach(function (casilla) {
+            marcadas.push(casilla.value);
+        });
+        var actual = tipo(form);
+        var visibles = 0;
+        form.querySelectorAll('.pl-como-fila').forEach(function (fila) {
+            var ver = marcadas.indexOf(fila.dataset.plComoCuenta) !== -1 && fila.dataset.plComoTipo === actual;
+            fila.hidden = !ver;
+            visibles += ver ? 1 : 0;
+        });
+        var vacio = form.querySelector('[data-pl-como-vacio]');
+        if (vacio) {
+            vacio.hidden = visibles > 0;
+        }
+        form.dispatchEvent(new CustomEvent('pl:como', {bubbles: true}));
+    }
+
+    function limiteDe(form, red) {
+        var limite = 0;
+        var casilla = form.querySelector('input[name="cuentas"][data-pl-red="' + red + '"]:checked');
+        var fila = casilla ? form.querySelector('.pl-como-fila[data-pl-como-cuenta="' + casilla.value + '"][data-pl-como-tipo="' + tipo(form) + '"]') : null;
+        if (fila) {
+            limite = parseInt(fila.dataset.plLimite, 10) || 0;
+        }
+        return limite || 5000;
+    }
+
+    function miles(numero) {
+        return String(numero).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function pestanas(form) {
+        var elegidas = redes(form);
+        var tabs = form.querySelectorAll('[data-pl-tab-red]');
+        var activa = form.querySelector('[data-pl-tab-red].active:not([hidden])');
+        tabs.forEach(function (tab) {
+            tab.hidden = elegidas.indexOf(tab.dataset.plTabRed) === -1;
+        });
+        var vacio = form.querySelector('[data-pl-red-vacio]');
+        if (vacio) {
+            vacio.hidden = elegidas.length > 0;
+        }
+        if (!activa && elegidas.length) {
+            activar(form, elegidas[0]);
+        } else if (activa) {
+            activar(form, activa.dataset.plTabRed);
+        } else {
+            activar(form, '');
+        }
+        elegidas.forEach(function (red) {
+            sincronizar(form, red);
+        });
+    }
+
+    function activar(form, red) {
+        form.querySelectorAll('[data-pl-tab-red]').forEach(function (tab) {
+            var activa = tab.dataset.plTabRed === red && !tab.hidden;
+            tab.classList.toggle('active', activa);
+            tab.setAttribute('aria-selected', activa ? 'true' : 'false');
+        });
+        form.querySelectorAll('[data-pl-panel-red]').forEach(function (panel) {
+            panel.hidden = panel.dataset.plPanelRed !== red;
+        });
+    }
+
+    function sincronizar(form, red) {
+        var campo = form.querySelector('[data-pl-texto-red="' + red + '"]');
+        var general = form.querySelector('#pl-texto');
+        var caja = form.querySelector('[data-pl-panel-red="' + red + '"]');
+        if (!campo || !general || !caja) {
+            return;
+        }
+        var limite = limiteDe(form, red);
+        var cuenta = caja.querySelector('[data-pl-red-cuenta]');
+        var largo = (campo.value || general.value).length;
+        cuenta.textContent = fcF('%1 de %2 caracteres', miles(largo), miles(limite));
+        cuenta.classList.toggle('pl-excedido', largo > limite);
+        caja.querySelector('[data-pl-red-ayuda]').textContent = campo.value && campo.value !== general.value ? fcF('Esta versión sale solo en %s.', NOMBRES[red]) : fcF('Sin cambios: en %s sale el texto general.', NOMBRES[red]);
+    }
+
+    function adaptar(form) {
+        var caja = form.querySelector('[data-pl-adaptar-caja]');
+        var casilla = form.querySelector('[data-pl-adaptar]');
+        if (!caja || !casilla) {
+            return;
+        }
+        caja.hidden = !casilla.checked;
+        if (!casilla.checked) {
+            return;
+        }
+        var general = form.querySelector('#pl-texto');
+        form.querySelectorAll('[data-pl-texto-red]').forEach(function (campo) {
+            if (!campo.value && general.value) {
+                campo.value = general.value;
+                campo.dataset.plIgual = '1';
+            }
+        });
+        pestanas(form);
+    }
+
+    function seguirGeneral(form) {
+        var general = form.querySelector('#pl-texto');
+        form.querySelectorAll('[data-pl-texto-red]').forEach(function (campo) {
+            if (campo.dataset.plIgual === '1') {
+                campo.value = general.value;
+            }
+        });
+        pestanas(form);
+    }
+
+    function iniciar() {
+        var form = formulario();
+        if (!form || form.dataset.plComoIniciado === '1') {
+            return;
+        }
+        form.dataset.plComoIniciado = '1';
+        var general = form.querySelector('#pl-texto');
+        form.querySelectorAll('[data-pl-texto-red]').forEach(function (campo) {
+            campo.dataset.plIgual = campo.value === '' || campo.value === general.value ? '1' : '0';
+        });
+        como(form);
+        adaptar(form);
+    }
+
+    modal.addEventListener('show.bs.modal', iniciar);
+    if (modal.dataset.plAbierto === '1') {
+        iniciar();
+    }
+
+    modal.addEventListener('change', function (evento) {
+        var form = formulario();
+        if (!form) {
+            return;
+        }
+        if (evento.target.name === 'cuentas' || evento.target.name === 'tipo') {
+            como(form);
+            if (form.querySelector('[data-pl-adaptar]:checked')) {
+                pestanas(form);
+            }
+        }
+        if (evento.target.matches('[data-pl-adaptar]')) {
+            adaptar(form);
+        }
+    });
+
+    modal.addEventListener('input', function (evento) {
+        var form = formulario();
+        if (!form) {
+            return;
+        }
+        if (evento.target.id === 'pl-texto' && form.querySelector('[data-pl-adaptar]:checked')) {
+            seguirGeneral(form);
+        }
+        if (evento.target.matches('[data-pl-texto-red]')) {
+            evento.target.dataset.plIgual = evento.target.value === form.querySelector('#pl-texto').value ? '1' : '0';
+            sincronizar(form, evento.target.dataset.plTextoRed);
+        }
+    });
+
+    modal.addEventListener('click', function (evento) {
+        var tab = evento.target.closest('[data-pl-tab-red]');
+        if (tab && formulario()) {
+            activar(formulario(), tab.dataset.plTabRed);
+        }
+    });
+
+    function estado(caja, texto) {
+        caja.textContent = texto;
+    }
+
+    function pedir(boton, soloRedes) {
+        var form = formulario();
+        var caja = form.querySelector('[data-pl-pt]');
+        var aviso = caja.querySelector('[data-pl-pt-estado]');
+        var idea = caja.querySelector('[data-pl-pt-idea]').value.trim();
+        var titulo = form.querySelector('#pl-titulo').value.trim();
+        var general = form.querySelector('#pl-texto').value;
+        var elegidas = redes(form);
+        if (!idea && !titulo && !general.trim()) {
+            estado(aviso, fcT('Escribe una idea corta o el título de la pieza.'));
+            caja.querySelector('[data-pl-pt-idea]').focus();
+            return;
+        }
+        var datos = new FormData();
+        datos.append('action', 'ia_texto');
+        datos.append('idea', idea);
+        datos.append('titulo', titulo);
+        datos.append('texto', soloRedes ? general : '');
+        datos.append('tipo', tipo(form));
+        datos.append('redes', elegidas.join(','));
+        datos.append('adaptar', soloRedes || form.querySelector('[data-pl-adaptar]:checked') ? '1' : '0');
+        datos.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+        var botones = form.querySelectorAll('[data-pl-pt-pedir], [data-pl-adaptar-ia]');
+        botones.forEach(function (b) { b.disabled = true; });
+        estado(aviso, fcT('Pensando...'));
+        fetch(caja.dataset.plPtUrl, {method: 'POST', body: datos, credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (respuesta) { return respuesta.json(); })
+            .then(function (json) {
+                if (json.error) {
+                    estado(aviso, json.message);
+                    return;
+                }
+                estado(aviso, '');
+                mostrar(form, json, soloRedes);
+            })
+            .catch(function () { estado(aviso, fcT('No se pudo completar la propuesta. Inténtalo de nuevo.')); })
+            .then(function () { botones.forEach(function (b) { b.disabled = false; }); });
+    }
+
+    function mostrar(form, json, soloRedes) {
+        var caja = form.querySelector('[data-pl-pt]');
+        var titulo = form.querySelector('#pl-titulo').value.trim();
+        var general = form.querySelector('#pl-texto').value;
+        propuesta = {datos: json, soloRedes: soloRedes};
+        caja.querySelector('[data-pl-pt-propuesta]').hidden = false;
+        var antes = !soloRedes && (titulo || general.trim());
+        caja.querySelector('[data-pl-pt-antes-caja]').hidden = !antes;
+        caja.querySelector('[data-pl-pt-antes-titulo]').textContent = titulo;
+        caja.querySelector('[data-pl-pt-antes-texto]').textContent = general;
+        caja.querySelector('[data-pl-pt-despues-caja]').hidden = !!soloRedes;
+        caja.querySelector('[data-pl-pt-despues-caja]').classList.toggle('col-md-6', !!antes);
+        caja.querySelector('[data-pl-pt-titulo]').textContent = json.titulo;
+        caja.querySelector('[data-pl-pt-texto]').textContent = json.texto;
+        caja.querySelector('[data-pl-pt-cuenta]').textContent = fcF('%1 de %2 caracteres', miles(json.texto.length), miles(json.caracteres)) + (json.max_hashtags ? ' · ' + fcF('%1 de %2 hashtags', json.hashtags.length, json.max_hashtags) : (json.hashtags.length ? ' · ' + fcF('%s hashtags', json.hashtags.length) : ''));
+        var porRed = caja.querySelector('[data-pl-pt-redes]');
+        porRed.textContent = '';
+        Object.keys(json.textos_red || {}).forEach(function (red) {
+            var fila = document.createElement('div');
+            fila.className = 'pl-ia-texto';
+            var nombre = document.createElement('strong');
+            nombre.textContent = NOMBRES[red] || red;
+            var texto = document.createElement('div');
+            texto.textContent = json.textos_red[red];
+            fila.appendChild(nombre);
+            fila.appendChild(texto);
+            porRed.appendChild(fila);
+        });
+        caja.querySelector('[data-pl-pt-redes-caja]').hidden = !Object.keys(json.textos_red || {}).length;
+        caja.querySelector('[data-pl-pt-propuesta]').scrollIntoView({block: 'nearest'});
+    }
+
+    function usar(form) {
+        if (!propuesta) {
+            return;
+        }
+        var datos = propuesta.datos;
+        var general = form.querySelector('#pl-texto');
+        if (!propuesta.soloRedes) {
+            form.querySelector('#pl-titulo').value = datos.titulo;
+            general.value = datos.texto;
+            var marca = form.querySelector('input[data-pl-ia-texto]');
+            if (marca) {
+                marca.value = '1';
+            }
+            general.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        var conRedes = Object.keys(datos.textos_red || {});
+        if (conRedes.length) {
+            var casilla = form.querySelector('[data-pl-adaptar]');
+            if (casilla) {
+                casilla.checked = true;
+                adaptar(form);
+            }
+            conRedes.forEach(function (red) {
+                var campo = form.querySelector('[data-pl-texto-red="' + red + '"]');
+                if (campo) {
+                    campo.value = datos.textos_red[red];
+                    campo.dataset.plIgual = '0';
+                }
+            });
+            pestanas(form);
+        }
+        form.querySelector('[data-pl-pt-propuesta]').hidden = true;
+        propuesta = null;
+        form.querySelector('#pl-titulo').dispatchEvent(new Event('input', {bubbles: true}));
+        form.querySelector('#pl-titulo').focus();
+    }
+
+    modal.addEventListener('click', function (evento) {
+        var form = formulario();
+        var boton = evento.target.closest('[data-pl-pt-pedir], [data-pl-adaptar-ia], [data-pl-pt-usar], [data-pl-pt-descartar]');
+        if (!form || !boton) {
+            return;
+        }
+        if (boton.hasAttribute('data-pl-pt-pedir')) {
+            pedir(boton, false);
+        } else if (boton.hasAttribute('data-pl-adaptar-ia')) {
+            pedir(boton, true);
+        } else if (boton.hasAttribute('data-pl-pt-usar')) {
+            usar(form);
+        } else {
+            form.querySelector('[data-pl-pt-propuesta]').hidden = true;
+            propuesta = null;
+        }
     });
 })();

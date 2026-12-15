@@ -1,0 +1,123 @@
+.pl-como {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--pl-borde, #e2e7f1);
+    border-radius: 12px;
+    background: #f7f9fc;
+}
+
+.pl-como .pl-subtitulo {
+    margin-top: 0;
+}
+
+.pl-como-lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pl-como-fila {
+    margin: 0;
+    padding: 8px 0;
+    border-top: 1px solid var(--pl-borde, #e2e7f1);
+    font-size: .875rem;
+}
+
+.pl-como-lista > .pl-como-fila:first-of-type {
+    border-top: 0;
+}
+
+.pl-como-cuenta {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pl-como-cuenta i {
+    margin-right: 8px;
+}
+
+.pl-como-etiqueta {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    color: #111827;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.pl-como-datos {
+    color: var(--fc-texto-suave, #4f566e);
+}
+
+.pl-como-datos > span + span::before {
+    content: "\00b7";
+    margin: 0 6px;
+}
+
+.pl-como-nota {
+    color: var(--fc-texto-suave, #4f566e);
+    font-size: .8125rem;
+}
+
+.pl-opcional {
+    min-width: 0;
+    margin: 24px 0 0;
+    padding: 4px 16px 16px;
+    border: 1px solid var(--pl-borde, #e2e7f1);
+    border-radius: 12px;
+}
+
+.pl-opcional > .pl-subtitulo {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0 8px;
+}
+
+.pl-opcional > .pl-campo {
+    margin-top: 16px;
+}
+
+.pl-por-red-caja {
+    margin-top: 12px;
+}
+
+.pl-tabs {
+    flex-wrap: wrap;
+}
+
+.pl-tabs .nav-link {
+    min-height: 38px;
+}
+
+.pl-tab-panel {
+    margin-top: 12px;
+}
+
+.pl-pt .form-control {
+    min-height: 38px;
+}
+
+.pl-pt-pasara {
+    margin-top: 12px;
+}
+
+.pl-pt-pasara p {
+    font-size: .875rem;
+}
+
+.pl-pt .pl-ia-texto + .pl-ia-texto {
+    margin-top: 8px;
+}
+
+@media (max-width: 767.98px) {
+    .pl-tabs .nav-link,
+    .pl-pt .form-control {
+        min-height: 44px;
+    }
+}
+
+.pl-tabs .nav-link.active {
+    border-bottom-color: var(--fc-btn-primario, #0d6efd);
+}

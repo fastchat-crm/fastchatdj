@@ -39,6 +39,20 @@
                         <label class="btn pl-opcion pl-btn" for="pl-cuenta-{{ c.id }}"><span class="pl-opcion-marca" aria-hidden="true"><i class="fa fa-check"></i></span><i class="{{ c.icono }} pl-red-{{ c.red }}" aria-hidden="true"></i><span class="pl-opcion-nombre">{{ c.nombre }}</span>{% if not c.conectada %}<span class="pl-opcion-nota">{% trans "desconectada" %}</span>{% endif %}<span class="pl-opcion-nota" data-pl-no-admite{% if form.tipo.value in c.tipos %} hidden{% endif %}>{% trans "no admite este tipo" %}</span></label>
                     {% endfor %}
                 </div>
+                <div class="pl-como" data-pl-como aria-live="polite">
+                    <h4 class="pl-subtitulo">{% trans "Así sale en cada red" %}</h4>
+                    <p class="pl-ayuda" data-pl-como-vacio>{% trans "Marca una cuenta para ver cómo sale." %}</p>
+                    <ul class="pl-como-lista">
+                        {% for c in opciones_cuentas %}{% for f in c.formas %}
+                            <li class="pl-como-fila row g-2 align-items-center" data-pl-como-cuenta="{{ c.id }}" data-pl-como-tipo="{{ f.tipo }}" data-pl-limite="{{ f.limite }}" data-pl-hashtags="{{ f.hashtags }}" hidden>
+                                <span class="pl-como-cuenta col-12 col-md-4"><i class="{{ c.icono }} pl-red-{{ c.red }}" aria-hidden="true"></i>{{ c.nombre }}</span>
+                                <span class="col-12 col-md-3"><span class="pl-como-etiqueta">{{ f.etiqueta|traducir }}</span></span>
+                                <span class="pl-como-datos col-12 col-md-5">{% if f.medida %}<span>{{ f.medida|traducir }}</span>{% endif %}{% if f.publica_texto %}<span>{% blocktrans trimmed with n=f.limite_miles %}hasta {{ n }} caracteres{% endblocktrans %}</span>{% if f.hashtags %}<span>{% blocktrans trimmed with n=f.hashtags %}{{ n }} hashtags{% endblocktrans %}</span>{% endif %}{% endif %}</span>
+                                {% if f.nota %}<span class="pl-como-nota col-12">{{ f.nota|traducir }}</span>{% endif %}
+                            </li>
+                        {% endfor %}{% endfor %}
+                    </ul>
+                </div>
                 <p class="pl-ayuda"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "Las cuentas que no admiten el tipo elegido salen apagadas y dicen por qué." %} <span class="pl-cuentas-resumen" id="pl-cuentas-resumen" aria-live="polite"></span></p>
                 <p class="pl-ayuda" data-pl-solo-carrusel{% if form.tipo.value != 'carrusel' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ texto_redes_carrusel }}</p>
                 <p class="pl-ayuda" data-pl-solo-video{% if form.tipo.value != 'video' %} hidden{% endif %}><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{% trans "Tu propio video sale como video en TikTok, LinkedIn y YouTube, y como reel en Instagram y Facebook. Si tu video no cumple lo que pide una red, esa cuenta se apaga con el motivo." %}</p>
@@ -102,13 +116,40 @@
                     {% elif ia_foco and pieza_form %}
                         <p class="pl-ayuda pl-ayuda-aviso"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ia_no_disponible|traducir }}</p>
                     {% endif %}
+                    {% if ia_texto_nueva %}
+                        <div class="pl-ia-caja pl-pt" data-pl-pt data-pl-pt-url="{{ url }}">
+                            <div class="pl-ia-cabecera"><strong><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {% trans "Proponer con IA" %}</strong><span class="pl-tenue">{% trans "Cuéntale la idea en una frase y propone el título, el texto y los hashtags con la voz de tu marca." %}</span></div>
+                            {% if ia_texto_aviso %}<p class="pl-ia-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ ia_texto_aviso|traducir }}</p>{% endif %}
+                            <label class="form-label" for="pl-pt-idea">{% trans "Tu idea" %} <span class="pl-tenue">{% trans "(opcional si ya escribiste el título)" %}</span></label>
+                            <input class="form-control pl-control" id="pl-pt-idea" type="text" maxlength="600" data-pl-pt-idea placeholder="{% trans "Por ejemplo: promoción de pan de masa madre este fin de semana" %}"{% if ia_texto_aviso %} disabled{% endif %}>
+                            <div class="pl-ia-acciones"><button type="button" class="btn btn-primary btn-sm" data-pl-pt-pedir{% if ia_texto_aviso %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Proponer" %}</button><span class="pl-tenue" data-pl-pt-estado role="status"></span></div>
+                            <div class="pl-ia-pasara pl-pt-pasara" role="note"><strong>{% trans "Esto es lo que pasará" %}</strong><p class="mb-0">{{ ia_texto_pasara_nueva|traducir }}</p></div>
+                            <div class="pl-ia-propuesta" data-pl-pt-propuesta hidden>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6" data-pl-pt-antes-caja hidden>
+                                        <div class="pl-tenue">{% trans "Antes" %}</div>
+                                        <div class="pl-ia-texto pl-ia-previo"><strong data-pl-pt-antes-titulo></strong><div data-pl-pt-antes-texto></div></div>
+                                    </div>
+                                    <div class="col-12" data-pl-pt-despues-caja>
+                                        <div class="pl-tenue" data-pl-pt-despues-rotulo>{% trans "Propuesta" %}</div>
+                                        <div class="pl-ia-texto"><strong data-pl-pt-titulo></strong><div data-pl-pt-texto></div><div class="pl-tenue" data-pl-pt-cuenta></div></div>
+                                    </div>
+                                    <div class="col-12" data-pl-pt-redes-caja hidden>
+                                        <div class="pl-tenue">{% trans "Versión por red" %}</div>
+                                        <div data-pl-pt-redes></div>
+                                    </div>
+                                </div>
+                                <div class="pl-ia-acciones"><button type="button" class="btn btn-primary btn-sm" data-pl-pt-usar><i class="fa fa-check me-2" aria-hidden="true"></i>{% trans "Usar esta propuesta" %}</button><button type="button" class="btn btn-light btn-sm" data-pl-pt-descartar>{% trans "Descartar" %}</button></div>
+                            </div>
+                        </div>
+                    {% endif %}
                     <input type="hidden" name="imagen_ia" value="{{ imagen_ia }}" data-pl-ia-token>
                     <input type="hidden" name="texto_ia" value="{% if form.data.texto_ia == '1' %}1{% endif %}" data-pl-ia-texto>
                     <div class="pl-ia-elegida" data-pl-ia-elegida role="status"{% if not imagen_ia %} hidden{% endif %}>
                         <span><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Usarás la imagen generada con IA. Se guarda cuando guardes el borrador." %}</span>
                         <button type="button" class="btn btn-light btn-sm" data-pl-ia-no-usar>{% trans "No usarla" %}</button>
                     </div>
-                    <p class="pl-separador" id="pl-sec-contenido"><span>{% if ia_disponible and pieza_form %}{% trans "o escríbelo tú" %}{% else %}{% trans "Contenido" %}{% endif %}</span></p>
+                    <p class="pl-separador" id="pl-sec-contenido"><span>{% if ia_disponible and pieza_form %}{% trans "o escríbelo tú" %}{% elif ia_texto_nueva %}{% trans "o escríbelo tú" %}{% else %}{% trans "Contenido" %}{% endif %}</span></p>
                     <div class="pl-campo">
                         <label class="form-label" for="pl-titulo">{% trans "Título" %}</label>
                         <input class="form-control pl-control{% if form.titulo.errors %} is-invalid{% endif %}" id="pl-titulo" name="titulo" type="text" maxlength="120" required value="{{ form.titulo.value|default_if_none:'' }}" aria-describedby="pl-titulo-ayuda">
@@ -232,14 +273,39 @@
                         <span class="pl-ayuda mb-0" id="pl-subir-video-nota">{{ texto_subir_video|traducir }}</span>
                     </div>
                     {% include 'whatsapp/planificador/_video_tiktok.html' %}
+                    <fieldset class="pl-opcional">
+                        <legend class="pl-subtitulo">{% trans "Opcional" %}</legend>
+                        <div class="pl-campo" data-pl-no-video{% if form.tipo.value == 'video' %} hidden{% endif %}>
+                            <label class="form-label" for="pl-enlace">{% trans "Enlace" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
+                            <input class="form-control pl-control{% if form.enlace.errors %} is-invalid{% endif %}" id="pl-enlace" name="enlace" type="url" maxlength="500" placeholder="https://" value="{{ form.enlace.value|default_if_none:'' }}" aria-describedby="pl-enlace-ayuda">
+                            <p class="pl-ayuda" id="pl-enlace-ayuda">{% trans "En Facebook sin imagen sale con vista previa; con imagen, al final del texto. En Instagram los enlaces no se pueden tocar. En una historia no se publica." %}</p>
+                            {% for error in form.enlace.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="pl-campo pl-por-red" data-pl-por-red>
+                            <input type="hidden" name="texto_por_red_envia" value="1">
+                            <div class="form-check pl-casilla">
+                                <input class="form-check-input" type="checkbox" id="pl-adaptar" name="texto_por_red" value="1" data-pl-adaptar{% if texto_por_red_activo %} checked{% endif %}>
+                                <label class="form-check-label" for="pl-adaptar">{% trans "Adaptar el texto a cada red" %}</label>
+                            </div>
+                            <p class="pl-ayuda">{% trans "Cada red puede llevar su propia versión: más corta, más profesional o con otra llamada a la acción. Lo que no cambies sale con el texto general." %}</p>
+                            <div class="pl-por-red-caja" data-pl-adaptar-caja{% if not texto_por_red_activo %} hidden{% endif %}>
+                                <ul class="nav nav-tabs pl-tabs" role="tablist" aria-label="{% trans "Texto por red" %}">
+                                    {% for r in redes_texto %}<li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" id="pl-tab-{{ r.red }}" aria-controls="pl-panel-{{ r.red }}" aria-selected="false" data-pl-tab-red="{{ r.red }}" hidden><i class="{{ r.icono }} pl-red-{{ r.red }} me-2" aria-hidden="true"></i>{{ r.nombre }}</button></li>{% endfor %}
+                                </ul>
+                                <p class="pl-ayuda" data-pl-red-vacio>{% trans "Marca una cuenta en el paso 2 para escribir su versión." %}</p>
+                                {% for r in redes_texto %}
+                                    <div class="pl-tab-panel" role="tabpanel" id="pl-panel-{{ r.red }}" aria-labelledby="pl-tab-{{ r.red }}" data-pl-panel-red="{{ r.red }}" hidden>
+                                        <textarea class="form-control pl-control{% if r.errores %} is-invalid{% endif %}" name="texto_red_{{ r.red }}" rows="5" maxlength="5000" data-pl-texto-red="{{ r.red }}" aria-label="{% blocktrans trimmed with nombre=r.nombre %}Texto para {{ nombre }}{% endblocktrans %}"{% if r.valor %} data-pl-propio="1"{% endif %}>{{ r.valor }}</textarea>
+                                        <div class="pl-ayuda pl-ayuda-linea"><span data-pl-red-ayuda></span><span class="pl-cuenta-texto" data-pl-red-cuenta aria-live="polite"></span></div>
+                                        {% for error in r.errores %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                                    </div>
+                                {% endfor %}
+                                <div class="pl-ia-acciones"><button type="button" class="btn btn-light btn-sm" data-pl-adaptar-ia{% if ia_texto_aviso or not ia_texto_nueva %} disabled{% endif %}><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{% trans "Proponer versiones con IA" %}</button><span class="pl-tenue" data-pl-adaptar-estado role="status"></span></div>
+                            </div>
+                        </div>
+                    </fieldset>
                     {% include 'whatsapp/planificador/_tiktok_opciones.html' %}
                     {% include 'whatsapp/planificador/_youtube_opciones.html' %}
-                    <div class="pl-campo" data-pl-no-video{% if form.tipo.value == 'video' %} hidden{% endif %}>
-                        <label class="form-label" for="pl-enlace">{% trans "Enlace" %} <span class="pl-tenue">{% trans "(opcional)" %}</span></label>
-                        <input class="form-control pl-control{% if form.enlace.errors %} is-invalid{% endif %}" id="pl-enlace" name="enlace" type="url" maxlength="500" placeholder="https://" value="{{ form.enlace.value|default_if_none:'' }}" aria-describedby="pl-enlace-ayuda">
-                        <p class="pl-ayuda" id="pl-enlace-ayuda">{% trans "En Facebook sin imagen sale con vista previa; con imagen, al final del texto. En Instagram los enlaces no se pueden tocar. En una historia no se publica." %}</p>
-                        {% for error in form.enlace.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-                    </div>
         </section>
         <section class="pl-paso-panel" data-pl-paso="4" aria-labelledby="pl-sec-cuando">
             <h3 class="pl-seccion" id="pl-sec-cuando">{% trans "4. ¿Cuándo sale?" %}</h3>
