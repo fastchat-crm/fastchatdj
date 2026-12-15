@@ -66,17 +66,16 @@ ESTADO_BORRADOR_IA = 'Borrador'
 
 
 def _estado_proveedor(funcion, aviso):
-    """(ok, texto) del chip de estado: el proveedor de la clave elegida para esa función, sin mostrar la clave."""
+    """(ok, texto) del chip de estado: solo si la IA de esa función está conectada, sin nombrar al proveedor ni la clave
+    (pedido del dueño 15-dic-2026)."""
     from crm import claves_defecto
     if aviso:
         return False, aviso
-    clave = claves_defecto.clave_elegida(funcion)
-    if clave is None:
-        return False, 'Sin proveedor configurado'
-    nombre = clave.get_proveedor_display()
-    return True, {claves_defecto.IMAGENES: f'{nombre} conectado · se crean imágenes reales',
-                  claves_defecto.VIDEO: f'{nombre} conectado para video',
-                  claves_defecto.GENERAL: f'Textos con {nombre}'}.get(funcion, nombre)
+    nombre = {claves_defecto.IMAGENES: 'IA de imágenes', claves_defecto.VIDEO: 'IA de video',
+              claves_defecto.GENERAL: 'IA de textos'}.get(funcion, 'IA')
+    if claves_defecto.clave_elegida(funcion) is None:
+        return False, f'{nombre} sin conectar'
+    return True, f'{nombre} conectada'
 
 
 def cuentas_por_red(usuario, pieza=None, elegidas=()):
