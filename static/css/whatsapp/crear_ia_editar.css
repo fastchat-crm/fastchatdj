@@ -413,3 +413,13 @@
         transition: none;
     }
 }
+
+.ed-voz-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: .8125rem;
+}

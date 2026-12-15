@@ -78,6 +78,51 @@
         }).then(function () { boton.disabled = false; });
     }
 
+    function contarVoz() {
+        var guion = A.$('[data-ed-voz-guion]');
+        if (!guion) { return; }
+        var n = guion.value.length;
+        A.texto('[data-ed-voz-contador]', String(n));
+        var nota = A.$('[data-ed-voz-pasara]');
+        var bloques = Math.ceil(n / 10);
+        nota.textContent = n ? 'Se crea con IA 1 voz en off que lee tu guion (' + n + ' caracteres, ' + bloques + ' bloques de 10). Puedes escucharla en la vista previa y moverla en la línea de tiempo. Cuenta para el tope de IA del mes.' : nota.dataset.edVozBase;
+    }
+
+    function vozIA(boton) {
+        var guion = A.$('[data-ed-voz-guion]');
+        if (!guion.value.trim()) { estadoAudio('Escribe el guion de la voz en off o pide uno a la IA.'); guion.focus(); return; }
+        boton.disabled = true;
+        estadoAudio('Creando tu voz en off con IA… suele tardar menos de un minuto. No cierres esta página.');
+        A.pedir({action: 'voz_ia', guion: guion.value, voz: A.$('[data-ed-voz-voz]').value, velocidad: A.$('[data-ed-voz-velocidad]').value}).then(function (json) {
+            if (json.error || !json.musica) { throw new Error(json.message || ''); }
+            var segundos = json.musica.segundos || 5;
+            if (agregar({token: json.musica.token, tipo: 'voz', nombre: json.musica.nombre || 'Voz en off', inicio: A.redondear(estado.t),
+                salida: segundos, duracion: segundos, volumen: 1, repetir: false, url: json.musica.url})) {
+                estadoAudio('Voz lista: muévela en la línea de tiempo hasta donde debe empezar.');
+            }
+        }).catch(function (fallo) {
+            estadoAudio((fallo && fallo.message) || 'No se pudo crear la voz en off.');
+        }).then(function () { boton.disabled = false; });
+    }
+
+    function pedirGuion(boton) {
+        var guion = A.$('[data-ed-voz-guion]');
+        var idea = A.$('[data-ed-musica-idea]');
+        var tema = (idea && idea.value.trim()) || window.prompt('¿De qué trata tu video?', '') || '';
+        if (!tema.trim()) { return; }
+        if (guion.value.trim() && !window.confirm('Ya escribiste un guion. ¿Reemplazarlo por el de la IA?')) { return; }
+        boton.disabled = true;
+        estadoAudio('Escribiendo el guion…');
+        A.pedir({action: 'guion_ia', idea: tema}).then(function (json) {
+            if (json.error || !json.guion) { throw new Error(json.message || ''); }
+            guion.value = json.guion;
+            contarVoz();
+            estadoAudio('Guion listo: léelo y corrígelo antes de crear la voz.');
+        }).catch(function (fallo) {
+            estadoAudio((fallo && fallo.message) || 'No se pudo escribir el guion.');
+        }).then(function () { boton.disabled = false; });
+    }
+
     function campoNumero(etiqueta, valor, minimo, alCambiar) {
         var rotulo = document.createElement('label');
         rotulo.textContent = etiqueta;
@@ -217,6 +262,12 @@
         var boton = evento.target.closest('button');
         if (boton && boton.hasAttribute('data-ed-musica-ia')) { musicaIA(boton); }
         else if (boton && boton.hasAttribute('data-ed-efecto-ia')) { efectoIA(boton); }
+        else if (boton && boton.hasAttribute('data-ed-voz-ia')) { vozIA(boton); }
+        else if (boton && boton.hasAttribute('data-ed-voz-pedir-guion')) { pedirGuion(boton); }
+    });
+    A.panel.addEventListener('input', function (evento) {
+        if (evento.target.matches('[data-ed-voz-guion]')) { contarVoz(); }
+        else if (evento.target.matches('[data-ed-voz-velocidad]')) { A.texto('[data-ed-voz-velocidad-valor]', String(A.numero(evento.target.value, 1)).replace('.', ',') + 'x'); }
     });
     A.panel.addEventListener('change', function (evento) {
         var campo = evento.target;

@@ -159,6 +159,29 @@
                         {% else %}
                             <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"Los efectos de sonido con IA no están disponibles para tu cuenta." }}</p>
                         {% endif %}
+                        <h3 class="ed-subtitulo">Voz en off con IA</h3>
+                        {% if musica.disponible and puede_crear %}
+                            <div class="ed-bloque">
+                                <label class="form-label" for="ed-voz-guion">Guion</label>
+                                <textarea class="form-control form-control-sm" id="ed-voz-guion" rows="4" maxlength="{{ musica.max_voz|default:1500 }}" placeholder="Escribe lo que dirá la voz" data-ed-voz-guion></textarea>
+                                <div class="ed-voz-pie"><span class="ci-tenue"><span data-ed-voz-contador>0</span> / {{ musica.max_voz|default:1500 }} caracteres</span>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-voz-pedir-guion><i class="fa fa-pen me-2" aria-hidden="true"></i>Pedir guion a la IA</button></div>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label" for="ed-voz-voz">Voz</label>
+                                    <select class="form-select form-select-sm" id="ed-voz-voz" data-ed-voz-voz>{% for clave, nombre in musica.voces %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label" for="ed-voz-velocidad">Velocidad <span class="ci-tenue" data-ed-voz-velocidad-valor>1x</span></label>
+                                    <input class="form-range" type="range" id="ed-voz-velocidad" min="0.7" max="1.2" step="0.05" value="1" data-ed-voz-velocidad>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm mt-2" data-ed-voz-ia><i class="fa fa-microphone me-2" aria-hidden="true"></i>Crear voz en off con IA</button>
+                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-voz-pasara data-ed-voz-base="{{ musica.pasara_voz }}">{{ musica.pasara_voz }}</span></p>
+                        {% else %}
+                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La voz en off con IA no está disponible para tu cuenta." }}</p>
+                        {% endif %}
                         <p class="ci-estado-linea" data-ed-estado-audio role="status" aria-live="polite"></p>
                         <h3 class="ed-subtitulo">Pistas de este video</h3>
                         <p class="ci-tenue" data-ed-sin-pistas>Aún no hay pistas de audio.</p>
