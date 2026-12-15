@@ -151,11 +151,36 @@
 
     function esVideo() { return estado.tipo === 'video' || estado.medio === 'video'; }
 
+    var LLAVE_PESTANA = 'ci_pestana';
+
+    function recordarPestana(vista) {
+        var pestana = vista === 'posts' || vista === 'angulos' ? vista : 'crear';
+        try {
+            window.localStorage.setItem(LLAVE_PESTANA, JSON.stringify({pestana: pestana, url: window.location.pathname + window.location.search}));
+        } catch (error) {
+            return;
+        }
+    }
+
+    function pestanaRecordada() {
+        try {
+            var guardada = JSON.parse(window.localStorage.getItem(LLAVE_PESTANA) || 'null');
+            if (guardada && guardada.url === window.location.pathname + window.location.search &&
+                (guardada.pestana === 'posts' || guardada.pestana === 'angulos')) {
+                return guardada.pestana;
+            }
+        } catch (error) {
+            return '';
+        }
+        return '';
+    }
+
     function ir(vista) {
         if (vista === 'arte' && !estado.token && !estado.pieza) {
             texto('[data-ci-estado-imagen]', 'Primero genera una imagen con IA o sube tu foto o video.');
             vista = 'crear';
         }
+        recordarPestana(vista);
         $$('[data-ci-vista]').forEach(function (seccion) { seccion.hidden = seccion.dataset.ciVista !== vista; });
         if (vista !== 'posts') {
             estado.vista = vista;
@@ -1716,6 +1741,7 @@
         pasara();
         var vista = datos.vista === 'arte' || datos.vista === 'redes' || datos.vista === 'angulos' ? datos.vista : 'crear';
         if (vista !== 'crear' && vista !== 'angulos' && !estado.token) { vista = 'crear'; }
+        if (pestanaRecordada() === 'posts') { vista = 'posts'; }
         ir(vista);
         if (estado.videoIA && vista === 'arte') { editor.abrirIA('video'); }
         estado.restaurando = false;
@@ -2014,6 +2040,6 @@
     pintarMuestras();
     segunTipo();
     if (!reabrir() && !restaurarBorrador()) {
-        ir(raiz.dataset.ciVistaInicial === 'posts' ? 'posts' : 'crear');
+        ir(raiz.dataset.ciVistaInicial === 'posts' ? 'posts' : pestanaRecordada() || 'crear');
     }
 })();
