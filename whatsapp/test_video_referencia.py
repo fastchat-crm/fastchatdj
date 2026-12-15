@@ -89,6 +89,14 @@ class NormalizarTest(SimpleTestCase):
             video_referencia.preparar(origen)
         self.assertEqual(str(sin.exception), video_referencia.TEXTO_SIN_URL)
 
+    def test_el_texto_de_copiar_llega_con_sus_marcas_para_que_la_pantalla_lo_complete(self):
+        with override_settings(BASE_URL_PRODUCCION=PUBLICA):
+            contexto = video_referencia.contexto()
+        self.assertTrue(contexto['disponible'])
+        for marca in ('{segundos}', '{modo}', '{ref}'):
+            self.assertIn(marca, contexto['pasara_copia'])
+        self.assertEqual([c for c, _n in contexto['modos']], ['movimiento', 'estilo'])
+
     def test_los_temporales_huerfanos_se_borran(self):
         with override_settings(MEDIA_ROOT=MEDIOS):
             ruta = default_storage.save(f'{video_referencia.DIR_TEMPORAL}/{"a" * 32}/ref.mp4', ContentFile(b'x'))

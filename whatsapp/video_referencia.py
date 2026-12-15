@@ -235,7 +235,7 @@ def contexto():
     """Textos y opciones de la pantalla: copiar el movimiento o el estilo de un video, y «esto es lo que pasará» de cada modo."""
     return {'disponible': disponible(), 'modos': list(MODOS.items()), 'segundos': list(SEGUNDOS_REFERENCIA),
             'pasara_cambio': TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 15', ref='15', fotos=' (y tus fotos del producto, si las agregas)'),
-            'pasara_copia': TEXTO_PASARA_COPIA.format(segundos='5, 10 o 15', modo='con el movimiento o el estilo', ref='5, 10 o 15')}
+            'pasara_copia': TEXTO_PASARA_COPIA}
 
 
 def pedir_copia(usuario, perfil, clave, origen, modo, desde, segundos_ref, fotos, segundos, proporcion, sonido, escena, borrador=None,
