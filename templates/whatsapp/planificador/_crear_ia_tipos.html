@@ -218,6 +218,9 @@
                                     <span class="ct-progreso-giro" aria-hidden="true"></span>
                                     <span data-ct-r-progreso-texto>Generando tu clip con IA…</span>
                                 </div>
+                                {% if producto_video %}<details class="vp-detalle" data-vp-detalle><summary>Tu producto en el video</summary>
+                                    {% include 'whatsapp/planificador/_crear_ia_producto_video.html' with p='ct-r' destino='reel' %}
+                                </details>{% endif %}
                             </div>
                             <div class="ct-origen" data-ct-r-panel="fotos" hidden>
                                 <label class="ct-soltar" for="ct-r-fotos" data-ct-soltar><i class="fa fa-images" aria-hidden="true"></i><b>Sube de {{ ct.fotos_minimo }} a {{ ct.fotos_maximo }} fotos</b><span>JPG, PNG o WebP · una por escena, en orden</span></label>

@@ -315,6 +315,8 @@
         var listas = vistas.filter(function (v) { return v.estado === 'listo'; });
         estado.tokens = listas.map(function (v) { return v.token; });
         $('[data-ang-acciones-set]').hidden = estado.generando || estado.tokens.length < 2;
+        $('[data-ang-video-caja]').hidden = estado.generando || !estado.tokens.length;
+        document.dispatchEvent(new CustomEvent('ci-vistas-angulos'));
     }
 
     function costo() {
@@ -404,6 +406,12 @@
         }
     }
 
+    function vistasListas() {
+        return (estado.vistas || []).filter(function (v) { return v.estado === 'listo' && v.url; }).map(function (v) { return {token: v.token, url: v.url}; });
+    }
+
+    window.CIVistasAngulos = vistasListas;
+
     function restaurar() {
         var guardado = leerJson(raiz.dataset.ciBorrador);
         var datos = guardado.datos || {};
@@ -461,6 +469,7 @@
         if (boton.hasAttribute('data-ang-generar')) { generar('una'); }
         else if (boton.hasAttribute('data-ang-set')) { generar('set'); pintarPasara(4); }
         else if (boton.hasAttribute('data-ang-al-carrusel')) { alCarrusel(boton); }
+        else if (boton.hasAttribute('data-ang-video')) { if (window.CIVideoProducto) { window.CIVideoProducto.abrirConVistas(vistasListas()); } }
         else if (boton.dataset.angUsar) { usar(); }
         else if (boton.hasAttribute('data-ang-quitar')) {
             estado.token = '';

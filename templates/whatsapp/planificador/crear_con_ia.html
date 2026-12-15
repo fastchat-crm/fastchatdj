@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_referencias.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_angulos.css?v1.5">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_editar.css?v1.1">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_producto_video.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -147,6 +148,7 @@
                                 <button type="button" class="ci-segmento-boton" data-ci-origen="foto" role="tab" aria-selected="false" data-ci-solo-imagen>Subir mi foto</button>
                                 <button type="button" class="ci-segmento-boton" data-ci-origen="video" role="tab" aria-selected="false" data-ci-solo-video hidden>Subir mi video</button>
                                 <button type="button" class="ci-segmento-boton" data-ci-origen="video_ia" role="tab" aria-selected="false" data-ci-solo-video hidden>Generar video con IA</button>
+                                {% if producto_video %}<button type="button" class="ci-segmento-boton" data-ci-origen="video_producto" role="tab" aria-selected="false" data-ci-solo-video hidden>Video con tu producto</button>{% endif %}
                             </div>
                             <div class="ci-origen" data-ci-panel-origen="ia">
                                 <p class="ci-estado-prov{% if imagen_ok %} ci-estado-prov-ok{% endif %}">{{ imagen_estado }}</p>
@@ -186,6 +188,9 @@
                                 <label class="ci-soltar" for="ci-video"><i class="fa fa-film" aria-hidden="true"></i><b>Arrastra o haz clic para subir tu video</b><span>MP4, MOV o WebM · hasta 90 MB · se recorta a 9:16</span></label>
                                 <input class="visually-hidden" id="ci-video" type="file" accept="video/mp4,video/quicktime,video/webm" data-ci-subir="video">
                             </div>
+                            {% if producto_video %}<div class="ci-origen" data-ci-panel-origen="video_producto" hidden>
+                                {% include 'whatsapp/planificador/_crear_ia_producto_video.html' with p='ci' destino='generar_video' %}
+                            </div>{% endif %}
                             <div class="ci-origen" data-ci-panel-origen="video_ia" data-ci-v data-ci-v-precio-imagen="{{ ct.precio_imagen }}" data-ci-v-precio-segundo="{{ ct.precio_segundo }}"{% if ct.ve_costos %} data-ci-v-ve-costos{% endif %}{% if ct.aviso_video or not puede_crear %} data-ci-v-sin-video{% endif %}{% if aviso_imagen or not puede_crear %} data-ci-v-sin-imagen{% endif %} hidden>
                                 <span class="form-label d-block">Primer cuadro del video</span>
                                 <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-label="Primer cuadro del video">
@@ -524,10 +529,11 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.9"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.3"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.0"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.4"></script>
     <script src="/static/js/whatsapp/crear_ia_editar.js?v1.1"></script>
+    <script src="/static/js/whatsapp/crear_ia_producto_video.js?v1.0"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.2"></script>
 {% endblock %}

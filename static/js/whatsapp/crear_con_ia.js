@@ -2037,6 +2037,27 @@
     raiz.addEventListener('input', programarGuardado);
     raiz.addEventListener('change', programarGuardado);
 
+    window.CIVideoProducto = {
+        ocupado: function () { return Boolean(estado.videoGen); },
+        borrador: function () { return estado.borrador; },
+        tipo: function () { return estado.tipo; },
+        iniciar: function (json) {
+            estado.videoGen = {id: String(json.id), segundos: json.segundos, inicio: Date.now()};
+            adoptarBorrador(json.borrador);
+            texto('[data-ci-estado-imagen]', '');
+            pintarVideoIA();
+            guardarYa();
+            programarSondeoGen(ESPERA_SONDEO);
+        },
+        abrirConVistas: function (vistas) {
+            marcar('ci_tipo', 'video');
+            segunTipo();
+            origen('video_producto');
+            ir('crear');
+            if (window.CIVideoProductoBloques && window.CIVideoProductoBloques.ci) { window.CIVideoProductoBloques.ci.agregar(vistas); }
+        }
+    };
+
     pintarMuestras();
     segunTipo();
     if (!reabrir() && !restaurarBorrador()) {

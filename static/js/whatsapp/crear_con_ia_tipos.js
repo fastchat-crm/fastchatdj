@@ -1704,4 +1704,18 @@
 
     montarEditor();
     if (!restaurar()) { segunTipo(); }
+    window.CTVideoProducto = {
+        ocupado: function () { return Boolean(estado.reel.tarea); },
+        borrador: function () { return estado.borrador; },
+        tipo: function () { return 'reel'; },
+        iniciar: function (json) {
+            estado.reel.tarea = {id: String(json.id), segundos: json.segundos};
+            estado.reel.modo = 'ia';
+            if (json.borrador) { estado.borrador = String(json.borrador); }
+            texto('[data-ct-r-progreso-texto]', 'Generando tu clip de ' + json.segundos + ' s con IA… Tarda unos minutos.');
+            pintarReel();
+            guardarYa();
+            temporizadorSondeo = setTimeout(sondear, ESPERA_SONDEO);
+        }
+    };
 })();
