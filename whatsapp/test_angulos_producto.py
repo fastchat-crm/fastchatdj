@@ -100,9 +100,55 @@ class PosesTest(SimpleTestCase):
         with self.assertRaises(magnific.ErrorMagnific):
             magnific.cuerpo_camara(ENLACE, 0, 0, 5, 0)
 
+    def test_el_cuerpo_de_seedream_lleva_la_foto_en_base64_y_valida(self):
+        cuerpo = magnific.cuerpo_edicion('prompt', b'\xff\xd8x', 'portrait_2_3', 7)
+        self.assertEqual(cuerpo['reference_images'], [base64.b64encode(b'\xff\xd8x').decode()])
+        self.assertEqual((cuerpo['aspect_ratio'], cuerpo['seed'], cuerpo['enable_safety_checker']), ('portrait_2_3', 7, True))
+        self.assertEqual(magnific.aspecto_mas_cercano(1000, 1000), 'square_1_1')
+        self.assertEqual(magnific.aspecto_mas_cercano(800, 1200), 'portrait_2_3')
+        self.assertEqual(magnific.aspecto_mas_cercano(1920, 1080), 'widescreen_16_9')
+        for malo in (('', b'x', 'square_1_1', None), ('p', b'', 'square_1_1', None), ('p', b'x', 'raro', None),
+                     ('p', b'x', 'square_1_1', -1), ('p', b'x', 'square_1_1', 2 ** 32)):
+            with self.assertRaises(magnific.ErrorMagnific):
+                magnific.cuerpo_edicion(*malo)
+
+    def test_las_instrucciones_entran_al_prompt_junto_con_la_pose(self):
+        la_pose = generacion_camara.pose('izquierda')
+        con = generacion_camara.prompt_respaldo(la_pose, 'fondo blanco   de estudio')
+        self.assertIn('left side view', con)
+        self.assertIn('«fondo blanco de estudio»', con)
+        self.assertNotIn('neutral studio background', con)
+        self.assertIn('neutral studio background', generacion_camara.prompt_respaldo(la_pose))
+
+    def test_aviso_de_foto_plana_para_logos_y_graficos_pero_no_para_fotos(self):
+        def archivo(imagen, formato):
+            salida = io.BytesIO()
+            imagen.save(salida, formato)
+            salida.seek(0)
+            return salida
+        logo = Image.new('RGB', (300, 300), (255, 255, 255))
+        for x in range(100, 200):
+            for y in range(100, 200):
+                logo.putpixel((x, y), (20, 40, 160))
+        transparente = Image.new('RGBA', (200, 200), (0, 0, 0, 0))
+        for x in range(60, 140):
+            for y in range(60, 140):
+                transparente.putpixel((x, y), (200, 30, 30, 255))
+        foto = archivo(Image.open(io.BytesIO(jpeg(600, 600))), 'JPEG')
+        import random
+        ruido = Image.new('RGB', (200, 200))
+        ruido.putdata([(random.randint(0, 255), random.randint(0, 255), random.randint(0, 255)) for _ in range(200 * 200)])
+        self.assertEqual(crear_con_ia.aviso_foto_plana(archivo(logo, 'PNG')), crear_con_ia.TEXTO_FOTO_PLANA)
+        self.assertEqual(crear_con_ia.aviso_foto_plana(archivo(transparente, 'PNG')), crear_con_ia.TEXTO_FOTO_PLANA)
+        self.assertEqual(crear_con_ia.aviso_foto_plana(archivo(ruido, 'JPEG')), '')
+        self.assertEqual(crear_con_ia.aviso_foto_plana(io.BytesIO(b'no es una imagen')), '')
+        self.assertEqual(crear_con_ia.aviso_foto_plana(None), '')
+
     def test_el_precio_esta_en_el_catalogo_marcado_por_confirmar(self):
         self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_CAMARA, 'imagen'), 0.05)
         self.assertTrue(costos_ia.precio_por_confirmar(magnific.MODELO_CAMARA))
+        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_EDICION, 'imagen'), 0.04)
+        self.assertTrue(costos_ia.precio_por_confirmar(magnific.MODELO_EDICION))
         self.assertFalse(costos_ia.precio_por_confirmar(magnific.MODELO_IMAGEN))
 
     def test_el_motor_depende_de_la_clave_de_imagenes(self):
@@ -201,6 +247,61 @@ class AngulosFlujoTest(Pantallas):
         self.assertEqual(borrador.datos['angulos']['vistas'][0]['etiqueta'], 'Derecha · alto · medio')
         self.assertTrue(borrador.miniatura)
         self.assertIn(consumo.pk, borrador.datos['consumos'])
+
+    def test_con_instrucciones_usa_seedream_en_un_paso_con_la_foto_y_el_texto(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'izquierda', 'altura': 'alto', 'distancia': 'medio'}]),
+                            instrucciones='fondo blanco de estudio, sombra suave')
+        self.assertFalse(pedida['error'], pedida)
+        url, cuerpo = falso.creadas[0]
+        self.assertEqual(url, 'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit')
+        self.assertIn('left side view elevated shot medium shot', cuerpo['prompt'])
+        self.assertIn('fondo blanco de estudio, sombra suave', cuerpo['prompt'])
+        self.assertEqual(len(cuerpo['reference_images']), 1)
+        self.assertNotIn('horizontal_angle', cuerpo)
+        listo = self.estado(falso, pedida['id'])
+        self.assertEqual(listo['estado'], 'listo', listo)
+        self.assertEqual(falso.consultas[0], 'https://api.magnific.com/v1/ai/text-to-image/seedream-v4-5-edit/t1')
+        consumo = ConsumoTokenIA.objects.get(accion='cambiar_angulo')
+        self.assertEqual(consumo.modelo, 'magnific-seedream-v4-5-edit')
+        self.assertEqual(float(consumo.costo_usd), 0.04)
+        self.assertIn('fondo blanco', consumo.prompt_full)
+
+    def test_sin_instrucciones_sigue_con_change_camera(self):
+        falso = FalsoMagnific()
+        self.pedir(falso, self.foto(), json.dumps([{}]), instrucciones='   ')
+        self.assertTrue(falso.creadas[0][0].endswith('/image-change-camera'))
+
+    def test_si_seedream_falla_el_respaldo_conserva_las_instrucciones(self):
+        falso = FalsoMagnific('FAILED')
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'atras'}]), instrucciones='luz natural')
+        self.estado(falso, pedida['id'])
+        self.sin_pausa(pedida['id'])
+        with mock.patch('agents_ai.generacion_camara.generacion_imagen.generar_imagenes', return_value=[jpeg(512, 512)]) as flux:
+            self.assertEqual(self.estado(falso, pedida['id'])['estado'], 'listo')
+        self.assertIn('luz natural', flux.call_args.args[1])
+        self.assertIn('back view', flux.call_args.args[1])
+
+    def test_subir_una_foto_plana_avisa_pero_no_bloquea(self):
+        logo = Image.new('RGB', (300, 300), (255, 255, 255))
+        for x in range(100, 200):
+            for y in range(100, 200):
+                logo.putpixel((x, y), (20, 40, 160))
+        salida = io.BytesIO()
+        logo.save(salida, 'PNG')
+        datos = self.post({'action': 'arte_subir', 'tipo': 'publicacion', 'angulos': '1',
+                           'foto': SimpleUploadedFile('logo.png', salida.getvalue(), content_type='image/png')}).json()
+        self.assertFalse(datos['error'], datos)
+        self.assertTrue(datos['token'])
+        self.assertEqual(datos['aviso'], crear_con_ia.TEXTO_FOTO_PLANA)
+        import random
+        ruido = Image.new('RGB', (200, 200))
+        ruido.putdata([(random.randint(0, 255), random.randint(0, 255), random.randint(0, 255)) for _ in range(200 * 200)])
+        foto = io.BytesIO()
+        ruido.save(foto, 'JPEG')
+        normal = self.post({'action': 'arte_subir', 'tipo': 'publicacion', 'angulos': '1',
+                            'foto': SimpleUploadedFile('f.jpg', foto.getvalue(), content_type='image/jpeg')}).json()
+        self.assertEqual(normal['aviso'], '')
 
     def test_el_set_pide_cuatro_vistas_con_la_misma_semilla(self):
         falso = FalsoMagnific()
@@ -323,6 +424,9 @@ class AngulosFlujoTest(Pantallas):
         self.assertIn('data-ci-vista="angulos"', html)
         self.assertIn('data-ci-ir="angulos"', html)
         self.assertEqual(html.count('name="ang_giro"'), 8)
+        self.assertIn('Funciona mejor con', html)
+        self.assertIn('data-ang-instrucciones', html)
+        self.assertEqual(html.count('data-ang-chip='), 4)
         self.assertIn('/static/js/whatsapp/crear_ia_angulos.js?v', html)
         self.assertIn('/static/css/whatsapp/crear_ia_angulos.css?v', html)
         zona = html.split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]

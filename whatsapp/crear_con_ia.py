@@ -934,6 +934,37 @@ def nota_productos(productos):
             'producto.')
 
 
+TEXTO_FOTO_PLANA = ('Parece un logo o un gráfico plano: los ángulos se ven mal en imágenes planas. Sube una foto del producto.')
+
+
+def aviso_foto_plana(archivo):
+    """Aviso suave (nunca bloquea) si la foto parece un logo o un gráfico plano: con transparencia (PNG o WebP con alfa) o con
+    muy pocos colores. Sirve a «Ángulos del producto», donde los ángulos de una imagen plana salen deformados. '' si parece
+    una foto o no se puede leer."""
+    from PIL import Image
+    if archivo is None:
+        return ''
+    try:
+        archivo.seek(0)
+        with Image.open(archivo) as imagen:
+            imagen.load()
+            transparente = False
+            if imagen.mode in ('RGBA', 'LA') or (imagen.mode == 'P' and 'transparency' in imagen.info):
+                alfa = imagen.convert('RGBA').getchannel('A').resize((64, 64))
+                transparente = sum(1 for valor in alfa.getdata() if valor < 250) / (64 * 64) >= 0.05
+            chica = imagen.convert('RGB').resize((96, 96))
+            datos = list(chica.getdata())
+        archivo.seek(0)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return ''
+    cubos = {}
+    for rojo, verde, azul in datos:
+        clave = (rojo >> 5, verde >> 5, azul >> 5)
+        cubos[clave] = cubos.get(clave, 0) + 1
+    colores = sum(1 for cantidad in cubos.values() if cantidad / len(datos) >= 0.01)
+    return TEXTO_FOTO_PLANA if transparente or colores <= 5 else ''
+
+
 def guardar_productos(usuario, archivos, tipo='publicacion'):
     """«Foto de tu producto (opcional)» del paso 1: de 1 a `MAX_PRODUCTOS` fotos JPG, PNG o WebP de hasta 20 MB. Cada
     una pasa por `guardar_base` (misma conversión que una subida) y espera como una variante más. Devuelve [{token,

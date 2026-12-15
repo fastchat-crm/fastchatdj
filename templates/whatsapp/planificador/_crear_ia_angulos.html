@@ -1,5 +1,5 @@
 <section class="ci-vista ang" data-ci-vista="angulos" data-ang aria-labelledby="ci-titulo-angulos" hidden
-         data-ang-pasara-una="{{ angulos.pasara_una }}" data-ang-pasara-varias="{{ angulos.pasara_varias }}" data-ang-costo="{{ angulos.costo }}"{% if angulos.ve_costos %} data-ang-ve-costos{% endif %}{% if not angulos.sirve or not puede_crear %} data-ang-sin-motor{% endif %}>
+         data-ang-pasara-una="{{ angulos.pasara_una }}" data-ang-pasara-varias="{{ angulos.pasara_varias }}" data-ang-costo="{{ angulos.costo }}" data-ang-pasara-inst-una="{{ angulos.pasara_instrucciones_una }}" data-ang-pasara-inst-varias="{{ angulos.pasara_instrucciones_varias }}" data-ang-costo-inst="{{ angulos.costo_instrucciones }}"{% if angulos.ve_costos %} data-ang-ve-costos{% endif %}{% if not angulos.sirve or not puede_crear %} data-ang-sin-motor{% endif %}>
     <div class="ci-cabecera">
         <h1 class="ci-titulo" id="ci-titulo-angulos">Ángulos del producto</h1>
         <p class="ci-sub">1. Elige la foto de tu producto · 2. Elige desde dónde quieres verlo · 3. La IA muestra el mismo producto desde ese ángulo</p>
@@ -10,10 +10,11 @@
         <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Esta herramienta no está disponible para tu cuenta." }}</div>
     {% endif %}
     <div class="row g-3">
-        <div class="col-12 col-lg-5">
-            <div class="card ci-tarjeta h-100">
+        <div class="col-12 col-lg-7">
+            <div class="card ci-tarjeta mb-3">
                 <div class="card-body">
                     <h2 class="ang-subtitulo">Tu foto</h2>
+                    <p class="ang-guia" role="note"><i class="fa fa-lightbulb me-2" aria-hidden="true"></i><span><strong>Funciona mejor con</strong> una foto del producto real (un objeto, no un logo), completo y centrado, con fondo limpio y buena luz.</span></p>
                     {% if angulos.productos %}
                         <span class="form-label d-block">De Material de la empresa</span>
                         <ul class="ang-productos" role="radiogroup" aria-label="Productos de Material de la empresa">
@@ -33,11 +34,10 @@
                         <button type="button" class="btn btn-light btn-sm" data-ang-quitar><i class="fa fa-xmark me-2" aria-hidden="true"></i>Quitar</button>
                     </div>
                     <p class="ci-estado-linea" data-ang-foto-estado role="status" aria-live="polite"></p>
+                    <p class="ci-bloqueo ang-aviso-foto" data-ang-foto-aviso role="note" hidden><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i><span data-ang-foto-aviso-texto></span></p>
                 </div>
             </div>
-        </div>
-        <div class="col-12 col-lg-7">
-            <div class="card ci-tarjeta h-100">
+            <div class="card ci-tarjeta">
                 <div class="card-body">
                     <h2 class="ang-subtitulo">Desde dónde</h2>
                     <div class="row g-3">
@@ -69,6 +69,9 @@
                             </div>
                         </div>
                     </div>
+                    <label class="form-label mt-3" for="ang-instrucciones">Instrucciones para la IA <span class="ci-tenue">· opcional</span></label>
+                    <textarea class="form-control" id="ang-instrucciones" rows="2" maxlength="{{ angulos.maximo_instrucciones|default:300 }}" placeholder="Ej.: fondo blanco de estudio, sombra suave, que el logo se lea nítido" data-ang-instrucciones></textarea>
+                    <div class="ang-chips" role="group" aria-label="Ejemplos de instrucciones">{% for e in angulos.ejemplos %}<button type="button" class="btn btn-light btn-sm" data-ang-chip="{{ e }}">{{ e }}</button>{% endfor %}</div>
                     <div class="ci-pasara mt-3" data-ang-pasara role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ang-pasara-texto></span></div>
                     <p class="ci-error" data-ang-error role="alert" hidden></p>
                     <div class="ci-fila ang-acciones">
@@ -78,16 +81,21 @@
                 </div>
             </div>
         </div>
-    </div>
+        <div class="col-12 col-lg-5">
+            <div class="card ci-tarjeta ang-derecha">
+                <div class="card-body">
+                    <h2 class="ang-subtitulo">Tus vistas</h2>
+                    <p class="ci-tenue ang-vacio" data-ang-vacio>Aquí aparecen las vistas de tu producto. Elige la foto y desde dónde la quieres ver.</p>
     <div class="ang-resultados-caja" data-ang-resultados-caja hidden>
-        <div class="row g-3 align-items-center mb-2">
-            <div class="col"><h2 class="ang-subtitulo mb-0">Tus vistas</h2></div>
-            <div class="col-auto"><span class="ci-tenue" data-ang-costo-total hidden></span></div>
-        </div>
+        <p class="ci-tenue mb-2" data-ang-costo-total hidden></p>
         <p class="ci-estado-linea" data-ang-estado role="status" aria-live="polite"></p>
         <div class="row g-3" data-ang-resultados></div>
         <div class="ci-fila ang-acciones" data-ang-acciones-set hidden>
             <button type="button" class="btn btn-primary" data-ang-al-carrusel><i class="fa fa-clone me-2" aria-hidden="true"></i>Mandar al carrusel</button>
+        </div>
+    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>

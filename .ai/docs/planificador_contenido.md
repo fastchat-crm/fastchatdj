@@ -2109,3 +2109,17 @@ el mismo producto visto desde ese ángulo. «Set para carrusel» pide 4 vistas (
   cliente y cortes de `ia_disponible` como las demás generaciones.
 - El logo y los textos reales no los dibuja la IA: van encima con `arte_compositor` como en cualquier imagen.
 - Pruebas: `whatsapp/test_angulos_producto.py` (Magnific y Gemini simulados; ninguna llamada real).
+
+### Ángulos del producto v2 (15-dic-2026): instrucciones, guías y diseño
+
+- **Instrucciones (opcional)**: Change Camera no acepta texto. Con instrucciones («fondo blanco de estudio, sombra suave») la vista se
+  genera en **un solo paso** con Seedream 4.5 Edit de Magnific (`POST /v1/ai/text-to-image/seedream-v4-5-edit`, foto como
+  `reference_images` en base64, prompt = frase de la pose + instrucciones, `aspect_ratio` el más cercano a la foto), con la misma
+  clave. Sin instrucciones sigue Change Camera. Si Seedream falla, el respaldo (Gemini o FLUX.2 Pro) conserva las instrucciones.
+  El consumo se registra con el modelo real (`magnific-seedream-v4-5-edit`, precio estimado de 0,04 USD por vista **por
+  confirmar**, editable en Modelos y precios) y «Esto es lo que pasará» y el costo del administrador dicen cuál camino se usa.
+- **Guías**: la tarjeta de la foto dice «Funciona mejor con una foto del producto real…». Al subir una foto,
+  `crear_con_ia.aviso_foto_plana` avisa (sin bloquear) si parece un logo o gráfico plano: con transparencia o con 5 colores o menos
+  (cubos de 8 niveles por canal con al menos 1 % de los píxeles).
+- **Diseño**: columna izquierda «Tu foto» y debajo «Desde dónde»; columna derecha «Tus vistas» (apiladas en celular). La tarjeta
+  «Generando…» es una miniatura de 160 px como máximo.

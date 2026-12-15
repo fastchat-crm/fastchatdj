@@ -20,6 +20,11 @@ Documentación leída el 2026-12-09:
   `image` es una URL https pública (no acepta base64), `horizontal_angle` 0 a 360 (0 frente, 90 derecha, 180 atrás, 270
   izquierda), `vertical_angle` -30 a 90 (0 a la altura de los ojos), `zoom` 0 a 10 (0 plano abierto, 10 detalle), `seed`
   (mínimo 1) y `output_format` png o jpeg. Precio sin publicar: ver `crm/costos_ia.PRECIOS_POR_CONFIRMAR`.
+- Edición con texto: `POST /v1/ai/text-to-image/seedream-v4-5-edit` y `GET .../seedream-v4-5-edit/{task-id}`
+  (https://docs.magnific.com/api-reference/text-to-image/post-seedream-v4-5-edit.md, leído el 2026-12-15): `prompt` (hasta 4096
+  caracteres), `reference_images` (1 a 5, base64 o URL pública, mínimo 256×256, hasta 10 MB, JPG o PNG), `aspect_ratio`
+  (`square_1_1`, `widescreen_16_9`, `social_story_9_16`, `portrait_2_3`, `traditional_3_4`, `standard_3_2`, `classic_4_3`,
+  `cinematic_21_9`), `seed` (0 a 4294967295) y `enable_safety_checker`. Precio sin publicar: `PRECIOS_POR_CONFIRMAR`.
 - Flujo: el POST devuelve `data.task_id` y `data.status` (CREATED, IN_PROGRESS, COMPLETED, FAILED); el GET devuelve
   además `data.generated`, una lista de URLs del resultado.
 
@@ -52,13 +57,16 @@ MODELO_IMAGEN = 'magnific-flux-2-pro'
 MODELO_VIDEO = 'magnific-kling-v2-6-pro'
 MODELO_MUSICA = 'magnific-google-lyria'
 MODELO_CAMARA = 'magnific-change-camera'
+MODELO_EDICION = 'magnific-seedream-v4-5-edit'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
     MODELO_MUSICA: ('music-generation/google-lyria', 'music-generation/google-lyria'),
     MODELO_CAMARA: ('image-change-camera', 'image-change-camera'),
+    MODELO_EDICION: ('text-to-image/seedream-v4-5-edit', 'text-to-image/seedream-v4-5-edit'),
 }
-USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes'}
+USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes',
+              MODELO_EDICION: 'imagenes'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
@@ -254,6 +262,31 @@ def cuerpo_camara(url_imagen, horizontal, vertical, zoom, semilla=None):
               'output_format': 'jpeg'}
     if semilla is not None:
         if isinstance(semilla, bool) or not isinstance(semilla, int) or semilla < 1:
+            raise ErrorMagnific('parametros')
+        cuerpo['seed'] = semilla
+    return cuerpo
+
+
+ASPECTOS_EDICION = {'square_1_1': 1.0, 'widescreen_16_9': 16 / 9, 'social_story_9_16': 9 / 16, 'portrait_2_3': 2 / 3,
+                    'traditional_3_4': 3 / 4, 'standard_3_2': 3 / 2, 'classic_4_3': 4 / 3, 'cinematic_21_9': 21 / 9}
+MAX_PROMPT_EDICION = 4096
+
+
+def aspecto_mas_cercano(ancho, alto):
+    """El `aspect_ratio` de Seedream más parecido a `ancho`×`alto`."""
+    proporcion = (ancho / alto) if ancho and alto else 1.0
+    return min(ASPECTOS_EDICION, key=lambda clave: abs(ASPECTOS_EDICION[clave] - proporcion))
+
+
+def cuerpo_edicion(prompt, jpeg, aspecto='square_1_1', semilla=None):
+    """Cuerpo de Seedream 4.5 Edit con la foto (JPEG, bytes, hasta 10 MB) como imagen de referencia en base64."""
+    prompt = (prompt or '').strip()
+    if not prompt or not jpeg or len(jpeg) > MAX_BYTES_RESULTADO or aspecto not in ASPECTOS_EDICION:
+        raise ErrorMagnific('parametros')
+    cuerpo = {'prompt': prompt[:MAX_PROMPT_EDICION], 'reference_images': [base64.b64encode(jpeg).decode('ascii')],
+              'aspect_ratio': aspecto, 'enable_safety_checker': True}
+    if semilla is not None:
+        if isinstance(semilla, bool) or not isinstance(semilla, int) or not 0 <= semilla <= 4294967295:
             raise ErrorMagnific('parametros')
         cuerpo['seed'] = semilla
     return cuerpo

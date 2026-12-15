@@ -184,18 +184,26 @@
 }
 
 .ang-vista-img {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
     width: 100%;
-    aspect-ratio: 1 / 1;
+    height: auto;
+    max-height: 260px;
     margin-bottom: 4px;
     border-radius: 8px;
     background: var(--ci-fondo);
+    object-fit: contain;
+}
+
+.ang-vista-espera {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 1;
+    max-height: 160px;
+    padding: 8px;
     color: #6b7280;
     font-size: .8125rem;
     text-align: center;
-    object-fit: cover;
 }
 
 .ang-vista-nombre {
@@ -224,4 +232,45 @@
     min-height: 44px;
     padding: 4px 6px;
     line-height: 1.2;
+}
+
+.ang-guia,
+.ang-aviso-foto {
+    display: flex;
+    align-items: flex-start;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: .8125rem;
+    line-height: 1.35;
+}
+
+.ang-guia {
+    background: var(--ci-fondo);
+    color: #374151;
+}
+
+.ang-aviso-foto {
+    margin: 8px 0 0;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+.ang-aviso-foto[hidden] {
+    display: none;
+}
+
+.ang-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ang-vacio {
+    margin: 0;
+}
+
+.ang-vacio[hidden] {
+    display: none;
 }

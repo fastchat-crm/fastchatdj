@@ -53,6 +53,7 @@ SET_CARRUSEL = (
     {'giro': 'frente', 'altura': 'ojos', 'distancia': 'detalle'},
 )
 MAX_BYTES_FOTO = 10 * 1024 * 1024
+MAX_INSTRUCCIONES = 300
 LADO_MAXIMO = 1440
 
 
@@ -80,11 +81,16 @@ def opciones():
             'distancias': [(c, n, v) for c, n, v, _f in DISTANCIAS]}
 
 
-def prompt_respaldo(la_pose):
-    return (f'Show the exact same product from a different camera position: {la_pose["frase"]}. Keep the product identical: '
-            'same shape, proportions, colors, materials and every label, logo and print exactly as they appear in the '
-            'photo; do not invent new parts or text. Same lighting style and a clean, neutral studio background. '
-            'No added text, no watermark.')
+def prompt_respaldo(la_pose, instrucciones=''):
+    """Instrucción para los modelos de edición con texto: la misma foto vista desde la pose, sin inventar partes ni texto, más
+    lo que la persona pidió (fondo, luz, sombra…)."""
+    texto = (f'Show the exact same product from a different camera position: {la_pose["frase"]}. Keep the product identical: '
+             'same shape, proportions, colors, materials and every label, logo and print exactly as they appear in the '
+             'photo; do not invent new parts or text. No added text, no watermark.')
+    instrucciones = ' '.join(str(instrucciones or '').split())[:MAX_INSTRUCCIONES]
+    if instrucciones:
+        return texto + f' Extra instructions from the user (in Spanish): «{instrucciones}».'
+    return texto + ' Same lighting style and a clean, neutral studio background.'
 
 
 def motor_de(clave):
@@ -139,11 +145,29 @@ def crear_tarea(clave, url_imagen, la_pose, semilla, perfil_id):
         raise ErrorImagen('sin_permiso', proveedor='Magnific') from None
 
 
-def consultar(clave, tarea, perfil_id):
-    """('en_curso', None) o ('listo', JPEG en bytes) de una tarea de Change Camera. Lanza `ErrorImagen`."""
+def crear_tarea_edicion(clave, jpeg, la_pose, instrucciones, semilla, perfil_id, ancho=1024, alto=1024):
+    """Id de la tarea de Seedream 4.5 Edit (Magnific) que muestra la foto desde `la_pose` siguiendo las instrucciones de
+    texto: un solo paso, con la foto como imagen de referencia. Mismos topes y permiso que `crear_tarea`."""
+    elegida = _con_topes(clave, perfil_id)
+    try:
+        cuerpo = magnific.cuerpo_edicion(prompt_respaldo(la_pose, instrucciones), jpeg,
+                                         magnific.aspecto_mas_cercano(ancho, alto), semilla)
+        with generacion_imagen._permiso_del_cliente(perfil_id):
+            return magnific.crear_tarea(elegida.descripcion, magnific.MODELO_EDICION, cuerpo)
+    except magnific.ErrorMagnific as error:
+        generacion_imagen._informar_error(elegida, ErrorImagen(_categoria(error), error.codigo, proveedor='Magnific'),
+                                          ORIGEN_CONSUMO)
+        raise ErrorImagen(_categoria(error), error.codigo, proveedor='Magnific') from None
+    except generacion_imagen.SinPermisoDePlataforma:
+        raise ErrorImagen('sin_permiso', proveedor='Magnific') from None
+
+
+def consultar(clave, tarea, perfil_id, modelo=magnific.MODELO_CAMARA):
+    """('en_curso', None) o ('listo', JPEG en bytes) de una tarea de Change Camera (o de Seedream Edit con `modelo`). Lanza
+    `ErrorImagen`."""
     try:
         with generacion_imagen._permiso_del_cliente(perfil_id):
-            situacion, enlaces = magnific.consultar_tarea(clave.descripcion, magnific.MODELO_CAMARA, tarea)
+            situacion, enlaces = magnific.consultar_tarea(clave.descripcion, modelo, tarea)
             if situacion == 'en_curso':
                 return 'en_curso', None
             if not enlaces:
@@ -164,10 +188,10 @@ def _a_jpeg(crudo, proveedor):
         raise ErrorImagen('respuesta', proveedor=proveedor) from None
 
 
-def generar_respaldo(motor, clave, jpeg, la_pose, perfil_id):
+def generar_respaldo(motor, clave, jpeg, la_pose, perfil_id, instrucciones=''):
     """JPEG de la foto vista desde `la_pose` con el respaldo (`respaldo_de`): síncrono. Registra su consumo. Lanza
     `ErrorImagen`."""
-    prompt = prompt_respaldo(la_pose)
+    prompt = prompt_respaldo(la_pose, instrucciones)
     if motor == 'flux':
         return generacion_imagen.generar_imagenes(clave, prompt, '1:1', 1, perfil_id=perfil_id, origen=ORIGEN_CONSUMO,
                                                   imagen_entrada=jpeg)[0]

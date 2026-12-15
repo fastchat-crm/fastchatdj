@@ -221,7 +221,8 @@ def crearConIAView(request):
                     subida = crear_con_ia.guardar_video(request.user, request.FILES.get('video'))
                 log(f'Subió {"una foto" if action == "arte_subir" else "un video"} para el arte en Crear con IA', request,
                     'change', obj=request.user.pk)
-                return JsonResponse({'error': False, 'token': subida['token'],
+                aviso = crear_con_ia.aviso_foto_plana(request.FILES.get('foto')) if request.POST.get('angulos') == '1' else ''
+                return JsonResponse({'error': False, 'token': subida['token'], 'aviso': aviso,
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
             if action == 'angulos_pedir':
@@ -229,7 +230,8 @@ def crearConIAView(request):
                     request.user, request.POST.get('borrador'), 'publicacion', 'angulos',
                     lambda id_borrador: angulos_producto.pedir(
                         request.user, request.POST.get('token') or '', request.POST.get('producto') or '',
-                        request.POST.get('poses') or '', id_borrador, request.POST.get('nombre') or ''))
+                        request.POST.get('poses') or '', id_borrador, request.POST.get('nombre') or '',
+                        request.POST.get('instrucciones') or ''))
                 log('Pidió vistas de su producto con IA en Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'borrador': borrador,
                                      'consumos': consumos_crear_ia.ids(ficha)})

@@ -58,13 +58,20 @@
         return radio ? radio.dataset.nombre : '';
     }
 
+    function instrucciones() {
+        var campo = $('[data-ang-instrucciones]');
+        return campo ? campo.value.trim() : '';
+    }
+
     function pintarPasara(cantidad) {
-        var una = panel.dataset.angPasaraUna;
-        var varias = (panel.dataset.angPasaraVarias || '').replace('{n}', String(cantidad || 4));
+        var con = Boolean(instrucciones());
+        var una = (con && panel.dataset.angPasaraInstUna) || panel.dataset.angPasaraUna;
+        var varias = ((con && panel.dataset.angPasaraInstVarias) || panel.dataset.angPasaraVarias || '').replace('{n}', String(cantidad || 4));
         var base = cantidad === 1 || !cantidad ? una : varias;
         var detalle = cantidad === 4 ? ' Vistas: de frente, de tres cuartos, de lado y de cerca.'
             : ' Vista: ' + nombreDe('ang_giro').toLowerCase() + ', ' + nombreDe('ang_altura').toLowerCase() + ', ' + nombreDe('ang_distancia').toLowerCase() + '.';
-        var costo = panel.hasAttribute('data-ang-ve-costos') && panel.dataset.angCosto ? ' ' + panel.dataset.angCosto : '';
+        var precio = con ? panel.dataset.angCostoInst : panel.dataset.angCosto;
+        var costo = panel.hasAttribute('data-ang-ve-costos') && precio ? ' ' + precio : '';
         texto('[data-ang-pasara-texto]', base + detalle + costo);
         texto('[data-ang-giro-texto]', nombreDe('ang_giro'));
     }
@@ -82,9 +89,14 @@
         $$('[data-ang-generar], [data-ang-set]').forEach(function (boton) { boton.disabled = apagado; });
     }
 
+    function avisoFoto(mensaje) {
+        texto('[data-ang-foto-aviso-texto]', mensaje);
+        $('[data-ang-foto-aviso]').hidden = !mensaje;
+    }
+
     function subirFoto(archivo) {
         texto('[data-ang-foto-estado]', 'Subiendo tu foto…');
-        var datos = {action: 'arte_subir', tipo: 'publicacion', foto: archivo};
+        var datos = {action: 'arte_subir', tipo: 'publicacion', foto: archivo, angulos: '1'};
         pedir(datos).then(function (json) {
             if (json.error || !json.token) { throw new Error(json.message || ''); }
             estado.token = json.token;
@@ -93,6 +105,7 @@
             $('[data-ang-subida-img]').src = json.url;
             $('[data-ang-subida]').hidden = false;
             texto('[data-ang-foto-estado]', 'Foto lista.');
+            avisoFoto(json.aviso || '');
             botones();
         }).catch(function (fallo) {
             texto('[data-ang-foto-estado]', (fallo && fallo.message) || 'No pudimos leer esa foto. Sube un JPG, PNG o WebP de hasta 20 MB.');
@@ -101,7 +114,7 @@
 
     function tarjeta(vista) {
         var columna = document.createElement('div');
-        columna.className = 'col-6 col-md-4 col-xl-3';
+        columna.className = 'col-6';
         columna.dataset.angVista = vista.n;
         var caja = document.createElement('div');
         caja.className = 'ang-vista';
@@ -113,7 +126,7 @@
             imagen.alt = vista.etiqueta;
         } else {
             imagen = document.createElement('div');
-            imagen.className = 'ang-vista-img';
+            imagen.className = 'ang-vista-img ang-vista-espera';
             imagen.textContent = vista.estado === 'error' ? (vista.message || 'No se pudo generar esta vista.') : 'Generando…';
         }
         var nombre = document.createElement('span');
@@ -147,6 +160,7 @@
         lista.textContent = '';
         vistas.forEach(function (vista) { lista.appendChild(tarjeta(vista)); });
         $('[data-ang-resultados-caja]').hidden = !vistas.length;
+        $('[data-ang-vacio]').hidden = vistas.length > 0;
         var listas = vistas.filter(function (v) { return v.estado === 'listo'; });
         estado.tokens = listas.map(function (v) { return v.token; });
         $('[data-ang-acciones-set]').hidden = estado.generando || estado.tokens.length < 2;
@@ -197,7 +211,7 @@
         if (!hayFoto()) { error('Elige la foto de tu producto.'); return; }
         var cantidad = modo === 'set' ? 4 : 1;
         var datos = {action: 'angulos_pedir', token: estado.token, producto: estado.producto, borrador: estado.borrador,
-            poses: modo === 'set' ? 'set' : JSON.stringify([pose()]), nombre: estado.nombre || ''};
+            poses: modo === 'set' ? 'set' : JSON.stringify([pose()]), nombre: estado.nombre || '', instrucciones: instrucciones()};
         estado.generando = true;
         botones();
         texto('[data-ang-estado]', 'Pidiendo tus vistas a la IA…');
@@ -264,16 +278,32 @@
             estado.token = '';
             $('[data-ang-subida]').hidden = true;
             texto('[data-ang-foto-estado]', '');
+            avisoFoto('');
             botones();
+        } else if (campo.matches('[data-ang-instrucciones]')) {
+            pintarPasara(1);
         } else if (campo.matches('[data-ang-archivo]')) {
             if (campo.files && campo.files[0]) { subirFoto(campo.files[0]); }
         }
         pintarPasara(1);
     });
 
+    panel.addEventListener('input', function (evento) {
+        if (evento.target.matches('[data-ang-instrucciones]')) { pintarPasara(1); }
+    });
+
     panel.addEventListener('click', function (evento) {
         var boton = evento.target.closest('button');
         if (!boton) { return; }
+        if (boton.dataset.angChip) {
+            var campo = $('[data-ang-instrucciones]');
+            var actual = campo.value.trim();
+            if (actual.toLowerCase().indexOf(boton.dataset.angChip.toLowerCase()) === -1) {
+                campo.value = (actual ? actual + ', ' : '') + boton.dataset.angChip.toLowerCase();
+            }
+            pintarPasara(1);
+            return;
+        }
         if (boton.hasAttribute('data-ang-generar')) { generar('una'); }
         else if (boton.hasAttribute('data-ang-set')) { generar('set'); pintarPasara(4); }
         else if (boton.hasAttribute('data-ang-al-carrusel')) { alCarrusel(boton); }

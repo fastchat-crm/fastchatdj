@@ -25,6 +25,7 @@ Nada se aplica sin que la persona lo acepte; el logo y los textos reales los pon
 dibuja. Nunca se muestran al cliente claves, modelos ni costos: el administrador de la plataforma ve el costo estimado.
 Ver .ai/docs/planificador_contenido.md § Ángulos del producto.
 """
+import io
 import json
 import logging
 import secrets
@@ -32,6 +33,7 @@ import time
 from datetime import date
 
 from django.conf import settings
+from PIL import Image
 
 from . import crear_con_ia, estado_compartido
 
@@ -43,10 +45,13 @@ SEGUNDOS_ENTRE_CONSULTAS = 3
 CANDADO_PROCESO_SEG = 5 * 60
 MAX_VISTAS = 4
 MAX_VISTAS_DIA = 40
+MAX_INSTRUCCIONES = 300
 GENERANDO, LISTO, ERROR = 'generando', 'listo', 'error'
 LLAVE_PENDIENTES = 'crear_ia:angulos:pendientes'
 DIR_TEMPORAL = 'angulos_tmp'
 VIDA_TEMPORAL_SEG = 3 * 3600
+EJEMPLOS_INSTRUCCIONES = ('Fondo blanco de estudio', 'Sombra suave debajo', 'Que el logo se lea nítido',
+                          'Luz natural de ventana')
 TEXTO_SIN_FOTO = 'Elige la foto de tu producto: una de Material de la empresa o una que subas.'
 TEXTO_FOTO_INVALIDA = 'No pudimos leer esa foto. Sube un JPG, PNG o WebP de hasta 20 MB.'
 TEXTO_CLAVE_NO_SIRVE = ('La IA de imágenes de la plataforma no puede cambiar el ángulo de una foto por ahora. Avisa al '
@@ -115,7 +120,18 @@ def contexto(usuario, admin=False):
     precio = costos_ia.precio_por_unidad(magnific.MODELO_CAMARA, 'imagen')
     texto = ('Se generará {n} imagen{s} con IA a partir de tu foto: el mismo producto visto desde el ángulo que elegiste. '
              'Tarda unos minutos y puedes seguir trabajando. Nada cambia hasta que la uses. Cuenta para el tope de IA del mes.')
+    precio_edicion = costos_ia.precio_por_unidad(magnific.MODELO_EDICION, 'imagen')
+    texto_edicion = ('Se generará {n} imagen{s} con IA a partir de tu foto, siguiendo tus instrucciones: el mismo producto visto '
+                     'desde el ángulo que elegiste. Con instrucciones la IA edita la foto en un solo paso y el ángulo sale menos '
+                     'exacto que sin ellas. Tarda unos minutos y puedes seguir trabajando. Nada cambia hasta que la uses. Cuenta '
+                     'para el tope de IA del mes.')
     return {'opciones': generacion_camara.opciones(), 'productos': productos_de(usuario), 'sirve': sirve,
+            'ejemplos': EJEMPLOS_INSTRUCCIONES, 'maximo_instrucciones': MAX_INSTRUCCIONES,
+            'pasara_instrucciones_una': texto_edicion.format(n='1', s=''),
+            'pasara_instrucciones_varias': texto_edicion.format(n='{n}', s='es'),
+            'costo_instrucciones': (f'Costo estimado ≈ {precio_edicion:.2f} USD por vista, que se suma al consumo de IA del '
+                                    f'cliente{" (precio por confirmar)" if costos_ia.precio_por_confirmar(magnific.MODELO_EDICION) else ""}.'
+                                    .replace('.', ',', 1) if admin and precio_edicion else ''),
             'aviso': '' if sirve else TEXTO_CLAVE_NO_SIRVE, 've_costos': bool(admin),
             'costo': (f'Costo estimado ≈ {precio:.2f} USD por vista, que se suma al consumo de IA del cliente'
                       f'{" (precio por confirmar)" if costos_ia.precio_por_confirmar(magnific.MODELO_CAMARA) else ""}.'
@@ -201,14 +217,17 @@ def _error_para_persona(error):
     return crear_con_ia.TEXTO_TOPE_IMAGEN if error.categoria == 'tope' else TEXTO_FALLO
 
 
-def pedir(usuario, token, producto_id, poses_crudas, borrador=None, nombre=''):
+def pedir(usuario, token, producto_id, poses_crudas, borrador=None, nombre='', instrucciones=''):
     """Crea la tarea de vistas para la foto elegida y devuelve {id, vistas: [{n, etiqueta}]}. `poses_crudas` es el JSON
     de la pantalla o 'set' (las 4 del carrusel). Lanza `crear_con_ia.ErrorIA` (aviso en español, sin clave, modelo ni
-    costo)."""
+    costo). Con `instrucciones` (texto libre) la vista se genera con un modelo de edición que acepta texto (Seedream 4.5
+    Edit de Magnific, en un solo paso) en vez de Change Camera, que no acepta instrucciones."""
     from agents_ai import generacion_camara
     from agents_ai.generacion_imagen import ErrorImagen
     from crm import claves_defecto, ia_disponible
+    from crm import equipos_marca_motor as motor_texto
     poses = _poses(poses_crudas)
+    instrucciones = motor_texto.limpiar_dato(instrucciones, MAX_INSTRUCCIONES)
     perfil, _marca_equipo, _base = crear_con_ia._marca_y_permiso(usuario, [])
     estado = ia_disponible.estado(perfil.pk, claves_defecto.IMAGENES, fresco=True)
     if not estado.ok:
@@ -238,9 +257,15 @@ def pedir(usuario, token, producto_id, poses_crudas, borrador=None, nombre=''):
         for numero, la_pose in enumerate(poses, 1):
             vista = {'n': numero, 'pose': la_pose, 'estado': GENERANDO, 'motor': motor, 'tarea': '', 'token': '',
                      'motivo': '', 'consumos': []}
-            if motor == 'camara' and url:
+            if motor == 'camara' and (instrucciones or url):
+                vista['motor'] = 'edicion' if instrucciones else 'camara'
                 try:
-                    vista['tarea'] = generacion_camara.crear_tarea(clave, url, la_pose, semilla, perfil.pk)
+                    if instrucciones:
+                        ancho, alto = Image.open(io.BytesIO(jpeg)).size
+                        vista['tarea'] = generacion_camara.crear_tarea_edicion(clave, jpeg, la_pose, instrucciones, semilla,
+                                                                               perfil.pk, ancho, alto)
+                    else:
+                        vista['tarea'] = generacion_camara.crear_tarea(clave, url, la_pose, semilla, perfil.pk)
                 except ErrorImagen as error:
                     if error.categoria in ('tope', 'sin_permiso', 'saldo', 'autenticacion', 'cuota') or respaldo is None:
                         raise crear_con_ia.ErrorIA(_error_para_persona(error)) from None
@@ -256,7 +281,8 @@ def pedir(usuario, token, producto_id, poses_crudas, borrador=None, nombre=''):
         devolver()
         raise
     tarea = {'id': id_tarea, 'usuario': usuario.pk, 'perfil': perfil.pk, 'clave': clave.pk, 'modelo': clave.modelo,
-             'borrador': int(borrador) if borrador else None, 'foto': ruta, 'semilla': semilla, 'nombre': str(nombre or '')[:80],
+             'borrador': int(borrador) if borrador else None, 'foto': ruta, 'semilla': semilla,
+             'instrucciones': instrucciones, 'nombre': str(nombre or '')[:80],
              'inicio': time.time(), 'estado': GENERANDO, 'vistas': vistas, 'consumos': []}
     estado_compartido.set(_llave(usuario, id_tarea), tarea, ttl=VIGENCIA_SEG)
     estado_compartido.sumar_a_conjunto(LLAVE_PENDIENTES, _miembro(usuario, id_tarea), ttl=VIGENCIA_SEG)
@@ -290,11 +316,13 @@ def _avanzar_vista(usuario, tarea, vista, clave, vencido):
     """Avanza una vista; devuelve True si cambió algo que haya que guardar."""
     from agents_ai import generacion_camara
     from agents_ai.generacion_imagen import ErrorImagen
+    from agents_ai.providers import magnific
     from . import consumos_crear_ia
     perfil_id = tarea['perfil']
-    if vista['motor'] == 'camara' and vista['tarea']:
+    if vista['motor'] in ('camara', 'edicion') and vista['tarea']:
+        modelo = magnific.MODELO_EDICION if vista['motor'] == 'edicion' else magnific.MODELO_CAMARA
         try:
-            situacion, jpeg = generacion_camara.consultar(clave, vista['tarea'], perfil_id)
+            situacion, jpeg = generacion_camara.consultar(clave, vista['tarea'], perfil_id, modelo)
         except ErrorImagen as error:
             if error.categoria in ('conexion', 'cuota') and not vencido:
                 return False
@@ -310,7 +338,7 @@ def _avanzar_vista(usuario, tarea, vista, clave, vencido):
             return False
         antes = consumos_crear_ia.actuales()
         if estado_compartido.add(f'crear_ia:angulos:consumo:{vista["tarea"]}', 1, 7 * 86400):
-            generacion_camara.registrar_consumo(clave, perfil_id, f'Cambio de ángulo: {vista["pose"]["frase"]}')
+            generacion_camara.registrar_consumo(clave, perfil_id, f'Cambio de ángulo: {vista["pose"]["frase"]} {tarea.get("instrucciones") or ""}'.strip(), modelo)
         vista['consumos'] = [i for i in consumos_crear_ia.actuales() if i not in antes]
     else:
         foto = _leer_temporal(tarea.get('foto') or '')
@@ -320,7 +348,8 @@ def _avanzar_vista(usuario, tarea, vista, clave, vencido):
             return True
         antes = consumos_crear_ia.actuales()
         try:
-            jpeg = generacion_camara.generar_respaldo(respaldo[0], respaldo[1], foto, vista['pose'], perfil_id)
+            jpeg = generacion_camara.generar_respaldo(respaldo[0], respaldo[1], foto, vista['pose'], perfil_id,
+                                                      tarea.get('instrucciones') or '')
         except ErrorImagen as error:
             vista.update(estado=ERROR, motivo=_error_para_persona(error))
             return True
@@ -361,7 +390,7 @@ def avanzar(usuario, id_tarea, ahora=None):
             if clave is None or clave.modelo != tarea.get('modelo'):
                 vista.update(estado=ERROR, motivo=TEXTO_FALLO)
                 continue
-            if vista['motor'] != 'camara' or not vista['tarea']:
+            if vista['motor'] not in ('camara', 'edicion') or not vista['tarea']:
                 if hecho_respaldo:
                     continue
                 hecho_respaldo = True

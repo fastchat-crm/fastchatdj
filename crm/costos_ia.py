@@ -93,6 +93,9 @@ PRECIOS_USD_POR_MILLON = {
 # - Magnific Google Lyria (música, pista fija de 30 s): sin confirmar. La documentación no publica los créditos por pista
 #   (docs.magnific.com/pricing, 2026-12-10). ESTIMACIÓN de 0,06 USD por pista (0,002 por segundo), lo que cobra Google por
 #   30 s de Lyria; ajústala a lo que descuente la cuenta.
+# - Magnific Seedream 4.5 Edit (vista con instrucciones de texto): POR CONFIRMAR, la documentación no publica los créditos
+#   (docs.magnific.com/pricing, 2026-12-15). ESTIMACIÓN de 0,04 USD por imagen, sin dato publicado (FLUX.2 Pro cuesta 0,05);
+#   ajústalo a lo que descuente la cuenta tras la primera prueba real.
 # - Magnific Change Camera (cambio de ángulo del producto): POR CONFIRMAR. La documentación no publica los créditos por
 #   imagen (docs.magnific.com, 2026-12-15). Se estima igual que FLUX.2 Pro (50 créditos ≈ 0,05 USD) y queda en
 #   `PRECIOS_POR_CONFIRMAR` para que la pantalla del administrador lo marque como estimado; ajústalo a lo que descuente la
@@ -111,13 +114,15 @@ PRECIOS_USD_POR_UNIDAD = {
     'magnific-kling-v2-6-pro': (0.045,  'segundo'),
     'magnific-google-lyria':   (0.002,  'segundo'),
     'magnific-change-camera':  (0.05,   'imagen'),
+    'magnific-seedream-v4-5-edit': (0.04, 'imagen'),
 }
-PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-google-lyria', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
+PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-seedream-v4-5-edit', 'magnific-google-lyria', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
 # Cómo se escribe y se muestra el precio de cada modelo de unidad. Una fila de `PrecioModeloIA` de un modelo de esta tabla
 # guarda en `precio_entrada` los USD por UNIDAD DE PRESENTACIÓN (imagen, segundo de video, pista o vista), no por millón de
 # tokens; `precio_salida` va en 0. La pista de Lyria dura 30 s fijos: se escribe por pista y se cuenta por segundo
 # (precio / 30). Quitar la fila devuelve el modelo a la estimación de esta tabla.
-PRESENTACION_UNIDAD = {'magnific-google-lyria': ('por pista', 30), 'magnific-change-camera': ('por vista', 1)}
+PRESENTACION_UNIDAD = {'magnific-google-lyria': ('por pista', 30), 'magnific-change-camera': ('por vista', 1),
+                       'magnific-seedream-v4-5-edit': ('por vista (con instrucciones)', 1)}
 ROTULO_UNIDAD = {'imagen': 'por imagen', 'segundo': 'por segundo de video'}
 # Páginas oficiales de precios por proveedor (id de `crm.models.PROVEEDOR_CHOICES`), para que el administrador revise lo que
 # cobra cada uno. Revisadas con curl el 2026-12-15 (respondieron 200; las de Google, OpenAI y MiniMax redirigen a la página
