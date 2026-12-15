@@ -2123,3 +2123,17 @@ el mismo producto visto desde ese ángulo. «Set para carrusel» pide 4 vistas (
   (cubos de 8 niveles por canal con al menos 1 % de los píxeles).
 - **Diseño**: columna izquierda «Tu foto» y debajo «Desde dónde»; columna derecha «Tus vistas» (apiladas en celular). La tarjeta
   «Generando…» es una miniatura de 160 px como máximo.
+- **Cámara que se mueve (15-dic-2026)**: el selector de 8 posiciones fijas pasó a una cámara arrastrable alrededor de un círculo
+  (pointer events: ratón y dedo; imán de 6° a las 8 posiciones; flechas del teclado mueven 15°) con la foto del producto en una
+  tarjeta CSS 3D (`perspective`, `rotateY` por el giro, `rotateX` por la altura, `scale` por la distancia; sin transición con
+  `prefers-reduced-motion`) y el texto «Vista aproximada: la IA dibuja el ángulo real». Altura (-30 a 90) y distancia (0 a 10) son
+  deslizadores con los botones anteriores como atajos. «Esto es lo que pasará» describe la cámara en palabras. El navegador manda
+  los grados exactos (`horizontal`, `vertical`, `zoom`) y, por compatibilidad, la posición del selector más cercana; el servidor
+  valida rango y tipo (`generacion_camara.pose_libre`: 0 a 360, -30 a 90, 0 a 10; rechaza texto, booleanos y no finitos) y toma la
+  frase de la pose más cercana para el respaldo y las instrucciones.
+- **Misma vista de la foto**: la posición inicial es 3/4 por la derecha, 20° de altura y plano medio. Si la cámara queda casi donde
+  la foto (giro ±20°, altura ±10°, distancia 4 a 6), la pantalla avisa y deshabilita «Generar esta vista», y el servidor rechaza el
+  pedido con el mismo aviso (`generacion_camara.igual_a_la_foto`): no se gasta IA para devolver lo mismo. El set para carrusel parte
+  de «frente un poco desde arriba».
+- **Costo**: la etiqueta «Costo de IA de estas vistas» solo sale al superusuario (el mismo que ve `costo_ia`) y solo si el monto es
+  mayor que cero.

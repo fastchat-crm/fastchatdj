@@ -48,8 +48,7 @@
     border-color: var(--ci-oscuro);
 }
 
-.btn-check:focus-visible + .ang-producto-etiqueta,
-.btn-check:focus-visible + .ang-posicion {
+.btn-check:focus-visible + .ang-producto-etiqueta {
     outline: 3px solid var(--fc-btn-primario, #0d6efd);
     outline-offset: 2px;
 }
@@ -73,84 +72,138 @@
     object-fit: cover;
 }
 
-.ang-rueda {
+.ang-orbita {
     position: relative;
-    width: 220px;
+    width: 240px;
     max-width: 100%;
     aspect-ratio: 1 / 1;
-    margin: 4px auto 0;
+    margin: 24px auto 0;
     border: 1px solid var(--ci-borde);
     border-radius: 50%;
     background: var(--ci-fondo);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
 }
 
-.ang-posicion {
+.ang-orbita:active {
+    cursor: grabbing;
+}
+
+.ang-orbita:focus-visible {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 3px;
+}
+
+.ang-marca {
     position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 16px;
+    height: 16px;
     margin: 0;
+    padding: 0;
     border: 2px solid var(--ci-borde);
     border-radius: 50%;
     background: #ffffff;
-    cursor: pointer;
 }
 
-.ang-posicion span {
+.ang-posicion-0 { left: calc(50% - 8px); top: -8px; }
+.ang-posicion-1 { left: calc(85.4% - 8px); top: calc(14.6% - 8px); }
+.ang-posicion-2 { left: calc(100% - 8px); top: calc(50% - 8px); }
+.ang-posicion-3 { left: calc(85.4% - 8px); top: calc(85.4% - 8px); }
+.ang-posicion-4 { left: calc(50% - 8px); top: calc(100% - 8px); }
+.ang-posicion-5 { left: calc(14.6% - 8px); top: calc(85.4% - 8px); }
+.ang-posicion-6 { left: -8px; top: calc(50% - 8px); }
+.ang-posicion-7 { left: calc(14.6% - 8px); top: calc(14.6% - 8px); }
+
+.ang-escena {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-}
-
-.ang-posicion::after {
-    content: "";
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #9ca3af;
-}
-
-.btn-check:checked + .ang-posicion {
-    border-color: var(--ci-oscuro);
-    background: var(--ci-oscuro);
-}
-
-.btn-check:checked + .ang-posicion::after {
-    background: #ffffff;
-}
-
-.ang-posicion-0 { left: calc(50% - 22px); top: 0; }
-.ang-posicion-1 { left: calc(85% - 22px); top: calc(15% - 22px); }
-.ang-posicion-2 { left: calc(100% - 44px); top: calc(50% - 22px); }
-.ang-posicion-3 { left: calc(85% - 22px); top: calc(85% - 22px); }
-.ang-posicion-4 { left: calc(50% - 22px); top: calc(100% - 44px); }
-.ang-posicion-5 { left: calc(15% - 22px); top: calc(85% - 22px); }
-.ang-posicion-6 { left: 0; top: calc(50% - 22px); }
-.ang-posicion-7 { left: calc(15% - 22px); top: calc(15% - 22px); }
-
-.ang-centro {
-    position: absolute;
-    left: 50%;
-    top: 50%;
+    left: 25%;
+    top: 25%;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 56px;
-    height: 56px;
-    margin: -28px 0 0 -28px;
-    border-radius: 50%;
+    width: 50%;
+    height: 50%;
+    perspective: 420px;
+    pointer-events: none;
+}
+
+.ang-tarjeta3d {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76%;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
     background: #ffffff;
-    color: #6b7280;
-    font-size: 1.25rem;
+    box-shadow: 0 2px 8px rgba(17, 24, 39, .25);
+    color: #9ca3af;
+    font-size: 1.5rem;
+    overflow: hidden;
+    transform: rotateX(var(--ang-x, 0deg)) rotateY(var(--ang-y, 0deg)) scale(var(--ang-s, 1));
+    transition: transform .2s ease-out, opacity .2s ease-out;
+}
+
+.ang-tarjeta3d-atras {
+    opacity: .55;
+}
+
+.ang-tarjeta-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ang-tarjeta-img[hidden],
+.ang-tarjeta-icono[hidden] {
+    display: none;
+}
+
+.ang-camara {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: -18px 0 0 -18px;
+    border-radius: 50%;
+    background: var(--ci-oscuro);
+    color: #ffffff;
+    font-size: .875rem;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ang-tarjeta3d {
+        transition: none;
+    }
+}
+
+.ang-atajos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.ang-atajos .btn-activo,
+.ang-atajos [aria-pressed="true"] {
+    background: var(--ci-oscuro);
+    color: #ffffff;
 }
 
 .ang-leyenda {
     margin: 6px 0 0;
+    font-size: .8125rem;
     text-align: center;
+}
+
+.ang-leyenda-giro {
+    font-weight: 700;
 }
 
 .ang-segmento {

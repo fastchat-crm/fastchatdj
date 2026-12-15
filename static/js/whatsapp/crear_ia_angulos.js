@@ -41,21 +41,122 @@
         if (nodo) { nodo.textContent = valor || ''; }
     }
 
-    function marcado(nombre) {
-        var radio = $('input[name="' + nombre + '"]:checked');
-        return radio ? radio : null;
+    var GIROS_TEXTO = {0: 'de frente', 45: 'de tres cuartos por la derecha', 90: 'de lado derecho',
+        135: 'de atrás por la derecha (tres cuartos)', 180: 'por detrás', 225: 'de atrás por la izquierda (tres cuartos)',
+        270: 'de lado izquierdo', 315: 'de tres cuartos por la izquierda'};
+    var IMAN_GRADOS = 6;
+    var camara = {h: 45, v: 20, z: 5};
+
+    function entre(valor, minimo, maximo) { return Math.min(maximo, Math.max(minimo, valor)); }
+
+    function distanciaCircular(a, b) {
+        var d = Math.abs(a - b) % 360;
+        return Math.min(d, 360 - d);
+    }
+
+    function cercano(lista, valor, circular) {
+        var mejor = lista[0];
+        lista.forEach(function (item) {
+            var d = circular ? distanciaCircular(item.valor, valor) : Math.abs(item.valor - valor);
+            var dm = circular ? distanciaCircular(mejor.valor, valor) : Math.abs(mejor.valor - valor);
+            if (d < dm) { mejor = item; }
+        });
+        return mejor;
+    }
+
+    function opcionesDe(selector) {
+        return $$(selector).map(function (nodo) {
+            var valor = nodo.dataset.valor !== undefined ? nodo.dataset.valor : nodo.dataset.angMarca;
+            return {valor: parseFloat(valor), clave: nodo.dataset.clave};
+        });
     }
 
     function pose() {
-        var giro = marcado('ang_giro');
-        var altura = marcado('ang_altura');
-        var distancia = marcado('ang_distancia');
-        return {giro: giro ? giro.value : '', altura: altura ? altura.value : '', distancia: distancia ? distancia.value : ''};
+        var giro = cercano(opcionesDe('[data-ang-marca]'), camara.h, true);
+        var altura = cercano(opcionesDe('[data-ang-atajo="altura"]'), camara.v, false);
+        var distancia = cercano(opcionesDe('[data-ang-atajo="distancia"]'), camara.z, false);
+        return {horizontal: camara.h, vertical: camara.v, zoom: camara.z, giro: giro.clave, altura: altura.clave,
+            distancia: distancia.clave};
     }
 
-    function nombreDe(nombre) {
-        var radio = marcado(nombre);
-        return radio ? radio.dataset.nombre : '';
+    function igualALaFoto() {
+        return distanciaCircular(camara.h, 0) <= 20 && Math.abs(camara.v) <= 10 && camara.z >= 4 && camara.z <= 6;
+    }
+
+    function textoGiro() {
+        var grados = [0, 45, 90, 135, 180, 225, 270, 315];
+        var cerca = grados.reduce(function (mejor, g) {
+            return distanciaCircular(g, camara.h) < distanciaCircular(mejor, camara.h) ? g : mejor;
+        }, 0);
+        return GIROS_TEXTO[cerca];
+    }
+
+    function textoAltura() {
+        if (camara.v < -10) { return 'desde abajo'; }
+        if (camara.v <= 10) { return 'a la altura de los ojos'; }
+        if (camara.v <= 45) { return 'un poco desde arriba'; }
+        if (camara.v <= 75) { return 'desde arriba'; }
+        return 'desde arriba, en vista cenital';
+    }
+
+    function textoDistancia() {
+        if (camara.z >= 7) { return 'plano de detalle'; }
+        if (camara.z >= 4) { return 'plano medio'; }
+        return 'plano completo';
+    }
+
+    function descripcion() {
+        return textoGiro() + ', ' + textoAltura() + ', ' + textoDistancia();
+    }
+
+    function pintarCamara() {
+        var orbita = $('[data-ang-orbita]');
+        var rad = camara.h * Math.PI / 180;
+        var marca = $('[data-ang-camara]');
+        marca.style.left = (50 + 50 * Math.sin(rad)) + '%';
+        marca.style.top = (50 - 50 * Math.cos(rad)) + '%';
+        orbita.setAttribute('aria-valuenow', String(camara.h));
+        orbita.setAttribute('aria-valuetext', descripcion());
+        var lado = camara.h > 180 ? camara.h - 360 : camara.h;
+        var tarjeta = $('[data-ang-tarjeta]');
+        tarjeta.style.setProperty('--ang-y', (-lado) + 'deg');
+        tarjeta.style.setProperty('--ang-x', (camara.v * 0.7) + 'deg');
+        tarjeta.style.setProperty('--ang-s', String(0.7 + camara.z * 0.06));
+        tarjeta.classList.toggle('ang-tarjeta3d-atras', Math.abs(lado) > 90);
+        $('[data-ang-altura]').value = camara.v;
+        $('[data-ang-distancia]').value = camara.z;
+        texto('[data-ang-altura-valor]', camara.v + '°');
+        texto('[data-ang-distancia-valor]', String(camara.z));
+        texto('[data-ang-giro-texto]', camara.h + '° · ' + textoGiro());
+        $$('[data-ang-atajo]').forEach(function (boton) {
+            var valor = parseFloat(boton.dataset.valor);
+            var actual = boton.dataset.angAtajo === 'altura' ? camara.v : camara.z;
+            boton.setAttribute('aria-pressed', String(valor === actual));
+        });
+        $('[data-ang-misma-vista]').hidden = !igualALaFoto();
+        pintarPasara(1);
+        botones();
+    }
+
+    function ponerGiro(grados) {
+        camara.h = ((Math.round(grados) % 360) + 360) % 360;
+        pintarCamara();
+    }
+
+    function gradosDelPuntero(evento) {
+        var caja = $('[data-ang-orbita]').getBoundingClientRect();
+        var dx = evento.clientX - (caja.left + caja.width / 2);
+        var dy = evento.clientY - (caja.top + caja.height / 2);
+        var grados = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+        var iman = cercano(opcionesDe('[data-ang-marca]'), grados, true);
+        return distanciaCircular(iman.valor, grados) <= IMAN_GRADOS ? iman.valor : grados;
+    }
+
+    function fotoVistaPrevia(url) {
+        var imagen = $('[data-ang-tarjeta-img]');
+        imagen.hidden = !url;
+        if (url) { imagen.src = url; }
+        $('[data-ang-tarjeta-icono]').hidden = Boolean(url);
     }
 
     function instrucciones() {
@@ -68,12 +169,11 @@
         var una = (con && panel.dataset.angPasaraInstUna) || panel.dataset.angPasaraUna;
         var varias = ((con && panel.dataset.angPasaraInstVarias) || panel.dataset.angPasaraVarias || '').replace('{n}', String(cantidad || 4));
         var base = cantidad === 1 || !cantidad ? una : varias;
-        var detalle = cantidad === 4 ? ' Vistas: de frente, de tres cuartos, de lado y de cerca.'
-            : ' Vista: ' + nombreDe('ang_giro').toLowerCase() + ', ' + nombreDe('ang_altura').toLowerCase() + ', ' + nombreDe('ang_distancia').toLowerCase() + '.';
+        var detalle = cantidad === 4 ? ' Vistas: de frente desde un poco arriba, de tres cuartos, de lado y de cerca.'
+            : ' Vista: ' + descripcion() + ' (giro ' + camara.h + '°, altura ' + camara.v + '°, zoom ' + camara.z + ').';
         var precio = con ? panel.dataset.angCostoInst : panel.dataset.angCosto;
         var costo = panel.hasAttribute('data-ang-ve-costos') && precio ? ' ' + precio : '';
         texto('[data-ang-pasara-texto]', base + detalle + costo);
-        texto('[data-ang-giro-texto]', nombreDe('ang_giro'));
     }
 
     function error(mensaje) {
@@ -86,7 +186,8 @@
 
     function botones() {
         var apagado = !hayFoto() || estado.generando || panel.hasAttribute('data-ang-sin-motor');
-        $$('[data-ang-generar], [data-ang-set]').forEach(function (boton) { boton.disabled = apagado; });
+        $$('[data-ang-generar]').forEach(function (boton) { boton.disabled = apagado || igualALaFoto(); });
+        $$('[data-ang-set]').forEach(function (boton) { boton.disabled = apagado; });
     }
 
     function avisoFoto(mensaje) {
@@ -103,6 +204,7 @@
             estado.producto = '';
             $$('[data-ang-producto]').forEach(function (radio) { radio.checked = false; });
             $('[data-ang-subida-img]').src = json.url;
+            fotoVistaPrevia(json.url);
             $('[data-ang-subida]').hidden = false;
             texto('[data-ang-foto-estado]', 'Foto lista.');
             avisoFoto(json.aviso || '');
@@ -169,7 +271,7 @@
     function costo() {
         if (!panel.hasAttribute('data-ang-ve-costos') || !estado.consumos.length) { return; }
         pedir({action: 'costo_ia', consumos: JSON.stringify(estado.consumos)}).then(function (json) {
-            if (!json.costo) { return; }
+            if (!json.costo || !(json.costo.total > 0)) { return; }
             var nodo = $('[data-ang-costo-total]');
             nodo.textContent = 'Costo de IA de estas vistas: ' + json.costo.texto;
             nodo.hidden = false;
@@ -209,6 +311,7 @@
     function generar(modo) {
         error('');
         if (!hayFoto()) { error('Elige la foto de tu producto.'); return; }
+        if (modo !== 'set' && igualALaFoto()) { error('Es casi la misma vista de tu foto: mueve la cámara para ver el producto desde otro lado.'); return; }
         var cantidad = modo === 'set' ? 4 : 1;
         var datos = {action: 'angulos_pedir', token: estado.token, producto: estado.producto, borrador: estado.borrador,
             poses: modo === 'set' ? 'set' : JSON.stringify([pose()]), nombre: estado.nombre || '', instrucciones: instrucciones()};
@@ -275,6 +378,7 @@
         if (campo.matches('[data-ang-producto]')) {
             estado.producto = campo.value;
             estado.nombre = campo.dataset.nombre || '';
+            fotoVistaPrevia(campo.dataset.url || '');
             estado.token = '';
             $('[data-ang-subida]').hidden = true;
             texto('[data-ang-foto-estado]', '');
@@ -312,11 +416,54 @@
             estado.token = '';
             $('[data-ang-subida]').hidden = true;
             $('[data-ang-archivo]').value = '';
+            fotoVistaPrevia('');
             botones();
         }
     });
 
-    pintarPasara(1);
-    botones();
+    var orbita = $('[data-ang-orbita]');
+    var arrastrando = false;
+    orbita.addEventListener('pointerdown', function (evento) {
+        arrastrando = true;
+        orbita.setPointerCapture(evento.pointerId);
+        orbita.focus();
+        ponerGiro(gradosDelPuntero(evento));
+        evento.preventDefault();
+    });
+    orbita.addEventListener('pointermove', function (evento) {
+        if (arrastrando) { ponerGiro(gradosDelPuntero(evento)); }
+    });
+    ['pointerup', 'pointercancel'].forEach(function (nombre) {
+        orbita.addEventListener(nombre, function () { arrastrando = false; });
+    });
+    orbita.addEventListener('keydown', function (evento) {
+        var paso = {ArrowRight: 15, ArrowUp: 15, ArrowLeft: -15, ArrowDown: -15}[evento.key];
+        if (paso) {
+            ponerGiro(camara.h + paso);
+            evento.preventDefault();
+        }
+    });
+    $$('[data-ang-marca]').forEach(function (marca) {
+        marca.addEventListener('click', function (evento) {
+            evento.stopPropagation();
+            ponerGiro(parseFloat(marca.dataset.angMarca));
+        });
+    });
+    $('[data-ang-altura]').addEventListener('input', function (evento) {
+        camara.v = entre(parseInt(evento.target.value, 10) || 0, -30, 90);
+        pintarCamara();
+    });
+    $('[data-ang-distancia]').addEventListener('input', function (evento) {
+        camara.z = entre(parseInt(evento.target.value, 10) || 0, 0, 10);
+        pintarCamara();
+    });
+    $$('[data-ang-atajo]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            if (boton.dataset.angAtajo === 'altura') { camara.v = parseFloat(boton.dataset.valor); } else { camara.z = parseFloat(boton.dataset.valor); }
+            pintarCamara();
+        });
+    });
+
+    pintarCamara();
     restaurar();
 })();

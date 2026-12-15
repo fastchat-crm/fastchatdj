@@ -62,6 +62,7 @@ TEXTO_FALLO = 'No se pudo generar la vista. Inténtalo de nuevo en unos minutos.
 TEXTO_TARDO = 'La vista tardó demasiado y se canceló. Inténtalo de nuevo.'
 TEXTO_NO_ENCONTRADO = 'Esas vistas ya no están disponibles.'
 TEXTO_SIN_VISTAS = 'Todavía no hay vistas listas para mandar al carrusel.'
+TEXTO_MISMA_VISTA = 'Es casi la misma vista de tu foto: mueve la cámara para ver el producto desde otro lado.'
 TEXTO_PEDIDO_INVALIDO = 'Elige el giro, la altura y la distancia de la vista.'
 
 
@@ -78,18 +79,32 @@ def _miembro(usuario, id_tarea):
 
 
 def _poses(crudo):
-    """Las poses pedidas (JSON: lista de {giro, altura, distancia}), de 1 a `MAX_VISTAS`, o 'set' para las 4 del carrusel."""
+    """Las poses pedidas (JSON: lista de {horizontal, vertical, zoom} con grados libres o {giro, altura, distancia} del
+    selector), de 1 a `MAX_VISTAS`, o 'set' para las 4 del carrusel. Valida rangos y tipos en el servidor y rechaza la que es
+    casi la vista de la foto (no gasta IA para devolver lo mismo)."""
     from agents_ai import generacion_camara
     if crudo == 'set':
-        return generacion_camara.poses_del_set()
-    try:
-        lista = json.loads(crudo or '[]')
-    except (TypeError, ValueError):
-        lista = []
-    if not isinstance(lista, list) or not 1 <= len(lista) <= MAX_VISTAS or not all(isinstance(p, dict) for p in lista):
-        raise crear_con_ia.ErrorIA(TEXTO_PEDIDO_INVALIDO)
-    return [generacion_camara.pose(str(p.get('giro') or ''), str(p.get('altura') or ''), str(p.get('distancia') or ''))
-            for p in lista]
+        poses = generacion_camara.poses_del_set()
+    else:
+        try:
+            lista = json.loads(crudo or '[]')
+        except (TypeError, ValueError):
+            lista = []
+        if not isinstance(lista, list) or not 1 <= len(lista) <= MAX_VISTAS or not all(isinstance(p, dict) for p in lista):
+            raise crear_con_ia.ErrorIA(TEXTO_PEDIDO_INVALIDO)
+        poses = []
+        for p in lista:
+            if any(k in p for k in ('horizontal', 'vertical', 'zoom')):
+                try:
+                    poses.append(generacion_camara.pose_libre(p.get('horizontal', 0), p.get('vertical', 0), p.get('zoom', 5)))
+                except ValueError:
+                    raise crear_con_ia.ErrorIA(TEXTO_PEDIDO_INVALIDO) from None
+            else:
+                poses.append(generacion_camara.pose(str(p.get('giro') or ''), str(p.get('altura') or ''),
+                                                    str(p.get('distancia') or '')))
+    if any(generacion_camara.igual_a_la_foto(p) for p in poses):
+        raise crear_con_ia.ErrorIA(TEXTO_MISMA_VISTA)
+    return poses
 
 
 def productos_de(usuario):

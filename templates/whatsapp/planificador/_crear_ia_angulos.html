@@ -20,7 +20,7 @@
                         <ul class="ang-productos" role="radiogroup" aria-label="Productos de Material de la empresa">
                             {% for p in angulos.productos %}
                                 <li class="ang-producto">
-                                    <input class="btn-check" type="radio" name="ang_producto" id="ang-producto-{{ p.id }}" value="{{ p.id }}" data-ang-producto data-nombre="{{ p.nombre }}">
+                                    <input class="btn-check" type="radio" name="ang_producto" id="ang-producto-{{ p.id }}" value="{{ p.id }}" data-ang-producto data-nombre="{{ p.nombre }}" data-url="{{ p.url }}">
                                     <label class="ang-producto-etiqueta" for="ang-producto-{{ p.id }}"><img src="{{ p.url }}" alt="" width="96" height="96" loading="lazy"><span>{{ p.nombre }}</span></label>
                                 </li>
                             {% endfor %}
@@ -42,33 +42,30 @@
                     <h2 class="ang-subtitulo">Desde dónde</h2>
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
-                            <span class="form-label d-block" id="ang-giro-titulo">Giro alrededor del producto</span>
-                            <div class="ang-rueda" role="radiogroup" aria-labelledby="ang-giro-titulo">
-                                {% for clave, nombre, grados in angulos.opciones.giros %}
-                                    <input class="btn-check" type="radio" name="ang_giro" id="ang-giro-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'frente' %} checked{% endif %}>
-                                    <label class="ang-posicion ang-posicion-{{ forloop.counter0 }}" for="ang-giro-{{ clave }}" title="{{ nombre }}"><span>{{ nombre }}</span></label>
-                                {% endfor %}
-                                <span class="ang-centro" aria-hidden="true"><i class="fa fa-cube"></i></span>
+                            <span class="form-label d-block" id="ang-giro-titulo">Mueve la cámara alrededor del producto</span>
+                            <div class="ang-orbita" data-ang-orbita tabindex="0" role="slider" aria-labelledby="ang-giro-titulo" aria-valuemin="0" aria-valuemax="360" aria-valuenow="45">
+                                {% for clave, nombre, grados in angulos.opciones.giros %}<button type="button" class="ang-marca ang-posicion-{{ forloop.counter0 }}" data-ang-marca="{{ grados }}" data-clave="{{ clave }}" aria-label="{{ nombre }}" title="{{ nombre }}" tabindex="-1"></button>{% endfor %}
+                                <div class="ang-escena" aria-hidden="true">
+                                    <div class="ang-tarjeta3d" data-ang-tarjeta>
+                                        <img class="ang-tarjeta-img" alt="" data-ang-tarjeta-img hidden>
+                                        <i class="fa fa-cube ang-tarjeta-icono" data-ang-tarjeta-icono></i>
+                                    </div>
+                                </div>
+                                <span class="ang-camara" data-ang-camara aria-hidden="true"><i class="fa fa-eye"></i></span>
                             </div>
-                            <p class="ci-tenue ang-leyenda" data-ang-giro-texto>Frente</p>
+                            <p class="ang-leyenda ang-leyenda-giro" data-ang-giro-texto></p>
+                            <p class="ci-tenue ang-leyenda">Vista aproximada: la IA dibuja el ángulo real</p>
                         </div>
                         <div class="col-12 col-md-6">
-                            <span class="form-label d-block" id="ang-altura-titulo">Altura de la cámara</span>
-                            <div class="ci-segmento ang-segmento" role="radiogroup" aria-labelledby="ang-altura-titulo">
-                                {% for clave, nombre, grados in angulos.opciones.alturas %}
-                                    <input class="btn-check" type="radio" name="ang_altura" id="ang-altura-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'ojos' %} checked{% endif %}>
-                                    <label class="ci-segmento-boton" for="ang-altura-{{ clave }}">{{ nombre }}</label>
-                                {% endfor %}
-                            </div>
-                            <span class="form-label d-block" id="ang-distancia-titulo">Distancia</span>
-                            <div class="ci-segmento ang-segmento" role="radiogroup" aria-labelledby="ang-distancia-titulo">
-                                {% for clave, nombre, zoom in angulos.opciones.distancias %}
-                                    <input class="btn-check" type="radio" name="ang_distancia" id="ang-distancia-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'medio' %} checked{% endif %}>
-                                    <label class="ci-segmento-boton" for="ang-distancia-{{ clave }}">{{ nombre }}</label>
-                                {% endfor %}
-                            </div>
+                            <label class="form-label" for="ang-altura">Altura de la cámara <span class="ci-tenue" data-ang-altura-valor></span></label>
+                            <input class="form-range" type="range" id="ang-altura" min="-30" max="90" step="1" value="20" data-ang-altura>
+                            <div class="ang-atajos" role="group" aria-label="Alturas rápidas">{% for clave, nombre, grados in angulos.opciones.alturas %}<button type="button" class="btn btn-light btn-sm" data-ang-atajo="altura" data-valor="{{ grados }}" data-clave="{{ clave }}">{{ nombre }}</button>{% endfor %}</div>
+                            <label class="form-label mt-3" for="ang-distancia">Distancia <span class="ci-tenue" data-ang-distancia-valor></span></label>
+                            <input class="form-range" type="range" id="ang-distancia" min="0" max="10" step="1" value="5" data-ang-distancia>
+                            <div class="ang-atajos" role="group" aria-label="Distancias rápidas">{% for clave, nombre, zoom in angulos.opciones.distancias %}<button type="button" class="btn btn-light btn-sm" data-ang-atajo="distancia" data-valor="{{ zoom }}" data-clave="{{ clave }}">{{ nombre }}</button>{% endfor %}</div>
                         </div>
                     </div>
+                    <p class="ci-bloqueo ang-aviso-foto" data-ang-misma-vista role="status" hidden><i class="fa fa-triangle-exclamation me-2" aria-hidden="true"></i>Es casi la misma vista de tu foto: mueve la cámara para ver el producto desde otro lado.</p>
                     <label class="form-label mt-3" for="ang-instrucciones">Instrucciones para la IA <span class="ci-tenue">· opcional</span></label>
                     <textarea class="form-control" id="ang-instrucciones" rows="2" maxlength="{{ angulos.maximo_instrucciones|default:300 }}" placeholder="Ej.: fondo blanco de estudio, sombra suave, que el logo se lea nítido" data-ang-instrucciones></textarea>
                     <div class="ang-chips" role="group" aria-label="Ejemplos de instrucciones">{% for e in angulos.ejemplos %}<button type="button" class="btn btn-light btn-sm" data-ang-chip="{{ e }}">{{ e }}</button>{% endfor %}</div>

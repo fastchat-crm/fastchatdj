@@ -46,8 +46,9 @@ DISTANCIAS = (
     ('completo', 'Completo', 2, 'wide shot'),
 )
 POSE_DEFECTO = {'giro': 'frente', 'altura': 'ojos', 'distancia': 'medio'}
+CENITAL = ('cenital', 'Desde arriba (cenital)', 90, 'top-down overhead shot')
 SET_CARRUSEL = (
-    {'giro': 'frente', 'altura': 'ojos', 'distancia': 'medio'},
+    {'giro': 'frente', 'altura': 'alto', 'distancia': 'medio'},
     {'giro': 'frente_derecha', 'altura': 'alto', 'distancia': 'medio'},
     {'giro': 'derecha', 'altura': 'ojos', 'distancia': 'medio'},
     {'giro': 'frente', 'altura': 'ojos', 'distancia': 'detalle'},
@@ -69,6 +70,45 @@ def pose(giro='frente', altura='ojos', distancia='medio'):
     d = _fila(DISTANCIAS, distancia, POSE_DEFECTO['distancia'])
     return {'giro': g[0], 'altura': a[0], 'distancia': d[0], 'horizontal': g[2], 'vertical': a[2], 'zoom': d[2],
             'frase': f'{g[3]} {a[3]} {d[3]}', 'etiqueta': f'{g[1]} · {a[1].lower()} · {d[1].lower()}'}
+
+
+def _entero(valor, minimo, maximo):
+    """El entero de `valor` (número o texto numérico, redondeado) dentro de [minimo, maximo]; `ValueError` si no es un número
+    finito de ese rango."""
+    import math
+    if isinstance(valor, bool) or valor is None:
+        raise ValueError('grados')
+    try:
+        numero = float(str(valor).strip().replace(',', '.')) if isinstance(valor, str) else float(valor)
+    except (TypeError, ValueError):
+        raise ValueError('grados') from None
+    if not math.isfinite(numero) or not minimo <= numero <= maximo:
+        raise ValueError('grados')
+    return int(round(numero))
+
+
+def _distancia_circular(a, b):
+    diferencia = abs(a - b) % 360
+    return min(diferencia, 360 - diferencia)
+
+
+def pose_libre(horizontal, vertical, zoom):
+    """Pose con grados exactos (Magnific acepta cualquier entero: horizontal 0-360, vertical -30-90, zoom 0-10). La frase en
+    inglés y la etiqueta en español usan la posición del selector más cercana, para el respaldo y los textos. `ValueError`
+    si un valor no es un número de su rango."""
+    h, v, z = _entero(horizontal, 0, 360), _entero(vertical, -30, 90), _entero(zoom, 0, 10)
+    g = min(GIROS, key=lambda fila: _distancia_circular(fila[2], h))
+    a = CENITAL if v >= 75 else min(ALTURAS, key=lambda fila: abs(fila[2] - v))
+    d = min(DISTANCIAS, key=lambda fila: abs(fila[2] - z))
+    return {'giro': g[0], 'altura': a[0], 'distancia': d[0], 'horizontal': h, 'vertical': v, 'zoom': z,
+            'frase': f'{g[3]} {a[3]} {d[3]}', 'etiqueta': f'{g[1]} · {a[1].lower()} · {d[1].lower()}'}
+
+
+def igual_a_la_foto(la_pose):
+    """True si la pose es casi la vista de la foto original (de frente ±20°, a la altura de los ojos ±10° y distancia media):
+    pedirla gastaría IA para devolver lo mismo."""
+    return (_distancia_circular(la_pose['horizontal'], 0) <= 20 and abs(la_pose['vertical']) <= 10
+            and 4 <= la_pose['zoom'] <= 6)
 
 
 def poses_del_set():

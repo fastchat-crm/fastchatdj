@@ -84,6 +84,27 @@ class PosesTest(SimpleTestCase):
         self.assertEqual(len(generacion_camara.DISTANCIAS), 3)
         self.assertEqual(generacion_camara.pose('raro', 'x', 'y')['frase'], 'front view eye-level shot medium shot')
 
+    def test_los_grados_libres_se_validan_y_toman_la_frase_mas_cercana(self):
+        libre = generacion_camara.pose_libre(100, 47, 7)
+        self.assertEqual((libre['horizontal'], libre['vertical'], libre['zoom']), (100, 47, 7))
+        self.assertEqual(libre['frase'], 'right side view high-angle shot close-up shot')
+        redondeada = generacion_camara.pose_libre('12,6', 10.4, '5')
+        self.assertEqual((redondeada['horizontal'], redondeada['vertical'], redondeada['zoom']), (13, 10, 5))
+        self.assertIn('top-down overhead', generacion_camara.pose_libre(0, 80, 5)['frase'])
+        self.assertEqual(generacion_camara.pose_libre(355, -25, 1)['frase'], 'front view low-angle shot wide shot')
+        for malo in ((361, 0, 5), (-1, 0, 5), (0, 91, 5), (0, -31, 5), (0, 0, 11), (0, 0, -1), ('abc', 0, 5), (None, 0, 5),
+                     (True, 0, 5), (float('nan'), 0, 5), (float('inf'), 0, 5)):
+            with self.assertRaises(ValueError, msg=str(malo)):
+                generacion_camara.pose_libre(*malo)
+
+    def test_la_vista_de_la_foto_se_reconoce_con_su_tolerancia(self):
+        igual = generacion_camara.igual_a_la_foto
+        self.assertTrue(igual(generacion_camara.pose_libre(0, 0, 5)))
+        self.assertTrue(igual(generacion_camara.pose_libre(340, -10, 4)))
+        self.assertTrue(igual(generacion_camara.pose_libre(20, 10, 6)))
+        for lejos in ((21, 0, 5), (0, 11, 5), (0, -11, 5), (0, 0, 3), (0, 0, 7), (180, 0, 5)):
+            self.assertFalse(igual(generacion_camara.pose_libre(*lejos)), lejos)
+
     def test_el_set_trae_frente_tres_cuartos_lado_y_detalle(self):
         frases = [p['frase'] for p in generacion_camara.poses_del_set()]
         self.assertEqual(len(set(frases)), 4)
@@ -269,7 +290,7 @@ class AngulosFlujoTest(Pantallas):
 
     def test_sin_instrucciones_sigue_con_change_camera(self):
         falso = FalsoMagnific()
-        self.pedir(falso, self.foto(), json.dumps([{}]), instrucciones='   ')
+        self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]), instrucciones='   ')
         self.assertTrue(falso.creadas[0][0].endswith('/image-change-camera'))
 
     def test_si_seedream_falla_el_respaldo_conserva_las_instrucciones(self):
@@ -303,6 +324,54 @@ class AngulosFlujoTest(Pantallas):
                             'foto': SimpleUploadedFile('f.jpg', foto.getvalue(), content_type='image/jpeg')}).json()
         self.assertEqual(normal['aviso'], '')
 
+    def test_el_servidor_acepta_grados_libres_y_los_manda_tal_cual(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'horizontal': 123, 'vertical': 47, 'zoom': 7}]))
+        self.assertFalse(pedida['error'], pedida)
+        cuerpo = falso.creadas[0][1]
+        self.assertEqual((cuerpo['horizontal_angle'], cuerpo['vertical_angle'], cuerpo['zoom']), (123, 47, 7))
+        self.assertEqual(pedida['vistas'][0]['etiqueta'], 'Atrás-derecha · desde arriba · detalle')
+
+    def test_el_servidor_rechaza_grados_fuera_de_rango_o_de_otro_tipo_sin_llamar_a_nadie(self):
+        falso = FalsoMagnific()
+        for malo in ({'horizontal': 361, 'vertical': 0, 'zoom': 5}, {'horizontal': 90, 'vertical': 91, 'zoom': 5},
+                     {'horizontal': 90, 'vertical': -31, 'zoom': 5}, {'horizontal': 90, 'vertical': 0, 'zoom': 11},
+                     {'horizontal': 'abc', 'vertical': 0, 'zoom': 5}, {'horizontal': True, 'vertical': 0, 'zoom': 5},
+                     {'horizontal': None, 'vertical': 0, 'zoom': 5}):
+            pedida = self.pedir(falso, self.foto(), json.dumps([malo]))
+            self.assertEqual(pedida['message'], angulos_producto.TEXTO_PEDIDO_INVALIDO, malo)
+        self.assertEqual(falso.creadas, [])
+
+    def test_la_vista_casi_igual_a_la_foto_se_rechaza_sin_gastar_ia(self):
+        falso = FalsoMagnific()
+        for igual in ({'horizontal': 0, 'vertical': 0, 'zoom': 5}, {'horizontal': 350, 'vertical': -8, 'zoom': 5},
+                      {'horizontal': 15, 'vertical': 10, 'zoom': 6}, {}, {'giro': 'frente', 'altura': 'ojos', 'distancia': 'medio'}):
+            pedida = self.pedir(falso, self.foto(), json.dumps([igual]), instrucciones='fondo blanco')
+            self.assertEqual(pedida['message'], angulos_producto.TEXTO_MISMA_VISTA, igual)
+        self.assertEqual(falso.creadas, [])
+        self.assertFalse(default_storage.exists('angulos_tmp') and default_storage.listdir('angulos_tmp')[0])
+        distinta = self.pedir(falso, self.foto(), json.dumps([{'horizontal': 25, 'vertical': 0, 'zoom': 5}]))
+        self.assertFalse(distinta['error'], distinta)
+
+    def test_el_costo_de_las_vistas_lo_ve_el_superusuario_con_su_monto(self):
+        self.dueno.is_superuser = True
+        self.dueno.save()
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
+        listo = self.estado(falso, pedida['id'])
+        self.assertTrue(listo['consumos'])
+        costo = self.post({'action': 'costo_ia', 'consumos': json.dumps(listo['consumos'])}).json()['costo']
+        self.assertEqual((costo['total'], costo['texto']), (0.05, '$0,05'))
+        html = self.entrar(self.dueno).get(CREAR).content.decode().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
+        self.assertIn('data-ang-ve-costos', html)
+
+    def test_un_administrador_que_no_es_superusuario_no_ve_ni_la_etiqueta_ni_el_costo(self):
+        self.dueno.is_staff = True
+        self.dueno.save()
+        html = self.entrar(self.dueno).get(CREAR).content.decode().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
+        self.assertNotIn('data-ang-ve-costos', html)
+        self.assertNotIn('USD', html)
+
     def test_el_set_pide_cuatro_vistas_con_la_misma_semilla(self):
         falso = FalsoMagnific()
         pedida = self.pedir(falso, self.foto(), 'set')
@@ -310,18 +379,18 @@ class AngulosFlujoTest(Pantallas):
         self.assertEqual(len(falso.creadas), 4)
         self.assertEqual(len({c['seed'] for _u, c in falso.creadas}), 1)
         angulos = [(c['horizontal_angle'], c['vertical_angle'], c['zoom']) for _u, c in falso.creadas]
-        self.assertEqual(angulos, [(0, 0, 5), (45, 30, 5), (90, 0, 5), (0, 0, 8)])
+        self.assertEqual(angulos, [(0, 30, 5), (45, 30, 5), (90, 0, 5), (0, 0, 8)])
         listo = self.estado(falso, pedida['id'])
         self.assertEqual([v['estado'] for v in listo['vistas']], ['listo'] * 4)
         self.assertEqual(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').count(), 4)
 
     def test_mientras_sigue_en_curso_no_cierra_y_no_cobra(self):
         falso = FalsoMagnific('IN_PROGRESS')
-        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
         self.assertEqual(self.estado(falso, pedida['id'])['estado'], 'generando')
         self.assertFalse(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').exists())
         self.assertEqual(len(default_storage.listdir('angulos_tmp')[0]), 1)
-        otra = self.pedir(falso, self.foto(), json.dumps([{}]))
+        otra = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
         self.assertEqual(otra['message'], angulos_producto.TEXTO_EN_CURSO)
 
     def test_si_la_tarea_falla_usa_el_respaldo_de_gemini_una_sola_vez(self):
@@ -354,7 +423,7 @@ class AngulosFlujoTest(Pantallas):
     def test_si_tambien_falla_el_respaldo_avisa_sin_detalles_del_proveedor(self):
         from agents_ai.generacion_imagen import ErrorImagen
         falso = FalsoMagnific('FAILED')
-        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
         self.estado(falso, pedida['id'])
         self.sin_pausa(pedida['id'])
         with mock.patch('agents_ai.generacion_camara.generacion_imagen.generar_imagenes', side_effect=ErrorImagen('error', 500)):
@@ -366,18 +435,18 @@ class AngulosFlujoTest(Pantallas):
 
     def test_sin_foto_con_pedido_raro_o_sin_permiso_avisa_y_no_llama_a_nadie(self):
         falso = FalsoMagnific()
-        sin_foto = self.pedir(falso, '', json.dumps([{}]))
+        sin_foto = self.pedir(falso, '', json.dumps([{'giro': 'derecha'}]))
         self.assertEqual(sin_foto['message'], angulos_producto.TEXTO_SIN_FOTO)
         raro = self.pedir(falso, self.foto(), 'no es json')
         self.assertEqual(raro['message'], angulos_producto.TEXTO_PEDIDO_INVALIDO)
-        asesor = self.pedir(falso, self.foto(), json.dumps([{}]), usuario=self.asesor)
+        asesor = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]), usuario=self.asesor)
         self.assertTrue(asesor['error'])
         self.assertEqual(falso.creadas, [])
         self.assertFalse(default_storage.exists('angulos_tmp') and default_storage.listdir('angulos_tmp')[0])
 
     def test_otro_usuario_no_ve_el_estado_de_las_vistas(self):
         falso = FalsoMagnific()
-        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
         ajeno = self.post({'action': 'angulos_estado', 'id': pedida['id']}, self.supervisor).json()
         self.assertTrue(ajeno['error'])
         self.assertEqual(ajeno['message'], angulos_producto.TEXTO_NO_ENCONTRADO)
@@ -391,7 +460,7 @@ class AngulosFlujoTest(Pantallas):
 
     def test_el_cron_cierra_la_tarea_y_avisa_si_la_persona_se_fue(self):
         falso = FalsoMagnific()
-        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
         with mock.patch('agents_ai.providers.magnific.requests.request', side_effect=falso), \
                 mock.patch('agents_ai.providers.magnific.requests.get', return_value=descarga(jpeg(512, 512))):
             resumen = generaciones_ia_fondo.sondear_pendientes()
@@ -423,7 +492,14 @@ class AngulosFlujoTest(Pantallas):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         self.assertIn('data-ci-vista="angulos"', html)
         self.assertIn('data-ci-ir="angulos"', html)
-        self.assertEqual(html.count('name="ang_giro"'), 8)
+        self.assertEqual(html.count('data-ang-marca='), 8)
+        self.assertIn('data-ang-orbita', html)
+        self.assertIn('role="slider"', html)
+        self.assertRegex(html, r'id="ang-altura" min="-30" max="90"')
+        self.assertRegex(html, r'id="ang-distancia" min="0" max="10"')
+        self.assertIn('Vista aproximada: la IA dibuja el ángulo real', html)
+        self.assertIn('data-ang-misma-vista', html)
+        self.assertIn('Es casi la misma vista de tu foto', html)
         self.assertIn('Funciona mejor con', html)
         self.assertIn('data-ang-instrucciones', html)
         self.assertEqual(html.count('data-ang-chip='), 4)

@@ -404,7 +404,7 @@ def crearConIAView(request):
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
-            'angulos': angulos_producto.contexto(request.user, es_administrador_ia(request.user, request)),
+            'angulos': angulos_producto.contexto(request.user, consumos_crear_ia.puede_ver(request.user)),
             'pauta': pauta_publicacion.contexto(request.user),
             'producto': crear_con_ia.contexto_producto(request.user),
             'musica': musica_crear_ia.contexto(request.user, es_administrador_ia(request.user, request)),
