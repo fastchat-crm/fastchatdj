@@ -2196,6 +2196,39 @@ acciones `edicion_*`), pantalla `_crear_ia_editar.html`, `crear_ia_editar.js` y 
   en Fancybox y muestra «Editar video».
 - Pruebas: `whatsapp/test_edicion_video.py` (clips diminutos con lavfi; el modelo de voz va simulado).
 
+## Editar video v2: línea de tiempo real (15-dic-2026)
+
+Primera parte del v2 (la segunda trae cuadros, voz en off y efectos con IA). Todo vive en el JSON de la edición
+(`datos['edicion']`): sin campos ni migraciones y las ediciones guardadas antes se abren igual (todo lo nuevo es opcional).
+
+- **JS partido por tema** (todos en `static/js/whatsapp/`, comparten `window.CIEditar`, que arma `crear_ia_editar.js`): el núcleo
+  (estado, escenas, subida, guardado, deshacer y rehacer, reproducción, armado y versiones), `crear_ia_editar_linea.js` (regla,
+  pistas, cabezal, zoom, arrastre, recorte y corte), `crear_ia_editar_previa.js` (textos y subtítulos sobre la vista previa y sus
+  listas) y `crear_ia_editar_audio.js` (pistas de audio y su reproducción en la vista previa). Los módulos se hablan con eventos
+  (`estructura`, `ligero`, `tiempo`, `seleccion`, `reproducir`, `pausa`). CSS: `crear_ia_editar.css` y `crear_ia_editar_linea.css`.
+- **Línea de tiempo**: regla con marcas, cabezal arrastrable ligado a la vista previa, pistas Video, Textos, Subtítulos y una por
+  audio; cada bloque mide lo que dura. Zoom (control, botones y Ctrl + rueda), arrastrar para mover (la escena se reordena; textos,
+  subtítulos y audios se desplazan con imán a bordes y cabezal), arrastrar los bordes para recortar, **Cortar** en el cabezal (tecla
+  S: parte la escena, o el texto, subtítulo o audio elegido), Supr quita lo elegido y Ctrl+Z / Ctrl+Y deshacen y rehacen (hasta 60
+  pasos, en el navegador). Eventos de puntero (ratón y toque); flechas, Alt + flechas y Enter siguen como alternativa por teclado.
+- **Textos libres**: `x` e `y` (centro, en %) y `tam` (% del alto) por texto; si faltan, valen `arriba`, `centro` y `abajo` de siempre.
+  El servidor acota `x` a 8–92 %, `y` a la zona segura y `tam` a 1,5–8 %, y ffmpeg vuelve a acotar el cuadro entero dentro de la zona
+  segura (`min(max(...))` en `drawtext`). En la vista previa se arrastran, se cambian de tamaño desde la esquina y con doble clic se escriben.
+  Un texto nuevo empieza en el cabezal o, si ya hay otro igual, al final del último, y no cae encima de otro.
+- **Velocidad y volumen por clip**: 0,5x, 1x, 1,5x y 2x (`setpts` y `atempo`) y volumen de 0 a 200 %; la duración de la escena y los
+  subtítulos automáticos cuentan la velocidad.
+- **Pistas de audio** (`edicion['audios']`, hasta 8): cada una con `fuente` (audio subido, en la carpeta de la persona) o `token` (música
+  de Crear con IA), `tipo`, `inicio`, tramo `entrada`/`salida`, `volumen` (0–2), `fade_in`, `fade_out` y `repetir` (bucle hasta el
+  final; por defecto solo la música). El armado las mezcla con el audio de los clips con `adelay`, `volume`, `afade` y `amix`
+  (`normalize=0`, la duración la manda el video). `edicion['musica']` queda por compatibilidad y se convierte en una pista al abrir.
+- **Subir mi audio**: MP3, WAV o M4A de hasta 30 MB y 10 min, con la declaración de derechos, validado con ffprobe (un solo flujo de
+  audio de un códec normal, se tolera la carátula) y guardado con nombre propio; el nombre original solo se muestra (saneado).
+- **Música con IA**: la misma acción `musica_ia` de siempre (`musica_crear_ia.generar`, Lyria con la clave de Magnific): «Esto es lo
+  que pasará», consumo con el modelo real y costo solo para el superusuario. Entra como pista en bucle con volumen bajo.
+- **Arreglos de pantalla**: ya no hay desborde horizontal (1440 y 390 px), el panel derecho ya no recorta la transición «Zoom» y el
+  control «Termina en» muestra su botón con clips largos.
+- Pruebas: `whatsapp/test_edicion_video.py` (velocidad, volumen, textos libres, pistas de audio, subida de audio y mezcla en el armado).
+
 ## Video con tu producto (16-dic-2026)
 
 Seedance 2.5 Pro de Magnific con las fotos del producto como imágenes de referencia y la cámara elegida con botones. Archivos:

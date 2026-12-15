@@ -364,7 +364,7 @@ def _limpiar_audios(crudo, usuario, total):
             if guardada is None or not default_storage.exists(guardada['ruta']):
                 raise ErrorIA(TEXTO_AUDIO_FALTA)
             absoluta = default_storage.path(guardada['ruta'])
-            origen = {'token': token}
+            origen = {'token': token, 'url': default_storage.url(guardada['ruta'])}
         else:
             if fuente.rsplit('.', 1)[-1] not in EXTENSIONES_AUDIO:
                 raise ErrorIA(TEXTO_AUDIO_FALTA)

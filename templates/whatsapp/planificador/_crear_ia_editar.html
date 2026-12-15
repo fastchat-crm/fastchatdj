@@ -1,10 +1,11 @@
 <section class="ci-vista ed" data-ci-vista="editar" data-ed aria-labelledby="ci-titulo-editar" hidden
          data-ed-base="{{ editar.base_url }}" data-ed-max-escenas="{{ editar.max_escenas|default:12 }}" data-ed-max-segundos="{{ editar.max_segundos|default:90 }}"
          data-ed-transicion="{{ editar.transicion|default:0.5 }}" data-ed-zona-sup="{{ editar.zona_superior|default:13.5 }}" data-ed-zona-inf="{{ editar.zona_inferior|default:33.3 }}"
+         data-ed-margen-x="{{ editar.margen_x|default:8 }}" data-ed-tam="{{ editar.tam_texto|default:3.33 }}" data-ed-max-pistas="{{ editar.max_pistas|default:8 }}"
          data-ed-colores="{{ editar.colores_json }}"{% if not editar or not puede_crear %} data-ed-sin-motor{% endif %}>
     <div class="ci-cabecera">
         <h1 class="ci-titulo" id="ci-titulo-editar">Editar video</h1>
-        <p class="ci-sub">1. Sube tus clips e imágenes o abre un video ya hecho · 2. Ordénalos, recórtalos y agrega textos, música y subtítulos · 3. Arma el video en 9:16. No gasta IA.</p>
+        <p class="ci-sub">1. Sube tus clips e imágenes o abre un video ya hecho · 2. Córtalos, ordénalos y agrega textos, audio y subtítulos en la línea de tiempo · 3. Arma el video en 9:16. Editar no gasta IA.</p>
     </div>
     {% if not editar %}
         <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>La edición de video estará disponible en unos minutos: recarga la página más tarde.</div>
@@ -12,57 +13,50 @@
         <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Esta herramienta no está disponible para tu cuenta." }}</div>
     {% endif %}
     <div class="row g-3">
-        <div class="col-12 col-lg-7">
-            <div class="card ci-tarjeta mb-3">
-                <div class="card-body">
-                    <h2 class="ed-subtitulo">Vista previa</h2>
-                    <div class="ed-previa-caja">
-                        <div class="ed-telefono" data-ed-telefono>
-                            <video class="ed-medio" data-ed-video playsinline preload="metadata" hidden></video>
-                            <img class="ed-medio" data-ed-imagen alt="" hidden>
-                            <div class="ed-vacio" data-ed-vacio><i class="fa fa-film" aria-hidden="true"></i><span>Sube un clip o una imagen para empezar</span></div>
-                            <div class="ed-capas" data-ed-capas aria-hidden="true"></div>
-                            <div class="ed-guia ed-guia-sup" data-ed-guia hidden></div>
-                            <div class="ed-guia ed-guia-inf" data-ed-guia hidden></div>
-                        </div>
-                        <audio data-ed-audio preload="none" hidden></audio>
-                    </div>
-                    <div class="ed-reproductor">
-                        <button type="button" class="btn btn-primary btn-sm ed-boton-play" data-ed-play aria-label="Reproducir"><i class="fa fa-play" aria-hidden="true"></i></button>
-                        <input class="form-range" type="range" min="0" max="0" step="0.05" value="0" data-ed-tiempo aria-label="Posición del video">
-                        <span class="ci-tenue ed-reloj" data-ed-reloj>0:00 / 0:00</span>
-                    </div>
-                    <label class="form-check ed-guias-casilla"><input class="form-check-input" type="checkbox" data-ed-ver-guias><span class="form-check-label">Mostrar la zona segura (donde las redes tapan el video)</span></label>
-                    <p class="ci-tenue ed-nota">Vista aproximada: aquí no se ven las transiciones. El video armado sí las lleva.</p>
-                </div>
-            </div>
+        <div class="col-12 col-xl-7">
             <div class="card ci-tarjeta">
                 <div class="card-body">
-                    <div class="row g-2 align-items-center mb-2">
-                        <div class="col"><h2 class="ed-subtitulo mb-0">Línea de tiempo <span class="ci-tenue" data-ed-contador></span></h2></div>
-                        <div class="col-auto">
-                            <label class="btn btn-primary btn-sm mb-0" for="ed-archivo"><i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar clip o imagen</label>
-                            <input class="visually-hidden" id="ed-archivo" type="file" accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" multiple data-ed-archivo>
+                    <div class="ed-previa-caja" data-ed-previa-caja>
+                        <div class="ed-previa-barra">
+                            <h2 class="ed-subtitulo mb-0">Vista previa</h2>
+                            <div class="ed-previa-botones">
+                                <button type="button" class="btn btn-light btn-sm" data-ed-ampliar aria-pressed="false"><i class="fa fa-up-right-and-down-left-from-center me-2" aria-hidden="true"></i><span>Ampliar</span></button>
+                                <button type="button" class="btn btn-light btn-sm" data-ed-pantalla><i class="fa fa-expand me-2" aria-hidden="true"></i><span>Pantalla completa</span></button>
+                            </div>
+                        </div>
+                        <div class="ed-previa-escenario">
+                            <div class="ed-telefono" data-ed-telefono>
+                                <video class="ed-medio" data-ed-video playsinline preload="metadata" hidden></video>
+                                <img class="ed-medio" data-ed-imagen alt="" hidden>
+                                <div class="ed-vacio" data-ed-vacio><i class="fa fa-film" aria-hidden="true"></i><span>Sube un clip o una imagen para empezar</span></div>
+                                <div class="ed-guia ed-guia-sup" data-ed-guia hidden></div>
+                                <div class="ed-guia ed-guia-inf" data-ed-guia hidden></div>
+                                <div class="ed-capas" data-ed-capas></div>
+                            </div>
+                        </div>
+                        <div class="ed-reproductor">
+                            <button type="button" class="btn btn-primary btn-sm ed-boton-play" data-ed-play aria-label="Reproducir"><i class="fa fa-play" aria-hidden="true"></i></button>
+                            <input class="form-range" type="range" min="0" max="0" step="0.05" value="0" data-ed-tiempo aria-label="Posición del video">
+                            <span class="ci-tenue ed-reloj" data-ed-reloj>0:00 / 0:00</span>
                         </div>
                     </div>
-                    <ol class="ed-linea" data-ed-linea aria-label="Escenas del video, en orden"></ol>
-                    <p class="ci-estado-linea" data-ed-estado-subida role="status" aria-live="polite"></p>
-                    <p class="ci-tenue ed-nota">Arrastra una escena para cambiarla de lugar, o usa las flechas de la escena elegida. Hasta <span data-ed-max-escenas-texto>12</span> escenas y <span data-ed-max-segundos-texto>90</span> segundos. Clips de hasta 100 MB.</p>
+                    <label class="form-check ed-guias-casilla"><input class="form-check-input" type="checkbox" data-ed-ver-guias><span class="form-check-label">Mostrar la zona segura (donde las redes tapan el video)</span></label>
+                    <p class="ci-tenue ed-nota">Arrastra un texto para moverlo, tira de su esquina para cambiar el tamaño y haz doble clic para escribir. Aquí no se ven las transiciones: el video armado sí las lleva.</p>
                 </div>
             </div>
         </div>
-        <div class="col-12 col-lg-5">
+        <div class="col-12 col-xl-5">
             <div class="card ci-tarjeta">
                 <div class="card-body">
                     <ul class="nav ed-pestanas" role="tablist" aria-label="Qué quieres editar">
                         <li class="nav-item" role="presentation"><button type="button" class="ed-pestana ed-pestana-activa" role="tab" aria-selected="true" data-ed-pestana="escena">Escena</button></li>
                         <li class="nav-item" role="presentation"><button type="button" class="ed-pestana" role="tab" aria-selected="false" data-ed-pestana="textos">Textos</button></li>
                         <li class="nav-item" role="presentation"><button type="button" class="ed-pestana" role="tab" aria-selected="false" data-ed-pestana="subtitulos">Subtítulos</button></li>
-                        <li class="nav-item" role="presentation"><button type="button" class="ed-pestana" role="tab" aria-selected="false" data-ed-pestana="musica">Música</button></li>
+                        <li class="nav-item" role="presentation"><button type="button" class="ed-pestana" role="tab" aria-selected="false" data-ed-pestana="audio">Audio</button></li>
                         <li class="nav-item" role="presentation"><button type="button" class="ed-pestana" role="tab" aria-selected="false" data-ed-pestana="armar">Armar</button></li>
                     </ul>
                     <div class="ed-panel" data-ed-panel="escena">
-                        <p class="ci-tenue" data-ed-sin-escena>Elige una escena de la línea de tiempo para recortarla.</p>
+                        <p class="ci-tenue" data-ed-sin-escena>Elige una escena de la línea de tiempo para recortarla o cambiar cómo entra.</p>
                         <div data-ed-escena-caja hidden>
                             <div class="ed-bloque" data-ed-recorte-caja>
                                 <label class="form-label" for="ed-entrada">Empieza en <span class="ci-tenue" data-ed-entrada-valor></span></label>
@@ -81,7 +75,20 @@
                                 </div>
                                 <p class="ci-tenue ed-nota" data-ed-transicion-nota hidden>La primera escena no lleva transición.</p>
                             </div>
-                            <label class="form-check ed-bloque" data-ed-silencio-caja><input class="form-check-input" type="checkbox" data-ed-silencio><span class="form-check-label">Silenciar el audio de este clip</span></label>
+                            <div class="ed-bloque" data-ed-velocidad-caja>
+                                <span class="form-label d-block" id="ed-velocidad-titulo">Velocidad del clip</span>
+                                <div class="ci-segmento ed-segmento" role="radiogroup" aria-labelledby="ed-velocidad-titulo">
+                                    <input class="btn-check" type="radio" name="ed_velocidad" id="ed-vel-05" value="0.5" data-ed-velocidad><label class="ci-segmento-boton" for="ed-vel-05">0,5x</label>
+                                    <input class="btn-check" type="radio" name="ed_velocidad" id="ed-vel-1" value="1" data-ed-velocidad><label class="ci-segmento-boton" for="ed-vel-1">1x</label>
+                                    <input class="btn-check" type="radio" name="ed_velocidad" id="ed-vel-15" value="1.5" data-ed-velocidad><label class="ci-segmento-boton" for="ed-vel-15">1,5x</label>
+                                    <input class="btn-check" type="radio" name="ed_velocidad" id="ed-vel-2" value="2" data-ed-velocidad><label class="ci-segmento-boton" for="ed-vel-2">2x</label>
+                                </div>
+                            </div>
+                            <div class="ed-bloque" data-ed-silencio-caja>
+                                <label class="form-label" for="ed-volumen-clip">Volumen de este clip <span class="ci-tenue" data-ed-volumen-clip-valor></span></label>
+                                <input class="form-range" type="range" id="ed-volumen-clip" min="0" max="2" step="0.05" value="1" data-ed-volumen-clip>
+                                <label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-ed-silencio><span class="form-check-label">Silenciar el audio de este clip</span></label>
+                            </div>
                             <div class="ed-acciones">
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="izquierda" aria-label="Mover antes"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="derecha" aria-label="Mover después"><i class="fa fa-arrow-right" aria-hidden="true"></i></button>
@@ -91,7 +98,7 @@
                         </div>
                     </div>
                     <div class="ed-panel" data-ed-panel="textos" hidden>
-                        <p class="ci-tenue">Un texto aparece en el momento que elijas, dentro de la zona segura. El color de la caja es el de tu marca.</p>
+                        <p class="ci-tenue">Un texto aparece en el momento que elijas, dentro de la zona segura. Muévelo y cámbiale el tamaño directo en la vista previa. El color de la caja es el de tu marca.</p>
                         <div class="ed-lista" data-ed-textos></div>
                         <button type="button" class="btn btn-secondary btn-sm" data-ed-agregar-texto><i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar texto</button>
                     </div>
@@ -105,19 +112,35 @@
                         <p class="ci-estado-linea" data-ed-estado-subtitulos role="status" aria-live="polite"></p>
                         <div class="ed-lista" data-ed-subtitulos></div>
                     </div>
-                    <div class="ed-panel" data-ed-panel="musica" hidden>
+                    <div class="ed-panel" data-ed-panel="audio" hidden>
                         <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-mantener checked><span class="form-check-label">Mantener el audio de los clips</span></label>
-                        <span class="form-label d-block">Música (opcional)</span>
-                        <label class="cr-soltar" for="ed-musica"><i class="fa fa-music" aria-hidden="true"></i><span><b>Sube tu música</b><small>MP3, M4A o WAV · solo si tienes los derechos</small></span></label>
-                        <input class="visually-hidden" id="ed-musica" type="file" accept="audio/*" data-ed-musica>
-                        <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-derechos><span class="form-check-label">Declaro que tengo los derechos de esta música</span></label>
-                        <div data-ed-musica-actual hidden>
-                            <p class="ed-musica-nombre"><i class="fa fa-music me-2" aria-hidden="true"></i><span data-ed-musica-nombre></span></p>
-                            <label class="form-label" for="ed-volumen">Volumen de la música <span class="ci-tenue" data-ed-volumen-valor></span></label>
-                            <input class="form-range" type="range" id="ed-volumen" min="0" max="1" step="0.05" value="0.3" data-ed-volumen>
-                            <button type="button" class="btn btn-light btn-sm" data-ed-quitar-musica>Quitar la música</button>
-                        </div>
-                        <p class="ci-estado-linea" data-ed-estado-musica role="status" aria-live="polite"></p>
+                        <h3 class="ed-subtitulo">Subir mi audio</h3>
+                        <label class="cr-soltar" for="ed-audio-archivo"><i class="fa fa-music" aria-hidden="true"></i><span><b>Sube un audio</b><small>MP3, WAV o M4A · hasta 30 MB y 10 minutos · solo si tienes los derechos</small></span></label>
+                        <input class="visually-hidden" id="ed-audio-archivo" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a" data-ed-audio-archivo>
+                        <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-derechos><span class="form-check-label">{{ musica.derechos|default:"Declaro que tengo los derechos de este audio" }}</span></label>
+                        <h3 class="ed-subtitulo">Música con IA</h3>
+                        {% if musica.disponible and puede_crear %}
+                            <div class="ed-bloque">
+                                <label class="form-label" for="ed-musica-idea">De qué trata tu video</label>
+                                <input class="form-control form-control-sm" type="text" id="ed-musica-idea" maxlength="200" placeholder="Opcional: una frase" data-ed-musica-idea>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label" for="ed-musica-animo">Ánimo</label>
+                                    <select class="form-select form-select-sm" id="ed-musica-animo" data-ed-musica-animo>{% for valor, nombre in musica.animos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <button type="button" class="btn btn-primary btn-sm w-100" data-ed-musica-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear música con IA</button>
+                                </div>
+                            </div>
+                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara }}</p>
+                        {% else %}
+                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La música con IA no está disponible para tu cuenta." }}</p>
+                        {% endif %}
+                        <p class="ci-estado-linea" data-ed-estado-audio role="status" aria-live="polite"></p>
+                        <h3 class="ed-subtitulo">Pistas de este video</h3>
+                        <p class="ci-tenue" data-ed-sin-pistas>Aún no hay pistas de audio.</p>
+                        <div class="ed-lista" data-ed-pistas></div>
                     </div>
                     <div class="ed-panel" data-ed-panel="armar" hidden>
                         <div class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-pasara></span></div>
@@ -131,6 +154,35 @@
                             <div class="row g-3" data-ed-versiones-lista></div>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card ci-tarjeta">
+                <div class="card-body">
+                    <div class="ed-tl-barra">
+                        <h2 class="ed-subtitulo mb-0">Línea de tiempo <span class="ci-tenue" data-ed-contador></span></h2>
+                        <div class="ed-tl-herramientas">
+                            <label class="btn btn-primary btn-sm mb-0" for="ed-archivo"><i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar clip o imagen</label>
+                            <input class="visually-hidden" id="ed-archivo" type="file" accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" multiple data-ed-archivo>
+                            <button type="button" class="btn btn-secondary btn-sm" data-ed-cortar title="Cortar en el cabezal (S)"><i class="fa fa-scissors me-2" aria-hidden="true"></i>Cortar</button>
+                            <button type="button" class="btn btn-light btn-sm" data-ed-deshacer title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled><i class="fa fa-rotate-left" aria-hidden="true"></i></button>
+                            <button type="button" class="btn btn-light btn-sm" data-ed-rehacer title="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled><i class="fa fa-rotate-right" aria-hidden="true"></i></button>
+                            <span class="ed-zoom">
+                                <button type="button" class="btn btn-light btn-sm" data-ed-zoom-menos aria-label="Alejar"><i class="fa fa-magnifying-glass-minus" aria-hidden="true"></i></button>
+                                <input class="form-range" type="range" min="1" max="12" step="0.1" value="1" data-ed-zoom aria-label="Zoom de la línea de tiempo">
+                                <button type="button" class="btn btn-light btn-sm" data-ed-zoom-mas aria-label="Acercar"><i class="fa fa-magnifying-glass-plus" aria-hidden="true"></i></button>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="ed-tl" data-ed-tl>
+                        <div class="ed-tl-etiquetas" data-ed-tl-etiquetas></div>
+                        <div class="ed-tl-scroll" data-ed-tl-scroll tabindex="0" aria-label="Línea de tiempo del video">
+                            <div class="ed-tl-contenido" data-ed-tl-contenido></div>
+                        </div>
+                    </div>
+                    <p class="ci-estado-linea" data-ed-estado-subida role="status" aria-live="polite"></p>
+                    <p class="ci-tenue ed-nota">Toca la regla o arrastra el cabezal para moverte. Arrastra un bloque para cambiarlo de lugar y sus bordes para recortarlo. S corta en el cabezal, Supr quita lo elegido, Ctrl+Z y Ctrl+Y deshacen y rehacen. Con una escena elegida, Alt y las flechas la mueven. Hasta <span data-ed-max-escenas-texto>12</span> escenas y <span data-ed-max-segundos-texto>90</span> segundos. Clips de hasta 100 MB.</p>
                 </div>
             </div>
         </div>
