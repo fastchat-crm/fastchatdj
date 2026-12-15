@@ -145,8 +145,8 @@ def resumen(lista_ids):
         else:
             grupo['cantidad'] += int(fila['unidades'] or 0)
         grupo['costo'] += fila['costo_usd'] or Decimal('0')
-    from agents_ai.providers.magnific import MODELO_EFECTO, MODELO_MUSICA, MODELO_VOZ
-    nombres = {MODELO_MUSICA: NOMBRE_MUSICA, MODELO_EFECTO: 'Efecto de sonido', MODELO_VOZ: 'Voz en off'}
+    from agents_ai.providers.magnific import MODELO_EFECTO, MODELO_MUSICA, MODELO_VFX, MODELO_VOZ
+    nombres = {MODELO_VFX: 'Efecto de video', MODELO_MUSICA: NOMBRE_MUSICA, MODELO_EFECTO: 'Efecto de sonido', MODELO_VOZ: 'Voz en off'}
     lineas = []
     for (unidad, modelo), grupo in sorted(grupos.items(), key=lambda par: (ORDEN_TIPO.index(par[0][0]), par[0][1])):
         cantidad = _cantidad(unidad, grupo['cantidad'])

@@ -50,7 +50,7 @@ from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
 from . import (angulos_producto, cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel,
-               crear_ia_descargas, edicion_video, edicion_video_cola, funciones_borradores_ia, funciones_crear_ia,
+               crear_ia_descargas, edicion_video, edicion_video_cola, efecto_video_ia, funciones_borradores_ia, funciones_crear_ia,
                funciones_edicion_video, musica_crear_ia, pauta_publicacion, planificador, video_producto)
 from .planificador import SinPermiso
 
@@ -266,6 +266,20 @@ def crearConIAView(request):
                                                               request.POST.get('segundo'))
                 log('Sacó cuadros de un clip en Editar video de Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado})
+            if action in ('efecto_video_pedir', 'efecto_video_estado'):
+                if action == 'efecto_video_estado':
+                    return JsonResponse({'error': False, **efecto_video_ia.estado(request.user, request.POST.get('id') or '',
+                                                                                  request.POST.get('consumir') == '1'),
+                                         'consumos': consumos_crear_ia.ids(ficha)})
+                todo = request.POST.get('modo') == 'todo'
+                resultado, borrador_id = funciones_borradores_ia.con_borrador(
+                    request.user, request.POST.get('borrador'), 'video', 'efecto',
+                    lambda borrador: (efecto_video_ia.pedir_todo(request.user, request.POST.get('token'), request.POST.get('efecto'), borrador)
+                                      if todo else efecto_video_ia.pedir_escena(
+                                          request.user, request.POST.get('fuente'), request.POST.get('entrada'), request.POST.get('salida'),
+                                          request.POST.get('efecto'), borrador)))
+                log(f'Pidió un efecto con IA para su video en Editar video ({resultado["segundos"]} s)', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '', 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'edicion_abrir':
                 resultado = funciones_edicion_video.abrir(request.user, request.POST.get('pieza') or '',
                                                           request.POST.get('borrador') or '', request.POST.get('token') or '')

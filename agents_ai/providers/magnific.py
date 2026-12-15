@@ -69,6 +69,7 @@ MODELO_EDICION = 'magnific-seedream-v4-5-edit'
 MODELO_SEEDANCE = 'magnific-seedance-2-5-pro'
 MODELO_EFECTO = 'magnific-sound-effects'
 MODELO_VOZ = 'magnific-elevenlabs-voiceover'
+MODELO_VFX = 'magnific-vfx'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
@@ -78,9 +79,10 @@ RUTAS = {
     MODELO_SEEDANCE: ('video/seedance-2-5-pro-720p', 'video/seedance-2-5-pro-720p'),
     MODELO_EFECTO: ('sound-effects', 'sound-effects'),
     MODELO_VOZ: ('voiceover', 'voiceover'),
+    MODELO_VFX: ('video/vfx', 'video/vfx'),
 }
 USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes',
-              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video', MODELO_EFECTO: 'video', MODELO_VOZ: 'video'}
+              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video', MODELO_EFECTO: 'video', MODELO_VOZ: 'video', MODELO_VFX: 'video'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
@@ -193,7 +195,7 @@ def consultar_tarea(apikey, modelo, tarea):
     raise ErrorMagnific('respuesta')
 
 
-def descargar(enlace, apikey):
+def descargar(enlace, apikey, maximo=None):
     """Bytes del resultado, solo de un dominio permitido y con tope de tamaño. La descarga no lleva la clave, pero pasa
     por el control con ella: solo descarga quien pudo pedir la tarea."""
     exigir_clave(apikey, uso='consulta')
@@ -206,10 +208,10 @@ def descargar(enlace, apikey):
     try:
         if respuesta.status_code != 200:
             raise ErrorMagnific('respuesta', respuesta.status_code)
-        crudo = respuesta.raw.read(MAX_BYTES_RESULTADO + 1, decode_content=True)
+        crudo = respuesta.raw.read((maximo or MAX_BYTES_RESULTADO) + 1, decode_content=True)
     finally:
         respuesta.close()
-    if not crudo or len(crudo) > MAX_BYTES_RESULTADO:
+    if not crudo or len(crudo) > (maximo or MAX_BYTES_RESULTADO):
         raise ErrorMagnific('respuesta')
     return crudo
 
@@ -394,6 +396,19 @@ def cuerpo_efecto(texto, segundos, bucle=False):
     if (not texto or isinstance(segundos, bool) or not isinstance(segundos, (int, float)) or not minimo <= segundos <= maximo):
         raise ErrorMagnific('parametros')
     return {'text': texto[:MAX_PROMPT], 'duration_seconds': segundos, 'loop': bool(bucle)}
+
+
+FILTROS_VFX = (1, 2, 3, 4, 5, 6, 7, 8)
+SEGUNDOS_MAX_VFX = 20
+
+
+def cuerpo_vfx(url, filtro, fps=30):
+    """Cuerpo de VFX (doc https://docs.magnific.com/api-reference/video/vfx/apply-effects.md): `video` es una URL https pública,
+    `filter_type` un entero de 1 a 8 y `fps` de 1 a 60."""
+    if (not RE_URL_VIDEO.match(str(url or '')) or isinstance(filtro, bool) or filtro not in FILTROS_VFX or isinstance(fps, bool)
+            or not isinstance(fps, int) or not 1 <= fps <= 60):
+        raise ErrorMagnific('parametros')
+    return {'video': url, 'filter_type': filtro, 'fps': fps}
 
 
 def cuerpo_voz(texto, voice_id, velocidad=1.0):

@@ -220,6 +220,20 @@ def crear_tarea_referencias(clave, prompt, referencias, duracion, proporcion='9:
     return _magnific(clave, magnific.crear_tarea, cuerpo, modelo=magnific.MODELO_SEEDANCE)
 
 
+def crear_tarea_vfx(clave, url, filtro, fps=30):
+    """«Efecto con IA»: aplica un efecto visual de VFX (Magnific) al video de la URL pública y devuelve el id de la tarea (se
+    consulta con `consultar_tarea(clave, id, modelo=magnific.MODELO_VFX)`). Solo con una clave de video de Magnific."""
+    from agents_ai.providers import magnific
+    _exigir_clave_de_video(clave)
+    if not magnific.es_de_magnific(clave):
+        raise ErrorVideo('configuracion')
+    try:
+        cuerpo = magnific.cuerpo_vfx(url, filtro, fps)
+    except magnific.ErrorMagnific:
+        raise ErrorVideo('parametros', proveedor='Magnific') from None
+    return _magnific(clave, magnific.crear_tarea, cuerpo, modelo=magnific.MODELO_VFX)
+
+
 def _enlace_valido(enlace):
     """True si `enlace` es https de un dominio de MiniMax. Un https de otro host no se muestra y solo deja en el log
     el host (nunca la URL completa, que lleva su firma), para saber qué dominio agregar a `SUFIJOS_ENLACE`."""

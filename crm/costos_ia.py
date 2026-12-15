@@ -121,6 +121,7 @@ PRECIOS_USD_POR_UNIDAD = {
     'magnific-seedance-2-5-pro': (0.10, 'segundo'),
     'magnific-sound-effects':  (0.01,   'segundo'),
     'magnific-elevenlabs-voiceover': (0.003, 'segundo'),
+    'magnific-vfx':            (0.017,  'segundo'),
 }
 PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-seedream-v4-5-edit', 'magnific-seedance-2-5-pro', 'magnific-google-lyria', 'magnific-sound-effects', 'magnific-elevenlabs-voiceover', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
 # Cómo se escribe y se muestra el precio de cada modelo de unidad. Una fila de `PrecioModeloIA` de un modelo de esta tabla
@@ -130,7 +131,8 @@ PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-seedream-v4-5-edit'
 PRESENTACION_UNIDAD = {'magnific-google-lyria': ('por pista', 30), 'magnific-change-camera': ('por vista', 1),
                        'magnific-seedream-v4-5-edit': ('por vista (con instrucciones)', 1),
                        'magnific-sound-effects': ('por segundo de sonido', 1),
-                       'magnific-elevenlabs-voiceover': ('por bloque de 10 caracteres', 1)}
+                       'magnific-elevenlabs-voiceover': ('por bloque de 10 caracteres', 1),
+                       'magnific-vfx': ('por segundo de video con efecto', 1)}
 ROTULO_UNIDAD = {'imagen': 'por imagen', 'segundo': 'por segundo de video'}
 # Páginas oficiales de precios por proveedor (id de `crm.models.PROVEEDOR_CHOICES`), para que el administrador revise lo que
 # cobra cada uno. Revisadas con curl el 2026-12-15 (respondieron 200; las de Google, OpenAI y MiniMax redirigen a la página

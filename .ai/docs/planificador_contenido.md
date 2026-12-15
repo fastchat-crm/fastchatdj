@@ -2287,6 +2287,34 @@ el consumo guarda esos segundos cobrados (`duracion_cobro`), así que la estimac
   y copia solo el movimiento o el estilo, no a las personas, textos ni logos.
 - Pruebas: `whatsapp/test_video_referencia.py` (ffmpeg real sobre clips diminutos; Magnific simulado).
 
+## Efectos con IA en Editar video (16-dic-2026)
+
+Botón «Efecto con IA» sobre una escena (clip) o sobre una versión ya armada, con VFX de Magnific. Archivos: `whatsapp/efecto_video_ia.py`
+(todo lo nuevo), `agents_ai/providers/magnific.cuerpo_vfx` y `agents_ai/generacion_video.crear_tarea_vfx`. Sin campos ni migraciones.
+
+**API leída en la doc oficial el 2026-12-16**: https://docs.magnific.com/api-reference/video/vfx/overview.md y `.../vfx/apply-effects.md`
+(la v2 de la misma herramienta, https://docs.magnific.com/api-reference/v2/video-tools/vfx.md, dice «hasta 20 segundos y 200 MB»). `POST
+/v1/ai/video/vfx` con `video` (URL https pública), `filter_type` de 1 a 8 y `fps` de 1 a 60 (24 por defecto; se manda 30), más
+`bloom_filter_contrast` y los parámetros de desenfoque de movimiento (no se usan); consulta `GET /v1/ai/video/vfx/{task-id}` (CREATED,
+IN_PROGRESS, COMPLETED con `generated[]`, FAILED). Los 8 efectos reales y su nombre en pantalla: 1 grano de película, 2 desenfoque de
+movimiento, 3 ojo de pez, 4 cinta VHS, 5 cámara temblorosa, 6 pantalla antigua (VGA), 7 brillo suave (bloom) y 8 destellos de cine (lente
+anamórfica); la persona nunca ve el nombre técnico. Precio publicado: **0,017 USD por segundo** (marcado como confirmado; editable en
+Modelos y precios, con el enlace a `docs.magnific.com/pricing`). La doc no dice si conserva el audio ni da resolución de salida: el audio
+original del tramo se vuelve a mezclar con ffmpeg (`comando_audio`, `-map 1:a:0?`).
+
+- **Escena**: se recorta el tramo usado (`entrada`–`salida`, de 1 a 20 s) y se normaliza con `video_referencia.preparar` (~720p, 30 fps, sin audio,
+  `timeout`, `nice` y `-threads 2`; URL pública no enumerable en `media/video_ref_tmp/`, borrada al cerrar y por el cron a las 3 h). El resultado
+  entra a la carpeta de Editar video como un **clip nuevo** (`edicion_video.guardar_subida`) y la pantalla lo pone como fuente de la escena con
+  `entrada` 0 y `salida` la duración, conservando velocidad y volumen; el original no se borra y Ctrl+Z vuelve a él.
+- **Todo el video** (pestaña Armar): el MP4 de una versión (hasta 20 s) entra por el mismo camino y el resultado es una versión nueva
+  (`funciones_borradores_ia.unir_edicion`). Con más de 20 s se pide recortar (trocear en varios pedidos queda fuera).
+- **Tarea**: estado compartido (`LLAVE_PENDIENTES`), anotada en `datos['efecto_tarea']` del borrador; `avanzar` lo comparten la pregunta del
+  navegador (`efecto_video_estado`, `consumir=1` la quita del borrador al aplicarla) y el cron `sondear_generaciones_ia.py`, que avisa si la persona
+  no mira. Consumo una vez con el modelo real (`magnific-vfx`, unidad segundo, acción `generar_efecto_video`), un efecto en curso por persona y 20
+  por día. «Esto es lo que pasará» dice los segundos que se cobran; el costo en dinero solo lo ve el superusuario. Con otra clave de video o sin
+  dirección pública el botón sale deshabilitado con su aviso.
+- Pruebas: `whatsapp/test_efecto_video_ia.py` (clips diminutos con ffmpeg real; Magnific simulado).
+
 ## Video con tu producto (16-dic-2026)
 
 Seedance 2.5 Pro de Magnific con las fotos del producto como imágenes de referencia y la cámara elegida con botones. Archivos:

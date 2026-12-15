@@ -609,6 +609,8 @@ def _lugar_tarea(datos, destino):
         return datos, 'angulos_tarea'
     if destino == 'edicion':
         return datos, 'edicion_tarea'
+    if destino == 'efecto':
+        return datos, 'efecto_tarea'
     campo = 'reel' if destino == 'reel' else 'generar_video'
     if not isinstance(datos.get(campo), dict):
         datos[campo] = {}
@@ -630,6 +632,20 @@ def anotar_tarea(usuario, borrador, destino, tarea):
         borrador.datos = datos
         borrador.fecha_actividad = timezone.now()
         borrador.save()
+
+
+def cerrar_efecto(usuario, borrador_id, id_tarea):
+    """Quita de `datos['efecto_tarea']` la tarea de «Efecto con IA» `id_tarea` (ya aplicada por la pantalla o ya puesta como versión)."""
+    borrador = buscar(usuario, borrador_id) if borrador_id else None
+    if borrador is None:
+        return
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        if isinstance(datos.get('efecto_tarea'), dict) and datos['efecto_tarea'].get('id') == str(id_tarea):
+            datos['efecto_tarea'] = None
+            borrador.datos = datos
+            borrador.save(update_fields=['datos'])
 
 
 def con_borrador(usuario, borrador_id, tipo, destino, lanzar):

@@ -86,7 +86,8 @@ def contexto(usuario):
         colores = edicion_video.colores_de_marca(usuario)
     except Exception:
         colores = {'principal': '#1d4ed8', 'secundario': '#0ea5e9', 'acento': '#f59e0b', 'oscuro': '#14161A', 'blanco': '#FFFFFF'}
-    return {'colores': colores, 'colores_json': json.dumps(colores), 'max_escenas': edicion_video.MAX_ESCENAS, 'max_segundos': edicion_video.MAX_SEGUNDOS,
+    from . import consumos_crear_ia, efecto_video_ia
+    return {'efectos': efecto_video_ia.contexto(usuario, consumos_crear_ia.puede_ver(usuario)), 'colores': colores, 'colores_json': json.dumps(colores), 'max_escenas': edicion_video.MAX_ESCENAS, 'max_segundos': edicion_video.MAX_SEGUNDOS,
             'transicion': edicion_video.DUR_TRANSICION, 'zona_superior': round(reel.ZONA_SUPERIOR * 100 / reel.ALTO, 2),
             'zona_inferior': round(reel.ZONA_INFERIOR * 100 / reel.ALTO, 2), 'margen_x': edicion_video.MARGEN_X,
             'tam_texto': round(edicion_video.TAM_TEXTO_DEFECTO, 2), 'max_pistas': edicion_video.MAX_PISTAS_AUDIO,

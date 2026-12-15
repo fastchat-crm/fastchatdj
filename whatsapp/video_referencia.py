@@ -87,14 +87,15 @@ def comando(origen, salida, desde, segundos, ancho, alto):
             '-movflags', '+faststart', '-map_metadata', '-1', salida]
 
 
-def _segundos(valor):
+def _segundos(valor, minimo=MIN_SEGUNDOS_REFERENCIA, maximo=MAX_SEGUNDOS_REFERENCIA):
     try:
-        return min(max(int(valor), MIN_SEGUNDOS_REFERENCIA), MAX_SEGUNDOS_REFERENCIA)
+        return min(max(int(valor), minimo), maximo)
     except (TypeError, ValueError):
-        return SEGUNDOS_POR_DEFECTO
+        return min(max(SEGUNDOS_POR_DEFECTO, minimo), maximo)
 
 
-def preparar(origen, desde=0, segundos=SEGUNDOS_POR_DEFECTO, ejecutar=subprocess.run):
+def preparar(origen, desde=0, segundos=SEGUNDOS_POR_DEFECTO, ejecutar=subprocess.run, minimo=MIN_SEGUNDOS_REFERENCIA,
+             maximo=MAX_SEGUNDOS_REFERENCIA):
     """Valida el video `origen` (ruta absoluta), lo recorta y lo normaliza como referencia y devuelve
     (ruta relativa temporal, URL https pública, segundos reales, ancho, alto del original). Lanza `ErrorIA`."""
     from django.core.files.storage import default_storage
@@ -106,11 +107,11 @@ def preparar(origen, desde=0, segundos=SEGUNDOS_POR_DEFECTO, ejecutar=subprocess
     if medidas is None:
         raise ErrorIA(TEXTO_REF_INVALIDA)
     try:
-        desde = min(max(float(desde or 0), 0.0), max(0.0, medidas['duracion'] - MIN_SEGUNDOS_REFERENCIA))
+        desde = min(max(float(desde or 0), 0.0), max(0.0, medidas['duracion'] - minimo))
     except (TypeError, ValueError):
         desde = 0.0
-    reales = min(_segundos(segundos), medidas['duracion'] - desde)
-    if reales < MIN_SEGUNDOS_REFERENCIA - 0.01:
+    reales = min(_segundos(segundos, minimo, maximo), medidas['duracion'] - desde)
+    if reales < minimo - 0.01:
         raise ErrorIA(TEXTO_REF_CORTA)
     carpeta = f'{DIR_TEMPORAL}/{secrets.token_hex(16)}'
     destino = os.path.join(default_storage.path(carpeta), 'ref.mp4')

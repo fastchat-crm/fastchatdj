@@ -15,7 +15,7 @@ import logging
 
 from django.utils.html import escape
 
-from . import angulos_producto, cambio_video_ia, consumos_crear_ia, estado_compartido, video_referencia
+from . import angulos_producto, cambio_video_ia, consumos_crear_ia, efecto_video_ia, estado_compartido, video_referencia
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +78,56 @@ def avisar_angulos(usuario, tarea):
     except Exception:
         logger.warning('Generar con IA: no se pudo mandar el push de las vistas %s', tarea.get('id'))
     return True
+
+
+def avisar_efecto(usuario, tarea):
+    """Notificación de la campana y push con el resultado de «Efecto con IA». Nunca lanza."""
+    from seguridad.models import Notificacion
+    from .funciones_crear_ia import URL_CREAR
+    listo = tarea.get('estado') == efecto_video_ia.LISTO
+    titulo = 'Tu efecto con IA está listo' if listo else 'No se pudo aplicar el efecto con IA'
+    cuerpo = ('El efecto terminó de aplicarse. Ábrelo en Editar video para revisarlo.' if listo
+              else tarea.get('motivo') or efecto_video_ia.TEXTO_FALLO)
+    url = f'{URL_CREAR}?borrador={int(tarea["borrador"])}' if tarea.get('borrador') else URL_CREAR
+    try:
+        Notificacion.objects.create(destinatario=usuario, titulo=titulo, cuerpo=escape(cuerpo), url=url,
+                                    tipo=TIPO_LISTO if listo else TIPO_ERROR, prioridad=PRIORIDAD)
+    except Exception:
+        logger.exception('Generar con IA: no se pudo crear el aviso del efecto %s', tarea.get('id'))
+        return False
+    try:
+        from core.notificacion_config import enviar_not_push
+        enviar_not_push(usuario, titulo, cuerpo, url)
+    except Exception:
+        logger.warning('Generar con IA: no se pudo mandar el push del efecto %s', tarea.get('id'))
+    return True
+
+
+def _sondear_efectos(resumen, ahora=None):
+    """Avanza las tareas de «Efecto con IA» en curso y avisa si la persona no está mirando."""
+    for miembro in estado_compartido.miembros(efecto_video_ia.LLAVE_PENDIENTES):
+        usuario_id, _sep, id_tarea = miembro.partition(':')
+        usuario = _usuario(usuario_id)
+        if usuario is None or not id_tarea.isalnum() or len(id_tarea) > 32:
+            estado_compartido.quitar_de_conjunto(efecto_video_ia.LLAVE_PENDIENTES, miembro)
+            continue
+        ficha = consumos_crear_ia.empezar()
+        try:
+            tarea, cerrada = efecto_video_ia.avanzar(usuario, id_tarea, ahora=ahora)
+        except Exception as ex:
+            logger.error('Generar con IA: la tarea de efecto %s falló al revisarla (%s)', id_tarea, type(ex).__name__)
+            continue
+        finally:
+            consumos_crear_ia.terminar(ficha)
+        if tarea is None or tarea.get('estado') != efecto_video_ia.GENERANDO:
+            estado_compartido.quitar_de_conjunto(efecto_video_ia.LLAVE_PENDIENTES, miembro)
+        if tarea is None or not cerrada:
+            if tarea is not None and tarea.get('estado') == efecto_video_ia.GENERANDO:
+                resumen['en_curso'] += 1
+            continue
+        resumen['listos' if tarea['estado'] == efecto_video_ia.LISTO else 'errores'] += 1
+        if not efecto_video_ia.mirando(usuario, id_tarea) and avisar_efecto(usuario, tarea):
+            resumen['avisos'] += 1
 
 
 def _sondear_angulos(resumen, ahora=None):
@@ -144,4 +194,5 @@ def sondear_pendientes(ahora=None, **opciones):
         if not cambio_video_ia.mirando(usuario, id_cambio) and avisar(usuario, cambio):
             resumen['avisos'] += 1
     _sondear_angulos(resumen, ahora)
+    _sondear_efectos(resumen, ahora)
     return resumen
