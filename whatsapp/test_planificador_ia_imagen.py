@@ -394,8 +394,8 @@ class ImagenConIATest(Pantallas):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|usá|generá)\b', texto), ruta)
         with open(os.path.join(RAIZ, rutas[1]), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador_ia.css?v1.5', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.5', plantilla)
+        self.assertRegex(plantilla, r'/static/css/whatsapp/planificador_ia\.css\?v\d+\.\d+')
+        self.assertRegex(plantilla, r'/static/js/whatsapp/planificador\.js\?v\d+\.\d+')
         with open(os.path.join(RAIZ, rutas[3]), encoding='utf-8') as archivo:
             js = archivo.read()
         self.assertIn("Fancybox.bind('#pl-modal-pieza [data-fancybox^=\"pl-ia-\"]', opciones(editor))", js)

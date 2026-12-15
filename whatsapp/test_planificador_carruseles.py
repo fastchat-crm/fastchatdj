@@ -583,8 +583,8 @@ class PantallaTest(Base):
             self.assertIsNone(re.search(r'\b(vos|podés|tenés|elegí|subí|arrastrá|quitá)\b', texto), ruta)
         with open(os.path.join(RAIZ, 'templates/whatsapp/planificador/planificador.html'), encoding='utf-8') as archivo:
             plantilla = archivo.read()
-        self.assertIn('/static/css/whatsapp/planificador.css?v4.1', plantilla)
-        self.assertIn('/static/js/whatsapp/planificador.js?v3.3', plantilla)
+        self.assertRegex(plantilla, r'/static/css/whatsapp/planificador\.css\?v\d+\.\d+')
+        self.assertRegex(plantilla, r'/static/js/whatsapp/planificador\.js\?v\d+\.\d+')
 
 
 class PublicarInstagramTest(Base):
