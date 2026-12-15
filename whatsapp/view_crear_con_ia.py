@@ -215,8 +215,16 @@ def crearConIAView(request):
                     foto['url'] = f'{url}?{urlencode({"ia_imagen": foto["token"]})}'
                 log(f'Subió {len(fotos)} foto(s) de su producto en Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, 'fotos': fotos})
-            if action in ('musica_subir', 'musica_ia', 'efecto_ia'):
-                if action == 'efecto_ia':
+            if action == 'guion_ia':
+                resultado = musica_crear_ia.guion_con_ia(request.user, request.POST.get('idea'))
+                log('Pidió un guion de voz en off a la IA en Generar con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
+            if action in ('musica_subir', 'musica_ia', 'efecto_ia', 'voz_ia'):
+                if action == 'voz_ia':
+                    musica = musica_crear_ia.generar_voz(request.user, request.POST.get('guion'), request.POST.get('voz') or 'mujer',
+                                                         request.POST.get('velocidad'))
+                    log('Creó una voz en off con IA para un video en Generar con IA', request, 'change', obj=request.user.pk)
+                elif action == 'efecto_ia':
                     musica = musica_crear_ia.generar_efecto(request.user, request.POST.get('descripcion'), request.POST.get('segundos'),
                                                             request.POST.get('bucle') == '1')
                     log('Creó un efecto de sonido con IA para un video en Generar con IA', request, 'change', obj=request.user.pk)

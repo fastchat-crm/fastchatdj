@@ -145,12 +145,15 @@ def resumen(lista_ids):
         else:
             grupo['cantidad'] += int(fila['unidades'] or 0)
         grupo['costo'] += fila['costo_usd'] or Decimal('0')
-    from agents_ai.providers.magnific import MODELO_MUSICA
+    from agents_ai.providers.magnific import MODELO_EFECTO, MODELO_MUSICA, MODELO_VOZ
+    nombres = {MODELO_MUSICA: NOMBRE_MUSICA, MODELO_EFECTO: 'Efecto de sonido', MODELO_VOZ: 'Voz en off'}
     lineas = []
     for (unidad, modelo), grupo in sorted(grupos.items(), key=lambda par: (ORDEN_TIPO.index(par[0][0]), par[0][1])):
         cantidad = _cantidad(unidad, grupo['cantidad'])
         costo = float(grupo['costo'])
-        tipo = NOMBRE_MUSICA if modelo == MODELO_MUSICA else NOMBRE_TIPO[unidad]
+        tipo = nombres.get(modelo) or NOMBRE_TIPO[unidad]
+        if modelo == MODELO_VOZ:
+            cantidad = f'{grupo["cantidad"]} bloques de 10 caracteres'
         lineas.append({'tipo': tipo, 'modelo': modelo, 'cantidad': cantidad, 'costo': costo,
                        'texto': f'{tipo} · {modelo} · {cantidad} · {dinero(costo)}'})
     total = sum(linea['costo'] for linea in lineas)

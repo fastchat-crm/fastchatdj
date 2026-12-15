@@ -140,6 +140,24 @@ class ProveedorMusicaTest(SimpleTestCase):
             with self.assertRaises(magnific.ErrorMagnific, msg=str((texto, segundos))):
                 magnific.cuerpo_efecto(texto, segundos)
 
+    def test_la_voz_en_off_usa_voiceover_con_voz_velocidad_y_texto(self):
+        secuencia = [respuesta({'data': {'task_id': 'v1', 'status': 'CREATED'}}),
+                     respuesta({'data': {'task_id': 'v1', 'status': 'COMPLETED', 'generated': ['https://ai-statics.freepik.com/v1.mp3']}})]
+        descarga = mock.Mock(status_code=200)
+        descarga.raw.read.return_value = b'ID3voz'
+        with mock.patch('agents_ai.providers.magnific.exigir_clave', lambda valor, uso: None), \
+                mock.patch('agents_ai.providers.magnific.requests.request', side_effect=secuencia) as pedir, \
+                mock.patch('agents_ai.providers.magnific.requests.get', return_value=descarga):
+            crudo = magnific.voz(CLAVE_PRUEBA, 'Hola, bienvenidos', 'pNInz6obpgDQGcFmaJgB', 1.1, dormir=lambda _s: None)
+        self.assertEqual(crudo, b'ID3voz')
+        self.assertEqual(pedir.call_args_list[0].args, ('POST', 'https://api.magnific.com/v1/ai/voiceover'))
+        self.assertEqual(pedir.call_args_list[0].kwargs['json'], {'text': 'Hola, bienvenidos', 'voice_id': 'pNInz6obpgDQGcFmaJgB', 'speed': 1.1})
+        self.assertEqual(pedir.call_args_list[1].args[1], 'https://api.magnific.com/v1/ai/voiceover/v1')
+        for texto, voz, ritmo in (('', 'pNInz6obpgDQGcFmaJgB', 1), ('ok', '../x', 1), ('ok', 'pNInz6obpgDQGcFmaJgB', 0.5),
+                                  ('ok', 'pNInz6obpgDQGcFmaJgB', 1.3), ('x' * 40001, 'pNInz6obpgDQGcFmaJgB', 1)):
+            with self.assertRaises(magnific.ErrorMagnific, msg=str((texto[:5], voz, ritmo))):
+                magnific.cuerpo_voz(texto, voz, ritmo)
+
     def test_flux_acepta_hasta_cuatro_imagenes_de_referencia(self):
         cuerpo = magnific.cuerpo_imagen('x', '4:5', [b'a', b'b', b'c', b'd'])
         self.assertEqual([c for c in cuerpo if c.startswith('input_image')],
@@ -374,6 +392,44 @@ class MusicaTest(BaseTiposIA):
                 mock.patch.object(musica_crear_ia, '_a_m4a', return_value=(b'm4a', 22)):
             self.post({'action': 'efecto_ia', 'descripcion': 'trueno', 'segundos': '99'})
         self.assertEqual(largo.call_args.args[2], 22.0)
+
+    def test_crear_una_voz_en_off_cuenta_bloques_y_respeta_el_tope_de_caracteres(self):
+        self.con_magnific_video()
+        guion = 'Hola, bienvenidos a nuestra tienda.'
+        with mock.patch('agents_ai.providers.magnific.voz', return_value=b'ID3voz') as pedir, \
+                mock.patch.object(musica_crear_ia, '_a_m4a', return_value=(b'm4a', 4)):
+            datos = self.post({'action': 'voz_ia', 'guion': guion, 'voz': 'hombre', 'velocidad': '1,1'}).json()
+        self.assertFalse(datos['error'], datos)
+        self.assertEqual(pedir.call_args.args, (self.clave_video.descripcion, guion, 'pNInz6obpgDQGcFmaJgB', 1.1))
+        self.assertEqual(datos['musica']['nombre'], 'Voz: ' + guion[:30])
+        consumo = ConsumoTokenIA.objects.get(pk__in=datos['consumos'])
+        self.assertEqual((consumo.modelo, consumo.accion, int(consumo.unidades)), (magnific.MODELO_VOZ, 'generar_voz_en_off', 4))
+        self.assertEqual(float(consumo.costo_usd), 0.012)
+        self.assertEqual(musica_crear_ia.buscar(self.dueno, datos['musica']['token'])['origen'], 'voz')
+        self.assertEqual(consumos_crear_ia.resumen([consumo.pk])['lineas'][0]['tipo'], 'Voz en off')
+        with mock.patch('agents_ai.providers.magnific.voz') as nada:
+            vacio = self.post({'action': 'voz_ia', 'guion': '  '}).json()
+            largo = self.post({'action': 'voz_ia', 'guion': 'a' * (musica_crear_ia.MAX_CARACTERES_VOZ + 1)}).json()
+            asesor = self.post({'action': 'voz_ia', 'guion': guion}, self.asesor).json()
+        nada.assert_not_called()
+        self.assertEqual(vacio['message'], musica_crear_ia.TEXTO_SIN_GUION)
+        self.assertEqual(largo['message'], musica_crear_ia.TEXTO_GUION_LARGO)
+        self.assertTrue(asesor['error'])
+        self.assertIn('2 bloques', musica_crear_ia.texto_pasara_voz(self.dueno, 15))
+        self.assertIn('≈$0,006', musica_crear_ia.texto_pasara_voz(self.root, 15))
+        self.assertNotIn('Costo estimado', musica_crear_ia.texto_pasara_voz(self.dueno, 15))
+        self.assertEqual(musica_crear_ia.bloques_de_voz('x' * 11), 2)
+
+    def test_el_guion_con_ia_sale_limpio_sin_gastar_voz(self):
+        propuesta = {'titulo': 't', 'texto': 'Hola 😀 amigos, hoy dos por uno en hamburguesas. #oferta #promo', 'idea_imagen': ''}
+        with mock.patch.object(crear_con_ia, 'proponer', return_value=propuesta) as texto:
+            datos = self.post({'action': 'guion_ia', 'idea': 'promo 2x1'}).json()
+            vacio = self.post({'action': 'guion_ia', 'idea': ''}).json()
+        self.assertFalse(datos['error'], datos)
+        self.assertEqual(datos['guion'], 'Hola amigos, hoy dos por uno en hamburguesas.')
+        self.assertIn('promo 2x1', texto.call_args.args[2])
+        self.assertTrue(vacio['error'])
+        self.assertFalse(ConsumoTokenIA.objects.filter(modelo=magnific.MODELO_VOZ).exists())
 
     def test_lo_que_pasara_del_efecto_muestra_el_costo_solo_al_superusuario(self):
         self.assertNotIn('Costo estimado', musica_crear_ia.texto_pasara_efecto(self.dueno))

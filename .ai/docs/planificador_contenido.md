@@ -2239,6 +2239,16 @@ Línea de tiempo con cuadros, textos libres y audio propio o con IA. Todo vive e
   `docs.magnific.com/pricing`): estimación de 0,01 USD por segundo, «por confirmar» y editable en Modelos y precios. «Esto es lo que
   pasará», consumo con el modelo real (`magnific-sound-effects`, unidad segundo), tope de 20 por persona al día, costo solo al
   superusuario. Como la música, se pide en la misma petición (no hay tarea que sobreviva a recargar a mitad de la espera).
+- **Voz en off con IA** (`voz_ia`, `guion_ia`, `musica_crear_ia.generar_voz` y `guion_con_ia`): Voiceover de Magnific con ElevenLabs y la misma
+  clave que la música. API leída el 2026-12-15: https://docs.magnific.com/api-reference/voiceover/overview.md y `.../generate.md`
+  (`POST /v1/ai/voiceover`: `text` de 1 a 40000 caracteres, `voice_id` de ElevenLabs, `speed` de 0,7 a 1,2, `stability`,
+  `similarity_boost`; consulta `GET /v1/ai/voiceover/{task-id}`). Se cobra por bloque de 10 caracteres y el precio no se publica:
+  estimación de 0,003 USD por bloque, «por confirmar» y editable (modelo `magnific-elevenlabs-voiceover`, el consumo guarda los
+  bloques como unidades). Voces en `musica_crear_ia.VOCES`: mujer = Sarah `EXAVITQu4vr4xnSDxMaL` y hombre = Adam
+  `pNInz6obpgDQGcFmaJgB`, ambas «premade» en la lista pública de ElevenLabs (`GET https://api.elevenlabs.io/v1/voices`, sin clave,
+  leída el 2026-12-15; Rachel, el ejemplo de la doc de Magnific, ya no sale en esa lista). Tope de 1.500 caracteres por pista y 20 voces
+  por persona al día. «Pedir guion a la IA» usa el Redactor de la marca (clave de textos) y no gasta voz. «Esto es lo que pasará»
+  muestra los caracteres y los bloques.
 - **Arreglos de pantalla**: ya no hay desborde horizontal (1440 y 390 px), el panel derecho ya no recorta la transición «Zoom» y el
   control «Termina en» muestra su botón con clips largos.
 - Pruebas: `whatsapp/test_edicion_video.py` (velocidad, volumen, textos libres, pistas de audio, subida de audio y mezcla en el armado).

@@ -68,6 +68,7 @@ MODELO_CAMARA = 'magnific-change-camera'
 MODELO_EDICION = 'magnific-seedream-v4-5-edit'
 MODELO_SEEDANCE = 'magnific-seedance-2-5-pro'
 MODELO_EFECTO = 'magnific-sound-effects'
+MODELO_VOZ = 'magnific-elevenlabs-voiceover'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
@@ -76,13 +77,17 @@ RUTAS = {
     MODELO_EDICION: ('text-to-image/seedream-v4-5-edit', 'text-to-image/seedream-v4-5-edit'),
     MODELO_SEEDANCE: ('video/seedance-2-5-pro-720p', 'video/seedance-2-5-pro-720p'),
     MODELO_EFECTO: ('sound-effects', 'sound-effects'),
+    MODELO_VOZ: ('voiceover', 'voiceover'),
 }
 USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes',
-              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video', MODELO_EFECTO: 'video'}
+              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video', MODELO_EFECTO: 'video', MODELO_VOZ: 'video'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
 SEGUNDOS_EFECTO = (0.5, 22)
+VELOCIDAD_VOZ = (0.7, 1.2)
+MAX_CARACTERES_VOZ = 40000
+RE_VOZ = re.compile(r'^[A-Za-z0-9]{10,40}$')
 ESPERA_MUSICA_SEG = 150
 SUFIJOS_RESULTADO = ('freepik.com', 'magnific.com', 'magnific.ai')
 TAMANOS = {
@@ -382,6 +387,33 @@ def cuerpo_efecto(texto, segundos, bucle=False):
     if (not texto or isinstance(segundos, bool) or not isinstance(segundos, (int, float)) or not minimo <= segundos <= maximo):
         raise ErrorMagnific('parametros')
     return {'text': texto[:MAX_PROMPT], 'duration_seconds': segundos, 'loop': bool(bucle)}
+
+
+def cuerpo_voz(texto, voice_id, velocidad=1.0):
+    """Cuerpo de Voiceover (ElevenLabs, doc https://docs.magnific.com/api-reference/voiceover/generate.md): `text` de 1 a 40000
+    caracteres, `voice_id` de la biblioteca de ElevenLabs y `speed` de 0,7 a 1,2."""
+    texto = (texto or '').strip()
+    minimo, maximo = VELOCIDAD_VOZ
+    if (not texto or len(texto) > MAX_CARACTERES_VOZ or not RE_VOZ.match(str(voice_id or '')) or isinstance(velocidad, bool)
+            or not isinstance(velocidad, (int, float)) or not minimo <= velocidad <= maximo):
+        raise ErrorMagnific('parametros')
+    return {'text': texto, 'voice_id': voice_id, 'speed': velocidad}
+
+
+def voz(apikey, texto, voice_id, velocidad=1.0, uso='video', espera_seg=ESPERA_MUSICA_SEG, dormir=time.sleep):
+    """Bytes de una voz en off: crea la tarea, consulta cada `PAUSA_CONSULTA_SEG` hasta `espera_seg` y descarga la primera URL.
+    Sin topes ni consumo: eso lo decide `whatsapp/musica_crear_ia.py`."""
+    tarea = crear_tarea(apikey, MODELO_VOZ, cuerpo_voz(texto, voice_id, velocidad), uso=uso)
+    limite = time.monotonic() + espera_seg
+    while True:
+        estado, enlaces = consultar_tarea(apikey, MODELO_VOZ, tarea)
+        if estado == 'listo':
+            if not enlaces:
+                raise ErrorMagnific('respuesta')
+            return descargar(enlaces[0], apikey)
+        if time.monotonic() >= limite:
+            raise ErrorMagnific('conexion')
+        dormir(PAUSA_CONSULTA_SEG)
 
 
 def efecto(apikey, texto, segundos, bucle=False, uso='video', espera_seg=ESPERA_MUSICA_SEG, dormir=time.sleep):

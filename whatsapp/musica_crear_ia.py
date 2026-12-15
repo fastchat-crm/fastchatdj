@@ -38,6 +38,9 @@ DIR_MUSICA = 'planificador/musica_crear'
 TTL_MUSICA = 2 * 3600
 MAX_MUSICAS_DIA = 10
 MAX_EFECTOS_DIA = 20
+MAX_VOCES_DIA = 20
+MAX_CARACTERES_VOZ = 1500
+VOCES = {'mujer': ('Mujer', 'EXAVITQu4vr4xnSDxMaL'), 'hombre': ('Hombre', 'pNInz6obpgDQGcFmaJgB')}
 TTL_DIA = 86400
 TTL_CANDADO = 300
 MAX_IDEA_PROMPT = 600
@@ -59,6 +62,8 @@ EVITAR = 'vocals, singing, lyrics, speech, voice, distortion, harsh noise'
 TEXTO_SIN_ARCHIVO = 'Elige el archivo de tu música.'
 TEXTO_VENCIDA = 'La música elegida ya no está disponible: vuelve a subirla o a crearla.'
 TEXTO_SIN_EFECTO = 'Describe el sonido que quieres, por ejemplo: «aplausos de un público pequeño».'
+TEXTO_SIN_GUION = 'Escribe el guion de la voz en off o pide uno a la IA.'
+TEXTO_GUION_LARGO = f'El guion de una pista llega hasta {MAX_CARACTERES_VOZ} caracteres: acórtalo o divídelo en dos pistas.'
 TEXTO_NO_DISPONIBLE = 'La música con IA no está disponible por ahora. Puedes subir tu música.'
 TEXTO_NO_DISPONIBLE_ADMIN = ('La música con IA usa Magnific: pon una clave de Magnific como clave de video o de imágenes '
                              'en Configurar IA.')
@@ -69,6 +74,9 @@ TEXTO_CONTENIDO = 'El proveedor rechazó el pedido de música. Prueba con otra i
 TEXTO_MEZCLA = 'No se pudo poner la música en el video. Prueba con otra música o envíalo sin música.'
 TEXTO_PASARA_EFECTO = ('Se crea con IA 1 efecto de sonido con la duración y la descripción que elijas (de 0,5 a 22 s). Puedes escucharlo '
                        'en la vista previa y moverlo o recortarlo en la línea de tiempo. Cuenta para el tope de IA del mes.')
+TEXTO_PASARA_VOZ = ('Se crea con IA 1 voz en off que lee tu guion ({caracteres} caracteres, {bloques} bloques de 10; hasta '
+                    + str(MAX_CARACTERES_VOZ) + ' por pista). Puedes escucharla en la vista previa y moverla en la línea de tiempo. '
+                    'Cuenta para el tope de IA del mes.')
 TEXTO_PASARA = ('Se crea con IA 1 pista instrumental de 30 s, sin voz, a partir de tu idea y el ánimo que elijas. Se '
                 'recorta a la duración de tu video con un final suave (o se repite si el video es más largo). Puedes '
                 'escucharla antes de enviar. Cuenta para el tope de IA del mes.')
@@ -215,7 +223,8 @@ def contexto(usuario, admin=False):
     disponible = hay_clave()
     aviso = '' if disponible else (TEXTO_NO_DISPONIBLE_ADMIN if admin else TEXTO_NO_DISPONIBLE)
     precio = costos_ia.precio_por_unidad(magnific.MODELO_MUSICA, 'segundo') if consumos_crear_ia.puede_ver(usuario) else None
-    return {'disponible': disponible, 'aviso': aviso, 'pasara': texto_pasara(usuario), 'pasara_efecto': texto_pasara_efecto(usuario),
+    return {'disponible': disponible, 'aviso': aviso, 'pasara': texto_pasara(usuario), 'pasara_efecto': texto_pasara_efecto(usuario), 'pasara_voz': texto_pasara_voz(usuario), 'max_voz': MAX_CARACTERES_VOZ,
+            'voces': [(clave, nombre) for clave, (nombre, _id) in VOCES.items()],
             'precio': round(precio * magnific.SEGUNDOS_MUSICA, 4) if precio else '',
             'animos': [(valor, nombre) for valor, (nombre, _p) in ANIMOS.items()],
             'derechos': planificador.TEXTO_DERECHOS, 'maximo_mb': planificador.MAXIMO_MUSICA_MB}
@@ -260,7 +269,8 @@ def _a_m4a(crudo, ejecutar=None, sondear=None):
         shutil.rmtree(carpeta, ignore_errors=True)
 
 
-def registrar_consumo(clave, perfil_id, prompt, segundos, modelo=None, accion='generar_musica', detalle='pista de audio'):
+def registrar_consumo(clave, perfil_id, prompt, segundos, modelo=None, accion='generar_musica', detalle='pista de audio',
+                      unidad_detalle='s'):
     """Consumo de una pista: unidad «segundo» con el modelo de música (su precio en `crm/costos_ia`); para los topes
     cuenta como 1 imagen (`generacion_imagen.tokens_por_imagen`). Nunca lanza."""
     from agents_ai import generacion_imagen
@@ -274,7 +284,7 @@ def registrar_consumo(clave, perfil_id, prompt, segundos, modelo=None, accion='g
         ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
                                       modelo=modelo or magnific.MODELO_MUSICA, origen=ORIGEN_CONSUMO, accion=accion,
                                       unidad='segundo', unidades=segundos, prompt_preview=str(prompt)[:300],
-                                      prompt_full=str(prompt), respuesta_full=f'1 {detalle} de {segundos} s', **extra)
+                                      prompt_full=str(prompt), respuesta_full=f'1 {detalle} de {segundos} {unidad_detalle}', **extra)
         verificar_alerta_consumo(clave, tokens)
     except Exception:
         logger.exception('Música con IA: no se pudo registrar el consumo de la key %s', getattr(clave, 'id', '?'))
@@ -289,7 +299,7 @@ def _informar_error(clave, error):
 
 
 def _generar_pista(usuario, idea, construir_prompt, pedir, modelo, segundos, nombre, accion, detalle, origen, evitar, convertir,
-                   tope_dia, clave_dia):
+                   tope_dia, clave_dia, maximo_idea=None, unidad_detalle='s'):
     """Lo común de «Crear música con IA» y «Efecto de sonido con IA»: permisos, clave de Magnific (video o imágenes), cortes,
     topes del cliente, tope por persona al día, candado por marca, consumo con el modelo real y la pista guardada en M4A con su
     token. `construir_prompt(idea, marca)` arma el texto y `pedir(clave, prompt, evitar, uso=)` devuelve los bytes del audio."""
@@ -299,7 +309,7 @@ def _generar_pista(usuario, idea, construir_prompt, pedir, modelo, segundos, nom
     from crm import claves_defecto, ia_disponible, topes_ia
     from crm import equipos_marca_motor as motor
     from core.crypto import descifrado_fallido
-    idea = motor.limpiar_dato(idea, crear_con_ia.MAX_IDEA)
+    idea = motor.limpiar_dato(idea, maximo_idea or crear_con_ia.MAX_IDEA)
     perfil, marca_equipo, _base = crear_con_ia._marca_y_permiso(usuario, [])
     funcion, clave, estado = clave_musica(perfil.pk)
     if clave is None:
@@ -335,7 +345,7 @@ def _generar_pista(usuario, idea, construir_prompt, pedir, modelo, segundos, nom
         if estado_compartido.get(candado) == dueno:
             estado_compartido.delete(candado)
     registrar_consumo(clave, perfil.pk, f'{prompt}\n\nEvitar: {evitar}' if evitar else prompt, segundos, modelo=modelo, accion=accion,
-                      detalle=detalle)
+                      detalle=detalle, unidad_detalle=unidad_detalle)
     m4a, duracion = (convertir or _a_m4a)(crudo)
     ruta = default_storage.save(f'{DIR_MUSICA}/{secrets.token_hex(16)}.m4a', ContentFile(m4a))
     return _respuesta(usuario, _guardar(usuario, ruta, nombre, duracion, origen))
@@ -369,6 +379,68 @@ def generar_efecto(usuario, descripcion, segundos=5, bucle=False, pedir_efecto=N
 
     return _generar_pista(usuario, descripcion, lambda texto, _marca: texto, pedir, magnific.MODELO_EFECTO, max(1, round(duracion)),
                           nombre, 'generar_efecto_sonido', 'efecto de sonido', 'efecto', '', convertir, MAX_EFECTOS_DIA, 'efectos')
+
+
+def bloques_de_voz(guion):
+    """Bloques de 10 caracteres que cobra Magnific (cada bloque empezado cuenta)."""
+    return -(-len(guion) // 10)
+
+
+def generar_voz(usuario, guion, voz='mujer', velocidad=1.0, pedir_voz=None, convertir=None):
+    """«Voz en off con IA»: el guion leído con una voz de ElevenLabs por Magnific Voiceover (misma clave que la música).
+    Hasta `MAX_CARACTERES_VOZ` caracteres por pista; velocidad de 0,7 a 1,2. Devuelve {token, nombre, segundos, url}."""
+    from agents_ai.providers import magnific
+    from crm import equipos_marca_motor as motor
+    texto = motor.limpiar_dato(guion, MAX_CARACTERES_VOZ + 1)
+    if not texto:
+        raise ErrorIA(TEXTO_SIN_GUION)
+    if len(texto) > MAX_CARACTERES_VOZ:
+        raise ErrorIA(TEXTO_GUION_LARGO)
+    voz_id = VOCES.get(voz, VOCES['mujer'])[1]
+    minimo, maximo = magnific.VELOCIDAD_VOZ
+    try:
+        ritmo = round(min(max(float(str(velocidad).replace(',', '.')), minimo), maximo), 2)
+    except (TypeError, ValueError):
+        ritmo = 1.0
+
+    def pedir(clave, prompt, _evitar, uso='video'):
+        return (pedir_voz or magnific.voz)(clave, prompt, voz_id, ritmo, uso=uso)
+
+    return _generar_pista(usuario, texto, lambda t, _marca: t, pedir, magnific.MODELO_VOZ, bloques_de_voz(texto),
+                          'Voz: ' + texto[:30], 'generar_voz_en_off', 'voz en off', 'voz', '', convertir, MAX_VOCES_DIA, 'voces',
+                          maximo_idea=MAX_CARACTERES_VOZ + 1, unidad_detalle='bloques')
+
+
+def guion_con_ia(usuario, idea):
+    """«Pedir guion a la IA»: un guion corto para leer en voz alta sobre la idea, con el Redactor de la marca (clave de textos).
+    No gasta voz. Devuelve {guion}. Lanza `ErrorIA` o `ErrorMotor`."""
+    import re as _re
+    from crm import equipos_marca_motor as motor
+    idea = motor.limpiar_dato(idea, crear_con_ia.MAX_IDEA)
+    if not idea:
+        raise ErrorIA('Cuéntale a la IA de qué trata tu video para que escriba el guion.')
+    pedido = (f'Escribe el guion de una voz en off de unos 20 segundos para un video corto sobre: {idea}. Solo el texto que se '
+              f'dice en voz alta, en español, sin emojis, sin hashtags, sin indicaciones de escena y de hasta 280 caracteres.')
+    texto = crear_con_ia.proponer(usuario, [], pedido)['texto']
+    limpio = _re.sub(r'[^\w\s.,;:¡!¿?()\-áéíóúüñÁÉÍÓÚÜÑ]', '', _re.sub(r'#\w+', '', texto))
+    limpio = ' '.join(limpio.split())[:MAX_CARACTERES_VOZ]
+    if not limpio:
+        raise ErrorIA(crear_con_ia.TEXTO_SIN_PROPUESTA)
+    return {'guion': limpio}
+
+
+def texto_pasara_voz(usuario, caracteres=0):
+    """«Esto es lo que pasará» antes de crear una voz en off; con el número de caracteres, y el costo solo al superusuario."""
+    from agents_ai.providers import magnific
+    from crm import costos_ia
+    from . import consumos_crear_ia
+    texto = TEXTO_PASARA_VOZ.format(caracteres=caracteres, bloques=bloques_de_voz('x' * caracteres))
+    if consumos_crear_ia.puede_ver(usuario):
+        precio = costos_ia.precio_por_unidad(magnific.MODELO_VOZ, 'segundo')
+        if precio:
+            texto += (f' Costo estimado: ≈{consumos_crear_ia.dinero(precio * bloques_de_voz("x" * caracteres))} (sin confirmar), '
+                      f'que se suma al consumo de IA del cliente.')
+    return texto
 
 
 def archivo_para_pieza(usuario, token):
