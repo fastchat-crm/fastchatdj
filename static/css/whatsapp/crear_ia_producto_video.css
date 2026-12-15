@@ -1,0 +1,158 @@
+.vp-titulo {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.vp-nota {
+    margin: 0 0 12px;
+    font-size: .8125rem;
+}
+
+.vp-productos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.vp-foto-etiqueta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 72px;
+    margin: 0;
+    padding: 3px;
+    border: 2px solid var(--ci-borde);
+    border-radius: 10px;
+    background: #ffffff;
+    font-size: .6875rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+}
+
+.vp-foto-etiqueta img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 7px;
+    background: var(--ci-fondo);
+    object-fit: cover;
+}
+
+.vp-foto-etiqueta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-check:checked + .vp-foto-etiqueta {
+    border-color: var(--ci-oscuro);
+}
+
+.vp-fotos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 8px;
+}
+
+.vp-foto {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: 2px solid var(--ci-borde);
+    border-radius: 10px;
+    background: var(--ci-fondo);
+    overflow: hidden;
+}
+
+.vp-foto img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.vp-foto-elegible {
+    cursor: pointer;
+}
+
+.vp-foto-usada {
+    border-color: var(--ci-oscuro);
+}
+
+.vp-foto-quitar {
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(17, 24, 39, .85);
+    color: #ffffff;
+    font-size: .875rem;
+    line-height: 22px;
+}
+
+.vp-camaras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.vp-camara {
+    min-height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--ci-fondo);
+    color: #374151;
+    font-size: .8125rem;
+    font-weight: 700;
+    line-height: 36px;
+    cursor: pointer;
+}
+
+.btn-check:checked + .vp-camara {
+    background: var(--ci-oscuro);
+    color: #ffffff;
+}
+
+.btn-check:focus-visible + .vp-camara,
+.btn-check:focus-visible + .vp-foto-etiqueta {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.vp-detalle {
+    margin-top: 12px;
+}
+
+.vp-detalle summary {
+    cursor: pointer;
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.vp-detalle .vp {
+    margin-top: 8px;
+}
+
+@media (max-width: 767.98px) {
+    .vp .ed-acciones .btn {
+        width: 100%;
+    }
+
+    .vp-camara {
+        line-height: 44px;
+        min-height: 44px;
+    }
+}

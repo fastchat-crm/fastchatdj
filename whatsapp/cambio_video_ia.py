@@ -280,11 +280,11 @@ def _consultar(usuario, cambio, ahora, descargar_clip, sondear):
     ahora = ahora or time.time()
     vencido = ahora - float(cambio.get('inicio') or 0) > ESPERA_MAX_SEG
     clave = ApiKeyIA.objects.filter(pk=cambio.get('clave'), status=True).first()
-    if clave is None or clave.modelo != cambio.get('modelo'):
+    if clave is None or clave.modelo != cambio.get('modelo_clave', cambio.get('modelo')):
         return _cerrar(usuario, cambio, estado=ERROR, motivo=TEXTO_FALLO), True
     try:
         with ia_disponible.autorizar(cambio.get('perfil'), claves_defecto.VIDEO, ia_disponible.CANAL_CONTENIDO):
-            situacion, enlace = video.consultar_tarea(clave, cambio['tarea'])
+            situacion, enlace = video.consultar_tarea(clave, cambio['tarea'], cambio.get('modelo_tarea'))
     except video.ErrorVideo as error:
         if error.categoria in ('conexion', 'cuota') and not vencido:
             return cambio, False

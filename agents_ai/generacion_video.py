@@ -116,7 +116,7 @@ def _exigir_clave_de_video(clave):
         raise ErrorVideo('configuracion')
 
 
-def _magnific(clave, accion, *args):
+def _magnific(clave, accion, *args, modelo=None):
     """Llama `accion` del cliente de Magnific con los mismos controles de clave y permiso que MiniMax y traduce su
     error a `ErrorVideo`."""
     from agents_ai.providers import magnific
@@ -127,7 +127,7 @@ def _magnific(clave, accion, *args):
     except SinPermisoDePlataforma:
         raise ErrorVideo('sin_permiso', proveedor='Magnific') from None
     try:
-        return accion(clave.descripcion, magnific.MODELO_VIDEO, *args)
+        return accion(clave.descripcion, modelo or magnific.MODELO_VIDEO, *args)
     except magnific.ErrorMagnific as error:
         categoria = error.categoria if error.categoria in MENSAJES else 'error'
         raise ErrorVideo(categoria, error.codigo, proveedor='Magnific') from None
@@ -205,6 +205,21 @@ def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, res
     return tarea
 
 
+def crear_tarea_referencias(clave, prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False):
+    """«Video con tu producto»: pide a Seedance 2.5 Pro (Magnific, 720p) un clip con las fotos del producto como imágenes de
+    referencia y la cámara elegida, y devuelve el id de la tarea (se consulta con `consultar_tarea(clave, id, modelo=
+    magnific.MODELO_SEEDANCE)`). Solo con una clave de video de Magnific; sin topes ni consumo (los decide quien llama)."""
+    from agents_ai.providers import magnific
+    _exigir_clave_de_video(clave)
+    if not magnific.es_de_magnific(clave):
+        raise ErrorVideo('configuracion')
+    try:
+        cuerpo = magnific.cuerpo_seedance(prompt, referencias, duracion, proporcion, camara, sonido)
+    except magnific.ErrorMagnific:
+        raise ErrorVideo('parametros', proveedor='Magnific') from None
+    return _magnific(clave, magnific.crear_tarea, cuerpo, modelo=magnific.MODELO_SEEDANCE)
+
+
 def _enlace_valido(enlace):
     """True si `enlace` es https de un dominio de MiniMax. Un https de otro host no se muestra y solo deja en el log
     el host (nunca la URL completa, que lleva su firma), para saber qué dominio agregar a `SUFIJOS_ENLACE`."""
@@ -221,15 +236,15 @@ def _enlace_valido(enlace):
     return False
 
 
-def consultar_tarea(clave, tarea):
+def consultar_tarea(clave, tarea, modelo=None):
     """('en_curso', '') mientras MiniMax trabaja; ('listo', URL del clip o '') al terminar. Lanza `ErrorVideo('tarea')`
-    si la tarea falló o se canceló."""
+    si la tarea falló o se canceló. Con `modelo` (Seedance) consulta la tarea de ese modelo de Magnific."""
     _exigir_clave_de_video(clave)
     if not ID_VALIDO.match(str(tarea)):
         raise ErrorVideo('parametros')
     from agents_ai.providers import magnific
     if magnific.es_de_magnific(clave):
-        estado, enlaces = _magnific(clave, magnific.consultar_tarea, str(tarea))
+        estado, enlaces = _magnific(clave, magnific.consultar_tarea, str(tarea), modelo=modelo)
         return ('listo', enlaces[0] if enlaces else '') if estado == 'listo' else ('en_curso', '')
     datos = _pedir('GET', clave, f'query/video_generation/{quote(str(tarea), safe="")}', uso='consulta')
     ficha = datos.get('task') if isinstance(datos.get('task'), dict) else {}

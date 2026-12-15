@@ -1,0 +1,51 @@
+{% if producto_video %}
+<div class="vp" data-vp="{{ p }}" data-vp-destino="{{ destino }}" data-vp-maximo="{{ producto_video.maximo|default:4 }}" data-vp-pasara="{{ producto_video.pasara }}"{% if producto_video.ve_costos %} data-vp-ve-costos{% endif %}{% if producto_video.precio_segundo %} data-vp-precio="{{ producto_video.precio_segundo }}"{% endif %}{% if producto_video.por_confirmar %} data-vp-por-confirmar{% endif %}{% if not producto_video.sirve or not puede_crear %} data-vp-sin-motor{% endif %}>
+    <h3 class="vp-titulo">Tu producto en el video</h3>
+    <p class="ci-tenue vp-nota">La IA usa las fotos de tu producto como referencia: el producto sale igual que en tus fotos y la cámara se mueve como tú elijas.</p>
+    {% if not producto_video.sirve %}<div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ producto_video.aviso }}</div>{% endif %}
+    <span class="form-label d-block">Fotos del producto <span class="ci-tenue">· de 1 a {{ producto_video.maximo|default:4 }}</span></span>
+    {% if producto_video.productos %}
+        <ul class="vp-productos" aria-label="Productos de Material de la empresa">
+            {% for pr in producto_video.productos %}
+                <li><input class="btn-check" type="checkbox" id="vp-{{ p }}-producto-{{ pr.id }}" value="{{ pr.id }}" data-vp-producto data-url="{{ pr.url }}"><label class="vp-foto-etiqueta" for="vp-{{ p }}-producto-{{ pr.id }}"><img src="{{ pr.url }}" alt="" width="72" height="72" loading="lazy"><span>{{ pr.nombre }}</span></label></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <div class="vp-fotos" data-vp-fotos aria-label="Fotos elegidas"></div>
+    <div class="ed-acciones">
+        <label class="btn btn-light btn-sm mb-0" for="vp-{{ p }}-archivo"><i class="fa fa-upload me-2" aria-hidden="true"></i>Subir foto</label>
+        <input class="visually-hidden" id="vp-{{ p }}-archivo" type="file" accept="image/jpeg,image/png,image/webp" data-vp-archivo>
+    </div>
+    <div class="vp-vistas" data-vp-vistas hidden>
+        <span class="form-label d-block">Vistas de Ángulos de este borrador</span>
+        <div class="vp-fotos" data-vp-vistas-lista></div>
+    </div>
+    <p class="ci-estado-linea" data-vp-estado-fotos role="status" aria-live="polite"></p>
+    <span class="form-label d-block" id="vp-{{ p }}-camara-titulo">Cómo se mueve la cámara</span>
+    <div class="vp-camaras" role="radiogroup" aria-labelledby="vp-{{ p }}-camara-titulo">
+        {% for clave, nombre in producto_video.camaras %}<input class="btn-check" type="radio" name="vp_{{ p }}_camara" id="vp-{{ p }}-camara-{{ clave }}" value="{{ clave }}" data-vp-camara{% if clave == 'acercarse' %} checked{% endif %}><label class="vp-camara" for="vp-{{ p }}-camara-{{ clave }}">{{ nombre }}</label>{% endfor %}
+    </div>
+    <div class="row g-2 mt-1">
+        <div class="col-12 col-sm-6">
+            <span class="form-label d-block" id="vp-{{ p }}-dur-titulo">Duración</span>
+            <div class="ci-segmento ci-segmento-chico" role="radiogroup" aria-labelledby="vp-{{ p }}-dur-titulo">
+                {% for d in producto_video.duraciones %}<input class="btn-check" type="radio" name="vp_{{ p }}_duracion" id="vp-{{ p }}-dur-{{ d }}" value="{{ d }}" data-vp-duracion{% if d == 5 %} checked{% endif %}><label class="ci-segmento-boton" for="vp-{{ p }}-dur-{{ d }}">{{ d }} s</label>{% endfor %}
+            </div>
+        </div>
+        <div class="col-12 col-sm-6">
+            <label class="form-label" for="vp-{{ p }}-proporcion">Proporción</label>
+            <select class="form-select form-select-sm" id="vp-{{ p }}-proporcion" data-vp-proporcion>{% for valor, nombre in producto_video.proporciones %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+        </div>
+    </div>
+    <label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-vp-sonido><span class="form-check-label">Con sonido <span class="ci-tenue">· ambiente y efectos, sin música</span></span></label>
+    <label class="form-label mt-2" for="vp-{{ p }}-escena">Qué pasa en el video <span class="ci-tenue">· opcional</span></label>
+    <textarea class="form-control" id="vp-{{ p }}-escena" rows="2" maxlength="400" data-vp-escena placeholder="Ej.: sobre una mesa de madera con luz de mañana"></textarea>
+    <div class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-vp-pasara></span></div>
+    <p class="ci-error" data-vp-error role="alert" hidden></p>
+    <div class="ed-acciones">
+        <button type="button" class="btn btn-primary" data-vp-generar><i class="fa fa-video me-2" aria-hidden="true"></i>Generar video con mi producto</button>
+    </div>
+    <p class="ci-estado-linea" data-vp-progreso role="status" aria-live="polite"></p>
+    <span data-vp-fin hidden></span>
+</div>
+{% endif %}

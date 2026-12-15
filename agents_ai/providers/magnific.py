@@ -25,6 +25,14 @@ Documentación leída el 2026-12-09:
   caracteres), `reference_images` (1 a 5, base64 o URL pública, mínimo 256×256, hasta 10 MB, JPG o PNG), `aspect_ratio`
   (`square_1_1`, `widescreen_16_9`, `social_story_9_16`, `portrait_2_3`, `traditional_3_4`, `standard_3_2`, `classic_4_3`,
   `cinematic_21_9`), `seed` (0 a 4294967295) y `enable_safety_checker`. Precio sin publicar: `PRECIOS_POR_CONFIRMAR`.
+- Video con referencias: `POST /v1/ai/video/seedance-2-5-pro-{480p|720p|1080p}` y `GET .../seedance-2-5-pro-{res}/{task-id}`
+  (https://docs.magnific.com/api-reference/video/seedance-2-5-pro/overview.md y .../generate-720p.md, leídos el 2026-12-16):
+  `prompt` (hasta 40000 caracteres; cita las referencias como `@Image1`…), `reference_images` (hasta 30, URL pública o base64; no
+  se puede combinar con `image`), `duration` (entero de 4 a 30 s), `aspect_ratio` (`social_story_9_16`, `widescreen_16_9`,
+  `square_1_1`, `traditional_3_4`, `classic_4_3`, `film_horizontal_21_9`, `film_vertical_9_21`), `camera_fixed`, `camera_motion` (más
+  de 50 presets: `pushIn`, `pullOut`, `orbitRight`, `panLeft`, `craneUp`, `handheld`…), `sound_effects` (por defecto true: audio
+  nativo), `no_music`, `enable_safety_checker` y `output_format`. NO tiene semilla. La resolución se elige con el endpoint (aquí
+  siempre 720p) y la URL del video vale 30 minutos. Precio sin publicar: `crm/costos_ia.PRECIOS_POR_CONFIRMAR`.
 - Flujo: el POST devuelve `data.task_id` y `data.status` (CREATED, IN_PROGRESS, COMPLETED, FAILED); el GET devuelve
   además `data.generated`, una lista de URLs del resultado.
 
@@ -58,15 +66,17 @@ MODELO_VIDEO = 'magnific-kling-v2-6-pro'
 MODELO_MUSICA = 'magnific-google-lyria'
 MODELO_CAMARA = 'magnific-change-camera'
 MODELO_EDICION = 'magnific-seedream-v4-5-edit'
+MODELO_SEEDANCE = 'magnific-seedance-2-5-pro'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
     MODELO_MUSICA: ('music-generation/google-lyria', 'music-generation/google-lyria'),
     MODELO_CAMARA: ('image-change-camera', 'image-change-camera'),
     MODELO_EDICION: ('text-to-image/seedream-v4-5-edit', 'text-to-image/seedream-v4-5-edit'),
+    MODELO_SEEDANCE: ('video/seedance-2-5-pro-720p', 'video/seedance-2-5-pro-720p'),
 }
 USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes',
-              MODELO_EDICION: 'imagenes'}
+              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
@@ -301,6 +311,35 @@ def cuerpo_video(prompt, segundos, proporcion='9:16', imagen_inicial=None):
         if len(imagen_inicial) > MAX_BYTES_RESULTADO:
             raise ErrorMagnific('parametros')
         cuerpo['image'] = base64.b64encode(imagen_inicial).decode('ascii')
+    return cuerpo
+
+
+ASPECTOS_SEEDANCE = {'9:16': 'social_story_9_16', '16:9': 'widescreen_16_9', '1:1': 'square_1_1', '4:5': 'traditional_3_4'}
+CAMARAS_SEEDANCE = ('pushIn', 'pullOut', 'orbitRight', 'panLeft', 'panRight', 'craneUp', 'headTracking', 'handheld')
+MAX_REFERENCIAS = 4
+RANGO_DURACION_SEEDANCE = (4, 30)
+
+
+def cuerpo_seedance(prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False):
+    """Cuerpo de Seedance 2.5 Pro con las fotos del producto como `reference_images` (JPEG en bytes, de 1 a `MAX_REFERENCIAS`,
+    hasta 10 MB cada una, en base64). `camara` es un preset de `CAMARAS_SEEDANCE` o '' para cámara fija (`camera_fixed`); con
+    `sonido` genera audio nativo sin música (`no_music`). Sin semilla: la API no la tiene."""
+    prompt = (prompt or '').strip()
+    entradas = imagenes_de_entrada(referencias)
+    minimo, maximo = RANGO_DURACION_SEEDANCE
+    if (not prompt or not 1 <= len(entradas) <= MAX_REFERENCIAS or any(len(i) > MAX_BYTES_RESULTADO for i in entradas)
+            or isinstance(duracion, bool) or not isinstance(duracion, int) or not minimo <= duracion <= maximo
+            or proporcion not in ASPECTOS_SEEDANCE or (camara and camara not in CAMARAS_SEEDANCE)):
+        raise ErrorMagnific('parametros')
+    cuerpo = {'prompt': prompt[:MAX_PROMPT], 'reference_images': [base64.b64encode(i).decode('ascii') for i in entradas],
+              'duration': duracion, 'aspect_ratio': ASPECTOS_SEEDANCE[proporcion], 'sound_effects': bool(sonido),
+              'enable_safety_checker': True}
+    if sonido:
+        cuerpo['no_music'] = True
+    if camara:
+        cuerpo['camera_motion'] = camara
+    else:
+        cuerpo['camera_fixed'] = True
     return cuerpo
 
 

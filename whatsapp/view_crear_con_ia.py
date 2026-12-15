@@ -24,7 +24,8 @@ crear con IA, solo el dueño o un supervisor (`crear_con_ia`). Lógica en `whats
 Carrusel y Reel (`whatsapp/crear_ia_carrusel_reel.py`): `carrusel_textos` y `reel_textos` (textos con la clave de uso
 general), `tipos_imagen` (una imagen 4:5 por diapositiva o el cuadro 9:16 del reel o del video), `reel_animar` y
 `video_animar` (el cuadro, hecho con IA o la foto propia, → clip con la clave de VIDEO; se pregunta con
-`ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
+`ia_video_estado`), `video_producto` (de 1 a 4 fotos del producto como referencias de Seedance con la cámara elegida,
+`whatsapp/video_producto.py`; se pregunta con `ia_video_estado`), `costo_ia` (solo el superusuario ve el total) y `carrusel_enviar` /
 `reel_enviar` (la pieza «Por aprobar» en el Planificador).
 Referencias y música: `producto_subir` (de 1 a 4 fotos del producto en el paso 1; `productos` con sus tokens viaja con
 `ia_textos`, `carrusel_textos`, `reel_textos` (solo la cantidad), `ia_variantes` y `tipos_imagen` para que la IA mejore
@@ -48,9 +49,9 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import (angulos_producto, cambio_video_ia, edicion_video, edicion_video_cola, funciones_edicion_video, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
-               funciones_borradores_ia,
-               funciones_crear_ia, musica_crear_ia, pauta_publicacion, planificador)
+from . import (angulos_producto, cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel,
+               crear_ia_descargas, edicion_video, edicion_video_cola, funciones_borradores_ia, funciones_crear_ia,
+               funciones_edicion_video, musica_crear_ia, pauta_publicacion, planificador, video_producto)
 from .planificador import SinPermiso
 
 
@@ -154,6 +155,18 @@ def crearConIAView(request):
                         request.POST.get('segundos'), borrador=borrador, destino=destino))
                 log(f'Pidió a la IA animar la imagen de un {"reel" if action == "reel_animar" else "video"} en Generar '
                     f'con IA ({resultado["segundos"]} s)', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
+                                     'consumos': consumos_crear_ia.ids(ficha)})
+            if action == 'video_producto':
+                destino = 'reel' if request.POST.get('destino') == 'reel' else 'generar_video'
+                resultado, borrador_id = funciones_borradores_ia.con_borrador(
+                    request.user, request.POST.get('borrador'), 'reel' if destino == 'reel' else request.POST.get('tipo') or 'video',
+                    destino, lambda borrador: video_producto.pedir(
+                        request.user, request.POST.get('fotos'), request.POST.get('productos'), request.POST.get('camara') or '',
+                        request.POST.get('segundos'), request.POST.get('proporcion') or '', request.POST.get('sonido') == '1',
+                        request.POST.get('escena') or '', borrador=borrador, destino=destino))
+                log(f'Pidió un video con su producto a la IA en Generar con IA ({resultado["segundos"]} s)', request, 'change',
+                    obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
                                      'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'pauta_campanas':
@@ -432,6 +445,7 @@ def crearConIAView(request):
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
             'editar': funciones_edicion_video.contexto(request.user),
+            'producto_video': video_producto.contexto(request.user, consumos_crear_ia.puede_ver(request.user)),
             'angulos': angulos_producto.contexto(request.user, consumos_crear_ia.puede_ver(request.user)),
             'pauta': pauta_publicacion.contexto(request.user),
             'producto': crear_con_ia.contexto_producto(request.user),

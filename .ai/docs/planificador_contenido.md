@@ -2195,3 +2195,35 @@ acciones `edicion_*`), pantalla `_crear_ia_editar.html`, `crear_ia_editar.js` y 
   escena. Al armar, la miniatura pasa al primer cuadro de la versión nueva y `elegido` apunta a ella, así la tarjeta abre el video
   en Fancybox y muestra «Editar video».
 - Pruebas: `whatsapp/test_edicion_video.py` (clips diminutos con lavfi; el modelo de voz va simulado).
+
+## Video con tu producto (16-dic-2026)
+
+Seedance 2.5 Pro de Magnific con las fotos del producto como imágenes de referencia y la cámara elegida con botones. Archivos:
+`whatsapp/video_producto.py` (pedido y contexto), `agents_ai/generacion_video.crear_tarea_referencias` y
+`agents_ai/providers/magnific.cuerpo_seedance` (motor), pantalla `_crear_ia_producto_video.html` con `crear_ia_producto_video.js`
+y `.css`. La acción es `video_producto` y el estado se pregunta con `ia_video_estado`: el clip pasa por `cambio_video_ia`
+(tarea en el estado compartido con su borrador y destino, cron `sondear_generaciones_ia.py`, aviso en la campana, consumo al
+terminar, resultado en el borrador como video con «Editar video» disponible). Con una clave de video que no es de Magnific el bloque sale
+deshabilitado con su aviso y Kling o MiniMax siguen como antes.
+
+**API verificada en la doc oficial (leída el 2026-12-16)**: https://docs.magnific.com/api-reference/video/seedance-2-5-pro/overview.md
+y `.../generate-720p.md`. Creación `POST /v1/ai/video/seedance-2-5-pro-{480p|720p|1080p}` (la resolución es el endpoint; aquí siempre
+720p) y consulta `GET /v1/ai/video/seedance-2-5-pro-{res}/{task-id}` (estados CREATED, IN_PROGRESS, COMPLETED con `generated`, FAILED; la
+URL del video vale 30 minutos). `duration` es un entero de 4 a 30 s. `aspect_ratio` admite siete valores (la pantalla usa
+`social_story_9_16`, `traditional_3_4` para el 4:5, `square_1_1` y `widescreen_16_9`; se ignora si se manda `image`).
+`reference_images`: hasta 30, URL pública o base64, sin tamaño publicado (aquí hasta 4, JPEG de hasta 1440 px y 10 MB); no se puede
+combinar con `image`/`image_end`; en el prompt se citan como `@Image1`… `camera_motion` tiene más de 50 presets y `camera_fixed` es
+un booleano; `sound_effects` (por defecto **true**: audio nativo) y `no_music`. **No hay semilla** (dos pedidos iguales dan videos
+distintos) y **el precio no se publica** (ni en `docs.magnific.com/pricing`): se estima en 0,10 USD por segundo, «por confirmar» y
+editable en Modelos y precios.
+
+- **Cámara en palabras simples** (`video_producto.CAMARAS`; los nombres técnicos nunca se muestran): Fija (`camera_fixed`),
+  Acercarse (`pushIn`), Alejarse (`pullOut`), Girar alrededor (`orbitRight`), Paneo a la izquierda (`panLeft`), Paneo a la derecha
+  (`panRight`), Subir (`craneUp`), Seguir al producto (`headTracking`) y Cámara en mano (`handheld`). Además, una frase en el prompt.
+- **Controles**: fotos de Material de la empresa, de las vistas de Ángulos del borrador («Hacer un video con estas vistas») o subidas;
+  duración de 5, 10 o 15 s; proporción según la red; «Con sonido» apagado por defecto (ambiente y efectos, sin música: la
+  música se agrega en «Editar video»); una descripción opcional de la escena.
+- **Dónde**: origen «Video con tu producto» del tipo Video (destino `generar_video`) y panel «Generar con IA» del Reel (destino `reel`).
+- **«Esto es lo que pasará»** antes de gastar; el costo solo sale al superusuario y solo si hay precio. Consumo con el modelo real
+  (`magnific-seedance-2-5-pro`, unidad segundo, `cambio_video_ia.modelo_clave` conserva el de la clave).
+- Pruebas: `whatsapp/test_video_producto.py` y `test_video_producto_pantalla.py` (Magnific simulado).
