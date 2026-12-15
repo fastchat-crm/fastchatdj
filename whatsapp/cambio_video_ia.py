@@ -93,17 +93,26 @@ def segundos_para(modelo, duracion):
 def texto_pasara(admin=False):
     """«Esto es lo que pasará» antes de pedir el cambio. Al administrador de la plataforma le suma el costo estimado de un
     clip de 5 s con la clave por defecto de VIDEO; al cliente, que usa su saldo de IA."""
-    from crm import claves_defecto, ia_disponible
+    from crm import claves_defecto, costos_ia, ia_disponible
     from whatsapp import reel_clip
     texto = ('Se generará 1 clip de video nuevo con IA, de la duración de tu video o la más cercana posible (de 4 a 10 s), '
              'a partir del cuadro que ves y tu pedido. Tarda unos minutos y puedes seguir trabajando. Tu video no cambia '
              'hasta que pulses «Usar».')
-    if not admin:
-        return texto + ' Cuenta para el tope de IA del mes.'
     try:
         clave = ia_disponible.clave_de(claves_defecto.VIDEO)[0]
     except Exception:
         clave = None
+    from agents_ai.providers import magnific
+    from . import video_referencia
+    if clave is not None and magnific.es_de_magnific(clave) and video_referencia.disponible():
+        texto = video_referencia.TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 15', ref='15', fotos='')
+        if not admin:
+            return texto
+        precio = costos_ia.precio_por_unidad(magnific.MODELO_SEEDANCE, 'segundo')
+        return texto + (f' Costo estimado: hasta ≈{precio * 30:.2f} USD (sin confirmar), que se suma al consumo de IA del cliente.'.replace('.', ',', 1)
+                        if precio else ' Se suma al consumo de IA del cliente.')
+    if not admin:
+        return texto + ' Cuenta para el tope de IA del mes.'
     costo = reel_clip.costo_texto(clave, SEGUNDOS_SIN_DURACION) if clave is not None else ''
     return texto + (f' Costo estimado: ≈{costo} USD por un clip de {SEGUNDOS_SIN_DURACION} s, que se suma al consumo '
                     f'de IA del cliente.' if costo else ' Se suma al consumo de IA del cliente.')

@@ -206,6 +206,14 @@ class PedidoTest(ConClaveDeMagnific):
         self.assertNotIn('reference_images', sin.creadas[0][1])
         self.assertNotIn('@Image', sin.creadas[0][1]['prompt'])
 
+    def test_lo_que_pasara_del_cambio_dice_que_es_una_version_nueva_y_el_costo_solo_va_al_administrador(self):
+        cliente = cambio_video_ia.texto_pasara(False)
+        self.assertIn('Es una versión nueva', cliente)
+        self.assertNotIn('Costo estimado', cliente)
+        self.assertIn('Costo estimado: hasta ≈3,00 USD (sin confirmar)', cambio_video_ia.texto_pasara(True))
+        with override_settings(BASE_URL_PRODUCCION=''):
+            self.assertIn('a partir del cuadro que ves', cambio_video_ia.texto_pasara(False))
+
     def test_sin_direccion_publica_el_cambio_sigue_por_el_camino_viejo(self):
         origen = default_storage.save('planificador/video_base/otro.mp4', ContentFile(b'x'))
         falso = FalsoSeedance()
