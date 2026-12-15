@@ -1050,6 +1050,7 @@
         texto('[data-ct-descarga-texto]', reel ? 'Un .zip con tu reel en 9:16, 4:5, 1:1 y 16:9, sin recortar: el video queda entero y el resto se rellena. Incluye el texto del post y una guía de qué archivo va en cada red. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.' : 'Un .zip con todas tus diapositivas en 4:5 y en 1:1, numeradas en orden, y el texto del post. No necesitas marcar cuentas ni enviar a publicación, y no gasta más IA.');
         texto('[data-ct-descargar-rotulo]', reel ? 'Descargar reel' : 'Descargar diapositivas');
         $('[data-ct-reel-formatos]').hidden = !reel;
+        $('[data-ct-editar]').hidden = !reel;
         var tiktok = $('[data-ct-tiktok]');
         tiktok.hidden = estado.tipo !== 'carrusel' || redesMarcadas().indexOf('tiktok') === -1;
         if (!tiktok.hidden) { creadorTiktok(); }
@@ -1162,6 +1163,25 @@
             return {token: d.token, titulo: d.titulo, texto: d.texto, boton: d.boton, precio: d.precio, escena: d.escena,
                 diseno: propioDe(d)};
         }));
+    }
+
+    function editarReel(boton) {
+        var error = $('[data-ct-error]');
+        error.hidden = true;
+        if (estado.reel.modo === 'fotos' || !estado.reel.video) {
+            error.textContent = 'Primero arma el reel: con tu video o el hecho con IA se puede editar aquí; con tus fotos, el reel se arma al enviarlo a publicación y luego lo editas desde Mis posts.';
+            error.hidden = false;
+            return;
+        }
+        boton.disabled = true;
+        pedirJson({action: 'edicion_abrir', token: estado.reel.video}).then(function (json) {
+            if (json.error || !json.url) { throw new Error(json.message || ''); }
+            window.location.href = json.url;
+        }).catch(function (fallo) {
+            error.textContent = (fallo && fallo.message) || 'No se pudo abrir el video para editarlo.';
+            error.hidden = false;
+            boton.disabled = false;
+        });
     }
 
     function descargarReel(formato) {
@@ -1500,6 +1520,7 @@
         }
         else if (boton.hasAttribute('data-ct-enviar')) { enviar(boton); }
         else if (boton.hasAttribute('data-ct-descargar')) { if (estado.tipo === 'reel') { descargarReel(''); } else { descargarDiapositivas(boton); } }
+        else if (boton.hasAttribute('data-ct-editar')) { editarReel(boton); }
         else if (boton.dataset.ctReelFormato) { descargarReel(boton.dataset.ctReelFormato); }
     });
 

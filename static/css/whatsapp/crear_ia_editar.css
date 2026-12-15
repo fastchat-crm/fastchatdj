@@ -192,6 +192,7 @@
 
 .ed-escena-pie {
     display: flex;
+    white-space: nowrap;
     justify-content: space-between;
     gap: 4px;
     padding: 4px 6px;

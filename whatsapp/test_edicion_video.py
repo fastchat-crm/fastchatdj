@@ -446,6 +446,41 @@ class EdicionFlujoTest(BaseTiposIA):
         self.assertFalse(os.path.exists(temporal))
 
 
+    def test_la_pantalla_trae_la_pestana_la_edicion_y_el_boton_de_mis_posts(self):
+        original = f'planificador/video_base/{"d" * 32}.mp4'
+        os.makedirs(os.path.dirname(default_storage.path(original)), exist_ok=True)
+        clip(default_storage.path(original), segundos=1)
+        con = PublicacionProgramada.objects.create(titulo='Con video', texto='x', tipo='reel', estado='borrador', generado_con_ia=True,
+                                                   usuario_creacion=self.dueno, programada_para=timezone.now() + timedelta(days=2))
+        DestinoPublicacion.objects.create(publicacion=con, sesion=self.sesion, red='instagram')
+        con.video_subido.name = original
+        con.save()
+        sin = PublicacionProgramada.objects.create(titulo='Sin video', texto='x', tipo='publicacion', estado='borrador',
+                                                   generado_con_ia=True, usuario_creacion=self.dueno,
+                                                   programada_para=timezone.now() + timedelta(days=2))
+        DestinoPublicacion.objects.create(publicacion=sin, sesion=self.sesion, red='instagram')
+        html = self.entrar(self.dueno).get(CREAR, {'vista': 'posts'}).content.decode()
+        self.assertIn('data-ci-vista="editar"', html)
+        self.assertIn('data-ci-ir="editar"', html)
+        self.assertIn(f'data-ed-base="/media/editar_video/u{self.dueno.pk}/"', html)
+        self.assertIn('data-ed-max-escenas="12"', html)
+        self.assertIn('data-ed-max-segundos="90"', html)
+        self.assertIn('/static/js/whatsapp/crear_ia_editar.js?v', html)
+        self.assertIn('/static/css/whatsapp/crear_ia_editar.css?v', html)
+        for texto in ('Subtítulos automáticos', 'Agregar clip o imagen', 'Armar video', 'Mostrar la zona segura'):
+            self.assertIn(texto, html)
+        self.assertEqual(html.count('data-ed-transicion-radio'), 4)
+        self.assertIn(f'data-ci-editar-video="{con.pk}" data-ci-editar-origen="pieza"', html)
+        self.assertNotIn(f'data-ci-editar-video="{sin.pk}"', html)
+        self.assertIn('data-ct-editar', html)
+
+    def test_la_pantalla_con_una_edicion_guardada_la_manda_al_navegador(self):
+        guardado = self.post({'action': 'edicion_guardar', 'edicion': json.dumps(self.edicion())}).json()
+        html = self.entrar(self.dueno).get(CREAR, {'borrador': guardado['borrador']}).content.decode()
+        self.assertIn('&quot;edicion&quot;', html)
+        self.assertIn('&quot;vista&quot;: &quot;editar&quot;', html)
+
+
 def glob_temporales():
     import glob
     return glob.glob(os.path.join(tempfile.gettempdir(), 'edvid_*'))

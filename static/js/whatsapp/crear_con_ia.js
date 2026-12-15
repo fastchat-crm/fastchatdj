@@ -154,7 +154,7 @@
     var LLAVE_PESTANA = 'ci_pestana';
 
     function recordarPestana(vista) {
-        var pestana = vista === 'posts' || vista === 'angulos' ? vista : 'crear';
+        var pestana = vista === 'posts' || vista === 'angulos' || vista === 'editar' ? vista : 'crear';
         try {
             window.localStorage.setItem(LLAVE_PESTANA, JSON.stringify({pestana: pestana, url: window.location.pathname + window.location.search}));
         } catch (error) {
@@ -166,7 +166,7 @@
         try {
             var guardada = JSON.parse(window.localStorage.getItem(LLAVE_PESTANA) || 'null');
             if (guardada && guardada.url === window.location.pathname + window.location.search &&
-                (guardada.pestana === 'posts' || guardada.pestana === 'angulos')) {
+                (guardada.pestana === 'posts' || guardada.pestana === 'angulos' || guardada.pestana === 'editar')) {
                 return guardada.pestana;
             }
         } catch (error) {
@@ -187,7 +187,7 @@
             programarGuardado();
         }
         $$('.ci-nav-pestanas [data-ci-ir]').forEach(function (boton) {
-            var activa = boton.dataset.ciIr === vista || (vista !== 'posts' && vista !== 'angulos' && boton.dataset.ciIr === 'crear');
+            var activa = boton.dataset.ciIr === vista || (vista !== 'posts' && vista !== 'angulos' && vista !== 'editar' && boton.dataset.ciIr === 'crear');
             boton.classList.toggle('ci-nav-activa', activa);
             if (activa) { boton.setAttribute('aria-current', 'page'); } else { boton.removeAttribute('aria-current'); }
         });
@@ -1739,8 +1739,8 @@
         pintarVideoIA();
         espejar();
         pasara();
-        var vista = datos.vista === 'arte' || datos.vista === 'redes' || datos.vista === 'angulos' ? datos.vista : 'crear';
-        if (vista !== 'crear' && vista !== 'angulos' && !estado.token) { vista = 'crear'; }
+        var vista = datos.vista === 'arte' || datos.vista === 'redes' || datos.vista === 'angulos' || datos.vista === 'editar' ? datos.vista : 'crear';
+        if (vista !== 'crear' && vista !== 'angulos' && vista !== 'editar' && !estado.token) { vista = 'crear'; }
         if (pestanaRecordada() === 'posts') { vista = 'posts'; }
         ir(vista);
         if (estado.videoIA && vista === 'arte') { editor.abrirIA('video'); }

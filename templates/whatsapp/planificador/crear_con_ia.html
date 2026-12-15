@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_referencias.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_angulos.css?v1.4">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_editar.css?v1.1">
 {% endblock %}
 
 {% block content %}
@@ -18,6 +19,7 @@
             <nav class="ci-nav-pestanas" aria-label="Generar con IA">
                 <button type="button" class="ci-nav-enlace ci-nav-activa" data-ci-ir="crear" aria-current="page">Crear post</button>
                 <button type="button" class="ci-nav-enlace" data-ci-ir="angulos">Ángulos del producto</button>
+                <button type="button" class="ci-nav-enlace" data-ci-ir="editar">Editar video</button>
                 <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ posts.total }}</span></button>
                 {% if url_mi_marca %}
                     <a class="ci-nav-enlace" href="{{ url_mi_marca }}">Mi marca</a>
@@ -470,6 +472,8 @@
 
         {% include 'whatsapp/planificador/_crear_ia_angulos.html' %}
 
+        {% include 'whatsapp/planificador/_crear_ia_editar.html' %}
+
         <section class="ci-vista" data-ci-vista="posts" aria-labelledby="ci-titulo-posts" hidden>
             <div class="row g-3 align-items-center mb-3">
                 <div class="col"><h1 class="ci-titulo mb-0" id="ci-titulo-posts">Mis posts</h1></div>
@@ -502,6 +506,7 @@
                                 {% else %}
                                     <a class="btn btn-light btn-sm" href="{{ p.url }}"><i class="fa fa-calendar me-2" aria-hidden="true"></i>Ver en el Planificador</a>
                                 {% endif %}
+                                {% if p.video_editable %}<button type="button" class="btn btn-light btn-sm" data-ci-editar-video="{{ p.id }}" data-ci-editar-origen="{% if p.borrador %}borrador{% else %}pieza{% endif %}" aria-label="Editar el video {{ p.titulo }}" title="Editar el video: ordenar escenas, textos, música y subtítulos"><i class="fa fa-scissors" aria-hidden="true"></i></button>{% endif %}
                                 {% if p.clave_tipo == 'reel' and not p.borrador %}<button type="button" class="btn btn-light btn-sm" data-ci-reel-zip="{{ p.id }}" data-ci-reel-armado="{% if p.reel_armado %}1{% endif %}" aria-label="Descargar el reel {{ p.titulo }} en todos los formatos" title="Descargar el reel ya armado en 9:16, 4:5, 1:1 y 16:9"><i class="fa fa-file-zipper" aria-hidden="true"></i></button>{% endif %}
                                 <button type="button" class="btn btn-light btn-sm" {% if p.borrador %}data-ci-duplicar-borrador="{{ p.id }}"{% else %}data-ci-duplicar-pieza="{{ p.id }}"{% endif %} aria-label="Duplicar como nuevo {{ p.titulo }}" title="Duplicar como nuevo: copia la imagen, el diseño y los textos sin gastar IA"><i class="fa fa-copy" aria-hidden="true"></i></button>
                             </div>
@@ -519,9 +524,10 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.1"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.8"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.2"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.9"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.3"></script>
+    <script src="/static/js/whatsapp/crear_ia_editar.js?v1.1"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.2"></script>
 {% endblock %}

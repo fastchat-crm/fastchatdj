@@ -2137,3 +2137,44 @@ el mismo producto visto desde ese ángulo. «Set para carrusel» pide 4 vistas (
   de «frente un poco desde arriba».
 - **Costo**: la etiqueta «Costo de IA de estas vistas» solo sale al superusuario (el mismo que ve `costo_ia`) y solo si el monto es
   mayor que cero.
+
+## Editar video (15-dic-2026)
+
+Pestaña **Editar video** de Generar con IA (junto a Crear post, Ángulos y Mis posts, recordada en `localStorage`): una línea de
+tiempo tipo Canva con ffmpeg y subtítulos automáticos con faster-whisper. **No gasta IA de pago.** Sin campos ni migraciones: la
+edición vive en el JSON del borrador (`datos['edicion']`). Archivos: `whatsapp/edicion_video.py` (fuentes, validación y orden de
+ffmpeg), `edicion_video_cola.py` (cola), `edicion_subtitulos.py` (whisper), `funciones_edicion_video.py` (lo que orquesta la vista,
+acciones `edicion_*`), pantalla `_crear_ia_editar.html`, `crear_ia_editar.js` y `crear_ia_editar.css`.
+
+- **Entradas**: subir clips (MP4, MOV, WebM, hasta 100 MB) e imágenes (JPG, PNG, WebP, hasta 20 MB); «Editar video» en cada post de
+  Mis posts que tenga video (pieza o borrador) y en el resultado del reel (`edicion_abrir`). Un video ya hecho se **copia** a la
+  carpeta de la persona y la edición va a un borrador NUEVO: el original no se pisa.
+- **Fuentes**: `media/editar_video/u<id>/<32 hex>.<ext>`, con nombre del servidor (nunca el de la persona). Clips validados con ffprobe:
+  un solo video de un códec normal, a lo sumo un audio, sin datos ni subtítulos ni adjuntos, contenedor conocido y menos de 30 min;
+  imágenes pasadas por Pillow a JPEG (máx. 2160 px). `cola.limpiar` borra las fuentes de más de 30 días y las carpetas `edvid_*` de más de 1 h.
+- **Topes**: 12 escenas, 90 s en total, 30 textos y 150 subtítulos; 20 armados y 30 trabajos de subtítulos por marca y día; un trabajo
+  activo por persona. `edicion_video.limpiar` valida todo en el servidor (recortes dentro del clip, duraciones, tiempos, colores, música).
+- **Línea de tiempo**: escenas que se reordenan arrastrando (o con flechas y Alt + flechas), recorte de entrada y salida, duración de
+  cada imagen, duplicar, quitar y transición en cada corte: ninguna, fundido (`fade`), deslizar (`slideleft`) y zoom (`zoomin`) con
+  `xfade` de 0,5 s (menos en escenas cortas; la transición solapa las escenas y la música y el audio van con `acrossfade`).
+- **Textos con tiempo**: texto, inicio y fin, arriba, centro o abajo dentro de la zona segura de `whatsapp/reel.py` (`ZONA_SUPERIOR` y
+  `ZONA_INFERIOR`), animación (aparecer o subir) y color de Mi marca (caja con texto de contraste). `drawtext` con el texto en archivos.
+- **Música y audio**: la música propia (`musica_subir`, con la declaración de derechos) con volumen, y mantener o silenciar el audio de
+  los clips (global y por clip).
+- **Subtítulos automáticos**: faster-whisper `base` (copia local del modelo, sin red), CPU, int8, 2 hilos, tope de 240 s, uno a la
+  vez. Transcribe el audio de cada escena ya recortada y lo coloca en el tiempo del video armado; los trozos se parten en
+  subtítulos de hasta 64 caracteres (2 líneas). La lista queda **editable** (texto y tiempos) antes de armar; si no hay voz o no hay
+  audio lo dice claro. Los subtítulos se queman con el color de la marca.
+- **Vista previa** en el navegador (video HTML5 con el recorte y capas CSS de textos y subtítulos, sin CPU del servidor); aproximada:
+  no muestra las transiciones.
+- **Armado en segundo plano**: `encolar` deja la tarea en el estado compartido (`LLAVE_COLA`) y el cron `armar_reels.py` (ya
+  programado cada minuto, sin entrada nueva en el crontab) corre `edicion_video_cola.procesar_cola`: candado de archivo
+  `/run/lock/fastchat-editar-video.lock`, un trabajo a la vez, reserva de 12 min con recuperación (una vez y luego error), y ffmpeg
+  con `timeout -k 10 300 nice -n 19 … -threads 2` en su propio grupo de procesos (se mata con `killpg`). Los errores guardados no
+  llevan rutas. Al terminar, el MP4 queda como **versión** del borrador (`unir_edicion`, `datos['edicion_versiones']`), con su
+  primer cuadro; la pantalla pregunta cada 4 s y la tarea sobrevive a recargar (`datos['edicion_tarea']`).
+- **«Esto es lo que pasará»** (pestaña Armar) antes de armar. «Usar en un post» (`edicion_usar`) arma otro borrador de tipo video con la
+  versión; «Solo descargar» saca de ahí los 4 formatos.
+- Fuera de este lote: las transiciones no se ven en la vista previa; el video armado es siempre 9:16 (los otros formatos salen por
+  «Solo descargar»); sin recorte de encuadre dentro de la escena (se rellena con `increase` + `crop`).
+- Pruebas: `whatsapp/test_edicion_video.py` (clips diminutos con lavfi; el modelo de voz va simulado).
