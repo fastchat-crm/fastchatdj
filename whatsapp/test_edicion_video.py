@@ -23,7 +23,7 @@ from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
 from whatsapp import (arte_video, edicion_subtitulos, edicion_video as ev, edicion_video_cola as cola, estado_compartido,
-                      funciones_edicion_video, reel)
+                      funciones_borradores_ia, funciones_edicion_video, reel)
 from whatsapp.crear_con_ia import ErrorIA
 from whatsapp.models import BorradorCrearIA, DestinoPublicacion, PublicacionProgramada
 from whatsapp.test_crear_ia_carrusel_reel import BaseTiposIA, CREAR, setUpModule, tearDownModule  # noqa: F401
@@ -311,6 +311,32 @@ class EdicionFlujoTest(BaseTiposIA):
                           self.asesor).json()
         self.assertTrue(ajeno['error'])
 
+    def test_la_miniatura_del_borrador_es_la_primera_escena_y_cambia_si_cambia_la_primera(self):
+        a = sembrar(self.dueno, 'ca', segundos=2)
+        b = sembrar(self.dueno, 'cb', segundos=2)
+        for fuente in (a, b):
+            ev._miniatura(default_storage.path(f'{ev.carpeta_de(self.dueno)}/{fuente}'),
+                          default_storage.path(f'{ev.carpeta_de(self.dueno)}/{fuente[:-4]}.jpg'))
+        escenas = [{'fuente': a, 'entrada': 0, 'salida': 1}, {'fuente': b, 'entrada': 0, 'salida': 1}]
+        primero = self.post({'action': 'edicion_guardar', 'edicion': json.dumps({'escenas': escenas})}).json()
+        borrador = BorradorCrearIA.objects.get(pk=primero['borrador'])
+        self.assertTrue(borrador.miniatura)
+        self.assertTrue(borrador.datos['edicion_miniatura'].endswith(f'{a[:-4]}.jpg'))
+        anterior = borrador.miniatura.name
+        self.post({'action': 'edicion_guardar', 'borrador': borrador.pk, 'edicion': json.dumps({'escenas': escenas})})
+        borrador.refresh_from_db()
+        self.assertEqual(borrador.miniatura.name, anterior)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post({'action': 'edicion_guardar', 'borrador': borrador.pk, 'edicion': json.dumps({'escenas': escenas[::-1]})})
+        borrador.refresh_from_db()
+        self.assertTrue(borrador.datos['edicion_miniatura'].endswith(f'{b[:-4]}.jpg'))
+        self.assertNotEqual(borrador.miniatura.name, anterior)
+        self.assertFalse(default_storage.exists(anterior))
+
+    def test_sin_cuadro_de_la_primera_escena_el_borrador_queda_sin_miniatura(self):
+        bueno = self.post({'action': 'edicion_guardar', 'edicion': json.dumps(self.edicion())}).json()
+        self.assertFalse(BorradorCrearIA.objects.get(pk=bueno['borrador']).miniatura)
+
     def test_armar_pasa_por_la_cola_y_deja_una_version_nueva_sin_pisar_nada(self):
         pedido = self.post({'action': 'edicion_armar', 'edicion': json.dumps(self.edicion())}).json()
         self.assertFalse(pedido['error'], pedido)
@@ -333,6 +359,11 @@ class EdicionFlujoTest(BaseTiposIA):
         self.assertIsNone(borrador.datos['edicion_tarea'])
         self.assertEqual([i['token'] for i in borrador.imagenes], [listo['token']])
         self.assertTrue(borrador.imagenes[0]['video'].startswith('planificador/video_base/'))
+        self.assertEqual(borrador.datos['elegido'], listo['token'])
+        self.assertTrue(borrador.miniatura)
+        tarjeta = next(t for t in funciones_borradores_ia.lista(self.dueno) if t['id'] == borrador.pk)
+        self.assertTrue(tarjeta['galeria'][0]['video'])
+        self.assertTrue(tarjeta['video_editable'])
         self.assertEqual(self.correr()['listos'], 0)
         self.assertFalse(glob_temporales())
         nuevo = self.post({'action': 'edicion_usar', 'token': listo['token']}).json()

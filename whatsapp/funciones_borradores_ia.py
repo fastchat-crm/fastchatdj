@@ -778,11 +778,31 @@ def guardar_edicion(usuario, borrador_id, edicion, titulo=''):
             datos['titulo_borrador'] = str(titulo)[:120]
         elif not datos.get('titulo_borrador'):
             datos['titulo_borrador'] = 'Video editado'
+        sobrantes = []
+        portada = _portada_edicion(usuario, edicion)
+        if portada and not datos.get('edicion_versiones') and (datos.get('edicion_miniatura') != portada
+                                                                or not borrador.miniatura):
+            jpeg = _leer(portada)
+            if jpeg:
+                sobrantes.append(borrador.miniatura.name if borrador.miniatura else '')
+                borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+                datos['edicion_miniatura'] = portada
         borrador.datos = datos
         borrador.titulo = _titulo(datos)
         borrador.fecha_actividad = timezone.now()
         borrador.save()
+        _borrar_al_confirmar(sobrantes)
     return borrador
+
+
+def _portada_edicion(usuario, edicion):
+    """Ruta del cuadro de la primera escena de la edición: la imagen subida o el JPG que se sacó del clip al subirlo; '' si
+    no hay."""
+    from . import edicion_video
+    escenas = (edicion or {}).get('escenas') or []
+    fuente = str((escenas[0] or {}).get('fuente') or '') if escenas and isinstance(escenas[0], dict) else ''
+    ruta = edicion_video.ruta_fuente(usuario, fuente.rsplit('.', 1)[0] + '.jpg') if fuente else ''
+    return ruta if ruta and default_storage.exists(ruta) else ''
 
 
 def unir_edicion(usuario, tarea, ahora=None):
@@ -810,9 +830,13 @@ def unir_edicion(usuario, tarea, ahora=None):
         borrador.datos = datos
         borrador.imagenes = imagenes
         borrador.fecha_actividad = ahora
-        if not borrador.miniatura and jpeg:
+        sobrantes = []
+        if jpeg:
+            sobrantes.append(borrador.miniatura.name if borrador.miniatura else '')
             borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+            datos['elegido'] = tarea['token']
         borrador.save()
+        _borrar_al_confirmar(sobrantes)
     return borrador
 
 
