@@ -48,7 +48,7 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import (angulos_producto, cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
+from . import (angulos_producto, cambio_video_ia, edicion_video, edicion_video_cola, funciones_edicion_video, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
                funciones_borradores_ia,
                funciones_crear_ia, musica_crear_ia, pauta_publicacion, planificador)
 from .planificador import SinPermiso
@@ -225,6 +225,33 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': subida['token'], 'aviso': aviso,
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
+            if action == 'edicion_subir':
+                fuente = edicion_video.guardar_subida(request.user, request.FILES.get('archivo'))
+                log('Subió un clip o una imagen para Editar video en Generar con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **fuente})
+            if action == 'edicion_abrir':
+                resultado = funciones_edicion_video.abrir(request.user, request.POST.get('pieza') or '',
+                                                          request.POST.get('borrador') or '', request.POST.get('token') or '')
+                log('Abrió un video para editarlo en Generar con IA', request, 'add', obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
+            if action == 'edicion_guardar':
+                resultado = funciones_edicion_video.guardar(request.user, request.POST.get('borrador') or '',
+                                                            request.POST.get('edicion'))
+                log('Guardó la edición de un video en Generar con IA', request, 'change', obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
+            if action in ('edicion_armar', 'edicion_subtitulos'):
+                resultado = funciones_edicion_video.pedir(request.user, 'armar' if action == 'edicion_armar' else 'subtitulos',
+                                                          request.POST.get('borrador') or '', request.POST.get('edicion'))
+                log('Pidió armar su video editado en Generar con IA' if action == 'edicion_armar'
+                    else 'Pidió los subtítulos automáticos de su video en Generar con IA', request, 'change',
+                    obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
+            if action == 'edicion_estado':
+                return JsonResponse({'error': False, **edicion_video_cola.estado(request.user, request.POST.get('id') or '')})
+            if action == 'edicion_usar':
+                resultado = funciones_edicion_video.usar(request.user, request.POST.get('token') or '')
+                log('Usó una versión de su video editado en un post de Generar con IA', request, 'add', obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
             if action == 'angulos_pedir':
                 resultado, borrador = funciones_borradores_ia.con_borrador(
                     request.user, request.POST.get('borrador'), 'publicacion', 'angulos',
@@ -404,6 +431,7 @@ def crearConIAView(request):
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
+            'editar': funciones_edicion_video.contexto(request.user),
             'angulos': angulos_producto.contexto(request.user, consumos_crear_ia.puede_ver(request.user)),
             'pauta': pauta_publicacion.contexto(request.user),
             'producto': crear_con_ia.contexto_producto(request.user),

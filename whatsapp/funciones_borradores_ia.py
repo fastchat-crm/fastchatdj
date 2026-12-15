@@ -53,7 +53,7 @@ DIAS_INACTIVO = 30
 LIMITE_LISTA = 24
 LOTE_LIMPIEZA = 50
 LADO_MINIATURA = 360
-VISTAS = ('crear', 'arte', 'redes', 'angulos')
+VISTAS = ('crear', 'arte', 'redes', 'angulos', 'editar')
 TEXTO_SIN_TABLA = 'Los borradores todavía no están activos. Avisa al administrador de la plataforma.'
 TEXTO_GRANDE = 'El borrador es demasiado grande para guardarlo.'
 TEXTO_NO_ENCONTRADO = 'No encontramos ese borrador.'
@@ -298,6 +298,9 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                 datos['titulo_borrador'] = borrador.datos['titulo_borrador']
             if (borrador.datos or {}).get('angulos') and not datos.get('angulos'):
                 datos['angulos'] = borrador.datos['angulos']
+            for conservada in ('edicion', 'edicion_versiones'):
+                if (borrador.datos or {}).get(conservada) and not datos.get(conservada):
+                    datos[conservada] = borrador.datos[conservada]
             firma = _firma_arte(datos, elegido) if elegido else ''
             cambio_miniatura = bool(elegido) and ((borrador.datos or {}).get('firma_miniatura') != firma
                                                   or not borrador.miniatura)
@@ -367,6 +370,7 @@ def lista(usuario, desde=0, hasta=LIMITE_LISTA):
              'tipo': NOMBRE_TIPO_PROPIO.get((b.datos or {}).get('tipo')) or b.get_tipo_display(),
              'clave_tipo': (b.datos or {}).get('tipo') or b.tipo,
              'miniatura': b.miniatura.url if b.miniatura else '', 'galeria': _galeria(b) if b.miniatura else [],
+             'video_editable': any(g.get('video') for g in (_galeria(b) if b.miniatura else [])),
              'fecha': b.fecha_actividad,
              'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
             for b in borradores]
@@ -603,6 +607,8 @@ def _lugar_tarea(datos, destino):
         return datos, 'video_ia'
     if destino == 'angulos':
         return datos, 'angulos_tarea'
+    if destino == 'edicion':
+        return datos, 'edicion_tarea'
     campo = 'reel' if destino == 'reel' else 'generar_video'
     if not isinstance(datos.get(campo), dict):
         datos[campo] = {}
@@ -750,6 +756,62 @@ def unir_angulos(usuario, tarea, ahora=None):
             jpeg = next((_leer(i['ruta']) for i in imagenes if i.get('token') == primera), None)
             if jpeg:
                 borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+        borrador.save()
+    return borrador
+
+
+MAX_VERSIONES_EDICION = 6
+
+
+def guardar_edicion(usuario, borrador_id, edicion, titulo=''):
+    """Guarda la edición (ya validada con `edicion_video.limpiar`) en `datos['edicion']` del borrador, con la pestaña «Editar
+    video» como vista; crea el borrador (tipo video) si no hay. Devuelve el borrador o None si la tabla no existe."""
+    borrador = asegurar(usuario, borrador_id, 'video')
+    if borrador is None:
+        return None
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        datos['edicion'] = edicion
+        datos['vista'] = 'editar'
+        if titulo and not datos.get('titulo_borrador'):
+            datos['titulo_borrador'] = str(titulo)[:120]
+        elif not datos.get('titulo_borrador'):
+            datos['titulo_borrador'] = 'Video editado'
+        borrador.datos = datos
+        borrador.titulo = _titulo(datos)
+        borrador.fecha_actividad = timezone.now()
+        borrador.save()
+    return borrador
+
+
+def unir_edicion(usuario, tarea, ahora=None):
+    """Pone en el borrador de la tarea de «Editar video» (armado terminado) la versión nueva: su primer cuadro y su MP4 pasan
+    a las imágenes del borrador (`tipo` video, el original no se toca), queda anotada en `datos['edicion_versiones']` y
+    `datos['edicion_tarea']` se limpia. Devuelve el borrador o None (sin borrador, de otra persona o ya enviado)."""
+    borrador = buscar(usuario, tarea.get('borrador')) if tarea.get('borrador') else None
+    if borrador is None or not tarea.get('token'):
+        return None
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        imagenes = list(borrador.imagenes or [])
+        jpeg = crear_con_ia.imagen_pendiente(usuario, tarea['token'])
+        if jpeg and not any(isinstance(i, dict) and i.get('token') == tarea['token'] for i in imagenes):
+            imagenes.append({'token': tarea['token'], 'ruta': _guardar_imagen(usuario, tarea['token'], jpeg, ahora),
+                             'tipo': 'video', 'video': _video_valido(tarea.get('ruta'))})
+        versiones = list(datos.get('edicion_versiones') or [])
+        versiones.append({'token': tarea['token'], 'id': tarea['id'], 'segundos': tarea.get('segundos') or 0,
+                          'fecha': ahora.strftime('%d/%m %H:%M')})
+        datos['edicion_versiones'] = versiones[-MAX_VERSIONES_EDICION:]
+        datos['edicion_tarea'] = None
+        datos['vista'] = 'editar'
+        borrador.datos = datos
+        borrador.imagenes = imagenes
+        borrador.fecha_actividad = ahora
+        if not borrador.miniatura and jpeg:
+            borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
         borrador.save()
     return borrador
 
