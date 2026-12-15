@@ -445,7 +445,8 @@ def _registrar_consumo(clip):
     clave = ApiKeyIA.objects.filter(pk=clip.get('clave')).first()
     if clave is None:
         return
-    tokens = video.tokens_de_video(clip.get('duracion') or DURACION_MINIMA)
+    cobro = clip.get('duracion_cobro') or clip.get('duracion') or DURACION_MINIMA
+    tokens = video.tokens_de_video(cobro)
     extra = {'perfil_id': clip['perfil']} if clip.get('perfil') and any(
         f.name == 'perfil' for f in ConsumoTokenIA._meta.fields) else {}
     try:
@@ -453,7 +454,7 @@ def _registrar_consumo(clip):
             ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
                                           modelo=clip.get('modelo') or clave.modelo, origen=ORIGEN_CONSUMO,
                                           accion='generar_video', unidad='segundo',
-                                          unidades=int(clip.get('duracion') or DURACION_MINIMA), **extra)
+                                          unidades=int(cobro), **extra)
             verificar_alerta_consumo(clave, tokens)
     except Exception:
         logger.exception('Clips del reel: no se pudo registrar el consumo de la tarea %s', clip['tarea'])

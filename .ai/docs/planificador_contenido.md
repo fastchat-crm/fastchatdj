@@ -2256,6 +2256,37 @@ Línea de tiempo con cuadros, textos libres y audio propio o con IA. Todo vive e
   control «Termina en» muestra su botón con clips largos.
 - Pruebas: `whatsapp/test_edicion_video.py` (velocidad, volumen, textos libres, pistas de audio, subida de audio y mezcla en el armado).
 
+## Cambio en el video con videos de referencia (16-dic-2026)
+
+Seedance 2.5 Pro con `reference_videos`: **«Cambiar este video con IA»** y **«Copiar el movimiento de un video»**. Archivos:
+`whatsapp/video_referencia.py` (todo lo nuevo), `agents_ai/providers/magnific.cuerpo_seedance` (`videos=`) y
+`agents_ai/generacion_video.crear_tarea_referencias(videos=)`. Sin campos ni migraciones; el clip pasa por el camino de siempre
+(`cambio_video_ia`: tarea en el estado compartido con su borrador, cron `sondear_generaciones_ia.py`, aviso, consumo con el modelo real).
+
+**API leída en la doc oficial el 2026-12-16**: https://docs.magnific.com/api-reference/video/seedance-2-5-pro/overview.md. `reference_videos`:
+hasta 10, cada uno por URL https pública o `file_id` de subida (`upl_vid_…`, sin endpoint documentado: se usa la URL); MP4 o MOV, de 2 a
+30 s cada uno y 30 s en total, 24 a 60 fps, hasta 200 MB, de 409.600 a 8.295.044 píxeles y relación de aspecto de 0,4 a 2,5 (se
+validan antes y un 400 no se cobra). Se citan en el prompt como `@Video1`…, se combinan con `reference_images` y con `camera_motion`
+o `camera_fixed`, y no con `image`/`image_end`. «Imitan el movimiento, la acción o el estilo»: es una generación nueva, no una edición
+cuadro a cuadro, y no hay forma de elegir si copia movimiento o estilo (se dirige con el prompt). Sin semilla. **Cobro**: la duración
+del clip MÁS la de las referencias (redondeada, tope 30 s), a la tarifa de «reference-to-video», más barata por segundo; el precio no
+se publica (ni en `docs.magnific.com/pricing`): sigue la estimación de Seedance (0,10 USD por segundo), «por confirmar» y editable, y
+el consumo guarda esos segundos cobrados (`duracion_cobro`), así que la estimación puede quedar por encima de lo real.
+
+- **Preparación**: el video de partida se valida con ffprobe (`edicion_video.sondear_clip`) y se recorta (desde un segundo y hasta 5, 10
+  o 15 s) y normaliza con ffmpeg (`nice`): unos 720p de área, relación acotada a 0,45–2,2 con recorte, 30 fps, sin audio, h264. Queda
+  en `media/video_ref_tmp/<32 hex>/ref.mp4`, con URL pública no enumerable (`BASE_URL_PRODUCCION`, https); se borra al cerrar la tarea
+  y, si quedó huérfano, lo borra el cron a las 3 h (`limpiar_temporales`). Sin dirección pública, «Cambiar» sigue por el camino viejo y
+  «Copiar» avisa.
+- **Cambiar este video con IA**: `cambio_video_ia.pedir` (acción `ia_video`) con una clave de video de Magnific ya no saca un cuadro
+  para Kling o MiniMax: usa Seedance con el video como `@Video1` («conserva el movimiento, la acción y la cámara; aplica este cambio») y,
+  si se mandan, de 1 a 4 fotos del producto (`fotos`, `productos`). Clip de 4 a 15 s (la duración de la referencia), proporción
+  de la del video. Con otra clave, o sin URL pública, sigue el camino viejo de respaldo.
+- **Copiar el movimiento o el estilo**: acción `video_producto` con `modo` (`movimiento` o `estilo`), `referencia` (un video de la carpeta de
+  Editar video: se sube con `edicion_subir`), `desde` y `ref_segundos`; exige de 1 a 4 fotos del producto, la cámara la decide el video
+  y copia solo el movimiento o el estilo, no a las personas, textos ni logos.
+- Pruebas: `whatsapp/test_video_referencia.py` (ffmpeg real sobre clips diminutos; Magnific simulado).
+
 ## Video con tu producto (16-dic-2026)
 
 Seedance 2.5 Pro de Magnific con las fotos del producto como imágenes de referencia y la cámara elegida con botones. Archivos:

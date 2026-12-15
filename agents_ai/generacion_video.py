@@ -205,7 +205,7 @@ def crear_tarea(clave, prompt=PROMPT_PRUEBA_VIDEO, duracion=DURACION_PRUEBA, res
     return tarea
 
 
-def crear_tarea_referencias(clave, prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False):
+def crear_tarea_referencias(clave, prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False, videos=()):
     """«Video con tu producto»: pide a Seedance 2.5 Pro (Magnific, 720p) un clip con las fotos del producto como imágenes de
     referencia y la cámara elegida, y devuelve el id de la tarea (se consulta con `consultar_tarea(clave, id, modelo=
     magnific.MODELO_SEEDANCE)`). Solo con una clave de video de Magnific; sin topes ni consumo (los decide quien llama)."""
@@ -214,7 +214,7 @@ def crear_tarea_referencias(clave, prompt, referencias, duracion, proporcion='9:
     if not magnific.es_de_magnific(clave):
         raise ErrorVideo('configuracion')
     try:
-        cuerpo = magnific.cuerpo_seedance(prompt, referencias, duracion, proporcion, camara, sonido)
+        cuerpo = magnific.cuerpo_seedance(prompt, referencias, duracion, proporcion, camara, sonido, videos)
     except magnific.ErrorMagnific:
         raise ErrorVideo('parametros', proveedor='Magnific') from None
     return _magnific(clave, magnific.crear_tarea, cuerpo, modelo=magnific.MODELO_SEEDANCE)

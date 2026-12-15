@@ -78,7 +78,8 @@ def contexto(usuario, admin=False):
     clave = _clave_de_video()
     sirve = clave is not None and magnific.es_de_magnific(clave)
     precio = costos_ia.precio_por_unidad(magnific.MODELO_SEEDANCE, 'segundo')
-    return {'camaras': [(c, n) for c, n, _p in CAMARAS], 'duraciones': list(DURACIONES), 'proporciones': list(PROPORCIONES),
+    from . import video_referencia
+    return {'referencia': video_referencia.contexto(), 'camaras': [(c, n) for c, n, _p in CAMARAS], 'duraciones': list(DURACIONES), 'proporciones': list(PROPORCIONES),
             'productos': angulos_producto.productos_de(usuario), 'sirve': sirve, 'aviso': '' if sirve else TEXTO_CLAVE_NO_SIRVE,
             'maximo': MAX_FOTOS, 'pasara': TEXTO_PASARA, 've_costos': bool(admin),
             'precio_segundo': f'{precio:.4f}'.rstrip('0').rstrip('.') if admin and precio else '',
@@ -119,7 +120,7 @@ def prompt_de(camara, escena, cantidad):
 
 
 def pedir(usuario, fotos_crudo, productos_crudo, camara, segundos, proporcion, sonido=False, escena='', borrador=None,
-          destino='generar_video', pieza_abierta=None):
+          destino='generar_video', pieza_abierta=None, referencia='', modo='', desde=0, ref_segundos=15):
     """Crea la tarea del clip y la deja como un cambio de video (`cambio_video_ia.registrar`, con su `borrador` y `destino`).
     Devuelve {id, segundos}. Lanza `ErrorIA` (aviso en español, sin clave, modelo ni costo)."""
     from agents_ai import generacion_video as video
@@ -131,7 +132,7 @@ def pedir(usuario, fotos_crudo, productos_crudo, camara, segundos, proporcion, s
         segundos = int(segundos)
     except (TypeError, ValueError):
         segundos = 0
-    if camara not in claves or segundos not in DURACIONES or proporcion not in dict(PROPORCIONES):
+    if (not modo and camara not in claves) or segundos not in DURACIONES or proporcion not in dict(PROPORCIONES):
         raise ErrorIA(TEXTO_PEDIDO)
     escena = motor.limpiar_dato(escena, MAX_ESCENA)
     perfil, _marca_equipo, _base = crear_con_ia._marca_y_permiso(usuario, [])
@@ -142,6 +143,15 @@ def pedir(usuario, fotos_crudo, productos_crudo, camara, segundos, proporcion, s
     clave = estado.clave
     if not magnific.es_de_magnific(clave):
         raise ErrorIA(TEXTO_CLAVE_NO_SIRVE)
+    if modo:
+        from . import edicion_video, video_referencia
+        fuente = str(referencia or '')
+        origen = (edicion_video.ruta_absoluta(usuario, fuente) if edicion_video.RE_FUENTE.match(fuente)
+                  and fuente.rsplit('.', 1)[-1] in edicion_video.EXTENSIONES_VIDEO else '')
+        if not origen:
+            raise ErrorIA(video_referencia.TEXTO_SIN_REFERENCIA)
+        return video_referencia.pedir_copia(usuario, perfil, clave, origen, modo, desde, ref_segundos, referencias, segundos, proporcion,
+                                            bool(sonido), escena, borrador, destino if destino in DESTINOS else DESTINOS[0])
     id_cambio = secrets.token_hex(8)
     if not estado_compartido.add(cambio_video_ia._llave_en_curso(usuario), id_cambio, cambio_video_ia.ESPERA_MAX_SEG):
         raise ErrorIA(cambio_video_ia.TEXTO_EN_CURSO)

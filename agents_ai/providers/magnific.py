@@ -325,28 +325,35 @@ def cuerpo_video(prompt, segundos, proporcion='9:16', imagen_inicial=None):
 ASPECTOS_SEEDANCE = {'9:16': 'social_story_9_16', '16:9': 'widescreen_16_9', '1:1': 'square_1_1', '4:5': 'traditional_3_4'}
 CAMARAS_SEEDANCE = ('pushIn', 'pullOut', 'orbitRight', 'panLeft', 'panRight', 'craneUp', 'headTracking', 'handheld')
 MAX_REFERENCIAS = 4
+MAX_VIDEOS_REFERENCIA = 2
+RE_URL_VIDEO = re.compile(r'^https://[^\s]{4,1900}$')
 RANGO_DURACION_SEEDANCE = (4, 30)
 
 
-def cuerpo_seedance(prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False):
+def cuerpo_seedance(prompt, referencias, duracion, proporcion='9:16', camara='', sonido=False, videos=()):
     """Cuerpo de Seedance 2.5 Pro con las fotos del producto como `reference_images` (JPEG en bytes, de 1 a `MAX_REFERENCIAS`,
     hasta 10 MB cada una, en base64). `camara` es un preset de `CAMARAS_SEEDANCE` o '' para cámara fija (`camera_fixed`); con
     `sonido` genera audio nativo sin música (`no_music`). Sin semilla: la API no la tiene."""
     prompt = (prompt or '').strip()
-    entradas = imagenes_de_entrada(referencias)
+    entradas = imagenes_de_entrada(referencias) if referencias else []
+    videos = [str(v) for v in (videos or ())]
     minimo, maximo = RANGO_DURACION_SEEDANCE
-    if (not prompt or not 1 <= len(entradas) <= MAX_REFERENCIAS or any(len(i) > MAX_BYTES_RESULTADO for i in entradas)
+    if (not prompt or not (1 <= len(entradas) <= MAX_REFERENCIAS or (not entradas and videos))
+            or len(videos) > MAX_VIDEOS_REFERENCIA or any(not RE_URL_VIDEO.match(v) for v in videos) or any(len(i) > MAX_BYTES_RESULTADO for i in entradas)
             or isinstance(duracion, bool) or not isinstance(duracion, int) or not minimo <= duracion <= maximo
             or proporcion not in ASPECTOS_SEEDANCE or (camara and camara not in CAMARAS_SEEDANCE)):
         raise ErrorMagnific('parametros')
-    cuerpo = {'prompt': prompt[:MAX_PROMPT], 'reference_images': [base64.b64encode(i).decode('ascii') for i in entradas],
-              'duration': duracion, 'aspect_ratio': ASPECTOS_SEEDANCE[proporcion], 'sound_effects': bool(sonido),
+    cuerpo = {'prompt': prompt[:MAX_PROMPT], 'duration': duracion, 'aspect_ratio': ASPECTOS_SEEDANCE[proporcion], 'sound_effects': bool(sonido),
               'enable_safety_checker': True}
+    if entradas:
+        cuerpo['reference_images'] = [base64.b64encode(i).decode('ascii') for i in entradas]
+    if videos:
+        cuerpo['reference_videos'] = videos
     if sonido:
         cuerpo['no_music'] = True
     if camara:
         cuerpo['camera_motion'] = camara
-    else:
+    elif camara is not None:
         cuerpo['camera_fixed'] = True
     return cuerpo
 

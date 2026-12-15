@@ -138,7 +138,7 @@ def de_pieza(usuario, pieza_id):
     return {'id': id_cambio, 'segundos': cambio.get('duracion') or 0}
 
 
-def pedir(usuario, token, segundo, pedido, pieza=None, borrador=None, pieza_abierta=None):
+def pedir(usuario, token, segundo, pedido, pieza=None, borrador=None, pieza_abierta=None, fotos=None, productos=None):
     """Crea la tarea del clip nuevo para el video base de la variante `token` (o, al reabrir una pieza que la persona
     puede tocar, el de esa pieza) y devuelve {id, segundos}. `borrador` es el borrador donde queda el clip y
     `pieza_abierta`, la pieza reabierta en el editor (sin borrador). Lanza `crear_con_ia.ErrorIA` (aviso en español)."""
@@ -158,6 +158,11 @@ def pedir(usuario, token, segundo, pedido, pieza=None, borrador=None, pieza_abie
     if not estado.ok:
         raise crear_con_ia.ErrorIA(ia_disponible.texto(estado), estado=estado)
     clave = estado.clave
+    from agents_ai.providers import magnific
+    from . import video_referencia
+    if magnific.es_de_magnific(clave) and video_referencia.disponible():
+        return video_referencia.cambiar_desde(usuario, perfil, clave, _ruta_absoluta(ruta), pedido, fotos, productos, borrador,
+                                              pieza_abierta)
     if edita_video(clave.modelo) or not video_desde_imagen(clave.modelo):
         raise crear_con_ia.ErrorIA(TEXTO_CLAVE_NO_SIRVE)
     try:
@@ -196,6 +201,9 @@ def _cerrar(usuario, cambio, **cambios):
     if estado_compartido.get(_llave_en_curso(usuario)) == cambio['id']:
         estado_compartido.delete(_llave_en_curso(usuario))
     estado_compartido.quitar_de_conjunto(LLAVE_PENDIENTES, _miembro(usuario, cambio['id']))
+    if cambio.get('ref_tmp'):
+        from . import video_referencia
+        video_referencia.borrar_temporal(cambio['ref_tmp'])
     try:
         funciones_borradores_ia.unir_video(usuario, cambio)
     except Exception:

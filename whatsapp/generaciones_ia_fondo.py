@@ -15,7 +15,7 @@ import logging
 
 from django.utils.html import escape
 
-from . import angulos_producto, cambio_video_ia, consumos_crear_ia, estado_compartido
+from . import angulos_producto, cambio_video_ia, consumos_crear_ia, estado_compartido, video_referencia
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +107,7 @@ def _sondear_angulos(resumen, ahora=None):
         if not angulos_producto.mirando(usuario, id_tarea) and avisar_angulos(usuario, tarea):
             resumen['avisos'] += 1
     angulos_producto.limpiar_temporales()
+    video_referencia.limpiar_temporales()
 
 
 def _usuario(usuario_id):

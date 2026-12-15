@@ -102,14 +102,16 @@ def crearConIAView(request):
                 if abierta is not None:
                     resultado = cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
                                                       request.POST.get('segundo'), request.POST.get('pedido'), pieza_ia,
-                                                      pieza_abierta=abierta.pk)
+                                                      pieza_abierta=abierta.pk, fotos=request.POST.get('fotos'),
+                                                      productos=request.POST.get('productos'))
                     borrador_id = None
                 else:
                     resultado, borrador_id = funciones_borradores_ia.con_borrador(
                         request.user, request.POST.get('borrador'), request.POST.get('tipo') or 'video', 'video_ia',
                         lambda borrador: cambio_video_ia.pedir(request.user, request.POST.get('imagen_ia') or '',
                                                                request.POST.get('segundo'), request.POST.get('pedido'),
-                                                               pieza_ia, borrador=borrador))
+                                                               pieza_ia, borrador=borrador, fotos=request.POST.get('fotos'),
+                                                               productos=request.POST.get('productos')))
                 log(f'Pidió a la IA un cambio en el video en Crear con IA ({resultado["segundos"]} s)', request,
                     'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
@@ -164,7 +166,9 @@ def crearConIAView(request):
                     destino, lambda borrador: video_producto.pedir(
                         request.user, request.POST.get('fotos'), request.POST.get('productos'), request.POST.get('camara') or '',
                         request.POST.get('segundos'), request.POST.get('proporcion') or '', request.POST.get('sonido') == '1',
-                        request.POST.get('escena') or '', borrador=borrador, destino=destino))
+                        request.POST.get('escena') or '', borrador=borrador, destino=destino,
+                        referencia=request.POST.get('referencia') or '', modo=request.POST.get('modo') or '',
+                        desde=request.POST.get('desde') or 0, ref_segundos=request.POST.get('ref_segundos') or 15))
                 log(f'Pidió un video con su producto a la IA en Generar con IA ({resultado["segundos"]} s)', request, 'change',
                     obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',
