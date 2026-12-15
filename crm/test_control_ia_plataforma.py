@@ -50,6 +50,7 @@ SITIOS_CONOCIDOS = {
     'scripts/demo_voz_ia.py', 'voz/services.py', 'agents_ai/providers/__init__.py', 'agents_ai/providers/claude.py',
     'agents_ai/providers/gemini.py', 'agents_ai/providers/ollama.py', 'agents_ai/providers/ollama_local.py',
     'agents_ai/providers/openai.py', 'agents_ai/providers/openai_compat.py', 'agents_ai/providers/magnific.py',
+    'agents_ai/providers/gemini_imagen.py',
 }
 
 

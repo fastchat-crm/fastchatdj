@@ -1,0 +1,93 @@
+<section class="ci-vista ang" data-ci-vista="angulos" data-ang aria-labelledby="ci-titulo-angulos" hidden
+         data-ang-pasara-una="{{ angulos.pasara_una }}" data-ang-pasara-varias="{{ angulos.pasara_varias }}" data-ang-costo="{{ angulos.costo }}"{% if angulos.ve_costos %} data-ang-ve-costos{% endif %}{% if not angulos.sirve or not puede_crear %} data-ang-sin-motor{% endif %}>
+    <div class="ci-cabecera">
+        <h1 class="ci-titulo" id="ci-titulo-angulos">Ángulos del producto</h1>
+        <p class="ci-sub">1. Elige la foto de tu producto · 2. Elige desde dónde quieres verlo · 3. La IA muestra el mismo producto desde ese ángulo</p>
+    </div>
+    {% if not angulos.sirve %}
+        <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ angulos.aviso }}</div>
+    {% elif not puede_crear %}
+        <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Esta herramienta no está disponible para tu cuenta." }}</div>
+    {% endif %}
+    <div class="row g-3">
+        <div class="col-12 col-lg-5">
+            <div class="card ci-tarjeta h-100">
+                <div class="card-body">
+                    <h2 class="ang-subtitulo">Tu foto</h2>
+                    {% if angulos.productos %}
+                        <span class="form-label d-block">De Material de la empresa</span>
+                        <ul class="ang-productos" role="radiogroup" aria-label="Productos de Material de la empresa">
+                            {% for p in angulos.productos %}
+                                <li class="ang-producto">
+                                    <input class="btn-check" type="radio" name="ang_producto" id="ang-producto-{{ p.id }}" value="{{ p.id }}" data-ang-producto data-nombre="{{ p.nombre }}">
+                                    <label class="ang-producto-etiqueta" for="ang-producto-{{ p.id }}"><img src="{{ p.url }}" alt="" width="96" height="96" loading="lazy"><span>{{ p.nombre }}</span></label>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    <span class="form-label d-block mt-3">{% if angulos.productos %}O sube otra foto{% else %}Sube la foto de tu producto{% endif %}</span>
+                    <label class="cr-soltar" for="ang-foto"><i class="fa fa-camera" aria-hidden="true"></i><span><b>Elige una foto</b><small>JPG, PNG o WebP · hasta 20 MB · con el producto bien visible</small></span></label>
+                    <input class="visually-hidden" id="ang-foto" type="file" accept="image/jpeg,image/png,image/webp" data-ang-archivo>
+                    <div class="ang-subida" data-ang-subida hidden>
+                        <img class="ang-subida-img" alt="Foto que subiste" width="96" height="96" data-ang-subida-img>
+                        <button type="button" class="btn btn-light btn-sm" data-ang-quitar><i class="fa fa-xmark me-2" aria-hidden="true"></i>Quitar</button>
+                    </div>
+                    <p class="ci-estado-linea" data-ang-foto-estado role="status" aria-live="polite"></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-7">
+            <div class="card ci-tarjeta h-100">
+                <div class="card-body">
+                    <h2 class="ang-subtitulo">Desde dónde</h2>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <span class="form-label d-block" id="ang-giro-titulo">Giro alrededor del producto</span>
+                            <div class="ang-rueda" role="radiogroup" aria-labelledby="ang-giro-titulo">
+                                {% for clave, nombre, grados in angulos.opciones.giros %}
+                                    <input class="btn-check" type="radio" name="ang_giro" id="ang-giro-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'frente' %} checked{% endif %}>
+                                    <label class="ang-posicion ang-posicion-{{ forloop.counter0 }}" for="ang-giro-{{ clave }}" title="{{ nombre }}"><span>{{ nombre }}</span></label>
+                                {% endfor %}
+                                <span class="ang-centro" aria-hidden="true"><i class="fa fa-cube"></i></span>
+                            </div>
+                            <p class="ci-tenue ang-leyenda" data-ang-giro-texto>Frente</p>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <span class="form-label d-block" id="ang-altura-titulo">Altura de la cámara</span>
+                            <div class="ci-segmento ang-segmento" role="radiogroup" aria-labelledby="ang-altura-titulo">
+                                {% for clave, nombre, grados in angulos.opciones.alturas %}
+                                    <input class="btn-check" type="radio" name="ang_altura" id="ang-altura-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'ojos' %} checked{% endif %}>
+                                    <label class="ci-segmento-boton" for="ang-altura-{{ clave }}">{{ nombre }}</label>
+                                {% endfor %}
+                            </div>
+                            <span class="form-label d-block" id="ang-distancia-titulo">Distancia</span>
+                            <div class="ci-segmento ang-segmento" role="radiogroup" aria-labelledby="ang-distancia-titulo">
+                                {% for clave, nombre, zoom in angulos.opciones.distancias %}
+                                    <input class="btn-check" type="radio" name="ang_distancia" id="ang-distancia-{{ clave }}" value="{{ clave }}" data-nombre="{{ nombre }}"{% if clave == 'medio' %} checked{% endif %}>
+                                    <label class="ci-segmento-boton" for="ang-distancia-{{ clave }}">{{ nombre }}</label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ci-pasara mt-3" data-ang-pasara role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ang-pasara-texto></span></div>
+                    <p class="ci-error" data-ang-error role="alert" hidden></p>
+                    <div class="ci-fila ang-acciones">
+                        <button type="button" class="btn btn-primary" data-ang-generar><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Generar esta vista</button>
+                        <button type="button" class="btn btn-secondary" data-ang-set><i class="fa fa-clone me-2" aria-hidden="true"></i>Set para carrusel (4 vistas)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="ang-resultados-caja" data-ang-resultados-caja hidden>
+        <div class="row g-3 align-items-center mb-2">
+            <div class="col"><h2 class="ang-subtitulo mb-0">Tus vistas</h2></div>
+            <div class="col-auto"><span class="ci-tenue" data-ang-costo-total hidden></span></div>
+        </div>
+        <p class="ci-estado-linea" data-ang-estado role="status" aria-live="polite"></p>
+        <div class="row g-3" data-ang-resultados></div>
+        <div class="ci-fila ang-acciones" data-ang-acciones-set hidden>
+            <button type="button" class="btn btn-primary" data-ang-al-carrusel><i class="fa fa-clone me-2" aria-hidden="true"></i>Mandar al carrusel</button>
+        </div>
+    </div>
+</section>

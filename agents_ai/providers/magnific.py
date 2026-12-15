@@ -15,6 +15,11 @@ Documentación leída el 2026-12-09:
   instrumental de 30 s fija (no hay parámetro de duración). El formato del audio no está documentado: quien llama lo
   convierte. La página de ElevenLabs (`/v1/ai/music-generation`) que lista `llms.txt` responde «Page Not Found» ese día.
   Precio: la API descuenta créditos (https://docs.magnific.com/pricing) pero no publica cuántos por pista.
+- Cambio de cámara: `POST /v1/ai/image-change-camera` y `GET /v1/ai/image-change-camera/{task-id}`
+  (https://docs.magnific.com/api-reference/image-change-camera/overview.md y .../change-camera.md, leídos el 2026-12-15):
+  `image` es una URL https pública (no acepta base64), `horizontal_angle` 0 a 360 (0 frente, 90 derecha, 180 atrás, 270
+  izquierda), `vertical_angle` -30 a 90 (0 a la altura de los ojos), `zoom` 0 a 10 (0 plano abierto, 10 detalle), `seed`
+  (mínimo 1) y `output_format` png o jpeg. Precio sin publicar: ver `crm/costos_ia.PRECIOS_POR_CONFIRMAR`.
 - Flujo: el POST devuelve `data.task_id` y `data.status` (CREATED, IN_PROGRESS, COMPLETED, FAILED); el GET devuelve
   además `data.generated`, una lista de URLs del resultado.
 
@@ -46,12 +51,14 @@ PREFIJO_MODELO = 'magnific-'
 MODELO_IMAGEN = 'magnific-flux-2-pro'
 MODELO_VIDEO = 'magnific-kling-v2-6-pro'
 MODELO_MUSICA = 'magnific-google-lyria'
+MODELO_CAMARA = 'magnific-change-camera'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
     MODELO_MUSICA: ('music-generation/google-lyria', 'music-generation/google-lyria'),
+    MODELO_CAMARA: ('image-change-camera', 'image-change-camera'),
 }
-USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video'}
+USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
@@ -224,6 +231,32 @@ def imagen(apikey, prompt, proporcion, espera_seg=ESPERA_IMAGEN_SEG, dormir=time
 def duracion_video(segundos):
     """Duración que acepta Kling 2.6 Pro (5 o 10 s): la más cercana por arriba, con tope de 10."""
     return DURACIONES_VIDEO[0] if segundos <= DURACIONES_VIDEO[0] else DURACIONES_VIDEO[1]
+
+
+RANGO_HORIZONTAL, RANGO_VERTICAL, RANGO_ZOOM = (0, 360), (-30, 90), (0, 10)
+
+
+def cuerpo_camara(url_imagen, horizontal, vertical, zoom, semilla=None):
+    """Cuerpo de Change Camera. `url_imagen` debe ser https público (Magnific la descarga); los tres controles son enteros
+    dentro de su rango y `semilla` (mínimo 1) repite el resultado. Salida siempre JPEG."""
+    try:
+        partes = urlsplit(str(url_imagen or ''))
+    except ValueError:
+        raise ErrorMagnific('parametros') from None
+    if partes.scheme != 'https' or not partes.hostname or len(str(url_imagen)) > 2000:
+        raise ErrorMagnific('parametros')
+    valores = []
+    for valor, (minimo, maximo) in ((horizontal, RANGO_HORIZONTAL), (vertical, RANGO_VERTICAL), (zoom, RANGO_ZOOM)):
+        if isinstance(valor, bool) or not isinstance(valor, int) or not minimo <= valor <= maximo:
+            raise ErrorMagnific('parametros')
+        valores.append(valor)
+    cuerpo = {'image': str(url_imagen), 'horizontal_angle': valores[0], 'vertical_angle': valores[1], 'zoom': valores[2],
+              'output_format': 'jpeg'}
+    if semilla is not None:
+        if isinstance(semilla, bool) or not isinstance(semilla, int) or semilla < 1:
+            raise ErrorMagnific('parametros')
+        cuerpo['seed'] = semilla
+    return cuerpo
 
 
 def cuerpo_video(prompt, segundos, proporcion='9:16', imagen_inicial=None):

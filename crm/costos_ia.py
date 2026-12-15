@@ -93,6 +93,10 @@ PRECIOS_USD_POR_MILLON = {
 # - Magnific Google Lyria (música, pista fija de 30 s): sin confirmar. La documentación no publica los créditos por pista
 #   (docs.magnific.com/pricing, 2026-12-10). ESTIMACIÓN de 0,06 USD por pista (0,002 por segundo), lo que cobra Google por
 #   30 s de Lyria; ajústala a lo que descuente la cuenta.
+# - Magnific Change Camera (cambio de ángulo del producto): POR CONFIRMAR. La documentación no publica los créditos por
+#   imagen (docs.magnific.com, 2026-12-15). Se estima igual que FLUX.2 Pro (50 créditos ≈ 0,05 USD) y queda en
+#   `PRECIOS_POR_CONFIRMAR` para que la pantalla del administrador lo marque como estimado; ajústalo a lo que descuente la
+#   cuenta tras la primera prueba real.
 PRECIOS_USD_POR_UNIDAD = {
     'image-01':                (0.0035, 'imagen'),
     'image-01-live':           (0.0035, 'imagen'),
@@ -106,7 +110,9 @@ PRECIOS_USD_POR_UNIDAD = {
     'magnific-flux-2-pro':     (0.05,   'imagen'),
     'magnific-kling-v2-6-pro': (0.045,  'segundo'),
     'magnific-google-lyria':   (0.002,  'segundo'),
+    'magnific-change-camera':  (0.05,   'imagen'),
 }
+PRECIOS_POR_CONFIRMAR = ('magnific-change-camera',)
 UNIDADES_NO_TOKEN = ('imagen', 'segundo')
 
 # Precio por defecto si el modelo no está en la tabla (conservador ~ gpt-4o-mini)
@@ -260,6 +266,11 @@ def precio_por_unidad(modelo: str, unidad: str):
                 mejor = (clave, valor)
         fila = mejor[1] if mejor else None
     return fila[0] if fila and fila[1] == unidad else None
+
+
+def precio_por_confirmar(modelo):
+    """True si el precio de `modelo` en `PRECIOS_USD_POR_UNIDAD` es una estimación sin confirmar con el proveedor."""
+    return (modelo or '').strip().lower() in PRECIOS_POR_CONFIRMAR
 
 
 def texto_precio_imagen(modelo):

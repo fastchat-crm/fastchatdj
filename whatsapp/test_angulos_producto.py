@@ -1,0 +1,323 @@
+"""Pruebas de «Ángulos del producto» de Generar con IA: el selector y su mapa de poses, el cuerpo de Magnific Change
+Camera, el respaldo con Gemini, el flujo completo (pedir, preguntar el estado, consumo, borrador y foto temporal), el
+set de 4 vistas con la misma semilla, el paso al carrusel y el cron. Magnific y Gemini siempre están simulados: no se
+hace ninguna llamada real ni se gasta dinero.
+
+    DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria /home/fastchat/fastchatdj/venv/bin/python \\
+        /home/fastchat/staging_diseno/correr_pruebas.py whatsapp.test_angulos_producto
+"""
+import base64
+import io
+import json
+import os
+import shutil
+from unittest import mock
+
+import django
+
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'fastchatdj.ajustes_prueba_memoria')
+django.setup()
+
+from django.core.files.storage import default_storage  # noqa: E402
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from django.test import SimpleTestCase, override_settings  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from agents_ai import generacion_camara  # noqa: E402
+from agents_ai.providers import gemini_imagen, magnific  # noqa: E402
+from crm import costos_ia  # noqa: E402
+from crm.models import ApiKeyIA, ConsumoTokenIA, TopeConsumoIA  # noqa: E402
+from crm.test_equipos_marca import Pantallas  # noqa: E402
+from seguridad.models import GroupModulo, Modulo, Notificacion  # noqa: E402
+from whatsapp import angulos_producto, crear_con_ia, estado_compartido, generaciones_ia_fondo  # noqa: E402
+from whatsapp.models import BorradorCrearIA  # noqa: E402
+from whatsapp.test_planificador_ia_imagen import (ELEGIDA, GENERAL, MEDIOS, jpeg,  # noqa: E402
+                                                  setUpModule as _preparar, tearDownModule as _limpiar)
+
+CREAR = '/publicaciones/generar-con-ia/'
+BASE = 'https://prueba.example'
+ENLACE = 'https://ai-statics.freepik.com/vista.jpg'
+
+
+def setUpModule():
+    _preparar()
+
+
+def tearDownModule():
+    _limpiar()
+
+
+def respuesta(datos, http=200):
+    return mock.Mock(status_code=http, json=mock.Mock(return_value=datos))
+
+
+def descarga(crudo):
+    resp = mock.Mock(status_code=200)
+    resp.raw.read.return_value = crudo
+    return resp
+
+
+class FalsoMagnific:
+    """Magnific simulado: cada POST crea una tarea («t1», «t2»…); cada GET devuelve el estado que se le indique."""
+
+    def __init__(self, situacion='COMPLETED'):
+        self.situacion, self.creadas, self.consultas = situacion, [], []
+
+    def __call__(self, metodo, url, **kwargs):
+        if metodo == 'POST':
+            self.creadas.append((url, kwargs['json']))
+            return respuesta({'data': {'task_id': f't{len(self.creadas)}', 'status': 'CREATED'}})
+        self.consultas.append(url)
+        datos = {'task_id': url.rsplit('/', 1)[-1], 'status': self.situacion}
+        if self.situacion == 'COMPLETED':
+            datos['generated'] = [ENLACE]
+        return respuesta({'data': datos})
+
+
+class PosesTest(SimpleTestCase):
+    def test_el_selector_se_traduce_a_grados_y_a_la_frase_de_la_pose(self):
+        la_pose = generacion_camara.pose('derecha', 'alto', 'medio')
+        self.assertEqual((la_pose['horizontal'], la_pose['vertical'], la_pose['zoom']), (90, 30, 5))
+        self.assertEqual(la_pose['frase'], 'right side view elevated shot medium shot')
+        self.assertEqual([g[2] for g in generacion_camara.GIROS], [0, 45, 90, 135, 180, 225, 270, 315])
+        self.assertEqual([a[2] for a in generacion_camara.ALTURAS], [-30, 0, 30, 60])
+        self.assertEqual(len(generacion_camara.DISTANCIAS), 3)
+        self.assertEqual(generacion_camara.pose('raro', 'x', 'y')['frase'], 'front view eye-level shot medium shot')
+
+    def test_el_set_trae_frente_tres_cuartos_lado_y_detalle(self):
+        frases = [p['frase'] for p in generacion_camara.poses_del_set()]
+        self.assertEqual(len(set(frases)), 4)
+        self.assertTrue(frases[0].startswith('front view') and 'close-up' in frases[3])
+
+    def test_el_cuerpo_de_magnific_valida_la_url_los_rangos_y_la_semilla(self):
+        cuerpo = magnific.cuerpo_camara(ENLACE, 45, 30, 5, 99)
+        self.assertEqual(cuerpo, {'image': ENLACE, 'horizontal_angle': 45, 'vertical_angle': 30, 'zoom': 5,
+                                  'output_format': 'jpeg', 'seed': 99})
+        for malo in (('http://x.test/a.jpg', 0, 0, 5), (ENLACE, 361, 0, 5), (ENLACE, 0, -31, 5), (ENLACE, 0, 91, 5),
+                     (ENLACE, 0, 0, 11), (ENLACE, 0.5, 0, 5)):
+            with self.assertRaises(magnific.ErrorMagnific):
+                magnific.cuerpo_camara(*malo)
+        with self.assertRaises(magnific.ErrorMagnific):
+            magnific.cuerpo_camara(ENLACE, 0, 0, 5, 0)
+
+    def test_el_precio_esta_en_el_catalogo_marcado_por_confirmar(self):
+        self.assertEqual(costos_ia.precio_por_unidad(magnific.MODELO_CAMARA, 'imagen'), 0.05)
+        self.assertTrue(costos_ia.precio_por_confirmar(magnific.MODELO_CAMARA))
+        self.assertFalse(costos_ia.precio_por_confirmar(magnific.MODELO_IMAGEN))
+
+    def test_el_motor_depende_de_la_clave_de_imagenes(self):
+        self.assertEqual(generacion_camara.motor_de(ApiKeyIA(proveedor=10, modelo='magnific-flux-2-pro', descripcion='x')), 'camara')
+        self.assertEqual(generacion_camara.motor_de(ApiKeyIA(proveedor=2, modelo='gemini-2.5-flash-image', descripcion='x')), 'respaldo')
+        self.assertEqual(generacion_camara.motor_de(ApiKeyIA(proveedor=9, modelo='image-01', descripcion='x')), '')
+
+    def test_gemini_manda_la_foto_y_la_instruccion_y_lee_la_imagen(self):
+        salida = io.BytesIO()
+        Image.new('RGB', (16, 16), (10, 20, 30)).save(salida, 'PNG')
+        cuerpo = json.dumps({'candidates': [{'content': {'parts': [{'inlineData': {
+            'data': base64.b64encode(salida.getvalue()).decode('ascii')}}]}}]}).encode()
+        resp = mock.Mock(status_code=200)
+        resp.raw.read.return_value = cuerpo
+        with mock.patch('agents_ai.providers.gemini_imagen.exigir_clave', lambda valor, **_k: valor), \
+                mock.patch('agents_ai.providers.gemini_imagen.requests.post', return_value=resp) as enviar:
+            imagen = gemini_imagen.editar_imagen('clave-secreta', 'gemini-2.5-flash-image', jpeg(), 'show it from the left')
+        self.assertEqual(Image.open(io.BytesIO(imagen)).format, 'JPEG')
+        self.assertEqual(enviar.call_args.args[0],
+                         'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent')
+        self.assertEqual(enviar.call_args.kwargs['headers'], {'x-goog-api-key': 'clave-secreta'})
+        self.assertFalse(enviar.call_args.kwargs['allow_redirects'])
+        partes = enviar.call_args.kwargs['json']['contents'][0]['parts']
+        self.assertEqual(partes[0]['text'], 'show it from the left')
+        self.assertEqual(partes[1]['inline_data']['mime_type'], 'image/jpeg')
+        with self.assertRaises(gemini_imagen.ErrorGemini):
+            gemini_imagen.editar_imagen('c', '../otro', jpeg(), 'x')
+
+
+@override_settings(MEDIA_ROOT=MEDIOS, BASE_URL_PRODUCCION=BASE)
+@mock.patch('agents_ai.providers.magnific.exigir_clave', lambda valor, **_k: valor)
+class AngulosFlujoTest(Pantallas):
+    def setUp(self):
+        super().setUp()
+        GroupModulo.objects.get(group__name='Marketing').modulos.add(Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones'))
+        self.gemini = ApiKeyIA.objects.create(perfil=None, es_global=True, descripcion='gm-secreta-0000111122223333',
+                                              alias='Gemini imágenes', proveedor=2, modelo='gemini-2.5-flash-image')
+        self.clave_imagen = ApiKeyIA.objects.create(perfil=None, es_global=True, descripcion='mg-secreta-0000111122223333',
+                                                    alias='Magnific imágenes', proveedor=10, modelo='magnific-flux-2-pro')
+        TopeConsumoIA.objects.create(perfil=self.perfil, periodo='mes', tope_tokens=2000000)
+        for objetivo, valor in ((GENERAL, {'return_value': self.clave_plataforma}),
+                                (ELEGIDA, {'side_effect': lambda funcion: self.clave_imagen if funcion == 'imagenes' else None})):
+            parche = mock.patch(objetivo, **valor)
+            parche.start()
+            self.addCleanup(parche.stop)
+        shutil.rmtree(MEDIOS, ignore_errors=True)
+        os.makedirs(MEDIOS, exist_ok=True)
+
+    def post(self, datos, usuario=None):
+        return self.entrar(usuario or self.dueno).post(CREAR, datos)
+
+    def foto(self):
+        subida = SimpleUploadedFile('producto.jpg', jpeg(600, 600), content_type='image/jpeg')
+        datos = self.post({'action': 'arte_subir', 'tipo': 'publicacion', 'foto': subida}).json()
+        self.assertFalse(datos['error'], datos)
+        return datos['token']
+
+    def pedir(self, falso, token, poses, usuario=None, **extra):
+        with mock.patch('agents_ai.providers.magnific.requests.request', side_effect=falso):
+            return self.post({'action': 'angulos_pedir', 'token': token, 'poses': poses, **extra}, usuario).json()
+
+    def estado(self, falso, id_tarea, descargado=None):
+        with mock.patch('agents_ai.providers.magnific.requests.request', side_effect=falso), \
+                mock.patch('agents_ai.providers.magnific.requests.get', return_value=descarga(descargado or jpeg(512, 512))):
+            return self.post({'action': 'angulos_estado', 'id': id_tarea}).json()
+
+    def sin_pausa(self, id_tarea):
+        estado_compartido.delete(f'crear_ia:angulos:{self.dueno.pk}:{id_tarea}:consulta')
+
+    def test_una_vista_pide_la_tarea_con_la_foto_publica_la_cierra_y_queda_en_su_borrador(self):
+        token = self.foto()
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, token, json.dumps([{'giro': 'derecha', 'altura': 'alto', 'distancia': 'medio'}]),
+                            nombre='Taza')
+        self.assertFalse(pedida['error'], pedida)
+        url, cuerpo = falso.creadas[0]
+        self.assertEqual(url, 'https://api.magnific.com/v1/ai/image-change-camera')
+        self.assertEqual((cuerpo['horizontal_angle'], cuerpo['vertical_angle'], cuerpo['zoom']), (90, 30, 5))
+        self.assertTrue(cuerpo['image'].startswith(f'{BASE}/media/angulos_tmp/') and cuerpo['image'].endswith('/foto.jpg'))
+        self.assertEqual(len(default_storage.listdir('angulos_tmp')[0]), 1)
+        self.assertEqual(pedida['vistas'][0]['etiqueta'], 'Derecha · alto · medio')
+        self.assertNotIn('magnific', json.dumps(pedida).lower())
+        listo = self.estado(falso, pedida['id'])
+        self.assertEqual(listo['estado'], 'listo', listo)
+        vista = listo['vistas'][0]
+        self.assertEqual(vista['estado'], 'listo')
+        self.assertTrue(vista['url'].startswith(f'{CREAR}?ia_imagen='))
+        self.assertIsNotNone(crear_con_ia.imagen_pendiente(self.dueno, vista['token']))
+        self.assertEqual(default_storage.listdir('angulos_tmp')[0], [])
+        consumo = ConsumoTokenIA.objects.get(accion='cambiar_angulo')
+        self.assertEqual((consumo.modelo, consumo.unidad, consumo.unidades), ('magnific-change-camera', 'imagen', 1))
+        borrador = BorradorCrearIA.objects.get(pk=pedida['borrador'])
+        self.assertEqual(borrador.datos['vista'], 'angulos')
+        self.assertEqual(borrador.datos['titulo_borrador'], 'Ángulos de Taza')
+        self.assertEqual([i['token'] for i in borrador.imagenes], [vista['token']])
+        self.assertEqual(borrador.datos['angulos']['vistas'][0]['etiqueta'], 'Derecha · alto · medio')
+        self.assertTrue(borrador.miniatura)
+        self.assertIn(consumo.pk, borrador.datos['consumos'])
+
+    def test_el_set_pide_cuatro_vistas_con_la_misma_semilla(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), 'set')
+        self.assertEqual(len(pedida['vistas']), 4)
+        self.assertEqual(len(falso.creadas), 4)
+        self.assertEqual(len({c['seed'] for _u, c in falso.creadas}), 1)
+        angulos = [(c['horizontal_angle'], c['vertical_angle'], c['zoom']) for _u, c in falso.creadas]
+        self.assertEqual(angulos, [(0, 0, 5), (45, 30, 5), (90, 0, 5), (0, 0, 8)])
+        listo = self.estado(falso, pedida['id'])
+        self.assertEqual([v['estado'] for v in listo['vistas']], ['listo'] * 4)
+        self.assertEqual(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').count(), 4)
+
+    def test_mientras_sigue_en_curso_no_cierra_y_no_cobra(self):
+        falso = FalsoMagnific('IN_PROGRESS')
+        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        self.assertEqual(self.estado(falso, pedida['id'])['estado'], 'generando')
+        self.assertFalse(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').exists())
+        self.assertEqual(len(default_storage.listdir('angulos_tmp')[0]), 1)
+        otra = self.pedir(falso, self.foto(), json.dumps([{}]))
+        self.assertEqual(otra['message'], angulos_producto.TEXTO_EN_CURSO)
+
+    def test_si_la_tarea_falla_usa_el_respaldo_de_gemini_una_sola_vez(self):
+        self.clave_imagen.clave_respaldo = self.gemini
+        self.clave_imagen.save()
+        falso = FalsoMagnific('FAILED')
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'izquierda'}]))
+        primero = self.estado(falso, pedida['id'])
+        self.assertEqual(primero['estado'], 'generando')
+        self.sin_pausa(pedida['id'])
+        with mock.patch('agents_ai.generacion_camara.gemini_imagen.editar_imagen', return_value=jpeg(512, 512)) as editar:
+            segundo = self.estado(falso, pedida['id'])
+        self.assertEqual(segundo['estado'], 'listo', segundo)
+        self.assertEqual(editar.call_args.args[1], 'gemini-2.5-flash-image')
+        self.assertIn('left side view', editar.call_args.args[3])
+        consumo = ConsumoTokenIA.objects.get(accion='cambiar_angulo')
+        self.assertEqual(consumo.modelo, 'gemini-2.5-flash-image')
+
+    def test_si_falla_y_no_hay_respaldo_avisa_sin_detalles_del_proveedor(self):
+        falso = FalsoMagnific('FAILED')
+        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        estado = self.estado(falso, pedida['id'])
+        self.assertEqual(estado['estado'], 'error')
+        self.assertEqual(estado['vistas'][0]['message'], angulos_producto.TEXTO_FALLO)
+        self.assertFalse(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').exists())
+        self.assertEqual(default_storage.listdir('angulos_tmp')[0], [])
+
+    def test_sin_foto_con_pedido_raro_o_sin_permiso_avisa_y_no_llama_a_nadie(self):
+        falso = FalsoMagnific()
+        sin_foto = self.pedir(falso, '', json.dumps([{}]))
+        self.assertEqual(sin_foto['message'], angulos_producto.TEXTO_SIN_FOTO)
+        raro = self.pedir(falso, self.foto(), 'no es json')
+        self.assertEqual(raro['message'], angulos_producto.TEXTO_PEDIDO_INVALIDO)
+        asesor = self.pedir(falso, self.foto(), json.dumps([{}]), usuario=self.asesor)
+        self.assertTrue(asesor['error'])
+        self.assertEqual(falso.creadas, [])
+        self.assertEqual(default_storage.listdir('angulos_tmp')[0], [] if default_storage.exists('angulos_tmp') else [])
+
+    def test_otro_usuario_no_ve_el_estado_de_las_vistas(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        ajeno = self.post({'action': 'angulos_estado', 'id': pedida['id']}, self.supervisor).json()
+        self.assertTrue(ajeno['error'])
+        self.assertEqual(ajeno['message'], angulos_producto.TEXTO_NO_ENCONTRADO)
+
+    def test_el_tope_diario_de_vistas_corta_antes_de_llamar(self):
+        falso = FalsoMagnific()
+        with mock.patch.object(angulos_producto, 'MAX_VISTAS_DIA', 3):
+            pedida = self.pedir(falso, self.foto(), 'set')
+        self.assertEqual(pedida['message'], angulos_producto.TEXTO_MUCHAS_VISTAS)
+        self.assertEqual(falso.creadas, [])
+
+    def test_el_cron_cierra_la_tarea_y_avisa_si_la_persona_se_fue(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
+        with mock.patch('agents_ai.providers.magnific.requests.request', side_effect=falso), \
+                mock.patch('agents_ai.providers.magnific.requests.get', return_value=descarga(jpeg(512, 512))):
+            resumen = generaciones_ia_fondo.sondear_pendientes()
+        self.assertEqual((resumen['listos'], resumen['avisos']), (1, 1))
+        aviso = Notificacion.objects.get(destinatario=self.dueno)
+        self.assertEqual(aviso.titulo, 'Tus vistas del producto están listas')
+        self.assertEqual(aviso.url, f'{CREAR}?borrador={pedida["borrador"]}')
+        borrador = BorradorCrearIA.objects.get(pk=pedida['borrador'])
+        self.assertEqual(len(borrador.imagenes), 1)
+        self.assertEqual(estado_compartido.miembros(angulos_producto.LLAVE_PENDIENTES), [])
+
+    def test_mandar_al_carrusel_arma_un_borrador_de_carrusel_con_las_vistas(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), 'set')
+        tokens = [v['token'] for v in self.estado(falso, pedida['id'])['vistas']]
+        respuesta = self.post({'action': 'angulos_carrusel', 'tokens': json.dumps(tokens)}).json()
+        self.assertFalse(respuesta['error'], respuesta)
+        carrusel = BorradorCrearIA.objects.get(pk=respuesta['borrador'])
+        self.assertEqual(carrusel.tipo, 'carrusel')
+        self.assertEqual([d['token'] for d in carrusel.datos['carrusel']['diapositivas']], tokens)
+        self.assertEqual(len(carrusel.imagenes), 4)
+        self.assertEqual(respuesta['to'], f'{CREAR}?borrador={carrusel.pk}')
+        pocas = self.post({'action': 'angulos_carrusel', 'tokens': json.dumps(tokens[:1])}).json()
+        self.assertEqual(pocas['message'], angulos_producto.TEXTO_SIN_VISTAS)
+        ajeno = self.post({'action': 'angulos_carrusel', 'tokens': json.dumps(tokens)}, self.supervisor).json()
+        self.assertTrue(ajeno['error'])
+
+    def test_la_pantalla_trae_la_seccion_sin_claves_ni_modelos_y_el_costo_solo_para_el_administrador(self):
+        html = self.entrar(self.dueno).get(CREAR).content.decode()
+        self.assertIn('data-ci-vista="angulos"', html)
+        self.assertIn('data-ci-ir="angulos"', html)
+        self.assertEqual(html.count('name="ang_giro"'), 8)
+        self.assertIn('/static/js/whatsapp/crear_ia_angulos.js?v', html)
+        self.assertIn('/static/css/whatsapp/crear_ia_angulos.css?v', html)
+        for prohibido in ('change-camera', 'flux', 'gemini', 'USD', 'por confirmar'):
+            self.assertNotIn(prohibido, html.lower().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
+                             if prohibido != 'usd' else '')
+        zona = html.split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
+        self.assertNotIn('data-ang-ve-costos', zona)
+        self.assertNotIn('USD', zona)
+        self.dueno.is_superuser = True
+        self.dueno.save()
+        admin = self.entrar(self.dueno).get(CREAR).content.decode().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
+        self.assertIn('data-ang-ve-costos', admin)
+        self.assertIn('precio por confirmar', admin)

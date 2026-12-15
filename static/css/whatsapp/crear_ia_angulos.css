@@ -1,0 +1,218 @@
+.ang-subtitulo {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.ang-productos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ang-producto-etiqueta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 96px;
+    margin: 0;
+    padding: 4px;
+    border: 2px solid var(--ci-borde);
+    border-radius: 12px;
+    background: #ffffff;
+    font-size: .75rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+}
+
+.ang-producto-etiqueta img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    background: var(--ci-fondo);
+    object-fit: cover;
+}
+
+.ang-producto-etiqueta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-check:checked + .ang-producto-etiqueta {
+    border-color: var(--ci-oscuro);
+}
+
+.btn-check:focus-visible + .ang-producto-etiqueta,
+.btn-check:focus-visible + .ang-posicion {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.ang-subida {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.ang-subida[hidden] {
+    display: none;
+}
+
+.ang-subida-img {
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+    background: var(--ci-fondo);
+    object-fit: cover;
+}
+
+.ang-rueda {
+    position: relative;
+    width: 220px;
+    max-width: 100%;
+    aspect-ratio: 1 / 1;
+    margin: 4px auto 0;
+    border: 1px solid var(--ci-borde);
+    border-radius: 50%;
+    background: var(--ci-fondo);
+}
+
+.ang-posicion {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    border: 2px solid var(--ci-borde);
+    border-radius: 50%;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.ang-posicion span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.ang-posicion::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #9ca3af;
+}
+
+.btn-check:checked + .ang-posicion {
+    border-color: var(--ci-oscuro);
+    background: var(--ci-oscuro);
+}
+
+.btn-check:checked + .ang-posicion::after {
+    background: #ffffff;
+}
+
+.ang-posicion-0 { left: calc(50% - 22px); top: 0; }
+.ang-posicion-1 { left: calc(85% - 22px); top: calc(15% - 22px); }
+.ang-posicion-2 { left: calc(100% - 44px); top: calc(50% - 22px); }
+.ang-posicion-3 { left: calc(85% - 22px); top: calc(85% - 22px); }
+.ang-posicion-4 { left: calc(50% - 22px); top: calc(100% - 44px); }
+.ang-posicion-5 { left: calc(15% - 22px); top: calc(85% - 22px); }
+.ang-posicion-6 { left: 0; top: calc(50% - 22px); }
+.ang-posicion-7 { left: calc(15% - 22px); top: calc(15% - 22px); }
+
+.ang-centro {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #6b7280;
+    font-size: 1.25rem;
+}
+
+.ang-leyenda {
+    margin: 6px 0 0;
+    text-align: center;
+}
+
+.ang-segmento {
+    margin-bottom: 12px;
+}
+
+.ang-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.ang-resultados-caja {
+    margin-top: 16px;
+}
+
+.ang-resultados-caja[hidden] {
+    display: none;
+}
+
+.ang-vista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    padding: 8px;
+    border: 1px solid var(--ci-borde);
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.ang-vista-img {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    background: var(--ci-fondo);
+    color: #6b7280;
+    font-size: .8125rem;
+    text-align: center;
+    object-fit: cover;
+}
+
+.ang-vista-nombre {
+    font-size: .8125rem;
+    font-weight: 700;
+}
+
+.ang-vista-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+}
+
+@media (max-width: 767.98px) {
+    .ang-acciones .btn,
+    .ang-vista-acciones .btn {
+        width: 100%;
+    }
+}
