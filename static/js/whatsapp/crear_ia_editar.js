@@ -68,7 +68,7 @@
 
     var estado = {escenas: [], textos: [], subtitulos: [], audios: [], mantener: true, elegida: -1, sel: {tipo: 'escena', i: -1},
         borrador: '', tarea: '', t: 0, reproduciendo: false, versiones: [], contador: 0, relojInicio: 0, tiempoInicio: 0,
-        escenaActual: -1, temporizador: 0, guardado: 0, ocupado: false, deshacer: [], rehacer: [], ultima: '', tPila: 0};
+        escenaActual: -1, tiras: {}, tirasPedidas: {}, temporizador: 0, guardado: 0, ocupado: false, deshacer: [], rehacer: [], ultima: '', tPila: 0};
 
     var oyentes = {};
     function on(nombre, funcion) { (oyentes[nombre] = oyentes[nombre] || []).push(funcion); }
@@ -351,6 +351,7 @@
                 estado.sel = {tipo: 'escena', i: estado.elegida};
                 pintarEscena();
                 cambio();
+                pedirTira(json.fuente);
                 if (estado.escenas.length === 1) { irA(0); }
                 siguiente();
             }).catch(function (fallo) {
@@ -418,6 +419,60 @@
             }
         }
         cortarEscena();
+    }
+
+    function pedirTira(fuente) {
+        if (!fuente || estado.tiras[fuente] || estado.tirasPedidas[fuente] || !/\.(mp4|mov|webm)$/.test(fuente)) { return; }
+        estado.tirasPedidas[fuente] = true;
+        pedir({action: 'edicion_cuadros', fuente: fuente}).then(function (json) {
+            if (json.error || !json.url) { return; }
+            estado.tiras[fuente] = json;
+            emitir('ligero');
+        }).catch(function () { estado.tirasPedidas[fuente] = false; });
+    }
+
+    function pedirTiras() { estado.escenas.forEach(function (escena) { pedirTira(escena.fuente); }); }
+
+    function congelar() {
+        var donde = escenaEn(estado.t);
+        var escena = estado.escenas[donde.indice];
+        if (!escena || escena.tipo !== 'video') { aviso('Pon el cabezal sobre un clip para congelar su cuadro.'); return; }
+        if (estado.escenas.length + 2 > K.MAX_ESCENAS) { aviso('Congelar un cuadro suma hasta dos escenas y una edición lleva ' + K.MAX_ESCENAS + '.'); return; }
+        var local = estado.t - donde.paso[0];
+        var segundo = redondear(escena.entrada + local * velocidadDe(escena));
+        var boton = $('[data-ed-congelar]');
+        boton.disabled = true;
+        aviso('Sacando el cuadro…');
+        pedir({action: 'edicion_congelar', fuente: escena.fuente, segundo: segundo}).then(function (json) {
+            if (json.error) { throw new Error(json.message || ''); }
+            var indice = estado.escenas.indexOf(escena);
+            if (indice < 0) { return; }
+            var fija = escenaDe(json, {duracion: 2, transicion: 'ninguna'});
+            var duracion = duracionEscena(escena);
+            var piezas = [fija];
+            if (local >= K.MINIMO && duracion - local >= K.MINIMO) {
+                var resto = Object.assign({}, escena, {uid: uid(), transicion: 'ninguna', entrada: segundo});
+                escena.salida = segundo;
+                piezas.push(resto);
+                indice += 1;
+            } else if (local < K.MINIMO) {
+                fija.transicion = escena.transicion;
+                escena.transicion = 'ninguna';
+                estado.escenas.splice(indice, 0, fija);
+                if (indice === 0) { fija.transicion = 'ninguna'; }
+                piezas = [];
+            } else {
+                indice += 1;
+            }
+            Array.prototype.splice.apply(estado.escenas, [indice, 0].concat(piezas));
+            estado.elegida = estado.escenas.indexOf(fija);
+            estado.sel = {tipo: 'escena', i: estado.elegida};
+            aviso('Listo: el cuadro quedó como una imagen de 2 s. Ajusta su duración en la pestaña Escena.');
+            pintarEscena();
+            cambio();
+        }).catch(function (fallo) {
+            aviso((fallo && fallo.message) || 'No se pudo sacar el cuadro.');
+        }).then(function () { boton.disabled = false; });
     }
 
     function quitarSeleccion() {
@@ -686,6 +741,7 @@
         if (boton.dataset.edPestana) { pestana(boton.dataset.edPestana); }
         else if (boton.hasAttribute('data-ed-play')) { if (estado.reproduciendo) { detener(); } else { reproducir(); } }
         else if (boton.hasAttribute('data-ed-cortar')) { cortar(); }
+        else if (boton.hasAttribute('data-ed-congelar')) { congelar(); }
         else if (boton.hasAttribute('data-ed-deshacer')) { deshacer(); }
         else if (boton.hasAttribute('data-ed-rehacer')) { rehacer(); }
         else if (boton.dataset.edAccion) {
@@ -780,6 +836,7 @@
         estado.ultima = instantanea();
         restaurar();
         emitir('estructura');
+        pedirTiras();
     }
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arrancar); } else { arrancar(); }

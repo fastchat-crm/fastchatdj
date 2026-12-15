@@ -93,7 +93,7 @@
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="izquierda" aria-label="Mover antes"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="derecha" aria-label="Mover después"><i class="fa fa-arrow-right" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="duplicar"><i class="fa fa-copy me-2" aria-hidden="true"></i>Duplicar</button>
-                                <button type="button" class="btn btn-danger btn-sm" data-ed-accion="quitar"><i class="fa fa-trash me-2" aria-hidden="true"></i>Quitar</button>
+                                <button type="button" class="btn btn-danger btn-sm" data-ed-accion="quitar"><i class="fa fa-trash me-2" aria-hidden="true"></i>Quitar este tramo</button>
                             </div>
                         </div>
                     </div>
@@ -137,6 +137,28 @@
                         {% else %}
                             <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La música con IA no está disponible para tu cuenta." }}</p>
                         {% endif %}
+                        <h3 class="ed-subtitulo">Efecto de sonido con IA</h3>
+                        {% if musica.disponible and puede_crear %}
+                            <div class="ed-bloque">
+                                <label class="form-label" for="ed-efecto-texto">Describe el sonido</label>
+                                <input class="form-control form-control-sm" type="text" id="ed-efecto-texto" maxlength="300" placeholder="Por ejemplo: aplausos de un público pequeño" data-ed-efecto-texto>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label" for="ed-efecto-segundos">Cuánto dura</label>
+                                    <select class="form-select form-select-sm" id="ed-efecto-segundos" data-ed-efecto-segundos>
+                                        <option value="2">2 segundos</option><option value="3">3 segundos</option><option value="5" selected>5 segundos</option><option value="8">8 segundos</option><option value="12">12 segundos</option><option value="22">22 segundos</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <button type="button" class="btn btn-primary btn-sm w-100" data-ed-efecto-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear efecto con IA</button>
+                                </div>
+                            </div>
+                            <label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-ed-efecto-bucle><span class="form-check-label">Que se pueda repetir sin cortes (ambiente)</span></label>
+                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara_efecto }}</p>
+                        {% else %}
+                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"Los efectos de sonido con IA no están disponibles para tu cuenta." }}</p>
+                        {% endif %}
                         <p class="ci-estado-linea" data-ed-estado-audio role="status" aria-live="polite"></p>
                         <h3 class="ed-subtitulo">Pistas de este video</h3>
                         <p class="ci-tenue" data-ed-sin-pistas>Aún no hay pistas de audio.</p>
@@ -166,6 +188,7 @@
                             <label class="btn btn-primary btn-sm mb-0" for="ed-archivo"><i class="fa fa-plus me-2" aria-hidden="true"></i>Agregar clip o imagen</label>
                             <input class="visually-hidden" id="ed-archivo" type="file" accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" multiple data-ed-archivo>
                             <button type="button" class="btn btn-secondary btn-sm" data-ed-cortar title="Cortar en el cabezal (S)"><i class="fa fa-scissors me-2" aria-hidden="true"></i>Cortar</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-ed-congelar title="Convierte el cuadro del cabezal en una imagen que dura unos segundos"><i class="fa fa-snowflake me-2" aria-hidden="true"></i>Congelar cuadro</button>
                             <button type="button" class="btn btn-light btn-sm" data-ed-deshacer title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled><i class="fa fa-rotate-left" aria-hidden="true"></i></button>
                             <button type="button" class="btn btn-light btn-sm" data-ed-rehacer title="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled><i class="fa fa-rotate-right" aria-hidden="true"></i></button>
                             <span class="ed-zoom">

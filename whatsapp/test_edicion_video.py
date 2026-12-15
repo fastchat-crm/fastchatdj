@@ -17,6 +17,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core.files.base import ContentFile
+from PIL import Image
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, override_settings
@@ -414,6 +415,33 @@ class EdicionFlujoTest(BaseTiposIA):
         flujos = subprocess.run(['/usr/bin/ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', ruta],
                                 capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(flujos), ['audio', 'video'])
+
+    def test_la_tira_de_cuadros_se_hace_una_vez_y_el_cuadro_congelado_es_una_imagen_nueva(self):
+        carpeta = os.path.join(MEDIOS, ev.carpeta_de(self.dueno))
+        clip_a = sembrar(self.dueno, 'a', segundos=6)
+        tira = self.post({'action': 'edicion_cuadros', 'fuente': clip_a}).json()
+        self.assertFalse(tira['error'], tira)
+        self.assertGreaterEqual(tira['cuadros'], 4)
+        self.assertEqual(tira['alto'], ev.ALTO_CUADRO)
+        archivo = os.path.join(MEDIOS, tira['url'].split('/media/', 1)[1])
+        with Image.open(archivo) as imagen:
+            self.assertEqual(imagen.size, (tira['ancho'] * tira['cuadros'], ev.ALTO_CUADRO))
+        otra = self.post({'action': 'edicion_cuadros', 'fuente': clip_a}).json()
+        self.assertEqual((otra['url'], otra['cuadros']), (tira['url'], tira['cuadros']))
+        self.assertEqual(len([n for n in os.listdir(carpeta) if n.startswith(clip_a.rsplit('.', 1)[0] + '_t')]), 1)
+        for malo in ('../x.mp4', 'a' * 32 + '.jpg', 'z' * 32 + '.mp4', 'a' * 32 + '.mp3'):
+            self.assertTrue(self.post({'action': 'edicion_cuadros', 'fuente': malo}).json()['error'], malo)
+        antes = len(os.listdir(carpeta))
+        ficha = self.post({'action': 'edicion_congelar', 'fuente': clip_a, 'segundo': '1.5'}).json()
+        self.assertFalse(ficha['error'], ficha)
+        self.assertEqual(ficha['tipo'], 'imagen')
+        self.assertRegex(ficha['fuente'], r'^[0-9a-f]{32}\.jpg$')
+        self.assertGreater(ficha['ancho'], 100)
+        self.assertEqual(len(os.listdir(carpeta)), antes + 1)
+        limpia = ev.limpiar(self.edicion(), self.dueno)
+        limpia['escenas'].insert(1, {'fuente': ficha['fuente'], 'duracion': 2})
+        self.assertEqual(ev.limpiar(limpia, self.dueno)['escenas'][1]['tipo'], 'imagen')
+        self.assertFalse(self.post({'action': 'edicion_congelar', 'fuente': clip_a, 'segundo': 'x'}).json()['error'])
 
     def test_abrir_un_video_ya_hecho_lo_copia_y_no_toca_el_original(self):
         original = f'planificador/video_base/{"d" * 32}.mp4'

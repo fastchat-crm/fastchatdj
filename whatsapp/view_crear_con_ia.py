@@ -215,8 +215,12 @@ def crearConIAView(request):
                     foto['url'] = f'{url}?{urlencode({"ia_imagen": foto["token"]})}'
                 log(f'Subió {len(fotos)} foto(s) de su producto en Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, 'fotos': fotos})
-            if action in ('musica_subir', 'musica_ia'):
-                if action == 'musica_subir':
+            if action in ('musica_subir', 'musica_ia', 'efecto_ia'):
+                if action == 'efecto_ia':
+                    musica = musica_crear_ia.generar_efecto(request.user, request.POST.get('descripcion'), request.POST.get('segundos'),
+                                                            request.POST.get('bucle') == '1')
+                    log('Creó un efecto de sonido con IA para un video en Generar con IA', request, 'change', obj=request.user.pk)
+                elif action == 'musica_subir':
                     musica = musica_crear_ia.guardar_subida(request.user, request.FILES.get('musica'),
                                                             request.POST.get('derechos') == '1')
                     log(f'Subió la música "{musica["nombre"]}" para un video en Generar con IA', request, 'change',
@@ -242,6 +246,14 @@ def crearConIAView(request):
                 fuente = edicion_video.guardar_subida(request.user, request.FILES.get('archivo'), request.POST.get('derechos') == '1')
                 log('Subió un clip o una imagen para Editar video en Generar con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **fuente})
+            if action in ('edicion_cuadros', 'edicion_congelar'):
+                if action == 'edicion_cuadros':
+                    resultado = edicion_video.tira_de_cuadros(request.user, request.POST.get('fuente') or '')
+                else:
+                    resultado = edicion_video.congelar_cuadro(request.user, request.POST.get('fuente') or '',
+                                                              request.POST.get('segundo'))
+                log('Sacó cuadros de un clip en Editar video de Generar con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado})
             if action == 'edicion_abrir':
                 resultado = funciones_edicion_video.abrir(request.user, request.POST.get('pieza') or '',
                                                           request.POST.get('borrador') or '', request.POST.get('token') or '')

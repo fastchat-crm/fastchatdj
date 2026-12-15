@@ -67,6 +67,7 @@ MODELO_MUSICA = 'magnific-google-lyria'
 MODELO_CAMARA = 'magnific-change-camera'
 MODELO_EDICION = 'magnific-seedream-v4-5-edit'
 MODELO_SEEDANCE = 'magnific-seedance-2-5-pro'
+MODELO_EFECTO = 'magnific-sound-effects'
 RUTAS = {
     MODELO_IMAGEN: ('text-to-image/flux-2-pro', 'text-to-image/flux-2-pro'),
     MODELO_VIDEO: ('image-to-video/kling-v2-6-pro', 'image-to-video/kling-v2-6'),
@@ -74,12 +75,14 @@ RUTAS = {
     MODELO_CAMARA: ('image-change-camera', 'image-change-camera'),
     MODELO_EDICION: ('text-to-image/seedream-v4-5-edit', 'text-to-image/seedream-v4-5-edit'),
     MODELO_SEEDANCE: ('video/seedance-2-5-pro-720p', 'video/seedance-2-5-pro-720p'),
+    MODELO_EFECTO: ('sound-effects', 'sound-effects'),
 }
 USO_MODELO = {MODELO_IMAGEN: 'imagenes', MODELO_VIDEO: 'video', MODELO_MUSICA: 'video', MODELO_CAMARA: 'imagenes',
-              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video'}
+              MODELO_EDICION: 'imagenes', MODELO_SEEDANCE: 'video', MODELO_EFECTO: 'video'}
 MAX_IMAGENES_ENTRADA = 4
 CAMPOS_IMAGEN_ENTRADA = ('input_image', 'input_image_2', 'input_image_3', 'input_image_4')
 SEGUNDOS_MUSICA = 30
+SEGUNDOS_EFECTO = (0.5, 22)
 ESPERA_MUSICA_SEG = 150
 SUFIJOS_RESULTADO = ('freepik.com', 'magnific.com', 'magnific.ai')
 TAMANOS = {
@@ -362,6 +365,32 @@ def musica(apikey, prompt, evitar='', uso='video', espera_seg=ESPERA_MUSICA_SEG,
     limite = time.monotonic() + espera_seg
     while True:
         estado, enlaces = consultar_tarea(apikey, MODELO_MUSICA, tarea)
+        if estado == 'listo':
+            if not enlaces:
+                raise ErrorMagnific('respuesta')
+            return descargar(enlaces[0], apikey)
+        if time.monotonic() >= limite:
+            raise ErrorMagnific('conexion')
+        dormir(PAUSA_CONSULTA_SEG)
+
+
+def cuerpo_efecto(texto, segundos, bucle=False):
+    """Cuerpo de Sound Effects (doc oficial https://docs.magnific.com/api-reference/sound-effects/post-sound-effects.md):
+    `text` de 1 a 2500 caracteres, `duration_seconds` de 0,5 a 22 y `loop` (el efecto se repite sin cortes)."""
+    texto = (texto or '').strip()
+    minimo, maximo = SEGUNDOS_EFECTO
+    if (not texto or isinstance(segundos, bool) or not isinstance(segundos, (int, float)) or not minimo <= segundos <= maximo):
+        raise ErrorMagnific('parametros')
+    return {'text': texto[:MAX_PROMPT], 'duration_seconds': segundos, 'loop': bool(bucle)}
+
+
+def efecto(apikey, texto, segundos, bucle=False, uso='video', espera_seg=ESPERA_MUSICA_SEG, dormir=time.sleep):
+    """Bytes de un efecto de sonido: crea la tarea, consulta cada `PAUSA_CONSULTA_SEG` hasta `espera_seg` y descarga la
+    primera URL. Sin topes ni consumo: eso lo decide `whatsapp/musica_crear_ia.py`."""
+    tarea = crear_tarea(apikey, MODELO_EFECTO, cuerpo_efecto(texto, segundos, bucle), uso=uso)
+    limite = time.monotonic() + espera_seg
+    while True:
+        estado, enlaces = consultar_tarea(apikey, MODELO_EFECTO, tarea)
         if estado == 'listo':
             if not enlaces:
                 raise ErrorMagnific('respuesta')

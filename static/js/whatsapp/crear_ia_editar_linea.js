@@ -58,6 +58,12 @@
         nodo.setAttribute('aria-pressed', String(Boolean(datos.elegido)));
         if (datos.fondo) {
             nodo.style.backgroundImage = 'url("' + datos.fondo + '")';
+            if (datos.tira) {
+                var ancho = Math.max(6, (datos.fin - datos.inicio) * escala) * datos.tira.clip / Math.max(0.1, datos.tira.salida - datos.tira.entrada);
+                nodo.style.backgroundRepeat = 'no-repeat';
+                nodo.style.backgroundSize = ancho + 'px 100%';
+                nodo.style.backgroundPosition = (-datos.tira.entrada / datos.tira.clip * ancho) + 'px center';
+            }
         }
         var rotulo = elemento('ed-bl-rotulo', 'span');
         rotulo.textContent = datos.rotulo;
@@ -124,8 +130,10 @@
             var marca = '';
             if (velocidad !== 1) { marca = String(velocidad).replace('.', ',') + 'x'; }
             else if (escena.tipo === 'video' && (escena.silencio || !escena.audio)) { marca = 'Mudo'; }
+            var tira = escena.tipo === 'video' ? estado.tiras[escena.fuente] : null;
             bloque(pistaVideo, {tipo: 'escena', i: i, clase: escena.tipo === 'imagen' ? 'imagen' : 'video', escala: escala, inicio: pasos[i][0], fin: pasos[i][1],
-                elegido: estado.sel.tipo === 'escena' && estado.sel.i === i, fondo: A.urlMiniatura(escena), marca: marca,
+                elegido: estado.sel.tipo === 'escena' && estado.sel.i === i, fondo: tira ? tira.url : A.urlMiniatura(escena), marca: marca,
+                tira: tira ? {clip: escena.clip, entrada: escena.entrada, salida: escena.salida} : null,
                 rotulo: (i + 1) + ' · ' + A.redondear(A.duracionEscena(escena)) + ' s',
                 etiqueta: 'Escena ' + (i + 1) + ', ' + A.redondear(A.duracionEscena(escena)) + ' segundos'});
             if (i && escena.transicion !== 'ninguna') {

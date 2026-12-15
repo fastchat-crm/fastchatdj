@@ -122,6 +122,24 @@ class ProveedorMusicaTest(SimpleTestCase):
         with self.assertRaises(magnific.ErrorMagnific):
             magnific.cuerpo_musica('   ')
 
+    def test_los_efectos_de_sonido_usan_sound_effects_con_texto_duracion_y_bucle(self):
+        secuencia = [respuesta({'data': {'task_id': 'e1', 'status': 'CREATED'}}),
+                     respuesta({'data': {'task_id': 'e1', 'status': 'COMPLETED', 'generated': ['https://ai-statics.freepik.com/e1.mp3']}})]
+        descarga = mock.Mock(status_code=200)
+        descarga.raw.read.return_value = b'ID3efecto'
+        with mock.patch('agents_ai.providers.magnific.exigir_clave', lambda valor, uso: None), \
+                mock.patch('agents_ai.providers.magnific.requests.request', side_effect=secuencia) as pedir, \
+                mock.patch('agents_ai.providers.magnific.requests.get', return_value=descarga):
+            crudo = magnific.efecto(CLAVE_PRUEBA, 'Aplausos de un público pequeño', 4.5, True, dormir=lambda _s: None)
+        self.assertEqual(crudo, b'ID3efecto')
+        self.assertEqual(pedir.call_args_list[0].args, ('POST', 'https://api.magnific.com/v1/ai/sound-effects'))
+        self.assertEqual(pedir.call_args_list[0].kwargs['json'],
+                         {'text': 'Aplausos de un público pequeño', 'duration_seconds': 4.5, 'loop': True})
+        self.assertEqual(pedir.call_args_list[1].args[1], 'https://api.magnific.com/v1/ai/sound-effects/e1')
+        for texto, segundos in (('', 5), ('ok', 0.1), ('ok', 23), ('ok', True), ('ok', 'x')):
+            with self.assertRaises(magnific.ErrorMagnific, msg=str((texto, segundos))):
+                magnific.cuerpo_efecto(texto, segundos)
+
     def test_flux_acepta_hasta_cuatro_imagenes_de_referencia(self):
         cuerpo = magnific.cuerpo_imagen('x', '4:5', [b'a', b'b', b'c', b'd'])
         self.assertEqual([c for c in cuerpo if c.startswith('input_image')],
@@ -329,6 +347,38 @@ class MusicaTest(BaseTiposIA):
             rechazo = self.post({'action': 'musica_ia', 'idea': 'promo'}).json()
         self.assertEqual(rechazo['message'], musica_crear_ia.TEXTO_CONTENIDO)
         self.assertFalse(ConsumoTokenIA.objects.filter(modelo=magnific.MODELO_MUSICA).exists())
+
+    def test_crear_un_efecto_de_sonido_usa_la_clave_de_magnific_y_registra_su_consumo(self):
+        self.con_magnific_video()
+        with mock.patch('agents_ai.providers.magnific.efecto', return_value=b'ID3efecto') as pedir, \
+                mock.patch.object(musica_crear_ia, '_a_m4a', return_value=(b'm4a', 6)):
+            datos = self.post({'action': 'efecto_ia', 'descripcion': 'Aplausos de un público pequeño', 'segundos': '6', 'bucle': '1'}).json()
+        self.assertFalse(datos['error'], datos)
+        self.assertEqual(pedir.call_args.args, (self.clave_video.descripcion, 'Aplausos de un público pequeño', 6.0, True))
+        self.assertEqual(pedir.call_args.kwargs['uso'], 'video')
+        efecto = datos['musica']
+        self.assertEqual((efecto['nombre'], efecto['segundos']), ('Aplausos de un público pequeño', 6))
+        consumo = ConsumoTokenIA.objects.get(pk__in=datos['consumos'])
+        self.assertEqual((consumo.modelo, consumo.unidad, consumo.accion, int(consumo.unidades)),
+                         (magnific.MODELO_EFECTO, 'segundo', 'generar_efecto_sonido', 6))
+        self.assertEqual(float(consumo.costo_usd), 0.06)
+        self.assertEqual(musica_crear_ia.buscar(self.dueno, efecto['token'])['origen'], 'efecto')
+        self.assertIsNone(musica_crear_ia.buscar(self.supervisor, efecto['token']))
+        with mock.patch('agents_ai.providers.magnific.efecto') as nada:
+            vacio = self.post({'action': 'efecto_ia', 'descripcion': '   ', 'segundos': '6'}).json()
+            asesor = self.post({'action': 'efecto_ia', 'descripcion': 'lluvia'}, self.asesor).json()
+        nada.assert_not_called()
+        self.assertEqual(vacio['message'], musica_crear_ia.TEXTO_SIN_EFECTO)
+        self.assertTrue(asesor['error'])
+        with mock.patch('agents_ai.providers.magnific.efecto', return_value=b'x') as largo, \
+                mock.patch.object(musica_crear_ia, '_a_m4a', return_value=(b'm4a', 22)):
+            self.post({'action': 'efecto_ia', 'descripcion': 'trueno', 'segundos': '99'})
+        self.assertEqual(largo.call_args.args[2], 22.0)
+
+    def test_lo_que_pasara_del_efecto_muestra_el_costo_solo_al_superusuario(self):
+        self.assertNotIn('Costo estimado', musica_crear_ia.texto_pasara_efecto(self.dueno))
+        self.assertIn('≈$0,01 por segundo de sonido (sin confirmar)', musica_crear_ia.texto_pasara_efecto(self.root))
+        self.assertIn('pasara_efecto', musica_crear_ia.contexto(self.dueno))
 
     def test_lo_que_pasara_muestra_el_costo_solo_al_superusuario(self):
         self.assertEqual(musica_crear_ia.contexto(self.dueno)['precio'], '')

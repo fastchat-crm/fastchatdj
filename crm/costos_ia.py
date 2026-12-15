@@ -119,14 +119,16 @@ PRECIOS_USD_POR_UNIDAD = {
     'magnific-change-camera':  (0.05,   'imagen'),
     'magnific-seedream-v4-5-edit': (0.04, 'imagen'),
     'magnific-seedance-2-5-pro': (0.10, 'segundo'),
+    'magnific-sound-effects':  (0.01,   'segundo'),
 }
-PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-seedream-v4-5-edit', 'magnific-seedance-2-5-pro', 'magnific-google-lyria', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
+PRECIOS_POR_CONFIRMAR = ('magnific-change-camera', 'magnific-seedream-v4-5-edit', 'magnific-seedance-2-5-pro', 'magnific-google-lyria', 'magnific-sound-effects', 'magnific-kling-v2-6-pro', 'minimax-hailuo', 'hailuo')
 # Cómo se escribe y se muestra el precio de cada modelo de unidad. Una fila de `PrecioModeloIA` de un modelo de esta tabla
 # guarda en `precio_entrada` los USD por UNIDAD DE PRESENTACIÓN (imagen, segundo de video, pista o vista), no por millón de
 # tokens; `precio_salida` va en 0. La pista de Lyria dura 30 s fijos: se escribe por pista y se cuenta por segundo
 # (precio / 30). Quitar la fila devuelve el modelo a la estimación de esta tabla.
 PRESENTACION_UNIDAD = {'magnific-google-lyria': ('por pista', 30), 'magnific-change-camera': ('por vista', 1),
-                       'magnific-seedream-v4-5-edit': ('por vista (con instrucciones)', 1)}
+                       'magnific-seedream-v4-5-edit': ('por vista (con instrucciones)', 1),
+                       'magnific-sound-effects': ('por segundo de sonido', 1)}
 ROTULO_UNIDAD = {'imagen': 'por imagen', 'segundo': 'por segundo de video'}
 # Páginas oficiales de precios por proveedor (id de `crm.models.PROVEEDOR_CHOICES`), para que el administrador revise lo que
 # cobra cada uno. Revisadas con curl el 2026-12-15 (respondieron 200; las de Google, OpenAI y MiniMax redirigen a la página

@@ -6,21 +6,26 @@ plano (`whatsapp/edicion_video_cola.py`, el cron `armar_reels.py`) y los subtít
 
 La edición es un JSON (`limpiar`) que se guarda en el borrador (`datos['edicion']`), sin campos nuevos:
   {escenas: [{fuente, tipo, entrada, salida | duracion, transicion, silencio, audio, clip}], textos: [{texto, inicio, fin, posicion,
-  animacion, color}], subtitulos: [{texto, inicio, fin}], musica: {token, volumen}, mantener_audio}
+  animacion, color, x, y, tam}], subtitulos: [{texto, inicio, fin}], audios: [{fuente | token, tipo, inicio, entrada, salida,
+  volumen, fade_in, fade_out, repetir}], mantener_audio}   (escenas de video: también velocidad y volumen)
 Todos los tiempos son del video armado (segundos). La transición de una escena es la que la une con la anterior y solapa
 `DUR_TRANSICION` segundos (menos si la escena es corta), así que `tiempos` da el inicio y el fin reales de cada una.
 Las fuentes siempre están en `media/editar_video/u<id>/<32 hex>.<ext>`: el nombre lo pone el servidor, nunca la persona.
 """
 import io
+import logging
 import os
 import re
 import secrets
 import shutil
 import subprocess
 import tempfile
+import time
 
 from . import crear_con_ia, reel
 from .crear_con_ia import ErrorIA
+
+logger = logging.getLogger(__name__)
 
 ALTO_REF = reel.ALTO
 DIR_FUENTES = 'editar_video'
@@ -35,6 +40,8 @@ MINIMO_ESCENA = 0.5
 DURACION_IMAGEN = 4.0
 MAXIMA_IMAGEN = 15.0
 DUR_TRANSICION = 0.5
+logger = logging.getLogger(__name__)
+
 ANCHO, ALTO, FPS = reel.ANCHO, reel.ALTO, reel.FPS
 EXTENSIONES_VIDEO = ('mp4', 'mov', 'webm')
 EXTENSIONES_IMAGEN = ('jpg', 'jpeg', 'png', 'webp')
@@ -46,6 +53,10 @@ EXTENSIONES_AUDIO = ('mp3', 'wav', 'm4a')
 VELOCIDADES = (0.5, 1.0, 1.5, 2.0)
 TIPOS_AUDIO = ('audio', 'musica', 'voz', 'efecto')
 MAX_PISTAS_AUDIO = 8
+MAX_CUADROS = 24
+ALTO_CUADRO = 120
+TOPE_CUADROS_SEG = 45
+RE_TIRA = re.compile(r'^(?P<base>[0-9a-f]{32})_t(?P<n>\d+)_(?P<ancho>\d+)\.jpg$')
 MAX_BYTES_AUDIO = 30 * 1024 * 1024
 MAX_SEGUNDOS_AUDIO = 10 * 60
 TAM_TEXTO = (1.5, 8.0)
@@ -70,6 +81,7 @@ TEXTO_ARCHIVO = ('Sube un clip MP4, MOV o WebM de hasta 100 MB, una imagen JPG, 
 TEXTO_AUDIO = 'No se pudo leer ese audio. Usa un MP3, WAV o M4A normal de hasta 10 minutos y 30 MB.'
 TEXTO_DERECHOS = 'Marca que tienes los derechos de este audio antes de subirlo.'
 TEXTO_AUDIO_FALTA = 'Falta un audio de la edición: vuelve a subirlo o a crearlo.'
+TEXTO_SIN_CUADRO = 'No se pudo sacar ese cuadro del clip. Elige otro momento.'
 TEXTO_MUCHAS_PISTAS = f'Una edición lleva hasta {MAX_PISTAS_AUDIO} pistas de audio.'
 TEXTO_CLIP_RARO = 'No se pudo leer ese clip. Usa un MP4, MOV o WebM normal (un video y, si tiene, un audio).'
 TEXTO_CLIP_LARGO = f'Ese clip dura más de {MAX_SEGUNDOS_CLIP // 60} minutos: recórtalo antes de subirlo.'
@@ -251,6 +263,93 @@ def copiar_video(usuario, ruta_origen):
         archivo = File(origen, name=f'copia.{extension}')
         archivo.size = default_storage.size(ruta_origen)
         return guardar_subida(usuario, archivo)
+
+
+def _orden_cuadro(ruta, segundo, destino, alto):
+    return ['nice', '-n', '19', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', f'{segundo:.3f}', '-i', ruta,
+            '-frames:v', '1', '-an', *(['-vf', f'scale=-2:{alto}'] if alto else []), '-q:v', '4' if alto else '2', destino]
+
+
+def _clip_de(usuario, fuente):
+    """(ruta absoluta, medidas) de un clip de la persona, o lanza `ErrorIA`."""
+    if fuente.rsplit('.', 1)[-1] not in EXTENSIONES_VIDEO:
+        raise ErrorIA(TEXTO_FUENTE_FALTA)
+    ruta = ruta_absoluta(usuario, fuente)
+    medidas = sondear_clip(ruta) if ruta else None
+    if medidas is None:
+        raise ErrorIA(TEXTO_FUENTE_FALTA)
+    return ruta, medidas
+
+
+def tira_de_cuadros(usuario, fuente, ejecutar=subprocess.run):
+    """La tira de cuadros de un clip para la línea de tiempo: un solo JPEG con hasta `MAX_CUADROS` cuadros repartidos en todo el
+    clip (uno cada ~1,5 s), hecha con ffmpeg y guardada junto al clip (`<fuente>_t<n>_<ancho>.jpg`) para no repetirla. Devuelve
+    {url, cuadros, ancho, alto, duracion}. Lanza `ErrorIA`."""
+    from django.core.files.storage import default_storage
+    from PIL import Image
+    ruta, medidas = _clip_de(usuario, fuente)
+    base = fuente.rsplit('.', 1)[0]
+    carpeta = carpeta_de(usuario)
+    existentes = [m for m in (RE_TIRA.match(n) for n in default_storage.listdir(carpeta)[1]) if m and m.group('base') == base]
+    if existentes:
+        m = existentes[0]
+        return {'url': default_storage.url(f'{carpeta}/{m.group(0)}'), 'cuadros': int(m.group('n')), 'ancho': int(m.group('ancho')),
+                'alto': ALTO_CUADRO, 'duracion': medidas['duracion']}
+    cantidad = int(min(MAX_CUADROS, max(4, round(medidas['duracion'] / 1.5))))
+    temporal = tempfile.mkdtemp(prefix='edvid_')
+    try:
+        imagenes, limite = [], time.monotonic() + TOPE_CUADROS_SEG
+        for k in range(cantidad):
+            destino = os.path.join(temporal, f'{k}.jpg')
+            if time.monotonic() < limite:
+                try:
+                    ejecutar(_orden_cuadro(ruta, (k + 0.5) * medidas['duracion'] / cantidad, destino, ALTO_CUADRO), timeout=15,
+                             capture_output=True, check=False, stdin=subprocess.DEVNULL)
+                except (OSError, subprocess.TimeoutExpired):
+                    logger.warning('Editar video: no se pudo sacar un cuadro de la tira')
+            try:
+                with Image.open(destino) as cuadro:
+                    imagenes.append(cuadro.convert('RGB'))
+            except (OSError, ValueError):
+                imagenes.append(None)
+        validos = [i for i in imagenes if i is not None]
+        if not validos:
+            raise ErrorIA(TEXTO_SIN_CUADRO)
+        ancho = validos[0].width
+        tira = Image.new('RGB', (ancho * cantidad, ALTO_CUADRO), (20, 22, 26))
+        for k, imagen in enumerate(imagenes):
+            if imagen is not None:
+                tira.paste(imagen.resize((ancho, ALTO_CUADRO)), (k * ancho, 0))
+        salida = io.BytesIO()
+        tira.save(salida, 'JPEG', quality=70)
+    finally:
+        shutil.rmtree(temporal, ignore_errors=True)
+    from django.core.files.base import ContentFile
+    nombre = default_storage.save(f'{carpeta}/{base}_t{cantidad}_{ancho}.jpg', ContentFile(salida.getvalue()))
+    return {'url': default_storage.url(nombre), 'cuadros': cantidad, 'ancho': ancho, 'alto': ALTO_CUADRO, 'duracion': medidas['duracion']}
+
+
+def congelar_cuadro(usuario, fuente, segundo, ejecutar=subprocess.run):
+    """«Congelar cuadro»: saca el cuadro del clip en `segundo` (del clip original) a tamaño completo y lo guarda como una imagen
+    más de la persona. Devuelve la misma ficha que `guardar_subida` (una imagen). Lanza `ErrorIA`."""
+    from django.core.files.base import ContentFile
+    ruta, medidas = _clip_de(usuario, fuente)
+    instante = _numero(segundo, 0, max(0, medidas['duracion'] - 0.05), 0)
+    temporal = tempfile.mkdtemp(prefix='edvid_')
+    try:
+        destino = os.path.join(temporal, 'cuadro.jpg')
+        try:
+            ejecutar(_orden_cuadro(ruta, instante, destino, 0), timeout=30, capture_output=True, check=False, stdin=subprocess.DEVNULL)
+            with open(destino, 'rb') as archivo:
+                contenido = archivo.read()
+        except (OSError, subprocess.TimeoutExpired):
+            raise ErrorIA(TEXTO_SIN_CUADRO) from None
+    finally:
+        shutil.rmtree(temporal, ignore_errors=True)
+    if not contenido:
+        raise ErrorIA(TEXTO_SIN_CUADRO)
+    archivo = ContentFile(contenido, name='cuadro.jpg')
+    return guardar_subida(usuario, archivo)
 
 
 def _numero(valor, minimo, maximo, defecto):

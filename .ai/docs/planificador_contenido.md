@@ -2198,7 +2198,7 @@ acciones `edicion_*`), pantalla `_crear_ia_editar.html`, `crear_ia_editar.js` y 
 
 ## Editar video v2: línea de tiempo real (15-dic-2026)
 
-Primera parte del v2 (la segunda trae cuadros, voz en off y efectos con IA). Todo vive en el JSON de la edición
+Línea de tiempo con cuadros, textos libres y audio propio o con IA. Todo vive en el JSON de la edición
 (`datos['edicion']`): sin campos ni migraciones y las ediciones guardadas antes se abren igual (todo lo nuevo es opcional).
 
 - **JS partido por tema** (todos en `static/js/whatsapp/`, comparten `window.CIEditar`, que arma `crear_ia_editar.js`): el núcleo
@@ -2225,6 +2225,20 @@ Primera parte del v2 (la segunda trae cuadros, voz en off y efectos con IA). Tod
   audio de un códec normal, se tolera la carátula) y guardado con nombre propio; el nombre original solo se muestra (saneado).
 - **Música con IA**: la misma acción `musica_ia` de siempre (`musica_crear_ia.generar`, Lyria con la clave de Magnific): «Esto es lo
   que pasará», consumo con el modelo real y costo solo para el superusuario. Entra como pista en bucle con volumen bajo.
+- **Cuadros reales** (`edicion_cuadros`, `edicion_video.tira_de_cuadros`): cada clip tiene una tira de hasta 24 cuadros (uno cada ~1,5 s, un
+  solo JPEG de 120 px de alto, `<fuente>_t<n>_<ancho>.jpg` junto al clip, se hace una vez) sacada con ffmpeg `-ss` por cuadro (`nice`,
+  15 s por cuadro y 45 s en total; se pide al subir y al abrir, así que no frena la pantalla). La línea de tiempo la pinta dentro de
+  cada bloque, recortada al tramo que se usa, para elegir el cuadro exacto al arrastrar los bordes.
+- **Congelar cuadro** (`edicion_congelar`, `congelar_cuadro`): el cuadro del cabezal sale a tamaño completo, pasa por la misma
+  validación de imágenes y queda como una escena de 2 s entre las dos mitades del clip. **Quitar este tramo**: quitar una escena
+  entre dos cortes cierra el hueco (la línea de tiempo es continua).
+- **Efecto de sonido con IA** (`efecto_ia`, `musica_crear_ia.generar_efecto`): Sound Effects de Magnific con la misma clave que la
+  música. API leída en la doc oficial el 2026-12-15: https://docs.magnific.com/api-reference/sound-effects/post-sound-effects.md
+  (`POST /v1/ai/sound-effects`: `text` hasta 2500 caracteres, `duration_seconds` de 0,5 a 22, `loop`, `prompt_influence` de 0 a 1,
+  `webhook_url`; consulta `GET /v1/ai/sound-effects/{task-id}` con `generated[]`). El precio no se publica (tampoco en
+  `docs.magnific.com/pricing`): estimación de 0,01 USD por segundo, «por confirmar» y editable en Modelos y precios. «Esto es lo que
+  pasará», consumo con el modelo real (`magnific-sound-effects`, unidad segundo), tope de 20 por persona al día, costo solo al
+  superusuario. Como la música, se pide en la misma petición (no hay tarea que sobreviva a recargar a mitad de la espera).
 - **Arreglos de pantalla**: ya no hay desborde horizontal (1440 y 390 px), el panel derecho ya no recorta la transición «Zoom» y el
   control «Termina en» muestra su botón con clips largos.
 - Pruebas: `whatsapp/test_edicion_video.py` (velocidad, volumen, textos libres, pistas de audio, subida de audio y mezcla en el armado).

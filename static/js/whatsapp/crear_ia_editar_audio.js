@@ -60,6 +60,24 @@
         }).then(function () { boton.disabled = false; });
     }
 
+    function efectoIA(boton) {
+        var texto = A.$('[data-ed-efecto-texto]');
+        if (!texto.value.trim()) { estadoAudio('Describe el sonido que quieres, por ejemplo: aplausos de un público pequeño.'); texto.focus(); return; }
+        var bucle = A.$('[data-ed-efecto-bucle]').checked;
+        boton.disabled = true;
+        estadoAudio('Creando tu efecto con IA… suele tardar menos de un minuto. No cierres esta página.');
+        A.pedir({action: 'efecto_ia', descripcion: texto.value, segundos: A.$('[data-ed-efecto-segundos]').value, bucle: bucle ? '1' : '0'}).then(function (json) {
+            if (json.error || !json.musica) { throw new Error(json.message || ''); }
+            var segundos = json.musica.segundos || 5;
+            if (agregar({token: json.musica.token, tipo: 'efecto', nombre: json.musica.nombre || 'Efecto de sonido', inicio: A.redondear(estado.t),
+                salida: segundos, duracion: segundos, volumen: 1, repetir: bucle, url: json.musica.url})) {
+                estadoAudio('Efecto listo: muévelo en la línea de tiempo hasta el momento justo.');
+            }
+        }).catch(function (fallo) {
+            estadoAudio((fallo && fallo.message) || 'No se pudo crear el efecto.');
+        }).then(function () { boton.disabled = false; });
+    }
+
     function campoNumero(etiqueta, valor, minimo, alCambiar) {
         var rotulo = document.createElement('label');
         rotulo.textContent = etiqueta;
@@ -198,6 +216,7 @@
     A.panel.addEventListener('click', function (evento) {
         var boton = evento.target.closest('button');
         if (boton && boton.hasAttribute('data-ed-musica-ia')) { musicaIA(boton); }
+        else if (boton && boton.hasAttribute('data-ed-efecto-ia')) { efectoIA(boton); }
     });
     A.panel.addEventListener('change', function (evento) {
         var campo = evento.target;
