@@ -162,7 +162,7 @@
             programarGuardado();
         }
         $$('.ci-nav-pestanas [data-ci-ir]').forEach(function (boton) {
-            var activa = boton.dataset.ciIr === vista || (vista !== 'posts' && boton.dataset.ciIr === 'crear');
+            var activa = boton.dataset.ciIr === vista || (vista !== 'posts' && vista !== 'angulos' && boton.dataset.ciIr === 'crear');
             boton.classList.toggle('ci-nav-activa', activa);
             if (activa) { boton.setAttribute('aria-current', 'page'); } else { boton.removeAttribute('aria-current'); }
         });
@@ -1714,8 +1714,8 @@
         pintarVideoIA();
         espejar();
         pasara();
-        var vista = datos.vista === 'arte' || datos.vista === 'redes' ? datos.vista : 'crear';
-        if (vista !== 'crear' && !estado.token) { vista = 'crear'; }
+        var vista = datos.vista === 'arte' || datos.vista === 'redes' || datos.vista === 'angulos' ? datos.vista : 'crear';
+        if (vista !== 'crear' && vista !== 'angulos' && !estado.token) { vista = 'crear'; }
         ir(vista);
         if (estado.videoIA && vista === 'arte') { editor.abrirIA('video'); }
         estado.restaurando = false;

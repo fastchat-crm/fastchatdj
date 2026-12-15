@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_referencias.css?v1.0">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_angulos.css?v1.0">
 {% endblock %}
 
 {% block content %}
@@ -16,6 +17,7 @@
         <div class="ci-nav">
             <nav class="ci-nav-pestanas" aria-label="Generar con IA">
                 <button type="button" class="ci-nav-enlace ci-nav-activa" data-ci-ir="crear" aria-current="page">Crear post</button>
+                <button type="button" class="ci-nav-enlace" data-ci-ir="angulos">Ángulos del producto</button>
                 <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ posts.total }}</span></button>
                 {% if url_mi_marca %}
                     <a class="ci-nav-enlace" href="{{ url_mi_marca }}">Mi marca</a>
@@ -466,6 +468,8 @@
             </div>
         </section>
 
+        {% include 'whatsapp/planificador/_crear_ia_angulos.html' %}
+
         <section class="ci-vista" data-ci-vista="posts" aria-labelledby="ci-titulo-posts" hidden>
             <div class="row g-3 align-items-center mb-3">
                 <div class="col"><h1 class="ci-titulo mb-0" id="ci-titulo-posts">Mis posts</h1></div>
@@ -515,8 +519,9 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v2.9"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.0"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v1.8"></script>
+    <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.0"></script>
     <script src="/static/js/whatsapp/pauta_crear.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_ampliar.js?v1.2"></script>
 {% endblock %}
