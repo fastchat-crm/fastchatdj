@@ -279,6 +279,11 @@ def crearConIAView(request):
                 resultado = angulos_producto.estado(request.user, request.POST.get('id') or '')
                 resultado['consumos'] = consumos_crear_ia.ids(ficha) or resultado['consumos']
                 return JsonResponse({'error': False, **resultado})
+            if action == 'angulos_usar':
+                resultado = angulos_producto.a_post(request.user, request.POST.get('token') or '')
+                log('Usó una vista de su producto en un post nuevo en Generar con IA', request, 'add',
+                    obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
             if action == 'angulos_carrusel':
                 resultado = angulos_producto.a_carrusel(request.user, request.POST.get('tokens'))
                 log('Mandó las vistas de su producto a un carrusel en Generar con IA', request, 'add',

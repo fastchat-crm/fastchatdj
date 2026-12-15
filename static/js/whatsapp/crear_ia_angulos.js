@@ -400,10 +400,15 @@
         });
     }
 
-    function usar() {
-        if (estado.borrador) {
-            window.location.href = raiz.dataset.ciUrl + '?borrador=' + encodeURIComponent(estado.borrador);
-        }
+    function usar(boton) {
+        boton.disabled = true;
+        pedir({action: 'angulos_usar', token: boton.dataset.angUsar}).then(function (json) {
+            if (json.error || !json.to) { throw new Error(json.message || ''); }
+            window.location.href = json.to;
+        }).catch(function (fallo) {
+            error((fallo && fallo.message) || 'No se pudo abrir el post con esta vista.');
+            boton.disabled = false;
+        });
     }
 
     function vistasListas() {
@@ -470,7 +475,7 @@
         else if (boton.hasAttribute('data-ang-set')) { generar('set'); pintarPasara(4); }
         else if (boton.hasAttribute('data-ang-al-carrusel')) { alCarrusel(boton); }
         else if (boton.hasAttribute('data-ang-video')) { if (window.CIVideoProducto) { window.CIVideoProducto.abrirConVistas(vistasListas()); } }
-        else if (boton.dataset.angUsar) { usar(); }
+        else if (boton.dataset.angUsar) { usar(boton); }
         else if (boton.hasAttribute('data-ang-quitar')) {
             estado.token = '';
             $('[data-ang-subida]').hidden = true;

@@ -506,6 +506,20 @@ class AngulosFlujoTest(Pantallas):
         ajeno = self.post({'action': 'angulos_carrusel', 'tokens': json.dumps(tokens)}, self.supervisor).json()
         self.assertTrue(ajeno['error'])
 
+    def test_usar_en_un_post_abre_un_borrador_nuevo_de_publicacion_con_la_vista(self):
+        falso = FalsoMagnific()
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'derecha'}]))
+        token = self.estado(falso, pedida['id'])['vistas'][0]['token']
+        respuesta = self.post({'action': 'angulos_usar', 'token': token}).json()
+        self.assertFalse(respuesta['error'], respuesta)
+        post = BorradorCrearIA.objects.get(pk=respuesta['borrador'])
+        self.assertNotEqual(post.pk, pedida['borrador'])
+        self.assertEqual((post.datos['tipo'], post.datos['vista'], post.datos['elegido']), ('publicacion', 'arte', token))
+        self.assertEqual([i['token'] for i in post.imagenes], [token])
+        self.assertEqual(respuesta['to'], f'{CREAR}?borrador={post.pk}')
+        self.assertTrue(self.post({'action': 'angulos_usar', 'token': 'x' * 32}).json()['error'])
+        self.assertTrue(self.post({'action': 'angulos_usar', 'token': token}, self.supervisor).json()['error'])
+
     def test_la_pantalla_trae_la_seccion_sin_claves_ni_modelos_y_el_costo_solo_para_el_administrador(self):
         html = self.entrar(self.dueno).get(CREAR).content.decode()
         self.assertIn('data-ci-vista="angulos"', html)

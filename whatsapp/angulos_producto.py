@@ -476,6 +476,25 @@ def mirando(usuario, id_tarea):
     return bool(estado_compartido.get(f'{_llave(usuario, id_tarea)}:latido'))
 
 
+def a_post(usuario, token, nombre=''):
+    """«Usar en un post»: arma un borrador NUEVO de publicación con esa vista como imagen elegida y lo abre en «Diseña tu
+    arte», donde se le ponen los textos, el logo y la marca. No gasta IA. Devuelve {borrador, to}. Lanza `ErrorIA`."""
+    from urllib.parse import urlencode
+    from . import funciones_borradores_ia
+    from .funciones_crear_ia import URL_CREAR
+    token = token if isinstance(token, str) and crear_con_ia.RE_TOKEN.match(token) else ''
+    if not token or crear_con_ia.imagen_pendiente(usuario, token) is None:
+        raise crear_con_ia.ErrorIA(TEXTO_NO_ENCONTRADO)
+    titulo = f'Post con {str(nombre)[:60]}' if nombre else 'Post con el ángulo del producto'
+    datos = {'tipo': 'publicacion', 'vista': 'arte', 'idea': '', 'campos': {}, 'copy': '', 'hashtags': '', 'cuentas': [],
+             'consumos': [], 'imagenes': [{'token': token, 'propia': True}], 'elegido': token, 'titulo_borrador': titulo}
+    try:
+        borrador = funciones_borradores_ia.guardar(usuario, '', json.dumps(datos), json.dumps([token]), token)
+    except ValueError as ex:
+        raise crear_con_ia.ErrorIA(str(ex)) from None
+    return {'borrador': borrador.pk, 'to': f'{URL_CREAR}?{urlencode({"borrador": borrador.pk})}'}
+
+
 def a_carrusel(usuario, tokens_crudos):
     """«Mandar al carrusel»: arma un borrador de tipo carrusel con esas vistas (de 2 a 10, las listas de la persona) como
     diapositivas, sin títulos (los pone ella en el carrusel) y sin gastar IA. Devuelve {borrador, to}. Lanza `ErrorIA`."""
