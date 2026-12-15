@@ -120,7 +120,7 @@ def prompt_de(camara, escena, cantidad):
 
 
 def pedir(usuario, fotos_crudo, productos_crudo, camara, segundos, proporcion, sonido=False, escena='', borrador=None,
-          destino='generar_video', pieza_abierta=None, referencia='', modo='', desde=0, ref_segundos=15):
+          destino='generar_video', pieza_abierta=None, referencia='', modo='', desde=0, ref_segundos=10):
     """Crea la tarea del clip y la deja como un cambio de video (`cambio_video_ia.registrar`, con su `borrador` y `destino`).
     Devuelve {id, segundos}. Lanza `ErrorIA` (aviso en español, sin clave, modelo ni costo)."""
     from agents_ai import generacion_video as video

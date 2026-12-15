@@ -31,11 +31,14 @@ DIR_TEMPORAL = 'video_ref_tmp'
 VIDA_TEMPORAL_SEG = 3 * 3600
 SEGUNDOS_REFERENCIA = (5, 10, 15)
 MAX_SEGUNDOS_REFERENCIA = 15
+SEGUNDOS_POR_DEFECTO = 10
 MIN_SEGUNDOS_REFERENCIA = 2
 MAX_SEGUNDOS_COBRO = 30
 AREA_OBJETIVO = 1280 * 720
 RELACION = (0.45, 2.2)
 TOPE_FFMPEG_SEG = 180
+GRACIA_FFMPEG_SEG = 10
+AVISO_NUEVO = 'La IA genera un video nuevo que imita el movimiento (o el estilo) de tu video; no es el mismo video retocado.'
 MODOS = {'movimiento': 'Copiar el movimiento de la cámara', 'estilo': 'Copiar el estilo'}
 PROPORCIONES = {'9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1.0, '16:9': 16 / 9}
 MAX_PEDIDO = 400
@@ -45,14 +48,14 @@ TEXTO_REF_INVALIDA = 'No se pudo leer ese video. Sube un MP4, MOV o WebM normal.
 TEXTO_SIN_REFERENCIA = 'Elige o sube el video de referencia.'
 TEXTO_MODO = 'Elige qué copiar del video: el movimiento de la cámara o el estilo.'
 TEXTO_CAMBIO = 'Cuenta qué quieres cambiar en el video.'
-TEXTO_PASARA_CAMBIO = ('Se generará 1 clip de {segundos} s con IA que sigue el movimiento de tu video (se usan sus primeros {ref} s) y '
-                       'aplica el cambio que pediste{fotos}. Es una versión nueva: no conserva cada cuadro del original. Se cobra la '
-                       'duración del clip más los {ref} s del video de referencia. Tarda unos minutos y puedes seguir trabajando. '
-                       'Tu video no cambia hasta que pulses «Usar». Cuenta para el tope de IA del mes.')
-TEXTO_PASARA_COPIA = ('Se generará 1 clip de {segundos} s con IA: tu producto, igual que en las fotos, {modo} de tu video de referencia '
-                      '(se usan {ref} s). No copia a las personas ni los textos del video. Se cobra la duración del clip más los {ref} s '
-                      'de la referencia. Tarda unos minutos y puedes seguir trabajando. El clip queda en tu borrador. Cuenta para el '
-                      'tope de IA del mes.')
+TEXTO_PASARA_CAMBIO = (AVISO_NUEVO + ' Se generará 1 clip de {segundos} s que sigue el movimiento de tu video (se usan sus primeros {ref} s) y '
+                       'aplica el cambio que pediste{fotos}. Se cobran el clip nuevo más los segundos del video de referencia (tope de '
+                       '30 s): como máximo {maximo} s. Tarda unos minutos y puedes seguir trabajando. Tu video no cambia hasta que '
+                       'pulses «Usar». Cuenta para el tope de IA del mes.')
+TEXTO_PASARA_COPIA = ('La IA genera un video nuevo que imita {modo} de tu video; no es el mismo video retocado. Se generará 1 clip de '
+                      '{segundos} s con tu producto, igual que en las fotos. No copia a las personas, los textos ni los logos del video. '
+                      'Se cobran {cobro} s: {segundos} s de tu clip + {ref} s del video de referencia (tope de 30 s). Tarda unos minutos y '
+                      'puedes seguir trabajando. El clip queda en tu borrador. Cuenta para el tope de IA del mes.')
 
 
 def _base_publica():
@@ -78,7 +81,8 @@ def medidas_objetivo(ancho, alto):
 def comando(origen, salida, desde, segundos, ancho, alto):
     w, h = medidas_objetivo(ancho, alto)
     filtro = f'scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=30,format=yuv420p'
-    return ['nice', '-n', '19', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', f'{desde:.2f}', '-t',
+    return ['timeout', '-k', str(GRACIA_FFMPEG_SEG), str(TOPE_FFMPEG_SEG), 'nice', '-n', '19', 'ffmpeg', '-hide_banner', '-loglevel', 'error',
+            '-nostdin', '-y', '-threads', '2', '-ss', f'{desde:.2f}', '-t',
             f'{segundos:.2f}', '-i', origen, '-vf', filtro, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
             '-movflags', '+faststart', '-map_metadata', '-1', salida]
 
@@ -87,10 +91,10 @@ def _segundos(valor):
     try:
         return min(max(int(valor), MIN_SEGUNDOS_REFERENCIA), MAX_SEGUNDOS_REFERENCIA)
     except (TypeError, ValueError):
-        return MAX_SEGUNDOS_REFERENCIA
+        return SEGUNDOS_POR_DEFECTO
 
 
-def preparar(origen, desde=0, segundos=MAX_SEGUNDOS_REFERENCIA, ejecutar=subprocess.run):
+def preparar(origen, desde=0, segundos=SEGUNDOS_POR_DEFECTO, ejecutar=subprocess.run):
     """Valida el video `origen` (ruta absoluta), lo recorta y lo normaliza como referencia y devuelve
     (ruta relativa temporal, URL https pública, segundos reales, ancho, alto del original). Lanza `ErrorIA`."""
     from django.core.files.storage import default_storage
@@ -112,7 +116,7 @@ def preparar(origen, desde=0, segundos=MAX_SEGUNDOS_REFERENCIA, ejecutar=subproc
     destino = os.path.join(default_storage.path(carpeta), 'ref.mp4')
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     try:
-        resultado = ejecutar(comando(origen, destino, desde, reales, medidas['ancho'], medidas['alto']), timeout=TOPE_FFMPEG_SEG,
+        resultado = ejecutar(comando(origen, destino, desde, reales, medidas['ancho'], medidas['alto']), timeout=TOPE_FFMPEG_SEG + GRACIA_FFMPEG_SEG + 5,
                              capture_output=True, check=False, stdin=subprocess.DEVNULL)
         correcto = getattr(resultado, 'returncode', 1) == 0 and os.path.exists(destino) and os.path.getsize(destino) > 0
     except (OSError, subprocess.TimeoutExpired):
@@ -213,7 +217,7 @@ def pedir_cambio(usuario, perfil, clave, origen, pedido, fotos, borrador=None, p
     """«Cambiar este video con IA»: `origen` es la ruta absoluta del video; `fotos` son los JPEG opcionales del producto (hasta 4).
     Devuelve {id, segundos}. Lanza `ErrorIA`."""
     ref = preparar(origen)
-    segundos = min(max(ref[2], 4), 15)
+    segundos = min(max(ref[2], 4), MAX_SEGUNDOS_REFERENCIA)
     return _pedir_tarea(usuario, perfil, clave, ref, prompt_cambio(pedido, len(fotos)), fotos, segundos,
                         proporcion_de(ref[3], ref[4]), False, borrador, 'video_ia', pieza_abierta)
 
@@ -234,7 +238,7 @@ def cambiar_desde(usuario, perfil, clave, origen, pedido, fotos_crudo, productos
 def contexto():
     """Textos y opciones de la pantalla: copiar el movimiento o el estilo de un video, y «esto es lo que pasará» de cada modo."""
     return {'disponible': disponible(), 'modos': list(MODOS.items()), 'segundos': list(SEGUNDOS_REFERENCIA),
-            'pasara_cambio': TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 15', ref='15', fotos=' (y tus fotos del producto, si las agregas)'),
+            'pasara_cambio': TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 10', ref='10', maximo='20', fotos=' (y tus fotos del producto, si las agregas)'),
             'pasara_copia': TEXTO_PASARA_COPIA}
 
 

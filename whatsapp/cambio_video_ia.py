@@ -105,11 +105,11 @@ def texto_pasara(admin=False):
     from agents_ai.providers import magnific
     from . import video_referencia
     if clave is not None and magnific.es_de_magnific(clave) and video_referencia.disponible():
-        texto = video_referencia.TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 15', ref='15', fotos='')
+        texto = video_referencia.TEXTO_PASARA_CAMBIO.format(segundos='de 4 a 10', ref='10', maximo='20', fotos='')
         if not admin:
             return texto
         precio = costos_ia.precio_por_unidad(magnific.MODELO_SEEDANCE, 'segundo')
-        return texto + (f' Costo estimado: hasta ≈{precio * 30:.2f} USD (sin confirmar), que se suma al consumo de IA del cliente.'.replace('.', ',', 1)
+        return texto + (f' Costo estimado: hasta ≈{precio * 20:.2f} USD (sin confirmar), que se suma al consumo de IA del cliente.'.replace('.', ',', 1)
                         if precio else ' Se suma al consumo de IA del cliente.')
     if not admin:
         return texto + ' Cuenta para el tope de IA del mes.'

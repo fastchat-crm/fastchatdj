@@ -168,7 +168,7 @@ def crearConIAView(request):
                         request.POST.get('segundos'), request.POST.get('proporcion') or '', request.POST.get('sonido') == '1',
                         request.POST.get('escena') or '', borrador=borrador, destino=destino,
                         referencia=request.POST.get('referencia') or '', modo=request.POST.get('modo') or '',
-                        desde=request.POST.get('desde') or 0, ref_segundos=request.POST.get('ref_segundos') or 15))
+                        desde=request.POST.get('desde') or 0, ref_segundos=request.POST.get('ref_segundos') or 10))
                 log(f'Pidió un video con su producto a la IA en Generar con IA ({resultado["segundos"]} s)', request, 'change',
                     obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'borrador': borrador_id or '',

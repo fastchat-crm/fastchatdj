@@ -68,6 +68,8 @@ class NormalizarTest(SimpleTestCase):
         origen = clip(os.path.join(carpeta, 'o.mp4'), segundos=6, audio=True)
         with override_settings(MEDIA_ROOT=MEDIOS, BASE_URL_PRODUCCION=PUBLICA):
             ruta, url, segundos, ancho, alto = video_referencia.preparar(origen, desde=1, segundos=4)
+            self.assertEqual(video_referencia.comando('a', 'b', 0, 5, 540, 960)[:6], ['timeout', '-k', '10', '180', 'nice', '-n'])
+            self.assertIn('-threads', video_referencia.comando('a', 'b', 0, 5, 540, 960))
             self.assertRegex(ruta, r'^video_ref_tmp/[0-9a-f]{32}/ref\.mp4$')
             self.assertTrue(url.startswith(PUBLICA + '/') and url.endswith('/ref.mp4'))
             medidas = ev.sondear_clip(default_storage.path(ruta))
@@ -93,7 +95,7 @@ class NormalizarTest(SimpleTestCase):
         with override_settings(BASE_URL_PRODUCCION=PUBLICA):
             contexto = video_referencia.contexto()
         self.assertTrue(contexto['disponible'])
-        for marca in ('{segundos}', '{modo}', '{ref}'):
+        for marca in ('{segundos}', '{modo}', '{ref}', '{cobro}'):
             self.assertIn(marca, contexto['pasara_copia'])
         self.assertEqual([c for c, _n in contexto['modos']], ['movimiento', 'estilo'])
 
@@ -143,8 +145,10 @@ class PedidoTest(ConClaveDeMagnific):
         self.assertEqual(len(self.temporales()), 1)
         estilo = FalsoSeedance()
         cambio_video_ia.estado_compartido.delete(cambio_video_ia._llave_en_curso(self.dueno))
-        self.copia(estilo, modo='estilo')
+        por_defecto = self.copia(estilo, modo='estilo')
         self.assertIn('Match the visual style', estilo.creadas[0][1]['prompt'])
+        cambio = cambio_video_ia.estado_compartido.get(cambio_video_ia._llave(self.dueno, por_defecto['id']))
+        self.assertEqual(cambio['duracion_cobro'], 16)
 
     def test_al_terminar_se_cobra_con_los_segundos_de_la_referencia_y_se_borra_el_temporal(self):
         falso = FalsoSeedance()
@@ -216,9 +220,10 @@ class PedidoTest(ConClaveDeMagnific):
 
     def test_lo_que_pasara_del_cambio_dice_que_es_una_version_nueva_y_el_costo_solo_va_al_administrador(self):
         cliente = cambio_video_ia.texto_pasara(False)
-        self.assertIn('Es una versión nueva', cliente)
+        self.assertIn('no es el mismo video retocado', cliente)
+        self.assertIn('como máximo 20 s', cliente)
         self.assertNotIn('Costo estimado', cliente)
-        self.assertIn('Costo estimado: hasta ≈3,00 USD (sin confirmar)', cambio_video_ia.texto_pasara(True))
+        self.assertIn('Costo estimado: hasta ≈2,00 USD (sin confirmar)', cambio_video_ia.texto_pasara(True))
         with override_settings(BASE_URL_PRODUCCION=''):
             self.assertIn('a partir del cuadro que ves', cambio_video_ia.texto_pasara(False))
 
