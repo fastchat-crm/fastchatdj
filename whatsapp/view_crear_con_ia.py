@@ -48,7 +48,7 @@ from core.funciones import addData, log, secure_module
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
-from . import (cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
+from . import (angulos_producto, cambio_video_ia, consumos_crear_ia, crear_con_ia, crear_ia_carrusel_reel, crear_ia_descargas,
                funciones_borradores_ia,
                funciones_crear_ia, musica_crear_ia, pauta_publicacion, planificador)
 from .planificador import SinPermiso
@@ -224,6 +224,24 @@ def crearConIAView(request):
                 return JsonResponse({'error': False, 'token': subida['token'],
                                      'url': f'{url}?{urlencode({"ia_imagen": subida["token"]})}',
                                      'video': crear_con_ia.ruta_video_de_variante(request.user, subida['token'])})
+            if action == 'angulos_pedir':
+                resultado, borrador = funciones_borradores_ia.con_borrador(
+                    request.user, request.POST.get('borrador'), 'publicacion', 'angulos',
+                    lambda id_borrador: angulos_producto.pedir(
+                        request.user, request.POST.get('token') or '', request.POST.get('producto') or '',
+                        request.POST.get('poses') or '', id_borrador, request.POST.get('nombre') or ''))
+                log('Pidió vistas de su producto con IA en Generar con IA', request, 'change', obj=request.user.pk)
+                return JsonResponse({'error': False, **resultado, 'borrador': borrador,
+                                     'consumos': consumos_crear_ia.ids(ficha)})
+            if action == 'angulos_estado':
+                resultado = angulos_producto.estado(request.user, request.POST.get('id') or '')
+                resultado['consumos'] = consumos_crear_ia.ids(ficha) or resultado['consumos']
+                return JsonResponse({'error': False, **resultado})
+            if action == 'angulos_carrusel':
+                resultado = angulos_producto.a_carrusel(request.user, request.POST.get('tokens'))
+                log('Mandó las vistas de su producto a un carrusel en Generar con IA', request, 'add',
+                    obj=resultado['borrador'])
+                return JsonResponse({'error': False, **resultado})
             if action == 'reel_armado':
                 contenido, tipo_contenido, nombre = crear_ia_descargas.armar_reel(request.user, request.POST)
                 log('Descargó su reel ya armado en otros formatos desde Generar con IA', request, 'change',
@@ -384,6 +402,7 @@ def crearConIAView(request):
             'puede_crear': crear_con_ia.disponible(request.user),
             'no_disponible': crear_con_ia.motivo_no_disponible(request.user, es_administrador_ia(request.user, request)),
             'ct': crear_ia_carrusel_reel.contexto(request.user, es_administrador_ia(request.user, request)),
+            'angulos': angulos_producto.contexto(request.user, es_administrador_ia(request.user, request)),
             'pauta': pauta_publicacion.contexto(request.user),
             'producto': crear_con_ia.contexto_producto(request.user),
             'musica': musica_crear_ia.contexto(request.user, es_administrador_ia(request.user, request)),

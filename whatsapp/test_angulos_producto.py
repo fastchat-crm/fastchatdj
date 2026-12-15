@@ -239,14 +239,29 @@ class AngulosFlujoTest(Pantallas):
         consumo = ConsumoTokenIA.objects.get(accion='cambiar_angulo')
         self.assertEqual(consumo.modelo, 'gemini-2.5-flash-image')
 
-    def test_si_falla_y_no_hay_respaldo_avisa_sin_detalles_del_proveedor(self):
+    def test_sin_gemini_el_respaldo_es_flux_con_la_misma_clave_de_magnific(self):
+        falso = FalsoMagnific('FAILED')
+        pedida = self.pedir(falso, self.foto(), json.dumps([{'giro': 'atras'}]))
+        self.estado(falso, pedida['id'])
+        self.sin_pausa(pedida['id'])
+        with mock.patch('agents_ai.generacion_camara.generacion_imagen.generar_imagenes', return_value=[jpeg(512, 512)]) as flux:
+            estado = self.estado(falso, pedida['id'])
+        self.assertEqual(estado['estado'], 'listo', estado)
+        self.assertIn('back view', flux.call_args.args[1])
+        self.assertEqual(flux.call_args.kwargs['imagen_entrada'][:2], b'\xff\xd8')
+
+    def test_si_tambien_falla_el_respaldo_avisa_sin_detalles_del_proveedor(self):
+        from agents_ai.generacion_imagen import ErrorImagen
         falso = FalsoMagnific('FAILED')
         pedida = self.pedir(falso, self.foto(), json.dumps([{}]))
-        estado = self.estado(falso, pedida['id'])
+        self.estado(falso, pedida['id'])
+        self.sin_pausa(pedida['id'])
+        with mock.patch('agents_ai.generacion_camara.generacion_imagen.generar_imagenes', side_effect=ErrorImagen('error', 500)):
+            estado = self.estado(falso, pedida['id'])
         self.assertEqual(estado['estado'], 'error')
         self.assertEqual(estado['vistas'][0]['message'], angulos_producto.TEXTO_FALLO)
         self.assertFalse(ConsumoTokenIA.objects.filter(accion='cambiar_angulo').exists())
-        self.assertEqual(default_storage.listdir('angulos_tmp')[0], [])
+        self.assertFalse(default_storage.exists('angulos_tmp') and default_storage.listdir('angulos_tmp')[0])
 
     def test_sin_foto_con_pedido_raro_o_sin_permiso_avisa_y_no_llama_a_nadie(self):
         falso = FalsoMagnific()
@@ -257,7 +272,7 @@ class AngulosFlujoTest(Pantallas):
         asesor = self.pedir(falso, self.foto(), json.dumps([{}]), usuario=self.asesor)
         self.assertTrue(asesor['error'])
         self.assertEqual(falso.creadas, [])
-        self.assertEqual(default_storage.listdir('angulos_tmp')[0], [] if default_storage.exists('angulos_tmp') else [])
+        self.assertFalse(default_storage.exists('angulos_tmp') and default_storage.listdir('angulos_tmp')[0])
 
     def test_otro_usuario_no_ve_el_estado_de_las_vistas(self):
         falso = FalsoMagnific()
@@ -294,7 +309,7 @@ class AngulosFlujoTest(Pantallas):
         respuesta = self.post({'action': 'angulos_carrusel', 'tokens': json.dumps(tokens)}).json()
         self.assertFalse(respuesta['error'], respuesta)
         carrusel = BorradorCrearIA.objects.get(pk=respuesta['borrador'])
-        self.assertEqual(carrusel.tipo, 'carrusel')
+        self.assertEqual(carrusel.datos['tipo'], 'carrusel')
         self.assertEqual([d['token'] for d in carrusel.datos['carrusel']['diapositivas']], tokens)
         self.assertEqual(len(carrusel.imagenes), 4)
         self.assertEqual(respuesta['to'], f'{CREAR}?borrador={carrusel.pk}')
@@ -310,12 +325,11 @@ class AngulosFlujoTest(Pantallas):
         self.assertEqual(html.count('name="ang_giro"'), 8)
         self.assertIn('/static/js/whatsapp/crear_ia_angulos.js?v', html)
         self.assertIn('/static/css/whatsapp/crear_ia_angulos.css?v', html)
-        for prohibido in ('change-camera', 'flux', 'gemini', 'USD', 'por confirmar'):
-            self.assertNotIn(prohibido, html.lower().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
-                             if prohibido != 'usd' else '')
         zona = html.split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]
         self.assertNotIn('data-ang-ve-costos', zona)
         self.assertNotIn('USD', zona)
+        for prohibido in ('change-camera', 'flux', 'gemini', 'magnific', 'por confirmar'):
+            self.assertNotIn(prohibido, zona.lower())
         self.dueno.is_superuser = True
         self.dueno.save()
         admin = self.entrar(self.dueno).get(CREAR).content.decode().split('data-ci-vista="angulos"')[1].split('data-ci-vista="posts"')[0]

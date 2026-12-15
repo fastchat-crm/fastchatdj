@@ -2079,3 +2079,33 @@ Lógica en `whatsapp/crear_ia_descargas.py` (sin request) y, para el carrusel, `
   `data-ci-reel-zip` (acción `reel_armado`): baja el MP4 final ya armado (`video_subido` o el de la cola, `video`) en los
   cuatro formatos, sin capa nueva (el arte ya va puesto), con `LEEME.txt` y el texto del post; si aún no tiene MP4,
   avisa lo mismo. Sin IA y sin cola nueva (`arte_video.renderizar` acepta `capa_png=None` con `desenfocar`).
+
+## Ángulos del producto (15-dic-2026)
+
+Idea de la app «Gen Angles» de Canva, aprobada por el dueño el 14-dic: en Generar con IA, nueva pestaña **Ángulos del producto**
+(sección `data-ci-vista="angulos"`, parcial `_crear_ia_angulos.html`, `crear_ia_angulos.js`, `crear_ia_angulos.css`). La persona
+elige la foto de su producto (de «Material de la empresa», los `ProductoIA` con foto de su marca, o una que suba con
+`arte_subir`) y la vista con tres controles: **giro** (círculo de 8 posiciones, 0/45/…/315°), **altura** (4: desde abajo -30,
+a la altura de los ojos 0, alto 30, desde arriba 60) y **distancia** (3: detalle, medio, completo → zoom 8/5/2). La IA genera
+el mismo producto visto desde ese ángulo. «Set para carrusel» pide 4 vistas (frente, 3/4, lado y detalle) con la misma semilla.
+
+- **Motor** (`agents_ai/generacion_camara.py`): Magnific Change Camera (`POST /v1/ai/image-change-camera`, tarea asíncrona;
+  `image` es una URL https pública, no base64) con la misma clave de Magnific de las imágenes. La foto espera unos minutos en
+  `media/angulos_tmp/<32 hex>/foto.jpg` (BASE_URL_PRODUCCION + /media/…, nombre no adivinable) y se borra al cerrar la tarea; el
+  cron borra las que queden sin cerrar (3 h). **Respaldo** si la tarea falla o la clave no es de Magnific: Gemini
+  `gemini-2.5-flash-image` (la clave de respaldo de la de imágenes si es de Gemini, `providers/gemini_imagen.py`) o, con clave de
+  Magnific, FLUX.2 Pro editando la foto con la frase de la pose (el vocabulario de la LoRA de 96 poses: «right side view elevated
+  shot medium shot»). El respaldo es síncrono, una vista por consulta.
+- **Flujo** (`whatsapp/angulos_producto.py`, acciones `angulos_pedir`, `angulos_estado`, `angulos_carrusel`): como el cambio de video
+  (`cambio_video_ia`): tarea en el estado compartido con índice `LLAVE_PENDIENTES`, el navegador pregunta cada 4 s y el cron
+  `sondear_generaciones_ia.py` (`generaciones_ia_fondo._sondear_angulos`) la avanza y avisa si la persona se fue. Sin Celery ni cron
+  nuevo. Una tarea por persona a la vez y tope de `MAX_VISTAS_DIA` (40) vistas por marca y día.
+- **Borrador**: las vistas listas pasan a disco y quedan en un borrador (`funciones_borradores_ia.unir_angulos`, `datos['angulos']`):
+  sobreviven a recargar, salen en Mis posts y se bajan con «Solo descargar». «Usar en un post» abre ese borrador en Crear post;
+  «Mandar al carrusel» arma otro borrador de tipo carrusel con las vistas como diapositivas, sin títulos.
+- **Consumo y costo**: una fila de `ConsumoTokenIA` por vista (acción `cambiar_angulo`, unidad imagen, modelo
+  `magnific-change-camera`; con respaldo, el modelo del respaldo). Precio **por confirmar**: `crm/costos_ia.PRECIOS_USD_POR_UNIDAD`
+  lo estima en 0,05 USD (como FLUX.2 Pro) y `PRECIOS_POR_CONFIRMAR` lo marca; solo el administrador ve el costo. Topes, permiso del
+  cliente y cortes de `ia_disponible` como las demás generaciones.
+- El logo y los textos reales no los dibuja la IA: van encima con `arte_compositor` como en cualquier imagen.
+- Pruebas: `whatsapp/test_angulos_producto.py` (Magnific y Gemini simulados; ninguna llamada real).

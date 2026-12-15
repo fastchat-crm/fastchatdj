@@ -165,10 +165,12 @@ def _leer_temporal(ruta):
 
 
 def _borrar_temporal(ruta):
+    import os
+    import shutil
     from django.core.files.storage import default_storage
     if str(ruta).startswith(DIR_TEMPORAL + '/') and '..' not in str(ruta):
         try:
-            default_storage.delete(ruta)
+            shutil.rmtree(os.path.dirname(default_storage.path(ruta)), ignore_errors=True)
         except OSError:
             logger.warning('Ángulos del producto: no se pudo borrar la foto temporal')
 
@@ -187,7 +189,7 @@ def limpiar_temporales(ahora=None):
         ruta = f'{DIR_TEMPORAL}/{carpeta}/foto.jpg'
         try:
             if ahora - os.path.getmtime(default_storage.path(ruta)) > VIDA_TEMPORAL_SEG:
-                default_storage.delete(ruta)
+                _borrar_temporal(ruta)
                 borradas += 1
         except OSError:
             continue

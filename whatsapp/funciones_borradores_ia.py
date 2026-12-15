@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)
 DIR_BORRADORES = 'crear_ia'
 MAX_IMAGENES = 24
 MAX_RESULTADOS = 10
+MAX_VISTAS_ANGULOS = 12
 MAX_DATOS = 60000
 DIAS_INACTIVO = 30
 LIMITE_LISTA = 24
@@ -295,6 +296,8 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                                                        consumos_crear_ia.validos(usuario, datos.get('consumos')))
             if (borrador.datos or {}).get('titulo_borrador') and not datos.get('titulo_borrador'):
                 datos['titulo_borrador'] = borrador.datos['titulo_borrador']
+            if (borrador.datos or {}).get('angulos') and not datos.get('angulos'):
+                datos['angulos'] = borrador.datos['angulos']
             firma = _firma_arte(datos, elegido) if elegido else ''
             cambio_miniatura = bool(elegido) and ((borrador.datos or {}).get('firma_miniatura') != firma
                                                   or not borrador.miniatura)
@@ -598,6 +601,8 @@ def _lugar_tarea(datos, destino):
     """(dict, clave) donde la pantalla guarda la tarea de ese destino dentro de `datos`."""
     if destino == 'video_ia':
         return datos, 'video_ia'
+    if destino == 'angulos':
+        return datos, 'angulos_tarea'
     campo = 'reel' if destino == 'reel' else 'generar_video'
     if not isinstance(datos.get(campo), dict):
         datos[campo] = {}
@@ -699,6 +704,53 @@ def unir_video(usuario, cambio, ahora=None):
         borrador.save()
     if resultado['estado'] == cambio_video_ia.LISTO and not token:
         logger.info('Crear con IA: el clip %s terminó pero su borrador ya no lo esperaba', resultado['id'])
+    return borrador
+
+
+def unir_angulos(usuario, tarea, ahora=None):
+    """Pone en el borrador de la tarea de «Ángulos del producto» (ya cerrada) sus vistas listas: pasan a disco como las
+    demás imágenes (primera como elegida y miniatura si no había), quedan anotadas en `datos['angulos']` con su etiqueta
+    (o el aviso de las que fallaron) y su consumo entra en `consumos`. Devuelve el borrador o None (sin borrador, de otra
+    persona o ya enviado)."""
+    from . import consumos_crear_ia
+    borrador = buscar(usuario, tarea.get('borrador')) if tarea.get('borrador') else None
+    if borrador is None:
+        return None
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        borrador = _modelo().objects.select_for_update().get(pk=borrador.pk)
+        datos = dict(borrador.datos or {})
+        imagenes = list(borrador.imagenes or [])
+        vistas = []
+        for vista in tarea.get('vistas') or []:
+            fila = {'n': vista['n'], 'etiqueta': vista['pose']['etiqueta'], 'estado': vista['estado'],
+                    'token': vista.get('token') or '', 'message': vista.get('motivo') or ''}
+            jpeg = crear_con_ia.imagen_pendiente(usuario, fila['token']) if fila['token'] else None
+            if jpeg and not any(isinstance(i, dict) and i.get('token') == fila['token'] for i in imagenes):
+                imagenes.append({'token': fila['token'], 'ruta': _guardar_imagen(usuario, fila['token'], jpeg, ahora),
+                                 'tipo': 'publicacion', 'video': ''})
+            vistas.append(fila)
+        previas = (datos.get('angulos') or {}).get('vistas') or []
+        datos['angulos'] = {'tarea': tarea['id'], 'nombre': tarea.get('nombre') or '',
+                            'vistas': (previas + [v for v in vistas if v['token']])[-MAX_VISTAS_ANGULOS:],
+                            'avisos': [v['message'] for v in vistas if v['message']][:1]}
+        datos['angulos_tarea'] = None
+        datos['vista'] = 'angulos'
+        if not datos.get('titulo_borrador'):
+            datos['titulo_borrador'] = (f'Ángulos de {tarea["nombre"]}' if tarea.get('nombre') else 'Ángulos del producto')[:120]
+        primera = next((v['token'] for v in vistas if v['token']), '')
+        if primera and not datos.get('elegido'):
+            datos['elegido'] = primera
+        datos['consumos'] = consumos_crear_ia.unir(datos.get('consumos'), tarea.get('consumos'))
+        borrador.datos = datos
+        borrador.titulo = _titulo(datos)
+        borrador.imagenes = imagenes
+        borrador.fecha_actividad = ahora
+        if primera and not borrador.miniatura:
+            jpeg = next((_leer(i['ruta']) for i in imagenes if i.get('token') == primera), None)
+            if jpeg:
+                borrador.miniatura.save('miniatura.jpg', _miniatura(jpeg), save=False)
+        borrador.save()
     return borrador
 
 

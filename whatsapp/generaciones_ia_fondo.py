@@ -15,7 +15,7 @@ import logging
 
 from django.utils.html import escape
 
-from . import cambio_video_ia, consumos_crear_ia, estado_compartido
+from . import angulos_producto, cambio_video_ia, consumos_crear_ia, estado_compartido
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +57,58 @@ def avisar(usuario, cambio):
     return True
 
 
+def avisar_angulos(usuario, tarea):
+    """Notificación de la campana y push con el resultado de las vistas del producto. Nunca lanza."""
+    from seguridad.models import Notificacion
+    from .funciones_crear_ia import URL_CREAR
+    listo = tarea.get('estado') == angulos_producto.LISTO
+    titulo = 'Tus vistas del producto están listas' if listo else 'No se pudieron generar tus vistas del producto'
+    cuerpo = ('Tus vistas con IA terminaron de generarse. Ábrelas en Generar con IA para revisarlas y usarlas.' if listo
+              else next((v.get('motivo') for v in tarea.get('vistas') or [] if v.get('motivo')), '') or angulos_producto.TEXTO_FALLO)
+    url = f'{URL_CREAR}?borrador={int(tarea["borrador"])}' if tarea.get('borrador') else URL_CREAR
+    try:
+        Notificacion.objects.create(destinatario=usuario, titulo=titulo, cuerpo=escape(cuerpo), url=url,
+                                    tipo=TIPO_LISTO if listo else TIPO_ERROR, prioridad=PRIORIDAD)
+    except Exception:
+        logger.exception('Generar con IA: no se pudo crear el aviso de las vistas %s', tarea.get('id'))
+        return False
+    try:
+        from core.notificacion_config import enviar_not_push
+        enviar_not_push(usuario, titulo, cuerpo, url)
+    except Exception:
+        logger.warning('Generar con IA: no se pudo mandar el push de las vistas %s', tarea.get('id'))
+    return True
+
+
+def _sondear_angulos(resumen, ahora=None):
+    """Avanza las tareas de «Ángulos del producto» en curso (índice `angulos_producto.LLAVE_PENDIENTES`) y avisa si la persona
+    ya no estaba mirando; limpia las fotos temporales que quedaron sin cerrar."""
+    for miembro in estado_compartido.miembros(angulos_producto.LLAVE_PENDIENTES):
+        usuario_id, _sep, id_tarea = miembro.partition(':')
+        usuario = _usuario(usuario_id)
+        if usuario is None or not id_tarea.isalnum() or len(id_tarea) > 32:
+            estado_compartido.quitar_de_conjunto(angulos_producto.LLAVE_PENDIENTES, miembro)
+            continue
+        ficha = consumos_crear_ia.empezar()
+        try:
+            tarea, cerrada = angulos_producto.avanzar(usuario, id_tarea, ahora=ahora)
+        except Exception as ex:
+            logger.error('Generar con IA: las vistas %s fallaron al revisarlas (%s)', id_tarea, type(ex).__name__)
+            continue
+        finally:
+            consumos_crear_ia.terminar(ficha)
+        if tarea is None or tarea.get('estado') != angulos_producto.GENERANDO:
+            estado_compartido.quitar_de_conjunto(angulos_producto.LLAVE_PENDIENTES, miembro)
+        if tarea is None or not cerrada:
+            if tarea is not None and tarea.get('estado') == angulos_producto.GENERANDO:
+                resumen['en_curso'] += 1
+            continue
+        resumen['listos' if tarea['estado'] == angulos_producto.LISTO else 'errores'] += 1
+        if not angulos_producto.mirando(usuario, id_tarea) and avisar_angulos(usuario, tarea):
+            resumen['avisos'] += 1
+    angulos_producto.limpiar_temporales()
+
+
 def _usuario(usuario_id):
     from autenticacion.models import Usuario
     if not str(usuario_id).isdigit():
@@ -90,4 +142,5 @@ def sondear_pendientes(ahora=None, **opciones):
         resumen['listos' if cambio['estado'] == cambio_video_ia.LISTO else 'errores'] += 1
         if not cambio_video_ia.mirando(usuario, id_cambio) and avisar(usuario, cambio):
             resumen['avisos'] += 1
+    _sondear_angulos(resumen, ahora)
     return resumen
