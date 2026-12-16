@@ -51,7 +51,7 @@ PROPORCIONES = (('9:16', 'Vertical 9:16 · Reels, TikTok e Historias'), ('4:5', 
 MAX_FOTOS = 4
 MAX_ESCENA = 400
 DESTINOS = ('generar_video', 'reel')
-TEXTO_CLAVE_NO_SIRVE = ('El video con tu producto necesita la IA de video de Magnific, que no está disponible por ahora. '
+TEXTO_CLAVE_NO_SIRVE = ('El video con tu producto no está disponible con la IA de video de la plataforma por ahora. '
                         'Avisa al administrador de la plataforma.')
 TEXTO_SIN_FOTOS = f'Elige de 1 a {MAX_FOTOS} fotos de tu producto.'
 TEXTO_MUCHAS_FOTOS = f'Puedes usar hasta {MAX_FOTOS} fotos del producto.'

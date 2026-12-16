@@ -1,0 +1,48 @@
+.ed-fx-caja {
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--ci-borde);
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.ed-fx-opcion {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--ci-borde);
+    border-radius: 10px;
+    background: #ffffff;
+    color: #111827;
+    font-size: .8125rem;
+    cursor: pointer;
+}
+
+.ed-fx-opcion small {
+    color: #4b5563;
+    font-size: .75rem;
+    line-height: 1.25;
+}
+
+.btn-check:checked + .ed-fx-opcion {
+    border-color: var(--ci-oscuro);
+    background: var(--ci-oscuro);
+    color: #ffffff;
+}
+
+.btn-check:checked + .ed-fx-opcion small {
+    color: #e5e7eb;
+}
+
+.btn-check:focus-visible + .ed-fx-opcion {
+    outline: 3px solid var(--fc-btn-primario, #0d6efd);
+    outline-offset: 2px;
+}
+
+.ed-fx-todo {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ci-borde);
+}

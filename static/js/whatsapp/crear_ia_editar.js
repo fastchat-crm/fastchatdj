@@ -824,7 +824,7 @@
     texto('[data-ed-max-escenas-texto]', String(K.MAX_ESCENAS));
     texto('[data-ed-max-segundos-texto]', String(K.MAX_SEGUNDOS));
 
-    window.CIEditar = {uid: uid, panel: panel, estado: estado, K: K, on: on, emitir: emitir, $: $, $$: $$, texto: texto, entre: entre, redondear: redondear,
+    window.CIEditar = {pintarEscena: pintarEscena, agregarVersion: agregarVersion, pedirTira: pedirTira, leerJson: leerJson, uid: uid, panel: panel, estado: estado, K: K, on: on, emitir: emitir, $: $, $$: $$, texto: texto, entre: entre, redondear: redondear,
         numero: numero, pedir: pedir, tiempos: tiempos, total: total, duracionEscena: duracionEscena, velocidadDe: velocidadDe, urlMiniatura: urlMiniatura,
         irA: irA, elegir: elegir, seleccionar: seleccionar, mover: mover, cambio: cambio, cortar: cortar, quitarSeleccion: quitarSeleccion,
         deshacer: deshacer, rehacer: rehacer, pestana: pestana, aviso: aviso, reproducir: reproducir, detener: detener, escenaEn: escenaEn,

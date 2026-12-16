@@ -2,7 +2,7 @@
          data-ed-base="{{ editar.base_url }}" data-ed-max-escenas="{{ editar.max_escenas|default:12 }}" data-ed-max-segundos="{{ editar.max_segundos|default:90 }}"
          data-ed-transicion="{{ editar.transicion|default:0.5 }}" data-ed-zona-sup="{{ editar.zona_superior|default:13.5 }}" data-ed-zona-inf="{{ editar.zona_inferior|default:33.3 }}"
          data-ed-margen-x="{{ editar.margen_x|default:8 }}" data-ed-tam="{{ editar.tam_texto|default:3.33 }}" data-ed-max-pistas="{{ editar.max_pistas|default:8 }}"
-         data-ed-colores="{{ editar.colores_json }}"{% if not editar or not puede_crear %} data-ed-sin-motor{% endif %}>
+         data-ed-colores="{{ editar.colores_json }}" data-ed-fx-plantilla="{{ editar.efectos.pasara }}" data-ed-fx-max="{{ editar.efectos.maximo|default:20 }}" data-ed-fx-max-todo="{{ editar.efectos.maximo_todo|default:90 }}"{% if editar.efectos.ve_costos and editar.efectos.precio_segundo %} data-ed-fx-precio="{{ editar.efectos.precio_segundo }}"{% endif %}{% if editar.efectos.por_confirmar %} data-ed-fx-por-confirmar{% endif %}{% if not editar.efectos.sirve or not puede_crear %} data-ed-fx-sin-motor{% endif %}{% if not editar or not puede_crear %} data-ed-sin-motor{% endif %}>
     <div class="ci-cabecera">
         <h1 class="ci-titulo" id="ci-titulo-editar">Editar video</h1>
         <p class="ci-sub">1. Sube tus clips e imágenes o abre un video ya hecho · 2. Córtalos, ordénalos y agrega textos, audio y subtítulos en la línea de tiempo · 3. Arma el video en 9:16. Editar no gasta IA.</p>
@@ -88,6 +88,20 @@
                                 <label class="form-label" for="ed-volumen-clip">Volumen de este clip <span class="ci-tenue" data-ed-volumen-clip-valor></span></label>
                                 <input class="form-range" type="range" id="ed-volumen-clip" min="0" max="2" step="0.05" value="1" data-ed-volumen-clip>
                                 <label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-ed-silencio><span class="form-check-label">Silenciar el audio de este clip</span></label>
+                            </div>
+                            <div class="ed-bloque" data-ed-fx-escena>
+                                <button type="button" class="btn btn-secondary btn-sm" data-ed-fx-abrir aria-expanded="false"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Efecto con IA</button>
+                                {% if not editar.efectos.sirve %}<p class="ci-tenue ed-nota">{{ editar.efectos.aviso }}</p>{% endif %}
+                                <div class="ed-fx-caja" data-ed-fx-caja hidden>
+                                    <span class="form-label d-block" id="ed-fx-titulo">Elige un efecto</span>
+                                    <div class="row g-2 ed-fx-rejilla" role="radiogroup" aria-labelledby="ed-fx-titulo">
+                                        {% for clave, nombre, descripcion in editar.efectos.efectos %}<div class="col-6"><input class="btn-check" type="radio" name="ed_fx" id="ed-fx-{{ clave }}" value="{{ clave }}" data-ed-fx-opcion data-nombre="{{ nombre }}"><label class="ed-fx-opcion" for="ed-fx-{{ clave }}"><b>{{ nombre }}</b><small>{{ descripcion }}</small></label></div>{% endfor %}
+                                    </div>
+                                    <div class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-fx-pasara></span></div>
+                                    <p class="ci-error" data-ed-fx-error role="alert" hidden></p>
+                                    <div class="ed-acciones"><button type="button" class="btn btn-primary btn-sm" data-ed-fx-aplicar disabled><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Aplicar efecto a esta escena</button></div>
+                                </div>
+                                <p class="ci-estado-linea" data-ed-fx-estado role="status" aria-live="polite"></p>
                             </div>
                             <div class="ed-acciones">
                                 <button type="button" class="btn btn-light btn-sm" data-ed-accion="izquierda" aria-label="Mover antes"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
@@ -192,6 +206,17 @@
                         <p class="ci-error" data-ed-error role="alert" hidden></p>
                         <div class="ed-acciones">
                             <button type="button" class="btn btn-primary" data-ed-armar><i class="fa fa-clapperboard me-2" aria-hidden="true"></i>Armar video</button>
+                        </div>
+                        <div class="ed-bloque ed-fx-todo" data-ed-fx-todo>
+                            <h3 class="ed-subtitulo">Efecto en todo el video</h3>
+                            <p class="ci-tenue">Aplica un efecto al último video armado y crea una versión nueva. Funciona con videos de hasta {{ editar.efectos.maximo_todo|default:90 }} segundos: si duran más de {{ editar.efectos.maximo|default:20 }}, se hace en partes y se unen al final.</p>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-7"><label class="form-label" for="ed-fx-todo-efecto">Efecto</label>
+                                    <select class="form-select form-select-sm" id="ed-fx-todo-efecto" data-ed-fx-todo-efecto>{% for clave, nombre, descripcion in editar.efectos.efectos %}<option value="{{ clave }}" data-nombre="{{ nombre }}">{{ nombre }}</option>{% endfor %}</select></div>
+                                <div class="col-12 col-sm-5"><button type="button" class="btn btn-secondary btn-sm w-100" data-ed-fx-todo-aplicar disabled><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Aplicar a todo el video</button></div>
+                            </div>
+                            <p class="ci-pasara mt-2" role="note" data-ed-fx-todo-pasara><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-fx-todo-texto></span></p>
+                            <p class="ci-estado-linea" data-ed-fx-estado-todo role="status" aria-live="polite"></p>
                         </div>
                         <p class="ci-estado-linea" data-ed-estado-armado role="status" aria-live="polite"></p>
                         <div class="ed-versiones" data-ed-versiones hidden>
