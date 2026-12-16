@@ -128,6 +128,7 @@ def _sondear_efectos(resumen, ahora=None):
         resumen['listos' if tarea['estado'] == efecto_video_ia.LISTO else 'errores'] += 1
         if not efecto_video_ia.mirando(usuario, id_tarea) and avisar_efecto(usuario, tarea):
             resumen['avisos'] += 1
+    efecto_video_ia.limpiar_partes()
 
 
 def _sondear_angulos(resumen, ahora=None):

@@ -28,16 +28,17 @@ ENLACE = 'https://ai-statics.freepik.com/vfx.mp4'
 
 
 class FalsoVfx:
-    def __init__(self, situacion='COMPLETED'):
-        self.situacion, self.creadas, self.consultas = situacion, [], []
+    def __init__(self, situacion='COMPLETED', fallan=()):
+        self.situacion, self.creadas, self.consultas, self.fallan = situacion, [], [], set(fallan)
 
     def __call__(self, metodo, url, **kwargs):
         if metodo == 'POST':
             self.creadas.append((url, kwargs['json']))
             return respuesta({'data': {'task_id': f'v{len(self.creadas)}', 'status': 'CREATED'}})
         self.consultas.append(url)
-        datos = {'task_id': url.rsplit('/', 1)[-1], 'status': self.situacion}
-        if self.situacion == 'COMPLETED':
+        tarea = url.rsplit('/', 1)[-1]
+        datos = {'task_id': tarea, 'status': 'FAILED' if tarea in self.fallan else self.situacion}
+        if datos['status'] == 'COMPLETED':
             datos['generated'] = [ENLACE]
         return respuesta({'data': datos})
 
@@ -64,11 +65,19 @@ class CuerpoTest(SimpleTestCase):
         self.assertEqual(fila['rotulo'], 'por segundo de video con efecto')
         self.assertIn('docs.magnific.com/pricing', fila['enlace'])
 
+    def test_el_aviso_trae_las_marcas_que_completa_la_pantalla(self):
+        for marca in ('{efecto}', '{donde}', '{segundos}', '{partes}', '{original}', '{volver}'):
+            self.assertIn(marca, efecto_video_ia.TEXTO_PASARA)
+
     def test_el_comando_del_audio_lleva_los_topes_de_cpu(self):
         orden = efecto_video_ia.comando_audio('/e.mp4', '/o.mp4', 1.5, 3, '/s.mp4')
         self.assertEqual(orden[:6], ['timeout', '-k', '10', '120', 'nice', '-n'])
         self.assertIn('-threads', orden)
         self.assertIn('1:a:0?', orden)
+
+
+def crear_con_ia_ruta(borrador):
+    return [i for i in borrador.imagenes if i.get('video')][0]['video']
 
 
 @override_settings(MEDIA_ROOT=MEDIOS, BASE_URL_PRODUCCION=PUBLICA)
@@ -147,22 +156,85 @@ class PedidoTest(ConClaveDeMagnific):
         self.assertEqual((resumen['listos'], resumen['avisos']), (1, 1))
         self.assertEqual(Notificacion.objects.get(destinatario=self.dueno).titulo, 'Tu efecto con IA está listo')
 
-    def test_aplicar_a_todo_el_video_pone_una_version_nueva_en_el_borrador(self):
+    def video_armado(self, segundos=9):
         from whatsapp import crear_con_ia
-        ruta_base = default_storage.path(f'{ev.carpeta_de(self.dueno)}/{self.fuente}')
-        with open(ruta_base, 'rb') as archivo:
-            ruta = default_storage.save(f'{crear_con_ia.DIR_VIDEOS_BASE}/versionprueba.mp4', ContentFile(archivo.read()))
-        falso = FalsoVfx()
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        with open(clip(os.path.join(carpeta, 'armado.mp4'), segundos=segundos, audio=True), 'rb') as archivo:
+            return default_storage.save(f'{crear_con_ia.DIR_VIDEOS_BASE}/versionprueba.mp4', ContentFile(archivo.read()))
+
+    def pedir_todo(self, falso, ruta, **extra):
         with mock.patch('whatsapp.crear_con_ia.video_de_variante', return_value=ruta):
-            pedido = self.pedir(falso, modo='todo', token='T' * 20, fuente='', entrada='', salida='')
-        self.assertFalse(pedido['error'], pedido)
-        self.assertEqual(pedido['segundos'], 6)
-        listo = self.terminar(falso, pedido['id'])
+            return self.pedir(falso, modo='todo', token='T' * 20, fuente='', entrada='', salida='', **extra)
+
+    def test_las_partes_salen_de_hasta_20_s_en_los_cortes_de_escena_y_ninguna_de_menos_de_2(self):
+        self.assertEqual(efecto_video_ia.partir(15), [(0, 15)])
+        self.assertEqual(efecto_video_ia.partir(20), [(0, 20)])
+        self.assertEqual(efecto_video_ia.partir(24), [(0, 20), (20, 4)])
+        self.assertEqual(efecto_video_ia.partir(20.5), [(0, 18), (18, 2.5)])
+        self.assertEqual(efecto_video_ia.partir(24, cortes=[7.0, 16.2, 21]), [(0, 16), (16, 8)])
+        self.assertEqual(efecto_video_ia.partir(45, cortes=[9, 19.8, 38]), [(0, 20), (20, 18), (38, 7)])
+        partes = efecto_video_ia.partir(90)
+        self.assertEqual([s for _d, s in partes], [20, 20, 20, 20, 10])
+        for duracion in (20.5, 21.9, 41, 61.5, 90):
+            todas = efecto_video_ia.partir(duracion)
+            self.assertTrue(all(2 <= s <= 20 for _d, s in todas), (duracion, todas))
+            self.assertAlmostEqual(sum(s for _d, s in todas), duracion, delta=0.01)
+
+    def test_aplicar_a_todo_el_video_trocea_pide_de_a_dos_une_y_conserva_el_audio(self):
+        ruta = self.video_armado(9)
+        falso = FalsoVfx()
+        with mock.patch.object(efecto_video_ia, 'MAX_SEGUNDOS', 4):
+            pedido = self.pedir_todo(falso, ruta)
+            self.assertFalse(pedido['error'], pedido)
+            self.assertEqual((pedido['segundos'], pedido['partes']), (9, 3))
+            self.assertEqual(len(falso.creadas), 2)
+            self.assertEqual([c['filter_type'] for _u, c in falso.creadas], [4, 4])
+            primera = self.terminar(falso, pedido['id'])
+            self.assertEqual((primera['estado'], primera['partes'], primera['listas']), ('generando', 3, 2), primera)
+            self.assertEqual(len(falso.creadas), 3)
+            listo = self.terminar(falso, pedido['id'])
         self.assertEqual(listo['estado'], 'listo', listo)
         self.assertTrue(listo['token'])
+        consumos = ConsumoTokenIA.objects.filter(accion='generar_efecto_video').order_by('pk')
+        self.assertEqual([int(c.unidades) for c in consumos], [4, 3, 2])
+        self.assertAlmostEqual(sum(float(c.costo_usd) for c in consumos), 0.153, places=3)
         borrador = BorradorCrearIA.objects.get(pk=pedido['borrador'])
         self.assertEqual(len(borrador.datos['edicion_versiones']), 1)
         self.assertIsNone(borrador.datos['efecto_tarea'])
+        ruta_final = default_storage.path(crear_con_ia_ruta(borrador))
+        medidas = ev.sondear_clip(ruta_final)
+        self.assertAlmostEqual(medidas['duracion'], 9, delta=1.2)
+        self.assertTrue(medidas['audio'])
+        self.assertEqual(self.temporales(), [])
+        self.assertFalse(os.path.isdir(default_storage.path(f'{efecto_video_ia.DIR_PARTES}/{pedido["id"]}')))
+
+    def test_si_un_tramo_falla_la_tarea_falla_entera_y_solo_se_anotan_los_que_salieron(self):
+        ruta = self.video_armado(9)
+        falso = FalsoVfx(fallan={'v2'})
+        with mock.patch.object(efecto_video_ia, 'MAX_SEGUNDOS', 4):
+            pedido = self.pedir_todo(falso, ruta)
+            listo = self.terminar(falso, pedido['id'])
+        self.assertEqual(listo['estado'], 'error', listo)
+        self.assertEqual(listo['message'], efecto_video_ia.TEXTO_PARTE)
+        self.assertEqual(len(falso.creadas), 2)
+        consumos = ConsumoTokenIA.objects.filter(accion='generar_efecto_video')
+        self.assertEqual([int(c.unidades) for c in consumos], [4])
+        borrador = BorradorCrearIA.objects.get(pk=pedido['borrador'])
+        self.assertFalse(borrador.datos.get('edicion_versiones'))
+        self.assertEqual(self.temporales(), [])
+        self.assertIsNone(efecto_video_ia.estado_compartido.get(efecto_video_ia._llave_en_curso(self.dueno)))
+
+    def test_el_video_armado_de_mas_de_90_s_se_niega_y_un_troceado_cuenta_como_un_solo_efecto(self):
+        ruta = self.video_armado(9)
+        falso = FalsoVfx()
+        with mock.patch.object(efecto_video_ia, 'MAX_SEGUNDOS_TODO', 5):
+            self.assertEqual(self.pedir_todo(falso, ruta)['message'], efecto_video_ia.TEXTO_TODO_LARGO)
+        self.assertEqual(falso.creadas, [])
+        with mock.patch.object(efecto_video_ia, 'MAX_SEGUNDOS', 4), \
+                mock.patch.object(efecto_video_ia.estado_compartido, 'incr', wraps=efecto_video_ia.estado_compartido.incr) as contar:
+            self.pedir_todo(falso, ruta)
+        self.assertEqual(len([c for c in contar.call_args_list if c.kwargs.get('cantidad') is None]), 1)
 
     def test_las_negativas_no_llaman_a_nadie(self):
         falso = FalsoVfx()

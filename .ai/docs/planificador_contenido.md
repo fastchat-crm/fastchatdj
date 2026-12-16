@@ -2306,8 +2306,16 @@ original del tramo se vuelve a mezclar con ffmpeg (`comando_audio`, `-map 1:a:0?
   `timeout`, `nice` y `-threads 2`; URL pública no enumerable en `media/video_ref_tmp/`, borrada al cerrar y por el cron a las 3 h). El resultado
   entra a la carpeta de Editar video como un **clip nuevo** (`edicion_video.guardar_subida`) y la pantalla lo pone como fuente de la escena con
   `entrada` 0 y `salida` la duración, conservando velocidad y volumen; el original no se borra y Ctrl+Z vuelve a él.
-- **Todo el video** (pestaña Armar): el MP4 de una versión (hasta 20 s) entra por el mismo camino y el resultado es una versión nueva
-  (`funciones_borradores_ia.unir_edicion`). Con más de 20 s se pide recortar (trocear en varios pedidos queda fuera).
+- **Todo el video** (pestaña Armar, hasta 90 s como la edición): el MP4 de la última versión se parte en tramos de hasta 20 s
+  (`partir`: límites en segundos enteros, en el corte de escena más lejano que caiga entre la mitad y el final del tramo si coincide con la
+  edición del borrador, y ninguno de menos de 2 s); se pide cada tramo con la misma preparación (recorte y URL temporal), **como máximo 2 a la vez**
+  (`PARALELO`; los pendientes los pide `avanzar`); al terminar todos se unen con ffmpeg (concat sin recodificar el video, con recodificación de
+  respaldo; `timeout`, `nice` y `-threads 2`) y se vuelve a poner el audio del armado, y el resultado es una versión nueva del borrador
+  (`unir_edicion`). Si un tramo falla, la tarea falla entera con su aviso, no se piden más tramos y quedan anotados los consumos de los tramos que
+  sí salieron (cada uno con sus segundos, a medida que termina). Un video troceado cuenta como 1 efecto del día, pero se cobran todos sus
+  segundos; «Esto es lo que pasará» dice los segundos totales y en cuántas partes se hace. Los resultados parciales viven en
+  `media/video_fx_tmp/<tarea>/` y se borran al cerrar y, si quedaron huérfanos, por el cron a las 3 h (`limpiar_partes`). Una escena de más de
+  20 s solo pide recortarla.
 - **Tarea**: estado compartido (`LLAVE_PENDIENTES`), anotada en `datos['efecto_tarea']` del borrador; `avanzar` lo comparten la pregunta del
   navegador (`efecto_video_estado`, `consumir=1` la quita del borrador al aplicarla) y el cron `sondear_generaciones_ia.py`, que avisa si la persona
   no mira. Consumo una vez con el modelo real (`magnific-vfx`, unidad segundo, acción `generar_efecto_video`), un efecto en curso por persona y 20
