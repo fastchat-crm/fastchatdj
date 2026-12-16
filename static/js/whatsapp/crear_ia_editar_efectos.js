@@ -102,6 +102,8 @@
 
     function terminar() {
         window.clearTimeout(tarea.temporizador);
+        A.trabajando('armar', false);
+        A.trabajando('escena', false);
         tarea.id = '';
         pintar();
     }
@@ -112,7 +114,10 @@
             if (json.error && !json.estado) { throw new Error(json.message || ''); }
             var mensaje = tarea.modo === 'todo' ? estadoTodo : estadoEscena;
             if (json.estado === 'generando') {
-                mensaje('La IA está aplicando el efecto' + (json.partes > 1 ? ' (' + json.listas + ' de ' + json.partes + ' partes listas)' : '') + '… ' + json.transcurrido + ' s. Puedes seguir trabajando: queda en tu borrador.');
+                A.trabajando(tarea.modo === 'todo' ? 'armar' : 'escena', true);
+                A.progreso(tarea.modo === 'todo' ? '[data-ed-fx-estado-todo]' : '[data-ed-fx-estado]',
+                    'La IA está aplicando el efecto' + (json.partes > 1 ? ' (' + json.listas + ' de ' + json.partes + ' partes listas)' : '') + '… ' + json.transcurrido + ' s. Puedes seguir trabajando: el resultado queda en tu borrador.',
+                    json.transcurrido, 90, json.partes > 1 ? Math.max(json.listas / json.partes, Math.min(0.95, (1 - Math.exp(-(json.transcurrido || 0) / 90)) / json.partes + json.listas / json.partes)) : null);
                 tarea.temporizador = window.setTimeout(sondear, ESPERA);
                 return;
             }
@@ -145,7 +150,7 @@
     function pedir(datos, modo, mensaje) {
         if (ocupado()) { return; }
         error('');
-        mensaje('Pidiendo el efecto a la IA…');
+        A.progreso(modo === 'todo' ? '[data-ed-fx-estado-todo]' : '[data-ed-fx-estado]', 'Enviando tu pedido a la IA…', 0, 30);
         tarea.modo = modo;
         tarea.id = 'pidiendo';
         pintar();

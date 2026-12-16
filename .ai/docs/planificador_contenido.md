@@ -2395,3 +2395,24 @@ solo escribirlos a mano y ordenar el paso «Contenido». Sin campos nuevos ni mi
 - **Orden del paso 3**: Proponer con IA → título y texto → imagen, carrusel o video → «Opcional» (enlace y texto por red)
   → opciones de TikTok y YouTube al final. Los resúmenes de la barra de pasos dicen lo elegido (redes, título y
   caracteres). Estilos en `static/css/whatsapp/planificador_pieza.css`.
+
+## Editar video: Audio por pestañas y ventanas de carga (16-dic-2026)
+
+Solo pantalla (`_crear_ia_editar.html`, `crear_ia_editar.js` v2.3, `crear_ia_editar_audio.js` v1.3, `crear_ia_editar_efectos.js` v1.1,
+`crear_ia_editar.css` v2.3); las acciones del servidor no cambian.
+
+- **Audio con subpestañas** (`data-ed-sub` / `data-ed-subpanel`): **Tus pistas** (con el número de pistas, «Mantener el sonido
+  original de los clips» y la lista; vacía, ofrece un botón a cada opción), **Música IA**, **Voz IA**, **Sonido IA** y **Subir**.
+  Cada opción abre con tres pasos numerados (`ed-pasos`) y su «Esto es lo que pasará» antes del botón. Al terminar de crear o subir
+  un audio la pantalla vuelve a **Tus pistas**, y elegir una pista en la línea de tiempo también la abre. La voz tiene su propio campo
+  «Cuenta el tema» para «Escribir guion con IA» (ya no usa `window.prompt`). El botón del efecto de sonido dice «Crear sonido con IA».
+- **Ventana de carga** (`CIEditar.carga(tarjeta, opciones)`): capa sobre la tarjeta (`data-ed-tarjeta-lado` o `data-ed-tarjeta-linea`)
+  con ícono, título, detalle, barra y segundos. Con `real: true` la barra es el avance real de la subida (`pedir(datos, alSubir)` usa
+  `XMLHttpRequest` con `upload.onprogress`; un 413 dice «El archivo es demasiado grande»); al llegar al 100 % pasa a «Preparando…» con
+  avance estimado. Sin `real`, la barra estima `1 − e^(−t/estimado)` hasta el 95 %. Se usa al subir clips o imágenes («2 de 3»), al
+  subir un audio, al crear música, voz, sonido o guion y al congelar un cuadro.
+- **Trabajos en cola** (armar, subtítulos automáticos y efectos con IA): `CIEditar.progreso(selector, mensaje, segundos, estimado,
+  fracción)` pinta en la línea de estado un indicador, el texto y una barra (por partes listas en los efectos de todo el video), sin
+  bloquear la pantalla. `CIEditar.trabajando(pestaña, sí/no)` pone un punto que late en la pestaña que tiene algo en marcha (Armar,
+  Subtítulos, Escena o Audio). La línea de «Armando tu video» quedó justo debajo del botón Armar video.
+- Movimiento reducido: sin latido ni transición de la barra.

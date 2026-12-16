@@ -19,15 +19,32 @@
         return campo ? campo.value : '';
     }
 
-    function pedir(datos) {
+    function unico(json) { return Array.isArray(json) ? (json[0] || {}) : json; }
+
+    function pedir(datos, alSubir) {
         var form = new FormData();
         Object.keys(datos).forEach(function (clave) {
             if (datos[clave] !== undefined && datos[clave] !== null) { form.append(clave, datos[clave]); }
         });
         form.append('csrfmiddlewaretoken', csrf());
+        if (alSubir) {
+            return new Promise(function (resolver, rechazar) {
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', raiz.dataset.ciUrl);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.upload.addEventListener('progress', function (evento) { if (evento.lengthComputable && evento.total) { alSubir(evento.loaded / evento.total); } });
+                xhr.upload.addEventListener('load', function () { alSubir(1); });
+                xhr.addEventListener('load', function () {
+                    if (xhr.status === 413) { rechazar(new Error('El archivo es demasiado grande para subirlo.')); return; }
+                    try { resolver(unico(JSON.parse(xhr.responseText))); } catch (fallo) { rechazar(new Error('No se pudo subir el archivo. Inténtalo de nuevo.')); }
+                });
+                xhr.addEventListener('error', function () { rechazar(new Error('Se cortó la conexión mientras subía el archivo. Inténtalo de nuevo.')); });
+                xhr.send(form);
+            });
+        }
         return fetch(raiz.dataset.ciUrl, {method: 'POST', body: form, credentials: 'same-origin',
             headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(function (respuesta) { return respuesta.json(); })
-            .then(function (json) { return Array.isArray(json) ? (json[0] || {}) : json; });
+            .then(unico);
     }
 
     document.addEventListener('click', function (evento) {
@@ -78,7 +95,79 @@
     function $$(selector, ambito) { return Array.prototype.slice.call((ambito || panel).querySelectorAll(selector)); }
     function texto(selector, valor) {
         var nodo = $(selector);
-        if (nodo) { nodo.textContent = valor || ''; }
+        if (nodo) { nodo.classList.remove('ed-progreso'); nodo.textContent = valor || ''; }
+    }
+    function nodo(etiqueta, clase, contenido) {
+        var elemento = document.createElement(etiqueta);
+        if (clase) { elemento.className = clase; }
+        if (contenido) { elemento.textContent = contenido; }
+        return elemento;
+    }
+    function avanceEstimado(segundos, estimado) { return Math.min(95, 100 * (1 - Math.exp(-(segundos || 0) / (estimado || 30)))); }
+
+    function carga(donde, opciones) {
+        var tarjeta = typeof donde === 'string' ? $(donde) : donde;
+        var capa = nodo('div', 'ed-carga');
+        capa.setAttribute('role', 'status');
+        capa.setAttribute('aria-live', 'polite');
+        var ventana = nodo('div', 'ed-carga-ventana');
+        var icono = nodo('i', 'fa ' + (opciones.icono || 'fa-wand-magic-sparkles') + ' ed-carga-icono');
+        icono.setAttribute('aria-hidden', 'true');
+        var titulo = nodo('strong', 'ed-carga-titulo', opciones.titulo);
+        var detalle = nodo('span', 'ed-carga-detalle', opciones.detalle || '');
+        var barra = nodo('span', 'ed-carga-barra');
+        var relleno = nodo('span', 'ed-carga-relleno');
+        var pie = nodo('span', 'ed-carga-pie');
+        barra.appendChild(relleno);
+        [icono, titulo, detalle, barra, pie].forEach(function (parte) { ventana.appendChild(parte); });
+        capa.appendChild(ventana);
+        var inicio = Date.now();
+        var desde = inicio;
+        var real = opciones.real ? 0 : null;
+        function pintar() {
+            var segundos = Math.floor((Date.now() - inicio) / 1000);
+            var porcentaje = real === null ? avanceEstimado((Date.now() - desde) / 1000, opciones.estimado) : real * 100;
+            relleno.style.width = Math.max(3, porcentaje) + '%';
+            pie.textContent = (real === null ? '' : Math.round(porcentaje) + ' % · ') + segundos + ' s' + (opciones.nota === false ? '' : ' · No cierres esta página');
+        }
+        var reloj = window.setInterval(pintar, 1000);
+        pintar();
+        tarjeta.classList.add('ed-con-carga');
+        tarjeta.appendChild(capa);
+        return {
+            avance: function (fraccion) { real = entre(fraccion, 0, 1); pintar(); },
+            estimar: function (estimado) { real = null; desde = Date.now(); if (estimado) { opciones.estimado = estimado; } pintar(); },
+            textos: function (nuevoTitulo, nuevoDetalle) {
+                if (nuevoTitulo) { titulo.textContent = nuevoTitulo; }
+                if (nuevoDetalle !== undefined) { detalle.textContent = nuevoDetalle; }
+            },
+            cerrar: function () {
+                window.clearInterval(reloj);
+                if (capa.parentNode) { capa.parentNode.removeChild(capa); }
+                if (!tarjeta.querySelector('.ed-carga')) { tarjeta.classList.remove('ed-con-carga'); }
+            }
+        };
+    }
+
+    function progreso(selector, mensaje, segundos, estimado, fraccion) {
+        var linea = $(selector);
+        if (!linea) { return; }
+        linea.textContent = '';
+        linea.classList.add('ed-progreso');
+        var icono = nodo('i', 'fa fa-spinner fa-spin ed-progreso-icono');
+        icono.setAttribute('aria-hidden', 'true');
+        var barra = nodo('span', 'ed-progreso-barra');
+        var relleno = nodo('span', 'ed-progreso-relleno');
+        relleno.style.width = Math.max(3, fraccion === undefined || fraccion === null ? avanceEstimado(segundos, estimado) : fraccion * 100) + '%';
+        barra.appendChild(relleno);
+        linea.appendChild(icono);
+        linea.appendChild(nodo('span', 'ed-progreso-texto', mensaje));
+        linea.appendChild(barra);
+    }
+
+    function trabajando(nombre, activo) {
+        var boton = $('[data-ed-pestana="' + nombre + '"]');
+        if (boton) { boton.classList.toggle('ed-pestana-trabajando', Boolean(activo)); }
     }
     function entre(valor, minimo, maximo) { return Math.min(maximo, Math.max(minimo, valor)); }
     function redondear(valor) { return Math.round(valor * 100) / 100; }
@@ -337,16 +426,31 @@
 
     function subirArchivos(archivos) {
         var cola = Array.prototype.slice.call(archivos);
+        var total = cola.length;
+        var numero = 0;
+        var ventana = null;
         function siguiente() {
             var archivo = cola.shift();
             if (!archivo) {
-                aviso('');
+                if (ventana) { ventana.cerrar(); ventana = null; }
                 return;
             }
-            aviso('Subiendo ' + (archivo.name || 'archivo') + '…');
-            pedir({action: 'edicion_subir', archivo: archivo}).then(function (json) {
+            numero += 1;
+            var cual = total > 1 ? ' (' + numero + ' de ' + total + ')' : '';
+            if (!ventana) { ventana = carga('[data-ed-tarjeta-linea]', {titulo: 'Subiendo tu archivo', icono: 'fa-cloud-arrow-up', real: true}); }
+            ventana.textos('Subiendo tu archivo' + cual, archivo.name || '');
+            ventana.avance(0);
+            aviso('');
+            pedir({action: 'edicion_subir', archivo: archivo}, function (fraccion) {
+                if (fraccion >= 1) {
+                    ventana.textos('Preparando tu archivo' + cual, 'Ya subió: lo estamos revisando para ponerlo en la línea de tiempo.');
+                    ventana.estimar(6);
+                } else {
+                    ventana.avance(fraccion);
+                }
+            }).then(function (json) {
                 if (json.error) { throw new Error(json.message || ''); }
-                if (!agregarEscena(escenaDe(json))) { cola.length = 0; return; }
+                if (!agregarEscena(escenaDe(json))) { cola.length = 0; siguiente(); return; }
                 estado.elegida = estado.escenas.length - 1;
                 estado.sel = {tipo: 'escena', i: estado.elegida};
                 pintarEscena();
@@ -356,7 +460,7 @@
                 siguiente();
             }).catch(function (fallo) {
                 aviso((fallo && fallo.message) || 'No se pudo subir ese archivo.');
-                if (cola.length) { window.setTimeout(siguiente, 1500); }
+                if (cola.length) { window.setTimeout(siguiente, 1500); } else if (ventana) { ventana.cerrar(); ventana = null; }
             });
         }
         siguiente();
@@ -442,7 +546,8 @@
         var segundo = redondear(escena.entrada + local * velocidadDe(escena));
         var boton = $('[data-ed-congelar]');
         boton.disabled = true;
-        aviso('Sacando el cuadro…');
+        aviso('');
+        var ventana = carga('[data-ed-tarjeta-linea]', {titulo: 'Sacando el cuadro', detalle: 'Convertimos ese momento del clip en una imagen fija.', icono: 'fa-snowflake', estimado: 4, nota: false});
         pedir({action: 'edicion_congelar', fuente: escena.fuente, segundo: segundo}).then(function (json) {
             if (json.error) { throw new Error(json.message || ''); }
             var indice = estado.escenas.indexOf(escena);
@@ -472,7 +577,7 @@
             cambio();
         }).catch(function (fallo) {
             aviso((fallo && fallo.message) || 'No se pudo sacar el cuadro.');
-        }).then(function () { boton.disabled = false; });
+        }).then(function () { ventana.cerrar(); boton.disabled = false; });
     }
 
     function quitarSeleccion() {
@@ -582,12 +687,16 @@
         pedir({action: 'edicion_estado', id: estado.tarea}).then(function (json) {
             if (json.error) { throw new Error(json.message || ''); }
             var armando = json.tipo === 'armar';
+            trabajando(armando ? 'armar' : 'subtitulos', true);
             if (json.estado === 'pendiente' || json.estado === 'procesando') {
-                texto(armando ? '[data-ed-estado-armado]' : '[data-ed-estado-subtitulos]',
-                    (json.estado === 'pendiente' ? 'En cola… ' : (armando ? 'Armando tu video… ' : 'Escuchando tu video… ')) + json.transcurrido + ' s. Puedes seguir trabajando: queda en tu borrador.');
+                progreso(armando ? '[data-ed-estado-armado]' : '[data-ed-estado-subtitulos]',
+                    (json.estado === 'pendiente' ? 'En cola, empieza en un momento… ' : (armando ? 'Armando tu video… ' : 'Escuchando tu video para sacar los subtítulos… ')) + json.transcurrido + ' s. Puedes seguir trabajando: el resultado queda en tu borrador.',
+                    json.transcurrido, armando ? 45 : 30);
                 estado.temporizador = window.setTimeout(sondear, ESPERA_SONDEO);
                 return;
             }
+            trabajando('armar', false);
+            trabajando('subtitulos', false);
             estado.ocupado = false;
             $('[data-ed-subtitulos-auto]').disabled = false;
             if (json.estado === 'error') {
@@ -609,6 +718,9 @@
             pintarPasara();
         }).catch(function (fallo) {
             estado.ocupado = false;
+            trabajando('armar', false);
+            trabajando('subtitulos', false);
+            texto('[data-ed-estado-subtitulos]', '');
             texto('[data-ed-estado-armado]', (fallo && fallo.message) || 'No pudimos revisar el trabajo. Recarga la página para ver cómo va.');
             pintarPasara();
         });
@@ -621,7 +733,8 @@
         pintarPasara();
         $('[data-ed-subtitulos-auto]').disabled = true;
         var campo = accion === 'edicion_armar' ? '[data-ed-estado-armado]' : '[data-ed-estado-subtitulos]';
-        texto(campo, 'Enviando a la cola…');
+        trabajando(accion === 'edicion_armar' ? 'armar' : 'subtitulos', true);
+        progreso(campo, 'Enviando tu pedido…', 0, 30);
         pedir({action: accion, borrador: estado.borrador, edicion: edicionJson()}).then(function (json) {
             if (json.error) { throw new Error(json.message || ''); }
             estado.borrador = String(json.borrador);
@@ -629,6 +742,8 @@
             sondear();
         }).catch(function (fallo) {
             estado.ocupado = false;
+            trabajando('armar', false);
+            trabajando('subtitulos', false);
             $('[data-ed-subtitulos-auto]').disabled = false;
             texto(campo, '');
             if (accion === 'edicion_armar') { error((fallo && fallo.message) || 'No se pudo pedir el video.'); } else { texto('[data-ed-estado-subtitulos]', (fallo && fallo.message) || 'No se pudieron pedir los subtítulos.'); }
@@ -827,7 +942,7 @@
     window.CIEditar = {pintarEscena: pintarEscena, agregarVersion: agregarVersion, pedirTira: pedirTira, leerJson: leerJson, uid: uid, panel: panel, estado: estado, K: K, on: on, emitir: emitir, $: $, $$: $$, texto: texto, entre: entre, redondear: redondear,
         numero: numero, pedir: pedir, tiempos: tiempos, total: total, duracionEscena: duracionEscena, velocidadDe: velocidadDe, urlMiniatura: urlMiniatura,
         irA: irA, elegir: elegir, seleccionar: seleccionar, mover: mover, cambio: cambio, cortar: cortar, quitarSeleccion: quitarSeleccion,
-        deshacer: deshacer, rehacer: rehacer, pestana: pestana, aviso: aviso, reproducir: reproducir, detener: detener, escenaEn: escenaEn,
+        deshacer: deshacer, rehacer: rehacer, pestana: pestana, carga: carga, progreso: progreso, trabajando: trabajando, aviso: aviso, reproducir: reproducir, detener: detener, escenaEn: escenaEn,
         formatoTiempo: formatoTiempo, programarGuardado: programarGuardado, pintarPasara: pintarPasara};
 
     function arrancar() {

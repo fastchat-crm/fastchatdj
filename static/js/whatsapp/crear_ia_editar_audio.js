@@ -10,6 +10,34 @@
 
     function estadoAudio(mensaje) { A.texto('[data-ed-estado-audio]', mensaje); }
 
+    function sub(nombre) {
+        A.$$('[data-ed-sub]').forEach(function (boton) {
+            var activa = boton.dataset.edSub === nombre;
+            boton.classList.toggle('ed-subpestana-activa', activa);
+            boton.setAttribute('aria-selected', String(activa));
+        });
+        A.$$('[data-ed-subpanel]').forEach(function (cuerpo) { cuerpo.hidden = cuerpo.dataset.edSubpanel !== nombre; });
+    }
+
+    function generar(boton, opciones, pedido, alTerminar) {
+        boton.disabled = true;
+        estadoAudio('');
+        A.trabajando('audio', true);
+        var ventana = A.carga('[data-ed-tarjeta-lado]', {titulo: opciones.titulo, detalle: opciones.detalle, icono: opciones.icono, estimado: opciones.estimado});
+        return A.pedir(pedido).then(alTerminar).catch(function (fallo) {
+            estadoAudio((fallo && fallo.message) || opciones.error);
+        }).then(function () {
+            ventana.cerrar();
+            A.trabajando('audio', false);
+            boton.disabled = false;
+        });
+    }
+
+    function listo(mensaje) {
+        sub('pistas');
+        estadoAudio(mensaje);
+    }
+
     function largoDe(pista) {
         return pista.repetir ? Math.max(0.2, A.total() - pista.inicio) : pista.salida - pista.entrada;
     }
@@ -33,49 +61,51 @@
             derechos.focus();
             return;
         }
-        estadoAudio('Subiendo tu audio…');
-        A.pedir({action: 'edicion_subir', archivo: archivo, derechos: '1'}).then(function (json) {
+        estadoAudio('');
+        var ventana = A.carga('[data-ed-tarjeta-lado]', {titulo: 'Subiendo tu audio', detalle: archivo.name || '', icono: 'fa-cloud-arrow-up', real: true});
+        A.pedir({action: 'edicion_subir', archivo: archivo, derechos: '1'}, function (fraccion) {
+            if (fraccion >= 1) {
+                ventana.textos('Preparando tu audio', 'Ya subió: lo estamos revisando para ponerlo en la línea de tiempo.');
+                ventana.estimar(5);
+            } else {
+                ventana.avance(fraccion);
+            }
+        }).then(function (json) {
             if (json.error || json.tipo !== 'audio') { throw new Error(json.message || ''); }
             if (agregar({fuente: json.fuente, nombre: json.nombre, inicio: A.redondear(estado.t), salida: json.duracion, duracion: json.duracion, url: K.BASE + json.fuente})) {
-                estadoAudio('Audio listo: arrástralo en la línea de tiempo para colocarlo.');
+                listo('Audio listo: está en «Tus pistas» y en la línea de tiempo. Arrástralo para colocarlo.');
             }
         }).catch(function (fallo) {
             estadoAudio((fallo && fallo.message) || 'No se pudo subir el audio.');
-        }).then(function () { A.$('[data-ed-audio-archivo]').value = ''; });
+        }).then(function () { ventana.cerrar(); A.$('[data-ed-audio-archivo]').value = ''; });
     }
 
     function musicaIA(boton) {
         var idea = A.$('[data-ed-musica-idea]');
-        boton.disabled = true;
-        estadoAudio('Creando tu música con IA… suele tardar menos de un minuto. No cierres esta página.');
-        A.pedir({action: 'musica_ia', idea: idea ? idea.value : '', animo: A.$('[data-ed-musica-animo]').value}).then(function (json) {
-            if (json.error || !json.musica) { throw new Error(json.message || ''); }
-            var segundos = json.musica.segundos || 30;
-            if (agregar({token: json.musica.token, tipo: 'musica', nombre: json.musica.nombre || 'Música con IA', inicio: 0, salida: segundos, duracion: segundos,
-                volumen: 0.3, repetir: true, url: json.musica.url})) {
-                estadoAudio('Música lista: suena en bucle hasta el final del video. Baja o sube su volumen en la pista.');
-            }
-        }).catch(function (fallo) {
-            estadoAudio((fallo && fallo.message) || 'No se pudo crear la música.');
-        }).then(function () { boton.disabled = false; });
+        generar(boton, {titulo: 'Creando tu música con IA', detalle: 'La IA compone una pista instrumental. Suele tardar menos de un minuto.', icono: 'fa-music', estimado: 25, error: 'No se pudo crear la música.'},
+            {action: 'musica_ia', idea: idea ? idea.value : '', animo: A.$('[data-ed-musica-animo]').value}, function (json) {
+                if (json.error || !json.musica) { throw new Error(json.message || ''); }
+                var segundos = json.musica.segundos || 30;
+                if (agregar({token: json.musica.token, tipo: 'musica', nombre: json.musica.nombre || 'Música con IA', inicio: 0, salida: segundos, duracion: segundos,
+                    volumen: 0.3, repetir: true, url: json.musica.url})) {
+                    listo('Música lista: suena en bucle hasta el final del video. Sube o baja su volumen aquí abajo.');
+                }
+            });
     }
 
     function efectoIA(boton) {
         var texto = A.$('[data-ed-efecto-texto]');
         if (!texto.value.trim()) { estadoAudio('Describe el sonido que quieres, por ejemplo: aplausos de un público pequeño.'); texto.focus(); return; }
         var bucle = A.$('[data-ed-efecto-bucle]').checked;
-        boton.disabled = true;
-        estadoAudio('Creando tu efecto con IA… suele tardar menos de un minuto. No cierres esta página.');
-        A.pedir({action: 'efecto_ia', descripcion: texto.value, segundos: A.$('[data-ed-efecto-segundos]').value, bucle: bucle ? '1' : '0'}).then(function (json) {
-            if (json.error || !json.musica) { throw new Error(json.message || ''); }
-            var segundos = json.musica.segundos || 5;
-            if (agregar({token: json.musica.token, tipo: 'efecto', nombre: json.musica.nombre || 'Efecto de sonido', inicio: A.redondear(estado.t),
-                salida: segundos, duracion: segundos, volumen: 1, repetir: bucle, url: json.musica.url})) {
-                estadoAudio('Efecto listo: muévelo en la línea de tiempo hasta el momento justo.');
-            }
-        }).catch(function (fallo) {
-            estadoAudio((fallo && fallo.message) || 'No se pudo crear el efecto.');
-        }).then(function () { boton.disabled = false; });
+        generar(boton, {titulo: 'Creando tu sonido con IA', detalle: 'Suele tardar menos de medio minuto.', icono: 'fa-volume-high', estimado: 12, error: 'No se pudo crear el sonido.'},
+            {action: 'efecto_ia', descripcion: texto.value, segundos: A.$('[data-ed-efecto-segundos]').value, bucle: bucle ? '1' : '0'}, function (json) {
+                if (json.error || !json.musica) { throw new Error(json.message || ''); }
+                var segundos = json.musica.segundos || 5;
+                if (agregar({token: json.musica.token, tipo: 'efecto', nombre: json.musica.nombre || 'Efecto de sonido', inicio: A.redondear(estado.t),
+                    salida: segundos, duracion: segundos, volumen: 1, repetir: bucle, url: json.musica.url})) {
+                    listo('Sonido listo: está en «Tus pistas». Muévelo en la línea de tiempo hasta el momento justo.');
+                }
+            });
     }
 
     function contarVoz() {
@@ -91,36 +121,31 @@
     function vozIA(boton) {
         var guion = A.$('[data-ed-voz-guion]');
         if (!guion.value.trim()) { estadoAudio('Escribe el guion de la voz en off o pide uno a la IA.'); guion.focus(); return; }
-        boton.disabled = true;
-        estadoAudio('Creando tu voz en off con IA… suele tardar menos de un minuto. No cierres esta página.');
-        A.pedir({action: 'voz_ia', guion: guion.value, voz: A.$('[data-ed-voz-voz]').value, velocidad: A.$('[data-ed-voz-velocidad]').value}).then(function (json) {
-            if (json.error || !json.musica) { throw new Error(json.message || ''); }
-            var segundos = json.musica.segundos || 5;
-            if (agregar({token: json.musica.token, tipo: 'voz', nombre: json.musica.nombre || 'Voz en off', inicio: A.redondear(estado.t),
-                salida: segundos, duracion: segundos, volumen: 1, repetir: false, url: json.musica.url})) {
-                estadoAudio('Voz lista: muévela en la línea de tiempo hasta donde debe empezar.');
-            }
-        }).catch(function (fallo) {
-            estadoAudio((fallo && fallo.message) || 'No se pudo crear la voz en off.');
-        }).then(function () { boton.disabled = false; });
+        generar(boton, {titulo: 'Creando tu voz en off con IA', detalle: 'La IA lee tu guion con la voz que elegiste. Suele tardar menos de un minuto.', icono: 'fa-microphone', estimado: 15, error: 'No se pudo crear la voz en off.'},
+            {action: 'voz_ia', guion: guion.value, voz: A.$('[data-ed-voz-voz]').value, velocidad: A.$('[data-ed-voz-velocidad]').value}, function (json) {
+                if (json.error || !json.musica) { throw new Error(json.message || ''); }
+                var segundos = json.musica.segundos || 5;
+                if (agregar({token: json.musica.token, tipo: 'voz', nombre: json.musica.nombre || 'Voz en off', inicio: A.redondear(estado.t),
+                    salida: segundos, duracion: segundos, volumen: 1, repetir: false, url: json.musica.url})) {
+                    listo('Voz lista: está en «Tus pistas». Muévela en la línea de tiempo hasta donde debe empezar.');
+                }
+            });
     }
 
     function pedirGuion(boton) {
         var guion = A.$('[data-ed-voz-guion]');
+        var campo = A.$('[data-ed-voz-tema]');
         var idea = A.$('[data-ed-musica-idea]');
-        var tema = (idea && idea.value.trim()) || window.prompt('¿De qué trata tu video?', '') || '';
-        if (!tema.trim()) { return; }
+        var tema = (campo && campo.value.trim()) || (idea && idea.value.trim()) || '';
+        if (!tema) { estadoAudio('Cuenta en una frase de qué trata tu video para que la IA escriba el guion.'); if (campo) { campo.focus(); } return; }
         if (guion.value.trim() && !window.confirm('Ya escribiste un guion. ¿Reemplazarlo por el de la IA?')) { return; }
-        boton.disabled = true;
-        estadoAudio('Escribiendo el guion…');
-        A.pedir({action: 'guion_ia', idea: tema}).then(function (json) {
-            if (json.error || !json.guion) { throw new Error(json.message || ''); }
-            guion.value = json.guion;
-            contarVoz();
-            estadoAudio('Guion listo: léelo y corrígelo antes de crear la voz.');
-        }).catch(function (fallo) {
-            estadoAudio((fallo && fallo.message) || 'No se pudo escribir el guion.');
-        }).then(function () { boton.disabled = false; });
+        generar(boton, {titulo: 'Escribiendo tu guion', detalle: 'La IA prepara un texto corto para leer en voz alta.', icono: 'fa-pen', estimado: 8, error: 'No se pudo escribir el guion.'},
+            {action: 'guion_ia', idea: tema}, function (json) {
+                if (json.error || !json.guion) { throw new Error(json.message || ''); }
+                guion.value = json.guion;
+                contarVoz();
+                estadoAudio('Guion listo: léelo y corrígelo antes de crear la voz.');
+            });
     }
 
     function campoNumero(etiqueta, valor, minimo, alCambiar) {
@@ -141,6 +166,8 @@
         var lista = A.$('[data-ed-pistas]');
         lista.textContent = '';
         A.$('[data-ed-sin-pistas]').hidden = Boolean(estado.audios.length);
+        A.$('[data-ed-con-pistas]').hidden = !estado.audios.length;
+        A.texto('[data-ed-pistas-cuenta]', String(estado.audios.length));
         estado.audios.forEach(function (pista, i) {
             var caja = document.createElement('div');
             caja.className = 'ed-item' + (estado.sel.tipo === 'audio' && estado.sel.i === i ? ' ed-item-elegido' : '');
@@ -151,7 +178,8 @@
             var nombre = document.createElement('span');
             nombre.className = 'ed-musica-nombre';
             var icono = document.createElement('i');
-            icono.className = 'fa fa-music me-2';
+            icono.className = 'fa ' + ({voz: 'fa-microphone', efecto: 'fa-volume-high'}[pista.tipo] || 'fa-music') + ' me-2';
+            icono.setAttribute('aria-hidden', 'true');
             nombre.appendChild(icono);
             nombre.appendChild(document.createTextNode(pista.nombre || 'Audio'));
             cabecera.appendChild(nombre);
@@ -260,7 +288,9 @@
 
     A.panel.addEventListener('click', function (evento) {
         var boton = evento.target.closest('button');
-        if (boton && boton.hasAttribute('data-ed-musica-ia')) { musicaIA(boton); }
+        if (boton && boton.dataset.edSub) { sub(boton.dataset.edSub); }
+        else if (boton && boton.dataset.edIrSub) { sub(boton.dataset.edIrSub); }
+        else if (boton && boton.hasAttribute('data-ed-musica-ia')) { musicaIA(boton); }
         else if (boton && boton.hasAttribute('data-ed-efecto-ia')) { efectoIA(boton); }
         else if (boton && boton.hasAttribute('data-ed-voz-ia')) { vozIA(boton); }
         else if (boton && boton.hasAttribute('data-ed-voz-pedir-guion')) { pedirGuion(boton); }
@@ -276,7 +306,10 @@
 
     A.on('estructura', function () { pintarPistas(); sincronizar(); });
     A.on('ligero', sincronizar);
-    A.on('seleccion', marcarElegido);
+    A.on('seleccion', function () {
+        marcarElegido();
+        if (estado.sel.tipo === 'audio' && estado.sel.i >= 0) { sub('pistas'); }
+    });
     A.on('reproducir', sincronizar);
     A.on('pausa', sincronizar);
     A.on('tiempo', function () { if (estado.reproduciendo) { sincronizar(); } });

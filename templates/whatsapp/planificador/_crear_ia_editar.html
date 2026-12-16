@@ -46,7 +46,7 @@
             </div>
         </div>
         <div class="col-12 col-xl-5">
-            <div class="card ci-tarjeta">
+            <div class="card ci-tarjeta" data-ed-tarjeta-lado>
                 <div class="card-body">
                     <ul class="nav ed-pestanas" role="tablist" aria-label="Qué quieres editar">
                         <li class="nav-item" role="presentation"><button type="button" class="ed-pestana ed-pestana-activa" role="tab" aria-selected="true" data-ed-pestana="escena">Escena</button></li>
@@ -127,79 +127,120 @@
                         <div class="ed-lista" data-ed-subtitulos></div>
                     </div>
                     <div class="ed-panel" data-ed-panel="audio" hidden>
-                        <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-mantener checked><span class="form-check-label">Mantener el audio de los clips</span></label>
-                        <h3 class="ed-subtitulo">Subir mi audio</h3>
-                        <label class="cr-soltar" for="ed-audio-archivo"><i class="fa fa-music" aria-hidden="true"></i><span><b>Sube un audio</b><small>MP3, WAV o M4A · hasta 30 MB y 10 minutos · solo si tienes los derechos</small></span></label>
-                        <input class="visually-hidden" id="ed-audio-archivo" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a" data-ed-audio-archivo>
-                        <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-derechos><span class="form-check-label">{{ musica.derechos|default:"Declaro que tengo los derechos de este audio" }}</span></label>
-                        <h3 class="ed-subtitulo">Música con IA</h3>
-                        {% if musica.disponible and puede_crear %}
-                            <div class="ed-bloque">
-                                <label class="form-label" for="ed-musica-idea">De qué trata tu video</label>
-                                <input class="form-control form-control-sm" type="text" id="ed-musica-idea" maxlength="200" placeholder="Opcional: una frase" data-ed-musica-idea>
+                        <p class="ci-tenue ed-intro">Elige qué quieres agregar. Todo lo que crees o subas queda en <b>Tus pistas</b> y en la línea de tiempo, donde lo mueves y recortas.</p>
+                        <ul class="nav ed-subpestanas" role="tablist" aria-label="Qué audio quieres agregar">
+                            <li class="nav-item" role="presentation"><button type="button" class="ed-subpestana ed-subpestana-activa" role="tab" aria-selected="true" data-ed-sub="pistas"><i class="fa fa-layer-group" aria-hidden="true"></i><span>Tus pistas</span><span class="ed-insignia" data-ed-pistas-cuenta>0</span></button></li>
+                            <li class="nav-item" role="presentation"><button type="button" class="ed-subpestana" role="tab" aria-selected="false" data-ed-sub="musica"><i class="fa fa-music" aria-hidden="true"></i><span>Música IA</span></button></li>
+                            <li class="nav-item" role="presentation"><button type="button" class="ed-subpestana" role="tab" aria-selected="false" data-ed-sub="voz"><i class="fa fa-microphone" aria-hidden="true"></i><span>Voz IA</span></button></li>
+                            <li class="nav-item" role="presentation"><button type="button" class="ed-subpestana" role="tab" aria-selected="false" data-ed-sub="sonido"><i class="fa fa-volume-high" aria-hidden="true"></i><span>Sonido IA</span></button></li>
+                            <li class="nav-item" role="presentation"><button type="button" class="ed-subpestana" role="tab" aria-selected="false" data-ed-sub="subir"><i class="fa fa-upload" aria-hidden="true"></i><span>Subir</span></button></li>
+                        </ul>
+                        <p class="ci-estado-linea" data-ed-estado-audio role="status" aria-live="polite"></p>
+                        <div class="ed-subpanel" data-ed-subpanel="pistas">
+                            <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-mantener checked><span class="form-check-label">Mantener el sonido original de los clips</span></label>
+                            <div class="ed-vacio-audio" data-ed-sin-pistas>
+                                <p class="mb-2"><b>Aún no hay pistas de audio.</b></p>
+                                <p class="ci-tenue mb-3">Agrega música de fondo, una voz que explique tu producto o un efecto de sonido. Elige una opción:</p>
+                                <div class="ed-acciones">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-ir-sub="musica"><i class="fa fa-music me-2" aria-hidden="true"></i>Música IA</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-ir-sub="voz"><i class="fa fa-microphone me-2" aria-hidden="true"></i>Voz en off IA</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-ir-sub="sonido"><i class="fa fa-volume-high me-2" aria-hidden="true"></i>Sonido IA</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-ir-sub="subir"><i class="fa fa-upload me-2" aria-hidden="true"></i>Subir audio</button>
+                                </div>
                             </div>
-                            <div class="row g-2 align-items-end">
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label" for="ed-musica-animo">Ánimo</label>
+                            <p class="ci-tenue ed-nota mb-2" data-ed-con-pistas hidden>Toca una pista en la línea de tiempo para elegirla. Arrástrala para cambiar cuándo suena y tira de sus bordes para recortarla.</p>
+                            <div class="ed-lista" data-ed-pistas></div>
+                        </div>
+                        <div class="ed-subpanel" data-ed-subpanel="musica" hidden>
+                            <ol class="ed-pasos">
+                                <li>Elige el ánimo y, si quieres, cuenta en una frase de qué trata tu video.</li>
+                                <li>Toca <b>Crear música con IA</b> y espera: suele tardar menos de un minuto.</li>
+                                <li>La música entra en <b>Tus pistas</b> y suena de principio a fin. Si tu video tiene voz, bájale el volumen.</li>
+                            </ol>
+                            {% if musica.disponible and puede_crear %}
+                                <div class="ed-bloque">
+                                    <label class="form-label" for="ed-musica-idea">De qué trata tu video <span class="ci-tenue">(opcional)</span></label>
+                                    <input class="form-control form-control-sm" type="text" id="ed-musica-idea" maxlength="200" placeholder="Por ejemplo: café de especialidad para empezar el día" data-ed-musica-idea>
+                                </div>
+                                <div class="ed-bloque">
+                                    <label class="form-label" for="ed-musica-animo">Ánimo de la música</label>
                                     <select class="form-select form-select-sm" id="ed-musica-animo" data-ed-musica-animo>{% for valor, nombre in musica.animos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
                                 </div>
-                                <div class="col-12 col-sm-6">
-                                    <button type="button" class="btn btn-primary btn-sm w-100" data-ed-musica-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear música con IA</button>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara }}</p>
+                                <div class="ed-acciones"><button type="button" class="btn btn-primary btn-sm" data-ed-musica-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear música con IA</button></div>
+                            {% else %}
+                                <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La música con IA no está disponible para tu cuenta." }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="ed-subpanel" data-ed-subpanel="voz" hidden>
+                            <ol class="ed-pasos">
+                                <li>Escribe lo que dirá la voz, o cuéntale el tema a la IA y pídele el guion.</li>
+                                <li>Elige la voz y la velocidad, y toca <b>Crear voz en off con IA</b>.</li>
+                                <li>La voz empieza donde está el cabezal (la raya roja de la línea de tiempo). Luego puedes moverla.</li>
+                            </ol>
+                            {% if musica.disponible and puede_crear %}
+                                <div class="ed-bloque">
+                                    <label class="form-label" for="ed-voz-tema">¿No tienes guion? Cuenta el tema</label>
+                                    <div class="ed-fila-boton">
+                                        <input class="form-control form-control-sm" type="text" id="ed-voz-tema" maxlength="200" placeholder="Por ejemplo: promoción 2x1 en hamburguesas este viernes" data-ed-voz-tema>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-ed-voz-pedir-guion><i class="fa fa-pen me-2" aria-hidden="true"></i>Escribir guion con IA</button>
+                                    </div>
                                 </div>
-                            </div>
-                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara }}</p>
-                        {% else %}
-                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La música con IA no está disponible para tu cuenta." }}</p>
-                        {% endif %}
-                        <h3 class="ed-subtitulo">Efecto de sonido con IA</h3>
-                        {% if musica.disponible and puede_crear %}
-                            <div class="ed-bloque">
-                                <label class="form-label" for="ed-efecto-texto">Describe el sonido</label>
-                                <input class="form-control form-control-sm" type="text" id="ed-efecto-texto" maxlength="300" placeholder="Por ejemplo: aplausos de un público pequeño" data-ed-efecto-texto>
-                            </div>
-                            <div class="row g-2 align-items-end">
-                                <div class="col-12 col-sm-6">
+                                <div class="ed-bloque">
+                                    <label class="form-label" for="ed-voz-guion">Guion</label>
+                                    <textarea class="form-control form-control-sm" id="ed-voz-guion" rows="4" maxlength="{{ musica.max_voz|default:1500 }}" placeholder="Escribe lo que dirá la voz" data-ed-voz-guion></textarea>
+                                    <div class="ed-voz-pie"><span class="ci-tenue"><span data-ed-voz-contador>0</span> / {{ musica.max_voz|default:1500 }} caracteres</span></div>
+                                </div>
+                                <div class="row g-2 align-items-end mb-3">
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label" for="ed-voz-voz">Voz</label>
+                                        <select class="form-select form-select-sm" id="ed-voz-voz" data-ed-voz-voz>{% for clave, nombre in musica.voces %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label" for="ed-voz-velocidad">Velocidad <span class="ci-tenue" data-ed-voz-velocidad-valor>1x</span></label>
+                                        <input class="form-range" type="range" id="ed-voz-velocidad" min="0.7" max="1.2" step="0.05" value="1" data-ed-voz-velocidad>
+                                    </div>
+                                </div>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-voz-pasara data-ed-voz-base="{{ musica.pasara_voz }}">{{ musica.pasara_voz }}</span></p>
+                                <div class="ed-acciones"><button type="button" class="btn btn-primary btn-sm" data-ed-voz-ia><i class="fa fa-microphone me-2" aria-hidden="true"></i>Crear voz en off con IA</button></div>
+                            {% else %}
+                                <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La voz en off con IA no está disponible para tu cuenta." }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="ed-subpanel" data-ed-subpanel="sonido" hidden>
+                            <ol class="ed-pasos">
+                                <li>Describe el sonido en pocas palabras: qué suena y dónde.</li>
+                                <li>Elige cuánto dura. Si es un ambiente (lluvia, cafetería), marca que se pueda repetir.</li>
+                                <li>El sonido entra donde está el cabezal (la raya roja). Arrástralo en la línea de tiempo hasta el momento justo.</li>
+                            </ol>
+                            {% if musica.disponible and puede_crear %}
+                                <div class="ed-bloque">
+                                    <label class="form-label" for="ed-efecto-texto">Describe el sonido</label>
+                                    <input class="form-control form-control-sm" type="text" id="ed-efecto-texto" maxlength="300" placeholder="Por ejemplo: aplausos de un público pequeño" data-ed-efecto-texto>
+                                </div>
+                                <div class="ed-bloque">
                                     <label class="form-label" for="ed-efecto-segundos">Cuánto dura</label>
                                     <select class="form-select form-select-sm" id="ed-efecto-segundos" data-ed-efecto-segundos>
                                         <option value="2">2 segundos</option><option value="3">3 segundos</option><option value="5" selected>5 segundos</option><option value="8">8 segundos</option><option value="12">12 segundos</option><option value="22">22 segundos</option>
                                     </select>
                                 </div>
-                                <div class="col-12 col-sm-6">
-                                    <button type="button" class="btn btn-primary btn-sm w-100" data-ed-efecto-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear efecto con IA</button>
-                                </div>
-                            </div>
-                            <label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-ed-efecto-bucle><span class="form-check-label">Que se pueda repetir sin cortes (ambiente)</span></label>
-                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara_efecto }}</p>
-                        {% else %}
-                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"Los efectos de sonido con IA no están disponibles para tu cuenta." }}</p>
-                        {% endif %}
-                        <h3 class="ed-subtitulo">Voz en off con IA</h3>
-                        {% if musica.disponible and puede_crear %}
-                            <div class="ed-bloque">
-                                <label class="form-label" for="ed-voz-guion">Guion</label>
-                                <textarea class="form-control form-control-sm" id="ed-voz-guion" rows="4" maxlength="{{ musica.max_voz|default:1500 }}" placeholder="Escribe lo que dirá la voz" data-ed-voz-guion></textarea>
-                                <div class="ed-voz-pie"><span class="ci-tenue"><span data-ed-voz-contador>0</span> / {{ musica.max_voz|default:1500 }} caracteres</span>
-                                    <button type="button" class="btn btn-secondary btn-sm" data-ed-voz-pedir-guion><i class="fa fa-pen me-2" aria-hidden="true"></i>Pedir guion a la IA</button></div>
-                            </div>
-                            <div class="row g-2 align-items-end">
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label" for="ed-voz-voz">Voz</label>
-                                    <select class="form-select form-select-sm" id="ed-voz-voz" data-ed-voz-voz>{% for clave, nombre in musica.voces %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select>
-                                </div>
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label" for="ed-voz-velocidad">Velocidad <span class="ci-tenue" data-ed-voz-velocidad-valor>1x</span></label>
-                                    <input class="form-range" type="range" id="ed-voz-velocidad" min="0.7" max="1.2" step="0.05" value="1" data-ed-voz-velocidad>
-                                </div>
-                            </div>
-                            <button type="button" class="btn btn-primary btn-sm mt-2" data-ed-voz-ia><i class="fa fa-microphone me-2" aria-hidden="true"></i>Crear voz en off con IA</button>
-                            <p class="ci-pasara mt-2" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-voz-pasara data-ed-voz-base="{{ musica.pasara_voz }}">{{ musica.pasara_voz }}</span></p>
-                        {% else %}
-                            <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"La voz en off con IA no está disponible para tu cuenta." }}</p>
-                        {% endif %}
-                        <p class="ci-estado-linea" data-ed-estado-audio role="status" aria-live="polite"></p>
-                        <h3 class="ed-subtitulo">Pistas de este video</h3>
-                        <p class="ci-tenue" data-ed-sin-pistas>Aún no hay pistas de audio.</p>
-                        <div class="ed-lista" data-ed-pistas></div>
+                                <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-efecto-bucle><span class="form-check-label">Que se pueda repetir sin cortes (ambiente)</span></label>
+                                <p class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> {{ musica.pasara_efecto }}</p>
+                                <div class="ed-acciones"><button type="button" class="btn btn-primary btn-sm" data-ed-efecto-ia><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Crear sonido con IA</button></div>
+                            {% else %}
+                                <p class="ci-bloqueo" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ musica.aviso|default:"Los efectos de sonido con IA no están disponibles para tu cuenta." }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="ed-subpanel" data-ed-subpanel="subir" hidden>
+                            <ol class="ed-pasos">
+                                <li>Marca que tienes los derechos del audio (música comprada, tu propia voz, etc.).</li>
+                                <li>Elige el archivo: MP3, WAV o M4A, hasta 30 MB y 10 minutos.</li>
+                                <li>El audio entra donde está el cabezal. Luego lo mueves y recortas en la línea de tiempo.</li>
+                            </ol>
+                            <label class="form-check ed-bloque"><input class="form-check-input" type="checkbox" data-ed-derechos><span class="form-check-label">{{ musica.derechos|default:"Declaro que tengo los derechos de este audio" }}</span></label>
+                            <label class="cr-soltar" for="ed-audio-archivo"><i class="fa fa-music" aria-hidden="true"></i><span><b>Elegir un audio</b><small>MP3, WAV o M4A · hasta 30 MB y 10 minutos</small></span></label>
+                            <input class="visually-hidden" id="ed-audio-archivo" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a" data-ed-audio-archivo>
+                        </div>
                     </div>
                     <div class="ed-panel" data-ed-panel="armar" hidden>
                         <div class="ci-pasara" role="note"><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-pasara></span></div>
@@ -207,6 +248,7 @@
                         <div class="ed-acciones">
                             <button type="button" class="btn btn-primary" data-ed-armar><i class="fa fa-clapperboard me-2" aria-hidden="true"></i>Armar video</button>
                         </div>
+                        <p class="ci-estado-linea" data-ed-estado-armado role="status" aria-live="polite"></p>
                         <div class="ed-bloque ed-fx-todo" data-ed-fx-todo>
                             <h3 class="ed-subtitulo">Efecto en todo el video</h3>
                             <p class="ci-tenue">Aplica un efecto al último video armado y crea una versión nueva. Funciona con videos de hasta {{ editar.efectos.maximo_todo|default:90 }} segundos: si duran más de {{ editar.efectos.maximo|default:20 }}, se hace en partes y se unen al final.</p>
@@ -218,7 +260,6 @@
                             <p class="ci-pasara mt-2" role="note" data-ed-fx-todo-pasara><i class="fa fa-eye me-1" aria-hidden="true"></i><strong>Esto es lo que pasará:</strong> <span data-ed-fx-todo-texto></span></p>
                             <p class="ci-estado-linea" data-ed-fx-estado-todo role="status" aria-live="polite"></p>
                         </div>
-                        <p class="ci-estado-linea" data-ed-estado-armado role="status" aria-live="polite"></p>
                         <div class="ed-versiones" data-ed-versiones hidden>
                             <h3 class="ed-subtitulo">Tus versiones</h3>
                             <div class="row g-3" data-ed-versiones-lista></div>
@@ -228,7 +269,7 @@
             </div>
         </div>
         <div class="col-12">
-            <div class="card ci-tarjeta">
+            <div class="card ci-tarjeta" data-ed-tarjeta-linea>
                 <div class="card-body">
                     <div class="ed-tl-barra">
                         <h2 class="ed-subtitulo mb-0">Línea de tiempo <span class="ci-tenue" data-ed-contador></span></h2>
