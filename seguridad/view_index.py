@@ -7,6 +7,7 @@ from django.utils import timezone
 from core.funciones import addData, secure_module
 from crm.constructor.puntaje import puntaje_del_inicio
 from seguridad.bienvenida import URL_BIENVENIDA, ir_a_bienvenida, pasos_disponibles
+from seguridad.funciones_inicio import resumen_del_inicio
 from seguridad.guia_inicio import guia_del_inicio
 from seguridad.models import *
 from seguridad import panel_admin, panel_social
@@ -79,6 +80,9 @@ def index(request):
     data['panel'] = panel_social.panel(
         persona, inicio, rutas_del_usuario(persona), data.get('confi'), por_caducar=alertas_por_caducar,
         atender=data['publicaciones_atender'], citas=_citas_proximas(persona), guia=data['guia'])
+    # «Resumen» (línea Exducere, 17-dic-2026): cifras, pendientes y próximas publicaciones con lo que ya armó el panel,
+    # sin consultas nuevas (seguridad/funciones_inicio.py).
+    data['resumen'] = resumen_del_inicio(data['panel'])
     return render(request, 'seguridad/index.html', data)
 
 

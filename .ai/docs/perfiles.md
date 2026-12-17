@@ -951,3 +951,42 @@ planificador, CRM) se apoyan en ese y otros atajos `is_superuser`.
   Administrador, donde el superusuario sigue viendo todo. Los clientes del CRM creados a mano por un superusuario siguen
   fuera de su equipo (`permisos_cliente._sin_superusuarios`); ve los que tienen origen en sus cuentas.
 - **Pruebas**: `whatsapp/test_alcance_perfil_cliente.py`.
+
+## 24. Línea Exducere: menú por secciones, barra baja, menú de cuenta y «Resumen» (17-dic-2026)
+
+Pedido del dueño: que MensajerIA se vea de la misma familia que Qawana (maqueta `qw_maqueta.html`). Sobre la plantilla
+original (Rizz), con las capas `tema_kuntur.css` (v1.6), `menu_lateral.css` (v1.3) y `panel_social.css` (v1.7).
+
+- **Menú lateral** (`templates/base.html`): ya no es un acordeón. Cada sección (`ModuloGrupo`) es un rótulo en
+  mayúsculas (`li.menu-label[data-menu-seccion]`) y sus módulos van debajo como entradas con el ícono de la sección
+  (`Modulo` no tiene ícono propio). La entrada activa va rellena con `--k-activo` y texto blanco. Arriba, «General» con
+  el enlace fijo a `/panel/` («Resumen» en el perfil Normal, «Panel» en el Administrador). Al pie, avatar con
+  iniciales, nombre, «organización · rol» y el botón para salir; con el menú colapsado solo queda el avatar y cada
+  rótulo se vuelve una raya. El buscador del menú (`static/js/base-admin.js` v5) esconde el rótulo de una sección sin
+  entradas visibles. Todo sale de `arbol_menu`: ninguna lista de rutas o secciones en el código.
+- **Barra superior** de 56 px (`--bs-topbar-height`): menú, buscador y, a la derecha, cuentas, idioma (solo donde ya
+  salía), modo claro u oscuro, notificaciones y la píldora oscura del usuario. El título y la descripción de la vista
+  (`titulo`, `descripcion`) bajan al contenido como `h1` y subtítulo en el bloque `{% block encabezado %}`. Las
+  pantallas con su propio título lo dejan vacío: inicio (pone «Resumen»), panel del Administrador, Crear post,
+  perfil requerido, sección fuera del perfil, documentación, cuentas de Facebook, Instagram y TikTok, Redes conectadas,
+  Resultados por red, Costos por cliente y Cuentas publicitarias.
+- **Menú de la cuenta**: nombre y correo, «Tu perfil», la organización con el rol en una insignia, los atajos que el
+  rol abre, el selector de perfil, «Regresar a mi sesión», «Administración» (superusuario) y «Cerrar sesión». Datos en
+  `seguridad/funciones_inicio.cuenta_del_usuario` (perezoso en `addData`: `cuenta_usuario`):
+  - `organizacion_y_rol`: la `Empresa` del dueño de la cuenta (`tema_resolucion.dueno_del_tema`) o, sin `Empresa`, el
+    nombre de su marca (`PerfilNegocioIA.nombre_empresa`); rol «Dueño» para el dueño, si no su rol más alto en las
+    cuentas de ese dueño (`ROLES_SESION`: Agente o Supervisor) o su grupo de Seguridad. Caché de 120 s por usuario.
+  - `atajos_de_cuenta`: Usuarios, Roles de usuario, Mi marca y Uso de IA, solo si son `Modulo` de los roles del
+    usuario en el perfil activo o en ambos, con el nombre de la tabla. Hoy el cliente no tiene una pantalla propia de
+    personas y roles (su equipo se arma en «Conexión de redes sociales») ni de consumo de IA.
+- **Inicio «Resumen»** del perfil Normal (`templates/seguridad/index.html`): `h1` «Resumen» y «Esto es lo que
+  necesita tu atención hoy.», con Planificador, Crear publicación y Generar con IA a la derecha; fila de cifras
+  (conversaciones y comentarios sin responder, publicaciones programadas en 7 días y piezas por aprobar, cada una con
+  su enlace y solo si el rol abre su pantalla); «Pendientes» (lo urgente y los avisos de la franja anterior, cada uno
+  con su botón, o «Todo al día» con qué hacer ahora) y «Próximas publicaciones» (hasta 5 de los próximos 7 días, con
+  su estado y «Ver todas»). Siguen la marca, «La IA te propone», «Primeros pasos», el mosaico con «Te escribieron» y
+  «Tus redes». La franja `_ahora.html` y el calendario `_calendario.html` dejan de pintarse en el inicio (sus datos
+  pasan a Pendientes y Próximas publicaciones). Datos en `funciones_inicio.resumen_del_inicio(panel)`: arma todo con lo
+  que ya calculó `panel_social.panel`, sin consultas nuevas. No hay serie diaria de mensajes ni cifra de IA usada: el
+  cliente no ve consumo de IA (solo el aviso del 80 % y 100 %, que sale en Pendientes).
+- **Pruebas**: `seguridad/test_resumen_cuenta.py`.

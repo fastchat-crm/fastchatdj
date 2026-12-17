@@ -618,6 +618,12 @@ def addData(request, data):
         data['perfil_activo'] = perfil = perfil_activo(request)
         data['perfiles_usuario'] = [(clave, NOMBRES[clave]) for clave in perfiles_de(request.user)]
         data['inicio_perfil'] = inicio_de(perfil)
+        # Píldora del usuario, su menú y el pie del menú lateral (base.html): iniciales, organización, rol y atajos que
+        # sus roles abren. Perezoso: solo consulta si la plantilla lo pinta (seguridad/funciones_inicio.py).
+        from django.utils.functional import SimpleLazyObject
+        from seguridad.funciones_inicio import cuenta_del_usuario
+        del_rol = []
+        data['cuenta_usuario'] = SimpleLazyObject(lambda: cuenta_del_usuario(request.user, del_rol, perfil))
         if request.user.es_administrativo():
             from core.funciones_menu import arbol_menu, modulos_del_rol
             from seguridad import migas

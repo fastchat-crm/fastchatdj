@@ -514,3 +514,139 @@ def estado_servicios_sistema(revalidar=False):
             cache.set(f'inicio_servicio_{clave}', item, TTL_SERVICIO_SEG)
             resultados[clave] = item
     return [resultados[clave] for clave in NOMBRES_SERVICIO if clave in resultados]
+
+
+TTL_CUENTA_SEG = 120
+ROL_DUENO = 'Dueño'
+PROXIMAS_DEL_RESUMEN = 5
+ATAJOS_CUENTA = (
+    ('/autenticacion/usuario/', 'fa fa-user-group'),
+    ('/seguridad/grupo/', 'fa fa-user-shield'),
+    ('/crm/perfil_empresa/', 'fa fa-palette'),
+    ('/crm/centro-ia/uso/', 'fa fa-gauge-high'),
+)
+
+
+def organizacion_y_rol(usuario):
+    """(organización, rol) del usuario para su menú de cuenta y el pie del menú lateral, o ('', '') si no tiene.
+
+    La organización es la `Empresa` del dueño de su cuenta (`tema_resolucion.dueno_del_tema`: él mismo si tiene cuentas
+    propias o ninguna membresía, si no el dueño de la cuenta donde es miembro) o, si ese dueño todavía no tiene `Empresa`,
+    el nombre de su marca (`PerfilNegocioIA.nombre_empresa`). El rol es «Dueño» para el dueño; para un miembro, su rol más
+    alto en las cuentas de ese dueño (`PerfilSesionWhatsApp`, con el nombre de `ROLES_SESION`) y, si no tiene ninguno, su
+    rol de usuario (el grupo de Seguridad). Dos o tres consultas, en caché TTL_CUENTA_SEG por usuario."""
+    clave = f'inicio:cuenta:{usuario.pk}'
+    guardado = cache.get(clave)
+    if guardado is not None:
+        return tuple(guardado)
+    from crm.models import PerfilNegocioIA
+    from crm.tema_resolucion import dueno_del_tema
+    from seguridad.models import Empresa
+    from whatsapp.models import ROLES_SESION, PerfilSesionWhatsApp
+    dueno_id = dueno_del_tema(usuario)
+    nombre = (Empresa.objects.filter(responsables=dueno_id, status=True).order_by('pk').values_list('nombre', flat=True).first()
+              or PerfilNegocioIA.objects.filter(usuario_id=dueno_id, status=True).values_list('nombre_empresa', flat=True).first()
+              or '').strip()
+    rol = ''
+    if nombre and dueno_id == usuario.pk:
+        rol = ROL_DUENO
+    elif nombre:
+        roles = set(PerfilSesionWhatsApp.objects.filter(usuario=usuario, status=True, sesion__status=True,
+                                                         sesion__usuario_id=dueno_id).values_list('rol', flat=True))
+        rol = next((str(texto) for clave_rol, texto in reversed(ROLES_SESION) if clave_rol in roles), '')
+        rol = rol or usuario.groups.order_by('name').values_list('name', flat=True).first() or ''
+    cache.set(clave, [nombre, rol], TTL_CUENTA_SEG)
+    return nombre, rol
+
+
+def atajos_de_cuenta(modulos, perfil):
+    """Enlaces del menú de la cuenta a personas y roles, Mi marca y consumo de IA: solo los que son `Modulo` de los roles
+    del usuario (`core.funciones_menu.modulos_del_rol`) en el perfil activo o en ambos, con el nombre guardado en la
+    tabla. ATAJOS_CUENTA solo dice el orden y el ícono; quién los ve lo deciden las tablas. Sin consultas."""
+    from core.funciones_menu import AMBOS
+    por_url = {}
+    for modulo in modulos or []:
+        if modulo.get('perfil') in (perfil, AMBOS):
+            por_url.setdefault((modulo.get('url') or '').strip().lower(), modulo)
+    return [{'url': por_url[url]['url'], 'nombre': por_url[url]['nombre'], 'icono': icono}
+            for url, icono in ATAJOS_CUENTA if url in por_url]
+
+
+def cuenta_del_usuario(usuario, modulos, perfil):
+    """Lo que pintan la píldora del usuario, su menú y el pie del menú lateral (`templates/base.html`): iniciales,
+    organización, rol y atajos. Si la organización no se puede leer, sale sin ella."""
+    from seguridad.panel_social import _iniciales
+    nombre = f"{usuario.first_name or ''} {usuario.last_name or ''}".strip() or usuario.username
+    try:
+        organizacion, rol = organizacion_y_rol(usuario)
+    except Exception:
+        logger.exception('No se pudo leer la organización del usuario %s', usuario.pk)
+        organizacion, rol = '', ''
+    return {'iniciales': _iniciales(nombre), 'organizacion': organizacion, 'rol': rol,
+            'atajos': atajos_de_cuenta(modulos, perfil)}
+
+
+def _pendiente_de_cuadro(cuadro):
+    from seguridad.panel_social import _frase
+    sujeto, predicado = _frase([cuadro], [])
+    return {'icono': cuadro['icono'], 'red': '', 'texto': f'{sujeto}{predicado}', 'detalle': cuadro.get('nota') or '',
+            'tono': 'peligro' if cuadro.get('urgente') else 'normal',
+            'boton': {'texto': cuadro['boton'], 'url': cuadro['url']}, 'nota': ''}
+
+
+def _pendiente_de_aviso(aviso):
+    return {'icono': aviso['icono'], 'red': aviso.get('red') or '', 'texto': aviso['texto'],
+            'detalle': aviso.get('detalle') or '', 'tono': aviso.get('tono') or 'normal', 'boton': aviso.get('boton'),
+            'nota': aviso.get('nota') or ''}
+
+
+def _proximas_publicaciones(plan):
+    salida = []
+    for dia in plan['dias']:
+        for pieza in dia['piezas']:
+            estado = pieza['chip'] or {'texto': 'Programada', 'clase': 'programada'}
+            cuando = f"Hoy · {pieza['hora']}" if dia['hoy'] else f"{dia['corto']} {dia['numero']} · {pieza['hora']}"
+            salida.append({'titulo': pieza['titulo'], 'iconos': pieza['iconos'], 'cuando': cuando, 'url': pieza['url'],
+                           'estado': estado})
+            if len(salida) == PROXIMAS_DEL_RESUMEN:
+                return salida
+    return salida
+
+
+def resumen_del_inicio(panel):
+    """El «Resumen» del perfil cliente armado con lo que ya calculó `seguridad.panel_social.panel`, sin consultas:
+    cifras (conversaciones y comentarios sin responder, publicaciones programadas en los próximos 7 días y piezas por
+    aprobar; cada una solo si el rol abre su pantalla), pendientes (lo urgente y los avisos de «Ahora en tus redes»,
+    cada uno con su enlace) y las próximas publicaciones del Planificador. None con una cuenta nueva o sin panel."""
+    if not panel or panel.get('nueva'):
+        return None
+    conteos = panel.get('conteos') or {}
+    plan = panel.get('plan')
+    ahora = panel.get('ahora') or {}
+    cifras = []
+    if conteos.get('url_bandeja'):
+        n = conteos['total_mensajes']
+        cifras.append({'clave': 'mensajes', 'total': n, 'icono': 'fa fa-comments', 'url': conteos['url_bandeja'],
+                       'texto': 'Conversación sin responder' if n == 1 else 'Conversaciones sin responder'})
+    if conteos.get('url_comentarios'):
+        n = conteos['total_comentarios']
+        cifras.append({'clave': 'comentarios', 'total': n, 'icono': 'fa fa-comment-dots', 'url': conteos['url_comentarios'],
+                       'texto': 'Comentario sin responder' if n == 1 else 'Comentarios sin responder'})
+    if plan:
+        n = plan['programadas']
+        cifras.append({'clave': 'programadas', 'total': n, 'icono': 'fa fa-calendar-check', 'url': plan['url'],
+                       'texto': ('Publicación programada' if n == 1 else 'Publicaciones programadas') + ' en 7 días'})
+        n = plan['por_aprobar']
+        cifras.append({'clave': 'por_aprobar', 'total': n, 'icono': 'fa fa-circle-check', 'url': plan['url_revisar'],
+                       'texto': 'Pieza por aprobar' if n == 1 else 'Piezas por aprobar'})
+    pendientes = ([_pendiente_de_cuadro(cuadro) for cuadro in ahora.get('cuadros') or []]
+                  + [_pendiente_de_aviso(aviso) for aviso in ahora.get('avisos') or []])
+    return {
+        'cifras': cifras,
+        'pendientes': pendientes,
+        'que_hacer': ahora.get('que_hacer'),
+        'proximas': _proximas_publicaciones(plan) if plan else [],
+        'url_planificador': plan['url'] if plan else '',
+        'url_nueva': plan['url_nueva'] if plan else '',
+        'con_planificador': bool(plan),
+    }
