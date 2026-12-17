@@ -93,7 +93,7 @@ class TextosTest(SimpleTestCase):
             if ruta != 'templates/seguridad/index.html':
                 self.assertNotIn('style=', texto, ruta)
         inicio = leer('templates/seguridad/index.html')
-        self.assertIn('/static/css/seguridad/panel_social.css?v1.6', inicio)
+        self.assertIn('/static/css/seguridad/panel_social.css?v1.7', inicio)
         self.assertNotIn('modalGuiaFunciones', inicio)
         self.assertIn("{% include 'seguridad/_puntaje_inicio.html' %}", leer('templates/seguridad/_guia_inicio.html'))
 
@@ -201,8 +201,12 @@ class PanelTest(TestCase):
         claves = [c['clave'] for c in panel['ahora']['cuadros']]
         self.assertEqual(claves, ['mensajes', 'comentarios', 'por_aprobar'])
         self.assertEqual(panel['ahora']['frase'], ('2 mensajes', ' esperan tu respuesta'))
-        self.assertIn('Ahora en tus redes', html)
-        self.assertIn('<em>2 mensajes</em> esperan tu respuesta', html)
+        self.assertIn('<h1 class="fc-encabezado-titulo">Resumen</h1>', html)
+        self.assertIn('Esto es lo que necesita tu atención hoy.', html)
+        self.assertEqual([(c['clave'], c['total']) for c in respuesta.context['resumen']['cifras']],
+                         [('mensajes', 2), ('comentarios', 1), ('programadas', 1), ('por_aprobar', 1)])
+        self.assertIn('<b class="ps-cifra-total">2</b><span class="ps-cifra-texto">Conversaciones sin responder</span>', html)
+        self.assertIn('<b>2 mensajes esperan tu respuesta</b>', html)
         self.assertRegex(html, r'TikTok · marca\.tt \(@n\d+\) se desconectó hace 3 h\.')
         self.assertIn('href="/whatsapp/sesiones/?red=tiktok&amp;criterio=', html)
         self.assertIn('La IA te propone 1 borrador para revisar', html)
@@ -215,14 +219,15 @@ class PanelTest(TestCase):
         self.assertRegex(html, r'href="/conversaciones/\?conv=[^"]+"')
         self.assertIn('Tus redes', html)
         self.assertIn('2 de 6 conectadas', html)
-        self.assertIn('Próximos 7 días en el Planificador', html)
+        self.assertIn('Próximas publicaciones', html)
         self.assertIn('Borrador de la IA', html)
         self.assertIn('href="/publicaciones/planificador/?nueva=1"', html)
         from seguridad.redes import REDES
         self.assertEqual([r['clave'] for r in panel['redes']['lista']], list(dict.fromkeys(r['red'] for r in REDES)))
         self.assertIn('href="/whatsapp/sesiones/?red=linkedin"', html)
-        orden = [html.index(t) for t in ('Ahora en tus redes', 'La IA te propone', 'id="guia"', 'Tus últimas publicaciones',
-                                         'Te escribieron', 'Tus redes', 'Próximos 7 días')]
+        orden = [html.index(t) for t in ('class="row g-3 ps-cifras"', 'id="ps-pendientes-titulo"', 'id="ps-proximas-titulo"',
+                                         'La IA te propone', 'id="guia"', 'Tus últimas publicaciones', 'Te escribieron',
+                                         'Tus redes')]
         self.assertEqual(orden, sorted(orden))
 
     def test_puntaje_dentro_de_primeros_pasos(self):
@@ -241,13 +246,13 @@ class PanelTest(TestCase):
         ahora = respuesta.context['panel']['ahora']
         self.assertEqual(ahora['cuadros'], [])
         self.assertTrue(ahora['tranquilo'])
-        self.assertIn('<em>Todo al día</em>', html)
-        self.assertNotIn('class="ps-cuadro', html)
-        self.assertIn('ps-tranquilo', html)
+        self.assertIn('<h3 class="ps-vacio-titulo">Todo al día</h3>', html)
+        self.assertNotIn('class="ps-pendiente ', html)
+        self.assertIn('ps-resumen-vacio', html)
         self.assertIsNotNone(ahora['que_hacer'])
         self.assertNotIn('La IA te propone', html)
         self.assertIn('Nadie espera tu respuesta', html)
-        self.assertIn('No tienes nada programado para esta semana', html)
+        self.assertIn('Nada programado para los próximos 7 días', html)
 
     def test_cuenta_nueva_sin_redes(self):
         u = self.usuario('nueva')
@@ -389,7 +394,7 @@ class PanelTest(TestCase):
                 self.assertLogs('seguridad.panel_social', 'ERROR'):
             respuesta, html = self.panel(u)
         self.assertIsNone(respuesta.context['panel']['mosaico'])
-        self.assertIn('Ahora en tus redes', html)
+        self.assertIn('id="ps-pendientes-titulo"', html)
         self.assertNotIn('Tus últimas publicaciones', html)
 
     def contar(self, u):
@@ -427,7 +432,7 @@ class PanelTest(TestCase):
         self.assertIn('Te faltan 4 de 4', html)
         self.assertRegex(html, r'<a class="btn ps-marca-boton" href="/crm/perfil_empresa/">Configurar mi marca')
         self.assertNotIn('Editar mi marca', html)
-        self.assertLess(html.index('ps-marca-falta'), html.index('Ahora en tus redes'))
+        self.assertLess(html.index('ps-marca-falta'), html.index('id="ps-pendientes-titulo"'))
 
     def test_marca_sin_configurar_sin_acceso_a_mi_marca_no_ofrece_el_boton(self):
         u = self.usuario('asesor_marca')
@@ -453,7 +458,7 @@ class PanelTest(TestCase):
         self.assertIn('Cercano', html)
         self.assertRegex(html, r'<a class="btn btn-light" href="/crm/perfil_empresa/">.*Editar mi marca</a>')
         self.assertRegex(html, r'<a class="btn ps-btn-ia" href="/publicaciones/generar-con-ia/">.*Crear un post con mi marca</a>')
-        self.assertLess(html.index('Ahora en tus redes'), html.index('ps-marca'))
+        self.assertLess(html.index('id="ps-pendientes-titulo"'), html.index('ps-marca'))
 
     def test_los_colores_heredados_de_la_plataforma_cuentan_como_faltantes(self):
         from core import tema_plantilla
@@ -471,7 +476,7 @@ class PanelTest(TestCase):
         u = self.usuario('con_ia')
         self.con_datos(u)
         _respuesta, html = self.panel(u)
-        saludo = html.split('class="ps-saludo"', 1)[1].split('</div>\n            </div>', 1)[0]
+        saludo = html.split('class="ps-saludo-acciones"', 1)[1].split('</div>', 1)[0]
         self.assertIn('<a class="btn ps-btn-ia ps-btn-ia-latido" href="/publicaciones/generar-con-ia/">', saludo)
         self.assertIn('Generar con IA', saludo)
         self.assertIn('<a class="btn btn-light" href="/publicaciones/planificador/?nueva=1">', saludo)

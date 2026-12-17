@@ -19,8 +19,8 @@
     <link rel="stylesheet" href="/static/css/core/tokens_compat.css?v1.2">
     <link rel="stylesheet" href="/static/css/core/componentes.css?v1.6">
     <link rel="stylesheet" href="/static/css/core/ventanas.css?v1.0">
-    <link rel="stylesheet" href="/static/css/core/menu_lateral.css?v1.2">
-    <link rel="stylesheet" href="/static/css/core/tema_kuntur.css?v1.5">
+    <link rel="stylesheet" href="/static/css/core/menu_lateral.css?v1.3">
+    <link rel="stylesheet" href="/static/css/core/tema_kuntur.css?v1.6">
     {% if tema_css_url %}<link rel="stylesheet" href="{{ tema_css_url }}">{% endif %}
 
     <link href="/static/assets/plugins/gritter/css/jquery.gritter.css" rel="stylesheet"/>
@@ -57,27 +57,19 @@
         <nav class="topbar-custom d-flex justify-content-between" id="topbar-custom">
             <ul class="topbar-item list-unstyled d-inline-flex align-items-center mb-0">
                 <li>
-                    <button class="nav-link mobile-menu-btn nav-icon" id="togglemenu">
-                        <i class="iconoir-menu-scale"></i>
+                    <button type="button" class="nav-link mobile-menu-btn nav-icon" id="togglemenu" aria-label="{% trans "Mostrar u ocultar el menú" %}">
+                        <i class="iconoir-menu-scale" aria-hidden="true"></i>
                     </button>
                 </li>
-                <li class="mx-3 welcome-text">
-                    {% if request.path == '/' or request.path == '/panel/' %}
-                        <h3 class="mb-0 fw-bold text-truncate">{% trans "Panel Principal" %}</h3>
-                    {% else %}
-                        <h3 class="mb-0 fw-bold text-truncate">{{ titulo|traducir }}</h3>
-                        <h6 class="mb-0 fw-normal text-muted text-truncate fs-14" title="{{ descripcion|traducir }}">{{ descripcion|traducir }}</h6>
-                    {% endif %}
-                </li>
-            </ul>
-            <ul class="topbar-item list-unstyled d-inline-flex align-items-center mb-0">
-                <li class="hide-phone app-search">
+                <li class="hide-phone app-search fc-barra-buscar">
                     <form role="search" action="#" method="get">
                         <input type="search" name="search" class="form-control top-search mb-0"
-                               placeholder="{% trans "Buscar módulo..." %}">
-                        <button type="button"><i class="iconoir-search"></i></button>
+                               placeholder="{% trans "Buscar módulo..." %}" aria-label="{% trans "Buscar módulo..." %}">
+                        <button type="button" tabindex="-1" aria-hidden="true"><i class="iconoir-search"></i></button>
                     </form>
                 </li>
+            </ul>
+            <ul class="topbar-item list-unstyled d-inline-flex align-items-center mb-0 fc-barra-controles">
                 {% if wa_selector_sesiones %}
                     <li class="topbar-item wa-sesion-li dropdown">
                         <button type="button" id="wa-global-sesion" class="wa-sesion-control"
@@ -166,9 +158,9 @@
                     <li class="topbar-item">{% include 'seguridad/_selector_idioma.html' %}</li>
                 {% endif %}
                 <li class="topbar-item">
-                    <a class="nav-link nav-icon" href="javascript:void(0);" id="light-dark-mode">
-                        <i class="icofont-sun dark-mode"></i>
-                        <i class="icofont-moon light-mode"></i>
+                    <a class="nav-link nav-icon" href="javascript:void(0);" id="light-dark-mode" role="button" aria-label="{% trans "Modo claro u oscuro" %}" title="{% trans "Modo claro u oscuro" %}">
+                        <i class="icofont-sun dark-mode" aria-hidden="true"></i>
+                        <i class="icofont-moon light-mode" aria-hidden="true"></i>
                     </a>
                 </li>
                 <li class="dropdown topbar-item">
@@ -225,39 +217,45 @@
                 </li>
                 {% if request.user.is_authenticated %}
                     <li class="dropdown topbar-item">
-                        <a class="nav-link dropdown-toggle arrow-none nav-icon" data-bs-toggle="dropdown" href="/"
-                           role="button"
-                           aria-haspopup="false" aria-expanded="false">
-                            <img src="{{ request.user.get_foto_gris }}" alt="" class="thumb-lg rounded-circle">
+                        <a class="nav-link dropdown-toggle arrow-none fc-usuario-boton" data-fc-usuario data-bs-toggle="dropdown" href="#"
+                           role="button" aria-haspopup="true" aria-expanded="false" aria-label="{% trans "Tu usuario" %}">
+                            <span class="fc-avatar" aria-hidden="true">{{ cuenta_usuario.iniciales|default:"?" }}</span>
+                            <span class="fc-usuario-nombre">{% firstof request.user.get_full_name request.user.username %}</span>
+                            <i class="fa fa-chevron-down fc-usuario-flecha" aria-hidden="true"></i>
                         </a>
-                        <div class="dropdown-menu dropdown-menu-end py-0">
-                            <div class="d-flex align-items-center dropdown-item py-2 bg-secondary-subtle">
-                                <div class="flex-shrink-0">
-                                    <img src="{{ request.user.get_foto_gris }}" alt=""
-                                         class="thumb-md rounded-circle">
-                                </div>
-                                <div class="flex-grow-1 ms-2 text-truncate align-self-center">
-                                    <h6 class="my-0 fw-medium text-dark fs-13">{{ request.user.get_full_name }}</h6>
-                                    <small class="text-muted mb-0">{{ request.user.groups_str }}</small>
+                        <div class="dropdown-menu dropdown-menu-end fc-menu-usuario">
+                            <div class="fc-menu-usuario-cabecera">
+                                <span class="fc-avatar" aria-hidden="true">{{ cuenta_usuario.iniciales|default:"?" }}</span>
+                                <div class="fc-menu-usuario-quien">
+                                    <b>{% firstof request.user.get_full_name request.user.username %}</b>
+                                    {% if request.user.email %}<small>{{ request.user.email }}</small>{% endif %}
                                 </div>
                             </div>
-                            <div class="dropdown-divider mt-0"></div>
-                            <small class="text-muted px-2 pb-1 d-block">{% trans "Cuenta" %}</small>
-                            <a class="dropdown-item" href="/perfilpanel/"><i
-                                    class="las la-user fs-18 me-1 align-text-bottom"></i> {% trans "Perfil" %}</a>
-                            {% include 'seguridad/_selector_perfil.html' %}
-                            <small class="text-muted px-2 py-1 d-block">{% trans "Configuración" %}</small>
-                            {% if sesion_anterior %}
-                                <a class="dropdown-item" href="/seguridad/regresar-sesion/"><i
-                                        class="las la-sign-in-alt fs-18 me-1 align-text-bottom"></i> {% trans "Regresar a mi sesión" %}</a>
+                            <a class="dropdown-item" href="/perfilpanel/"><i class="fa fa-user" aria-hidden="true"></i>{% trans "Tu perfil" %}</a>
+                            {% if cuenta_usuario.organizacion or cuenta_usuario.atajos %}
+                                <div class="dropdown-divider"></div>
+                                {% if cuenta_usuario.organizacion %}
+                                    <div class="fc-menu-usuario-org">
+                                        <span class="fc-menu-usuario-org-nombre">{{ cuenta_usuario.organizacion }}</span>
+                                        {% if cuenta_usuario.rol %}<span class="fc-rol">{{ cuenta_usuario.rol }}</span>{% endif %}
+                                    </div>
+                                {% endif %}
+                                {% for atajo in cuenta_usuario.atajos %}
+                                    <a class="dropdown-item" href="{{ atajo.url }}"><i class="{{ atajo.icono }}" aria-hidden="true"></i>{{ atajo.nombre|traducir }}</a>
+                                {% endfor %}
                             {% endif %}
-                            {% if request.user.is_superuser %}
-                                <a class="dropdown-item" href="/admin"><i
-                                        class="las la-question-circle fs-18 me-1 align-text-bottom"></i> {% trans "Administración" %}</a>
+                            {% if perfiles_usuario|length > 1 or sesion_anterior or request.user.is_superuser %}
+                                <div class="dropdown-divider"></div>
+                                {% include 'seguridad/_selector_perfil.html' %}
+                                {% if sesion_anterior %}
+                                    <a class="dropdown-item" href="/seguridad/regresar-sesion/"><i class="fa fa-right-to-bracket" aria-hidden="true"></i>{% trans "Regresar a mi sesión" %}</a>
+                                {% endif %}
+                                {% if request.user.is_superuser %}
+                                    <a class="dropdown-item" href="/admin"><i class="fa fa-screwdriver-wrench" aria-hidden="true"></i>{% trans "Administración" %}</a>
+                                {% endif %}
                             {% endif %}
-                            <div class="dropdown-divider mb-0"></div>
-                            <a class="dropdown-item text-danger" href="{% url 'logout_url' %}"><i
-                                    class="las la-power-off fs-18 me-1 align-text-bottom"></i> {% trans "Cerrar Sesión" %}</a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item fc-menu-usuario-salir" href="{% url 'logout_url' %}"><i class="fa fa-arrow-right-from-bracket" aria-hidden="true"></i>{% trans "Cerrar Sesión" %}</a>
                         </div>
                     </li>
                 {% endif %}
@@ -270,9 +268,9 @@
     <!--start brand-->
     <div class="brand">
         <a href="{{ inicio_perfil|default:'/' }}" class="logo">
-            <span>
-                <img src="/media/{{ confi.logo_sistema }}" alt="logo-small" class="logo-sm">
-            </span>
+            {% if confi.logo_sistema %}<span>
+                <img src="/media/{{ confi.logo_sistema }}" alt="" class="logo-sm">
+            </span>{% endif %}
             <span>
             <h3 class="logo-lg logo-dark text-black">{{ alias }}</h3></span>
         </a>
@@ -282,41 +280,42 @@
             <div class="d-flex align-items-start flex-column w-100">
                 <ul class="navbar-nav mb-auto w-100">
                     <li class="menu-label pt-0 mt-0">
-                        <span>{% if menu_administrativo %}{% trans "Administración" %}{% else %}{% trans "Menu" %}{% endif %}</span>
+                        <span>{% if menu_administrativo %}{% trans "Administración" %}{% else %}{% trans "General" %}{% endif %}</span><small aria-hidden="true"></small>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="/panel/">
-                            <i class="fa fa-home menu-icon"></i>
-                            <span>{% trans "Panel" %}</span>
+                        <a class="nav-link{% if request.path == '/panel/' or request.path == '/' %} active{% endif %}" href="/panel/"{% if request.path == '/panel/' or request.path == '/' %} aria-current="page"{% endif %}>
+                            <i class="fa fa-home menu-icon" aria-hidden="true"></i>
+                            <span>{% if menu_administrativo %}{% trans "Panel" %}{% else %}{% trans "Resumen" %}{% endif %}</span>
                         </a>
                     </li>
-
                     {% for grupo in grupos %}
-                        <li class="nav-item">
-                            <a class="nav-link {% if grupo.nombre == group %}active{% endif %}"
-                               href="#sidebar{{ grupo.nombre|cut:" " }}" data-bs-toggle="collapse" role="button"
-                               aria-expanded="{% if grupo.nombre == group %}true{% else %}false{% endif %}"
-                               aria-controls="sidebar{{ grupo.nombre|cut:" " }}">
-                                <i class="{{ grupo.icono }} menu-icon"></i>
-                                <span>{{ grupo.nombre|traducir }}</span>
-                            </a>
-                            <div class="collapse {% if grupo.nombre == group %}show{% endif %}"
-                                 id="sidebar{{ grupo.nombre|cut:" " }}">
-                                <ul class="nav flex-column">
-                                    {% for modulo in grupo.modulos_activos %}
-                                        <li class="nav-item" data-buscar="{{ modulo.nombre|lower }}">
-                                            <a class="nav-link {% if modulo.url == modulo_activo_url %}active{% endif %}"
-                                               href="{{ modulo.url }}{% if '?' in modulo.url %}&amp;{% else %}?{% endif %}{{ dict_url_vars_completo }}">{{ modulo.nombre|traducir }}</a>
-                                        </li>
-                                    {% endfor %}
-                                </ul>
-                            </div>
+                        <li class="menu-label" data-menu-seccion="{{ grupo.id }}">
+                            <span>{{ grupo.nombre|traducir }}</span><small aria-hidden="true"></small>
                         </li>
+                        {% for modulo in grupo.modulos_activos %}
+                            <li class="nav-item" data-buscar="{{ modulo.nombre|lower }}" data-seccion="{{ grupo.id }}">
+                                <a class="nav-link{% if modulo.url == modulo_activo_url %} active{% endif %}"
+                                   href="{{ modulo.url }}{% if '?' in modulo.url %}&amp;{% else %}?{% endif %}{{ dict_url_vars_completo }}"{% if modulo.url == modulo_activo_url %} aria-current="page"{% endif %} title="{{ modulo.nombre|traducir }}">
+                                    <i class="{{ grupo.icono|default:'fa fa-circle' }} menu-icon" aria-hidden="true"></i>
+                                    <span>{{ modulo.nombre|traducir }}</span>
+                                </a>
+                            </li>
+                        {% endfor %}
                     {% endfor %}
                 </ul>
             </div>
         </div>
     </div>
+    {% if request.user.is_authenticated %}
+        <div class="fc-menu-pie">
+            <span class="fc-avatar" aria-hidden="true">{{ cuenta_usuario.iniciales|default:"?" }}</span>
+            <div class="fc-menu-pie-quien">
+                <b>{% firstof request.user.get_full_name request.user.username %}</b>
+                {% if cuenta_usuario.organizacion %}<small>{{ cuenta_usuario.organizacion }}{% if cuenta_usuario.rol %} · {{ cuenta_usuario.rol }}{% endif %}</small>{% endif %}
+            </div>
+            <a class="fc-menu-pie-salir" href="{% url 'logout_url' %}" aria-label="{% trans "Cerrar Sesión" %}" title="{% trans "Cerrar Sesión" %}"><i class="fa fa-arrow-right-from-bracket" aria-hidden="true"></i></a>
+        </div>
+    {% endif %}
 </div>
 
 <div class="startbar-overlay d-print-none"></div>
@@ -357,6 +356,14 @@
                 </div>
             </div>
 
+            {% block encabezado %}
+                {% if titulo %}
+                    <header class="fc-encabezado">
+                        <h1 class="fc-encabezado-titulo">{{ titulo|traducir }}</h1>
+                        {% if descripcion %}<p class="fc-encabezado-sub">{{ descripcion|traducir }}</p>{% endif %}
+                    </header>
+                {% endif %}
+            {% endblock %}
             {% block content %}
             {% endblock %}
         </div>
@@ -551,7 +558,7 @@
 <!-- Dropify -->
 <link rel="stylesheet" href="/static/dropify/css/dropify.min.css">
 <script src="/static/dropify/js/dropify.min.js"></script>
-<script src="/static/js/base-admin.js?v=4"></script>
+<script src="/static/js/base-admin.js?v=5"></script>
 <script src="/static/js/errors_meta.js?v=1"></script>
 <script src="/static/validaciones/funciones.js?v=2.2"></script>
 <script src="/static/js/dfp.min.js"></script>

@@ -2217,3 +2217,243 @@ a.ps-pieza-enlace:hover .ps-foto img {
         min-height: 44px;
     }
 }
+
+.ps-resumen-cab {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 16px;
+}
+
+.ps-cifra {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+    padding: 18px;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .15s ease-out;
+}
+
+.ps-cifra:hover {
+    border-color: var(--bs-primary-border-subtle, #c2d0f8);
+    color: inherit;
+}
+
+.ps-cifra:focus-visible {
+    outline: 2px solid var(--k-activo);
+    outline-offset: 2px;
+}
+
+.ps-cifra-ico {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--k-azul-suave);
+    color: var(--k-azul);
+    font-size: 1.05rem;
+}
+
+.ps-cifra-datos {
+    min-width: 0;
+}
+
+.ps-cifra-total {
+    display: block;
+    color: var(--k-navy);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.ps-cifra-texto {
+    display: block;
+    color: var(--fc-texto-suave);
+    font-size: .8125rem;
+    line-height: 1.3;
+}
+
+.ps-resumen-tarjeta {
+    height: 100%;
+    padding: 0;
+}
+
+.ps-resumen-tarjeta .ps-tarjeta-cab {
+    margin: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--k-borde);
+}
+
+.ps-resumen-cuenta {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--k-azul-suave);
+    color: var(--k-azul-activo);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.ps-pendientes,
+.ps-proximas {
+    padding: 4px 20px 8px;
+}
+
+.ps-pendiente {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--k-borde);
+}
+
+.ps-pendiente:last-child,
+.ps-proximas li:last-child .ps-proxima {
+    border-bottom: 0;
+}
+
+.ps-ico.ps-ico-resumen {
+    background: var(--k-azul-suave);
+    color: var(--k-azul);
+}
+
+.ps-pendiente-peligro .ps-ico.ps-ico-resumen {
+    background: var(--k-rojo-suave);
+    color: var(--k-rojo);
+}
+
+.ps-pendiente-aviso .ps-ico.ps-ico-resumen {
+    background: var(--k-naranja-suave);
+    color: var(--k-naranja-texto);
+}
+
+.ps-pendiente-texto {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+
+.ps-pendiente-texto b {
+    display: block;
+    color: var(--k-texto);
+    font-weight: 500;
+}
+
+.ps-pendiente-texto span {
+    display: block;
+    color: var(--fc-texto-suave);
+    font-size: .75rem;
+}
+
+.ps-pendiente .btn {
+    flex: 0 0 auto;
+}
+
+.ps-pendiente-nota {
+    flex: 0 0 auto;
+    color: var(--fc-texto-suave);
+    font-size: .75rem;
+}
+
+.ps-proxima {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--k-borde);
+    color: var(--k-texto);
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.ps-proxima:hover .ps-proxima-titulo {
+    color: var(--k-azul);
+}
+
+.ps-proxima:focus-visible {
+    outline: 2px solid var(--k-activo);
+    outline-offset: 2px;
+}
+
+.ps-proxima .ps-chip {
+    flex: 0 0 auto;
+}
+
+.ps-chip-programada {
+    background: var(--k-azul-suave);
+    color: var(--k-azul-activo);
+}
+
+.ps-proxima-titulo {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ps-proxima-redes {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    color: var(--fc-texto-suave);
+}
+
+.ps-proxima-cuando {
+    flex: 0 0 auto;
+    color: var(--fc-texto-suave);
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+.ps-resumen-vacio {
+    padding: 28px 20px;
+}
+
+.ps-vacio-ico.ps-vacio-ok {
+    background: var(--k-verde-suave);
+    color: var(--k-verde-texto);
+}
+
+@media (max-width: 575.98px) {
+    .ps-cifra {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 14px;
+    }
+
+    .ps-pendiente {
+        flex-wrap: wrap;
+    }
+
+    .ps-pendiente .btn {
+        margin-left: 40px;
+    }
+
+    .ps-proxima {
+        flex-wrap: wrap;
+        gap: 6px 10px;
+    }
+
+    .ps-proxima-titulo {
+        flex-basis: 100%;
+        order: 3;
+        white-space: normal;
+    }
+
+    .ps-pendientes,
+    .ps-proximas,
+    .ps-resumen-tarjeta .ps-tarjeta-cab {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}

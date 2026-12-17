@@ -10,7 +10,25 @@
     <link rel="stylesheet" href="/static/css/seguridad/guia_inicio.css?v1.0">
     <link rel="stylesheet" href="/static/css/seguridad/primeros_pasos.css?v1.1">
     <link rel="stylesheet" href="/static/css/seguridad/puntaje_inicio.css?v1.1">
-    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.6">
+    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.7">
+{% endblock %}
+
+{% block encabezado %}
+    <header class="fc-encabezado ps ps-resumen-cab">
+        <div>
+            <h1 class="fc-encabezado-titulo">Resumen</h1>
+            <p class="fc-encabezado-sub">{% if panel.nueva %}Te damos la bienvenida, {{ request.user.first_name|default:request.user.username }}. Conecta tu primera red para empezar.{% else %}Esto es lo que necesita tu atención hoy.{% endif %}</p>
+        </div>
+        {% if PERFIL_EXISTE %}{% if panel.plan or panel.url_ia %}
+            <div class="ps-saludo-acciones">
+                {% if panel.plan %}
+                    <a class="btn btn-light" href="{{ panel.plan.url }}"><i class="fa fa-calendar" aria-hidden="true"></i>Planificador</a>
+                    <a class="btn {% if panel.url_ia %}btn-light{% else %}btn-primary k-btn-crear{% endif %}" href="{{ panel.plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
+                {% endif %}
+                {% if panel.url_ia %}<a class="btn ps-btn-ia ps-btn-ia-latido" href="{{ panel.url_ia }}"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Generar con IA</a>{% endif %}
+            </div>
+        {% endif %}{% endif %}
+    </header>
 {% endblock %}
 
 {% block content %}
@@ -22,30 +40,84 @@
 
     {% if PERFIL_EXISTE %}
         <div class="ps">
-            <div class="ps-saludo">
-                <div>
-                    <h2 class="ps-saludo-titulo">{% if panel.nueva %}Hola, {{ request.user.first_name|default:request.user.username }}. Te damos la bienvenida{% else %}{{ panel.saludo.texto|default:"Hola" }}{% endif %}</h2>
-                    <p class="ps-saludo-fecha">{{ panel.saludo.fecha }}</p>
-                </div>
-                {% if panel.plan or panel.url_ia %}
-                    <div class="ps-saludo-acciones">
-                        {% if panel.plan %}
-                            <a class="btn btn-light" href="{{ panel.plan.url }}"><i class="fa fa-calendar" aria-hidden="true"></i>Planificador</a>
-                            <a class="btn {% if panel.url_ia %}btn-light{% else %}btn-primary k-btn-crear{% endif %}" href="{{ panel.plan.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
-                        {% endif %}
-                        {% if panel.url_ia %}<a class="btn ps-btn-ia ps-btn-ia-latido" href="{{ panel.url_ia }}"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i>Generar con IA</a>{% endif %}
-                    </div>
-                {% endif %}
-            </div>
-
             {% if panel.nueva %}
                 {% include 'seguridad/panel/_cuenta_nueva.html' %}
                 {% if panel.marca %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
                 {% include 'seguridad/_guia_inicio.html' %}
                 {% include 'seguridad/panel/_vista_previa.html' %}
             {% elif panel %}
+                {% if resumen.cifras %}
+                    <div class="row g-3 ps-cifras">
+                        {% for c in resumen.cifras %}
+                            <div class="col-6 col-xl">
+                                <a class="ps-tarjeta ps-cifra" href="{{ c.url }}">
+                                    <span class="ps-cifra-ico" aria-hidden="true"><i class="{{ c.icono }}"></i></span>
+                                    <span class="ps-cifra-datos"><b class="ps-cifra-total">{{ c.total }}</b><span class="ps-cifra-texto">{{ c.texto }}</span></span>
+                                </a>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
                 {% if panel.marca and not panel.marca.completa %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
-                {% include 'seguridad/panel/_ahora.html' with a=panel.ahora %}
+                <div class="row g-3 ps-bloque">
+                    <div class="col-12{% if resumen.con_planificador %} col-xl-6{% endif %}">
+                        <section class="ps-tarjeta ps-resumen-tarjeta" aria-labelledby="ps-pendientes-titulo">
+                            <div class="ps-tarjeta-cab">
+                                <h2 class="ps-tarjeta-titulo" id="ps-pendientes-titulo">Pendientes</h2>
+                                {% if resumen.pendientes %}<span class="ps-resumen-cuenta">{{ resumen.pendientes|length }}</span>{% endif %}
+                            </div>
+                            {% if resumen.pendientes %}
+                                <ul class="ps-pendientes list-unstyled mb-0">
+                                    {% for p in resumen.pendientes %}
+                                        <li class="ps-pendiente ps-pendiente-{{ p.tono }}">
+                                            {% if p.red %}<span class="ps-ico ps-ico-chico ps-red-{{ p.red }}" aria-hidden="true"><i class="{{ p.icono }}"></i></span>{% else %}<span class="ps-ico ps-ico-chico ps-ico-resumen" aria-hidden="true"><i class="{{ p.icono }}"></i></span>{% endif %}
+                                            <p class="ps-pendiente-texto"><b>{{ p.texto }}</b>{% if p.detalle %}<span>{{ p.detalle }}</span>{% endif %}</p>
+                                            {% if p.boton.ventana %}<button type="button" class="btn btn-sm {{ p.boton.clase|default:'btn-light' }}" data-bs-toggle="modal" data-bs-target="#modalPublicacionesAtender" aria-label="{{ p.boton.etiqueta }}">{{ p.boton.texto }}</button>{% elif p.boton %}<a class="btn btn-sm {{ p.boton.clase|default:'btn-light' }}" href="{{ p.boton.url }}"{% if p.boton.etiqueta %} aria-label="{{ p.boton.etiqueta }}"{% endif %}>{{ p.boton.texto }}</a>{% elif p.nota %}<span class="ps-pendiente-nota">{{ p.nota }}</span>{% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <div class="ps-vacio ps-resumen-vacio" role="status">
+                                    <span class="ps-vacio-ico ps-vacio-ok" aria-hidden="true"><i class="fa fa-circle-check"></i></span>
+                                    <h3 class="ps-vacio-titulo">Todo al día</h3>
+                                    <p>Nadie espera tu respuesta y no hay avisos de tus redes.{% if resumen.que_hacer %} {{ resumen.que_hacer.texto }}{% endif %}</p>
+                                    {% if resumen.que_hacer %}<a class="btn btn-primary" href="{{ resumen.que_hacer.url }}">{{ resumen.que_hacer.boton }}</a>{% endif %}
+                                </div>
+                            {% endif %}
+                        </section>
+                    </div>
+                    {% if resumen.con_planificador %}
+                        <div class="col-12 col-xl-6">
+                            <section class="ps-tarjeta ps-resumen-tarjeta" aria-labelledby="ps-proximas-titulo">
+                                <div class="ps-tarjeta-cab">
+                                    <h2 class="ps-tarjeta-titulo" id="ps-proximas-titulo">Próximas publicaciones</h2>
+                                    <a class="btn btn-light btn-sm ps-semana-abrir" href="{{ resumen.url_planificador }}">Ver todas<i class="fa fa-chevron-right ms-1" aria-hidden="true"></i></a>
+                                </div>
+                                {% if resumen.proximas %}
+                                    <ul class="ps-proximas list-unstyled mb-0">
+                                        {% for p in resumen.proximas %}
+                                            <li>
+                                                <a class="ps-proxima" href="{{ p.url }}">
+                                                    <span class="ps-chip ps-chip-{{ p.estado.clase }}">{{ p.estado.texto }}</span>
+                                                    <span class="ps-proxima-titulo">{{ p.titulo }}</span>
+                                                    {% if p.iconos %}<span class="ps-proxima-redes" aria-hidden="true">{% for icono in p.iconos %}<i class="{{ icono }}"></i>{% endfor %}</span>{% endif %}
+                                                    <span class="ps-proxima-cuando">{{ p.cuando }}</span>
+                                                </a>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <div class="ps-vacio ps-resumen-vacio" role="status">
+                                        <span class="ps-vacio-ico" aria-hidden="true"><i class="fa fa-calendar"></i></span>
+                                        <h3 class="ps-vacio-titulo">Nada programado para los próximos 7 días</h3>
+                                        <p>Programa una publicación y aquí verás lo que sale y lo que falta aprobar.</p>
+                                        <a class="btn btn-primary k-btn-crear" href="{{ resumen.url_nueva }}"><i class="fa fa-plus" aria-hidden="true"></i>Crear publicación</a>
+                                    </div>
+                                {% endif %}
+                            </section>
+                        </div>
+                    {% endif %}
+                </div>
                 {% if panel.marca.completa %}{% include 'seguridad/panel/_marca.html' with m=panel.marca %}{% endif %}
                 {% if panel.plan.ia %}{% include 'seguridad/panel/_ia.html' with plan=panel.plan %}{% endif %}
                 {% include 'seguridad/_guia_inicio.html' %}
@@ -64,7 +136,6 @@
                     </div>
                 {% endif %}
                 {% include 'seguridad/panel/_redes.html' with r=panel.redes %}
-                {% if panel.plan %}{% include 'seguridad/panel/_calendario.html' with plan=panel.plan %}{% endif %}
             {% else %}
                 <p class="ps-tarjeta ps-sin-datos" role="status"><i class="fa fa-circle-info" aria-hidden="true"></i>No pudimos leer tus redes en este momento. Vuelve a cargar la página en un momento.</p>
             {% endif %}

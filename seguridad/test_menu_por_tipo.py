@@ -195,8 +195,8 @@ class MenuRenderTest(SimpleTestCase):
         html = self._html(self._grupos(False), '', True)
         self.assertNotIn('data-menu-titulo', html)
         self.assertNotIn('Administración</span>', html)
-        self.assertNotIn('sidebarPlataforma', html)
-        self.assertIn('id="sidebarContactosyventas"', html)
+        self.assertNotIn('<span>Plataforma</span>', html)
+        self.assertRegex(html, r'<li class="menu-label" data-menu-seccion="[^"]*">\s*<span>Contactos y ventas</span>')
 
     def test_el_rotulo_no_sale_si_el_contexto_no_lo_pide(self):
         self.assertNotIn('data-menu-titulo', self._html(self._grupos(True), '', False))

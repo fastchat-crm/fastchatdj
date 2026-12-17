@@ -16,6 +16,7 @@ $(document).ready(function () {
             // Muestra todos los elementos de navegación
             $('.startbar-menu .nav-item').show();
             $('.startbar-menu li[data-menu-titulo]').show();
+            $('.startbar-menu li[data-menu-seccion]').show();
             return;
         }
 
@@ -57,6 +58,14 @@ $(document).ready(function () {
         $('.startbar-menu .collapse li[data-red-titulo]').each(function () {
             const red = $(this).attr('data-red-titulo');
             const entradasVisibles = $(this).closest('ul').find('li[data-red="' + red + '"]').filter(function () {
+                return this.style.display !== 'none';
+            });
+            $(this).toggle(entradasVisibles.length > 0);
+        });
+
+        $('.startbar-menu li[data-menu-seccion]').each(function () {
+            const seccion = $(this).attr('data-menu-seccion');
+            const entradasVisibles = $('.startbar-menu li.nav-item[data-seccion="' + seccion + '"]').filter(function () {
                 return this.style.display !== 'none';
             });
             $(this).toggle(entradasVisibles.length > 0);

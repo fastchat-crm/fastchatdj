@@ -162,6 +162,8 @@
     --fc-menu-activo: var(--k-activo);
     --fc-menu-activo-fondo: var(--k-activo);
 
+    --bs-topbar-height: 56px;
+
     --chat-sobre-primario: #ffffff;
     --chat-acento-texto: var(--k-azul-hover);
 }
@@ -215,24 +217,292 @@ code, kbd, pre, samp,
 }
 
 .topbar {
-    border-bottom: 0;
-    background: var(--k-lienzo);
+    border-bottom: 1px solid var(--k-borde);
+    background: var(--k-superficie);
     box-shadow: none;
 }
 
 .topbar .topbar-custom,
 .topbar .topbar-custom.nav-sticky {
     border: 0;
-    background: var(--k-lienzo);
+    border-radius: 0;
+    background: var(--k-superficie);
     box-shadow: none;
+}
+
+.topbar .topbar-custom {
+    gap: 8px;
+}
+
+.topbar .fc-barra-controles {
+    gap: 8px;
 }
 
 .topbar .nav-icon,
 .topbar .topbar-item .nav-link.nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
     border: 1px solid var(--k-borde);
     border-radius: 999px;
     background: var(--k-superficie);
     color: var(--k-navy);
+    font-size: 16px;
+}
+
+.topbar .topbar-custom .nav-link.nav-icon i {
+    color: var(--k-navy);
+}
+
+.topbar .nav-icon:hover,
+.topbar .topbar-item .nav-link.nav-icon:hover {
+    background: var(--k-lienzo);
+}
+
+.topbar .wa-sesion-control {
+    height: 36px;
+    margin: 0;
+    padding: 0 12px 0 36px;
+    border: 1px solid var(--k-borde);
+    border-radius: 999px;
+    background: var(--k-superficie);
+    box-shadow: none;
+    color: var(--k-navy);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.topbar .wa-sesion-control:hover {
+    background: var(--k-lienzo);
+    box-shadow: none;
+}
+
+.topbar .wa-sesion-icon {
+    left: 12px;
+    font-size: 15px;
+}
+
+.topbar .fc-idioma-boton {
+    min-height: 36px;
+    border: 1px solid var(--k-borde);
+    border-radius: 999px;
+    background: var(--k-superficie);
+    color: var(--k-navy);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.topbar .fc-idioma-boton:hover,
+.topbar .fc-idioma-boton[aria-expanded="true"] {
+    background: var(--k-lienzo);
+}
+
+.topbar .app-search form .form-control.top-search {
+    width: 260px;
+    height: 36px;
+    border-color: var(--k-borde-control);
+    font-size: .8125rem;
+}
+
+.topbar .fc-usuario-boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px 0 4px;
+    border-radius: 999px;
+    background: var(--k-menu-fondo);
+    color: #ffffff;
+    font-size: .8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.topbar .fc-usuario-boton:hover,
+.topbar .fc-usuario-boton[aria-expanded="true"] {
+    background: var(--k-menu-hover);
+    color: #ffffff;
+}
+
+.topbar .fc-usuario-boton:focus-visible {
+    outline: 2px solid var(--k-activo);
+    outline-offset: 2px;
+}
+
+.fc-avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--k-activo);
+    color: #ffffff;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    line-height: 1;
+}
+
+.fc-usuario-nombre {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fc-usuario-flecha {
+    font-size: .625rem;
+    opacity: .85;
+}
+
+.fc-menu-usuario {
+    width: 288px;
+    max-width: calc(100vw - 24px);
+    padding: 8px 0;
+}
+
+.fc-menu-usuario-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px 10px;
+}
+
+.fc-menu-usuario-cabecera .fc-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: .75rem;
+}
+
+.fc-menu-usuario-quien {
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.fc-menu-usuario-quien b,
+.fc-menu-usuario-quien small,
+.fc-menu-usuario-org-nombre {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.fc-menu-usuario-quien b {
+    color: var(--k-navy);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.fc-menu-usuario-quien small {
+    color: var(--fc-texto-suave);
+    font-size: .75rem;
+}
+
+.fc-menu-usuario .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    color: var(--k-texto);
+    font-size: .8125rem;
+}
+
+.fc-menu-usuario .dropdown-item > i {
+    width: 18px;
+    color: var(--fc-texto-suave);
+    text-align: center;
+}
+
+.fc-menu-usuario .dropdown-item:hover,
+.fc-menu-usuario .dropdown-item:focus {
+    background: var(--k-lienzo);
+    color: var(--k-navy);
+}
+
+.fc-menu-usuario .dropdown-divider {
+    margin: 6px 0;
+}
+
+.fc-menu-usuario-org {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 16px 4px;
+    color: var(--fc-texto-suave);
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.fc-rol {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--k-azul-suave);
+    color: var(--k-azul-activo);
+    font-size: .6875rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.fc-encabezado {
+    margin: 4px 0 20px;
+}
+
+.fc-encabezado-titulo {
+    margin: 0;
+    color: var(--k-navy);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+}
+
+.fc-encabezado-sub {
+    max-width: 75ch;
+    margin: 4px 0 0;
+    color: var(--fc-texto-suave);
+    font-size: .875rem;
+}
+
+@media (max-width: 767.98px) {
+    .topbar .nav-icon,
+    .topbar .topbar-item .nav-link.nav-icon,
+    .topbar .wa-sesion-control {
+        width: 44px;
+        height: 44px;
+    }
+
+    .topbar .fc-idioma-boton {
+        min-height: 44px;
+    }
+
+    .topbar .fc-usuario-boton {
+        height: 44px;
+        padding: 0 3px;
+    }
+
+    .topbar .fc-usuario-boton .fc-avatar {
+        width: 38px;
+        height: 38px;
+    }
+
+    .fc-usuario-nombre,
+    .fc-usuario-flecha {
+        display: none;
+    }
+
+    .fc-encabezado-titulo {
+        font-size: 1.25rem;
+    }
 }
 
 .topbar .welcome-text h3 {
@@ -271,15 +541,18 @@ code, kbd, pre, samp,
 }
 
 .startbar .startbar-menu .navbar-nav .menu-label {
-    padding-top: 18px;
+    padding: 16px 12px 6px;
     color: var(--k-menu-rotulo);
     font-size: 10.5px;
     font-weight: 600;
-    letter-spacing: .12em;
+    letter-spacing: .09em;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link {
-    border-radius: 10px;
+    gap: 12px;
+    margin-bottom: 2px;
+    padding: 8px 12px;
+    border-radius: 8px;
     color: var(--k-menu-texto);
     font-size: 13px;
     font-weight: 500;
@@ -316,18 +589,22 @@ code, kbd, pre, samp,
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active,
-.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active:hover,
-.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active,
-.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover {
-    background-color: rgba(255, 255, 255, .10);
-    color: #ffffff;
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active {
+    background-color: var(--k-activo);
+    color: var(--k-activo-texto);
     font-weight: 600;
+}
+
+.startbar .startbar-menu .navbar-nav .nav-item .nav-link.active:hover,
+.startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link.active:hover {
+    background-color: var(--k-activo-hover);
+    color: var(--k-activo-texto);
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active .menu-icon,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active i,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active span {
-    color: var(--k-menu-acento);
+    color: var(--k-activo-texto);
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link[data-bs-toggle=collapse][aria-expanded=true]::before {
@@ -342,8 +619,8 @@ code, kbd, pre, samp,
 
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link.active::before,
 .startbar .startbar-menu .navbar-nav .nav-item .nav-link:hover::before {
-    border-color: var(--k-menu-acento) !important;
-    background-color: var(--k-menu-acento) !important;
+    border-color: transparent !important;
+    background-color: transparent !important;
 }
 
 .startbar .startbar-menu .navbar-nav .nav-item .collapse .nav-link,
