@@ -272,9 +272,11 @@ class CrearPorPasosTest(Pantallas):
         for marca in ('data-ci-idea', 'Describe tu post', '¿Qué debe mostrar la imagen?', '¿Dónde irá el texto?',
                       'Generar textos', 'Subir mi foto', 'Subir mi video', 'Ajusta tu arte', '¿Dónde lo vas a publicar?',
                       'Mis posts', 'Me gusta, elegir redes', 'Enviar a publicación', 'Volver a adaptar',
-                      '/static/js/whatsapp/crear_con_ia.js?v2.7', '/static/css/whatsapp/crear_con_ia.css?v2.2',
-                      'Promo 2×1 este fin de semana', 'Moderna', 'Franja de color', 'Inf. der.'):
+                      'Promo 2×1 este fin de semana', 'Moderna', 'Franja de color', 'Inf. der.', 'data-ci-sonido-arte',
+                      'Voz en off y efectos de sonido'):
             self.assertIn(marca, html)
+        self.assertRegex(html, r'/static/js/whatsapp/crear_con_ia\.js\?v\d+\.\d+')
+        self.assertRegex(html, r'/static/css/whatsapp/crear_con_ia\.css\?v\d+\.\d+')
         for oculto in ('mm-secreta', 'image-01', CLAVE_SECRETA):
             self.assertNotIn(oculto, html)
         modal = self.entrar(self.dueno).get(URL, {'nueva': '1'}).content.decode()

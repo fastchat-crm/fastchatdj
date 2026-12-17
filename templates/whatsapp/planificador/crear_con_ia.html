@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.4">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.5">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -240,7 +240,7 @@
                                     <span data-ci-v-progreso-texto>Generando tu video con IA…</span>
                                 </div>
                             </div>
-                            <div data-ci-solo-video hidden>
+                            <div data-ci-solo-video data-ci-sonido-origen hidden>
                                 {% include 'whatsapp/planificador/_crear_ia_musica.html' with p='ci' idea='[data-ci-idea]' %}
                             </div>
                             {% if aviso_imagen %}<p class="ci-bloqueo" role="note" data-ci-solo-imagen><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ aviso_imagen }}</p>{% endif %}
@@ -289,6 +289,14 @@
                         <select class="form-select form-select-sm" id="ci-hasta" data-ci-hasta>
                             {% for valor, nombre in gancho_opciones %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
                         </select>
+                    </div>
+                    <div class="ci-editor-sonido" data-ci-solo-video hidden>
+                        <span class="form-label d-block"><i class="fa fa-volume-high me-2" aria-hidden="true"></i>Sonido</span>
+                        <div data-ci-sonido-arte></div>
+                        <div class="ci-editor-sonido-mas">
+                            <p class="ci-tenue mb-2">¿Voz en off o efectos de sonido? Abre una copia de este video en Editar video: ahí los agregas en la línea de tiempo y luego lo usas en un post. Este post no cambia.</p>
+                            <button type="button" class="btn btn-secondary btn-sm" data-ci-editar-video="" data-ci-editar-origen="borrador" data-ci-sonido-editar disabled><i class="fa fa-microphone me-2" aria-hidden="true"></i>Voz en off y efectos de sonido</button>
+                        </div>
                     </div>
                     <span class="form-label d-block mt-2">Posición del texto</span>
                     <div class="ci-posiciones ci-posiciones-chicas" role="radiogroup" aria-label="Posición del texto">
@@ -533,7 +541,7 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.3"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.4"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.0"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.5"></script>
     <script src="/static/js/whatsapp/crear_ia_editar.js?v2.3"></script>

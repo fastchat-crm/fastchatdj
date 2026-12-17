@@ -175,6 +175,21 @@
         return '';
     }
 
+    function moverSonido(alEditor) {
+        var musica = $('[data-cm="ci"]');
+        var destino = $(alEditor ? '[data-ci-sonido-arte]' : '[data-ci-sonido-origen]');
+        if (musica && destino && musica.parentNode !== destino) { destino.appendChild(musica); }
+        botonSonido();
+    }
+
+    function botonSonido() {
+        var editar = $('[data-ci-sonido-editar]');
+        if (editar) {
+            editar.dataset.ciEditarVideo = estado.borrador || '';
+            editar.disabled = !estado.borrador;
+        }
+    }
+
     function ir(vista) {
         if (vista === 'arte' && !estado.token && !estado.pieza) {
             texto('[data-ci-estado-imagen]', 'Primero genera una imagen con IA o sube tu foto o video.');
@@ -191,6 +206,7 @@
             boton.classList.toggle('ci-nav-activa', activa);
             if (activa) { boton.setAttribute('aria-current', 'page'); } else { boton.removeAttribute('aria-current'); }
         });
+        moverSonido(vista === 'arte' && esVideo());
         if (vista === 'arte') {
             espejar();
             componer();
@@ -1632,6 +1648,7 @@
                 return;
             }
             estado.borrador = String(json.borrador);
+            botonSonido();
             if (window.history && window.history.replaceState) {
                 var direccion = new URL(window.location.href);
                 direccion.searchParams.delete('vista');

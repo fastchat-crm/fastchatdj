@@ -2416,3 +2416,12 @@ Solo pantalla (`_crear_ia_editar.html`, `crear_ia_editar.js` v2.3, `crear_ia_edi
   bloquear la pantalla. `CIEditar.trabajando(pestaña, sí/no)` pone un punto que late en la pestaña que tiene algo en marcha (Armar,
   Subtítulos, Escena o Audio). La línea de «Armando tu video» quedó justo debajo del botón Armar video.
 - Movimiento reducido: sin latido ni transición de la barra.
+
+## «Ajusta tu video»: sección Sonido (17-dic-2026)
+
+En el editor del arte de un video (Crear post) hay una sección **Sonido** debajo de «El texto se ve». Al entrar al editor,
+el bloque de Música del paso 1 (`[data-cm="ci"]`, No/Sí, subir o crear con IA) se mueve a `[data-ci-sonido-arte]` y al
+volver al paso 1 regresa a `[data-ci-sonido-origen]` (`crear_con_ia.js`, `moverSonido`): es el mismo bloque, así que lo
+elegido se mantiene, se mezcla al enviar como antes y el video con IA lo sigue usando. Debajo, «Voz en off y efectos de
+sonido» abre una copia del video en Editar video (`data-ci-editar-video` con el borrador, acción `edicion_abrir`); se
+habilita cuando el borrador ya existe (`botonSonido`). Este post no cambia. `crear_con_ia.js` v3.4, `crear_con_ia.css` v2.5.

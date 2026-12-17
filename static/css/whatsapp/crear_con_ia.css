@@ -2120,3 +2120,17 @@
     display: block;
     cursor: zoom-in;
 }
+
+.ci-editor-sonido {
+    margin: 12px 0 8px;
+    padding: 12px;
+    border: 1px solid var(--ci-borde);
+    border-radius: 10px;
+}
+
+.ci-editor-sonido-mas {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--ci-borde);
+    font-size: .8125rem;
+}
