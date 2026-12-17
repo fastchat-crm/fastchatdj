@@ -10,10 +10,12 @@
     <link rel="stylesheet" href="/static/css/seguridad/guia_inicio.css?v1.0">
     <link rel="stylesheet" href="/static/css/seguridad/primeros_pasos.css?v1.1">
     <link rel="stylesheet" href="/static/css/seguridad/puntaje_inicio.css?v1.1">
-    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.7">
+    <link rel="stylesheet" href="/static/css/seguridad/panel_social.css?v1.8">
 {% endblock %}
 
-{% block encabezado %}
+
+
+{% block content %}
     <header class="fc-encabezado ps ps-resumen-cab">
         <div>
             <h1 class="fc-encabezado-titulo">Resumen</h1>
@@ -29,9 +31,6 @@
             </div>
         {% endif %}{% endif %}
     </header>
-{% endblock %}
-
-{% block content %}
     {% if not PERFIL_EXISTE %}
         <div id="redes">
             {% include 'seguridad/_cuentas_inicio.html' %}

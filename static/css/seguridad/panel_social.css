@@ -2457,3 +2457,23 @@ a.ps-pieza-enlace:hover .ps-foto img {
         padding-right: 16px;
     }
 }
+
+.fc-encabezado {
+    margin: 4px 0 20px;
+}
+
+.fc-encabezado-titulo {
+    margin: 0;
+    color: var(--k-navy);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+}
+
+.fc-encabezado-sub {
+    max-width: 75ch;
+    margin: 4px 0 0;
+    color: var(--fc-texto-suave);
+    font-size: .875rem;
+}

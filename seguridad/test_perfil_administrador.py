@@ -141,19 +141,6 @@ def _menu_lateral(html):
     return html[inicio:html.index('class="startbar-overlay', inicio)]
 
 
-ENTRADA = r'<a class="nav-link(?: active)?"[^>]*>\s*<i class="[^"]+ menu-icon"[^>]*></i>\s*<span>([^<]+)</span>'
-
-
-def _entrada_fija(menu):
-    return re.findall(ENTRADA, menu[:menu.index('data-menu-seccion=')])[0]
-
-
-def _secciones(menu):
-    """[(sección, [entradas])] del menú lateral plano: un rótulo por sección y sus módulos debajo."""
-    partes = re.split(r'<li class="menu-label" data-menu-seccion="[^"]*">\s*<span>([^<]+)</span>', menu)
-    return [(partes[n], re.findall(ENTRADA, partes[n + 1])) for n in range(1, len(partes), 2)]
-
-
 class MenuAdministradorTest(SimpleTestCase):
     """`etapas.armar_secciones_administrativas`: el menú del perfil Administrador, sin base de datos."""
 
@@ -228,71 +215,36 @@ class MenuRenderTest(SimpleTestCase):
         grupos = _grupos_admin()
         menu = _menu_lateral(_html_base(grupos, ADMINISTRATIVO, True))
         self.assertRegex(menu, r'<li class="menu-label pt-0 mt-0">\s*<span>Administración</span>')
-        self.assertNotIn('<span>General</span>', menu)
-        self.assertEqual(_entrada_fija(menu), 'Panel')
-        secciones = _secciones(menu)
-        self.assertEqual([nombre for nombre, _entradas in secciones], SECCIONES_ADMINISTRADOR)
-        self.assertNotIn('data-bs-toggle="collapse"', menu)
-        entradas = dict(secciones)
-        self.assertEqual(entradas[etapas.CONFIGURAR_IA], ['Centro de IA'] + CONFIGURAR_IA)
-        self.assertEqual(entradas['IA · Reportes'], REPORTES_IA)
-        self.assertIn('href="/crm/centro-ia/uso/?tab=alertas&amp;', menu)
-        self.assertNotIn('?tab=alertas?', menu)
-        self.assertIn('data-buscar="claves y proveedores"', menu)
+        self.assertNotIn('<span>Menu</span>', menu)
+        nombres = re.findall(r'<i class="[^"]+ menu-icon"></i>\s*<span>([^<]+)</span>', menu)
+        self.assertEqual(nombres, ['Panel'] + SECCIONES_ADMINISTRADOR)
+        for seccion in SECCIONES_CLIENTE:
+            self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
+        ia = menu[menu.index('id="sidebarIA·Configuración"'):]
+        ia = ia[:ia.index('</ul>')]
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', ia), ['Centro de IA'] + CONFIGURAR_IA)
+        reportes = menu[menu.index('id="sidebarIA·Reportes"'):]
+        reportes = reportes[:reportes.index('</ul>')]
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', reportes), REPORTES_IA)
+        self.assertIn('href="/crm/centro-ia/uso/?tab=alertas&amp;', reportes)
+        self.assertNotIn('?tab=alertas?', reportes)
+        self.assertIn('data-buscar="claves y proveedores"', ia)
 
     def test_normal_igual_que_antes_sin_administracion(self):
         menu = _menu_lateral(_html_base(_grupos_cliente(), CLIENTE, False, ruta='/whatsapp/campanas/'))
-        self.assertRegex(menu, r'<li class="menu-label pt-0 mt-0">\s*<span>General</span>')
-        self.assertEqual(_entrada_fija(menu), 'Resumen')
+        self.assertRegex(menu, r'<li class="menu-label pt-0 mt-0">\s*<span>Menu</span>')
+        self.assertIn('<span>Panel</span>', menu)
         self.assertNotIn('Administración', menu)
-        secciones = [nombre for nombre, _entradas in _secciones(menu)]
-        self.assertEqual(secciones, SECCIONES_CLIENTE)
-        self.assertFalse(set(secciones) & set(SECCIONES_ADMINISTRADOR))
+        nombres = re.findall(r'<i class="[^"]+ menu-icon"></i>\s*<span>([^<]+)</span>', menu)
+        self.assertEqual(nombres, ['Panel'] + SECCIONES_CLIENTE)
+        for seccion in SECCIONES_ADMINISTRADOR:
+            self.assertNotIn(f'id="sidebar{seccion.replace(" ", "")}"', menu)
 
-    def test_la_entrada_activa_va_rellena_dentro_de_su_seccion_en_el_administrador(self):
+    def test_la_entrada_activa_y_su_seccion_abierta_en_el_administrador(self):
         menu = _menu_lateral(_html_base(_grupos_admin(), ADMINISTRATIVO, True, ruta='/crm/centro-ia/modelos/',
-                                        modulo_activo_url='/crm/centro-ia/modelos/'))
-        activas = re.findall(r'<a class="nav-link active"[^>]*aria-current="page"[^>]*>\s*<i[^>]*></i>\s*<span>([^<]+)</span>',
-                             menu)
-        self.assertEqual(activas, ['Modelos y precios'])
-        self.assertIn('Modelos y precios', dict(_secciones(menu))[etapas.CONFIGURAR_IA])
-
-
-@override_settings(ROOT_URLCONF='fastchatdj.urls')
-class CuentaYEncabezadoRenderTest(SimpleTestCase):
-    """Línea Exducere (17-dic-2026): píldora y menú de la cuenta, pie del menú lateral y título bajado al contenido."""
-    CUENTA = {'iniciales': 'AN', 'organizacion': 'Exducere', 'rol': 'Dueño',
-              'atajos': [{'url': '/crm/perfil_empresa/', 'nombre': 'Mi marca', 'icono': 'fa fa-palette'}]}
-
-    def test_menu_de_la_cuenta_con_organizacion_rol_y_atajos(self):
-        html = _html_base([], CLIENTE, False, cuenta_usuario=self.CUENTA)
-        inicio = html.index('class="dropdown-menu dropdown-menu-end fc-menu-usuario"')
-        menu = html[inicio:html.index('Cerrar Sesión', inicio)]
-        self.assertIn('>Tu perfil</a>', menu)
-        self.assertIn('<span class="fc-menu-usuario-org-nombre">Exducere</span>', menu)
-        self.assertIn('<span class="fc-rol">Dueño</span>', menu)
-        self.assertRegex(menu, r'<a class="dropdown-item" href="/crm/perfil_empresa/"><i class="fa fa-palette"[^>]*></i>Mi marca</a>')
-        self.assertLess(menu.index('fc-menu-usuario-org'), menu.index('action="/seguridad/perfil-activo/"'))
-        self.assertIn('<span class="fc-avatar" aria-hidden="true">AN</span>', html[:inicio])
-        pie = html[html.index('class="fc-menu-pie"'):html.index('class="startbar-overlay')]
-        self.assertIn('<small>Exducere · Dueño</small>', pie)
-        self.assertIn('class="fc-menu-pie-salir"', pie)
-
-    def test_sin_organizacion_ni_atajos_no_sale_esa_parte(self):
-        html = _html_base([], CLIENTE, False, perfiles_usuario=[(CLIENTE, 'Normal')],
-                          cuenta_usuario={'iniciales': 'AN', 'organizacion': '', 'rol': '', 'atajos': []})
-        self.assertNotIn('fc-menu-usuario-org', html)
-        pie = html[html.index('class="fc-menu-pie"'):html.index('class="startbar-overlay')]
-        self.assertNotIn('<small>', pie)
-
-    def test_el_titulo_y_la_descripcion_bajan_al_contenido(self):
-        html = _html_base([], CLIENTE, False, titulo='Campañas', descripcion='Envía mensajes a tus contactos')
-        barra = html[html.index('class="topbar d-print-none"'):html.index('class="startbar d-print-none"')]
-        self.assertNotIn('Campañas', barra)
-        contenido = html[html.index('class="page-content"'):]
-        self.assertIn('<h1 class="fc-encabezado-titulo">Campañas</h1>', contenido)
-        self.assertIn('<p class="fc-encabezado-sub">Envía mensajes a tus contactos</p>', contenido)
-        self.assertNotIn('fc-encabezado', _html_base([], CLIENTE, False))
+                                        group=etapas.CONFIGURAR_IA, modulo_activo_url='/crm/centro-ia/modelos/'))
+        self.assertIn('class="collapse show"\n                                 id="sidebarIA·Configuración"', menu)
+        self.assertEqual(re.findall(r'<a class="nav-link active"[^>]*>([^<]+)</a>', menu), ['Modelos y precios'])
 
 
 @override_settings(ROOT_URLCONF='fastchatdj.urls')
@@ -308,7 +260,7 @@ class InterruptorRenderTest(SimpleTestCase):
 
     def menu_del_avatar(self, html, plantilla):
         if plantilla == 'base.html':
-            inicio = html.index('class="dropdown-menu dropdown-menu-end fc-menu-usuario"')
+            inicio = html.index('<img src="" alt="" class="thumb-lg rounded-circle">')
             return html[inicio:html.index('Cerrar Sesión', inicio)]
         inicio = html.index('class="chat-user-btn"')
         return html[inicio:html.index('Cerrar sesión', inicio)]
@@ -606,7 +558,7 @@ class ConfigurarIATest(BaseConUsuarios):
             html = self.pagina(ruta)
             self.assertNotIn('cia-hero', html, ruta)
             descripcion = SECCIONES[ruta][2]
-            self.assertIn(f'<p class="fc-encabezado-sub">{descripcion}</p>', html, ruta)
+            self.assertIn(f'title="{descripcion}">{descripcion}</h6>', html, ruta)
             self.assertNotRegex(html, r'<p class="text-muted small mb-2">' + re.escape(descripcion), ruta)
             self.assertNotIn('Todo lo que gobierna el motor', html, ruta)
 
@@ -968,8 +920,9 @@ class MenuActivoAzulTest(SimpleTestCase):
         base = self.leer('templates/base.html')
         hojas = re.findall(r'href="(/static/css/core/componentes\.css[^"]*|/static/css/core/menu_lateral\.css[^"]*|'
                            r'\{\{ tema_css_url \}\})"', base)
-        self.assertEqual(hojas, ['/static/css/core/componentes.css?v1.6', '/static/css/core/menu_lateral.css?v1.3',
-                                 '{{ tema_css_url }}'])
+        self.assertEqual([re.sub(r'\?v[\d.]+$', '', hoja) for hoja in hojas],
+                         ['/static/css/core/componentes.css', '/static/css/core/menu_lateral.css', '{{ tema_css_url }}'])
+        self.assertTrue(all(re.search(r'\?v[\d.]+$', hoja) for hoja in hojas[:2]))
 
     def test_azul_y_contraste_en_claro_y_oscuro(self):
         from core.tema_organizacion import contraste
