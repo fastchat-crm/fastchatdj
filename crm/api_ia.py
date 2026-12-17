@@ -276,6 +276,21 @@ def _autenticar(request):
 # Procesadores por tipo
 # ══════════════════════════════════════════════════════════════════════
 
+def clave_de_memoria(origen, agente, apikey_obj, session_id):
+    """Clave de la memoria multi-turno de un hilo externo (chat web o API pública).
+
+    El `session_id` lo elige quien llama, así que nunca se usa tal cual: las conversaciones de WhatsApp guardan su
+    memoria con su id numérico y un `session_id="1234"` leería o escribiría la de otra empresa. La clave lleva un
+    prefijo por canal y queda atada al agente (chat web) o a la clave de la API (API pública).
+    """
+    limpio = str(session_id or '').strip()[:120]
+    if not limpio:
+        return None
+    if origen == 'widget':
+        return f'web:{agente.id}:{limpio}'
+    return f'api:{apikey_obj.id}:{limpio}'
+
+
 def _procesar_texto(mensaje, agente, apikey_obj, provider, model_name, session_id=None, origen='webservice'):
     from agents_ai.agente_consultor import AgenteConsultor
     from core.constantes import PROMPT_TEMPLATES
@@ -287,8 +302,8 @@ def _procesar_texto(mensaje, agente, apikey_obj, provider, model_name, session_i
     )
     prompt_tpl = (agente.prompt_template or '').strip() or PROMPT_TEMPLATES.get('es', '')
 
-    # SimpleNamespace provee el .id que AgenteConsultor usa para memoria multi-turno
-    fake_conv = SimpleNamespace(id=session_id, contacto=None, contacto_id=None) if session_id else None
+    clave_memoria = clave_de_memoria(origen, agente, apikey_obj, session_id)
+    fake_conv = SimpleNamespace(id=clave_memoria, contacto=None, contacto_id=None) if clave_memoria else None
 
     consultor = AgenteConsultor(
         vectorstore_path=vs_path,

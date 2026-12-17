@@ -131,7 +131,7 @@ salvo `MessageStore`.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` | BigAuto PK | — |
-| `session_id` | CharField(255, indexed) | = `ConversacionWhatsApp.id` |
+| `session_id` | CharField(255, indexed) | = `ConversacionWhatsApp.id` en WhatsApp; `web:<agente>:<id del widget>` en el chat web y `api:<clave>:<session_id>` en la API pública (`crm.api_ia.clave_de_memoria`, 17-dic-2026: el `session_id` lo elige quien llama y nunca se usa tal cual) |
 | `role` | CharField(20) | `'human'` o `'ai'` |
 | `content` | TextField | puede llevar marcadores `LISTA_GUARDADA:...` |
 | `created_at` | DateTime(auto_now_add) | — |

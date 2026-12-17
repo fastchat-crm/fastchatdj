@@ -225,6 +225,13 @@
 - **Plantilla:** `diagnostico.html` ya no muestra el botón "Configurar webhook en Meta" a quien no es superusuario; en su lugar dice que lo configura la administración.
 - **Sigue abierto:** el `webhook_url` que muestra la página del diagnóstico sigue saliendo del Host, pero solo lo ve quien hace la petición.
 
+### 2.21. 🔴 Auditoría del 17-dic-2026: memoria del chat web, herramientas sin aceptación y horarios ajenos
+
+- **Memoria del chat web y de la API pública:** `crm/api_ia._procesar_texto` usaba el `session_id` que manda quien llama como clave de la memoria (`MessageStore`), la misma que usan las conversaciones de WhatsApp con su id numérico. Con la `embed_key` pública de un widget, `session_id="1234"` leía y escribía la memoria de la conversación 1234 de otra empresa. Ahora la clave sale de `clave_de_memoria`: `web:<agente>:<id>` en el chat web y `api:<clave>:<id>` en la API. Las conversaciones del chat web que estaban abiertas empiezan con la memoria vacía una vez.
+- **Herramientas de antes sin aceptación:** en `agents_ai/herramientas/builder.py` solo las acciones (`accion:`) se simulaban en «Probar» o quedaban como propuesta en «Sugerir»; las HTTP con POST y las funciones internas se ejecutaban siempre. Ahora pasan por `crm/acciones_asistente.frenar_herramienta_antigua`; las consultas con GET siguen corriendo.
+- **Horarios ajenos:** `whatsapp/view_horarios.py` (`delete_horario`, `delete_excepcion`) borraba por id sin `sesion_propia`, con borrado físico y sin `log()`. Ahora solo en las cuentas propias, con `status=False` y `log()`.
+- **Pruebas:** `crm/test_auditoria_criticos.py` (9).
+
 ### 2.20. 🔴 Conversiones de una empresa reportadas al píxel de otra (Meta CAPI)
 
 - **Riesgo (comprobado en el código el 2026-11-26):** `meta/capi.py::_resolver_pixel` usaba el píxel elegido en la sesión y, si no había o estaba apagado, el primer `PixelMeta` activo de toda la plataforma. Los Lead (conversaciones CTWA, `whatsapp/procesar_mensaje.py`) y los Purchase (tarjeta movida a una etapa "ganado", `whatsapp/view_pipeline.py`) de toda empresa sin píxel propio se enviaban al píxel de otra, con el teléfono y el nombre hasheados de sus clientes, el `ctwa_clid` y el valor de la venta, usando el token de esa otra empresa. Además ignoraba los píxeles ligados con `PixelMeta.sesion`, el campo que ofrece el admin.

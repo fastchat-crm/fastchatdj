@@ -115,7 +115,11 @@ def horariosView(request):
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete_horario':
-                    HorarioAtencion.objects.filter(pk=int(request.POST['id'])).delete()
+                    horario = HorarioAtencion.objects.filter(pk=int(request.POST['id']), status=True).first()
+                    sesion_propia(request, horario.sesion_id if horario else None, obligatoria=True)
+                    horario.status = False
+                    horario.save(request)
+                    log(f'Quitó la franja de horario {horario.get_dia_semana_display()} {horario.hora_inicio:%H:%M}-{horario.hora_fin:%H:%M}', request, 'del', obj=horario)
                     return JsonResponse({'error': False})
 
                 if action == 'add_excepcion':
@@ -128,13 +132,18 @@ def horariosView(request):
                             'hora_inicio': request.POST.get('hora_inicio') or None,
                             'hora_fin': request.POST.get('hora_fin') or None,
                             'motivo': request.POST.get('motivo', ''),
+                            'status': True,
                             'usuario_creacion': request.user,
                         }
                     )
                     return JsonResponse({'error': False, 'reload': True})
 
                 if action == 'delete_excepcion':
-                    ExcepcionHorario.objects.filter(pk=int(request.POST['id'])).delete()
+                    excepcion = ExcepcionHorario.objects.filter(pk=int(request.POST['id']), status=True).first()
+                    sesion_propia(request, excepcion.sesion_id if excepcion else None, obligatoria=True)
+                    excepcion.status = False
+                    excepcion.save(request)
+                    log(f'Quitó la excepción de horario del {excepcion.fecha:%d/%m/%Y}', request, 'del', obj=excepcion)
                     return JsonResponse({'error': False})
 
                 if action == 'guardar_mensaje_fuera_horario':

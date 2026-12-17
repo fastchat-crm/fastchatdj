@@ -144,6 +144,7 @@ Lo que entró del 1 al 10 de diciembre. Cada punto lleva al documento con el det
 
 ### Horarios de atención (`/whatsapp/horarios/`)
 - Franjas semanales + excepciones/feriados + mensaje fuera de horario + zona horaria; duplicar entre sesiones; sincronización del perfil de negocio con Meta (leer/actualizar); generación con IA.
+- Quitar una franja o una excepción solo vale en las cuentas propias (`sesion_propia`), con borrado lógico y `log()` (auditoría del 17-dic-2026); volver a poner la misma fecha revive la excepción.
 
 ### Analytics (`/whatsapp/analytics/`)
 - KPIs (conversaciones, leads/clientes, mensajes IA/humanos, consumo Meta facturable, tiempos de respuesta), gráficos por día/clasificación/canal/sentimiento, ranking de agentes, ROI CTWA por anuncio, forecast de pipeline, eventos CAPI.

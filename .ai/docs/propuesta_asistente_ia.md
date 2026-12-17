@@ -538,7 +538,12 @@ reiniciado antes de su migración tumbó producción) este lote no toca ningún 
   técnicas, `sistema_id` (el `EndpointApiChatbot`, «Sistema conectado»), `ruta`, `metodo` y `campos`;
 - `parametros` lleva lo que el asistente le pide al cliente, como en cualquier herramienta.
 Si el dueño quiere el campo `endpoint` más adelante, el cambio queda en `crm/acciones_asistente.py` (`_sistema`).
-Las herramientas HTTP de antes (9 en producción) no cambian y siguen funcionando igual.
+Las herramientas HTTP de antes (9 en producción) siguen funcionando, con la misma regla que las acciones desde el
+17-dic-2026 (auditoría, hallazgo crítico): las que escriben, es decir con POST o funciones internas
+(`acciones_asistente.escribe_herramienta_antigua`), en «Probar» solo se simulan y en modo «Sugerir» quedan como
+propuesta para el asesor (`frenar_herramienta_antigua`, llamado desde `agents_ai/herramientas/builder.py`). Al
+aprobarla, `ejecutar_de_verdad` la corre con `ejecutar_herramienta_antigua`. Las consultas con GET corren como antes.
+Pruebas: `crm/test_auditoria_criticos.py`.
 
 **Las acciones** (`crm/acciones_asistente.py`, `TIPOS`)
 

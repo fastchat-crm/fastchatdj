@@ -227,6 +227,10 @@ def build_tool_desde_herramienta(herramienta, conversacion=None) -> StructuredTo
             # Acciones del asistente (lote 4): simulan en «Probar» y son propuesta en modo «Sugerir».
             from crm.acciones_asistente import ejecutar_accion
             return ejecutar_accion(herramienta, valores, conversacion=conversacion)
+        from crm.acciones_asistente import frenar_herramienta_antigua
+        frenada = frenar_herramienta_antigua(herramienta, valores, conversacion=conversacion)
+        if frenada is not None:
+            return frenada
         if (getattr(herramienta, 'funcion_codigo', '') or '').strip():
             return _ejecutar_funcion_interna(herramienta, valores, conversacion=conversacion)
         return ejecutar_herramienta(herramienta, valores, conversacion=conversacion)

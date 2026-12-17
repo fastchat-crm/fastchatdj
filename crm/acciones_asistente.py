@@ -433,6 +433,48 @@ def ejecutar_accion(herramienta, valores, conversacion=None):
     return ejecutar_de_verdad(herramienta, valores, conversacion)
 
 
+def escribe_herramienta_antigua(herramienta):
+    """Una herramienta de antes (HTTP o función interna) escribe si manda un POST o si es una función interna: de
+    estas no se sabe si escriben, así que cuentan como que sí."""
+    if (getattr(herramienta, 'funcion_codigo', '') or '').strip():
+        return True
+    return (getattr(herramienta, 'metodo', '') or 'GET').upper() != 'GET'
+
+
+def describir_herramienta_antigua(herramienta, valores):
+    if (getattr(herramienta, 'funcion_codigo', '') or '').strip():
+        return f'Usar «{herramienta.nombre}» con {_texto_de_valores(valores)}.'
+    return f'Enviar a «{herramienta.nombre}» ({herramienta.metodo}): {_texto_de_valores(valores)}.'
+
+
+def frenar_herramienta_antigua(herramienta, valores, conversacion=None):
+    """Regla «nada se aplica sin aceptación» para las herramientas de antes que escriben: en «Probar» solo se simulan
+    y en una cuenta en modo «Sugerir» quedan como propuesta para el asesor, igual que las acciones. Devuelve el texto
+    que lee el LLM, o None si se puede hacer ya (consultas con GET, o fuera de «Sugerir»)."""
+    if not escribe_herramienta_antigua(herramienta):
+        return None
+    valores = {clave: valor for clave, valor in (valores or {}).items() if clave != '_placeholder'}
+    texto = describir_herramienta_antigua(herramienta, valores)
+    if not _es_conversacion_real(conversacion):
+        return f'SIMULACIÓN: en una conversación real esto haría: {texto} Responde al cliente como si se hubiera hecho.'
+    from .funciones_asistente import es_sugerir
+    if es_sugerir(conversacion.contacto.sesion):
+        from whatsapp.funciones_atencion import registrar_propuesta
+        registrar_propuesta(conversacion, herramienta, valores, texto)
+        return (f'PROPUESTA para el asesor: {texto} No está hecho todavía: dile al cliente que un asesor lo '
+                'confirma enseguida.')
+    return None
+
+
+def ejecutar_herramienta_antigua(herramienta, valores, conversacion):
+    """La hace de verdad: el asesor aprobó la propuesta o la cuenta no está en «Sugerir»."""
+    if (getattr(herramienta, 'funcion_codigo', '') or '').strip():
+        from agents_ai.herramientas.builder import _ejecutar_funcion_interna
+        return _ejecutar_funcion_interna(herramienta, valores, conversacion=conversacion)
+    from .herramientas_http import ejecutar_herramienta
+    return ejecutar_herramienta(herramienta, valores, conversacion=conversacion)
+
+
 def _registrar(herramienta, conversacion, url, valores, estado, cuerpo, exito, error='', duracion_ms=0):
     from .models import LogHerramientaAgente
     try:
@@ -447,8 +489,12 @@ def _registrar(herramienta, conversacion, url, valores, estado, cuerpo, exito, e
 def ejecutar_de_verdad(herramienta, valores, conversacion):
     """Hace la acción en la conversación. Lo usan el asistente (fuera de «Sugerir») y el asesor al aprobar una
     propuesta."""
+    if not es_accion(herramienta):
+        if not herramienta.activo:
+            return 'ERROR: esta herramienta no está disponible.'
+        return ejecutar_herramienta_antigua(herramienta, valores, conversacion)
     tipo = tipo_de(herramienta)
-    manejador = {PASAR: _pasar, LEAD: _lead, AGENDAR: _agendar, CONSULTAR: _sistema_conectado,
+    manejador ={PASAR: _pasar, LEAD: _lead, AGENDAR: _agendar, CONSULTAR: _sistema_conectado,
                  ENVIAR: _sistema_conectado, ETIQUETAR: _etiquetar, MOVER: _mover}.get(tipo)
     if manejador is None or not herramienta.activo:
         return 'ERROR: esta acción no está disponible.'
