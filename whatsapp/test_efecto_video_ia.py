@@ -136,6 +136,7 @@ class PedidoTest(ConClaveDeMagnific):
         consumo = ConsumoTokenIA.objects.get(accion='generar_efecto_video')
         self.assertEqual((consumo.modelo, consumo.unidad, int(consumo.unidades)), (magnific.MODELO_VFX, 'segundo', 3))
         self.assertEqual(float(consumo.costo_usd), 0.051)
+        self.assertEqual(consumo.usuario_id, self.dueno.pk)
         self.assertEqual(self.temporales(), [])
         borrador = BorradorCrearIA.objects.get(pk=pedido['borrador'])
         self.assertEqual(borrador.datos['efecto_tarea']['id'], pedido['id'])

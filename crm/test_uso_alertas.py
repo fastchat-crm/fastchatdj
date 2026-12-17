@@ -215,6 +215,26 @@ class UnidadesTest(Base):
         for argumentos, esperado in casos:
             self.assertEqual(uso_ia.uso_de(*argumentos)[0], esperado, argumentos)
 
+    def test_audio_efectos_y_angulos_tienen_su_propio_uso_y_su_unidad(self):
+        casos = (
+            (('contenido', 'generar_musica', 'segundo', 'magnific-lyria', '/publicaciones/generar-con-ia/', ''), 'musica'),
+            (('contenido', 'generar_efecto_sonido', 'segundo', 'x', '', ''), 'sonido'),
+            (('contenido', 'generar_voz_en_off', 'segundo', 'x', '', ''), 'voz'),
+            (('contenido', 'generar_efecto_video', 'segundo', 'x', '', ''), 'efecto_video'),
+            (('contenido', 'cambiar_angulo', 'imagen', 'x', '', ''), 'angulo'),
+            (('contenido', 'generar_video', 'segundo', 'x', '', ''), 'video'),
+        )
+        for argumentos, esperado in casos:
+            self.assertEqual(uso_ia.uso_de(*argumentos)[0], esperado, argumentos)
+        fila = {'tokens': 0, 'imagenes': 0, 'segundos': 30}
+        self.assertEqual(uso_ia.texto_unidades(fila, uso_ia.USOS['musica']), '30 s de audio')
+        self.assertEqual(uso_ia.texto_unidades(fila, uso_ia.USOS['voz']), '30 bloques de 10 caracteres')
+        self.assertEqual(uso_ia.texto_unidades(fila, uso_ia.USOS['video']), '30 s de video')
+        self.assertEqual(uso_ia.texto_unidades({**fila, 'nombre': uso_ia.USOS['sonido']}), '30 s de audio')
+        from agents_ai.providers import magnific
+        self.assertEqual(uso_ia.texto_unidades({**fila, 'nombre': magnific.MODELO_MUSICA}), '30 s de audio')
+        self.assertEqual(uso_ia.texto_unidades({**fila, 'nombre': 'kling-v2'}), '30 s de video')
+
     def test_por_usuario_y_ultimas_llamadas(self):
         r = self.resumen()
         self.assertTrue(r['por_usuario'])

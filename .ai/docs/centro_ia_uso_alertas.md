@@ -38,6 +38,12 @@ Rehecha el 2026-12-10 (pedido del dueño: «filtrar por rango de fechas, ver en 
   `/crm/mi-equipo-de-marca/` o acción `llenar_marca*`), Generación de imagen, Edición de imagen (`editar_imagen`),
   Generación de video, Resúmenes y sentimiento, Asistentes de configuración, Auditoría, Análisis de imagen,
   Comentarios, Otros y «Sin identificar» (filas sin origen).
+  Desde el 17-dic-2026 las acciones de Generar con IA que se miden en segundos ya no caen en «Generación de video»
+  (`uso_ia.POR_ACCION`): Música con IA (`generar_musica`), Efectos de sonido con IA (`generar_efecto_sonido`), Voz en
+  off con IA (`generar_voz_en_off`), Efectos de video con IA (`generar_efecto_video`) y Ángulos del producto
+  (`cambiar_angulo`). La columna de unidades dice «s de audio» en música y sonido y «bloques de 10 caracteres» en la
+  voz (`texto_unidades(fila, uso)`). Los consumos que registra un proceso de fondo (clips del reel, «Rehacer este video
+  con IA», efectos de video) guardan el usuario que los pidió, así que ya no salen como «Sistema».
 - Consultas: el resumen hace 8 agregadas (día u hora y modelo, clave, cliente, marca, especialista, uso, usuario,
   últimas llamadas) y nunca lee los textos del prompt ni de la respuesta.
 

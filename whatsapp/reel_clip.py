@@ -454,7 +454,7 @@ def _registrar_consumo(clip):
             ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens,
                                           modelo=clip.get('modelo') or clave.modelo, origen=ORIGEN_CONSUMO,
                                           accion='generar_video', unidad='segundo',
-                                          unidades=int(cobro), **extra)
+                                          unidades=int(cobro), usuario_id=clip.get('usuario'), **extra)
             verificar_alerta_consumo(clave, tokens)
     except Exception:
         logger.exception('Clips del reel: no se pudo registrar el consumo de la tarea %s', clip['tarea'])

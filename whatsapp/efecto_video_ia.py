@@ -348,7 +348,8 @@ def _registrar_consumo(tarea):
     try:
         ConsumoTokenIA.objects.create(apikey=clave, tokens_entrada=0, tokens_salida=tokens, tokens_total=tokens, modelo=tarea['modelo'],
                                       origen='contenido', accion='generar_efecto_video', unidad='segundo',
-                                      unidades=int(tarea['duracion']), prompt_preview=f'Efecto {tarea["efecto"]}', **extra)
+                                      unidades=int(tarea['duracion']), prompt_preview=f'Efecto {tarea["efecto"]}',
+                                      usuario_id=tarea.get('usuario'), **extra)
         verificar_alerta_consumo(clave, tokens)
     except Exception:
         logger.exception('Efecto con IA: no se pudo registrar el consumo de la tarea %s', tarea['id'])

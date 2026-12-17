@@ -45,6 +45,11 @@ USOS = {
     'imagen': 'Generación de imagen',
     'editar_imagen': 'Edición de imagen',
     'video': 'Generación de video',
+    'efecto_video': 'Efectos de video con IA',
+    'musica': 'Música con IA',
+    'sonido': 'Efectos de sonido con IA',
+    'voz': 'Voz en off con IA',
+    'angulo': 'Ángulos del producto',
     'resumen': 'Resúmenes y sentimiento',
     'auditor': 'Auditoría de agentes',
     'asistentes': 'Asistentes de configuración (plantillas, herramientas, chatbots)',
@@ -53,6 +58,10 @@ USOS = {
     'otro': 'Otros',
     'sin_origen': 'Sin identificar (registros antiguos)',
 }
+
+
+POR_ACCION = {'generar_musica': 'musica', 'generar_efecto_sonido': 'sonido', 'generar_voz_en_off': 'voz',
+              'generar_efecto_video': 'efecto_video', 'cambiar_angulo': 'angulo'}
 
 
 def leer_periodo(datos, hoy=None):
@@ -68,6 +77,8 @@ def uso_de(origen, accion, unidad, modelo, ventana='', rol=''):
     origen, accion, ventana = origen or '', accion or '', ventana or ''
     if accion == 'editar_imagen':
         return 'editar_imagen', USOS['editar_imagen']
+    if accion in POR_ACCION:
+        return POR_ACCION[accion], USOS[POR_ACCION[accion]]
     if unidad == 'segundo' or accion == 'generar_video':
         return 'video', USOS['video']
     if (unidad == 'imagen' or accion == 'generar_imagen' or origen == 'contenido_imagen'
@@ -160,7 +171,20 @@ def texto_usd(valor):
     return texto.replace(',', '_').replace('.', ',').replace('_', '.')
 
 
-def texto_unidades(fila):
+def _texto_segundos(segundos, uso):
+    """`uso` es el rótulo de `USOS` o, en las filas agrupadas por modelo, el nombre del modelo."""
+    from agents_ai.providers import magnific
+    if uso in (USOS['musica'], USOS['sonido'], magnific.MODELO_MUSICA, magnific.MODELO_EFECTO):
+        return f"{_miles(segundos)} s de audio"
+    if uso in (USOS['voz'], magnific.MODELO_VOZ):
+        return f"{_miles(segundos)} {'bloque' if round(segundos) == 1 else 'bloques'} de 10 caracteres"
+    return f"{_miles(segundos)} s de video"
+
+
+def texto_unidades(fila, uso=None):
+    """Tokens, imágenes y segundos de una fila. `uso` (el rótulo de `USOS`, o el `nombre` de una fila agrupada por uso)
+    dice si los segundos son de video o de audio, o bloques de 10 caracteres en la voz en off."""
+    uso = uso or fila.get('nombre')
     partes = []
     if fila.get('tokens'):
         partes.append(f"{_miles(fila['tokens'])} tokens")
@@ -169,7 +193,7 @@ def texto_unidades(fila):
         partes.append(f"{_miles(imagenes)} {'imagen' if round(imagenes) == 1 else 'imágenes'}")
     segundos = fila.get('segundos') or 0
     if segundos:
-        partes.append(f"{_miles(segundos)} s de video")
+        partes.append(_texto_segundos(segundos, uso))
     return ' · '.join(partes) or '0 tokens'
 
 
@@ -272,10 +296,9 @@ def _llamadas(base, limite=LIMITE_LLAMADAS, desde=0):
                           'cantidad_sin': f['unidades']})
         usuario = _nombre_usuario(f['usuario__first_name'], f['usuario__last_name'], f['usuario__username']) if (
             f['usuario_id']) else ('Sistema' if f['accion'] else 'Sin dato')
+        uso = uso_de(f['origen'], f['accion'], f['unidad'], f['modelo'], f['ventana'], f['rol_experto'])[1]
         filas.append({'id': f['id'], 'fecha': f['fecha'], 'usuario': usuario, 'modelo': f['modelo'] or 'Sin modelo',
-                      'uso': uso_de(f['origen'], f['accion'], f['unidad'], f['modelo'], f['ventana'],
-                                    f['rol_experto'])[1],
-                      'unidades_txt': texto_unidades(medida), 'costo_txt': texto_usd(medida['costo']),
+                      'uso': uso, 'unidades_txt': texto_unidades(medida, uso), 'costo_txt': texto_usd(medida['costo']),
                       'estimado': bool(medida['estimadas'])})
     return filas
 

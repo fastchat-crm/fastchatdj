@@ -257,6 +257,7 @@ class ConsultaTest(ClipBase):
             reel_clip.procesar_clips(ruta=CANDADO_CLIPS, descargar_clip=descarga(), sondear=lambda ruta: 7.0)
         consumo = ConsumoTokenIA.objects.get()
         self.assertEqual((consumo.tokens_salida, consumo.modelo, consumo.origen), (7000, 'MiniMax-H3', 'contenido'))
+        self.assertEqual(consumo.usuario_id, self.dueno.pk)
 
     def test_tarea_fallida_vencida_o_descarga_rota_dejan_la_imagen(self):
         from crm.models import ConsumoTokenIA
