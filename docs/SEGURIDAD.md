@@ -281,6 +281,23 @@
   - Pruebas: `seguridad/test_auditoria_medio.py`.
 - **Invitados y cuentas conectadas (revisado sin cambios de código):** desconectar y eliminar en el tablero «Redes conectadas» (`whatsapp/view_sesiones.py`: `_accion_disconnect`, `_accion_delete`, `_accion_delete_bulk`, WhatsApp Baileys y API) y eliminar en las pantallas de cuentas de Instagram, Facebook y TikTok ya filtran por `usuario=request.user` (el dueño de la sesión; en las tres redes también el superusuario): un supervisor o asesor invitado recibe «Cuenta no encontrada.» y nada cambia. El tablero solo lista las cuentas propias, así que el invitado no ve esos botones. Pruebas: `whatsapp/test_invitados_no_desconectan.py`. Diferencia a decidir: LinkedIn y YouTube (`cuentas_oauth.puede_administrar`) sí dejan desconectar al supervisor.
 
+### 2.25. 🔴 Archivos internos de /media/ públicos y acceso sin límite de intentos (2026-12-18)
+
+- **Qué pasaba:** nginx servía todo `/media/` sin sesión. Respondían 200 la base de conocimiento de los agentes
+  (`/media/vectorstores/…/index.faiss` e `index.pkl`), la memoria de conversaciones (`/media/memorias/*.json`) y un
+  certificado `.p12` recibido en `whatsapp_media`. El acceso, el registro y recuperar clave no tenían límite de intentos.
+- **Arreglo (solo nginx, `/etc/nginx/sites-enabled/fastchatdj.conf`; copia previa en `/root/nginx_respaldos/`):**
+  - `location ^~ /media/vectorstores/` y `location ^~ /media/memorias/` → 404. La app los lee desde el disco
+    (`settings.MEDIA_ROOT`), nunca por URL.
+  - `location ~* ^/media/.*\.(pkl|faiss|p12|pfx|pem|key)$` → 404 en cualquier carpeta.
+  - `limit_req_zone` `fastchat_acceso` (solo cuentan los POST, por IP: 10 por minuto, ráfaga de 10, luego 429) en
+    `/login/`, `/register/`, `/restorepass/`, `/restoreusername/`, `/autenticacion/login/` y `/autenticacion/recuperar/`.
+    Abrir la página (GET) no cuenta.
+- Comprobado en la web real: esos archivos dan 404, el resto de `/media/` y `/static/` sigue en 200.
+- **Pendiente:** nginx corre fuera de systemd (`nginx.service` en «failed» desde el 18-dic 09:18 por el puerto ocupado)
+  y `sites-enabled/fastchatdj.conf.old` sigue cargado (avisos de `server_name` duplicado). El dueño aprobó pasarlo a
+  systemd a una hora tranquila (corte de 2–3 s).
+
 ---
 
 ## 3. Resumen de acciones prioritarias
