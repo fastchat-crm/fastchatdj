@@ -128,6 +128,18 @@ class BorradoresCrearIATest(Pantallas):
         self.assertIn('Servicios de exducere', html)
         self.assertIsNotNone(estado_compartido.get(crear_con_ia._clave_variante(self.dueno, token)))
 
+    def test_el_sello_de_la_copia_local_vuelve_al_reabrir_y_la_pantalla_trae_el_respaldo(self):
+        token = self.subir()
+        borrador = self.guardar([token], sello_local=1797600000123).json()['borrador']
+        self.assertEqual(BorradorCrearIA.objects.get(pk=borrador).datos['sello_local'], 1797600000123)
+        html = self.entrar(self.dueno).get(CREAR, {'borrador': borrador}).content.decode()
+        self.assertIn('&quot;sello_local&quot;: 1797600000123', html)
+        self.assertIn(f'data-ci-usuario="{self.dueno.pk}"', html)
+        self.assertIn('data-ci-respaldo hidden', html)
+        respaldo = html.index('/static/js/whatsapp/crear_ia_respaldo.js?v')
+        for despues in ('crear_con_ia.js?v', 'crear_con_ia_tipos.js?v', 'crear_ia_editar.js?v'):
+            self.assertLess(respaldo, html.index('/static/js/whatsapp/' + despues))
+
     def test_solo_el_dueno_ve_y_cambia_su_borrador(self):
         token = self.subir()
         borrador = self.guardar([token]).json()['borrador']

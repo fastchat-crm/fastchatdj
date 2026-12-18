@@ -28,6 +28,8 @@
         reel: {modo: 'video', video: '', videoUrl: '', cuadro: '', cuadroUrl: '', cuadroPropio: false, fotos: [], tarea: null, capaUrl: ''}
     };
     var temporizadorBorrador = null;
+    var porGuardar = false;
+    var respaldo = window.CIRespaldo || null;
     var temporizadorPrevia = null;
     var temporizadorCapa = null;
     var temporizadorSondeo = null;
@@ -79,8 +81,8 @@
         return form;
     }
 
-    function pedir(datos) {
-        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: formulario(datos), credentials: 'same-origin',
+    function pedir(datos, alSalir) {
+        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: formulario(datos), credentials: 'same-origin', keepalive: alSalir === true,
             headers: {'X-Requested-With': 'XMLHttpRequest'}});
     }
 
@@ -92,8 +94,8 @@
         if (window.CIReferencias && valor) { window.CIReferencias.avisoProducto(clave, valor); }
     }
 
-    function pedirJson(datos) {
-        return pedir(datos).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
+    function pedirJson(datos, alSalir) {
+        return pedir(datos, alSalir).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
             var primero = Array.isArray(json) ? (json[0] || {}) : (json || {});
             var nuevos = Array.isArray(primero.consumos) ? primero.consumos : [];
             nuevos.forEach(function (id) {
@@ -1385,16 +1387,27 @@
             $('[data-ct-r-campo="titulo_arte"]').value.trim());
     }
 
-    function guardarBorrador() {
+    function guardarBorrador(alSalir) {
+        porGuardar = false;
         if (!estado.tipo || estado.restaurando || !hayAlgo()) { return; }
+        if (respaldo && respaldo.ocupado()) { return; }
+        var datos = instantanea();
+        var sello = respaldo ? respaldo.sello() : 0;
+        datos.sello_local = sello;
+        var antes = estado.borrador;
+        var envio = {action: 'guardar_borrador', borrador: antes, datos: JSON.stringify(datos),
+            tokens: JSON.stringify(tokensBorrador()), elegido: elegidoBorrador()};
+        if (respaldo) { respaldo.anotar('ct', sello, envio, String(idea() || '').replace(/\s+/g, ' ').trim()); }
+        if (alSalir === true && !antes) { return; }
         var aviso = raiz.querySelector('[data-ci-guardado]');
         if (aviso) { aviso.textContent = 'Guardando…'; }
-        pedirJson({action: 'guardar_borrador', borrador: estado.borrador, datos: JSON.stringify(instantanea()),
-            tokens: JSON.stringify(tokensBorrador()), elegido: elegidoBorrador()}).then(function (json) {
+        pedirJson(envio, alSalir).then(function (json) {
             if (json.error || !json.borrador) {
+                porGuardar = true;
                 if (aviso) { aviso.textContent = json.message || 'No se pudo guardar el borrador.'; }
                 return;
             }
+            if (respaldo) { respaldo.confirmar('ct', sello, antes, String(json.borrador)); }
             estado.borrador = String(json.borrador);
             if (window.history && window.history.replaceState) {
                 var direccion = new URL(window.location.href);
@@ -1409,12 +1422,20 @@
                     String(ahora.getMinutes()).padStart(2, '0');
             }
         }).catch(function () {
+            porGuardar = true;
             if (aviso) { aviso.textContent = 'No se pudo guardar el borrador.'; }
         });
     }
 
+    function guardarAlSalir() {
+        if (!porGuardar) { return; }
+        clearTimeout(temporizadorBorrador);
+        guardarBorrador(true);
+    }
+
     function programarGuardado() {
         if (estado.restaurando) { return; }
+        porGuardar = true;
         clearTimeout(temporizadorBorrador);
         temporizadorBorrador = setTimeout(guardarBorrador, ESPERA_BORRADOR);
     }
@@ -1704,6 +1725,7 @@
 
     montarEditor();
     if (!restaurar()) { segunTipo(); }
+    if (respaldo) { respaldo.alSalir(guardarAlSalir); }
     window.CTVideoProducto = {
         ocupado: function () { return Boolean(estado.reel.tarea); },
         borrador: function () { return estado.borrador; },

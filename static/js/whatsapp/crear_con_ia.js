@@ -20,6 +20,8 @@
     var temporizador = null;
     var temporizadorCapa = null;
     var temporizadorBorrador = null;
+    var porGuardar = false;
+    var respaldo = window.CIRespaldo || null;
     var ESPERA_BORRADOR = 1500;
     var ESPERA_ADAPTAR = 600;
     var adaptacion = {corriendo: false, pendiente: false, temporizador: null};
@@ -56,8 +58,8 @@
         return form;
     }
 
-    function pedir(datos) {
-        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: formulario(datos), credentials: 'same-origin',
+    function pedir(datos, alSalir) {
+        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: formulario(datos), credentials: 'same-origin', keepalive: alSalir === true,
             headers: {'X-Requested-With': 'XMLHttpRequest'}});
     }
 
@@ -102,8 +104,8 @@
         });
     }
 
-    function pedirJson(datos) {
-        return pedir(datos).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
+    function pedirJson(datos, alSalir) {
+        return pedir(datos, alSalir).then(function (respuesta) { return respuesta.json(); }).then(function (json) {
             var primero = Array.isArray(json) ? (json[0] || {}) : json;
             anotarConsumos(primero);
             return primero;
@@ -1638,15 +1640,31 @@
             (esVideo() && (estado.vCuadro || estado.videoGen || (vPanel && campoV('escena').value.trim()))));
     }
 
-    function guardarBorrador() {
+    function guardarBorrador(alSalir) {
+        porGuardar = false;
         if (estado.pieza || estado.restaurando || estado.tipo === 'carrusel' || estado.tipo === 'reel' || !hayAlgo()) { return; }
+        if (respaldo && respaldo.ocupado()) { return; }
+        if (alSalir === true && !estado.borrador) {
+            var previo = instantanea();
+            if (respaldo) { respaldo.anotar('ci', respaldo.sello(), {action: 'guardar_borrador', borrador: '', datos: JSON.stringify(previo),
+                tokens: JSON.stringify(tokensBorrador()), elegido: estado.token}, tituloRespaldo(previo)); }
+            return;
+        }
         texto('[data-ci-guardado]', 'Guardando…');
-        pedirJson({action: 'guardar_borrador', borrador: estado.borrador, datos: JSON.stringify(instantanea()),
-            tokens: JSON.stringify(tokensBorrador()), elegido: estado.token}).then(function (json) {
+        var datos = instantanea();
+        var sello = respaldo ? respaldo.sello() : 0;
+        datos.sello_local = sello;
+        var antes = estado.borrador;
+        var envio = {action: 'guardar_borrador', borrador: antes, datos: JSON.stringify(datos),
+            tokens: JSON.stringify(tokensBorrador()), elegido: estado.token};
+        if (respaldo) { respaldo.anotar('ci', sello, envio, tituloRespaldo(datos)); }
+        pedirJson(envio, alSalir).then(function (json) {
             if (json.error || !json.borrador) {
+                porGuardar = true;
                 texto('[data-ci-guardado]', json.message || 'No se pudo guardar el borrador.');
                 return;
             }
+            if (respaldo) { respaldo.confirmar('ci', sello, antes, String(json.borrador)); }
             estado.borrador = String(json.borrador);
             botonSonido();
             if (window.history && window.history.replaceState) {
@@ -1660,12 +1678,25 @@
             texto('[data-ci-guardado]', 'Borrador guardado ' + String(ahora.getHours()).padStart(2, '0') + ':' +
                 String(ahora.getMinutes()).padStart(2, '0'));
         }).catch(function () {
+            porGuardar = true;
             texto('[data-ci-guardado]', 'No se pudo guardar el borrador.');
         });
     }
 
+    function tituloRespaldo(datos) {
+        var campos = datos.campos || {};
+        return String(campos.titulo_arte || datos.idea || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function guardarAlSalir() {
+        if (!porGuardar) { return; }
+        clearTimeout(temporizadorBorrador);
+        guardarBorrador(true);
+    }
+
     function programarGuardado() {
         if (estado.pieza || estado.restaurando) { return; }
+        porGuardar = true;
         clearTimeout(temporizadorBorrador);
         temporizadorBorrador = setTimeout(guardarBorrador, ESPERA_BORRADOR);
     }
@@ -1787,6 +1818,7 @@
             if (json.error) { window.alert(json.message || 'No se pudo eliminar.'); boton.disabled = false; return; }
             var tarjeta = $('[data-ci-borrador-tarjeta="' + boton.dataset.ciEliminarBorrador + '"]');
             if (tarjeta) { tarjeta.parentNode.removeChild(tarjeta); }
+            if (respaldo) { respaldo.olvidar(boton.dataset.ciEliminarBorrador); }
             if (String(boton.dataset.ciEliminarBorrador) === estado.borrador) { estado.borrador = ''; }
         }).catch(function () {
             window.alert('No se pudo eliminar el borrador.');
@@ -2053,6 +2085,7 @@
 
     raiz.addEventListener('input', programarGuardado);
     raiz.addEventListener('change', programarGuardado);
+    if (respaldo) { respaldo.alSalir(guardarAlSalir); }
 
     window.CIVideoProducto = {
         ocupado: function () { return Boolean(estado.videoGen); },

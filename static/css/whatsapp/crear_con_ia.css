@@ -2134,3 +2134,56 @@
     border-top: 1px dashed var(--ci-borde);
     font-size: .8125rem;
 }
+
+.ci-respaldo-zona {
+    margin: 0 0 12px;
+}
+
+.ci-respaldo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #78350f;
+}
+
+.ci-respaldo + .ci-respaldo {
+    margin-top: 8px;
+}
+
+.ci-respaldo-icono {
+    font-size: 1.125rem;
+    color: #b45309;
+}
+
+.ci-respaldo-cuerpo {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.ci-respaldo-titulo {
+    margin: 0;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.ci-respaldo-detalle,
+.ci-respaldo-aviso {
+    margin: 2px 0 0;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.ci-respaldo-aviso:empty {
+    display: none;
+}
+
+.ci-respaldo-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

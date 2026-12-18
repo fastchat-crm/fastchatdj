@@ -2425,3 +2425,26 @@ volver al paso 1 regresa a `[data-ci-sonido-origen]` (`crear_con_ia.js`, `moverS
 elegido se mantiene, se mezcla al enviar como antes y el video con IA lo sigue usando. Debajo, «Voz en off y efectos de
 sonido» abre una copia del video en Editar video (`data-ci-editar-video` con el borrador, acción `edicion_abrir`); se
 habilita cuando el borrador ya existe (`botonSonido`). Este post no cambia. `crear_con_ia.js` v3.4, `crear_con_ia.css` v2.5.
+
+## Copia de respaldo y guardado al salir en Generar con IA (18-dic-2026)
+
+Para no perder trabajo al recargar, cerrar la pestaña o si el servidor no responde, `static/js/whatsapp/crear_ia_respaldo.js`
+(`window.CIRespaldo`, se carga antes que `crear_con_ia.js`) da a las tres pantallas que se autoguardan, Crear post
+(`crear_con_ia.js`, `ci`), Carrusel y Reel (`crear_con_ia_tipos.js`, `ct`) y Editar video (`crear_ia_editar.js`, `editar`):
+
+- **Copia local:** cada guardado anota en `localStorage` (`ci_respaldo`) la petición exacta (`guardar_borrador` o
+  `edicion_guardar`) con un sello (`sello()`, milisegundos) y la persona (`data-ci-usuario`, el pk). Si el servidor
+  responde bien, `confirmar` la borra; si falla (caída, 502, sin red) queda. Máximo 6 copias y 7 días.
+- **Guardar al salir:** en `pagehide` y `visibilitychange` (oculta), si hay cambios esperando el autoguardado de 1,5 s
+  o el último falló, se envían ya con `fetch` `keepalive`. Un post que todavía no tiene borrador solo deja la copia
+  local (así no se crean borradores duplicados).
+- **Recuperar:** al abrir la pantalla, las copias de esa persona pasan a `ci_respaldo_ofertas` y se muestra el aviso
+  «Tienes cambios que quizá no se guardaron» (`[data-ci-respaldo]`, hasta 3) con **Recuperar** (reenvía la petición y
+  abre `?borrador=<id>`; si el borrador ya no existe, se guarda como nuevo) y **Descartar**. No se ofrece si el
+  borrador abierto ya tiene lo mismo o algo más nuevo: `guardar_borrador` guarda `sello_local` en `datos` y se compara;
+  en Editar video se compara la edición restaurada (`CIRespaldo.verificar`). Mientras recupera, las pantallas no
+  autoguardan (`ocupado()`), así nada pisa lo recuperado. Eliminar un borrador borra sus copias (`olvidar`).
+- Las copias viven solo en ese navegador; no se guardan imágenes, solo los tokens que el borrador ya conoce.
+  `crear_con_ia.js` v3.5, `crear_con_ia_tipos.js` v2.1, `crear_ia_editar.js` v2.4, `crear_con_ia.css` v2.6.
+  Prueba: `whatsapp.test_borradores_crear_ia` (el sello vuelve al reabrir, la pantalla trae el respaldo antes que las
+  demás).

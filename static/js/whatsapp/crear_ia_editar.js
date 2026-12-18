@@ -21,7 +21,7 @@
 
     function unico(json) { return Array.isArray(json) ? (json[0] || {}) : json; }
 
-    function pedir(datos, alSubir) {
+    function pedir(datos, alSubir, alSalir) {
         var form = new FormData();
         Object.keys(datos).forEach(function (clave) {
             if (datos[clave] !== undefined && datos[clave] !== null) { form.append(clave, datos[clave]); }
@@ -42,7 +42,7 @@
                 xhr.send(form);
             });
         }
-        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: form, credentials: 'same-origin',
+        return fetch(raiz.dataset.ciUrl, {method: 'POST', body: form, credentials: 'same-origin', keepalive: alSalir === true,
             headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(function (respuesta) { return respuesta.json(); })
             .then(unico);
     }
@@ -81,6 +81,8 @@
     };
     var ESPERA_SONDEO = 4000;
     var ESPERA_GUARDADO = 1500;
+    var porGuardar = false;
+    var respaldo = window.CIRespaldo || null;
     var TOPE_HISTORIAL = 60;
 
     var estado = {escenas: [], textos: [], subtitulos: [], audios: [], mantener: true, elegida: -1, sel: {tipo: 'escena', i: -1},
@@ -296,14 +298,22 @@
     function programarGuardado() {
         window.clearTimeout(estado.guardado);
         if (!estado.escenas.length) { return; }
+        porGuardar = true;
         estado.guardado = window.setTimeout(guardar, ESPERA_GUARDADO);
     }
 
-    function guardar() {
-        if (!estado.escenas.length) { return Promise.resolve(); }
+    function guardar(alSalir) {
+        porGuardar = false;
+        if (!estado.escenas.length || (respaldo && respaldo.ocupado())) { return Promise.resolve(); }
+        var antes = estado.borrador;
+        var envio = {action: 'edicion_guardar', borrador: antes, edicion: edicionJson()};
+        var sello = respaldo ? respaldo.sello() : 0;
+        if (respaldo) { respaldo.anotar('editar', sello, envio, ''); }
+        if (alSalir === true && !antes) { return Promise.resolve(); }
         marcarGuardado('Guardando…');
-        return pedir({action: 'edicion_guardar', borrador: estado.borrador, edicion: edicionJson()}).then(function (json) {
-            if (json.error) { marcarGuardado(json.message || 'No se pudo guardar la edición.'); return; }
+        return pedir(envio, null, alSalir).then(function (json) {
+            if (json.error) { porGuardar = true; marcarGuardado(json.message || 'No se pudo guardar la edición.'); return; }
+            if (respaldo) { respaldo.confirmar('editar', sello, antes, String(json.borrador)); }
             estado.borrador = String(json.borrador);
             marcarGuardado('Edición guardada');
             if (window.history && window.history.replaceState) {
@@ -311,7 +321,13 @@
                 direccion.searchParams.set('borrador', estado.borrador);
                 window.history.replaceState(null, '', direccion.pathname + direccion.search);
             }
-        }).catch(function () { marcarGuardado('No se pudo guardar la edición.'); });
+        }).catch(function () { porGuardar = true; marcarGuardado('No se pudo guardar la edición.'); });
+    }
+
+    function guardarAlSalir() {
+        if (!porGuardar) { return; }
+        window.clearTimeout(estado.guardado);
+        guardar(true);
     }
 
     function cambio(ligero, sinHistorial) {
@@ -946,6 +962,10 @@
         formatoTiempo: formatoTiempo, programarGuardado: programarGuardado, pintarPasara: pintarPasara};
 
     function arrancar() {
+        if (respaldo) {
+            respaldo.alSalir(guardarAlSalir);
+            respaldo.verificar(function (oferta) { return oferta.pantalla === 'editar' && oferta.borrador === estado.borrador && oferta.envio.edicion === edicionJson(); });
+        }
         pintarPasara();
         pintarHistorial();
         estado.ultima = instantanea();

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.5">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.6">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -17,7 +17,7 @@
 
 {% block content %}
     <div class="ci" id="ci" data-ci-url="{{ url_crear }}" data-ci-formatos="{{ formatos }}" data-ci-descarga="{{ descarga_lista }}" data-ci-abierta="{{ abierta_json }}" data-ci-borrador="{{ borrador_json }}"
-         data-ci-historia="{{ posiciones_historia }}" data-ci-pasara="{{ pasara }}" data-ci-vista-inicial="{{ vista_inicial }}"
+         data-ci-historia="{{ posiciones_historia }}" data-ci-pasara="{{ pasara }}" data-ci-vista-inicial="{{ vista_inicial }}" data-ci-usuario="{{ request.user.pk }}"
          data-ci-planificador="{{ url_planificador }}" data-ci-libre-defecto="{{ libre_defecto }}"{% if aviso_imagen %} data-ci-sin-imagen="{{ aviso_imagen }}"{% endif %}{% if aviso_texto %} data-ci-sin-texto="{{ aviso_texto }}"{% endif %}>
         {% csrf_token %}
         <div class="ci-nav">
@@ -38,6 +38,8 @@
                 <a class="btn btn-light btn-sm" href="{{ url_planificador }}"><i class="fa fa-arrow-left me-2" aria-hidden="true"></i>Planificador</a>
             </div>
         </div>
+
+        <div class="ci-respaldo-zona" data-ci-respaldo hidden></div>
 
         {% if not puede_crear %}
             <div class="alert alert-info ci-aviso" role="note"><i class="fa fa-circle-info me-2" aria-hidden="true"></i>{{ no_disponible|default:"Generar con IA no está disponible para tu cuenta." }}</div>
@@ -541,10 +543,11 @@
 {% block jscript %}
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.4"></script>
-    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.0"></script>
+    <script src="/static/js/whatsapp/crear_ia_respaldo.js?v1.0"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.5"></script>
+    <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.1"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.5"></script>
-    <script src="/static/js/whatsapp/crear_ia_editar.js?v2.3"></script>
+    <script src="/static/js/whatsapp/crear_ia_editar.js?v2.4"></script>
     <script src="/static/js/whatsapp/crear_ia_editar_linea.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_ia_editar_previa.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_ia_editar_audio.js?v1.3"></script>
