@@ -16,6 +16,8 @@ Flujo (vistas en `facebook/view_login_meta.py`):
    mismo modelo de la conexión manual (`SesionWhatsApp` + `ConfigMessenger` o `ConfigInstagram`, `session_id`
    'messenger-<page_id>' o 'instagram-<ig_user_id>') y se suscribe la página a la app (`POST /{page-id}/subscribed_apps`,
    permiso pages_manage_metadata). En anuncios se guardan `ad_account_id` y `ads_access_token` en `ConfigMeta`.
+   Una cuenta de Instagram conectada por aquí queda con `via='facebook'` (también si antes se conectó con Instagram
+   Login, `instagram/login_instagram.py`, que usa este mismo `guardar_cuenta`).
 
 Alcance (decisión de este lote): cada cuenta nueva queda a nombre de quien conecta. Una página o cuenta de Instagram
 activa en MensajerIA solo la actualiza su responsable o un supervisor de ella (`puede_actualizar`); para cualquier otro,
@@ -294,10 +296,12 @@ def situacion(usuario, proveedor, externo):
     return TUYA if sesion.usuario_id == usuario.pk else NUEVA
 
 
-def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token):
+def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token, con='Facebook', historial=True):
     """Crea o actualiza la cuenta con el mismo modelo y campos de la conexión manual. (sesión, 'conectada' | 'actualizada').
 
-    Lanza `ErrorRed(OTRO_EQUIPO)` si la cuenta es de otro equipo.
+    Lanza `ErrorRed(OTRO_EQUIPO)` si la cuenta es de otro equipo. `con` es la vía que se nombra en el registro
+    ('Facebook' o 'Instagram', `instagram/login_instagram.py`). `historial=False` no encola la importación del historial
+    (la de Instagram todavía lee con el token de página de graph.facebook.com).
     """
     from core.funciones import log
     from facebook.funciones_cuentas import generar_verify_token
@@ -314,12 +318,12 @@ def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token):
             sesion is not None and sesion.status and not puede_actualizar(usuario, sesion))
         if ajena:
             if sesion is not None:
-                log(f'Conectar con Facebook rechazado: {session_id} (sesión {sesion.id}) es de otro equipo',
+                log(f'Conectar con {con} rechazado: {session_id} (sesión {sesion.id}) es de otro equipo',
                     request, 'change', obj=sesion.id)
             raise co.ErrorRed(OTRO_EQUIPO, motivo='otro_equipo')
         if sesion is not None and not sesion.status and sesion.usuario_id != usuario.pk:
             co.archivar_sesion(sesion)
-            log(f'Conectar con Facebook: la sesión {sesion.id}, dada de baja y de otro responsable, quedó archivada',
+            log(f'Conectar con {con}: la sesión {sesion.id}, dada de baja y de otro responsable, quedó archivada',
                 request, 'change', obj=sesion.id)
             sesion = None
         nueva = sesion is None
@@ -339,10 +343,11 @@ def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token):
             setattr(config, nombre_campo, valor)
         config.access_token = token
         config.save()
-    from whatsapp.historial_publicaciones import cuenta_conectada
-    cuenta_conectada(sesion)
+    if historial:
+        from whatsapp.historial_publicaciones import cuenta_conectada
+        cuenta_conectada(sesion)
     texto = 'Página de Facebook' if proveedor == 'messenger' else 'Cuenta de Instagram'
-    log(f'{texto} {"conectada" if nueva else "reconectada"} con Facebook: {sesion.nombre}', request,
+    log(f'{texto} {"conectada" if nueva else "reconectada"} con {con}: {sesion.nombre}', request,
         'add' if nueva else 'change', obj=sesion.id)
     return sesion, 'conectada' if nueva else 'actualizada'
 
@@ -371,7 +376,8 @@ def aplicar_paginas(request, datos, elegidas_fb, elegidas_ig):
         if ig and ig['id'] in elegidas_ig:
             visible = f"@{ig['usuario']}" if ig['usuario'] else ig['id']
             pedidos.append(('instagram', ig['id'], visible, ig['usuario'] or ig['id'],
-                            {'ig_user_id': ig['id'], 'page_id': pagina['id'], 'username': ig['usuario']}, 'Instagram'))
+                            {'ig_user_id': ig['id'], 'page_id': pagina['id'], 'username': ig['usuario'], 'via': 'facebook',
+                             'token_expira_en': None, 'ultimo_error': ''}, 'Instagram'))
         for proveedor, externo, nombre, numero, campos, red in pedidos:
             try:
                 _sesion, estado = guardar_cuenta(request, proveedor, externo, nombre, numero, campos, pagina['token'])

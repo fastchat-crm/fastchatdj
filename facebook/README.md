@@ -139,3 +139,9 @@ Estado de Meta lo usa como prueba de que la app está publicada y de que la URL 
 **2026-12-06 (historial de publicaciones):** `login_meta.guardar_cuenta` llama al final a
 `whatsapp.historial_publicaciones.cuenta_conectada(sesion)`: al conectar o reconectar Instagram o una página de Facebook se
 encola la importación del último año. Ver `.ai/docs/historial_publicaciones.md`.
+
+**2026-12-21 (Instagram Login directo, lote 2):** `login_meta.guardar_cuenta` recibe `con` ('Facebook' por defecto; la
+vía que se nombra en los registros) e `historial` (True por defecto; `instagram/login_instagram.py` pasa False porque la
+importación de Instagram todavía lee con el token de página). «Conectar con Facebook» deja cada cuenta de Instagram en
+`via='facebook'` con su página, sin vencimiento y sin último error, también si antes se conectó con Instagram Login. Ver
+`instagram/README.md` § Instagram Login directo (lote 2).

@@ -247,8 +247,9 @@ PERMISOS_LOGIN_PAGINAS = (
 PERMISOS_LOGIN_OPCIONALES = ('read_insights',)
 PERMISOS_LOGIN_ANUNCIOS = ('ads_read',)
 RUTA_RETORNO_PAGINAS = '/facebook/oauth/callback/'
-# Instagram Login (API with Instagram Login): la URL de retorno la atiende el lote 2; aquí solo se muestra para
-# registrarla. Permisos y campos del webhook según la documentación de Meta.
+# Instagram Login (API with Instagram Login): la URL de retorno la atiende `instagram/view_login_callback.py` (lote 2) y
+# aquí se muestra para registrarla. Permisos (los que pide `instagram/login_instagram.py`) y campos del webhook según la
+# documentación de Meta.
 RUTA_RETORNO_INSTAGRAM = '/instagram/oauth/callback/'
 PERMISOS_INSTAGRAM_LOGIN = (
     'instagram_business_basic', 'instagram_business_manage_messages', 'instagram_business_manage_comments',

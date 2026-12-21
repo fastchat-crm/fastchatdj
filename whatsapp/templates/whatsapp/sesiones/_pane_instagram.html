@@ -41,9 +41,21 @@
         <a href="/whatsapp/sesiones/instagram/?avanzado=1" class="pane-link"><i class="fa fa-key me-1"></i> {% trans "Con token (avanzado)" %}</a>
     </details>
 {% endif %}
-<div class="pane-actions">
+{% if instagram_login %}
+    <p class="small text-muted mt-3 mb-0">{% trans "«Conectar con Instagram» entra directo con tu cuenta profesional de Instagram, sin página de Facebook. Por ahora solo lo ve el superusuario." %}</p>
+{% endif %}
+<div class="pane-actions flex-wrap">
     <button type="button" class="conex-btn conex-btn-light" data-cerrar>{% trans "Volver" %}</button>
-    <a href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-primary" data-conectar-red>
-        <i class="fab fa-instagram me-1"></i> {% trans "Conectar Instagram" %}
-    </a>
+    {% if instagram_login %}
+        <a href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-light" data-conectar-red>
+            <i class="fab fa-facebook me-1"></i> {% trans "Con página de Facebook" %}
+        </a>
+        <a href="/instagram/oauth/inicio/" class="conex-btn conex-btn-primary" data-conectar-red>
+            <i class="fab fa-instagram me-1"></i> {% trans "Conectar con Instagram" %}
+        </a>
+    {% else %}
+        <a href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-primary" data-conectar-red>
+            <i class="fab fa-instagram me-1"></i> {% trans "Conectar Instagram" %}
+        </a>
+    {% endif %}
 </div>

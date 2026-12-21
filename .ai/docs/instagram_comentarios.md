@@ -1137,3 +1137,28 @@ simulado, atendido por privado, pantalla y resumen en vivo con node).
   plantilla incluye `paginacion.html` con `page`, `paging`, `url_vars` y `parametro_pagina` de la pestaña). Las fichas de red pasan a enlaces (`?red=`), filtradas en el servidor, y el
   número de cada pestaña es el total, no lo visible. Con `?pub=` (Solo para esta publicación / Generales) se leen solo
   las reglas de esa cuenta y red. Prueba: `whatsapp.test_paginacion_listados.RespuestasAutomaticas`.
+
+## Instagram Login directo (lote 2, 2026-12-21)
+
+Conectar una cuenta profesional de Instagram sin página de Facebook (API de Instagram con Instagram Login). Detalle del
+flujo, llamadas y reglas en `instagram/README.md` § Instagram Login directo (lote 2); aquí lo que cambia en este módulo:
+
+- **Entrada**: en el panel de Instagram de «Conectar una red» (`whatsapp/templates/whatsapp/sesiones/_pane_instagram.html`)
+  el superusuario con el Instagram App ID y su secreto cargados ve «Conectar con Instagram» (primario,
+  `/instagram/oauth/inicio/`) y «Con página de Facebook» (secundario gris, `/facebook/oauth/inicio/?desde=instagram`);
+  los demás siguen viendo solo «Conectar Instagram» por Facebook. Bandera `instagram_login` del contexto de
+  `/whatsapp/sesiones/` (`instagram.login_instagram.disponible_para`). Ambos llevan `data-conectar-red`: se abren en la
+  ventana emergente y la vuelta la cierra (`whatsapp/ventana_conectar.py`).
+- **Rutas**: `/instagram/oauth/inicio/`, `/instagram/oauth/callback/` (la URL de retorno que se registra en Meta,
+  `seguridad.conexiones.RUTA_RETORNO_INSTAGRAM`) y `/instagram/oauth/resultado/`; permiso de
+  `/whatsapp/sesiones/instagram/` con `bandeja.con_guardia`.
+- **Datos**: la cuenta queda en `SesionWhatsApp` `instagram-<ig_user_id>` + `ConfigInstagram` con `via='instagram'`,
+  `page_id=''`, token de 60 días cifrado, `token_expira_en`, `permisos` y `ultimo_error` (aviso si Instagram no activó
+  los webhooks). `ig_user_id` es el `user_id` de `/me`, el mismo `entry.id` de los webhooks, así una cuenta conectada
+  por las dos vías es una sola sesión; reconectarla por una vía la deja en esa vía (`via`, `page_id`).
+- **Conexiones › Instagram › Estado**: «Primera cuenta conectada con Instagram Login» queda Comprobado con una cuenta
+  activa `via='instagram'` (`seguridad/comprobar_pasos._instagram_cuenta`).
+- **Todavía no** (siguiente lote): enviar y leer mensajes, comentarios y publicaciones con el token de Instagram
+  (graph.instagram.com) en `meta/instagram.py`, renovar el token de 60 días, importar el historial (no se encola para
+  estas cuentas) y que «Volver a conectar» (`meta/errores_token.py`) lleve a Instagram Login para las cuentas
+  `via='instagram'`. Mientras tanto el botón solo lo ve el superusuario.

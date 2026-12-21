@@ -20,6 +20,8 @@
 | `view_posts.py` | `/instagram/publicaciones/` — desde el 2026-12-08 solo redirige (302) a `/publicaciones/instagram/` con `?cuenta=` si es un número; el permiso es la llave `/publicaciones/instagram/` y `view_reglas.py` (`/instagram/reglas-comentarios/`) solo redirige a `/respuestas-automaticas/?red=instagram` (`.ai/docs/conversaciones.md` § Llaves de red integradas). Antes era la grilla en vivo de posts (`InstagramService.listar_publicaciones`) con likes/comentarios de IG + conteo de comentarios del CRM por `media_id`. Administración tipo post (2026-07): botón "Comentarios" abre modal con los `ComentarioSocial` del post (GET `action=comentarios_post&media_id=`, partial `_comentarios_post.html`) y permite responder/ocultar/mostrar/DM inline — el POST delega en `whatsapp.view_comentarios._procesar_accion`. 2026-07-16: el modal sincroniza en vivo los comentarios del post a `ComentarioSocial` antes de listar; botón "Nueva publicación" (imagen URL pública obligatoria + caption, flujo container→media_publish vía `InstagramService.publicar_post`). |
 | `view_centro.py` | `/instagram/centro/` — wrapper de `whatsapp.view_centro._render_centro(canal='instagram')`: guía instructiva de los módulos del canal. **Desde el 2026-12-09** vive en `/whatsapp/centro/instagram/` (pestaña de la «Guía de redes», permiso del módulo único `/whatsapp/centro/`); `/instagram/centro/` solo redirige. |
 | `view_monitoreo.py` | `/instagram/monitoreo/` — wrapper de `whatsapp.view_monitoreo_social.monitoreo_webhook_canal(canal='instagram')`: auditoría de eventos webhook (`EventoMetaRecibido` con prefijo `instagram:`), stats, filtros por error/firma/pendiente y detalle de payload. |
+| `login_instagram.py` | «Conectar con Instagram» (Instagram Login, lote 2): URL de autorización, canje del `code` por el token corto y el de 60 días, perfil (`user_id`), guardado con las reglas de `facebook.login_meta.guardar_cuenta` y suscripción a los webhooks. Ver § Instagram Login directo (lote 2). |
+| `view_login_inicio.py`, `view_login_callback.py`, `view_login_resultado.py` | `/instagram/oauth/inicio/`, `/instagram/oauth/callback/` (URL de retorno fija registrada en Meta) y `/instagram/oauth/resultado/`. En `urlpatterns`, fuera de `instagram_urls`, como las de `facebook/oauth/`. |
 | `templates/instagram/...` | `cuentas/listado.html`, `conversaciones/listado.html`. La grilla `publicaciones/listado.html` y `_comentarios_post.html` (con `static/css/instagram/publicaciones_listado.css` y `whatsapp/view_publicaciones_social.py`) se borraron el 2026-12-08: todo está en `/publicaciones/instagram/`; publicar, en el Planificador. |
 
 ## Convenciones
@@ -87,3 +89,49 @@ estado y el botón en la tarjeta de las cuentas de Instagram en `desconectado`. 
 Desde v2, cuando Graph vuelve a aceptar el mismo token (459 o 464 resueltos en facebook.com), la grilla o el modal de
 comentarios devuelven la cuenta a `conectado` (`errores_token.reactivar_si_responde`), y con la cuenta activa y en
 `desconectado` el interruptor de la tarjeta dice "Activa, sin conexión".
+
+## Instagram Login directo (lote 2, 2026-12-21)
+
+Conectar una cuenta profesional de Instagram **sin página de Facebook**, con la API de Instagram con Instagram Login de
+la misma app de Meta. Credenciales en Conexiones de la plataforma › Instagram (lote 1: `credenciales_de('instagram')` da
+`client_id` y `client_secret`). Lógica en `login_instagram.py`; vistas de una función cada una.
+
+1. `/instagram/oauth/inicio/` (botón «Conectar con Instagram» del panel de Instagram en Redes conectadas, también en la
+   ventana emergente con `?ventana=<id>`, `whatsapp/ventana_conectar.py`): `GET https://www.instagram.com/oauth/authorize`
+   con `client_id`, `redirect_uri` = `<base pública>/instagram/oauth/callback/`, `response_type=code`, los cinco permisos
+   `instagram_business_*` (`seguridad.conexiones.PERMISOS_INSTAGRAM_LOGIN`) y un `state` de un solo uso ligado a la
+   sesión de Django y al usuario (`cuentas_oauth.iniciar`, clave de sesión `oauth_red_instagram`).
+2. `/instagram/oauth/callback/`: `error=access_denied` (u otro) vuelve al tablero con el aviso y consume el `state`;
+   si no, valida el `state` (`cuentas_oauth.validar_vuelta`), quita el `#_` final del `code` y lo marca de un solo uso
+   (`cuentas_oauth.marcar_code`, solo su huella).
+3. Canje: `POST https://api.instagram.com/oauth/access_token` (client_id, client_secret, grant_type=authorization_code,
+   redirect_uri, code) → token corto y `permissions` (también acepta la forma vieja `{"data": [...]}`); luego
+   `GET https://graph.instagram.com/access_token?grant_type=ig_exchange_token` → token de 60 días (`expires_in`). Si no
+   llega el de 60 días no se guarda nada (el corto vence en una hora).
+4. Perfil: `GET https://graph.instagram.com/<GRAPH_API_VERSION>/me?fields=user_id,username,account_type,profile_picture_url`.
+   El id que se guarda es **`user_id`** (el de la cuenta profesional, igual a `entry.id` de los webhooks), no `id`. Una
+   cuenta `PERSONAL` se rechaza con el aviso de cambiarla a profesional.
+5. Guardado con `facebook.login_meta.guardar_cuenta(..., con='Instagram', historial=False)`: mismas reglas que «Conectar
+   con Facebook» (session_id `instagram-<ig_user_id>`, cuenta nueva a nombre de quien conecta, una activa solo la
+   actualiza su responsable o un supervisor; si no, «Conectada en otro equipo» y no se toca; una dada de baja de otro
+   responsable se archiva). `ConfigInstagram`: `via='instagram'`, `page_id=''`, `access_token` (cifrado),
+   `token_expira_en`, `permisos` (lista con comas), `ultimo_error=''`, `username`. La misma cuenta conectada antes por
+   Facebook y reconectada por su equipo con Instagram Login queda en la misma sesión y pasa a `via='instagram'` sin página
+   (y al revés: «Conectar con Facebook» la deja en `via='facebook'` con su página). No se encola la importación del
+   historial: hoy lee con el token de página en graph.facebook.com.
+6. Suscripción: `POST https://graph.instagram.com/<versión>/me/subscribed_apps?subscribed_fields=messages,
+   messaging_postbacks,message_reactions,messaging_seen,comments` (token en el cuerpo). Si falla, la cuenta queda guardada,
+   `ultimo_error` guarda el aviso y el resultado lo muestra.
+7. Termina en `/instagram/oauth/resultado/` (la pantalla de resultado de `facebook/login_meta.html`, una sola vez).
+
+Visibilidad: por decisión del dueño el botón solo lo ve el **superusuario** y solo con las dos credenciales cargadas
+(`login_instagram.disponible_para`, `instagram_login` en el contexto de `/whatsapp/sesiones/`); el inicio lo comprueba
+también en el servidor. Permiso: `bandeja.con_guardia` con `/whatsapp/sesiones/instagram/`, como «Conectar con
+Facebook». Errores: textos propios en español (`login_instagram.py`) y los de red de `cuentas_oauth.pedir` (hosts fijos
+`api.instagram.com` y `graph.instagram.com`, https, tiempo máximo, sin redirecciones); ningún token ni secreto sale a
+plantillas, avisos ni registros. Conexiones › Instagram › Estado: «Primera cuenta conectada con Instagram Login» queda
+Comprobado cuando hay una `ConfigInstagram` activa con `via='instagram'` (`seguridad/comprobar_pasos._instagram_cuenta`).
+Pruebas: `instagram/test_login_instagram.py`.
+
+Pendiente (siguiente lote): mandar y leer con el token de Instagram (graph.instagram.com) en `meta/instagram.py`, el
+historial y la renovación del token de 60 días; «Volver a conectar» de `meta/errores_token.py` todavía lleva a Facebook.

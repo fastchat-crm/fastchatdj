@@ -4,6 +4,9 @@ from whatsapp.bandeja import a_la_bandeja_unica
 
 from .view_reglas import reglasComentariosInstagramView
 from .view_contactos import contactosInstagramView
+from .view_login_callback import oauthInstagramCallbackView
+from .view_login_inicio import oauthInstagramInicioView
+from .view_login_resultado import oauthInstagramResultadoView
 from .view_monitoreo import monitoreoInstagramView
 from .view_posts import publicacionesView
 from .webhook_view import instagram_webhook
@@ -24,6 +27,9 @@ instagram_urls = (
 
 urlpatterns = [
     re_path(r'^webhook/$', instagram_webhook, name='instagram_webhook'),
+    re_path(r'^oauth/inicio/$', oauthInstagramInicioView, name='instagram_oauth_inicio'),
+    re_path(r'^oauth/callback/$', oauthInstagramCallbackView, name='instagram_oauth_callback'),
+    re_path(r'^oauth/resultado/$', oauthInstagramResultadoView, name='instagram_oauth_resultado'),
 ]
 for u in instagram_urls:
     urlpatterns.append(re_path(r'^{}$'.format(u["url"]), u["vista"]))

@@ -220,16 +220,28 @@ class ComprobarTest(InstagramBase):
         self.assertIn('primera cuenta', cuerpo['texto'])
         cuerpo = self.comprobar('cuenta_conectada')
         self.assertEqual(cuerpo['resultado'], cp.NO_LISTO)
-        self.assertIn('siguiente lote', cuerpo['texto'])
+        self.assertIn('no atiende la URL de retorno', cuerpo['texto'])
         red = cx.red_para_pantalla('instagram')
         self.assertNotEqual(red['estado'], cx.LISTA)
         self.sin_llamadas()
 
-    def test_con_la_ruta_de_retorno_activa_no_afirma_nada(self):
-        with mock.patch.object(cx, '_ruta_activa', return_value=True):
+    def test_con_la_ruta_de_retorno_activa_mira_las_cuentas_conectadas_con_instagram_login(self):
+        cuentas = mock.MagicMock()
+        cuentas.order_by.return_value.values_list.return_value.first.return_value = None
+        with mock.patch.object(cx, '_ruta_activa', return_value=True), \
+                mock.patch('whatsapp.models.ConfigInstagram.objects') as objetos:
+            objetos.filter.return_value = cuentas
             estado, texto = cp._instagram_cuenta('instagram', {})
-        self.assertEqual(estado, cp.SIN_COMPROBAR)
-        self.assertIn('no lee las cuentas', texto)
+            self.assertEqual(estado, cp.NO_LISTO)
+            self.assertIn('Nadie ha conectado todavía', texto)
+            objetos.filter.assert_called_with(via='instagram', status=True, sesion__status=True)
+            cuentas.order_by.return_value.values_list.return_value.first.return_value = ('panaderiasol', '1784')
+            cuentas.count.return_value = 2
+            estado, texto = cp._instagram_cuenta('instagram', {})
+        self.assertEqual(estado, cp.COMPROBADO)
+        self.assertIn('2 cuenta(s)', texto)
+        self.assertIn('@panaderiasol', texto)
+        self.sin_llamadas()
 
     def test_pasos_desconocidos_y_marcar_se_rechazan(self):
         self.cargar()

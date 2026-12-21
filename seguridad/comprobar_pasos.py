@@ -9,7 +9,7 @@ hecho», confirmación de la persona). El último resultado de cada paso se guar
 | Paso | Cómo se comprueba |
 |---|---|
 | Credenciales cargadas | `probar_credenciales` del juego en uso (canje de un código inventado o acceso de app; en Instagram Login, solo el formato y que no sean los de Facebook: nunca «Comprobado») |
-| Primera cuenta conectada (Instagram Login) | si su URL de retorno ya responde en el sistema; sin ella, no está listo. No lee cuentas todavía |
+| Primera cuenta conectada (Instagram Login) | una cuenta activa con `ConfigInstagram.via='instagram'` (Instagram aceptó el App ID y el secreto al conectarla); sin la URL de retorno en el sistema o sin cuenta, no está listo |
 | URI de redirección (LinkedIn, YouTube) | pide la pantalla de autorización con nuestro `redirect_uri`, sin seguir redirecciones ni iniciar sesión: el error `redirect_uri_mismatch` (o el de LinkedIn) frente a la pantalla de inicio de sesión |
 | Dominio (YouTube, TikTok) | el archivo de verificación de `VERIFICACION_DOMINIO_DIR` responde igual en la raíz del sitio |
 | YouTube Data API v3 habilitada | `channels.list?mine=true` (1 unidad) con el token del último canal conectado: `accessNotConfigured` = no habilitada |
@@ -763,16 +763,24 @@ def _meta_urls(_red, filas):
 
 def _instagram_cuenta(_red, _filas):
     """Instagram (Instagram Login): la comprobación real del Instagram App ID y su secreto es conectar la primera cuenta,
-    porque Instagram no tiene una consulta que los valide sin una. Mientras su URL de retorno no responda en el sistema
-    (el inicio de sesión llega en el lote 2) no está listo; cuando responda, este paso todavía no lee las cuentas y no
-    afirma nada. Sin llamar a la red."""
+    porque Instagram no tiene una consulta que los valide sin una. Comprobado si hay una cuenta activa conectada con
+    Instagram Login (`ConfigInstagram` con `via='instagram'`): al conectarla, Instagram aceptó el código canjeado con el
+    App ID y el secreto. Sin llamar a la red."""
     from seguridad import conexiones
+    from whatsapp.models import ConfigInstagram
     if not conexiones._ruta_activa(conexiones.RUTA_RETORNO_INSTAGRAM):
-        return NO_LISTO, ('Todavía no se puede conectar ninguna cuenta: el inicio de sesión con Instagram Login llega en '
-                          'el siguiente lote. Hasta entonces el Instagram App ID y su secreto solo se revisan por su '
+        return NO_LISTO, ('Todavía no se puede conectar ninguna cuenta: el sistema no atiende la URL de retorno de '
+                          'Instagram Login. Hasta entonces el Instagram App ID y su secreto solo se revisan por su '
                           'formato.')
-    return SIN_COMPROBAR, ('El inicio de sesión con Instagram Login ya responde, pero esta comprobación todavía no lee las '
-                           'cuentas conectadas: conecta una y revisa que entre.')
+    cuentas = ConfigInstagram.objects.filter(via='instagram', status=True, sesion__status=True)
+    ultima = cuentas.order_by('-pk').values_list('username', 'ig_user_id').first()
+    if ultima is None:
+        return NO_LISTO, ('Nadie ha conectado todavía una cuenta con Instagram Login: conéctala en Redes conectadas › '
+                          'Instagram › «Conectar con Instagram» y vuelve a comprobar.')
+    nombre = f'@{ultima[0]}' if ultima[0] else ultima[1]
+    return COMPROBADO, (f'Hay {cuentas.count()} cuenta(s) conectada(s) con Instagram Login (la última, {nombre}): '
+                        'Instagram aceptó el Instagram App ID y su secreto al conectarla. Si cambiaste las '
+                        'credenciales después, vuelve a conectar una cuenta para confirmarlas.')
 
 
 AUTOMATICOS = {

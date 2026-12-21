@@ -221,7 +221,8 @@ class PantallasPorRedAlTableroTest(TestCase):
         'whatsapp_qr': True, 'whatsapp_api': True, 'instagram': True, 'messenger': True, 'tiktok': True})
     def test_la_ventana_unica_lleva_al_camino_de_clics(self, _canales):
         html = _cliente_http(self.jefe).get('/whatsapp/sesiones/').content.decode()
-        self.assertIn('href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-primary" data-conectar-red', html)
+        self.assertIn('href="/instagram/oauth/inicio/" class="conex-btn conex-btn-primary" data-conectar-red', html)
+        self.assertIn('href="/facebook/oauth/inicio/?desde=instagram" class="conex-btn conex-btn-light" data-conectar-red', html)
         self.assertIn('href="/facebook/oauth/inicio/?desde=facebook" class="conex-btn conex-btn-primary" data-conectar-red', html)
         self.assertIn('href="/tiktok/oauth/inicio/" class="conex-btn conex-btn-primary" data-conectar-red', html)
         for viejo in ('Pre-registra', 'Genera el Page Access Token', 'Ir a Cuentas de'):
