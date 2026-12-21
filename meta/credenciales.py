@@ -79,6 +79,19 @@ def get_meta_app_secrets() -> list:
     return unicos
 
 
+def get_instagram_app_secret() -> str:
+    """El Instagram app secret de Conexiones de la plataforma (`credenciales_de('instagram')['client_secret']`), o ''.
+
+    Meta firma los webhooks de Instagram Login (`X-Hub-Signature-256`) con este secreto, no con el de la Meta App:
+    solo el webhook de Instagram (`/instagram/webhook/`) lo suma a los secretos aceptados."""
+    try:
+        from seguridad.conexiones import credenciales_de
+        return str(credenciales_de('instagram').get('client_secret') or '').strip()
+    except Exception as ex:
+        logger.debug("Instagram app secret no disponible: %s", type(ex).__name__)
+        return ''
+
+
 def get_meta_config_id() -> str:
     """Devuelve el `config_id` del Embedded Signup de WhatsApp Business.
 

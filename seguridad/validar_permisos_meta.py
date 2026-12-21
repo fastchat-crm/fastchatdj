@@ -133,8 +133,12 @@ def _catalogo():
 
 
 def _datos_cuenta(sesion, tipo):
-    """Lo que necesita la llamada de esa cuenta (sin pasar el modelo a los hilos ni a la respuesta), o None."""
+    """Lo que necesita la llamada de esa cuenta (sin pasar el modelo a los hilos ni a la respuesta), o None. Una cuenta
+    de Instagram Login (`via='instagram'`) no sirve: su token es de la app de Instagram, no de la Meta App, y no tiene
+    página para `/{page_id}/conversations`."""
     config = getattr(sesion, CONFIG[sesion.proveedor], None)
+    if getattr(config, 'via', '') == 'instagram':
+        return None
     token = (getattr(config, 'access_token', '') or '').strip()
     if tipo == 'anuncios':
         cuenta = str(getattr(config, 'ad_account_id', '') or '').strip()

@@ -1158,7 +1158,17 @@ flujo, llamadas y reglas en `instagram/README.md` § Instagram Login directo (lo
   por las dos vías es una sola sesión; reconectarla por una vía la deja en esa vía (`via`, `page_id`).
 - **Conexiones › Instagram › Estado**: «Primera cuenta conectada con Instagram Login» queda Comprobado con una cuenta
   activa `via='instagram'` (`seguridad/comprobar_pasos._instagram_cuenta`).
-- **Todavía no** (siguiente lote): enviar y leer mensajes, comentarios y publicaciones con el token de Instagram
-  (graph.instagram.com) en `meta/instagram.py`, renovar el token de 60 días, importar el historial (no se encola para
-  estas cuentas) y que «Volver a conectar» (`meta/errores_token.py`) lleve a Instagram Login para las cuentas
-  `via='instagram'`. Mientras tanto el botón solo lo ve el superusuario.
+- **Lote 3** (mismo día): la cuenta ya funciona. Ver `instagram/README.md` § Instagram Login directo (lote 3).
+
+## Instagram Login directo (lote 3, 2026-12-21)
+
+- `meta/instagram.py` habla con graph.instagram.com (Bearer) cuando `ConfigInstagram.via='instagram'`: mensajes y
+  respuesta privada desde `/{ig_user_id}/messages`, comentarios (`replies`, `hide`), publicar, perfil y listados. El
+  lote `GET /?ids=...` se resuelve por id. Facebook y Messenger siguen igual.
+- **Webhook**: firma aceptada también con el Instagram app secret (solo `/instagram/webhook/`); comentario como
+  `entry.field`/`entry.value` o `changes[]` → `guardar_comentario_instagram`; ecos por `ig_user_id`.
+- **Diagnóstico y Conexión verificada**: permisos de `ConfigInstagram.permisos` (`instagram_business_*`), sin
+  `debug_token`; vigencia del token y último aviso en el diagnóstico.
+- **Renovación** diaria del token de 60 días (`cron_jobs/renovar_tokens_instagram.py`) y «Volver a conectar» por
+  Instagram Login para el superusuario (`meta/errores_token.url_reconectar`).
+- Botón «Conectar con Instagram»: sigue solo para el superusuario.

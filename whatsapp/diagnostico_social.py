@@ -106,7 +106,28 @@ CAPACIDADES_SCOPES = {
         ('Leer y responder comentarios', ('instagram_manage_comments',)),
         ('Enviar y recibir mensajes (DM)', ('instagram_manage_messages',)),
     ],
+    'instagram_login': [
+        ('Ver publicaciones de la cuenta', ('instagram_business_basic',)),
+        ('Leer y responder comentarios', ('instagram_business_manage_comments',)),
+        ('Enviar y recibir mensajes (DM)', ('instagram_business_manage_messages',)),
+        ('Publicar', ('instagram_business_content_publish',)),
+    ],
 }
+RECONECTAR_INSTAGRAM = ('Vuelve a conectar la cuenta con «Conectar con Instagram» y acepta todos los permisos: el token '
+                        'de Instagram se emite con los permisos de ese momento.')
+SIN_PERMISOS_GUARDADOS = ('La cuenta no tiene guardados los permisos que Instagram concedió al conectarla. '
+                          + RECONECTAR_INSTAGRAM)
+
+
+def es_login_instagram(config):
+    from meta.instagram import es_login_instagram as es_login
+    return es_login(config)
+
+
+def permisos_guardados(config):
+    """Permisos que Instagram concedió al conectar con Instagram Login (`ConfigInstagram.permisos`, separados por
+    coma). `debug_token` es de la Meta App y no sirve para un token de Instagram."""
+    return [p.strip() for p in str(getattr(config, 'permisos', '') or '').split(',') if p.strip()]
 
 
 def scopes_del_token(access_token):
@@ -141,14 +162,17 @@ def scopes_del_token(access_token):
     return list(data.get('scopes') or []), ''
 
 
-def _pasos_permisos(canal, access_token):
+def _pasos_permisos(canal, access_token, config=None):
     """Un paso por capacidad del canal, diciendo qué scope falta para cada una.
 
     Sin esto el diagnóstico daba "Conexión correcta" con un token que lee el
     perfil pero no los comentarios: `pages_read_engagement` alcanza para ver las
     publicaciones propias, y Graph solo responde `(#200) Missing Permissions`
-    recién al pedir el edge `/comments`.
+    recién al pedir el edge `/comments`. Con Instagram Login los permisos son los
+    guardados al conectar (`permisos_guardados`), sin `debug_token`.
     """
+    if canal == 'instagram' and es_login_instagram(config):
+        return _pasos_permisos_instagram_login(config)
     capacidades = CAPACIDADES_SCOPES.get(canal) or []
     if not capacidades:
         return []
@@ -172,6 +196,32 @@ def _pasos_permisos(canal, access_token):
     return pasos
 
 
+def _pasos_permisos_instagram_login(config):
+    scopes = permisos_guardados(config)
+    if not scopes:
+        return [_paso('Permisos del token', False, SIN_PERMISOS_GUARDADOS, RECONECTAR_INSTAGRAM)]
+    pasos = []
+    for etiqueta, requeridos in CAPACIDADES_SCOPES['instagram_login']:
+        faltantes = [s for s in requeridos if s not in scopes]
+        pasos.append(_paso(
+            etiqueta, not faltantes,
+            'Permiso concedido.' if not faltantes else f"Falta el permiso {', '.join(faltantes)}.",
+            '' if not faltantes else f"Falta {', '.join(faltantes)}. {RECONECTAR_INSTAGRAM}"))
+    return pasos
+
+
+def _paso_vigencia(config):
+    """Vencimiento del token de Instagram (60 días; lo renueva `cron_jobs/renovar_tokens_instagram.py`)."""
+    expira = getattr(config, 'token_expira_en', None)
+    if not expira:
+        return _paso('Vigencia del token', True, 'Instagram no informó el vencimiento del token.')
+    vigente = expira > timezone.now()
+    return _paso('Vigencia del token', vigente,
+                 f'Vence el {timezone.localtime(expira):%Y-%m-%d %H:%M}; se renueva solo antes de vencer.' if vigente
+                 else 'El token de Instagram está vencido.',
+                 '' if vigente else RECONECTAR_INSTAGRAM)
+
+
 def _diag_meta(sesion, canal):
     """Diagnóstico para Instagram (canal='instagram') y Messenger (canal='messenger')."""
     from meta.instagram import InstagramService, MessengerService
@@ -188,11 +238,18 @@ def _diag_meta(sesion, canal):
                            'Edita la sesión y carga el token de acceso.'))
         return {'ok': False, 'resumen': 'Sin configuración', 'pasos': pasos}
     pasos.append(_paso('Configuración de la cuenta', True, 'Credenciales cargadas.'))
+    login_instagram = canal == 'instagram' and es_login_instagram(config)
 
     tiene_token = bool((config.access_token or '').strip())
     pasos.append(_paso('Token de acceso', tiene_token,
                        'Token presente.' if tiene_token else 'No hay token de acceso.',
-                       '' if tiene_token else 'Edita la sesión y pega un Page Access Token válido.'))
+                       '' if tiene_token else (RECONECTAR_INSTAGRAM if login_instagram
+                                               else 'Edita la sesión y pega un Page Access Token válido.')))
+    if login_instagram and tiene_token:
+        pasos.append(_paso_vigencia(config))
+        error_guardado = (getattr(config, 'ultimo_error', '') or '').strip()
+        if error_guardado:
+            pasos.append(_paso('Último aviso de la conexión', False, error_guardado[:300], RECONECTAR_INSTAGRAM))
 
     id_val = getattr(config, id_attr, None)
     pasos.append(_paso(id_label, bool(id_val),
@@ -217,7 +274,7 @@ def _diag_meta(sesion, canal):
                            'Completa los pasos anteriores.'))
 
     if api_ok:
-        pasos.extend(_pasos_permisos(canal, config.access_token))
+        pasos.extend(_pasos_permisos(canal, config.access_token, config))
 
     verif = bool(getattr(config, 'webhook_verificado_en', None))
     pasos.append(_paso('Webhook verificado', verif,

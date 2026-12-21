@@ -242,8 +242,12 @@ def _procesar_post_social(request, ConfigCls, canal):
         return JsonResponse({'error': 'invalid_json'}, status=400)
 
     sig = request.headers.get('X-Hub-Signature-256', '')
-    from meta.credenciales import get_meta_app_secrets
-    firma_valida = _validar_hmac(raw_body, sig, get_meta_app_secrets())
+    from meta.credenciales import get_instagram_app_secret, get_meta_app_secrets
+    secretos = get_meta_app_secrets()
+    # Instagram Login firma con el Instagram app secret: solo esta ruta lo acepta.
+    if canal == 'instagram':
+        secretos = [*secretos, get_instagram_app_secret()]
+    firma_valida = _validar_hmac(raw_body, sig, secretos)
 
     # `object` es controlado por el emisor: truncar a la longitud del campo
     # evita un DataError 500 con valores largos.
@@ -301,7 +305,11 @@ def _procesar_post_social(request, ConfigCls, canal):
                     if evento_interno:
                         _enriquecer_perfil_social(config, sesion, evento_interno, canal)
                         process_incoming_message(sesion, evento_interno, channel_layer)
-                for change in entry.get('changes') or []:
+                # Instagram Login puede mandar el cambio como `entry.field` + `entry.value` en vez de `changes[]`.
+                cambios = list(entry.get('changes') or [])
+                if entry.get('field'):
+                    cambios.append({'field': entry.get('field'), 'value': entry.get('value')})
+                for change in cambios:
                     if canal == 'instagram' and change.get('field') == 'comments':
                         guardar_comentario_instagram(sesion, config, change.get('value') or {})
                     elif canal == 'messenger' and change.get('field') == 'feed':

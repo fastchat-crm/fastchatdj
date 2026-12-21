@@ -969,8 +969,8 @@ plataforma: no hay inicio de sesión, ni ruta de retorno, ni cambios del webhook
 - **Datos para la consola**: URL de retorno `<base pública>/instagram/oauth/callback/` (`RUTA_RETORNO_INSTAGRAM`; sale
   «Reservada» hasta que el lote 2 la atienda), webhook `/instagram/webhook/` (paso 2 «Configure webhooks»), campos a
   suscribir (`CAMPOS_WEBHOOK_INSTAGRAM`: messages, messaging_postbacks, message_reactions, messaging_seen, comments y
-  mentions), token de verificación (hoy el de cualquier cuenta de Instagram conectada; la firma con el Instagram app
-  secret llega con la conexión) y permisos (`PERMISOS_INSTAGRAM_LOGIN`: instagram_business_basic, _manage_messages,
+  mentions), token de verificación (hoy el de cualquier cuenta de Instagram conectada; desde el lote 3 el webhook de
+  Instagram acepta la firma con el Instagram app secret, `meta.credenciales.get_instagram_app_secret`) y permisos (`PERMISOS_INSTAGRAM_LOGIN`: instagram_business_basic, _manage_messages,
   _manage_comments, _content_publish e _manage_insights).
 - **Comprobar honesto** (regla «Comprobar, no marcar como hecho»): Instagram no tiene una consulta que valide el App ID
   y el secreto sin una cuenta, así que nada llama a la red.

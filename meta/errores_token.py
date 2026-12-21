@@ -15,7 +15,9 @@ de Meta ni el `fbtrace_id`.
 - `reactivar_si_responde(sesion)`: la vuelta. Si Graph acaba de responder bien con el token de una cuenta que esta
   regla dejó en 'desconectado' (marca presente y misma huella de token), la devuelve a 'conectado'. Sin marca (Redis
   la perdió o la desconexión vino de otro lado) no hace nada: la cuenta espera "Volver a conectar".
-- `url_reconectar(sesion)`: el flujo "Conectar con Facebook" que corresponde a la cuenta.
+- `url_reconectar(sesion, usuario=None)`: el flujo "Conectar con Facebook" que corresponde a la cuenta. Una cuenta de
+  Instagram conectada con Instagram Login (`via='instagram'`) vuelve por `/instagram/oauth/inicio/` solo si `usuario`
+  puede usar ese flujo (`instagram.login_instagram.disponible_para`: hoy el superusuario); si no, la de Facebook.
 
 Los textos se traducen al llamar (`gettext`), así siguen el idioma de la vista (`seguridad.idioma.con_idioma`); sus
 msgid viven en `whatsapp/locale/en/LC_MESSAGES/django.po`. Pruebas: `meta/test_errores_token.py`.
@@ -38,6 +40,7 @@ URL_RECONECTAR = {
     'messenger': '/facebook/oauth/inicio/?desde=facebook',
     'instagram': '/facebook/oauth/inicio/?desde=instagram',
 }
+URL_RECONECTAR_INSTAGRAM_LOGIN = '/instagram/oauth/inicio/'
 TEXTOS_SUBCODIGO = {
     458: ('Quien conectó esta cuenta quitó el acceso de la aplicación en Facebook. Vuelve a conectar la cuenta y '
           'acepta los permisos.'),
@@ -115,8 +118,15 @@ def texto_error_graph(error, generico):
     return _con_codigo(generico, codigo, subcodigo)
 
 
-def url_reconectar(sesion):
-    return URL_RECONECTAR.get(getattr(sesion, 'proveedor', ''), '')
+def url_reconectar(sesion, usuario=None):
+    proveedor = getattr(sesion, 'proveedor', '')
+    if proveedor == 'instagram' and usuario is not None:
+        config = getattr(sesion, 'config_instagram', None)
+        if getattr(config, 'via', '') == 'instagram':
+            from instagram.login_instagram import disponible_para
+            if disponible_para(usuario):
+                return URL_RECONECTAR_INSTAGRAM_LOGIN
+    return URL_RECONECTAR.get(proveedor, '')
 
 
 def _huella_token(sesion):

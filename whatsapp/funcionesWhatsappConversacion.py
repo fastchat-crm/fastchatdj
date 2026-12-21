@@ -535,7 +535,7 @@ def _datos_red_de(conversacion):
         perfil = obtener_perfil_usuario_instagram(cfg, external_id)
         if not (perfil and perfil.get('ok')):
             detalle = (perfil or {}).get('error') or 'sin detalle'
-            diag = diagnosticar_token(getattr(cfg, 'access_token', ''))
+            diag = diagnosticar_token(getattr(cfg, 'access_token', ''), via=getattr(cfg, 'via', ''))
             raise NameError(
                 f'Meta no devolvió el perfil. Detalle: {detalle} | '
                 f'Diagnóstico del token: {diag} | IGSID consultado: {external_id}'

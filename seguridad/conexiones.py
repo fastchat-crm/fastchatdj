@@ -639,9 +639,8 @@ _DEFINICION = {
                        + '.'),
             _dato('token', 'Token de verificación', 'Campo «Verify token», junto a la Callback URL', tipo='nota',
                   nota='Hoy sirve el de cualquier cuenta de Instagram que ya esté en Sesiones (se ve en su '
-                       'diagnóstico). Meta firma cada aviso de Instagram Login con el Instagram app secret y el webhook '
-                       'de hoy valida la firma con los secretos de Meta › Credenciales: aceptar el de Instagram llega '
-                       'con la conexión por Instagram Login.'),
+                       'diagnóstico). Meta firma cada aviso de Instagram Login con el Instagram app secret: el webhook '
+                       'de Instagram lo acepta junto con los secretos de Meta › Credenciales.'),
             _dato('permisos', 'Permisos que pedirá MensajerIA', 'App Review > Permissions and Features', tipo='nota',
                   nota=', '.join(PERMISOS_INSTAGRAM_LOGIN[:-1]) + ' e ' + PERMISOS_INSTAGRAM_LOGIN[-1] + '.'),
         ),

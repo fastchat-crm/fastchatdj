@@ -246,3 +246,10 @@ Imágenes: `imagen_vigente` descarta la URL de Meta cuyo `oe` (vencimiento en he
 el icono del tipo con el color de la red en vez de una imagen rota; si una imagen igual falla al cargar,
 `static/js/whatsapp/bandeja.js` cambia la `img[data-pub-imagen]` por ese mismo icono. Las historias no se pueden volver a
 pedir a Meta pasado su día: su imagen vence a los ~5 días (`HistoriaSocial.imagen_url`) y desde ahí se ve el icono.
+
+**Instagram Login (2026-12-21, lote 3 de «Instagram Login directo»):** una cuenta con `ConfigInstagram.via='instagram'`
+lee por graph.instagram.com con el mismo código: `Contexto.graph` usa `InstagramService._graph_request`, que elige host y
+token por vía y resuelve `GET /?ids=...` (que Instagram Login no tiene) con un pedido por id (`/{id}/insights?metric=...`
+o `/{id}?fields=...`), con la misma forma de respuesta. Cuesta una llamada por publicación en vez de una por página; un
+id sin esas métricas (código 100) se salta y queda sin cifras. «Conectar con Instagram» vuelve a encolar la importación.
+Igual para `colector_metricas.leer_instagram`. Ver `instagram/README.md` § lote 3.

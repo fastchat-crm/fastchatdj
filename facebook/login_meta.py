@@ -300,8 +300,7 @@ def guardar_cuenta(request, proveedor, externo, nombre, numero, campos, token, c
     """Crea o actualiza la cuenta con el mismo modelo y campos de la conexión manual. (sesión, 'conectada' | 'actualizada').
 
     Lanza `ErrorRed(OTRO_EQUIPO)` si la cuenta es de otro equipo. `con` es la vía que se nombra en el registro
-    ('Facebook' o 'Instagram', `instagram/login_instagram.py`). `historial=False` no encola la importación del historial
-    (la de Instagram todavía lee con el token de página de graph.facebook.com).
+    ('Facebook' o 'Instagram', `instagram/login_instagram.py`). `historial=False` no encola la importación del historial.
     """
     from core.funciones import log
     from facebook.funciones_cuentas import generar_verify_token

@@ -12,25 +12,31 @@ from __future__ import annotations
 
 import requests
 
-from meta.urls import build_graph_url
+from meta.urls import build_graph_url, build_instagram_url
+
+VIA_INSTAGRAM = 'instagram'
+
+
+def _pedido_get(access_token, path, campos, via='', timeout=10):
+    """GET de lectura con el token de la cuenta. Con Instagram Login (`via='instagram'`) va a graph.instagram.com con
+    `Authorization: Bearer`; si no, a graph.facebook.com con `access_token` en la consulta, como siempre."""
+    if via == VIA_INSTAGRAM:
+        return requests.get(build_instagram_url(path), params={'fields': campos},
+                            headers={'Authorization': f'Bearer {access_token}'}, timeout=timeout)
+    return requests.get(build_graph_url(path), params={'access_token': access_token, 'fields': campos},
+                        timeout=timeout)
 
 
 def validar_instagram_desde_graph(session, config_ig, timeout=10):
-    """Pinguea Graph API contra `ig_user_id` para validar credenciales IG.
+    """Pinguea Graph API contra `ig_user_id` para validar credenciales IG (con Instagram Login, graph.instagram.com).
     Devuelve `(ok, info_dict)`. Persiste username/ultima_sincronizacion si OK.
     """
     from django.utils import timezone as _tz
     if not (config_ig and config_ig.access_token and config_ig.ig_user_id):
         return False, {'message': 'Faltan credenciales Instagram (access_token / ig_user_id).'}
     try:
-        r = requests.get(
-            build_graph_url(f'/{config_ig.ig_user_id}'),
-            params={
-                'access_token': config_ig.access_token,
-                'fields': 'username,name,profile_picture_url',
-            },
-            timeout=timeout,
-        )
+        r = _pedido_get(config_ig.access_token, f'/{config_ig.ig_user_id}', 'username,name,profile_picture_url',
+                        via=getattr(config_ig, 'via', ''), timeout=timeout)
     except Exception as e:
         return False, {'message': f'Error de conexion con Instagram Graph ({type(e).__name__}).'}
     if r.status_code != 200:
@@ -88,18 +94,14 @@ def validar_messenger_desde_graph(session, config_fb, timeout=10):
     }
 
 
-def _graph_get_usuario(access_token, objeto_id, listas_campos, timeout=4):
+def _graph_get_usuario(access_token, objeto_id, listas_campos, timeout=4, via=''):
     """GET /{objeto_id} probando sets de campos en orden (el set completo puede
     fallar por permisos). Devuelve `(data|None, error:str)` con el error crudo
-    de Graph (código + mensaje) para diagnóstico."""
+    de Graph (código + mensaje) para diagnóstico. `via='instagram'`: graph.instagram.com."""
     ultimo_error = ''
     for campos in listas_campos:
         try:
-            r = requests.get(
-                build_graph_url(f'/{objeto_id}'),
-                params={'access_token': access_token, 'fields': campos},
-                timeout=timeout,
-            )
+            r = _pedido_get(access_token, f'/{objeto_id}', campos, via=via, timeout=timeout)
         except Exception as e:
             return None, f'Error de conexión con Graph ({type(e).__name__}).'
         if r.status_code == 200:
@@ -116,22 +118,23 @@ def _graph_get_usuario(access_token, objeto_id, listas_campos, timeout=4):
     return None, ultimo_error
 
 
-def diagnosticar_token(access_token, timeout=4):
+def diagnosticar_token(access_token, timeout=4, via=''):
     """GET /me con el token: dice a qué página/cuenta pertenece y si sigue
     vivo. Complemento del error 100 al pedir un PSID — distingue 'token de
-    otra página / token muerto' de 'falta de permisos de la app'."""
+    otra página / token muerto' de 'falta de permisos de la app'. Con
+    `via='instagram'` pregunta a graph.instagram.com (`user_id`, `username`)."""
     if not access_token:
         return 'sin access_token configurado'
+    login_instagram = via == VIA_INSTAGRAM
     try:
-        r = requests.get(
-            build_graph_url('/me'),
-            params={'access_token': access_token, 'fields': 'id,name'},
-            timeout=timeout,
-        )
+        r = _pedido_get(access_token, '/me', 'user_id,username' if login_instagram else 'id,name', via=via,
+                        timeout=timeout)
     except Exception as e:
         return f'no se pudo verificar el token ({type(e).__name__}).'
     if r.status_code == 200:
         data = r.json()
+        if login_instagram:
+            return f"token válido, pertenece a: @{data.get('username', '?')} (id {data.get('user_id', '?')})"
         return f"token válido, pertenece a: {data.get('name', '?')} (id {data.get('id', '?')})"
     try:
         err = (r.json().get('error') or {})
@@ -227,7 +230,7 @@ def obtener_perfil_usuario_instagram(config_ig, igsid, timeout=4):
         config_ig.access_token, igsid,
         ('name,username,profile_pic,follower_count,is_user_follow_business,is_business_follow_user',
          'name,username,profile_pic'),
-        timeout=timeout,
+        timeout=timeout, via=getattr(config_ig, 'via', ''),
     )
     if not data:
         return {'ok': False, 'error': error, 'nombre': '', 'username': '', 'foto': '', 'raw': {}}

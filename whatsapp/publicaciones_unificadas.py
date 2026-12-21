@@ -425,12 +425,13 @@ def error_meta(error):
     return datos if 'code' in datos else None
 
 
-def al_fallar_meta(cuenta, red, resultado, rutas):
+def al_fallar_meta(cuenta, red, resultado, rutas, usuario=None):
     """Lo que hacía la grilla por red de antes al no recibir las publicaciones de una cuenta de Instagram o Facebook, en
     el hilo de la petición y una vez por cuenta: registra el fallo de permisos si el resultado es nuevo (no de la caché)
     y, si Meta rechazó el token (código 190), deja la cuenta en «desconectado» (`marcar_reconexion`, un UPDATE
     condicionado). Devuelve la URL de «Volver a conectar» si es un error de acceso y el rol abre las cuentas de la red;
-    si no, ''."""
+    si no, ''. Con `usuario`, una cuenta de Instagram Login vuelve por «Conectar con Instagram» si él puede usarlo
+    (`meta.errores_token.url_reconectar`)."""
     error = resultado.get('meta')
     if red not in REDES_META or not error:
         return ''
@@ -441,7 +442,7 @@ def al_fallar_meta(cuenta, red, resultado, rutas):
     if not es_error_token(error):
         return ''
     marcar_reconexion(cuenta, error)
-    destino = url_reconectar(cuenta)
+    destino = url_reconectar(cuenta, usuario)
     return destino if destino and bandeja.puede_abrir(rutas, url_cuentas_red(red)) else ''
 
 
@@ -946,7 +947,7 @@ def _en_vivo(cargadas, usuario, rutas, segmento, actualizar):
                 'cuenta': nombre_cuenta(cuenta), 'red': red, 'icono': ICONO_RED[red],
                 'causa': causa_error(resultado['meta'], red) if resultado.get('meta') else str(resultado['error']),
                 'url_cuenta': url_cuentas_red(red) if bandeja.puede_abrir(rutas, url_cuentas_red(red)) else '',
-                'url_reconectar': al_fallar_meta(cuenta, red, resultado, rutas),
+                'url_reconectar': al_fallar_meta(cuenta, red, resultado, rutas, usuario),
             })
             continue
         if red in REDES_META and resultado.get('fresco'):

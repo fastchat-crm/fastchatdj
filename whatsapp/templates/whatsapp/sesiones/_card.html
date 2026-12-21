@@ -293,7 +293,7 @@
         </div>
         {% if sesion.estado == 'desconectado' and sesion.es_messenger or sesion.estado == 'desconectado' and sesion.es_instagram %}
             <div class="mt-2 mb-2">
-                <a href="/facebook/oauth/inicio/?desde={% if sesion.es_messenger %}facebook{% else %}instagram{% endif %}" class="btn btn-primary" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Volver a conectar" %}</a>
+                <a href="{% if sesion.es_instagram and sesion.config_instagram.via == 'instagram' and instagram_login %}/instagram/oauth/inicio/{% else %}/facebook/oauth/inicio/?desde={% if sesion.es_messenger %}facebook{% else %}instagram{% endif %}{% endif %}" class="btn btn-primary" data-conectar-red><i class="fa fa-plug me-2" aria-hidden="true"></i>{% trans "Volver a conectar" %}</a>
             </div>
         {% endif %}
         {% if sesion.es_youtube or sesion.es_linkedin or sesion.es_tiktok and sesion.config_oauth %}

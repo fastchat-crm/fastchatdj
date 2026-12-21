@@ -33,6 +33,17 @@ def build_graph_url(path: str) -> str:
     return f'https://graph.facebook.com/{_version()}{path}'
 
 
+def build_instagram_url(path: str) -> str:
+    """Devuelve URL absoluta a la API de Instagram con Instagram Login (graph.instagram.com), con la misma versión que
+    Graph. Es la de las cuentas con `ConfigInstagram.via='instagram'`.
+
+    `path` debe empezar con '/'.
+    """
+    if not path.startswith('/'):
+        path = '/' + path
+    return f'https://graph.instagram.com/{_version()}{path}'
+
+
 def build_fb_url(path: str) -> str:
     """Devuelve URL absoluta a www.facebook.com (OAuth dialog, etc).
 

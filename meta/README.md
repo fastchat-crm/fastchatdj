@@ -91,3 +91,13 @@ límite delante y sin tapar un número corto, así `status_code=400`, el `code`/
 de Baileys siguen visibles. Un handler creado después de arrancar no lo lleva. `AdminEmailHandler` y Sentry arman su
 informe (traza y variables locales) desde `exc_info` y no pasan por el filtro: pueden repetir tokens y se configuran
 aparte en settings. Pruebas: `whatsapp/test_errores_graph_sin_secretos.py`.
+
+**2026-12-21 (Instagram Login directo, lote 3):** `urls.build_instagram_url` arma `https://graph.instagram.com/<versión>`.
+`instagram.py`: `es_login_instagram(config)` (`ConfigInstagram.via='instagram'`); con esa vía `_graph_request` va a
+graph.instagram.com con `Authorization: Bearer` y resuelve `GET /?ids=...` con un pedido por id (`_por_id`, misma forma
+de respuesta; insights por `/{id}/insights`); los mensajes salen de `/{ig_user_id}/messages` (`_cuenta_mensajes`) y el
+menú de bienvenida de `/me/messenger_profile`. `perfiles.py`: `_pedido_get` elige host y token por vía (perfil del
+cliente, validar la cuenta, `diagnosticar_token(..., via=)`). `credenciales.get_instagram_app_secret()`: el secreto con
+que Meta firma los webhooks de Instagram Login (lo acepta solo `/instagram/webhook/`). `errores_token.url_reconectar(
+sesion, usuario=None)`: `/instagram/oauth/inicio/` para una cuenta `via='instagram'` si el usuario puede usar ese
+flujo. Pruebas: `meta/test_instagram_login_servicio.py`. Detalle en `instagram/README.md` § lote 3.

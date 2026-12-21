@@ -36,6 +36,7 @@ lo ejecuta. **Sin conectarlos, esas funciones se ven en pantalla pero nunca env�
 | `recolectar_metricas.py` | Guarda cada noche las métricas de las publicaciones (IG, FB, TikTok, YouTube, LinkedIn) y el gasto de la pauta de Meta para "Resultados por red" y "Resultados de pauta"; borra lo vencido | Las pantallas de resultados no tienen historial: lo de un día no se puede recuperar después (las redes solo dan totales de hoy) | Diario 04:30, 04:45, 05:15 y 05:30 |
 | `importar_historial.py` | Trae en segundo plano el historial de publicaciones de una cuenta al conectarla o con "Traer historial", por tandas y reanudable | Las importaciones quedan "en cola" y el historial no se guarda | Cada 1 min |
 | `actualizar_tarifas_meta.py` | Baja la tarjeta oficial de precios de Meta y actualiza «Tarifas Meta» (lo mismo que el botón «Actualizar desde Meta») | Las tarifas solo cambian cuando alguien pulsa el botón; el costo estimado de las plantillas usa la tarjeta vieja | Diario 06:10 |
+| `renovar_tokens_instagram.py` | Renueva el token de 60 días de las cuentas de Instagram conectadas con «Conectar con Instagram» (Instagram Login) cuando vencen en 15 días o menos | El token vence a los 60 días: la cuenta deja de mandar, leer y publicar hasta volver a conectarla | 1 vez/día 04:20 |
 | `enviar_correo_prueba.py` | Diagnóstico manual del SMTP | — (no se programa) | Manual |
 
 Regla de dedo: **los 3 primeros son el marketing**, los 5 siguientes son **la higiene
@@ -581,3 +582,20 @@ el log solo cuando cerró alguna tarea. **No instalado** al 2026-12-10: el dueñ
 `* * * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-sondear-generaciones-ia.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/sondear_generaciones_ia.py >> /var/log/fastchat_crons.log 2>&1`
 
 Detalle en `.ai/docs/planificador_contenido.md` § Generaciones en segundo plano.
+
+## renovar_tokens_instagram.py
+
+Instagram Login directo, lote 3 (2026-12-21). Llama a `instagram.login_instagram.renovar_tokens()`: toma las
+`ConfigInstagram` con `via='instagram'`, activas, cuyo `token_expira_en` cae en los próximos 15 días (Instagram solo
+renueva tokens de 24 horas o más; sin vencimiento conocido no se tocan) y pide
+`GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token` por `cuentas_oauth.pedir`. Guarda el
+token nuevo (cifrado) y su vencimiento y limpia `ultimo_error`. Si Instagram no responde, deja el aviso en
+`ultimo_error` y reintenta al día siguiente; si lo rechaza, deja el aviso y, con código 190, pasa la cuenta a
+«desconectado» (`meta.errores_token.marcar_reconexion`) para «Volver a conectar». Una cuenta que falla no corta a las
+demás; los logs no llevan tokens. **No instalado** al entregarse; línea para el crontab:
+
+```
+20 4 * * * cd /home/fastchat/fastchatdj && /usr/bin/flock -n /run/lock/fastchat-renovar_tokens_instagram.lock /home/fastchat/fastchatdj/venv/bin/python cron_jobs/renovar_tokens_instagram.py >> /var/log/fastchat_crons.log 2>&1
+```
+
+Pruebas: `meta/test_instagram_login_servicio.Renovar`.

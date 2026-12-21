@@ -15,7 +15,9 @@ Pestaña "Permisos" de Meta en Conexiones de la plataforma (solo administración
   https://developers.facebook.com/docs/graph-api/reference/debug_token/) y `GET /me/permissions` con el mismo token
   dice cuáles rechazó la persona (granted o declined: https://developers.facebook.com/docs/facebook-login/guides/
   permissions/request-revoke). Un token de página no tiene una persona detrás: ahí un permiso no concedido sale como
-  "Falta". El resultado se guarda (sin tokens) en `conexion_meta_permisos`.
+  "Falta". El resultado se guarda (sin tokens) en `conexion_meta_permisos`. Las cuentas de Instagram conectadas con
+  Instagram Login (`ConfigInstagram.via='instagram'`) no entran: su token es de la app de Instagram, `debug_token` no
+  lo inspecciona y sus permisos (`instagram_business_*`) quedan guardados al conectar (`ConfigInstagram.permisos`).
 - Lo que no está documentado en la API es la etiqueta Acceso estándar o avanzado de cada permiso: se ve en App Review >
   Permissions and Features (https://developers.facebook.com/docs/graph-api/overview/access-levels/).
 - Nunca se muestra ni se guarda un token, el App Secret ni el error crudo de Meta: solo textos fijos.
@@ -148,6 +150,8 @@ def cuentas_a_probar(maximo=MAXIMO_POR_TIPO):
     por_tipo = {}
     for sesion in filas:
         tipo = PROVEEDOR_A_TIPO[sesion.proveedor]
+        if tipo == 'instagram' and getattr(getattr(sesion, 'config_instagram', None), 'via', '') == 'instagram':
+            continue
         propia = bool(sesion.usuario and es_administrador_plataforma(sesion.usuario))
         por_tipo.setdefault(tipo, []).append((not propia, sesion, propia))
     for tipo in ('whatsapp', 'facebook', 'instagram'):

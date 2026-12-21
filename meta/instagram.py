@@ -16,8 +16,28 @@ from .urls import GRAPH_API_VERSION
 logger = logging.getLogger(__name__)
 
 GRAPH_API_BASE = f'https://graph.facebook.com/{GRAPH_API_VERSION}'
+GRAPH_INSTAGRAM_BASE = f'https://graph.instagram.com/{GRAPH_API_VERSION}'
 RUPLOAD_BASE = f'https://rupload.facebook.com/video-upload/{GRAPH_API_VERSION}'
 FASE_HECHA = {'complete', 'completed'}
+VIA_INSTAGRAM = 'instagram'
+CODIGO_PARAMETRO = 100
+_INSIGHTS_EN_CAMPOS = re.compile(r'^insights\.metric\(([^)]*)\)\{name,values\}$')
+
+
+def es_login_instagram(config):
+    """True si la cuenta se conectó con Instagram Login (`ConfigInstagram.via='instagram'`): token de Instagram de 60
+    días, host graph.instagram.com y sin página de Facebook. Las cuentas de Messenger no tienen `via`."""
+    return getattr(config, 'via', '') == VIA_INSTAGRAM
+
+
+def _con_valores(filas):
+    """Filas de `/insights` con `values`: algunas métricas de Instagram Login llegan con `total_value`."""
+    salida = []
+    for fila in filas or []:
+        if isinstance(fila, dict) and not fila.get('values') and isinstance(fila.get('total_value'), dict):
+            fila = {**fila, 'values': [{'value': fila['total_value'].get('value')}]}
+        salida.append(fila)
+    return salida
 
 
 def _sin_token(texto, token):
@@ -28,7 +48,8 @@ def _sin_token(texto, token):
 
 
 class InstagramService(ServicioCanalBase):
-    """Envía mensajes desde una cuenta Instagram Business vinculada a una FB Page.
+    """Envía mensajes desde una cuenta Instagram Business vinculada a una FB Page o conectada con Instagram Login
+    (`via='instagram'`: graph.instagram.com, sin página; ver `_graph_request`).
 
     Docs: https://developers.facebook.com/docs/messenger-platform/instagram/
     """
@@ -45,17 +66,66 @@ class InstagramService(ServicioCanalBase):
             return None
         return getattr(sesion, 'config_instagram', None)
 
+    @staticmethod
+    def _cuenta_mensajes(config):
+        """Nodo que envía los mensajes: la cuenta profesional (`ig_user_id`) con Instagram Login; la página con
+        Facebook."""
+        return config.ig_user_id if es_login_instagram(config) else config.page_id
+
+    def _por_id(self, metodo, config, params, timeout):
+        """El pedido por lotes `GET /?ids=...` es de graph.facebook.com: Instagram Login no lo tiene. Arma la misma
+        respuesta ({id: objeto}) con un pedido por id. `fields=insights.metric(...){name,values}` pasa a
+        `GET /{id}/insights?metric=...` (devuelto como {'insights': {'data': [...]}}); otros campos, a
+        `GET /{id}?fields=...`. Un id que Instagram rechaza por parámetro (código 100: una publicación sin esas métricas)
+        se salta; cualquier otro fallo (permiso, límite, token, red) corta y se devuelve tal cual."""
+        campos = str((params or {}).get('fields') or '')
+        otros = {clave: valor for clave, valor in (params or {}).items() if clave not in ('ids', 'fields')}
+        metricas = _INSIGHTS_EN_CAMPOS.match(campos)
+        datos = {}
+        for ident in [i.strip() for i in str((params or {}).get('ids') or '').split(',') if i.strip()]:
+            if metricas:
+                res = self._graph_request(metodo, f'{ident}/insights', config, timeout=timeout,
+                                          params={**otros, 'metric': metricas.group(1)})
+            else:
+                res = self._graph_request(metodo, ident, config, timeout=timeout,
+                                          params={**otros, 'fields': campos} if campos else otros)
+            if not res['success']:
+                error = res.get('error')
+                if isinstance(error, dict) and error.get('code') == CODIGO_PARAMETRO:
+                    continue
+                return {**res, 'data': {}}
+            cuerpo = res.get('data') or {}
+            datos[ident] = {'id': ident, 'insights': {'data': _con_valores(cuerpo.get('data'))}} if metricas else cuerpo
+        return {'success': True, 'status': 200, 'data': datos, 'error': None}
+
     def _graph_request(self, metodo, path, config, json=None, params=None, timeout=15):
         """Llamada Graph con el shape de respuesta estándar del paquete:
-        {'success', 'status', 'data', 'error'} — nunca lanza al caller."""
+        {'success', 'status', 'data', 'error'} — nunca lanza al caller.
+
+        Con Instagram Login (`es_login_instagram`) va a graph.instagram.com con el token en el encabezado
+        `Authorization: Bearer`; un `GET /?ids=...` se resuelve por id (`_por_id`). Con Facebook, graph.facebook.com con
+        `access_token` en la consulta, como siempre."""
+        login_instagram = es_login_instagram(config)
+        if login_instagram and not path and (params or {}).get('ids'):
+            return self._por_id(metodo, config, params, timeout)
         try:
-            r = requests.request(
-                metodo,
-                f'{GRAPH_API_BASE}/{path}',
-                params={'access_token': config.access_token, **(params or {})},
-                json=json,
-                timeout=timeout,
-            )
+            if login_instagram:
+                r = requests.request(
+                    metodo,
+                    f'{GRAPH_INSTAGRAM_BASE}/{path}',
+                    params=dict(params or {}),
+                    json=json,
+                    timeout=timeout,
+                    headers={'Authorization': f'Bearer {config.access_token}'},
+                )
+            else:
+                r = requests.request(
+                    metodo,
+                    f'{GRAPH_API_BASE}/{path}',
+                    params={'access_token': config.access_token, **(params or {})},
+                    json=json,
+                    timeout=timeout,
+                )
             ok = 200 <= r.status_code < 300
             data = r.json() if r.headers.get('content-type', '').startswith('application/json') else {}
             return {
@@ -86,7 +156,7 @@ class InstagramService(ServicioCanalBase):
                 'message':   {'text': parte},
                 'messaging_type': 'RESPONSE',
             }
-            resultado = self._graph_request('post', f'{config.page_id}/messages', config, json=payload)
+            resultado = self._graph_request('post', f'{self._cuenta_mensajes(config)}/messages', config, json=payload)
             resultado['message_id'] = resultado.pop('data').get('message_id')
             if not resultado['success']:
                 return resultado
@@ -115,7 +185,7 @@ class InstagramService(ServicioCanalBase):
                 },
             },
         }
-        res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload, timeout=20)
+        res = self._graph_request('post', f'{self._cuenta_mensajes(config)}/messages', config, json=payload, timeout=20)
         res['message_id'] = (res.pop('data') or {}).get('message_id')
         return res
 
@@ -386,8 +456,8 @@ class InstagramService(ServicioCanalBase):
         return res
 
     def enviar_dm_desde_comentario(self, session_id, comment_id, texto):
-        """Private reply: DM al autor de un comentario (ventana de 7 días).
-        POST /{page_id}/messages con recipient.comment_id."""
+        """Private reply: DM al autor de un comentario (ventana de 7 días, uno por comentario).
+        POST /{page_id}/messages con recipient.comment_id (con Instagram Login, /{ig_user_id}/messages)."""
         config = self._config(session_id)
         if not config:
             return {'success': False, 'error': self._ERROR_CONFIG}
@@ -395,7 +465,7 @@ class InstagramService(ServicioCanalBase):
             'recipient': {'comment_id': comment_id},
             'message':   {'text': texto},
         }
-        res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload)
+        res = self._graph_request('post', f'{self._cuenta_mensajes(config)}/messages', config, json=payload)
         data = res.pop('data')
         res['message_id'] = data.get('message_id')
         res['recipient_id'] = data.get('recipient_id')
@@ -431,7 +501,7 @@ class InstagramService(ServicioCanalBase):
         }
         if 'id' in recipient:
             payload['messaging_type'] = 'RESPONSE'
-        res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload)
+        res = self._graph_request('post', f'{self._cuenta_mensajes(config)}/messages', config, json=payload)
         data = res.pop('data')
         res['message_id'] = data.get('message_id')
         res['recipient_id'] = data.get('recipient_id')
@@ -461,7 +531,7 @@ class InstagramService(ServicioCanalBase):
         }
         if 'id' in recipient:
             payload['messaging_type'] = 'RESPONSE'
-        res = self._graph_request('post', f'{config.page_id}/messages', config, json=payload)
+        res = self._graph_request('post', f'{self._cuenta_mensajes(config)}/messages', config, json=payload)
         data = res.pop('data')
         res['message_id'] = data.get('message_id')
         res['recipient_id'] = data.get('recipient_id')
@@ -478,18 +548,21 @@ class InstagramService(ServicioCanalBase):
 
     def publicar_bienvenida(self, session_id, ice_breakers, menu_persistente):
         """Publica (o, con listas vacías, quita) las preguntas de arranque y el menú fijo de Instagram:
-        `POST /{page_id}/messenger_profile` con `platform: instagram`. No envía `composer_input_disabled` (no disponible en Instagram)."""
+        `POST /{page_id}/messenger_profile` con `platform: instagram` (con Instagram Login, `/me/messenger_profile` en
+        graph.instagram.com). No envía `composer_input_disabled` (no disponible en Instagram). Si Instagram lo rechaza,
+        el error vuelve en la respuesta y `menu_bienvenida` lo muestra con un texto propio."""
         config = self._config(session_id)
         if not config:
             return {'success': False, 'error': self._ERROR_CONFIG}
+        perfil = 'me/messenger_profile' if es_login_instagram(config) else f'{config.page_id}/messenger_profile'
         campos = {'ice_breakers': ice_breakers, 'persistent_menu': menu_persistente}
         con_datos = {campo: valor for campo, valor in campos.items() if valor}
         vacios = [campo for campo, valor in campos.items() if not valor]
         res = {'success': True}
         if con_datos:
-            res = self._graph_request('post', f'{config.page_id}/messenger_profile', config, json={'platform': 'instagram', **con_datos})
+            res = self._graph_request('post', perfil, config, json={'platform': 'instagram', **con_datos})
         if vacios and res.get('success'):
-            res = self._graph_request('delete', f'{config.page_id}/messenger_profile', config, json={'platform': 'instagram', 'fields': vacios})
+            res = self._graph_request('delete', perfil, config, json={'platform': 'instagram', 'fields': vacios})
         res.pop('data', None)
         return res
 
