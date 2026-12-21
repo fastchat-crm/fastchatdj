@@ -45,30 +45,21 @@ class MenuPorRedesTest(SimpleTestCase):
 
     def _menu(self, perfil, modulos=None):
         modulos = modulos or self.MODULOS
-        consulta = mock.MagicMock()
-        consulta.filter.return_value.values_list.return_value = modulos
-        with mock.patch('seguridad.perfiles.rutas_administrativas', return_value=RUTAS), \
-                mock.patch('seguridad.models.Modulo.objects', consulta):
-            return perfiles.modulos_del_menu(perfil, [pk for pk, _url in modulos]), consulta
+        return perfiles.modulos_del_menu(perfil, [pk for pk, _url in modulos])
 
     def test_cliente_sin_redes_ve_todo_lo_que_su_rol_da(self):
-        # Antes (menú por redes) quedaba [5, 6, 8, 9]: ahora ve también lo de cada red y lo multirred.
-        permitidos, del_menu = self._menu(CLIENTE)[0]
-        self.assertEqual(del_menu, [1, 2, 3, 4, 5, 6, 8, 9])
+        # Desde cd16c692 modulos_del_menu es solo compatibilidad: no recorta nada, ni lo administrativo.
+        permitidos, del_menu = self._menu(CLIENTE)
+        self.assertEqual(del_menu, [1, 2, 3, 4, 5, 6, 7, 8, 9])
         self.assertEqual(permitidos, del_menu)
-        self.assertNotIn(7, del_menu)  # /seguridad/configuracion/ es administrativa
 
     def test_multirred_se_ven_sin_ninguna_red(self):
         todos = [pk for pk, _url in self.MULTIRED]
-        self.assertEqual(self._menu(CLIENTE, self.MULTIRED)[0], (todos, todos))
+        self.assertEqual(self._menu(CLIENTE, self.MULTIRED), (todos, todos))
 
     def test_administrador_ve_todo(self):
         ids = [pk for pk, _url in self.MODULOS]
-        self.assertEqual(self._menu(ADMINISTRATIVO)[0], (ids, ids))
-
-    def test_modulos_visibles_es_el_menu(self):
-        with mock.patch('seguridad.perfiles.modulos_del_menu', return_value=([1, 2], [1])):
-            self.assertEqual(perfiles.modulos_visibles(CLIENTE, [1, 2]), [1])
+        self.assertEqual(self._menu(ADMINISTRATIVO), (ids, ids))
 
     def test_entrada_visible(self):
         from seguridad.etapas import entrada_visible
@@ -84,12 +75,13 @@ class MenuPorRedesTest(SimpleTestCase):
         for url, redes, esperado in casos:
             self.assertIs(entrada_visible(url, redes), esperado, (url, redes))
 
-    def test_las_consultas_no_crecen_con_los_modulos(self):
-        urls = [url for _pk, url in self.MODULOS + self.MULTIRED]
+    def test_modulos_del_menu_no_toca_la_base_con_ningun_numero_de_modulos(self):
         for cantidad in (9, 900):
-            modulos = [(pk, urls[pk % len(urls)]) for pk in range(1, cantidad + 1)]
-            _listas, consulta = self._menu(CLIENTE, modulos)
-            self.assertEqual(consulta.filter.call_count, 1, cantidad)
+            ids = list(range(1, cantidad + 1))
+            self.assertEqual(perfiles.modulos_del_menu(CLIENTE, ids), (ids, ids), cantidad)
+
+    def test_modulos_del_menu_descarta_los_ids_vacios(self):
+        self.assertEqual(perfiles.modulos_del_menu(CLIENTE, [1, None, 0, 2]), ([1, 2], [1, 2]))
 
     def test_redes_salen_de_las_cuentas_del_equipo_incluidas_las_pausadas(self):
         from seguridad import etapas
@@ -228,7 +220,7 @@ class MenuLateralRenderTest(SimpleTestCase):
             'request': SimpleNamespace(user=UsuarioFalso(), path=ruta, get_full_path=lambda: ruta, session={}),
             'grupos': [SimpleNamespace(nombre='Seguimiento', icono='fa fa-comments', modulos_activos=modulos)],
             'modulos_id': [1, 2, 3, 4], 'ruta_val': ruta, 'group': 'Seguimiento', 'fecha_session_expira': 3600,
-            'csrf_token': 'prueba',
+            'csrf_token': 'prueba', 'modulo_activo_url': ruta,
         }
         if agrupar is not None:
             contexto['agrupar_menu_por_red'] = agrupar
@@ -236,22 +228,19 @@ class MenuLateralRenderTest(SimpleTestCase):
         inicio = html.index('id="sidebarSeguimiento"')
         return html[inicio:html.index('</ul>', inicio)]
 
-    def test_agrupado_con_subtitulos_nombres_completos_y_activo(self):
-        menu = self._menu(True)
-        self.assertLess(menu.index('Conexión de redes sociales'), menu.index('Pipeline de ventas'))
-        self.assertNotIn('data-red-titulo="grupo-', menu)
-        self.assertRegex(menu, r'<li class="[^"]*\bmenu-label\b[^"]*" data-red-titulo="whatsapp">')
-        self.assertRegex(menu, r'<li class="[^"]*\bmenu-label\b[^"]*" data-red-titulo="instagram">')
-        self.assertLess(menu.index('data-red-titulo="whatsapp"'), menu.index('data-red-titulo="instagram"'))
-        self.assertIn('aria-label="Conversaciones · Instagram"', menu)
-        self.assertIn('data-buscar="Conexión de redes sociales Sesiones · WhatsApp"', menu)
-        enlaces = re.findall(r'<a class="([^"]*)"[^>]*>([^<]*)</a>', menu)
-        self.assertEqual([texto for clase, texto in enlaces if 'active' in clase.split()], ['Conversaciones'])
-        self.assertIn('aria-label="Conversaciones · Instagram">Conversaciones</a>', menu)
-
-    def test_sin_agrupar_sin_subtitulos_y_conectar_redes_primero(self):
-        for agrupar in (False, None):
+    def test_pinta_las_entradas_tal_cual_sin_subtitulos_y_marca_solo_la_de_url_exacta(self):
+        for agrupar in (True, False, None):
             menu = self._menu(agrupar)
-            self.assertNotIn('data-red-titulo=', menu, agrupar)
-            self.assertIn('>Conversaciones · Instagram</a>', menu, agrupar)
-            self.assertLess(menu.index('Conexión de redes sociales'), menu.index('Pipeline de ventas'), agrupar)
+            self.assertNotIn('data-red-titulo', menu, agrupar)
+            enlaces = re.findall(r'<a class="([^"]*)"[^>]*>([^<]*)</a>', menu)
+            self.assertEqual([texto for _clase, texto in enlaces],
+                             ['Pipeline de ventas', 'Conversaciones · WhatsApp', 'Conversaciones · Instagram',
+                              'Sesiones · WhatsApp'], agrupar)
+            self.assertEqual([texto for clase, texto in enlaces if 'active' in clase.split()],
+                             ['Conversaciones · Instagram'], agrupar)
+
+    def test_las_entradas_salen_en_el_orden_que_trae_la_seccion(self):
+        menu = self._menu(None)
+        posiciones = [menu.index(f'>{nombre}</a>') for nombre in (
+            'Pipeline de ventas', 'Conversaciones · WhatsApp', 'Conversaciones · Instagram', 'Sesiones · WhatsApp')]
+        self.assertEqual(posiciones, sorted(posiciones))

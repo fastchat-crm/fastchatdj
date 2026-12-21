@@ -345,7 +345,7 @@ class CatalogosTest(TestCase):
     def test_textos_js_estan_traducidos(self):
         with translation.override('en'):
             sin_traducir = [texto for texto in idioma.TEXTOS_JS if translation.gettext(texto) == texto
-                            and texto not in ('Error', 'Video', 'Reel', 'Short')]
+                            and texto not in ('Error', 'Video', 'Reel', 'Short', '%s hashtags')]
         self.assertEqual(sin_traducir, [])
 
     def test_filtro_traducir(self):

@@ -1043,3 +1043,24 @@ msgstr "Network message: “%s”."
 #: static/js/seguridad/conexiones.js
 msgid "Se detuvo en el permiso %s: espera unos minutos y vuelve a comprobar."
 msgstr "Stopped at permission %s: wait a few minutes and check again."
+
+msgid "%1 de %2 hashtags"
+msgstr "%1 of %2 hashtags"
+
+msgid "%s caracteres"
+msgstr "%s characters"
+
+msgid "Escribe una idea corta o el título de la pieza."
+msgstr "Write a short idea or the title of the post."
+
+msgid "Esta versión sale solo en %s."
+msgstr "This version is published only on %s."
+
+msgid "No se pudo completar la propuesta. Inténtalo de nuevo."
+msgstr "The proposal couldn't be completed. Please try again."
+
+msgid "Pensando..."
+msgstr "Thinking..."
+
+msgid "Sin cambios: en %s sale el texto general."
+msgstr "No changes: %s uses the general text."

@@ -132,21 +132,19 @@ class RotuloAdministrativoTest(SimpleTestCase):
         self.assertFalse(alguna_seccion_en_menu([solo_ocultas], [7]))
         self.assertTrue(alguna_seccion_en_menu([solo_ocultas, visible], [7, 2]))
 
-    def test_la_plantilla_solo_pinta_el_rotulo_con_secciones_visibles(self):
+    def test_la_plantilla_rotula_administracion_o_menu_segun_el_perfil_sin_mirar_las_secciones(self):
         from django.template import Context, Template
         plantilla = leer('templates/base.html')
-        self.assertIn('{% if not menu_administrativo or grupos|alguna_seccion_en_menu:modulos_id %}', plantilla)
-        self.assertIn('grupo.nombre == seccion_administrativa and grupo|alguna_seccion_en_menu:modulos_id %}',
-                      plantilla)
-        inicio = plantilla.index('{% if not menu_administrativo or grupos|alguna_seccion_en_menu:modulos_id %}')
-        cierre = '</li>\n                    {% endif %}'
-        fragmento = '{% load i18n idioma templatefunctions %}' + plantilla[inicio:plantilla.index(cierre, inicio) + len(cierre)]
+        self.assertNotIn('data-menu-titulo', plantilla)
+        self.assertNotIn('alguna_seccion_en_menu', plantilla)
+        inicio = plantilla.index('<li class="menu-label pt-0 mt-0">')
+        fragmento = '{% load i18n idioma templatefunctions %}' + plantilla[inicio:plantilla.index('</li>', inicio) + 5]
         oculta = SimpleNamespace(nombre='Planes', modulos_activos=[SimpleNamespace(id=1)], enlace='')
-        casos = ((True, [oculta], [], False), (True, [oculta], [1], True), (False, [], [], True))
-        for administrativo, grupos, ids, sale in casos:
+        casos = ((True, [oculta], [], 'Administración'), (True, [], [], 'Administración'), (False, [], [], 'Menu'))
+        for administrativo, grupos, ids, rotulo in casos:
             html = Template(fragmento).render(Context({'menu_administrativo': administrativo, 'grupos': grupos,
                                                        'modulos_id': ids}))
-            self.assertEqual('menu-label' in html, sale, (administrativo, ids))
+            self.assertIn(f'<span>{rotulo}</span>', html, (administrativo, ids))
 
 
 class BusquedaDeCampanasTest(SimpleTestCase):

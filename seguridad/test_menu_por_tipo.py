@@ -30,6 +30,7 @@ ESTRUCTURA = {
                           '/crm/mi-equipo-de-marca/'],
     etapas.AJUSTES: ['/crm/perfil_empresa/', '/agenda/configuracion/', '/objetos/'],
 }
+RUTAS_ADMINISTRATIVAS = ('/cotizador/traza/', '/crm/centro-ia/', '/seguridad/')
 SUBTITULOS_PLATAFORMA = ['Resumen', 'Clientes y usuarios', 'Conexiones de la plataforma', 'IA · Configuración',
                          'IA · Reportes', 'Monitoreo', 'Sitio', 'Catálogos', 'Técnico']
 
@@ -57,10 +58,15 @@ class SeccionesTest(SimpleTestCase):
         self.assertEqual([s['prioridad'] for s in secciones], sorted(s['prioridad'] for s in secciones))
         self.assertTrue(all(s['icono'] == etapas.ICONOS[s['nombre']] for s in secciones))
 
+    def test_sin_rutas_administrativas_ninguna_url_cae_en_plataforma(self):
+        # Desde cd16c692 la lista fija de pantallas administrativas está vacía: lo administrativo lo dicen las tablas.
+        self.assertEqual(perfiles.PANTALLAS_SOLO_ADMINISTRATIVAS, ())
+        self.assertNotEqual(etapas.seccion_de_url('/seguridad/resumen-plataforma/'), perfiles.SECCION_ADMINISTRATIVA)
+
     def test_cada_entrada_en_su_seccion(self):
         for seccion, urls in ESTRUCTURA.items():
             for url in urls:
-                self.assertEqual(etapas.seccion_de_url(url), seccion, url)
+                self.assertEqual(etapas.seccion_de_url(url, RUTAS_ADMINISTRATIVAS), seccion, url)
         casos = {
             '/whatsapp/sesiones/instagram/': etapas.PLANIFICADOR, '/whatsapp/sesiones/linkedin/': etapas.PLANIFICADOR,
             '/whatsapp/conversaciones-finalizadas/': etapas.MENSAJES_Y_PUBLICACIONES, '/youtube/comentarios/': etapas.MENSAJES_Y_PUBLICACIONES,
@@ -76,7 +82,7 @@ class SeccionesTest(SimpleTestCase):
             '/seguridad/resultados-pauta/': perfiles.SECCION_ADMINISTRATIVA,
         }
         for url, seccion in casos.items():
-            self.assertEqual(etapas.seccion_de_url(url), seccion, url)
+            self.assertEqual(etapas.seccion_de_url(url, RUTAS_ADMINISTRATIVAS), seccion, url)
 
     def test_la_semilla_tiene_la_estructura_aprobada_en_su_orden(self):
         secciones, _fuera = _semilla()
@@ -156,14 +162,17 @@ class UsuarioFalso:
 class MenuRenderTest(SimpleTestCase):
     """Integración: el menú lateral de templates/base.html con las secciones nuevas."""
 
-    def _html(self, grupos, seccion_administrativa, agrupar, ruta='/whatsapp/campanas/'):
+    def _html(self, grupos, administrativo, ruta='/whatsapp/campanas/'):
         from django.template.loader import render_to_string
-        ids = [m.id for g in grupos for m in g.modulos_activos]
+        from core.funciones_menu import modulo_activo
+        modulos = [{'id': m.id, 'url': m.url, 'nombre': m.nombre, 'orden': m.orden, 'perfil': 'ambos'}
+                   for g in grupos for m in g.modulos_activos]
+        actual = modulo_activo(modulos, ruta)
         contexto = {
             'request': SimpleNamespace(user=UsuarioFalso(), path=ruta, get_full_path=lambda: ruta, session={}),
-            'grupos': grupos, 'modulos_id': ids, 'ruta_val': ruta, 'group': grupos[0].nombre,
-            'fecha_session_expira': 3600, 'csrf_token': 'prueba', 'agrupar_menu_por_red': agrupar,
-            'seccion_administrativa': seccion_administrativa,
+            'grupos': grupos, 'modulos_id': [m['id'] for m in modulos], 'ruta_val': ruta, 'group': grupos[0].nombre,
+            'fecha_session_expira': 3600, 'csrf_token': 'prueba', 'menu_administrativo': administrativo,
+            'modulo_activo_url': actual['url'] if actual else '',
         }
         return render_to_string('base.html', contexto)
 
@@ -180,71 +189,46 @@ class MenuRenderTest(SimpleTestCase):
             grupos.append(SimpleNamespace(nombre=seccion['nombre'], icono=seccion['icono'], modulos_activos=modulos))
         return grupos
 
-    def test_administrador_ve_el_rotulo_justo_antes_de_plataforma(self):
-        html = self._html(self._grupos(True), perfiles.SECCION_ADMINISTRATIVA, False)
-        rotulo = re.search(r'<li class="menu-label[^"]*" data-menu-titulo>\s*<span>Administración</span>', html)
-        self.assertIsNotNone(rotulo)
-        self.assertEqual(html.count('data-menu-titulo'), 1)
-        self.assertLess(html.index('id="sidebarAjustes"'), rotulo.start())
-        siguiente = html.index('<li class="nav-item">', rotulo.end())
-        self.assertIn('href="#sidebarPlataforma"', html[siguiente:siguiente + 300])
+    def _seccion(self, html, nombre):
+        inicio = html.index(f'id="sidebar{nombre.replace(" ", "")}"')
+        return html[inicio:html.index('</ul>', inicio)]
+
+    def test_administrador_ve_el_rotulo_administracion_y_las_secciones_en_su_orden(self):
+        html = self._html(self._grupos(True), True)
+        self.assertEqual(re.findall(r'<li class="menu-label[^"]*">\s*<span>([^<]+)</span>', html), ['Administración'])
+        self.assertNotIn('data-menu-titulo', html)
         posiciones = [html.index(f'id="sidebar{nombre.replace(" ", "")}"') for nombre in etapas.ORDEN]
         self.assertEqual(posiciones, sorted(posiciones))
+        self.assertIn('href="#sidebarPlataforma"', html)
 
-    def test_perfil_normal_sin_rotulo_ni_plataforma(self):
-        html = self._html(self._grupos(False), '', True)
-        self.assertNotIn('data-menu-titulo', html)
+    def test_perfil_normal_rotulo_menu_sin_plataforma(self):
+        html = self._html(self._grupos(False), False)
+        self.assertEqual(re.findall(r'<li class="menu-label[^"]*">\s*<span>([^<]+)</span>', html), ['Menu'])
         self.assertNotIn('Administración</span>', html)
         self.assertNotIn('sidebarPlataforma', html)
         self.assertIn('id="sidebarContactosyventas"', html)
 
-    def test_el_rotulo_no_sale_si_el_contexto_no_lo_pide(self):
-        self.assertNotIn('data-menu-titulo', self._html(self._grupos(True), '', False))
+    def test_cada_seccion_pinta_todas_sus_entradas_con_su_nombre_y_sin_subtitulos_de_red(self):
+        grupos = self._grupos(False)
+        html = self._html(grupos, False)
+        self.assertNotIn('data-red-titulo', html)
+        for grupo in grupos:
+            enlaces = re.findall(r'>([^<>]+)</a>', self._seccion(html, grupo.nombre))
+            self.assertEqual(enlaces, [m.nombre for m in grupo.modulos_activos], grupo.nombre)
 
-    def test_subtitulos_de_red_dentro_de_las_secciones_nuevas(self):
-        html = self._html(self._grupos(False), '', True)
-        campanas = html[html.index('id="sidebarCampañas"'):]
-        campanas = campanas[:campanas.index('</ul>')]
-        self.assertLess(campanas.index('>Campañas masivas</a>'), campanas.index('>Enlaces a WhatsApp</a>'))
-        self.assertIn('>Plantillas de WhatsApp</a>', campanas)
-        self.assertNotIn('data-red-titulo=', campanas)
-        mensajes = html[html.index('id="sidebarMensajesypublicaciones"'):]
-        mensajes = mensajes[:mensajes.index('</ul>')]
-        # Desde el lote integrar_permisos_red (2026-12-08) las reglas por red son una sola entrada, Respuestas
-        # automáticas, así que la sección ya no lleva subtítulos de red.
-        self.assertNotIn('data-red-titulo=', mensajes)
-        self.assertEqual(re.findall(r'>([^<>]+)</a>', mensajes)[:4],
-                         ['Conversaciones', 'Respuestas automáticas', 'Publicaciones', 'Comentarios'])
-        self.assertNotIn('/whatsapp/analytics/', mensajes)
-        self.assertNotIn('/publicaciones/planificador/', mensajes)
-        analiticas = html[html.index('id="sidebarAnalíticas"'):]
-        analiticas = analiticas[:analiticas.index('</ul>')]
-        self.assertEqual(re.findall(r'>([^<>]+)</a>', analiticas),
-                         ['Resultados por red', 'Analítica de mensajes', 'Supervisión'])
-        conexiones = html[html.index('id="sidebarPlanificador"'):]
-        conexiones = conexiones[:conexiones.index('</ul>')]
-        enlaces = re.findall(r'>([^<>]+)</a>', conexiones)
-        self.assertEqual(enlaces, ['Planificación de contenido', 'Conexión de redes sociales', 'Guías de uso'])
-        self.assertNotIn('/whatsapp/sesiones/instagram/', conexiones)
-        self.assertNotIn('data-red-titulo=', conexiones)
-        for oculta in ('/whatsapp/centro/instagram/', '/whatsapp/centro/facebook/', '/whatsapp/centro/tiktok/', '/whatsapp/centro/crm/', '/whatsapp/horarios/'):
-            self.assertNotIn(oculta, conexiones)
-        self.assertNotIn('data-red-titulo="grupo-', conexiones)
-
-    def test_administrador_sin_subtitulos_de_red_ni_de_plataforma(self):
-        # Los subtítulos de Plataforma ya no existen (lote secciones_admin_2): Plataforma entera se pinta sin ellos.
-        html = self._html(self._grupos(True), perfiles.SECCION_ADMINISTRATIVA, False)
-        self.assertNotIn('data-red-titulo=', html[:html.index('data-menu-titulo')])
-        plataforma = html[html.index('id="sidebarPlataforma"'):]
-        plataforma = plataforma[:plataforma.index('</ul>')]
-        self.assertNotIn('data-red-titulo=', plataforma)
+    def test_administrador_ve_plataforma_entera_sin_subtitulos(self):
+        grupos = self._grupos(True)
+        html = self._html(grupos, True)
+        self.assertNotIn('data-red-titulo', html)
+        plataforma = self._seccion(html, perfiles.SECCION_ADMINISTRATIVA)
         self.assertIn('>Configuración del sitio</a>', plataforma)
+        esperados = [m.nombre for m in grupos[-1].modulos_activos]
+        self.assertEqual(re.findall(r'>([^<>]+)</a>', plataforma), esperados)
 
-    def test_en_reels_se_marca_publicaciones_porque_reels_ya_no_esta_en_el_menu(self):
-        html = self._html(self._grupos(False), '', True, ruta='/publicaciones/instagram/reels/')
+    def test_en_una_ruta_hija_se_marca_la_entrada_de_url_mas_larga_que_la_cubre(self):
+        html = self._html(self._grupos(False), False, ruta='/publicaciones/instagram/reels/')
         activos = re.findall(r'<a class="nav-link active"[^>]*>([^<]+)</a>', html)
         self.assertEqual(activos, ['Publicaciones'])
-        self.assertNotIn('>Reels</a>', html)
 
 
 class MenuSegunPerfilTest(TestCase):

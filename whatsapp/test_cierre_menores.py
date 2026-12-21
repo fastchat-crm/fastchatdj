@@ -114,11 +114,16 @@ class MenuYGuiasTest(SimpleTestCase):
         self.assertFalse(alguna_en_menu(entradas, [12]))
         self.assertFalse(alguna_en_menu([], [4]))
         self.assertFalse(alguna_en_menu(entradas, None))
+
+    def test_el_menu_pinta_las_entradas_de_la_seccion_y_una_seccion_sin_entradas_no_se_arma(self):
+        from core.funciones_menu import arbol_menu
         base = leer('templates/base.html')
-        self.assertIn('{% entradas_menu grupo.modulos_activos as entradas %}\n'
-                      '                        {% if entradas|alguna_en_menu:modulos_id %}\n'
-                      '                        <li class="nav-item">', base)
-        self.assertEqual(base.count('{% entradas_menu grupo.modulos_activos as entradas %}'), 1)
+        self.assertNotIn('entradas_menu', base)
+        self.assertEqual(base.count('{% for modulo in grupo.modulos_activos %}'), 1)
+        solo_administrativo = [{'id': 4, 'url': '/seguridad/clientes/', 'nombre': 'Clientes', 'orden': 0,
+                                'perfil': 'administrativo'}]
+        self.assertEqual(arbol_menu('cliente', solo_administrativo), ([], []))
+        self.assertEqual(arbol_menu('cliente', []), ([], []))
 
     def test_una_seccion_con_solo_secuencias_no_sale_vacia(self):
         from django.template import Context, Template
