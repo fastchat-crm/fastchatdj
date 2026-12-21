@@ -468,8 +468,8 @@ def _registrar_apertura(request):
     """La pestaña Credenciales muestra los secretos en claro (decisión del dueño, 2026-12-06): cada vez que se abre la
     pantalla queda en la auditoría quién la abrió y cuándo, sin ningún valor. Si el registro falla, la pantalla sigue."""
     try:
-        log('Conexiones: abrió la pantalla con las credenciales visibles de Meta, TikTok, LinkedIn y YouTube', request,
-            'view')
+        log('Conexiones: abrió la pantalla con las credenciales visibles de Meta, Instagram Login, TikTok, LinkedIn y '
+            'YouTube', request, 'view')
     except Exception as ex:
         logger.warning('conexiones: no se pudo registrar la apertura de las credenciales (%s)', type(ex).__name__)
 

@@ -44,6 +44,7 @@ from urllib.parse import quote, urlsplit
 
 DOMINIOS = {
     'meta': frozenset({'developers.facebook.com'}),
+    'instagram': frozenset({'developers.facebook.com'}),
     'tiktok': frozenset({'developers.tiktok.com', 'business-api.tiktok.com'}),
     'linkedin': frozenset({'www.linkedin.com'}),
     'youtube': frozenset({'console.cloud.google.com', 'console.developers.google.com', 'support.google.com'}),
@@ -64,7 +65,7 @@ _GOOGLE_BIBLIOTECA = 'https://console.cloud.google.com/apis/library'
 _GOOGLE_CUOTA = 'https://support.google.com/youtube/contact/yt_api_form'
 
 PASOS_EN_PLATAFORMA = frozenset({'prueba', 'tech_provider'})
-PROVEEDOR = {'meta': 'Meta', 'tiktok': 'TikTok', 'linkedin': 'LinkedIn', 'youtube': 'Google Cloud'}
+PROVEEDOR = {'meta': 'Meta', 'instagram': 'Meta', 'tiktok': 'TikTok', 'linkedin': 'LinkedIn', 'youtube': 'Google Cloud'}
 
 
 def _destino(url, ruta, con_id=False, proveedor=''):
@@ -88,6 +89,11 @@ _ENLACES = {
                                               'o la sección Publish', True),
         'prueba': _destino(_META_APPS, _WEBHOOKS_META, True),
         'webhook': _destino(_META_APPS, _WEBHOOKS_META, True),
+    },
+    'instagram': {
+        'general': _destino(_META_APPS, 'Panel de la app > Instagram > API setup with Instagram login'),
+        'credenciales': _destino(_META_APPS, 'Instagram > API setup with Instagram login > 3. Set up Instagram '
+                                             'business login > Business login settings'),
     },
     'tiktok': {
         'general': _destino(_TIKTOK_APPS, 'Manage apps'),

@@ -1,4 +1,4 @@
-"""Botón de cada paso de la pestaña Estado de TikTok, LinkedIn y YouTube.
+"""Botón de cada paso de la pestaña Estado de Instagram (Instagram Login), TikTok, LinkedIn y YouTube.
 
 Pedido del dueño (2026-12-06): "no tienes los botones para comprobar cada cosa; en cada red te está faltando".
 Cada paso de `conexiones._comprobacion` es automático (botón «Comprobar», solo lectura) o manual (botón «Marcar como
@@ -8,7 +8,8 @@ hecho», confirmación de la persona). El último resultado de cada paso se guar
 
 | Paso | Cómo se comprueba |
 |---|---|
-| Credenciales cargadas | `probar_credenciales` del juego en uso (canje de un código inventado o acceso de app) |
+| Credenciales cargadas | `probar_credenciales` del juego en uso (canje de un código inventado o acceso de app; en Instagram Login, solo el formato y que no sean los de Facebook: nunca «Comprobado») |
+| Primera cuenta conectada (Instagram Login) | si su URL de retorno ya responde en el sistema; sin ella, no está listo. No lee cuentas todavía |
 | URI de redirección (LinkedIn, YouTube) | pide la pantalla de autorización con nuestro `redirect_uri`, sin seguir redirecciones ni iniciar sesión: el error `redirect_uri_mismatch` (o el de LinkedIn) frente a la pantalla de inicio de sesión |
 | Dominio (YouTube, TikTok) | el archivo de verificación de `VERIFICACION_DOMINIO_DIR` responde igual en la raíz del sitio |
 | YouTube Data API v3 habilitada | `channels.list?mine=true` (1 unidad) con el token del último canal conectado: `accessNotConfigured` = no habilitada |
@@ -44,8 +45,10 @@ COMPROBADO, NO_LISTO, SIN_COMPROBAR, A_MANO = 'comprobado', 'no_listo', 'sin_com
 TITULO = {COMPROBADO: 'Comprobado', NO_LISTO: 'No está listo', SIN_COMPROBAR: 'No se pudo comprobar'}
 ESTADO_ITEM = {COMPROBADO: 'ok', NO_LISTO: 'falta'}
 REDES = ('tiktok', 'linkedin', 'youtube')
+# Instagram (Instagram Login) no tiene «Probar conexión» ni trámites: solo sus pasos propios de `AUTOMATICOS`.
+REDES_CON_PASOS = REDES + ('instagram',)
 # Meta tiene su propia pestaña Estado (`estado_meta`): aquí solo se comprueban sus trámites.
-REDES_CON_TRAMITES = REDES + ('meta',)
+REDES_CON_TRAMITES = REDES_CON_PASOS + ('meta',)
 TIEMPO_CORTO = (3.05, 5)
 DIRECTORIO_VERIFICACION = '/home/fastchat/verificacion_dominio'
 PREFIJO_ARCHIVO = {'youtube': 'google', 'tiktok': 'tiktok'}
@@ -758,8 +761,24 @@ def _meta_urls(_red, filas):
                            + (f" Ya confirmada: {', '.join(confirmadas)}." if confirmadas else ''))
 
 
+def _instagram_cuenta(_red, _filas):
+    """Instagram (Instagram Login): la comprobación real del Instagram App ID y su secreto es conectar la primera cuenta,
+    porque Instagram no tiene una consulta que los valide sin una. Mientras su URL de retorno no responda en el sistema
+    (el inicio de sesión llega en el lote 2) no está listo; cuando responda, este paso todavía no lee las cuentas y no
+    afirma nada. Sin llamar a la red."""
+    from seguridad import conexiones
+    if not conexiones._ruta_activa(conexiones.RUTA_RETORNO_INSTAGRAM):
+        return NO_LISTO, ('Todavía no se puede conectar ninguna cuenta: el inicio de sesión con Instagram Login llega en '
+                          'el siguiente lote. Hasta entonces el Instagram App ID y su secreto solo se revisan por su '
+                          'formato.')
+    return SIN_COMPROBAR, ('El inicio de sesión con Instagram Login ya responde, pero esta comprobación todavía no lee las '
+                           'cuentas conectadas: conecta una y revisa que entre.')
+
+
 AUTOMATICOS = {
     'credenciales': _credenciales,
+    ('instagram', 'credenciales'): _credenciales,
+    ('instagram', 'cuenta_conectada'): _instagram_cuenta,
     'prueba': _prueba,
     'webhook': _prueba,
     ('youtube', 'api_habilitada'): _api_youtube,
@@ -838,6 +857,7 @@ def _validar(red, paso):
     pasos = {t['clave'] for t in conexiones._DEFINICION[red]['tramites']}
     if red in REDES:
         pasos |= {'credenciales', 'prueba', 'webhook'}
+    pasos |= {clave[1] for clave in AUTOMATICOS if isinstance(clave, tuple) and clave[0] == red}
     if paso not in pasos:
         raise conexiones.ErrorDeValidacion({'paso': 'Ese paso no existe en esta red.'})
 

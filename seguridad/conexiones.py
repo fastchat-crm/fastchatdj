@@ -1,4 +1,9 @@
-"""Conexiones de la plataforma: una aplicación propia por red (Meta, TikTok, LinkedIn y YouTube).
+"""Conexiones de la plataforma: una aplicación propia por red (Meta, Instagram Login, TikTok, LinkedIn y YouTube).
+
+Instagram (Instagram Login), lote 1 de «Instagram Login directo»: el Instagram App ID y el Instagram app secret del
+producto «API setup with Instagram business login» de la app de Meta (distintos de los de Facebook), guardados como los
+de LinkedIn; `credenciales_de('instagram')` da {'client_id', 'client_secret'}. Sin trámites marcables: su Estado tiene
+«Comprobar» honesto (`probar_credenciales._instagram` y `comprobar_pasos._instagram_cuenta`).
 
 Además, la pestaña "WhatsApp QR (Baileys)", que no tiene app ni secretos: muestra el estado del servicio
 Node con una consulta de solo lectura a su /health (`estado_baileys`), qué hace y cómo se usa. Así la
@@ -14,7 +19,7 @@ el inicio del administrador.
 Dónde vive cada cosa:
 - Meta: las credenciales siguen en `CredencialMetaApp`; se ven y se editan en la pestaña Meta ›
   Credenciales (`view_conexiones`, `CredencialMetaAppForm`). /seguridad/credencial-meta/ solo redirige aquí.
-- TikTok, LinkedIn y YouTube se guardan en `ParametroSistema` con claves `conexion_<red>_<campo>`; los secretos van cifrados con `core/crypto.py`.
+- Instagram (Instagram Login), TikTok, LinkedIn y YouTube se guardan en `ParametroSistema` con claves `conexion_<red>_<campo>`; los secretos van cifrados con `core/crypto.py`.
 - Las marcas de trámites (`conexion_<red>_tramite_<clave>`) y el resultado de la última
   comprobación (`conexion_<red>_prueba`) son JSON sin secretos.
 
@@ -46,7 +51,7 @@ logger = logging.getLogger(__name__)
 URL_PANTALLA = '/seguridad/conexiones/'
 URL_CREDENCIAL_META = URL_PANTALLA + '?red=meta&sub=credenciales'
 PREFIJO = 'conexion_'
-REDES = ('meta', 'tiktok', 'linkedin', 'youtube')
+REDES = ('meta', 'instagram', 'tiktok', 'linkedin', 'youtube')
 
 LISTA, INCOMPLETA, SIN_CONFIGURAR = 'lista', 'incompleta', 'sin_configurar'
 # Estados que solo usa Meta, a partir del veredicto de `seguridad/estado_meta.py` (Sí / Casi / No / sin comprobar).
@@ -166,6 +171,11 @@ SUBPESTANAS = (('estado', 'Estado'), ('datos', 'Datos para la consola'), ('crede
 SUBPESTANAS_META = (('estado', 'Estado'), ('credenciales', 'Credenciales'), ('permisos', 'Permisos'),
                     ('datos', 'Datos para la consola'), ('guia', 'Guía'))
 SUBPESTANAS_RETIRADAS_META = ('tramites', 'prueba')
+# Instagram (Instagram Login) no tiene Trámites ni Permisos propios en este lote: nada se marca a mano y lo que Meta no
+# deja leer va en "Qué revisar en Meta", que es la pestaña sin prueba automática.
+SUBPESTANAS_INSTAGRAM = (('estado', 'Estado'), ('credenciales', 'Credenciales'), ('datos', 'Datos para la consola'),
+                         ('prueba', 'Qué revisar en Meta'), ('guia', 'Guía'))
+SUBPESTANAS_DE_RED = {'meta': SUBPESTANAS_META, 'instagram': SUBPESTANAS_INSTAGRAM}
 _NOMBRE_SUBPESTANA = dict(SUBPESTANAS)
 PESTANA_FALLOS = 'fallos'
 # Trámites que se resuelven en otra pestaña antes de marcarlos; el resto, en "Trámites".
@@ -237,6 +247,18 @@ PERMISOS_LOGIN_PAGINAS = (
 PERMISOS_LOGIN_OPCIONALES = ('read_insights',)
 PERMISOS_LOGIN_ANUNCIOS = ('ads_read',)
 RUTA_RETORNO_PAGINAS = '/facebook/oauth/callback/'
+# Instagram Login (API with Instagram Login): la URL de retorno la atiende el lote 2; aquí solo se muestra para
+# registrarla. Permisos y campos del webhook según la documentación de Meta.
+RUTA_RETORNO_INSTAGRAM = '/instagram/oauth/callback/'
+PERMISOS_INSTAGRAM_LOGIN = (
+    'instagram_business_basic', 'instagram_business_manage_messages', 'instagram_business_manage_comments',
+    'instagram_business_content_publish', 'instagram_business_manage_insights')
+CAMPOS_WEBHOOK_INSTAGRAM = ('messages', 'messaging_postbacks', 'message_reactions', 'messaging_seen', 'comments',
+                            'mentions')
+_INSTAGRAM_LOGIN = ('https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/'
+                    'business-login')
+_DONDE_INSTAGRAM = ('Instagram > API setup with Instagram login > 3. Set up Instagram business login > Business login '
+                    'settings')
 _TIKTOK_APP = 'https://developers.tiktok.com/doc/getting-started-create-an-app'
 _TIKTOK_NEGOCIO = 'https://business-api.tiktok.com/portal'
 _LINKEDIN_AUTH = 'https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow'
@@ -389,6 +411,19 @@ DOCUMENTACION = {
         'Entra al portal de TikTok API for Business.',
         'Pide acceso a Business Messaging API para tu app de mensajería.',
         'Cuando TikTok apruebe el acceso beta, carga el App ID y el Secret. ' + _COMPROBAR_EN_ESTADO, general=True),
+    ('instagram', 'client_id'): _doc(
+        _INSTAGRAM_LOGIN,
+        'Entra a developers.facebook.com/apps y abre la app de la plataforma.',
+        'En el menú abre Instagram > API setup with Instagram login.',
+        'En el paso 3, «Set up Instagram business login», abre Business login settings.',
+        'Copia el Instagram App ID: es otro número, distinto del App ID de Facebook.',
+        'Pégalo aquí.'),
+    ('instagram', 'client_secret'): _doc(
+        _INSTAGRAM_LOGIN,
+        'En Instagram > API setup with Instagram login, paso 3, abre Business login settings.',
+        'Junto a Instagram app secret pulsa Show y escribe tu contraseña si Meta la pide.',
+        'Cópialo completo: es distinto del App Secret de Facebook.',
+        'Pégalo aquí: se guarda cifrado.'),
     ('linkedin', 'client_id'): _doc(
         _LINKEDIN_AUTH,
         'Entra a linkedin.com/developers/apps y crea la app ligada a la página de tu empresa, o abre la que tienes.',
@@ -574,6 +609,53 @@ _DEFINICION = {
             'Desde Sesiones, conecta un número de prueba con una cuenta que no tenga rol en la app.',
         ),
         'guia': 'seguridad/conexiones/_guia_meta.html',
+    },
+    'instagram': {
+        'nombre': 'Instagram (Instagram Login)',
+        'icono': 'fab fa-instagram',
+        'alcance': 'Mensajes, comentarios, publicaciones y estadísticas de cuentas profesionales de Instagram sin página '
+                   'de Facebook, con la API de Instagram con Instagram Login de la misma app de Meta.',
+        'consola': 'https://developers.facebook.com/apps/',
+        'grupos': (
+            {'clave': 'principal', 'titulo': 'Instagram Login de la app de Meta', 'obligatorio': True,
+             'descripcion': 'El producto «API setup with Instagram business login» de la app de Meta. Su Instagram App '
+                            'ID y su secreto son distintos del App ID y el App Secret de Facebook.'},
+        ),
+        'campos': (
+            _campo('client_id', 'Instagram App ID', _DONDE_INSTAGRAM, patron=_APP_META,
+                   formato='El Instagram App ID son solo números (de 5 a 25).'),
+            _campo('client_secret', 'Instagram app secret', _DONDE_INSTAGRAM, secreto=True),
+        ),
+        'tramites': (),
+        'datos': (
+            _dato('oauth', 'URL de retorno de OAuth', _DONDE_INSTAGRAM + ' > OAuth redirect URIs',
+                  RUTA_RETORNO_INSTAGRAM),
+            _dato('webhook', 'URL del webhook', 'Instagram > API setup with Instagram login > 2. Configure webhooks > '
+                                                'Callback URL', '/instagram/webhook/'),
+            _dato('campos_webhook', 'Campos del webhook',
+                  'Instagram > API setup with Instagram login > 2. Configure webhooks > Webhook fields', tipo='nota',
+                  nota='Suscribe ' + ', '.join(CAMPOS_WEBHOOK_INSTAGRAM[:-1]) + ' y ' + CAMPOS_WEBHOOK_INSTAGRAM[-1]
+                       + '.'),
+            _dato('token', 'Token de verificación', 'Campo «Verify token», junto a la Callback URL', tipo='nota',
+                  nota='Hoy sirve el de cualquier cuenta de Instagram que ya esté en Sesiones (se ve en su '
+                       'diagnóstico). Meta firma cada aviso de Instagram Login con el Instagram app secret y el webhook '
+                       'de hoy valida la firma con los secretos de Meta › Credenciales: aceptar el de Instagram llega '
+                       'con la conexión por Instagram Login.'),
+            _dato('permisos', 'Permisos que pedirá MensajerIA', 'App Review > Permissions and Features', tipo='nota',
+                  nota=', '.join(PERMISOS_INSTAGRAM_LOGIN[:-1]) + ' e ' + PERMISOS_INSTAGRAM_LOGIN[-1] + '.'),
+        ),
+        'manual': (
+            'En Business login settings, que la URL de retorno de "Datos para la consola" esté en "OAuth redirect URIs": '
+            'Meta no deja leerla y se confirma al conectar la primera cuenta.',
+            'En el paso 2, «Configure webhooks», que la Callback URL y el token de verificación estén guardados y que '
+            'estén suscritos los campos de "Datos para la consola".',
+            'En App Review > Permissions and Features, que los permisos instagram_business_* tengan Advanced Access, con '
+            'la verificación del negocio aprobada y la app en modo Live: con Standard Access solo entran las cuentas con '
+            'un rol en la app (Instagram testers).',
+            'Cuando exista el inicio de sesión con Instagram Login, conecta una cuenta de prueba: es la comprobación real '
+            'del Instagram App ID y su secreto.',
+        ),
+        'guia': 'seguridad/conexiones/_guia_instagram.html',
     },
     'tiktok': {
         'nombre': 'TikTok',
@@ -992,6 +1074,9 @@ def credenciales_de(clave, filas=None):
 COMO_SE_PRUEBA = {
     'meta': 'Antes de la aprobación se prueba en modo Desarrollo: solo las personas con un rol en la app '
             '(administradores, desarrolladores o testers) pueden conectarse y dar permisos.',
+    'instagram': 'Antes de la aprobación se prueba con Standard Access: solo entran las cuentas de Instagram con un rol '
+                 'en la app (Instagram testers). Para los clientes hace falta Advanced Access en App Review, la '
+                 'verificación del negocio y la app en modo Live.',
     'youtube': 'Antes de la aprobación se prueba con la pantalla de consentimiento en «Testing»: solo entran los '
                'usuarios de prueba que agregues, y su conexión caduca a los 7 días.',
     'linkedin': 'Antes de la aprobación se prueba en el nivel «Development», con un límite bajo de llamadas (500 por '
@@ -2032,6 +2117,10 @@ def _item(texto, estado, detalle='', obligatorio=True, origen='automatico', dest
             'destino_texto': _NOMBRE_SUBPESTANA[destino], 'tramite': tramite, 'paso': paso or tramite or destino}
 
 
+CUENTA_INSTAGRAM = ('Es la comprobación real del Instagram App ID y su secreto: Instagram no tiene una consulta que los '
+                    'valide sin una cuenta. Hasta entonces esta red no queda «Lista».')
+
+
 def _comprobacion(clave, credenciales, tramites, prueba):
     """Lista de comprobación de una red: qué está listo y qué falta."""
     if credenciales['completas']:
@@ -2050,6 +2139,9 @@ def _comprobacion(clave, credenciales, tramites, prueba):
             'Tus clientes conectan su número con un clic.' if credenciales['tech_provider']
             else 'Activa "Conexión guiada" en Credenciales cuando Meta apruebe el acceso avanzado.',
             paso='tech_provider'))
+    if clave == 'instagram':
+        items.append(_item('Primera cuenta conectada con Instagram Login', 'falta', CUENTA_INSTAGRAM, destino='guia',
+                           paso='cuenta_conectada'))
     for tramite in tramites:
         partes = []
         if tramite['fecha']:
@@ -2157,7 +2249,7 @@ def _red(clave, filas, meta, base=None, completa=False, fallos=None):
     prueba = _ultima_prueba(clave, filas, credenciales.get('modificada'))
     items = _comprobacion(clave, credenciales, tramites, prueba)
     verificados = None
-    if clave in comprobar_pasos.REDES:
+    if clave in comprobar_pasos.REDES_CON_PASOS:
         verificados = comprobar_pasos.agregar(clave, items, filas)
     estado, detalle, hechos, total = _resumir(items, credenciales)
     identificador = {'meta': meta[1], 'youtube': filas.get(_clave('youtube', 'project_id'), '')}.get(clave, '')
@@ -2182,12 +2274,13 @@ def _red(clave, filas, meta, base=None, completa=False, fallos=None):
     tramites_meta = _tramites_meta(tramites, filas, identificador) if clave == 'meta' else None
     retorno = next((d for d in datos if d['clave'] == 'oauth'), None)
     disponible = credenciales['completas']
+    subpestanas = SUBPESTANAS_DE_RED.get(clave, SUBPESTANAS)
     red.update({
         'alcance': definicion['alcance'], 'consola': general['url'] if general else definicion['consola'],
         'guia': definicion['guia'],
         'revision': definicion.get('revision'),
         'comprobacion': items, 'datos': datos, 'credenciales': credenciales, 'tramites': tramites,
-        'subpestanas': SUBPESTANAS_META if clave == 'meta' else SUBPESTANAS,
+        'subpestanas': subpestanas, 'secciones': [sub for sub, _nombre in subpestanas],
         'permisos': permisos,
         'tramites_meta': tramites_meta,
         'permisos_red': _permisos_red(clave, filas, fallos),

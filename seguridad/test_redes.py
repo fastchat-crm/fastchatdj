@@ -329,16 +329,16 @@ class BaileysTest(SinBase):
         cuerpo = html[html.index('id="cx"'):]
         ids = re.findall(r'\sid="([^"]+)"', cuerpo)
         self.assertEqual(sorted({i for i in ids if ids.count(i) > 1}), [])
-        self.assertEqual(re.findall(r'data-cx-red="([a-z]+)"', cuerpo)[:3], ['meta', 'baileys', 'tiktok'])
+        self.assertEqual(re.findall(r'data-cx-red="([a-z]+)"', cuerpo)[:3], ['meta', 'baileys', 'instagram'])
         self.assertRegex(cuerpo, r'class="nav-link[^"]*\bactive" id="cx-pestana-baileys"')
         self.assertIn('class="tab-pane fade show active" id="cx-panel-baileys"', cuerpo)
         self.assertEqual(re.findall(r'data-cx-subpestana="([a-z_]+)"', cuerpo[cuerpo.index('id="cx-panel-baileys"'):
-                                                                                cuerpo.index('id="cx-panel-tiktok"')]),
+                                                                                cuerpo.index('id="cx-panel-instagram"')]),
                          ['estado', 'que_hace', 'uso'])
         self.assertIn('Respondió con el código HTTP 503.', cuerpo)
         self.assertIn('fastchatnj', cuerpo)
         self.assertIn('data-cx-ir="baileys"', cuerpo)
-        self.assertNotIn('<form', cuerpo[cuerpo.index('id="cx-panel-baileys"'):cuerpo.index('id="cx-panel-tiktok"')])
+        self.assertNotIn('<form', cuerpo[cuerpo.index('id="cx-panel-baileys"'):cuerpo.index('id="cx-panel-instagram"')])
 
 
 class RedesOauthEnElModalTest(SinBase):

@@ -10,6 +10,7 @@ Prueba lo GUARDADO de un bloque, sin salir de la pestaña, y guarda el último r
 | TikTok › App de TikTok API for Business | `GET business/webhook/list/` con App ID y Secret | `conexiones._probar_tiktok_mensajeria` |
 | TikTok › App de TikTok for Developers (Producción y Sandbox, cada uno con su par) | `POST /v2/oauth/token/` con `grant_type=client_credentials`: TikTok entrega un acceso de app (no se guarda) o responde `invalid_client`. Si el Client key de Producción es igual al de Sandbox, no llama y avisa (`conexiones.CLAVE_DE_SANDBOX`) | `_tiktok_developers` |
 | LinkedIn y YouTube › cliente OAuth | canje de un código inventado: `invalid_grant` = cliente y secreto aceptados; `invalid_client` = rechazados; otra respuesta no comprueba el secreto | `conexiones._paso_secreto` |
+| Instagram (Instagram Login) › Instagram Login de la app de Meta | sin llamar a la red: cargados, legibles, App ID numérico y distintos del App ID y el App Secret de Facebook; nunca «Funciona» (no hay consulta sin una cuenta) | `_instagram` |
 
 Ninguna crea ni cambia nada en la red. Solo textos fijos: nunca un secreto ni la respuesta cruda. Las llamadas van fuera
 de toda transacción; el guardado, al final, en un `transaction.atomic()` corto.
@@ -97,8 +98,35 @@ def _oauth(clave, filas):
     return estado, paso['detalle']
 
 
+def _instagram(filas):
+    """Instagram (Instagram Login): Instagram no tiene una consulta que valide el Instagram App ID y su secreto sin una
+    cuenta conectada, así que no llama a la red. Revisa lo que sí se puede saber: que estén cargados, que el secreto se
+    pueda leer, que el App ID tenga solo números y que no sean el App ID ni el App Secret de Facebook (Meta los da
+    distintos). Nunca responde «Funciona»: la comprobación real es conectar la primera cuenta."""
+    from seguridad import conexiones
+    crudo = filas.get(conexiones._clave('instagram', 'client_secret')) or ''
+    if crudo and not conexiones._descifrar(crudo)[1]:
+        return FALLA, 'El Instagram app secret guardado ya no se puede leer: pega el vigente y guarda.'
+    datos = conexiones.credenciales_de('instagram', filas)
+    if not (datos.get('client_id') and datos.get('client_secret')):
+        return FALLA, 'Falta el Instagram App ID o el Instagram app secret: cárgalos y guarda antes de probar.'
+    if not conexiones._APP_META.fullmatch(datos['client_id']):
+        return FALLA, 'El Instagram App ID debe tener solo números: cópialo de Business login settings.'
+    _fila, app_id, app_secret, _origen = conexiones._meta_actual()
+    if datos['client_id'] == app_id:
+        return FALLA, ('Ese es el App ID de Facebook. Copia el Instagram App ID de Instagram > API setup with Instagram '
+                       'login > Business login settings: es otro número.')
+    if app_secret and datos['client_secret'] == app_secret:
+        return FALLA, ('Ese es el App Secret de Facebook. Copia el Instagram app secret de Business login settings: es '
+                       'otro secreto.')
+    return SIN_COMPROBAR, ('Están cargados, con el formato correcto y distintos de los de Facebook, pero no se '
+                           'comprobaron con Instagram: no hay una consulta que los valide sin una cuenta. La comprobación '
+                           'real llega al conectar la primera cuenta con Instagram Login.')
+
+
 PRUEBAS = {
     ('meta', 'principal'): _meta,
+    ('instagram', 'principal'): _instagram,
     ('tiktok', 'principal'): _tiktok_developers,
     ('tiktok', 'sandbox'): lambda filas: _tiktok_developers(filas, 'sandbox_'),
     ('tiktok', 'mensajeria'): _tiktok_mensajeria,

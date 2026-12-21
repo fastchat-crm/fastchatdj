@@ -535,7 +535,7 @@ class ResumenTest(SinBase):
         resumen = cx.resumen_conexiones()
         self.assertEqual([fila['clave'] for fila in resumen], list(cx.REDES))
         estados = {fila['clave']: fila['estado'] for fila in resumen}
-        self.assertEqual(estados, {'meta': cx.FUNCIONA_MANUAL, 'tiktok': cx.INCOMPLETA,
+        self.assertEqual(estados, {'meta': cx.FUNCIONA_MANUAL, 'instagram': cx.SIN_CONFIGURAR, 'tiktok': cx.INCOMPLETA,
                                    'linkedin': cx.SIN_CONFIGURAR, 'youtube': cx.SIN_CONFIGURAR})
         for fila in resumen:
             self.assertEqual(set(fila), {'clave', 'nombre', 'estado', 'detalle', 'url'})
@@ -643,7 +643,7 @@ class PestanasInternasTest(SinBase):
         self.assertEqual([c for c, _n in cx.SUBPESTANAS_META], ['estado', 'credenciales', 'permisos', 'datos', 'guia'])
         for red in cx.REDES:
             html = self.pintar(red)
-            propias = [c for c, _n in cx.SUBPESTANAS_META] if red == 'meta' else claves
+            propias = [c for c, _n in cx.SUBPESTANAS_DE_RED.get(red, cx.SUBPESTANAS)]
             self.assertEqual(re.findall(r'data-cx-subpestana="([a-z]+)"', html), propias, red)
             for clave in propias:
                 self.assertIn(f'aria-controls="cx-{red}-sub-{clave}"', html)

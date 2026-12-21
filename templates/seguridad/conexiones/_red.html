@@ -118,6 +118,8 @@
                     <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> lo deduce de la primera conexión correcta de un cliente, porque Meta no deja leer las URL registradas.</p>
                 {% elif red.clave == 'tiktok' %}
                     <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> revisa que el archivo de verificación del dominio esté publicado. Es una comprobación parcial: TikTok no deja leer si dio el dominio por verificado ni el Redirect URI, que se confirma al conectar la primera cuenta.</p>
+                {% elif red.clave == 'instagram' %}
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: Meta no deja leer las URL registradas en Business login settings ni los campos del webhook. Se confirman al conectar la primera cuenta con Instagram Login, el paso que revisa «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button>.</p>
                 {% elif red.clave == 'linkedin' or red.clave == 'youtube' %}
                     <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> pide a {{ red.nombre }} la pantalla de autorización con esta URL de retorno, sin iniciar sesión{% if red.clave == 'youtube' %}, y revisa que el archivo de verificación del dominio esté publicado{% endif %}.</p>
                 {% else %}
@@ -300,7 +302,7 @@
             </div>
         </div>
 
-        {% if red.clave != 'meta' %}
+        {% if 'tramites' in red.secciones %}
         <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-tramites" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-tramites-pestana" tabindex="0">
             <div class="card-body">
                 <div class="border rounded p-3 mb-2 bg-body-tertiary" data-cx-objetivo>
@@ -452,11 +454,11 @@
             </div>
         {% endif %}
 
-        {% if red.clave != 'meta' %}
+        {% if red.clave != 'meta' and 'permisos' in red.secciones %}
             {% include 'seguridad/conexiones/_permisos_red.html' %}
         {% endif %}
 
-        {% if red.clave != 'meta' %}
+        {% if 'prueba' in red.secciones %}
         <div class="tab-pane fade" id="cx-{{ red.clave }}-sub-prueba" role="tabpanel" aria-labelledby="cx-{{ red.clave }}-sub-prueba-pestana" tabindex="0">
             <div class="card-body">
                 {% if red.prueba.automatica %}

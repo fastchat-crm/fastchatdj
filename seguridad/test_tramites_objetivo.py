@@ -14,7 +14,7 @@ from seguridad import conexiones as cx
 from seguridad import test_conexiones as base
 
 
-CON_TRAMITES = tuple(red for red in cx.REDES if red != 'meta')
+CON_TRAMITES = tuple(red for red in cx.REDES if 'tramites' in dict(cx.SUBPESTANAS_DE_RED.get(red, cx.SUBPESTANAS)))
 
 
 class ObjetivoTramitesTest(base.SinBase):

@@ -2816,20 +2816,32 @@ class EventoCAPI(ModeloBase):
 # Instagram + Messenger configs (paralelo a ConfigMeta)
 # ----------------------------------------------------------------------------
 
+VIAS_INSTAGRAM = (
+    ('facebook', 'Página de Facebook'),
+    ('instagram', 'Inicio de sesión de Instagram'),
+)
+
+
 class ConfigInstagram(ModeloBase):
     """Configuración Instagram Graph API (DMs) por sesión. OneToOne con sesión
-    de proveedor='instagram'."""
+    de proveedor='instagram'. `via` dice cómo se conectó: con la página de Facebook (token de página, graph.facebook.com)
+    o con el inicio de sesión de Instagram (token de Instagram de 60 días, graph.instagram.com, sin página)."""
     sesion = models.OneToOneField(
         SesionWhatsApp, on_delete=models.CASCADE,
         related_name='config_instagram', verbose_name='Sesión'
     )
     ig_user_id = models.CharField('Instagram User ID', max_length=100, db_index=True,
                                   help_text='IG Business Account ID (17..).')
-    page_id = models.CharField('Facebook Page ID', max_length=100, db_index=True,
-                               help_text='Página FB linkeada al IG Business.')
+    page_id = models.CharField('Facebook Page ID', max_length=100, db_index=True, blank=True, default='',
+                               help_text='Página FB linkeada al IG Business. Vacía si se conectó con Instagram.')
     username = models.CharField('@username', max_length=120, blank=True, default='')
     access_token = EncryptedTextField('Access Token (Page)',
-                                      help_text='Page access token con instagram_manage_messages. Se guarda cifrado.')
+                                      help_text='Token de página (vía Facebook) o token de Instagram (vía Instagram). '
+                                                'Se guarda cifrado.')
+    via = models.CharField('Vía de conexión', max_length=20, choices=VIAS_INSTAGRAM, default='facebook')
+    token_expira_en = models.DateTimeField('Token expira en', null=True, blank=True)
+    permisos = models.TextField('Permisos concedidos', blank=True, default='')
+    ultimo_error = models.TextField('Último error', blank=True, default='')
     webhook_verify_token = models.CharField(max_length=60)
     webhook_verificado_en = models.DateTimeField(null=True, blank=True)
     ultima_sincronizacion = models.DateTimeField(null=True, blank=True)

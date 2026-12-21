@@ -437,7 +437,9 @@ class MigracionTokens(TransactionTestCase):
             cifrados = (self._crudo(fb_tabla, fb.pk), self._crudo(ig_tabla, ig.pk))
             self.assertTrue(all(c.startswith('gAAAAA') for c in cifrados))
             self.assertEqual(tuple(decrypt_text(c) for c in cifrados), ('EAAGviejo', 'EAAGdos'))
-            self.assertEqual(ConfigInstagram.objects.get(pk=ig.pk).access_token, 'EAAGdos')
+            from django.db.migrations.loader import MigrationLoader
+            historico = MigrationLoader(connection).project_state(self.HOJA).apps.get_model('whatsapp', 'ConfigInstagram')
+            self.assertEqual(historico.objects.get(pk=ig.pk).access_token, 'EAAGdos')
             self._paso('cifrar')
             self.assertEqual((self._crudo(fb_tabla, fb.pk), self._crudo(ig_tabla, ig.pk)), cifrados)
             ajeno = Fernet(Fernet.generate_key()).encrypt(b'EAAGotra-clave').decode('ascii')

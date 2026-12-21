@@ -1,7 +1,7 @@
 # Conexiones de la plataforma (`/seguridad/conexiones/`)
 
 Pantalla del perfil **Administrador** para dejar lista **una aplicación propia por red** (Meta, TikTok,
-LinkedIn y YouTube/Google). Decisión del dueño (2026-11-26): la plataforma tiene una sola app por red y
+LinkedIn y YouTube/Google; Instagram Login, producto de la app de Meta, desde el 2026-12-21, §10 septdecies). Decisión del dueño (2026-11-26): la plataforma tiene una sola app por red y
 los clientes solo conectan su número o su cuenta; el administrador necesita "su módulo para conectar
 todo eso por pestaña con la guía de cómo hacerlo", saber "qué tenemos y qué no" y tener la
 documentación dentro del mismo módulo.
@@ -95,6 +95,7 @@ documentación dentro del mismo módulo.
 | `static/js/seguridad/conexiones.js` | Envío AJAX de los formularios, copiar al portapapeles, repintado que conserva la pestaña interna, enlaces de "Estado" y URL `?red=…&sub=…`. |
 | `static/css/seguridad/conexiones.css` | Alinea el `accordion` con la tarjeta, subraya la pestaña activa con `var(--bs-primary)` (sin colores fijos) y desplaza las pestañas en horizontal por debajo de 768 px. |
 | `seguridad/test_conexiones.py` | Pruebas sin base ni red (§9). |
+| `templates/seguridad/conexiones/_guia_instagram.html`, `seguridad/test_conexiones_instagram.py` | Guía y pruebas de Instagram (Instagram Login), §10 septdecies. |
 | `seguridad/test_conexiones_credenciales_meta.py` | Estado por dato y resumen "Qué se puede conectar" de la pestaña Credenciales de Meta, con datos de ejemplo. |
 | `seguridad/estado_meta.py` | Pestaña Estado de Meta: el veredicto y las seis capacidades (`calcular`, sin llamar a Meta), la evidencia local (`evidencia_local`), "Comprobar todo" (`comprobar_todo`) y la marca de una conexión de un cliente (`marcar_conexion`). §10 sexies. |
 | `templates/seguridad/conexiones/_estado_meta.html`, `_accion_meta.html` | Veredicto, botón "Comprobar todo ahora", filas por capacidad con evidencia y, desde §10 quindecies, los trámites de Meta con «Comprobar» (ya no hay casillas); el botón de una acción (editar un campo, otra pestaña, la consola de Meta u otra pantalla). |
@@ -138,6 +139,7 @@ Sin cambios de esquema.
 |---|---|---|
 | Meta | `CredencialMetaApp` (se edita en la pestaña Meta › Credenciales con `CredencialMetaAppForm`, §5b). Misma precedencia que `meta.credenciales`: la fila con `app_id`, si no `settings.META_APP_ID`/`META_APP_SECRET` (se avisa "vienen del servidor"). | `ParametroSistema`: `conexion_meta_tramite_<clave>`, `conexion_meta_prueba` |
 | TikTok | `ParametroSistema`: `conexion_tiktok_client_key`, `conexion_tiktok_client_secret` (app de TikTok for Developers, obligatoria); `conexion_tiktok_business_app_id`, `conexion_tiktok_business_secret` (app de TikTok API for Business, opcional) | `conexion_tiktok_tramite_<clave>`, `conexion_tiktok_prueba` |
+| Instagram (Instagram Login) | `conexion_instagram_client_id`, `conexion_instagram_client_secret` (Instagram App ID y app secret, §10 septdecies) | Sin trámites; «Comprobar» en `conexion_instagram_comprobacion_pasos` |
 | LinkedIn | `conexion_linkedin_client_id`, `conexion_linkedin_client_secret` | `conexion_linkedin_tramite_<clave>` |
 | YouTube | `conexion_youtube_client_id`, `conexion_youtube_client_secret` (cliente OAuth web de Google Cloud) | `conexion_youtube_tramite_<clave>` |
 
@@ -947,3 +949,43 @@ Pedido del dueño sobre la lista «Trámites en Meta» (vale para todas las rede
   (`test_app_review_pinta_todos_los_permisos_sin_cortar`, `test_un_texto_viejo_cortado_no_parte_una_palabra`,
   `test_con_un_resultado_la_marca_a_mano_de_antes_no_se_menciona`, y las de marcas viejas ajustadas) y
   `seguridad/test_estado_meta.py` (`test_con_un_resultado_de_comprobar_la_marca_a_mano_no_se_menciona`).
+
+## 10 septdecies. Instagram (Instagram Login): credenciales y datos para Meta (2026-12-21, lote 1 de «Instagram Login directo»)
+
+Primer lote de «Instagram Login directo» (conectar Instagram sin página de Facebook). Solo deja lista la app de la
+plataforma: no hay inicio de sesión, ni ruta de retorno, ni cambios del webhook (llegan en los lotes siguientes).
+
+- **Red nueva `instagram`** en `conexiones.REDES` (después de Meta), con nombre «Instagram (Instagram Login)», sus
+  credenciales en `ParametroSistema` como LinkedIn (sin migración ni campos nuevos): `conexion_instagram_client_id`
+  (Instagram App ID, solo números de 5 a 25, `_APP_META`) y `conexion_instagram_client_secret` (Instagram app secret,
+  cifrado con `core/crypto`). Se sacan de App Dashboard > Instagram > API setup with Instagram login > 3. Set up
+  Instagram business login > Business login settings y son distintos del App ID y el App Secret de Facebook.
+  `credenciales_de('instagram')` devuelve `{'client_id', 'client_secret'}` con el secreto en claro, la forma que ya lee
+  `whatsapp/cuentas_oauth.credenciales(red)`. El secreto se ve en claro con «Copiar» como en las demás redes (§10 decies).
+- **Pestañas internas propias** (`SUBPESTANAS_INSTAGRAM`, en `SUBPESTANAS_DE_RED`): Estado, Credenciales, Datos para la
+  consola, «Qué revisar en Meta» (la pestaña `prueba` sin prueba automática, con la lista `manual`) y Guía
+  (`_guia_instagram.html`). Sin Trámites ni Permisos: nada se marca a mano. `_red()` expone `secciones` y `_red.html`
+  pinta los paneles de Trámites, Permisos y Prueba solo si la red los tiene (`'tramites' in red.secciones`…).
+- **Datos para la consola**: URL de retorno `<base pública>/instagram/oauth/callback/` (`RUTA_RETORNO_INSTAGRAM`; sale
+  «Reservada» hasta que el lote 2 la atienda), webhook `/instagram/webhook/` (paso 2 «Configure webhooks»), campos a
+  suscribir (`CAMPOS_WEBHOOK_INSTAGRAM`: messages, messaging_postbacks, message_reactions, messaging_seen, comments y
+  mentions), token de verificación (hoy el de cualquier cuenta de Instagram conectada; la firma con el Instagram app
+  secret llega con la conexión) y permisos (`PERMISOS_INSTAGRAM_LOGIN`: instagram_business_basic, _manage_messages,
+  _manage_comments, _content_publish e _manage_insights).
+- **Comprobar honesto** (regla «Comprobar, no marcar como hecho»): Instagram no tiene una consulta que valide el App ID
+  y el secreto sin una cuenta, así que nada llama a la red.
+  - «Probar estas credenciales» (`probar_credenciales._instagram`): No funciona si faltan, si el secreto ya no se lee,
+    si el App ID no es numérico o si son el App ID o el App Secret de Facebook; si no, «No se pudo comprobar» con el
+    motivo. Nunca «Funciona».
+  - Estado tiene dos pasos, los dos con «Comprobar» (`comprobar_pasos.REDES_CON_PASOS`): «Credenciales cargadas» (la
+    misma revisión) y «Primera cuenta conectada con Instagram Login» (`_instagram_cuenta`): No está listo mientras
+    `/instagram/oauth/callback/` no responda; después, «No se pudo comprobar» hasta que el paso lea las cuentas. Por
+    eso la red queda «Incompleta» y nunca «Lista» en este lote. `comprobar_pasos._validar` acepta los pasos propios de
+    cada red en `AUTOMATICOS`.
+- Enlaces a la consola (`conexiones_consola`): developers.facebook.com, proveedor Meta. Resumen del inicio y Guía
+  general: una fila más. No se agregó ninguna tarjeta al tablero de cuentas ni al modal «Enlazar una cuenta nueva»
+  (Instagram sigue entrando por la página de Facebook; `redes.CREDENCIAL_DE_RED['instagram']` sigue siendo `meta`).
+- Pruebas: `seguridad/test_conexiones_instagram.py` (campos, pestañas sin paneles huérfanos, guardado cifrado y
+  auditado sin valores, `credenciales_de`, URL de retorno y webhook, «Probar» y «Comprobar» honestos sin llamadas,
+  pasos desconocidos rechazados). Ajustadas: `test_conexiones` (pestañas por red), `test_tramites_objetivo` (redes con
+  Trámites) y `test_conexiones_documentacion` (dos campos más con documentación).
