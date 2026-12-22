@@ -145,9 +145,48 @@ class PerfilNegocioIA(ModeloBase):
     def get_apis(self):
         return self.apikeyia_set.filter(status=True).order_by('-id')
 
+class Marca(ModeloBase):
+    """Una marca de un cliente (lote 1 de «varias marcas por cliente», estudio en
+    `staging_diseno/propuestas/estudio_varias_marcas_2026-12-21.md`). El cliente sigue siendo `PerfilNegocioIA`
+    (claves, topes, consumo, agentes); cada marca guarda su identidad y una es la marca por defecto. Las cuentas,
+    productos, servicios, voz, borradores y piezas pueden apuntar a una marca; sin marca, usan la de por defecto. Toda
+    la app pide la marca a `crm/marcas.py`."""
+    perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='marcas', verbose_name='Cliente')
+    nombre = models.CharField('Nombre', max_length=200)
+    descripcion = models.TextField('A qué se dedica', blank=True, default='')
+    publico_objetivo = models.TextField('Público objetivo', blank=True, default='')
+    sitio_web = models.URLField('Sitio web', blank=True, default='')
+    localidad = models.CharField('Localidad', max_length=100, blank=True, default='')
+    industria = models.ForeignKey(Industria, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                  verbose_name='Industria')
+    actividad = models.ForeignKey(ActividadEconomica, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                  verbose_name='Actividad económica')
+    colores = models.JSONField('Colores', default=dict, blank=True,
+                               help_text='Principal y secundario de la marca: {"primario": "#RRGGBB", "secundario": "#RRGGBB"}.')
+    tipografia = models.CharField('Letra de la marca', max_length=20, choices=LETRAS_MARCA, blank=True, default='')
+    logo = models.FileField('Logo', upload_to='marca/logos/', max_length=600, blank=True, null=True,
+                            validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp']),
+                                        FileMaxSizeInMbValidator(10)])
+    por_defecto = models.BooleanField('Marca por defecto', default=False)
+
+    class Meta:
+        verbose_name = 'Marca'
+        verbose_name_plural = 'Marcas'
+        ordering = ['-por_defecto', 'nombre', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['perfil'], condition=models.Q(por_defecto=True, status=True),
+                                    name='marca_una_por_defecto'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
 # Productos personalizados del perfil IA
 class ProductoIA(ModeloBase):
     perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='productos')
+    marca = models.ForeignKey(Marca, on_delete=models.SET_NULL, null=True, blank=True, related_name='productos',
+                              verbose_name='Marca', help_text='Vacío: lo ven todas las marcas del cliente.')
     nombre = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
     precio = models.DecimalField(max_digits=10, decimal_places=2)
@@ -165,6 +204,8 @@ class ProductoIA(ModeloBase):
 # Servicios personalizados del perfil IA
 class ServicioIA(ModeloBase):
     perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='servicios')
+    marca = models.ForeignKey(Marca, on_delete=models.SET_NULL, null=True, blank=True, related_name='servicios',
+                              verbose_name='Marca', help_text='Vacío: lo ven todas las marcas del cliente.')
     nombre = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
     precio_referencial = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -3032,6 +3073,8 @@ class ExpertoMarca(ModeloBase):
 class MarcaEquipo(ModeloBase):
     """El equipo que usa una marca (`PerfilNegocioIA`) y su guía de voz."""
     perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='equipos_marca')
+    marca = models.ForeignKey(Marca, on_delete=models.CASCADE, null=True, blank=True, related_name='equipos',
+                              verbose_name='Marca', help_text='Vacío: es la voz de la marca por defecto del cliente.')
     equipo = models.ForeignKey(EquipoMarca, on_delete=models.PROTECT, related_name='marcas')
     version_vista = models.PositiveIntegerField(default=0, verbose_name='Última versión de la base que vio la marca')
     tono = models.CharField(max_length=60, blank=True, default='', verbose_name='Tono')

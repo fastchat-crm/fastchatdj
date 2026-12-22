@@ -115,6 +115,10 @@ class SesionWhatsApp(ModeloBase):
         related_name='sesiones', verbose_name='Colección RAG',
         help_text='Conocimiento RAG propio de esta sesión/número (independiente del agente).',
     )
+    marca = models.ForeignKey(
+        'crm.Marca', on_delete=models.SET_NULL, null=True, blank=True, related_name='cuentas', verbose_name='Marca',
+        help_text='La marca de esta cuenta. Vacío: la marca por defecto del dueño.',
+    )
     proveedor = models.CharField(
         max_length=20, choices=PROVEEDORES_SESION, default='baileys',
         verbose_name='Proveedor WhatsApp',
@@ -4125,6 +4129,8 @@ class PublicacionProgramada(ModeloBase):
 
     plan = models.ForeignKey(PlanContenido, on_delete=models.SET_NULL, null=True, blank=True, related_name='piezas',
                              verbose_name='Plan')
+    marca = models.ForeignKey('crm.Marca', on_delete=models.SET_NULL, null=True, blank=True, related_name='piezas',
+                              verbose_name='Marca')
     tipo = models.CharField('Tipo', max_length=12, choices=TIPO_CHOICES, default='publicacion')
     titulo = models.CharField('Título', max_length=120)
     texto = models.TextField('Texto', blank=True, default='')
@@ -4270,7 +4276,9 @@ class BorradorCrearIA(ModeloBase):
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='borradores_crear_ia',
                                 verbose_name='Usuario')
     perfil = models.ForeignKey('crm.PerfilNegocioIA', on_delete=models.SET_NULL, null=True, blank=True,
-                               related_name='+', verbose_name='Marca')
+                               related_name='+', verbose_name='Cliente')
+    marca = models.ForeignKey('crm.Marca', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                              verbose_name='Marca')
     tipo = models.CharField('Tipo', max_length=12, choices=TIPO_BORRADOR_IA_CHOICES, default='publicacion')
     titulo = models.CharField('Título', max_length=120, blank=True, default='')
     datos = models.JSONField('Estado de la pantalla', default=dict, blank=True)

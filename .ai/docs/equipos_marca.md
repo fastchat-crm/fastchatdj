@@ -230,3 +230,27 @@ marca (`PerfilNegocioIA`); este lote solo ordena quién la pide, sin cambio visi
   los lotes 1 y 2 los usos de marca que todavía leen por dueño: colores (`tema_resolucion`), logo
   (`identidad.logo_de`), bienvenida (`seguridad/view_bienvenida.py`), inicio (`seguridad/funciones_inicio*.py`) y el
   constructor (`crm/constructor/`).
+
+## Tabla `Marca` y columnas `marca` (lote 1 de «varias marcas», 22-dic-2026)
+
+Solo esquema: nadie lee ni escribe estas columnas todavía y no hay cambio visible. La migración la generó y aplicó el
+dueño (`makemigrations crm whatsapp` y `migrate`).
+
+- `crm.Marca` (hija de `PerfilNegocioIA`, `related_name='marcas'`): nombre, descripción, público objetivo, sitio web,
+  localidad, industria, actividad, `colores` (JSON con primario y secundario), `tipografia` (`LETRAS_MARCA`), `logo`
+  (png, jpg, jpeg o webp, hasta 10 MB) y `por_defecto`. Restricción `marca_una_por_defecto`: una sola marca por defecto
+  vigente por cliente.
+- Columnas `marca` opcionales (vacía = la marca por defecto del cliente): `ProductoIA`, `ServicioIA` (`SET_NULL`;
+  vacía también quiere decir «la ven todas las marcas»), `MarcaEquipo` (`CASCADE`), `SesionWhatsApp` (la marca de la
+  cuenta), `BorradorCrearIA` y `PublicacionProgramada` (`SET_NULL`). `BorradorCrearIA.perfil` pasa a llamarse
+  «Cliente» en el admin.
+- `MarcaEquipo` sigue con `marca_equipo_un_perfil` (una voz vigente por cliente). Pasar a una voz por marca va en el
+  lote 3 con su propia migración: en la misma migración que agrega `marca`, Django creaba la restricción nueva antes que
+  la columna y fallaba (intento del 22-dic deshecho por PostgreSQL, sin cambios en la base).
+- Migraciones: `crm/0085_marca_marcaequipo_marca_productoia_marca_and_more` y
+  `whatsapp/0097_borradorcrearia_marca_publicacionprogramada_marca_and_more`.
+- Pruebas: `crm/test_marcas.py` (`ModeloMarcaTest`, `MigracionMarcasTest`: la migración del lote solo crea `Marca` y
+  agrega columnas opcionales, y los modelos coinciden con las migraciones).
+- Lote 2: crear la marca por defecto de cada cliente con sus datos de hoy (script idempotente), y pasar a `Marca` las
+  lecturas y escrituras de la identidad por medio de `crm/marcas.py`, reflejando la marca por defecto en
+  `PerfilNegocioIA` para lo que lo usa como cliente (agentes, administración, inicio).

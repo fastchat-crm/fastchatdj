@@ -96,3 +96,108 @@ class PuertaTest(Base):
         pieza = PublicacionProgramada.objects.create(titulo='Reel', tipo='reel', programada_para=timezone.now())
         DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
         self.assertEqual(reel_clip.perfil_de_pieza(pieza), (self.dueno.pk, self.perfil))
+
+
+class ModeloMarcaTest(Base):
+    """Lote 1: la tabla `Marca` y las columnas `marca` (todas opcionales; vacías = la marca por defecto)."""
+
+    def test_una_sola_marca_por_defecto_por_cliente(self):
+        from django.db import IntegrityError, transaction
+        from crm.models import Marca
+        principal = Marca.objects.create(perfil=self.perfil, nombre='Café Aurora', por_defecto=True)
+        Marca.objects.create(perfil=self.perfil, nombre='Aurora Pastelería')
+        Marca.objects.create(perfil=self.perfil, nombre='Aurora Eventos')
+        Marca.objects.create(perfil=self.perfil_ajeno, nombre='Otra marca', por_defecto=True)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Marca.objects.create(perfil=self.perfil, nombre='Otra por defecto', por_defecto=True)
+        principal.status = False
+        principal.save()
+        Marca.objects.create(perfil=self.perfil, nombre='Nueva por defecto', por_defecto=True)
+        self.assertEqual(self.perfil.marcas.filter(status=True).count(), 3)
+
+    def test_la_voz_sigue_siendo_una_por_cliente_hasta_el_lote_3(self):
+        from django.db import IntegrityError, transaction
+        from crm.models import Marca, MarcaEquipo
+        uno = Marca.objects.create(perfil=self.perfil, nombre='Uno', por_defecto=True)
+        voz = MarcaEquipo.objects.create(perfil=self.perfil, marca=uno, equipo=self.base)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            MarcaEquipo.objects.create(perfil=self.perfil, equipo=self.base)
+        self.assertEqual(voz.marca, uno)
+
+    def test_las_columnas_nuevas_nacen_vacias(self):
+        from django.utils import timezone
+        from crm.models import ProductoIA, ServicioIA
+        from whatsapp.models import BorradorCrearIA, PublicacionProgramada
+        self.assertIsNone(self.sesion.marca)
+        producto = ProductoIA.objects.create(perfil=self.perfil, nombre='Café', precio=5)
+        servicio = ServicioIA.objects.create(perfil=self.perfil, nombre='Catación')
+        borrador = BorradorCrearIA.objects.create(usuario=self.dueno, perfil=self.perfil)
+        pieza = PublicacionProgramada.objects.create(titulo='Pieza', programada_para=timezone.now())
+        for fila in (producto, servicio, borrador, pieza):
+            self.assertIsNone(fila.marca_id, type(fila).__name__)
+
+    def test_dar_de_baja_una_marca_no_borra_lo_que_apunta_a_ella(self):
+        from crm.models import Marca, ProductoIA
+        marca = Marca.objects.create(perfil=self.perfil, nombre='Uno')
+        producto = ProductoIA.objects.create(perfil=self.perfil, marca=marca, nombre='Café', precio=5)
+        self.sesion.marca = marca
+        self.sesion.save()
+        marca.status = False
+        marca.save()
+        producto.refresh_from_db()
+        self.sesion.refresh_from_db()
+        self.assertEqual((producto.marca_id, self.sesion.marca_id), (marca.pk, marca.pk))
+
+    def test_el_logo_acepta_solo_imagenes(self):
+        from django.core.exceptions import ValidationError
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from crm.models import Marca
+        marca = Marca(perfil=self.perfil, nombre='Uno', logo=SimpleUploadedFile('logo.gif', b'GIF89a'))
+        with self.assertRaises(ValidationError) as error:
+            marca.full_clean()
+        self.assertIn('logo', error.exception.message_dict)
+
+    def test_los_nombres_de_restricciones_no_pasan_de_30_caracteres(self):
+        from crm.models import Marca, MarcaEquipo
+        for modelo in (Marca, MarcaEquipo):
+            for restriccion in modelo._meta.constraints:
+                self.assertLessEqual(len(restriccion.name), 30, restriccion.name)
+
+    def test_la_puerta_sigue_dando_el_perfil_de_siempre(self):
+        from crm.models import Marca
+        Marca.objects.create(perfil=self.perfil, nombre='Café Aurora', por_defecto=True)
+        self.assertEqual(marcas.marca_activa(self.supervisor), (self.perfil, 'supervisor'))
+        self.assertEqual(marcas.marca_de_cuenta(self.sesion), self.perfil)
+
+
+class MigracionMarcasTest(SimpleTestCase):
+    """Corre en el árbol ya migrado: la migración del lote 1 solo crea `Marca` y agrega columnas opcionales; los modelos
+    y las migraciones coinciden."""
+
+    def test_los_modelos_coinciden_con_las_migraciones(self):
+        import django.apps
+        from django.db.migrations.autodetector import MigrationAutodetector
+        from django.db.migrations.loader import MigrationLoader
+        from django.db.migrations.state import ProjectState
+        cargador = MigrationLoader(None, ignore_no_migrations=True)
+        detector = MigrationAutodetector(cargador.project_state(), ProjectState.from_apps(django.apps.apps))
+        cambios = detector.changes(graph=cargador.graph)
+        self.assertNotIn('crm', cambios)
+        self.assertNotIn('whatsapp', cambios)
+
+    def test_la_migracion_del_lote_1_solo_agrega(self):
+        from django.db.migrations.loader import MigrationLoader
+        cargador = MigrationLoader(None, ignore_no_migrations=True)
+        crea = [m for (app, _n), m in cargador.disk_migrations.items() if app == 'crm'
+                and any(op.__class__.__name__ == 'CreateModel' and op.name == 'Marca' for op in m.operations)]
+        self.assertEqual(len(crea), 1)
+        permitidas = {'CreateModel', 'AddField', 'AlterField', 'AddConstraint'}
+        lote = list(crea)
+        lote += [m for (app, _n), m in cargador.disk_migrations.items() if app == 'whatsapp'
+                 and any(op.__class__.__name__ == 'AddField' and op.name == 'marca' for op in m.operations)]
+        self.assertEqual(len(lote), 2)
+        for migracion in lote:
+            for op in migracion.operations:
+                self.assertIn(op.__class__.__name__, permitidas, (migracion.name, op))
+                if op.__class__.__name__ == 'AddField':
+                    self.assertTrue(op.field.null or op.field.has_default(), (migracion.name, op.name))
