@@ -109,7 +109,7 @@ class ActividadEconomicaForm(ModelFormBase):
 class ProductoIAForm(ModelFormBase):
     class Meta:
         model = ProductoIA
-        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil')
+        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil', 'marca')
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
@@ -123,7 +123,7 @@ class ProductoIAForm(ModelFormBase):
 class ServicioIAForm(ModelFormBase):
     class Meta:
         model = ServicioIA
-        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil')
+        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil', 'marca')
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
@@ -137,7 +137,7 @@ class ServicioIAForm(ModelFormBase):
 class RespuestaEntrenadaIAForm(ModelFormBase):
     class Meta:
         model = RespuestaEntrenadaIA
-        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil')
+        exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil', 'marca')
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False

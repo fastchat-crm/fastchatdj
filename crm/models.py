@@ -3092,7 +3092,9 @@ class MarcaEquipo(ModeloBase):
         verbose_name = 'Equipo de una marca'
         verbose_name_plural = 'Equipos de las marcas'
         constraints = [
-            models.UniqueConstraint(fields=['perfil'], condition=models.Q(status=True), name='marca_equipo_un_perfil'),
+            models.UniqueConstraint(fields=['perfil'], condition=models.Q(status=True, marca__isnull=True),
+                                    name='marca_equipo_un_perfil'),
+            models.UniqueConstraint(fields=['marca'], condition=models.Q(status=True), name='marca_equipo_una_marca'),
         ]
 
     def __str__(self):

@@ -277,3 +277,17 @@ Sin cambio visible: cada cliente sigue con una sola marca, la por defecto.
   `al_cambiar_empresa`.
 - Los formularios de Mi marca siguen siendo de `PerfilNegocioIA` (mismos nombres de campo en la plantilla); validan y
   la vista guarda con la puerta. Pasan a `Marca` en el lote 3, con el selector de marcas.
+
+## Varias marcas: base sin pantalla (lote 3a, 22-dic-2026)
+
+- Voz por marca: `MarcaEquipo` con `marca_equipo_una_marca` (una voz vigente por marca) y `marca_equipo_un_perfil` solo
+  para la voz sin marca (migración `crm/0086`). `marca_equipo_de(perfil, marca=None)`, `equipo_de` y
+  `marca_equipo_para_guardar` aceptan la marca; sin ella (o con la por defecto) dan la voz de la marca por defecto (la
+  suya o la que todavía no tiene marca).
+- `crm/marcas.py`: `marcas_de`, `marca_del_cliente` (solo marcas vigentes del cliente; ids raros dan None),
+  `cuentas_de`, `crear_marca` (vacía o copiando identidad, voz y ajustes; los productos no se copian), `renombrar`,
+  `usar_por_defecto` (la voz sin marca queda con la anterior; copia la nueva al perfil, tema y `Empresa`), `dar_de_baja`
+  (no la por defecto; sus cuentas vuelven a la por defecto) y `asignar_cuentas` (solo cuentas del dueño).
+- `ProductoIAForm` y `ServicioIAForm` excluyen `marca`: desde el lote 1 mostraban un selector con todas las marcas de
+  todos los clientes. La marca de un producto la pone la vista, nunca el navegador.
+- La pantalla (pestañas en Mi marca, «Cuentas de esta marca») es el lote 3b.

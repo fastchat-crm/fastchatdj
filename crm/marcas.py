@@ -175,3 +175,133 @@ def al_cambiar_empresa(empresa, usuario_id=None):
     for perfil in PerfilNegocioIA.objects.filter(usuario__in=empresa.responsables.all(), status=True):
         if _empresa_de(perfil.usuario_id) == empresa:
             actualizar_desde_el_perfil(perfil, usuario_id)
+
+
+TEXTO_SIN_NOMBRE = 'Escribe el nombre de la marca (hasta 200 caracteres).'
+TEXTO_NOMBRE_REPETIDO = 'Ya tienes una marca con ese nombre.'
+TEXTO_BAJA_POR_DEFECTO = 'Esta es tu marca por defecto. Elige otra como marca por defecto antes de darla de baja.'
+CAMPOS_COPIA = ('descripcion', 'publico_objetivo', 'sitio_web', 'localidad', 'industria_id', 'actividad_id', 'colores',
+                'tipografia')
+CAMPOS_VOZ = ('equipo_id', 'version_vista', 'tono', 'palabras_si', 'palabras_no', 'hashtags', 'cierre', 'usar_emojis',
+              'idioma', 'preferencias')
+
+
+def marcas_de(perfil):
+    """Las marcas vigentes del cliente, la por defecto primero (se crea si todavía no existe)."""
+    from crm.models import Marca
+    if marca_por_defecto(perfil) is None:
+        return []
+    return list(Marca.objects.filter(perfil=perfil, status=True).order_by('-por_defecto', 'nombre', 'id'))
+
+
+def marca_del_cliente(perfil, marca_id):
+    """La marca `marca_id` si es del cliente y está vigente; si no, None. Acepta lo que llega del navegador."""
+    from crm.models import Marca
+    texto = str(marca_id or '').strip()
+    if perfil is None or not (texto.isascii() and texto.isdigit() and len(texto) <= 18):
+        return None
+    return Marca.objects.filter(pk=int(texto), perfil=perfil, status=True).first()
+
+
+def cuentas_de(perfil):
+    """Las cuentas conectadas del dueño de la marca, las que se pueden asignar a una de sus marcas."""
+    from whatsapp.models import SesionWhatsApp
+    return SesionWhatsApp.objects.filter(usuario_id=perfil.usuario_id, status=True).order_by('proveedor', 'nombre', 'id')
+
+
+def _nombre_valido(perfil, nombre, excepto=None):
+    from crm.models import Marca
+    nombre = ' '.join(str(nombre or '').split())
+    if not nombre or len(nombre) > LARGOS['nombre']:
+        raise ValueError(TEXTO_SIN_NOMBRE)
+    repetidas = Marca.objects.filter(perfil=perfil, status=True, nombre__iexact=nombre)
+    if excepto is not None:
+        repetidas = repetidas.exclude(pk=excepto.pk)
+    if repetidas.exists():
+        raise ValueError(TEXTO_NOMBRE_REPETIDO)
+    return nombre
+
+
+def crear_marca(perfil, nombre, usuario_id=None, copiar_de=None):
+    """Una marca nueva del cliente, vacía o copiando la identidad y la voz de `copiar_de` (otra marca suya). Los
+    productos y servicios no se copian: los que no tienen marca ya los ven todas."""
+    from django.db import transaction
+    from crm import equipos_marca as eq
+    from crm.models import AjusteExpertoMarca, Marca, MarcaEquipo
+    marca_por_defecto(perfil)
+    nombre = _nombre_valido(perfil, nombre)
+    if copiar_de is not None and copiar_de.perfil_id != perfil.pk:
+        raise ValueError('Solo puedes copiar una de tus marcas.')
+    with transaction.atomic():
+        datos = {campo: getattr(copiar_de, campo) for campo in CAMPOS_COPIA} if copiar_de is not None else {}
+        marca = Marca(perfil=perfil, nombre=nombre, por_defecto=False, **datos)
+        if copiar_de is not None and copiar_de.logo:
+            marca.logo = copiar_de.logo.name
+        marca.save(usuario_id=usuario_id)
+        voz = eq.marca_equipo_de(perfil, copiar_de) if copiar_de is not None else None
+        if voz is not None:
+            nueva = MarcaEquipo(perfil=perfil, marca=marca, **{campo: getattr(voz, campo) for campo in CAMPOS_VOZ})
+            nueva.save(usuario_id=usuario_id)
+            for ajuste in voz.ajustes.filter(status=True):
+                AjusteExpertoMarca(marca_equipo=nueva, rol=ajuste.rol, activo=ajuste.activo,
+                                   nivel_detalle=ajuste.nivel_detalle, instrucciones_extra=ajuste.instrucciones_extra,
+                                   extras=ajuste.extras).save(usuario_id=usuario_id)
+    return marca
+
+
+def renombrar(marca, nombre, usuario_id=None):
+    return guardar_identidad(marca, usuario_id, nombre=_nombre_valido(marca.perfil, nombre, excepto=marca))
+
+
+def usar_por_defecto(marca, request):
+    """Deja `marca` como la marca por defecto del cliente y copia su identidad al perfil, al tema y a la `Empresa`. La
+    voz sin marca (la de antes de `crm.Marca`) queda con la marca por defecto anterior."""
+    from django.db import transaction
+    from crm.models import Marca, MarcaEquipo
+    if marca.por_defecto:
+        return marca
+    usuario_id = getattr(getattr(request, 'user', None), 'id', None)
+    with transaction.atomic():
+        anterior = marca_por_defecto(marca.perfil)
+        MarcaEquipo.objects.filter(perfil=marca.perfil, marca__isnull=True, status=True).update(marca=anterior)
+        Marca.objects.filter(pk=anterior.pk).update(por_defecto=False)
+        Marca.objects.filter(pk=marca.pk).update(por_defecto=True)
+        marca.refresh_from_db()
+        guardar_identidad(marca, usuario_id, **{campo: getattr(marca, campo) for campo, _o in CAMPOS_PERFIL})
+        guardar_colores(marca, colores_guardados(marca), request)
+        if marca.logo:
+            guardar_logo(marca, marca.logo.name, usuario_id)
+    return marca
+
+
+def dar_de_baja(marca, usuario_id=None):
+    """Da de baja una marca que no es la por defecto: sus cuentas vuelven a la marca por defecto y su voz se apaga."""
+    from django.db import transaction
+    from crm.models import MarcaEquipo
+    from whatsapp.models import SesionWhatsApp
+    if marca.por_defecto:
+        raise ValueError(TEXTO_BAJA_POR_DEFECTO)
+    with transaction.atomic():
+        SesionWhatsApp.objects.filter(marca=marca).update(marca=None)
+        for voz in MarcaEquipo.objects.filter(marca=marca, status=True):
+            voz.status = False
+            voz.save(usuario_id=usuario_id, update_fields=['status'])
+        marca.status = False
+        marca.save(usuario_id=usuario_id, update_fields=['status'])
+    return marca
+
+
+def asignar_cuentas(marca, ids_cuentas, usuario_id=None):
+    """Las cuentas marcadas quedan con `marca`; las que tenía y ya no están marcadas vuelven a la marca por defecto.
+    Solo cuentan las cuentas del dueño de la marca. Devuelve cuántas cuentas cambiaron."""
+    from django.db import transaction
+    pedidas = {str(valor) for valor in ids_cuentas or []}
+    cambios = 0
+    with transaction.atomic():
+        for cuenta in cuentas_de(marca.perfil).select_for_update():
+            destino = marca.pk if str(cuenta.pk) in pedidas else (None if cuenta.marca_id == marca.pk else cuenta.marca_id)
+            if cuenta.marca_id != destino:
+                cuenta.marca_id = destino
+                cuenta.save(usuario_id=usuario_id, update_fields=['marca'])
+                cambios += 1
+    return cambios

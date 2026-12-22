@@ -152,25 +152,30 @@ def predeterminada():
     return bases().filter(predeterminada=True, estado='publicada').first()
 
 
-def marca_equipo_de(perfil):
+def marca_equipo_de(perfil, marca=None):
+    """La voz de una marca del cliente. Sin `marca` (o con la marca por defecto), la de la marca por defecto: la que
+    tiene esa marca o la que todavía no tiene marca (la de antes de `crm.Marca`)."""
     from .models import MarcaEquipo
-    return MarcaEquipo.objects.filter(perfil=perfil, status=True).select_related('equipo').first()
+    filas = MarcaEquipo.objects.filter(perfil=perfil, status=True).select_related('equipo')
+    if marca is not None and not marca.por_defecto:
+        return filas.filter(marca=marca).first()
+    return filas.filter(Q(marca__isnull=True) | Q(marca__por_defecto=True, marca__status=True)).order_by('marca_id').first()
 
 
-def equipo_de(perfil):
+def equipo_de(perfil, marca=None):
     """(marca_equipo o None, base) que usa la marca. Sin registro propio, la base predeterminada (puede ser None)."""
-    marca_equipo = marca_equipo_de(perfil)
+    marca_equipo = marca_equipo_de(perfil, marca)
     if marca_equipo is not None and marca_equipo.equipo.status:
         return marca_equipo, marca_equipo.equipo
     return None, predeterminada()
 
 
-def marca_equipo_para_guardar(perfil, base):
-    """El registro de la marca, creado con la base predeterminada la primera vez que guarda algo."""
+def marca_equipo_para_guardar(perfil, base, marca=None):
+    """La voz de la marca, creada con la base predeterminada la primera vez que guarda algo."""
     from .models import MarcaEquipo
-    marca_equipo = marca_equipo_de(perfil)
+    marca_equipo = marca_equipo_de(perfil, marca)
     if marca_equipo is None:
-        marca_equipo = MarcaEquipo.objects.create(perfil=perfil, equipo=base, version_vista=base.version)
+        marca_equipo = MarcaEquipo.objects.create(perfil=perfil, marca=marca, equipo=base, version_vista=base.version)
     return marca_equipo
 
 

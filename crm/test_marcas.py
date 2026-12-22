@@ -115,14 +115,18 @@ class ModeloMarcaTest(Base):
         Marca.objects.create(perfil=self.perfil, nombre='Nueva por defecto', por_defecto=True)
         self.assertEqual(self.perfil.marcas.filter(status=True).count(), 3)
 
-    def test_la_voz_sigue_siendo_una_por_cliente_hasta_el_lote_3(self):
+    def test_la_voz_es_una_por_marca_y_una_sin_marca_por_cliente(self):
         from django.db import IntegrityError, transaction
         from crm.models import Marca, MarcaEquipo
         uno = Marca.objects.create(perfil=self.perfil, nombre='Uno', por_defecto=True)
-        voz = MarcaEquipo.objects.create(perfil=self.perfil, marca=uno, equipo=self.base)
+        dos = Marca.objects.create(perfil=self.perfil, nombre='Dos')
+        MarcaEquipo.objects.create(perfil=self.perfil, equipo=self.base)
+        MarcaEquipo.objects.create(perfil=self.perfil, marca=uno, equipo=self.base)
+        MarcaEquipo.objects.create(perfil=self.perfil, marca=dos, equipo=self.base)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            MarcaEquipo.objects.create(perfil=self.perfil, marca=dos, equipo=self.base)
         with self.assertRaises(IntegrityError), transaction.atomic():
             MarcaEquipo.objects.create(perfil=self.perfil, equipo=self.base)
-        self.assertEqual(voz.marca, uno)
 
     def test_las_columnas_nuevas_nacen_vacias(self):
         from django.utils import timezone
@@ -364,3 +368,104 @@ class PantallasMarcaTest(MarcaPorDefectoTest):
         self.assertEqual((marca.publico_objetivo, marca.localidad), ('Oficinistas', 'Quito'))
         self.assertEqual((self.perfil.publico_objetivo, self.perfil.localidad, self.perfil.nombre_empresa),
                          ('Oficinistas', 'Quito', 'Aurora Café'))
+
+
+class VariasMarcasTest(Base):
+    """Lote 3a: crear, copiar, elegir la por defecto, dar de baja y asignar cuentas; la voz es una por marca."""
+
+    def test_crear_una_marca_vacia_y_validar_el_nombre(self):
+        nueva = marcas.crear_marca(self.perfil, '  Aurora   Pastelería ', self.dueno.pk)
+        self.assertEqual((nueva.nombre, nueva.por_defecto, nueva.descripcion), ('Aurora Pastelería', False, ''))
+        self.assertEqual([m.nombre for m in marcas.marcas_de(self.perfil)], ['Café Aurora', 'Aurora Pastelería'])
+        for nombre in ('', '   ', 'x' * 201):
+            with self.assertRaisesMessage(ValueError, marcas.TEXTO_SIN_NOMBRE):
+                marcas.crear_marca(self.perfil, nombre)
+        with self.assertRaisesMessage(ValueError, marcas.TEXTO_NOMBRE_REPETIDO):
+            marcas.crear_marca(self.perfil, 'aurora pastelería')
+        with self.assertRaisesMessage(ValueError, 'Solo puedes copiar una de tus marcas.'):
+            marcas.crear_marca(self.perfil, 'Otra', copiar_de=marcas.marca_por_defecto(self.perfil_ajeno))
+
+    def test_copiar_lleva_identidad_voz_y_ajustes(self):
+        from crm.models import AjusteExpertoMarca
+        principal = marcas.marca_por_defecto(self.perfil)
+        marcas.guardar_identidad(principal, self.dueno.pk, descripcion='Café de especialidad', tipografia='elegante')
+        voz = eq.marca_equipo_para_guardar(self.perfil, self.base)
+        voz.tono, voz.hashtags = 'Cercano', '#CafeAurora'
+        voz.save()
+        AjusteExpertoMarca.objects.create(marca_equipo=voz, rol='redactor', instrucciones_extra='Frases cortas')
+        copia = marcas.crear_marca(self.perfil, 'Aurora Eventos', self.dueno.pk, copiar_de=principal)
+        self.assertEqual((copia.descripcion, copia.tipografia), ('Café de especialidad', 'elegante'))
+        voz_copia = eq.marca_equipo_de(self.perfil, copia)
+        self.assertNotEqual(voz_copia.pk, voz.pk)
+        self.assertEqual((voz_copia.tono, voz_copia.hashtags, voz_copia.marca_id), ('Cercano', '#CafeAurora', copia.pk))
+        self.assertEqual(voz_copia.ajustes.get().instrucciones_extra, 'Frases cortas')
+        self.assertEqual(eq.marca_equipo_de(self.perfil).pk, voz.pk)
+
+    def test_marca_del_cliente_solo_da_las_suyas(self):
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        ajena = marcas.marca_por_defecto(self.perfil_ajeno)
+        self.assertEqual(marcas.marca_del_cliente(self.perfil, str(nueva.pk)), nueva)
+        for valor in (ajena.pk, '', None, 'abc', '-1', '1 OR 1=1', '9' * 40, 999999):
+            self.assertIsNone(marcas.marca_del_cliente(self.perfil, valor), valor)
+
+    def test_usar_por_defecto_cambia_la_marca_que_ven_el_perfil_y_la_ia(self):
+        from crm import tema_resolucion as tema
+        from crm.models import Marca
+        principal = marcas.marca_por_defecto(self.perfil)
+        voz_vieja = eq.marca_equipo_para_guardar(self.perfil, self.base)
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería', self.dueno.pk)
+        marcas.guardar_identidad(nueva, self.dueno.pk, descripcion='Postres')
+        marcas.guardar_colores(nueva, ('#112233', '#445566'), None)
+        voz_nueva = eq.marca_equipo_para_guardar(self.perfil, self.base, nueva)
+        marcas.usar_por_defecto(nueva, None)
+        self.assertEqual(list(Marca.objects.filter(perfil=self.perfil, por_defecto=True).values_list('pk', flat=True)),
+                         [nueva.pk])
+        self.perfil.refresh_from_db()
+        self.assertEqual((self.perfil.nombre_empresa, self.perfil.descripcion_empresa), ('Aurora Pastelería', 'Postres'))
+        self.assertEqual(tema._leer_guardado(self.dueno.pk), ('#112233', '#445566'))
+        voz_vieja.refresh_from_db()
+        self.assertEqual(voz_vieja.marca_id, principal.pk)
+        self.assertEqual(eq.marca_equipo_de(self.perfil).pk, voz_nueva.pk)
+        principal.refresh_from_db()
+        self.assertEqual(eq.marca_equipo_de(self.perfil, principal).pk, voz_vieja.pk)
+        self.assertEqual(marcas.marca_por_defecto(self.perfil), nueva)
+
+    def test_dar_de_baja_devuelve_las_cuentas_a_la_marca_por_defecto(self):
+        principal = marcas.marca_por_defecto(self.perfil)
+        with self.assertRaisesMessage(ValueError, marcas.TEXTO_BAJA_POR_DEFECTO):
+            marcas.dar_de_baja(principal)
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        voz = eq.marca_equipo_para_guardar(self.perfil, self.base, nueva)
+        marcas.asignar_cuentas(nueva, [self.sesion.pk])
+        marcas.dar_de_baja(nueva, self.dueno.pk)
+        self.sesion.refresh_from_db()
+        voz.refresh_from_db()
+        self.assertIsNone(self.sesion.marca_id)
+        self.assertFalse(voz.status)
+        self.assertEqual([m.pk for m in marcas.marcas_de(self.perfil)], [principal.pk])
+        otra = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        self.assertNotEqual(otra.pk, nueva.pk)
+
+    def test_asignar_cuentas_solo_toca_las_del_dueno(self):
+        from whatsapp.models import SesionWhatsApp
+        segunda = SesionWhatsApp.objects.create(nombre='Aurora Postres', proveedor='facebook', estado='conectado',
+                                                usuario=self.dueno, session_id='fb-aurora')
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        self.assertEqual(marcas.asignar_cuentas(nueva, [segunda.pk, self.sesion_ajena.pk, 'x']), 1)
+        segunda.refresh_from_db()
+        self.sesion_ajena.refresh_from_db()
+        self.assertEqual((segunda.marca_id, self.sesion_ajena.marca_id), (nueva.pk, None))
+        self.assertEqual(marcas.asignar_cuentas(nueva, [self.sesion.pk]), 2)
+        segunda.refresh_from_db()
+        self.sesion.refresh_from_db()
+        self.assertEqual((segunda.marca_id, self.sesion.marca_id), (None, nueva.pk))
+        self.assertEqual([c.pk for c in marcas.cuentas_de(self.perfil)], sorted([c.pk for c in (self.sesion, segunda)],
+                         key=lambda pk: (SesionWhatsApp.objects.get(pk=pk).proveedor,)))
+
+    def test_renombrar_valida_como_al_crear(self):
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        with self.assertRaisesMessage(ValueError, marcas.TEXTO_NOMBRE_REPETIDO):
+            marcas.renombrar(nueva, 'café aurora')
+        marcas.renombrar(nueva, 'Aurora Postres')
+        nueva.refresh_from_db()
+        self.assertEqual(nueva.nombre, 'Aurora Postres')

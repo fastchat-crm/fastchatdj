@@ -186,3 +186,16 @@ class MiMarcaTest(Pantallas):
         respuesta = self.entrar(self.dueno).post(URL, datos)
         self.assertEqual(respuesta.status_code, 200)
         self.assertFalse(ProductoIA.objects.filter(perfil=self.perfil, nombre='Taza').exists())
+
+    def test_el_formulario_de_productos_no_ofrece_marcas_de_otros_clientes(self):
+        from crm import marcas
+        from crm.forms import ProductoIAForm, ServicioIAForm
+        from crm.models import ProductoIA
+        ajena = marcas.marca_por_defecto(self.perfil_ajeno)
+        for formulario in (ProductoIAForm, ServicioIAForm):
+            self.assertNotIn('marca', formulario().fields)
+        html = self.entrar(self.dueno).get(URL, {'action': 'addproducto'}).content.decode()
+        self.assertNotIn(ajena.nombre, html)
+        datos = {'action': 'addproducto', 'nombre': 'Taza', 'precio': '5', 'marca': ajena.pk}
+        self.assertEqual(self.post(self.dueno, datos), [{'error': False, 'reload': True}])
+        self.assertIsNone(ProductoIA.objects.get(perfil=self.perfil, nombre='Taza').marca_id)
