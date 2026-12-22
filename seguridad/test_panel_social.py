@@ -93,7 +93,7 @@ class TextosTest(SimpleTestCase):
             if ruta != 'templates/seguridad/index.html':
                 self.assertNotIn('style=', texto, ruta)
         inicio = leer('templates/seguridad/index.html')
-        self.assertIn('/static/css/seguridad/panel_social.css?v1.8', inicio)
+        self.assertIn('/static/css/seguridad/panel_social.css?v1.9', inicio)
         self.assertNotIn('modalGuiaFunciones', inicio)
         self.assertIn("{% include 'seguridad/_puntaje_inicio.html' %}", leer('templates/seguridad/_guia_inicio.html'))
 

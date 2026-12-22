@@ -217,7 +217,7 @@
                         {% endif %}
                         {% if request.user.is_superuser and l.is_active and l.pk != request.user.pk %}
                             <div class="text-end mt-2">
-                                <form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ l.pk }}"><input type="hidden" name="path" value="{{ request.path }}"><button type="submit" class="btn btn-light btn-sm"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i>Entrar como</button></form>
+                                <form method="post" action="/seguridad/cambiar-sesion/" data-un-envio class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ l.pk }}"><input type="hidden" name="path" value="{{ request.path }}"><button type="submit" class="btn btn-light btn-sm"><i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i>Entrar como</button></form>
                             </div>
                         {% endif %}
 

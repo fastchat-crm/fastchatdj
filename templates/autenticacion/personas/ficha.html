@@ -17,7 +17,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <a class="btn btn-light btn-sm" href="{{ request.path }}"><i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Volver a Clientes</a>
                 {% if puede_suplantar %}
-                    <form method="post" action="/seguridad/cambiar-sesion/" class="d-inline">
+                    <form method="post" action="/seguridad/cambiar-sesion/" data-un-envio class="d-inline">
                         {% csrf_token %}
                         <input type="hidden" name="pk" value="{{ cliente.pk }}">
                         <input type="hidden" name="path" value="{{ request.get_full_path }}">

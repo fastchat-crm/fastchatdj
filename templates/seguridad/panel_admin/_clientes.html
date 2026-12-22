@@ -16,7 +16,7 @@
                     <span class="pa-fila-nombre"><strong>{{ f.nombre }}</strong><span class="ps-tenue">{% if f.cuentas %}{{ f.conectadas }} de {{ f.cuentas }} {% if f.cuentas == 1 %}cuenta conectada{% else %}cuentas conectadas{% endif %}{% else %}Sin cuentas{% endif %}</span></span>
                     <span class="pa-motivos">{% for m in f.motivos %}<span class="pa-motivo pa-motivo-{{ m.clave }}">{{ m.texto }}</span>{% endfor %}</span>
                     {% if f.entrar %}
-                        <form method="post" action="/seguridad/cambiar-sesion/" class="pa-fila-accion">{% csrf_token %}<input type="hidden" name="pk" value="{{ f.entrar.pk }}"><input type="hidden" name="path" value="{{ f.entrar.path }}"><button type="submit" class="btn btn-light btn-sm" aria-label="Entrar como {{ f.nombre }}"><i class="fa fa-right-to-bracket" aria-hidden="true"></i>Entrar como</button></form>
+                        <form method="post" action="/seguridad/cambiar-sesion/" data-un-envio class="pa-fila-accion">{% csrf_token %}<input type="hidden" name="pk" value="{{ f.entrar.pk }}"><input type="hidden" name="path" value="{{ f.entrar.path }}"><button type="submit" class="btn btn-light btn-sm" aria-label="Entrar como {{ f.nombre }}"><i class="fa fa-right-to-bracket" aria-hidden="true"></i>Entrar como</button></form>
                     {% elif f.url %}
                         <a class="btn btn-light btn-sm pa-fila-accion" href="{{ f.url }}" aria-label="Ver {{ f.nombre }} en el resumen">Ver</a>
                     {% endif %}
