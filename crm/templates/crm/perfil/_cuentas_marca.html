@@ -1,0 +1,30 @@
+<form method="post" action="{{ ruta }}" class="card mm-tarjeta mm-cuentas" id="mm-form-cuentas">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="asignar_cuentas">
+    <fieldset class="card-body" {% if not marca.puede_editar %}disabled{% endif %}>
+        <h4 class="mm-titulo-2 mt-0">Cuentas de esta marca</h4>
+        <p class="mm-ayuda">Las publicaciones y respuestas de estas cuentas usan el logo, los colores y el tono de «{{ marca_sel.nombre|default:'Sin nombre' }}». Las cuentas sin marca usan la marca por defecto.</p>
+        {% if cuentas_marca %}
+            <div class="row g-2">
+                {% for fila in cuentas_marca %}
+                    <div class="col-12 col-md-6">
+                        <div class="form-check mm-cuenta">
+                            <input class="form-check-input" type="checkbox" name="cuentas" value="{{ fila.cuenta.pk }}" id="mm-cuenta-{{ fila.cuenta.pk }}"{% if fila.marcada %} checked{% endif %}>
+                            <label class="form-check-label" for="mm-cuenta-{{ fila.cuenta.pk }}">
+                                <b>{{ fila.cuenta.nombre|default:fila.cuenta.numero|default:'Cuenta sin nombre' }}</b>
+                                <span class="mm-cuenta-red">{{ fila.cuenta.get_proveedor_display|capfirst }}{% if fila.otra %} · hoy en «{{ fila.otra }}»{% endif %}</span>
+                            </label>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+            {% if marca.puede_editar %}
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-save me-1" aria-hidden="true"></i>Guardar cuentas</button>
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="mb-0">Todavía no tienes cuentas conectadas. Conéctalas en Redes conectadas y vuelve aquí para elegir su marca.</p>
+        {% endif %}
+    </fieldset>
+</form>

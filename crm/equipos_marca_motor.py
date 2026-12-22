@@ -99,7 +99,7 @@ def datos_de_marca(perfil, marca_equipo):
     from . import marcas
     from .funciones_manual_marca import texto_para_motor
     voz = marca_equipo
-    marca = marcas.marca_por_defecto(perfil)
+    marca = marcas.marca_de(perfil)
     return DatosMarca(
         nombre=marca.nombre, industria=marca.industria.nombre if marca.industria_id else '',
         ubicacion=marca.localidad, descripcion=marca.descripcion, publico=marca.publico_objetivo,
@@ -107,7 +107,8 @@ def datos_de_marca(perfil, marca_equipo):
         palabras_si=getattr(voz, 'palabras_si', ''), palabras_no=getattr(voz, 'palabras_no', ''),
         hashtags=getattr(voz, 'hashtags', ''), cierre=getattr(voz, 'cierre', ''), emojis=getattr(voz, 'usar_emojis', True),
         preferencias=(getattr(voz, 'preferencias', None) or {}),
-        productos=[p.nombre for p in perfil.get_productos()[:10]], servicios=[s.nombre for s in perfil.get_servicios()[:10]],
+        productos=[p.nombre for p in marcas.productos_de(marca)[:10]],
+        servicios=[s.nombre for s in marcas.servicios_de(marca)[:10]],
         colores=identidad.lista_para_motor(perfil, marca_equipo),
         manual=texto_para_motor(getattr(voz, 'preferencias', None) or {}))
 

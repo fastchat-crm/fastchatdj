@@ -25,7 +25,8 @@ MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de l
 ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', 'guardar_tipografia', 'actualizar_perfil_negocio',
                         'addproducto', 'changeproducto', 'deleteproducto', 'addservicio', 'changeservicio',
                         'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta', 'guardar_manual',
-                        'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual') + tuple(funciones_marca_ia.ACCIONES)
+                        'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual', 'crear_marca', 'renombrar_marca',
+                        'usar_por_defecto', 'baja_marca', 'asignar_cuentas') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -53,10 +54,16 @@ def perfil_empresa(request):
     }
     addData(request, data)
 
+    ficha = None
     try:
         perfil, _rol = marcas.marca_activa(request.user)
         if perfil is None:
             perfil, creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
+        marca_sel = (marcas.marca_del_cliente(perfil, request.POST.get('marca') or request.GET.get('marca'))
+                     or marcas.marca_por_defecto(perfil))
+        ficha = marcas.fijar(marca_sel)
+        varias = len(marcas.marcas_de(perfil)) > 1
+        data['ruta'] = f'{request.path}?marca={marca_sel.pk}'
 
         if request.method == 'POST':
             res_json = []
@@ -91,7 +98,7 @@ def perfil_empresa(request):
                         form = MarcaForm(request.POST, instance=perfil)
                         if not form.is_valid():
                             raise FormError(form)
-                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id,
+                        marcas.guardar_identidad(marca_sel, request.user.id,
                                                  nombre=form.cleaned_data['nombre_empresa'],
                                                  descripcion=form.cleaned_data['descripcion_empresa'])
                         aviso = ''
@@ -114,7 +121,7 @@ def perfil_empresa(request):
                         if not form.is_valid():
                             raise FormError(form)
                         datos = form.cleaned_data
-                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id,
+                        marcas.guardar_identidad(marca_sel, request.user.id,
                                                  industria_id=datos['industria'].pk if datos['industria'] else None,
                                                  actividad_id=datos['actividad'].pk if datos['actividad'] else None,
                                                  publico_objetivo=datos['publico_objetivo'],
@@ -131,9 +138,41 @@ def perfil_empresa(request):
                         letra = request.POST.get('tipografia') or ''
                         if letra not in dict(funciones_marca.LETRAS):
                             raise ValueError('Elige una letra de la lista.')
-                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id, tipografia=letra)
+                        marcas.guardar_identidad(marca_sel, request.user.id, tipografia=letra)
                         log(f"Eligió la letra «{letra}» para su marca", request, 'change', obj=perfil.pk)
                         messages.success(request, "Letra de tu marca guardada.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'crear_marca':
+                        origen = request.POST.get('copiar_de') or ''
+                        copiar = marcas.marca_del_cliente(perfil, origen) if origen else None
+                        if origen and copiar is None:
+                            raise ValueError('Elige una de tus marcas para copiar.')
+                        nueva = marcas.crear_marca(perfil, request.POST.get('nombre'), request.user.id, copiar_de=copiar)
+                        log(f"Creó la marca «{nueva.nombre}»", request, 'add', obj=nueva.pk)
+                        messages.success(request, f"Marca «{nueva.nombre}» creada. Completa su logo, colores y material.")
+                        res_json.append({'error': False, 'to': f'{request.path}?marca={nueva.pk}'})
+                    elif action == 'renombrar_marca':
+                        anterior = marca_sel.nombre
+                        marcas.renombrar(marca_sel, request.POST.get('nombre'), request.user.id)
+                        log(f"Renombró la marca «{anterior}» a «{marca_sel.nombre}»", request, 'change', obj=marca_sel.pk)
+                        messages.success(request, "Nombre de la marca guardado.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'usar_por_defecto':
+                        marcas.usar_por_defecto(marca_sel, request)
+                        log(f"Dejó «{marca_sel.nombre}» como marca por defecto", request, 'change', obj=marca_sel.pk)
+                        messages.success(request, f"«{marca_sel.nombre}» es ahora tu marca por defecto.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'baja_marca':
+                        nombre = marca_sel.nombre
+                        marcas.dar_de_baja(marca_sel, request.user.id)
+                        log(f"Dio de baja la marca «{nombre}»", request, 'del', obj=marca_sel.pk)
+                        messages.success(request, f"Marca «{nombre}» dada de baja. Sus cuentas usan ahora la marca por defecto.")
+                        res_json.append({'error': False, 'to': request.path})
+                    elif action == 'asignar_cuentas':
+                        cambios = marcas.asignar_cuentas(marca_sel, request.POST.getlist('cuentas'), request.user.id)
+                        log(f"Asignó cuentas a la marca «{marca_sel.nombre}» ({cambios} cambios)", request, 'change',
+                            obj=marca_sel.pk)
+                        messages.success(request, f"Cuentas de «{marca_sel.nombre}» guardadas.")
                         res_json.append({'error': False, 'reload': True})
                     elif action == 'guardar_manual':
                         _marca_equipo, base = eq.equipo_de(perfil)
@@ -175,9 +214,10 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'addproducto':
-                        form = ProductoIAForm(request.POST, request.FILES, request=request)
+                        form = ProductoIAForm(request.POST, request.FILES, request=request, varias_marcas=varias)
                         if form.is_valid():
                             form.instance.perfil = perfil
+                            form.instance.marca = funciones_marca.marca_del_catalogo(form, marca_sel)
                             form.save()
                             log(f"Registro un producto IA {form.instance.__str__()}", request, "add",
                                 obj=form.instance.id)
@@ -186,8 +226,10 @@ def perfil_empresa(request):
                             raise FormError(form)
                     elif action == 'changeproducto':
                         filtro = _del_perfil(ProductoIA, perfil, int(request.POST['pk']))
-                        form = ProductoIAForm(request.POST, request.FILES, instance=filtro, request=request)
+                        form = ProductoIAForm(request.POST, request.FILES, instance=filtro, request=request,
+                                              varias_marcas=varias)
                         if form.is_valid() and filtro:
+                            form.instance.marca = funciones_marca.marca_del_catalogo(form, marca_sel)
                             form.save()
                             log(f"Edito un producto IA  {form.instance.__str__()}", request, "change",
                                 obj=form.instance.id)
@@ -202,9 +244,10 @@ def perfil_empresa(request):
                         messages.success(request, f"Registro Eliminado")
                         res_json = {"error": False}
                     elif action == 'addservicio':
-                        form = ServicioIAForm(request.POST, request.FILES, request=request)
+                        form = ServicioIAForm(request.POST, request.FILES, request=request, varias_marcas=varias)
                         if form.is_valid():
                             form.instance.perfil = perfil
+                            form.instance.marca = funciones_marca.marca_del_catalogo(form, marca_sel)
                             form.save()
                             log(f"Registro un servicio IA {form.instance.__str__()}", request, "add",
                                 obj=form.instance.id)
@@ -213,8 +256,10 @@ def perfil_empresa(request):
                             raise FormError(form)
                     elif action == 'changeservicio':
                         filtro = _del_perfil(ServicioIA, perfil, int(request.POST['pk']))
-                        form = ServicioIAForm(request.POST, request.FILES, instance=filtro, request=request)
+                        form = ServicioIAForm(request.POST, request.FILES, instance=filtro, request=request,
+                                              varias_marcas=varias)
                         if form.is_valid() and filtro:
+                            form.instance.marca = funciones_marca.marca_del_catalogo(form, marca_sel)
                             form.save()
                             log(f"Edito un servicio IA  {form.instance.__str__()}", request, "change",
                                 obj=form.instance.id)
@@ -295,7 +340,7 @@ def perfil_empresa(request):
                 data["action"] = action = request.GET['action']
                 if action == 'addproducto':
                     try:
-                        data["form"] = ProductoIAForm()
+                        data["form"] = ProductoIAForm(varias_marcas=varias)
                         template = get_template("crm/perfil/producto/form.html")
                         return JsonResponse({"result": True, 'data': template.render(data)})
                     except Exception as ex:
@@ -305,14 +350,14 @@ def perfil_empresa(request):
                         pk = int(request.GET['id'])
                         filtro = _del_perfil(ProductoIA, perfil, pk)
                         data["filtro"] = filtro
-                        data["form"] = ProductoIAForm(instance=filtro)
+                        data["form"] = ProductoIAForm(instance=filtro, varias_marcas=varias)
                         template = get_template("crm/perfil/producto/form.html")
                         return JsonResponse({"result": True, 'data': template.render(data)})
                     except Exception as ex:
                         return JsonResponse({"result": False, 'message': str(ex)})
                 elif action == 'addservicio':
                     try:
-                        data["form"] = ServicioIAForm()
+                        data["form"] = ServicioIAForm(varias_marcas=varias)
                         template = get_template("crm/perfil/servicio/form.html")
                         return JsonResponse({"result": True, 'data': template.render(data)})
                     except Exception as ex:
@@ -322,7 +367,7 @@ def perfil_empresa(request):
                         pk = int(request.GET['id'])
                         filtro = _del_perfil(ServicioIA, perfil, pk)
                         data["filtro"] = filtro
-                        data["form"] = ServicioIAForm(instance=filtro)
+                        data["form"] = ServicioIAForm(instance=filtro, varias_marcas=varias)
                         template = get_template("crm/perfil/servicio/form.html")
                         return JsonResponse({"result": True, 'data': template.render(data)})
                     except Exception as ex:
@@ -383,10 +428,14 @@ def perfil_empresa(request):
 
             data['perfil'] = perfil
             data['marca'] = funciones_marca.datos_pantalla(perfil, request.user)
-            data['form_marca'] = MarcaForm(instance=perfil)
-            data['form_material'] = MaterialMarcaForm(instance=perfil)
-            data['productos'] = funciones_marca.tarjetas(perfil.get_productos(), 'precio')
-            data['servicios'] = funciones_marca.tarjetas(perfil.get_servicios(), 'precio_referencial')
+            data['marca_sel'] = marca_sel
+            data['ruta_base'] = request.path
+            data['marcas_lista'] = marcas.marcas_de(perfil)
+            data['cuentas_marca'] = funciones_marca.cuentas_de_la_marca(perfil, marca_sel)
+            data['form_marca'] = MarcaForm(instance=perfil, initial=funciones_marca.inicial_marca(marca_sel))
+            data['form_material'] = MaterialMarcaForm(instance=perfil, initial=funciones_marca.inicial_material(marca_sel))
+            data['productos'] = funciones_marca.tarjetas(marcas.productos_de(marca_sel), 'precio')
+            data['servicios'] = funciones_marca.tarjetas(marcas.servicios_de(marca_sel), 'precio_referencial')
             data['respuestas'] = perfil.get_respuestas()
             data['puede_catalogos'] = _puede_editar_catalogos(request.user)
             data.update(funciones_marca_ia.datos_pantalla(perfil, request))
@@ -395,5 +444,7 @@ def perfil_empresa(request):
         error_line = sys.exc_info()[-1].tb_lineno
         messages.error(request, f"Error inesperado: {ex} - Línea {error_line}")
         return redirect('/panel/')
+    finally:
+        marcas.soltar(ficha)
 
     return render(request, 'crm/perfil/view.html', data)

@@ -291,3 +291,20 @@ Sin cambio visible: cada cliente sigue con una sola marca, la por defecto.
 - `ProductoIAForm` y `ServicioIAForm` excluyen `marca`: desde el lote 1 mostraban un selector con todas las marcas de
   todos los clientes. La marca de un producto la pone la vista, nunca el navegador.
 - La pantalla (pestañas en Mi marca, «Cuentas de esta marca») es el lote 3b.
+
+## Mi marca con varias marcas (lote 3b, 22-dic-2026)
+
+- Pestañas arriba (`crm/templates/crm/perfil/_marcas.html`): una por marca, estrella en la por defecto, «+ Nueva marca»
+  (vacía o copia), «Usar por defecto», «Renombrar» y «Dar de baja» (no en la por defecto). Bloque «Cuentas de esta
+  marca» (`_cuentas_marca.html`) con las cuentas del dueño; las que no tienen marca usan la por defecto.
+- La marca elegida viaja en la dirección: `?marca=N` en `ruta` (acción de todos los formularios) y `data-marca` para
+  `mi_marca.js` (v1.2). La vista la resuelve con `marcas.marca_del_cliente` (una ajena o un id raro dan la por defecto)
+  y la fija para la petición con `marcas.fijar`/`soltar`; `marcas.marca_de(perfil)` la entrega a la voz
+  (`marca_equipo_de`), el manual, los especialistas, «Cómo escribe la IA», «Probar IA», colores, logo y
+  `datos_de_marca`. Fuera de Mi marca no se fija nada y todo sigue con la por defecto.
+- Acciones nuevas en `ACCIONES_DE_LA_MARCA` (dueño o supervisor, `eq.exigir_ajustar`): `crear_marca`,
+  `renombrar_marca`, `usar_por_defecto`, `baja_marca`, `asignar_cuentas`. Logo y colores siguen solo del dueño.
+- Productos y servicios: con más de una marca el formulario suma «Para todas mis marcas» (`para_todas`); sin marcarlo
+  quedan en la marca elegida (`funciones_marca.marca_del_catalogo`). Cada pestaña muestra los suyos y los que no tienen
+  marca (`marcas.productos_de` y `servicios_de`, también para la IA).
+- Pendiente (lote 4): selector de marca en Crear con IA y la marca de cada cuenta al publicar y responder.

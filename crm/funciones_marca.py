@@ -222,3 +222,32 @@ def guardar_voz(perfil, post, usuario):
         publicaciones[f'hashtags_{clave}'] = red.get('hashtags', '')
     eq.guardar_preferencias(perfil, base, 'publicaciones', publicaciones, usuario)
 
+
+def marca_del_catalogo(form, marca):
+    """La marca de un producto o servicio que se guarda en Mi marca: ninguna si es para todas las marcas (o si el
+    cliente tiene una sola marca), la elegida si no."""
+    if 'para_todas' not in form.fields or form.cleaned_data.get('para_todas'):
+        return None
+    return marca
+
+
+def cuentas_de_la_marca(perfil, marca):
+    """Las cuentas del dueño para «Cuentas de esta marca»: marcada si es de esta marca (en la por defecto, también las
+    que no tienen marca) y el nombre de la otra marca si ya tiene una."""
+    from crm import marcas
+    filas = []
+    for cuenta in marcas.cuentas_de(perfil).select_related('marca'):
+        propia = cuenta.marca_id == marca.pk or (marca.por_defecto and cuenta.marca_id is None)
+        otra = cuenta.marca.nombre if cuenta.marca_id and not propia and cuenta.marca.status else ''
+        filas.append({'cuenta': cuenta, 'marcada': propia, 'otra': otra})
+    return filas
+
+
+def inicial_marca(marca):
+    return {'nombre_empresa': marca.nombre, 'descripcion_empresa': marca.descripcion}
+
+
+def inicial_material(marca):
+    return {'industria': marca.industria_id, 'actividad': marca.actividad_id, 'publico_objetivo': marca.publico_objetivo,
+            'sitio_web': marca.sitio_web, 'localidad': marca.localidad}
+

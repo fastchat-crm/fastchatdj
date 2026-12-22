@@ -477,7 +477,7 @@ def leer(perfil, base, usuario):
 
 def _letra_de(perfil):
     from . import marcas
-    return marcas.marca_por_defecto(perfil).tipografia or ''
+    return marcas.marca_de(perfil).tipografia or ''
 
 
 def _actuales(perfil, marca_equipo):
@@ -561,7 +561,7 @@ def aplicar(perfil, base, aceptados, usuario):
             identidad.guardar_colores(perfil, base, SimpleNamespace(POST=post, FILES={}, user=usuario))
         if 'tipografia' in aceptados:
             from . import marcas
-            marcas.guardar_identidad(marcas.marca_por_defecto(perfil), usuario.id, tipografia=propuesta['tipografia'])
+            marcas.guardar_identidad(marcas.marca_de(perfil), usuario.id, tipografia=propuesta['tipografia'])
         marca_equipo = eq.marca_equipo_para_guardar(perfil, base)
         if 'tono' in aceptados:
             marca_equipo.tono = propuesta['tono'][:LARGOS['tono']]

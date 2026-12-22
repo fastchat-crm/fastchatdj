@@ -30,7 +30,7 @@ def colores_de(perfil, marca_equipo):
     """{'primario', 'secundario', 'apoyo', 'propio'}: los de la marca por defecto (o los que hereda de la plataforma) y
     los de apoyo."""
     from crm import marcas
-    guardado = marcas.colores_guardados(marcas.marca_por_defecto(perfil))
+    guardado = marcas.colores_guardados(marcas.marca_de(perfil))
     primario, secundario = guardado or tema._base_de_organizacion()
     guardados = eq.preferencias_de(marca_equipo, 'colores').get('apoyo')
     apoyo = _apoyo_valido(guardados if isinstance(guardados, list) else [])
@@ -46,7 +46,7 @@ def lista_para_motor(perfil, marca_equipo):
 def logo_de(perfil):
     """El archivo del logotipo de la marca por defecto o None."""
     from crm import marcas
-    marca = marcas.marca_por_defecto(perfil)
+    marca = marcas.marca_de(perfil)
     return marca.logo if marca is not None and marca.logo else None
 
 
@@ -88,7 +88,7 @@ def guardar_colores(perfil, base, request, logo=None):
     with transaction.atomic():
         derivado = plantilla.derivar(principal, secundario)
         par = (derivado['primario'], derivado['secundario'])
-        marca = marcas.marca_por_defecto(perfil)
+        marca = marcas.marca_de(perfil)
         marcas.guardar_colores(marca, None if par == tema._base_de_organizacion() else par, request)
         marca_equipo = eq.marca_equipo_para_guardar(perfil, base)
         preferencias = dict(marca_equipo.preferencias) if isinstance(marca_equipo.preferencias, dict) else {}

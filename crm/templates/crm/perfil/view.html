@@ -2,17 +2,19 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
-    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.6">
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.7">
 {% endblock %}
 
 {% block content %}
-    <div class="row justify-content-center mm-pantalla" id="mi-marca" data-url="{{ ruta }}">
+    <div class="row justify-content-center mm-pantalla" id="mi-marca" data-url="{{ ruta_base }}" data-marca="{{ marca_sel.pk }}">
         <div class="col-12 col-xl-10 col-xxl-9">
             {% if not marca.puede_editar %}
                 <div class="alert alert-info mm-aviso" role="note">
                     <i class="fa fa-lock me-2" aria-hidden="true"></i>Solo el dueño de la marca o un supervisor puede cambiarla. Aquí ves lo que está guardado.
                 </div>
             {% endif %}
+
+            {% include 'crm/perfil/_marcas.html' %}
 
             <form method="post" action="{{ ruta }}" enctype="multipart/form-data" id="mm-form-marca" class="card mm-tarjeta">
                 {% csrf_token %}
@@ -85,6 +87,8 @@
                     {% endif %}
                 </fieldset>
             </form>
+
+            {% include 'crm/perfil/_cuentas_marca.html' %}
 
             <section class="mm-material" id="mm-material" aria-labelledby="mm-material-titulo">
                 <div class="card mm-tarjeta mm-material-tarjeta">
@@ -333,6 +337,6 @@
     {{ form_material.media }}
     {% include 'base_formulario_modal.html' %}
     <script src="/static/js/forms.js?version=5"></script>
-    <script src="/static/js/crm/mi_marca.js?v1.1"></script>
+    <script src="/static/js/crm/mi_marca.js?v1.2"></script>
     <script src="/static/js/crm/equipos_marca.js?v1.3"></script>
 {% endblock %}

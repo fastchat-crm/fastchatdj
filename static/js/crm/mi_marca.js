@@ -6,6 +6,10 @@
         return;
     }
     var url = raiz.getAttribute('data-url') || window.location.pathname;
+    var pestanaMarca = raiz.querySelector('.mm-marcas-pestanas .nav-link.active');
+    if (pestanaMarca && pestanaMarca.scrollIntoView) {
+        pestanaMarca.scrollIntoView({block: 'nearest', inline: 'center'});
+    }
     var HEX = /^#[0-9a-fA-F]{6}$/;
 
     function csrf() {
@@ -17,7 +21,7 @@
         if (typeof pantallaespera === 'function') {
             pantallaespera();
         }
-        var parametros = new URLSearchParams({action: accion, id: id || ''});
+        var parametros = new URLSearchParams({action: accion, id: id || '', marca: raiz.getAttribute('data-marca') || ''});
         fetch(url + '?' + parametros.toString(), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
             .then(function (respuesta) { return respuesta.json(); })
             .then(function (datos) {

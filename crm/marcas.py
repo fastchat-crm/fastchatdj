@@ -13,7 +13,13 @@ falla si alguien vuelve a resolver la marca por su lado.
 - `marca_de_cliente(cliente_id)` y `marca_de_cuenta(sesion)`: el perfil de un dueño de cuentas, para lo que ya está
   atado a una cuenta (cierre del reel, clips con IA, lectura de pauta). No crean nada.
 - `marca_por_defecto(perfil)`: la `Marca` por defecto del cliente.
+- `marca_de(perfil)`: la marca con que se trabaja ahora: la que eligió la pantalla para esta petición (`fijar` y
+  `soltar`, hoy solo Mi marca con `?marca=`) o la por defecto. La voz, el manual, los especialistas, los colores y el
+  logo la piden así, sin recibirla por parámetro.
 """
+from contextvars import ContextVar
+
+_ELEGIDA = ContextVar('marca_elegida', default=None)
 
 CAMPOS_PERFIL = (('nombre', 'nombre_empresa'), ('descripcion', 'descripcion_empresa'),
                  ('publico_objetivo', 'publico_objetivo'), ('sitio_web', 'sitio_web'), ('localidad', 'localidad'),
@@ -77,6 +83,29 @@ def marca_por_defecto(perfil):
             return Marca.objects.create(perfil=perfil, por_defecto=True, **_desde_el_perfil(perfil))
     except IntegrityError:
         return Marca.objects.filter(perfil=perfil, por_defecto=True, status=True).first()
+
+
+def fijar(marca):
+    """Deja `marca` como la elegida en esta petición. Devuelve la ficha para `soltar`."""
+    return _ELEGIDA.set(marca)
+
+
+def soltar(ficha):
+    if ficha is not None:
+        _ELEGIDA.reset(ficha)
+
+
+def elegida(perfil):
+    """La marca elegida en esta petición si es de este cliente; si no, None."""
+    marca = _ELEGIDA.get()
+    if marca is not None and perfil is not None and marca.perfil_id == perfil.pk:
+        return marca
+    return None
+
+
+def marca_de(perfil):
+    """La marca con que se trabaja ahora para este cliente: la elegida en la petición o la por defecto."""
+    return elegida(perfil) or marca_por_defecto(perfil)
 
 
 def actualizar_desde_el_perfil(perfil, usuario_id=None):
@@ -305,3 +334,15 @@ def asignar_cuentas(marca, ids_cuentas, usuario_id=None):
                 cuenta.save(usuario_id=usuario_id, update_fields=['marca'])
                 cambios += 1
     return cambios
+
+
+def productos_de(marca):
+    """Productos vigentes que ve una marca: los suyos y los que no tienen marca (los ven todas)."""
+    from django.db.models import Q
+    return marca.perfil.productos.filter(Q(marca=marca) | Q(marca__isnull=True), status=True).order_by('-id')
+
+
+def servicios_de(marca):
+    """Servicios vigentes que ve una marca: los suyos y los que no tienen marca."""
+    from django.db.models import Q
+    return marca.perfil.servicios.filter(Q(marca=marca) | Q(marca__isnull=True), status=True).order_by('-id')

@@ -315,7 +315,7 @@ def resumen_marca(usuario):
     except Exception:
         return None
     colores = datos['colores']
-    marca = marcas.marca_por_defecto(perfil)
+    marca = marcas.marca_de(perfil)
     return {
         'nombre': marca.nombre, 'descripcion': marca.descripcion,
         'logo_url': datos['logo_url'],

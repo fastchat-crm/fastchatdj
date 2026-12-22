@@ -1,0 +1,115 @@
+<nav class="mm-marcas" aria-label="Tus marcas">
+    <ul class="nav nav-tabs mm-marcas-pestanas">
+        {% for m in marcas_lista %}
+            <li class="nav-item">
+                <a class="nav-link{% if m.pk == marca_sel.pk %} active{% endif %}" href="{{ ruta_base }}?marca={{ m.pk }}"{% if m.pk == marca_sel.pk %} aria-current="page"{% endif %}>
+                    {% if m.logo %}<img class="mm-marca-logo" src="{{ m.logo.url }}" alt="">{% endif %}
+                    <span>{{ m.nombre|default:"Sin nombre" }}</span>
+                    {% if m.por_defecto %}<i class="fa fa-star mm-marca-estrella" aria-hidden="true"></i><span class="visually-hidden">(marca por defecto)</span>{% endif %}
+                </a>
+            </li>
+        {% endfor %}
+        {% if marca.puede_editar %}
+            <li class="nav-item">
+                <button type="button" class="nav-link mm-marca-nueva" data-bs-toggle="modal" data-bs-target="#mm-modal-nueva-marca"><i class="fa fa-plus" aria-hidden="true"></i>Nueva marca</button>
+            </li>
+        {% endif %}
+    </ul>
+    <div class="mm-marca-barra">
+        <p class="mm-ayuda mb-0">
+            {% if marca_sel.por_defecto %}
+                <i class="fa fa-star mm-marca-estrella" aria-hidden="true"></i>Marca por defecto: la usan las cuentas sin marca y la IA cuando no eliges otra.
+            {% else %}
+                Estás editando «{{ marca_sel.nombre }}». Asígnale sus cuentas abajo.
+            {% endif %}
+        </p>
+        {% if marca.puede_editar %}
+            <div class="mm-marca-acciones">
+                {% if not marca_sel.por_defecto %}
+                    <form method="post" action="{{ ruta }}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="usar_por_defecto">
+                        <button type="submit" class="btn btn-secondary btn-sm"><i class="fa fa-star me-1" aria-hidden="true"></i>Usar por defecto</button>
+                    </form>
+                {% endif %}
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#mm-modal-renombrar-marca"><i class="fa fa-pen me-1" aria-hidden="true"></i>Renombrar</button>
+                {% if not marca_sel.por_defecto %}
+                    <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#mm-modal-baja-marca"><i class="fa fa-trash me-1" aria-hidden="true"></i>Dar de baja</button>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</nav>
+
+{% if marca.puede_editar %}
+    <div class="modal fade" id="mm-modal-nueva-marca" tabindex="-1" aria-labelledby="mm-nueva-marca-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="post" action="{{ ruta }}" class="modal-content">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="crear_marca">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mm-nueva-marca-titulo">Nueva marca</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label mm-etiqueta" for="mm-nueva-marca-nombre">Nombre de la marca <span class="mm-obligatorio" aria-hidden="true">*</span></label>
+                    <input type="text" class="form-control" id="mm-nueva-marca-nombre" name="nombre" maxlength="200" required autocomplete="off">
+                    <div class="invalid-feedback" id="errorMessagenombre"></div>
+                    <label class="form-label mm-etiqueta mt-3" for="mm-nueva-marca-copiar">Empezar con</label>
+                    <select class="form-select" id="mm-nueva-marca-copiar" name="copiar_de">
+                        <option value="">Una marca vacía</option>
+                        {% for m in marcas_lista %}<option value="{{ m.pk }}">Una copia de «{{ m.nombre|default:'Sin nombre' }}»</option>{% endfor %}
+                    </select>
+                    <p class="mm-ayuda mt-2 mb-0">La copia lleva logo, colores, letra, tono y manual. Los productos que no tienen marca los ven todas tus marcas.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-plus me-1" aria-hidden="true"></i>Crear marca</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="mm-modal-renombrar-marca" tabindex="-1" aria-labelledby="mm-renombrar-marca-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="post" action="{{ ruta }}" class="modal-content">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="renombrar_marca">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mm-renombrar-marca-titulo">Renombrar «{{ marca_sel.nombre|default:'Sin nombre' }}»</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label mm-etiqueta" for="mm-renombrar-marca-nombre">Nombre de la marca <span class="mm-obligatorio" aria-hidden="true">*</span></label>
+                    <input type="text" class="form-control" id="mm-renombrar-marca-nombre" name="nombre" maxlength="200" required autocomplete="off" value="{{ marca_sel.nombre }}">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-save me-1" aria-hidden="true"></i>Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if not marca_sel.por_defecto %}
+        <div class="modal fade" id="mm-modal-baja-marca" tabindex="-1" aria-labelledby="mm-baja-marca-titulo" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="post" action="{{ ruta }}" class="modal-content">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="baja_marca">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="mm-baja-marca-titulo">Dar de baja «{{ marca_sel.nombre|default:'Sin nombre' }}»</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-0">Sus cuentas pasan a la marca por defecto y la IA deja de usar su logo, colores y tono. Las publicaciones ya hechas no cambian.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger"><i class="fa fa-trash me-1" aria-hidden="true"></i>Dar de baja</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+{% endif %}

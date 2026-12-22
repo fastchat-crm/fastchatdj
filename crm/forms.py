@@ -107,31 +107,47 @@ class ActividadEconomicaForm(ModelFormBase):
 
 
 class ProductoIAForm(ModelFormBase):
+    para_todas = forms.BooleanField(required=False, label='Para todas mis marcas')
+
     class Meta:
         model = ProductoIA
         exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil', 'marca')
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
+        varias = kwargs.pop('varias_marcas', False)
         super(ProductoIAForm, self).__init__(*args, **kwargs)
         for k, v in self.fields.items():
             self.fields[k].widget.attrs['class'] = 'form-control'
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
+        if varias:
+            self.fields['para_todas'].widget.attrs['class'] = 'form-check-input'
+            self.fields['para_todas'].initial = bool(self.instance.pk) and self.instance.marca_id is None
+        else:
+            del self.fields['para_todas']
 
 
 class ServicioIAForm(ModelFormBase):
+    para_todas = forms.BooleanField(required=False, label='Para todas mis marcas')
+
     class Meta:
         model = ServicioIA
         exclude = ('usuario_modificacion', 'fecha_modificacion', 'usuario_creacion', 'fecha_registro', 'status', 'perfil', 'marca')
 
     def __init__(self, *args, **kwargs):
         ver = kwargs.pop('ver') if 'ver' in kwargs else False
+        varias = kwargs.pop('varias_marcas', False)
         super(ServicioIAForm, self).__init__(*args, **kwargs)
         for k, v in self.fields.items():
             self.fields[k].widget.attrs['class'] = 'form-control'
             if ver:
                 self.fields[k].widget.attrs['readonly'] = 'readonly'
+        if varias:
+            self.fields['para_todas'].widget.attrs['class'] = 'form-check-input'
+            self.fields['para_todas'].initial = bool(self.instance.pk) and self.instance.marca_id is None
+        else:
+            del self.fields['para_todas']
 
 
 class RespuestaEntrenadaIAForm(ModelFormBase):

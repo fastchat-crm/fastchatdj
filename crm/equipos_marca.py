@@ -155,7 +155,9 @@ def predeterminada():
 def marca_equipo_de(perfil, marca=None):
     """La voz de una marca del cliente. Sin `marca` (o con la marca por defecto), la de la marca por defecto: la que
     tiene esa marca o la que todavía no tiene marca (la de antes de `crm.Marca`)."""
+    from . import marcas
     from .models import MarcaEquipo
+    marca = marca if marca is not None else marcas.elegida(perfil)
     filas = MarcaEquipo.objects.filter(perfil=perfil, status=True).select_related('equipo')
     if marca is not None and not marca.por_defecto:
         return filas.filter(marca=marca).first()
@@ -172,7 +174,9 @@ def equipo_de(perfil, marca=None):
 
 def marca_equipo_para_guardar(perfil, base, marca=None):
     """La voz de la marca, creada con la base predeterminada la primera vez que guarda algo."""
+    from . import marcas
     from .models import MarcaEquipo
+    marca = marca if marca is not None else marcas.elegida(perfil)
     marca_equipo = marca_equipo_de(perfil, marca)
     if marca_equipo is None:
         marca_equipo = MarcaEquipo.objects.create(perfil=perfil, marca=marca, equipo=base, version_vista=base.version)
@@ -594,7 +598,7 @@ def guardar_marca(perfil, base, post, usuario):
     }
     from . import marcas
     with transaction.atomic():
-        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), usuario.id, descripcion=descripcion,
+        marcas.guardar_identidad(marcas.marca_de(perfil), usuario.id, descripcion=descripcion,
                                  publico_objetivo=publico)
         perfil.refresh_from_db()
         marca_equipo = marca_equipo_para_guardar(perfil, base)

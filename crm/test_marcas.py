@@ -469,3 +469,127 @@ class VariasMarcasTest(Base):
         marcas.renombrar(nueva, 'Aurora Postres')
         nueva.refresh_from_db()
         self.assertEqual(nueva.nombre, 'Aurora Postres')
+
+
+class PantallaVariasMarcasTest(Base):
+    """Lote 3b: pestañas de marcas en Mi marca; cada acción trabaja sobre la marca de `?marca=`."""
+    URL = '/crm/perfil_empresa/'
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Group
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Marketing varias marcas')
+        rol, _ = GroupModulo.objects.get_or_create(group=grupo)
+        rol.modulos.add(Modulo.objects.create(url=self.URL, nombre='Mi marca'))
+        for usuario in (self.dueno, self.supervisor, self.asesor, self.ajeno):
+            usuario.groups.add(grupo)
+
+    def cliente(self, usuario):
+        from django.test import Client
+        cliente = Client()
+        cliente.force_login(usuario)
+        return cliente
+
+    def post(self, usuario, datos, marca=None):
+        import json
+        url = self.URL + (f'?marca={marca.pk}' if marca is not None else '')
+        respuesta = self.cliente(usuario).post(url, datos)
+        self.assertEqual(respuesta.status_code, 200)
+        return json.loads(respuesta.content)
+
+    def test_las_pestanas_muestran_las_marcas_y_nueva_marca_solo_a_quien_puede(self):
+        html = self.cliente(self.dueno).get(self.URL).content.decode()
+        self.assertIn('mm-marcas-pestanas', html)
+        self.assertIn('Café Aurora', html)
+        self.assertIn('#mm-modal-nueva-marca', html)
+        self.assertIn('Cuentas de esta marca', html)
+        self.assertIn('Café Aurora', html)
+        self.assertNotIn('Otra marca', html)
+        asesor = self.cliente(self.asesor).get(self.URL).content.decode()
+        self.assertIn('mm-marcas-pestanas', asesor)
+        self.assertNotIn('#mm-modal-nueva-marca', asesor)
+
+    def test_crear_marca_lleva_a_su_pestana_y_se_edita_aparte(self):
+        respuesta = self.post(self.dueno, {'action': 'crear_marca', 'nombre': 'Aurora Pastelería', 'copiar_de': ''})
+        nueva = marcas.marcas_de(self.perfil)[1]
+        self.assertEqual(respuesta, [{'error': False, 'to': f'{self.URL}?marca={nueva.pk}'}])
+        html = self.cliente(self.dueno).get(self.URL, {'marca': nueva.pk}).content.decode()
+        self.assertIn(f'href="{self.URL}?marca={nueva.pk}" aria-current="page"', html)
+        self.assertIn('value="Aurora Pastelería"', html)
+        datos = {'action': 'guardar_tu_marca', 'nombre_empresa': 'Aurora Postres', 'descripcion_empresa': 'Postres finos'}
+        self.assertEqual(self.post(self.dueno, datos, nueva), [{'error': False, 'reload': True}])
+        nueva.refresh_from_db()
+        self.perfil.refresh_from_db()
+        self.assertEqual((nueva.nombre, nueva.descripcion), ('Aurora Postres', 'Postres finos'))
+        self.assertEqual(self.perfil.nombre_empresa, 'Café Aurora')
+        self.assertEqual(marcas.marca_por_defecto(self.perfil).nombre, 'Café Aurora')
+
+    def test_la_voz_y_la_letra_se_guardan_en_la_marca_elegida(self):
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        datos = {'action': 'guardar_voz', 'publico_objetivo': 'Familias', 'localidad': 'Cuenca', 'sitio_web': '',
+                 'tono': 'Dulce', 'idioma': 'Español', 'palabras_si': '', 'palabras_no': '', 'hashtags': '#Postres',
+                 'cierre': '', 'usar_emojis': '1'}
+        self.assertEqual(self.post(self.dueno, datos, nueva), [{'error': False, 'reload': True, 'pestana': 'tono'}])
+        self.assertEqual(self.post(self.dueno, {'action': 'guardar_tipografia', 'tipografia': 'manuscrita'}, nueva),
+                         [{'error': False, 'reload': True}])
+        nueva.refresh_from_db()
+        self.assertEqual((nueva.publico_objetivo, nueva.localidad, nueva.tipografia), ('Familias', 'Cuenca', 'manuscrita'))
+        self.assertEqual(eq.marca_equipo_de(self.perfil, nueva).tono, 'Dulce')
+        self.assertIsNone(eq.marca_equipo_de(self.perfil))
+        self.perfil.refresh_from_db()
+        self.assertNotEqual(self.perfil.tipografia, 'manuscrita')
+        self.assertIsNone(marcas.elegida(self.perfil))
+
+    def test_una_marca_ajena_o_rara_en_la_url_usa_la_por_defecto(self):
+        ajena = marcas.marca_por_defecto(self.perfil_ajeno)
+        for valor in (ajena.pk, 'abc', '999999'):
+            datos = {'action': 'guardar_tipografia', 'tipografia': 'impacto'}
+            respuesta = self.cliente(self.dueno).post(f'{self.URL}?marca={valor}', datos)
+            self.assertEqual(respuesta.status_code, 200)
+        ajena.refresh_from_db()
+        self.assertNotEqual(ajena.tipografia, 'impacto')
+        self.assertEqual(marcas.marca_por_defecto(self.perfil).tipografia, 'impacto')
+
+    def test_cuentas_por_defecto_y_baja(self):
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        self.assertEqual(self.post(self.dueno, {'action': 'asignar_cuentas', 'cuentas': [self.sesion.pk]}, nueva),
+                         [{'error': False, 'reload': True}])
+        self.sesion.refresh_from_db()
+        self.assertEqual(self.sesion.marca_id, nueva.pk)
+        html = self.cliente(self.dueno).get(self.URL).content.decode()
+        self.assertIn('hoy en «Aurora Pastelería»', html)
+        self.assertEqual(self.post(self.supervisor, {'action': 'usar_por_defecto'}, nueva), [{'error': False, 'reload': True}])
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.nombre_empresa, 'Aurora Pastelería')
+        anterior = [m for m in marcas.marcas_de(self.perfil) if not m.por_defecto][0]
+        self.assertEqual(self.post(self.dueno, {'action': 'baja_marca'}, nueva),
+                         [{'error': True, 'message': marcas.TEXTO_BAJA_POR_DEFECTO}])
+        self.assertEqual(self.post(self.dueno, {'action': 'baja_marca'}, anterior),
+                         [{'error': False, 'to': self.URL}])
+        self.assertEqual([m.pk for m in marcas.marcas_de(self.perfil)], [nueva.pk])
+
+    def test_el_asesor_no_crea_ni_cambia_marcas(self):
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        for datos in ({'action': 'crear_marca', 'nombre': 'Intrusa'}, {'action': 'usar_por_defecto'},
+                      {'action': 'baja_marca'}, {'action': 'asignar_cuentas', 'cuentas': [self.sesion.pk]}):
+            respuesta = self.post(self.asesor, datos, nueva)
+            self.assertTrue(respuesta[0]['error'], datos)
+        self.assertEqual(len(marcas.marcas_de(self.perfil)), 2)
+        self.assertTrue(marcas.marca_por_defecto(self.perfil).nombre, 'Café Aurora')
+        self.sesion.refresh_from_db()
+        self.assertIsNone(self.sesion.marca_id)
+
+    def test_productos_de_cada_marca_y_para_todas(self):
+        from crm.models import ProductoIA
+        principal = marcas.marca_por_defecto(self.perfil)
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        self.post(self.dueno, {'action': 'addproducto', 'nombre': 'Torta', 'precio': '20'}, nueva)
+        self.post(self.dueno, {'action': 'addproducto', 'nombre': 'Taza', 'precio': '5', 'para_todas': 'on'}, nueva)
+        self.post(self.dueno, {'action': 'addproducto', 'nombre': 'Café molido', 'precio': '12'}, principal)
+        filas = dict(ProductoIA.objects.filter(perfil=self.perfil).values_list('nombre', 'marca_id'))
+        self.assertEqual(filas, {'Torta': nueva.pk, 'Taza': None, 'Café molido': principal.pk})
+        self.assertEqual({p.nombre for p in marcas.productos_de(principal)}, {'Taza', 'Café molido'})
+        self.assertEqual({p.nombre for p in marcas.productos_de(nueva)}, {'Torta', 'Taza'})
+        html = self.cliente(self.dueno).get(self.URL, {'action': 'addproducto', 'marca': nueva.pk}).content.decode()
+        self.assertIn('Para todas mis marcas', html)
