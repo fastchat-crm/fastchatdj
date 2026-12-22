@@ -10,10 +10,11 @@ from django.template.loader import get_template
 from core.custom_forms import FormError
 from crm.forms import PerfilNegocioIAForm, ProductoIAForm, ServicioIAForm, RespuestaEntrenadaIAForm, IndustriaForm, \
     ActividadEconomicaForm, AgentesIAForm, ApiKeyIAForm, MarcaForm, MaterialMarcaForm
+from crm.models import REDES_REFERENCIA
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import funciones_marca, funciones_marca_ia, ia_disponible
+from crm import funciones_marca, funciones_marca_ia, funciones_referencias, ia_disponible
 from crm import funciones_manual_marca as manual_marca
 from crm import equipos_marca_motor as motor
 from core.funciones_adicionales import salva_logs
@@ -26,7 +27,8 @@ ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', '
                         'addproducto', 'changeproducto', 'deleteproducto', 'addservicio', 'changeservicio',
                         'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta', 'guardar_manual',
                         'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual', 'crear_marca', 'renombrar_marca',
-                        'usar_por_defecto', 'baja_marca', 'asignar_cuentas') + tuple(funciones_marca_ia.ACCIONES)
+                        'usar_por_defecto', 'baja_marca', 'asignar_cuentas', 'agregar_referencia',
+                        'importar_referencia', 'quitar_referencia') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -174,6 +176,25 @@ def perfil_empresa(request):
                             obj=marca_sel.pk)
                         messages.success(request, f"Cuentas de «{marca_sel.nombre}» guardadas.")
                         res_json.append({'error': False, 'reload': True})
+                    elif action == 'agregar_referencia':
+                        referencia = funciones_referencias.agregar(marca_sel, request.POST.get('red'),
+                                                                   request.POST.get('texto'), request.POST.get('nota'),
+                                                                   request.user.id)
+                        log(f"Agregó una publicación de referencia a «{marca_sel.nombre}»", request, 'add', obj=referencia.pk)
+                        messages.success(request, "Publicación agregada. La IA la toma como ejemplo de estilo.")
+                        res_json.append({'error': False, 'reload': True, 'pestana': 'referencias'})
+                    elif action == 'importar_referencia':
+                        referencia = funciones_referencias.agregar_del_historial(marca_sel, request.POST.get('importada'),
+                                                                                 request.POST.get('nota'), request.user.id)
+                        log(f"Eligió del historial una publicación de referencia para «{marca_sel.nombre}»", request,
+                            'add', obj=referencia.pk)
+                        messages.success(request, "Publicación agregada desde tu historial.")
+                        res_json.append({'error': False, 'reload': True, 'pestana': 'referencias'})
+                    elif action == 'quitar_referencia':
+                        referencia = funciones_referencias.quitar(marca_sel, request.POST.get('id'), request.user.id)
+                        log(f"Quitó una publicación de referencia de «{marca_sel.nombre}»", request, 'del', obj=referencia.pk)
+                        messages.success(request, "Publicación quitada de tus referencias.")
+                        res_json.append({'error': False, 'reload': True, 'pestana': 'referencias'})
                     elif action == 'guardar_manual':
                         _marca_equipo, base = eq.equipo_de(perfil)
                         manual_marca.guardar(perfil, base, request.FILES.get('pdf'), request.FILES.getlist('imagenes'),
@@ -433,6 +454,10 @@ def perfil_empresa(request):
             data['marcas_lista'] = marcas.marcas_de(perfil)
             data['cuentas_marca'] = funciones_marca.cuentas_de_la_marca(perfil, marca_sel)
             data['pasos'] = funciones_marca.pasos_de_la_marca(perfil, marca_sel, data['cuentas_marca'])
+            data['referencias'] = funciones_referencias.de_la_marca(marca_sel)
+            data['referencias_candidatas'] = funciones_referencias.candidatas(marca_sel)
+            data['referencias_maximo'] = funciones_referencias.MAXIMO
+            data['referencias_redes'] = REDES_REFERENCIA
             data['form_marca'] = MarcaForm(instance=perfil, initial=funciones_marca.inicial_marca(marca_sel))
             data['form_material'] = MaterialMarcaForm(instance=perfil, initial=funciones_marca.inicial_material(marca_sel))
             data['productos'] = funciones_marca.tarjetas(marcas.productos_de(marca_sel), 'precio')

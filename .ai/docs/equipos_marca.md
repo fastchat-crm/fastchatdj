@@ -308,3 +308,20 @@ Sin cambio visible: cada cliente sigue con una sola marca, la por defecto.
   quedan en la marca elegida (`funciones_marca.marca_del_catalogo`). Cada pestaña muestra los suyos y los que no tienen
   marca (`marcas.productos_de` y `servicios_de`, también para la IA).
 - Pendiente (lote 4): selector de marca en Crear con IA y la marca de cada cuenta al publicar y responder.
+
+## Publicaciones que me gustan (lote A de aprendizaje de marca, 22-dic-2026)
+
+Estudio: `staging_diseno/propuestas/estudio_aprendizaje_marca_2026-12-22.md`. Tabla `crm.PublicacionReferencia`
+(hija de `Marca`; migración `crm/0087`): red, texto, nota, origen (`pegada` o `historial`), `importada`
+(`whatsapp.PublicacionImportada`) y orden.
+
+- Mi marca › Material › «Publicaciones que me gustan» (`_referencias.html`): pegar (red, texto, por qué me gusta),
+  elegir del historial de las cuentas de esa marca ordenado por interacción, y quitar. Hasta 8 por marca. Acciones
+  `agregar_referencia`, `importar_referencia`, `quitar_referencia` (dueño o supervisor).
+- `crm/funciones_referencias.py`: `candidatas` busca solo en las cuentas de la marca (en la por defecto, también las
+  sin marca); `agregar_del_historial` rechaza publicaciones de otras marcas o clientes y repetidas; `quitar` solo desde
+  su marca; `ejemplos_para` da las 3 primeras recortadas a 500 caracteres.
+- IA: `DatosMarca.referencias`; `_bloque_marca` las suma para `ROLES_CON_REFERENCIAS` (redactor, community manager,
+  estratega) con la instrucción de imitar estilo, largo y estructura sin copiar frases ni datos. `MAX_BLOQUE` pasó de
+  6000 a 7600 caracteres. La IA de imágenes no las recibe.
+- Pruebas: `crm/test_referencias.py`.

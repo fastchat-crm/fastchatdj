@@ -1,0 +1,89 @@
+<div class="mm-bloque">
+    <h5 class="mm-bloque-titulo">Publicaciones que me gustan <span class="mm-ayuda">· {{ referencias|length }} de {{ referencias_maximo }}</span></h5>
+    <p class="mm-ayuda">La IA toma estas publicaciones como ejemplo de estilo, largo y estructura para «{{ marca_sel.nombre|default:'tu marca' }}». No copia sus frases ni sus precios.</p>
+    {% if referencias %}
+        <div class="row g-2 mb-3">
+            {% for r in referencias %}
+                <div class="col-12 col-md-6">
+                    <div class="mm-referencia">
+                        <div class="mm-referencia-cab">
+                            <span class="badge text-bg-light">{{ r.get_red_display }}</span>
+                            {% if r.origen == 'historial' %}<span class="mm-ayuda">De tu cuenta</span>{% endif %}
+                            {% if marca.puede_editar %}
+                                <form method="post" action="{{ ruta }}" class="ms-auto">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="quitar_referencia">
+                                    <input type="hidden" name="id" value="{{ r.pk }}">
+                                    <button type="submit" class="btn btn-light btn-sm" aria-label="Quitar esta publicación de referencia"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                                </form>
+                            {% endif %}
+                        </div>
+                        <p class="mm-referencia-texto">{{ r.texto|truncatechars:280 }}</p>
+                        {% if r.nota %}<p class="mm-ayuda mb-0"><b>Por qué me gusta:</b> {{ r.nota }}</p>{% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="mm-vacio-linea">Todavía no agregas publicaciones. Pega una abajo o elígela de tus cuentas.</p>
+    {% endif %}
+
+    {% if marca.puede_editar %}
+        {% if referencias|length < referencias_maximo %}
+            <form method="post" action="{{ ruta }}" class="mm-referencia-nueva">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="agregar_referencia">
+                <div class="row g-2">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label mm-etiqueta" for="mm-ref-red">Red</label>
+                        <select class="form-select" id="mm-ref-red" name="red">
+                            {% for valor, nombre in referencias_redes %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-8">
+                        <label class="form-label mm-etiqueta" for="mm-ref-nota">Por qué me gusta <span class="mm-ayuda">(opcional)</span></label>
+                        <input class="form-control" id="mm-ref-nota" name="nota" maxlength="200" placeholder="Ej.: el gancho de la primera línea y el cierre con pregunta">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label mm-etiqueta" for="mm-ref-texto">Texto de la publicación <span class="mm-obligatorio" aria-hidden="true">*</span></label>
+                        <textarea class="form-control" id="mm-ref-texto" name="texto" rows="4" maxlength="2200" required placeholder="Pega aquí el texto de un post de tu marca que te guste"></textarea>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end mt-2">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-plus me-1" aria-hidden="true"></i>Agregar publicación</button>
+                </div>
+            </form>
+
+            <h6 class="mm-bloque-subtitulo">Elegir de mis cuentas</h6>
+            {% if referencias_candidatas %}
+                <p class="mm-ayuda">Publicaciones de las cuentas de esta marca, con más interacción primero.</p>
+                <div class="row g-2">
+                    {% for c in referencias_candidatas %}
+                        <div class="col-12 col-md-6">
+                            <div class="mm-referencia mm-referencia-candidata">
+                                <div class="mm-referencia-cab">
+                                    <span class="badge text-bg-light">{{ c.get_red_display }}</span>
+                                    <span class="mm-ayuda">{{ c.sesion.nombre|default:'' }}{% if c.publicada_en %} · {{ c.publicada_en|date:'d/m/Y' }}{% endif %}</span>
+                                </div>
+                                <p class="mm-referencia-texto">{{ c.texto|truncatechars:220 }}</p>
+                                <div class="mm-referencia-pie">
+                                    <span class="mm-ayuda"><i class="fa fa-heart me-1" aria-hidden="true"></i>{{ c.me_gusta|default:0 }} · <i class="fa fa-comment me-1" aria-hidden="true"></i>{{ c.comentarios|default:0 }} · <i class="fa fa-share me-1" aria-hidden="true"></i>{{ c.compartidos|default:0 }}</span>
+                                    <form method="post" action="{{ ruta }}" class="ms-auto">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="importar_referencia">
+                                        <input type="hidden" name="importada" value="{{ c.pk }}">
+                                        <button type="submit" class="btn btn-secondary btn-sm"><i class="fa fa-plus me-1" aria-hidden="true"></i>Usar como referencia</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="mm-vacio-linea">No hay publicaciones con texto en el historial de las cuentas de esta marca. Asigna cuentas en «Cuentas de esta marca» o trae su historial desde Redes conectadas.</p>
+            {% endif %}
+        {% else %}
+            <p class="mm-vacio-linea">Llegaste a {{ referencias_maximo }} publicaciones. Quita una para agregar otra.</p>
+        {% endif %}
+    {% endif %}
+</div>

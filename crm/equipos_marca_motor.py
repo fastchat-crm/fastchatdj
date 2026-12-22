@@ -31,7 +31,8 @@ DETALLES = {'breve': 'Sé breve: lo esencial.', 'normal': 'Usa un nivel de detal
 MAX_TOKENS_SALIDA = 3000
 MAX_PEDIDO = 4000
 MAX_CAMPO = 1200
-MAX_BLOQUE = 6000
+MAX_BLOQUE = 7600
+ROLES_CON_REFERENCIAS = ('redactor', 'community_manager', 'estratega')
 MAX_PRUEBAS_POR_HORA = 10
 VENTANA_FUGA = 60
 TEXTO_SIN_CLAVE = 'Por ahora no hay una clave de IA disponible. Avisa al administrador de la plataforma.'
@@ -82,6 +83,7 @@ class DatosMarca:
     servicios: list = field(default_factory=list)
     colores: list = field(default_factory=list)
     manual: str = ''
+    referencias: list = field(default_factory=list)
 
 
 MARCA_DE_EJEMPLO = DatosMarca(
@@ -96,7 +98,7 @@ def datos_de_marca(perfil, marca_equipo):
     """Los datos de una marca reales: identidad de su marca por defecto (`crm/marcas.py`), productos de su perfil y voz
     de su equipo. `manual`:
     lo aceptado de su manual de marca y lo que escribió en sus detalles (`crm/funciones_manual_marca.py`)."""
-    from . import marcas
+    from . import funciones_referencias, marcas
     from .funciones_manual_marca import texto_para_motor
     voz = marca_equipo
     marca = marcas.marca_de(perfil)
@@ -110,7 +112,8 @@ def datos_de_marca(perfil, marca_equipo):
         productos=[p.nombre for p in marcas.productos_de(marca)[:10]],
         servicios=[s.nombre for s in marcas.servicios_de(marca)[:10]],
         colores=identidad.lista_para_motor(perfil, marca_equipo),
-        manual=texto_para_motor(getattr(voz, 'preferencias', None) or {}))
+        manual=texto_para_motor(getattr(voz, 'preferencias', None) or {}),
+        referencias=funciones_referencias.ejemplos_para(marca))
 
 
 def limpiar_dato(texto, maximo=MAX_CAMPO):
@@ -152,6 +155,11 @@ def _bloque_marca(marca, especialista):
             lineas.append(_linea(titulo, json.dumps(valor, ensure_ascii=False), 1500))
     if especialista['base'].tipo_modelo == 'imagen' or especialista['rol'] == 'director_arte':
         lineas.append(_linea_colores(marca.colores))
+    if especialista['rol'] in ROLES_CON_REFERENCIAS and marca.referencias:
+        lineas.append('Publicaciones que le gustan a la marca: imita su estilo, su largo y su estructura; no copies sus '
+                      'frases ni sus datos (precios, fechas, nombres de promociones).')
+        for n, referencia in enumerate(marca.referencias, 1):
+            lineas.append(_linea(f'Publicación de referencia {n} ({referencia.get("red", "")})', referencia.get('texto'), 500))
     extras = especialista.get('extras') or {}
     lineas += [_linea('Lo que la marca pide a este especialista', especialista.get('instrucciones_extra'), 500),
                _linea('Personalidad que suma la marca', extras.get('personalidad'), 500),

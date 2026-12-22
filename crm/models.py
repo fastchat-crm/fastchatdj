@@ -182,6 +182,42 @@ class Marca(ModeloBase):
         return self.nombre
 
 
+REDES_REFERENCIA = (
+    ('general', 'Cualquier red'),
+    ('instagram', 'Instagram'),
+    ('facebook', 'Facebook'),
+    ('tiktok', 'TikTok'),
+    ('linkedin', 'LinkedIn'),
+    ('youtube', 'YouTube'),
+)
+ORIGENES_REFERENCIA = (
+    ('pegada', 'Pegada por la persona'),
+    ('historial', 'De una cuenta conectada'),
+)
+
+
+class PublicacionReferencia(ModeloBase):
+    """Una publicación que le gusta a la marca para que la IA imite su estilo (lote A de aprendizaje de marca, estudio en
+    `staging_diseno/propuestas/estudio_aprendizaje_marca_2026-12-22.md`). La pega la persona o la elige del historial de
+    las cuentas de esa marca (`whatsapp.PublicacionImportada`). Hasta `crm/funciones_referencias.MAXIMO` por marca."""
+    marca = models.ForeignKey(Marca, on_delete=models.CASCADE, related_name='referencias', verbose_name='Marca')
+    red = models.CharField('Red', max_length=20, choices=REDES_REFERENCIA, default='general')
+    texto = models.TextField('Texto de la publicación')
+    nota = models.CharField('Por qué me gusta', max_length=200, blank=True, default='')
+    origen = models.CharField('Origen', max_length=12, choices=ORIGENES_REFERENCIA, default='pegada')
+    importada = models.ForeignKey('whatsapp.PublicacionImportada', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+', verbose_name='Publicación del historial')
+    orden = models.PositiveSmallIntegerField('Orden', default=0)
+
+    class Meta:
+        verbose_name = 'Publicación de referencia'
+        verbose_name_plural = 'Publicaciones de referencia'
+        ordering = ['orden', 'id']
+
+    def __str__(self):
+        return f'{self.marca_id} · {self.get_red_display()} · {self.texto[:40]}'
+
+
 # Productos personalizados del perfil IA
 class ProductoIA(ModeloBase):
     perfil = models.ForeignKey(PerfilNegocioIA, on_delete=models.CASCADE, related_name='productos')

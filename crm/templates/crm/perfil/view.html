@@ -2,7 +2,7 @@
 
 {% block head %}
     <link rel="stylesheet" href="/static/css/crm/equipos_marca.css?v1.7">
-    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.8">
+    <link rel="stylesheet" href="/static/css/crm/mi_marca.css?v1.9">
 {% endblock %}
 
 {% block content %}
@@ -112,6 +112,9 @@
                     </li>
                     <li class="nav-item" role="presentation">
                         <a class="nav-link" data-bs-toggle="tab" href="#mm-ia" role="tab" aria-selected="false">Cómo escribe la IA</a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link" data-bs-toggle="tab" href="#mm-referencias" role="tab" aria-selected="false">Publicaciones que me gustan</a>
                     </li>
                     <li class="nav-item" role="presentation">
                         <a class="nav-link" data-bs-toggle="tab" href="#mm-especialistas" role="tab" aria-selected="false">Especialistas</a>
@@ -303,6 +306,10 @@
 
                     <div class="tab-pane" id="mm-ia" role="tabpanel">
                         {% include 'crm/perfil/_como_escribe_ia.html' %}
+                    </div>
+
+                    <div class="tab-pane" id="mm-referencias" role="tabpanel">
+                        {% include 'crm/perfil/_referencias.html' %}
                     </div>
 
                     <div class="tab-pane" id="mm-especialistas" role="tabpanel">
