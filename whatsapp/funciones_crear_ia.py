@@ -85,7 +85,10 @@ def cuentas_por_red(usuario, pieza=None, elegidas=()):
     from .permisos_sesion import es_vista_completa
     sin_eleccion = not elegidas
     elegidas = {int(c) for c in elegidas}
+    from crm import marcas
     grupos = {}
+    perfil = marcas.marca_activa(usuario)[0]
+    actual = marcas.marca_de(perfil) if perfil is not None else None
     for cuenta in planificador.cuentas_para(usuario, pieza):
         red = PROVEEDOR_RED.get(cuenta.proveedor)
         if not red:
@@ -98,13 +101,24 @@ def cuentas_por_red(usuario, pieza=None, elegidas=()):
                                          'cuentas': []})
         grupo['cuentas'].append({'id': cuenta.pk, 'nombre': nombre_cuenta(cuenta), 'marcada': cuenta.pk in elegidas,
                                  'conectada': planificador.cuenta_lista(cuenta) is None,
-                                 'aprueba': es_vista_completa(usuario, cuenta)})
+                                 'aprueba': es_vista_completa(usuario, cuenta),
+                                 'otra_marca': _otra_marca(cuenta, actual)})
     if sin_eleccion:
         for grupo in grupos.values():
-            if len(grupo['cuentas']) == 1 and grupo['cuentas'][0]['conectada']:
+            if len(grupo['cuentas']) == 1 and grupo['cuentas'][0]['conectada'] and not grupo['cuentas'][0]['otra_marca']:
                 grupo['cuentas'][0]['marcada'] = True
     orden = ('instagram', 'facebook', 'linkedin', 'tiktok', 'youtube')
     return sorted(grupos.values(), key=lambda g: orden.index(g['red']) if g['red'] in orden else len(orden))
+
+
+def _otra_marca(cuenta, actual):
+    """El nombre de la marca de la cuenta si no es la marca con que se crea ahora; '' si es la misma."""
+    if actual is None:
+        return ''
+    propia = cuenta.marca if cuenta.marca_id and cuenta.marca.status else None
+    if propia is None:
+        return '' if actual.por_defecto else 'tu marca por defecto'
+    return '' if propia.pk == actual.pk else propia.nombre
 
 
 def url_reabrir(pieza):
@@ -326,6 +340,22 @@ def resumen_marca(usuario):
     }
 
 
+def elegir_marca(usuario):
+    """Lo que pinta el selector de marca e idioma de Generar con IA y los textos de la marca para el arte. `url` es la
+    dirección a la que van todos los pedidos de la pantalla, con la marca actual (`?marca=`)."""
+    from crm import marcas
+    perfil = marcas.marca_activa(usuario)[0]
+    actual = marcas.marca_de(perfil) if perfil is not None else None
+    if actual is None:
+        return {'url': URL_CREAR, 'actual': None, 'marcas': [], 'idiomas': marcas.IDIOMAS, 'idioma': '', 'textos': '[]'}
+    from crm import equipos_marca as eq
+    voz = eq.marca_equipo_de(perfil, actual)
+    idioma = marcas.idioma_elegido() or getattr(voz, 'idioma', '') or 'Español'
+    return {'url': f'{URL_CREAR}?marca={actual.pk}', 'actual': actual, 'marcas': marcas.marcas_de(perfil),
+            'idiomas': marcas.IDIOMAS if idioma in marcas.IDIOMAS else (idioma, *marcas.IDIOMAS), 'idioma': idioma,
+            'textos': json.dumps(marcas.textos_de_la_marca(actual), ensure_ascii=False)}
+
+
 def letra_de_marca(marca_ia):
     """La letra con la que arranca el arte: la de Mi marca si el compositor la conoce; si no, la primera de la lista."""
     clave = (marca_ia or {}).get('letra_clave')
@@ -356,8 +386,9 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
     rutas = bandeja.rutas_del_usuario(usuario)
     formatos = {tipo: crear_con_ia.opciones_formatos(tipo, list(redes)) for tipo, redes in crear_con_ia.FORMATOS_RED.items()}
     marca_ia = resumen_marca(usuario)
+    elegir = elegir_marca(usuario)
     return {
-        'url_crear': URL_CREAR, 'url_planificador': URL_PLANIFICADOR,
+        'url_crear': elegir['url'], 'url_planificador': URL_PLANIFICADOR, 'elegir_marca': elegir,
         'url_mi_marca': URL_MI_MARCA if bandeja.puede_abrir(rutas, URL_MI_MARCA) else '',
         'tipos': [{'valor': v, 'nombre': n, 'icono': i, 'texto': t, 'medida': m, 'activo': a} for v, n, i, t, m, a in TIPOS],
         'ideas': IDEAS,

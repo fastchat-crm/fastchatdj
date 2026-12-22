@@ -20,6 +20,8 @@ falla si alguien vuelve a resolver la marca por su lado.
 from contextvars import ContextVar
 
 _ELEGIDA = ContextVar('marca_elegida', default=None)
+_IDIOMA = ContextVar('idioma_elegido', default='')
+IDIOMAS = ('Español', 'English', 'Português', 'Français', 'Italiano', 'Deutsch')
 
 CAMPOS_PERFIL = (('nombre', 'nombre_empresa'), ('descripcion', 'descripcion_empresa'),
                  ('publico_objetivo', 'publico_objetivo'), ('sitio_web', 'sitio_web'), ('localidad', 'localidad'),
@@ -338,11 +340,100 @@ def asignar_cuentas(marca, ids_cuentas, usuario_id=None):
 
 def productos_de(marca):
     """Productos vigentes que ve una marca: los suyos y los que no tienen marca (los ven todas)."""
-    from django.db.models import Q
-    return marca.perfil.productos.filter(Q(marca=marca) | Q(marca__isnull=True), status=True).order_by('-id')
+    from django.db.models import F, Q
+    return (marca.perfil.productos.filter(Q(marca=marca) | Q(marca__isnull=True), status=True)
+            .order_by(F('marca').asc(nulls_last=True), '-id'))
 
 
 def servicios_de(marca):
     """Servicios vigentes que ve una marca: los suyos y los que no tienen marca."""
-    from django.db.models import Q
-    return marca.perfil.servicios.filter(Q(marca=marca) | Q(marca__isnull=True), status=True).order_by('-id')
+    from django.db.models import F, Q
+    return (marca.perfil.servicios.filter(Q(marca=marca) | Q(marca__isnull=True), status=True)
+            .order_by(F('marca').asc(nulls_last=True), '-id'))
+
+
+def idioma_valido(valor):
+    """El idioma pedido si está en `IDIOMAS` (sin importar mayúsculas); si no, ''."""
+    texto = str(valor or '').strip().lower()
+    return next((idioma for idioma in IDIOMAS if idioma.lower() == texto), '')
+
+
+def idioma_elegido():
+    """El idioma que eligió la pantalla para esta petición ('' si no eligió: vale el de la voz de la marca)."""
+    return _IDIOMA.get()
+
+
+def _marca_guardada(request, perfil):
+    """La marca con que se guardó el borrador o la pieza que se reabre (`?borrador=` o `?pieza=`), si es del cliente."""
+    from whatsapp.models import BorradorCrearIA, PublicacionProgramada
+    borrador, pieza = request.GET.get('borrador'), request.GET.get('pieza')
+    if borrador and str(borrador).isdigit():
+        fila = BorradorCrearIA.objects.filter(pk=int(borrador), usuario=request.user, status=True).values('marca_id').first()
+        return marca_del_cliente(perfil, (fila or {}).get('marca_id'))
+    if pieza and str(pieza).isdigit():
+        fila = PublicacionProgramada.objects.filter(pk=int(pieza), status=True).values('marca_id').first()
+        return marca_del_cliente(perfil, (fila or {}).get('marca_id'))
+    return None
+
+
+def con_marca_de_la_peticion(vista):
+    """Decorador de las pantallas que generan con la marca: fija para toda la petición la marca de `?marca=` (o la del
+    borrador o la pieza que se reabre) y el idioma de `?idioma=` o del campo `idioma`. Una marca ajena o un valor raro
+    no fija nada y vale la por defecto."""
+    from functools import wraps
+
+    @wraps(vista)
+    def envuelta(request, *args, **kwargs):
+        perfil = marca_activa(request.user)[0] if request.user.is_authenticated else None
+        pedida = request.POST.get('marca') or request.GET.get('marca')
+        marca = marca_del_cliente(perfil, pedida) if pedida else (_marca_guardada(request, perfil) if perfil else None)
+        ficha_marca = fijar(marca) if marca is not None else None
+        ficha_idioma = _IDIOMA.set(idioma_valido(request.POST.get('idioma') or request.GET.get('idioma')))
+        try:
+            return vista(request, *args, **kwargs)
+        finally:
+            _IDIOMA.reset(ficha_idioma)
+            soltar(ficha_marca)
+    return envuelta
+
+
+def marcar_pieza(pieza, usuario):
+    """Deja en la pieza la marca con que se creó (la elegida en la petición o la por defecto)."""
+    from whatsapp.models import PublicacionProgramada
+    perfil = marca_activa(usuario)[0]
+    marca = marca_de(perfil) if perfil is not None else None
+    if pieza is not None and marca is not None:
+        PublicacionProgramada.objects.filter(pk=pieza.pk).update(marca=marca)
+        pieza.marca = marca
+    return pieza
+
+
+def textos_de_la_marca(marca):
+    """Textos listos para el arte desde el material de la marca: productos y servicios (título y precio), slogan
+    (subtítulo) y llamada a la acción (botón). [{'etiqueta', 'campos': {titulo_arte, subtitulo, boton, precio}}]."""
+    from crm import equipos_marca as eq
+    from crm.funciones_manual_marca import manual_de
+    if marca is None:
+        return []
+    opciones = []
+    for fila, campo_precio, grupo in ((p, 'precio', 'Producto') for p in productos_de(marca)[:20]):
+        opciones.append(_opcion_catalogo(fila, campo_precio, grupo))
+    for fila in servicios_de(marca)[:20]:
+        opciones.append(_opcion_catalogo(fila, 'precio_referencial', 'Servicio'))
+    voz = eq.marca_equipo_de(marca.perfil, marca)
+    slogan = str(manual_de(voz).get('slogan') or '').strip()
+    if slogan:
+        opciones.append({'etiqueta': f'Slogan: {slogan[:60]}', 'campos': {'subtitulo': slogan[:120]}})
+    llamada = str(eq.preferencias_de(voz, 'publicaciones').get('llamada_a_la_accion') or '').strip()
+    if llamada:
+        opciones.append({'etiqueta': f'Botón: {llamada[:30]}', 'campos': {'boton': llamada[:30]}})
+    return opciones
+
+
+def _opcion_catalogo(fila, campo_precio, grupo):
+    precio = getattr(fila, campo_precio, None)
+    texto_precio = f'${precio:,.2f}'.replace(',', ' ').replace('.00', '') if precio else ''
+    campos = {'titulo_arte': fila.nombre[:60]}
+    if texto_precio:
+        campos['precio'] = texto_precio[:30]
+    return {'etiqueta': f'{grupo}: {fila.nombre[:50]}' + (f' · {texto_precio}' if texto_precio else ''), 'campos': campos}

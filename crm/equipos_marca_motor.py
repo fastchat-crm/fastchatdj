@@ -103,7 +103,7 @@ def datos_de_marca(perfil, marca_equipo):
     return DatosMarca(
         nombre=marca.nombre, industria=marca.industria.nombre if marca.industria_id else '',
         ubicacion=marca.localidad, descripcion=marca.descripcion, publico=marca.publico_objetivo,
-        tono=getattr(voz, 'tono', ''), idioma=getattr(voz, 'idioma', '') or 'Español',
+        tono=getattr(voz, 'tono', ''), idioma=marcas.idioma_elegido() or getattr(voz, 'idioma', '') or 'Español',
         palabras_si=getattr(voz, 'palabras_si', ''), palabras_no=getattr(voz, 'palabras_no', ''),
         hashtags=getattr(voz, 'hashtags', ''), cierre=getattr(voz, 'cierre', ''), emojis=getattr(voz, 'usar_emojis', True),
         preferencias=(getattr(voz, 'preferencias', None) or {}),

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.6">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.7">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -56,8 +56,20 @@
                         <div class="ci-marca-cab">
                             {% if marca_ia.logo_url %}<img class="ci-marca-logo" src="{{ marca_ia.logo_url }}" alt="Logo de {{ marca_ia.nombre|default:'tu marca' }}">{% else %}<span class="ci-marca-logo ci-marca-sin-logo" aria-hidden="true"><i class="fa fa-store"></i></span>{% endif %}
                             <div class="ci-marca-nombres">
-                                <p class="ci-marca-titulo">Tu marca <span class="ci-tenue">· con esto trabaja la IA</span></p>
-                                <p class="ci-marca-nombre">{{ marca_ia.nombre|default:"Sin nombre todavía" }}</p>
+                                <p class="ci-marca-titulo">{% if elegir_marca.marcas|length > 1 %}<label for="ci-marca-elegida">¿Para qué marca?</label>{% else %}Tu marca{% endif %} <span class="ci-tenue">· con esto trabaja la IA</span></p>
+                                {% if elegir_marca.marcas|length > 1 %}
+                                    <select class="form-select form-select-sm ci-marca-select" id="ci-marca-elegida" data-ci-marca-elegir>
+                                        {% for m in elegir_marca.marcas %}<option value="{{ m.pk }}"{% if m.pk == elegir_marca.actual.pk %} selected{% endif %}>{{ m.nombre|default:'Sin nombre' }}{% if m.por_defecto %} (por defecto){% endif %}</option>{% endfor %}
+                                    </select>
+                                {% else %}
+                                    <p class="ci-marca-nombre">{{ marca_ia.nombre|default:"Sin nombre todavía" }}</p>
+                                {% endif %}
+                            </div>
+                            <div class="ci-marca-idioma">
+                                <label class="ci-marca-titulo" for="ci-idioma">Idioma</label>
+                                <select class="form-select form-select-sm" id="ci-idioma" data-ci-idioma>
+                                    {% for idioma in elegir_marca.idiomas %}<option value="{{ idioma }}"{% if idioma == elegir_marca.idioma %} selected{% endif %}>{{ idioma }}</option>{% endfor %}
+                                </select>
                             </div>
                             <div class="ci-marca-colores" aria-label="Colores de la marca">{% for c in marca_ia.colores %}<span class="ci-marca-color" data-ci-muestra="{{ c }}" title="{{ c }}"></span>{% endfor %}</div>
                             <div class="ci-marca-acciones">
@@ -258,6 +270,14 @@
             <div class="row g-0">
                 <div class="col-12 col-lg-3 ci-editor-controles">
                     <h1 class="ci-editor-titulo" id="ci-titulo-arte-paso" data-ci-titulo-editor>Ajusta tu arte</h1>
+                    {% if elegir_marca.textos != '[]' %}
+                        <div class="mb-2">
+                            <label class="form-label" for="ci-texto-marca">Usar de mi marca</label>
+                            <select class="form-select form-select-sm" id="ci-texto-marca" data-ci-texto-marca data-ci-textos="{{ elegir_marca.textos }}">
+                                <option value="">Elige un producto, servicio o frase…</option>
+                            </select>
+                        </div>
+                    {% endif %}
                     <div class="mb-2">
                         <label class="form-label" for="ci-e-titulo">Título <span class="ci-tenue" data-ci-palabras>0 de 6 palabras</span></label>
                         <input class="form-control" id="ci-e-titulo" type="text" maxlength="60" data-ci-espejo="titulo_arte">
@@ -372,6 +392,7 @@
                 </div>
                 <div class="col-auto"><img class="ci-miniatura-arte" data-ci-miniatura alt="Tu arte"></div>
             </div>
+            <p class="alert alert-warning ci-aviso-marca" data-ci-aviso-marca role="status" hidden></p>
             <div class="row g-3 mb-3" data-ci-redes>
                 {% for g in cuentas_red %}
                     <div class="col-12 col-sm-6 col-xl-3" data-ci-red-caja="{{ g.red }}" data-ci-red-tipos="{{ g.tipos }}" data-ci-red-reel-seg="{{ g.reel_seg }}" data-ci-red-historia-seg="{{ g.historia_seg }}">
@@ -382,7 +403,7 @@
                                 {% for c in g.cuentas %}
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="ci-cuenta-{{ c.id }}" name="cuentas" value="{{ c.id }}" data-ci-cuenta="{{ g.red }}"{% if c.aprueba %} data-ci-aprueba{% endif %}{% if c.marcada %} checked{% endif %}>
-                                        <label class="form-check-label" for="ci-cuenta-{{ c.id }}">{{ c.nombre }}{% if not c.conectada %} <span class="ci-tenue">· desconectada</span>{% endif %}</label>
+                                        <label class="form-check-label" for="ci-cuenta-{{ c.id }}">{{ c.nombre }}{% if not c.conectada %} <span class="ci-tenue">· desconectada</span>{% endif %}{% if c.otra_marca %} <span class="ci-otra-marca" data-ci-otra-marca="{{ c.otra_marca }}">· de {{ c.otra_marca }}</span>{% endif %}</label>
                                     </div>
                                 {% endfor %}
                             </div>
@@ -545,6 +566,7 @@
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_respaldo.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_con_ia.js?v3.6"></script>
+    <script src="/static/js/whatsapp/crear_ia_marca.js?v1.0"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.1"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.5"></script>
     <script src="/static/js/whatsapp/crear_ia_editar.js?v2.4"></script>

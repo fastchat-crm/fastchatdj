@@ -38,6 +38,8 @@ from datetime import timedelta
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import DatabaseError, transaction
+
+from crm import marcas
 from django.utils import timezone
 
 from . import crear_con_ia
@@ -261,9 +263,10 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                     raise ValueError(TEXTO_NO_ENCONTRADO)
                 borrador = modelo.objects.select_for_update().get(pk=borrador.pk)
             else:
-                from crm import marcas
                 perfil, _rol = marcas.marca_activa(usuario)
                 borrador = modelo(usuario=usuario, perfil=perfil)
+            if borrador.perfil_id:
+                borrador.marca = marcas.marca_de(borrador.perfil)
             previos = borrador.datos or {}
             resultados = previos.get('resultados_ia') if isinstance(previos.get('resultados_ia'), dict) else {}
             for resultado in resultados.values():

@@ -46,6 +46,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from core.funciones import addData, log, secure_module
+from crm import marcas
 from crm.ia_disponible import es_admin as es_administrador_ia
 from crm.ia_disponible import mensaje as mensaje_ia
 
@@ -57,6 +58,7 @@ from .planificador import SinPermiso
 
 @login_required
 @secure_module
+@marcas.con_marca_de_la_peticion
 def crearConIAView(request):
     url = funciones_crear_ia.URL_CREAR
     if request.method == 'POST':
@@ -191,6 +193,7 @@ def crearConIAView(request):
                 else:
                     guardada = crear_ia_carrusel_reel.enviar_reel(request.user, request.POST, ahora)
                 funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
+                marcas.marcar_pieza(guardada, request.user)
                 ya = request.POST.get('publicar_ahora') == '1' and funciones_crear_ia.publicar_ahora(request.user,
                                                                                                     guardada, ahora)
                 log(f'Creó con IA el {guardada.tipo} "{guardada.titulo}" y lo '
@@ -430,6 +433,7 @@ def crearConIAView(request):
                 ahora = timezone.now()
                 guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, ahora)
                 funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
+                marcas.marcar_pieza(guardada, request.user)
                 ya = request.POST.get('publicar_ahora') == '1' and funciones_crear_ia.publicar_ahora(request.user,
                                                                                                     guardada, ahora)
                 log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la '

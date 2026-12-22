@@ -2458,3 +2458,21 @@ antes; es el lote 0 de «varias marcas por cliente». Detalle en `.ai/docs/equip
 
 Desde el lote 2 (22-dic-2026) la identidad que usan Crear con IA, el compositor y el cierre del reel sale de la marca
 por defecto (`crm.Marca`), no del perfil: `resumen_marca` y `planificador._marca_de` la piden a `crm/marcas.py`.
+
+## Generar con IA con varias marcas (lote 4 de marcas, 22-dic-2026)
+
+- **¿Para qué marca?**: con más de una marca, la tarjeta de la marca trae un selector; al cambiarlo la pantalla se
+  recarga con `?marca=N` (conserva `?borrador=`). La vista lleva `@marcas.con_marca_de_la_peticion`
+  (`crm/marcas.py`): fija la marca de `?marca=` (o la del borrador o la pieza que se reabre) y el idioma para toda la
+  petición, así textos, imágenes, colores, logo, letra, productos y tono salen de esa marca sin parámetros nuevos.
+  `data-ci-url` lleva `?marca=N`, por eso todos los pedidos de la pantalla (y la copia de respaldo) viajan con ella.
+- **Idioma**: selector (Español, English, Português, Français, Italiano, Deutsch; arranca en el de la voz de la marca).
+  `static/js/whatsapp/crear_ia_marca.js` lo suma a `data-ci-url` como `?idioma=`; `datos_de_marca` lo usa en vez del de
+  la voz (`marcas.idioma_elegido`).
+- **Usar de mi marca** (Ajusta tu arte): productos y servicios de la marca (título y precio; primero los suyos, después
+  los compartidos), slogan del manual (subtítulo) y llamada a la acción (botón), de `marcas.textos_de_la_marca`.
+- **Elige tus redes**: las cuentas de otra marca dicen «· de X» y no se marcan solas en un post nuevo; si se marca una,
+  aviso «Ojo: también publicas en cuentas de…» (`funciones_crear_ia._otra_marca`).
+- El borrador guarda la marca en cada guardado (`funciones_borradores_ia.guardar`) y la pieza al enviarse
+  (`marcas.marcar_pieza`); al reabrirlos vuelve esa marca.
+- Pendiente: los trabajos en segundo plano que siguen sin la pantalla (ángulos, video en cola) usan la marca por defecto.

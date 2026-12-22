@@ -2187,3 +2187,25 @@
     flex-wrap: wrap;
     gap: 8px;
 }
+
+.ci-marca-select {
+    max-width: 280px;
+    font-weight: 600;
+}
+
+.ci-marca-idioma {
+    min-width: 140px;
+}
+
+.ci-marca-idioma .ci-marca-titulo {
+    display: block;
+}
+
+.ci-otra-marca {
+    color: #b45309;
+    font-size: .8125rem;
+}
+
+.ci-aviso-marca {
+    margin-bottom: .75rem;
+}

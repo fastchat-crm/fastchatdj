@@ -618,3 +618,123 @@ class PasosDeLaMarcaTest(PantallaVariasMarcasTest):
         html = self.cliente(self.dueno).get(self.URL, {'marca': nueva.pk}).content.decode()
         self.assertIn('«Aurora Pastelería» está lista: la IA ya la usa.', html)
         self.assertNotIn('en 4 pasos', html)
+
+
+class GenerarConMarcaTest(Base):
+    """Lote 4: Generar con IA trabaja con la marca de `?marca=` y el idioma elegido."""
+    CREAR = '/publicaciones/generar-con-ia/'
+
+    def _peticion(self, usuario, metodo='get', **datos):
+        from django.test import RequestFactory
+        fabrica = RequestFactory()
+        peticion = getattr(fabrica, metodo)(self.CREAR, datos)
+        peticion.user = usuario
+        return peticion
+
+    def test_el_decorador_fija_marca_e_idioma_solo_durante_la_peticion(self):
+        from crm import equipos_marca_motor as motor
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        vistos = {}
+
+        @marcas.con_marca_de_la_peticion
+        def vista(request):
+            vistos['marca'] = marcas.marca_de(self.perfil)
+            vistos['idioma'] = motor.datos_de_marca(self.perfil, None).idioma
+            return 'ok'
+
+        self.assertEqual(vista(self._peticion(self.dueno, marca=nueva.pk, idioma='english')), 'ok')
+        self.assertEqual((vistos['marca'], vistos['idioma']), (nueva, 'English'))
+        self.assertIsNone(marcas.elegida(self.perfil))
+        self.assertEqual(marcas.idioma_elegido(), '')
+        vista(self._peticion(self.supervisor, 'post', marca=nueva.pk, idioma='klingon'))
+        self.assertEqual((vistos['marca'], vistos['idioma']), (nueva, 'Español'))
+        ajena = marcas.marca_por_defecto(self.perfil_ajeno)
+        vista(self._peticion(self.dueno, marca=ajena.pk))
+        self.assertTrue(vistos['marca'].por_defecto)
+        self.assertEqual(vistos['marca'].perfil_id, self.perfil.pk)
+
+    def test_al_reabrir_un_borrador_vuelve_su_marca(self):
+        from whatsapp.models import BorradorCrearIA
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        borrador = BorradorCrearIA.objects.create(usuario=self.dueno, perfil=self.perfil, marca=nueva)
+        vistos = {}
+
+        @marcas.con_marca_de_la_peticion
+        def vista(request):
+            vistos['marca'] = marcas.marca_de(self.perfil)
+
+        vista(self._peticion(self.dueno, borrador=borrador.pk))
+        self.assertEqual(vistos['marca'], nueva)
+        vista(self._peticion(self.supervisor, borrador=borrador.pk))
+        self.assertTrue(vistos['marca'].por_defecto)
+
+    def test_contexto_url_textos_y_cuentas_de_otra_marca(self):
+        import json
+        from crm.models import ProductoIA
+        from whatsapp import funciones_crear_ia
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        ProductoIA.objects.create(perfil=self.perfil, marca=nueva, nombre='Torta de chocolate', precio='25.50')
+        ProductoIA.objects.create(perfil=self.perfil, nombre='Taza', precio='5')
+        ProductoIA.objects.create(perfil=self.perfil, marca=marcas.marca_por_defecto(self.perfil), nombre='Café molido', precio='12')
+        ficha = marcas.fijar(nueva)
+        try:
+            elegir = funciones_crear_ia.elegir_marca(self.dueno)
+            grupos = funciones_crear_ia.cuentas_por_red(self.dueno)
+        finally:
+            marcas.soltar(ficha)
+        self.assertEqual(elegir['url'], f'{self.CREAR}?marca={nueva.pk}')
+        self.assertEqual([m.nombre for m in elegir['marcas']], ['Café Aurora', 'Aurora Pastelería'])
+        textos = json.loads(elegir['textos'])
+        etiquetas = [t['etiqueta'] for t in textos]
+        self.assertIn('Producto: Torta de chocolate · $25.50', etiquetas)
+        self.assertIn('Producto: Taza · $5', etiquetas)
+        self.assertNotIn('Café molido', ' '.join(etiquetas))
+        self.assertEqual(textos[0]['campos'], {'titulo_arte': 'Torta de chocolate', 'precio': '$25.50'})
+        cuentas = [c for g in grupos for c in g['cuentas']]
+        self.assertEqual(cuentas[0]['otra_marca'], 'tu marca por defecto')
+        self.assertFalse(cuentas[0]['marcada'])
+        marcas.asignar_cuentas(nueva, [self.sesion.pk])
+        ficha = marcas.fijar(nueva)
+        try:
+            cuentas = [c for g in funciones_crear_ia.cuentas_por_red(self.dueno) for c in g['cuentas']]
+        finally:
+            marcas.soltar(ficha)
+        self.assertEqual(cuentas[0]['otra_marca'], '')
+
+    def test_la_pieza_y_el_borrador_guardan_su_marca(self):
+        from django.utils import timezone
+        from whatsapp import funciones_borradores_ia
+        from whatsapp.models import BorradorCrearIA, PublicacionProgramada
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        pieza = PublicacionProgramada.objects.create(titulo='Post', programada_para=timezone.now())
+        ficha = marcas.fijar(nueva)
+        try:
+            marcas.marcar_pieza(pieza, self.dueno)
+            borrador = funciones_borradores_ia.asegurar(self.dueno, '', 'publicacion')
+        finally:
+            marcas.soltar(ficha)
+        self.assertEqual(PublicacionProgramada.objects.get(pk=pieza.pk).marca, nueva)
+        self.assertIsNotNone(borrador)
+        self.assertIn(BorradorCrearIA.objects.get(pk=borrador.pk).marca_id, (None, nueva.pk))
+
+    def test_la_pantalla_muestra_marca_idioma_y_textos(self):
+        from django.contrib.auth.models import Group
+        from django.test import Client
+        from crm.models import ProductoIA
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Generar marcas')
+        rol, _ = GroupModulo.objects.get_or_create(group=grupo)
+        rol.modulos.add(Modulo.objects.create(url=self.CREAR, nombre='Generar con IA'),
+                        Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones'))
+        self.dueno.groups.add(grupo)
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        ProductoIA.objects.create(perfil=self.perfil, marca=nueva, nombre='Torta', precio='20')
+        cliente = Client()
+        cliente.force_login(self.dueno)
+        html = cliente.get(self.CREAR, {'marca': nueva.pk}).content.decode()
+        self.assertIn('¿Para qué marca?', html)
+        self.assertIn(f'<option value="{nueva.pk}" selected>Aurora Pastelería</option>', html)
+        self.assertIn(f'data-ci-url="{self.CREAR}?marca={nueva.pk}"', html)
+        self.assertIn('data-ci-idioma', html)
+        self.assertIn('Usar de mi marca', html)
+        self.assertIn('/static/js/whatsapp/crear_ia_marca.js?v1.0', html)
