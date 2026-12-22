@@ -2108,6 +2108,16 @@
         }
     };
 
+    raiz.addEventListener('click', function (evento) {
+        if (evento.target.closest('[data-ci-continuar]')) {
+            try {
+                window.localStorage.removeItem(LLAVE_PESTANA);
+            } catch (error) {
+                return;
+            }
+        }
+    });
+
     pintarMuestras();
     segunTipo();
     if (!reabrir() && !restaurarBorrador()) {

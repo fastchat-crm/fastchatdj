@@ -518,7 +518,7 @@
                             </a>
                             <div class="ci-post-acciones">
                                 {% if p.borrador %}
-                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-pen me-2" aria-hidden="true"></i>Continuar</a>
+                                    <a class="btn btn-primary btn-sm" href="{{ p.url }}" data-ci-continuar><i class="fa fa-pen me-2" aria-hidden="true"></i>Continuar</a>
                                     <button type="button" class="btn btn-danger btn-sm" data-ci-eliminar-borrador="{{ p.id }}" aria-label="Eliminar el borrador {{ p.titulo }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
                                 {% elif p.editar %}
                                     <a class="btn btn-primary btn-sm" href="{{ p.url }}"><i class="fa fa-wand-magic-sparkles me-2" aria-hidden="true"></i>Editar en Generar con IA</a>
@@ -544,7 +544,7 @@
     <script src="/static/js/whatsapp/crear_ia_editor.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_respaldo.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.5"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.6"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.1"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.5"></script>
     <script src="/static/js/whatsapp/crear_ia_editar.js?v2.4"></script>
