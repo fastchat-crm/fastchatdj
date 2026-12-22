@@ -88,14 +88,14 @@ def leer_ids(crudo):
 def validos(usuario, crudo, ahora=None):
     """Los ids de `crudo` que son consumos reales de la marca de `usuario` (o sin marca) de los últimos DIAS_VALIDOS."""
     from django.db.models import Q
-    from crm import equipos_marca as eq
+    from crm import marcas
     from crm.models import ConsumoTokenIA
     pedidos = leer_ids(crudo)
     if not pedidos:
         return []
     ahora = ahora or timezone.now()
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
     except Exception:
         perfil = None
     alcance = Q(perfil__isnull=True) | (Q(perfil_id=perfil.pk) if perfil is not None else Q(pk__in=[]))

@@ -143,12 +143,12 @@ def _clave_video():
 
 def perfil_de_pieza(pieza, destinos=None):
     """(id del cliente dueño de las cuentas de la pieza, su `PerfilNegocioIA` o None)."""
-    from crm.models import PerfilNegocioIA
+    from crm import marcas
     destinos = planificador._destinos_vivos(pieza) if destinos is None else destinos
     cliente_id = planificador.cliente_de(destinos)
     if not cliente_id:
         return None, None
-    return cliente_id, PerfilNegocioIA.objects.filter(usuario_id=cliente_id, status=True).first()
+    return cliente_id, marcas.marca_de_cliente(cliente_id)
 
 
 def clips_en_curso_de(cliente_id, ahora=None):

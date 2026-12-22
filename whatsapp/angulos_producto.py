@@ -111,9 +111,9 @@ def _poses(crudo):
 
 def productos_de(usuario):
     """[{id, nombre, url}] de los productos con foto de «Material de la empresa» de la marca del usuario."""
-    from crm import equipos_marca as eq
+    from crm import marcas
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
     except Exception:
         return []
     if perfil is None:

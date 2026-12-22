@@ -212,3 +212,21 @@ Bloque «Manual de marca» de la pestaña «Logos y manual» (`crm/templates/crm
   detalles que escribió la marca, hasta 1.500 caracteres) y `_bloque_marca` lo manda a todos (redactor, directora de
   arte…) como «Manual de marca (respétalo en textos y artes)». El borrador no aceptado nunca llega.
 - Pruebas: `crm/test_manual_marca.py`.
+
+## Una sola puerta para la marca (lote 0 de «varias marcas», 22-dic-2026)
+
+Estudio y plan: `staging_diseno/propuestas/estudio_varias_marcas_2026-12-21.md`. Hoy cada cliente sigue con una sola
+marca (`PerfilNegocioIA`); este lote solo ordena quién la pide, sin cambio visible ni migración.
+
+- `crm/marcas.py` es la puerta. `marca_activa(usuario)` (pantallas sin cuenta elegida: Mi marca, Crear con IA y todo lo
+  que pasa por `crear_con_ia._marca_y_permiso`, borradores, consumos, ángulos, `resumen_marca`, `marca_para_arte`,
+  `_video_ia` del Planificador) devuelve lo mismo que `eq.marca_del_usuario`. `marca_de_cliente(cliente_id)` y
+  `marca_de_cuenta(sesion)` sirven a lo que ya está atado a una cuenta: cierre del reel (`planificador._marca_de`),
+  clips (`reel_clip.perfil_de_pieza`) y lectura de pauta (`pauta_monitor.perfil_de`). No crean nada.
+- `crm/test_marcas.py` falla si alguien llama a `marca_del_usuario(` fuera de `crm/marcas.py` y `crm/equipos_marca.py`,
+  o si un archivo de contenido con IA de `whatsapp/` consulta `PerfilNegocioIA.objects` por su cuenta.
+- Siguen consultando el perfil directo, a propósito, los usos del perfil como «cliente» (claves, topes, consumo,
+  agentes, RAG, campañas, pipeline, horarios, cotizador, `ia_disponible`): no cambian con varias marcas. Quedan para
+  los lotes 1 y 2 los usos de marca que todavía leen por dueño: colores (`tema_resolucion`), logo
+  (`identidad.logo_de`), bienvenida (`seguridad/view_bienvenida.py`), inicio (`seguridad/funciones_inicio*.py`) y el
+  constructor (`crm/constructor/`).

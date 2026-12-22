@@ -305,10 +305,10 @@ def reabrir(usuario, pieza):
 def resumen_marca(usuario):
     """Lo que la IA toma de Mi marca para crear: nombre, a qué se dedica, logo, colores, letra, tono, hashtags, cierre y
     cuántos productos y servicios hay. None si la persona no tiene marca."""
-    from crm import equipos_marca as eq
+    from crm import marcas
     from crm import funciones_marca
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
         if perfil is None:
             return None
         datos = funciones_marca.datos_pantalla(perfil, usuario)

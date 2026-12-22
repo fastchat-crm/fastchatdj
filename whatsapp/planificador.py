@@ -2242,8 +2242,8 @@ def _marca_de(cliente_id, destinos):
     from . import reel as modulo_reel
     nombre, color = '', ''
     try:
-        from crm.models import PerfilNegocioIA
-        perfil = PerfilNegocioIA.objects.filter(usuario_id=cliente_id, status=True).first()
+        from crm import marcas
+        perfil = marcas.marca_de_cliente(cliente_id)
         nombre = (getattr(perfil, 'nombre_empresa', '') or '').strip() if perfil else ''
     except Exception:
         nombre = ''

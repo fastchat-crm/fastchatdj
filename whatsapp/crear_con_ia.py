@@ -63,8 +63,9 @@ class ErrorMuchosPorHora(ErrorIA):
 def disponible(usuario):
     """True si el usuario puede crear con IA: es dueño o supervisor de su marca y hay un equipo publicado."""
     from crm import equipos_marca as eq
+    from crm import marcas
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
         return perfil is not None and eq.puede_ajustar(usuario, perfil) and eq.equipo_de(perfil)[1] is not None
     except Exception:
         return False
@@ -74,8 +75,9 @@ def motivo_no_disponible(usuario, admin=False):
     """Por qué no aparece Crear con IA (`disponible` dio False): no es dueño ni supervisor de su marca o no hay un equipo
     de contenido publicado. Con `admin`, la versión del administrador de la plataforma."""
     from crm import equipos_marca as eq
+    from crm import marcas
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
         if perfil is None or not eq.puede_ajustar(usuario, perfil):
             return f'{TEXTO_SOLO_QUIEN_APRUEBA} {TEXTO_A_MANO}'
     except Exception:
@@ -119,11 +121,12 @@ def _titulo(texto):
 def proponer(usuario, historial, mensaje, texto_actual=''):
     """Una vuelta de la conversación. Devuelve {titulo, texto, idea_imagen}; lanza `ErrorIA` o `ErrorMotor` (avisos en español)."""
     from crm import equipos_marca as eq
+    from crm import marcas
     from crm import equipos_marca_motor as motor
     mensaje = motor.limpiar_dato(mensaje, motor.MAX_PEDIDO)
     if not mensaje:
         raise ErrorIA('Cuéntale a la IA qué quieres publicar.')
-    perfil, _rol = eq.marca_del_usuario(usuario)
+    perfil, _rol = marcas.marca_activa(usuario)
     if perfil is None or not eq.puede_ajustar(usuario, perfil):
         raise ErrorIA(TEXTO_SOLO_QUIEN_APRUEBA)
     marca_equipo, base = eq.equipo_de(perfil)
@@ -157,7 +160,8 @@ def proponer(usuario, historial, mensaje, texto_actual=''):
 def _marca_y_permiso(usuario, historial):
     """(perfil, marca_equipo, base) si el usuario puede pedir a la IA otra vuelta; si no, `ErrorIA`."""
     from crm import equipos_marca as eq
-    perfil, _rol = eq.marca_del_usuario(usuario)
+    from crm import marcas
+    perfil, _rol = marcas.marca_activa(usuario)
     if perfil is None or not eq.puede_ajustar(usuario, perfil):
         raise ErrorIA(TEXTO_SOLO_QUIEN_APRUEBA)
     marca_equipo, base = eq.equipo_de(perfil)
@@ -195,10 +199,10 @@ def _prompt(idea, mensaje, marca):
 
 
 def _aviso(usuario, funcion, admin):
-    from crm import equipos_marca as eq
+    from crm import marcas
     from crm import ia_disponible
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
     except Exception:
         return ia_disponible.TEXTO_LECTURA
     if perfil is None:
@@ -825,9 +829,10 @@ def marca_para_arte(usuario, con_logo=True):
     compositor. Los colores son los de Mi marca (tema de la organización y el primer color de apoyo como acento) y el
     logo, el `Empresa.logo` del dueño. Nunca lanza: sin marca devuelve los colores por defecto y sin logo."""
     from crm import equipos_marca as eq
+    from crm import marcas
     from crm import equipos_marca_identidad as identidad
     from whatsapp import arte_compositor
-    perfil, _rol = eq.marca_del_usuario(usuario)
+    perfil, _rol = marcas.marca_activa(usuario)
     if perfil is None:
         return {'colores': dict(arte_compositor.COLORES_DEFECTO), 'logo': None}
     colores = identidad.colores_de(perfil, eq.marca_equipo_de(perfil))

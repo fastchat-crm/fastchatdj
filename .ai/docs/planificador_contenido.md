@@ -2449,3 +2449,9 @@ Para no perder trabajo al recargar, cerrar la pestaña o si el servidor no respo
   `crear_con_ia.js` v3.5, `crear_con_ia_tipos.js` v2.1, `crear_ia_editar.js` v2.4, `crear_con_ia.css` v2.6.
   Prueba: `whatsapp.test_borradores_crear_ia` (el sello vuelve al reabrir, la pantalla trae el respaldo antes que las
   demás).
+
+## La marca se pide en una sola puerta (22-dic-2026)
+
+Crear con IA, borradores, consumos, ángulos, el cierre del reel, los clips y la lectura de pauta ya no buscan la marca
+por su lado: la piden a `crm/marcas.py` (`marca_activa`, `marca_de_cliente`, `marca_de_cuenta`). Mismo resultado que
+antes; es el lote 0 de «varias marcas por cliente». Detalle en `.ai/docs/equipos_marca.md` § Una sola puerta.

@@ -261,8 +261,8 @@ def guardar(usuario, borrador_id, datos_crudo, tokens_crudo, elegido, ahora=None
                     raise ValueError(TEXTO_NO_ENCONTRADO)
                 borrador = modelo.objects.select_for_update().get(pk=borrador.pk)
             else:
-                from crm import equipos_marca as eq
-                perfil, _rol = eq.marca_del_usuario(usuario)
+                from crm import marcas
+                perfil, _rol = marcas.marca_activa(usuario)
                 borrador = modelo(usuario=usuario, perfil=perfil)
             previos = borrador.datos or {}
             resultados = previos.get('resultados_ia') if isinstance(previos.get('resultados_ia'), dict) else {}
@@ -495,8 +495,8 @@ def duplicar(usuario, borrador_id='', pieza_id='', ahora=None):
     nuevos, de_pantalla, cambios = [], [], {}
     try:
         with transaction.atomic():
-            from crm import equipos_marca as eq
-            perfil, _rol = eq.marca_del_usuario(usuario)
+            from crm import marcas
+            perfil, _rol = marcas.marca_activa(usuario)
             for orden, imagen in enumerate(imagenes):
                 jpeg, propia, video = imagen[0], imagen[1], imagen[2]
                 anterior = imagen[3] if len(imagen) > 3 else ''
@@ -588,8 +588,8 @@ def asegurar(usuario, borrador_id, tipo):
     borrador = buscar(usuario, borrador_id) if borrador_id else None
     if borrador is not None:
         return borrador
-    from crm import equipos_marca as eq
-    perfil, _rol = eq.marca_del_usuario(usuario)
+    from crm import marcas
+    perfil, _rol = marcas.marca_activa(usuario)
     tipo = str(tipo or '')[:20]
     try:
         with transaction.atomic():

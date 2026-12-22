@@ -592,8 +592,8 @@ def armar_pedido(hallazgos):
 
 
 def perfil_de(sesion):
-    from crm.models import PerfilNegocioIA
-    return PerfilNegocioIA.objects.filter(usuario_id=sesion.usuario_id, status=True).first()
+    from crm import marcas
+    return marcas.marca_de_cuenta(sesion)
 
 
 ESTRUCTURA_LECTURA = ('JSON con: hallazgos[{id, explicacion, recomendacion}], mejores_piezas[], recomendaciones[] y '

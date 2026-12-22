@@ -18,6 +18,7 @@ from crm import funciones_manual_marca as manual_marca
 from crm import equipos_marca_motor as motor
 from core.funciones_adicionales import salva_logs
 from crm import equipos_marca as eq
+from crm import marcas
 from crm import equipos_marca_identidad as identidad
 
 MENSAJE_CATALOGO = 'Las industrias y actividades económicas son catálogos de la plataforma: las agrega el administrador.'
@@ -53,7 +54,7 @@ def perfil_empresa(request):
     addData(request, data)
 
     try:
-        perfil, _rol = eq.marca_del_usuario(request.user)
+        perfil, _rol = marcas.marca_activa(request.user)
         if perfil is None:
             perfil, creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
 

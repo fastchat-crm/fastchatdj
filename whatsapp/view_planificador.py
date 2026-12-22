@@ -1043,9 +1043,9 @@ def _video_ia(usuario, admin=False):
     (`crm.ia_disponible`, con la caché corta). Si se sabe de antemano que no está (sin clave de video, apagada, tope de
     la cuenta...), la opción sale deshabilitada con la razón exacta; al administrador, con el enlace para arreglarla."""
     from crm import claves_defecto, ia_disponible
-    from crm import equipos_marca as eq
+    from crm import marcas
     try:
-        perfil, _rol = eq.marca_del_usuario(usuario)
+        perfil, _rol = marcas.marca_activa(usuario)
         estado = ia_disponible.estado(perfil.pk if perfil is not None else None, claves_defecto.VIDEO)
     except Exception:
         estado = ia_disponible.Estado(ia_disponible.LECTURA, claves_defecto.VIDEO)
