@@ -3,7 +3,7 @@
     <div class="ci-barra-desliza">
         <div class="ci-barra-grupo" data-ci-barra-lienzo>
             <label class="visually-hidden" for="{{ p }}-barra-letra">Letra</label>
-            <select class="form-select form-select-sm ci-barra-select" id="{{ p }}-barra-letra" data-ci-espejo-radio="letra" title="Letra de todo el arte">{% for valor, nombre in letras %}<option value="{{ valor }}">Letra: {{ nombre }}</option>{% endfor %}</select>
+            <select class="form-select form-select-sm ci-barra-select" id="{{ p }}-barra-letra" data-ci-espejo-radio="letra" title="Letra de todo el arte">{% for valor, nombre in letras %}<option value="{{ valor }}"{% if valor == letra_marca %} selected{% endif %}>Letra: {{ nombre }}</option>{% endfor %}</select>
             <label class="visually-hidden" for="{{ p }}-barra-fondo">Fondo del texto</label>
             <select class="form-select form-select-sm ci-barra-select" id="{{ p }}-barra-fondo" data-ci-espejo-radio="fondo" title="Fondo del texto en todo el arte">{% for valor, nombre in fondos %}<option value="{{ valor }}">Fondo: {{ nombre }}</option>{% endfor %}</select>
         </div>

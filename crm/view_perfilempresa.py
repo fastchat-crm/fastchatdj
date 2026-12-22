@@ -166,7 +166,7 @@ def perfil_empresa(request):
                         else:
                             raise FormError(form)
                     elif action == 'addproducto':
-                        form = ProductoIAForm(request.POST, request=request)
+                        form = ProductoIAForm(request.POST, request.FILES, request=request)
                         if form.is_valid():
                             form.instance.perfil = perfil
                             form.save()
@@ -177,7 +177,7 @@ def perfil_empresa(request):
                             raise FormError(form)
                     elif action == 'changeproducto':
                         filtro = _del_perfil(ProductoIA, perfil, int(request.POST['pk']))
-                        form = ProductoIAForm(request.POST, instance=filtro, request=request)
+                        form = ProductoIAForm(request.POST, request.FILES, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
                             log(f"Edito un producto IA  {form.instance.__str__()}", request, "change",
@@ -193,7 +193,7 @@ def perfil_empresa(request):
                         messages.success(request, f"Registro Eliminado")
                         res_json = {"error": False}
                     elif action == 'addservicio':
-                        form = ServicioIAForm(request.POST, request=request)
+                        form = ServicioIAForm(request.POST, request.FILES, request=request)
                         if form.is_valid():
                             form.instance.perfil = perfil
                             form.save()
@@ -204,7 +204,7 @@ def perfil_empresa(request):
                             raise FormError(form)
                     elif action == 'changeservicio':
                         filtro = _del_perfil(ServicioIA, perfil, int(request.POST['pk']))
-                        form = ServicioIAForm(request.POST, instance=filtro, request=request)
+                        form = ServicioIAForm(request.POST, request.FILES, instance=filtro, request=request)
                         if form.is_valid() and filtro:
                             form.save()
                             log(f"Edito un servicio IA  {form.instance.__str__()}", request, "change",

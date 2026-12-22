@@ -319,10 +319,16 @@ def resumen_marca(usuario):
         'nombre': perfil.nombre_empresa or '', 'descripcion': perfil.descripcion_empresa or '',
         'logo_url': datos['logo_url'],
         'colores': [c for c in (colores['principal'], colores['secundario'], colores['acento'], *colores['apoyo_extra']) if c],
-        'letra': perfil.get_tipografia_display() if perfil.tipografia else '',
+        'letra': perfil.get_tipografia_display() if perfil.tipografia else '', 'letra_clave': perfil.tipografia or '',
         'tono': datos['voz']['tono'], 'hashtags': datos['voz']['hashtags'], 'cierre': datos['voz']['cierre'],
         'productos': perfil.get_productos().count(), 'servicios': perfil.get_servicios().count(),
     }
+
+
+def letra_de_marca(marca_ia):
+    """La letra con la que arranca el arte: la de Mi marca si el compositor la conoce; si no, la primera de la lista."""
+    clave = (marca_ia or {}).get('letra_clave')
+    return clave if clave in arte_compositor.LETRAS else next(iter(arte_compositor.LETRAS))
 
 
 def fecha_del_dia(dia, inicial):
@@ -348,6 +354,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
     inicial = fecha_del_dia(dia, inicial)
     rutas = bandeja.rutas_del_usuario(usuario)
     formatos = {tipo: crear_con_ia.opciones_formatos(tipo, list(redes)) for tipo, redes in crear_con_ia.FORMATOS_RED.items()}
+    marca_ia = resumen_marca(usuario)
     return {
         'url_crear': URL_CREAR, 'url_planificador': URL_PLANIFICADOR,
         'url_mi_marca': URL_MI_MARCA if bandeja.puede_abrir(rutas, URL_MI_MARCA) else '',
@@ -377,7 +384,8 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
         'pedidos_imagen': PEDIDOS_IMAGEN, 'pedidos_video': cambio_video_ia.PEDIDOS,
         'pasara_cambio_video': cambio_video_ia.texto_pasara(admin),
         'gancho_opciones': TEXTO_GANCHO,
-        'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario), pagina), 'marca_ia': resumen_marca(usuario),
+        'posts': vista_mis_posts(usuario, filtro, _ve_costos(usuario), pagina), 'marca_ia': marca_ia,
+        'letra_marca': letra_de_marca(marca_ia),
         'borrador_json': json.dumps(funciones_borradores_ia.para_reabrir(usuario, borrador) if borrador is not None
                                     and pieza is None else {}, default=str),
         'abierta': abierta, 'abierta_json': json.dumps(abierta or {}, default=str),

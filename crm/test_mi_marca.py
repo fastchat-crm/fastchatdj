@@ -160,3 +160,29 @@ class MiMarcaTest(Pantallas):
         self.assertIsNone(tema_resolucion._leer_guardado(self.dueno.pk))
         self.perfil.refresh_from_db()
         self.assertEqual(self.perfil.descripcion_empresa, 'Nueva')
+
+    def test_la_foto_de_productos_y_servicios_se_guarda(self):
+        from crm.models import ProductoIA, ServicioIA
+        datos = {'action': 'addproducto', 'nombre': 'Café molido', 'descripcion': 'Bolsa de 500 g', 'precio': '12.50',
+                 'foto': logo_con_fondo_blanco('cafe.png')}
+        self.assertEqual(self.post(self.dueno, datos), [{'error': False, 'reload': True}])
+        producto = ProductoIA.objects.get(perfil=self.perfil, nombre='Café molido')
+        self.assertTrue(producto.foto.name.startswith('marca/productos/') and producto.foto.name.endswith('.png'))
+        datos = {'action': 'changeproducto', 'pk': producto.pk, 'nombre': 'Café molido', 'descripcion': 'Bolsa de 1 kg',
+                 'precio': '20', 'foto': logo_con_fondo_blanco('cafe_kilo.png')}
+        self.assertEqual(self.post(self.dueno, datos), [{'error': False, 'reload': True}])
+        producto.refresh_from_db()
+        self.assertIn('cafe_kilo', producto.foto.name)
+        self.assertEqual(producto.descripcion, 'Bolsa de 1 kg')
+        datos = {'action': 'addservicio', 'nombre': 'Catación', 'descripcion': 'Para grupos', 'precio_referencial': '30',
+                 'foto': logo_con_fondo_blanco('catacion.png')}
+        self.assertEqual(self.post(self.dueno, datos), [{'error': False, 'reload': True}])
+        self.assertTrue(ServicioIA.objects.get(perfil=self.perfil, nombre='Catación').foto.name.startswith('marca/servicios/'))
+
+    def test_una_foto_con_formato_no_permitido_no_guarda_el_producto(self):
+        from crm.models import ProductoIA
+        datos = {'action': 'addproducto', 'nombre': 'Taza', 'precio': '5',
+                 'foto': SimpleUploadedFile('taza.gif', b'GIF89a', content_type='image/gif')}
+        respuesta = self.entrar(self.dueno).post(URL, datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(ProductoIA.objects.filter(perfil=self.perfil, nombre='Taza').exists())

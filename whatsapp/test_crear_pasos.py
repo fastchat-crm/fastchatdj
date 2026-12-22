@@ -296,7 +296,20 @@ class CrearPorPasosTest(Pantallas):
         self.assertNotIn('/crm/mi-equipo-de-marca/', html)
         crear = self.entrar(self.dueno).get(CREAR).content.decode()
         self.assertIn('href="/crm/perfil_empresa/">Mi marca', crear)
-        self.assertIn('href="/crm/perfil_empresa/?material=1">Material de la empresa', crear)
+        self.assertIn('href="/crm/perfil_empresa/?material=1#mm-material">Material de la empresa', crear)
+
+    def test_el_arte_arranca_con_la_letra_de_mi_marca(self):
+        from whatsapp import funciones_crear_ia
+        self.assertEqual(funciones_crear_ia.letra_de_marca(None), 'moderna')
+        self.assertEqual(funciones_crear_ia.letra_de_marca({'letra_clave': ''}), 'moderna')
+        self.assertEqual(funciones_crear_ia.letra_de_marca({'letra_clave': 'no_existe'}), 'moderna')
+        self.perfil.tipografia = 'elegante'
+        self.perfil.save()
+        crear = self.entrar(self.dueno).get(CREAR).content.decode()
+        self.assertIn('id="ci-arte-letra-elegante" value="elegante" data-ci-diseno="letra" checked>', crear)
+        self.assertIn('id="ci-arte-letra-moderna" value="moderna" data-ci-diseno="letra">', crear)
+        self.assertIn('<option value="elegante" selected>Letra: Elegante</option>', crear)
+        self.assertEqual(crear.count('data-ci-diseno="letra" checked'), 1)
 
     def test_posicion_segun_el_tipo_y_porcentajes_del_estudio(self):
         self.assertEqual(crear_con_ia.posicion_sugerida('abajo', 'publicacion'), 'abajo')

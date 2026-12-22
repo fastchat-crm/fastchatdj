@@ -536,7 +536,8 @@ La IA de imagen nunca escribe letras; el texto lo pone el código.
   (píldora), precio (globo) y logo sobre la imagen. 6 posiciones de texto (`POSICIONES`), 7 del logo (`LOGOS`, «Auto»
   usa la más común por posición; TikTok/reel sin logo fijo; `LOGO_POR_RED` para el lote 3), 3 fondos del texto
   (automático, franja de color, sin velo), 8 letras (`LETRAS`, fuentes OFL en `static/fonts/arte/` con `OFL.txt` y
-  `LICENCIAS.md`) y los 8 esquemas de `.ai/docs/diagramacion_redes_ecuador_2026.md` (`ESQUEMAS`; «Grilla de
+  `LICENCIAS.md`; la pantalla arranca con la letra de Mi marca, `PerfilNegocioIA.tipografia`, vía
+  `funciones_crear_ia.letra_de_marca`, y si no hay o el compositor no la conoce, con la primera) y los 8 esquemas de `.ai/docs/diagramacion_redes_ecuador_2026.md` (`ESQUEMAS`; «Grilla de
   productos» queda apagada hasta tener productos con foto). Márgenes del 6,5 %, zonas seguras de historia y TikTok,
   contraste mínimo 4,5:1 con velo automático, el texto nunca se corta (el título baja hasta un mínimo; si no cabe, sale
   el subtítulo y luego el botón, y en último caso las palabras del título que sobran van en `info['sobra']`), logo

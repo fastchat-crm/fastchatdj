@@ -28,7 +28,7 @@
                 <button type="button" class="ci-nav-enlace" data-ci-ir="posts">Mis posts <span class="ci-nav-total">{{ posts.total }}</span></button>
                 {% if url_mi_marca %}
                     <a class="ci-nav-enlace" href="{{ url_mi_marca }}">Mi marca</a>
-                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}?material=1">Material de la empresa</a>
+                    <a class="ci-nav-enlace" href="{{ url_mi_marca }}?material=1#mm-material">Material de la empresa</a>
                 {% endif %}
             </nav>
             <div class="ci-nav-estado">
@@ -324,7 +324,7 @@
                     <span class="form-label d-block mt-2">Letra</span>
                     <div class="ci-chips" role="radiogroup" aria-label="Letra">
                         {% for valor, nombre in letras %}
-                            <input class="btn-check" type="radio" name="ci_arte_letra" id="ci-arte-letra-{{ valor }}" value="{{ valor }}" data-ci-diseno="letra"{% if forloop.first %} checked{% endif %}>
+                            <input class="btn-check" type="radio" name="ci_arte_letra" id="ci-arte-letra-{{ valor }}" value="{{ valor }}" data-ci-diseno="letra"{% if valor == letra_marca %} checked{% endif %}>
                             <label class="ci-chip ci-chip-radio" for="ci-arte-letra-{{ valor }}">{{ nombre }}</label>
                         {% endfor %}
                     </div>

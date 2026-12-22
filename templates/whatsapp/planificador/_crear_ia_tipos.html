@@ -50,7 +50,7 @@
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label" for="ct-c-letra">Letra</label>
-                                    <select class="form-select form-select-sm" id="ct-c-letra" data-ct-c-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                    <select class="form-select form-select-sm" id="ct-c-letra" data-ct-c-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}"{% if valor == letra_marca %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label" for="ct-c-fondo">Fondo del texto</label>
@@ -275,7 +275,7 @@
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label" for="ct-r-letra">Letra</label>
-                                    <select class="form-select form-select-sm" id="ct-r-letra" data-ct-r-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}</select>
+                                    <select class="form-select form-select-sm" id="ct-r-letra" data-ct-r-diseno="letra">{% for valor, nombre in letras %}<option value="{{ valor }}"{% if valor == letra_marca %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select>
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label" for="ct-r-fondo">Fondo del texto</label>
