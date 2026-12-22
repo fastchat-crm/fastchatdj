@@ -251,3 +251,23 @@ def inicial_material(marca):
     return {'industria': marca.industria_id, 'actividad': marca.actividad_id, 'publico_objetivo': marca.publico_objetivo,
             'sitio_web': marca.sitio_web, 'localidad': marca.localidad}
 
+
+
+def pasos_de_la_marca(perfil, marca, cuentas_marca):
+    """La guía «Arma tu marca en 4 pasos» de Mi marca: qué está hecho y cuál sigue."""
+    from crm import equipos_marca as eq
+    from crm import marcas
+    voz = eq.marca_equipo_de(perfil, marca)
+    lista = [
+        {'numero': 1, 'titulo': 'Nombre y a qué se dedica', 'texto': 'Así la presenta la IA.', 'ancla': 'mm-form-marca',
+         'hecho': bool(marca.nombre and marca.descripcion)},
+        {'numero': 2, 'titulo': 'Logo y colores', 'texto': 'Van en cada arte.', 'ancla': 'mm-form-marca',
+         'hecho': bool(marca.logo)},
+        {'numero': 3, 'titulo': 'Sus cuentas', 'texto': 'Dónde publica esta marca.', 'ancla': 'mm-form-cuentas',
+         'hecho': any(fila['marcada'] for fila in cuentas_marca)},
+        {'numero': 4, 'titulo': 'Productos y tono', 'texto': 'Lo que vende y cómo habla.', 'ancla': 'mm-productos',
+         'hecho': marcas.productos_de(marca).exists() or bool(getattr(voz, 'tono', ''))},
+    ]
+    pendientes = [paso['numero'] for paso in lista if not paso['hecho']]
+    return {'lista': lista, 'siguiente': pendientes[0] if pendientes else None, 'completa': not pendientes,
+            'hechos': len(lista) - len(pendientes)}

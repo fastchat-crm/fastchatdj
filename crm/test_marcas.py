@@ -513,7 +513,7 @@ class PantallaVariasMarcasTest(Base):
     def test_crear_marca_lleva_a_su_pestana_y_se_edita_aparte(self):
         respuesta = self.post(self.dueno, {'action': 'crear_marca', 'nombre': 'Aurora Pastelería', 'copiar_de': ''})
         nueva = marcas.marcas_de(self.perfil)[1]
-        self.assertEqual(respuesta, [{'error': False, 'to': f'{self.URL}?marca={nueva.pk}'}])
+        self.assertEqual(respuesta, [{'error': False, 'to': f'{self.URL}?marca={nueva.pk}#mm-form-marca'}])
         html = self.cliente(self.dueno).get(self.URL, {'marca': nueva.pk}).content.decode()
         self.assertIn(f'href="{self.URL}?marca={nueva.pk}" aria-current="page"', html)
         self.assertIn('value="Aurora Pastelería"', html)
@@ -593,3 +593,28 @@ class PantallaVariasMarcasTest(Base):
         self.assertEqual({p.nombre for p in marcas.productos_de(nueva)}, {'Torta', 'Taza'})
         html = self.cliente(self.dueno).get(self.URL, {'action': 'addproducto', 'marca': nueva.pk}).content.decode()
         self.assertIn('Para todas mis marcas', html)
+
+
+class PasosDeLaMarcaTest(PantallaVariasMarcasTest):
+    """La guía «Arma tu marca en 4 pasos»: lo hecho lleva check y el siguiente se resalta."""
+
+    def test_los_pasos_avanzan_con_lo_que_se_guarda(self):
+        from crm import funciones_marca
+        from crm.models import ProductoIA
+        nueva = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        pasos = funciones_marca.pasos_de_la_marca(self.perfil, nueva, funciones_marca.cuentas_de_la_marca(self.perfil, nueva))
+        self.assertEqual(([p['hecho'] for p in pasos['lista']], pasos['siguiente']), ([False, False, False, False], 1))
+        marcas.guardar_identidad(nueva, self.dueno.pk, descripcion='Postres')
+        marcas.asignar_cuentas(nueva, [self.sesion.pk])
+        pasos = funciones_marca.pasos_de_la_marca(self.perfil, nueva, funciones_marca.cuentas_de_la_marca(self.perfil, nueva))
+        self.assertEqual(([p['hecho'] for p in pasos['lista']], pasos['siguiente'], pasos['hechos']),
+                         ([True, False, True, False], 2, 2))
+        html = self.cliente(self.dueno).get(self.URL, {'marca': nueva.pk}).content.decode()
+        self.assertIn('Arma «Aurora Pastelería» en 4 pasos', html)
+        self.assertIn('2 de 4 listos', html)
+        self.assertIn('mm-paso mm-paso-actual" href="#mm-form-marca"', html)
+        marcas.guardar_logo(nueva, 'marca/logos/postres.png', self.dueno.pk)
+        ProductoIA.objects.create(perfil=self.perfil, marca=nueva, nombre='Torta', precio=20)
+        html = self.cliente(self.dueno).get(self.URL, {'marca': nueva.pk}).content.decode()
+        self.assertIn('«Aurora Pastelería» está lista: la IA ya la usa.', html)
+        self.assertNotIn('en 4 pasos', html)

@@ -39,6 +39,24 @@
             </div>
         {% endif %}
     </div>
+    {% if pasos.completa %}
+        <p class="mm-pasos-lista mb-0"><i class="fa fa-circle-check me-1" aria-hidden="true"></i>«{{ marca_sel.nombre|default:'Tu marca' }}» está lista: la IA ya la usa.</p>
+    {% else %}
+        <div class="mm-pasos">
+            <p class="mm-pasos-titulo">Arma «{{ marca_sel.nombre|default:'tu marca' }}» en 4 pasos <span>· {{ pasos.hechos }} de 4 listos</span></p>
+            <ol class="row g-2 mm-pasos-fila">
+                {% for paso in pasos.lista %}
+                    <li class="col-6 col-lg-3">
+                        <a class="mm-paso{% if paso.hecho %} mm-paso-hecho{% elif paso.numero == pasos.siguiente %} mm-paso-actual{% endif %}" href="#{{ paso.ancla }}" data-mm-paso>
+                            <span class="mm-paso-numero" aria-hidden="true">{% if paso.hecho %}<i class="fa fa-check"></i>{% else %}{{ paso.numero }}{% endif %}</span>
+                            <span class="mm-paso-texto"><b>{{ paso.titulo }}</b><small>{% if paso.hecho %}Listo{% else %}{{ paso.texto }}{% endif %}</small></span>
+                            <span class="visually-hidden">{% if paso.hecho %}(hecho){% elif paso.numero == pasos.siguiente %}(sigue este){% endif %}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ol>
+        </div>
+    {% endif %}
 </nav>
 
 {% if marca.puede_editar %}
@@ -52,6 +70,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
+                    <p class="mm-pasos-modal"><b>Paso 1 de 4:</b> ponle nombre. Después te guiamos con su logo y colores, sus cuentas y lo que vende.</p>
                     <label class="form-label mm-etiqueta" for="mm-nueva-marca-nombre">Nombre de la marca <span class="mm-obligatorio" aria-hidden="true">*</span></label>
                     <input type="text" class="form-control" id="mm-nueva-marca-nombre" name="nombre" maxlength="200" required autocomplete="off">
                     <div class="invalid-feedback" id="errorMessagenombre"></div>

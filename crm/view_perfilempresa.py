@@ -149,8 +149,8 @@ def perfil_empresa(request):
                             raise ValueError('Elige una de tus marcas para copiar.')
                         nueva = marcas.crear_marca(perfil, request.POST.get('nombre'), request.user.id, copiar_de=copiar)
                         log(f"Creó la marca «{nueva.nombre}»", request, 'add', obj=nueva.pk)
-                        messages.success(request, f"Marca «{nueva.nombre}» creada. Completa su logo, colores y material.")
-                        res_json.append({'error': False, 'to': f'{request.path}?marca={nueva.pk}'})
+                        messages.success(request, f"Marca «{nueva.nombre}» creada. Sigue con el paso 2: su logo y sus colores.")
+                        res_json.append({'error': False, 'to': f'{request.path}?marca={nueva.pk}#mm-form-marca'})
                     elif action == 'renombrar_marca':
                         anterior = marca_sel.nombre
                         marcas.renombrar(marca_sel, request.POST.get('nombre'), request.user.id)
@@ -432,6 +432,7 @@ def perfil_empresa(request):
             data['ruta_base'] = request.path
             data['marcas_lista'] = marcas.marcas_de(perfil)
             data['cuentas_marca'] = funciones_marca.cuentas_de_la_marca(perfil, marca_sel)
+            data['pasos'] = funciones_marca.pasos_de_la_marca(perfil, marca_sel, data['cuentas_marca'])
             data['form_marca'] = MarcaForm(instance=perfil, initial=funciones_marca.inicial_marca(marca_sel))
             data['form_material'] = MaterialMarcaForm(instance=perfil, initial=funciones_marca.inicial_material(marca_sel))
             data['productos'] = funciones_marca.tarjetas(marcas.productos_de(marca_sel), 'precio')
