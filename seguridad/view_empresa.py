@@ -11,6 +11,7 @@ from area_geografica.models import Provincia, Ciudad, REGION_CHOICES
 from autenticacion.models import Usuario
 from core.custom_models import FormError
 from core.funciones import addData, paginador, secure_module, log, generar_nombre, remover_caracteres_especiales_unicode
+from crm import marcas
 from seguridad.templatetags.templatefunctions import encrypt
 from django.contrib import messages
 from seguridad.models import Empresa
@@ -36,7 +37,7 @@ def empresaView(request):
                 if action == 'add':
                     form = Formulario(request.POST, request.FILES, request=request)
                     if form.is_valid():
-                        form.save()
+                        marcas.al_cambiar_empresa(form.save(), request.user.id)
                         log(f"Registro una empresa {form.instance.__str__()}", request, "add")
                         res_json.append({'error': False, "reload": True})
                     else:
@@ -45,7 +46,7 @@ def empresaView(request):
                     filtro = model.objects.get(pk=int(encrypt(request.POST['pk'])))
                     form = Formulario(request.POST, request.FILES, request=request, instance=filtro)
                     if form.is_valid():
-                        form.save()
+                        marcas.al_cambiar_empresa(form.save(), request.user.id)
                         log(f"Edito una empresa {form.instance.__str__()}", request, "change")
                         res_json.append({'error': False, "reload": True})
                     else:

@@ -275,11 +275,10 @@ def guardar_colores_marca(request, primario, secundario):
     dueno_id = calcular_dueno(request.user.pk) if _autenticado(request.user) else None
     if dueno_id is None or not _puede_editar(request.user, dueno_id):
         raise PermissionError('Solo el dueño de la organización puede cambiar los colores.')
+    from crm import marcas
     tema = plantilla.derivar(primario, secundario)
-    if (tema['primario'], tema['secundario']) == _base_de_organizacion():
-        _borrar_guardado(dueno_id, request)
-    else:
-        _escribir_guardado(dueno_id, tema['primario'], tema['secundario'], request)
+    par = (tema['primario'], tema['secundario'])
+    marcas.guardar_colores_del_dueno(dueno_id, None if par == _base_de_organizacion() else par, request)
     return tema
 
 

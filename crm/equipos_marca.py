@@ -587,9 +587,11 @@ def guardar_marca(perfil, base, post, usuario):
         'palabras_no': limpiar(post.get('palabras_no'), 500, 'Palabras que evitamos'),
         'usar_emojis': post.get('usar_emojis') == '1',
     }
+    from . import marcas
     with transaction.atomic():
-        perfil.descripcion_empresa, perfil.publico_objetivo = descripcion, publico
-        perfil.save(usuario_id=usuario.id)
+        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), usuario.id, descripcion=descripcion,
+                                 publico_objetivo=publico)
+        perfil.refresh_from_db()
         marca_equipo = marca_equipo_para_guardar(perfil, base)
         for campo, valor in valores.items():
             setattr(marca_equipo, campo, valor)

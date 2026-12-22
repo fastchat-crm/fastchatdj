@@ -2455,3 +2455,6 @@ Para no perder trabajo al recargar, cerrar la pestaña o si el servidor no respo
 Crear con IA, borradores, consumos, ángulos, el cierre del reel, los clips y la lectura de pauta ya no buscan la marca
 por su lado: la piden a `crm/marcas.py` (`marca_activa`, `marca_de_cliente`, `marca_de_cuenta`). Mismo resultado que
 antes; es el lote 0 de «varias marcas por cliente». Detalle en `.ai/docs/equipos_marca.md` § Una sola puerta.
+
+Desde el lote 2 (22-dic-2026) la identidad que usan Crear con IA, el compositor y el cierre del reel sale de la marca
+por defecto (`crm.Marca`), no del perfil: `resumen_marca` y `planificador._marca_de` la piden a `crm/marcas.py`.

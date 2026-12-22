@@ -93,13 +93,16 @@ MARCA_DE_EJEMPLO = DatosMarca(
 
 
 def datos_de_marca(perfil, marca_equipo):
-    """Los datos de una marca reales, leídos de su perfil (descripción, público, productos) y de su equipo. `manual`:
+    """Los datos de una marca reales: identidad de su marca por defecto (`crm/marcas.py`), productos de su perfil y voz
+    de su equipo. `manual`:
     lo aceptado de su manual de marca y lo que escribió en sus detalles (`crm/funciones_manual_marca.py`)."""
+    from . import marcas
     from .funciones_manual_marca import texto_para_motor
     voz = marca_equipo
+    marca = marcas.marca_por_defecto(perfil)
     return DatosMarca(
-        nombre=perfil.nombre_empresa or '', industria=perfil.industria.nombre if perfil.industria_id else '',
-        ubicacion=perfil.localidad or '', descripcion=perfil.descripcion_empresa or '', publico=perfil.publico_objetivo or '',
+        nombre=marca.nombre, industria=marca.industria.nombre if marca.industria_id else '',
+        ubicacion=marca.localidad, descripcion=marca.descripcion, publico=marca.publico_objetivo,
         tono=getattr(voz, 'tono', ''), idioma=getattr(voz, 'idioma', '') or 'Español',
         palabras_si=getattr(voz, 'palabras_si', ''), palabras_no=getattr(voz, 'palabras_no', ''),
         hashtags=getattr(voz, 'hashtags', ''), cierre=getattr(voz, 'cierre', ''), emojis=getattr(voz, 'usar_emojis', True),

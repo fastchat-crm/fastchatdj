@@ -91,7 +91,9 @@ def perfil_empresa(request):
                         form = MarcaForm(request.POST, instance=perfil)
                         if not form.is_valid():
                             raise FormError(form)
-                        form.save()
+                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id,
+                                                 nombre=form.cleaned_data['nombre_empresa'],
+                                                 descripcion=form.cleaned_data['descripcion_empresa'])
                         aviso = ''
                         if identidad.puede_colores(request.user, perfil) and request.POST.get('color_principal'):
                             logo = None
@@ -111,7 +113,13 @@ def perfil_empresa(request):
                         form = MaterialMarcaForm(request.POST, instance=perfil)
                         if not form.is_valid():
                             raise FormError(form)
-                        form.save()
+                        datos = form.cleaned_data
+                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id,
+                                                 industria_id=datos['industria'].pk if datos['industria'] else None,
+                                                 actividad_id=datos['actividad'].pk if datos['actividad'] else None,
+                                                 publico_objetivo=datos['publico_objetivo'],
+                                                 sitio_web=datos['sitio_web'], localidad=datos['localidad'])
+                        perfil.refresh_from_db()
                         funciones_marca.guardar_voz(perfil, request.POST, request.user)
                         log(f"Guardó el tono y los datos de su marca: {perfil.nombre_empresa}", request, 'change',
                             obj=perfil.pk)
@@ -123,8 +131,7 @@ def perfil_empresa(request):
                         letra = request.POST.get('tipografia') or ''
                         if letra not in dict(funciones_marca.LETRAS):
                             raise ValueError('Elige una letra de la lista.')
-                        perfil.tipografia = letra
-                        perfil.save(request)
+                        marcas.guardar_identidad(marcas.marca_por_defecto(perfil), request.user.id, tipografia=letra)
                         log(f"Eligió la letra «{letra}» para su marca", request, 'change', obj=perfil.pk)
                         messages.success(request, "Letra de tu marca guardada.")
                         res_json.append({'error': False, 'reload': True})
@@ -161,6 +168,7 @@ def perfil_empresa(request):
                         if form.is_valid():
                             with transaction.atomic():
                                 form.save()
+                                marcas.actualizar_desde_el_perfil(perfil, request.user.id)
                                 log(f"Usuario actualizó su perfil IA: {form.instance}", request, 'change')
                                 messages.success(request, "Información guardada correctamente.")
                                 res_json.append({'error': False, 'reload': True})

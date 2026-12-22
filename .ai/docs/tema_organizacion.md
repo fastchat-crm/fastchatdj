@@ -26,6 +26,8 @@ organización.
   verde.
 - **Pestañas:** `.nav-tabs` activa con texto `#15161a` y subrayado azul (como la barra de PostIA); `.nav-pills`,
   `.btn-check:checked + .btn` y `.pl-pildora-activa` en negro con texto blanco.
+- **Marca (22-dic-2026):** los colores de la marca viven en `crm.Marca.colores` (misma forma); `PerfilNegocioIA.tema`
+  queda como copia de la marca por defecto (`crm/marcas.py`, `.ai/docs/equipos_marca.md` § lote 2).
 - **Organización:** `tema_resolucion.colores_efectivos` ya no mira la organización. `PerfilNegocioIA.tema` sigue
   guardando el principal y el secundario de la marca (Mi marca y la bienvenida, `guardar_colores_marca`), pero no
   genera hoja. Se quitó la pestaña «Colores de la app» de Mi marca y sus acciones (`guardar_tema`,

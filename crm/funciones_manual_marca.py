@@ -475,6 +475,11 @@ def leer(perfil, base, usuario):
     return borrador
 
 
+def _letra_de(perfil):
+    from . import marcas
+    return marcas.marca_por_defecto(perfil).tipografia or ''
+
+
 def _actuales(perfil, marca_equipo):
     from . import equipos_marca_identidad as identidad
     from . import funciones_marca
@@ -482,7 +487,7 @@ def _actuales(perfil, marca_equipo):
     manual = manual_de(marca_equipo)
     actuales = {'color_principal': colores['primario'], 'color_secundario': colores['secundario'],
                 'color_acento': colores['apoyo'][0] if colores['apoyo'] else '',
-                'tipografia': getattr(perfil, 'tipografia', '') if funciones_marca.campo_disponible('PerfilNegocioIA', 'tipografia') else None,
+                'tipografia': _letra_de(perfil) if funciones_marca.campo_disponible('PerfilNegocioIA', 'tipografia') else None,
                 'tono': getattr(marca_equipo, 'tono', '') or ''}
     actuales.update({campo: manual.get(campo, '') for campo in CAMPOS_MANUAL})
     return actuales, colores
@@ -555,8 +560,8 @@ def aplicar(perfil, base, aceptados, usuario):
                 post[f'color_apoyo_{numero}'] = color
             identidad.guardar_colores(perfil, base, SimpleNamespace(POST=post, FILES={}, user=usuario))
         if 'tipografia' in aceptados:
-            perfil.tipografia = propuesta['tipografia']
-            perfil.save(usuario_id=usuario.id, update_fields=['tipografia'])
+            from . import marcas
+            marcas.guardar_identidad(marcas.marca_por_defecto(perfil), usuario.id, tipografia=propuesta['tipografia'])
         marca_equipo = eq.marca_equipo_para_guardar(perfil, base)
         if 'tono' in aceptados:
             marca_equipo.tono = propuesta['tono'][:LARGOS['tono']]

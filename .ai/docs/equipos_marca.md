@@ -254,3 +254,26 @@ dueño (`makemigrations crm whatsapp` y `migrate`).
 - Lote 2: crear la marca por defecto de cada cliente con sus datos de hoy (script idempotente), y pasar a `Marca` las
   lecturas y escrituras de la identidad por medio de `crm/marcas.py`, reflejando la marca por defecto en
   `PerfilNegocioIA` para lo que lo usa como cliente (agentes, administración, inicio).
+
+## `Marca` es la fuente de verdad de la identidad (lote 2 de «varias marcas», 22-dic-2026)
+
+Sin cambio visible: cada cliente sigue con una sola marca, la por defecto.
+
+- `crm/marcas.py`: `marca_por_defecto(perfil)` la crea la primera vez que se pide, con la identidad que ya tenía
+  (nombre, descripción, público, sitio, localidad, industria, actividad y letra del perfil; colores de
+  `PerfilNegocioIA.tema`; logo de la primera `Empresa` del dueño, el mismo archivo). No hace falta script.
+- **Leen de `Marca`**: `equipos_marca_motor.datos_de_marca` (toda la IA de contenido), `equipos_marca_identidad.colores_de`
+  y `logo_de` (Mi marca, Crear con IA, compositor), `funciones_crear_ia.resumen_marca`, el manual de marca (letra
+  actual) y el cierre del reel (`planificador._marca_de`).
+- **Guardan en `Marca`** con `guardar_identidad`, `guardar_colores` y `guardar_logo`: Mi marca (tu marca, tono y datos,
+  letra), el manual al aplicar, la voz (`equipos_marca.guardar_marca`), los colores de la bienvenida
+  (`tema_resolucion.guardar_colores_marca`) y su nombre, descripción y logo (`seguridad/view_bienvenida.py`). Cada una
+  guarda solo sus campos (`update_fields`), así dos copias de la misma marca no se pisan.
+- **Copia de la marca por defecto**: al perfil (nombre, descripción, público, sitio, localidad, industria, actividad y
+  letra), al tema del dueño y a `Empresa.logo`. Los siguen leyendo los agentes del chat (`resumen_contexto_ia`), la
+  administración, el inicio, la bienvenida y los horarios.
+- Lo que todavía escribe directo en el perfil o en la `Empresa` avisa a la marca: `actualizar_perfil_negocio` (formulario
+  viejo) con `actualizar_desde_el_perfil`, y la administración de empresas (`seguridad/view_empresa.py`) con
+  `al_cambiar_empresa`.
+- Los formularios de Mi marca siguen siendo de `PerfilNegocioIA` (mismos nombres de campo en la plantilla); validan y
+  la vista guarda con la puerta. Pasan a `Marca` en el lote 3, con el selector de marcas.

@@ -182,9 +182,9 @@ def _logo_invalido(archivo):
 
 def _guardar_marca(request):
     from core.tema_plantilla import PALETAS
+    from crm import marcas
     from crm.models import PerfilNegocioIA
     from crm.tema_resolucion import guardar_colores_marca
-    from seguridad.models import Empresa
 
     archivo = request.FILES.get('logo')
     error = _logo_invalido(archivo) if archivo else ''
@@ -193,25 +193,20 @@ def _guardar_marca(request):
         return False
     nombre = (request.POST.get('nombre_empresa') or '').strip()[:200]
     perfil, _creado = PerfilNegocioIA.objects.get_or_create(usuario=request.user)
-    perfil.nombre_empresa = nombre
-    perfil.descripcion_empresa = (request.POST.get('descripcion_empresa') or '').strip()[:2000]
-    perfil.save(update_fields=['nombre_empresa', 'descripcion_empresa'])
+    marca = marcas.marca_por_defecto(perfil)
+    marcas.guardar_identidad(marca, request.user.id, nombre=nombre,
+                             descripcion=(request.POST.get('descripcion_empresa') or '').strip()[:2000])
     paleta = next((p for p in PALETAS if p['id'] == request.POST.get('paleta')), None)
     if paleta:
         guardar_colores_marca(request, paleta['primario'], paleta['secundario'])
     if archivo:
-        empresa = _empresa(request.user)
-        if empresa is None:
-            empresa = Empresa(nombre=(nombre or request.user.get_full_name() or request.user.username)[:100])
-            empresa.save()
-            empresa.responsables.add(request.user)
         from crm import funciones_marca
         try:
-            empresa.logo, _colores = funciones_marca.preparar_logo(archivo)
+            logo, _colores = funciones_marca.preparar_logo(archivo)
         except ValueError as error:
             messages.error(request, str(error))
             return False
-        empresa.save()
+        marcas.guardar_logo(marca, logo, request.user.id)
     return True
 
 

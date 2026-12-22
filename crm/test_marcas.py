@@ -201,3 +201,166 @@ class MigracionMarcasTest(SimpleTestCase):
                 self.assertIn(op.__class__.__name__, permitidas, (migracion.name, op))
                 if op.__class__.__name__ == 'AddField':
                     self.assertTrue(op.field.null or op.field.has_default(), (migracion.name, op.name))
+
+
+class MarcaPorDefectoTest(Base):
+    """Lote 2: `Marca` es la fuente de verdad de la identidad y la marca por defecto se copia al perfil, al tema y a la
+    `Empresa`, que siguen leyendo los agentes, la administración, el inicio y la bienvenida."""
+
+    def setUp(self):
+        super().setUp()
+        import shutil
+        import tempfile
+        from django.test import override_settings
+        medios = tempfile.mkdtemp(prefix='marcas_l2_')
+        self.addCleanup(shutil.rmtree, medios, True)
+        ajuste = override_settings(MEDIA_ROOT=medios)
+        ajuste.enable()
+        self.addCleanup(ajuste.disable)
+
+    def _logo(self, nombre='logo.png'):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        salida = io.BytesIO()
+        Image.new('RGBA', (40, 30), (30, 60, 140, 255)).save(salida, 'PNG')
+        return SimpleUploadedFile(nombre, salida.getvalue(), content_type='image/png')
+
+    def test_se_crea_una_sola_vez_con_la_identidad_que_ya_tenia(self):
+        from crm import tema_resolucion as tema
+        from crm.models import Marca
+        from seguridad.models import Empresa
+        PerfilNegocioIA.objects.filter(pk=self.perfil.pk).update(descripcion_empresa='Café de especialidad',
+                                                                  publico_objetivo='Oficinistas', localidad='Quito',
+                                                                  tipografia='elegante')
+        tema._escribir_guardado(self.dueno.pk, '#1d4ed8', '#64748b', None)
+        empresa = Empresa.objects.create(nombre='Aurora')
+        empresa.responsables.add(self.dueno)
+        empresa.logo = 'empresa/logo/aurora.png'
+        empresa.save()
+        self.perfil.refresh_from_db()
+        marca = marcas.marca_por_defecto(self.perfil)
+        self.assertEqual((marca.nombre, marca.descripcion, marca.publico_objetivo, marca.localidad, marca.tipografia),
+                         ('Café Aurora', 'Café de especialidad', 'Oficinistas', 'Quito', 'elegante'))
+        self.assertEqual(marcas.colores_guardados(marca), ('#1d4ed8', '#64748b'))
+        self.assertEqual(marca.logo.name, 'empresa/logo/aurora.png')
+        self.assertTrue(marca.por_defecto)
+        self.assertEqual(marcas.marca_por_defecto(self.perfil), marca)
+        self.assertEqual(Marca.objects.filter(perfil=self.perfil).count(), 1)
+        self.assertIsNone(marcas.marca_por_defecto(None))
+
+    def test_sin_colores_propios_sigue_a_la_plataforma(self):
+        marca = marcas.marca_por_defecto(self.perfil)
+        self.assertEqual(marca.colores, {})
+        self.assertIsNone(marcas.colores_guardados(marca))
+        self.assertEqual(marca.logo.name or '', '')
+
+    def test_guardar_identidad_se_copia_al_perfil_solo_en_la_marca_por_defecto(self):
+        from crm.models import Marca
+        marca = marcas.marca_por_defecto(self.perfil)
+        marcas.guardar_identidad(marca, self.dueno.pk, nombre='Aurora Café', descripcion='Tostadores', tipografia='impacto')
+        self.perfil.refresh_from_db()
+        self.assertEqual((self.perfil.nombre_empresa, self.perfil.descripcion_empresa, self.perfil.tipografia),
+                         ('Aurora Café', 'Tostadores', 'impacto'))
+        otra = Marca.objects.create(perfil=self.perfil, nombre='Aurora Pastelería')
+        marcas.guardar_identidad(otra, self.dueno.pk, nombre='Pastelería', descripcion='Postres')
+        self.perfil.refresh_from_db()
+        self.assertEqual((self.perfil.nombre_empresa, self.perfil.descripcion_empresa), ('Aurora Café', 'Tostadores'))
+        self.assertEqual(Marca.objects.get(pk=otra.pk).nombre, 'Pastelería')
+
+    def test_colores_y_logo_se_copian_al_tema_y_a_la_empresa_sin_pisarse(self):
+        from crm import tema_resolucion as tema
+        from seguridad.models import Empresa
+        marca = marcas.marca_por_defecto(self.perfil)
+        vieja = marcas.marca_por_defecto(self.perfil)
+        marcas.guardar_colores(marca, ('#1d4ed8', '#64748b'), None)
+        self.assertEqual(tema._leer_guardado(self.dueno.pk), ('#1d4ed8', '#64748b'))
+        marcas.guardar_logo(vieja, self._logo(), self.dueno.pk)
+        marca.refresh_from_db()
+        self.assertEqual(marcas.colores_guardados(marca), ('#1d4ed8', '#64748b'))
+        empresa = Empresa.objects.get(responsables=self.dueno)
+        self.assertEqual(empresa.logo.name, marca.logo.name)
+        self.assertTrue(marca.logo.name.startswith('marca/logos/'))
+        marcas.guardar_colores(marca, None, None)
+        self.assertIsNone(tema._leer_guardado(self.dueno.pk))
+        marca.refresh_from_db()
+        self.assertEqual(marca.colores, {})
+
+    def test_la_ia_y_el_arte_leen_la_marca_no_el_perfil(self):
+        from crm import equipos_marca_identidad as identidad
+        from crm import equipos_marca_motor as motor
+        from crm.models import Marca
+        from whatsapp import funciones_crear_ia, planificador
+        marca = marcas.marca_por_defecto(self.perfil)
+        Marca.objects.filter(pk=marca.pk).update(nombre='Solo en la marca', descripcion='Desde Marca', tipografia='fuerte',
+                                                 colores={'primario': '#112233', 'secundario': '#445566'})
+        datos = motor.datos_de_marca(self.perfil, None)
+        self.assertEqual((datos.nombre, datos.descripcion), ('Solo en la marca', 'Desde Marca'))
+        self.assertEqual(identidad.colores_de(self.perfil, None)['primario'], '#112233')
+        resumen = funciones_crear_ia.resumen_marca(self.dueno)
+        self.assertEqual((resumen['nombre'], resumen['letra_clave']), ('Solo en la marca', 'fuerte'))
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        from django.utils import timezone
+        pieza = PublicacionProgramada.objects.create(titulo='Reel', tipo='reel', programada_para=timezone.now())
+        destino = DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+        self.assertEqual(planificador._marca_de(self.dueno.pk, [destino]), ('Solo en la marca', '#112233'))
+
+    def test_la_administracion_de_empresas_lleva_el_logo_a_la_marca(self):
+        from seguridad.models import Empresa
+        marca = marcas.marca_por_defecto(self.perfil)
+        empresa = Empresa.objects.create(nombre='Aurora')
+        empresa.responsables.add(self.dueno)
+        empresa.logo = 'empresa/logo/nuevo.png'
+        empresa.save()
+        marcas.al_cambiar_empresa(empresa, self.root.pk)
+        marca.refresh_from_db()
+        self.assertEqual(marca.logo.name, 'empresa/logo/nuevo.png')
+        self.assertIsNone(marcas.marca_por_defecto(self.perfil_ajeno).logo.name or None)
+
+
+class PantallasMarcaTest(MarcaPorDefectoTest):
+    """Mi marca y la bienvenida guardan en la marca; el perfil queda igual que antes."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Group
+        from seguridad.models import GroupModulo, Modulo
+        from crm.test_equipos_marca import crear_base_inicial  # noqa: F401
+        grupo = Group.objects.create(name='Marketing marcas')
+        rol, _ = GroupModulo.objects.get_or_create(group=grupo)
+        rol.modulos.add(Modulo.objects.create(url='/crm/perfil_empresa/', nombre='Mi marca'))
+        self.dueno.groups.add(grupo)
+
+    def _post(self, datos):
+        import json
+        from django.test import Client
+        cliente = Client()
+        cliente.force_login(self.dueno)
+        respuesta = cliente.post('/crm/perfil_empresa/', datos)
+        self.assertEqual(respuesta.status_code, 200)
+        return json.loads(respuesta.content)
+
+    def test_mi_marca_guarda_en_la_marca_y_en_el_perfil(self):
+        datos = {'action': 'guardar_tu_marca', 'nombre_empresa': 'Aurora Café', 'descripcion_empresa': 'Tostadores',
+                 'color_principal': '#1d4ed8', 'color_secundario': '#64748b', 'logo': self._logo()}
+        self.assertEqual(self._post(datos), [{'error': False, 'reload': True}])
+        marca = marcas.marca_por_defecto(self.perfil)
+        self.perfil.refresh_from_db()
+        self.assertEqual((marca.nombre, marca.descripcion), ('Aurora Café', 'Tostadores'))
+        self.assertEqual((self.perfil.nombre_empresa, self.perfil.descripcion_empresa), ('Aurora Café', 'Tostadores'))
+        self.assertEqual(marcas.colores_guardados(marca), ('#1d4ed8', '#64748b'))
+        self.assertTrue(marca.logo.name.startswith('marca/logos/'))
+        self.assertEqual(self._post({'action': 'guardar_tipografia', 'tipografia': 'editorial'}),
+                         [{'error': False, 'reload': True}])
+        marca.refresh_from_db()
+        self.perfil.refresh_from_db()
+        self.assertEqual((marca.tipografia, self.perfil.tipografia), ('editorial', 'editorial'))
+        datos = {'action': 'guardar_voz', 'publico_objetivo': 'Oficinistas', 'localidad': 'Quito', 'sitio_web': '',
+                 'tono': 'Cercano', 'idioma': 'Español', 'palabras_si': '', 'palabras_no': '', 'hashtags': '',
+                 'cierre': '', 'usar_emojis': '1'}
+        self.assertEqual(self._post(datos), [{'error': False, 'reload': True, 'pestana': 'tono'}])
+        marca.refresh_from_db()
+        self.perfil.refresh_from_db()
+        self.assertEqual((marca.publico_objetivo, marca.localidad), ('Oficinistas', 'Quito'))
+        self.assertEqual((self.perfil.publico_objetivo, self.perfil.localidad, self.perfil.nombre_empresa),
+                         ('Oficinistas', 'Quito', 'Aurora Café'))

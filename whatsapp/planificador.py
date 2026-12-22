@@ -2243,16 +2243,12 @@ def _marca_de(cliente_id, destinos):
     nombre, color = '', ''
     try:
         from crm import marcas
-        perfil = marcas.marca_de_cliente(cliente_id)
-        nombre = (getattr(perfil, 'nombre_empresa', '') or '').strip() if perfil else ''
-    except Exception:
-        nombre = ''
-    try:
-        from crm import tema_resolucion
-        guardado = tema_resolucion._leer_guardado(cliente_id)
+        marca = marcas.marca_por_defecto(marcas.marca_de_cliente(cliente_id))
+        nombre = marca.nombre.strip() if marca else ''
+        guardado = marcas.colores_guardados(marca)
         color = str(guardado[0]) if guardado else ''
     except Exception:
-        color = ''
+        nombre, color = '', ''
     if not re.fullmatch(r'#[0-9a-fA-F]{6}', color or '') or _luminancia(color) > 0.3:
         color = modulo_reel.COLOR
     return (nombre or nombre_cuenta(destinos[0].sesion))[:60], color.lower()

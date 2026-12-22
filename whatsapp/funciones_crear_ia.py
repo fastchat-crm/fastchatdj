@@ -315,11 +315,12 @@ def resumen_marca(usuario):
     except Exception:
         return None
     colores = datos['colores']
+    marca = marcas.marca_por_defecto(perfil)
     return {
-        'nombre': perfil.nombre_empresa or '', 'descripcion': perfil.descripcion_empresa or '',
+        'nombre': marca.nombre, 'descripcion': marca.descripcion,
         'logo_url': datos['logo_url'],
         'colores': [c for c in (colores['principal'], colores['secundario'], colores['acento'], *colores['apoyo_extra']) if c],
-        'letra': perfil.get_tipografia_display() if perfil.tipografia else '', 'letra_clave': perfil.tipografia or '',
+        'letra': marca.get_tipografia_display() if marca.tipografia else '', 'letra_clave': marca.tipografia,
         'tono': datos['voz']['tono'], 'hashtags': datos['voz']['hashtags'], 'cierre': datos['voz']['cierre'],
         'productos': perfil.get_productos().count(), 'servicios': perfil.get_servicios().count(),
     }

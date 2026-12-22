@@ -83,6 +83,15 @@ class EscenarioTest(unittest.TestCase):
             parche = mock.patch.object(tr, nombre, side_effect=efecto)
             parche.start()
             self.addCleanup(parche.stop)
+        parche = mock.patch('crm.marcas.guardar_colores_del_dueno', side_effect=self._colores_del_dueno)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def _colores_del_dueno(self, dueno_id, par, request):
+        if par is None:
+            self._borrar(dueno_id, request)
+        else:
+            self._escribir(dueno_id, par[0], par[1], request)
 
     def _leer(self, dueno_id):
         self.lecturas.append(dueno_id)
