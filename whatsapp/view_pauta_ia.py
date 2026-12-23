@@ -94,7 +94,9 @@ def _accion(request, sesiones, comun, acts):
                                                               hasta__gte=pm.desde_recientes(hoy))
                          .order_by('-hasta', '-id'))
         try:
-            resultado = pm.leer_con_ia(recientes, act, hoy)
+            from crm import marcas
+            with marcas.usando(marcas.marca_propia_de_cuenta(recientes[0].sesion) if recientes else None):
+                resultado = pm.leer_con_ia(recientes, act, hoy)
         except pm.ErrorLectura as error:
             from crm.ia_disponible import mensaje
             messages.warning(request, mensaje(error, request))

@@ -794,3 +794,42 @@ class MisPostsMarcaTest(Base):
         self.assertNotIn('Navidad ReadyFy viejo', html)
         self.assertIn('class="ci-post-marca"', html)
         self.assertIn('Quitar filtros', html)
+
+
+class MarcaPorCuentaTest(Base):
+    """Lo atado a una cuenta o a una pieza usa su marca: cierre del reel y lectura de pauta."""
+
+    def test_marca_de_la_cuenta_y_de_la_pieza(self):
+        from django.utils import timezone
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        principal = marcas.marca_por_defecto(self.perfil)
+        infra = marcas.crear_marca(self.perfil, 'InfraOpera')
+        self.assertEqual(marcas.marca_propia_de_cuenta(self.sesion), principal)
+        marcas.asignar_cuentas(infra, [self.sesion.pk])
+        self.sesion.refresh_from_db()
+        self.assertEqual(marcas.marca_propia_de_cuenta(self.sesion), infra)
+        pieza = PublicacionProgramada.objects.create(titulo='Reel', tipo='reel', programada_para=timezone.now())
+        destino = DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+        self.assertEqual(marcas.marca_de_pieza(pieza, [destino]), infra)
+        pieza.marca = principal
+        self.assertEqual(marcas.marca_de_pieza(pieza, [destino]), principal)
+        self.assertIsNone(marcas.marca_propia_de_cuenta(None))
+
+    def test_el_cierre_del_reel_usa_la_marca_de_la_pieza(self):
+        from django.utils import timezone
+        from whatsapp import planificador
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        infra = marcas.crear_marca(self.perfil, 'InfraOpera')
+        marcas.guardar_colores(infra, ('#0b3a53', '#586878'), None)
+        pieza = PublicacionProgramada.objects.create(titulo='Reel', tipo='reel', programada_para=timezone.now(), marca=infra)
+        destino = DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+        self.assertEqual(planificador._marca_de(self.dueno.pk, [destino], pieza), ('InfraOpera', '#0b3a53'))
+        self.assertEqual(planificador._marca_de(self.dueno.pk, [destino])[0], 'Café Aurora')
+
+    def test_usando_fija_y_suelta(self):
+        infra = marcas.crear_marca(self.perfil, 'InfraOpera')
+        with marcas.usando(infra):
+            self.assertEqual(marcas.marca_de(self.perfil), infra)
+        self.assertTrue(marcas.marca_de(self.perfil).por_defecto)
+        with marcas.usando(None):
+            self.assertTrue(marcas.marca_de(self.perfil).por_defecto)

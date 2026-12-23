@@ -2238,14 +2238,15 @@ def descartar(usuario, pk):
     return 'Pieza descartada.'
 
 
-def _marca_de(cliente_id, destinos):
-    """Nombre y color de la marca del cliente para el cierre del reel (Perfil de empresa y el color principal de su
-    tema). Si el color no deja leer el texto blanco, se usa el azul de siempre."""
+def _marca_de(cliente_id, destinos, pieza=None):
+    """Nombre y color de la marca para el cierre del reel: la de la pieza (o la de la cuenta de su primer destino) y, si
+    no hay, la por defecto del cliente. Si el color no deja leer el texto blanco, se usa el azul de siempre."""
     from . import reel as modulo_reel
     nombre, color = '', ''
     try:
         from crm import marcas
-        marca = marcas.marca_por_defecto(marcas.marca_de_cliente(cliente_id))
+        marca = (marcas.marca_de_pieza(pieza, destinos) if pieza is not None else None) \
+            or marcas.marca_por_defecto(marcas.marca_de_cliente(cliente_id))
         nombre = marca.nombre.strip() if marca else ''
         guardado = marcas.colores_guardados(marca)
         color = str(guardado[0]) if guardado else ''
@@ -2300,7 +2301,7 @@ def encolar_reel(usuario, pk, ahora=None):
         if motivo:
             raise CambioNoPermitido(motivo)
         gancho, frases, cierre = textos_reel(pieza)
-        marca, color = _marca_de(cliente_id, destinos)
+        marca, color = _marca_de(cliente_id, destinos, pieza)
         guion = {'imagenes': [m.imagen.name for m in medios_de(pieza)], 'gancho': gancho, 'frases': frases,
                  'cierre': cierre, 'musica': pieza.musica.name if pieza.musica else '', 'marca': marca, 'lema': '',
                  'color': color}

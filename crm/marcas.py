@@ -446,3 +446,37 @@ def filtrar_por_marca(consulta, marca):
     if marca is None:
         return consulta
     return consulta.filter(Q(marca=marca) | Q(marca__isnull=True)) if marca.por_defecto else consulta.filter(marca=marca)
+
+
+def marca_propia_de_cuenta(sesion):
+    """La `Marca` de una cuenta conectada: la asignada en «Cuentas de esta marca» si sigue vigente; si no, la marca por
+    defecto de su dueño. None si el dueño no tiene perfil."""
+    if sesion is None:
+        return None
+    if getattr(sesion, 'marca_id', None) and sesion.marca.status:
+        return sesion.marca
+    return marca_por_defecto(marca_de_cliente(sesion.usuario_id))
+
+
+def marca_de_pieza(pieza, destinos=()):
+    """La marca con que sale una pieza: la que guardó al crearse; si no tiene, la de la cuenta de su primer destino."""
+    if pieza is not None and getattr(pieza, 'marca_id', None) and pieza.marca.status:
+        return pieza.marca
+    destinos = list(destinos or [])
+    return marca_propia_de_cuenta(destinos[0].sesion) if destinos else None
+
+
+class usando:
+    """`with marcas.usando(marca):` fija la marca para lo que corre dentro (una tarea o una lectura que no pasa por una
+    pantalla) y la suelta al salir. Con None no fija nada."""
+
+    def __init__(self, marca):
+        self.marca, self.ficha = marca, None
+
+    def __enter__(self):
+        self.ficha = fijar(self.marca) if self.marca is not None else None
+        return self.marca
+
+    def __exit__(self, *_error):
+        soltar(self.ficha)
+        return False

@@ -349,3 +349,12 @@ Estudio: `staging_diseno/propuestas/estudio_aprendizaje_marca_2026-12-22.md`. Ta
 - Mi marca › «Publicaciones que me gustan» › «Lo que corregiste»: interruptor (`interruptor_correcciones`) y quitar
   (`quitar_correccion`). Solo el copy de publicaciones de una imagen; carrusel y reel todavía no.
 - Pruebas: `crm/test_referencias.py` (`CorreccionesTest`). mi_marca.css v2.1.
+
+## Marca por cuenta al publicar (23-dic-2026)
+
+- `crm/marcas.py`: `marca_propia_de_cuenta(sesion)` (la asignada vigente o la por defecto del dueño),
+  `marca_de_pieza(pieza, destinos)` (la que guardó la pieza o la de la cuenta de su primer destino) y
+  `usando(marca)` para fijar una marca en tareas sin pantalla.
+- El cierre del reel (`planificador._marca_de`) usa la marca de la pieza; «Leer con IA» de la pauta
+  (`view_pauta_ia`) usa la marca de la cuenta leída.
+- Pendiente: agentes del chat por marca y los trabajos en segundo plano (ángulos, video en cola).
