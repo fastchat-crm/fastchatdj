@@ -29,6 +29,52 @@
     {% endif %}
 
     {% if marca.puede_editar %}
+        <div class="mm-aprender">
+            {% if aprender.borrador %}
+                <form method="post" action="{{ ruta }}" class="mm-aprender-propuesta">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="aplicar_aprendizaje">
+                    <p class="mm-bloque-subtitulo mt-0"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Lo que la IA aprendió de tus {{ aprender.borrador.referencias }} publicaciones</p>
+                    {% if aprender.filas %}
+                        <p class="mm-ayuda">Marca lo que quieres guardar. Nada cambia hasta que pulses «Guardar lo marcado».</p>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-2">
+                                <thead><tr><th scope="col"><span class="visually-hidden">Guardar</span></th><th scope="col">Qué</th><th scope="col">Hoy</th><th scope="col">Propone la IA</th></tr></thead>
+                                <tbody>
+                                    {% for f in aprender.filas %}
+                                        <tr>
+                                            <td><input class="form-check-input" type="checkbox" name="aceptar" value="{{ f.campo }}" id="mm-aprender-{{ f.campo }}" checked></td>
+                                            <td><label for="mm-aprender-{{ f.campo }}">{{ f.etiqueta }}</label></td>
+                                            <td class="mm-ayuda">{{ f.antes|default:'Sin definir' }}</td>
+                                            <td>{{ f.despues }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex gap-2 justify-content-end">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-save me-1" aria-hidden="true"></i>Guardar lo marcado</button>
+                        </div>
+                    {% else %}
+                        <p class="mm-ayuda">La IA coincide con lo que ya tienes guardado: no hay nada que cambiar.</p>
+                    {% endif %}
+                </form>
+                <form method="post" action="{{ ruta }}" class="d-flex justify-content-end mt-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="descartar_aprendizaje">
+                    <button type="submit" class="btn btn-secondary btn-sm">Descartar propuesta</button>
+                </form>
+            {% elif referencias|length >= aprender.minimo %}
+                <form method="post" action="{{ ruta }}" class="d-flex flex-wrap align-items-center gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="aprender_de_mis_posts">
+                    <span class="mm-ayuda">La IA lee estas publicaciones y te propone estructura, tono, largos y hashtags. Tú eliges qué guardar.</span>
+                    <button type="submit" class="btn btn-primary btn-sm ms-auto"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Aprender de mis posts</button>
+                </form>
+            {% else %}
+                <p class="mm-vacio-linea">Con {{ aprender.minimo }} publicaciones o más, la IA puede aprender tu estilo y proponerte cómo escribir.</p>
+            {% endif %}
+        </div>
         {% if referencias|length < referencias_maximo %}
             <form method="post" action="{{ ruta }}" class="mm-referencia-nueva">
                 {% csrf_token %}

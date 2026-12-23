@@ -14,7 +14,7 @@ from crm.models import REDES_REFERENCIA
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import funciones_marca, funciones_marca_ia, funciones_referencias, ia_disponible
+from crm import funciones_aprender_marca, funciones_marca, funciones_marca_ia, funciones_referencias, ia_disponible
 from crm import funciones_manual_marca as manual_marca
 from crm import equipos_marca_motor as motor
 from core.funciones_adicionales import salva_logs
@@ -28,7 +28,8 @@ ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', '
                         'deleteservicio', 'addrespuesta', 'changerespuesta', 'deleterespuesta', 'guardar_manual',
                         'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual', 'crear_marca', 'renombrar_marca',
                         'usar_por_defecto', 'baja_marca', 'asignar_cuentas', 'agregar_referencia',
-                        'importar_referencia', 'quitar_referencia') + tuple(funciones_marca_ia.ACCIONES)
+                        'importar_referencia', 'quitar_referencia', 'aplicar_aprendizaje',
+                        'descartar_aprendizaje') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -91,6 +92,22 @@ def perfil_empresa(request):
                     salva_logs(request, __file__, request.method, action, type(ex).__name__,
                                'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
                     res_json.append({'error': True, 'message': 'No se pudo leer el manual. Intenta de nuevo.'})
+                return JsonResponse(res_json, safe=False)
+            if action == 'aprender_de_mis_posts':
+                try:
+                    eq.exigir_ajustar(request.user, perfil)
+                    _marca_equipo, base = eq.equipo_de(perfil)
+                    borrador = funciones_aprender_marca.aprender(perfil, base, request.user)
+                    log(f"Pidió a la IA aprender de sus publicaciones de «{marca_sel.nombre}» ({borrador['referencias']})",
+                        request, 'change', obj=marca_sel.pk)
+                    messages.success(request, "La IA leyó tus publicaciones. Revisa lo que propone y marca lo que quieres guardar.")
+                    res_json.append({'error': False, 'reload': True})
+                except (eq.ErrorEquipo, motor.ErrorMotor, ValueError) as ex:
+                    res_json.append({'error': True, 'message': ia_disponible.mensaje(ex, request)})
+                except Exception as ex:
+                    salva_logs(request, __file__, request.method, action, type(ex).__name__,
+                               'Error on line {}'.format(sys.exc_info()[-1].tb_lineno), ex)
+                    res_json.append({'error': True, 'message': 'No se pudo leer tus publicaciones. Intenta de nuevo.'})
                 return JsonResponse(res_json, safe=False)
             try:
                 with transaction.atomic():
@@ -190,6 +207,20 @@ def perfil_empresa(request):
                             'add', obj=referencia.pk)
                         messages.success(request, "Publicación agregada desde tu historial.")
                         res_json.append({'error': False, 'reload': True, 'pestana': 'referencias'})
+                    elif action == 'aplicar_aprendizaje':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        guardados = funciones_aprender_marca.aplicar(perfil, base, request.POST.getlist('aceptar'), request.user)
+                        log(f"Aceptó de lo aprendido de sus publicaciones: {', '.join(guardados)}", request, 'change',
+                            obj=marca_sel.pk)
+                        messages.success(request, f"Guardado: {', '.join(guardados)}. La IA ya escribe así.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'descartar_aprendizaje':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        funciones_aprender_marca.descartar(perfil, base, request.user)
+                        log(f"Descartó lo aprendido de sus publicaciones en «{marca_sel.nombre}»", request, 'change',
+                            obj=marca_sel.pk)
+                        messages.success(request, "Propuesta descartada. No se cambió nada.")
+                        res_json.append({'error': False, 'reload': True})
                     elif action == 'quitar_referencia':
                         referencia = funciones_referencias.quitar(marca_sel, request.POST.get('id'), request.user.id)
                         log(f"Quitó una publicación de referencia de «{marca_sel.nombre}»", request, 'del', obj=referencia.pk)
@@ -458,6 +489,7 @@ def perfil_empresa(request):
             data['referencias_candidatas'] = funciones_referencias.candidatas(marca_sel)
             data['referencias_maximo'] = funciones_referencias.MAXIMO
             data['referencias_redes'] = REDES_REFERENCIA
+            data['aprender'] = funciones_aprender_marca.datos_pantalla(perfil)
             data['form_marca'] = MarcaForm(instance=perfil, initial=funciones_marca.inicial_marca(marca_sel))
             data['form_material'] = MaterialMarcaForm(instance=perfil, initial=funciones_marca.inicial_material(marca_sel))
             data['productos'] = funciones_marca.tarjetas(marcas.productos_de(marca_sel), 'precio')

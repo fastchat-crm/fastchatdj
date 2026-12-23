@@ -406,8 +406,15 @@ def validar_propuesta(datos):
 
 
 def pedir_propuesta(perfil, extraido, detalles):
-    """Llama a la IA de texto de la marca (clave de uso general, mismos topes, permiso y consumo que los especialistas)
-    y devuelve la propuesta validada. Lanza `ErrorMotor` con el texto para la persona."""
+    """Llama a la IA de texto de la marca y devuelve la propuesta del manual validada. Lanza `ErrorMotor`."""
+    sistema, usuario = armar_mensaje(extraido, detalles)
+    return pedir_json(perfil, sistema, usuario, 'Leer el manual de marca', validar_propuesta, ROL)
+
+
+def pedir_json(perfil, sistema, usuario, pedido, validar, rol):
+    """Llama a la IA de texto de la marca (clave de uso general, mismos topes, permiso y consumo que los especialistas),
+    espera un objeto JSON y lo pasa por `validar`. Lo usan el manual y «Aprender de mis posts». Lanza `ErrorMotor` con
+    el texto para la persona."""
     from . import claves_defecto, errores_ia, ia_disponible, topes_ia
     from . import equipos_marca_claves as claves
     from . import equipos_marca_motor as motor
@@ -421,9 +428,7 @@ def pedir_propuesta(perfil, extraido, detalles):
     if clave is None:
         raise motor._error_sin_clave(perfil)
     modelo = motor.modelo_para(SimpleNamespace(modelo=''), clave)
-    experto = SimpleNamespace(rol=ROL, estilo='preciso')
-    sistema, usuario = armar_mensaje(extraido, detalles)
-    pedido = 'Leer el manual de marca'
+    experto = SimpleNamespace(rol=rol, estilo='preciso')
     for _intento in range(2):
         try:
             with motor._permiso_de_ia(perfil):
@@ -439,7 +444,7 @@ def pedir_propuesta(perfil, extraido, detalles):
         datos = motor.extraer_json(texto) if str(texto or '').strip() else None
         if isinstance(datos, dict):
             try:
-                return validar_propuesta(datos)
+                return validar(datos)
             except ValueError as ex:
                 raise motor.ErrorMotor(str(ex))
         usuario += '\n\nTu respuesta anterior no fue un JSON válido. Responde solo con el objeto JSON.'

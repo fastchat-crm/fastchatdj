@@ -325,3 +325,14 @@ Estudio: `staging_diseno/propuestas/estudio_aprendizaje_marca_2026-12-22.md`. Ta
   estratega) con la instrucción de imitar estilo, largo y estructura sin copiar frases ni datos. `MAX_BLOQUE` pasó de
   6000 a 7600 caracteres. La IA de imágenes no las recibe.
 - Pruebas: `crm/test_referencias.py`.
+
+## Aprender de mis posts (lote B de aprendizaje de marca, 23-dic-2026)
+
+- En «Publicaciones que me gustan», con 2 o más referencias, «Aprender de mis posts» (`crm/funciones_aprender_marca.py`):
+  la IA lee las referencias de la marca elegida y propone tono, palabras que sí y que no, cómo se escribe un post,
+  llamada a la acción y largo y hashtags por red. Queda como borrador en `MarcaEquipo.preferencias['aprender']`; la
+  persona marca qué guardar («Guardar lo marcado», acción `aplicar_aprendizaje`) o lo descarta
+  (`descartar_aprendizaje`). Solo dueño o supervisor.
+- La llamada a la IA es `funciones_manual_marca.pedir_json`, compartida con «Leer con IA» del manual (clave de uso
+  general, topes, permiso y consumo). Las publicaciones van entre delimitadores, como datos.
+- Pruebas: `crm/test_referencias.py` (`AprenderDeMisPostsTest`).
