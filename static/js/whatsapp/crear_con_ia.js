@@ -1789,6 +1789,7 @@
         pasara();
         var vista = datos.vista === 'arte' || datos.vista === 'redes' || datos.vista === 'angulos' || datos.vista === 'editar' ? datos.vista : 'crear';
         if (vista !== 'crear' && vista !== 'angulos' && vista !== 'editar' && !estado.token) { vista = 'crear'; }
+        if (vista === 'crear' && estado.token) { vista = 'arte'; }
         if (pestanaRecordada() === 'posts') { vista = 'posts'; }
         ir(vista);
         if (estado.videoIA && vista === 'arte') { editor.abrirIA('video'); }
