@@ -738,3 +738,59 @@ class GenerarConMarcaTest(Base):
         self.assertIn('data-ci-idioma', html)
         self.assertIn('Usar de mi marca', html)
         self.assertIn('/static/js/whatsapp/crear_ia_marca.js?v1.0', html)
+
+
+class MisPostsMarcaTest(Base):
+    """Mis posts: cada tarjeta muestra su marca; se filtra por marca y se busca por nombre."""
+
+    def setUp(self):
+        super().setUp()
+        from django.utils import timezone
+        from whatsapp.models import BorradorCrearIA, DestinoPublicacion, PublicacionProgramada
+        self.principal = marcas.marca_por_defecto(self.perfil)
+        self.infra = marcas.crear_marca(self.perfil, 'InfraOpera')
+        BorradorCrearIA.objects.create(usuario=self.dueno, perfil=self.perfil, titulo='Navidad ReadyFy viejo')
+        BorradorCrearIA.objects.create(usuario=self.dueno, perfil=self.perfil, marca=self.infra, titulo='Navidad InfraOpera')
+        pieza = PublicacionProgramada.objects.create(titulo='Promo drones', generado_con_ia=True, estado='borrador',
+                                                     programada_para=timezone.now(), marca=self.infra)
+        DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+
+    def test_filtra_por_marca_busca_y_cada_tarjeta_trae_su_marca(self):
+        from whatsapp import funciones_crear_ia
+        todo = funciones_crear_ia.vista_mis_posts(self.dueno)
+        self.assertEqual(todo['total'], 3)
+        self.assertEqual({t['titulo']: t['marca'].nombre for t in todo['tarjetas']},
+                         {'Navidad ReadyFy viejo': 'Café Aurora', 'Navidad InfraOpera': 'InfraOpera', 'Promo drones': 'InfraOpera'})
+        self.assertEqual([m.nombre for m in todo['marcas']], ['Café Aurora', 'InfraOpera'])
+        infra = funciones_crear_ia.vista_mis_posts(self.dueno, marca_id=str(self.infra.pk))
+        self.assertEqual(sorted(t['titulo'] for t in infra['tarjetas']), ['Navidad InfraOpera', 'Promo drones'])
+        principal = funciones_crear_ia.vista_mis_posts(self.dueno, marca_id=str(self.principal.pk))
+        self.assertEqual([t['titulo'] for t in principal['tarjetas']], ['Navidad ReadyFy viejo'])
+        navidad = funciones_crear_ia.vista_mis_posts(self.dueno, buscar='  navidad ')
+        self.assertEqual(navidad['total'], 2)
+        self.assertEqual(navidad['buscar'], 'navidad')
+        ambos = funciones_crear_ia.vista_mis_posts(self.dueno, 'borradores', marca_id=str(self.infra.pk), buscar='navidad')
+        self.assertEqual([t['titulo'] for t in ambos['tarjetas']], ['Navidad InfraOpera'])
+        self.assertIn(f'marca_posts={self.infra.pk}', ambos['filtros'][0]['url'])
+        self.assertIn('q=navidad', ambos['filtros'][0]['url'])
+        ajena = marcas.marca_por_defecto(self.perfil_ajeno)
+        self.assertEqual(funciones_crear_ia.vista_mis_posts(self.dueno, marca_id=str(ajena.pk))['total'], 3)
+
+    def test_la_pantalla_muestra_buscador_marca_y_resultados(self):
+        from django.contrib.auth.models import Group
+        from django.test import Client
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Mis posts marcas')
+        rol, _ = GroupModulo.objects.get_or_create(group=grupo)
+        rol.modulos.add(Modulo.objects.create(url='/publicaciones/generar-con-ia/', nombre='Generar con IA'),
+                        Modulo.objects.create(url='/publicaciones/', nombre='Publicaciones'))
+        self.dueno.groups.add(grupo)
+        cliente = Client()
+        cliente.force_login(self.dueno)
+        html = cliente.get('/publicaciones/generar-con-ia/', {'vista': 'posts', 'marca_posts': self.infra.pk, 'q': 'drones'}).content.decode()
+        self.assertIn('Buscar por nombre', html)
+        self.assertIn(f'<option value="{self.infra.pk}" selected>InfraOpera</option>', html)
+        self.assertIn('Promo drones', html)
+        self.assertNotIn('Navidad ReadyFy viejo', html)
+        self.assertIn('class="ci-post-marca"', html)
+        self.assertIn('Quitar filtros', html)

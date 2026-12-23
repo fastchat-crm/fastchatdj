@@ -2209,3 +2209,24 @@
 .ci-aviso-marca {
     margin-bottom: .75rem;
 }
+
+.ci-post-marca {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+}
+
+.ci-post-marca-logo {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    border-radius: 4px;
+    background: var(--bs-body-bg);
+}
+
+.ci-posts-buscar {
+    max-width: 860px;
+}

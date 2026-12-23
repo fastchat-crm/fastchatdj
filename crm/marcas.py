@@ -437,3 +437,12 @@ def _opcion_catalogo(fila, campo_precio, grupo):
     if texto_precio:
         campos['precio'] = texto_precio[:30]
     return {'etiqueta': f'{grupo}: {fila.nombre[:50]}' + (f' · {texto_precio}' if texto_precio else ''), 'campos': campos}
+
+
+def filtrar_por_marca(consulta, marca):
+    """La consulta (borradores o piezas, con columna `marca`) solo con lo de `marca`; lo que no guardó marca cuenta como
+    de la marca por defecto. Sin `marca`, la consulta tal cual."""
+    from django.db.models import Q
+    if marca is None:
+        return consulta
+    return consulta.filter(Q(marca=marca) | Q(marca__isnull=True)) if marca.por_defecto else consulta.filter(marca=marca)

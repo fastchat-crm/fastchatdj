@@ -70,8 +70,12 @@ def _modelo():
     return BorradorCrearIA
 
 
-def _activos(usuario):
-    return _modelo().objects.filter(usuario=usuario, status=True, pieza__isnull=True)
+def _activos(usuario, marca=None, buscar=''):
+    """Borradores sin enviar de `usuario`; con `marca`, solo los de esa marca (los que no guardaron marca cuentan como
+    de la marca por defecto) y con `buscar`, solo los que lo tienen en el título."""
+    consulta = _modelo().objects.filter(usuario=usuario, status=True, pieza__isnull=True)
+    return marcas.filtrar_por_marca(consulta, marca).filter(titulo__icontains=buscar) if buscar else \
+        marcas.filtrar_por_marca(consulta, marca)
 
 
 def _leer_lista(consulta):
@@ -354,20 +358,20 @@ def para_reabrir(usuario, borrador):
     return {'id': borrador.pk, 'datos': borrador.datos or {}, 'imagenes': imagenes, 'musicas': musicas}
 
 
-def cuantos(usuario):
+def cuantos(usuario, marca=None, buscar=''):
     """Cuántos borradores sin enviar tiene `usuario` (un COUNT); 0 si la tabla todavía no existe."""
     try:
         with transaction.atomic():
-            return _activos(usuario).count()
+            return _activos(usuario, marca, buscar).count()
     except DatabaseError:
         logger.warning('Borradores de Crear con IA: no se pudo contar la tabla (¿falta la migración?)')
         return 0
 
 
-def lista(usuario, desde=0, hasta=LIMITE_LISTA):
+def lista(usuario, desde=0, hasta=LIMITE_LISTA, marca=None, buscar=''):
     """Los borradores sin enviar de `usuario` para Mis posts, del último creado al primero (decisión del dueño,
-    10-dic-2026): los de `desde` a `hasta` (la página que se ve)."""
-    borradores = _leer_lista(_activos(usuario).order_by('-id')[desde:hasta])
+    10-dic-2026): los de `desde` a `hasta` (la página que se ve), con la marca con que se crearon."""
+    borradores = _leer_lista(_activos(usuario, marca, buscar).select_related('marca').order_by('-id')[desde:hasta])
     from .funciones_crear_ia import URL_CREAR
     return [{'id': b.pk, 'titulo': b.titulo or TEXTO_SIN_TITULO,
              'tipo': NOMBRE_TIPO_PROPIO.get((b.datos or {}).get('tipo')) or b.get_tipo_display(),
@@ -375,7 +379,8 @@ def lista(usuario, desde=0, hasta=LIMITE_LISTA):
              'miniatura': b.miniatura.url if b.miniatura else '', 'galeria': _galeria(b) if b.miniatura else [],
              'video_editable': any(g.get('video') for g in (_galeria(b) if b.miniatura else [])),
              'fecha': b.fecha_actividad,
-             'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}'}
+             'consumos': (b.datos or {}).get('consumos') or [], 'url': f'{URL_CREAR}?borrador={b.pk}',
+             'marca': b.marca if b.marca_id and b.marca.status else None}
             for b in borradores]
 
 

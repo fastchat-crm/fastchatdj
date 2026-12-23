@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block head %}
-    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.7">
+    <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia.css?v2.8">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_con_ia_tipos.css?v1.1">
     <link rel="stylesheet" href="/static/css/whatsapp/pauta_crear.css?v1.0">
     <link rel="stylesheet" href="/static/css/whatsapp/crear_ia_ampliar.css?v1.0">
@@ -520,6 +520,27 @@
                 <div class="col-auto"><a class="btn btn-primary" href="{{ url_crear }}"><i class="fa fa-plus me-2" aria-hidden="true"></i>Crear post</a></div>
             </div>
             <p class="ci-error" data-ci-posts-error role="alert" hidden></p>
+            <form method="get" action="{{ url_crear }}" class="row g-2 align-items-end mb-2 ci-posts-buscar" role="search">
+                <input type="hidden" name="vista" value="posts">
+                {% if posts.filtro != 'todos' %}<input type="hidden" name="filtro" value="{{ posts.filtro }}">{% endif %}
+                <div class="col-12 col-md-5">
+                    <label class="form-label ci-tenue mb-1" for="ci-posts-q">Buscar por nombre</label>
+                    <input class="form-control form-control-sm" id="ci-posts-q" type="search" name="q" maxlength="80" value="{{ posts.buscar }}" placeholder="Ej.: Navidad">
+                </div>
+                {% if posts.marcas %}
+                    <div class="col-8 col-md-4">
+                        <label class="form-label ci-tenue mb-1" for="ci-posts-marca">Marca</label>
+                        <select class="form-select form-select-sm" id="ci-posts-marca" name="marca_posts">
+                            <option value="">Todas las marcas</option>
+                            {% for m in posts.marcas %}<option value="{{ m.pk }}"{% if posts.marca and m.pk == posts.marca.pk %} selected{% endif %}>{{ m.nombre|default:'Sin nombre' }}</option>{% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="col-4 col-md-auto">
+                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fa fa-magnifying-glass me-1" aria-hidden="true"></i>Buscar</button>
+                </div>
+                {% if posts.buscar or posts.marca %}<div class="col-12 col-md-auto"><a class="btn btn-secondary btn-sm" href="{{ url_crear }}{% if '?' in url_crear %}&amp;{% else %}?{% endif %}vista=posts">Quitar filtros</a></div>{% endif %}
+            </form>
             <nav class="ci-filtros" aria-label="Filtrar Mis posts">
                 {% for f in posts.filtros %}<a class="ci-pildora{% if f.activo %} ci-pildora-activa{% endif %}" href="{{ f.url }}"{% if f.activo %} aria-current="page"{% endif %}>{{ f.nombre }} <span class="ci-filtro-total">{{ f.total }}</span></a>{% endfor %}
             </nav>
@@ -535,6 +556,7 @@
                                 <span class="ci-post-titulo">{{ p.titulo }}</span>
                                 {% if p.clave_tipo %}<span class="ci-post-tipo ci-post-tipo-{{ p.clave_tipo }}"><i class="fa {% if p.clave_tipo == 'carrusel' %}fa-clone{% elif p.clave_tipo == 'reel' %}fa-film{% elif p.clave_tipo == 'video' %}fa-video{% elif p.clave_tipo == 'historia' %}fa-mobile-screen{% else %}fa-image{% endif %} me-1" aria-hidden="true"></i>{{ p.tipo }}</span>{% endif %}
                                 <span class="ci-tenue">{% if p.borrador %}{{ p.tipo }} · editado hace {{ p.fecha|timesince }}{% else %}{{ p.tipo }} · {{ p.fecha|date:"d/m/Y H:i" }}{% endif %}</span>
+                                {% if p.marca %}<span class="ci-post-marca" title="Marca con que se generó">{% if p.marca.logo %}<img class="ci-post-marca-logo" src="{{ p.marca.logo.url }}" alt="" loading="lazy">{% else %}<i class="fa fa-store" aria-hidden="true"></i>{% endif %}{{ p.marca.nombre|default:'Sin nombre' }}</span>{% endif %}
                                 {% if p.costo %}<span class="ci-post-costo" title="Costo de la IA usada en este post"><i class="fa fa-wand-magic-sparkles me-1" aria-hidden="true"></i>IA: {{ p.costo }}</span>{% endif %}
                             </a>
                             <div class="ci-post-acciones">

@@ -499,6 +499,7 @@ def crearConIAView(request):
             'musica': musica_crear_ia.contexto(request.user, es_administrador_ia(request.user, request)),
             **funciones_crear_ia.contexto(request.user, es_administrador_ia(request.user, request), timezone.now(), pieza,
                                           borrador, request.GET.get('filtro') or 'todos',
-                                          request.GET.get('dia') or '', request.GET.get('page') or 1)}
+                                          request.GET.get('dia') or '', request.GET.get('page') or 1,
+                                          request.GET.get('marca_posts') or '', request.GET.get('q') or '')}
     addData(request, data)
     return render(request, 'whatsapp/planificador/crear_con_ia.html', data)

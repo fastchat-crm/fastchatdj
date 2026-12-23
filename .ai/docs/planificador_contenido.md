@@ -2476,3 +2476,13 @@ por defecto (`crm.Marca`), no del perfil: `resumen_marca` y `planificador._marca
 - El borrador guarda la marca en cada guardado (`funciones_borradores_ia.guardar`) y la pieza al enviarse
   (`marcas.marcar_pieza`); al reabrirlos vuelve esa marca.
 - Pendiente: los trabajos en segundo plano que siguen sin la pantalla (ángulos, video en cola) usan la marca por defecto.
+
+## Mis posts con marca, búsqueda y filtro por marca (23-dic-2026)
+
+- Cada tarjeta lleva abajo el logo y el nombre de la marca con que se generó (`marca` de `BorradorCrearIA` y
+  `PublicacionProgramada`; lo que no guardó marca muestra la marca por defecto).
+- Arriba, «Buscar por nombre» (`?q=`, en el título) y, con más de una marca, el selector «Marca» (`?marca_posts=`;
+  `marcas.filtrar_por_marca`: lo que no tiene marca cuenta como de la marca por defecto). Los dos se suman a las
+  píldoras de estado, cuyos números cuentan solo lo filtrado, y a la paginación; «Quitar filtros» los limpia.
+- `vista_mis_posts(..., marca_id, buscar)`, `funciones_borradores_ia.cuantos/lista(..., marca, buscar)` y
+  `_piezas_ia(..., marca, buscar)`. crear_con_ia.css v2.8. Pruebas: `crm/test_marcas.py` (`MisPostsMarcaTest`).
