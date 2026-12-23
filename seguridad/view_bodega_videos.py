@@ -21,6 +21,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.funciones import addData, log, paginador, secure_module
 from seguridad import bodega_videos as bodega
+from seguridad.funciones_bodega_videos import registrar_reemplazo
 from seguridad.models import VideoAutorizacion
 from seguridad.perfiles import ADMINISTRATIVO, INICIO, perfil_activo
 
@@ -108,18 +109,26 @@ def _accion(request):
     form = FORMULARIOS[accion](request.POST, request.FILES, instance=video)
     if not form.is_valid():
         return _error('Revisa los datos marcados.', 400, campos=_errores(form))
+    reemplazado = form.cleaned_data.get('reemplaza_a')
     try:
-        if accion == 'subir':
-            _guardar_con_archivo(request, form, 'add', 'Subió el video "{titulo}" a la bodega')
-            mensaje = 'Video guardado en la bodega.'
-        elif accion == 'reemplazar':
-            _guardar_con_archivo(request, form, 'change', 'Reemplazó el archivo del video "{titulo}"')
-            mensaje = 'Archivo reemplazado. El enlace cambió: copia el nuevo.'
-        else:
-            with transaction.atomic():
+        with transaction.atomic():
+            if accion == 'subir':
+                video = _guardar_con_archivo(request, form, 'add', 'Subió el video "{titulo}" a la bodega')
+                mensaje = 'Video guardado en la bodega.'
+            elif accion == 'reemplazar':
+                _guardar_con_archivo(request, form, 'change', 'Reemplazó el archivo del video "{titulo}"')
+                mensaje = 'Archivo reemplazado. El enlace cambió: copia el nuevo.'
+            else:
                 form.save(commit=False).save(request=request)
                 log(f'Editó el video "{video.titulo}" de la bodega', request, 'change', obj=video.pk)
-            mensaje = 'Cambios guardados.'
+                mensaje = 'Cambios guardados.'
+            if reemplazado is not None:
+                registrar_reemplazo(reemplazado, video, request.user)
+                log(f'Marcó el video "{reemplazado.titulo}" como reemplazado por "{video.titulo}"', request, 'change',
+                    obj=reemplazado.pk)
+                mensaje += f' «{reemplazado.titulo}» quedó como Reemplazado.'
+    except ValueError as ex:
+        return _error(str(ex), 400)
     except Exception as ex:
         logger.error('bodega_videos: falló la acción %s (%s)', accion, type(ex).__name__)
         return _error('No se pudo completar la acción. Vuelve a intentarlo.', 500)

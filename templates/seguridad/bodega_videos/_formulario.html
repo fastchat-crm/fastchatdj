@@ -51,6 +51,7 @@
                 <div class="col-6 col-md-4">
                     <label class="form-label" for="{{ form.estado.id_for_label }}">Estado</label>
                     {{ form.estado }}
+                    <div class="form-text">Un ensayo o un video con rótulos de relleno no pasa a «Listo para enviar».</div>
                     <div class="invalid-feedback d-block" data-bv-error="estado"></div>
                 </div>
                 <div class="col-12">
@@ -62,6 +63,12 @@
                     <label class="form-label" for="{{ form.donde_se_usa.id_for_label }}">Dónde se usa</label>
                     {{ form.donde_se_usa }}
                     <div class="invalid-feedback d-block" data-bv-error="donde_se_usa"></div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="{{ form.reemplaza_a.id_for_label }}">Reemplaza a <span class="bv-opcional">opcional</span></label>
+                    {{ form.reemplaza_a }}
+                    <div class="form-text">El video elegido pasa a «Reemplazado» y los dos quedan enlazados en sus notas.</div>
+                    <div class="invalid-feedback d-block" data-bv-error="reemplaza_a"></div>
                 </div>
                 <div class="col-12 col-lg-7">
                     <label class="form-label" for="{{ form.guion.id_for_label }}">Guion <span class="bv-opcional">opcional</span></label>

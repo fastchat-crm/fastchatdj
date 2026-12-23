@@ -13,13 +13,14 @@ para pegar en la consola de la red o mandar a un revisor.
 |---|---|
 | `seguridad/models.py` → `VideoAutorizacion`, `ruta_video_autorizacion` | Modelo (hereda de `ModeloBase`, borrado lógico) y carpeta de subida |
 | `seguridad/migrations/0012_videoautorizacion.py` | Crea la tabla (escrita a mano) |
-| `seguridad/bodega_videos.py` | Lógica: filtros, sugerencias de permisos, enlace público, nombre de descarga, duración con ffprobe, formularios |
+| `seguridad/bodega_videos.py` | Lógica: filtros, sugerencias de permisos, enlace público, nombre de descarga, duración con ffprobe, formularios, marcas de ensayo y lectura de metadatos (§10) |
+| `seguridad/funciones_bodega_videos.py` | `registrar_rechazo` y `registrar_reemplazo` (§10) |
 | `seguridad/view_bodega_videos.py` | Vista por `action`, respuestas JSON |
 | `templates/seguridad/bodega_videos/panel.html`, `_formulario.html` | Lista, ventana "Ver" y ventana del formulario (`modal-lg`) |
 | `static/css/seguridad/bodega_videos.css`, `static/js/seguridad/bodega_videos.js` | Estilos (variables `--k-*` del tema Kuntur) y acciones |
 | `scripts/agregar_menu_bodega_videos.py` | Entrada del menú (vista previa / `--aplicar` / `--revertir`) |
 | `scripts/registrar_videos_existentes.py` | Carga inicial de los cuatro videos de `media/videos_meta/` (vista previa / `--aplicar`) |
-| `seguridad/test_bodega_videos.py` | Pruebas |
+| `seguridad/test_bodega_videos.py`, `seguridad/test_bodega_envio.py` | Pruebas (la segunda, las reglas de §10) |
 
 ## 2. Quién la abre
 
@@ -60,9 +61,9 @@ y similares de MP4/MOV, o la firma EBML de WebM), para que un HTML con extensió
 |---|---|---|
 | GET | (ninguna) | La lista, con filtros `red`, `estado` y `q` (título, permisos, descripción, dónde se usa) |
 | GET | `formulario` + `modo` (`subir`, `editar`, `reemplazar`) e `id` | HTML de la ventana en `{'html': ...}` |
-| POST | `subir` | Crea el video (archivo + datos), lee peso y duración |
-| POST | `editar` | Cambia datos (no el archivo) |
-| POST | `reemplazar` | Cambia solo el archivo |
+| POST | `subir` | Crea el video (archivo + datos), lee peso y duración; con `reemplaza_a`, el elegido pasa a Reemplazado |
+| POST | `editar` | Cambia datos (no el archivo); con `reemplaza_a`, igual que al subir |
+| POST | `reemplazar` | Cambia solo el archivo (si el video está en un estado de envío, el archivo nuevo se revisa como en §10) |
 | POST | `dar_de_baja` | Borrado lógico |
 
 Errores: `{'error': True, 'message': ..., 'campos': {...}}` con 400/403/404/500. Cada cambio queda en la auditoría
@@ -104,3 +105,47 @@ script idempotente con archivos simulados y que la migración coincide con el mo
 
 La lista se pagina en la base de a `bodega_videos.POR_PAGINA` (25) con el paginador del sistema
 (`core.funciones.paginador` + `paginacion.html` arriba y abajo), conservando los filtros de red, estado y texto en `url_vars`; el total del encabezado es el del filtro.
+
+## 10. Un ensayo nunca se manda como final (2026-12-23)
+
+TikTok rechazó la app el 23-dic-2026: los videos enviados eran ensayos con rótulos «MANUAL CLIP GOES HERE»,
+«[Rehearsal]» y «Ensayo» donde iban las grabaciones reales. Desde entonces:
+
+**Regla en el servidor.** `ESTADOS_DE_ENVIO` = Listo para enviar, Enviado y Aprobado. Un video no entra en uno de esos
+estados (al subirlo, al cambiarle el estado, al cambiarle título, descripción o guion estando ahí, o al reemplazar su
+archivo estando ahí) si `motivos_de_ensayo` encuentra una marca (`MARCAS_DE_ENSAYO`: «MANUAL CLIP GOES HERE»,
+«Rehearsal»/«[Rehearsal]», la palabra «Ensayo» —también `ensayo_…` en el nombre del archivo y «(ensayo)» en el
+título—, «placeholder» y `modo=ensayo`) en:
+- el título, la descripción, el guion o el nombre original del archivo (las notas del revisor no se revisan: cuentan
+  el rechazo y el reemplazo);
+- el archivo: `textos_del_archivo` lee con ffprobe las etiquetas (`title`, `comment`, `description`) y, si tiene,
+  la pista de subtítulos con ffmpeg (20 s de tope cada uno; si no se puede leer, no aporta marcas).
+
+El error va al campo Estado (o Archivo al reemplazar) con todos los motivos y «Graba el video final con los clips
+reales y súbelo.». Ensayo, Rechazado y Reemplazado se pueden elegir siempre. Un video que ya estaba en un estado de
+envío y no cambia de estado ni de textos se puede seguir editando (filas viejas). La regla vive en el formulario
+(`_Campos.clean`, `ReemplazoForm._post_clean`); el script de registro usa la misma `motivos_de_ensayo`.
+
+**Rechazo y reemplazo, sin migración.** No hay campo nuevo: el rechazo es `estado` = Rechazado y el reemplazo
+`estado` = Reemplazado, con una nota fechada en `notas_revisor` de los dos videos:
+`dd/mm/aaaa · Rechazado: <motivo>`, `dd/mm/aaaa · Reemplazado por el video n.º N «título» (antes estaba en «…»).` y
+`dd/mm/aaaa · Reemplaza a el video n.º N «título», que estaba en «…».`. La lista muestra en cada fila las notas de
+reemplazo. En la ventana de subir y de editar, «Reemplaza a» (opcional) ofrece los videos activos en Ensayo, Listo
+para enviar, Enviado o Rechazado (no el mismo); tiene que ser de la misma red. La vista llama a
+`funciones_bodega_videos.registrar_reemplazo` dentro de la misma transacción y audita con `log()` el cambio del
+anterior. Un enlace con clave foránea (`reemplazado_por`) sí pediría migración; no se hizo.
+
+**Grabadores** (fuera del repo, en `/home/fastchat/staging_diseno/`): `videos_redes/grabar_videos_redes.py` (TikTok,
+LinkedIn, YouTube) y `videos_meta/grabar_videos.py` (Meta). Con `--final` (= `--real`) comprueban antes de abrir el
+navegador los clips obligatorios y las cuentas (Meta: también conversación y comentarios) y, si falta algo, no graban
+y lo listan en español; el final nunca lleva rótulos. El ensayo lleva la marca «ENSAYO · REHEARSAL — NOT FOR
+SUBMISSION» en pantalla y `modo=ensayo` en los metadatos. Todos salen con subtítulos en inglés quemados y como pista
+aparte. `videos_redes/registrar_videos_redes.py --rechazo "motivo" --aplicar` registra los finales y marca el ensayo
+anterior como Rechazado y Reemplazado. Detalle en el README de cada carpeta.
+
+Pruebas:
+```
+DJANGO_SETTINGS_MODULE=fastchatdj.ajustes_prueba_memoria venv/bin/python \
+    /home/fastchat/staging_diseno/correr_pruebas.py seguridad.test_bodega_envio
+```
+
