@@ -19,7 +19,7 @@
                     {% elif confi.terminosycondiciones %}
                         {{ confi.terminosycondiciones|safe }}
                     {% else %}
-                        <p class="legal-empty">{% trans "El contenido de esta página está en preparación. Escríbenos si necesitas más información." %}</p>
+                        {% include 'public/terminos_texto.html' %}
                     {% endif %}
                 </div>
                 {% if es_privacidad %}{% if privacidad_propia %}
