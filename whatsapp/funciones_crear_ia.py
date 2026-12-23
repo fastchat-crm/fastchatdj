@@ -415,7 +415,7 @@ def contexto(usuario, admin, ahora, pieza=None, borrador=None, filtro='todos', d
                        for v, (n, _z) in crear_con_ia.POSICIONES.items()],
         'posiciones_historia': ' '.join(crear_con_ia.POSICIONES_HISTORIA),
         'logos': list(arte_compositor.LOGOS.items()), 'fondos': list(arte_compositor.FONDOS.items()),
-        'placas': list(arte_compositor.PLACAS.items()),
+        'placas': list(arte_compositor.PLACAS.items()), 'sombras': list(arte_compositor.SOMBRAS.items()),
         'libre_defecto': json.dumps(arte_compositor.LIBRE_DEFECTO),
         'letras': [(k, v['nombre']) for k, v in arte_compositor.LETRAS.items()],
         'colores': crear_con_ia.colores_para_pantalla(usuario),

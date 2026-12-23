@@ -255,6 +255,8 @@
         var zoom = $('[data-ci-diseno="zoom"]');
         var datos = {posicion: marcado('ci_arte_posicion'), logo: marcado('ci_arte_logo'), color: marcado('ci_arte_color'),
             letra: marcado('ci_arte_letra'), fondo: marcado('ci_arte_fondo'), zoom: zoom ? parseFloat(zoom.value) || 1 : 1};
+        var franja = $('[data-ci-diseno="franja_opacidad"]');
+        if (franja && Number(franja.value) < 100) { datos.franja_opacidad = Number(franja.value); }
         var propio = editor ? editor.datos() : {};
         if (propio.libre) { datos.libre = propio.libre; }
         if (propio.encuadre) { datos.encuadre = propio.encuadre; }
@@ -1733,6 +1735,8 @@
             if (guardadoDiseno[campo]) { marcar('ci_arte_' + campo, guardadoDiseno[campo]); }
         });
         if (guardadoDiseno.zoom) { $('[data-ci-diseno="zoom"]').value = guardadoDiseno.zoom; }
+        $('[data-ci-diseno="franja_opacidad"]').value = guardadoDiseno.franja_opacidad || 100;
+        texto('[data-ci-franja-valor]', (guardadoDiseno.franja_opacidad || 100) + ' %');
         editor.cargar({libre: guardadoDiseno.libre, encuadre: guardadoDiseno.encuadre});
         var cuentas = (datos.cuentas || []).map(String);
         $$('[data-ci-cuenta]').forEach(function (cuenta) { cuenta.checked = cuentas.indexOf(cuenta.value) !== -1; });
@@ -1842,6 +1846,8 @@
             if (guardado[campo]) { marcar('ci_arte_' + campo, guardado[campo]); }
         });
         if (guardado.zoom) { $('[data-ci-diseno="zoom"]').value = guardado.zoom; }
+        $('[data-ci-diseno="franja_opacidad"]').value = guardado.franja_opacidad || 100;
+        texto('[data-ci-franja-valor]', (guardado.franja_opacidad || 100) + ' %');
         editor.cargar({libre: guardado.libre, encuadre: guardado.encuadre});
         if (arte.posicion) { marcar('ci_posicion', arte.posicion); }
         $('[data-ci-idea]').value = abierta.idea || '';
@@ -1999,6 +2005,9 @@
         } else if (campo.dataset.ciCampo) {
             contarPalabras();
         } else if (campo.dataset.ciDiseno === 'zoom') {
+            componer();
+        } else if (campo.dataset.ciDiseno === 'franja_opacidad') {
+            texto('[data-ci-franja-valor]', campo.value + ' %');
             componer();
         } else if (campo.dataset.ciCopyRed) {
             var cuenta = campo.parentNode.querySelector('[data-ci-cuenta-caracteres]');

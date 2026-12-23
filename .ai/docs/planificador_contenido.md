@@ -2486,3 +2486,13 @@ por defecto (`crm.Marca`), no del perfil: `resumen_marca` y `planificador._marca
   píldoras de estado, cuyos números cuentan solo lo filtrado, y a la paginación; «Quitar filtros» los limpia.
 - `vista_mis_posts(..., marca_id, buscar)`, `funciones_borradores_ia.cuantos/lista(..., marca, buscar)` y
   `_piezas_ia(..., marca, buscar)`. crear_con_ia.css v2.8. Pruebas: `crm/test_marcas.py` (`MisPostsMarcaTest`).
+
+## Sombra y transparencia en Ajusta tu arte (23-dic-2026)
+
+- Menú de cada texto (título, subtítulo, precio): «Sombra» (`SOMBRAS`: automática, suave, fuerte, sin sombra; la
+  automática es la de siempre) y «Transparencia del fondo» (`opacidad` 20–100 %, multiplica el alfa de la placa y del
+  globo del precio). `libre_limpio` las valida; `sombra_texto(..., fuerza)`, `color_de_placa(..., opacidad)`.
+- «Transparencia de la franja» (`diseno['franja_opacidad']`, 30–100 %, `diseno_limpio`): por debajo de 100 la foto va a
+  sangre y la franja se pinta encima con alfa.
+- crear_ia_editor.js v1.3, crear_con_ia.js v3.8. El editor del carrusel todavía no las tiene. Pruebas:
+  `whatsapp/test_arte_sombra.py`.

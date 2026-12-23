@@ -151,6 +151,16 @@
             {% for clave, nombre in placas %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
         </select>
     </div>
+    <div class="ci-menu-fila" data-ci-menu-fila="sombra">
+        <label class="ci-menu-fila-nombre" for="{{ p }}-menu-sombra">Sombra</label>
+        <select class="form-select form-select-sm" id="{{ p }}-menu-sombra" data-ci-menu-sombra>
+            {% for clave, nombre in sombras %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="ci-menu-fila" data-ci-menu-fila="opacidad">
+        <label class="ci-menu-fila-nombre" for="{{ p }}-menu-opacidad">Transparencia del fondo</label>
+        <input class="form-range" type="range" id="{{ p }}-menu-opacidad" min="20" max="100" step="5" value="100" data-ci-menu-opacidad>
+    </div>
     <span class="ci-menu-linea" data-ci-menu-linea aria-hidden="true"></span>
     <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="frente"><i class="fa fa-arrows-up-to-line" aria-hidden="true"></i><span>Traer al frente</span></button>
     <button type="button" class="ci-menu-item" role="menuitem" data-ci-menu-accion="atras"><i class="fa fa-arrows-down-to-line" aria-hidden="true"></i><span>Enviar atrás</span></button>

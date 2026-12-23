@@ -119,6 +119,10 @@ PLACAS = {'sin': 'Sin fondo', 'marca': 'Marca', 'blanco': 'Blanco', 'negro': 'Ne
 ALFA_TRANSLUCIDO = 0.55
 CONTRASTE_AVISO = 3.0
 ALFA_SOMBRA = 0.8
+SOMBRAS = {'auto': 'Automática', 'suave': 'Suave', 'fuerte': 'Fuerte', 'sin': 'Sin sombra'}
+FUERZA_SOMBRA = {'suave': 0.5, 'fuerte': 1.25}
+OPACIDAD_MINIMA = 20
+OPACIDAD_MINIMA_FRANJA = 30
 ANCLAJE_DE_ALINEAR = {'left': 'izq', 'center': 'centro', 'right': 'der'}
 ALINEAR_DE_ANCLAJE = {v: k for k, v in ANCLAJE_DE_ALINEAR.items()}
 
@@ -187,6 +191,9 @@ def diseno_limpio(crudo):
         diseno['letra'] = crudo['letra']
     if crudo.get('fondo') in FONDOS:
         diseno['fondo'] = crudo['fondo']
+    franja = _opacidad(crudo.get('franja_opacidad'), OPACIDAD_MINIMA_FRANJA)
+    if franja is not None and franja < 100:
+        diseno['franja_opacidad'] = franja
     try:
         diseno['zoom'] = round(min(max(float(crudo.get('zoom') or 1), 1.0), 2.5), 2)
     except (TypeError, ValueError):
@@ -215,6 +222,19 @@ def encuadre_limpio(crudo):
         return None
     x, y = round(min(max(x, -0.5), 0.5), 4), round(min(max(y, -0.5), 0.5), 4)
     return {'x': x, 'y': y} if (x or y) else None
+
+
+def _opacidad(valor, minima):
+    """Un porcentaje entero de `minima` a 100, o None si no se puede leer."""
+    if isinstance(valor, bool):
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(numero):
+        return None
+    return int(round(min(max(numero, minima), 100)))
 
 
 def libre_limpio(crudo):
@@ -246,6 +266,11 @@ def libre_limpio(crudo):
             salida[elemento]['fondo'] = datos['fondo']
         if elemento in ELEMENTOS_CON_PLACA and datos.get('placa') in PLACAS:
             salida[elemento]['placa'] = datos['placa']
+        if elemento in ELEMENTOS_CON_PLACA and datos.get('sombra') in SOMBRAS and datos.get('sombra') != 'auto':
+            salida[elemento]['sombra'] = datos['sombra']
+        opacidad = _opacidad(datos.get('opacidad'), OPACIDAD_MINIMA)
+        if elemento in ELEMENTOS_CON_PLACA and opacidad is not None and opacidad < 100:
+            salida[elemento]['opacidad'] = opacidad
         if elemento in ELEMENTOS_CON_NEGRITA and isinstance(datos.get('negrita'), bool):
             salida[elemento]['negrita'] = datos['negrita']
         orden = datos.get('orden')
@@ -565,9 +590,10 @@ def _medir(textos, letra, caja, base):
             'interlinea': interlinea, 'quitados': quitados + (['titulo'] if sobra else []), 'sobra': ' '.join(sobra)}
 
 
-def sombra_texto(lienzo, trazos, color_texto, tamano):
-    """Sombra suave bajo el texto («Sin fondo»): oscura bajo un texto claro y clara bajo uno oscuro, desenfocada y un
-    poco corrida. `trazos` = [((x, y), texto, fuente)]. Pinta sobre `lienzo` en el sitio."""
+def sombra_texto(lienzo, trazos, color_texto, tamano, fuerza=1.0):
+    """Sombra bajo el texto («Sin fondo» o la que eligió la persona): oscura bajo un texto claro y clara bajo uno oscuro,
+    desenfocada y un poco corrida; `fuerza` la aclara (suave) o la marca más (fuerte). `trazos` = [((x, y), texto,
+    fuente)]. Pinta sobre `lienzo` en el sitio."""
     if not trazos:
         return
     mascara = Image.new('L', lienzo.size, 0)
@@ -577,7 +603,7 @@ def sombra_texto(lienzo, trazos, color_texto, tamano):
     for (x, y), texto, letra_fuente in trazos:
         dibujo.text((x + corrido, y + corrido), texto, font=letra_fuente, fill=255, stroke_width=borde, stroke_fill=255)
     mascara = mascara.filter(ImageFilter.GaussianBlur(max(2.0, tamano * 0.07)))
-    mascara = mascara.point(lambda valor: int(min(255, valor * 1.6) * ALFA_SOMBRA))
+    mascara = mascara.point(lambda valor: int(min(255, valor * 1.6 * fuerza) * min(1.0, ALFA_SOMBRA * fuerza)))
     color = (0, 0, 0) if color_texto == BLANCO else (255, 255, 255)
     lienzo.paste(Image.new('RGB', lienzo.size, color), (0, 0), mascara)
 
@@ -711,14 +737,19 @@ def componer(fondo, textos, diseno, marca, ancho=1080, alto=1350, zona='', guias
         ImageDraw.Draw(lienzo).rectangle((0, 0, ancho, alto), fill=color_marca)
         mq.franja, mq.texto_sobre, mq.logo_sobre = Caja(0, 0, ancho, alto), 'franja', 'franja'
     else:
-        if mq.franja:
+        franja_opacidad = diseno.get('franja_opacidad') or 100
+        if mq.franja and franja_opacidad >= 100:
             ImageDraw.Draw(lienzo).rectangle(mq.franja.tupla(), fill=color_marca)
-        caja_imagen = mq.imagen
+        caja_imagen = mq.imagen if franja_opacidad >= 100 or not mq.franja else Caja(0, 0, ancho, alto)
         if isinstance(fondo, Image.Image):
             ajustada = llenar(fondo, int(caja_imagen.w), int(caja_imagen.h), diseno['zoom'], diseno.get('encuadre'))
             lienzo.paste(ajustada, (int(caja_imagen.x), int(caja_imagen.y)))
         else:
             ImageDraw.Draw(lienzo).rectangle(caja_imagen.tupla(), fill=paleta['secundario'])
+        if mq.franja and franja_opacidad < 100:
+            capa = Image.new('RGBA', lienzo.size, (0, 0, 0, 0))
+            ImageDraw.Draw(capa).rectangle(mq.franja.tupla(), fill=(*color_marca[:3], int(255 * franja_opacidad / 100)))
+            lienzo = Image.alpha_composite(lienzo.convert('RGBA'), capa).convert('RGB')
     info = {'quitados': [], 'sobra': '', 'posicion': diseno['posicion'], 'velo': 0.0, 'desborda': [], 'inseguros': []}
     cajas = {}
     caja = mq.texto
@@ -887,10 +918,24 @@ def _texto_legible(lienzo, ocupada, fondo_diseno, color_marca, margen):
     return lienzo, color_texto, float(np.median(_lum_zona(lienzo, ocupada)))
 
 
-def color_de_placa(placa, color_marca):
-    """(RGB, alfa) del fondo propio de un texto del modo libre; None para «Sin fondo» o sin elección («Auto»)."""
-    return {'marca': (color_marca, 1.0), 'blanco': (BLANCO, 1.0), 'negro': (OSCURO, 1.0),
-            'translucido': ((0, 0, 0), ALFA_TRANSLUCIDO)}.get(placa)
+def color_de_placa(placa, color_marca, opacidad=None):
+    """(RGB, alfa) del fondo propio de un texto del modo libre; None para «Sin fondo» o sin elección («Auto»). Con
+    `opacidad` (porcentaje que eligió la persona) el alfa se multiplica por ella."""
+    propia = {'marca': (color_marca, 1.0), 'blanco': (BLANCO, 1.0), 'negro': (OSCURO, 1.0),
+              'translucido': ((0, 0, 0), ALFA_TRANSLUCIDO)}.get(placa)
+    if propia is None or not opacidad:
+        return propia
+    return propia[0], propia[1] * opacidad / 100
+
+
+def _sombra_elegida(datos, por_defecto):
+    """(dibujar, fuerza) de la sombra de un texto: la que eligió la persona o, en «Automática», la de siempre."""
+    sombra = datos.get('sombra') or 'auto'
+    if sombra == 'sin':
+        return False, 1.0
+    if sombra in FUERZA_SOMBRA:
+        return True, FUERZA_SOMBRA[sombra]
+    return por_defecto, 1.0
 
 
 def _x_alineado(caja, ancho, alinear):
@@ -965,7 +1010,7 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
             ocupada = Caja(_x_alineado(caja, ancho_txt, datos['alinear']), y, ancho_txt, alto_txt)
             elegido = color_de_elemento(datos.get('color'), marca)
             placa = datos.get('placa')
-            propia = color_de_placa(placa, color_marca)
+            propia = color_de_placa(placa, color_marca, datos.get('opacidad'))
             if propia is not None:
                 margen = mq.margen
                 lienzo = _placa(lienzo, Caja(ocupada.x - margen * 0.4, ocupada.y - margen * 0.3, ocupada.w + margen * 0.8,
@@ -984,8 +1029,10 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
                 info['poco_contraste'].append(elemento)
             trazos = [((_x_alineado(caja, f.getlength(linea), datos['alinear']), y + i * tamano * interlinea), linea, f)
                       for i, linea in enumerate(lineas)]
-            if placa == 'sin' or (propia is None and placa is None and diseno['fondo'] == 'sin_velo' and not solido):
-                sombra_texto(lienzo, trazos, color_texto, tamano)
+            dibujar, fuerza = _sombra_elegida(datos, placa == 'sin' or (propia is None and placa is None
+                                                                        and diseno['fondo'] == 'sin_velo' and not solido))
+            if dibujar:
+                sombra_texto(lienzo, trazos, color_texto, tamano, fuerza)
             dibujo = ImageDraw.Draw(lienzo)
             for posicion_linea, linea, letra_fuente in trazos:
                 dibujo.text(posicion_linea, linea, font=letra_fuente, fill=color_texto)
@@ -1002,7 +1049,8 @@ def componer_libre(fondo, textos, diseno, marca, ancho, alto, zona='', guias=Fal
                         font=fuente(letra, 'boton', tamano), fill=texto_b, anchor='mm')
         elif elemento == 'precio':
             placa = datos.get('placa')
-            propia = color_de_placa(placa, color_marca) or (None if placa == 'sin' else (paleta['acento'], 1.0))
+            propia = (color_de_placa(placa, color_marca, datos.get('opacidad'))
+                      or (None if placa == 'sin' else (paleta['acento'], (datos.get('opacidad') or 100) / 100)))
             tamano = _ajustar_una_linea(contenido['precio'], letra, 'boton', caja.w * 0.72, caja.h * 0.42)
             letra_precio = fuente(letra, 'boton', tamano)
             if propia is not None:

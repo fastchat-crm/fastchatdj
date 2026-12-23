@@ -57,6 +57,8 @@
         if (caja.color) { copia.color = caja.color; }
         if (caja.fondo) { copia.fondo = caja.fondo; }
         if (caja.placa) { copia.placa = caja.placa; }
+        if (caja.sombra && caja.sombra !== 'auto') { copia.sombra = caja.sombra; }
+        if (Number(caja.opacidad) >= 20 && Number(caja.opacidad) < 100) { copia.opacidad = Math.round(Number(caja.opacidad)); }
         if (typeof caja.negrita === 'boolean') { copia.negrita = caja.negrita; }
         if (typeof caja.orden === 'number') { copia.orden = caja.orden; }
         return copia;
@@ -441,7 +443,8 @@
                     (accion === 'frente' && orden[orden.length - 1] === clave) || (accion === 'atras' && orden[0] === clave)));
             });
             var filas = grupo ? {grupo: true} : {tamano: Boolean(caja), alinear: TEXTOS_ALINEABLES.indexOf(clave) !== -1,
-                placa: CON_PLACA.indexOf(clave) !== -1};
+                placa: CON_PLACA.indexOf(clave) !== -1, sombra: CON_PLACA.indexOf(clave) !== -1,
+                opacidad: CON_PLACA.indexOf(clave) !== -1};
             $$('[data-ci-menu-fila]', nodoMenu).forEach(function (fila) { fila.hidden = !filas[fila.dataset.ciMenuFila]; });
             $('[data-ci-menu-linea]').hidden = !caja && !grupo;
             nodoMenu.setAttribute('aria-label', grupo ? 'Opciones de ' + estado.grupo.length + ' elementos' : 'Opciones');
@@ -452,6 +455,8 @@
                 boton.setAttribute('aria-checked', caja && caja.alinear === boton.dataset.ciValor ? 'true' : 'false');
             });
             $('[data-ci-menu-placa]').value = (caja && caja.placa) || '';
+            $('[data-ci-menu-sombra]').value = (caja && caja.sombra) || 'auto';
+            $('[data-ci-menu-opacidad]').value = (caja && caja.opacidad) || 100;
             texto('[data-ci-menu-ocultar]', (grupo ? todosOcultos() : caja && caja.oculto) ? 'Mostrar' : 'Ocultar');
             texto('[data-ci-menu-subir]', esVideo() ? 'Cambiar video' : 'Subir otra foto');
             texto('[data-ci-menu-ia]', clave === 'foto' ? (esVideo() ? 'Rehacer este video con IA…' : 'Cambiar foto con IA…') : 'Cambiar con IA…');
@@ -1296,6 +1301,20 @@
             var campo = evento.target;
             if (campo.dataset.ciEspejoRadio) {
                 llamar('ponerGlobal', campo.dataset.ciEspejoRadio, campo.value);
+                return;
+            }
+            if (campo.hasAttribute('data-ci-menu-sombra') || campo.hasAttribute('data-ci-menu-opacidad')) {
+                var valorMenu = campo.value;
+                var esSombra = campo.hasAttribute('data-ci-menu-sombra');
+                cambiar(menu.clave, function (caja) {
+                    if (esSombra) {
+                        if (valorMenu && valorMenu !== 'auto') { caja.sombra = valorMenu; } else { delete caja.sombra; }
+                    } else if (Number(valorMenu) < 100) {
+                        caja.opacidad = Math.round(Number(valorMenu));
+                    } else {
+                        delete caja.opacidad;
+                    }
+                });
                 return;
             }
             if (campo.hasAttribute('data-ci-menu-placa')) {

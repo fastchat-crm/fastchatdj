@@ -355,6 +355,8 @@
                             <label class="ci-segmento-boton" for="ci-arte-fondo-{{ valor }}">{{ nombre }}</label>
                         {% endfor %}
                     </div>
+                    <label class="form-label d-block mt-2 mb-0" for="ci-franja-opacidad">Transparencia de la franja <span class="ci-tenue" data-ci-franja-valor>100 %</span></label>
+                    <input class="form-range" type="range" id="ci-franja-opacidad" min="30" max="100" step="5" value="100" data-ci-diseno="franja_opacidad">
                     <div class="form-check mt-2">
                         <input class="form-check-input" type="checkbox" id="ci-guias" data-ci-guias>
                         <label class="form-check-label" for="ci-guias">Mostrar márgenes y zonas seguras</label>
@@ -584,10 +586,10 @@
 {% endblock %}
 
 {% block jscript %}
-    <script src="/static/js/whatsapp/crear_ia_editor.js?v1.2"></script>
+    <script src="/static/js/whatsapp/crear_ia_editor.js?v1.3"></script>
     <script src="/static/js/whatsapp/crear_ia_referencias.js?v1.2"></script>
     <script src="/static/js/whatsapp/crear_ia_respaldo.js?v1.0"></script>
-    <script src="/static/js/whatsapp/crear_con_ia.js?v3.7"></script>
+    <script src="/static/js/whatsapp/crear_con_ia.js?v3.8"></script>
     <script src="/static/js/whatsapp/crear_ia_marca.js?v1.1"></script>
     <script src="/static/js/whatsapp/crear_con_ia_tipos.js?v2.1"></script>
     <script src="/static/js/whatsapp/crear_ia_angulos.js?v1.5"></script>
