@@ -336,3 +336,16 @@ Estudio: `staging_diseno/propuestas/estudio_aprendizaje_marca_2026-12-22.md`. Ta
 - La llamada a la IA es `funciones_manual_marca.pedir_json`, compartida con «Leer con IA» del manual (clave de uso
   general, topes, permiso y consumo). Las publicaciones van entre delimitadores, como datos.
 - Pruebas: `crm/test_referencias.py` (`AprenderDeMisPostsTest`).
+
+## Aprender de lo aprobado (lote C de aprendizaje de marca, 23-dic-2026)
+
+- `crm/funciones_correcciones.py`: al pedir textos en Generar con IA se recuerda el copy propuesto (estado compartido,
+  7 días, `recordar_propuesta`); al enviar pasa a `datos_ia['propuesta_ia']` de la pieza (`guardar_en_pieza`, antes de
+  «Publicar ahora»). Al aprobar (`planificador.aprobar` → `registrar_sin_frenar`, nunca frena la aprobación), si el
+  copy final es una corrección (parecido ≥ 0,35 y distinto) se guarda en `MarcaEquipo.preferencias['correcciones']` de
+  la marca de la pieza (últimas 10, una por pieza).
+- Interruptor por marca `preferencias['aprender_correcciones']` (encendido si no existe). La IA de texto
+  (`ROLES_CON_REFERENCIAS`) recibe las 2 más recientes en `DatosMarca.correcciones`.
+- Mi marca › «Publicaciones que me gustan» › «Lo que corregiste»: interruptor (`interruptor_correcciones`) y quitar
+  (`quitar_correccion`). Solo el copy de publicaciones de una imagen; carrusel y reel todavía no.
+- Pruebas: `crm/test_referencias.py` (`CorreccionesTest`). mi_marca.css v2.1.

@@ -84,6 +84,7 @@ class DatosMarca:
     colores: list = field(default_factory=list)
     manual: str = ''
     referencias: list = field(default_factory=list)
+    correcciones: list = field(default_factory=list)
 
 
 MARCA_DE_EJEMPLO = DatosMarca(
@@ -98,7 +99,7 @@ def datos_de_marca(perfil, marca_equipo):
     """Los datos de una marca reales: identidad de su marca por defecto (`crm/marcas.py`), productos de su perfil y voz
     de su equipo. `manual`:
     lo aceptado de su manual de marca y lo que escribió en sus detalles (`crm/funciones_manual_marca.py`)."""
-    from . import funciones_referencias, marcas
+    from . import funciones_correcciones, funciones_referencias, marcas
     from .funciones_manual_marca import texto_para_motor
     voz = marca_equipo
     marca = marcas.marca_de(perfil)
@@ -113,7 +114,8 @@ def datos_de_marca(perfil, marca_equipo):
         servicios=[s.nombre for s in marcas.servicios_de(marca)[:10]],
         colores=identidad.lista_para_motor(perfil, marca_equipo),
         manual=texto_para_motor(getattr(voz, 'preferencias', None) or {}),
-        referencias=funciones_referencias.ejemplos_para(marca))
+        referencias=funciones_referencias.ejemplos_para(marca),
+        correcciones=funciones_correcciones.ejemplos_para(voz))
 
 
 def limpiar_dato(texto, maximo=MAX_CAMPO):
@@ -160,6 +162,12 @@ def _bloque_marca(marca, especialista):
                       'frases ni sus datos (precios, fechas, nombres de promociones).')
         for n, referencia in enumerate(marca.referencias, 1):
             lineas.append(_linea(f'Publicación de referencia {n} ({referencia.get("red", "")})', referencia.get('texto'), 500))
+    if especialista['rol'] in ROLES_CON_REFERENCIAS and marca.correcciones:
+        lineas.append('Así corrigió la marca textos anteriores de la IA: aprende el cambio (tono, largo, palabras, '
+                      'estructura) y aplícalo; no copies esos textos.')
+        for n, correccion in enumerate(marca.correcciones, 1):
+            lineas.append(_linea(f'Corrección {n}, lo que propuso la IA', correccion.get('antes'), 500))
+            lineas.append(_linea(f'Corrección {n}, cómo lo dejó la marca', correccion.get('despues'), 500))
     extras = especialista.get('extras') or {}
     lineas += [_linea('Lo que la marca pide a este especialista', especialista.get('instrucciones_extra'), 500),
                _linea('Personalidad que suma la marca', extras.get('personalidad'), 500),

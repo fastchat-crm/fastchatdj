@@ -217,3 +217,118 @@ class AprenderDeMisPostsTest(Base):
         cliente = Client()
         cliente.force_login(self.dueno)
         return cliente.get('/crm/perfil_empresa/', {'marca': marca.pk}).content.decode()
+
+
+class CorreccionesTest(Base):
+    """Lote C: lo que se corrige del copy de la IA antes de aprobar enseña a la IA de esa marca."""
+    PROPUESTA = '¡Descubre nuestro café de altura! Tostado cada mañana para ti. Pide el tuyo hoy mismo.'
+    FINAL = '¿Ya probaste nuestro café de altura? Tostado cada mañana. Escríbenos y te lo llevamos.'
+
+    def pieza(self, marca=None, propuesta=None, final=None):
+        from django.utils import timezone
+        from whatsapp.models import DestinoPublicacion, PublicacionProgramada
+        pieza = PublicacionProgramada.objects.create(
+            titulo='Café', texto=final or self.FINAL, generado_con_ia=True, programada_para=timezone.now(), marca=marca,
+            datos_ia={'propuesta_ia': {'copy': propuesta or self.PROPUESTA}, 'crear': {'copy': final or self.FINAL}})
+        DestinoPublicacion.objects.create(publicacion=pieza, sesion=self.sesion, red='instagram')
+        return pieza
+
+    def test_la_propuesta_viaja_del_pedido_a_la_pieza(self):
+        from crm import funciones_correcciones as correcciones
+        from django.utils import timezone
+        from whatsapp.models import PublicacionProgramada
+        correcciones.recordar_propuesta(self.dueno, {'copy': self.PROPUESTA, 'hashtags': '#Cafe'})
+        pieza = PublicacionProgramada.objects.create(titulo='Café', programada_para=timezone.now(), datos_ia={'crear': {}})
+        self.assertEqual(correcciones.guardar_en_pieza(self.dueno, pieza)['copy'], self.PROPUESTA)
+        pieza.refresh_from_db()
+        self.assertEqual(pieza.datos_ia['propuesta_ia']['hashtags'], '#Cafe')
+        self.assertIn('crear', pieza.datos_ia)
+        self.assertIsNone(correcciones.guardar_en_pieza(self.dueno, pieza))
+
+    def test_solo_guarda_correcciones_reales_en_la_marca_de_la_pieza(self):
+        from crm import funciones_correcciones as correcciones
+        otra = marcas.crear_marca(self.perfil, 'Aurora Pastelería')
+        self.assertIsNotNone(correcciones.registrar(self.pieza(otra)))
+        self.assertIsNone(correcciones.registrar(self.pieza(otra, final=self.PROPUESTA)))
+        self.assertIsNone(correcciones.registrar(self.pieza(otra, final='Horario de feriado: abrimos a las 10.')))
+        voz = eq.marca_equipo_de(self.perfil, otra)
+        lista = correcciones.correcciones_de(voz)
+        self.assertEqual([(c['antes'], c['despues']) for c in lista], [(self.PROPUESTA, self.FINAL)])
+        self.assertIsNone(eq.marca_equipo_de(self.perfil))
+        sin_marca = self.pieza()
+        self.assertIsNotNone(correcciones.registrar(sin_marca))
+        self.assertEqual(len(correcciones.correcciones_de(eq.marca_equipo_de(self.perfil))), 1)
+        correcciones.registrar(sin_marca)
+        self.assertEqual(len(correcciones.correcciones_de(eq.marca_equipo_de(self.perfil))), 1)
+        for _n in range(correcciones.MAXIMO + 2):
+            correcciones.registrar(self.pieza(otra))
+        self.assertEqual(len(correcciones.correcciones_de(eq.marca_equipo_de(self.perfil, otra))), correcciones.MAXIMO)
+
+    def test_apagado_no_aprende_y_la_ia_deja_de_recibirlas(self):
+        from crm import equipos_marca_motor as motor
+        from crm import funciones_correcciones as correcciones
+        principal = marcas.marca_por_defecto(self.perfil)
+        correcciones.registrar(self.pieza(principal))
+        datos = motor.datos_de_marca(self.perfil, eq.marca_equipo_de(self.perfil))
+        self.assertEqual(datos.correcciones, [{'antes': self.PROPUESTA, 'despues': self.FINAL}])
+        especialistas = {e['rol']: e for e in eq.especialistas_de(self.base, None)}
+        _s, usuario = motor.armar_mensaje(especialistas['redactor'], self.base, datos, 'Un post')
+        self.assertIn('Corrección 1, cómo lo dejó la marca', usuario)
+        _s, usuario = motor.armar_mensaje(especialistas['director_arte'], self.base, datos, 'Una imagen')
+        self.assertNotIn('Corrección 1', usuario)
+        correcciones.cambiar_interruptor(self.perfil, self.base, False, self.dueno)
+        voz = eq.marca_equipo_de(self.perfil)
+        self.assertEqual(motor.datos_de_marca(self.perfil, voz).correcciones, [])
+        self.assertIsNone(correcciones.registrar(self.pieza(principal, final=self.FINAL + ' Ahora sí.')))
+
+    def test_aprobar_registra_sin_frenar_la_aprobacion(self):
+        from unittest import mock
+        from crm import funciones_correcciones as correcciones
+        from whatsapp import planificador
+        pieza = self.pieza(marcas.marca_por_defecto(self.perfil))
+        pieza.estado = 'borrador'
+        pieza.save()
+        with mock.patch.object(planificador, 'buscar', return_value=pieza), \
+                mock.patch.object(planificador, 'puede_aprobar', return_value=True), \
+                mock.patch.object(planificador, 'bloqueantes', return_value=[]), \
+                mock.patch.object(planificador, 'revision', return_value={}), \
+                mock.patch.object(planificador, 'huella', return_value='h'):
+            self.assertIn('aprobada', planificador.aprobar(self.dueno, pieza.pk))
+        self.assertEqual(len(correcciones.correcciones_de(eq.marca_equipo_de(self.perfil))), 1)
+        otra = self.pieza(marcas.marca_por_defecto(self.perfil))
+        otra.estado = 'borrador'
+        otra.save()
+        with mock.patch.object(planificador, 'buscar', return_value=otra), \
+                mock.patch.object(planificador, 'puede_aprobar', return_value=True), \
+                mock.patch.object(planificador, 'bloqueantes', return_value=[]), \
+                mock.patch.object(planificador, 'revision', return_value={}), \
+                mock.patch.object(planificador, 'huella', return_value='h'), \
+                mock.patch.object(correcciones, 'registrar', side_effect=RuntimeError('falla')):
+            self.assertIn('aprobada', planificador.aprobar(self.dueno, otra.pk))
+        otra.refresh_from_db()
+        self.assertEqual(otra.estado, 'programada')
+
+    def test_la_pantalla_muestra_apaga_y_quita(self):
+        import json
+        from django.contrib.auth.models import Group
+        from django.test import Client
+        from crm import funciones_correcciones as correcciones
+        from seguridad.models import GroupModulo, Modulo
+        grupo = Group.objects.create(name='Correcciones')
+        rol, _ = GroupModulo.objects.get_or_create(group=grupo)
+        rol.modulos.add(Modulo.objects.create(url='/crm/perfil_empresa/', nombre='Mi marca'))
+        self.dueno.groups.add(grupo)
+        principal = marcas.marca_por_defecto(self.perfil)
+        guardada = correcciones.registrar(self.pieza(principal))
+        cliente = Client()
+        cliente.force_login(self.dueno)
+        url = f'/crm/perfil_empresa/?marca={principal.pk}'
+        html = cliente.get(url).content.decode()
+        self.assertIn('Lo que corregiste', html)
+        self.assertIn('Cómo lo dejaste', html)
+        self.assertIn('encendido', html)
+        self.assertFalse(json.loads(cliente.post(url, {'action': 'interruptor_correcciones', 'encendido': '0'}).content)[0]['error'])
+        self.assertFalse(correcciones.activo(eq.marca_equipo_de(self.perfil)))
+        self.assertTrue(json.loads(cliente.post(url, {'action': 'quitar_correccion', 'id': 'nope'}).content)[0]['error'])
+        self.assertFalse(json.loads(cliente.post(url, {'action': 'quitar_correccion', 'id': guardada['id']}).content)[0]['error'])
+        self.assertEqual(correcciones.correcciones_de(eq.marca_equipo_de(self.perfil)), [])

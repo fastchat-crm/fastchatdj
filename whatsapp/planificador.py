@@ -2098,6 +2098,8 @@ def aprobar(usuario, pk, ahora=None):
         pieza.estado, pieza.aprobada_por, pieza.aprobada_en, pieza.motivo_error = 'programada', usuario, ahora, ''
         pieza.huella_aprobada = huella(pieza, destinos)
         pieza.save(usuario_id=usuario.id)
+    from crm import funciones_correcciones
+    funciones_correcciones.registrar_sin_frenar(pieza)
     return 'Pieza aprobada: sale sola a su hora.'
 
 

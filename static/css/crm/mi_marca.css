@@ -824,3 +824,9 @@
     background: var(--bs-primary-bg-subtle);
     margin-bottom: 1rem;
 }
+
+.mm-correccion-antes {
+    color: var(--bs-secondary-color);
+    text-decoration: line-through;
+    text-decoration-color: rgba(220, 53, 69, .5);
+}

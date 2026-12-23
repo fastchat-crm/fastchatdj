@@ -69,6 +69,8 @@ def crearConIAView(request):
             if action == 'ia_textos':
                 resultado = crear_con_ia.proponer_piezas(request.user, request.POST.get('idea'), request.POST.get('tipo') or '',
                                                          request.POST.get('productos'))
+                from crm import funciones_correcciones
+                funciones_correcciones.recordar_propuesta(request.user, resultado)
                 log('Pidió los textos de un post a la IA en Crear con IA', request, 'change', obj=request.user.pk)
                 return JsonResponse({'error': False, **resultado, 'consumos': consumos_crear_ia.ids(ficha)})
             if action == 'ia_variantes':
@@ -434,6 +436,8 @@ def crearConIAView(request):
                 guardada, redes = funciones_crear_ia.enviar(request.user, request.POST, pieza, ahora)
                 funciones_borradores_ia.enlazar_pieza(request.user, request.POST.get('borrador'), guardada)
                 marcas.marcar_pieza(guardada, request.user)
+                from crm import funciones_correcciones
+                funciones_correcciones.guardar_en_pieza(request.user, guardada)
                 ya = request.POST.get('publicar_ahora') == '1' and funciones_crear_ia.publicar_ahora(request.user,
                                                                                                     guardada, ahora)
                 log(f'{"Editó" if pieza else "Creó"} con IA la pieza "{guardada.titulo}" y la '

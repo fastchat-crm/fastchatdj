@@ -133,3 +133,45 @@
         {% endif %}
     {% endif %}
 </div>
+
+<div class="mm-bloque">
+    <h5 class="mm-bloque-titulo">Lo que corregiste <span class="mm-ayuda">· {{ correcciones.lista|length }} de {{ correcciones.maximo }}</span></h5>
+    <p class="mm-ayuda">Cuando corriges el texto que propuso la IA y apruebas el post, la IA aprende ese cambio para la próxima vez.</p>
+    {% if marca.puede_editar %}
+        <form method="post" action="{{ ruta }}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="interruptor_correcciones">
+            <input type="hidden" name="encendido" value="{% if correcciones.activo %}0{% else %}1{% endif %}">
+            <span class="mm-etiqueta mb-0">Aprender de mis correcciones: <b>{% if correcciones.activo %}encendido{% else %}apagado{% endif %}</b></span>
+            <button type="submit" class="btn btn-secondary btn-sm">{% if correcciones.activo %}Apagar{% else %}Encender{% endif %}</button>
+        </form>
+    {% endif %}
+    {% if correcciones.lista %}
+        <div class="row g-2">
+            {% for c in correcciones.lista %}
+                <div class="col-12 col-lg-6">
+                    <div class="mm-referencia">
+                        <div class="mm-referencia-cab">
+                            <span class="mm-ayuda">{{ c.fecha|slice:":10" }}</span>
+                            {% if marca.puede_editar %}
+                                <form method="post" action="{{ ruta }}" class="ms-auto">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="quitar_correccion">
+                                    <input type="hidden" name="id" value="{{ c.id }}">
+                                    <button type="submit" class="btn btn-light btn-sm" aria-label="Quitar esta corrección"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                                </form>
+                            {% endif %}
+                        </div>
+                        <p class="mm-ayuda mb-1"><b>Propuso la IA:</b></p>
+                        <p class="mm-referencia-texto mm-correccion-antes">{{ c.antes|truncatechars:240 }}</p>
+                        <p class="mm-ayuda mb-1"><b>Cómo lo dejaste:</b></p>
+                        <p class="mm-referencia-texto mb-0">{{ c.despues|truncatechars:240 }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="mm-vacio-linea">Todavía no hay correcciones. Aparecen aquí cuando apruebas un post de Generar con IA cuyo texto cambiaste.</p>
+    {% endif %}
+</div>
+

@@ -14,7 +14,7 @@ from crm.models import REDES_REFERENCIA
 from crm.models import PerfilNegocioIA, ProductoIA, ServicioIA, RespuestaEntrenadaIA, Industria, ActividadEconomica, \
     AgentesIA, DetalleAgentesAI, ApiKeyIA
 from core.funciones import addData, secure_module, log
-from crm import funciones_aprender_marca, funciones_marca, funciones_marca_ia, funciones_referencias, ia_disponible
+from crm import funciones_aprender_marca, funciones_correcciones, funciones_marca, funciones_marca_ia, funciones_referencias, ia_disponible
 from crm import funciones_manual_marca as manual_marca
 from crm import equipos_marca_motor as motor
 from core.funciones_adicionales import salva_logs
@@ -29,7 +29,8 @@ ACCIONES_DE_LA_MARCA = ('guardar_tu_marca', 'detectar_colores', 'guardar_voz', '
                         'aplicar_manual', 'descartar_manual', 'quitar_archivo_manual', 'crear_marca', 'renombrar_marca',
                         'usar_por_defecto', 'baja_marca', 'asignar_cuentas', 'agregar_referencia',
                         'importar_referencia', 'quitar_referencia', 'aplicar_aprendizaje',
-                        'descartar_aprendizaje') + tuple(funciones_marca_ia.ACCIONES)
+                        'descartar_aprendizaje', 'interruptor_correcciones',
+                        'quitar_correccion') + tuple(funciones_marca_ia.ACCIONES)
 
 
 def _puede_editar_catalogos(usuario):
@@ -220,6 +221,21 @@ def perfil_empresa(request):
                         log(f"Descartó lo aprendido de sus publicaciones en «{marca_sel.nombre}»", request, 'change',
                             obj=marca_sel.pk)
                         messages.success(request, "Propuesta descartada. No se cambió nada.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'interruptor_correcciones':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        encendido = request.POST.get('encendido') == '1'
+                        funciones_correcciones.cambiar_interruptor(perfil, base, encendido, request.user)
+                        log(f"{'Encendió' if encendido else 'Apagó'} «Aprender de mis correcciones» en «{marca_sel.nombre}»",
+                            request, 'change', obj=marca_sel.pk)
+                        messages.success(request, "Listo: la IA aprende de lo que corriges." if encendido else
+                                         "Listo: la IA ya no aprende de lo que corriges.")
+                        res_json.append({'error': False, 'reload': True})
+                    elif action == 'quitar_correccion':
+                        _marca_equipo, base = eq.equipo_de(perfil)
+                        funciones_correcciones.quitar(perfil, base, request.POST.get('id'), request.user)
+                        log(f"Quitó una corrección aprendida de «{marca_sel.nombre}»", request, 'del', obj=marca_sel.pk)
+                        messages.success(request, "Corrección quitada. La IA ya no la usa.")
                         res_json.append({'error': False, 'reload': True})
                     elif action == 'quitar_referencia':
                         referencia = funciones_referencias.quitar(marca_sel, request.POST.get('id'), request.user.id)
@@ -490,6 +506,7 @@ def perfil_empresa(request):
             data['referencias_maximo'] = funciones_referencias.MAXIMO
             data['referencias_redes'] = REDES_REFERENCIA
             data['aprender'] = funciones_aprender_marca.datos_pantalla(perfil)
+            data['correcciones'] = funciones_correcciones.datos_pantalla(perfil)
             data['form_marca'] = MarcaForm(instance=perfil, initial=funciones_marca.inicial_marca(marca_sel))
             data['form_material'] = MaterialMarcaForm(instance=perfil, initial=funciones_marca.inicial_material(marca_sel))
             data['productos'] = funciones_marca.tarjetas(marcas.productos_de(marca_sel), 'precio')
