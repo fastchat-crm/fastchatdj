@@ -2823,13 +2823,16 @@ class EventoCAPI(ModeloBase):
 VIAS_INSTAGRAM = (
     ('facebook', 'Página de Facebook'),
     ('instagram', 'Inicio de sesión de Instagram'),
+    ('unificado', 'Inicio de sesión unificado'),
 )
 
 
 class ConfigInstagram(ModeloBase):
     """Configuración Instagram Graph API (DMs) por sesión. OneToOne con sesión
-    de proveedor='instagram'. `via` dice cómo se conectó: con la página de Facebook (token de página, graph.facebook.com)
-    o con el inicio de sesión de Instagram (token de Instagram de 60 días, graph.instagram.com, sin página)."""
+    de proveedor='instagram'. `via` dice cómo se conectó: con la página de Facebook (token de página, graph.facebook.com),
+    con el inicio de sesión de Instagram (token de Instagram de 60 días, graph.instagram.com, sin página) o con el inicio
+    de sesión unificado de Meta (token de la configuración de Facebook Login for Business, graph.facebook.com con el
+    `ig_user_id`, sin página; `client_business_id` es el negocio del cliente en Meta)."""
     sesion = models.OneToOneField(
         SesionWhatsApp, on_delete=models.CASCADE,
         related_name='config_instagram', verbose_name='Sesión'
@@ -2843,6 +2846,7 @@ class ConfigInstagram(ModeloBase):
                                       help_text='Token de página (vía Facebook) o token de Instagram (vía Instagram). '
                                                 'Se guarda cifrado.')
     via = models.CharField('Vía de conexión', max_length=20, choices=VIAS_INSTAGRAM, default='facebook')
+    client_business_id = models.CharField('Negocio del cliente en Meta', max_length=100, blank=True, default='')
     token_expira_en = models.DateTimeField('Token expira en', null=True, blank=True)
     permisos = models.TextField('Permisos concedidos', blank=True, default='')
     ultimo_error = models.TextField('Último error', blank=True, default='')

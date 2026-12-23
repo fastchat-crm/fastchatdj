@@ -1,9 +1,13 @@
-"""Conexiones de la plataforma: una aplicación propia por red (Meta, Instagram Login, TikTok, LinkedIn y YouTube).
+"""Conexiones de la plataforma: una aplicación propia por red (Meta, Instagram, TikTok, LinkedIn y YouTube).
 
-Instagram (Instagram Login), lote 1 de «Instagram Login directo»: el Instagram App ID y el Instagram app secret del
-producto «API setup with Instagram business login» de la app de Meta (distintos de los de Facebook), guardados como los
-de LinkedIn; `credenciales_de('instagram')` da {'client_id', 'client_secret'}. Sin trámites marcables: su Estado tiene
-«Comprobar» honesto (`probar_credenciales._instagram` y `comprobar_pasos._instagram_cuenta`).
+Instagram (inicio unificado), 23-dic-2026: la pestaña pide solo el Config ID de la configuración «Instagram Login
+Compatible» de Facebook Login for Business (bloque `unificado`); el canje usa el App ID y el App Secret de Meta ›
+Credenciales (`instagram/funciones_unificado.py`). El Instagram App ID y su secreto de «Instagram Login directo» (lote 1)
+siguen guardados en el bloque `principal`, que la pantalla ya no muestra ni pide (`oculto`): con ellos sigue funcionando
+el inicio con Instagram Login (`instagram/login_instagram.py`, `red_disponible('instagram')`) y la firma de sus avisos.
+`credenciales_de('instagram')` da {'config_id', 'client_id', 'client_secret'}. Sin trámites marcables: su Estado tiene
+«Comprobar» honesto (`probar_credenciales._instagram_unificado` y `comprobar_pasos._instagram_cuenta`) y queda «Lista»
+sola al conectar la primera cuenta (`funciones_unificado.confirmar_pestana`).
 
 Además, la pestaña "WhatsApp QR (Baileys)", que no tiene app ni secretos: muestra el estado del servicio
 Node con una consulta de solo lectura a su /health (`estado_baileys`), qué hace y cómo se usa. Así la
@@ -19,7 +23,7 @@ el inicio del administrador.
 Dónde vive cada cosa:
 - Meta: las credenciales siguen en `CredencialMetaApp`; se ven y se editan en la pestaña Meta ›
   Credenciales (`view_conexiones`, `CredencialMetaAppForm`). /seguridad/credencial-meta/ solo redirige aquí.
-- Instagram (Instagram Login), TikTok, LinkedIn y YouTube se guardan en `ParametroSistema` con claves `conexion_<red>_<campo>`; los secretos van cifrados con `core/crypto.py`.
+- Instagram (Config ID y el par de Instagram Login), TikTok, LinkedIn y YouTube se guardan en `ParametroSistema` con claves `conexion_<red>_<campo>`; los secretos van cifrados con `core/crypto.py`.
 - Las marcas de trámites (`conexion_<red>_tramite_<clave>`) y el resultado de la última
   comprobación (`conexion_<red>_prueba`) son JSON sin secretos.
 
@@ -171,7 +175,7 @@ SUBPESTANAS = (('estado', 'Estado'), ('datos', 'Datos para la consola'), ('crede
 SUBPESTANAS_META = (('estado', 'Estado'), ('credenciales', 'Credenciales'), ('permisos', 'Permisos'),
                     ('datos', 'Datos para la consola'), ('guia', 'Guía'))
 SUBPESTANAS_RETIRADAS_META = ('tramites', 'prueba')
-# Instagram (Instagram Login) no tiene Trámites ni Permisos propios en este lote: nada se marca a mano y lo que Meta no
+# Instagram (inicio unificado) no tiene Trámites ni Permisos propios: nada se marca a mano y lo que Meta no
 # deja leer va en "Qué revisar en Meta", que es la pestaña sin prueba automática.
 SUBPESTANAS_INSTAGRAM = (('estado', 'Estado'), ('credenciales', 'Credenciales'), ('datos', 'Datos para la consola'),
                          ('prueba', 'Qué revisar en Meta'), ('guia', 'Guía'))
@@ -258,6 +262,16 @@ CAMPOS_WEBHOOK_INSTAGRAM = ('messages', 'messaging_postbacks', 'message_reaction
                             'mentions')
 _INSTAGRAM_LOGIN = ('https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/'
                     'business-login')
+# Instagram con inicio de sesión unificado (Facebook Login for Business con una configuración «Instagram Login
+# Compatible»): la URL de retorno la atiende `instagram/view_unificado_callback.py` y se envía siempre en `redirect_uri`
+# (la «URL de inicio de sesión» que muestra Meta vuelve a elegir otra). Permisos de esa configuración y campos que se
+# suscriben por cuenta (`POST /{ig_user_id}/subscribed_apps`, `CAMPOS_WEBHOOK_INSTAGRAM`).
+RUTA_RETORNO_UNIFICADO = '/instagram/unificado/oauth/callback/'
+PERMISOS_UNIFICADO = ('instagram_basic', 'instagram_manage_messages', 'instagram_manage_comments',
+                      'instagram_content_publish')
+_LOGIN_UNIFICADO = 'https://developers.facebook.com/docs/facebook-login/facebook-login-for-business/'
+_DONDE_UNIFICADO = 'Facebook Login for Business > Configurations > la configuración «Instagram Login Compatible»'
+FORMATO_CONFIG_UNIFICADO = 'El Config ID son solo números (de 5 a 25).'
 _DONDE_INSTAGRAM = ('Instagram > API setup with Instagram login > 3. Set up Instagram business login > Business login '
                     'settings')
 _TIKTOK_APP = 'https://developers.tiktok.com/doc/getting-started-create-an-app'
@@ -412,6 +426,13 @@ DOCUMENTACION = {
         'Entra al portal de TikTok API for Business.',
         'Pide acceso a Business Messaging API para tu app de mensajería.',
         'Cuando TikTok apruebe el acceso beta, carga el App ID y el Secret. ' + _COMPROBAR_EN_ESTADO, general=True),
+    ('instagram', 'config_id'): _doc(
+        _LOGIN_UNIFICADO,
+        'Entra a developers.facebook.com/apps y abre la app de la plataforma.',
+        'En el menú abre Facebook Login for Business > Configurations.',
+        'Abre la configuración «Instagram Login Compatible» (variación General, token de usuario del sistema y activo '
+        'Cuenta de Instagram).',
+        'Copia su Configuration ID y pégalo aquí.'),
     ('instagram', 'client_id'): _doc(
         _INSTAGRAM_LOGIN,
         'Entra a developers.facebook.com/apps y abre la app de la plataforma.',
@@ -612,48 +633,51 @@ _DEFINICION = {
         'guia': 'seguridad/conexiones/_guia_meta.html',
     },
     'instagram': {
-        'nombre': 'Instagram (Instagram Login)',
+        'nombre': 'Instagram (inicio unificado)',
         'icono': 'fab fa-instagram',
-        'alcance': 'Mensajes, comentarios, publicaciones y estadísticas de cuentas profesionales de Instagram sin página '
-                   'de Facebook, con la API de Instagram con Instagram Login de la misma app de Meta.',
+        'alcance': 'Mensajes, comentarios y publicaciones de cuentas profesionales de Instagram sin página de Facebook, '
+                   'con el inicio de sesión unificado de la app de Meta (Facebook Login for Business).',
         'consola': 'https://developers.facebook.com/apps/',
         'grupos': (
-            {'clave': 'principal', 'titulo': 'Instagram Login de la app de Meta', 'obligatorio': True,
-             'descripcion': 'El producto «API setup with Instagram business login» de la app de Meta. Su Instagram App '
-                            'ID y su secreto son distintos del App ID y el App Secret de Facebook.'},
+            {'clave': 'unificado', 'titulo': 'Configuración del inicio unificado', 'obligatorio': True,
+             'descripcion': 'El Config ID de la configuración «Instagram Login Compatible» de Facebook Login for '
+                            'Business. El App ID y el App Secret son los de la pestaña Meta › Credenciales.'},
+            {'clave': 'principal', 'titulo': 'Instagram Login (anterior)', 'obligatorio': False, 'oculto': True,
+             'descripcion': 'El Instagram App ID y su secreto de «Instagram Login directo». Ya no se piden aquí; si '
+                            'están guardados, siguen sirviendo a las cuentas conectadas así.'},
         ),
         'campos': (
+            _campo('config_id', 'Config ID', _DONDE_UNIFICADO, grupo='unificado', patron=_APP_META,
+                   formato=FORMATO_CONFIG_UNIFICADO),
             _campo('client_id', 'Instagram App ID', _DONDE_INSTAGRAM, patron=_APP_META,
                    formato='El Instagram App ID son solo números (de 5 a 25).'),
             _campo('client_secret', 'Instagram app secret', _DONDE_INSTAGRAM, secreto=True),
         ),
         'tramites': (),
         'datos': (
-            _dato('oauth', 'URL de retorno de OAuth', _DONDE_INSTAGRAM + ' > OAuth redirect URIs',
-                  RUTA_RETORNO_INSTAGRAM),
-            _dato('webhook', 'URL del webhook', 'Instagram > API setup with Instagram login > 2. Configure webhooks > '
-                                                'Callback URL', '/instagram/webhook/'),
-            _dato('campos_webhook', 'Campos del webhook',
-                  'Instagram > API setup with Instagram login > 2. Configure webhooks > Webhook fields', tipo='nota',
-                  nota='Suscribe ' + ', '.join(CAMPOS_WEBHOOK_INSTAGRAM[:-1]) + ' y ' + CAMPOS_WEBHOOK_INSTAGRAM[-1]
-                       + '.'),
-            _dato('token', 'Token de verificación', 'Campo «Verify token», junto a la Callback URL', tipo='nota',
-                  nota='Hoy sirve el de cualquier cuenta de Instagram que ya esté en Sesiones (se ve en su '
-                       'diagnóstico). Meta firma cada aviso de Instagram Login con el Instagram app secret: el webhook '
-                       'de Instagram lo acepta junto con los secretos de Meta › Credenciales.'),
-            _dato('permisos', 'Permisos que pedirá MensajerIA', 'App Review > Permissions and Features', tipo='nota',
-                  nota=', '.join(PERMISOS_INSTAGRAM_LOGIN[:-1]) + ' e ' + PERMISOS_INSTAGRAM_LOGIN[-1] + '.'),
+            _dato('oauth', 'URL de retorno de OAuth', 'Facebook Login for Business > Settings > Valid OAuth Redirect URIs',
+                  RUTA_RETORNO_UNIFICADO),
+            _dato('webhook', 'URL del webhook', 'Webhooks > Instagram > Callback URL (la misma de Meta › Datos para la '
+                                                'consola)', '/instagram/webhook/'),
+            _dato('campos_webhook', 'Campos que se suscriben por cuenta',
+                  'Los suscribe MensajerIA al conectar cada cuenta (POST /{ig_user_id}/subscribed_apps)', tipo='nota',
+                  nota=', '.join(CAMPOS_WEBHOOK_INSTAGRAM[:-1]) + ' y ' + CAMPOS_WEBHOOK_INSTAGRAM[-1] + '.'),
+            _dato('permisos', 'Permisos de la configuración', _DONDE_UNIFICADO + ' > Permissions', tipo='nota',
+                  nota=', '.join(PERMISOS_UNIFICADO[:-1]) + ' e ' + PERMISOS_UNIFICADO[-1]
+                       + '. Sin ads_management ni ads_read.'),
+            _dato('token', 'Firma de los avisos', 'Webhooks > Instagram', tipo='nota',
+                  nota='Meta firma cada aviso con el App Secret de Meta › Credenciales; el webhook de Instagram lo '
+                       'comprueba y descarta los repetidos.'),
         ),
         'manual': (
-            'En Business login settings, que la URL de retorno de "Datos para la consola" esté en "OAuth redirect URIs": '
-            'Meta no deja leerla y se confirma al conectar la primera cuenta.',
-            'En el paso 2, «Configure webhooks», que la Callback URL y el token de verificación estén guardados y que '
-            'estén suscritos los campos de "Datos para la consola".',
-            'En App Review > Permissions and Features, que los permisos instagram_business_* tengan Advanced Access, con '
-            'la verificación del negocio aprobada y la app en modo Live: con Standard Access solo entran las cuentas con '
-            'un rol en la app (Instagram testers).',
-            'Cuando exista el inicio de sesión con Instagram Login, conecta una cuenta de prueba: es la comprobación real '
-            'del Instagram App ID y su secreto.',
+            'En Facebook Login for Business > Settings, que la URL de retorno de "Datos para la consola" esté en '
+            '"Valid OAuth Redirect URIs": Meta no deja leerla y se confirma al conectar la primera cuenta.',
+            'En Facebook Login for Business > Configurations, que la configuración «Instagram Login Compatible» tenga el '
+            'token de usuario del sistema sin caducidad, el activo Cuenta de Instagram y solo los permisos de "Datos para '
+            'la consola".',
+            'En Webhooks, que el objeto Instagram tenga la Callback URL del webhook de Instagram.',
+            'En App Review > Permissions and Features, Advanced Access para Facebook Login for Business e '
+            'instagram_manage_messages: sin él solo conectan las cuentas con un rol en la app (Instagram Tester).',
         ),
         'guia': 'seguridad/conexiones/_guia_instagram.html',
     },
@@ -1074,9 +1098,9 @@ def credenciales_de(clave, filas=None):
 COMO_SE_PRUEBA = {
     'meta': 'Antes de la aprobación se prueba en modo Desarrollo: solo las personas con un rol en la app '
             '(administradores, desarrolladores o testers) pueden conectarse y dar permisos.',
-    'instagram': 'Antes de la aprobación se prueba con Standard Access: solo entran las cuentas de Instagram con un rol '
-                 'en la app (Instagram testers). Para los clientes hace falta Advanced Access en App Review, la '
-                 'verificación del negocio y la app en modo Live.',
+    'instagram': 'Antes de la aprobación solo conectan las cuentas de Instagram con un rol en la app (Instagram '
+                 'Tester): Facebook Login for Business necesita Advanced Access, e instagram_manage_messages la '
+                 'aprobación de App Review. Para los clientes hace falta además la app en modo Live.',
     'youtube': 'Antes de la aprobación se prueba con la pantalla de consentimiento en «Testing»: solo entran los '
                'usuarios de prueba que agregues, y su conexión caduca a los 7 días.',
     'linkedin': 'Antes de la aprobación se prueba en el nivel «Development», con un límite bajo de llamadas (500 por '
@@ -1404,6 +1428,8 @@ def guardar_credenciales(clave, datos):
     filas = _filas()
     errores, nuevos = {}, {}
     for grupo in definicion['grupos']:
+        if grupo.get('oculto'):
+            continue
         campos = [c for c in definicion['campos'] if c['grupo'] == grupo['clave']]
         recibidos = {c['nombre']: _valor_recibido(datos, c['nombre']) for c in campos}
         guardados = {c['nombre']: filas.get(_clave(clave, c['nombre'])) or '' for c in campos}
@@ -2031,6 +2057,8 @@ def _credenciales_propias(clave, filas):
     definicion = _DEFINICION[clave]
     grupos, alguna, completas, ilegible = [], False, True, False
     for grupo in definicion['grupos']:
+        if grupo.get('oculto'):
+            continue
         campos = []
         for campo in definicion['campos']:
             if campo['grupo'] != grupo['clave']:
@@ -2106,7 +2134,8 @@ def _doc_de_falla(clave, paso):
     texto = str((paso or {}).get('detalle', '')).lower()
     if 'url de retorno' in texto:
         return documentacion(clave, 'urls_registradas', tramite=True)['doc_url']
-    primera = {'meta': 'app_id', 'tiktok': 'client_key', 'linkedin': 'client_id', 'youtube': 'client_id'}
+    primera = {'meta': 'app_id', 'instagram': 'config_id', 'tiktok': 'client_key', 'linkedin': 'client_id',
+               'youtube': 'client_id'}
     return documentacion(clave, primera.get(clave, ''))['doc_url']
 
 
@@ -2117,13 +2146,18 @@ def _item(texto, estado, detalle='', obligatorio=True, origen='automatico', dest
             'destino_texto': _NOMBRE_SUBPESTANA[destino], 'tramite': tramite, 'paso': paso or tramite or destino}
 
 
-CUENTA_INSTAGRAM = ('Es la comprobación real del Instagram App ID y su secreto: Instagram no tiene una consulta que los '
-                    'valide sin una cuenta. Hasta entonces esta red no queda «Lista».')
+CUENTA_INSTAGRAM = ('Es la comprobación real del Config ID y de la URL de retorno: Meta no tiene una consulta que los '
+                    'valide sin una cuenta. Al conectar la primera cuenta, esta red queda «Lista» sola.')
 
 
 def _comprobacion(clave, credenciales, tramites, prueba):
     """Lista de comprobación de una red: qué está listo y qué falta."""
-    if credenciales['completas']:
+    if clave == 'instagram':
+        items = [_item('Config ID cargado', 'ok' if credenciales['completas'] else 'falta',
+                       'Config ID guardado. El App ID y el App Secret son los de Meta › Credenciales.'
+                       if credenciales['completas'] else 'Carga el Config ID de la configuración «Instagram Login '
+                                                         'Compatible».', paso='credenciales')]
+    elif credenciales['completas']:
         items = [_item('Credenciales cargadas', 'ok', 'Identificador y secreto de la app guardados.')]
     elif credenciales['ilegible']:
         items = [_item('Credenciales cargadas', 'falta', 'Hay un secreto guardado que ya no se puede leer: reemplázalo.')]
@@ -2140,8 +2174,8 @@ def _comprobacion(clave, credenciales, tramites, prueba):
             else 'Activa "Conexión guiada" en Credenciales cuando Meta apruebe el acceso avanzado.',
             paso='tech_provider'))
     if clave == 'instagram':
-        items.append(_item('Primera cuenta conectada con Instagram Login', 'falta', CUENTA_INSTAGRAM, destino='guia',
-                           paso='cuenta_conectada'))
+        items.append(_item('Primera cuenta conectada con el inicio unificado', 'falta', CUENTA_INSTAGRAM,
+                           destino='guia', paso='cuenta_conectada'))
     for tramite in tramites:
         partes = []
         if tramite['fecha']:

@@ -1,92 +1,75 @@
 <div class="card-body pb-3">
-    <p class="text-muted mb-2">Instagram Login deja que cada cliente conecte su cuenta profesional de Instagram sin una página de Facebook. Se configura una sola vez en la misma app de Meta, con el producto <b>API setup with Instagram login</b>, que tiene su propio <b>Instagram App ID</b> y su propio <b>Instagram app secret</b>, distintos de los de Facebook.</p>
-    <p class="text-muted mb-0">Guarda esas credenciales y registra en Meta las direcciones de esta pantalla. Después conecta una cuenta en Redes conectadas › Instagram con «Conectar con Instagram»: por ahora ese botón solo lo ve el superusuario, y los clientes siguen conectando Instagram con la página de Facebook.</p>
+    <p class="text-muted mb-2">El inicio de sesión unificado deja que cada cliente conecte su cuenta profesional de Instagram sin una página de Facebook. Usa la misma app de Meta: el <b>App ID</b> y el <b>App Secret</b> de la pestaña Meta, más una configuración de <b>Facebook Login for Business</b> compatible con Instagram, de la que aquí solo se guarda su <b>Config ID</b>.</p>
+    <p class="text-muted mb-0">Guarda el Config ID, registra en Meta la URL de retorno de esta pantalla y conecta una cuenta en Redes conectadas › Instagram con «Conectar con Instagram». Hasta que una cuenta quede lista solo el superusuario ve ese botón; después lo ven los clientes. «Con página de Facebook» sigue igual.</p>
 </div>
 <div class="accordion accordion-flush border-top" id="cx-guia-instagram">
     <div class="accordion-item">
         <h2 class="accordion-header" id="cx-guia-instagram-1-titulo">
             <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#cx-guia-instagram-1" aria-expanded="true" aria-controls="cx-guia-instagram-1">Antes de empezar</button>
+                    data-bs-target="#cx-guia-instagram-1" aria-expanded="true" aria-controls="cx-guia-instagram-1">Paso a paso en la consola de Meta</button>
         </h2>
         <div id="cx-guia-instagram-1" class="accordion-collapse collapse show" aria-labelledby="cx-guia-instagram-1-titulo">
             <div class="accordion-body pt-0">
-                <ul class="ps-3 mb-0">
-                    <li class="mb-1">La app de Meta de la plataforma, la misma de la pestaña Meta, con acceso de administrador.</li>
-                    <li class="mb-1">Una cuenta profesional de Instagram (de empresa o de creador) para probar.</li>
-                    <li class="mb-0">Mientras la app no tenga Advanced Access, esa cuenta necesita un rol en la app: agrégala como Instagram tester en App roles y acepta la invitación desde la cuenta de Instagram.</li>
-                </ul>
+                <ol class="ps-3 mb-0">
+                    <li class="mb-2">En <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps<span class="visually-hidden"> (se abre en otra pestaña)</span></a> abre la app de la plataforma y entra a <b>Facebook Login for Business &gt; Configurations</b>.</li>
+                    <li class="mb-2">Crea la configuración con la variación <b>General</b>, el <b>token de usuario del sistema</b> sin caducidad, el activo <b>Cuenta de Instagram</b> y solo los permisos de la sección siguiente. Debe quedar con la etiqueta «Instagram Login Compatible».</li>
+                    <li class="mb-2">En <b>Facebook Login for Business &gt; Settings &gt; Valid OAuth Redirect URIs</b> agrega exactamente:
+                        {% for dato in red.datos %}{% if dato.clave == 'oauth' %}
+                        {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
+                        {% endif %}{% endfor %}
+                        <div class="small mt-1">No uses la «URL de inicio de sesión» que muestra Meta: al recargar vuelve a elegir otra URL de retorno. MensajerIA envía siempre esta.</div>
+                    </li>
+                    <li class="mb-2">Copia el <b>Configuration ID</b> y pégalo en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="credenciales">pestaña Credenciales</button>.</li>
+                    <li class="mb-0">Conecta una cuenta con rol en la app (Instagram Tester). Al quedar lista, la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">pestaña Estado</button> pasa a «Lista» sola. Nada se marca a mano.</li>
+                </ol>
             </div>
         </div>
     </div>
     <div class="accordion-item">
         <h2 class="accordion-header" id="cx-guia-instagram-2-titulo">
-            <button class="accordion-button fw-medium" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#cx-guia-instagram-2" aria-expanded="true" aria-controls="cx-guia-instagram-2">Paso a paso en la consola de Meta</button>
+            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cx-guia-instagram-2" aria-expanded="false" aria-controls="cx-guia-instagram-2">Permisos de la configuración</button>
         </h2>
-        <div id="cx-guia-instagram-2" class="accordion-collapse collapse show" aria-labelledby="cx-guia-instagram-2-titulo">
+        <div id="cx-guia-instagram-2" class="accordion-collapse collapse" aria-labelledby="cx-guia-instagram-2-titulo">
             <div class="accordion-body pt-0">
-                <ol class="ps-3 mb-0">
-                    <li class="mb-2">En <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps<span class="visually-hidden"> (se abre en otra pestaña)</span></a> abre la app de la plataforma, agrega el producto <b>Instagram</b> y elige <b>API setup with Instagram login</b>.</li>
-                    <li class="mb-2">En el paso 2, <b>Configure webhooks</b>, pega la Callback URL y el token de verificación, pulsa <b>Verify and save</b> y suscribe los campos:
-                        {% for dato in red.datos %}{% if dato.clave == 'webhook' %}
-                        {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
-                        {% endif %}{% endfor %}
-                        {% for dato in red.datos %}{% if dato.clave == 'campos_webhook' %}<div class="small mt-1">{{ dato.nota }}</div>{% endif %}{% endfor %}
-                    </li>
-                    <li class="mb-2">En el paso 3, <b>Set up Instagram business login</b>, abre <b>Business login settings</b> y agrega en <b>OAuth redirect URIs</b> exactamente:
-                        {% for dato in red.datos %}{% if dato.clave == 'oauth' %}
-                        {% if dato.valor %}<div class="d-flex flex-wrap align-items-center gap-2 mt-1"><code class="text-break">{{ dato.valor }}</code> <button type="button" class="btn btn-light btn-sm" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: {{ dato.etiqueta }}"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button></div>{% else %}<span class="text-danger">falta la dirección pública del sitio</span>{% endif %}
-                        {% endif %}{% endfor %}
-                    </li>
-                    <li class="mb-2">En esa misma pantalla copia el <b>Instagram App ID</b> y el <b>Instagram app secret</b> y pégalos en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="credenciales">pestaña Credenciales</button>.</li>
-                    <li class="mb-0">Después pulsa «Comprobar» en la <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">pestaña Estado</button>: revisa lo que se puede saber sin una cuenta y dice lo que falta. Nada se marca a mano.</li>
-                </ol>
+                <dl class="mb-0">
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_basic</code></dt><dd class="col-12 col-md-7 mb-0">Leer el perfil de la cuenta y sus publicaciones.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_manage_messages</code></dt><dd class="col-12 col-md-7 mb-0">Recibir y responder los mensajes directos. Obligatorio en esta configuración.</dd></div>
+                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_manage_comments</code></dt><dd class="col-12 col-md-7 mb-0">Leer, responder y ocultar comentarios, y las menciones.</dd></div>
+                    <div class="row gx-2 py-1"><dt class="col-12 col-md-5"><code>instagram_content_publish</code></dt><dd class="col-12 col-md-7 mb-0">Publicar fotos, videos, reels y carruseles.</dd></div>
+                </dl>
+                <p class="small text-muted mt-2 mb-0">Quita ads_management y ads_read: esta configuración no los usa.</p>
             </div>
         </div>
     </div>
     <div class="accordion-item">
         <h2 class="accordion-header" id="cx-guia-instagram-3-titulo">
             <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#cx-guia-instagram-3" aria-expanded="false" aria-controls="cx-guia-instagram-3">Permisos que pedirá MensajerIA</button>
+                    data-bs-target="#cx-guia-instagram-3" aria-expanded="false" aria-controls="cx-guia-instagram-3">Qué hace MensajerIA al conectar cada cuenta</button>
         </h2>
         <div id="cx-guia-instagram-3" class="accordion-collapse collapse" aria-labelledby="cx-guia-instagram-3-titulo">
             <div class="accordion-body pt-0">
-                <dl class="mb-0">
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_business_basic</code></dt><dd class="col-12 col-md-7 mb-0">Leer el perfil de la cuenta y sus publicaciones.</dd></div>
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_business_manage_messages</code></dt><dd class="col-12 col-md-7 mb-0">Recibir y responder los mensajes directos.</dd></div>
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_business_manage_comments</code></dt><dd class="col-12 col-md-7 mb-0">Leer, responder y ocultar comentarios, y las menciones.</dd></div>
-                    <div class="row gx-2 py-1 border-bottom"><dt class="col-12 col-md-5"><code>instagram_business_content_publish</code></dt><dd class="col-12 col-md-7 mb-0">Publicar fotos, videos, reels y carruseles.</dd></div>
-                    <div class="row gx-2 py-1"><dt class="col-12 col-md-5"><code>instagram_business_manage_insights</code></dt><dd class="col-12 col-md-7 mb-0">Leer las estadísticas de la cuenta y de sus publicaciones.</dd></div>
-                </dl>
+                <ul class="ps-3 mb-0">
+                    <li class="mb-1">Canjea el código en el servidor, lee el negocio del cliente y sus cuentas de Instagram asignadas; si hay varias, el cliente elige cuáles.</li>
+                    <li class="mb-1">Guarda cifrado el acceso de cada cuenta y la suscribe a los avisos:
+                        {% for dato in red.datos %}{% if dato.clave == 'campos_webhook' %}{{ dato.nota }}{% endif %}{% endfor %} La cuenta queda lista solo si Meta confirma la suscripción; si no, el cliente ve «Reintentar».</li>
+                    <li class="mb-1">Los avisos llegan al webhook de Instagram ya registrado, firmados con el App Secret de Meta; los repetidos se descartan.</li>
+                    <li class="mb-0">Al eliminar la cuenta, MensajerIA pide a Meta que quite su suscripción.</li>
+                </ul>
             </div>
         </div>
     </div>
     <div class="accordion-item">
         <h2 class="accordion-header" id="cx-guia-instagram-4-titulo">
             <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#cx-guia-instagram-4" aria-expanded="false" aria-controls="cx-guia-instagram-4">Standard Access y Advanced Access</button>
+                    data-bs-target="#cx-guia-instagram-4" aria-expanded="false" aria-controls="cx-guia-instagram-4">Acceso avanzado y revisión de Meta</button>
         </h2>
         <div id="cx-guia-instagram-4" class="accordion-collapse collapse" aria-labelledby="cx-guia-instagram-4-titulo">
             <div class="accordion-body pt-0">
                 <ul class="ps-3 mb-0">
-                    <li class="mb-1">Con Standard Access, el de una app en desarrollo, solo se conectan las cuentas de Instagram con un rol en la app (Instagram testers).</li>
-                    <li class="mb-1">Para las cuentas de los clientes cada permiso necesita Advanced Access: se pide en App Review &gt; Permissions and Features, con la verificación del negocio aprobada.</li>
-                    <li class="mb-0">La app tiene que estar en modo Live. Son los mismos trámites de la pestaña Meta: se hacen una vez para toda la app.</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-    <div class="accordion-item">
-        <h2 class="accordion-header" id="cx-guia-instagram-5-titulo">
-            <button class="accordion-button collapsed fw-medium" type="button" data-bs-toggle="collapse"
-                    data-bs-target="#cx-guia-instagram-5" aria-expanded="false" aria-controls="cx-guia-instagram-5">Acceso de cada cuenta y qué llega después</button>
-        </h2>
-        <div id="cx-guia-instagram-5" class="accordion-collapse collapse" aria-labelledby="cx-guia-instagram-5-titulo">
-            <div class="accordion-body pt-0">
-                <ul class="ps-3 mb-0">
-                    <li class="mb-1">Al conectar, Instagram entrega un acceso corto que MensajerIA cambia por uno de 60 días y renueva antes de que venza.</li>
-                    <li class="mb-1">Siguiente lote: el botón para que cada cliente conecte su cuenta con Instagram Login y la URL de retorno de esta pantalla en funcionamiento.</li>
-                    <li class="mb-0">Meta firma los avisos del webhook de Instagram Login con el Instagram app secret: el webhook lo aceptará con esa conexión.</li>
+                    <li class="mb-1">Meta pide acceso avanzado para usar Facebook Login for Business con cuentas de clientes.</li>
+                    <li class="mb-1">Mientras instagram_manage_messages no esté aprobado en App Review, solo conectan las cuentas con un rol en la app (Instagram Tester).</li>
+                    <li class="mb-0">Las cuentas ya conectadas con página de Facebook o con Instagram Login siguen funcionando: no se migran.</li>
                 </ul>
             </div>
         </div>

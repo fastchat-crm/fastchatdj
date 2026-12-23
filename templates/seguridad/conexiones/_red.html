@@ -119,7 +119,7 @@
                 {% elif red.clave == 'tiktok' %}
                     <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> revisa que el archivo de verificación del dominio esté publicado. Es una comprobación parcial: TikTok no deja leer si dio el dominio por verificado ni el Redirect URI, que se confirma al conectar la primera cuenta.</p>
                 {% elif red.clave == 'instagram' %}
-                    <p class="small mt-3 mb-0">No hace falta marcarlo: Meta no deja leer las URL registradas en Business login settings ni los campos del webhook. Se confirman al conectar la primera cuenta con Instagram Login, el paso que revisa «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button>.</p>
+                    <p class="small mt-3 mb-0">No hace falta marcarlo: Meta no deja leer las URL registradas en Facebook Login for Business. Se confirman al conectar la primera cuenta con el inicio unificado, y entonces <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> queda «Lista» solo.</p>
                 {% elif red.clave == 'linkedin' or red.clave == 'youtube' %}
                     <p class="small mt-3 mb-0">No hace falta marcarlo: «Comprobar» en <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-cx-sub="estado">Estado</button> pide a {{ red.nombre }} la pantalla de autorización con esta URL de retorno, sin iniciar sesión{% if red.clave == 'youtube' %}, y revisa que el archivo de verificación del dominio esté publicado{% endif %}.</p>
                 {% else %}
@@ -178,6 +178,7 @@
                                 {% if grupo.probable %}{% include 'seguridad/conexiones/_probar_bloque.html' %}{% endif %}
                             </fieldset>
                         {% endfor %}
+                        {% if red.clave == 'instagram' %}{% include 'seguridad/conexiones/_retorno_instagram.html' %}{% endif %}
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-save me-1" aria-hidden="true"></i><span data-cx-rotulo>Guardar credenciales</span></button>
                             <span class="small" data-cx-estado role="status" aria-live="polite"></span>

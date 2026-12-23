@@ -22,6 +22,7 @@
 | `view_monitoreo.py` | `/instagram/monitoreo/` — wrapper de `whatsapp.view_monitoreo_social.monitoreo_webhook_canal(canal='instagram')`: auditoría de eventos webhook (`EventoMetaRecibido` con prefijo `instagram:`), stats, filtros por error/firma/pendiente y detalle de payload. |
 | `login_instagram.py` | «Conectar con Instagram» (Instagram Login, lote 2): URL de autorización, canje del `code` por el token corto y el de 60 días, perfil (`user_id`), guardado con las reglas de `facebook.login_meta.guardar_cuenta` y suscripción a los webhooks. Ver § Instagram Login directo (lote 2). |
 | `view_login_inicio.py`, `view_login_callback.py`, `view_login_resultado.py` | `/instagram/oauth/inicio/`, `/instagram/oauth/callback/` (URL de retorno fija registrada en Meta) y `/instagram/oauth/resultado/`. En `urlpatterns`, fuera de `instagram_urls`, como las de `facebook/oauth/`. |
+| `funciones_unificado.py`, `view_unificado_inicio.py`, `view_unificado_callback.py`, `view_unificado_elegir.py`, `view_unificado_resultado.py` | «Conectar con Instagram» con el inicio de sesión unificado (Facebook Login for Business, `config_id`): `/instagram/unificado/oauth/inicio/`, `callback/` (URL de retorno registrada en Meta), `elegir/` y `resultado/`. Ver § Instagram con inicio de sesión unificado. |
 | `templates/instagram/...` | `cuentas/listado.html`, `conversaciones/listado.html`. La grilla `publicaciones/listado.html` y `_comentarios_post.html` (con `static/css/instagram/publicaciones_listado.css` y `whatsapp/view_publicaciones_social.py`) se borraron el 2026-12-08: todo está en `/publicaciones/instagram/`; publicar, en el Planificador. |
 
 ## Convenciones
@@ -178,3 +179,70 @@ aceptan. La vía de Facebook no cambia (`via='facebook'` y Messenger, que no tie
 - **Historial**: «Conectar con Instagram» vuelve a encolar la importación al conectar.
 - **No disponible con Instagram Login**: subida resumible (solo URL pública), `/ordered_comments`, el lote `?ids=`
   (se emula), `debug_token`, y las métricas total_*, viewers, link_clicks y reposts (no se piden).
+
+## Instagram con inicio de sesión unificado (2026-12-23)
+
+Conectar una cuenta profesional de Instagram sin página de Facebook con **Facebook Login for Business** y la
+configuración «Instagram Login Compatible» de la misma app de Meta (`config_id` 1643169974164325, creada el 23-dic).
+Plan: `staging_diseno/propuestas/instagram_inicio_unificado_2026-12-23.md`. Lógica en `funciones_unificado.py`; vistas de
+una función cada una (`view_unificado_inicio.py`, `view_unificado_callback.py`, `view_unificado_elegir.py` con el patrón
+`if action`, `view_unificado_resultado.py`); plantilla `templates/instagram/unificado.html` (reusa
+`/static/css/facebook/login_meta.css` y `facebook/_login_meta_situacion.html`). Las rutas van en `urlpatterns`, fuera de
+`instagram_urls`, como las de Instagram Login y `facebook/oauth/`: no son pantallas del menú y el permiso es el de
+`/whatsapp/sesiones/instagram/` (`bandeja.con_guardia`).
+
+1. **Inicio** `/instagram/unificado/oauth/inicio/` (botón «Conectar con Instagram» del panel de Instagram en Redes
+   conectadas, también en ventana emergente con `?ventana=<id>`): `https://www.facebook.com/<versión>/dialog/oauth` con
+   `client_id` (App ID de Meta › Credenciales), `config_id` (Conexiones › Instagram), `redirect_uri` =
+   `<base pública>/instagram/unificado/oauth/callback/` (siempre explícita: la «URL de inicio de sesión» de Meta elige
+   otra), `response_type=code`, `display=popup`, `prompt=login` y un `state` de un solo uso en la sesión de Django,
+   ligado al usuario y con 10 minutos de vigencia (`cuentas_oauth.iniciar`, clave `oauth_red_instagram_unificado`).
+   Visibilidad (`disponible_para`): con el Config ID y el App ID y el App Secret de Meta cargados, el superusuario
+   siempre; los demás cuando ya hay una cuenta lista conectada así. Sin eso el inicio responde con el aviso.
+2. **Vuelta** `/instagram/unificado/oauth/callback/`: `error=...` (cancelar) consume el `state` y vuelve al tablero sin
+   guardar nada. Si no, `recibir`: valida el `state` (`cuentas_oauth.validar_vuelta`), rechaza un `code` ya usado
+   (`marcar_code`, solo su huella), canjea en el servidor (`GET graph.facebook.com/<versión>/oauth/access_token` con
+   App ID, App Secret, la misma `redirect_uri` y el `code`), lee `GET /me?fields=client_business_id` (si falta, sigue) y
+   `GET /me/assigned_instagram_accounts?fields=id,username` con todas sus páginas (`facebook.login_meta._listar`). Sin
+   cuentas: aviso «Meta no nos mostró ninguna cuenta…». Con una, la conecta; con varias, las deja 10 minutos en
+   `estado_compartido` con el token cifrado (`guardar_pendiente`) y va a «Elige qué cuentas conectar».
+3. **Elegir** `/instagram/unificado/oauth/elegir/`: GET lista las cuentas con su situación (nueva, tuya, de otro equipo,
+   que no se puede marcar) y «Esto es lo que pasará». POST `action=conectar` conecta las marcadas que están en la lista
+   (ninguna: el aviso y siguen esperando); `action=cancelar` borra lo que esperaba sin guardar nada. Ambas con `log()`.
+4. **Cada cuenta** (`conectar_cuenta`): una de otro equipo no se toca ni se suscribe. Si no, se suscribe con
+   `POST graph.facebook.com/<versión>/{ig_user_id}/subscribed_apps` (`subscribed_fields` = messages,
+   messaging_postbacks, message_reactions, messaging_seen, comments, mentions; token en el cuerpo) y se guarda con
+   `facebook.login_meta.guardar_cuenta` (session_id `instagram-<ig_user_id>`, mismas reglas de equipo):
+   `ConfigInstagram.via='unificado'`, `client_business_id`, `access_token` cifrado, `token_expira_en` si Meta da
+   `expires_in`, `permisos=''`, `ultimo_error`. `page_id` no se toca (una cuenta que estuvo por página lo conserva).
+   **Solo queda lista** (`SesionWhatsApp.estado='conectado'`) si Meta confirmó la suscripción; si no, queda
+   `pendiente`, sin encolar el historial, con el aviso en `ultimo_error` y «Reintentar» en el resultado (vuelve al
+   inicio). Con alguna cuenta lista corre los «Comprobar» de Conexiones › Instagram (`confirmar_pestana`): la pestaña
+   queda «Lista» sola.
+5. **Resultado** `/instagram/unificado/oauth/resultado/`: una sola vez, «Listo», «Falta un paso» (alguna sin avisos) o
+   «No se conectó nada».
+6. **Uso de la cuenta** (`meta/instagram.py`, `es_unificado`): host graph.facebook.com con `access_token`, como la vía
+   de Facebook, pero los mensajes, la respuesta privada y la bienvenida van al `ig_user_id`
+   (`/{ig_user_id}/messages`, `/{ig_user_id}/messenger_profile`); publicar y comentarios ya usaban el `ig_user_id` o el
+   id del objeto. Nunca `/me` para estas cuentas.
+7. **Baja**: «Eliminar cuenta» (`view_cuentas.py`, acción `delete`) pide `DELETE /{ig_user_id}/subscribed_apps`
+   (`desuscribir`); si Meta no confirma, se registra con `log()` y la baja sigue.
+8. **Avisos**: el webhook de Instagram de siempre (`/instagram/webhook/`, `whatsapp/meta_social_webhook_view.py`).
+   Valida `X-Hub-Signature-256` con los App Secret de Meta (y el Instagram app secret de Instagram Login) y resuelve la
+   cuenta por `entry.id` = `ig_user_id` (o `page_id`). Un mensaje o postback con el mismo `mid` que ya llegó para la
+   misma cuenta se descarta (`_evento_repetido`, huella de una hora en `estado_compartido`): cubre la cuenta que
+   recibe el mismo evento por su suscripción y por la de su página. `process_incoming_message` sigue deduplicando por
+   `mensaje_id_externo` aguas abajo.
+9. **Errores al cliente** (`explicar_error`, textos propios, nunca el mensaje de Meta): cancelación, cuenta que no
+   aparece, (#10) cuenta no profesional, (#10)/(#200) falta un permiso, (#200) mensajes desactivados en la app de
+   Instagram, token inválido (190: «Reconectar»; `meta.errores_token.url_reconectar` lleva a
+   `/instagram/unificado/oauth/inicio/` si el usuario puede usarlo, y la tarjeta del tablero también), suscripción
+   fallida («Reintentar»).
+
+Ningún token ni secreto sale a plantillas, respuestas, avisos ni registros. Instagram Login (lotes 1-3) y «Con página
+de Facebook» siguen igual; las cuentas ya conectadas no se migran. Modelo: `ConfigInstagram.client_business_id` y la vía
+`unificado` en `VIAS_INSTAGRAM` (migración de `whatsapp` que genera el dueño). Pruebas: `instagram/test_login_unificado.py`
+y `seguridad/test_conexiones_instagram.py`.
+
+Por confirmar con la primera cuenta real: qué token acepta `subscribed_apps` (se usa el del cliente) y qué secreto firma
+los avisos (se espera el App Secret de Meta; el de Instagram Login se sigue aceptando).

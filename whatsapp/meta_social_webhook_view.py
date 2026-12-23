@@ -16,6 +16,14 @@ Alias legacy (compat, dashboards ya configurados):
   /whatsapp/instagram_webhook/
   /whatsapp/messenger_webhook/
 
+Repetidos (inicio unificado de Instagram, 23-dic-2026): un mensaje o postback de Instagram con el mismo id (`mid`) que
+ya llegó para la misma cuenta se descarta antes de procesarlo (`_evento_repetido`, huella de una hora en
+`estado_compartido`). Una cuenta conectada con el inicio unificado recibe los avisos por su propia suscripción
+(`POST /{ig_user_id}/subscribed_apps`); si antes estuvo conectada por su página de Facebook y la página sigue suscrita,
+Meta puede mandar el mismo evento por los dos caminos (`entry.id` con el `ig_user_id` o con el `page_id`, que resuelven a
+la misma sesión). Sin esto un postback haría correr dos veces la misma regla. La firma `X-Hub-Signature-256` se valida
+con los App Secret de Meta (y el Instagram app secret, solo aquí) antes de mirar nada.
+
 Transacciones: el proyecto usa `ATOMIC_REQUESTS=True`, pero estas vistas se
 excluyen con `transaction.non_atomic_requests` — un query fallido y silenciado
 dentro del request dejaba la transacción de PostgreSQL abortada ("current
@@ -59,6 +67,8 @@ from .procesar_mensaje import process_incoming_message
 from .trazas import registrar as _traza
 
 logger = logging.getLogger(__name__)
+
+VIGENCIA_REPETIDO_SEG = 3600
 
 
 def _validar_hmac(raw_body: bytes, sig_header: str, secret: str) -> bool:
@@ -194,6 +204,19 @@ def _resolver_config_por_entry(entry_id, ConfigCls, canal):
     return None
 
 
+def _evento_repetido(sesion, canal, ident, tipo):
+    """True si este mensaje o postback de Instagram (`tipo`) con id `ident` ya llegó para la sesión: solo la primera vez
+    sigue (`estado_compartido.add`, atómico entre procesos). Solo Instagram; sin id no se descarta nada."""
+    if canal != 'instagram' or not ident:
+        return False
+    from . import estado_compartido
+    clave = f'ig_evento:{sesion.pk}:{tipo}:{ident}'[:250]
+    if estado_compartido.add(clave, 1, VIGENCIA_REPETIDO_SEG):
+        return False
+    logger.info('instagram webhook: %s repetido descartado (sesión %s)', tipo, sesion.pk)
+    return True
+
+
 def crear_evento_log(tipo_evento, payload, firma_valida, **extra):
     """Crea el registro de auditoría `EventoMetaRecibido` en transacción propia.
 
@@ -294,6 +317,9 @@ def _procesar_post_social(request, ConfigCls, canal):
                     if es_acuse_social(m):
                         aplicar_acuse_social(sesion, m, own_ids)
                         continue
+                    ident = (m.get('message') or {}).get('mid') or (m.get('postback') or {}).get('mid')
+                    if _evento_repetido(sesion, canal, ident, 'postback' if m.get('postback') else 'mensaje'):
+                        continue
                     if m.get('postback') and (not getattr(sesion, 'activo', True) or procesar_postback_regla(sesion, m) or (
                             canal == 'instagram' and procesar_postback_bienvenida(sesion, m, service_por_canal('instagram')))):
                         continue
@@ -301,6 +327,8 @@ def _procesar_post_social(request, ConfigCls, canal):
                         _enriquecer_perfil_social(config, sesion, evento_interno, canal)
                         process_incoming_message(sesion, evento_interno, channel_layer)
                 for m in entry.get('messages') or []:
+                    if _evento_repetido(sesion, canal, m.get('id'), 'mensaje'):
+                        continue
                     evento_interno = _social_a_evento_interno_v2(m, canal, own_ids)
                     if evento_interno:
                         _enriquecer_perfil_social(config, sesion, evento_interno, canal)

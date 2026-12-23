@@ -1,0 +1,14 @@
+{% for dato in red.datos %}{% if dato.clave == 'oauth' %}
+<div class="mb-3" data-cx-retorno>
+    <label class="form-label small mb-1" for="cx-instagram-retorno">URL de retorno</label>
+    {% if dato.valor %}
+        <div class="input-group">
+            <input type="text" class="form-control font-monospace" id="cx-instagram-retorno" value="{{ dato.valor }}" readonly aria-describedby="cx-instagram-retorno-ayuda">
+            <button type="button" class="btn btn-light" data-cx-copiar="{{ dato.valor }}" aria-label="Copiar: URL de retorno"><i class="fa fa-copy me-1" aria-hidden="true"></i><span data-cx-copiar-texto>Copiar</span></button>
+        </div>
+        <div class="form-text" id="cx-instagram-retorno-ayuda">Regístrala en {{ dato.donde }}. MensajerIA la envía en cada conexión: no uses la «URL de inicio de sesión» que muestra Meta, que vuelve a elegir otra.</div>
+    {% else %}
+        <div class="small text-danger">No disponible: falta la dirección https del sitio.</div>
+    {% endif %}
+</div>
+{% endif %}{% endfor %}

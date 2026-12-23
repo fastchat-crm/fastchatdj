@@ -141,6 +141,11 @@ def _procesar_accion(request):
             sesion = _sesion_del_usuario(request, int(request.POST.get('pk', 0)))
             if not sesion:
                 return JsonResponse({'error': True, 'message': 'Cuenta no encontrada.'})
+            from .funciones_unificado import desuscribir
+            config = getattr(sesion, 'config_instagram', None)
+            if config is not None and config.via == 'unificado' and not desuscribir(config):
+                log('Cuenta Instagram: Meta no confirmó quitar la suscripción a los avisos', request, 'change',
+                    obj=sesion.id)
             sesion.status = False
             sesion.activo = False
             sesion.save()

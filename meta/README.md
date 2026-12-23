@@ -101,3 +101,12 @@ cliente, validar la cuenta, `diagnosticar_token(..., via=)`). `credenciales.get_
 que Meta firma los webhooks de Instagram Login (lo acepta solo `/instagram/webhook/`). `errores_token.url_reconectar(
 sesion, usuario=None)`: `/instagram/oauth/inicio/` para una cuenta `via='instagram'` si el usuario puede usar ese
 flujo. Pruebas: `meta/test_instagram_login_servicio.py`. Detalle en `instagram/README.md` § lote 3.
+
+### Inicio de sesión unificado (2026-12-23)
+
+`instagram.py`: `es_unificado(config)` (`ConfigInstagram.via='unificado'`). Con esa vía `_graph_request` sigue en
+graph.facebook.com con `access_token` (como Facebook), pero `_cuenta_mensajes` y `publicar_bienvenida` usan el
+`ig_user_id` (`/{ig_user_id}/messages`, `/{ig_user_id}/messenger_profile`): la cuenta no tiene página y nada va a `/me`.
+`errores_token.url_reconectar` lleva una cuenta `unificado` a `/instagram/unificado/oauth/inicio/` si el usuario puede
+usarlo (`instagram.funciones_unificado.disponible_para`). Detalle en `instagram/README.md` § Instagram con inicio de
+sesión unificado.

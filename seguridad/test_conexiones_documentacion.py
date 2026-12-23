@@ -64,7 +64,7 @@ def prueba_guardada(resultado, pasos, ok=False):
 class DocumentacionTest(SimpleTestCase):
     def test_cada_campo_y_tramite_tiene_doc_url_https_oficial_y_de_3_a_6_pasos(self):
         filas = todos()
-        self.assertEqual(len(filas), 8 + 4 + 4 + 4 + 2 + 5 + 3 + 8 + 2 + 2)
+        self.assertEqual(len(filas), 8 + 4 + 4 + 4 + 3 + 5 + 3 + 8 + 2 + 2)
         for red, tipo, nombre, doc in filas:
             donde = f'{red} {tipo} {nombre}'
             partes = urlsplit(doc['doc_url'])

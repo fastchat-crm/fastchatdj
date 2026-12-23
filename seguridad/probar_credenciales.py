@@ -10,7 +10,7 @@ Prueba lo GUARDADO de un bloque, sin salir de la pestaña, y guarda el último r
 | TikTok › App de TikTok API for Business | `GET business/webhook/list/` con App ID y Secret | `conexiones._probar_tiktok_mensajeria` |
 | TikTok › App de TikTok for Developers (Producción y Sandbox, cada uno con su par) | `POST /v2/oauth/token/` con `grant_type=client_credentials`: TikTok entrega un acceso de app (no se guarda) o responde `invalid_client`. Si el Client key de Producción es igual al de Sandbox, no llama y avisa (`conexiones.CLAVE_DE_SANDBOX`) | `_tiktok_developers` |
 | LinkedIn y YouTube › cliente OAuth | canje de un código inventado: `invalid_grant` = cliente y secreto aceptados; `invalid_client` = rechazados; otra respuesta no comprueba el secreto | `conexiones._paso_secreto` |
-| Instagram (Instagram Login) › Instagram Login de la app de Meta | sin llamar a la red: cargados, legibles, App ID numérico y distintos del App ID y el App Secret de Facebook; nunca «Funciona» (no hay consulta sin una cuenta) | `_instagram` |
+| Instagram (inicio unificado) › Configuración del inicio unificado | sin llamar a la red: Config ID cargado, numérico y distinto del App ID de Meta, y Meta › Credenciales con App ID y App Secret; «Funciona» solo por deducción, con una cuenta activa conectada con el inicio unificado | `_instagram_unificado` |
 
 Ninguna crea ni cambia nada en la red. Solo textos fijos: nunca un secreto ni la respuesta cruda. Las llamadas van fuera
 de toda transacción; el guardado, al final, en un `transaction.atomic()` corto.
@@ -98,35 +98,37 @@ def _oauth(clave, filas):
     return estado, paso['detalle']
 
 
-def _instagram(filas):
-    """Instagram (Instagram Login): Instagram no tiene una consulta que valide el Instagram App ID y su secreto sin una
-    cuenta conectada, así que no llama a la red. Revisa lo que sí se puede saber: que estén cargados, que el secreto se
-    pueda leer, que el App ID tenga solo números y que no sean el App ID ni el App Secret de Facebook (Meta los da
-    distintos). Nunca responde «Funciona»: la comprobación real es conectar la primera cuenta."""
+def _instagram_unificado(filas):
+    """Instagram (inicio unificado): Meta no tiene una consulta que valide un Config ID sin una cuenta, así que no llama a
+    la red. Revisa lo que sí se puede saber: que esté cargado y tenga solo números, que no sea el App ID de Meta y que
+    Meta › Credenciales tenga el App ID y el App Secret con que se canjea el código. «Funciona» solo por deducción: una
+    cuenta activa conectada con el inicio unificado (Meta aceptó el código de esta configuración al conectarla)."""
     from seguridad import conexiones
-    crudo = filas.get(conexiones._clave('instagram', 'client_secret')) or ''
-    if crudo and not conexiones._descifrar(crudo)[1]:
-        return FALLA, 'El Instagram app secret guardado ya no se puede leer: pega el vigente y guarda.'
-    datos = conexiones.credenciales_de('instagram', filas)
-    if not (datos.get('client_id') and datos.get('client_secret')):
-        return FALLA, 'Falta el Instagram App ID o el Instagram app secret: cárgalos y guarda antes de probar.'
-    if not conexiones._APP_META.fullmatch(datos['client_id']):
-        return FALLA, 'El Instagram App ID debe tener solo números: cópialo de Business login settings.'
+    from whatsapp.models import ConfigInstagram
+    config_id = str(conexiones.credenciales_de('instagram', filas).get('config_id') or '').strip()
+    if not config_id:
+        return FALLA, 'Falta el Config ID: cópialo de la configuración «Instagram Login Compatible» y guarda.'
+    if not conexiones._APP_META.fullmatch(config_id):
+        return FALLA, conexiones.FORMATO_CONFIG_UNIFICADO
     _fila, app_id, app_secret, _origen = conexiones._meta_actual()
-    if datos['client_id'] == app_id:
-        return FALLA, ('Ese es el App ID de Facebook. Copia el Instagram App ID de Instagram > API setup with Instagram '
-                       'login > Business login settings: es otro número.')
-    if app_secret and datos['client_secret'] == app_secret:
-        return FALLA, ('Ese es el App Secret de Facebook. Copia el Instagram app secret de Business login settings: es '
-                       'otro secreto.')
-    return SIN_COMPROBAR, ('Están cargados, con el formato correcto y distintos de los de Facebook, pero no se '
-                           'comprobaron con Instagram: no hay una consulta que los valide sin una cuenta. La comprobación '
-                           'real llega al conectar la primera cuenta con Instagram Login.')
-
+    if not (app_id and app_secret):
+        return FALLA, 'Faltan el App ID o el App Secret de Meta: cárgalos en la pestaña Meta › Credenciales.'
+    if config_id == str(app_id):
+        return FALLA, ('Ese es el App ID de Meta. Copia el Configuration ID de la configuración «Instagram Login '
+                       'Compatible»: es otro número.')
+    ultima = (ConfigInstagram.objects.filter(via='unificado', status=True, sesion__status=True)
+              .order_by('-pk').values_list('username', 'ig_user_id').first())
+    if ultima:
+        nombre = f'@{ultima[0]}' if ultima[0] else ultima[1]
+        return FUNCIONA, (f'Deducción: Meta aceptó esta configuración al conectar {nombre} con el inicio unificado. Si '
+                          'cambiaste el Config ID después, conecta otra cuenta para confirmarlo.')
+    return SIN_COMPROBAR, ('Está cargado con el formato correcto y Meta › Credenciales tiene el App ID y el App Secret, '
+                           'pero no se comprobó con Meta: no hay una consulta que valide un Config ID sin una cuenta. La '
+                           'comprobación real llega al conectar la primera cuenta.')
 
 PRUEBAS = {
     ('meta', 'principal'): _meta,
-    ('instagram', 'principal'): _instagram,
+    ('instagram', 'unificado'): _instagram_unificado,
     ('tiktok', 'principal'): _tiktok_developers,
     ('tiktok', 'sandbox'): lambda filas: _tiktok_developers(filas, 'sandbox_'),
     ('tiktok', 'mensajeria'): _tiktok_mensajeria,

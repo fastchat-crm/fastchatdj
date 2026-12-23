@@ -20,6 +20,7 @@ GRAPH_INSTAGRAM_BASE = f'https://graph.instagram.com/{GRAPH_API_VERSION}'
 RUPLOAD_BASE = f'https://rupload.facebook.com/video-upload/{GRAPH_API_VERSION}'
 FASE_HECHA = {'complete', 'completed'}
 VIA_INSTAGRAM = 'instagram'
+VIA_UNIFICADO = 'unificado'
 CODIGO_PARAMETRO = 100
 _INSIGHTS_EN_CAMPOS = re.compile(r'^insights\.metric\(([^)]*)\)\{name,values\}$')
 
@@ -28,6 +29,13 @@ def es_login_instagram(config):
     """True si la cuenta se conectó con Instagram Login (`ConfigInstagram.via='instagram'`): token de Instagram de 60
     días, host graph.instagram.com y sin página de Facebook. Las cuentas de Messenger no tienen `via`."""
     return getattr(config, 'via', '') == VIA_INSTAGRAM
+
+
+def es_unificado(config):
+    """True si la cuenta se conectó con el inicio de sesión unificado de Meta (`ConfigInstagram.via='unificado'`): host
+    graph.facebook.com con `access_token`, como la vía de Facebook, pero sin página: todo va al `ig_user_id`, nunca a
+    `/me` (`instagram/funciones_unificado.py`)."""
+    return getattr(config, 'via', '') == VIA_UNIFICADO
 
 
 def _con_valores(filas):
@@ -68,9 +76,9 @@ class InstagramService(ServicioCanalBase):
 
     @staticmethod
     def _cuenta_mensajes(config):
-        """Nodo que envía los mensajes: la cuenta profesional (`ig_user_id`) con Instagram Login; la página con
-        Facebook."""
-        return config.ig_user_id if es_login_instagram(config) else config.page_id
+        """Nodo que envía los mensajes: la cuenta profesional (`ig_user_id`) con Instagram Login o con el inicio
+        unificado; la página con Facebook."""
+        return config.ig_user_id if es_login_instagram(config) or es_unificado(config) else config.page_id
 
     def _por_id(self, metodo, config, params, timeout):
         """El pedido por lotes `GET /?ids=...` es de graph.facebook.com: Instagram Login no lo tiene. Arma la misma
@@ -549,12 +557,15 @@ class InstagramService(ServicioCanalBase):
     def publicar_bienvenida(self, session_id, ice_breakers, menu_persistente):
         """Publica (o, con listas vacías, quita) las preguntas de arranque y el menú fijo de Instagram:
         `POST /{page_id}/messenger_profile` con `platform: instagram` (con Instagram Login, `/me/messenger_profile` en
-        graph.instagram.com). No envía `composer_input_disabled` (no disponible en Instagram). Si Instagram lo rechaza,
+        graph.instagram.com; con el inicio unificado, `/{ig_user_id}/messenger_profile` en graph.facebook.com). No envía `composer_input_disabled` (no disponible en Instagram). Si Instagram lo rechaza,
         el error vuelve en la respuesta y `menu_bienvenida` lo muestra con un texto propio."""
         config = self._config(session_id)
         if not config:
             return {'success': False, 'error': self._ERROR_CONFIG}
-        perfil = 'me/messenger_profile' if es_login_instagram(config) else f'{config.page_id}/messenger_profile'
+        if es_login_instagram(config):
+            perfil = 'me/messenger_profile'
+        else:
+            perfil = f'{config.ig_user_id if es_unificado(config) else config.page_id}/messenger_profile'
         campos = {'ice_breakers': ice_breakers, 'persistent_menu': menu_persistente}
         con_datos = {campo: valor for campo, valor in campos.items() if valor}
         vacios = [campo for campo, valor in campos.items() if not valor]

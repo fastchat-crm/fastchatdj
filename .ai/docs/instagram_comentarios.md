@@ -1172,3 +1172,23 @@ flujo, llamadas y reglas en `instagram/README.md` § Instagram Login directo (lo
 - **Renovación** diaria del token de 60 días (`cron_jobs/renovar_tokens_instagram.py`) y «Volver a conectar» por
   Instagram Login para el superusuario (`meta/errores_token.url_reconectar`).
 - Botón «Conectar con Instagram»: sigue solo para el superusuario.
+
+## Instagram con inicio de sesión unificado (2026-12-23)
+
+Tercera forma de conectar una cuenta profesional de Instagram, sin página de Facebook: Facebook Login for Business con la
+configuración «Instagram Login Compatible» (`config_id` en Conexiones › Instagram). Flujo, llamadas y errores en
+`instagram/README.md` § Instagram con inicio de sesión unificado; aquí lo que cambia en este módulo:
+
+- **Modelo**: `ConfigInstagram.via='unificado'` y `client_business_id` (negocio del cliente en Meta). El token es de
+  Meta (graph.facebook.com con `access_token`); mensajes, respuesta privada y bienvenida van al `ig_user_id`
+  (`meta/instagram.es_unificado`). Comentarios, publicaciones y métricas funcionan como en la vía de Facebook.
+- **Lista solo con avisos**: la cuenta queda `conectado` únicamente si Meta confirmó `POST /{ig_user_id}/subscribed_apps`;
+  si no, `pendiente` con `ultimo_error` y «Reintentar». Al eliminarla se pide `DELETE /{ig_user_id}/subscribed_apps`.
+- **Webhook**: el mismo `/instagram/webhook/`. Un mensaje o postback con el mismo `mid` ya recibido para la cuenta se
+  descarta (`whatsapp/meta_social_webhook_view._evento_repetido`), así no se duplica si la cuenta también tiene su página
+  suscrita.
+- **Redes conectadas › Instagram**: botón principal «Conectar con Instagram» (inicio unificado) cuando
+  `funciones_unificado.disponible_para` lo permite; «Con página de Facebook» queda como segunda opción y el botón de
+  Instagram Login, para el superusuario, pasa a «Con Instagram Login». La tarjeta «Volver a conectar» de una cuenta
+  `unificado` lleva al inicio unificado.
+

@@ -17,7 +17,9 @@ de Meta ni el `fbtrace_id`.
   la perdió o la desconexión vino de otro lado) no hace nada: la cuenta espera "Volver a conectar".
 - `url_reconectar(sesion, usuario=None)`: el flujo "Conectar con Facebook" que corresponde a la cuenta. Una cuenta de
   Instagram conectada con Instagram Login (`via='instagram'`) vuelve por `/instagram/oauth/inicio/` solo si `usuario`
-  puede usar ese flujo (`instagram.login_instagram.disponible_para`: hoy el superusuario); si no, la de Facebook.
+  puede usar ese flujo (`instagram.login_instagram.disponible_para`: hoy el superusuario); una conectada con el inicio
+  unificado (`via='unificado'`) vuelve por `/instagram/unificado/oauth/inicio/` si `usuario` puede usarlo
+  (`instagram.funciones_unificado.disponible_para`); si no, la de Facebook.
 
 Los textos se traducen al llamar (`gettext`), así siguen el idioma de la vista (`seguridad.idioma.con_idioma`); sus
 msgid viven en `whatsapp/locale/en/LC_MESSAGES/django.po`. Pruebas: `meta/test_errores_token.py`.
@@ -122,6 +124,10 @@ def url_reconectar(sesion, usuario=None):
     proveedor = getattr(sesion, 'proveedor', '')
     if proveedor == 'instagram' and usuario is not None:
         config = getattr(sesion, 'config_instagram', None)
+        if getattr(config, 'via', '') == 'unificado':
+            from instagram.funciones_unificado import URL_INICIO, disponible_para as unificado_disponible
+            if unificado_disponible(usuario):
+                return URL_INICIO
         if getattr(config, 'via', '') == 'instagram':
             from instagram.login_instagram import disponible_para
             if disponible_para(usuario):

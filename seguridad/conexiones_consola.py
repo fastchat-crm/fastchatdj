@@ -91,9 +91,9 @@ _ENLACES = {
         'webhook': _destino(_META_APPS, _WEBHOOKS_META, True),
     },
     'instagram': {
-        'general': _destino(_META_APPS, 'Panel de la app > Instagram > API setup with Instagram login'),
-        'credenciales': _destino(_META_APPS, 'Instagram > API setup with Instagram login > 3. Set up Instagram '
-                                             'business login > Business login settings'),
+        'general': _destino(_META_APPS, 'Panel de la app > Facebook Login for Business > Configurations'),
+        'credenciales': _destino(_META_APPS, 'Facebook Login for Business > Configurations > la configuración '
+                                             '«Instagram Login Compatible»'),
     },
     'tiktok': {
         'general': _destino(_TIKTOK_APPS, 'Manage apps'),

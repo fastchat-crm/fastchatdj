@@ -1904,6 +1904,8 @@ def sesionesView(request):
     data['ver_meta'] = es_administrador_plataforma(request.user)
     from instagram.login_instagram import disponible_para as instagram_login_disponible
     data['instagram_login'] = instagram_login_disponible(request.user)
+    from instagram.funciones_unificado import disponible_para as instagram_unificado_disponible
+    data['instagram_unificado'] = instagram_unificado_disponible(request.user)
 
     # Partial card refresh (AJAX poll desde el tablero)
     if request.GET.get('partial') == 'card':

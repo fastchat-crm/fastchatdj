@@ -989,3 +989,25 @@ plataforma: no hay inicio de sesión, ni ruta de retorno, ni cambios del webhook
   auditado sin valores, `credenciales_de`, URL de retorno y webhook, «Probar» y «Comprobar» honestos sin llamadas,
   pasos desconocidos rechazados). Ajustadas: `test_conexiones` (pestañas por red), `test_tramites_objetivo` (redes con
   Trámites) y `test_conexiones_documentacion` (dos campos más con documentación).
+
+## 10 octodecies. Instagram (inicio unificado): solo el Config ID (2026-12-23)
+
+La pestaña Instagram pasa de «Instagram (Instagram Login)» a **«Instagram (inicio unificado)»**:
+
+- **Credenciales** pide solo el **Config ID** (bloque `unificado`, numérico, `FORMATO_CONFIG_UNIFICADO`) y muestra debajo
+  la URL de retorno `<base>/instagram/unificado/oauth/callback/` con «Copiar» (`_retorno_instagram.html`); también está
+  en «Datos para la consola» y en la Guía. El App ID y el App Secret son los de Meta › Credenciales.
+- El Instagram App ID y su secreto de Instagram Login siguen en el bloque `principal`, marcado `oculto`: la pantalla no
+  los muestra ni los pide y `guardar_credenciales` no los toca, pero `credenciales_de('instagram')` los sigue dando
+  (con `config_id`) y `red_disponible('instagram')` sigue midiendo ese par: el flujo viejo y la firma de sus avisos no
+  cambian. No se migra nada.
+- **Datos para la consola**: URL de retorno (Facebook Login for Business > Settings > Valid OAuth Redirect URIs), webhook
+  de Instagram, campos que se suscriben por cuenta, permisos de la configuración (instagram_basic,
+  instagram_manage_messages, instagram_manage_comments, instagram_content_publish; sin ads_*) y quién firma los avisos.
+- **Estado**: «Config ID cargado» (`probar_credenciales._instagram_unificado`: cargado, numérico, distinto del App ID de
+  Meta y con App ID y App Secret de Meta; «Funciona» solo por deducción con una cuenta `via='unificado'` activa) y
+  «Primera cuenta conectada con el inicio unificado» (`comprobar_pasos._instagram_cuenta`, `via='unificado'`). Al
+  conectar la primera cuenta lista, `instagram/funciones_unificado.confirmar_pestana` corre los dos «Comprobar» y la
+  pestaña queda «Lista» sola.
+- Consola (`conexiones_consola`): Facebook Login for Business > Configurations.
+
