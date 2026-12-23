@@ -737,7 +737,7 @@ class GenerarConMarcaTest(Base):
         self.assertIn(f'data-ci-url="{self.CREAR}?marca={nueva.pk}"', html)
         self.assertIn('data-ci-idioma', html)
         self.assertIn('Usar de mi marca', html)
-        self.assertIn('/static/js/whatsapp/crear_ia_marca.js?v1.0', html)
+        self.assertIn('/static/js/whatsapp/crear_ia_marca.js?v1.1', html)
 
 
 class MisPostsMarcaTest(Base):

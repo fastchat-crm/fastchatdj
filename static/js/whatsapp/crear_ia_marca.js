@@ -12,6 +12,8 @@
             var destino = new URL(window.location.href);
             destino.searchParams.set('marca', marca.value);
             destino.searchParams.delete('pieza');
+            destino.searchParams.delete('borrador');
+            destino.searchParams.delete('vista');
             window.location.href = destino.pathname + destino.search;
         });
     }
